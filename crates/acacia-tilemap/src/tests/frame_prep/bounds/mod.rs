@@ -16,15 +16,23 @@ fn shifted_bounds_draw_from_their_min_cell() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
 
-    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::new(10.0, 0.0), PPU, everywhere()).unwrap();
+    let result = prepare_tilemap(
+        entity(),
+        &tilemap,
+        &tileset,
+        &atlas,
+        0,
+        Vec2::new(10.0, 0.0),
+        PPU,
+        everywhere(),
+    )
+    .unwrap();
 
     assert_eq!(result.info.origin, [8.0, 3.0]);
     assert_eq!(result.info.range_origin, [0, 0]);
     assert_eq!(result.info.range_size, [3, 2]);
-    assert_eq!(
-        result.tile_buffer.as_ref(),
-        &[gpu(0), gpu(1), gpu(2), gpu(3), gpu(4), gpu(5)]
-    );
+    assert_eq!(result.info.grid_width, 3);
+    assert_eq!(result.occupied_cell_count(&tilemap), 6);
 }
 
 #[test]
@@ -35,10 +43,10 @@ fn the_cull_follows_shifted_bounds() {
     let atlas = make_atlas(256, 256);
 
     let over_cell_zero = Aabb2D::new(Vec2::ZERO, Vec2::splat(4.0));
-    assert!(prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, over_cell_zero).is_none());
+    assert!(prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, over_cell_zero).is_none());
 
     let over_cell = Aabb2D::new(Vec2::new(-5.9, 1.1), Vec2::new(-5.1, 1.9));
-    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, over_cell).unwrap();
+    let result = prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, over_cell).unwrap();
     // Cell (-6, 1) is local index (2, 1) from the min cell (-8, 0).
     assert_eq!(result.info.range_origin, [2, 1]);
     assert_eq!(result.info.range_size, [1, 1]);
@@ -52,10 +60,11 @@ fn isometric_bounds_shift_the_origin_along_the_diamond() {
     let tileset = make_tileset(UVec2::new(16, 16));
     let atlas = make_atlas(256, 256);
 
-    let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, everywhere()).unwrap();
+    let result = prepare_tilemap(entity(), &tilemap, &tileset, &atlas, 0, Vec2::ZERO, PPU, everywhere()).unwrap();
 
     // Cell (1, 0) sits half a tile right and half a tile down of cell (0, 0).
     assert_eq!(result.info.origin, [0.5, -0.5]);
+    assert_eq!(result.info.range_origin, [0, 0]);
     assert_eq!(result.info.range_size, [2, 2]);
-    assert_eq!(result.cell_coords.as_ref(), &[[0, 0], [1, 0], [0, 1], [1, 1]]);
+    assert_eq!(result.info.grid_width, 2);
 }

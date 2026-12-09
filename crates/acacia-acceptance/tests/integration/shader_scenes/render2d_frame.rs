@@ -25,6 +25,8 @@ use acacia_tilemap::{
 };
 use glam::{IVec2, UVec2, Vec2};
 
+mod tilemap_cells;
+
 /// The shader variants a 2D app with tilemaps draws with.
 pub(super) const RENDER2D_REGISTRIES: &[(&str, &[ShaderVariantSet])] = &[
     ("acacia-render2d", acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS),

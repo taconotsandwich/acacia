@@ -1,4 +1,13 @@
+use acacia_core::{AssetId, RectInt};
+use acacia_loader::Handle;
+use glam::IVec2;
+
+use super::cell_grid::{CELL_BYTES, TilemapCellGrid, WRITE_CHUNK_CELLS, row_runs, storage_binding_limit};
 use super::*;
+
+use crate::tile_data::{TileCell, TileData};
+use crate::tilemap::Projection;
+use crate::tileset::Tileset;
 
 #[test]
 fn buffer_capacity_is_power_of_two_with_a_small_allocation_floor() {
@@ -58,14 +67,17 @@ fn tilemap_shader_library() -> acacia_shader::ShaderLibrary {
     .unwrap()
 }
 
-fn prepare_collected_tilemap(grid_size: glam::IVec2, atlas_texture: Option<GpuTextureId>) -> CollectedTilemap {
-    use acacia_core::{Aabb2D, AssetId, RectInt};
-    use acacia_loader::Handle;
+fn prepare_collected_tilemap(
+    entity: Entity,
+    grid_size: IVec2,
+    atlas_texture: Option<GpuTextureId>,
+) -> (Tilemap2D, CollectedTilemap) {
+    use acacia_core::Aabb2D;
     use acacia_render2d::TextureAtlas;
     use glam::{UVec2, Vec2};
 
     let cell_count = (grid_size.x * grid_size.y) as usize;
-    let tileset = crate::tileset::Tileset {
+    let tileset = Tileset {
         atlas: Handle::<TextureAtlas>::new(AssetId::new()),
         tile_size: UVec2::splat(16),
         tiles: vec![crate::tileset::TileDef::from_rect(Aabb2D::new(
@@ -79,16 +91,17 @@ fn prepare_collected_tilemap(grid_size: glam::IVec2, atlas_texture: Option<GpuTe
         gpu_texture: atlas_texture,
         ..Default::default()
     };
-    let tilemap = crate::tilemap::Tilemap2D::with_tiles(
+    let tilemap = Tilemap2D::with_tiles(
         Handle::new(AssetId::new()),
         Handle::new(AssetId::new()),
-        RectInt::new(glam::IVec2::ZERO, grid_size),
+        RectInt::new(IVec2::ZERO, grid_size),
         0,
         0,
-        vec![crate::tile_data::TileCell::new(0); cell_count],
+        vec![TileCell::new(0); cell_count],
     )
     .unwrap();
-    crate::frame_prep::prepare_tilemap(
+    let collected = crate::frame_prep::prepare_tilemap(
+        entity,
         &tilemap,
         &tileset,
         &atlas,
@@ -97,7 +110,8 @@ fn prepare_collected_tilemap(grid_size: glam::IVec2, atlas_texture: Option<GpuTe
         16.0,
         Aabb2D::new(Vec2::splat(-16.0), Vec2::splat(32.0)),
     )
-    .unwrap()
+    .unwrap();
+    (tilemap, collected)
 }
 
 #[test]
@@ -106,34 +120,61 @@ fn slot_upload_reuploads_tile_uvs_only_when_upload_key_changes() {
         return;
     };
     let info_tiles_bgl = crate::pipeline::info_tiles_bind_group_layout(&gpu).unwrap();
-    let mut collected = prepare_collected_tilemap(glam::IVec2::ONE, None);
-
+    let (tilemap, mut collected) = prepare_collected_tilemap(Entity::new(1, 0), IVec2::ONE, None);
+    let limit = storage_binding_limit(&gpu);
+    let mut scratch = Vec::new();
     let mut slot = TilemapGpuSlot::new();
-    slot.upload(&gpu, &info_tiles_bgl, &collected).unwrap();
+    let mut upload = |slot: &mut TilemapGpuSlot, collected: &CollectedTilemap| {
+        slot.upload(&gpu, &info_tiles_bgl, collected, &tilemap, limit, &mut scratch)
+            .unwrap()
+            .expect("a 1x1 cell grid fits a storage binding")
+    };
+
+    upload(&mut slot, &collected);
     assert_eq!(slot.tile_uvs.write_revision, 1);
 
-    slot.upload(&gpu, &info_tiles_bgl, &collected).unwrap();
+    upload(&mut slot, &collected);
     assert_eq!(slot.tile_uvs.write_revision, 1);
 
     collected.upload_keys.tile_uvs.animation_step = 1;
-    slot.upload(&gpu, &info_tiles_bgl, &collected).unwrap();
+    upload(&mut slot, &collected);
     assert_eq!(slot.tile_uvs.write_revision, 2);
 }
 
-#[cfg(feature = "shader-authoring")]
 #[test]
-fn upload_populates_one_draw_for_a_visible_tilemap_with_atlas_texture() {
+fn slot_upload_draws_nothing_for_a_grid_over_the_binding_limit() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
     };
+    let info_tiles_bgl = crate::pipeline::info_tiles_bind_group_layout(&gpu).unwrap();
+    let (tilemap, collected) = prepare_collected_tilemap(Entity::new(1, 0), IVec2::splat(3), None);
+    let mut scratch = Vec::new();
+    let mut slot = TilemapGpuSlot::new();
+
+    let refused = slot
+        .upload(&gpu, &info_tiles_bgl, &collected, &tilemap, 64, &mut scratch)
+        .unwrap();
+    assert!(refused.is_none(), "nine cells take 72 bytes");
+    assert!(slot.bind_group.is_none());
+    assert_eq!(slot.info.write_revision, 0, "a refused draw uploads nothing");
+
+    let drawn = slot
+        .upload(&gpu, &info_tiles_bgl, &collected, &tilemap, 72, &mut scratch)
+        .unwrap();
+    assert!(drawn.is_some());
+}
+
+/// Render resources, and a texture store holding a 16x16 atlas, on `gpu`.
+#[cfg(feature = "shader-authoring")]
+fn upload_resources(gpu: &GpuDevice) -> (TilemapRenderResources, TextureStore, GpuTextureId) {
     let library = tilemap_shader_library();
-    let view_bgl = acacia_render2d::view_bind_group_layout(&gpu).unwrap();
+    let view_bgl = acacia_render2d::view_bind_group_layout(gpu).unwrap();
     let settings = acacia_render::target_settings::RenderTargetSettings::default();
-    let resources = TilemapRenderResources::new(&gpu, &library, &settings, &view_bgl).unwrap();
+    let resources = TilemapRenderResources::new(gpu, &library, &settings, &view_bgl).unwrap();
 
     let mut textures = TextureStore::new();
     let atlas_texture = textures.create(
-        &gpu,
+        gpu,
         &acacia_rhi::TextureDescriptor::new(
             acacia_rhi::Extent3d {
                 width: 16,
@@ -146,24 +187,337 @@ fn upload_populates_one_draw_for_a_visible_tilemap_with_atlas_texture() {
         )
         .with_label("tilemap-upload-test-atlas"),
     );
+    (resources, textures, atlas_texture)
+}
 
-    let collected = prepare_collected_tilemap(glam::IVec2::splat(2), Some(atlas_texture));
+/// A world holding one 2x2 tilemap, and the frame that prepared it.
+#[cfg(feature = "shader-authoring")]
+fn world_with_prepared_tilemap(atlas_texture: GpuTextureId) -> (World, Entity, TilemapPreparedFrame) {
+    let mut world = World::new();
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    let entity = world.spawn();
+    let (tilemap, collected) = prepare_collected_tilemap(entity, IVec2::splat(2), Some(atlas_texture));
+    world.add_component(entity, tilemap);
     let mut prepared = TilemapPreparedFrame::new();
     prepared.tilemaps.push(collected);
+    (world, entity, prepared)
+}
+
+#[test]
+fn upload_system_leaves_an_empty_frame_without_a_device() {
+    let mut world = World::new();
+
+    upload_tilemap_gpu_frame_system(&mut world);
+
+    assert!(world.resource::<TilemapGpuPreparedFrame>().draws().is_empty());
+}
+
+#[cfg(feature = "shader-authoring")]
+#[test]
+fn upload_system_draws_the_prepared_frame_and_clears_without_one() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let (resources, textures, atlas_texture) = upload_resources(&gpu);
+    let (mut world, _, prepared) = world_with_prepared_tilemap(atlas_texture);
+    world.insert_resource(gpu);
+    world.insert_resource(resources);
+    world.insert_resource(textures);
+    world.insert_resource(prepared);
+
+    upload_tilemap_gpu_frame_system(&mut world);
+    assert_eq!(world.resource::<TilemapGpuPreparedFrame>().draws().len(), 1);
+
+    world.remove_resource::<TilemapPreparedFrame>();
+    upload_tilemap_gpu_frame_system(&mut world);
+    assert!(world.resource::<TilemapGpuPreparedFrame>().draws().is_empty());
+}
+
+#[cfg(feature = "shader-authoring")]
+#[test]
+fn upload_keeps_a_slot_per_tilemap_entity_while_it_holds_a_tilemap() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let (resources, textures, atlas_texture) = upload_resources(&gpu);
+    let (mut world, entity, prepared) = world_with_prepared_tilemap(atlas_texture);
 
     let mut gpu_frame = TilemapGpuPreparedFrame::new();
-    gpu_frame.upload(&gpu, &resources, &textures, &prepared).unwrap();
+    gpu_frame
+        .upload(&world, &gpu, &resources, &textures, &prepared)
+        .unwrap();
 
     assert_eq!(gpu_frame.draws().len(), 1);
     let draw = &gpu_frame.draws()[0];
     assert_eq!(draw.prepared_index, 0);
     assert_eq!(draw.cell_count, 4);
     assert_eq!(gpu_frame.slots.len(), 1);
-    let slot_bg = gpu_frame.slots[0].bind_group.as_ref().expect("slot bind group built");
+    let slot_bg = gpu_frame.slots[&entity]
+        .bind_group
+        .as_ref()
+        .expect("slot bind group built");
     assert!(Arc::ptr_eq(&draw.info_tiles_bind_group, slot_bg));
     let atlas_bg = gpu_frame
         .atlas_bind_groups
         .get(&atlas_texture)
         .expect("atlas bind group cached");
     assert!(Arc::ptr_eq(&draw.atlas_bind_group, atlas_bg));
+
+    // Out of view the tilemap keeps its resident grid; without its
+    // `Tilemap2D` the entity gives it up.
+    gpu_frame
+        .upload(&world, &gpu, &resources, &textures, &TilemapPreparedFrame::new())
+        .unwrap();
+    assert!(gpu_frame.draws().is_empty());
+    assert!(gpu_frame.slots.contains_key(&entity));
+
+    world.remove_component::<Tilemap2D>(entity);
+    gpu_frame
+        .upload(&world, &gpu, &resources, &textures, &prepared)
+        .unwrap();
+    assert!(gpu_frame.draws().is_empty());
+    assert!(gpu_frame.slots.is_empty());
+}
+
+fn tilemap(bounds: RectInt) -> Tilemap2D {
+    Tilemap2D::empty(
+        Handle::<Tileset>::new(AssetId::new()),
+        Handle::<TileData>::new(AssetId::new()),
+        bounds,
+        0,
+        0,
+    )
+}
+
+fn rect(x: i32, y: i32, w: i32, h: i32) -> RectInt {
+    RectInt::new(IVec2::new(x, y), IVec2::new(w, h))
+}
+
+/// The grid's first `cells` cells as the GPU holds them.
+fn resident_cells(gpu: &GpuDevice, grid: &TilemapCellGrid, cells: usize) -> Vec<[u32; 2]> {
+    let bytes = pollster::block_on(gpu.read_buffer(grid.buffer(), 0..cells as u64 * CELL_BYTES, None))
+        .expect("read back the cell grid");
+    let (resident, rest) = bytes.as_chunks::<{ CELL_BYTES as usize }>();
+    assert!(rest.is_empty(), "the read back covers whole cells");
+    resident
+        .iter()
+        .map(|cell| {
+            [
+                u32::from_le_bytes([cell[0], cell[1], cell[2], cell[3]]),
+                u32::from_le_bytes([cell[4], cell[5], cell[6], cell[7]]),
+            ]
+        })
+        .collect()
+}
+
+fn expected_cells(tilemap: &Tilemap2D) -> Vec<[u32; 2]> {
+    tilemap.tiles().iter().map(|cell| cell.gpu_words()).collect()
+}
+
+/// Upload counts as `(full uploads, row writes)`.
+fn writes(grid: &TilemapCellGrid) -> (u64, u64) {
+    (grid.full_uploads, grid.row_writes)
+}
+
+/// Sync `grid` to `map` under the device's own binding limit.
+fn sync(gpu: &GpuDevice, grid: &mut TilemapCellGrid, map: &Tilemap2D) -> bool {
+    grid.sync(gpu, map, storage_binding_limit(gpu), &mut Vec::new())
+        .expect("sync the cell grid")
+}
+
+#[test]
+fn cell_grid_words_unset_the_occupied_flag_of_empty_cells() {
+    assert_eq!(TileCell::EMPTY.gpu_words(), [0, 0]);
+    assert_eq!(TileCell::new(0).gpu_words(), [0, 0b1000]);
+    assert_eq!(TileCell::new(1).gpu_words(), [1, 0b1000]);
+}
+
+#[test]
+fn cell_grid_words_preserve_every_transform_combination() {
+    let words: Vec<[u32; 2]> = [
+        (false, false, false),
+        (true, false, false),
+        (false, true, false),
+        (true, true, false),
+        (false, false, true),
+        (true, false, true),
+        (false, true, true),
+        (true, true, true),
+    ]
+    .into_iter()
+    .map(|(horizontal, vertical, diagonal)| TileCell::transformed(5, horizontal, vertical, diagonal).gpu_words())
+    .collect();
+    assert_eq!(
+        words,
+        [
+            [5, 0b1000],
+            [5, 0b1001],
+            [5, 0b1010],
+            [5, 0b1011],
+            [5, 0b1100],
+            [5, 0b1101],
+            [5, 0b1110],
+            [5, 0b1111],
+        ]
+    );
+}
+
+#[test]
+fn dirty_rows_merge_into_contiguous_runs() {
+    assert_eq!(
+        row_runs(&[0, 1, 2, 5, 7, 8]).collect::<Vec<_>>(),
+        [(0, 3), (5, 6), (7, 9)]
+    );
+    assert_eq!(row_runs(&[4]).collect::<Vec<_>>(), [(4, 5)]);
+    assert_eq!(row_runs(&[]).count(), 0);
+}
+
+#[test]
+fn cell_grid_uploads_once_then_writes_only_dirty_row_runs() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut map = tilemap(rect(-2, 3, 4, 4));
+    map.set_tile(IVec2::new(-2, 3), TileCell::new(1)).unwrap();
+    map.set_tile(IVec2::new(1, 6), TileCell::transformed(2, true, false, true))
+        .unwrap();
+    let mut grid = TilemapCellGrid::new();
+
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (1, 0));
+    assert_eq!(grid.written_cells, 16);
+    assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&map));
+
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (1, 0), "an unchanged tilemap writes nothing");
+
+    // Local rows 0 and 2: two separate runs of one row each.
+    map.set_tile(IVec2::new(0, 3), TileCell::new(3)).unwrap();
+    map.set_tile(IVec2::new(-1, 5), TileCell::new(4)).unwrap();
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (1, 2));
+    assert_eq!(grid.written_cells, 16 + 2 * 4, "only the dirty rows are written");
+    assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&map));
+
+    // Local rows 1, 2 and 3, one of them cleared: one run.
+    map.set_tile(IVec2::new(1, 4), TileCell::new(5)).unwrap();
+    map.set_tile(IVec2::new(-2, 5), TileCell::new(6)).unwrap();
+    map.set_tile(IVec2::new(1, 6), TileCell::EMPTY).unwrap();
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (1, 3));
+    assert_eq!(grid.written_cells, 16 + 2 * 4 + 3 * 4);
+    assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&map));
+
+    map.set_projection(Projection::Isometric);
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (1, 3), "metadata leaves the cells alone");
+}
+
+#[test]
+fn cell_grid_rewrites_in_full_when_the_bounds_change() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut map = tilemap(rect(0, 0, 2, 2));
+    map.set_tile(IVec2::new(1, 1), TileCell::new(1)).unwrap();
+    let mut grid = TilemapCellGrid::new();
+    assert!(sync(&gpu, &mut grid, &map));
+    let first_buffer = grid.buffer_revision;
+
+    // Growing the bounds restrides every row and outgrows the buffer.
+    map.set_tile(IVec2::new(9, 0), TileCell::new(2)).unwrap();
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (2, 0));
+    assert_ne!(grid.buffer_revision, first_buffer, "20 cells outgrow 64 bytes");
+    assert_eq!(resident_cells(&gpu, &grid, 20), expected_cells(&map));
+
+    // Shrinking keeps the buffer but restrides the rows too.
+    let grown_buffer = grid.buffer_revision;
+    map.resize_bounds(rect(0, 0, 3, 2)).unwrap();
+    map.set_tile(IVec2::new(2, 1), TileCell::new(3)).unwrap();
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (3, 0));
+    assert_eq!(grid.buffer_revision, grown_buffer);
+    assert_eq!(resident_cells(&gpu, &grid, 6), expected_cells(&map));
+}
+
+#[test]
+fn cell_grid_rewrites_in_full_for_a_tilemap_of_another_history() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut map = tilemap(rect(0, 0, 4, 4));
+    map.set_tile(IVec2::new(1, 1), TileCell::new(1)).unwrap();
+    let mut grid = TilemapCellGrid::new();
+    assert!(sync(&gpu, &mut grid, &map));
+
+    // A replacing component over the same bounds, edited past the uploaded
+    // revision: its rows since then say nothing about the grid's cells.
+    let mut built = tilemap(map.cell_bounds());
+    for x in 0..4 {
+        built.set_tile(IVec2::new(x, 0), TileCell::new(7)).unwrap();
+    }
+    assert!(built.revision() > map.revision());
+    assert!(sync(&gpu, &mut grid, &built));
+    assert_eq!(writes(&grid), (2, 0));
+    assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&built));
+
+    // A clone shares the cells it was cloned with, not the edits after.
+    let mut clone = built.clone();
+    built.set_tile(IVec2::new(0, 3), TileCell::new(8)).unwrap();
+    assert!(sync(&gpu, &mut grid, &built));
+    assert_eq!(writes(&grid), (2, 1));
+    clone.set_tile(IVec2::new(3, 2), TileCell::new(9)).unwrap();
+    clone.set_tile(IVec2::new(3, 1), TileCell::new(9)).unwrap();
+    assert!(sync(&gpu, &mut grid, &clone));
+    assert_eq!(writes(&grid), (3, 1));
+    assert_eq!(resident_cells(&gpu, &grid, 16), expected_cells(&clone));
+}
+
+#[test]
+fn cell_grid_uploads_a_grid_larger_than_one_write_chunk() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let width = 1025;
+    let height = WRITE_CHUNK_CELLS / 1024 + 1;
+    let cells = (0..width * height).map(|cell| TileCell::new(cell as u32)).collect();
+    let map = Tilemap2D::with_tiles(
+        Handle::new(AssetId::new()),
+        Handle::new(AssetId::new()),
+        rect(0, 0, width as i32, height as i32),
+        0,
+        0,
+        cells,
+    )
+    .unwrap();
+    assert!(map.tiles().len() > WRITE_CHUNK_CELLS);
+    let mut grid = TilemapCellGrid::new();
+
+    assert!(sync(&gpu, &mut grid, &map));
+    assert_eq!(writes(&grid), (1, 0));
+    assert_eq!(resident_cells(&gpu, &grid, map.tiles().len()), expected_cells(&map));
+}
+
+#[test]
+fn cell_grid_refuses_a_grid_over_the_binding_limit() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let map = tilemap(rect(0, 0, 3, 3));
+    let mut grid = TilemapCellGrid::new();
+    let mut scratch = Vec::new();
+
+    assert!(
+        !grid.sync(&gpu, &map, 64, &mut scratch).unwrap(),
+        "nine cells take 72 bytes"
+    );
+    assert_eq!(grid.rejected_bytes, Some(72), "the refusal is warned about once");
+    assert_eq!(writes(&grid), (0, 0));
+    assert_eq!(grid.buffer_revision, 0);
+
+    assert!(grid.sync(&gpu, &map, 72, &mut scratch).unwrap());
+    assert_eq!(grid.rejected_bytes, None);
+    assert_eq!(writes(&grid), (1, 0));
+    assert_eq!(resident_cells(&gpu, &grid, 9), expected_cells(&map));
 }

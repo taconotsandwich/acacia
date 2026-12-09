@@ -99,7 +99,8 @@ impl TilemapFramePrepCache {
 
 /// Identity of a prepared tilemap. Its table keys are the tileset's
 /// unanimated ones (`animation_step` 0), so a tile animation frame change
-/// swaps lookup tables on the cached entry instead of re-packing its cells.
+/// swaps lookup tables on the cached entry. The visible range is not part of
+/// it: a camera move only re-points the cached entry's range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) struct TilemapPreparedCacheKey {
     entity: acacia_core::Entity,
@@ -107,8 +108,6 @@ pub(super) struct TilemapPreparedCacheKey {
     cell_bounds: RectInt,
     projection_kind: u32,
     world_origin: [u32; 2],
-    range_origin: [u32; 2],
-    range_size: [u32; 2],
     sort_layer: u8,
     sort_order: i16,
     atlas_index: u32,
@@ -123,7 +122,6 @@ pub(super) fn tilemap_prepared_cache_key(
     entity: acacia_core::Entity,
     tilemap: &Tilemap2D,
     world_origin: Vec2,
-    range: TileRange,
     atlas_index: u32,
     atlas_asset: AssetId,
     atlas_texture: Option<GpuTextureId>,
@@ -136,8 +134,6 @@ pub(super) fn tilemap_prepared_cache_key(
         cell_bounds: tilemap.cell_bounds(),
         projection_kind: tilemap.projection() as u32,
         world_origin: [world_origin.x.to_bits(), world_origin.y.to_bits()],
-        range_origin: [range.min_x, range.min_y],
-        range_size: [range.width(), range.height()],
         sort_layer: tilemap.sort_layer,
         sort_order: tilemap.sort_order,
         atlas_index,
@@ -196,7 +192,7 @@ impl TilemapFramePrepScratch {
 
 /// `PreRender` system. Walks every entity with `Tilemap2D + GlobalTransform2D`,
 /// resolves the referenced `Tileset` + `TextureAtlas` through their loaded
-/// handles, computes the per-tilemap visible range and packed tile buffer,
+/// handles, computes the per-tilemap visible range and draw uniform,
 /// assigns a per-frame dense atlas index, and stores a sorted list of
 /// [`CollectedTilemap`]s in the [`TilemapPreparedFrame`] resource for the
 /// render feature to consume.
@@ -353,7 +349,6 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
             entity,
             &tilemap,
             world_origin,
-            range,
             atlas_index,
             tileset.atlas.id(),
             atlas_texture,
@@ -363,17 +358,19 @@ pub(crate) fn prepare_tilemap_frame(world: &mut World, camera: Option<&RenderCam
         // Cached entries keep the unanimated tables; animation swaps them on
         // the per-frame copy below.
         let mut collected = if let Some(cached) = prep_cache.prepared.get(&prepared_key) {
-            cached.clone()
+            let mut collected = cached.clone();
+            collected.set_range(range);
+            collected
         } else {
             let Some(mut collected) = prepare_tilemap_with_prepared_tables(
                 TilemapPreparation {
+                    entity,
                     tilemap: &tilemap,
                     tileset: &tileset,
                     atlas: &atlas,
                     atlas_index,
                     world_origin,
                     pixels_per_unit: ppu,
-                    tilemap_revision: tilemap.revision(),
                 },
                 TilemapPreparedTables {
                     range,

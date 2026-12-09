@@ -8,6 +8,7 @@ use acacia_light3d::ShadowState;
 use acacia_material::DiffusionProfileTable;
 use acacia_material::light_buffer::LightBuffer3D;
 use acacia_render::{FrameTarget, GpuProfiler};
+use acacia_tilemap::TilemapGpuPreparedFrame;
 
 mod coverage;
 #[path = "../../../benches/render_pass_scenes.rs"]
@@ -153,4 +154,44 @@ fn the_subsurface_scene_covers_thirty_percent_and_gathers_only_while_it_is_on() 
         }
     }
     assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+}
+
+#[test]
+fn the_tilemap_scenes_cover_the_view_with_every_layer_in_the_painter_pass() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for iso in [false, true] {
+        let mut app = scenes::tilemap_scene(&gpu, 256, 2, iso);
+        scenes::start_timing(&mut app, &gpu);
+        for _ in 0..FRAMES {
+            let passes = frame_passes(&mut app, &gpu);
+            assert!(
+                pass_time(&passes, |name| name == "sprites") > 0.0,
+                "the painter pass must be timed"
+            );
+            assert_eq!(
+                app.world.resource::<TilemapGpuPreparedFrame>().draws().len(),
+                2,
+                "one draw a layer"
+            );
+        }
+        let target = app.world.resource::<FrameTarget>();
+        assert_eq!((target.width, target.height), (WIDTH, HEIGHT));
+        let textures = app.world.resource::<TextureStore>();
+        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(target.texture).unwrap(),
+            target.width,
+            target.height,
+        ));
+        // Every atlas texel has a blue half; the clear colour is black.
+        let uncovered = pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|pixel| pixel[..3] == [0, 0, 0])
+            .count();
+        assert_eq!(uncovered, 0, "iso {iso}: tiles must cover the whole view");
+    }
 }

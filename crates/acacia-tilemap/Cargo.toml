@@ -104,12 +104,18 @@ toml = { workspace = true, features = ["parse", "display"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true
 image.workspace = true
+pollster.workspace = true
 proptest.workspace = true
 
 [[bench]]
 name = "collision_regeneration"
 harness = false
 required-features = ["physics-2d"]
+
+[[bench]]
+name = "frame_prep"
+harness = false
+required-features = ["render"]
 
 [lints]
 workspace = true

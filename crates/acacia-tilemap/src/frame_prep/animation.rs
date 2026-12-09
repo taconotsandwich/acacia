@@ -10,8 +10,8 @@
 //! geometry tables are its unanimated tables with each animated tile's entry
 //! replaced by its current frame tile's entry. The tables' `animation_step`
 //! key changes exactly when some animated tile's drawn frame changes, so a
-//! frame change rebuilds and re-uploads just those two tables; cell packing,
-//! the prepared-tilemap cache and tile colliders never see it.
+//! frame change rebuilds and re-uploads just those two tables; the resident
+//! cell grid, the prepared-tilemap cache and tile colliders never see it.
 
 use std::{collections::HashMap, sync::Arc};
 

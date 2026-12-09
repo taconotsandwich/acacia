@@ -2,17 +2,19 @@
 //!
 //! Two layers:
 //! - [`prepare_tilemap`] — pure function, one tilemap layer at a time:
-//!   visible-range cull, pack visible-cell slice into a flat cell storage
-//!   buffer (row-major over the half-open `[min_x..max_x, min_y..max_y]`
-//!   rectangle), build the `TilemapInfo` uniform, derive a sort key. No
-//!   World access; trivially unit-testable.
+//!   visible-range cull (the half-open `[min_x..max_x, min_y..max_y]`
+//!   rectangle of local cells), build the `TilemapInfo` uniform that carries
+//!   it, derive a sort key. It never reads a cell: the vertex shader indexes
+//!   the tilemap's resident cell grid directly. No World access; trivially
+//!   unit-testable.
 //! - [`prepare_tilemap_frame_system`] — `PreRender` system, runs over the
 //!   whole World: picks the active `Camera2D`, walks every entity with
 //!   `Tilemap2D + GlobalTransform2D`, drives `prepare_tilemap` for each, and
 //!   stores the sorted result in the [`TilemapPreparedFrame`] resource.
 //!
-//! The downstream GPU work — uniform/storage buffer upload, atlas bind
-//! group construction, and `draw` emission — lives in
+//! The downstream GPU work — the resident cell grid and uniform/storage
+//! buffer upload, atlas bind group construction, and `draw` emission — lives
+//! in [`crate::gpu_frame`] and
 //! [`crate::render_contributor::TILEMAP_DRAW_CONTRIBUTOR`] and consumes the
 //! prepared frame each graph execute.
 
@@ -22,7 +24,7 @@ use std::{
     sync::Arc,
 };
 
-use acacia_core::{AssetId, Resource, TypedComponentTypeId};
+use acacia_core::{AssetId, Entity, Resource, TypedComponentTypeId};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuTextureId;
@@ -32,7 +34,6 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
 use crate::sort::encode_tilemap_sort_key;
-use crate::tile_data::TileCell;
 use crate::tilemap::{Projection, Tilemap2D};
 use crate::tileset::Tileset;
 use crate::visible_range::{TileRange, visible_tile_range, visible_tile_range_iso};
@@ -40,14 +41,14 @@ use crate::visible_range::{TileRange, visible_tile_range, visible_tile_range_iso
 /// GPU uniform layout for one tilemap draw call.
 ///
 /// Per-tile UV rects are uploaded separately as a storage-buffer table
-/// indexed by tile id (see [`CollectedTilemap::tile_uvs`]). Per-cell grid
-/// coordinates are uploaded separately as well for isometric layers (see
-/// [`CollectedTilemap::cell_coords`]); orthogonal layers derive cell coords
-/// from `range_origin` + `tile_index` in the shader.
+/// indexed by tile id (see [`CollectedTilemap::tile_uvs`]). The cells come
+/// from the tilemap's resident grid, row-major over its whole bounds; the
+/// shader maps each drawn cell of the `range_origin + range_size` rectangle
+/// into it through `grid_width`.
 ///
-/// Total size: 48 bytes (a multiple of 16, satisfying wgpu's uniform-buffer
+/// Total size: 64 bytes (a multiple of 16, satisfying wgpu's uniform-buffer
 /// alignment requirements). Fields are pairs of 4-byte scalars or scalars
-/// themselves; no padding required.
+/// themselves, with explicit tail padding.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Default, Pod, Zeroable)]
 pub struct TilemapInfo {
@@ -62,16 +63,30 @@ pub struct TilemapInfo {
     pub tile_uv_count: u32,
     /// Projection mode: `0 = Orthogonal`, `1 = Isometric`. Matches
     /// [`Projection`] (cast via `as u32`). The shader branches on this to
-    /// pick the world-placement formula and the cell-coordinate source.
+    /// pick the draw order and the world-placement formula.
     pub projection_kind: u32,
+    /// Row stride of the resident cell grid: the width of the tilemap's
+    /// bounds.
+    pub grid_width: u32,
+    padding: [u32; 3],
+}
+
+impl TilemapInfo {
+    /// The local cells this draw covers.
+    pub fn range(&self) -> TileRange {
+        TileRange {
+            min_x: self.range_origin[0],
+            max_x: self.range_origin[0] + self.range_size[0],
+            min_y: self.range_origin[1],
+            max_y: self.range_origin[1] + self.range_size[1],
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct TilemapUploadKeys {
     pub info: TilemapInfoKey,
-    pub tiles: TilemapTilesKey,
     pub tile_uvs: TilemapLookupTableKey,
-    pub cell_coords: TilemapCellCoordsKey,
     pub tile_geom: TilemapGeometryTableKey,
 }
 
@@ -79,46 +94,20 @@ impl TilemapUploadKeys {
     /// Keys for a tilemap drawn with its tileset's unanimated lookup tables
     /// (`animation_step` 0). [`prepare_tilemap_frame_system`] swaps in the
     /// animated tables' keys for tilesets with animated tiles.
-    pub fn from_info(
-        info: &TilemapInfo,
-        tilemap_revision: u64,
-        tileset: AssetId,
-        atlas: AssetId,
-        tile_count: u32,
-    ) -> Self {
-        let tile_world_size = [info.tile_world_size[0].to_bits(), info.tile_world_size[1].to_bits()];
-        let atlas_size_px = [info.atlas_size_px[0].to_bits(), info.atlas_size_px[1].to_bits()];
+    pub fn from_info(info: &TilemapInfo, tileset: AssetId, atlas: AssetId, tile_count: u32) -> Self {
+        let info_key = TilemapInfoKey::new(info);
         Self {
-            info: TilemapInfoKey {
-                origin: [info.origin[0].to_bits(), info.origin[1].to_bits()],
-                tile_world_size,
-                range_origin: info.range_origin,
-                range_size: info.range_size,
-                atlas_size_px,
-                tile_uv_count: info.tile_uv_count,
-                projection_kind: info.projection_kind,
-            },
-            tiles: TilemapTilesKey {
-                tilemap_revision,
-                range_origin: info.range_origin,
-                range_size: info.range_size,
-                projection_kind: info.projection_kind,
-            },
+            info: info_key,
             tile_uvs: TilemapLookupTableKey {
                 tileset,
                 atlas,
-                atlas_size_px,
+                atlas_size_px: info_key.atlas_size_px,
                 tile_count,
                 animation_step: 0,
             },
-            cell_coords: TilemapCellCoordsKey {
-                range_origin: info.range_origin,
-                range_size: info.range_size,
-                projection_kind: info.projection_kind,
-            },
             tile_geom: TilemapGeometryTableKey {
                 tileset,
-                tile_world_size,
+                tile_world_size: info_key.tile_world_size,
                 tile_count,
                 animation_step: 0,
             },
@@ -135,14 +124,23 @@ pub struct TilemapInfoKey {
     pub atlas_size_px: [u32; 2],
     pub tile_uv_count: u32,
     pub projection_kind: u32,
+    pub grid_width: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct TilemapTilesKey {
-    pub tilemap_revision: u64,
-    pub range_origin: [u32; 2],
-    pub range_size: [u32; 2],
-    pub projection_kind: u32,
+impl TilemapInfoKey {
+    /// The bits of every field of `info`.
+    pub(crate) fn new(info: &TilemapInfo) -> Self {
+        Self {
+            origin: [info.origin[0].to_bits(), info.origin[1].to_bits()],
+            tile_world_size: [info.tile_world_size[0].to_bits(), info.tile_world_size[1].to_bits()],
+            range_origin: info.range_origin,
+            range_size: info.range_size,
+            atlas_size_px: [info.atlas_size_px[0].to_bits(), info.atlas_size_px[1].to_bits()],
+            tile_uv_count: info.tile_uv_count,
+            projection_kind: info.projection_kind,
+            grid_width: info.grid_width,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -155,13 +153,6 @@ pub struct TilemapLookupTableKey {
     /// unanimated table, otherwise a value that changes exactly when an
     /// animated tile's drawn frame changes.
     pub animation_step: u64,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct TilemapCellCoordsKey {
-    pub range_origin: [u32; 2],
-    pub range_size: [u32; 2],
-    pub projection_kind: u32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -178,23 +169,15 @@ pub struct TilemapGeometryTableKey {
 /// `sort_unstable_by_key(|c| c.sort_key)` alongside `CollectedSprite`s.
 #[derive(Debug, Clone)]
 pub struct CollectedTilemap {
+    /// The tilemap entity, whose `Tilemap2D` cells the GPU grid mirrors.
+    pub entity: Entity,
     pub sort_key: u128,
+    /// The draw's uniform. Its `range_origin + range_size` rectangle is the
+    /// visible cells: the shader draws each of them, row-major for
+    /// orthogonal layers and back-to-front for isometric ones (lower
+    /// `grid_x + grid_y` first, then lower `grid_y`), and collapses empty
+    /// cells to degenerate triangles.
     pub info: TilemapInfo,
-    /// Visible-tile storage buffer payload, one `[tile_id, flags]` pair per
-    /// visible cell in draw order. For orthogonal layers this is row-major over the
-    /// `range_origin..range_size` bbox. For isometric layers cells are
-    /// sorted back-to-front (lower `grid_x + grid_y` first) so painter's
-    /// blending produces the correct overlap; the parallel
-    /// [`cell_coords`](Self::cell_coords) buffer carries the per-cell grid
-    /// coordinates the shader needs to position the quad.
-    pub tile_buffer: Arc<[[u32; 2]]>,
-    /// Per-cell grid coordinates for isometric layers, ordered to match
-    /// [`tile_buffer`](Self::tile_buffer). Entry `i` is
-    /// `[grid_x, grid_y]` of the cell whose tile id is `tile_buffer[i]`.
-    /// Orthogonal layers leave this padded to a single zero entry — wgpu
-    /// storage buffers cannot be zero-sized — and the shader derives cell
-    /// coords from `range_origin` + `tile_index` instead.
-    pub cell_coords: Arc<[[u32; 2]]>,
     /// Per-tile UV table, indexed by tile id. Each entry is
     /// `[u_min, v_min, u_max, v_max]` in normalized atlas coordinates
     /// (`sprite_rect / atlas_size`). The shader looks up the rect for each
@@ -237,21 +220,46 @@ pub struct CollectedTilemap {
 }
 
 impl CollectedTilemap {
-    /// Visible cell count. Zero for tilemaps whose viewport doesn't intersect
-    /// the grid — those drop out of the draw list entirely.
+    /// Cells the draw covers, the visible range's area. Tilemaps whose
+    /// viewport doesn't intersect the grid drop out of the draw list
+    /// entirely.
     pub fn visible_cell_count(&self) -> usize {
-        self.tile_buffer.len()
+        self.info.range().cell_count()
+    }
+
+    /// Occupied cells of `tilemap` inside the visible range. A diagnostic:
+    /// drawing never reads the cells on the CPU.
+    pub fn occupied_cell_count(&self, tilemap: &Tilemap2D) -> usize {
+        let range = self.info.range();
+        let stride = tilemap.cell_bounds().size().x as usize;
+        (range.min_y..range.max_y)
+            .filter_map(|row| {
+                let base = row as usize * stride;
+                tilemap
+                    .tiles()
+                    .get(base + range.min_x as usize..base + range.max_x as usize)
+            })
+            .flatten()
+            .filter(|cell| !cell.is_empty())
+            .count()
+    }
+
+    /// Point the draw at `range`, keeping the rest of the prepared tilemap.
+    fn set_range(&mut self, range: TileRange) {
+        self.info.range_origin = [range.min_x, range.min_y];
+        self.info.range_size = [range.width(), range.height()];
+        self.upload_keys.info = TilemapInfoKey::new(&self.info);
     }
 }
 
 struct TilemapPreparation<'a> {
+    entity: Entity,
     tilemap: &'a Tilemap2D,
     tileset: &'a Tileset,
     atlas: &'a TextureAtlas,
     atlas_index: u32,
     world_origin: Vec2,
     pixels_per_unit: f32,
-    tilemap_revision: u64,
 }
 
 struct TilemapPreparedTables {
@@ -260,10 +268,10 @@ struct TilemapPreparedTables {
     tile_uvs: Arc<[[f32; 4]]>,
 }
 
-/// Pure CPU prep: compute the visible range, pack the tile buffer, build the
-/// uniform. Returns `None` when the tilemap is degenerate (zero-size grid,
-/// zero-size tiles) or when the viewport doesn't intersect the tilemap — the
-/// render feature filters these out before issuing a draw call.
+/// Pure CPU prep: compute the visible range and build the uniform. Returns
+/// `None` when the tilemap is degenerate (zero-size grid, zero-size tiles)
+/// or when the viewport doesn't intersect the tilemap — the render feature
+/// filters these out before issuing a draw call.
 ///
 /// The `world_origin` argument is the tilemap entity's `GlobalTransform2D`
 /// position; tilemap rotation/scale are not supported by the
@@ -271,7 +279,9 @@ struct TilemapPreparedTables {
 ///
 /// Every tile draws its own image: tile animation needs the shared clock, so
 /// [`prepare_tilemap_frame_system`] resolves it.
+#[allow(clippy::too_many_arguments)]
 pub fn prepare_tilemap(
+    entity: Entity,
     tilemap: &Tilemap2D,
     tileset: &Tileset,
     atlas: &TextureAtlas,
@@ -280,21 +290,21 @@ pub fn prepare_tilemap(
     pixels_per_unit: f32,
     viewport: Aabb2D,
 ) -> Option<CollectedTilemap> {
-    prepare_tilemap_with_revision(
+    prepare_tilemap_in_viewport(
         TilemapPreparation {
+            entity,
             tilemap,
             tileset,
             atlas,
             atlas_index,
             world_origin,
             pixels_per_unit,
-            tilemap_revision: 0,
         },
         viewport,
     )
 }
 
-fn prepare_tilemap_with_revision(preparation: TilemapPreparation<'_>, viewport: Aabb2D) -> Option<CollectedTilemap> {
+fn prepare_tilemap_in_viewport(preparation: TilemapPreparation<'_>, viewport: Aabb2D) -> Option<CollectedTilemap> {
     let ppu = preparation.pixels_per_unit.abs().max(f32::EPSILON);
     let tile_world_size = Vec2::new(
         preparation.tileset.tile_size.x as f32 / ppu,
@@ -324,13 +334,13 @@ fn prepare_tilemap_with_prepared_tables(
     tables: TilemapPreparedTables,
 ) -> Option<CollectedTilemap> {
     let TilemapPreparation {
+        entity,
         tilemap,
         tileset,
         atlas,
         atlas_index,
         world_origin,
         pixels_per_unit,
-        tilemap_revision,
     } = preparation;
     let TilemapPreparedTables {
         range,
@@ -346,37 +356,28 @@ fn prepare_tilemap_with_prepared_tables(
         return None;
     }
 
-    let (tile_buffer, cell_coords) = match tilemap.projection() {
-        Projection::Orthogonal => (pack_visible_tiles(tilemap, range), vec![[0u32; 2]]),
-        Projection::Isometric => pack_visible_tiles_iso(tilemap, range),
-    };
-    if tile_buffer.is_empty() {
-        return None;
-    }
-    let tile_uv_count = tileset.tiles.len() as u32;
-
     let info = TilemapInfo {
         origin: cell_bounds_origin(tilemap, world_origin, tile_world_size).into(),
         tile_world_size: tile_world_size.into(),
         range_origin: [range.min_x, range.min_y],
         range_size: [range.width(), range.height()],
         atlas_size_px: [atlas.width.max(1) as f32, atlas.height.max(1) as f32],
-        tile_uv_count,
+        tile_uv_count: tileset.tiles.len() as u32,
         projection_kind: tilemap.projection() as u32,
+        grid_width: tilemap.cell_bounds().size().x as u32,
+        padding: [0; 3],
     };
-    let upload_keys = tilemap_upload_keys(
+    let upload_keys = TilemapUploadKeys::from_info(
         &info,
-        tilemap_revision,
         tilemap.tileset().id(),
         tileset.atlas.id(),
         tileset.tiles.len() as u32,
     );
 
     Some(CollectedTilemap {
+        entity,
         sort_key: encode_tilemap_sort_key(tilemap.sort_layer, tilemap.sort_order, atlas_index),
         info,
-        tile_buffer: tile_buffer.into(),
-        cell_coords: cell_coords.into(),
         tile_uvs,
         tile_geom,
         upload_keys,
@@ -385,16 +386,6 @@ fn prepare_tilemap_with_prepared_tables(
         atlas_index,
         tileset: tilemap.tileset().clone(),
     })
-}
-
-fn tilemap_upload_keys(
-    info: &TilemapInfo,
-    tilemap_revision: u64,
-    tileset: AssetId,
-    atlas: AssetId,
-    tile_count: u32,
-) -> TilemapUploadKeys {
-    TilemapUploadKeys::from_info(info, tilemap_revision, tileset, atlas, tile_count)
 }
 
 /// Build the per-tile UV lookup table by normalising each
@@ -497,7 +488,7 @@ fn tilemap_visible_range_with_overhang(
     // Oversized/anchored tiles draw beyond their cell's bounding box, so a
     // cell can be off-screen while its quad is visible. Inflate the cull
     // viewport by the tileset's worst-case overhang before deriving the
-    // stable tile range used by both packing and cache identity.
+    // tile range the draw covers.
     let cull_viewport = Aabb2D::new(viewport.min - overhang, viewport.max + overhang);
     let origin = cell_bounds_origin(tilemap, world_origin, tile_world_size);
     let grid_size = tilemap.cell_bounds().size().as_uvec2();
@@ -525,72 +516,6 @@ pub(crate) use system::prepare_tilemap_frame;
 pub use system::{TilemapFramePrepCache, TilemapFramePrepScratch, TilemapPreparedFrame, prepare_tilemap_frame_system};
 #[cfg(test)]
 use system::{tilemap_geometry_table_key, tilemap_lookup_table_key, tilemap_prepared_cache_key};
-
-/// Slice the tilemap's row-major `tiles` array along the half-open `range`
-/// of local cell indices (counted from the bounds' min cell), producing a
-/// flat cell buffer ordered row-major over the range itself.
-/// Empty cells encode with an unset occupied flag.
-fn pack_visible_tiles(tilemap: &Tilemap2D, range: TileRange) -> Vec<[u32; 2]> {
-    let capacity = range.cell_count();
-    let mut out = Vec::with_capacity(capacity);
-    let stride = tilemap.cell_bounds().size().x as usize;
-    for ty in range.min_y..range.max_y {
-        let row_base = ty as usize * stride;
-        for tx in range.min_x..range.max_x {
-            let cell = tilemap
-                .tiles()
-                .get(row_base + tx as usize)
-                .copied()
-                .unwrap_or(TileCell::EMPTY);
-            out.push(cell.gpu_words());
-        }
-    }
-    out
-}
-
-/// Iso-mode packing. Walks the visible-range bbox, drops empty cells (no
-/// quad emitted at all — iso cells overlap, so degenerate quads at the
-/// origin would still consume sort slots), and sorts the remaining cells
-/// back-to-front by `(grid_x + grid_y)` ascending so painter's blending
-/// produces correct overlap. Ties broken by `grid_y` ascending then
-/// `grid_x` ascending for a stable order across frames.
-///
-/// Returns paired `(tile_ids, cell_coords)` so the GPU has both the tile
-/// id and the cell's grid coordinates per quad. Lengths always match.
-fn pack_visible_tiles_iso(tilemap: &Tilemap2D, range: TileRange) -> (Vec<[u32; 2]>, Vec<[u32; 2]>) {
-    let stride = tilemap.cell_bounds().size().x as usize;
-    let mut entries: Vec<(u32, u32, TileCell)> = Vec::new();
-    for ty in range.min_y..range.max_y {
-        let row_base = ty as usize * stride;
-        for tx in range.min_x..range.max_x {
-            let cell = tilemap
-                .tiles()
-                .get(row_base + tx as usize)
-                .copied()
-                .unwrap_or(TileCell::EMPTY);
-            if cell.is_empty() {
-                continue;
-            }
-            entries.push((tx, ty, cell));
-        }
-    }
-    // Back-to-front order: lower (gx + gy) sums first, then gy, then gx.
-    entries.sort_unstable_by(|a, b| {
-        let depth_a = a.0 + a.1;
-        let depth_b = b.0 + b.1;
-        depth_a
-            .cmp(&depth_b)
-            .then_with(|| a.1.cmp(&b.1))
-            .then_with(|| a.0.cmp(&b.0))
-    });
-    let mut tile_buffer = Vec::with_capacity(entries.len());
-    let mut cell_coords = Vec::with_capacity(entries.len());
-    for (gx, gy, cell) in entries {
-        tile_buffer.push(cell.gpu_words());
-        cell_coords.push([gx, gy]);
-    }
-    (tile_buffer, cell_coords)
-}
 
 #[cfg(test)]
 #[path = "tests/frame_prep/mod.rs"]

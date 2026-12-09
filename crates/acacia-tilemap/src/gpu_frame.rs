@@ -1,16 +1,20 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::Resource;
+use acacia_core::{Entity, Resource};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use bytemuck::cast_slice;
 
 use crate::frame_prep::{
-    CollectedTilemap, TilemapCellCoordsKey, TilemapGeometryTableKey, TilemapInfoKey, TilemapLookupTableKey,
-    TilemapPreparedFrame, TilemapTilesKey,
+    CollectedTilemap, TilemapGeometryTableKey, TilemapInfoKey, TilemapLookupTableKey, TilemapPreparedFrame,
 };
 use crate::render_resources::TilemapRenderResources;
+use crate::tilemap::Tilemap2D;
+
+mod cell_grid;
+
+use cell_grid::TilemapCellGrid;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct TilemapRenderResourceKey {
@@ -36,9 +40,12 @@ pub struct TilemapGpuDraw {
     pub(crate) atlas_bind_group: Arc<acacia_gpu::api::BindGroup>,
 }
 
+/// GPU state of every drawn tilemap. A tilemap's slot, and the cell grid
+/// resident in it, lives as long as its entity holds a `Tilemap2D`.
 pub struct TilemapGpuPreparedFrame {
     draws: Vec<TilemapGpuDraw>,
-    slots: Vec<TilemapGpuSlot>,
+    slots: HashMap<Entity, TilemapGpuSlot>,
+    grid_scratch: Vec<[u32; 2]>,
     atlas_bind_groups: HashMap<GpuTextureId, Arc<acacia_gpu::api::BindGroup>>,
     resource_key: Option<TilemapRenderResourceKey>,
 }
@@ -49,7 +56,8 @@ impl TilemapGpuPreparedFrame {
     pub fn new() -> Self {
         Self {
             draws: Vec::new(),
-            slots: Vec::new(),
+            slots: HashMap::new(),
+            grid_scratch: Vec::new(),
             atlas_bind_groups: HashMap::new(),
             resource_key: None,
         }
@@ -63,8 +71,11 @@ impl TilemapGpuPreparedFrame {
         &self.draws
     }
 
+    /// Upload `prepared`'s tilemaps, whose cells `world` holds, and collect
+    /// their draws.
     pub fn upload(
         &mut self,
+        world: &World,
         gpu: &GpuDevice,
         resources: &TilemapRenderResources,
         textures: &TextureStore,
@@ -78,9 +89,12 @@ impl TilemapGpuPreparedFrame {
         }
 
         self.draws.clear();
+        let grid_limit = cell_grid::storage_binding_limit(gpu);
         let mut live_atlases = HashSet::new();
         for (prepared_index, collected) in prepared.tilemaps.iter().enumerate() {
-            let cell_count = collected.tile_buffer.len();
+            let Ok(cell_count) = u32::try_from(collected.visible_cell_count()) else {
+                continue;
+            };
             if cell_count == 0 {
                 continue;
             }
@@ -90,17 +104,23 @@ impl TilemapGpuPreparedFrame {
             let Ok(atlas_view) = textures.view(atlas_handle) else {
                 continue;
             };
-
-            live_atlases.insert(atlas_handle);
-            let slot_index = self.draws.len();
-            while self.slots.len() <= slot_index {
-                self.slots.push(TilemapGpuSlot::new());
-            }
-
-            let info_tiles_bind_group = {
-                let slot = &mut self.slots[slot_index];
-                slot.upload(gpu, &resources.info_tiles_bgl, collected)?
+            let Some(tilemap) = world.get_component::<Tilemap2D>(collected.entity) else {
+                continue;
             };
+
+            let slot = self.slots.entry(collected.entity).or_insert_with(TilemapGpuSlot::new);
+            let Some(info_tiles_bind_group) = slot.upload(
+                gpu,
+                &resources.info_tiles_bgl,
+                collected,
+                &tilemap,
+                grid_limit,
+                &mut self.grid_scratch,
+            )?
+            else {
+                continue;
+            };
+            live_atlases.insert(atlas_handle);
             let atlas_bind_group = if let Some(bind_group) = self.atlas_bind_groups.get(&atlas_handle) {
                 bind_group.clone()
             } else {
@@ -124,13 +144,15 @@ impl TilemapGpuPreparedFrame {
 
             self.draws.push(TilemapGpuDraw {
                 prepared_index,
-                cell_count: cell_count as u32,
+                cell_count,
                 info_tiles_bind_group,
                 atlas_bind_group,
             });
         }
 
         self.atlas_bind_groups.retain(|atlas, _| live_atlases.contains(atlas));
+        self.slots
+            .retain(|entity, _| world.get_component::<Tilemap2D>(*entity).is_some());
         Ok(())
     }
 }
@@ -143,43 +165,45 @@ impl Default for TilemapGpuPreparedFrame {
 
 struct TilemapGpuSlot {
     info: GpuUploadBuffer,
-    tiles: GpuUploadBuffer,
+    cells: TilemapCellGrid,
     tile_uvs: GpuUploadBuffer,
-    cell_coords: GpuUploadBuffer,
     tile_geom: GpuUploadBuffer,
     info_key: Option<TilemapInfoKey>,
-    tiles_key: Option<TilemapTilesKey>,
     tile_uvs_key: Option<TilemapLookupTableKey>,
-    cell_coords_key: Option<TilemapCellCoordsKey>,
     tile_geom_key: Option<TilemapGeometryTableKey>,
     bind_group: Option<Arc<acacia_gpu::api::BindGroup>>,
-    bind_group_revisions: [u64; 5],
+    bind_group_revisions: [u64; 4],
 }
 
 impl TilemapGpuSlot {
     fn new() -> Self {
         Self {
             info: GpuUploadBuffer::new(acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST),
-            tiles: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
+            cells: TilemapCellGrid::new(),
             tile_uvs: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
-            cell_coords: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
             tile_geom: GpuUploadBuffer::new(acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST),
             info_key: None,
-            tiles_key: None,
             tile_uvs_key: None,
-            cell_coords_key: None,
             tile_geom_key: None,
             bind_group: None,
-            bind_group_revisions: [0; 5],
+            bind_group_revisions: [0; 4],
         }
     }
 
+    /// The draw's group-1 bind group, or `None` when the tilemap's cell grid
+    /// is larger than `grid_limit`, the device's largest storage binding.
     fn upload(
         &mut self,
         gpu: &GpuDevice,
         info_tiles_bgl: &acacia_gpu::api::BindGroupLayout,
         collected: &CollectedTilemap,
-    ) -> Result<Arc<acacia_gpu::api::BindGroup>, acacia_gpu::GpuError> {
+        tilemap: &Tilemap2D,
+        grid_limit: u64,
+        grid_scratch: &mut Vec<[u32; 2]>,
+    ) -> Result<Option<Arc<acacia_gpu::api::BindGroup>>, acacia_gpu::GpuError> {
+        if !self.cells.sync(gpu, tilemap, grid_limit, grid_scratch)? {
+            return Ok(None);
+        }
         self.info.write(
             gpu,
             "acacia.render2d.info_uniform",
@@ -187,13 +211,6 @@ impl TilemapGpuSlot {
             self.info_key != Some(collected.upload_keys.info),
         )?;
         self.info_key = Some(collected.upload_keys.info);
-        self.tiles.write(
-            gpu,
-            "acacia.render2d.tile_storage",
-            cast_slice(collected.tile_buffer.as_ref()),
-            self.tiles_key != Some(collected.upload_keys.tiles),
-        )?;
-        self.tiles_key = Some(collected.upload_keys.tiles);
         self.tile_uvs.write(
             gpu,
             "acacia.render2d.tile_uvs_storage",
@@ -201,13 +218,6 @@ impl TilemapGpuSlot {
             self.tile_uvs_key != Some(collected.upload_keys.tile_uvs),
         )?;
         self.tile_uvs_key = Some(collected.upload_keys.tile_uvs);
-        self.cell_coords.write(
-            gpu,
-            "acacia.render2d.cell_coords_storage",
-            cast_slice(collected.cell_coords.as_ref()),
-            self.cell_coords_key != Some(collected.upload_keys.cell_coords),
-        )?;
-        self.cell_coords_key = Some(collected.upload_keys.cell_coords);
         self.tile_geom.write(
             gpu,
             "acacia.render2d.tile_geom_storage",
@@ -218,9 +228,8 @@ impl TilemapGpuSlot {
 
         let revisions = [
             self.info.buffer_revision,
-            self.tiles.buffer_revision,
+            self.cells.buffer_revision,
             self.tile_uvs.buffer_revision,
-            self.cell_coords.buffer_revision,
             self.tile_geom.buffer_revision,
         ];
         if self.bind_group.is_none() || self.bind_group_revisions != revisions {
@@ -235,7 +244,7 @@ impl TilemapGpuSlot {
                         },
                         acacia_gpu::api::BindGroupEntry {
                             binding: 1,
-                            resource: self.tiles.buffer().as_entire_binding(),
+                            resource: self.cells.buffer().as_entire_binding(),
                         },
                         acacia_gpu::api::BindGroupEntry {
                             binding: 2,
@@ -243,10 +252,6 @@ impl TilemapGpuSlot {
                         },
                         acacia_gpu::api::BindGroupEntry {
                             binding: 3,
-                            resource: self.cell_coords.buffer().as_entire_binding(),
-                        },
-                        acacia_gpu::api::BindGroupEntry {
-                            binding: 4,
                             resource: self.tile_geom.buffer().as_entire_binding(),
                         },
                     ],
@@ -255,7 +260,7 @@ impl TilemapGpuSlot {
             self.bind_group_revisions = revisions;
         }
 
-        Ok(self.bind_group.as_ref().unwrap().clone())
+        Ok(self.bind_group.clone())
     }
 }
 
@@ -334,7 +339,7 @@ pub fn upload_tilemap_gpu_frame_system(world: &mut World) {
         let prepared = world.get_resource::<TilemapPreparedFrame>();
         match (gpu, resources, textures, prepared) {
             (Some(gpu), Some(resources), Some(textures), Some(prepared)) => {
-                match gpu_frame.upload(&gpu, &resources, &textures, &prepared) {
+                match gpu_frame.upload(world, &gpu, &resources, &textures, &prepared) {
                     Ok(()) => true,
                     Err(error) => {
                         tracing::warn!(%error, "failed to upload tilemap GPU frame");

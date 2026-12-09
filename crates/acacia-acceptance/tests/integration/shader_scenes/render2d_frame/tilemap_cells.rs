@@ -1,0 +1,456 @@
+//! Tilemap cells drawn from the resident GPU cell grid, pixel for pixel
+//! against the order the CPU used to pack them in: row-major over the
+//! visible range for orthogonal layers, back-to-front for isometric ones
+//! (ascending `gx + gy`, then `gy`, then `gx`), empty cells left out.
+//!
+//! Every tile is one solid block of the atlas and is drawn twice the size of
+//! its cell, so neighbours overlap, also along an isometric diagonal, and
+//! every quad edge lies on a pixel edge. A pixel shows the last tile the
+//! order draws over its centre, or the clear colour. The tile must match
+//! exactly; its colour may differ by 2 levels per channel, the most an sRGB
+//! decode and encode round trip moves it.
+
+use acacia_app::{App, FrameExecution, Time};
+use acacia_core::{Aabb2D, AssetId, RectInt};
+use acacia_ecs::Entity;
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
+use acacia_loader::Handle;
+use acacia_render::{
+    FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderGraph, RenderPipeline, feature::RenderFeature,
+};
+use acacia_render2d::{Camera2D, SpritesFeature, TextureAtlas};
+use acacia_rhi::{BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureFormat};
+use acacia_shader_test_support::{SIZE, loaded, texture};
+use acacia_tilemap::{
+    Projection, TileAnimationFrame, TileCell, TileDef, TileRange, Tilemap2D, TilemapPreparedFrame, Tileset,
+};
+use glam::{IVec2, UVec2, Vec2};
+
+use super::{RENDER2D_REGISTRIES, render2d_app};
+
+/// Side of one solid atlas block, in pixels.
+const BLOCK: u32 = 8;
+/// Static tiles; tile `k` draws block `k`.
+const STATIC_TILES: u32 = 48;
+/// A tile animating through the images of tiles 1 and 2, half a second each.
+const ANIMATED: u32 = STATIC_TILES;
+/// The animated tile's own block, which it never shows.
+const ANIMATED_BLOCK: u32 = 63;
+const CLEAR: [u8; 4] = [0, 0, 0, 255];
+/// Most an 8-bit sRGB channel may move through a decode and encode.
+const CHANNEL_TOLERANCE: u8 = 2;
+
+fn block_colour(block: u32) -> [u8; 4] {
+    let level = |step: u32| (64 + step * 60) as u8;
+    [level(block % 4), level(block / 4 % 4), level(block / 16), 255]
+}
+
+/// The block a pixel shows, `None` for the clear colour.
+fn decode(pixel: &[u8]) -> Result<Option<u32>, [u8; 4]> {
+    let near = |colour: [u8; 4]| {
+        pixel
+            .iter()
+            .zip(colour)
+            .all(|(&a, b)| a.abs_diff(b) <= CHANNEL_TOLERANCE)
+    };
+    if near(CLEAR) {
+        return Ok(None);
+    }
+    (0..64)
+        .find(|&block| near(block_colour(block)))
+        .map(Some)
+        .ok_or([pixel[0], pixel[1], pixel[2], pixel[3]])
+}
+
+#[derive(Clone, Copy)]
+struct Layout {
+    projection: Projection,
+    /// Cell size in pixels, and in world units at one pixel per unit.
+    cell: UVec2,
+}
+
+const ORTHOGONAL: Layout = Layout {
+    projection: Projection::Orthogonal,
+    cell: UVec2::new(4, 4),
+};
+const ISOMETRIC: Layout = Layout {
+    projection: Projection::Isometric,
+    cell: UVec2::new(4, 2),
+};
+/// Every tile draws one whole block, centred on its cell.
+const QUAD: Vec2 = Vec2::splat(BLOCK as f32);
+
+/// A cell of a busy pattern: neighbours hold different tiles, some cells are
+/// empty and some flipped.
+fn pattern(x: i32, y: i32) -> TileCell {
+    let (x, y) = (x.rem_euclid(1024) as u32, y.rem_euclid(1024) as u32);
+    let tile = (x * 7 + y * 13) % STATIC_TILES;
+    if (x + 3 * y) % 11 == 0 {
+        TileCell::EMPTY
+    } else if (x * y) % 5 == 1 {
+        TileCell::transformed(tile, x % 2 == 0, y % 2 == 0, (x + y) % 3 == 0)
+    } else {
+        TileCell::new(tile)
+    }
+}
+
+fn patterned(bounds: RectInt) -> Vec<TileCell> {
+    let (min, size) = (bounds.min(), bounds.size());
+    (0..size.y)
+        .flat_map(|y| (0..size.x).map(move |x| pattern(min.x + x, min.y + y)))
+        .collect()
+}
+
+/// A quad the CPU packed, in world units, and its tile.
+struct Quad {
+    min: Vec2,
+    max: Vec2,
+    tile: u32,
+}
+
+/// The occupied cells of `range` in the order the CPU packed them, placed as
+/// the shader places them.
+fn cpu_packed_quads(tilemap: &Tilemap2D, layout: Layout, origin: Vec2, range: TileRange) -> Vec<Quad> {
+    let width = tilemap.cell_bounds().size().x as u32;
+    let mut cells: Vec<(u32, u32)> = (range.min_y..range.max_y)
+        .flat_map(|gy| (range.min_x..range.max_x).map(move |gx| (gx, gy)))
+        .collect();
+    if layout.projection == Projection::Isometric {
+        cells.sort_by_key(|&(gx, gy)| (gx + gy, gy, gx));
+    }
+    let cell = layout.cell.as_vec2();
+    cells
+        .into_iter()
+        .filter_map(|(gx, gy)| {
+            let tile = tilemap.tiles()[(gy * width + gx) as usize].tile_id()?;
+            let (x, y) = (gx as f32, gy as f32);
+            let centre = match layout.projection {
+                Projection::Orthogonal => origin + (Vec2::new(x, y) + 0.5) * cell,
+                Projection::Isometric => origin + Vec2::new(x - y, -(x + y)) * cell * 0.5,
+            };
+            Some(Quad {
+                min: centre - QUAD * 0.5,
+                max: centre + QUAD * 0.5,
+                tile,
+            })
+        })
+        .collect()
+}
+
+struct Scene {
+    app: App,
+    gpu: GpuDevice,
+    layout: Layout,
+    tileset: Handle<Tileset>,
+    output: GpuTextureId,
+    camera: Entity,
+    tilemap: Entity,
+}
+
+/// Spawn a patterned tilemap over `bounds` at the world origin.
+fn spawn_tilemap(app: &mut App, tileset: &Handle<Tileset>, projection: Projection, bounds: RectInt) -> Entity {
+    let tilemap = Tilemap2D::with_tiles(
+        tileset.clone(),
+        Handle::new(AssetId::new()),
+        bounds,
+        0,
+        0,
+        patterned(bounds),
+    )
+    .unwrap()
+    .with_projection(projection);
+    let entity = app.world.spawn();
+    app.world.add_component(entity, tilemap);
+    app.world.add_component(entity, GlobalTransform2D::default());
+    entity
+}
+
+impl Scene {
+    fn new(gpu: &GpuDevice, layout: Layout, bounds: RectInt) -> Self {
+        let mut app = render2d_app(gpu, RENDER2D_REGISTRIES, RenderPipeline::new());
+        // Only the test moves the clock animated tiles read.
+        app.add_resource(Time::new());
+        let atlas = block_atlas(&mut app, gpu);
+        let mut tiles: Vec<TileDef> = (0..STATIC_TILES).map(block_tile).collect();
+        let mut animated = block_tile(ANIMATED_BLOCK);
+        animated.animation = vec![
+            TileAnimationFrame {
+                tile_id: 1,
+                duration_secs: 0.5,
+            },
+            TileAnimationFrame {
+                tile_id: 2,
+                duration_secs: 0.5,
+            },
+        ];
+        tiles.push(animated);
+        let tileset = loaded(Tileset {
+            atlas,
+            tile_size: layout.cell,
+            tiles,
+        });
+        let output = texture(
+            gpu,
+            app.world.resource_mut::<TextureStore>(),
+            TextureFormat::Rgba8UnormSrgb,
+        );
+        let camera = app.world.spawn();
+        app.world.add_component(camera, Camera2D::default());
+        app.world.add_component(camera, GlobalTransform2D::default());
+        app.world.register_component::<Tilemap2D>("Tilemap2D");
+        let tilemap = spawn_tilemap(&mut app, &tileset, layout.projection, bounds);
+        Self {
+            app,
+            gpu: gpu.clone(),
+            layout,
+            tileset,
+            output,
+            camera,
+            tilemap,
+        }
+    }
+
+    /// Swap the tilemap for a new patterned one over `bounds`.
+    fn replace(&mut self, bounds: RectInt) {
+        assert!(self.app.world.despawn(self.tilemap));
+        self.tilemap = spawn_tilemap(&mut self.app, &self.tileset, self.layout.projection, bounds);
+    }
+
+    fn edit(&mut self, edits: &[(IVec2, TileCell)]) {
+        let tilemap = self.app.world.get_component_mut::<Tilemap2D>(self.tilemap).unwrap();
+        for &(cell, value) in edits {
+            tilemap.set_tile(cell, value).unwrap();
+        }
+    }
+
+    fn render(&mut self, camera: Vec2) -> Vec<u8> {
+        self.app
+            .world
+            .get_component_mut::<GlobalTransform2D>(self.camera)
+            .unwrap()
+            .position = camera;
+        self.app.world.insert_resource(FrameTarget::imported(
+            FrameTargetKind::Swapchain,
+            self.output,
+            SIZE,
+            SIZE,
+            TextureFormat::Rgba8UnormSrgb,
+        ));
+        self.app.run_frame(FrameExecution::RenderOnly);
+        let mut graph = RenderGraph::new(SIZE, SIZE);
+        graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, self.output);
+        SpritesFeature::default().build(&mut graph, &self.app.world);
+        graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+        let mut textures = self.app.world.remove_resource::<TextureStore>().unwrap();
+        graph
+            .execute_with_world(
+                &self.gpu,
+                &mut acacia_gpu::TexturePool::new(),
+                &mut acacia_gpu::BufferPool::new(),
+                &mut textures,
+                &mut acacia_gpu::BufferStore::new(),
+                &acacia_gpu::PipelineCache::new(),
+                &acacia_gpu::BindGroupStore::new(),
+                &acacia_gpu::SamplerCache::new(),
+                &self.app.world,
+            )
+            .expect("submit the tilemap painter pass");
+        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &self.gpu,
+            textures.texture(self.output).unwrap(),
+            SIZE,
+            SIZE,
+        ));
+        self.app.world.insert_resource(textures);
+        pixels
+    }
+
+    /// Render from `camera` and hold every pixel to the CPU-packed order,
+    /// with `shown` giving the block each tile draws.
+    fn check(&mut self, label: &str, camera: Vec2, shown: impl Fn(u32) -> u32) {
+        let pixels = self.render(camera);
+        let frame = self.app.world.resource::<TilemapPreparedFrame>();
+        assert_eq!(frame.tilemaps.len(), 1, "{label}: one prepared tilemap");
+        let info = frame.tilemaps[0].info;
+        let tilemap = self.app.world.get_component::<Tilemap2D>(self.tilemap).unwrap();
+        let quads = cpu_packed_quads(&tilemap, self.layout, info.origin.into(), info.range());
+        let (mut drawn, mut contested) = (0, 0);
+        let mut mismatches = Vec::new();
+        for py in 0..SIZE {
+            for px in 0..SIZE {
+                let point =
+                    camera + Vec2::new(px as f32 + 0.5 - (SIZE / 2) as f32, (SIZE / 2) as f32 - py as f32 - 0.5);
+                let mut covering = quads
+                    .iter()
+                    .filter(|quad| quad.min.cmple(point).all() && point.cmplt(quad.max).all());
+                let expected = covering.next_back().map(|quad| shown(quad.tile));
+                if covering.any(|quad| Some(shown(quad.tile)) != expected) {
+                    contested += 1;
+                }
+                drawn += usize::from(expected.is_some());
+                let start = ((py * SIZE + px) * 4) as usize;
+                let actual = decode(&pixels[start..start + 4]);
+                if actual != Ok(expected) {
+                    mismatches.push((px, py, expected, actual));
+                }
+            }
+        }
+        assert!(
+            mismatches.is_empty(),
+            "{label}: {} of {} pixels differ from the CPU-packed order, first {:?}",
+            mismatches.len(),
+            SIZE * SIZE,
+            &mismatches[..mismatches.len().min(8)]
+        );
+        assert!(drawn > 0, "{label}: the view must show tiles");
+        assert!(contested > 0, "{label}: the draw order must decide some pixels");
+    }
+}
+
+fn block_tile(block: u32) -> TileDef {
+    let min = Vec2::new((block % 8 * BLOCK) as f32, (block / 8 * BLOCK) as f32);
+    TileDef::from_rect(Aabb2D::new(min, min + QUAD))
+}
+
+/// A 64x64 sRGB atlas of 8x8 solid blocks, block `k` at column `k % 8`, row
+/// `k / 8`.
+fn block_atlas(app: &mut App, gpu: &GpuDevice) -> Handle<TextureAtlas> {
+    let textures = app.world.resource_mut::<TextureStore>();
+    let atlas = texture(gpu, textures, TextureFormat::Rgba8UnormSrgb);
+    let texels: Vec<u8> = (0..SIZE)
+        .flat_map(|y| (0..SIZE).flat_map(move |x| block_colour(y / BLOCK * 8 + x / BLOCK)))
+        .collect();
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
+            texture: textures.texture(atlas).unwrap(),
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        &texels,
+        BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(SIZE * 4),
+            rows_per_image: Some(SIZE),
+        },
+        Extent3d {
+            width: SIZE,
+            height: SIZE,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+    loaded(TextureAtlas {
+        gpu_texture: Some(atlas),
+        width: SIZE,
+        height: SIZE,
+        ..Default::default()
+    })
+}
+
+fn static_tiles(tile: u32) -> u32 {
+    tile
+}
+
+#[test]
+fn orthogonal_cells_match_the_cpu_order_across_a_chunk_edge_pan_and_edits() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Local cell 64, the first of the second 64-cell chunk, starts at world
+    // x = (-3 + 64) * 4 = 244 and y = (-5 + 64) * 4 = 236.
+    let mut scene = Scene::new(&gpu, ORTHOGONAL, RectInt::new(IVec2::new(-3, -5), IVec2::splat(72)));
+    for step in 0..6 {
+        let camera = Vec2::new(226.0, 220.0) + Vec2::splat(7.0 * step as f32);
+        scene.check(&format!("pan {step}"), camera, static_tiles);
+    }
+
+    // Edits in visible rows, one far outside the view, while the map shows.
+    let camera = Vec2::new(244.0, 236.0);
+    scene.edit(&[
+        (IVec2::new(60, 58), TileCell::new(3)),
+        (IVec2::new(61, 58), TileCell::EMPTY),
+        (IVec2::new(59, 60), TileCell::transformed(9, true, true, false)),
+        (IVec2::new(62, 61), TileCell::new(40)),
+        (IVec2::new(0, -5), TileCell::new(5)),
+    ]);
+    scene.check("row edits", camera, static_tiles);
+
+    // Growing the bounds restrides every row of the grid.
+    scene.edit(&[(IVec2::new(71, 59), TileCell::new(11))]);
+    scene.check("grown bounds", camera, static_tiles);
+}
+
+#[test]
+fn isometric_cells_match_the_cpu_order_across_a_chunk_edge_pan_and_edits() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu, ISOMETRIC, RectInt::new(IVec2::ZERO, IVec2::new(72, 70)));
+    // Along row 30 across local column 64, centred on each cell in turn.
+    let centre = |gx: i32, gy: i32| Vec2::new(((gx - gy) * 2) as f32, -(gx + gy) as f32);
+    for gx in [58, 61, 63, 64, 66, 70] {
+        scene.check(&format!("pan to column {gx}"), centre(gx, 30), static_tiles);
+    }
+
+    let camera = centre(64, 30);
+    scene.edit(&[
+        (IVec2::new(64, 30), TileCell::new(3)),
+        (IVec2::new(63, 30), TileCell::EMPTY),
+        (IVec2::new(64, 29), TileCell::transformed(9, false, true, true)),
+        (IVec2::new(66, 33), TileCell::new(40)),
+        (IVec2::new(1, 69), TileCell::new(5)),
+    ]);
+    scene.check("row edits", camera, static_tiles);
+}
+
+#[test]
+fn isometric_order_matches_for_every_range_shape() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu, ISOMETRIC, RectInt::new(IVec2::ZERO, IVec2::ONE));
+    // Square, wide, tall and single-line ranges, all on screen.
+    for (width, height) in [(1, 7), (7, 1), (2, 3), (3, 2), (5, 5), (9, 4), (4, 9), (13, 2), (2, 13)] {
+        scene.replace(RectInt::new(IVec2::ZERO, IVec2::new(width, height)));
+        // The middle of the cell centres, kept on whole units so no pixel
+        // centre lies on a quad edge.
+        let camera = Vec2::new((width - height) as f32, (2 - width - height).div_euclid(2) as f32);
+        let label = format!("{width}x{height}");
+        scene.check(&label, camera, static_tiles);
+        let frame = scene.app.world.resource::<TilemapPreparedFrame>();
+        assert_eq!(
+            frame.tilemaps[0].info.range_size,
+            [width as u32, height as u32],
+            "{label}: the whole map is in range"
+        );
+    }
+}
+
+#[test]
+fn animated_cells_draw_their_frame_at_each_clock_time() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let bounds = RectInt::new(IVec2::ZERO, IVec2::splat(10));
+    let mut scene = Scene::new(&gpu, ORTHOGONAL, bounds);
+    let animated: Vec<(IVec2, TileCell)> = (0..10)
+        .flat_map(|y| (0..10).map(move |x| IVec2::new(x, y)))
+        .filter(|cell| (cell.x + cell.y) % 3 == 0)
+        .map(|cell| (cell, TileCell::new(ANIMATED)))
+        .collect();
+    scene.edit(&animated);
+    let camera = Vec2::splat(20.0);
+    for (advance, frame_tile) in [(0.25, 1), (0.5, 2), (0.5, 1)] {
+        scene
+            .app
+            .world
+            .resource_mut::<Time>()
+            .advance_seconds_before_schedule(advance);
+        let total = scene.app.world.resource::<Time>().total_secs();
+        scene.check(&format!("clock {total}"), camera, |tile| {
+            if tile == ANIMATED { frame_tile } else { tile }
+        });
+    }
+}

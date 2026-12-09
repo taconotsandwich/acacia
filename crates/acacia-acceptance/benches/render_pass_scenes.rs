@@ -7,8 +7,8 @@ use std::sync::{Arc, OnceLock};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::ShaderBackend;
-use acacia_core::{Asset, AssetId};
-use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_core::{Aabb2D, Asset, AssetId, RectInt};
+use acacia_ecs::{Entity, GlobalTransform2D, GlobalTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
 use acacia_loader::Handle;
@@ -19,13 +19,17 @@ use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeli
 use acacia_render::{
     CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderPipeline, RenderTargetSettings, ScreenSize,
 };
-use acacia_render2d::{InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin};
+use acacia_render2d::{Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin, TextureAtlas};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_rhi::{
+    BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
+    TextureUsages,
+};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
-use acacia_tilemap::TilemapRenderPlugin;
-use glam::{Quat, Vec2, Vec3};
+use acacia_tilemap::{Projection as TileProjection, TileCell, TileDef, Tilemap2D, TilemapRenderPlugin, Tileset};
+use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 
 pub(crate) const WIDTH: u32 = 1920;
 pub(crate) const HEIGHT: u32 = 1080;
@@ -425,6 +429,110 @@ pub(crate) fn set_subsurface(app: &mut App, enabled: bool) {
             .resource_mut::<RenderPipeline>()
             .set_feature_enabled("acacia::subsurface", enabled)
     );
+}
+
+/// Side of the tile atlas, in pixels.
+const TILE_ATLAS: u32 = 256;
+
+/// `layers` tilemaps of `side` by `side` cells, every cell holding a tile,
+/// seen whole-screen by a 2D camera at the middle of the map, one pixel to
+/// a unit. Orthogonal cells are 16 pixels square; isometric ones 32 by 16.
+pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) -> App {
+    let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT).with_usage(TextureUsages::COPY_SRC);
+    let (mut app, camera3d) = base_app(gpu, target);
+    assert!(app.world.despawn(camera3d));
+    let (projection, tile) = if iso {
+        (TileProjection::Isometric, UVec2::new(32, 16))
+    } else {
+        (TileProjection::Orthogonal, UVec2::splat(16))
+    };
+    let middle = IVec2::splat(side as i32 / 2);
+    let camera = app.world.spawn();
+    app.world.add_component(camera, Camera2D::default());
+    app.world.add_component(
+        camera,
+        GlobalTransform2D {
+            position: projection.cell_centre_local(middle, tile.as_vec2()),
+            ..Default::default()
+        },
+    );
+
+    let textures = app.world.resource_mut::<TextureStore>();
+    let texture = textures.create(
+        gpu,
+        &TextureDescriptor::new(
+            Extent3d {
+                width: TILE_ATLAS,
+                height: TILE_ATLAS,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8UnormSrgb,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("render_pass_tile_atlas"),
+    );
+    let texels: Vec<u8> = (0..TILE_ATLAS * TILE_ATLAS)
+        .flat_map(|texel| [(texel % TILE_ATLAS) as u8, (texel / TILE_ATLAS) as u8, 128, 255])
+        .collect();
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
+            texture: textures.texture(texture).unwrap(),
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        &texels,
+        BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(TILE_ATLAS * 4),
+            rows_per_image: Some(TILE_ATLAS),
+        },
+        Extent3d {
+            width: TILE_ATLAS,
+            height: TILE_ATLAS,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+    let columns = TILE_ATLAS / tile.x;
+    let tiles = columns * (TILE_ATLAS / tile.y);
+    let tileset = loaded(Tileset {
+        atlas: loaded(TextureAtlas {
+            gpu_texture: Some(texture),
+            width: TILE_ATLAS,
+            height: TILE_ATLAS,
+            ..Default::default()
+        }),
+        tile_size: tile,
+        tiles: (0..tiles)
+            .map(|index| {
+                let min = (UVec2::new(index % columns, index / columns) * tile).as_vec2();
+                TileDef::from_rect(Aabb2D::new(min, min + tile.as_vec2()))
+            })
+            .collect(),
+    });
+
+    app.world.register_component::<Tilemap2D>("Tilemap2D");
+    for layer in 0..layers {
+        let cells = (0..side * side)
+            .map(|cell| TileCell::new((cell * 7 + layer * 13) % tiles))
+            .collect();
+        let tilemap = Tilemap2D::with_tiles(
+            tileset.clone(),
+            Handle::new(AssetId::new()),
+            RectInt::new(IVec2::ZERO, IVec2::splat(side as i32)),
+            0,
+            layer as i16,
+            cells,
+        )
+        .unwrap()
+        .with_projection(projection);
+        let entity = app.world.spawn();
+        app.world.add_component(entity, tilemap);
+        app.world.add_component(entity, GlobalTransform2D::default());
+    }
+    app
 }
 
 /// Time the app's GPU passes from its next frame on.

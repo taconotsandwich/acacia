@@ -2,7 +2,8 @@ use acacia_core::Entity;
 use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::world::World;
 
-use crate::tilemap::{Tilemap2D, TilemapCollisionChunk, TilemapCollisionInvalidation};
+use crate::tilemap::dirty_marks::DirtyInvalidation;
+use crate::tilemap::{Tilemap2D, TilemapCollisionChunk};
 
 use super::geometry::{GeneratedCollider, chunks_for_size, generate_colliders};
 use super::{TilemapColliderChild, TilemapColliderState};
@@ -35,9 +36,9 @@ pub(super) fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32
         None => (true, all_chunks()),
         Some(state) if !state.dependencies_match(&tilemap, &tileset, ppu) => (true, all_chunks()),
         Some(state) => match tilemap.collision_invalidation_since(state.tilemap_revision()) {
-            TilemapCollisionInvalidation::All => (true, all_chunks()),
-            TilemapCollisionInvalidation::Chunks(chunks) => (false, chunks),
-            TilemapCollisionInvalidation::None => (true, all_chunks()),
+            DirtyInvalidation::All => (true, all_chunks()),
+            DirtyInvalidation::Keys(chunks) => (false, chunks),
+            DirtyInvalidation::None => (true, all_chunks()),
         },
     };
 

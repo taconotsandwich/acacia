@@ -54,6 +54,11 @@ fn is_forward_lighting(name: &str) -> bool {
     name == "forward_opaque_pbr"
 }
 
+/// The 2D camera's painter pass, which draws the tilemaps.
+fn is_painter(name: &str) -> bool {
+    name == "sprites"
+}
+
 fn benchmark_suite(c: &mut Criterion) {
     let samples = BenchmarkSamples::require(&["sample-3d-minimal"])
         .expect("sample-3d-minimal sample must be valid before render pass benchmarks run");
@@ -125,6 +130,48 @@ fn benchmark_suite(c: &mut Criterion) {
         scenes::set_subsurface(&mut app, false);
         criterion_case!(group, "render-pass.subsurface.lighting-baseline", |b| {
             time_passes(b, &mut app, &gpu, is_deferred_lighting);
+        });
+    }
+    // Maps of an indie, an AA and an AAA 2D game: cells a side and layers.
+    let tilemap = |side, layers, iso| {
+        let mut app = scenes::tilemap_scene(&gpu, side, layers, iso);
+        scenes::start_timing(&mut app, &gpu);
+        app
+    };
+    {
+        let mut app = tilemap(256, 1, false);
+        criterion_case!(group, "render-pass.tilemap.orthogonal.indie", |b| {
+            time_passes(b, &mut app, &gpu, is_painter);
+        });
+    }
+    {
+        let mut app = tilemap(1024, 4, false);
+        criterion_case!(group, "render-pass.tilemap.orthogonal.aa", |b| {
+            time_passes(b, &mut app, &gpu, is_painter);
+        });
+    }
+    {
+        let mut app = tilemap(4096, 8, false);
+        criterion_case!(group, "render-pass.tilemap.orthogonal.aaa", |b| {
+            time_passes(b, &mut app, &gpu, is_painter);
+        });
+    }
+    {
+        let mut app = tilemap(256, 1, true);
+        criterion_case!(group, "render-pass.tilemap.isometric.indie", |b| {
+            time_passes(b, &mut app, &gpu, is_painter);
+        });
+    }
+    {
+        let mut app = tilemap(1024, 4, true);
+        criterion_case!(group, "render-pass.tilemap.isometric.aa", |b| {
+            time_passes(b, &mut app, &gpu, is_painter);
+        });
+    }
+    {
+        let mut app = tilemap(4096, 8, true);
+        criterion_case!(group, "render-pass.tilemap.isometric.aaa", |b| {
+            time_passes(b, &mut app, &gpu, is_painter);
         });
     }
     group.finish();

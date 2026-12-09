@@ -70,6 +70,50 @@ fn frame_prep_skips_a_disabled_tilemap_or_inactive_entity() {
 }
 
 #[test]
+fn a_camera_pan_points_the_cached_tilemap_at_the_new_visible_range() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<Tilemap2D>("Tilemap2D");
+    world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+    world.insert_resource(ScreenSize {
+        width: 200,
+        height: 100,
+    });
+    world.insert_resource(PixelsPerUnit(16.0));
+    let camera = world.spawn();
+    world.add_component(camera, Camera2D::default());
+    world.add_component(camera, GlobalTransform2D::default());
+    let tilemap = world.spawn();
+    world.add_component(
+        tilemap,
+        Tilemap2D::with_tiles(
+            loaded_tileset(),
+            Handle::new(AssetId::new()),
+            bounds(0, 0, 64, 64),
+            0,
+            0,
+            vec![cell(0); 64 * 64],
+        )
+        .unwrap(),
+    );
+    world.add_component(tilemap, GlobalTransform2D::default());
+    let prepared = |world: &mut World| {
+        prepare_tilemap_frame_system(world);
+        world.resource::<TilemapPreparedFrame>().tilemaps[0].clone()
+    };
+
+    let first = prepared(&mut world);
+    world.get_component_mut::<GlobalTransform2D>(camera).unwrap().position = Vec2::new(30.0, 20.0);
+    let panned = prepared(&mut world);
+    world.resource_mut::<TilemapFramePrepCache>().clear();
+    let fresh = prepared(&mut world);
+
+    assert_ne!(panned.info.range(), first.info.range());
+    assert_eq!(panned.info, fresh.info);
+    assert_eq!(panned.upload_keys, fresh.upload_keys);
+}
+
+#[test]
 fn frame_prep_resolves_bare_atlas_handle_through_asset_server() {
     struct TestAtlasLoader;
 
