@@ -126,9 +126,9 @@ pub trait CurveDomain: 'static {
 ///   below `capacity`; a selected one gains the class `selected`;
 /// - `<id>-insert-<n>`, the same, for `n` below `capacity - 1`, standing on the
 ///   middle of each span: pressing one inserts a point there and drags it;
-/// - `<id>-cancel`, with `data-action` and `data-shortcut="Escape"`, and
-///   `<id>-delete`, with `data-action` and `data-shortcut="Delete"`;
-/// - `<id>-zoom-in` and `<id>-zoom-out`, with `data-action`;
+/// - `<id>-cancel`, with `command` and `data-shortcut="Escape"`, and
+///   `<id>-delete`, with `command` and `data-shortcut="Delete"`;
+/// - `<id>-zoom-in` and `<id>-zoom-out`, with `command`;
 /// - optionally a text with `data-bind-text="<id>-readout"`.
 #[derive(Clone, Debug)]
 pub struct CurveSurface {

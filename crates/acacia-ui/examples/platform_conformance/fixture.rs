@@ -29,8 +29,8 @@ input { box-sizing: border-box; width: 200px; height: 32px; }
 button, #toggle { width: 100px; height: 32px; }
 </style></head><body>
 <input id="field" aria-label="Name" type="text">
-<button id="first" aria-label="First" data-action="first"></button>
-<button id="second" aria-label="Second" data-action="second"></button>
+<button id="first" aria-label="First" command="--first"></button>
+<button id="second" aria-label="Second" command="--second"></button>
 <input id="toggle" type="checkbox" aria-label="Enabled">
 </body></html>"#;
 

@@ -17,7 +17,7 @@ pub fn a_chord_stands_for_the_command_the_element_named() {
     );
 }
 // Keys that stand for a command. An element writes the chord beside the
-// `data-action` it already names, and pressing the chord publishes the same
+// `command="--..."` it already names, and pressing the chord publishes the same
 // command a press on the element publishes -- decided by what the modal scope
 // that is up allows, by whether the element focus is on wanted the keys, and
 // by how near focus the chord was written.
@@ -29,7 +29,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #save { width: 60px; height: 40px; }
 #quit { width: 60px; height: 40px; }
 #odd { width: 60px; height: 40px; }
-</style></head><body><div id="save" data-action="save" data-shortcut="ctrl+KeyS"></div><div id="quit" data-action="quit" data-shortcut="Escape"></div><div id="odd" data-action="odd" data-shortcut="meta+KeyS"></div></body></html>"#;
+</style></head><body><div id="save" command="--save" data-shortcut="ctrl+KeyS"></div><div id="quit" command="--quit" data-shortcut="Escape"></div><div id="odd" command="--odd" data-shortcut="meta+KeyS"></div></body></html>"#;
 
 /// Every command this frame published: which canvas and element it names, and
 /// which authored action it stands for.

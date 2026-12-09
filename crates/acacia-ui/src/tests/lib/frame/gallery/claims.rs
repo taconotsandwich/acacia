@@ -46,7 +46,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "acacia-contextmenu"),
             (Attribute, "acacia-popover-arrow"),
             (Attribute, "closedby"),
-            (Attribute, "command"),
             (Attribute, "commandfor"),
             (Attribute, "interestfor"),
             (Attribute, "open"),
@@ -186,7 +185,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::actions,
         entries: &[
-            (Attribute, "data-action"),
+            (Attribute, "command"),
             (Attribute, "data-drag"),
             (Attribute, "data-drop"),
             (Attribute, "data-on"),

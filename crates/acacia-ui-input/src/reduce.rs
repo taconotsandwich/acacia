@@ -11,14 +11,14 @@ use acacia_ui_style::StateReach;
 
 use super::*;
 
-/// The nearest control or `data-action` owner whose containment boundary `from`
+/// The nearest control or `command` owner whose containment boundary `from`
 /// sits inside, if any. A split view holds its panes rather than being made of
 /// them, so what they hold is no part of it.
 pub(crate) fn click_owner_requiring_containment(view: MountedDom<'_>, from: u32) -> Option<u32> {
     let mut current = Some(from);
     while let Some(node) = current {
         let control = control_kind(view, node).filter(|kind| *kind != ControlKind::SplitView);
-        if control.is_some() || view.node(node).attribute("data-action").is_some() {
+        if control.is_some() || view.node(node).attribute("command").is_some() {
             return Some(node);
         }
         current = view.parent(node);

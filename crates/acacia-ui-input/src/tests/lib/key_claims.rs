@@ -77,7 +77,7 @@ fn a_key_claim_only_keeps_the_keys_it_names() {
 fn key_claims_leave_authored_shortcuts_unchanged() {
     let html = PAGE.replace(
         "id=\"right\"",
-        "id=\"right\" data-shortcut=\"Ctrl+KeyS\" data-action=\"save\"",
+        "id=\"right\" data-shortcut=\"Ctrl+KeyS\" command=\"--save\"",
     );
     let (mut world, canvas) = navigation_world(&html);
     let target = node_index(&world, canvas, "#target");

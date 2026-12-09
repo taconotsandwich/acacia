@@ -208,7 +208,6 @@ entry 436bceea-bda4-566c-8e53-973f1b156303 attribute tabindex acacia-ui-core.att
 entry 4393ac03-992b-50a3-8e8f-c149c732ad32 keyword hue acacia-ui-style.keyword.hue coverage=ui_style_cascade
 entry 43c8de7a-1bfa-5514-b9c2-f213d153ad4d element li acacia-ui-core.element.li coverage=ui_document_structure
 entry 447f749f-d03b-5033-9187-e7b90d6ce438 property audio-cue-command acacia-ui-style.property.audio-cue-command coverage=ui_style_cascade
-entry 448a0579-1658-51f7-b1d8-f1b08056a9ba attribute data-action acacia-ui-core.attribute.data-action coverage=ui_actions
 entry 44ae7eb3-b370-5f64-b839-98cdbb3ec264 element ol acacia-ui-core.element.ol coverage=ui_document_structure
 entry 45757700-f679-5c2d-9262-a70402496e98 keyword hidden acacia-ui-style.keyword.hidden coverage=ui_style_cascade
 entry 4640caee-349a-547c-b585-016297d2671c shorthand audio-cue-drag acacia-ui-style.shorthand.audio-cue-drag coverage=ui_style_cascade

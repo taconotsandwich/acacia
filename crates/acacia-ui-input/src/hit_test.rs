@@ -8,7 +8,7 @@ use acacia_ui_mount::systems::hit_test::{
 /// Uses the top-most hittable node at `canvas_position` so occluding elements
 /// and floating overlays stop clicks underneath, then resolves the lowest
 /// common element ancestor of press and release while staying within any
-/// control or `data-action` boundary owning `pressed`.
+/// control or `command` boundary owning `pressed`.
 pub(super) fn release_click_target(state: &MountedUiInstance, pressed: u32, canvas_position: [f32; 2]) -> Option<u32> {
     if !node_accepts_input(state, pressed) {
         return None;

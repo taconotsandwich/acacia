@@ -495,7 +495,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 </style></head>
 <body>
   <div id="hud" data-acacia-id="hud-root" class="hud-box">
-    <button id="cta" data-acacia-id="cta-btn" data-action="go">Go</button>
+    <button id="cta" data-acacia-id="cta-btn" command="--go">Go</button>
     <label id="secret" data-acacia-id="secret-lbl">Hidden</label>
   </div>
 </body>

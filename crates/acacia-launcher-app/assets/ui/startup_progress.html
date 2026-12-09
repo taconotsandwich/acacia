@@ -28,11 +28,11 @@
       <div id="startup-steps" class="startup-steps" data-items="startup-steps" data-item-template="startup-step" data-bind-visible="opening-started"></div>
     </div>
     <div id="opening-actions" class="opening-actions">
-      <button id="stop-editor" class="flat-button destructive" data-action="stop-editor" data-bind-visible="opening-stoppable"><label>Stop editor</label></button>
-      <button id="show-log" class="flat-button" data-action="show-log" data-bind-visible="opening-has-log"><label>View log</label></button>
-      <button id="cancel-opening" class="flat-button" data-action="stop-editor" data-bind-visible="opening-cancellable"><label>Cancel</label></button>
-      <button id="dismiss-opening" class="flat-button" data-action="dismiss-opening" data-bind-visible="opening-failed"><label>Dismiss</label></button>
-      <button id="retry-opening" class="flat-button primary" data-action="open-editor" data-bind-visible="opening-failed" data-bind-enabled="can-retry"><label>Retry</label></button>
+      <button id="stop-editor" class="flat-button destructive" command="--stop-editor" data-bind-visible="opening-stoppable"><label>Stop editor</label></button>
+      <button id="show-log" class="flat-button" command="--show-log" data-bind-visible="opening-has-log"><label>View log</label></button>
+      <button id="cancel-opening" class="flat-button" command="--stop-editor" data-bind-visible="opening-cancellable"><label>Cancel</label></button>
+      <button id="dismiss-opening" class="flat-button" command="--dismiss-opening" data-bind-visible="opening-failed"><label>Dismiss</label></button>
+      <button id="retry-opening" class="flat-button primary" command="--open-editor" data-bind-visible="opening-failed" data-bind-enabled="can-retry"><label>Retry</label></button>
     </div>
   </div>
 </ui-component>

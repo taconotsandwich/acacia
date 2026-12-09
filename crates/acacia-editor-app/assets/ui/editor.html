@@ -2,10 +2,10 @@
 <head><link rel="ui-component" href="pose_preview.html"><link rel="ui-component" href="retarget.html"><link rel="ui-component" href="montage.html"><link rel="ui-component" href="timeline_details.html"><link rel="ui-component" href="motion_database.html"><link rel="ui-component" href="ik.html"><link rel="ui-component" href="graph.html"><link rel="ui-component" href="build.html"><link rel="ui-component" href="activity.html"><link rel="ui-component" href="profiler.html"><link rel="ui-component" href="slider.html"><link rel="ui-component" href="transport.html"><link rel="ui-component" href="game_view.html"><link rel="ui-component" href="tooltip.html"><link rel="stylesheet" href="editor.css"><link rel="stylesheet" href="animation.css"><link rel="stylesheet" href="icons.css"></head>
 <body>
   <template name="declared-tool">
-    <button id="declared-tool" data-action="viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false" interestfor="declared-tool-tip"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" data-bind-visible="$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" data-bind-class="$item.builtin-icon" data-bind-visible="$item.builtin"></div><ui-use component="bound-tooltip" text="$item.label" id="declared-tool-tip"></ui-use></button>
+    <button id="declared-tool" command="--viewport-declared-tool" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false" interestfor="declared-tool-tip"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" data-bind-visible="$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" data-bind-class="$item.builtin-icon" data-bind-visible="$item.builtin"></div><ui-use component="bound-tooltip" text="$item.label" id="declared-tool-tip"></ui-use></button>
   </template>
   <template name="notification">
-    <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" data-action="dismiss-notification" focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" data-bind-text="$item.message"></label><div class="notification-slack"></div></button>
+    <button id="notification" class="notification" data-bind-class="$item.severity" data-item-key="$key" command="--dismiss-notification" focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" data-bind-text="$item.message"></label><div class="notification-slack"></div></button>
   </template>
   <template name="timeline-track">
     <div id="timeline-track-row" class="timeline-track-row" data-item-key="$key" data-bind-class="$item.class">
@@ -14,7 +14,7 @@
         <div class="timeline-badge"><img src="project://assets/ui/icons/speaker-x-mark.png" data-bind-visible="$item.muted"></div>
         <div class="timeline-badge"><img src="project://assets/ui/icons/lock-closed.png" data-bind-visible="$item.locked"></div>
       </div>
-      <button id="timeline-track-select" class="timeline-track-select" data-action="timeline-track-select" focusable="false" aria-label="Select track"></button>
+      <button id="timeline-track-select" class="timeline-track-select" command="--timeline-track-select" focusable="false" aria-label="Select track"></button>
       <div class="timeline-track-selected" data-bind-visible="$item.selected"></div>
     </div>
   </template>
@@ -44,7 +44,7 @@
     <div id="animation-key-span" class="animation-key-span" data-item-key="$key" data-bind-class="$item.class">
       <div id="animation-key-marker" class="animation-key-marker" data-bind-class="$item.problem-class"></div>
       <label class="animation-key-value" data-bind-visible="$item.selected" data-bind-text="$item.value"></label>
-      <button id="animation-key" class="animation-key-hit" data-action="animation-select-key" data-bind-text="$item.label"></button>
+      <button id="animation-key" class="animation-key-hit" command="--animation-select-key" data-bind-text="$item.label"></button>
     </div>
   </template>
   <template name="node-row">
@@ -75,7 +75,7 @@
     </div>
   </template>
   <template name="asset-row">
-    <button id="asset-entry" class="asset-entry" focusable="false" data-bind-class="$item.class" data-item-key="$key" data-action="select-asset-entry" data-drag="asset" interestfor="asset-entry-tip">
+    <button id="asset-entry" class="asset-entry" focusable="false" data-bind-class="$item.class" data-item-key="$key" command="--select-asset-entry" data-drag="asset" interestfor="asset-entry-tip">
       <div id="asset-thumbnail" class="asset-thumbnail"><div class="asset-icon" data-bind-class="$item.icon"></div><img id="asset-thumbnail-image" class="asset-thumbnail-image"></div>
       <label class="asset-name" data-bind-text="$item.name"></label>
       <label class="asset-kind" data-bind-text="$item.kind"></label>
@@ -89,11 +89,11 @@
       <div class="inspector-card-bg" data-bind-class="$item.card-slice"></div>
       <div id="field-header" class="inspector-section" data-bind-visible="$item.section" data-bind-class="$item.header">
         <div class="field-accent" data-bind-visible="$item.accent"></div>
-        <div id="field-fold" class="field-fold" data-action="inspector-section" data-bind-class="$item.fold-class">
+        <div id="field-fold" class="field-fold" command="--inspector-section" data-bind-class="$item.fold-class">
           <div id="field-icon" class="field-icon" data-bind-visible="$item.icon-visible"><div id="field-icon-default" class="asset-icon field-icon-default" data-bind-class="$item.default-icon"></div><img id="field-icon-image" class="field-icon-image"></div>
           <label id="field-title" class="field-title" data-bind-class="$item.title-tone" data-bind-text="$item.section-title"></label>
         </div>
-        <button id="field-section" class="field-chevron" data-action="inspector-section" focusable="false" acacia-contextmenu="none" interestfor="field-section-tip">
+        <button id="field-section" class="field-chevron" command="--inspector-section" focusable="false" acacia-contextmenu="none" interestfor="field-section-tip">
           <img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
           <img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded">
           <ui-use component="bound-tooltip" text="$item.fold-tooltip" style="margin-top: 3px;" id="field-section-tip"></ui-use>
@@ -102,17 +102,17 @@
         <label id="field-modified" class="field-modified" data-bind-visible="$item.modified">Modified</label>
         <input id="field-section-enabled" type="checkbox" focusable="false" data-bind-visible="$item.section-toggle" data-bind-enabled="$item.section-editable" data-bind-checked="$item.section-enabled" interestfor="field-section-enabled-tip">
         <ui-use component="bound-tooltip" text="$item.section-tooltip" style="position-area: bottom span-right;" id="field-section-enabled-tip"></ui-use>
-        <button id="field-menu" class="icon-button" data-action="inspector-component-menu" data-bind-visible="$item.removable" focusable="false" interestfor="field-menu-tip"><img src="project://assets/ui/icons/ellipsis-vertical.png"><ui-use component="tooltip" text="Component actions" id="field-menu-tip"></ui-use></button>
-        <button id="field-help" class="icon-button" data-action="inspector-help" data-bind-visible="$item.has-help" focusable="false" interestfor="field-help-tip"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="Open reference page" id="field-help-tip"></ui-use></button>
+        <button id="field-menu" class="icon-button" command="--inspector-component-menu" data-bind-visible="$item.removable" focusable="false" interestfor="field-menu-tip"><img src="project://assets/ui/icons/ellipsis-vertical.png"><ui-use component="tooltip" text="Component actions" id="field-menu-tip"></ui-use></button>
+        <button id="field-help" class="icon-button" command="--inspector-help" data-bind-visible="$item.has-help" focusable="false" interestfor="field-help-tip"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="Open reference page" id="field-help-tip"></ui-use></button>
       </div>
-      <button id="field-ui-section" class="ui-section-band" data-action="inspector-section" data-bind-visible="$item.ui-section" focusable="false" interestfor="field-ui-section-tip">
+      <button id="field-ui-section" class="ui-section-band" command="--inspector-section" data-bind-visible="$item.ui-section" focusable="false" interestfor="field-ui-section-tip">
         <img class="ui-section-chevron" src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
         <img class="ui-section-chevron" src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded">
         <img class="ui-section-icon" src="project://assets/ui/icons/rectangle-group.png">
         <label class="ui-section-title" data-bind-text="$item.section-title"></label>
         <ui-use component="bound-tooltip" text="$item.fold-tooltip" variant="section-tip" style="position-area: bottom span-right; margin-top: 3px;" id="field-ui-section-tip"></ui-use>
       </button>
-      <button id="field-foldout" class="field-foldout" data-action="inspector-section" data-bind-visible="$item.foldout" data-bind-class="$item.foldout-depth" focusable="false" acacia-contextmenu="none" interestfor="field-foldout-tip">
+      <button id="field-foldout" class="field-foldout" command="--inspector-section" data-bind-visible="$item.foldout" data-bind-class="$item.foldout-depth" focusable="false" acacia-contextmenu="none" interestfor="field-foldout-tip">
         <img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed">
         <img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded">
         <label id="field-foldout-title" class="field-foldout-title" data-bind-text="$item.section-title"></label>
@@ -124,16 +124,16 @@
       </div>
       <div class="ui-authoring-action" data-bind-visible="$item.ui-prepare">
         <label class="ui-authoring-label" data-bind-text="$item.name"></label>
-        <button id="field-ui-prepare" class="flat-button" data-action="ui-prepare" focusable="false" interestfor="field-ui-prepare-tip"><img src="project://assets/ui/icons/identification.png"><label data-bind-text="$item.value"></label><ui-use component="tooltip" text="Write stable data-acacia-id attributes into this UIDocument" id="field-ui-prepare-tip"></ui-use></button>
+        <button id="field-ui-prepare" class="flat-button" command="--ui-prepare" focusable="false" interestfor="field-ui-prepare-tip"><img src="project://assets/ui/icons/identification.png"><label data-bind-text="$item.value"></label><ui-use component="tooltip" text="Write stable data-acacia-id attributes into this UIDocument" id="field-ui-prepare-tip"></ui-use></button>
       </div>
       <div class="inspector-actions" data-bind-visible="$item.actions">
         <div class="inspector-actions-line"></div>
-        <button id="inspector-add" class="flat-button prominent" data-action="inspector-add" data-bind-visible="$item.add-visible" data-bind-enabled="$item.add-enabled" focusable="false" interestfor="inspector-add-tip"><img src="project://assets/ui/icons/plus.png"><label>Add Component</label><ui-use component="bound-tooltip" text="$item.add-tooltip" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-add-tip"></ui-use></button>
+        <button id="inspector-add" class="flat-button prominent" command="--inspector-add" data-bind-visible="$item.add-visible" data-bind-enabled="$item.add-enabled" focusable="false" interestfor="inspector-add-tip"><img src="project://assets/ui/icons/plus.png"><label>Add Component</label><ui-use component="bound-tooltip" text="$item.add-tooltip" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-add-tip"></ui-use></button>
         <label id="inspector-multi-note" class="inspector-multi-note" data-bind-visible="$item.multi-note">Component editing disabled for multi-selection</label>
-        <button id="inspector-open-asset" class="flat-button" data-action="inspector-open-asset" data-bind-visible="$item.asset-actions" data-bind-enabled="$item.asset-enabled" focusable="false" interestfor="inspector-open-asset-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Open the selected asset" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-open-asset-tip"></ui-use></button>
-        <button id="inspector-reimport-asset" class="flat-button" data-action="inspector-reimport-asset" data-bind-visible="$item.asset-actions" data-bind-enabled="$item.asset-enabled" focusable="false" interestfor="inspector-reimport-asset-tip"><img src="project://assets/ui/icons/arrow-down-on-square.png"><ui-use component="tooltip" text="Reimport the selected asset" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-reimport-asset-tip"></ui-use></button>
+        <button id="inspector-open-asset" class="flat-button" command="--inspector-open-asset" data-bind-visible="$item.asset-actions" data-bind-enabled="$item.asset-enabled" focusable="false" interestfor="inspector-open-asset-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Open the selected asset" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-open-asset-tip"></ui-use></button>
+        <button id="inspector-reimport-asset" class="flat-button" command="--inspector-reimport-asset" data-bind-visible="$item.asset-actions" data-bind-enabled="$item.asset-enabled" focusable="false" interestfor="inspector-reimport-asset-tip"><img src="project://assets/ui/icons/arrow-down-on-square.png"><ui-use component="tooltip" text="Reimport the selected asset" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-reimport-asset-tip"></ui-use></button>
       </div>
-      <button id="field-ui-element" class="ui-element-row" data-action="ui-element" data-bind-visible="$item.ui-element" data-bind-enabled="$item.ui-selectable" data-bind-class="$item.ui-element-state" focusable="false">
+      <button id="field-ui-element" class="ui-element-row" command="--ui-element" data-bind-visible="$item.ui-element" data-bind-enabled="$item.ui-selectable" data-bind-class="$item.ui-element-state" focusable="false">
         <div class="ui-element-line" data-bind-class="$item.ui-element-depth">
           <div class="ui-element-branch"><img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.ui-element-branch"></div>
           <img class="ui-element-icon" src="project://assets/ui/icons/rectangle-group.png">
@@ -151,10 +151,10 @@
         <ui-use component="bound-tooltip" text="$item.value-tooltip" style="position-area: bottom span-right;" id="field-fixed-tip"></ui-use>
         <input id="field-toggle" type="checkbox" focusable="false" data-bind-visible="$item.toggle" data-bind-enabled="$item.editable" data-bind-checked="$item.checked" interestfor="field-toggle-tip">
         <ui-use component="bound-tooltip" text="$item.tooltip" id="field-toggle-tip"></ui-use>
-        <button id="field-picker" class="field-value" data-action="inspector-pick" data-bind-class="$item.picker-kind" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-drop="asset" focusable="false" interestfor="field-picker-tip">
+        <button id="field-picker" class="field-value" command="--inspector-pick" data-bind-class="$item.picker-kind" data-bind-visible="$item.picker" data-bind-enabled="$item.editable" data-drop="asset" focusable="false" interestfor="field-picker-tip">
           <div class="asset-icon field-picker-icon" data-bind-class="$item.picker-icon" data-bind-visible="$item.picker-icon-visible"></div>
           <label class="field-picker-value" data-bind-text="$item.value"></label>
-          <div id="field-open-asset" class="field-open-asset" data-action="inspector-open-reference" data-bind-visible="$item.has-open" interestfor="field-open-asset-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Show in Assets" id="field-open-asset-tip"></ui-use></div>
+          <div id="field-open-asset" class="field-open-asset" command="--inspector-open-reference" data-bind-visible="$item.has-open" interestfor="field-open-asset-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="tooltip" text="Show in Assets" id="field-open-asset-tip"></ui-use></div>
           <img class="field-picker-chevron" src="project://assets/ui/icons/chevron-down.png">
           <ui-use component="bound-tooltip" text="$item.tooltip" id="field-picker-tip"></ui-use>
         </button>
@@ -165,20 +165,20 @@
           <div class="field-channel" data-bind-visible="$item.w-visible"><label id="field-axis-3" data-bind-text="$item.axis-w"></label><input id="field-channel-3" data-bind-readonly="$item.readonly" data-bind-value="$item.w"></div>
         </div>
         <label class="field-array-count" data-bind-visible="$item.array-add" data-bind-text="$item.array-count"></label>
-        <button id="field-array-add" class="flat-button prominent" data-action="inspector-array-add" data-bind-visible="$item.array-add" data-bind-enabled="$item.editable" focusable="false" interestfor="field-array-add-tip"><img src="project://assets/ui/icons/plus.png"><ui-use component="bound-tooltip" text="$item.array-add-tooltip" id="field-array-add-tip"></ui-use></button>
+        <button id="field-array-add" class="flat-button prominent" command="--inspector-array-add" data-bind-visible="$item.array-add" data-bind-enabled="$item.editable" focusable="false" interestfor="field-array-add-tip"><img src="project://assets/ui/icons/plus.png"><ui-use component="bound-tooltip" text="$item.array-add-tooltip" id="field-array-add-tip"></ui-use></button>
         <div class="field-array-actions" data-bind-visible="$item.array-element">
-          <button id="field-array-up" class="flat-button prominent" data-action="inspector-array-up" data-bind-enabled="$item.array-up" focusable="false" interestfor="field-array-up-tip"><img src="project://assets/ui/icons/chevron-up.png"><ui-use component="tooltip" text="Move up" id="field-array-up-tip"></ui-use></button>
-          <button id="field-array-down" class="flat-button prominent" data-action="inspector-array-down" data-bind-enabled="$item.editable" focusable="false" interestfor="field-array-down-tip"><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Move down" id="field-array-down-tip"></ui-use></button>
-          <button id="field-array-remove" class="flat-button prominent destructive" data-action="inspector-array-remove" data-bind-enabled="$item.editable" focusable="false" interestfor="field-array-remove-tip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove" id="field-array-remove-tip"></ui-use></button>
+          <button id="field-array-up" class="flat-button prominent" command="--inspector-array-up" data-bind-enabled="$item.array-up" focusable="false" interestfor="field-array-up-tip"><img src="project://assets/ui/icons/chevron-up.png"><ui-use component="tooltip" text="Move up" id="field-array-up-tip"></ui-use></button>
+          <button id="field-array-down" class="flat-button prominent" command="--inspector-array-down" data-bind-enabled="$item.editable" focusable="false" interestfor="field-array-down-tip"><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Move down" id="field-array-down-tip"></ui-use></button>
+          <button id="field-array-remove" class="flat-button prominent destructive" command="--inspector-array-remove" data-bind-enabled="$item.editable" focusable="false" interestfor="field-array-remove-tip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove" id="field-array-remove-tip"></ui-use></button>
         </div>
-        <button id="field-revert" class="field-revert" data-action="inspector-revert" data-bind-visible="$item.revert" focusable="false" interestfor="field-revert-tip"><img src="project://assets/ui/icons/arrow-uturn-left.png"><ui-use component="bound-tooltip" text="$item.revert-tooltip" id="field-revert-tip"></ui-use></button>
+        <button id="field-revert" class="field-revert" command="--inspector-revert" data-bind-visible="$item.revert" focusable="false" interestfor="field-revert-tip"><img src="project://assets/ui/icons/arrow-uturn-left.png"><ui-use component="bound-tooltip" text="$item.revert-tooltip" id="field-revert-tip"></ui-use></button>
         <div class="field-end"></div>
       </div>
       <div id="field-gui" class="field-gui" data-bind-visible="$item.component-gui"></div>
     </div>
   </template>
   <template name="field-option">
-    <button id="field-option" class="picker-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state">
+    <button id="field-option" class="picker-option" command="--picker-select" data-item-key="$key" data-bind-class="$item.state">
       <div class="picker-indent" data-bind-class="$item.depth"></div>
       <div class="picker-chevron" data-bind-visible="$item.folder"><img src="project://assets/ui/icons/chevron-right.png" data-bind-visible="$item.collapsed"><img src="project://assets/ui/icons/chevron-down.png" data-bind-visible="$item.expanded"></div>
       <div class="asset-icon picker-icon" data-bind-class="$item.icon"></div>
@@ -187,7 +187,7 @@
     </button>
   </template>
   <template name="component-option">
-    <button id="component-option" class="component-option" data-action="picker-select" data-item-key="$key" data-bind-class="$item.state" focusable="false">
+    <button id="component-option" class="component-option" command="--picker-select" data-item-key="$key" data-bind-class="$item.state" focusable="false">
       <div id="component-option-icon" class="component-option-icon"><div id="component-option-icon-default" class="asset-icon" data-bind-class="$item.icon"></div><img id="component-option-icon-image"></div>
       <label class="component-option-name" data-bind-text="$item.name"></label>
       <label class="component-option-path" data-bind-text="$item.path"></label>
@@ -195,7 +195,7 @@
     </button>
   </template>
   <template name="dock-tab">
-    <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" data-action="dock-select" focusable="true" tabindex="0" interestfor="dock-tab-tip">
+    <div id="dock-tab" class="dock-tab" data-item-key="$key" data-bind-class="$item.class" command="--dock-select" focusable="true" tabindex="0" interestfor="dock-tab-tip">
       <div id="dock-tab-accent" class="dock-tab-accent" data-bind-class="$item.tab-accent" data-bind-visible="$item.focused"></div>
       <label id="dock-tab-title" data-bind-class="$item.size" data-bind-text="$item.title"></label>
       <ui-use component="bound-tooltip" text="$item.tooltip" variant="inset-tip" id="dock-tab-tip"></ui-use>
@@ -227,12 +227,12 @@
     </div>
   </template>
   <template name="project-template">
-    <button class="project-template" data-item-key="$key" data-bind-class="$item.class" data-action="new-project-template" focusable="false"><label class="template-size" data-bind-text="$item.label"></label><label class="template-label" data-bind-text="$item.label"></label></button>
+    <button class="project-template" data-item-key="$key" data-bind-class="$item.class" command="--new-project-template" focusable="false"><label class="template-size" data-bind-text="$item.label"></label><label class="template-label" data-bind-text="$item.label"></label></button>
   </template>
   <template name="menu-row">
     <div id="menu-row" class="menu-row" data-item-key="$key">
       <div class="menu-separator" data-bind-visible="$item.separator"></div>
-      <button id="menu-command" class="menu-command" data-bind-class="$item.class" data-action="menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
+      <button id="menu-command" class="menu-command" data-bind-class="$item.class" command="--menu-activate" data-bind-enabled="$item.enabled" data-bind-visible="$item.item" focusable="false">
         <div class="menu-check"><label class="menu-check-mark" data-bind-visible="$item.checked">✓</label></div>
         <label class="menu-label" data-bind-text="$item.label"></label>
         <label class="menu-shortcut" data-bind-text="$item.shortcut"></label>
@@ -241,7 +241,7 @@
     </div>
   </template>
   <template name="command-palette-row">
-    <button id="command-palette-row" class="command-palette-row" data-item-key="$key" data-bind-class="$item.palette-state" data-action="command-palette-select" focusable="false">
+    <button id="command-palette-row" class="command-palette-row" data-item-key="$key" data-bind-class="$item.palette-state" command="--command-palette-select" focusable="false">
       <div class="command-palette-icon" data-bind-class="$item.palette-icon"></div>
       <label class="command-palette-label" data-bind-text="$item.palette-label"></label>
       <label class="command-palette-category" data-bind-text="$item.palette-category"></label>
@@ -252,28 +252,28 @@
     <div id="top-bar" class="top-bar" data-bind-visible="main-window">
       <div class="top-bar-left">
         <div class="brand-tile"><label>A</label></div>
-        <button id="project-switcher" class="flat-button project-switcher" data-action="project-switcher-open" focusable="false"><label id="top-project-name" data-bind-text="top-project-name"></label><img class="switcher-chevron" src="project://assets/ui/icons/chevron-down.png"></button>
+        <button id="project-switcher" class="flat-button project-switcher" command="--project-switcher-open" focusable="false"><label id="top-project-name" data-bind-text="top-project-name"></label><img class="switcher-chevron" src="project://assets/ui/icons/chevron-down.png"></button>
         <div class="menu-bar" data-bind-class="menu-bar-class" data-bind-visible="authored-menu-bar">
-          <button id="menu-file-open" data-action="menu-file-open" data-bind-text="menu-file" focusable="false"></button>
-          <button id="menu-edit-open" data-action="menu-edit-open" data-bind-text="menu-edit" focusable="false"></button>
-          <button id="menu-play-open" data-action="menu-play-open" data-bind-text="menu-play" focusable="false"></button>
-          <button id="menu-node-open" data-action="menu-node-open" data-bind-text="menu-node" focusable="false"></button>
-          <button id="menu-assets-open" data-action="menu-assets-open" data-bind-text="menu-assets" focusable="false"></button>
-          <button id="menu-declared-bar-0-open" data-action="menu-declared-bar-0-open" data-bind-text="menu-declared-bar-0" data-bind-visible="menu-declared-bar-0-shown" focusable="false"></button>
-          <button id="menu-declared-bar-1-open" data-action="menu-declared-bar-1-open" data-bind-text="menu-declared-bar-1" data-bind-visible="menu-declared-bar-1-shown" focusable="false"></button>
-          <button id="menu-declared-bar-2-open" data-action="menu-declared-bar-2-open" data-bind-text="menu-declared-bar-2" data-bind-visible="menu-declared-bar-2-shown" focusable="false"></button>
-          <button id="menu-declared-bar-3-open" data-action="menu-declared-bar-3-open" data-bind-text="menu-declared-bar-3" data-bind-visible="menu-declared-bar-3-shown" focusable="false"></button>
-          <button id="menu-window-open" data-action="menu-window-open" data-bind-text="menu-window" focusable="false"></button>
-          <button id="menu-managed-open" data-action="menu-managed-open" data-bind-text="menu-managed" focusable="false"></button>
+          <button id="menu-file-open" command="--menu-file-open" data-bind-text="menu-file" focusable="false"></button>
+          <button id="menu-edit-open" command="--menu-edit-open" data-bind-text="menu-edit" focusable="false"></button>
+          <button id="menu-play-open" command="--menu-play-open" data-bind-text="menu-play" focusable="false"></button>
+          <button id="menu-node-open" command="--menu-node-open" data-bind-text="menu-node" focusable="false"></button>
+          <button id="menu-assets-open" command="--menu-assets-open" data-bind-text="menu-assets" focusable="false"></button>
+          <button id="menu-declared-bar-0-open" command="--menu-declared-bar-0-open" data-bind-text="menu-declared-bar-0" data-bind-visible="menu-declared-bar-0-shown" focusable="false"></button>
+          <button id="menu-declared-bar-1-open" command="--menu-declared-bar-1-open" data-bind-text="menu-declared-bar-1" data-bind-visible="menu-declared-bar-1-shown" focusable="false"></button>
+          <button id="menu-declared-bar-2-open" command="--menu-declared-bar-2-open" data-bind-text="menu-declared-bar-2" data-bind-visible="menu-declared-bar-2-shown" focusable="false"></button>
+          <button id="menu-declared-bar-3-open" command="--menu-declared-bar-3-open" data-bind-text="menu-declared-bar-3" data-bind-visible="menu-declared-bar-3-shown" focusable="false"></button>
+          <button id="menu-window-open" command="--menu-window-open" data-bind-text="menu-window" focusable="false"></button>
+          <button id="menu-managed-open" command="--menu-managed-open" data-bind-text="menu-managed" focusable="false"></button>
         </div>
       </div>
       <div class="top-bar-center">
         <ui-use component="transport-pill" id="world-transport"></ui-use>
       </div>
       <div class="top-bar-right">
-        <button id="command-palette-trigger" class="command-trigger" data-action="command-palette" focusable="false"><img src="project://assets/ui/icons/magnifying-glass.png"><label class="command-trigger-label">Search or run…</label><label class="kbd-hint" data-bind-text="command-palette-shortcut"></label></button>
-        <button id="top-build" class="flat-button icon-button" data-action="open-build" focusable="false" interestfor="top-build-tip"><img src="project://assets/ui/icons/rocket-launch.png"><ui-use component="tooltip" text="Build" id="top-build-tip"></ui-use></button>
-        <button id="top-layout-reset" class="flat-button icon-button" data-action="dock-reset" focusable="false" interestfor="top-layout-reset-tip"><img src="project://assets/ui/icons/squares-2x2.png"><ui-use component="tooltip" text="Reset Layout" id="top-layout-reset-tip"></ui-use></button>
+        <button id="command-palette-trigger" class="command-trigger" command="--command-palette" focusable="false"><img src="project://assets/ui/icons/magnifying-glass.png"><label class="command-trigger-label">Search or run…</label><label class="kbd-hint" data-bind-text="command-palette-shortcut"></label></button>
+        <button id="top-build" class="flat-button icon-button" command="--open-build" focusable="false" interestfor="top-build-tip"><img src="project://assets/ui/icons/rocket-launch.png"><ui-use component="tooltip" text="Build" id="top-build-tip"></ui-use></button>
+        <button id="top-layout-reset" class="flat-button icon-button" command="--dock-reset" focusable="false" interestfor="top-layout-reset-tip"><img src="project://assets/ui/icons/squares-2x2.png"><ui-use component="tooltip" text="Reset Layout" id="top-layout-reset-tip"></ui-use></button>
       </div>
     </div>
     <div id="editor-body">
@@ -298,18 +298,18 @@
               <!-- Slint's World View tool pill: the transform tools, the 3D and
                    2D views a project with acacia-rendering has, and Frame. -->
               <div id="viewport-tools" class="tool-pill">
-                <button id="viewport-tool-select" data-action="viewport-tool-select" data-bind-class="viewport-tool-select" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-tool-select-tip"><img src="project://assets/ui/icons/cursor-arrow-rays.png"><ui-use component="tooltip" text="Select tool" id="viewport-tool-select-tip"></ui-use></button>
-                <button id="viewport-tool-move" data-action="viewport-tool-move" data-bind-class="viewport-tool-move" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-tool-move-tip"><img src="project://assets/ui/icons/arrows-pointing-out.png"><ui-use component="tooltip" text="Move tool" id="viewport-tool-move-tip"></ui-use></button>
-                <button id="viewport-tool-rotate" data-action="viewport-tool-rotate" data-bind-class="viewport-tool-rotate" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-tool-rotate-tip"><img src="project://assets/ui/icons/arrow-path.png"><ui-use component="tooltip" text="Rotate tool" id="viewport-tool-rotate-tip"></ui-use></button>
-                <button id="viewport-tool-scale" data-action="viewport-tool-scale" data-bind-class="viewport-tool-scale" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-tool-scale-tip"><img src="project://assets/ui/icons/arrows-pointing-in.png"><ui-use component="tooltip" text="Scale tool" id="viewport-tool-scale-tip"></ui-use></button>
+                <button id="viewport-tool-select" command="--viewport-tool-select" data-bind-class="viewport-tool-select" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-tool-select-tip"><img src="project://assets/ui/icons/cursor-arrow-rays.png"><ui-use component="tooltip" text="Select tool" id="viewport-tool-select-tip"></ui-use></button>
+                <button id="viewport-tool-move" command="--viewport-tool-move" data-bind-class="viewport-tool-move" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-tool-move-tip"><img src="project://assets/ui/icons/arrows-pointing-out.png"><ui-use component="tooltip" text="Move tool" id="viewport-tool-move-tip"></ui-use></button>
+                <button id="viewport-tool-rotate" command="--viewport-tool-rotate" data-bind-class="viewport-tool-rotate" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-tool-rotate-tip"><img src="project://assets/ui/icons/arrow-path.png"><ui-use component="tooltip" text="Rotate tool" id="viewport-tool-rotate-tip"></ui-use></button>
+                <button id="viewport-tool-scale" command="--viewport-tool-scale" data-bind-class="viewport-tool-scale" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-tool-scale-tip"><img src="project://assets/ui/icons/arrows-pointing-in.png"><ui-use component="tooltip" text="Scale tool" id="viewport-tool-scale-tip"></ui-use></button>
                 <div id="viewport-declared-tools" data-items="viewport-declared-tools" data-item-template="declared-tool" data-bind-visible="viewport-has-declared-tools"></div>
                 <div class="pill-divider" data-bind-visible="viewport-view-modes"></div>
-                <button id="viewport-view-3d" data-action="viewport-view-3d" data-bind-class="viewport-view-3d" data-bind-visible="viewport-view-modes" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-view-3d-tip"><img src="project://assets/ui/icons/cube.png"><ui-use component="tooltip" text="3D view" id="viewport-view-3d-tip"></ui-use></button>
-                <button id="viewport-view-2d" data-action="viewport-view-2d" data-bind-class="viewport-view-2d" data-bind-visible="viewport-view-modes" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-view-2d-tip"><img src="project://assets/ui/icons/squares-2x2.png"><ui-use component="tooltip" text="2D view" id="viewport-view-2d-tip"></ui-use></button>
-                <button id="viewport-navigation" data-action="viewport-navigation" data-bind-class="viewport-navigation" data-bind-visible="viewport-navigation-available" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-navigation-tip"><img src="project://assets/ui/icons/map.png"><ui-use component="tooltip" text="Navigation overlay" id="viewport-navigation-tip"></ui-use></button>
-                <button id="viewport-camera-effects" data-action="viewport-camera-effects" data-bind-class="viewport-camera-effects" data-bind-visible="viewport-camera-effects-available" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-camera-effects-tip"><img src="project://assets/ui/icons/camera.png"><ui-use component="tooltip" text="Follow Game camera effects" id="viewport-camera-effects-tip"></ui-use></button>
+                <button id="viewport-view-3d" command="--viewport-view-3d" data-bind-class="viewport-view-3d" data-bind-visible="viewport-view-modes" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-view-3d-tip"><img src="project://assets/ui/icons/cube.png"><ui-use component="tooltip" text="3D view" id="viewport-view-3d-tip"></ui-use></button>
+                <button id="viewport-view-2d" command="--viewport-view-2d" data-bind-class="viewport-view-2d" data-bind-visible="viewport-view-modes" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-view-2d-tip"><img src="project://assets/ui/icons/squares-2x2.png"><ui-use component="tooltip" text="2D view" id="viewport-view-2d-tip"></ui-use></button>
+                <button id="viewport-navigation" command="--viewport-navigation" data-bind-class="viewport-navigation" data-bind-visible="viewport-navigation-available" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-navigation-tip"><img src="project://assets/ui/icons/map.png"><ui-use component="tooltip" text="Navigation overlay" id="viewport-navigation-tip"></ui-use></button>
+                <button id="viewport-camera-effects" command="--viewport-camera-effects" data-bind-class="viewport-camera-effects" data-bind-visible="viewport-camera-effects-available" data-bind-enabled="viewport-editable" focusable="false" interestfor="viewport-camera-effects-tip"><img src="project://assets/ui/icons/camera.png"><ui-use component="tooltip" text="Follow Game camera effects" id="viewport-camera-effects-tip"></ui-use></button>
                 <div class="pill-divider"></div>
-                <button id="viewport-frame" data-action="frame-selected" data-bind-enabled="viewport-can-frame" focusable="false" interestfor="viewport-frame-tip"><img src="project://assets/ui/icons/cursor-arrow-rays.png"><ui-use component="tooltip" text="Frame selected node" id="viewport-frame-tip"></ui-use></button>
+                <button id="viewport-frame" command="--frame-selected" data-bind-enabled="viewport-can-frame" focusable="false" interestfor="viewport-frame-tip"><img src="project://assets/ui/icons/cursor-arrow-rays.png"><ui-use component="tooltip" text="Frame selected node" id="viewport-frame-tip"></ui-use></button>
               </div>
             </div>
           </div>
@@ -333,16 +333,16 @@
         <div id="preview-panel" class="panel" focusable="true" tabindex="-1">
           <div class="panel-scope preview-scope"><label>Asset Preview</label><label id="preview-label" data-bind-text="preview-label"></label></div>
           <div class="preview-modes" data-bind-visible="preview-ui">
-            <button id="preview-mode-document" class="flat-button" data-action="preview-mode-document" data-bind-class="preview-mode-document" focusable="false" interestfor="preview-mode-document-tip"><img src="project://assets/ui/icons/rectangle-group.png"><ui-use component="tooltip" text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></ui-use></button>
-            <button id="preview-mode-overlay" class="flat-button" data-action="preview-mode-overlay" data-bind-class="preview-mode-overlay" focusable="false" interestfor="preview-mode-overlay-tip"><img src="project://assets/ui/icons/square-2-stack.png"><ui-use component="tooltip" text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></ui-use></button>
-            <button id="preview-mode-camera2d" class="flat-button" data-action="preview-mode-camera2d" data-bind-class="preview-mode-camera2d" focusable="false" interestfor="preview-mode-camera2d-tip"><img src="project://assets/ui/icons/camera.png"><ui-use component="tooltip" text="Camera — preview with a synthetic Camera2D target" id="preview-mode-camera2d-tip"></ui-use></button>
-            <button id="preview-mode-world2d" class="flat-button" data-action="preview-mode-world2d" data-bind-class="preview-mode-world2d" focusable="false" interestfor="preview-mode-world2d-tip"><img src="project://assets/ui/icons/globe-alt.png"><ui-use component="tooltip" text="World — preview with a synthetic 2D world placement" id="preview-mode-world2d-tip"></ui-use></button>
+            <button id="preview-mode-document" class="flat-button" command="--preview-mode-document" data-bind-class="preview-mode-document" focusable="false" interestfor="preview-mode-document-tip"><img src="project://assets/ui/icons/rectangle-group.png"><ui-use component="tooltip" text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></ui-use></button>
+            <button id="preview-mode-overlay" class="flat-button" command="--preview-mode-overlay" data-bind-class="preview-mode-overlay" focusable="false" interestfor="preview-mode-overlay-tip"><img src="project://assets/ui/icons/square-2-stack.png"><ui-use component="tooltip" text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></ui-use></button>
+            <button id="preview-mode-camera2d" class="flat-button" command="--preview-mode-camera2d" data-bind-class="preview-mode-camera2d" focusable="false" interestfor="preview-mode-camera2d-tip"><img src="project://assets/ui/icons/camera.png"><ui-use component="tooltip" text="Camera — preview with a synthetic Camera2D target" id="preview-mode-camera2d-tip"></ui-use></button>
+            <button id="preview-mode-world2d" class="flat-button" command="--preview-mode-world2d" data-bind-class="preview-mode-world2d" focusable="false" interestfor="preview-mode-world2d-tip"><img src="project://assets/ui/icons/globe-alt.png"><ui-use component="tooltip" text="World — preview with a synthetic 2D world placement" id="preview-mode-world2d-tip"></ui-use></button>
           </div>
           <div class="preview-info" data-bind-visible="preview-info"><label id="preview-detail" data-bind-text="preview-detail"></label><label class="preview-message" data-bind-text="preview-message"></label></div>
           <div class="preview-modes" data-bind-visible="preview-skeleton">
-            <button class="flat-button" data-action="preview-skeleton-rest" focusable="false">Rest</button>
-            <button class="flat-button" data-action="preview-skeleton-bind" focusable="false">Bind</button>
-            <button class="flat-button" data-action="preview-skeleton-overlay" focusable="false">Overlay</button>
+            <button class="flat-button" command="--preview-skeleton-rest" focusable="false">Rest</button>
+            <button class="flat-button" command="--preview-skeleton-bind" focusable="false">Bind</button>
+            <button class="flat-button" command="--preview-skeleton-overlay" focusable="false">Overlay</button>
           </div>
           <div id="asset-preview-input" class="viewport asset-preview" focusable="false" aria-label="Asset Preview" data-bind-visible="preview-image">
             <img id="asset-preview-surface" data-bind-class="preview-surface-class">
@@ -366,9 +366,9 @@
               </div>
             </div>
             <div class="preview-controls">
-              <button id="preview-zoom-out" class="flat-button" data-action="preview-zoom-out" data-bind-enabled="preview-zoom-out" focusable="false" interestfor="preview-zoom-out-tip"><img src="project://assets/ui/icons/minus.png"><ui-use component="tooltip" text="Zoom Out" id="preview-zoom-out-tip"></ui-use></button>
-              <button id="preview-reset" class="flat-button" data-action="preview-reset" focusable="false" interestfor="preview-reset-tip"><label id="preview-scale" data-bind-text="preview-scale"></label><ui-use component="tooltip" text="Reset Zoom" id="preview-reset-tip"></ui-use></button>
-              <button id="preview-zoom-in" class="flat-button" data-action="preview-zoom-in" focusable="false" interestfor="preview-zoom-in-tip"><img src="project://assets/ui/icons/plus.png"><ui-use component="tooltip" text="Zoom In" id="preview-zoom-in-tip"></ui-use></button>
+              <button id="preview-zoom-out" class="flat-button" command="--preview-zoom-out" data-bind-enabled="preview-zoom-out" focusable="false" interestfor="preview-zoom-out-tip"><img src="project://assets/ui/icons/minus.png"><ui-use component="tooltip" text="Zoom Out" id="preview-zoom-out-tip"></ui-use></button>
+              <button id="preview-reset" class="flat-button" command="--preview-reset" focusable="false" interestfor="preview-reset-tip"><label id="preview-scale" data-bind-text="preview-scale"></label><ui-use component="tooltip" text="Reset Zoom" id="preview-reset-tip"></ui-use></button>
+              <button id="preview-zoom-in" class="flat-button" command="--preview-zoom-in" focusable="false" interestfor="preview-zoom-in-tip"><img src="project://assets/ui/icons/plus.png"><ui-use component="tooltip" text="Zoom In" id="preview-zoom-in-tip"></ui-use></button>
             </div>
           </div>
           <textarea id="preview-source" readonly data-bind-value="preview-source" data-bind-visible="preview-source-visible" aria-label="Stylesheet source"></textarea>
@@ -382,10 +382,10 @@
             <ui-use component="bound-tooltip" text="inspector-enabled-tooltip" style="position-area: bottom span-right;" id="inspector-enabled-tip"></ui-use>
             <div class="asset-icon inspector-icon" data-bind-class="inspector-icon"></div>
             <input id="inspector-name" data-bind-visible="inspector-has-selection" data-bind-class="inspector-name-class" data-bind-readonly="inspector-name-readonly" data-bind-value="inspector-title">
-            <button id="inspector-overrides" class="flat-button" data-action="inspector-overrides" data-bind-visible="inspector-overrides" focusable="false" interestfor="inspector-overrides-tip">Overrides<ui-use component="tooltip" text="Manage node asset overrides" id="inspector-overrides-tip"></ui-use></button>
+            <button id="inspector-overrides" class="flat-button" command="--inspector-overrides" data-bind-visible="inspector-overrides" focusable="false" interestfor="inspector-overrides-tip">Overrides<ui-use component="tooltip" text="Manage node asset overrides" id="inspector-overrides-tip"></ui-use></button>
             <div class="inspector-icon-wrap inspector-lock" data-bind-visible="inspector-has-selection"><input id="inspector-lock" type="checkbox" class="inspector-icon-toggle" focusable="false" data-bind-checked="inspector-locked" aria-label="Lock Inspector" interestfor="inspector-lock-tip"><img src="project://assets/ui/icons/lock-closed.png"><ui-use component="bound-tooltip" text="inspector-lock-tooltip" id="inspector-lock-tip"></ui-use></div>
             <div class="inspector-icon-wrap inspector-debug" data-bind-visible="inspector-has-selection"><input id="inspector-debug" type="checkbox" class="inspector-icon-toggle" focusable="false" data-bind-checked="inspector-debug" aria-label="Debug Inspector" interestfor="inspector-debug-tip"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="bound-tooltip" text="inspector-debug-tooltip" id="inspector-debug-tip"></ui-use></div>
-            <button id="inspector-more" class="icon-button inspector-more" data-action="inspector-more" data-bind-visible="inspector-has-selection" focusable="false" aria-label="Inspector options" interestfor="inspector-more-tip"><img src="project://assets/ui/icons/ellipsis-vertical.png"><ui-use component="tooltip" text="Inspector options" id="inspector-more-tip"></ui-use></button>
+            <button id="inspector-more" class="icon-button inspector-more" command="--inspector-more" data-bind-visible="inspector-has-selection" focusable="false" aria-label="Inspector options" interestfor="inspector-more-tip"><img src="project://assets/ui/icons/ellipsis-vertical.png"><ui-use component="tooltip" text="Inspector options" id="inspector-more-tip"></ui-use></button>
             <div class="inspector-asset-meta" data-bind-visible="inspector-asset">
               <label class="inspector-meta-label inspector-type-label">Type</label>
               <div id="inspector-type" class="inspector-readonly" interestfor="inspector-type-tip"><label data-bind-text="inspector-type"></label><ui-use component="bound-tooltip" text="inspector-type" style="position-area: bottom span-right;" id="inspector-type-tip"></ui-use></div>
@@ -414,28 +414,28 @@
           <div class="panel-scope scope-header"><label data-bind-text="timeline-title"></label><label data-bind-text="timeline-context"></label></div>
           <div class="timeline-toolbar">
             <label data-bind-text="timeline-status"></label>
-            <button id="timeline-add-marker" class="flat-button" data-action="timeline-add-marker" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false" interestfor="timeline-add-marker-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Marker</label><ui-use component="tooltip" text="Add a marker at the playhead" id="timeline-add-marker-tip"></ui-use></button>
-            <button id="timeline-remove-marker" class="flat-button timeline-icon destructive" data-action="timeline-remove-marker" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-remove-marker" focusable="false" aria-label="Remove selected marker" interestfor="timeline-remove-marker-tip"><img src="project://assets/ui/icons/trash.png"><label>Marker</label><ui-use component="tooltip" text="Remove selected marker" id="timeline-remove-marker-tip"></ui-use></button>
-            <button id="timeline-add-key" class="flat-button" data-action="timeline-add-key" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-add-key" focusable="false" interestfor="timeline-add-key-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Key</label><ui-use component="tooltip" text="Key the selected clip at the playhead" id="timeline-add-key-tip"></ui-use></button>
-            <button id="timeline-remove-track" class="flat-button timeline-icon destructive" data-action="timeline-remove-track" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-remove-track" focusable="false" aria-label="Remove selected track" interestfor="timeline-remove-track-tip"><img src="project://assets/ui/icons/trash.png"><label>Track</label><ui-use component="tooltip" text="Remove the selected track and its clips" id="timeline-remove-track-tip"></ui-use></button>
+            <button id="timeline-add-marker" class="flat-button" command="--timeline-add-marker" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false" interestfor="timeline-add-marker-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Marker</label><ui-use component="tooltip" text="Add a marker at the playhead" id="timeline-add-marker-tip"></ui-use></button>
+            <button id="timeline-remove-marker" class="flat-button timeline-icon destructive" command="--timeline-remove-marker" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-remove-marker" focusable="false" aria-label="Remove selected marker" interestfor="timeline-remove-marker-tip"><img src="project://assets/ui/icons/trash.png"><label>Marker</label><ui-use component="tooltip" text="Remove selected marker" id="timeline-remove-marker-tip"></ui-use></button>
+            <button id="timeline-add-key" class="flat-button" command="--timeline-add-key" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-add-key" focusable="false" interestfor="timeline-add-key-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Key</label><ui-use component="tooltip" text="Key the selected clip at the playhead" id="timeline-add-key-tip"></ui-use></button>
+            <button id="timeline-remove-track" class="flat-button timeline-icon destructive" command="--timeline-remove-track" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-remove-track" focusable="false" aria-label="Remove selected track" interestfor="timeline-remove-track-tip"><img src="project://assets/ui/icons/trash.png"><label>Track</label><ui-use component="tooltip" text="Remove the selected track and its clips" id="timeline-remove-track-tip"></ui-use></button>
             <input id="timeline-track-type" class="timeline-track-type" aria-label="New track type" data-bind-value="timeline-track-type" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable">
-            <button id="timeline-track-type-next" class="flat-button timeline-icon" data-action="timeline-track-type-next" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false" aria-label="Next track type">&gt;</button>
-            <button id="timeline-add-track" class="flat-button" data-action="timeline-add-track" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false" interestfor="timeline-add-track-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Track</label><ui-use component="tooltip" text="Append a new track" id="timeline-add-track-tip"></ui-use></button>
-            <button id="timeline-add-clip" class="flat-button" data-action="timeline-add-clip" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-add-clip" focusable="false" interestfor="timeline-add-clip-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><ui-use component="tooltip" text="Append a clip to the selected track" id="timeline-add-clip-tip"></ui-use></button>
-            <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" data-action="timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" focusable="false" aria-label="Remove selected clip" interestfor="timeline-remove-clip-tip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove selected clip" id="timeline-remove-clip-tip"></ui-use></button>
+            <button id="timeline-track-type-next" class="flat-button timeline-icon" command="--timeline-track-type-next" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false" aria-label="Next track type">&gt;</button>
+            <button id="timeline-add-track" class="flat-button" command="--timeline-add-track" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-editable" focusable="false" interestfor="timeline-add-track-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Track</label><ui-use component="tooltip" text="Append a new track" id="timeline-add-track-tip"></ui-use></button>
+            <button id="timeline-add-clip" class="flat-button" command="--timeline-add-clip" data-bind-visible="timeline-ordinary" data-bind-enabled="timeline-can-add-clip" focusable="false" interestfor="timeline-add-clip-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><ui-use component="tooltip" text="Append a clip to the selected track" id="timeline-add-clip-tip"></ui-use></button>
+            <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" command="--timeline-remove-clip" data-bind-visible="timeline-selected" data-bind-enabled="timeline-can-remove-clip" focusable="false" aria-label="Remove selected clip" interestfor="timeline-remove-clip-tip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove selected clip" id="timeline-remove-clip-tip"></ui-use></button>
           </div>
           <div class="timeline-toolbar tween-composition" data-bind-visible="timeline-tween">
             <label>Parent</label><label class="tween-parent" data-bind-text="tween-parent"></label>
-            <button id="timeline-tween-kind" data-action="timeline-tween-kind" data-bind-text="tween-kind" aria-description="Cycle clip type: Float, Vector2, Vector3, Vector4, Quaternion, Delay, Callback, Sequence, Color"></button>
-            <button id="timeline-tween-append" data-action="timeline-tween-append" data-bind-enabled="timeline-can-add-clip">Append</button>
-            <button id="timeline-tween-join" data-action="timeline-tween-join" data-bind-enabled="timeline-can-add-clip">Join</button>
-            <button id="timeline-tween-insert" data-action="timeline-tween-insert" data-bind-enabled="timeline-can-add-clip">Insert at</button>
+            <button id="timeline-tween-kind" command="--timeline-tween-kind" data-bind-text="tween-kind" aria-description="Cycle clip type: Float, Vector2, Vector3, Vector4, Quaternion, Delay, Callback, Sequence, Color"></button>
+            <button id="timeline-tween-append" command="--timeline-tween-append" data-bind-enabled="timeline-can-add-clip">Append</button>
+            <button id="timeline-tween-join" command="--timeline-tween-join" data-bind-enabled="timeline-can-add-clip">Join</button>
+            <button id="timeline-tween-insert" command="--timeline-tween-insert" data-bind-enabled="timeline-can-add-clip">Insert at</button>
             <input id="timeline-tween-offset" class="tween-seconds" data-bind-value="tween-offset" aria-label="Tween insertion offset in seconds"><label>s</label>
           </div>
           <div class="timeline-toolbar tween-preview" data-bind-visible="timeline-tween">
             <label>Preview time</label><input id="timeline-tween-time" class="tween-seconds" data-bind-value="tween-time" aria-label="Tween preview time in seconds"><label>s</label>
-            <button id="timeline-tween-preview" data-action="timeline-tween-preview" data-bind-enabled="timeline-playback">Preview</button>
-            <button id="timeline-tween-stop" data-action="timeline-tween-stop">Stop</button>
+            <button id="timeline-tween-preview" command="--timeline-tween-preview" data-bind-enabled="timeline-playback">Preview</button>
+            <button id="timeline-tween-stop" command="--timeline-tween-stop">Stop</button>
           </div>
           <label class="empty-state" data-bind-visible="timeline-empty">Select a Timeline asset or a node with a Timeline player.</label>
           <div class="timeline-body" data-bind-visible="timeline-selected">
@@ -460,7 +460,7 @@
           </div>
           <ui-use component="timeline-details"></ui-use>
           </div>
-          <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label id="timeline-preview-status" class="timeline-counts" data-bind-text="timeline-preview-status"></label><button id="timeline-preview-stop" class="flat-button" data-action="timeline-preview-stop" data-bind-visible="timeline-previewing" focusable="false">Stop Preview</button><label class="timeline-counts" data-bind-text="timeline-counts"></label></div>
+          <div class="timeline-transport" data-bind-visible="timeline-selected"><label data-bind-text="timeline-playhead"></label><label class="timeline-duration" data-bind-text="timeline-duration"></label><label id="timeline-preview-status" class="timeline-counts" data-bind-text="timeline-preview-status"></label><button id="timeline-preview-stop" class="flat-button" command="--timeline-preview-stop" data-bind-visible="timeline-previewing" focusable="false">Stop Preview</button><label class="timeline-counts" data-bind-text="timeline-counts"></label></div>
         </div>
         <div id="animation-panel" class="panel" focusable="true" tabindex="-1">
           <div class="animation-new" data-bind-visible="animation-new-open"><ui-use component="retarget-new"></ui-use><ui-use component="montage-new"></ui-use><ui-use component="motion-database-new"></ui-use></div>
@@ -472,21 +472,21 @@
           <ui-use component="ik-panel"></ui-use>
           <div class="panel-scope scope-header"><label data-bind-text="animation-title"></label><label data-bind-text="animation-context"></label></div>
           <div class="animation-toolbar">
-            <button id="animation-new" class="flat-button" data-action="animation-new" focusable="false" aria-label="Create a retarget map, montage or motion database">New</button>
-            <button id="animation-clip-choice" class="flat-button" data-action="animation-clip-choice" focusable="false" aria-label="Choose animation clip" data-bind-visible="animation-clip-choosable" data-bind-text="animation-clip-label"></button>
+            <button id="animation-new" class="flat-button" command="--animation-new" focusable="false" aria-label="Create a retarget map, montage or motion database">New</button>
+            <button id="animation-clip-choice" class="flat-button" command="--animation-clip-choice" focusable="false" aria-label="Choose animation clip" data-bind-visible="animation-clip-choosable" data-bind-text="animation-clip-label"></button>
             <div class="animation-transport" data-bind-visible="animation-clip-preview">
-              <button id="animation-play" class="flat-button" data-action="animation-play" focusable="false" data-bind-text="animation-play-label"></button>
-              <button id="animation-stop" class="flat-button" data-action="animation-stop" focusable="false">Stop</button>
+              <button id="animation-play" class="flat-button" command="--animation-play" focusable="false" data-bind-text="animation-play-label"></button>
+              <button id="animation-stop" class="flat-button" command="--animation-stop" focusable="false">Stop</button>
               <label id="animation-preview-time" class="animation-preview-time" data-bind-text="animation-preview-time"></label>
               <label>Skeleton</label>
-              <button id="animation-preview-skeleton" class="flat-button" data-action="animation-preview-skeleton" focusable="false" aria-label="Next preview skeleton" data-bind-text="animation-preview-skeleton"></button>
+              <button id="animation-preview-skeleton" class="flat-button" command="--animation-preview-skeleton" focusable="false" aria-label="Next preview skeleton" data-bind-text="animation-preview-skeleton"></button>
             </div>
-            <button id="animation-source-copy" class="flat-button" data-action="animation-source-copy" data-bind-visible="animation-source-can-copy" focusable="false" interestfor="animation-source-copy-tip"><label>Make Editable Copy</label><ui-use component="tooltip" text="Copy these keys to a clip the project owns. Reimport never changes the copy." id="animation-source-copy-tip"></ui-use></button>
-            <button id="animation-source-refresh" class="flat-button" data-action="animation-source-refresh" data-bind-visible="animation-source-can-refresh" focusable="false" interestfor="animation-source-refresh-tip"><label>Refresh from Source</label><ui-use component="tooltip" text="Replace this copy's keys with what the source holds now. Undo brings them back." id="animation-source-refresh-tip"></ui-use></button>
+            <button id="animation-source-copy" class="flat-button" command="--animation-source-copy" data-bind-visible="animation-source-can-copy" focusable="false" interestfor="animation-source-copy-tip"><label>Make Editable Copy</label><ui-use component="tooltip" text="Copy these keys to a clip the project owns. Reimport never changes the copy." id="animation-source-copy-tip"></ui-use></button>
+            <button id="animation-source-refresh" class="flat-button" command="--animation-source-refresh" data-bind-visible="animation-source-can-refresh" focusable="false" interestfor="animation-source-refresh-tip"><label>Refresh from Source</label><ui-use component="tooltip" text="Replace this copy's keys with what the source holds now. Undo brings them back." id="animation-source-refresh-tip"></ui-use></button>
             <div class="animation-tools" data-bind-visible="animation-preview-shown">
-              <button id="animation-preview-play" class="flat-button" data-action="animation-preview-play" data-bind-visible="animation-preview-stopped" data-bind-enabled="animation-preview-can-play" focusable="false">Play</button>
-              <button id="animation-preview-pause" class="flat-button" data-action="animation-preview-pause" data-bind-visible="animation-preview-playing" focusable="false">Pause</button>
-              <button id="animation-preview-restart" class="flat-button" data-action="animation-preview-restart" data-bind-enabled="animation-preview-can-play" focusable="false">Restart</button>
+              <button id="animation-preview-play" class="flat-button" command="--animation-preview-play" data-bind-visible="animation-preview-stopped" data-bind-enabled="animation-preview-can-play" focusable="false">Play</button>
+              <button id="animation-preview-pause" class="flat-button" command="--animation-preview-pause" data-bind-visible="animation-preview-playing" focusable="false">Pause</button>
+              <button id="animation-preview-restart" class="flat-button" command="--animation-preview-restart" data-bind-enabled="animation-preview-can-play" focusable="false">Restart</button>
               <label class="animation-tools-caption">Speed</label>
               <input id="animation-preview-speed" class="animation-tools-number" aria-label="Animation preview speed" data-bind-enabled="animation-preview-speed-editable" data-bind-value="animation-preview-speed">
             </div>
@@ -525,16 +525,16 @@
               <div class="animation-tools animation-clip-tools" data-bind-visible="animation-clip-tools-shown">
                 <label class="animation-tools-caption">Repeat</label>
                 <input id="animation-repeat-count" class="animation-tools-number" aria-label="Animation repeat count" data-bind-enabled="animation-repeat-count-editable" data-bind-value="animation-repeat-count">
-                <button id="animation-direction-forward" class="flat-button" data-action="animation-direction-forward" data-bind-class="animation-direction-forward-class" focusable="false">Forward</button>
-                <button id="animation-direction-ping_pong" class="flat-button" data-action="animation-direction-ping_pong" data-bind-class="animation-direction-ping_pong-class" focusable="false">Ping-pong</button>
-                <button id="animation-direction-reverse" class="flat-button" data-action="animation-direction-reverse" data-bind-class="animation-direction-reverse-class" focusable="false">Reverse</button>
-                <button id="animation-direction-ping_pong_reverse" class="flat-button" data-action="animation-direction-ping_pong_reverse" data-bind-class="animation-direction-ping_pong_reverse-class" focusable="false">Reverse ping-pong</button>
+                <button id="animation-direction-forward" class="flat-button" command="--animation-direction-forward" data-bind-class="animation-direction-forward-class" focusable="false">Forward</button>
+                <button id="animation-direction-ping_pong" class="flat-button" command="--animation-direction-ping_pong" data-bind-class="animation-direction-ping_pong-class" focusable="false">Ping-pong</button>
+                <button id="animation-direction-reverse" class="flat-button" command="--animation-direction-reverse" data-bind-class="animation-direction-reverse-class" focusable="false">Reverse</button>
+                <button id="animation-direction-ping_pong_reverse" class="flat-button" command="--animation-direction-ping_pong_reverse" data-bind-class="animation-direction-ping_pong_reverse-class" focusable="false">Reverse ping-pong</button>
                 <div class="animation-tools-gap"></div>
-                <button id="animation-frame-earlier" class="flat-button" data-action="animation-frame-earlier" data-bind-enabled="animation-frame-can-move-earlier" focusable="false">Earlier</button>
-                <button id="animation-frame-later" class="flat-button" data-action="animation-frame-later" data-bind-enabled="animation-frame-can-move-later" focusable="false">Later</button>
-                <button id="animation-frame-add" class="flat-button" data-action="animation-frame-add" focusable="false">Add</button>
-                <button id="animation-frame-remove" class="flat-button" data-action="animation-frame-remove" data-bind-enabled="animation-frame-can-remove" focusable="false">Remove</button>
-                <button id="animation-frame-sprite" class="flat-button" data-action="animation-frame-sprite" data-bind-enabled="animation-frame-editable" focusable="false">Sprite</button>
+                <button id="animation-frame-earlier" class="flat-button" command="--animation-frame-earlier" data-bind-enabled="animation-frame-can-move-earlier" focusable="false">Earlier</button>
+                <button id="animation-frame-later" class="flat-button" command="--animation-frame-later" data-bind-enabled="animation-frame-can-move-later" focusable="false">Later</button>
+                <button id="animation-frame-add" class="flat-button" command="--animation-frame-add" focusable="false">Add</button>
+                <button id="animation-frame-remove" class="flat-button" command="--animation-frame-remove" data-bind-enabled="animation-frame-can-remove" focusable="false">Remove</button>
+                <button id="animation-frame-sprite" class="flat-button" command="--animation-frame-sprite" data-bind-enabled="animation-frame-editable" focusable="false">Sprite</button>
               </div>
               <div class="animation-key-details" data-bind-visible="animation-has-key">
                 <div class="animation-key-label"><label>Selected key</label><label class="animation-detail-value strong" data-bind-text="animation-key-label"></label></div>
@@ -542,9 +542,9 @@
                 <div class="animation-duration"><label>Duration</label><input id="animation-key-duration" aria-label="Animation key duration" data-bind-visible="animation-key-duration-editable" data-bind-value="animation-key-duration"><label class="animation-detail-value" data-bind-visible="animation-duration-readonly" data-bind-text="animation-key-duration-label"></label></div>
                 <div class="animation-value"><label>Value</label><input id="animation-key-value-input" aria-label="Animation key value" data-bind-visible="animation-key-value-input-editable" data-bind-value="animation-key-value-input"><label class="animation-detail-value" data-bind-visible="animation-keys-readonly" data-bind-text="animation-key-value"></label><label id="animation-key-problem" class="animation-key-problem" data-bind-visible="animation-key-has-problem" data-bind-text="animation-key-problem"></label></div>
                 <div id="animation-key-actions" class="animation-key-actions" data-bind-visible="animation-keys-editable">
-                  <button id="animation-key-add" class="flat-button" data-action="animation-key-add" focusable="false"><label>Add at Playhead</label></button>
-                  <button id="animation-key-remove" class="flat-button" data-action="animation-key-remove" focusable="false"><label>Remove</label></button>
-                  <button id="animation-key-interpolation" class="flat-button" data-action="animation-key-interpolation" focusable="false"><label data-bind-text="animation-key-interpolation"></label></button>
+                  <button id="animation-key-add" class="flat-button" command="--animation-key-add" focusable="false"><label>Add at Playhead</label></button>
+                  <button id="animation-key-remove" class="flat-button" command="--animation-key-remove" focusable="false"><label>Remove</label></button>
+                  <button id="animation-key-interpolation" class="flat-button" command="--animation-key-interpolation" focusable="false"><label data-bind-text="animation-key-interpolation"></label></button>
                 </div>
               </div>
             </div>
@@ -552,7 +552,7 @@
         </div>
         <div id="dock-extensions" class="dock-layer" data-items="dock-extensions" data-item-template="dock-extension"></div>
         <div id="dock-tabs" class="dock-layer" data-items="dock-tabs" data-item-template="dock-tab" data-bind-class="dock-tabs-class"></div>
-        <button id="dock-redock" class="flat-button" data-action="dock-redock" data-bind-visible="floating-window" focusable="false" interestfor="dock-redock-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="bound-tooltip" text="dock-redock-tooltip" id="dock-redock-tip"></ui-use></button>
+        <button id="dock-redock" class="flat-button" command="--dock-redock" data-bind-visible="floating-window" focusable="false" interestfor="dock-redock-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><ui-use component="bound-tooltip" text="dock-redock-tooltip" id="dock-redock-tip"></ui-use></button>
         <div id="dock-splitters" class="dock-layer" data-items="dock-splitters" data-item-template="dock-splitter"></div>
         <div id="dock-drop"></div>
       </div>
@@ -563,18 +563,18 @@
         <label id="status-play" data-bind-text="status-play"></label>
         <label id="status-context" data-bind-text="status-context"></label>
       </div>
-      <div id="new-project-backdrop" class="modal-backdrop" data-bind-visible="new-project-open" data-action="new-project-cancel" focusable="false">
-        <div id="new-project-dialog" class="dialog new-project-dialog" data-action="modal-panel" focusable="false">
+      <div id="new-project-backdrop" class="modal-backdrop" data-bind-visible="new-project-open" command="--new-project-cancel" focusable="false">
+        <div id="new-project-dialog" class="dialog new-project-dialog" command="--modal-panel" focusable="false">
           <label class="panel-title">New Project</label>
           <div class="dialog-group"><label class="dialog-label">Project Name</label><input id="new-project-name" data-bind-value="new-project-name" data-bind-enabled="new-project-editable" placeholder="project-name"></div>
-          <div class="dialog-group"><label class="dialog-label">Location</label><div class="new-project-location-row"><input id="new-project-location" data-bind-value="new-project-location" data-bind-enabled="new-project-editable" placeholder="Parent folder"><button id="new-project-browse" class="flat-button" data-action="new-project-browse" data-bind-enabled="new-project-editable" focusable="false" interestfor="new-project-browse-tip"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder" id="new-project-browse-tip"></ui-use></button></div></div>
+          <div class="dialog-group"><label class="dialog-label">Location</label><div class="new-project-location-row"><input id="new-project-location" data-bind-value="new-project-location" data-bind-enabled="new-project-editable" placeholder="Parent folder"><button id="new-project-browse" class="flat-button" command="--new-project-browse" data-bind-enabled="new-project-editable" focusable="false" interestfor="new-project-browse-tip"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder" id="new-project-browse-tip"></ui-use></button></div></div>
           <div class="dialog-group"><label class="dialog-label">Template</label><div class="project-templates" data-items="project-templates" data-item-template="project-template" data-bind-enabled="new-project-editable"></div></div>
           <label id="new-project-error" data-bind-visible="new-project-has-error" data-bind-text="new-project-error"></label>
-          <div class="dialog-actions"><button id="new-project-cancel" class="flat-button" data-action="new-project-cancel" data-bind-enabled="new-project-editable" focusable="false" interestfor="new-project-cancel-tip"><label>Cancel</label><ui-use component="tooltip" text="Cancel" id="new-project-cancel-tip"></ui-use></button><button id="new-project-confirm" class="flat-button prominent" data-action="new-project-confirm" data-bind-enabled="new-project-editable" focusable="false" interestfor="new-project-confirm-tip"><label>Create</label><ui-use component="tooltip" text="Create" id="new-project-confirm-tip"></ui-use></button></div>
+          <div class="dialog-actions"><button id="new-project-cancel" class="flat-button" command="--new-project-cancel" data-bind-enabled="new-project-editable" focusable="false" interestfor="new-project-cancel-tip"><label>Cancel</label><ui-use component="tooltip" text="Cancel" id="new-project-cancel-tip"></ui-use></button><button id="new-project-confirm" class="flat-button prominent" command="--new-project-confirm" data-bind-enabled="new-project-editable" focusable="false" interestfor="new-project-confirm-tip"><label>Create</label><ui-use component="tooltip" text="Create" id="new-project-confirm-tip"></ui-use></button></div>
         </div>
       </div>
-      <div id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" data-bind-visible="command-palette-open" data-action="command-palette-cancel" focusable="false">
-        <div id="command-palette-dialog" class="command-palette-dialog" data-action="modal-panel" focusable="false">
+      <div id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" data-bind-visible="command-palette-open" command="--command-palette-cancel" focusable="false">
+        <div id="command-palette-dialog" class="command-palette-dialog" command="--modal-panel" focusable="false">
           <div class="command-palette-header">
             <div class="command-palette-search"></div>
             <input id="command-palette-input" placeholder="Type a command, panel, node, or asset…" data-bind-value="command-palette-query">
@@ -596,13 +596,13 @@
     <menu id="component-picker-popup" class="component-picker" popover="auto" style="position-area: top span-left; margin-bottom: 6px;">
       <img class="component-picker-plus" src="project://assets/ui/icons/plus.png">
       <label class="component-picker-title">Add Component</label>
-      <button id="component-cancel" class="flat-button" data-action="picker-cancel" focusable="false" interestfor="component-cancel-tip"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Close" id="component-cancel-tip"></ui-use></button>
+      <button id="component-cancel" class="flat-button" command="--picker-cancel" focusable="false" interestfor="component-cancel-tip"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Close" id="component-cancel-tip"></ui-use></button>
       <input id="component-filter" placeholder="Search components" data-bind-value="picker-filter">
       <div class="component-picker-divider"></div>
       <list-view id="component-options" data-items="component-options" data-item-template="component-option" data-bind-visible="picker-has-options" estimated-item-height="38" overscan="3"></list-view>
       <div class="component-picker-empty" data-bind-visible="picker-empty">
         <label class="component-picker-message" data-bind-class="picker-message-tone" data-bind-text="picker-empty-message"></label>
-        <button id="component-build" class="flat-button" data-action="build-scripts" data-bind-visible="picker-can-build" focusable="false"><label>Build Scripts</label></button>
+        <button id="component-build" class="flat-button" command="--build-scripts" data-bind-visible="picker-can-build" focusable="false"><label>Build Scripts</label></button>
       </div>
     </menu>
     <ui-use component="build-target-popup"></ui-use>

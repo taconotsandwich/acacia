@@ -224,8 +224,8 @@ pub fn presentation_state(
         .is_some_and(|custom_state| state.custom_state_at(node, custom_state)))
 }
 
-/// The semantic command a click on `node_index` stands for: the nearest
-/// authored `data-action` at or above it.
+/// The semantic command an invocation on `node_index` stands for: the nearest
+/// authored `command="--<name>"` at or above it (`--` stripped).
 pub fn action_id_for_node(dom: &DomTree, node_index: u32) -> Option<UiActionId> {
     action_owner_for_node(dom, node_index).map(|(_, action)| action)
 }
@@ -234,7 +234,9 @@ pub fn action_owner_for_node(dom: &DomTree, node_index: u32) -> Option<(u32, UiA
     let mut current = Some(node_index);
     while let Some(index) = current {
         let node = dom.nodes.get(index as usize)?;
-        if let Some(action) = node.attribute("data-action") {
+        if let Some(command) = node.attribute("command")
+            && let Some(action) = command.trim().strip_prefix("--")
+        {
             let id = UiActionId::from_name(action);
             if !id.is_zero() {
                 return Some((index, id));

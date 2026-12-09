@@ -35,7 +35,7 @@ fn mounted(html: &str) -> MountedUiInstance {
 
 fn state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
     )
 }
 
@@ -438,6 +438,14 @@ fn semantic_actions_resolve_from_descendants() {
     );
     assert_ne!(UiActionId::from_name("play"), UiActionId::from_name("load"));
     assert!(UiActionId::from_name("").is_zero());
+
+    let unprefixed = mounted(concat!(
+        r#"<html><body><div command="show-modal"><span id="builtin"></span></div>"#,
+        r#"<div data"#,
+        r#"-action="play"><span id="legacy"></span></div></body></html>"#,
+    ));
+    assert_eq!(action_id_for_node(unprefixed.dom(), node(&unprefixed, "builtin")), None);
+    assert_eq!(action_id_for_node(unprefixed.dom(), node(&unprefixed, "legacy")), None);
 }
 
 #[test]

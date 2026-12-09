@@ -127,7 +127,7 @@ fn quick_touch_and_pen_taps_keep_identity_and_activate_once() {
     for kind in [PointerKind::Touch, PointerKind::Pen] {
         let doc = POINTER_TARGET_DOC.replace(
             "<div id=\"target\"></div>",
-            "<button id=\"target\" data-action=\"activate\"></button>",
+            "<button id=\"target\" command=\"--activate\"></button>",
         );
         let (mut world, entity) = input_canvas(&doc, 200, 200);
         let target = node_index(&world, entity, "#target");

@@ -139,7 +139,7 @@ enum IdDelta {
     Duplicated { new_root: String, size: usize },
 }
 
-const ATTR_NAMES: [&str; 5] = ["class", "aria-description", "data-role", "aria-label", "data-action"];
+const ATTR_NAMES: [&str; 5] = ["class", "aria-description", "data-role", "aria-label", "command"];
 
 #[test]
 fn hud_corpus_round_trip() {

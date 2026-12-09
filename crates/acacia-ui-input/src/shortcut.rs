@@ -1,6 +1,6 @@
 //! Keys that stand for a command.
 //!
-//! An element writes `data-shortcut` beside the `data-action` it already
+//! An element writes `data-shortcut` beside the `command` it already
 //! names, and the chord it names then means what pressing it means. Nothing
 //! about the element changes: the same semantic command is published, by the
 //! same act, so a consumer that subscribed to the command hears the keys

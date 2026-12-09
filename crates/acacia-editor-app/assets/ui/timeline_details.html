@@ -15,10 +15,10 @@
 .timeline-key-mark.selected, .timeline-marker-mark.selected { background-color: var(--accent-gold); }
 </style></head><body>
 <template name="timeline-field">
-  <div class="timeline-detail-row" data-item-key="$key"><label data-bind-text="$item.label"></label><input id="timeline-field-value" aria-label="Timeline field" data-bind-value="$item.value"><button id="timeline-field-next" class="flat-button" data-action="timeline-field-next" data-bind-visible="$item.has-choices" focusable="false" aria-label="Next choice">&gt;</button></div>
+  <div class="timeline-detail-row" data-item-key="$key"><label data-bind-text="$item.label"></label><input id="timeline-field-value" aria-label="Timeline field" data-bind-value="$item.value"><button id="timeline-field-next" class="flat-button" command="--timeline-field-next" data-bind-visible="$item.has-choices" focusable="false" aria-label="Next choice">&gt;</button></div>
 </template>
 <template name="timeline-key">
-  <div class="timeline-detail-row timeline-key-row" data-item-key="$key" data-bind-class="$item.class"><input id="timeline-key-time" aria-label="Key time" data-bind-value="$item.time"><input id="timeline-key-value" aria-label="Key value" data-bind-value="$item.value"><button id="timeline-key-remove" class="flat-button" data-action="timeline-key-remove" focusable="false" aria-label="Remove key">x</button></div>
+  <div class="timeline-detail-row timeline-key-row" data-item-key="$key" data-bind-class="$item.class"><input id="timeline-key-time" aria-label="Key time" data-bind-value="$item.time"><input id="timeline-key-value" aria-label="Key value" data-bind-value="$item.value"><button id="timeline-key-remove" class="flat-button" command="--timeline-key-remove" focusable="false" aria-label="Remove key">x</button></div>
 </template>
 <template name="timeline-key-mark">
   <button id="timeline-key-mark" class="timeline-key-mark" data-item-key="$key" data-bind-class="$item.class" focusable="false" aria-label="Timeline key"></button>

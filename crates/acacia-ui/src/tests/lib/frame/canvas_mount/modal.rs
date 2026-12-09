@@ -110,7 +110,7 @@ fn a_host_modal_keeps_the_chords_of_a_canvas_mounted_outside_it_from_answering()
     let panel = element(&world, host, "panel");
     let markup = CONTROLS_DOC.replace(
         r#"<div id="target"></div>"#,
-        r#"<div id="target" data-action="child-command" data-shortcut="ctrl+KeyS"></div>"#,
+        r#"<div id="target" command="--child-command" data-shortcut="ctrl+KeyS"></div>"#,
     );
     let child = mount_doc(&mut world, host, panel, &markup);
     let target = node_index(&world, child, "#target");

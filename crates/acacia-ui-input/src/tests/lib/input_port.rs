@@ -197,7 +197,7 @@ button { width: 120px; height: 24px; }
 #popup { position: absolute; left: 20px; top: 20px; width: 100px; height: 40px; }
 </style></head><body>
 <button id="first">One</button>
-<button id="second" data-action="launch">Two</button>
+<button id="second" command="--launch">Two</button>
 <div id="popup"><button id="inside">Inner</button></div>
 </body></html>"#;
     let (mut world, entity) = input_canvas(doc, 240, 140);

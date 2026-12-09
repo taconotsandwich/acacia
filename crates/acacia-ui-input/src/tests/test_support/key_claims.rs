@@ -94,4 +94,4 @@ button { position: absolute; width: 30px; height: 20px; }
 #up { left: 60px; top: 0; }
 #down { left: 60px; top: 80px; }
 #content { height: 400px; }
-</style></head><body><div id="scroll"><button id="left"></button><button id="target" key-claims="*" data-action="activate"></button><button id="right"></button><button id="up"></button><button id="down"></button><div id="content"></div></div></body></html>"#;
+</style></head><body><div id="scroll"><button id="left"></button><button id="target" key-claims="*" command="--activate"></button><button id="right"></button><button id="up"></button><button id="down"></button><div id="content"></div></div></body></html>"#;

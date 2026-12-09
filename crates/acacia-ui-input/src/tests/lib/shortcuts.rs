@@ -8,7 +8,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #outer { width: 200px; height: 40px; }
 #inner { width: 200px; height: 40px; }
 #elsewhere { width: 200px; height: 40px; }
-</style></head><body><div id="outer" data-action="outer" data-shortcut="ctrl+KeyS"><div id="inner" focusable data-action="inner" data-shortcut="ctrl+KeyS"></div></div><div id="elsewhere" focusable></div></body></html>"#;
+</style></head><body><div id="outer" command="--outer" data-shortcut="ctrl+KeyS"><div id="inner" focusable command="--inner" data-shortcut="ctrl+KeyS"></div></div><div id="elsewhere" focusable></div></body></html>"#;
 
 /// A dialog that is up from the start over a page that still has chords of its
 /// own: one the dialog also names, and one only the page names.
@@ -18,7 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #alone { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; }
 #ok { width: 200px; height: 40px; }
-</style></head><body><div id="page" data-action="page" data-shortcut="ctrl+KeyS"></div><div id="alone" data-action="alone" data-shortcut="ctrl+KeyP"></div><div id="dialog" focus-scope="modal"><div id="ok" focusable data-action="ok" data-shortcut="ctrl+KeyS"></div></div></body></html>"#;
+</style></head><body><div id="page" command="--page" data-shortcut="ctrl+KeyS"></div><div id="alone" command="--alone" data-shortcut="ctrl+KeyP"></div><div id="dialog" focus-scope="modal"><div id="ok" focusable command="--ok" data-shortcut="ctrl+KeyS"></div></div></body></html>"#;
 
 /// A field beside a bare-letter chord, so the same key is both something typed
 /// and something asked for.
@@ -26,7 +26,7 @@ const TYPED_KEYS: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #entry { width: 70px; height: 40px; }
 #letter { width: 70px; height: 40px; }
-</style></head><body><input id="entry" type="text" value="ab"></input><div id="letter" data-action="letter" data-shortcut="KeyS"></div></body></html>"#;
+</style></head><body><input id="entry" type="text" value="ab"></input><div id="letter" command="--letter" data-shortcut="KeyS"></div></body></html>"#;
 
 /// A slider beside an arrow-key chord, so the same key is both a step and
 /// something asked for.
@@ -34,7 +34,7 @@ const STEPPED_KEYS: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #dial { width: 70px; height: 40px; }
 #stepper { width: 70px; height: 40px; }
-</style></head><body><input id="dial" type="range" min="0" max="10" value="5"><div id="stepper" data-action="stepper" data-shortcut="arrowright"></div></body></html>"#;
+</style></head><body><input id="dial" type="range" min="0" max="10" value="5"><div id="stepper" command="--stepper" data-shortcut="arrowright"></div></body></html>"#;
 
 /// A button turned off next to one that is not, and a toggle a chord flips.
 const OFF_COMMANDS: &str = r#"<html><head><style>
@@ -42,7 +42,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #off { width: 60px; height: 40px; }
 #on { width: 60px; height: 40px; }
 #flip { width: 60px; height: 40px; }
-</style></head><body><button id="off" disabled data-action="off" data-shortcut="ctrl+KeyS"></button><button id="on" data-action="on" data-shortcut="ctrl+KeyD"></button><input id="flip" type="checkbox" data-shortcut="ctrl+KeyT"></body></html>"#;
+</style></head><body><button id="off" disabled command="--off" data-shortcut="ctrl+KeyS"></button><button id="on" command="--on" data-shortcut="ctrl+KeyD"></button><input id="flip" type="checkbox" data-shortcut="ctrl+KeyT"></body></html>"#;
 
 /// Where the elements of the pages above sit.
 const AT_INNER: [f32; 2] = [100.0, 20.0];
@@ -341,7 +341,7 @@ fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator
         "Ctrl+KeyA"
     };
     let doc = format!(
-        r#"<html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" data-shortcut="{select_chord}" data-action="unexpected"></button><button id="save" data-shortcut="Meta+KeyS" data-action="save"></button></body></html>"#
+        r#"<html><head><style>html, body {{ margin: 0; }} input, button {{ width: 100px; height: 40px; }}</style></head><body><input id="f" value="text"><button id="select" data-shortcut="{select_chord}" command="--unexpected"></button><button id="save" data-shortcut="Meta+KeyS" command="--save"></button></body></html>"#
     );
     let (mut world, entity) = navigation_world(&doc);
     let field = node_index(&world, entity, "#f");
