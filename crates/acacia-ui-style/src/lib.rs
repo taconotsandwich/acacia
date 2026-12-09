@@ -62,7 +62,7 @@ pub use property::{
     BackgroundRepeat, BackgroundSize, BackgroundSizeValue, BorderImage, BorderImageSliceValue, BorderImageWidthValue,
     BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear, ClipPath, ColorOrCurrent, ContainerType,
     CornerRadius, Corners, CssProperty, Cursor, CursorImage, Direction, Display, DropShadow, FillMode, FilterList,
-    FilterOp, FlexDirection, FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GeneratedContentPart, Gradient,
+    FilterOp, FlexDirection, FlexWrap, Float, FontStyle, GeneratedContent, GeneratedContentPart, Gradient,
     GradientColorSpace, GradientGeometry, GradientStop, GridAutoFlow, GridEdge, GridLine, GridPlacementSpec,
     GridTemplateAreas, HueInterpolation, Isolation, IterationCount, JustifyContent, LengthPercentage,
     LengthPercentageAuto, LineHeight, LinearDirection, ListStylePosition, ListStyleType, MaskClip, MaskMode,
@@ -71,9 +71,9 @@ pub use property::{
     ScrollSnapStrictness, ScrollSnapType, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
     ScrollbarMotion, ScrollbarStyle, ScrollbarTrackPress, ScrollbarTransition, ScrollbarVisibility, ScrollbarWidth,
     ShapeRadius, Sides, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UnicodeBidi, UserSelect,
-    VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing,
+    TextTransform, TouchAction, TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize,
+    UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};

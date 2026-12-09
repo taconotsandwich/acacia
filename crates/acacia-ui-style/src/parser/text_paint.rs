@@ -10,7 +10,7 @@ use cssparser::Parser;
 use super::advanced::parse_px_value;
 use super::color::{parse_color, parse_color_or_current};
 use super::values::parse_length_percentage;
-use crate::property::{ColorOrCurrent, CssProperty, FontSizeFit, LengthPercentage, TextShadow};
+use crate::property::{ColorOrCurrent, CssProperty, LengthPercentage, TextFit, TextFitMethod, TextShadow};
 
 /// `-webkit-text-stroke-width`: `<length [0,inf]>` in pixels.
 ///
@@ -80,20 +80,37 @@ pub(crate) fn parse_text_shadow<'i>(input: &mut Parser<'i>) -> Result<TextShadow
     Ok(TextShadow::Offset { x, y, blur, color })
 }
 
-/// `font-size-fit: none | <length [>0]> <length [>0]>`, in pixels, the
-/// smaller first.
+/// `text-fit: none | [grow | shrink] [consistent]? <percentage>?`.
 ///
-/// A percentage would have to resolve against the size the text is being
-/// fitted for, so the range takes lengths only.
-pub(crate) fn parse_font_size_fit<'i>(input: &mut Parser<'i>) -> Result<FontSizeFit, ()> {
+/// `per-line` is rejected as a parse error.
+pub(crate) fn parse_text_fit<'i>(input: &mut Parser<'i>) -> Result<TextFit, ()> {
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
-        return Ok(FontSizeFit::None);
+        return Ok(TextFit::None);
     }
-    let min = parse_px_value(input)?;
-    let max = parse_px_value(input)?;
-    if min > 0.0 && min <= max && max.is_finite() {
-        Ok(FontSizeFit::Range { min, max })
-    } else {
-        Err(())
-    }
+    let method = {
+        let ident = input.expect_ident().map_err(|_| ())?;
+        if ident.eq_ignore_ascii_case("grow") {
+            TextFitMethod::Grow
+        } else if ident.eq_ignore_ascii_case("shrink") {
+            TextFitMethod::Shrink
+        } else {
+            return Err(());
+        }
+    };
+    let consistent = input.try_parse(|i| i.expect_ident_matching("consistent")).is_ok();
+    let limit_percent = input
+        .try_parse(|i| {
+            let pct = i.expect_percentage().map_err(|_| ())?;
+            if pct.is_finite() && pct >= 0.0 {
+                Ok(pct * 100.0)
+            } else {
+                Err(())
+            }
+        })
+        .ok();
+    Ok(TextFit::Fit {
+        method,
+        consistent,
+        limit_percent,
+    })
 }

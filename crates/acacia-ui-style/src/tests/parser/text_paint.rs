@@ -170,37 +170,63 @@ fn a_text_shadow_refuses_spread_lists_and_half_offsets() {
 }
 
 #[test]
-fn a_font_size_fit_is_a_smallest_then_a_largest_size() {
+fn text_fit_accepts_web_methods_consistent_and_percentage() {
     assert!(matches!(
-        single_property(".x { font-size-fit: 8px 32px; }"),
-        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) if min == 8.0 && max == 32.0
+        single_property(".x { text-fit: none; }"),
+        CssProperty::TextFit(TextFit::None)
     ));
     assert!(matches!(
-        single_property(".x { font-size-fit: 12px 12px; }"),
-        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) if min == 12.0 && max == 12.0
+        single_property(".x { text-fit: shrink; }"),
+        CssProperty::TextFit(TextFit::Fit {
+            method: TextFitMethod::Shrink,
+            consistent: false,
+            limit_percent: None,
+        })
     ));
     assert!(matches!(
-        single_property(".x { font-size-fit: none; }"),
-        CssProperty::FontSizeFit(FontSizeFit::None)
+        single_property(".x { text-fit: grow consistent; }"),
+        CssProperty::TextFit(TextFit::Fit {
+            method: TextFitMethod::Grow,
+            consistent: true,
+            limit_percent: None,
+        })
+    ));
+    assert!(matches!(
+        single_property(".x { text-fit: shrink 50%; }"),
+        CssProperty::TextFit(TextFit::Fit {
+            method: TextFitMethod::Shrink,
+            consistent: false,
+            limit_percent: Some(pct),
+        }) if pct == 50.0
+    ));
+    assert!(matches!(
+        single_property(".x { text-fit: grow consistent 200%; }"),
+        CssProperty::TextFit(TextFit::Fit {
+            method: TextFitMethod::Grow,
+            consistent: true,
+            limit_percent: Some(pct),
+        }) if pct == 200.0
     ));
 }
 
-/// A size of nothing shapes no glyph, a range written backwards names no
-/// size, and a percentage would resolve against the size being searched for.
 #[test]
-fn a_font_size_fit_refuses_empty_backwards_and_percentage_ranges() {
+fn text_fit_refuses_per_line_bad_order_and_font_size_fit() {
     for refused in [
-        "8px",
-        "0 32px",
-        "-4px 32px",
-        "32px 8px",
-        "8px 50%",
-        "8px 16px 32px",
-        "none 8px",
+        "per-line",
+        "shrink per-line",
+        "consistent",
+        "50%",
+        "shrink 50% consistent",
+        "shrink -10%",
+        "8px 32px",
+        "none shrink",
     ] {
         assert!(
-            properties(&format!(".x {{ font-size-fit: {refused}; }}")).is_empty(),
-            "`font-size-fit: {refused}` must be refused"
+            properties(&format!(".x {{ text-fit: {refused}; }}")).is_empty(),
+            "`text-fit: {refused}` must be refused"
         );
     }
+    let (_, diagnostics) = parse_stylesheet_with_diagnostics(".x { font-size-fit: 8px 32px; }");
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].reason, crate::parser::CssDropReason::UnknownProperty);
 }

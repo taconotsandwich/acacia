@@ -334,8 +334,8 @@ pub enum CssProperty {
     TextFillColor(ColorOrCurrent),
     /// `text-shadow`: a shadow of the glyphs, offset, blurred and in one colour.
     TextShadow(TextShadow),
-    /// `font-size-fit`: the range of sizes a text is fitted to its box from.
-    FontSizeFit(FontSizeFit),
+    /// `text-fit`: how a text's font size adjusts to fit its box width.
+    TextFit(TextFit),
     /// `text-rendering`: geometric precision vs pixel-grid bitmap rendering hint.
     TextRendering(TextRendering),
 

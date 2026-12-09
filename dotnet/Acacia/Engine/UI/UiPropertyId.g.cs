@@ -213,7 +213,7 @@ public enum UiPropertyId : uint
     WebkitTextStrokeWidth = 360,
     WebkitTextStrokeColor = 361,
     TextShadow = 362,
-    FontSizeFit = 363,
+    TextFit = 363,
     TextRendering = 364,
     TextUnderlineOffset = 365,
     TextDecorationSkipInk = 366,

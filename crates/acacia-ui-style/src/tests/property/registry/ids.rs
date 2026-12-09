@@ -183,7 +183,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (360, "-webkit-text-stroke-width", "2px"),
     (361, "-webkit-text-stroke-color", "red"),
     (362, "text-shadow", "2px 3px red"),
-    (363, "font-size-fit", "8px 32px"),
+    (363, "text-fit", "shrink consistent 50%"),
     (364, "text-rendering", "geometricPrecision"),
     (365, "text-underline-offset", "4px"),
     (366, "text-decoration-skip-ink", "none"),

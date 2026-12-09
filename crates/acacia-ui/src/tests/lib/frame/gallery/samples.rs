@@ -128,7 +128,7 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("-webkit-text-stroke-color", "red"),
     ("-webkit-text-fill-color", "blue"),
     ("text-shadow", "2px 3px 4px red"),
-    ("font-size-fit", "8px 32px"),
+    ("text-fit", "shrink consistent 50%"),
     ("text-rendering", "geometricPrecision"),
     ("opacity", "0.5"),
     ("box-shadow", "0 2px 4px red"),

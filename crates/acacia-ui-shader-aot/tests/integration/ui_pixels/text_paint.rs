@@ -1,4 +1,4 @@
-//! What `-webkit-text-stroke`, `text-shadow`, `font-size-fit`, text ranges and a
+//! What `-webkit-text-stroke`, `text-shadow`, `text-fit`, text ranges and a
 //! script's selection put on screen: the stroke colour along each glyph's
 //! outline, reaching past the fill and drawn over its edge, a copy of the
 //! glyphs moved behind them, hard or fading out from them, a line shrunk into
@@ -273,7 +273,7 @@ fn a_fitted_line_shrinks_into_its_box() {
     };
     let line = "width: 24px; white-space: nowrap;";
     let unfitted = label(&gpu, "HHH", line);
-    let fitted = label(&gpu, "HHH", &format!("{line} font-size-fit: 4px 44px;"));
+    let fitted = label(&gpu, "HHH", &format!("{line} text-fit: shrink;"));
     let side = SIZE as usize;
     // The rightmost column any glyph lights.
     let right_edge = |pixels: &[u8]| {

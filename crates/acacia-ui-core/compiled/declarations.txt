@@ -419,7 +419,7 @@ schema_version 4
 360 -webkit-text-stroke-width e80200000000 0px
 361 -webkit-text-stroke-color e90200 currentcolor
 362 text-shadow ea0200 none
-363 font-size-fit eb0200 none
+363 text-fit eb0200 none
 364 text-rendering ec0200 auto
 364 text-rendering ec0201 optimizeSpeed
 364 text-rendering ec0202 optimizeLegibility

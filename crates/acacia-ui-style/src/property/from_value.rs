@@ -185,7 +185,7 @@ no_typed_form!(
     GridLine,
     GridPlacementSpec,
     GridTemplateAreas,
-    FontSizeFit,
+    TextFit,
     BackgroundSize,
     BackgroundRepeat,
     ScrollbarColors,

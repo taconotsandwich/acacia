@@ -12,14 +12,14 @@ use crate::property::registry::descriptor;
 use super::declaration::CssProperty;
 use super::{
     AlignContent, AlignItems, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
-    ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
+    ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle,
     GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec, GridTemplateAreas, Isolation,
     IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
     OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
     Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
     ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow,
+    TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -171,8 +171,24 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::FontStyle(FontStyle::Italic) => "italic".to_string(),
         CssProperty::FontStyle(FontStyle::Oblique) => "oblique".to_string(),
         CssProperty::TextShadow(shadow) => fmt_text_shadow(*shadow),
-        CssProperty::FontSizeFit(FontSizeFit::None) => "none".to_string(),
-        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) => format!("{}px {}px", fmt_num(*min), fmt_num(*max)),
+        CssProperty::TextFit(TextFit::None) => "none".to_string(),
+        CssProperty::TextFit(TextFit::Fit {
+            method,
+            consistent,
+            limit_percent,
+        }) => {
+            let mut out = match method {
+                TextFitMethod::Grow => "grow".to_string(),
+                TextFitMethod::Shrink => "shrink".to_string(),
+            };
+            if *consistent {
+                out.push_str(" consistent");
+            }
+            if let Some(pct) = limit_percent {
+                out.push_str(&format!(" {}%", fmt_num(*pct)));
+            }
+            out
+        }
         CssProperty::TextRendering(value) => fmt_text_rendering(*value).to_string(),
         _ => return None,
     };
