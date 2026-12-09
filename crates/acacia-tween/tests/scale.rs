@@ -188,7 +188,7 @@ fn scheduled_frame(world: &mut World) {
     TweenPlugin::drain_callbacks(world);
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
 fn resident_bytes() -> u64 {
     std::fs::read_to_string("/proc/self/status")
         .unwrap()
@@ -219,6 +219,53 @@ fn resident_bytes() -> u64 {
     assert_eq!(written, size, "proc_pidinfo wrote {written} of {size} task-info bytes");
     // SAFETY: the call above wrote the complete record.
     unsafe { task.assume_init() }.pti_resident_size
+}
+
+/// `PROCESS_MEMORY_COUNTERS` from `psapi.h`. Only the working set is read;
+/// Windows reads `cb` and writes the rest.
+#[cfg(target_os = "windows")]
+#[repr(C)]
+#[derive(Default)]
+struct ProcessMemoryCounters {
+    _cb: u32,
+    _page_fault_count: u32,
+    _peak_working_set_size: usize,
+    working_set_size: usize,
+    _quota_peak_paged_pool_usage: usize,
+    _quota_paged_pool_usage: usize,
+    _quota_peak_non_paged_pool_usage: usize,
+    _quota_non_paged_pool_usage: usize,
+    _pagefile_usage: usize,
+    _peak_pagefile_usage: usize,
+}
+
+#[cfg(target_os = "windows")]
+#[link(name = "kernel32")]
+#[allow(non_snake_case)]
+unsafe extern "system" {
+    fn GetCurrentProcess() -> *mut std::ffi::c_void;
+    fn K32GetProcessMemoryInfo(process: *mut std::ffi::c_void, counters: *mut ProcessMemoryCounters, size: u32) -> i32;
+}
+
+/// The working set, the part of the process's memory that is resident.
+#[cfg(target_os = "windows")]
+fn resident_bytes() -> u64 {
+    let size = u32::try_from(std::mem::size_of::<ProcessMemoryCounters>()).unwrap();
+    let mut counters = ProcessMemoryCounters {
+        _cb: size,
+        ..ProcessMemoryCounters::default()
+    };
+    // SAFETY: `GetCurrentProcess` returns this process's pseudo-handle, which
+    // needs no closing, and `counters` is a writable record of `size` bytes
+    // whose first field names that size.
+    let ok = unsafe { K32GetProcessMemoryInfo(GetCurrentProcess(), &raw mut counters, size) };
+    assert_ne!(
+        ok,
+        0,
+        "K32GetProcessMemoryInfo failed: {}",
+        std::io::Error::last_os_error()
+    );
+    u64::try_from(counters.working_set_size).unwrap()
 }
 
 struct Record {
