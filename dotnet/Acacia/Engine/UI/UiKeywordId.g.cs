@@ -175,7 +175,6 @@ public enum UiKeywordId : uint
     TextTop = 2298962313,
     Thin = 3264819003,
     Top = 3869722490,
-    Triangle = 1383758077,
     Underline = 3272468357,
     Uppercase = 3090554221,
     Visible = 3584328638,

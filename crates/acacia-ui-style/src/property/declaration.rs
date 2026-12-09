@@ -130,33 +130,9 @@ pub enum CssProperty {
     /// an axis. Read where the bars are derived, which is the only place a
     /// scrollbar exists at all.
     ScrollbarVisibility(ScrollbarVisibility),
-    /// The engine's `scrollbar-*` lengths and colours: how a box that scrolls
-    /// draws its bars. Read where the bars are painted and pointed at.
-    ScrollbarSize(ScrollbarLength),
-    ScrollbarThumbSize(ScrollbarLength),
-    ScrollbarHoverThumbSize(ScrollbarLength),
-    ScrollbarThumbMinLength(ScrollbarLength),
-    ScrollbarTrackInset(ScrollbarLength),
-    ScrollbarThumbInset(ScrollbarLength),
-    ScrollbarRadius(ScrollbarLength),
-    ScrollbarThumbColor(AutoColor),
-    ScrollbarTrackColor(AutoColor),
-    ScrollbarHoverTrackColor(AutoColor),
-    /// The buttons a bar draws at either end of its strip, how a press beside
-    /// its thumb acts, and which of its parts ease to a new value.
-    ScrollbarButtonShape(ScrollbarButtonShape),
-    ScrollbarButtonBreadth(ScrollbarLength),
-    ScrollbarButtonLength(ScrollbarLength),
-    ScrollbarButtonInset(ScrollbarLength),
-    ScrollbarButtonRadius(ScrollbarLength),
-    ScrollbarButtonTipRadius(ScrollbarLength),
-    ScrollbarButtonColor(AutoColor),
-    ScrollbarHoverButtonColor(AutoColor),
-    ScrollbarActiveButtonColor(AutoColor),
-    ScrollbarActiveButtonShrink(ScrollbarLength),
-    ScrollbarButtonStep(ScrollbarLength),
-    ScrollbarTrackPress(ScrollbarTrackPress),
-    ScrollbarTransition(ScrollbarTransition),
+    AcaciaScrollbarStep(ScrollbarLength),
+    AcaciaScrollbarTrackPress(ScrollbarTrackPress),
+    AcaciaScrollbarGlyphRadius(ScrollbarLength),
     ScrollbarWidth(ScrollbarWidth),
     ScrollbarColor(ScrollbarColors),
     ScrollbarGutter(ScrollbarGutter),

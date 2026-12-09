@@ -12,12 +12,18 @@
 /// A 100x50 scroll container holding whatever `content` says, on a 200x200
 /// canvas, so a wheel at `[20, 20]` lands inside it.
 pub fn scroll_canvas(viewport_css: &str, content: &str) -> (World, acacia_core::Entity) {
+    let (decls, extra_rules) = if viewport_css.contains('{') {
+        ("", viewport_css)
+    } else {
+        (viewport_css, "")
+    };
     let doc = format!(
         r#"<html><head><style>
 html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }}
 #viewport {{ position: absolute; left: 0; top: 0; width: 100px; height: 50px;
-             overflow: scroll; {viewport_css} }}
+             overflow: scroll; {decls} }}
 div {{ position: absolute; left: 0; }}
+{extra_rules}
 </style></head><body><div id="viewport">{content}</div></body></html>"#
     );
     input_canvas(&doc, 200, 200)

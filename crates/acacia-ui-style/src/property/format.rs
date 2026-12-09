@@ -16,10 +16,10 @@ use super::{
     GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec, GridTemplateAreas, Isolation,
     IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
     OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
-    Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    Position, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress,
+    ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -266,26 +266,9 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::ScrollbarVisibility(ScrollbarVisibility::Auto) => "auto".to_string(),
         CssProperty::ScrollbarVisibility(ScrollbarVisibility::Always) => "always".to_string(),
         CssProperty::ScrollbarVisibility(ScrollbarVisibility::Hidden) => "hidden".to_string(),
-        CssProperty::ScrollbarSize(value)
-        | CssProperty::ScrollbarThumbSize(value)
-        | CssProperty::ScrollbarHoverThumbSize(value)
-        | CssProperty::ScrollbarThumbMinLength(value)
-        | CssProperty::ScrollbarTrackInset(value)
-        | CssProperty::ScrollbarThumbInset(value)
-        | CssProperty::ScrollbarRadius(value)
-        | CssProperty::ScrollbarButtonBreadth(value)
-        | CssProperty::ScrollbarButtonLength(value)
-        | CssProperty::ScrollbarButtonInset(value)
-        | CssProperty::ScrollbarButtonRadius(value)
-        | CssProperty::ScrollbarButtonTipRadius(value)
-        | CssProperty::ScrollbarActiveButtonShrink(value)
-        | CssProperty::ScrollbarButtonStep(value) => fmt_scrollbar_length(*value),
-        CssProperty::ScrollbarThumbColor(value)
-        | CssProperty::ScrollbarTrackColor(value)
-        | CssProperty::ScrollbarHoverTrackColor(value)
-        | CssProperty::ScrollbarButtonColor(value)
-        | CssProperty::ScrollbarHoverButtonColor(value)
-        | CssProperty::ScrollbarActiveButtonColor(value) => fmt_auto_color(*value),
+        CssProperty::AcaciaScrollbarStep(value) | CssProperty::AcaciaScrollbarGlyphRadius(value) => {
+            fmt_scrollbar_length(*value)
+        }
         CssProperty::ScrollbarWidth(ScrollbarWidth::Auto) => "auto".to_string(),
         CssProperty::ScrollbarWidth(ScrollbarWidth::Thin) => "thin".to_string(),
         CssProperty::ScrollbarWidth(ScrollbarWidth::None) => "none".to_string(),
@@ -302,11 +285,8 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::ScrollSnapAlign(value) => compound::fmt_scroll_snap_align(*value),
         CssProperty::OverflowAnchor(OverflowAnchor::Auto) => "auto".to_string(),
         CssProperty::OverflowAnchor(OverflowAnchor::None) => "none".to_string(),
-        CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::None) => "none".to_string(),
-        CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::Triangle) => "triangle".to_string(),
-        CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),
-        CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Drag) => "drag".to_string(),
-        CssProperty::ScrollbarTransition(value) => compound::fmt_scrollbar_transition(value),
+        CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),
+        CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Drag) => "drag".to_string(),
         CssProperty::ContainerType(ContainerType::Normal) => "normal".to_string(),
         CssProperty::ContainerType(ContainerType::InlineSize) => "inline-size".to_string(),
         CssProperty::ContainerType(ContainerType::Size) => "size".to_string(),

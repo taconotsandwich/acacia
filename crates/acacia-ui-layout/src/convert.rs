@@ -331,14 +331,44 @@ pub fn computed_to_taffy(style: &ComputedStyle) -> LayoutStyle {
 }
 
 pub fn computed_to_taffy_for_element(style: &ComputedStyle, is_replaced: bool) -> LayoutStyle {
+    computed_to_taffy_with_scrollbar(style, is_replaced, None)
+}
+
+/// Thickness in pixels of the scrollbar along `axis` (`0` horizontal, `1` vertical),
+/// read from the box's `scrollbar-width` and optional `::-acacia-scrollbar` style.
+pub fn scrollbar_bar_thickness(style: &ComputedStyle, scrollbar_style: Option<&ComputedStyle>, axis: usize) -> f32 {
+    if style.scrollbar_width == ScrollbarWidth::None {
+        return 0.0;
+    }
+    if let Some(bar) = scrollbar_style {
+        if bar.display == Display::None {
+            return 0.0;
+        }
+        let primary = if axis == 1 { bar.width } else { bar.height };
+        let fallback = if axis == 1 { bar.height } else { bar.width };
+        if let LengthPercentageAuto::Px(px) = primary {
+            return px.max(0.0);
+        }
+        if let LengthPercentageAuto::Px(px) = fallback {
+            return px.max(0.0);
+        }
+    }
+    match style.scrollbar_width {
+        ScrollbarWidth::Auto => DEFAULT_SCROLLBAR_WIDTH,
+        ScrollbarWidth::Thin => THIN_SCROLLBAR_WIDTH,
+        ScrollbarWidth::None => 0.0,
+    }
+}
+
+pub fn computed_to_taffy_with_scrollbar(
+    style: &ComputedStyle,
+    is_replaced: bool,
+    scrollbar_style: Option<&ComputedStyle>,
+) -> LayoutStyle {
     let (grid_template_columns, grid_template_column_names) = convert_track_list(&style.grid_template_columns);
     let (grid_template_rows, grid_template_row_names) = convert_track_list(&style.grid_template_rows);
     let overflow = style.overflow();
-    let bar_thickness = match style.scrollbar_width {
-        ScrollbarWidth::Auto => style.scrollbar.size.or(DEFAULT_SCROLLBAR_WIDTH).max(0.0),
-        ScrollbarWidth::Thin => style.scrollbar.size.or(THIN_SCROLLBAR_WIDTH).max(0.0),
-        ScrollbarWidth::None => 0.0,
-    };
+    let bar_thickness = scrollbar_bar_thickness(style, scrollbar_style, 1);
     let scrollbar_width = match style.scrollbar_gutter {
         ScrollbarGutter::Auto => 0.0,
         ScrollbarGutter::Stable | ScrollbarGutter::StableBothEdges => bar_thickness,

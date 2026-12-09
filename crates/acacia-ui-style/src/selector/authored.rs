@@ -112,10 +112,11 @@ impl NonTSPseudoClass for PseudoClass {
 /// Two of them are boxes the runtime derives: `::before` is the first box
 /// inside the element and `::after` the last, and each exists only while its
 /// own `content` says it does. `::selection` styles the selected run of text,
-/// `::placeholder` styles derived placeholder text, and `::backdrop` styles
-/// the backdrop behind top-layer dialogs and popovers. What they share is the
-/// only thing this type is for: each is addressed through its element and is
-/// never matched as the element itself.
+/// `::placeholder` styles derived placeholder text, `::backdrop` styles
+/// the backdrop behind top-layer dialogs and popovers, and the
+/// `::-acacia-scrollbar*` pseudo-elements style a scroll container's bars.
+/// What they share is the only thing this type is for: each is addressed through
+/// its element and is never matched as the element itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum PseudoElement {
     /// The derived box before the element's own content.
@@ -128,16 +129,31 @@ pub enum PseudoElement {
     Placeholder,
     /// The backdrop layer rendered behind a top-layer element.
     Backdrop,
+    /// A scroll container's scrollbar strip.
+    Scrollbar,
+    /// A scrollbar's draggable thumb.
+    ScrollbarThumb,
+    /// A scrollbar's track region.
+    ScrollbarTrack,
+    /// A scrollbar's end step buttons.
+    ScrollbarButton,
+    /// The corner where both axes' scrollbars meet.
+    ScrollbarCorner,
 }
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 5] = [
+    pub const ALL: [PseudoElement; 10] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
         PseudoElement::Placeholder,
         PseudoElement::Backdrop,
+        PseudoElement::Scrollbar,
+        PseudoElement::ScrollbarThumb,
+        PseudoElement::ScrollbarTrack,
+        PseudoElement::ScrollbarButton,
+        PseudoElement::ScrollbarCorner,
     ];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
@@ -145,7 +161,14 @@ impl PseudoElement {
     pub const BOXES: [PseudoElement; 2] = [PseudoElement::Before, PseudoElement::After];
 
     /// The pseudo-elements resolved as full-style parts without layout boxes.
-    pub const PARTS: &'static [PseudoElement] = &[PseudoElement::Backdrop];
+    pub const PARTS: &'static [PseudoElement] = &[
+        PseudoElement::Backdrop,
+        PseudoElement::Scrollbar,
+        PseudoElement::ScrollbarThumb,
+        PseudoElement::ScrollbarTrack,
+        PseudoElement::ScrollbarButton,
+        PseudoElement::ScrollbarCorner,
+    ];
 
     /// Where this slot's box sits among its owner's children, or `None` when
     /// the slot derives no box. `usize::MAX` is past every child, which is
@@ -154,7 +177,14 @@ impl PseudoElement {
         match self {
             PseudoElement::Before => Some(0),
             PseudoElement::After => Some(usize::MAX),
-            PseudoElement::Selection | PseudoElement::Placeholder | PseudoElement::Backdrop => None,
+            PseudoElement::Selection
+            | PseudoElement::Placeholder
+            | PseudoElement::Backdrop
+            | PseudoElement::Scrollbar
+            | PseudoElement::ScrollbarThumb
+            | PseudoElement::ScrollbarTrack
+            | PseudoElement::ScrollbarButton
+            | PseudoElement::ScrollbarCorner => None,
         }
     }
 
@@ -166,6 +196,11 @@ impl PseudoElement {
             PseudoElement::Selection => "::selection",
             PseudoElement::Placeholder => "::placeholder",
             PseudoElement::Backdrop => "::backdrop",
+            PseudoElement::Scrollbar => "::-acacia-scrollbar",
+            PseudoElement::ScrollbarThumb => "::-acacia-scrollbar-thumb",
+            PseudoElement::ScrollbarTrack => "::-acacia-scrollbar-track",
+            PseudoElement::ScrollbarButton => "::-acacia-scrollbar-button",
+            PseudoElement::ScrollbarCorner => "::-acacia-scrollbar-corner",
         }
     }
 }
@@ -241,7 +276,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
         Ok(PseudoClass::State(intern_custom_state(&state)))
     }
 
-    /// The five pseudo-elements this engine supports, and nothing else.
+    /// The pseudo-elements this engine supports, and nothing else.
     fn parse_pseudo_element(&self, name: &str) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
         match name.to_ascii_lowercase().as_str() {
             "before" => Ok(PseudoElement::Before),
@@ -249,6 +284,11 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "selection" => Ok(PseudoElement::Selection),
             "placeholder" => Ok(PseudoElement::Placeholder),
             "backdrop" => Ok(PseudoElement::Backdrop),
+            "-acacia-scrollbar" => Ok(PseudoElement::Scrollbar),
+            "-acacia-scrollbar-thumb" => Ok(PseudoElement::ScrollbarThumb),
+            "-acacia-scrollbar-track" => Ok(PseudoElement::ScrollbarTrack),
+            "-acacia-scrollbar-button" => Ok(PseudoElement::ScrollbarButton),
+            "-acacia-scrollbar-corner" => Ok(PseudoElement::ScrollbarCorner),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),

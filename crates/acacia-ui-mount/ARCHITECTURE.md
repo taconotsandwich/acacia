@@ -31,7 +31,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | mounting canvases, canvases mounted at a host element |
 | `src/systems/style.rs`, `src/containers.rs` | CSS load, restyle, style resolution, container settling |
 | `src/systems/layout.rs`, `src/systems/inline_layout.rs`, `src/systems/text.rs` | box layout, inline flow, shaping and glyph UVs |
-| `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, native control behaviour |
+| `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, `::-acacia-scrollbar*` part styles, native control behaviour |
 | `src/systems/hit_test.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box hits, shared box geometry |
 | `src/popup.rs`, `src/systems/popup.rs` | `UiPopupLayer`, popup state and placement |
 | `src/screen_flow.rs` | `UiScreenStack` over the input context stack |

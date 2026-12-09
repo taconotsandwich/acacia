@@ -76,6 +76,24 @@ html, body { margin: 0; padding: 0; }
         [child_rect.x, child_rect.y, child_rect.width.get(), child_rect.height.get()],
         [6.0, 0.0, 88.0, 20.0],
     );
+
+    let doc_custom = r#"<html><head><style>
+html, body { margin: 0; padding: 0; }
+#viewport {
+  width: 100px;
+  height: 50px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+#viewport::-acacia-scrollbar { width: 20px; }
+#child { width: 100%; height: 20px; }
+</style></head><body><div id="viewport"><div id="child"></div></div></body></html>"#;
+    let (world, entity) = input_canvas(doc_custom, 200, 200);
+    let child_rect = element_rect(&world, entity, "child").unwrap();
+    assert_rect(
+        [child_rect.x, child_rect.y, child_rect.width.get(), child_rect.height.get()],
+        [0.0, 0.0, 80.0, 20.0],
+    );
 }
 
 #[test]

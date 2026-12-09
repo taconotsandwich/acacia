@@ -1,159 +1,66 @@
-// What the engine's `scrollbar-*` look accepts: `auto` or a pixel length, and
-// `auto` or a colour.
+// What the scrollbar part properties accept (`auto` or a pixel length, and
+// `page | drag`), and the removed scrollbar-* names they replace.
 
 #[test]
 fn a_scrollbar_length_is_auto_or_pixels() {
-    assert!(matches!(
-        single_property(".x { scrollbar-size: 14px; }"),
-        CssProperty::ScrollbarSize(ScrollbarLength::Px(px)) if px == 14.0
-    ));
-    assert!(matches!(
-        single_property(".x { scrollbar-thumb-size: auto; }"),
-        CssProperty::ScrollbarThumbSize(ScrollbarLength::Auto)
-    ));
-    assert!(matches!(
-        single_property(".x { scrollbar-track-inset: 0; }"),
-        CssProperty::ScrollbarTrackInset(ScrollbarLength::Px(px)) if px == 0.0
-    ));
+    assert_eq!(
+        single_property(".x { -acacia-scrollbar-step: 10px; }"),
+        CssProperty::AcaciaScrollbarStep(ScrollbarLength::Px(10.0))
+    );
+    assert_eq!(
+        single_property(".x { -acacia-scrollbar-step: auto; }"),
+        CssProperty::AcaciaScrollbarStep(ScrollbarLength::Auto)
+    );
+    assert_eq!(
+        single_property(".x { -acacia-scrollbar-glyph-radius: 1.5px; }"),
+        CssProperty::AcaciaScrollbarGlyphRadius(ScrollbarLength::Px(1.5))
+    );
+    assert_eq!(
+        single_property(".x { -acacia-scrollbar-glyph-radius: 0; }"),
+        CssProperty::AcaciaScrollbarGlyphRadius(ScrollbarLength::Px(0.0))
+    );
 }
 
-/// A bar is no box, so a percentage has nothing to resolve against, and a
-/// negative depth draws nothing anyone could take hold of.
 #[test]
 fn a_scrollbar_length_refuses_percentages_and_negative_lengths() {
-    for css in [
-        ".x { scrollbar-size: 50%; }",
-        ".x { scrollbar-radius: -1px; }",
+    assert!(properties(".x { -acacia-scrollbar-step: 50%; }").is_empty());
+    assert!(properties(".x { -acacia-scrollbar-glyph-radius: -1px; }").is_empty());
+}
+
+#[test]
+fn track_press_and_removed_scrollbar_properties_behave_as_specified() {
+    assert_eq!(
+        single_property(".x { -acacia-scrollbar-track-press: drag; }"),
+        CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Drag)
+    );
+    assert_eq!(
+        single_property(".x { -acacia-scrollbar-track-press: page; }"),
+        CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Page)
+    );
+    for rejected in [
+        ".x { -acacia-scrollbar-track-press: jump; }",
+        ".x { scrollbar-size: 14px; }",
+        ".x { scrollbar-thumb-color: red; }",
+        ".x { scrollbar-transition: thumb-size 150ms; }",
+        ".x { scrollbar-track-press: drag; }",
     ] {
-        assert!(properties(css).is_empty(), "{css} must be refused");
+        assert!(properties(rejected).is_empty(), "`{rejected}` should not parse");
     }
 }
 
 #[test]
-fn a_scrollbar_colour_is_auto_or_a_colour() {
-    assert!(matches!(
-        single_property(".x { scrollbar-thumb-color: #ffffff14; }"),
-        CssProperty::ScrollbarThumbColor(AutoColor::Color(c))
-            if (c.r - 1.0).abs() < 1e-6 && (c.a - 20.0 / 255.0).abs() < 1e-3
-    ));
-    assert!(matches!(
-        single_property(".x { scrollbar-track-color: transparent; }"),
-        CssProperty::ScrollbarTrackColor(AutoColor::Color(c)) if c.a == 0.0
-    ));
-    assert!(matches!(
-        single_property(".x { scrollbar-hover-track-color: auto; }"),
-        CssProperty::ScrollbarHoverTrackColor(AutoColor::Auto)
-    ));
-}
-
-#[test]
-fn a_scrollbar_button_shape_and_track_press_are_closed_keyword_sets() {
-    assert_eq!(
-        single_property(".x { scrollbar-button-shape: triangle; }"),
-        CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::Triangle)
-    );
-    assert_eq!(
-        single_property(".x { scrollbar-button-shape: none; }"),
-        CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::None)
-    );
-    assert_eq!(
-        single_property(".x { scrollbar-track-press: drag; }"),
-        CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Drag)
-    );
-    assert_eq!(
-        single_property(".x { scrollbar-track-press: page; }"),
-        CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Page)
-    );
-    for css in [
-        ".x { scrollbar-button-shape: arrow; }",
-        ".x { scrollbar-track-press: jump; }",
+fn scrollbar_part_pseudo_elements_and_their_states_parse_and_cascade() {
+    for part in [
+        "::-acacia-scrollbar",
+        "::-acacia-scrollbar-thumb",
+        "::-acacia-scrollbar-track",
+        "::-acacia-scrollbar-button",
+        "::-acacia-scrollbar-corner",
     ] {
-        assert!(properties(css).is_empty(), "{css} must be refused");
+        let parsed = parse_stylesheet(&format!("{part}:hover {{ opacity: 0.5; }}")).expect("valid part rule");
+        assert_eq!(parsed.rules.len(), 1, "{part} should parse");
+        let parsed_active =
+            parse_stylesheet(&format!("{part}:active {{ opacity: 0.25; }}")).expect("valid active rule");
+        assert_eq!(parsed_active.rules.len(), 1, "{part}:active should parse");
     }
-}
-
-#[test]
-fn a_scrollbar_button_takes_lengths_colours_and_a_step() {
-    assert!(matches!(
-        single_property(".x { scrollbar-button-breadth: 8px; }"),
-        CssProperty::ScrollbarButtonBreadth(ScrollbarLength::Px(px)) if px == 8.0
-    ));
-    assert!(matches!(
-        single_property(".x { scrollbar-button-tip-radius: 1.474px; }"),
-        CssProperty::ScrollbarButtonTipRadius(ScrollbarLength::Px(px)) if px == 1.474
-    ));
-    assert!(matches!(
-        single_property(".x { scrollbar-button-step: auto; }"),
-        CssProperty::ScrollbarButtonStep(ScrollbarLength::Auto)
-    ));
-    assert!(matches!(
-        single_property(".x { scrollbar-hover-button-color: rgb(255 255 255 / 0.429); }"),
-        CssProperty::ScrollbarHoverButtonColor(AutoColor::Color(c))
-            if (c.a - 0.429).abs() < 1e-4
-    ));
-    assert!(properties(".x { scrollbar-active-button-shrink: -2px; }").is_empty());
-}
-
-/// Each entry names one part of the bar, then its duration, easing and delay
-/// in any order, as a CSS transition does. A part no entry names jumps.
-#[test]
-fn a_scrollbar_transition_lists_the_parts_that_ease() {
-    let CssProperty::ScrollbarTransition(transition) = single_property(
-        ".x { scrollbar-transition: thumb-size 150ms ease-out 150ms, \
-         button-color linear 0.15s, thumb-length 150ms; }",
-    ) else {
-        panic!("expected the scrollbar transition");
-    };
-    assert_eq!(
-        transition.thumb_size,
-        Some(ScrollbarMotion {
-            duration: 0.15,
-            delay: 0.15,
-            timing: acacia_curve::Ease::EASE_OUT,
-        })
-    );
-    assert_eq!(
-        transition.button_color,
-        Some(ScrollbarMotion {
-            duration: 0.15,
-            delay: 0.0,
-            timing: acacia_curve::Ease::Linear,
-        })
-    );
-    assert_eq!(
-        transition.thumb_length,
-        Some(ScrollbarMotion {
-            duration: 0.15,
-            delay: 0.0,
-            timing: acacia_curve::Ease::EASE,
-        })
-    );
-    assert_eq!(transition.button_width, None);
-    assert_eq!(transition.button_height, None);
-
-    assert_eq!(
-        single_property(".x { scrollbar-transition: none; }"),
-        CssProperty::ScrollbarTransition(ScrollbarTransition::default())
-    );
-    for css in [
-        ".x { scrollbar-transition: opacity 150ms; }",
-        ".x { scrollbar-transition: 150ms; }",
-        ".x { scrollbar-transition: thumb-size -1s; }",
-        ".x { scrollbar-transition: thumb-size 1s 1s 1s; }",
-        ".x { scrollbar-transition: thumb-size 1s, none; }",
-    ] {
-        assert!(properties(css).is_empty(), "{css} must be refused");
-    }
-}
-
-/// A document that writes none of the button, press or transition longhands
-/// keeps the engine's own bar: no buttons, a press beside the thumb pages, and
-/// nothing eases.
-#[test]
-fn the_initial_scrollbar_buttons_press_and_transition_are_the_engine_bar() {
-    let bar = crate::computed::ComputedStyle::default().scrollbar;
-    assert_eq!(bar.button_shape, ScrollbarButtonShape::None);
-    assert_eq!(bar.track_press, ScrollbarTrackPress::Page);
-    assert_eq!(bar.transition, ScrollbarTransition::default());
-    assert_eq!(bar.button_step, ScrollbarLength::Auto);
 }

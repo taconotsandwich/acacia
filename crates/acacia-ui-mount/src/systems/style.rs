@@ -553,6 +553,11 @@ fn resolve_dirty_styles(
 
         for &(slot, authored) in &parts_authored {
             let part_state = state.parts.state(idx, slot);
+            let prev_rest = if slot == PseudoElement::Scrollbar {
+                state.parts.get_in_state(idx, slot, PseudoState::empty()).cloned()
+            } else {
+                None
+            };
             let rest = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
             let active = if !part_state.is_empty() {
                 authored_pseudo_style(state, idx, slot, part_state, media, authored)
@@ -563,6 +568,17 @@ fn resolve_dirty_styles(
             };
             if state.parts.reconcile(idx, slot, rest, active) {
                 state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+                if slot == PseudoElement::Scrollbar
+                    && state.nodes[i].computed_style.scrollbar_gutter != acacia_ui_style::ScrollbarGutter::Auto
+                {
+                    let owner = &state.nodes[i].computed_style;
+                    let next_rest = state.parts.get_in_state(idx, slot, PseudoState::empty());
+                    if acacia_ui_layout::scrollbar_bar_thickness(owner, prev_rest.as_ref(), 1)
+                        != acacia_ui_layout::scrollbar_bar_thickness(owner, next_rest, 1)
+                    {
+                        state.nodes[i].mark(DirtyFlags::LAYOUT_DIRTY);
+                    }
+                }
             }
         }
 

@@ -3,42 +3,13 @@ use crate::property::{
     BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
     FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, LinearDirection,
     ListStyleType, MaskClip, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness,
-    ScrollSnapType, ScrollbarMotion, ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent,
-    TrackRepeat, TrackSize, VerticalAlign,
+    ScrollSnapType, ShapeRadius, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
 use crate::transform::{TransformList, TransformOp};
 
-use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_num, fmt_quoted_string, fmt_timing_function};
-
-pub(super) fn fmt_scrollbar_transition(value: &ScrollbarTransition) -> String {
-    let entries = [
-        ("thumb-size", value.thumb_size),
-        ("thumb-length", value.thumb_length),
-        ("button-color", value.button_color),
-        ("button-width", value.button_width),
-        ("button-height", value.button_height),
-    ];
-    let formatted: Vec<String> = entries
-        .into_iter()
-        .filter_map(|(name, motion)| motion.map(|m| fmt_scrollbar_motion(name, m)))
-        .collect();
-    if formatted.is_empty() {
-        "none".to_string()
-    } else {
-        formatted.join(", ")
-    }
-}
-
-fn fmt_scrollbar_motion(name: &str, m: ScrollbarMotion) -> String {
-    format!(
-        "{name} {}s {} {}s",
-        fmt_num(m.duration),
-        fmt_timing_function(m.timing),
-        fmt_num(m.delay)
-    )
-}
+use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_num, fmt_quoted_string};
 
 pub(super) fn fmt_track_components(components: &[TrackComponent]) -> String {
     if components.is_empty() {
