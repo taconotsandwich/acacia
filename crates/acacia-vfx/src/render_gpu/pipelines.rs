@@ -159,7 +159,8 @@ pub(crate) struct VfxGpuPipelines {
     pub release: acacia_gpu::api::ComputePipeline,
     pub release_commit: acacia_gpu::api::ComputePipeline,
     pub sort_keys: acacia_gpu::api::ComputePipeline,
-    pub sort_step: acacia_gpu::api::ComputePipeline,
+    /// The shared sort, run between `sort_keys` and `sort_write`.
+    pub keyed_sort: KeyedSort,
     pub sort_write: acacia_gpu::api::ComputePipeline,
     pub collision: acacia_gpu::api::ComputePipeline,
 }
@@ -233,12 +234,7 @@ impl VfxGpuPipelines {
                 &sort,
                 "cs_keys",
             )?,
-            sort_step: pipeline(
-                "acacia.particles.gpu.sort_step",
-                &layouts.sort,
-                &sort,
-                "cs_step",
-            )?,
+            keyed_sort: KeyedSort::new(gpu, shaders)?,
             sort_write: pipeline(
                 "acacia.particles.gpu.sort_write",
                 &layouts.sort,

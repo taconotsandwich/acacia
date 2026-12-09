@@ -47,8 +47,14 @@ fn sort_output(
         let Some(draw) = pool.draw_uploaded else {
             continue;
         };
-        let offsets = push_sort(&mut state.ring, pool.layout().sort_count(), mode,
-            camera, draw.position, Quat::from_array(draw.rotation));
+        let offsets = push_sort(
+            &mut state.ring,
+            pool.layout().sort_layout(),
+            mode,
+            camera,
+            draw.position,
+            Quat::from_array(draw.rotation),
+        );
         work.push((item.id, sub, offsets));
     }
     if work.is_empty() {

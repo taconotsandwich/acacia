@@ -10,14 +10,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_gpu::{GpuDevice, GpuError};
+use acacia_render::keyed_sort::KeyedSortLayout;
 
 use super::program::{DEAD_LIST_BASE, INDIRECT_ARGS_SIZE, PARTICLE_STRIDE};
 use crate::buffer::TRAIL_SAMPLES;
 
 /// Bytes of one recorded trail sample (`vec4<f32>`).
 const TRAIL_SAMPLE_SIZE: u64 = 16;
-/// Bytes of one sort key (`vec2<u32>`: key, slot).
-const SORT_KEY_SIZE: u64 = 8;
 
 /// The shape of one particle pool: what its buffers hold and so how large
 /// they are.
@@ -57,20 +56,16 @@ impl PoolLayout {
         }
     }
 
-    /// Entries the bitonic sort runs over: the capacity rounded up to a
-    /// power of two.
-    pub(crate) fn sort_count(&self) -> u32 {
-        self.capacity.max(1).next_power_of_two()
+    /// The draw-order sort's entries: one key word and the slot per
+    /// particle, the capacity rounded up to a power of two.
+    pub(crate) fn sort_layout(&self) -> KeyedSortLayout {
+        KeyedSortLayout::new(self.capacity, 1)
     }
 
-    /// Sort keys, one per [`sort_count`](Self::sort_count) entry; none when
-    /// the pool draws unsorted.
+    /// Sort keys, one per [`sort_layout`](Self::sort_layout) entry; none
+    /// when the pool draws unsorted.
     pub(crate) fn key_bytes(&self) -> u64 {
-        if self.sorted {
-            u64::from(self.sort_count()) * SORT_KEY_SIZE
-        } else {
-            0
-        }
+        if self.sorted { self.sort_layout().bytes() } else { 0 }
     }
 
     /// Every byte the pool's buffers occupy.
@@ -93,7 +88,11 @@ impl PoolLayout {
     pub(crate) fn per_particle_bytes(&self) -> u64 {
         let one = Self { capacity: 1, ..*self };
         let two = Self { capacity: 2, ..*self };
-        let rounding = if self.sorted { SORT_KEY_SIZE } else { 0 };
+        let rounding = if self.sorted {
+            self.sort_layout().entry_bytes()
+        } else {
+            0
+        };
         two.bytes() - one.bytes() + rounding
     }
 }

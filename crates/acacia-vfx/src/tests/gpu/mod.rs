@@ -51,7 +51,7 @@ fn wgsl_structs_match_their_rust_layouts() {
             std::mem::size_of::<crate::mesh_source::MeshTriangleGpu>(),
         ),
         ("DrawEmitter", std::mem::size_of::<GpuDrawEmitter>()),
-        ("SortStep", std::mem::size_of::<GpuSortStep>()),
+        ("SortKeys", std::mem::size_of::<GpuSortKeys>()),
         (
             "CollisionStep",
             std::mem::size_of::<crate::render_gpu::GpuCollisionStep>(),
@@ -121,7 +121,7 @@ fn kernels_expose_the_entry_points_the_runtime_builds() {
         ("vfx_particle_sim", &["cs_main"]),
         ("vfx_particle_compact", &["cs_reset", "cs_main", "cs_clear"]),
         ("vfx_particle_events", &["cs_release", "cs_commit"]),
-        ("vfx_particle_sort", &["cs_keys", "cs_step", "cs_write"]),
+        ("vfx_particle_sort", &["cs_keys", "cs_write"]),
         ("vfx_particle_collision", &["cs_main"]),
         (
             "vfx_draw_gpu",

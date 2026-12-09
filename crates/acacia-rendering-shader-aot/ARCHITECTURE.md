@@ -9,8 +9,8 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Responsibilities
 
 - Registers the `acacia-render/shared` group (`SHADER_GROUPS`, the
-  gizmo, depth and packed-colour resolve and filter shaders of
-  `acacia-render`'s `SHARED_VARIANT_SETS`) and the crate registry of
+  gizmo, depth and packed-colour resolve, keyed sort and filter shaders
+  of `acacia-render`'s `SHARED_VARIANT_SETS`) and the crate registry of
   `VARIANT_SETS`.
 - Validates a material shader against its composed WGSL with naga and
   packs material instance values, for `acacia-build`.
@@ -69,7 +69,8 @@ Package: `acacia-rendering`. Zone: tooling.
 
 - `src/tests/`: the registry validates, bakes and emits for every
   backend, group selection by package, and the material compilers.
-- `tests/integration/` runs render graphs on a GPU: `frame_passes`,
+- `tests/integration/` runs render graphs on a GPU: `frame_passes` (with
+  the shared filters and the keyed sort against a CPU sort),
   `kept_passes`, `graph_volumes`, `msaa_depth`.
 - Steps: `breadth.acacia-rendering-shader-aot`, `gpu.frame-passes`,
   `gpu.kept-passes`, `gpu.graph-volumes`, `gpu.msaa-depth`.

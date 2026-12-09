@@ -103,6 +103,7 @@ fn bind_slots(
 ) -> Result<(), GpuError> {
     let shared = SlotBindings {
         layouts: &state.pipelines.layouts,
+        keyed_sort: &state.pipelines.keyed_sort,
         ring: &state.ring,
         no_events: &state.no_events,
         no_mesh: &state.no_mesh,
@@ -260,18 +261,16 @@ fn encode_pool_sort(
     pool: &PoolSlot,
     offsets: &[u32],
 ) {
-    let Some(group) = pool.groups().and_then(|groups| groups.sort.as_ref()) else {
+    let Some(groups) = pool.groups().and_then(|groups| groups.sort.as_ref()) else {
         return;
     };
     let Some((&keys, passes)) = offsets.split_first() else {
         return;
     };
-    let count = pool.layout().sort_count();
-    dispatch(pass, &pipelines.sort_keys, group, keys, count);
-    for &offset in passes {
-        dispatch(pass, &pipelines.sort_step, group, offset, count);
-    }
-    dispatch(pass, &pipelines.sort_write, group, keys, count);
+    let layout = pool.layout().sort_layout();
+    dispatch(pass, &pipelines.sort_keys, &groups.keys, keys, layout.count());
+    pipelines.keyed_sort.encode(pass, &groups.passes, layout, passes);
+    dispatch(pass, &pipelines.sort_write, &groups.keys, keys, layout.count());
 }
 
 /// Encode and submit the frame, with an alive readback when one is due.

@@ -18,10 +18,13 @@ fn particle_app(gpu: &GpuDevice, mixed: bool, samples: u32) -> (App, GpuTextureI
             .priority = -1;
         (app, target.texture)
     } else {
+        let sort: (&str, &[acacia_shader::ShaderVariantSet]) =
+            ("acacia-render", &[acacia_render::shader_registry::KEYED_SORT_VARIANTS]);
         let registries: Vec<_> = super::super::render2d_frame::RENDER2D_REGISTRIES
             .iter()
             .copied()
             .chain(vfx)
+            .chain([sort])
             .collect();
         let mut app =
             super::super::render2d_frame::render2d_app(gpu, &registries, acacia_render::RenderPipeline::new());

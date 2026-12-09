@@ -263,6 +263,10 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     let registries = [
         ("acacia-render2d", acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS),
         ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
+        (
+            "acacia-render",
+            &[acacia_render::shader_registry::KEYED_SORT_VARIANTS][..],
+        ),
         ("acacia-ui-paint", acacia_ui_paint::shader_registry::VARIANT_SETS),
     ];
     let shaders = Arc::new(build_shader_library(&registries, &[shader_backend(&gpu)]).unwrap());

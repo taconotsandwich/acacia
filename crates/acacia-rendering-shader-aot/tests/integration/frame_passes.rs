@@ -30,6 +30,7 @@ use acacia_shader::{ShaderLibrary, ShaderVariantCache, ShaderVariantSet, Variant
 use acacia_shader_aot::build_shader_library;
 
 mod filters;
+mod keyed_sort;
 
 use acacia_shader_test_support::shader_backend;
 

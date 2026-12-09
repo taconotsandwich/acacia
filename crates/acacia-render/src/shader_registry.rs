@@ -10,6 +10,7 @@
 //! * `depth_resolve.rs` — the resolve of a multisampled depth attachment.
 //! * `depth_resolve/packed.rs` — the resolve of a multisampled integer G-buffer
 //!   carrier.
+//! * `keyed_sort.rs` — the shared GPU bitonic sort.
 //!
 //! `camera_source.rs` and `compile.rs` contain no shader feeds: the former is
 //! the camera/compositor source-provider contract, the latter is render-graph
@@ -117,15 +118,25 @@ pub const PACKED_COLOR_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&["ALBEDO"], &["NORMAL"], &["METALLIC_ROUGHNESS"], &["NORMAL_FLOAT"]],
 };
 
+pub const KEYED_SORT_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: crate::keyed_sort::KEYED_SORT_SHADER,
+    root_path: "shaders/render/keyed_sort.wgsl",
+    root_source: include_str!(concat!(env!("OUT_DIR"), "/shaders/render/keyed_sort.wgsl")),
+    includes: &[],
+    define_sets: &[&[]],
+};
+
 /// Shader surface installed by the shared render package in both 2D and 3D
 /// players. Every render graph resolves the multisampled depth its passes
-/// sample and supplies SDF gizmo rendering in both 2D and 3D views.
+/// sample, supplies SDF gizmo rendering in both 2D and 3D views, and provides
+/// the keyed sort every renderer that orders its draws on the device runs.
 pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
     GIZMO_LINE_VARIANTS,
     GIZMO_MARKER_VARIANTS,
     GIZMO_SOLID_VARIANTS,
     DEPTH_RESOLVE_VARIANTS,
     PACKED_COLOR_VARIANTS,
+    KEYED_SORT_VARIANTS,
     SEPARABLE_BLUR_VARIANTS,
     COLOR_MATRIX_VARIANTS,
     SHADOW_VARIANTS,
@@ -138,6 +149,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     GIZMO_SOLID_VARIANTS,
     DEPTH_RESOLVE_VARIANTS,
     PACKED_COLOR_VARIANTS,
+    KEYED_SORT_VARIANTS,
     SEPARABLE_BLUR_VARIANTS,
     COLOR_MATRIX_VARIANTS,
     SHADOW_VARIANTS,

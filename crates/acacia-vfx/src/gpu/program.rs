@@ -8,7 +8,7 @@
 //! texture ([`lut_texels`]).
 //!
 //! [`GpuStep`] and [`SpawnRecord`] describe one simulation step and its spawn
-//! batches; [`GpuDrawEmitter`] and [`GpuSortStep`] feed the draw and the sort.
+//! batches; [`GpuDrawEmitter`] and [`GpuSortKeys`] feed the draw and the sort.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Quat, Vec3, Vec4};
@@ -196,18 +196,18 @@ pub(crate) struct GpuDrawEmitter {
 
 const _: () = assert!(std::mem::size_of::<GpuDrawEmitter>() == 48);
 
-/// One bitonic pass (`SortStep` in `particle_sort.wgsl`).
+/// An emitter's sort keys (`SortKeys` in `particle_sort.wgsl`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
-pub(crate) struct GpuSortStep {
-    /// j, k, count, SORT_* mode.
-    pub pass_info: [u32; 4],
+pub(crate) struct GpuSortKeys {
+    /// The sorted entry count, the SORT_* mode, then zeros.
+    pub info: [u32; 4],
     pub camera: [f32; 4],
     pub emitter_position: [f32; 4],
     pub emitter_rotation: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<GpuSortStep>() == 64);
+const _: () = assert!(std::mem::size_of::<GpuSortKeys>() == 64);
 
 /// One device particle (`Particle` in `particle_common.wgsl`, 96 bytes).
 #[repr(C)]

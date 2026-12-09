@@ -48,6 +48,7 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
             "gizmo_line",
             "gizmo_marker",
             "gizmo_solid",
+            "keyed_sort",
             "packed_color_resolve",
             "separable_blur",
             "shadow",

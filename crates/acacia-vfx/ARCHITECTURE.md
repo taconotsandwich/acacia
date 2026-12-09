@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `simulate` | `drive_emitter` and the `StepRunner` the backends implement, the CPU step, `simulate_particle_system`, budget accounting, frustum culling |
 | `sub_emitter`, `events` | Child effects released on parent particle events; event configs, `CollisionProvider`, publishing to the engine event queue |
 | `gpu` | The device-free GPU half: `GpuFramePlan` and `GpuRunner`, the `GpuProgram` encoding, `ParticlePool` sizing, `decide_admission` |
-| `render_gpu` | The GPU executor: slots, pipelines, uploads, encoding, sort, depth collision, alive-count readback, `read_gpu_pool` |
+| `render_gpu` | The GPU executor: slots, pipelines, uploads, encoding, the draw sort (`particle_sort.wgsl` writes the keys, `acacia-render`'s `KeyedSort` orders them), depth collision, alive-count readback, `read_gpu_pool` |
 | `render` | `VfxBillboardFeature` and its pass, `VfxRenderResources`, textures, `VfxViewRegistry`, instance prep and draw order |
 | `instance`, `geometry`, `mesh_source` | CPU instance packing; trail and mesh vertices; mesh surface sampling and its GPU triangle layout |
 | `node_descriptors`, `plugin` | Node-file descriptors for the four component keys; `VfxPlugin`, `VfxRenderPlugin` and the system sets |

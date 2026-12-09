@@ -26,6 +26,7 @@ pub mod graph;
 #[cfg(feature = "immediate")]
 pub mod immediate;
 pub mod jitter;
+pub mod keyed_sort;
 pub mod material;
 pub mod motion;
 pub mod pass;

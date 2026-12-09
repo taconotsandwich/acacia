@@ -47,6 +47,7 @@ use acacia_ecs::{IncludeInactive, Phase};
 use acacia_gpu::{GpuDevice, GpuError};
 use acacia_loader::AssetServer;
 use acacia_render::graph::RenderGraph;
+use acacia_render::keyed_sort::{KeyedSort, KeyedSortLayout};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
@@ -61,7 +62,7 @@ use crate::geometry::VfxGeometryVertex;
 use crate::gpu::AliveSample;
 use crate::gpu::program::{EVENT_BASE, EVENT_CAPACITY, EVENT_KINDS, EVENT_WORDS, STEP_CAPTURE, STEP_TRAIL_TIMED};
 use crate::gpu::{
-    AdmissionDecision, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuProgram, GpuSortStep, GpuStep,
+    AdmissionDecision, BudgetState, BufferPool, GpuDrawEmitter, GpuFramePlan, GpuProgram, GpuSortKeys, GpuStep,
     ParticlePool, PoolLayout, ProgramRole, SpawnRecord, StorageCost, decide_admission, lut_texels, sort_mode,
     step_frame,
 };

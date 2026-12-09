@@ -46,6 +46,7 @@ fn shared_render_selects_resolves_and_gizmo_shaders() {
             "gizmo_marker",
             "gizmo_solid",
             "depth_resolve",
+            "keyed_sort",
             "packed_color_resolve",
             "separable_blur",
             "color_matrix",

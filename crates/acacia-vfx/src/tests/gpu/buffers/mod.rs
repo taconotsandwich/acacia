@@ -35,7 +35,7 @@ fn an_empty_layout_still_holds_one_slot() {
     let empty = layout(0, false, false);
     assert_eq!(empty.particle_bytes(), PARTICLE_STRIDE);
     assert_eq!(empty.alive_bytes(), 4);
-    assert_eq!(empty.sort_count(), 1);
+    assert_eq!(empty.sort_layout().count(), 1);
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn trails_and_sorting_add_their_buffers() {
     assert_eq!(trail.trail_bytes(), 10 * TRAIL_SAMPLES as u64 * 16);
     // The sort runs over the capacity rounded up to a power of two.
     let sorted = layout(10, false, true);
-    assert_eq!(sorted.sort_count(), 16);
+    assert_eq!(sorted.sort_layout().count(), 16);
     assert_eq!(sorted.key_bytes(), 16 * 8);
     assert!(sorted.bytes() > layout(10, false, false).bytes());
 }

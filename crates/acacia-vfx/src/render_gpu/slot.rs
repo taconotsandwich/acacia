@@ -4,8 +4,8 @@
 
 /// Bytes of the step uniform each kernel sees through its dynamic offset.
 const STEP_BINDING_SIZE: u64 = std::mem::size_of::<GpuStep>() as u64;
-/// Bytes of the sort uniform the sort kernels see.
-const SORT_BINDING_SIZE: u64 = std::mem::size_of::<GpuSortStep>() as u64;
+/// Bytes of the sort uniform the sort keys and write-back kernels see.
+const SORT_BINDING_SIZE: u64 = std::mem::size_of::<GpuSortKeys>() as u64;
 /// Events one capture step can record per kind, at most.
 const MAX_EVENTS_PER_KIND: u32 = 1 << 16;
 
@@ -193,9 +193,16 @@ struct PoolBindGroups {
     /// Release from the parent's events (sub-emitter pools only).
     release: Option<acacia_gpu::api::BindGroup>,
     /// Draw-order sort (sorted pools only).
-    sort: Option<acacia_gpu::api::BindGroup>,
+    sort: Option<SortBindGroups>,
     /// The draw's `@group(3)`.
     draw: acacia_gpu::api::BindGroup,
+}
+
+/// A sorted pool's keys and write-back kernels' bind group, and the keyed
+/// sort's over its keys.
+struct SortBindGroups {
+    keys: acacia_gpu::api::BindGroup,
+    passes: acacia_gpu::api::BindGroup,
 }
 
 /// One particle pool with its program and bind groups.
@@ -263,6 +270,7 @@ impl PoolSlot {
 /// The shared buffers every slot's bind groups may reference.
 pub(crate) struct SlotBindings<'a> {
     pub layouts: &'a GpuLayouts,
+    pub keyed_sort: &'a KeyedSort,
     pub ring: &'a UniformRing,
     /// Bound where a pool has no events of its own (sub-emitters).
     pub no_events: &'a acacia_gpu::api::Buffer,
@@ -424,21 +432,26 @@ impl PoolSlot {
             ],
         )?;
         let sort = match pool.keys.as_ref() {
-            Some(keys) => Some(bind_group(
-                gpu,
-                "acacia.particles.gpu.sort_bg",
-                &layouts.sort,
-                &[
-                    acacia_gpu::api::BindGroupEntry {
-                        binding: 0,
-                        resource: shared.ring.binding(SORT_BINDING_SIZE),
-                    },
-                    buffer_entry(1, &pool.particles),
-                    buffer_entry(2, &pool.alive),
-                    buffer_entry(3, keys),
-                    buffer_entry(4, &pool.indirect),
-                ],
-            )?),
+            Some(keys) => Some(SortBindGroups {
+                keys: bind_group(
+                    gpu,
+                    "acacia.particles.gpu.sort_bg",
+                    &layouts.sort,
+                    &[
+                        acacia_gpu::api::BindGroupEntry {
+                            binding: 0,
+                            resource: shared.ring.binding(SORT_BINDING_SIZE),
+                        },
+                        buffer_entry(1, &pool.particles),
+                        buffer_entry(2, &pool.alive),
+                        buffer_entry(3, keys),
+                        buffer_entry(4, &pool.indirect),
+                    ],
+                )?,
+                passes: shared
+                    .keyed_sort
+                    .bind_group(gpu, &shared.ring.upload.buffer, keys)?,
+            }),
             None => None,
         };
         let draw = bind_group(
