@@ -23,6 +23,7 @@ mod probe;
 pub(crate) mod runner;
 mod samples;
 mod scratch;
+mod unlisted;
 
 use scratch::Scratch;
 

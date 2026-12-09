@@ -97,3 +97,28 @@ fn parent_path_aliases_use_the_compiled_file_identity_but_keep_their_spelling() 
     let compiled = parse_dep_info(&root, "target/test: src/a/../x/y.rs other/x/y.rs").unwrap();
     assert!(exclude_set(&root, &sources, &compiled).unwrap().is_empty());
 }
+
+#[test]
+fn production_is_what_a_package_ships_outside_a_test_profile() {
+    for kind in [
+        TargetKind::Lib,
+        TargetKind::RLib,
+        TargetKind::DyLib,
+        TargetKind::CDyLib,
+        TargetKind::StaticLib,
+        TargetKind::ProcMacro,
+        TargetKind::Bin,
+    ] {
+        assert!(is_production(std::slice::from_ref(&kind), false), "{kind:?}");
+        assert!(!is_production(std::slice::from_ref(&kind), true), "{kind:?} under test");
+    }
+    for kind in [
+        TargetKind::Test,
+        TargetKind::Bench,
+        TargetKind::Example,
+        TargetKind::CustomBuild,
+    ] {
+        assert!(!is_production(std::slice::from_ref(&kind), false), "{kind:?}");
+    }
+    assert!(is_production(&[TargetKind::CustomBuild, TargetKind::Lib], false));
+}

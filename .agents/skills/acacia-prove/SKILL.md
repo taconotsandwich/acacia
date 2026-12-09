@@ -163,6 +163,18 @@ never their dependents', on purpose: a crate's own tests judge its code.
    and excluded using their original spelling, including `..` from `#[path]`
    modules. Every spelling of a compiled file stays in; a `#[cfg]` item
    inside it is still mutated.
+
+   The other way round, the run refuses before cargo-mutants starts when a
+   production source of a mutated package (its library, binaries or
+   procedural macro, outside a test profile) is compiled but missing from
+   `cargo mutants --list-files --json`, which reads no configuration:
+   cargo-mutants follows module declarations and no `include!`, so none
+   of that file's mutants would run. The fix is a module declaration.
+   `.config/mutants-unlisted.tsv` names the sources the user has let stay
+   unlisted for now, one per line: package, path and kind, `included`
+   (hand-written, owed a module) or `generated`. The list only shrinks: an
+   entry of a mutated package that cargo-mutants lists, or whose file is
+   gone, fails the run as stale. Adding an entry is the user's decision.
 6. **Baseline**, `package` and `diff`. `just check <host-tiers>
    --skip-tier ... --step <step>... --log-dir <output>/baseline` runs
    every step from the gate of the package and of each test package
