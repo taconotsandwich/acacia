@@ -26,7 +26,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/canvas.rs`, `src/canvas_state.rs` | `UICanvas`, `UICanvasMount`, render and scale modes, document and font assets |
-| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, collections, selection, style storage |
+| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `PartStyles`, collections, selection, style storage |
 | `src/presentation.rs`, `src/presentation/` | typed reads and writes of one element's facets |
 | `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | mounting canvases, canvases mounted at a host element |
 | `src/systems/style.rs`, `src/containers.rs` | CSS load, restyle, style resolution, container settling |
@@ -46,8 +46,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `MountedUiInstance`: one canvas's computed styles, dirty flags,
-  layout nodes, control state, runtime text and overrides.
+- `MountedUiInstance`: one canvas's computed styles, per-part style table
+  (`PartStyles`, without taffy layout nodes), dirty flags, layout
+  nodes, control state, runtime text and overrides.
 - `UiDocumentStore`: the mounted instance of every canvas in a world.
 - `UICanvas` / `UICanvasMount`: a canvas and its optional mount at an
   element of a host canvas, refused with `UiCanvasMountRefusal`.

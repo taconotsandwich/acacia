@@ -7,6 +7,7 @@ use super::{PseudoClass, PseudoElement};
 pub struct CanonicalSelector {
     pub(super) compounds: Vec<Compound>,
     pub(super) pseudo: Option<PseudoElement>,
+    pub(super) pseudo_states: Vec<PseudoClass>,
     #[serde(skip)]
     specificity: u32,
 }
@@ -165,11 +166,24 @@ impl CanonicalSelector {
             })
     }
 
-    pub(super) fn new(compounds: Vec<Compound>, pseudo: Option<PseudoElement>) -> Result<Self, &'static str> {
+    pub(super) fn new(
+        compounds: Vec<Compound>,
+        pseudo: Option<PseudoElement>,
+        pseudo_states: Vec<PseudoClass>,
+    ) -> Result<Self, &'static str> {
         if compounds.is_empty() {
             return Err("empty selector");
         }
+        if pseudo.is_none() && !pseudo_states.is_empty() {
+            return Err("pseudo states require a pseudo-element");
+        }
+        if pseudo_states.iter().any(|state| state.interaction().is_none()) {
+            return Err("invalid pseudo-element state");
+        }
         let mut specificity = u32::from(pseudo.is_some());
+        for _ in &pseudo_states {
+            specificity = add_specificity(specificity, 1 << 10);
+        }
         for (index, compound) in compounds.iter().enumerate() {
             if compound.simple.is_empty() || compound.relation.is_some() != (index + 1 < compounds.len()) {
                 return Err("invalid selector compound");
@@ -236,6 +250,7 @@ impl CanonicalSelector {
         Ok(Self {
             compounds,
             pseudo,
+            pseudo_states,
             specificity,
         })
     }
@@ -258,6 +273,10 @@ impl CanonicalSelector {
 
     pub fn pseudo_element(&self) -> Option<PseudoElement> {
         self.pseudo
+    }
+
+    pub fn pseudo_states(&self) -> &[PseudoClass] {
+        &self.pseudo_states
     }
 
     pub(crate) fn collect_custom_states(&self, states: &mut Vec<UiStateId>) {
@@ -292,8 +311,9 @@ impl<'de> Deserialize<'de> for CanonicalSelector {
         struct Data {
             compounds: Vec<Compound>,
             pseudo: Option<PseudoElement>,
+            pseudo_states: Vec<PseudoClass>,
         }
         let data = Data::deserialize(deserializer)?;
-        Self::new(data.compounds, data.pseudo).map_err(serde::de::Error::custom)
+        Self::new(data.compounds, data.pseudo, data.pseudo_states).map_err(serde::de::Error::custom)
     }
 }

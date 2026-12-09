@@ -220,6 +220,7 @@ fn compute_canvas_layout(
         measure_cache,
         visual_order,
         generated,
+        parts,
         popups,
         text_fields,
         ..
@@ -230,6 +231,7 @@ fn compute_canvas_layout(
         visual_order,
         popups,
         text_fields,
+        parts,
     };
     layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, id, ctx, _style| {
         measure_text_node(

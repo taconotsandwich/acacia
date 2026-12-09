@@ -45,10 +45,18 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
     let mut compounds = Vec::new();
     let mut simple = Vec::new();
     let mut pseudo = None;
+    let mut pseudo_states = Vec::new();
+    let mut in_pseudo = false;
     for component in selector.iter_raw_match_order() {
         let value = match component {
-            Component::Combinator(Combinator::PseudoElement) => continue,
+            Component::Combinator(Combinator::PseudoElement) => {
+                in_pseudo = false;
+                continue;
+            }
             Component::Combinator(combinator) => {
+                if in_pseudo {
+                    return Err(());
+                }
                 let relation = match combinator {
                     Combinator::Child => Relation::Child,
                     Combinator::Descendant => Relation::Descendant,
@@ -67,8 +75,14 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
             }
             Component::PseudoElement(slot) => {
                 pseudo = Some(*slot);
+                in_pseudo = true;
                 continue;
             }
+            Component::NonTSPseudoClass(state) if in_pseudo => {
+                pseudo_states.push(*state);
+                continue;
+            }
+            _ if in_pseudo => return Err(()),
             Component::LocalName(name) => Simple::Type(name.name.as_str().to_ascii_lowercase()),
             Component::ID(name) => Simple::Id(name.as_str().to_owned()),
             Component::Class(name) => Simple::Class(name.as_str().to_owned()),
@@ -135,7 +149,7 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
         simple.push(Simple::Universal);
     }
     compounds.push(Compound { simple, relation: None });
-    let compiled = CanonicalSelector::new(compounds, pseudo).map_err(|_| ())?;
+    let compiled = CanonicalSelector::new(compounds, pseudo, pseudo_states).map_err(|_| ())?;
     debug_assert_eq!(compiled.specificity(), selector.specificity());
     Ok(compiled)
 }

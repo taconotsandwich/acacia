@@ -517,6 +517,7 @@ pub fn build_canvas_state_from_shared(
             visual_order: &state.visual_order,
             popups: &state.popups,
             text_fields: &state.text_fields,
+            parts: &state.parts,
         },
         &mut state.layout_tree,
     );

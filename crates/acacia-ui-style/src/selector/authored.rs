@@ -69,6 +69,23 @@ impl ToCss for PseudoClass {
     }
 }
 
+use crate::pseudo::PseudoState;
+
+impl PseudoClass {
+    /// The interaction state this class reads, for the classes the input pass
+    /// answers rather than the tree.
+    pub(super) fn interaction(self) -> Option<PseudoState> {
+        match self {
+            Self::Hover => Some(PseudoState::HOVER),
+            Self::Active => Some(PseudoState::ACTIVE),
+            Self::Focus => Some(PseudoState::FOCUS),
+            Self::FocusVisible => Some(PseudoState::FOCUS_VISIBLE),
+            Self::FocusWithin => Some(PseudoState::FOCUS_WITHIN),
+            _ => None,
+        }
+    }
+}
+
 impl NonTSPseudoClass for PseudoClass {
     fn is_active_or_hover(&self) -> bool {
         matches!(self, PseudoClass::Hover | PseudoClass::Active)
@@ -127,6 +144,9 @@ impl PseudoElement {
     /// paint.
     pub const BOXES: [PseudoElement; 2] = [PseudoElement::Before, PseudoElement::After];
 
+    /// The pseudo-elements resolved as full-style parts without layout boxes.
+    pub const PARTS: &'static [PseudoElement] = &[PseudoElement::Backdrop];
+
     /// Where this slot's box sits among its owner's children, or `None` when
     /// the slot derives no box. `usize::MAX` is past every child, which is
     /// what makes `::after` the last one however many the owner has.
@@ -156,7 +176,11 @@ impl ToCss for PseudoElement {
     }
 }
 
-impl parser::PseudoElement for PseudoElement {}
+impl parser::PseudoElement for PseudoElement {
+    fn accepts_state_pseudo_classes(&self) -> bool {
+        true
+    }
+}
 
 pub struct SelectorParser;
 

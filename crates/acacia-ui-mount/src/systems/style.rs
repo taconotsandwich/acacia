@@ -18,8 +18,8 @@ use acacia_ui_api::motion::{
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ColorScheme, ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment,
-    OverflowAxes, PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver,
-    Stylesheet, Viewport, any_rule_targets, damage_between,
+    OverflowAxes, PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, PseudoState, StyleContext,
+    StyleResolver, Stylesheet, Viewport, any_rule_targets, damage_between,
 };
 
 use restyle::{
@@ -380,6 +380,11 @@ fn resolve_dirty_styles(
     // The same question for the two slots that are boxes, asked once each so a
     // document that derives no box never resolves one.
     let boxes_authored = PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
+    let parts_authored: Vec<(PseudoElement, bool)> = PseudoElement::PARTS
+        .iter()
+        .copied()
+        .map(|slot| (slot, any_rule_targets(&state.stylesheets, slot)))
+        .collect();
     for i in 0..node_count {
         let idx = i as u32;
         if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
@@ -546,12 +551,27 @@ fn resolve_dirty_styles(
             state.nodes[i].mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         }
 
+        for &(slot, authored) in &parts_authored {
+            let part_state = state.parts.state(idx, slot);
+            let rest = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
+            let active = if !part_state.is_empty() {
+                authored_pseudo_style(state, idx, slot, part_state, media, authored)
+                    .filter(|style| rest.as_ref() != Some(style))
+                    .map(|style| (part_state, style))
+            } else {
+                None
+            };
+            if state.parts.reconcile(idx, slot, rest, active) {
+                state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+            }
+        }
+
         crate::systems::layout::replaced::sync_node_taffy_style(state, idx);
 
         // An element's derived boxes inherit from the style just stored, so
         // they are resolved exactly when it is and never on their own.
         for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
-            let resolved = authored_pseudo_style(state, idx, slot, media, authored);
+            let resolved = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
             let is_inline_formatted = state.inline_layout.formats(idx);
             let boxed_for_candidate = !state.inline_layout.manages(idx)
                 && super::inline_layout::span_paragraph_candidate(state.view(), idx)
@@ -611,6 +631,7 @@ fn selection_fragment_style(
         &state.view(),
         node,
         PseudoElement::Selection,
+        PseudoState::empty(),
         element_style,
         &state.stylesheets,
         StyleContext {
@@ -641,6 +662,7 @@ fn placeholder_fragment_color(
         &state.view(),
         node,
         PseudoElement::Placeholder,
+        PseudoState::empty(),
         element_style,
         &state.stylesheets,
         StyleContext {
@@ -660,6 +682,7 @@ fn authored_pseudo_style(
     state: &MountedUiInstance,
     node: u32,
     slot: PseudoElement,
+    part_state: PseudoState,
     media: MediaEnvironment,
     authored: bool,
 ) -> Option<ComputedStyle> {
@@ -672,6 +695,7 @@ fn authored_pseudo_style(
         &state.view(),
         node,
         slot,
+        part_state,
         element_style,
         &state.stylesheets,
         StyleContext {

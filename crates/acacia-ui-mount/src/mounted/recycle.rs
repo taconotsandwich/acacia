@@ -88,6 +88,7 @@ impl MountedUiInstance {
             self.text_fields.remove(&node);
             self.wheel_boxes.remove(&node);
             self.compositor_opacity.remove(&node);
+            self.parts.clear_node(node);
         }
         item.bound.fill(None);
         item.generation = item

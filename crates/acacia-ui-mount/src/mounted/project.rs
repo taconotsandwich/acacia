@@ -424,6 +424,7 @@ impl MountedUiInstance {
                 visual_order: &self.visual_order,
                 popups: &self.popups,
                 text_fields: &self.text_fields,
+                parts: &self.parts,
             },
             &mut self.layout_tree,
         );
