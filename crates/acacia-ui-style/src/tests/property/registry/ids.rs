@@ -24,7 +24,6 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (13, "user-select", "none"),
     (14, "overscroll-behavior-x", "contain"),
     (15, "overscroll-behavior-y", "none"),
-    (16, "scrollbar-visibility", "hidden"),
     (17, "appearance", "none"),
     (18, "float", "left"),
     (19, "clear", "both"),
@@ -230,8 +229,8 @@ fn longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing() {
 #[test]
 fn longhand_ids_and_names_are_unique_and_never_zero() {
     const RETIRED_IDS: &[u32] = &[
-        189, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300,
-        301, 302,
+        16, 189, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299,
+        300, 301, 302,
     ];
     let ids: BTreeSet<u32> = longhands().iter().map(|d| d.id().get()).collect();
     let names: BTreeSet<&str> = longhands().iter().map(|d| d.name()).collect();

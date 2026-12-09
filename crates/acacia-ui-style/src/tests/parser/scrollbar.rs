@@ -43,6 +43,7 @@ fn track_press_and_removed_scrollbar_properties_behave_as_specified() {
         ".x { scrollbar-thumb-color: red; }",
         ".x { scrollbar-transition: thumb-size 150ms; }",
         ".x { scrollbar-track-press: drag; }",
+        ".x { scrollbar-visibility: hidden; }",
     ] {
         assert!(properties(rejected).is_empty(), "`{rejected}` should not parse");
     }

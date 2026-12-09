@@ -16,11 +16,10 @@ use crate::property::{
     GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
     ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
     OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
-    ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility,
-    ScrollbarWidth, Sides, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    TrackBreadth, TrackComponent, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides,
+    TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
+    TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -215,10 +214,6 @@ pub struct ComputedStyle {
     /// that does not scroll is never asked.
     pub overscroll_behavior_x: Overscroll,
     pub overscroll_behavior_y: Overscroll,
-    /// CSS `scrollbar-visibility`: when this box draws a scrollbar for an axis
-    /// it scrolls. Inherited, so one answer at the top of a screen covers
-    /// every list beneath it, and read only where the bars are derived.
-    pub scrollbar_visibility: ScrollbarVisibility,
     /// `-acacia-scrollbar-step`: how far a click on a scrollbar button steps.
     pub acacia_scrollbar_step: ScrollbarLength,
     /// `-acacia-scrollbar-track-press`: what a press on the bar beside the thumb does.
@@ -535,7 +530,6 @@ impl Default for ComputedStyle {
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,
             overscroll_behavior_y: Overscroll::Auto,
-            scrollbar_visibility: ScrollbarVisibility::Auto,
             acacia_scrollbar_step: ScrollbarLength::Auto,
             acacia_scrollbar_track_press: ScrollbarTrackPress::Page,
             acacia_scrollbar_glyph_radius: ScrollbarLength::Auto,

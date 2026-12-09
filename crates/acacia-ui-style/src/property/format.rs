@@ -16,10 +16,10 @@ use super::{
     GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec, GridTemplateAreas, Isolation,
     IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
     OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
-    Position, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress,
-    ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
-    TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
-    UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    Position, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth,
+    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -263,9 +263,6 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::OverscrollBehaviorX(Overscroll::None) | CssProperty::OverscrollBehaviorY(Overscroll::None) => {
             "none".to_string()
         }
-        CssProperty::ScrollbarVisibility(ScrollbarVisibility::Auto) => "auto".to_string(),
-        CssProperty::ScrollbarVisibility(ScrollbarVisibility::Always) => "always".to_string(),
-        CssProperty::ScrollbarVisibility(ScrollbarVisibility::Hidden) => "hidden".to_string(),
         CssProperty::AcaciaScrollbarStep(value) | CssProperty::AcaciaScrollbarGlyphRadius(value) => {
             fmt_scrollbar_length(*value)
         }

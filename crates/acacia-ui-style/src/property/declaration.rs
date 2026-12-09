@@ -126,10 +126,6 @@ pub enum CssProperty {
     /// is routed, and only on a box that scrolls at all.
     OverscrollBehaviorX(Overscroll),
     OverscrollBehaviorY(Overscroll),
-    /// `scrollbar-visibility`: when a box that scrolls draws a scrollbar for
-    /// an axis. Read where the bars are derived, which is the only place a
-    /// scrollbar exists at all.
-    ScrollbarVisibility(ScrollbarVisibility),
     AcaciaScrollbarStep(ScrollbarLength),
     AcaciaScrollbarTrackPress(ScrollbarTrackPress),
     AcaciaScrollbarGlyphRadius(ScrollbarLength),

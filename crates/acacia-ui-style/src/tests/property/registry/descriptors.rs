@@ -178,9 +178,7 @@ fn damage_classes_match_documented_css_behavior() {
         // Scroll routing reads these when a wheel or a pan is routed.
         ("overscroll-behavior-x", UiDamage::NONE),
         ("overscroll-behavior-y", UiDamage::NONE),
-        // A scrollbar is drawn over the box's own edge, so showing or hiding
-        // one repaints and lays nothing out again.
-        ("scrollbar-visibility", UiDamage::PAINT),
+        // Tip radius paints onto button glyphs.
         ("-acacia-scrollbar-glyph-radius", UiDamage::PAINT),
         // What a press on the bar does or how far a button steps is read when
         // the pointer event lands.
@@ -318,7 +316,6 @@ fn inheritance_matches_documented_css_behavior() {
             "pointer-events",
             "cursor",
             "user-select",
-            "scrollbar-visibility",
             "color",
             "font-family",
             "font-size",

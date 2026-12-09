@@ -38,7 +38,7 @@ fn button_vertices(world: &World, entity: acacia_core::Entity, viewport: u32) ->
 
 #[test]
 fn an_auto_bar_shows_only_along_the_axis_with_somewhere_to_go() {
-    let (world, entity, viewport) = tall_box("scrollbar-visibility: auto;");
+    let (world, entity, viewport) = tall_box("overflow: auto;");
     let state = canvas(&world, entity);
     let side = bar::hit(state.scroll_view(), state.root(), [98.0, 25.0])
         .expect("the box scrolls down, so a bar runs down its side");

@@ -87,9 +87,6 @@ schema_version 4
 15 overscroll-behavior-y 0f00 auto
 15 overscroll-behavior-y 0f01 contain
 15 overscroll-behavior-y 0f02 none
-16 scrollbar-visibility 1000 auto
-16 scrollbar-visibility 1001 always
-16 scrollbar-visibility 1002 hidden
 17 appearance 1100 auto
 17 appearance 1101 none
 18 float 1200 none

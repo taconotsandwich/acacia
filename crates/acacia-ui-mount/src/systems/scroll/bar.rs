@@ -22,8 +22,8 @@ pub use motion::step;
 use acacia_ui_layout::{DirtyFlags, scrollbar_bar_thickness};
 use acacia_ui_paint::{UiPathVertex, UiRectInstance};
 use acacia_ui_style::{
-    ComputedStyle, Corners, Display, LengthPercentage, LengthPercentageAuto, PseudoElement, PseudoState,
-    ScrollbarColors, ScrollbarVisibility, ScrollbarWidth, Visibility,
+    ComputedStyle, Corners, Display, LengthPercentage, LengthPercentageAuto, Overflow, PseudoElement, PseudoState,
+    ScrollbarColors, ScrollbarWidth, Visibility,
 };
 
 use crate::mounted::MountedUiInstance;
@@ -300,25 +300,21 @@ impl BarHit {
     }
 }
 
-/// Whether `axis` shows a bar at all.
-fn shows(area: &ScrollArea, visibility: ScrollbarVisibility, bar_style: Option<&ComputedStyle>, axis: usize) -> bool {
-    if bar_style.is_some_and(|s| s.display == Display::None) {
+/// Whether `axis` shows a bar at all. `overflow: scroll` always shows its bar
+/// unless hidden by `visibility: hidden`, `scrollbar-width: none`, or
+/// `::-acacia-scrollbar { display: none }`; `overflow: auto` shows only when
+/// the axis overflows.
+fn shows(area: &ScrollArea, owner: &ComputedStyle, bar_style: Option<&ComputedStyle>, axis: usize) -> bool {
+    if owner.visibility == Visibility::Hidden
+        || owner.scrollbar_width == ScrollbarWidth::None
+        || bar_style.is_some_and(|s| s.display == Display::None)
+    {
         return false;
     }
-    let scrolls = [area.axes.x.scrolls(), area.axes.y.scrolls()][axis];
-    match visibility {
-        ScrollbarVisibility::Hidden => false,
-        ScrollbarVisibility::Always => scrolls,
-        ScrollbarVisibility::Auto => scrolls && area.limit()[axis] > 0.0,
-    }
-}
-
-/// Which bars the box styled by `style` shows.
-fn visibility(style: &ComputedStyle) -> ScrollbarVisibility {
-    if style.visibility == Visibility::Hidden || style.scrollbar_width == ScrollbarWidth::None {
-        ScrollbarVisibility::Hidden
-    } else {
-        style.scrollbar_visibility
+    match [area.axes.x, area.axes.y][axis] {
+        Overflow::Scroll => true,
+        Overflow::Auto => area.limit()[axis] > 0.0,
+        Overflow::Visible | Overflow::Hidden | Overflow::Clip => false,
     }
 }
 
@@ -334,12 +330,11 @@ fn bars_at(
     shown: [Option<Pose>; 2],
     border_box: [f32; 4],
 ) -> [Option<Scrollbar>; 2] {
-    let visibility = visibility(owner);
     let looks = AXES.map(|axis| Look::of(view, node, owner, axis, hover));
     let shows = AXES.map(|axis| {
         let axis_hovered = hover.is_some_and(|h| h.axis == axis);
         let bar_style = part_style(view, node, PseudoElement::Scrollbar, axis_hovered);
-        shows(area, visibility, bar_style, axis) && looks[axis].size > 0.0
+        shows(area, owner, bar_style, axis) && looks[axis].size > 0.0
     });
     AXES.map(|axis| {
         let corner = if shows[1 - axis] { looks[1 - axis].size } else { 0.0 };

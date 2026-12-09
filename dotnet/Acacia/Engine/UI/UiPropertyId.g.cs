@@ -25,7 +25,6 @@ public enum UiPropertyId : uint
     UserSelect = 13,
     OverscrollBehaviorX = 14,
     OverscrollBehaviorY = 15,
-    ScrollbarVisibility = 16,
     Appearance = 17,
     Float = 18,
     Clear = 19,
