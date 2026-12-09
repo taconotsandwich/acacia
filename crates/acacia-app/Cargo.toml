@@ -36,7 +36,7 @@ acacia-events = { path = "../acacia-events", default-features = false, features 
 acacia-paths = { path = "../acacia-paths", optional = true }
 acacia-console = { path = "../acacia-console", optional = true }
 acacia-profiler = { path = "../acacia-profiler", optional = true }
-serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 toml = { workspace = true, optional = true, features = ["parse", "display"] }
 thiserror = { version = "=2.0.21", default-features = false }
 tracing = { version = "=0.1.44", default-features = false, features = ["release_max_level_info", "attributes"] }

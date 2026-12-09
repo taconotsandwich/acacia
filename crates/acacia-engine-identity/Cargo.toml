@@ -10,7 +10,7 @@ capture = ["dep:serde_json", "dep:toml"]
 
 [dependencies]
 tracing = { version = "=0.1.44", default-features = false }
-serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 serde_json = { workspace = true, optional = true }
 toml = { workspace = true, features = ["parse"], optional = true }
 

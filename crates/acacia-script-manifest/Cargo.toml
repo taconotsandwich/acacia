@@ -18,7 +18,7 @@ json = ["std", "dep:acacia-scripting-tools", "dep:serde_json", "dep:thiserror"]
 
 [dependencies]
 acacia-scripting-tools = { path = "../acacia-scripting-tools", optional = true }
-serde = { version = "=1.0.229", default-features = false, features = ["alloc", "derive"] }
+serde = { version = "=1.0.230", default-features = false, features = ["alloc", "derive"] }
 serde_json = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 
