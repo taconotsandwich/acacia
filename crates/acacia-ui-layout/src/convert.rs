@@ -135,7 +135,7 @@ fn convert_display(display: &Display) -> taffy::Display {
 fn convert_direction(dir: Direction) -> taffy::Direction {
     match dir {
         Direction::Rtl => taffy::Direction::Rtl,
-        Direction::Ltr | Direction::Auto => taffy::Direction::Ltr,
+        Direction::Ltr => taffy::Direction::Ltr,
     }
 }
 

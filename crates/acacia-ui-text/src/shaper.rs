@@ -194,7 +194,9 @@ impl TextShaper {
         attrs = attrs.style(font_style_attribute(style));
         let joined = keep_all_text(text, attributes.breaks);
         let text = joined.as_ref().unwrap_or(text);
-        let bidi = direction::wrap_unicode_bidi(text, attributes.direction, attributes.unicode_bidi);
+        let bidi = (attributes.unicode_bidi != UnicodeBidi::Plaintext)
+            .then(|| direction::wrap_unicode_bidi(text, attributes.direction, attributes.unicode_bidi))
+            .flatten();
         let text = bidi.as_ref().unwrap_or(text);
         let directed = (attributes.unicode_bidi == UnicodeBidi::Normal)
             .then(|| direction::directed_text(text, attributes.direction, true))

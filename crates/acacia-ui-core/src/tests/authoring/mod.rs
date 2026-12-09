@@ -89,6 +89,7 @@ fn every_standard_html_and_aria_attribute_is_authorable() {
         "autofocus",
         "tabindex",
         "hidden",
+        "dir",
         "role",
         "aria-label",
         "aria-description",

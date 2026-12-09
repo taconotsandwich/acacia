@@ -32,11 +32,11 @@ impl TextAlignSpec {
         match self {
             Self::Start => match direction {
                 Direction::Rtl => TextAlign::Right,
-                Direction::Ltr | Direction::Auto => TextAlign::Left,
+                Direction::Ltr => TextAlign::Left,
             },
             Self::End => match direction {
                 Direction::Rtl => TextAlign::Left,
-                Direction::Ltr | Direction::Auto => TextAlign::Right,
+                Direction::Ltr => TextAlign::Right,
             },
             Self::Left => TextAlign::Left,
             Self::Center => TextAlign::Center,
@@ -252,15 +252,12 @@ pub enum TextDecorationStyle {
 /// CSS `direction`: the base direction a paragraph of this element's text is
 /// laid out in.
 ///
-/// CSS states `ltr | rtl` and leaves the base direction of untagged text to the
-/// document. This engine shapes through a shaper that reads the base direction
-/// from the text itself, so that reading is named here as `auto` and is the
-/// initial value; the two CSS keywords override it. Without a name for it there
-/// would be no way to author what the engine does by default.
+/// CSS `direction`: the base directional embedding of text (`ltr | rtl`).
+///
+/// Automatic paragraph direction (`dir="auto"`) maps in the user-agent
+/// stylesheet to `unicode-bidi: plaintext`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Direction {
-    /// The direction the first strong character of a paragraph states.
-    Auto,
     /// Left to right, which is the CSS initial value.
     #[default]
     Ltr,

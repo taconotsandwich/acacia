@@ -298,9 +298,8 @@ schema_version 4
 185 text-decoration-style b90102 dotted
 185 text-decoration-style b90103 dashed
 185 text-decoration-style b90104 wavy
-186 direction ba0101 ltr
-186 direction ba0100 auto
-186 direction ba0102 rtl
+186 direction ba0100 ltr
+186 direction ba0101 rtl
 187 text-transform bb0100 none
 187 text-transform bb0101 uppercase
 187 text-transform bb0102 lowercase

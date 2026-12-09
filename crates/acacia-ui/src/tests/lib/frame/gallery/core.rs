@@ -57,14 +57,20 @@ pub(super) fn document_structure() {
         assert_eq!([layout.width, layout.height], [81.0, 4.0], "hr");
     }
     {
-        let (world, entity) = input_canvas(
-            r#"<html><body><div id="hid" hidden style="width: 40px; height: 20px;"></div></body></html>"#,
-            100,
-            100,
+        let markup = concat!(
+            r#"<html><body>"#,
+            r#"<div id="hid" hidden style="width: 40px; height: 20px;"></div>"#,
+            r#"<div id="rtl" dir="rtl"></div><div id="auto" dir="auto"></div>"#,
+            r#"</body></html>"#,
         );
+        let (world, entity) = input_canvas(markup, 100, 100);
         let state = canvas(&world, entity);
         let hid = node_index(&world, entity, "#hid");
         assert_eq!(state.style(hid).display, acacia_ui_style::Display::None);
+        let rtl = node_index(&world, entity, "#rtl");
+        assert_eq!(state.style(rtl).direction, acacia_ui_style::Direction::Rtl);
+        let auto = node_index(&world, entity, "#auto");
+        assert_eq!(state.style(auto).unicode_bidi, acacia_ui_style::UnicodeBidi::Plaintext);
     }
     let (mut mat_world, mat_entity) = input_canvas(
         r#"<html><body><div id="fx" material="fx.mat" style="width: 32px; height: 24px;"></div></body></html>"#,

@@ -94,6 +94,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
         entries: &[
             (Attribute, "class"),
             (Attribute, "data-acacia-id"),
+            (Attribute, "dir"),
             (Attribute, "hidden"),
             (Attribute, "href"),
             (Attribute, "id"),

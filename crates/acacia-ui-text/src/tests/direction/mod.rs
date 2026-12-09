@@ -10,12 +10,16 @@ fn marks(text: &PreparedText) -> usize {
     text.as_str().chars().filter(|c| is_direction_mark(*c)).count()
 }
 
-/// `auto` is what the text already does, so nothing is written into it.
+/// Empty text needs no synthetic direction mark, and `unicode-bidi: plaintext`
+/// wraps each paragraph in a first-strong isolate instead of injecting LRM/RLM.
 #[test]
-fn an_automatic_direction_leaves_the_text_alone() {
-    assert!(directed_text(&verbatim("abc"), Direction::Auto, true).is_none());
+fn empty_text_needs_no_direction_mark_and_plaintext_isolates_each_paragraph() {
     assert!(directed_text(&verbatim(""), Direction::Rtl, true).is_none());
     assert!(directed_text(&PreparedText::default(), Direction::Ltr, true).is_none());
+
+    let plain = wrap_unicode_bidi(&verbatim("abc\ndef"), Direction::Rtl, UnicodeBidi::Plaintext)
+        .expect("plaintext wraps paragraphs");
+    assert_eq!(plain.as_str(), "\u{2068}abc\u{2069}\n\u{2068}def\u{2069}");
 }
 
 /// One mark opens the text, and one opens every further paragraph in it, which

@@ -209,7 +209,6 @@ macro_rules! rows_text_and_font {
         // Modes, initial `direction` is `ltr`.
         186, "direction", Direction -> direction,
             grammar keywords!(CssProperty::Direction {
-                "auto" => Direction::Auto,
                 "ltr" => Direction::Ltr,
                 "rtl" => Direction::Rtl,
             }),

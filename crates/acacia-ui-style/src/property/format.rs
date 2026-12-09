@@ -162,7 +162,6 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::ListStyleType(value) => compound::fmt_list_style_type(*value).to_string(),
         CssProperty::ListStylePosition(ListStylePosition::Outside) => "outside".to_string(),
         CssProperty::ListStylePosition(ListStylePosition::Inside) => "inside".to_string(),
-        CssProperty::Direction(Direction::Auto) => "auto".to_string(),
         CssProperty::Direction(Direction::Ltr) => "ltr".to_string(),
         CssProperty::Direction(Direction::Rtl) => "rtl".to_string(),
         CssProperty::UnicodeBidi(value) => fmt_unicode_bidi(*value).to_string(),

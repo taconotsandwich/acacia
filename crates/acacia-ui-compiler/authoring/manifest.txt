@@ -303,6 +303,7 @@ entry 6e89b924-e036-51d7-a932-1e158a3ce5fc attribute aria-valuetext acacia-ui-co
 entry 6ec17930-2596-59aa-9124-2a29363755f0 keyword ew-resize acacia-ui-style.keyword.ew-resize coverage=ui_style_cascade
 entry 6f0b6eee-e043-53f0-961b-5e6a6d4a8bf7 element ui-fill acacia-ui-core.element.ui-fill coverage=ui_slots
 entry 6f2464a6-2bd4-5cb0-b75d-b812366efa6e property left acacia-ui-style.property.left coverage=ui_style_cascade
+entry 6f683c07-e4e9-5a4d-9ddf-98e5bc5e58a7 attribute dir acacia-ui-core.attribute.dir coverage=ui_document_structure
 entry 6f92dcff-a621-5863-a8f8-9b11ad61232a keyword exclusion acacia-ui-style.keyword.exclusion coverage=ui_style_cascade
 entry 6fca0f22-672f-5568-97c8-df8619d2fb9c element link acacia-ui-core.element.link coverage=ui_document_structure
 entry 6fd196eb-164c-5653-9b0b-6519ac07e9cd property overflow-y acacia-ui-style.property.overflow-y coverage=ui_style_cascade
