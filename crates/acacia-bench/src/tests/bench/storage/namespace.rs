@@ -69,6 +69,20 @@ fn worktrees_and_ci_attempts_have_independent_namespaces() {
 }
 
 #[test]
+fn a_namespace_that_is_not_a_real_directory_is_refused() {
+    let temporary = tempfile::tempdir().unwrap();
+    let home = temporary.path().join("store");
+    let worktree = root(temporary.path(), "worktree");
+    let directory = Namespace::open(&home, &worktree, "run").unwrap().directory;
+    fs::remove_dir_all(&directory).unwrap();
+    fs::write(&directory, "file").unwrap();
+    let Err(error) = Namespace::open(&home, &worktree, "run") else {
+        panic!("a file in place of the namespace opened");
+    };
+    assert!(error.contains("benchmark namespace is not a real directory"), "{error}");
+}
+
+#[test]
 fn a_busy_namespace_records_the_holder_without_locking_other_namespaces() {
     let temporary = tempfile::tempdir().unwrap();
     let home = temporary.path().join("store");

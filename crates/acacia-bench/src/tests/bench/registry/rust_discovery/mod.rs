@@ -51,6 +51,24 @@ fn rejects_direct_or_duplicate_registration() {
 }
 
 #[test]
+fn rejects_registration_inside_a_case_declaration() {
+    let nested = r#"
+            fn bench(group: &mut Group) {
+                acacia_benchmark_support::criterion_case!(
+                    group,
+                    "core.case",
+                    |b| b.iter(|| inner.bench_function("core.inner", run)),
+                );
+            }
+        "#;
+    let error = discover_cases(&parsed(nested)).unwrap_err();
+    assert!(
+        error.contains("direct Criterion registration 'bench_function' inside a case declaration is not allowed"),
+        "{error}"
+    );
+}
+
+#[test]
 fn discovers_exact_required_and_consumed_samples() {
     let source = r#"
             fn bench() {
