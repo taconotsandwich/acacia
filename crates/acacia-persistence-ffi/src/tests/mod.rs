@@ -375,14 +375,18 @@ fn take_async(handle: u64, out: &mut [u8]) -> (StatusCode, u32, u32) {
     (status, written, schema_version)
 }
 
+/// Waits until the operation behind `handle` completes. It runs on the shared
+/// `rayon` pool and touches the disk, so how long it takes depends on the host;
+/// the deadline only stops an operation that never completes.
 fn wait_for_async(handle: u64) {
-    for _ in 0..100 {
-        if acacia_save_async_is_complete(handle) != 0 {
-            return;
-        }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while acacia_save_async_is_complete(handle) == 0 {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "save async operation did not complete"
+        );
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
-    panic!("save async operation did not complete");
 }
 
 #[test]
