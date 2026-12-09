@@ -56,11 +56,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    Exclusive systems build the GPU-driven batches, size the scene-color
    pyramid and prepare reflections, baked indirect light and the sky.
 2. Render: `render3d_pipeline_system` hands `acacia-render` a frame plan:
-   one output per `Camera3D` job, the jobs `InterleavedCameraJobs` adds,
-   or one default output, plus the realtime reflection captures; the
-   views go to `FrameRenderViews`. Each output runs its
-   `RenderOutputPreparers` (camera uniforms, shadow output, object
-   motion, SSR) and draws the registered features.
+   one output per `Camera3D` job, the jobs `InterleavedCameraJobs` adds or
+   one default output, plus the realtime reflection captures; the views go
+   to `FrameRenderViews`. Each output runs its `RenderOutputPreparers`
+   (camera uniforms, shadow output, object motion, SSR), then the features.
 3. Frame end: `acacia-post` reads back luminance and adapts exposure.
 
 ## Invariants and decisions
@@ -70,10 +69,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `ReflectionProbesFeature` before `acacia::light_clusters`, and the lit
    batch producer runs after the unlit one.
 2. `MaterialPassInfo::for_builtin_with_lobes` is the one routing table.
-   Opaque PBR goes to the G-buffer unless it has lobes the slab cannot
-   hold (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission
-   goes to the transmissive pass, keeping depth and shadows, because
-   transmission is not blending.
+   Opaque PBR goes to the G-buffer unless it has lobes the slab cannot hold
+   (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission goes to
+   the transmissive pass, keeping depth and shadows: it is not blending.
 3. GPU layouts are mirrored by hand: `MATERIAL_FLAG_*` match
    `shaders/pbr/gbuffer.wgsl`; `GpuLight3D` matches
    `shaders/light/types.wgsl` and `shaders/public/render/lighting.wgsl`;
@@ -94,16 +92,13 @@ Package: `acacia-rendering3d`. Zone: runtime.
    formats or sample counts before anything binds them this frame.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`). The crate forbids `unsafe`.
-10. A mesh crossfading between LOD levels (`LodCrossfade` non-zero) with
-    a lit, stylized or PBR material draws its current level with the
-    factor and, once loaded, its next coarser level with the negated
-    factor; `lod_dither_discard` keeps complementary pixels for the two.
-    Only the current level casts shadows. Unlit and authored materials,
-    deformed vertices, skinned, billboard and static draws draw one level.
-11. Each frame draw reads its own `InstanceBuffer` row
-    (`DrawCommand::instance_range`), so one entity's draws carry different
-    factors. `DrawLists` numbers the rows in the buffer's order: draws
-    that dither nothing, then authored draws, then crossfading draws.
+10. Each frame draw reads its own `InstanceBuffer` row
+    (`DrawCommand::instance_range`), undithered draws first, then authored,
+    then crossfading ones. A lit, stylized or PBR mesh with a non-zero
+    `LodCrossfade` draws its level with the factor and its loaded next
+    coarser level with the negated one; `lod_dither_discard` keeps
+    complementary pixels and only the first casts shadows. Unlit, authored,
+    deformed, skinned, billboard and static draws draw one level.
 
 ## Dependencies
 
@@ -114,14 +109,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `acacia-rhi`, `acacia-shader`, `acacia-image`, `acacia-loader`,
   `acacia-zone`, `acacia-node`, `acacia-ecs`, `acacia-app`, `acacia-core`,
   `acacia-binary`, `acacia-value`; `acacia-wgsl-minify` to build.
-- `dependency_contract` keeps it out of `acacia-zone` and
-  `acacia-zone-editor`.
+- `dependency_contract` keeps it out of `acacia-zone` and `acacia-zone-editor`.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-rendering3d-ffi`,
-  `acacia-rendering3d-editor`, `acacia-rendering-editor`,
-  `acacia-world-hydrate`, `acacia-lightbake`, `acacia-line`,
-  `acacia-environment`, `acacia-terrain`, `acacia-water`, `acacia-tween`,
-  `acacia-build`, `acacia-editor-manifest`, `acacia-acceptance`, and the
-  rendering3d, vfx and tilemap `-shader-aot` crates.
+  `acacia-rendering3d-editor`, `acacia-rendering-editor`, `acacia-lightbake`,
+  `acacia-world-hydrate`, `acacia-line`, `acacia-environment`, `acacia-terrain`,
+  `acacia-water`, `acacia-tween`, `acacia-build`, `acacia-editor-manifest`,
+  `acacia-acceptance` and the rendering3d, vfx and tilemap `-shader-aot` crates.
 
 ## Features
 
@@ -134,28 +127,24 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; GPU tests take a device from
-  `acacia-gpu-test-support`.
-- `tests/integration/`: graph compilation of the advanced pass set,
-  failure modes (overlapping decals, SSAO without lighting, a zero froxel
-  grid), `insta` snapshots of the pass order and the LOD dither, the
-  complementary dither of a crossfade's two levels, the `SortKey` round
-  trip, and `lighting_ibl_variant` (`shader-authoring`).
+- `src/tests/` mirrors the modules; GPU tests use `acacia-gpu-test-support`.
+- `tests/integration/`: advanced pass set graph compilation; failure modes
+  (overlapping decals, SSAO without lighting, a zero froxel grid); `insta`
+  pass order and LOD dither snapshots; complementary crossfade dither;
+  `SortKey` round trip; `lighting_ibl_variant` (`shader-authoring`).
 - Steps: `breadth.acacia-material` (needs a GPU adapter),
-  `breadth.acacia-material.advanced-graph`,
-  `breadth.acacia-material.shader`; by exact test name
-  `gpu.material-texture-lifetime`, `gpu.material-camera-renderer`,
-  `gpu.material-lod-mesh`, `gpu.material-instance-upload-dedup`,
-  `gpu.material-unlit-vertex-override`; by module
-  `gpu.material-sky-cubemap`, `gpu.material-light-upload`. Pixel tests of
-  these pipelines run in `acacia-rendering3d-shader-aot`.
+  `breadth.acacia-material.advanced-graph`, `breadth.acacia-material.shader`;
+  by exact test name `gpu.material-texture-lifetime`,
+  `gpu.material-camera-renderer`, `gpu.material-lod-mesh`,
+  `gpu.material-instance-upload-dedup`, `gpu.material-unlit-vertex-override`;
+  by module `gpu.material-sky-cubemap`, `gpu.material-light-upload`. Pixel
+  tests of these pipelines run in `acacia-rendering3d-shader-aot`.
 
 ## Entry points
 
 - `UnlitPlugin`, `LitPlugin`, `PbrPlugin`, added in that order by
-  `acacia-runtime` for the `acacia-rendering3d` package;
-  `AdvancedRenderingPlugin` for the opt-in decal, depth-copy, SSAO,
-  contact-shadow and SSR passes.
+  `acacia-runtime` for the `acacia-rendering3d` package; the opt-in
+  `AdvancedRenderingPlugin` (decal, depth-copy, SSAO, contact-shadow, SSR).
 - `warm_scene`, a `ScenePreparers` hook; `init_gpu_pipeline_resources`,
   also called by `acacia-rendering3d-ffi`.
 - `SHADER_VARIANT_SETS`, read by `acacia-rendering3d-shader-aot`.
