@@ -88,7 +88,7 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
-    GridPlacementSpec,
+    GridEdge,
     GridTemplateAreas,
     TextFit,
     BackgroundSize,

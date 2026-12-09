@@ -434,12 +434,38 @@ fn parses_the_lines_a_grid_item_is_placed_between() {
             },
         ),
     ] {
+        let sheet = parse_stylesheet(&format!(".x {{ grid-column: {value}; }}")).unwrap();
+        let props: Vec<CssProperty> = sheet.rules[0]
+            .declarations
+            .iter()
+            .filter_map(|decl| decl.parsed().cloned())
+            .collect();
         assert_eq!(
-            single_property(&format!(".x {{ grid-column: {value}; }}")),
-            CssProperty::GridColumn(expected),
+            props,
+            vec![
+                CssProperty::GridColumnStart(expected.start.clone()),
+                CssProperty::GridColumnEnd(expected.end.clone()),
+            ],
             "`grid-column: {value}`"
         );
     }
+
+    assert_eq!(
+        single_property(".x { grid-row-start: 2; }"),
+        CssProperty::GridRowStart(GridEdge::Line(2))
+    );
+    assert_eq!(
+        single_property(".x { grid-row-end: span 3; }"),
+        CssProperty::GridRowEnd(GridEdge::Span(3))
+    );
+    assert_eq!(
+        single_property(".x { grid-column-start: named; }"),
+        CssProperty::GridColumnStart(GridEdge::Named(String::from("named")))
+    );
+    assert_eq!(
+        single_property(".x { grid-column-end: auto; }"),
+        CssProperty::GridColumnEnd(GridEdge::Auto)
+    );
 }
 
 #[test]

@@ -44,8 +44,6 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (34, "justify-self", "flex-end"),
     (40, "grid-template-columns", "1fr 2fr"),
     (41, "grid-template-rows", "auto"),
-    (42, "grid-column", "1"),
-    (43, "grid-row", "2"),
     (44, "grid-auto-columns", "40px 80px"),
     (45, "grid-auto-rows", "min-content"),
     (46, "grid-auto-flow", "column dense"),
@@ -192,6 +190,10 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (382, "scroll-snap-align", "center"),
     (383, "overflow-anchor", "none"),
     (410, "-webkit-text-fill-color", "blue"),
+    (411, "grid-row-start", "1"),
+    (412, "grid-row-end", "3"),
+    (413, "grid-column-start", "2"),
+    (414, "grid-column-end", "4"),
     (440, "perspective", "400px"),
     (441, "perspective-origin", "left 30%"),
     (442, "backface-visibility", "hidden"),
@@ -250,7 +252,7 @@ fn longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing() {
 
 #[test]
 fn longhand_ids_and_names_are_unique_and_never_zero() {
-    const RETIRED_IDS: &[u32] = &[189];
+    const RETIRED_IDS: &[u32] = &[42, 43, 189];
     let ids: BTreeSet<u32> = longhands().iter().map(|d| d.id().get()).collect();
     let names: BTreeSet<&str> = longhands().iter().map(|d| d.name()).collect();
     assert_eq!(ids.len(), longhands().len(), "duplicate property id");
@@ -362,6 +364,8 @@ fn every_shorthand_declares_the_longhands_its_expansion_writes() {
         ("place-self", "center flex-end"),
         ("grid-template", "40px / 1fr 2fr"),
         ("grid-area", "1 / 2 / 3 / 4"),
+        ("grid-column", "1 / 3"),
+        ("grid-row", "2 / 4"),
         ("container", "card / inline-size"),
         ("overflow", "clip scroll"),
         ("overscroll-behavior", "contain none"),

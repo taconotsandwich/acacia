@@ -13,13 +13,13 @@ use super::declaration::CssProperty;
 use super::{
     AlignContent, AlignItems, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
     ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle,
-    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec, GridTemplateAreas, Isolation,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
-    OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
-    Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow,
-    TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation, IterationCount,
+    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, OutlineStyle,
+    Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
+    ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress,
+    ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing,
+    TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -78,7 +78,10 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::GridTemplateColumns(value) | CssProperty::GridTemplateRows(value) => {
             compound::fmt_track_components(value)
         }
-        CssProperty::GridColumn(value) | CssProperty::GridRow(value) => fmt_grid_placement(value),
+        CssProperty::GridRowStart(value)
+        | CssProperty::GridRowEnd(value)
+        | CssProperty::GridColumnStart(value)
+        | CssProperty::GridColumnEnd(value) => fmt_grid_edge(value),
         CssProperty::GridTemplateAreas(areas) => fmt_grid_template_areas(areas),
         CssProperty::GridAutoColumns(value) | CssProperty::GridAutoRows(value) => compound::fmt_track_sizes(value),
         CssProperty::GridAutoFlow(value) => fmt_grid_auto_flow(*value).to_string(),
@@ -406,14 +409,6 @@ fn fmt_grid_edge(edge: &GridEdge) -> String {
         GridEdge::Named(name) => name.clone(),
         GridEdge::NamedLine { index, name } => format!("{index} {name}"),
         GridEdge::NamedSpan { count, name } => format!("span {count} {name}"),
-    }
-}
-
-fn fmt_grid_placement(spec: &GridPlacementSpec) -> String {
-    if spec.end == GridEdge::Auto {
-        fmt_grid_edge(&spec.start)
-    } else {
-        format!("{} / {}", fmt_grid_edge(&spec.start), fmt_grid_edge(&spec.end))
     }
 }
 

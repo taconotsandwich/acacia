@@ -71,7 +71,17 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
     Shorthand {
         name: "grid-area",
         expand: layout::expand_grid_area,
-        longhands: &["grid-row", "grid-column"],
+        longhands: &["grid-row-start", "grid-column-start", "grid-row-end", "grid-column-end"],
+    },
+    Shorthand {
+        name: "grid-column",
+        expand: layout::expand_grid_column,
+        longhands: &["grid-column-start", "grid-column-end"],
+    },
+    Shorthand {
+        name: "grid-row",
+        expand: layout::expand_grid_row,
+        longhands: &["grid-row-start", "grid-row-end"],
     },
     Shorthand {
         name: "container",

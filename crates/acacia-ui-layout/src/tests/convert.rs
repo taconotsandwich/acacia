@@ -61,6 +61,8 @@ fn converts_grid_areas_spans_named_lines_and_alignment() {
         taffy.grid_column.end,
         taffy::GridPlacement::NamedLine("right".into(), 0)
     );
+    assert_eq!(taffy.grid_row.start, taffy::GridPlacement::NamedLine("head".into(), 0));
+    assert_eq!(taffy.grid_row.end, taffy::GridPlacement::NamedLine("head".into(), 0));
 }
 
 #[test]

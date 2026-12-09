@@ -95,6 +95,7 @@ mod typography;
 #[macro_use]
 mod decoration;
 use audio_cues::{cue_changed, read_cue};
+use web_css::apply_grid_edge;
 
 properties! {
     [

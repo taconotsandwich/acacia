@@ -57,8 +57,6 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("order", "2"),
     ("grid-template-columns", "1fr 2fr"),
     ("grid-template-rows", "auto"),
-    ("grid-column", "1"),
-    ("grid-row", "2"),
     ("grid-auto-columns", "40px 80px"),
     ("grid-auto-rows", "min-content"),
     ("grid-auto-flow", "column dense"),
@@ -232,6 +230,10 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("box-decoration-break", "clone"),
     ("accent-color", "#ff0000"),
     ("grid-template-areas", "\"head head\" \"nav main\""),
+    ("grid-row-start", "1"),
+    ("grid-row-end", "3"),
+    ("grid-column-start", "2"),
+    ("grid-column-end", "4"),
 ];
 
 pub(super) const SHORTHANDS: &[(&str, &str)] = &[
@@ -262,6 +264,8 @@ pub(super) const SHORTHANDS: &[(&str, &str)] = &[
     ("place-self", "center"),
     ("grid-template", "40px / 1fr 2fr"),
     ("grid-area", "1 / 2"),
+    ("grid-column", "1"),
+    ("grid-row", "2"),
     ("container", "card / inline-size"),
     ("transition", "opacity 1s ease-in 2s"),
     ("animation", "fade 1s ease-in 2s 3 reverse both paused"),

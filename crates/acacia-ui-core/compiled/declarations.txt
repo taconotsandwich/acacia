@@ -180,8 +180,6 @@ schema_version 4
 34 justify-self 220109 self-end
 40 grid-template-columns 2800 none
 41 grid-template-rows 2900 none
-42 grid-column 2a0000 auto
-43 grid-row 2b0000 auto
 44 grid-auto-columns 2c010505 auto
 45 grid-auto-rows 2d010505 auto
 46 grid-auto-flow 2e00 row
@@ -433,6 +431,10 @@ schema_version 4
 383 overflow-anchor ff0200 auto
 383 overflow-anchor ff0201 none
 410 -webkit-text-fill-color 9a0300 currentcolor
+411 grid-row-start 9b0300 auto
+412 grid-row-end 9c0300 auto
+413 grid-column-start 9d0300 auto
+414 grid-column-end 9e0300 auto
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible

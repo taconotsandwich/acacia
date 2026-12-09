@@ -48,8 +48,6 @@ public enum UiPropertyId : uint
 
     GridTemplateColumns = 40,
     GridTemplateRows = 41,
-    GridColumn = 42,
-    GridRow = 43,
     GridAutoColumns = 44,
     GridAutoRows = 45,
     GridAutoFlow = 46,
@@ -224,6 +222,10 @@ public enum UiPropertyId : uint
     OverflowAnchor = 383,
 
     WebkitTextFillColor = 410,
+    GridRowStart = 411,
+    GridRowEnd = 412,
+    GridColumnStart = 413,
+    GridColumnEnd = 414,
 
     Perspective = 440,
     PerspectiveOrigin = 441,

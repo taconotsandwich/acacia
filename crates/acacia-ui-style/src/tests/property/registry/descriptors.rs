@@ -540,8 +540,6 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
     assert_eq!(
         missing,
         [
-            "grid-column",
-            "grid-row",
             "grid-template-areas",
             "border-image-slice",
             "border-image-width",
@@ -557,6 +555,10 @@ fn value_kinds_are_declared_and_the_remaining_gaps_are_known() {
             "text-fit",
             "scroll-snap-type",
             "scroll-snap-align",
+            "grid-row-start",
+            "grid-row-end",
+            "grid-column-start",
+            "grid-column-end",
         ],
         "a longhand may only lose its canonical payload deliberately"
     );

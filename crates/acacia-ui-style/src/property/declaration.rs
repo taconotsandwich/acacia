@@ -179,8 +179,10 @@ pub enum CssProperty {
 
     GridTemplateColumns(Vec<TrackComponent>),
     GridTemplateRows(Vec<TrackComponent>),
-    GridColumn(GridPlacementSpec),
-    GridRow(GridPlacementSpec),
+    GridRowStart(GridEdge),
+    GridRowEnd(GridEdge),
+    GridColumnStart(GridEdge),
+    GridColumnEnd(GridEdge),
     GridTemplateAreas(GridTemplateAreas),
     /// `grid-auto-columns` / `grid-auto-rows`: the sizing functions the tracks
     /// a grid creates outside its template take, cycled once the list runs out.
