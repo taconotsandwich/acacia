@@ -1,7 +1,6 @@
 //! The crate's one integration test binary.
 
 mod advanced_integration_lod;
-mod extract_instance_buffer;
 mod failure_gpu_cull_zero_instances;
 mod failure_indirect_fallback_equivalence;
 mod gpu_cull_cpu_parity;

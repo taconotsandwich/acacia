@@ -58,7 +58,7 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
             model_matrix: Mat4::IDENTITY,
             bounds_center: Vec3::ZERO,
             bounds_radius: 1.0,
-            model_bind_group: GpuBindGroupId::PLACEHOLDER,
+            slot: 0,
             sort_layer: 2,
             sort_order: 3,
             camera_distance: 4.0,
@@ -603,4 +603,306 @@ fn camera_collection_skips_disabled_renderers() {
     assert_eq!(active_entities::<MeshRows>(&world), vec![mesh, disabled_skin]);
     assert_eq!(active_entities::<SkinnedMeshRows>(&world), vec![skinned]);
     assert_eq!(active_entities::<BillboardRows>(&world), vec![billboard]);
+}
+
+#[test]
+fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() {
+    use acacia_core::AssetId;
+    use acacia_ecs::{IntoSystem, System};
+    use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, SamplerCache, Tex2DRegistry, TextureStore};
+    use acacia_render3d::{create_instance_table_layout, install_instance_table, sync_instance_table};
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut world = World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    world.register_component::<LodIndex>("LodIndex");
+    world.register_component::<LodCrossfade>("LodCrossfade");
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<RenderLayers>("RenderLayers");
+
+    let mut bind_groups = BindGroupStore::new();
+    let mut textures = TextureStore::new();
+    let defaults = DefaultMaterialBindGroups {
+        unlit: GpuBindGroupId::PLACEHOLDER,
+        lit: GpuBindGroupId::PLACEHOLDER,
+        pbr: GpuBindGroupId::PLACEHOLDER,
+        stylized: GpuBindGroupId::PLACEHOLDER,
+        unlit_layout: crate::UnlitMaterial::bind_group_layout(&gpu, &mut bind_groups),
+        lit_layout: crate::LitMaterial::bind_group_layout(&gpu, &mut bind_groups),
+        pbr_layout: crate::PbrMaterial::bind_group_layout(&gpu, &mut bind_groups),
+        stylized_layout: crate::StylizedMaterial::bind_group_layout(&gpu, &mut bind_groups),
+        model_layout: create_instance_table_layout(&gpu, &mut bind_groups),
+        white_texture: crate::create_white_fallback_texture(&gpu, &mut textures),
+        material_sampler: acacia_gpu::GpuSamplerId::PLACEHOLDER,
+    };
+
+    let mat_id = MaterialId(AssetId::new());
+    let mut materials = MaterialStore::new();
+    materials.insert(mat_id, crate::UnlitMaterial::default());
+
+    let camera = world.spawn();
+    world.add_component(camera, make_camera());
+    world.add_component(camera, GlobalTransform3D::identity());
+
+    let billboard = world.spawn();
+    world.add_component(
+        billboard,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 4.0),
+            ..GlobalTransform3D::identity()
+        },
+    );
+    world.add_component(
+        billboard,
+        BillboardRenderer {
+            material: mat_id,
+            size: Vec2::new(1.0, 1.0),
+            ..Default::default()
+        },
+    );
+
+    let mut visibility = VisibilityBitset3D::new();
+    visibility.set(billboard.index(), true);
+
+    install_instance_table(&mut world);
+    sync_instance_table(&mut world);
+
+    world.insert_resource(gpu);
+    world.insert_resource(BufferStore::new());
+    world.insert_resource(FrameUploadBatch::new());
+    world.insert_resource(bind_groups);
+    world.insert_resource(textures);
+    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(SamplerCache::new());
+    world.insert_resource(MeshGpuStore::new());
+    world.insert_resource(MaterialBindGroupStore::new());
+    world.insert_resource(defaults);
+    world.insert_resource(materials);
+    world.insert_resource(AuthoredMaterialGpuStore::new());
+    world.insert_resource(AuthoredMaterialStore::new());
+    world.insert_resource(visibility);
+    world.insert_resource(DrawLists::new());
+    world.insert_resource(crate::shadow_feature::ShadowCasters::default());
+    world.insert_resource(BillboardQuadGpuMesh::new());
+    world.insert_resource(IndirectDrawBuffer::new());
+    world.insert_resource(acacia_render3d::StaticInstanceBatches::new());
+
+    assert!(world.resource::<InstanceTable>().buffer().is_none());
+    let mut init_sys = prepare_instance_table.into_system();
+    init_sys.initialize(&mut world);
+    init_sys.run(&mut world);
+    assert!(world.resource::<InstanceTable>().buffer().is_some());
+    assert!(world.resource::<InstanceTable>().bind_group().is_some());
+
+    let cam_data = make_camera();
+    let job = CameraRenderJob {
+        entity: camera,
+        settings: camera_settings(&world, camera, &cam_data),
+        camera: cam_data,
+        transform: GlobalTransform3D::identity(),
+        zone_query: None,
+        zone_anchor: None,
+        is_main: true,
+    };
+    assert!(camera_collection::collect_draw_lists_for_camera(&mut world, &job));
+    assert!(
+        world
+            .resource::<DrawLists>()
+            .unlit
+            .iter()
+            .any(|cmd| cmd.entity_index == billboard.index())
+    );
+
+    let slot = world
+        .resource::<InstanceTable>()
+        .slot_of(billboard)
+        .expect("billboard slot");
+    world.resource_mut::<InstanceTable>().set_gi(slot, 3);
+    assert!(world.resource::<InstanceTable>().pending_upload_count() > 0);
+    camera_preparation::finalize_camera_draws(&mut world);
+    assert_eq!(world.resource::<InstanceTable>().pending_upload_count(), 0);
+
+    assert!(!collection::skinned_moving(false, false));
+    assert!(collection::skinned_moving(true, false));
+    assert!(collection::skinned_moving(false, true));
+}
+
+#[test]
+fn collect_skinned_entity_builds_draw_command_and_override() {
+    use acacia_core::AssetId;
+    use acacia_ecs::{IntoSystem, System};
+    use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, SamplerCache, Tex2DRegistry, TextureStore};
+    use acacia_render3d::{create_instance_table_layout, install_instance_table, sync_instance_table};
+
+    let Some(gpu) = acacia_gpu_test_support::gpu_or_skip(acacia_gpu::GpuDevice::new_with_backend_factory(
+        None,
+        &acacia_gpu_test_support::gpu_test_graphics_config(),
+        "skinned-collection-wgpu",
+        std::sync::Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
+    )) else {
+        return;
+    };
+    let mut world = World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    world.register_component::<LodIndex>("LodIndex");
+    world.register_component::<LodCrossfade>("LodCrossfade");
+    world.register_component::<Camera3D>("Camera3D");
+    world.register_component::<RenderLayers>("RenderLayers");
+
+    let mut bind_groups = BindGroupStore::new();
+    let mut textures = TextureStore::new();
+    let defaults = DefaultMaterialBindGroups {
+        unlit: GpuBindGroupId::PLACEHOLDER,
+        lit: GpuBindGroupId::PLACEHOLDER,
+        pbr: GpuBindGroupId::PLACEHOLDER,
+        stylized: GpuBindGroupId::PLACEHOLDER,
+        unlit_layout: crate::UnlitMaterial::bind_group_layout(&gpu, &mut bind_groups),
+        lit_layout: crate::LitMaterial::bind_group_layout(&gpu, &mut bind_groups),
+        pbr_layout: crate::PbrMaterial::bind_group_layout(&gpu, &mut bind_groups),
+        stylized_layout: crate::StylizedMaterial::bind_group_layout(&gpu, &mut bind_groups),
+        model_layout: create_instance_table_layout(&gpu, &mut bind_groups),
+        white_texture: crate::create_white_fallback_texture(&gpu, &mut textures),
+        material_sampler: acacia_gpu::GpuSamplerId::PLACEHOLDER,
+    };
+
+    let mat_id = MaterialId(AssetId::new());
+    let mut materials = MaterialStore::new();
+    materials.insert(mat_id, crate::UnlitMaterial::default());
+
+    let camera = world.spawn();
+    world.add_component(camera, make_camera());
+    world.add_component(camera, GlobalTransform3D::identity());
+
+    let skinned = world.spawn();
+    world.add_component(skinned, GlobalTransform3D::identity());
+    world.add_component(
+        skinned,
+        MeshFilter3D {
+            mesh: loaded_mesh_handle(3),
+            lod_meshes: Vec::new(),
+        },
+    );
+    world.add_component(
+        skinned,
+        MeshRenderer3D {
+            material: mat_id,
+            ..Default::default()
+        },
+    );
+    let mut skinned_renderer = SkinnedMeshRenderer3D::default();
+    skinned_renderer.set_skinning(
+        vec![Mat4::IDENTITY],
+        vec![acacia_core::SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],
+    );
+    world.add_component(skinned, skinned_renderer);
+
+    let mut visibility = VisibilityBitset3D::new();
+    visibility.set(skinned.index(), true);
+
+    install_instance_table(&mut world);
+    sync_instance_table(&mut world);
+
+    let mut shaders = acacia_shader::ShaderLibrary::new();
+    let interface_digest = [1u8; 32];
+    let mut backend_abi = Vec::new();
+    backend_abi.extend_from_slice(b"WGPA");
+    backend_abi.extend_from_slice(&1u32.to_le_bytes());
+    backend_abi.extend_from_slice(&30u16.to_le_bytes());
+    backend_abi.extend_from_slice(&[0u8; 2]);
+    backend_abi.extend_from_slice(&interface_digest);
+    backend_abi.extend_from_slice(&1u32.to_le_bytes());
+    backend_abi.extend_from_slice(&1u64.to_le_bytes());
+    backend_abi.extend_from_slice(&1u64.to_le_bytes());
+    backend_abi.push(4);
+    backend_abi.extend_from_slice(&[0u8; 3]);
+    backend_abi.extend_from_slice(&7u32.to_le_bytes());
+    backend_abi.extend_from_slice(b"cs_main");
+    backend_abi.extend_from_slice(&0u32.to_le_bytes());
+    backend_abi.extend_from_slice(&0u32.to_le_bytes());
+    backend_abi.push(0);
+    backend_abi.extend_from_slice(&[0u8; 3]);
+    let entry_id = acacia_rhi::ShaderEntryPointId::new(1, 1).unwrap();
+    let package = acacia_gpu::api::ShaderArtifactPackage::new(
+        vec![acacia_rhi::ShaderDescriptor {
+            label: Some("test_skinned_deform".to_string()),
+            package_digest: [1u8; 32],
+            artifact_digest: [1u8; 32],
+            interface_digest,
+            artifact: acacia_rhi::ShaderArtifact {
+                backend: acacia_rhi::BackendId::WGPU,
+                format: acacia_rhi::ArtifactFormatId::WGPU_WGSL,
+                payload: b"@compute @workgroup_size(1) fn cs_main() {}".as_slice().into(),
+                backend_abi: backend_abi.into(),
+            },
+        }],
+        vec![acacia_gpu::api::ShaderEntryPoint {
+            stage: acacia_rhi::ShaderStage::Compute,
+            name: "cs_main".to_string(),
+            id: entry_id,
+        }],
+        Vec::new(),
+    )
+    .unwrap();
+    shaders
+        .insert(
+            acacia_shader::VariantKey::new("skinned_deform", std::collections::BTreeSet::new()),
+            package,
+        )
+        .unwrap();
+    let mut skinned_store = acacia_render3d::SkinnedMeshGpuStore::new();
+    skinned_store.install_deformer(acacia_render3d::SkinnedMeshDeformerGpu::from_library(&gpu, &shaders).unwrap());
+
+    world.insert_resource(gpu);
+    world.insert_resource(BufferStore::new());
+    world.insert_resource(FrameUploadBatch::new());
+    world.insert_resource(bind_groups);
+    world.insert_resource(textures);
+    world.insert_resource(Tex2DRegistry::new());
+    world.insert_resource(SamplerCache::new());
+    world.insert_resource(MeshGpuStore::new());
+    world.insert_resource(MaterialBindGroupStore::new());
+    world.insert_resource(defaults);
+    world.insert_resource(materials);
+    world.insert_resource(AuthoredMaterialGpuStore::new());
+    world.insert_resource(AuthoredMaterialStore::new());
+    world.insert_resource(visibility);
+    world.insert_resource(DrawLists::new());
+    world.insert_resource(crate::shadow_feature::ShadowCasters::default());
+    world.insert_resource(BillboardQuadGpuMesh::new());
+    world.insert_resource(IndirectDrawBuffer::new());
+    world.insert_resource(acacia_render3d::StaticInstanceBatches::new());
+    world.insert_resource(skinned_store);
+
+    let mut init_sys = prepare_instance_table.into_system();
+    init_sys.initialize(&mut world);
+    init_sys.run(&mut world);
+
+    let cam_data = make_camera();
+    let job = CameraRenderJob {
+        entity: camera,
+        settings: camera_settings(&world, camera, &cam_data),
+        camera: cam_data,
+        transform: GlobalTransform3D::identity(),
+        zone_query: None,
+        zone_anchor: None,
+        is_main: true,
+    };
+    assert!(camera_collection::collect_draw_lists_for_camera(&mut world, &job));
+    assert!(
+        world
+            .resource::<DrawLists>()
+            .unlit
+            .iter()
+            .any(|cmd| cmd.entity_index == skinned.index() && cmd.vertex_buffer_override.is_some())
+    );
 }

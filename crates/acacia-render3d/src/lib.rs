@@ -22,6 +22,7 @@ pub mod gpu_cull;
 pub mod gpu_mesh;
 pub mod indirect;
 pub mod instance_buffer;
+pub mod instance_table;
 pub mod lod;
 pub mod mesh_filter_serde;
 pub mod mesh_renderer_serde;
@@ -66,7 +67,11 @@ pub use indirect::{
     dispatch_indirect_draws, indirect_draw_config_from_settings, should_use_multi_draw,
     supports_indirect_first_instance,
 };
-pub use instance_buffer::{InstanceBuffer, InstanceData, extract_instance_buffer_system};
+pub use instance_buffer::{InstanceBuffer, InstanceData, hash_material_id};
+pub use instance_table::{
+    INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceTable, InstanceTableRemovals, create_instance_records_binding,
+    create_instance_table_layout, install_instance_table, sync_instance_table, upload_instance_table,
+};
 pub use lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_screen_size, lod_select_system};
 pub use mesh_filter_serde::register_mesh_filter_descriptor;
 pub use mesh_renderer_serde::register_mesh_renderer_descriptor;
@@ -80,8 +85,8 @@ pub use skinned_mesh::{
 };
 pub use skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
 pub use static_instances::{
-    InstanceRange, MODEL_BIND_GROUP_LAYOUT_ENTRIES, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceDraw,
-    StaticInstanceOwner, upload_static_instance_batches_system,
+    InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceDraw, StaticInstanceOwner,
+    upload_static_instance_batches_system,
 };
 pub use systems::frustum_cull_system;
 pub use visibility::{VisibilityBitset3D, bounding_sphere, render_bounding_sphere};

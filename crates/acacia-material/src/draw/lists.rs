@@ -87,44 +87,6 @@ pub struct DrawLists {
 
 impl Resource for DrawLists {}
 
-fn material_instance_key(material_id: MaterialId) -> u32 {
-    let uuid = material_id.0.uuid();
-    let bytes = uuid.as_bytes();
-    u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
-}
-
-fn instance_data_for_command(cmd: &DrawCommand) -> InstanceData {
-    InstanceData {
-        model_matrix: cmd.model_matrix.to_cols_array_2d(),
-        previous_model_matrix: cmd.model_matrix.to_cols_array_2d(),
-        bounds_center: cmd.bounds_center.to_array(),
-        bounds_radius: cmd.bounds_radius,
-        mesh_id: 0,
-        material_id: material_instance_key(cmd.material_id),
-        entity_index: cmd.entity_index,
-        lod_level: 0,
-        crossfade_factor: cmd.lod_fade,
-        gi_index: 0,
-        _padding: [0.0; 2],
-    }
-}
-
-fn instance_data_for_authored(cmd: &AuthoredDrawCommand) -> InstanceData {
-    InstanceData {
-        model_matrix: cmd.model_matrix.to_cols_array_2d(),
-        previous_model_matrix: cmd.model_matrix.to_cols_array_2d(),
-        bounds_center: cmd.bounds_center.to_array(),
-        bounds_radius: cmd.bounds_radius,
-        mesh_id: 0,
-        material_id: material_instance_key(cmd.material_id),
-        entity_index: cmd.entity_index,
-        lod_level: 0,
-        crossfade_factor: 0.0,
-        gi_index: 0,
-        _padding: [0.0; 2],
-    }
-}
-
 impl DrawLists {
     pub fn new() -> Self {
         Self {
@@ -165,13 +127,14 @@ impl DrawLists {
         self.authored_transparent.sort_by_key(|cmd| cmd.sort_key);
     }
 
+    /// Write one indirect draw per entity draw, starting at its instance
+    /// table slot. Only for devices with `INDIRECT_FIRST_INSTANCE`; see
+    /// [`acacia_render3d::supports_indirect_first_instance`].
     pub fn rebuild_indirect_draws(&mut self, indirect: &mut IndirectDrawBuffer) {
         indirect.clear();
-        let mut authored_row = self.number_instance_rows();
         // `forward_pbr` / `transmissive` are chained last so existing draws
-        // keep their indirect slots and instance indices; adding a lobe or
-        // transmissive material never perturbs the byte layout of a frame
-        // that has none.
+        // keep their indirect slots; adding a lobe or transmissive material
+        // never perturbs the byte layout of a frame that has none.
         for cmd in self
             .gbuffer
             .iter_mut()
@@ -193,7 +156,7 @@ impl DrawLists {
                     instance_count: 1,
                     first_index: 0,
                     base_vertex: 0,
-                    first_instance: cmd.instance_row,
+                    first_instance: cmd.slot,
                 },
             );
         }
@@ -209,98 +172,46 @@ impl DrawLists {
                     instance_count: 1,
                     first_index: 0,
                     base_vertex: 0,
-                    first_instance: authored_row,
+                    first_instance: cmd.slot,
                 },
             );
-            authored_row += 1;
         }
     }
 
-    /// Numbers each frame draw's row of the frame instance buffer: the row
-    /// [`InstanceBuffer::push`] gives the record [`Self::instance_records`]
-    /// yields for it. The buffer keeps every record that dithers nothing
-    /// ahead of the crossfading ones, so the frame draws with a zero
-    /// `lod_fade` come first in bucket order, then the authored draws, then
-    /// the crossfading draws in bucket order. Returns the first authored row.
-    fn number_instance_rows(&mut self) -> u32 {
-        let authored = self.authored_opaque.len() + self.authored_transparent.len();
-        let frame_draws: Vec<&mut DrawCommand> = self
-            .gbuffer
-            .iter_mut()
-            .chain(self.unlit.iter_mut())
-            .chain(self.lit.iter_mut())
-            .chain(self.stylized.iter_mut())
-            .chain(self.transparent.iter_mut())
-            .chain(self.forward_pbr.iter_mut())
-            .chain(self.transmissive.iter_mut())
-            .filter(|cmd| cmd.instances.is_none())
-            .collect();
-        let steady = frame_draws.iter().filter(|cmd| cmd.lod_fade == 0.0).count() as u32;
-        let mut steady_row = 0;
-        let mut fading_row = steady + authored as u32;
-        for cmd in frame_draws {
-            let row = if cmd.lod_fade == 0.0 {
-                &mut steady_row
-            } else {
-                &mut fading_row
-            };
-            cmd.instance_row = *row;
-            *row += 1;
+    /// Give the slot of each entity drawn with lightmap UVs its published
+    /// baked-lighting row, and every other drawn slot none. The selected mesh
+    /// decides, so an LOD without UV1 loses the row.
+    pub fn apply_gi_indices(&self, table: &mut InstanceTable, indices: &HashMap<u32, u32>) {
+        let entity_draws = || {
+            self.gbuffer
+                .iter()
+                .chain(self.unlit.iter())
+                .chain(self.lit.iter())
+                .chain(self.stylized.iter())
+                .chain(self.transparent.iter())
+                .chain(self.forward_pbr.iter())
+                .chain(self.transmissive.iter())
+                .filter(|command| command.instances.is_none())
+        };
+        let row = |command: &DrawCommand| {
+            command
+                .gpu_mesh
+                .has_lightmap_uvs
+                .then(|| indices.get(&command.entity_index).copied())
+                .flatten()
+        };
+        // Rows last, so an entity with one draw that carries a row keeps it.
+        for command in entity_draws().filter(|command| row(command).is_none()) {
+            table.set_gi(command.slot, 0);
         }
-        steady
-    }
-
-    fn instance_records(&self) -> impl Iterator<Item = InstanceData> + '_ {
-        let ordinary = self
-            .gbuffer
-            .iter()
-            .chain(self.unlit.iter())
-            .chain(self.lit.iter())
-            .chain(self.stylized.iter())
-            .chain(self.transparent.iter())
-            .chain(self.forward_pbr.iter())
-            .chain(self.transmissive.iter())
-            .filter(|command| command.instances.is_none())
-            .map(instance_data_for_command);
-        let authored = self
-            .authored_opaque
-            .iter()
-            .chain(self.authored_transparent.iter())
-            .map(instance_data_for_authored);
-        ordinary.chain(authored).enumerate().map(|(index, mut record)| {
-            record.mesh_id = index.min(u32::MAX as usize) as u32;
-            record
-        })
-    }
-
-    /// Refills `instances` with one record per frame draw and numbers each
-    /// draw's row of it, the row [`DrawCommand::instance_range`] draws.
-    pub fn rebuild_instance_buffer(&mut self, instances: &mut InstanceBuffer) {
-        self.number_instance_rows();
-        instances.clear();
-        for record in self.instance_records() {
-            instances.push(record);
+        for command in self.authored_opaque.iter().chain(self.authored_transparent.iter()) {
+            table.set_gi(command.slot, 0);
         }
-    }
-
-    pub fn apply_gi_indices(&self, instances: &mut InstanceBuffer, indices: &std::collections::HashMap<u32, u32>) {
-        let selected = self
-            .gbuffer
-            .iter()
-            .chain(self.unlit.iter())
-            .chain(self.lit.iter())
-            .chain(self.stylized.iter())
-            .chain(self.transparent.iter())
-            .chain(self.forward_pbr.iter())
-            .chain(self.transmissive.iter())
-            .filter(|command| command.gpu_mesh.has_lightmap_uvs)
-            .filter_map(|command| {
-                indices
-                    .get(&command.entity_index)
-                    .map(|&row| (command.entity_index, row))
-            })
-            .collect();
-        instances.set_gi_indices(&selected);
+        for command in entity_draws() {
+            if let Some(row) = row(command) {
+                table.set_gi(command.slot, row);
+            }
+        }
     }
 
     pub fn push_authored(&mut self, command: AuthoredDrawCommand) {

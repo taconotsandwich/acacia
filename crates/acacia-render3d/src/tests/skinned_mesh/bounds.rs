@@ -55,8 +55,8 @@ fn unused_joints_do_not_inflate_bounds_and_invalid_inputs_are_uncullable() {
 }
 
 #[test]
-fn cpu_visibility_and_instance_bounds_follow_skin_motion_outside_bind_pose() {
-    use crate::{Camera3D, InstanceBuffer, MeshFilter3D, VisibilityBitset3D};
+fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
+    use crate::{Camera3D, MeshFilter3D, VisibilityBitset3D};
     use acacia_ecs::{GlobalTransform3D, IntoSystem, System, World};
     let mut world = World::new();
     world.register_component::<Camera3D>("Camera3D");
@@ -64,7 +64,6 @@ fn cpu_visibility_and_instance_bounds_follow_skin_motion_outside_bind_pose() {
     world.register_component::<MeshFilter3D>("MeshFilter3D");
     world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
     world.insert_resource(VisibilityBitset3D::new());
-    world.insert_resource(InstanceBuffer::new());
     let camera = world.spawn();
     world.insert(camera, Camera3D::default());
     world.insert(camera, GlobalTransform3D::identity());
@@ -93,14 +92,6 @@ fn cpu_visibility_and_instance_bounds_follow_skin_motion_outside_bind_pose() {
     cull.initialize(&mut world);
     cull.run(&mut world);
     assert!(world.resource::<VisibilityBitset3D>().test(entity.index()));
-    let mut extract = crate::instance_buffer::extract_instance_buffer_system.into_system();
-    extract.initialize(&mut world);
-    extract.run(&mut world);
-    {
-        let buffer = world.resource::<InstanceBuffer>();
-        assert_eq!(buffer.data().len(), 1);
-        assert!(buffer.data()[0].bounds_radius >= 50.0);
-    }
     world
         .get_component_mut::<SkinnedMeshRenderer3D>(entity)
         .unwrap()

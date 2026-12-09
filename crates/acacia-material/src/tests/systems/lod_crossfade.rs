@@ -2,7 +2,10 @@ use super::*;
 use crate::{LitMaterial, PbrMaterial, StylizedMaterial, UnlitMaterial};
 use acacia_core::{Aabb3D, AssetId};
 use acacia_ecs::{IntoSystem, System};
-use acacia_render3d::{InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner};
+use acacia_render3d::{
+    InstanceData, InstanceRange, InstanceTable, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner,
+    create_instance_table_layout, install_instance_table, sync_instance_table,
+};
 use bytemuck::Zeroable;
 
 const CROSSFADE: f32 = 0.25;
@@ -50,7 +53,7 @@ fn emit(prepared: PreparedRendererMaterial, draw_lists: &mut DrawLists, visible:
         model_matrix: Mat4::IDENTITY,
         bounds_center: Vec3::ZERO,
         bounds_radius: 1.0,
-        model_bind_group: GpuBindGroupId::PLACEHOLDER,
+        slot: 0,
         crossfade: true,
         camera_distance: 0.0,
         visible,
@@ -164,10 +167,10 @@ fn lod_world() -> Option<LodScene> {
     world.register_component::<Camera3D>("Camera3D");
     world.register_component::<RenderLayers>("RenderLayers");
 
-    let mut buffers = BufferStore::new();
+    let buffers = BufferStore::new();
     let mut bind_groups = BindGroupStore::new();
     let mut textures = TextureStore::new();
-    let mut uploads = FrameUploadBatch::new();
+    let uploads = FrameUploadBatch::new();
     let defaults = DefaultMaterialBindGroups {
         unlit: GpuBindGroupId::PLACEHOLDER,
         lit: GpuBindGroupId::PLACEHOLDER,
@@ -177,7 +180,7 @@ fn lod_world() -> Option<LodScene> {
         lit_layout: LitMaterial::bind_group_layout(&gpu, &mut bind_groups),
         pbr_layout: PbrMaterial::bind_group_layout(&gpu, &mut bind_groups),
         stylized_layout: StylizedMaterial::bind_group_layout(&gpu, &mut bind_groups),
-        model_layout: crate::draw::create_model_bind_group_layout(&gpu, &mut bind_groups),
+        model_layout: create_instance_table_layout(&gpu, &mut bind_groups),
         white_texture: crate::create_white_fallback_texture(&gpu, &mut textures),
         material_sampler: acacia_gpu::GpuSamplerId::PLACEHOLDER,
     };
@@ -242,10 +245,11 @@ fn lod_world() -> Option<LodScene> {
             casts_shadows: true,
         }],
     );
-    batches.initialize_gpu(&gpu, &mut buffers, defaults.model_layout);
-    batches
-        .upload(&gpu, &mut buffers, &mut uploads, &mut bind_groups)
-        .expect("static instances upload");
+    install_instance_table(&mut world);
+    let mut table = world.remove_resource::<InstanceTable>().unwrap();
+    batches.upload(&mut table, |_| 1);
+    world.insert_resource(table);
+    sync_instance_table(&mut world);
 
     let mut visibility = VisibilityBitset3D::new();
     for entity in [crossfading, settled, unlit_entity, deformed, coarsest, loading] {
@@ -254,7 +258,6 @@ fn lod_world() -> Option<LodScene> {
     let mut overrides = MeshVertexOverrideStore::new();
     overrides.insert(deformed, GpuBufferId::PLACEHOLDER);
 
-    world.insert_resource(InstanceGpuBuffer::new(&gpu, &mut buffers));
     world.insert_resource(gpu);
     world.insert_resource(buffers);
     world.insert_resource(uploads);
@@ -263,7 +266,6 @@ fn lod_world() -> Option<LodScene> {
     world.insert_resource(Tex2DRegistry::new());
     world.insert_resource(SamplerCache::new());
     world.insert_resource(MeshGpuStore::new());
-    world.insert_resource(ModelBindGroupStore::new());
     world.insert_resource(MaterialBindGroupStore::new());
     world.insert_resource(defaults);
     world.insert_resource(materials);
@@ -274,7 +276,6 @@ fn lod_world() -> Option<LodScene> {
     world.insert_resource(batches);
     world.insert_resource(DrawLists::new());
     world.insert_resource(crate::shadow_feature::ShadowCasters::default());
-    world.insert_resource(InstanceBuffer::new());
     Some(LodScene {
         world,
         crossfading,
@@ -318,13 +319,13 @@ fn frame_collection_draws_both_levels_of_a_crossfading_mesh() {
     let draw_lists = scene.world.resource::<DrawLists>();
     assert_eq!(lod_draws(&draw_lists.lit), scene.expected_lit_draws());
     assert_eq!(lod_draws(&draw_lists.unlit), [(scene.unlit.index(), 30, 0.0, true)]);
-    let instances = scene.world.resource::<InstanceBuffer>();
+    let table = scene.world.resource::<InstanceTable>();
     for draw in draw_lists.lit.iter().chain(&draw_lists.unlit) {
         if draw.instances.is_some() {
             assert_eq!(draw.instance_range(), 1..3, "a static draw reads its batch");
             continue;
         }
-        let row = &instances.data()[draw.instance_range().start as usize];
+        let row = table.record(draw.instance_range().start);
         assert_eq!(
             (row.entity_index, row.crossfade_factor),
             (draw.entity_index, draw.lod_fade)
@@ -357,6 +358,19 @@ fn camera_collection_draws_both_levels_of_a_crossfading_mesh() {
     let materials = scene.world.remove_resource::<MaterialBindGroupStore>().unwrap();
     assert!(!collect_draw_lists_for_camera(&mut scene.world, &job));
     scene.world.insert_resource(materials);
-    scene.world.remove_resource::<DefaultMaterialBindGroups>();
+
+    let defaults = scene.world.remove_resource::<DefaultMaterialBindGroups>().unwrap();
+    assert!(!collect_draw_lists_for_camera(&mut scene.world, &job));
+    scene.world.insert_resource(defaults);
+
+    let buffers = scene.world.remove_resource::<BufferStore>().unwrap();
+    assert!(!collect_draw_lists_for_camera(&mut scene.world, &job));
+    scene.world.insert_resource(buffers);
+
+    let table = scene.world.remove_resource::<InstanceTable>().unwrap();
+    assert!(!collect_draw_lists_for_camera(&mut scene.world, &job));
+    scene.world.insert_resource(table);
+
+    scene.world.remove_resource::<MeshGpuStore>();
     assert!(!collect_draw_lists_for_camera(&mut scene.world, &job));
 }

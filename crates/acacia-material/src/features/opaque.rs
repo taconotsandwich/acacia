@@ -1,8 +1,15 @@
 use super::*;
 
-mod forward_draws;
+pub(super) mod forward_draws;
 mod gpu_driven;
 mod unlit_forward;
+
+pub(crate) fn unlit_forward_static_only(gpu_driven: bool, world: &World) -> bool {
+    gpu_driven
+        && world
+            .get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>()
+            .is_none()
+}
 
 /// Forward unlit pass for opaque geometry.
 pub struct OpaqueUnlitFeature;

@@ -74,3 +74,88 @@ fn no_visible_entities_no_crash() {
     let compiled = graph.compile().expect("should compile with empty world");
     assert_eq!(compiled.pass_order.len(), 3);
 }
+
+#[test]
+fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
+    use crate::draw::{DrawCommand, MaterialPassBindGroups};
+    use crate::pbr_features::DepthNormalPrepassFeature;
+    use acacia_core::AssetId;
+    use acacia_gpu::{GpuBindGroupId, GpuBufferId};
+    use acacia_mesh::MeshVertexAttributes;
+    use acacia_render3d::{GpuMesh, MaterialId};
+    use glam::{Mat4, Vec3};
+
+    let mut graph = RenderGraph::new(64, 64);
+    let mut world = World::new();
+    DepthNormalPrepassFeature.build(&mut graph, &world);
+    assert_eq!(acacia_render::debug::pass_names(&graph), ["depth_normal_prepass"]);
+
+    let make_cmd = |material_passes, instances, crossfade| DrawCommand {
+        entity_index: 1,
+        material_id: MaterialId(AssetId::NIL),
+        gpu_mesh: GpuMesh {
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
+            vertex_count: 3,
+            index_count: 3,
+            vertex_format: MeshVertexAttributes::Position,
+            has_lightmap_uvs: false,
+        },
+        vertex_buffer_override: None,
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 1.0,
+        material_bind_groups: MaterialPassBindGroups::for_passes(
+            MaterialPassMask::FORWARD,
+            GpuBindGroupId::PLACEHOLDER,
+        ),
+        slot: 0,
+        previous_vertex_buffer: None,
+        moving: false,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: MaterialPipelineKind::Unlit,
+        material_passes,
+        casts_shadows: true,
+        indirect_args_offset: None,
+        sort_key: crate::SortKey::encode(0, 0, 0, 1),
+        crossfade,
+        double_sided: false,
+        instances,
+        lod_fade: 0.0,
+    };
+    let cmd = make_cmd(MaterialPassMask::FORWARD, None, true);
+    let static_cmd = make_cmd(
+        MaterialPassMask::FORWARD,
+        Some(acacia_render3d::InstanceRange { first: 0, count: 2 }),
+        true,
+    );
+    let transparent_cmd = make_cmd(
+        MaterialPassMask::TRANSPARENT,
+        Some(acacia_render3d::InstanceRange { first: 0, count: 2 }),
+        true,
+    );
+
+    assert!(opaque::forward_draws::skips_unlit_command(true, &cmd));
+    assert!(!opaque::forward_draws::skips_unlit_command(true, &static_cmd));
+    assert!(!opaque::forward_draws::skips_unlit_command(false, &cmd));
+    assert!(opaque::forward_draws::skips_unlit_command(false, &transparent_cmd));
+
+    assert!(opaque::forward_draws::crossfades_lit_command(&cmd));
+    assert!(!opaque::forward_draws::crossfades_lit_command(&static_cmd));
+    assert!(!opaque::forward_draws::crossfades_lit_command(&make_cmd(
+        MaterialPassMask::FORWARD,
+        None,
+        false,
+    )));
+
+    assert!(!opaque::unlit_forward_static_only(false, &world));
+    assert!(opaque::unlit_forward_static_only(true, &world));
+    world.insert_resource(crate::gpu_driven_unlit::UnlitGpuDrivenState {
+        cull: acacia_render3d::gpu_cull::MultiBatchCull {
+            batch_count: 1,
+            max_per_batch: 1,
+        },
+        max_instances: 64,
+    });
+    assert!(!opaque::unlit_forward_static_only(true, &world));
+}

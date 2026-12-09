@@ -74,3 +74,19 @@ fn gpu_skinning_keeps_canonical_lightmap_uvs() {
     };
     render3d::vertex_uv::qualify(&gpu);
 }
+
+#[test]
+fn culled_batches_draw_without_indirect_first_instance() {
+    let Some(gpu) = render3d::fixture::gpu_without_first_instance(false) else {
+        return;
+    };
+    render3d::culling::culled_instances_draw_through_the_compact_group(render3d::fixture::Fixture::new(&gpu));
+}
+
+#[test]
+fn portable_culled_batches_draw_without_indirect_first_instance() {
+    let Some(gpu) = render3d::fixture::gpu_without_first_instance(true) else {
+        return;
+    };
+    render3d::culling::culled_instances_draw_through_the_compact_group(render3d::fixture::Fixture::new(&gpu));
+}

@@ -125,25 +125,33 @@ impl OpaqueUnlitFeature {
                     }
                 }
 
+                let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
+                    tracing::warn!("unlit_forward: instance table bind group missing");
+                    return;
+                };
                 // Sub-pass 1: opaque + cutoff (front-to-back). On the coexistence
                 // path this iterates only the ineligible leftover unlit commands
                 // (the producer removed the eligible ones, drawn GPU-driven
                 // above); on the pure-legacy path it iterates every unlit command.
                 // Either way it re-sets its own pipeline (`current_pipeline` starts
-                // `None`) and re-binds groups 0/1/4 here plus per-command 2/3, so
-                // any bind state left by the GPU-driven draw is fully overwritten.
+                // `None`) and re-binds groups 0/1/4 here, 2 per pipeline and 3
+                // per command, so any bind state left by the GPU-driven draw is
+                // fully overwritten.
                 {
                     let pass = ctx.pass();
                     pass.set_bind_group(0, camera_bg, &[]);
                     pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
+                    // Without the live coexistence state the GPU-driven draw
+                    // covered every entity command.
+                    let static_only = super::unlit_forward_static_only(gpu_driven, world);
                     all_draws_encoded &= super::forward_draws::draw_unlit_commands(
                         pass,
-                        world,
                         res,
                         &pipeline_res,
                         &draw_lists.unlit,
+                        instances,
                         indirect_args,
-                        gpu_driven,
+                        static_only,
                     );
 
                     if let (Some(lit_pipeline), Some(light_bg)) = (lit_pipeline, lit_light_bg.as_ref()) {
@@ -181,6 +189,7 @@ impl OpaqueUnlitFeature {
                             res,
                             &lit_pipeline,
                             &draw_lists.lit,
+                            instances,
                             indirect_args,
                         );
                     }
@@ -193,6 +202,7 @@ impl OpaqueUnlitFeature {
                             res,
                             &stylized_pipeline,
                             &draw_lists.stylized,
+                            instances,
                             indirect_args,
                         );
                     }
@@ -205,6 +215,7 @@ impl OpaqueUnlitFeature {
                                 res,
                                 camera_bg,
                                 light_bg,
+                                instances,
                                 indirect_args,
                             );
                         }

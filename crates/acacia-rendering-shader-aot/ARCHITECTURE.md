@@ -38,7 +38,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 1. A binding outside the material group must be the public ABI resource
    at that slot (`acacia_camera`, `acacia_light_buffer`,
-   `acacia_atmosphere_transmittance`, `acacia_model`, `acacia_instances`
+   `acacia_atmosphere_transmittance`, `acacia_instances`
    for 3D scenes; the `acacia_ui` bindings for UI); any other is an
    error. The list is the public shader ABI, written by hand, not
    derived from the runtime bind group layouts, which hold private

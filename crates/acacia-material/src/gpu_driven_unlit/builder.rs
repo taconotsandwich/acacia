@@ -235,7 +235,8 @@ pub(crate) fn build_batch_resources(
             lod_level: 0,
             crossfade_factor: 0.0,
             gi_index: 0,
-            _padding: [0.0; 2],
+            layer_mask: 0,
+            _padding: 0.0,
         });
     }
 
@@ -407,7 +408,7 @@ impl UnlitBatches {
     /// batch's `visible_indices` segment (`batch * max_per_batch + local`) fits
     /// in the cull's output buffer. Equals `batch_count * max_per_batch`. The
     /// caller should also ensure this is `>= instances.len()` for the
-    /// instance_data buffer; with `max_per_batch = instance count` and
+    /// instance_data buffer; with `max_per_batch >= instance count` and
     /// `batch_count >= 1`, that always holds.
     pub fn required_cull_capacity(&self) -> u32 {
         self.cull.batch_count.saturating_mul(self.cull.max_per_batch).max(1)

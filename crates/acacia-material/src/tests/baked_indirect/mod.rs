@@ -1,0 +1,43 @@
+use super::*;
+use acacia_core::{Aabb3D, AssetId};
+use acacia_render3d::{InstanceData, InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner};
+use bytemuck::Zeroable;
+
+#[test]
+fn set_static_gi_forwards_indices_to_static_instance_batches() {
+    let mut world = World::new();
+    let owner_entity = world.spawn();
+    let mut batches = StaticInstanceBatches::new();
+    let mut table = acacia_render3d::InstanceTable::new();
+    let mut record = InstanceData::zeroed();
+    record.entity_index = owner_entity.index();
+    let mut geometry = acacia_mesh::cube_mesh();
+    geometry.uv_sets = vec![geometry.uvs.clone(), vec![[0.25, 0.75]; geometry.vertex_count()]];
+    let mesh = acacia_loader::Handle::new(AssetId::new());
+    mesh.set_loading();
+    mesh.set_loaded(geometry);
+    batches.insert(
+        StaticInstanceOwner {
+            entity: owner_entity,
+            key: 0,
+        },
+        vec![record],
+        vec![StaticInstanceBatch {
+            mesh,
+            material: acacia_render3d::MaterialId(AssetId::NIL),
+            range: InstanceRange { first: 0, count: 1 },
+            bounds: Aabb3D::ZERO,
+            casts_shadows: false,
+        }],
+    );
+    assert_eq!(batches.upload(&mut table, |_| 1), 1);
+    assert_eq!(batches.pending_upload_count(), 0);
+    world.insert_resource(batches);
+
+    let indices = [(owner_entity.index(), 7)].into_iter().collect();
+    set_static_gi(&mut world, &indices);
+
+    let mut batches = world.remove_resource::<StaticInstanceBatches>().unwrap();
+    assert_eq!(batches.pending_upload_count(), 1);
+    assert_eq!(batches.upload(&mut table, |_| 1), 1);
+}

@@ -45,7 +45,6 @@ pub struct UnlitPipelineRes {
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
-    static_pipelines: [RenderPipelineRequest; 4],
 }
 
 impl Resource for UnlitPipelineRes {}
@@ -201,24 +200,8 @@ impl UnlitPipelineRes {
             None,
         )?;
 
-        let storage_package = crate::shader_package::variant(
-            shaders,
-            "unlit_forward",
-            BTreeSet::from(["STORAGE_INSTANCES".to_string()]),
-        )?;
-        let storage_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-            label: Some("unlit_static_instances"),
-            package: &storage_package,
-        })?;
-        let static_pipelines = [
-            make_pipeline("unlit_static_opaque", &storage_module, None, true, cull_back)?,
-            make_pipeline("unlit_static_cutoff", &storage_module, None, true, cull_back)?,
-            make_pipeline("unlit_static_opaque_double_sided", &storage_module, None, true, None)?,
-            make_pipeline("unlit_static_cutoff_double_sided", &storage_module, None, true, None)?,
-        ];
-
-        // GPU-driven draws read model matrices from instances and visible indices
-        // in group 2 instead of a per-model uniform.
+        // GPU-driven draws read model matrices through the culled visible
+        // indices in group 2 instead of the instance table.
         let mut gpu_driven_defines = BTreeSet::new();
         gpu_driven_defines.insert("GPU_DRIVEN_INSTANCING".to_string());
         let gpu_driven_package = crate::shader_package::variant(shaders, "unlit_forward", gpu_driven_defines)?;
@@ -287,7 +270,6 @@ impl UnlitPipelineRes {
 
         Ok(Self {
             gpu: gpu.clone(),
-            static_pipelines,
             opaque_pipeline,
             cutoff_pipeline,
             blend_pipeline,
@@ -305,21 +287,6 @@ impl UnlitPipelineRes {
             bindless_textures_bgl,
             target,
         })
-    }
-
-    pub(crate) fn static_pipeline_for(
-        &self,
-        alpha_mode: AlphaMode,
-        double_sided: bool,
-    ) -> Result<Option<acacia_gpu::api::RenderPipeline>, acacia_gpu::GpuError> {
-        let alpha = match alpha_mode {
-            AlphaMode::Opaque => 0,
-            AlphaMode::Cutoff(_) => 1,
-            AlphaMode::Blend => return Ok(None),
-        };
-        self.static_pipelines[usize::from(double_sided) * 2 + alpha]
-            .resolve(&self.gpu)
-            .map(Some)
     }
 
     /// Select the alpha mode and culling variant, creating it on first use.

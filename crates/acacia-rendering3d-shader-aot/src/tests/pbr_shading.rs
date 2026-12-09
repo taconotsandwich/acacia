@@ -265,9 +265,16 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
             }
         }
     }
-    assert!(
-        entries >= 44,
-        "expected all valid forward/transmissive/deferred pipeline variants, got {entries}"
+    let expected = PBR_GBUFFER.define_sets.len()
+        + PBR_GBUFFER
+            .define_sets
+            .iter()
+            .filter(|defines| !defines.contains(&"HAS_SSR"))
+            .count()
+        + PBR_DEFERRED_LIGHTING.define_sets.len();
+    assert_eq!(
+        entries, expected,
+        "expected every active forward/transmissive/deferred pipeline variant"
     );
 }
 

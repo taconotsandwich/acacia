@@ -15,6 +15,7 @@ use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
+use acacia_render3d::InstanceTable;
 use acacia_rhi::Color;
 use acacia_rhi::TextureFormat;
 use acacia_shader::{ShaderError, ShaderVariantCache};
@@ -108,6 +109,14 @@ impl RenderFeature for ObjectMotionFeature {
                     tracing::warn!("object_motion: camera bind group lookup failed");
                     return;
                 };
+                let Some(table_bg) = world
+                    .get_resource::<InstanceTable>()
+                    .and_then(|table| table.bind_group())
+                    .and_then(|handle| res.bind_groups.get_group(handle).ok())
+                else {
+                    tracing::warn!("object_motion: instance table bind group missing");
+                    return;
+                };
 
                 if instanced && let Ok(pipeline) = pipelines[2].resolve(res.gpu) {
                     instances::draw(ctx, world, res, &motion, &pipeline, camera_bg);
@@ -128,9 +137,6 @@ impl RenderFeature for ObjectMotionFeature {
                     if unlit_batch_only && cmd.pipeline_kind == acacia_core::MaterialPipelineKind::Unlit {
                         continue;
                     }
-                    let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-                        continue;
-                    };
                     let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
                         continue;
                     };
@@ -152,13 +158,13 @@ impl RenderFeature for ObjectMotionFeature {
                             }
                         };
                         pass.set_pipeline(&pipeline);
+                        pass.set_bind_group(1, table_bg, &[]);
                         double_sided = Some(cmd.double_sided);
                     }
-                    pass.set_bind_group(1, model_bg, &[]);
                     pass.set_vertex_buffer(0, vb.slice(..));
                     pass.set_vertex_buffer(1, previous_vb.slice(..));
                     pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
-                    pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, 0..1);
+                    pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
                 }
             });
         });

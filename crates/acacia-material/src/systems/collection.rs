@@ -9,17 +9,13 @@ pub(super) struct CollectionResources<'a> {
     pub runtime_textures: &'a mut Tex2DRegistry,
     pub samplers: &'a mut SamplerCache,
     pub mesh_gpu_store: &'a mut MeshGpuStore,
-    pub model_bind_groups: &'a mut ModelBindGroupStore,
     pub material_bind_groups: &'a mut MaterialBindGroupStore,
     pub default_materials: &'a DefaultMaterialBindGroups,
     pub material_store: Option<&'a MaterialStore>,
     pub profiles: Option<&'a crate::DiffusionProfileTable>,
     pub authored_materials: Option<&'a AuthoredMaterialGpuStore>,
     pub vertex_overrides: Option<&'a MeshVertexOverrideStore>,
-    pub instances: GpuBufferId,
-    pub model_bg_layout: acacia_gpu::GpuBindGroupLayoutId,
     pub draw_lists: &'a mut DrawLists,
-    pub live_entities: &'a mut HashSet<Entity>,
     pub live_materials: &'a mut HashSet<MaterialId>,
 }
 
@@ -98,7 +94,7 @@ pub(super) struct PreparedDrawEmit<'a> {
     pub model_matrix: Mat4,
     pub bounds_center: Vec3,
     pub bounds_radius: f32,
-    pub model_bind_group: GpuBindGroupId,
+    pub slot: u32,
     pub crossfade: bool,
     pub camera_distance: f32,
     pub visible: bool,
@@ -130,6 +126,11 @@ fn dithers_lod(prepared: &PreparedRendererMaterial) -> bool {
 /// crossfades. Only the current level casts shadows. A material that does
 /// not dither draws the current level alone, with nothing dithered.
 pub(super) fn emit_lod_draws(emit: PreparedDrawEmit<'_>, incoming: Option<IncomingLod>) {
+    let incoming_slot = emit.slot;
+    emit_lod_draws_with_slot(emit, incoming.map(|lod| (lod, incoming_slot)));
+}
+
+pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Option<(IncomingLod, u32)>) {
     let incoming = incoming.filter(|_| dithers_lod(&emit.prepared));
     let is_transparent = matches!(
         &emit.prepared,
@@ -144,39 +145,52 @@ pub(super) fn emit_lod_draws(emit: PreparedDrawEmit<'_>, incoming: Option<Incomi
     );
     match emit.prepared {
         PreparedRendererMaterial::Builtin(prepared) => {
-            let draw = |gpu_mesh: GpuMesh, bounds_center: Vec3, bounds_radius: f32, lod_fade: f32| DrawCommand {
-                entity_index: emit.entity_index,
-                material_id: emit.meta.material_id,
-                gpu_mesh,
-                vertex_buffer_override: emit.vertex_buffer_override,
-                model_matrix: emit.model_matrix,
-                bounds_center,
-                bounds_radius,
-                material_bind_groups: prepared.material_bind_groups,
-                model_bind_group: emit.model_bind_group,
-                previous_vertex_buffer: emit.previous_vertex_buffer,
-                moving: emit.moving,
-                alpha_mode: prepared.alpha_mode,
-                pipeline_kind: prepared.pipeline_kind,
-                material_passes: prepared.material_passes,
-                casts_shadows: emit.meta.casts_shadows,
-                indirect_args_offset: None,
-                sort_key,
-                crossfade: emit.crossfade,
-                double_sided: prepared.double_sided,
-                instances: None,
+            let draw =
+                |gpu_mesh: GpuMesh, bounds_center: Vec3, bounds_radius: f32, slot: u32, _lod_fade: f32| DrawCommand {
+                    entity_index: emit.entity_index,
+                    material_id: emit.meta.material_id,
+                    gpu_mesh,
+                    vertex_buffer_override: emit.vertex_buffer_override,
+                    model_matrix: emit.model_matrix,
+                    bounds_center,
+                    bounds_radius,
+                    material_bind_groups: prepared.material_bind_groups,
+                    slot,
+                    previous_vertex_buffer: emit.previous_vertex_buffer,
+                    moving: emit.moving,
+                    alpha_mode: prepared.alpha_mode,
+                    pipeline_kind: prepared.pipeline_kind,
+                    material_passes: prepared.material_passes,
+                    casts_shadows: emit.meta.casts_shadows,
+                    indirect_args_offset: None,
+                    sort_key,
+                    crossfade: emit.crossfade,
+                    double_sided: prepared.double_sided,
+                    instances: None,
+                    #[cfg(test)]
+                    lod_fade: _lod_fade,
+                };
+            let lod_fade = incoming.as_ref().map_or(0.0, |(lod, _)| lod.crossfade);
+            let command = draw(
+                emit.gpu_mesh,
+                emit.bounds_center,
+                emit.bounds_radius,
+                emit.slot,
                 lod_fade,
-                instance_row: 0,
-            };
-            let lod_fade = incoming.as_ref().map_or(0.0, |lod| lod.crossfade);
-            let command = draw(emit.gpu_mesh, emit.bounds_center, emit.bounds_radius, lod_fade);
+            );
             if let Some(casters) = emit.shadow_casters {
                 casters.capture(&command);
             }
             if emit.visible {
                 push_draw_command(emit.draw_lists, command, prepared.list);
-                if let Some(lod) = incoming {
-                    let command = draw(lod.gpu_mesh, lod.bounds_center, lod.bounds_radius, -lod.crossfade);
+                if let Some((lod, incoming_slot)) = incoming {
+                    let command = draw(
+                        lod.gpu_mesh,
+                        lod.bounds_center,
+                        lod.bounds_radius,
+                        incoming_slot,
+                        -lod.crossfade,
+                    );
                     push_draw_command(emit.draw_lists, command, prepared.list);
                 }
             }
@@ -196,7 +210,7 @@ pub(super) fn emit_lod_draws(emit: PreparedDrawEmit<'_>, incoming: Option<Incomi
                     model_matrix: emit.model_matrix,
                     bounds_center: emit.bounds_center,
                     bounds_radius: emit.bounds_radius,
-                    model_bind_group: emit.model_bind_group,
+                    slot: emit.slot,
                     sort_layer: emit.meta.sort_layer,
                     sort_order: emit.meta.sort_order,
                     camera_distance: emit.camera_distance,
@@ -234,7 +248,15 @@ fn incoming_lod(
     })
 }
 
-pub(super) fn collect_mesh_entity(res: &mut CollectionResources<'_>, input: MeshCollectInput<'_>, lod: MeshLod) {
+pub(super) fn collect_mesh_entity(
+    res: &mut CollectionResources<'_>,
+    table: &mut InstanceTable,
+    input: MeshCollectInput<'_>,
+    lod: MeshLod,
+) {
+    let Some(slot) = table.slot_of(input.entity) else {
+        return;
+    };
     let Some(prepared) = prepare_material_draw(
         input.kind_label,
         input.entity,
@@ -251,17 +273,20 @@ pub(super) fn collect_mesh_entity(res: &mut CollectionResources<'_>, input: Mesh
         res.samplers,
         res.default_materials,
     ) else {
+        table.clear_crossfade(input.entity);
         return;
     };
 
     let selected_mesh = input.mesh_filter.lod_mesh(lod.level);
     let bounds_mesh = selected_mesh.get().or_else(|| input.mesh_filter.mesh.get());
     let Some(bounds_mesh) = bounds_mesh else {
+        table.clear_crossfade(input.entity);
         return;
     };
     let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds, input.transform);
     let Some(gpu_mesh) = resolve_lod_gpu_mesh(input.mesh_filter, lod.level, res.mesh_gpu_store, res.gpu, res.buffers)
     else {
+        table.clear_crossfade(input.entity);
         return;
     };
     let model_matrix = Mat4::from_scale_rotation_translation(
@@ -269,33 +294,28 @@ pub(super) fn collect_mesh_entity(res: &mut CollectionResources<'_>, input: Mesh
         input.transform.rotation,
         input.transform.position,
     );
-    let model_bind_group = res.model_bind_groups.get_or_update(
-        input.entity,
-        ModelBindGroupUpdateResources {
-            gpu: res.gpu,
-            buffers: res.buffers,
-            uploads: res.uploads,
-            bind_groups: res.bind_groups,
-            instances: res.instances,
-        },
-        res.model_bg_layout,
-        &model_matrix,
-    );
-    let moving = res.model_bind_groups.is_moving(input.entity);
+    let moving = table.is_moving(slot);
     let vertex_buffer_override = res.vertex_overrides.and_then(|o| o.get(input.entity));
-    res.live_entities.insert(input.entity);
     res.live_materials.insert(input.renderer.material);
     // Deformed vertices belong to the current level's mesh, so an entity with
     // a vertex override never draws another level over them.
-    let incoming = match vertex_buffer_override {
-        Some(_) => None,
-        None => incoming_lod(res, input.mesh_filter, input.transform, lod),
+    let incoming = if input.visible && vertex_buffer_override.is_none() && dithers_lod(&prepared) {
+        incoming_lod(res, input.mesh_filter, input.transform, lod).and_then(|incoming| {
+            table
+                .set_crossfade(input.entity, incoming.crossfade)
+                .map(|s| (incoming, s))
+        })
+    } else {
+        None
     };
+    if incoming.is_none() {
+        table.clear_crossfade(input.entity);
+    }
 
     let camera_distance = input
         .camera_pos
         .map_or(0.0, |pos| input.transform.position.distance(pos));
-    emit_lod_draws(
+    emit_lod_draws_with_slot(
         PreparedDrawEmit {
             entity_index: input.entity.index(),
             meta: input.renderer.into(),
@@ -307,7 +327,7 @@ pub(super) fn collect_mesh_entity(res: &mut CollectionResources<'_>, input: Mesh
             model_matrix,
             bounds_center,
             bounds_radius,
-            model_bind_group,
+            slot,
             crossfade: input.crossfade,
             camera_distance,
             visible: input.visible,
@@ -320,11 +340,15 @@ pub(super) fn collect_mesh_entity(res: &mut CollectionResources<'_>, input: Mesh
 
 pub(super) fn collect_skinned_entity(
     res: &mut CollectionResources<'_>,
+    table: &InstanceTable,
     skinned_gpu_store: &mut SkinnedMeshGpuStore,
     live_skinned_entities: &mut HashSet<Entity>,
     skinned_renderer: &SkinnedMeshRenderer3D,
     input: MeshCollectInput<'_>,
 ) {
+    let Some(slot) = table.slot_of(input.entity) else {
+        return;
+    };
     let Some(prepared) = prepare_material_draw(
         input.kind_label,
         input.entity,
@@ -379,21 +403,8 @@ pub(super) fn collect_skinned_entity(
         input.transform.rotation,
         input.transform.position,
     );
-    let model_bind_group = res.model_bind_groups.get_or_update(
-        input.entity,
-        ModelBindGroupUpdateResources {
-            gpu: res.gpu,
-            buffers: res.buffers,
-            uploads: res.uploads,
-            bind_groups: res.bind_groups,
-            instances: res.instances,
-        },
-        res.model_bg_layout,
-        &model_matrix,
-    );
     let previous_vertex_buffer = skinned_gpu_store.previous_vertices(input.entity);
-    let moving = res.model_bind_groups.is_moving(input.entity) || previous_vertex_buffer.is_some();
-    res.live_entities.insert(input.entity);
+    let moving = skinned_moving(table.is_moving(slot), previous_vertex_buffer.is_some());
     res.live_materials.insert(input.renderer.material);
 
     let camera_distance = input
@@ -410,7 +421,7 @@ pub(super) fn collect_skinned_entity(
         model_matrix,
         bounds_center,
         bounds_radius,
-        model_bind_group,
+        slot,
         crossfade: input.crossfade,
         camera_distance,
         visible: input.visible,
@@ -419,9 +430,14 @@ pub(super) fn collect_skinned_entity(
     });
 }
 
+pub(super) fn skinned_moving(table_moving: bool, has_previous_vertices: bool) -> bool {
+    table_moving || has_previous_vertices
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn collect_billboard_entity(
     res: &mut CollectionResources<'_>,
+    table: &mut InstanceTable,
     billboard_quad: &mut BillboardQuadGpuMesh,
     entity: Entity,
     transform: &GlobalTransform3D,
@@ -430,6 +446,9 @@ pub(super) fn collect_billboard_entity(
     camera_distance: f32,
     crossfade: bool,
 ) {
+    let Some(slot) = table.slot_of(entity) else {
+        return;
+    };
     let size = sanitized_size(renderer.size);
     let radius = size.x.max(size.y) * transform.scale.length().max(1.0) * 0.5;
     let Some(prepared) = prepare_material_draw(
@@ -454,20 +473,8 @@ pub(super) fn collect_billboard_entity(
         return;
     };
     let model_matrix = billboard_model_matrix(transform.position, renderer.size, transform.scale, camera_transform);
-    let model_bind_group = res.model_bind_groups.get_or_update(
-        entity,
-        ModelBindGroupUpdateResources {
-            gpu: res.gpu,
-            buffers: res.buffers,
-            uploads: res.uploads,
-            bind_groups: res.bind_groups,
-            instances: res.instances,
-        },
-        res.model_bg_layout,
-        &model_matrix,
-    );
-    let moving = res.model_bind_groups.is_moving(entity);
-    res.live_entities.insert(entity);
+    table.write_billboard(slot, model_matrix);
+    let moving = table.is_moving(slot);
     res.live_materials.insert(renderer.material);
 
     emit_prepared_draw(PreparedDrawEmit {
@@ -486,7 +493,7 @@ pub(super) fn collect_billboard_entity(
         model_matrix,
         bounds_center: transform.position,
         bounds_radius: radius,
-        model_bind_group,
+        slot,
         crossfade,
         camera_distance,
         visible: true,

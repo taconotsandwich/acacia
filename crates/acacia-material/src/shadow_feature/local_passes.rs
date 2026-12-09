@@ -1,5 +1,9 @@
 use super::*;
 
+pub(super) fn uses_area_shadow_pipeline(kind: LocalShadowKind) -> bool {
+    kind == LocalShadowKind::Area
+}
+
 pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
     let Some(maps) = world.get_resource::<LocalShadowMaps>() else {
         return;
@@ -100,6 +104,9 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 if casters.is_empty() {
                     return;
                 }
+                let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
+                    return;
+                };
 
                 let Ok(cube_vp_buf) = res.buffers.get(shadow_pipeline.point_cube_vp_buffer) else {
                     return;
@@ -130,22 +137,12 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 };
 
                 let pass = ctx.pass();
-                pass.set_pipeline(cube_pipeline);
                 let res_f = point_cube_resolution as f32;
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
                 pass.set_bind_group(0, &cube_vp_bg, &[]);
                 // One draw per caster, broadcast across the light's six faces.
-                draw_shadow_casters(
-                    pass,
-                    &casters,
-                    res,
-                    (
-                        cube_pipeline,
-                        shadow_pipeline.static_point_cube_pipeline.as_ref().unwrap(),
-                    ),
-                    views.iter().copied(),
-                );
+                draw_shadow_casters(pass, &casters, res, cube_pipeline, instances, views.iter().copied());
             });
         });
     }
@@ -189,23 +186,20 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 let Some(casters) = world.get_resource::<ShadowCasters>() else {
                     return;
                 };
-                let pair = if kind == LocalShadowKind::Area {
-                    (
-                        shadow_pipeline.area_spot_pipeline.as_ref(),
-                        shadow_pipeline.static_area_spot_pipeline.as_ref(),
-                    )
+                let spot_pipeline = if uses_area_shadow_pipeline(kind) {
+                    shadow_pipeline.area_spot_pipeline.as_ref()
                 } else {
-                    (
-                        shadow_pipeline.spot_pipeline.as_ref(),
-                        shadow_pipeline.static_spot_pipeline.as_ref(),
-                    )
+                    shadow_pipeline.spot_pipeline.as_ref()
                 };
-                let (Some(spot_pipeline), Some(static_spot_pipeline)) = pair else {
+                let Some(spot_pipeline) = spot_pipeline else {
                     return;
                 };
                 if casters.is_empty() {
                     return;
                 }
+                let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
+                    return;
+                };
 
                 let Ok(spot_vp_buf) = res.buffers.get(shadow_pipeline.spot_vp_buffer) else {
                     return;
@@ -237,19 +231,12 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 };
 
                 let pass = ctx.pass();
-                pass.set_pipeline(spot_pipeline);
                 let res_f = spot_array_resolution as f32;
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, spot_array_resolution, spot_array_resolution);
                 pass.set_bind_group(0, &spot_vp_bg, &[]);
                 // One draw per caster, broadcast across the window's spot layers.
-                draw_shadow_casters(
-                    pass,
-                    &casters,
-                    res,
-                    (spot_pipeline, static_spot_pipeline),
-                    views.iter().copied(),
-                );
+                draw_shadow_casters(pass, &casters, res, spot_pipeline, instances, views.iter().copied());
             });
         });
     }
@@ -280,6 +267,9 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
             if casters.is_empty() {
                 return;
             }
+            let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
+                return;
+            };
             let matrix = shadow.view_proj.to_cols_array_2d();
             let Ok(buffer) = res.gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
                 label: Some("local_shadow_layer_vp"),
@@ -301,16 +291,15 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
                 return;
             };
             let pass = ctx.pass();
-            let pair = if shadow.kind == LocalShadowKind::Area {
-                (&pipeline.area_pipeline, &pipeline.static_area_pipeline)
+            let depth_pipeline = if uses_area_shadow_pipeline(shadow.kind) {
+                &pipeline.area_pipeline
             } else {
-                (&pipeline.pipeline, &pipeline.static_pipeline)
+                &pipeline.pipeline
             };
-            pass.set_pipeline(pair.0);
             pass.set_viewport(0.0, 0.0, resolution as f32, resolution as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, resolution, resolution);
             pass.set_bind_group(0, &group, &[]);
-            draw_shadow_casters(pass, &casters, res, pair, [shadow.view_proj]);
+            draw_shadow_casters(pass, &casters, res, depth_pipeline, instances, [shadow.view_proj]);
         });
     });
 }

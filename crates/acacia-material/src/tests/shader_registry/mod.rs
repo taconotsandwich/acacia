@@ -97,22 +97,12 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     // lit/pipeline.rs `LitPipelineRes::new`
     assert_eq!(
         define_sets_of(&LIT_FORWARD),
-        as_sets(&[
-            &[],
-            &["LOD_CROSSFADE"],
-            &["STORAGE_INSTANCES"],
-            &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
-        ])
+        as_sets(&[&[], &["LOD_CROSSFADE"], &["BINDLESS", "GPU_DRIVEN_INSTANCING"],])
     );
     // unlit/pipeline.rs `UnlitPipelineRes::new`
     assert_eq!(
         define_sets_of(&UNLIT_FORWARD),
-        as_sets(&[
-            &[],
-            &["STORAGE_INSTANCES"],
-            &["GPU_DRIVEN_INSTANCING"],
-            &["BINDLESS", "GPU_DRIVEN_INSTANCING"],
-        ])
+        as_sets(&[&[], &["GPU_DRIVEN_INSTANCING"], &["BINDLESS", "GPU_DRIVEN_INSTANCING"],])
     );
     // pbr/pipeline.rs `PbrPipelineRes::new`
     assert_eq!(
@@ -120,16 +110,12 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         with_reflections(as_sets(&[
             &[],
             &["LOD_CROSSFADE"],
-            &["STORAGE_INSTANCES"],
             &["HAS_SHADOWS"],
             &["HAS_SHADOWS", "LOD_CROSSFADE"],
-            &["HAS_SHADOWS", "STORAGE_INSTANCES"],
             &["ALPHA_TO_COVERAGE"],
             &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
             &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
             &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
-            &["ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
-            &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
         ]))
     );
     // pbr/deferred.rs `DeferredLightingPipelineRes::new`
@@ -168,10 +154,6 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
                 | "subsurface"
                 | "decal_codec"
         ) {
-            continue;
-        }
-        if set.name.starts_with("shadow_depth") {
-            assert_eq!(define_sets_of(set), as_sets(&[&[], &["STORAGE_INSTANCES"]]));
             continue;
         }
         assert_eq!(

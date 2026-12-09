@@ -121,7 +121,6 @@ impl RenderFeature for ForwardTransmissiveFeature {
                         pass: PbrPass::ForwardTransmissive,
                         crossfade: cmd.crossfade && cmd.instances.is_none(),
                         double_sided: cmd.double_sided,
-                        instances: false,
                     })
                 });
             });

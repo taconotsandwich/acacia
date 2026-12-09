@@ -9,7 +9,7 @@ use acacia_render::RenderTargetSettings;
 use fixture::Fixture;
 
 mod clusters;
-mod culling;
+pub(super) mod culling;
 pub(super) mod deferred;
 mod frame;
 mod geometry;

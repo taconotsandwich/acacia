@@ -2,7 +2,7 @@
 
 The 3D render domain above the dimension-neutral `acacia-render` core: the
 authored 3D components and their node descriptors, camera selection and
-exposure, CPU culling and LOD selection, the per-frame instance buffer,
+exposure, CPU culling and LOD selection, the persistent GPU instance table,
 GPU mesh upload, GPU culling and indirect draws, and GPU skinning.
 
 Package: `acacia-rendering3d`. Zone: runtime.
@@ -13,7 +13,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `BillboardRenderer`, `Decal`, `Skybox`, the LOD components, and their
   `acacia.render3d.*` node descriptors.
 - Picks the camera a frame draws, culls renderers against its frustum,
-  selects LOD levels and extracts visible instances for the draw passes.
+  selects LOD levels and syncs instance records for the draw passes.
 - Uploads meshes as `acacia-mesh`'s `SurfaceVertex` stream and evicts
   those nothing references.
 - Provides the GPU cull and indirect-draw features, resident static
@@ -34,7 +34,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
-| `instance_buffer`, `static_instances` | `InstanceData` and the per-frame `InstanceBuffer`; `StaticInstanceBatches` kept resident across frames |
+| `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
 | `gpu_mesh` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore` |
 | `gpu_cull`, `indirect` | `GpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `IndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
 | `skinned_mesh` | `SkinnedMeshRenderer3D`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore` |
@@ -48,8 +48,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `MeshFilter3D` and `MeshRenderer3D`: the mesh handle with its LOD
   meshes; the material, sort layer and order, shadow casting, and
   whether it is lit by probe volumes or a lightmap (`GlobalIllumination`).
-- `InstanceBuffer`: this frame's visible instances, crossfading ones
-  last so one slice draws with the LOD-crossfade variant.
+- `InstanceTable`: resident storage table of per-entity, crossfade and
+  static-batch `InstanceData` records, rewriting only changed entities
+  and entities settling after motion.
 - `MeshGpuStore`: GPU meshes by asset id, uploaded on first use.
 - `GpuCullFeature`: compute frustum and Hi-Z culling into compacted
   indices and indirect arguments.
@@ -60,11 +61,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
    handles. After it, `UpdateCameraAspect`, `PropagateTransforms` and
    `PrepareZones`, `FrustumCull` fills `VisibilityBitset3D` for the main
    camera.
-2. `LodBridge` fills `lod_meshes` from the loaded base mesh, then
-   `LodSelect` writes `LodIndex` and `LodCrossfade`, then
-   `ExtractInstanceBuffer` gathers visible instances.
-3. `UploadStaticInstances` and `EvictMeshGpu` run in the same phase; the
-   draw passes of `acacia-material` read the results.
+2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect`
+   writes `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` updates
+   changed records in `InstanceTable`.
+3. `UploadStaticInstances` writes static batches into `InstanceTable` and
+   queues uploads, `EvictMeshGpu` runs in the same phase, and
+   `acacia-material` draw passes read the table.
 
 ## Invariants and decisions
 
@@ -74,7 +76,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    UVs included, so all 3D pipelines share one vertex layout. Asset
    events invalidate uploads; every 30 frames meshes no renderer, LOD or
    static batch references are freed.
-3. CPU culling, LOD, instance extraction and draws share
+3. CPU culling, LOD and draws share
    `render_bounding_sphere`; a deformed mesh with non-finite bounds is
    never culled rather than culled by another pose's bounds.
 4. The boundary from LOD level `L` to `L + 1` is the primary mesh's
@@ -92,8 +94,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `shaders/cull/gpu_cull.wgsl`.
 7. Indirect draws use multi-draw when supported and fall back to one
    `draw_indexed_indirect` per batch, reading the same arguments.
-8. Static instance batches bind as group 2 (identity model uniform, then
-   the batch's instances), the layout every 3D material pipeline binds.
+8. Static instance batches allocate ranges in `InstanceTable`; every 3D
+   material pipeline binds the table at group 2, binding 1.
 9. Passes that read skinned vertices depend on
    `SKINNED_DEFORMATION_READY` (`depend_on_skinned_deformation`).
 10. `dependency_contract` keeps the crate out of `acacia-zone` and
@@ -133,10 +135,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `src/tests/` mirrors the modules; GPU tests take a linked device from
   `acacia-gpu-test-support`.
 - `tests/integration/`: LOD thresholds and hysteresis, a `proptest` of
-  `lod_screen_size` monotonicity, instance extraction, CPU parity of the
-  cull, zero-instance culling, indirect fallback equivalence, and
-  `shader_registry` (`shader-authoring`).
-- `benches/frame_preparation.rs`: skinning input preparation (criterion).
+  `lod_screen_size` monotonicity, CPU parity of the cull, zero-instance
+  culling, indirect fallback equivalence, `shader_registry`
+  (`shader-authoring`).
+- `benches/frame_preparation.rs`: skinning and `InstanceTable` sync.
 - Steps: `breadth.acacia-render3d`, `breadth.acacia-render3d.shader`,
   `gpu.render3d-mesh-lightmap-uv`; `isolation.runtime-render3d-build`
   builds `acacia-runtime` with only this package.

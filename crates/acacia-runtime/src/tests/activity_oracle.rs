@@ -108,8 +108,8 @@ fn sinks(world: &World) -> Sinks {
     Sinks {
         sprites: acacia_render2d::collect_sprites(world).sprites.len(),
         instances: world
-            .get_resource::<acacia_render3d::InstanceBuffer>()
-            .map_or(0, |buffer| buffer.len()),
+            .get_resource::<acacia_render3d::InstanceTable>()
+            .map_or(0, |table| table.entity_count()),
         ui_rects: ui.as_ref().map_or(0, |list| list.rect_instances.len()),
         ui_texts: ui.as_ref().map_or(0, |list| list.text_instances.len()),
         ui_images: ui.as_ref().map_or(0, |list| list.image_instances.len()),

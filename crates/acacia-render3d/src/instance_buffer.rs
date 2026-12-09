@@ -1,12 +1,5 @@
-use acacia_core::Entity;
-use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D, Resource};
+use acacia_ecs::Resource;
 use bytemuck::{Pod, Zeroable};
-use glam::Mat4;
-
-use crate::components::{MeshFilter3D, MeshRenderer3D};
-use crate::lod::{LodCrossfade, LodIndex};
-use crate::visibility::VisibilityBitset3D;
 
 const DEFAULT_CAPACITY: u32 = 4096;
 
@@ -35,8 +28,10 @@ pub struct InstanceData {
     pub crossfade_factor: f32,
     /// Published baked-indirect metadata row, zero for ordinary indirect light.
     pub gi_index: u32,
+    /// Render layers the instance draws on (`RenderLayers` bits).
+    pub layer_mask: u32,
     /// Padding to align to 16 bytes.
-    pub _padding: [f32; 2],
+    pub _padding: f32,
     /// Model matrix from the previous rendered frame.
     pub previous_model_matrix: [[f32; 4]; 4],
 }
@@ -47,10 +42,10 @@ const _: () = assert!(
     "InstanceData must be exactly 176 bytes"
 );
 
-/// ECS resource staging instance records for render preparation.
+/// ECS resource staging the instance records of a GPU-driven batch.
 ///
-/// Each frame, visible entities are packed into this buffer.
-/// The GPU culling pass reads it to produce indirect draw arguments.
+/// The GPU-driven batch builders pack their batches' records into this
+/// buffer. The GPU culling pass reads it to produce indirect draw arguments.
 ///
 /// The CPU-side records are partitioned: every entry with
 /// `crossfade_factor == 0.0` is placed first, followed by every entry with
@@ -129,23 +124,6 @@ impl InstanceBuffer {
         &self.data
     }
 
-    /// Fill previous matrices from the renderables' shared frame history.
-    pub fn set_previous_models(&mut self, previous: &std::collections::HashMap<u32, [[f32; 4]; 4]>) {
-        for instance in &mut self.data {
-            instance.previous_model_matrix = previous
-                .get(&instance.entity_index)
-                .copied()
-                .unwrap_or(instance.model_matrix);
-        }
-    }
-
-    /// Assign published baked-lighting rows to this camera's packed records.
-    pub fn set_gi_indices(&mut self, indices: &std::collections::HashMap<u32, u32>) {
-        for instance in &mut self.data {
-            instance.gi_index = indices.get(&instance.entity_index).copied().unwrap_or(0);
-        }
-    }
-
     pub fn capacity(&self) -> u32 {
         self.capacity
     }
@@ -159,28 +137,6 @@ impl InstanceBuffer {
     pub fn non_crossfade_count(&self) -> u32 {
         (self.data.len() as u32).saturating_sub(self.crossfade_count)
     }
-
-    /// Rewrite the `material_id` of any instance whose `entity_index` is present
-    /// in `slots`, replacing it with the GPU-driven bindless material slot.
-    ///
-    /// The generic packing path stores a content-hash discriminator in
-    /// `material_id` (see `instance_data_for_command` / `hash_material_id`), but
-    /// the GPU-driven *bindless* unlit fragment indexes the dense
-    /// `material_params` / bindless-texture arrays by this field. Those two
-    /// meanings only need to agree for draws routed through the GPU-driven path,
-    /// so the camera collect calls this after rebuilding the buffer to reconcile
-    /// the eligible entities (everything else keeps its hash and stays on the
-    /// legacy pipeline). A no-op when `slots` is empty.
-    pub fn remap_material_ids(&mut self, slots: &std::collections::HashMap<u32, u32>) {
-        if slots.is_empty() {
-            return;
-        }
-        for instance in &mut self.data {
-            if let Some(&slot) = slots.get(&instance.entity_index) {
-                instance.material_id = slot;
-            }
-        }
-    }
 }
 
 impl Default for InstanceBuffer {
@@ -189,73 +145,11 @@ impl Default for InstanceBuffer {
     }
 }
 
-/// Per-frame extract pass that walks visible renderable entities and packs
-/// their `InstanceData` into the [`InstanceBuffer`] resource.
-///
-/// Runs in `PreRender` after `lod_select_system` so the freshly written
-/// `LodIndex` and `LodCrossfade` components are observable. The CPU-side
-/// buffer is cleared at the top of the frame; GPU upload is performed by a
-/// later pass when the buffer is bound to the PBR/Lit/Stylized pipelines.
-///
-/// Entities are skipped when:
-/// - they fail the [`VisibilityBitset3D`] frustum-cull test,
-/// - they have no [`MeshFilter3D`] component (enforced by the query),
-/// - their mesh handle is not yet loaded (no usable bounding sphere).
-#[allow(clippy::type_complexity)]
-pub fn extract_instance_buffer_system(
-    renderables: Query<
-        '_,
-        (
-            Entity,
-            &GlobalTransform3D,
-            &MeshFilter3D,
-            Option<&MeshRenderer3D>,
-            Option<&LodIndex>,
-            Option<&LodCrossfade>,
-            Option<&crate::SkinnedMeshRenderer3D>,
-        ),
-        Active,
-    >,
-    visibility: Res<VisibilityBitset3D>,
-    mut buffer: ResMut<InstanceBuffer>,
-) {
-    buffer.clear();
-
-    for (entity, transform, mesh_filter, renderer, lod, crossfade, skinned) in renderables.iter() {
-        if !visibility.test(entity.index()) {
-            continue;
-        }
-
-        let Some(mesh) = mesh_filter.mesh.get() else {
-            continue;
-        };
-
-        let (center, radius) = crate::render_bounding_sphere(&mesh.bounds, transform, skinned);
-        let model_matrix =
-            Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
-        let material_id = renderer.map(|r| hash_material_id(&r.material)).unwrap_or(0);
-
-        buffer.push(InstanceData {
-            model_matrix: model_matrix.to_cols_array_2d(),
-            previous_model_matrix: model_matrix.to_cols_array_2d(),
-            bounds_center: center.to_array(),
-            bounds_radius: radius,
-            mesh_id: entity.index(),
-            material_id,
-            entity_index: entity.index(),
-            lod_level: u32::from(lod.copied().unwrap_or_default().0),
-            crossfade_factor: crossfade.copied().unwrap_or_default().0,
-            gi_index: 0,
-            _padding: [0.0; 2],
-        });
-    }
-}
-
 /// Map a `MaterialId` (a UUID) to a stable 32-bit identifier for the GPU
-/// instance record. The buffer is consumed by debug/lookup paths that only
+/// instance record. The record is consumed by debug/lookup paths that only
 /// require a non-zero discriminator; the real material bind groups are still
 /// resolved CPU-side.
-fn hash_material_id(material: &crate::components::MaterialId) -> u32 {
+pub fn hash_material_id(material: &crate::components::MaterialId) -> u32 {
     let uuid = material.0.uuid();
     let bytes = uuid.as_bytes();
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])

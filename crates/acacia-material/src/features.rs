@@ -15,7 +15,7 @@ use crate::stylized::StylizedPipelineRes;
 use crate::unlit::UnlitPipelineRes;
 
 mod opaque;
-mod project_material;
+pub(crate) mod project_material;
 mod transparent;
 
 pub use opaque::OpaqueUnlitFeature;

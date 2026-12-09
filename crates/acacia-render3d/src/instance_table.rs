@@ -1,0 +1,732 @@
+//! The persistent instance table: one [`InstanceData`] record per renderable
+//! 3D entity and per static instance, resident in one GPU storage buffer
+//! across frames.
+//!
+//! Every 3D draw reads its record by instance index: an entity's draw covers
+//! its slot, a static batch its range. [`sync_instance_table`] rewrites only
+//! the records whose entity changed since the last frame, plus the record of
+//! an entity the frame after it stops moving, so the previous model matrix
+//! the motion pass reads settles. Billboards face each camera, so the camera
+//! collection writes their matrices per view.
+//!
+//! A free slot is all zeros: its layer mask is empty, so no view draws it.
+
+use acacia_core::Entity;
+use acacia_ecs::{ChangeReader, Resource};
+use acacia_gpu::{
+    BindGroupStore, BufferStore, CachedBindGroupEntry, FrameUploadBatch, GpuBindGroupId, GpuBindGroupLayoutId,
+    GpuBufferId, GpuDevice, GpuError, SamplerCache, TextureStore,
+};
+use acacia_rhi::BufferDescriptor;
+use acacia_rhi::{
+    BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
+};
+use bytemuck::Zeroable;
+use glam::Mat4;
+
+use crate::instance_buffer::InstanceData;
+use crate::static_instances::InstanceRange;
+
+mod sync;
+
+pub(crate) use sync::layer_mask;
+pub use sync::{InstanceTableRemovals, install_instance_table, sync_instance_table, upload_instance_table};
+
+/// The group-2 layout every 3D material pipeline binds: the instance records
+/// at binding 1, indexed by instance index.
+pub const INSTANCE_TABLE_LAYOUT_ENTRIES: [BindGroupLayoutEntry; 1] = [BindGroupLayoutEntry {
+    binding: 1,
+    visibility: ShaderStages::VERTEX,
+    ty: BindingType::Buffer {
+        ty: BufferBindingType::Storage { read_only: true },
+        has_dynamic_offset: false,
+        min_binding_size: None,
+    },
+    count: None,
+}];
+
+const INSTANCE_DATA_SIZE: u64 = std::mem::size_of::<InstanceData>() as u64;
+const MIN_CAPACITY: u32 = 256;
+
+/// Create the instance table layout the material pipelines share.
+pub fn create_instance_table_layout(gpu: &GpuDevice, bind_groups: &mut BindGroupStore) -> GpuBindGroupLayoutId {
+    bind_groups.create_layout(
+        gpu,
+        &BindGroupLayoutDescriptor::new(INSTANCE_TABLE_LAYOUT_ENTRIES.to_vec()).with_label("instance_table"),
+    )
+}
+
+/// Bind `records` with the instance table layout, for draws made outside a
+/// world's table. An empty slice binds one zeroed record.
+pub fn create_instance_records_binding(
+    gpu: &GpuDevice,
+    buffers: &mut BufferStore,
+    bind_groups: &mut BindGroupStore,
+    layout: GpuBindGroupLayoutId,
+    records: &[InstanceData],
+) -> Result<(GpuBufferId, GpuBindGroupId), GpuError> {
+    let zeroed = [InstanceData::zeroed()];
+    let records = if records.is_empty() { &zeroed } else { records };
+    let buffer = buffers.create_init(
+        gpu,
+        "instance_records",
+        bytemuck::cast_slice(records),
+        BufferUsages::STORAGE,
+    );
+    let group = create_group(gpu, buffers, bind_groups, layout, buffer)?;
+    Ok((buffer, group))
+}
+
+fn create_group(
+    gpu: &GpuDevice,
+    buffers: &BufferStore,
+    bind_groups: &mut BindGroupStore,
+    layout: GpuBindGroupLayoutId,
+    buffer: GpuBufferId,
+) -> Result<GpuBindGroupId, GpuError> {
+    bind_groups.create_group(
+        gpu,
+        layout,
+        &[CachedBindGroupEntry::Buffer {
+            binding: 1,
+            handle: buffer,
+        }],
+        buffers,
+        &TextureStore::new(),
+        &SamplerCache::new(),
+    )
+}
+
+fn replace_group(
+    gpu: &GpuDevice,
+    buffers: &BufferStore,
+    bind_groups: &mut BindGroupStore,
+    table: &TableGpu,
+) -> Result<(), GpuError> {
+    bind_groups.replace_group(
+        table.bind_group,
+        gpu,
+        table.layout,
+        &[CachedBindGroupEntry::Buffer {
+            binding: 1,
+            handle: table.buffer,
+        }],
+        buffers,
+        &TextureStore::new(),
+        &SamplerCache::new(),
+    )
+}
+
+fn create_table_buffer(gpu: &GpuDevice, buffers: &mut BufferStore, capacity: u32) -> GpuBufferId {
+    buffers.create(gpu, &table_buffer_descriptor(capacity))
+}
+
+pub(crate) fn table_buffer_descriptor(capacity: u32) -> BufferDescriptor {
+    BufferDescriptor::labeled(
+        "instance_table",
+        u64::from(capacity) * INSTANCE_DATA_SIZE,
+        BufferUsages::STORAGE
+            .union(BufferUsages::COPY_DST)
+            .union(BufferUsages::COPY_SRC),
+    )
+}
+
+/// What a slot holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SlotKind {
+    Free,
+    /// An entity its transform places.
+    Mesh(Entity),
+    /// A camera-facing entity, with the frame its matrix was last written.
+    Billboard {
+        entity: Entity,
+        drawn: Option<u64>,
+    },
+    /// One instance of a static batch's range.
+    Static,
+    /// The incoming LOD level of a crossfading entity.
+    Crossfade(Entity),
+}
+
+#[derive(Clone, Copy)]
+struct EntitySlots {
+    entity: Entity,
+    primary: u32,
+    crossfade: Option<u32>,
+}
+
+struct TableGpu {
+    layout: GpuBindGroupLayoutId,
+    buffer: GpuBufferId,
+    bind_group: GpuBindGroupId,
+    capacity: u32,
+}
+
+/// Resource holding every instance record, its CPU mirror and its GPU buffer.
+pub struct InstanceTable {
+    records: Vec<InstanceData>,
+    kinds: Vec<SlotKind>,
+    /// The slot of each entity, by entity index.
+    entity_slots: Vec<Option<EntitySlots>>,
+    free_slots: Vec<u32>,
+    free_ranges: Vec<InstanceRange>,
+    dirty: Vec<u32>,
+    dirty_flags: Vec<bool>,
+    /// Entity slots whose previous model matrix differs from the current one.
+    movers: Vec<u32>,
+    frame: u64,
+    reader: ChangeReader,
+    gpu: Option<TableGpu>,
+}
+
+impl Resource for InstanceTable {}
+
+impl Default for InstanceTable {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl InstanceTable {
+    pub fn new() -> Self {
+        Self {
+            records: Vec::new(),
+            kinds: Vec::new(),
+            entity_slots: Vec::new(),
+            free_slots: Vec::new(),
+            free_ranges: Vec::new(),
+            dirty: Vec::new(),
+            dirty_flags: Vec::new(),
+            movers: Vec::new(),
+            frame: 0,
+            reader: ChangeReader::from_start(),
+            gpu: None,
+        }
+    }
+
+    /// Number of slots, free ones included.
+    pub fn len(&self) -> usize {
+        self.records.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.records.is_empty()
+    }
+
+    /// Number of entities holding a slot.
+    pub fn entity_count(&self) -> usize {
+        self.entity_slots.iter().flatten().count()
+    }
+
+    /// The CPU mirror of every slot.
+    pub fn records(&self) -> &[InstanceData] {
+        &self.records
+    }
+
+    pub fn record(&self, slot: u32) -> &InstanceData {
+        &self.records[slot as usize]
+    }
+
+    /// The slot holding `entity`'s record, if it has one.
+    pub fn slot_of(&self, entity: Entity) -> Option<u32> {
+        self.entity_slots
+            .get(entity.index() as usize)
+            .copied()
+            .flatten()
+            .and_then(|entry| (entry.entity == entity).then_some(entry.primary))
+    }
+
+    /// The secondary slot holding `entity`'s incoming LOD crossfade record,
+    /// if it is currently crossfading.
+    pub fn crossfade_slot_of(&self, entity: Entity) -> Option<u32> {
+        self.entity_slots
+            .get(entity.index() as usize)
+            .copied()
+            .flatten()
+            .and_then(|entry| (entry.entity == entity).then_some(entry.crossfade).flatten())
+    }
+
+    /// Configure a crossfading mesh entity's outgoing primary slot with
+    /// `factor` and allocate or update its incoming LOD slot with `-factor`,
+    /// returning the incoming slot.
+    pub fn set_crossfade(&mut self, entity: Entity, factor: f32) -> Option<u32> {
+        let entry = self
+            .entity_slots
+            .get(entity.index() as usize)
+            .copied()
+            .flatten()
+            .filter(|entry| entry.entity == entity)?;
+        if !matches!(self.kinds[entry.primary as usize], SlotKind::Mesh(_)) {
+            return None;
+        }
+        let mut outgoing = self.records[entry.primary as usize];
+        outgoing.crossfade_factor = factor;
+        self.store(entry.primary, outgoing);
+        let crossfade_slot = match entry.crossfade {
+            Some(slot) => slot,
+            None => {
+                let slot = match self.free_slots.pop() {
+                    Some(slot) => slot,
+                    None => self.grow(1),
+                };
+                self.kinds[slot as usize] = SlotKind::Crossfade(entity);
+                self.entity_slots[entity.index() as usize]
+                    .as_mut()
+                    .expect("live entity entry")
+                    .crossfade = Some(slot);
+                slot
+            }
+        };
+        let mut incoming = outgoing;
+        incoming.lod_level = outgoing.lod_level.saturating_add(1);
+        incoming.crossfade_factor = -factor;
+        self.store(crossfade_slot, incoming);
+        Some(crossfade_slot)
+    }
+
+    /// Reset `entity`'s primary `crossfade_factor` to zero and free any
+    /// secondary incoming LOD slot.
+    pub fn clear_crossfade(&mut self, entity: Entity) {
+        let Some(entry) = self
+            .entity_slots
+            .get(entity.index() as usize)
+            .copied()
+            .flatten()
+            .filter(|entry| entry.entity == entity)
+        else {
+            return;
+        };
+        if self.records[entry.primary as usize].crossfade_factor != 0.0 {
+            let mut record = self.records[entry.primary as usize];
+            record.crossfade_factor = 0.0;
+            self.store(entry.primary, record);
+        }
+        if let Some(slot) = entry.crossfade {
+            self.entity_slots[entity.index() as usize]
+                .as_mut()
+                .expect("live entity entry")
+                .crossfade = None;
+            self.kinds[slot as usize] = SlotKind::Free;
+            self.store(slot, InstanceData::zeroed());
+            self.free_slots.push(slot);
+        }
+    }
+
+    /// True when the slot's model matrix differs from the previous frame's.
+    pub fn is_moving(&self, slot: u32) -> bool {
+        let record = &self.records[slot as usize];
+        record.model_matrix != record.previous_model_matrix
+    }
+
+    /// Number of slots written since the last upload.
+    pub fn pending_upload_count(&self) -> usize {
+        self.dirty.len()
+    }
+
+    /// The table's group-2 bind group, once its GPU buffer exists.
+    pub fn bind_group(&self) -> Option<GpuBindGroupId> {
+        self.gpu.as_ref().map(|gpu| gpu.bind_group)
+    }
+
+    /// The table's GPU buffer, once it exists.
+    pub fn buffer(&self) -> Option<GpuBufferId> {
+        self.gpu.as_ref().map(|gpu| gpu.buffer)
+    }
+
+    /// Set a slot's baked-indirect row.
+    pub fn set_gi(&mut self, slot: u32, gi_index: u32) {
+        let mut record = self.records[slot as usize];
+        record.gi_index = gi_index;
+        self.store(slot, record);
+    }
+
+    /// Write a billboard's matrix for the view being collected. The previous
+    /// matrix is the one written in the last frame it drew, so every view of
+    /// one frame shares it.
+    pub fn write_billboard(&mut self, slot: u32, model: Mat4) {
+        let frame = self.frame;
+        let SlotKind::Billboard { drawn, .. } = &mut self.kinds[slot as usize] else {
+            return;
+        };
+        let mut record = self.records[slot as usize];
+        let model = model.to_cols_array_2d();
+        record.previous_model_matrix = match *drawn {
+            Some(last) if last == frame => record.previous_model_matrix,
+            Some(last) if last.wrapping_add(1) == frame => record.model_matrix,
+            _ => model,
+        };
+        record.model_matrix = model;
+        *drawn = Some(frame);
+        self.store(slot, record);
+    }
+
+    /// Reserve `count` contiguous slots for static instances.
+    pub fn allocate_range(&mut self, count: u32) -> InstanceRange {
+        if count == 0 {
+            return InstanceRange::default();
+        }
+        let first = match self.free_ranges.iter().position(|range| range.count >= count) {
+            Some(index) => {
+                let range = &mut self.free_ranges[index];
+                let first = range.first;
+                range.first += count;
+                range.count -= count;
+                if range.count == 0 {
+                    self.free_ranges.swap_remove(index);
+                }
+                first
+            }
+            None => self.grow(count),
+        };
+        let range = InstanceRange { first, count };
+        self.kinds[first as usize..range.end() as usize].fill(SlotKind::Static);
+        range
+    }
+
+    /// Return a static range's slots, cleared.
+    pub fn free_range(&mut self, range: InstanceRange) {
+        if range.count == 0 {
+            return;
+        }
+        for slot in range.first..range.end() {
+            self.kinds[slot as usize] = SlotKind::Free;
+            self.store(slot, InstanceData::zeroed());
+        }
+        self.free_ranges.push(range);
+    }
+
+    /// Write consecutive records from `first`.
+    pub fn write_range(&mut self, first: u32, records: &[InstanceData]) {
+        for (slot, record) in (first..).zip(records) {
+            self.store(slot, *record);
+        }
+    }
+
+    /// Stamp the render layers of every slot in `range`.
+    pub fn set_layer_mask(&mut self, range: InstanceRange, layer_mask: u32) {
+        for slot in range.first..range.end() {
+            let mut record = self.records[slot as usize];
+            record.layer_mask = layer_mask;
+            self.store(slot, record);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GpuInitPlan {
+    Keep,
+    Rebind,
+    Create { capacity: u32 },
+}
+
+pub(crate) fn plan_gpu_init(
+    current_layout: Option<GpuBindGroupLayoutId>,
+    next_layout: GpuBindGroupLayoutId,
+    record_count: usize,
+) -> GpuInitPlan {
+    match current_layout {
+        Some(existing) if existing == next_layout => GpuInitPlan::Keep,
+        Some(_) => GpuInitPlan::Rebind,
+        None => GpuInitPlan::Create {
+            capacity: acacia_gpu::grow_capacity_pow2(0, record_count, MIN_CAPACITY as usize) as u32,
+        },
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct UploadWrite {
+    pub byte_offset: u64,
+    pub start: usize,
+    pub end: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum TableUploadPlan {
+    Grow {
+        new_capacity: u32,
+        record_count: usize,
+    },
+    Writes {
+        writes: Vec<UploadWrite>,
+        total_records: usize,
+    },
+}
+
+pub(crate) fn plan_table_upload(
+    capacity: u32,
+    record_count: usize,
+    take_runs: impl FnOnce() -> Vec<std::ops::Range<u32>>,
+) -> TableUploadPlan {
+    let needed = record_count as u32;
+    if needed > capacity {
+        let new_capacity =
+            acacia_gpu::grow_capacity_pow2(capacity as usize, needed as usize, MIN_CAPACITY as usize) as u32;
+        return TableUploadPlan::Grow {
+            new_capacity,
+            record_count,
+        };
+    }
+    let mut total_records = 0usize;
+    let writes = take_runs()
+        .into_iter()
+        .map(|run| {
+            total_records += run.len();
+            UploadWrite {
+                byte_offset: u64::from(run.start) * INSTANCE_DATA_SIZE,
+                start: run.start as usize,
+                end: run.end as usize,
+            }
+        })
+        .collect();
+    TableUploadPlan::Writes { writes, total_records }
+}
+
+impl InstanceTable {
+    /// Create the GPU buffer and bind group with `layout`, or rebind the
+    /// existing buffer when the pipelines' layout changed. Every record is
+    /// written by the next upload.
+    pub fn initialize_gpu(
+        &mut self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        bind_groups: &mut BindGroupStore,
+        layout: GpuBindGroupLayoutId,
+    ) -> Result<(), GpuError> {
+        match plan_gpu_init(self.gpu.as_ref().map(|table| table.layout), layout, self.records.len()) {
+            GpuInitPlan::Keep => Ok(()),
+            GpuInitPlan::Rebind => {
+                let table = self.gpu.as_mut().expect("existing gpu table");
+                table.layout = layout;
+                replace_group(gpu, buffers, bind_groups, table)
+            }
+            GpuInitPlan::Create { capacity } => {
+                let buffer = create_table_buffer(gpu, buffers, capacity);
+                let bind_group = create_group(gpu, buffers, bind_groups, layout, buffer)?;
+                self.gpu = Some(TableGpu {
+                    layout,
+                    buffer,
+                    bind_group,
+                    capacity,
+                });
+                self.mark_all_dirty();
+                Ok(())
+            }
+        }
+    }
+
+    pub(crate) fn mark_all_dirty(&mut self) {
+        for slot in 0..self.records.len() as u32 {
+            self.mark_dirty(slot);
+        }
+    }
+
+    /// Queue the records written since the last upload, in contiguous runs.
+    /// A table that outgrew its buffer moves to one twice the size, under the
+    /// same bind group handle. Returns the number of records queued.
+    pub fn upload(
+        &mut self,
+        gpu: &GpuDevice,
+        buffers: &mut BufferStore,
+        uploads: &mut FrameUploadBatch,
+        bind_groups: &mut BindGroupStore,
+    ) -> Result<usize, GpuError> {
+        let Some(table) = self.gpu.as_ref() else {
+            return Ok(0);
+        };
+        let capacity = table.capacity;
+        let records_len = self.records.len();
+        match plan_table_upload(capacity, records_len, || self.take_dirty_runs()) {
+            TableUploadPlan::Grow {
+                new_capacity,
+                record_count,
+            } => {
+                let new_buffer = create_table_buffer(gpu, buffers, new_capacity);
+                let table = self.gpu.as_mut().expect("existing gpu table");
+                let previous = table.buffer;
+                table.buffer = new_buffer;
+                table.capacity = new_capacity;
+                replace_group(gpu, buffers, bind_groups, table)?;
+                // Earlier frames' command buffers may still reference the buffer.
+                buffers.release_handle(previous)?;
+                uploads.write(buffers, new_buffer, 0, bytemuck::cast_slice(&self.records))?;
+                self.mark_uploaded();
+                Ok(record_count)
+            }
+            TableUploadPlan::Writes { writes, total_records } => {
+                let buffer = self.gpu.as_ref().expect("existing gpu table").buffer;
+                for write in writes {
+                    uploads.write(
+                        buffers,
+                        buffer,
+                        write.byte_offset,
+                        bytemuck::cast_slice(&self.records[write.start..write.end]),
+                    )?;
+                }
+                Ok(total_records)
+            }
+        }
+    }
+
+    pub(crate) fn take_dirty_runs(&mut self) -> Vec<std::ops::Range<u32>> {
+        self.dirty.sort_unstable();
+        let mut runs = Vec::new();
+        let mut index = 0;
+        while index < self.dirty.len() {
+            let first = self.dirty[index];
+            let mut end = first + 1;
+            index += 1;
+            while self.dirty.get(index) == Some(&end) {
+                end += 1;
+                index += 1;
+            }
+            runs.push(first..end);
+        }
+        self.mark_uploaded();
+        runs
+    }
+
+    /// Forget the written slots, as an upload does.
+    pub(crate) fn mark_uploaded(&mut self) {
+        for slot in self.dirty.drain(..) {
+            self.dirty_flags[slot as usize] = false;
+        }
+    }
+
+    /// Start a frame: the entities that moved last frame settle, so their
+    /// previous matrix is the current one until they move again.
+    fn begin_frame(&mut self) {
+        self.frame = self.frame.wrapping_add(1);
+        for slot in std::mem::take(&mut self.movers) {
+            if !matches!(self.kinds[slot as usize], SlotKind::Mesh(_)) {
+                continue;
+            }
+            let mut record = self.records[slot as usize];
+            record.previous_model_matrix = record.model_matrix;
+            self.store(slot, record);
+        }
+    }
+
+    /// The slot for `entity`, allocated when it has none. Returns whether the
+    /// slot's history starts fresh: a new slot or a changed kind.
+    fn assign(&mut self, entity: Entity, billboard: bool) -> (u32, bool) {
+        let kind = if billboard {
+            SlotKind::Billboard { entity, drawn: None }
+        } else {
+            SlotKind::Mesh(entity)
+        };
+        if let Some(entry) = self
+            .entity_slots
+            .get(entity.index() as usize)
+            .copied()
+            .flatten()
+            .filter(|entry| entry.entity == entity)
+        {
+            let slot = entry.primary;
+            let current = &mut self.kinds[slot as usize];
+            let fresh = matches!(current, SlotKind::Billboard { .. }) != billboard;
+            if fresh {
+                *current = kind;
+                if billboard {
+                    self.clear_crossfade(entity);
+                }
+            }
+            return (slot, fresh);
+        }
+        let index = entity.index() as usize;
+        if let Some(stale) = self.entity_slots.get(index).copied().flatten() {
+            self.release(stale.entity);
+        }
+        let slot = match self.free_slots.pop() {
+            Some(slot) => slot,
+            None => self.grow(1),
+        };
+        self.kinds[slot as usize] = kind;
+        if self.entity_slots.len() <= index {
+            self.entity_slots.resize(index + 1, None);
+        }
+        self.entity_slots[index] = Some(EntitySlots {
+            entity,
+            primary: slot,
+            crossfade: None,
+        });
+        (slot, true)
+    }
+
+    /// Free `entity`'s slot (and any crossfade slot), if it has one.
+    fn release(&mut self, entity: Entity) {
+        let Some(entry) = self
+            .entity_slots
+            .get(entity.index() as usize)
+            .copied()
+            .flatten()
+            .filter(|entry| entry.entity == entity)
+        else {
+            return;
+        };
+        self.entity_slots[entity.index() as usize] = None;
+        self.kinds[entry.primary as usize] = SlotKind::Free;
+        self.store(entry.primary, InstanceData::zeroed());
+        self.free_slots.push(entry.primary);
+        if let Some(crossfade) = entry.crossfade {
+            self.kinds[crossfade as usize] = SlotKind::Free;
+            self.store(crossfade, InstanceData::zeroed());
+            self.free_slots.push(crossfade);
+        }
+    }
+
+    /// Reset the motion of a teleported entity: its previous matrix is the
+    /// destination, and a billboard's next write starts without history.
+    fn teleport(&mut self, entity: Entity, destination: Mat4) {
+        let Some(slot) = self.slot_of(entity) else {
+            return;
+        };
+        match &mut self.kinds[slot as usize] {
+            SlotKind::Mesh(_) => {
+                let mut record = self.records[slot as usize];
+                record.previous_model_matrix = destination.to_cols_array_2d();
+                self.store(slot, record);
+                self.track_motion(slot);
+            }
+            SlotKind::Billboard { drawn, .. } => *drawn = None,
+            SlotKind::Free | SlotKind::Static | SlotKind::Crossfade(_) => {}
+        }
+    }
+
+    fn track_motion(&mut self, slot: u32) {
+        if self.is_moving(slot) {
+            self.movers.push(slot);
+        }
+    }
+
+    /// Append `count` free slots, returning the first.
+    fn grow(&mut self, count: u32) -> u32 {
+        let first = self.records.len() as u32;
+        let len = first.checked_add(count).expect("instance table outgrows u32 slots") as usize;
+        self.records.resize(len, InstanceData::zeroed());
+        self.kinds.resize(len, SlotKind::Free);
+        self.dirty_flags.resize(len, false);
+        first
+    }
+
+    /// Write a slot's record, marking it for upload when its bytes change.
+    fn store(&mut self, slot: u32, record: InstanceData) {
+        let current = &mut self.records[slot as usize];
+        if bytemuck::bytes_of(current) == bytemuck::bytes_of(&record) {
+            return;
+        }
+        *current = record;
+        self.mark_dirty(slot);
+    }
+
+    fn mark_dirty(&mut self, slot: u32) {
+        let flag = &mut self.dirty_flags[slot as usize];
+        if !*flag {
+            *flag = true;
+            self.dirty.push(slot);
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/instance_table/mod.rs"]
+mod tests;

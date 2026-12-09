@@ -15,6 +15,35 @@ fn shader_registry() -> ShaderRegistry {
     registry
 }
 
+/// A device without `INDIRECT_FIRST_INSTANCE`, as on WebGPU without the
+/// feature: natively, or through wgpu when `portable`.
+pub fn gpu_without_first_instance(portable: bool) -> Option<GpuDevice> {
+    static NATIVE: acacia_gpu_test_support::GpuTestHarness = acacia_gpu_test_support::GpuTestHarness::new();
+    static PORTABLE: acacia_gpu_test_support::GpuTestHarness = acacia_gpu_test_support::GpuTestHarness::new();
+    let mut config = acacia_gpu_test_support::gpu_test_graphics_config();
+    config
+        .requirements
+        .optional_features
+        .remove(acacia_rhi::GraphicsFeatures::INDIRECT_FIRST_INSTANCE);
+    let gpu = if portable {
+        PORTABLE.get_or_probe(|| {
+            GpuDevice::new_with_backend_factory(
+                None,
+                &config,
+                "portable-wgpu",
+                Arc::new(acacia_rhi_wgpu::WgpuBackendFactory::new()),
+            )
+        })
+    } else {
+        NATIVE.get_or_probe(|| GpuDevice::new_with_config(&config))
+    }?;
+    assert!(
+        !acacia_render3d::supports_indirect_first_instance(&gpu),
+        "the device draws without a first instance"
+    );
+    Some(gpu)
+}
+
 pub(crate) fn shader_library(gpu: &GpuDevice) -> Arc<acacia_shader::ShaderLibrary> {
     let registry = shader_registry();
     acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu))

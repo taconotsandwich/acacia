@@ -19,41 +19,33 @@ pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
         let _ = flush_camera_uploads_for_job(world);
         return;
     }
-    let mut gi_indices = crate::baked_indirect::gi_indices(world);
+    let gi_indices = crate::baked_indirect::gi_indices(world);
+    crate::baked_indirect::set_static_gi(world, &gi_indices);
     let mut draw_lists = world.remove_resource::<DrawLists>().unwrap();
-    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
-    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
-    if let Err(error) = crate::baked_indirect::upload_static_gi(world, &gpu, &mut buffers, &mut uploads, &gi_indices) {
-        tracing::warn!("static GI upload failed; withdrawing baked lighting: {error}");
-        world.remove_resource::<crate::baked_indirect::BakedIndirectLighting>();
-        gi_indices.clear();
-    }
     draw_lists.sort();
-    if let Some(mut instances) = world.remove_resource::<InstanceBuffer>() {
-        draw_lists.rebuild_instance_buffer(&mut instances);
-        draw_lists.apply_gi_indices(&mut instances, &gi_indices);
-        if let Some(models) = world.get_resource::<ModelBindGroupStore>() {
-            models.update_instance_history(&mut instances);
-        }
-        if let Some(slots) = world.get_resource::<crate::gpu_driven_unlit::BindlessInstanceSlots>() {
-            instances.remap_material_ids(&slots.0);
-        }
-        world.insert_resource(instances);
+    if let Some(mut table) = world.remove_resource::<InstanceTable>() {
+        draw_lists.apply_gi_indices(&mut table, &gi_indices);
+        world.insert_resource(table);
     }
-    if let Some(mut indirect) = world.remove_resource::<IndirectDrawBuffer>() {
-        if gpu.supports_multi_draw_indirect() && acacia_render3d::supports_indirect_first_instance(&gpu) {
-            draw_lists.rebuild_indirect_draws(&mut indirect);
-            let _ = indirect.upload(&gpu, &mut buffers, &mut uploads);
-        }
+    // Non-zero first_instance in indirect arguments needs the feature; without
+    // it every entity draw goes direct with its slot as the instance range.
+    if gpu.supports_multi_draw_indirect()
+        && acacia_render3d::supports_indirect_first_instance(&gpu)
+        && let Some(mut indirect) = world.remove_resource::<IndirectDrawBuffer>()
+    {
+        let mut buffers = world.remove_resource::<BufferStore>().unwrap();
+        let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
+        draw_lists.rebuild_indirect_draws(&mut indirect);
+        let _ = indirect.upload(&gpu, &mut buffers, &mut uploads);
+        world.insert_resource(buffers);
+        world.insert_resource(uploads);
         world.insert_resource(indirect);
     }
     world.insert_resource(draw_lists);
-    world.insert_resource(buffers);
-    world.insert_resource(uploads);
 
-    // Generic draws keep this stream. GPU-driven builders publish their own
-    // CPU/cull records, so they must run after the generic upload is queued.
-    let _ = upload_instance_buffer_for_job(world);
+    // Writes the static batches' lightmap rows and uploads every changed
+    // table record, billboards facing this view included.
+    acacia_render3d::upload_static_instance_batches_system(world);
     crate::gpu_driven_unlit::build_gpu_driven_unlit_batches(world);
     crate::gpu_driven_lit::build_gpu_driven_lit_batches(world);
     let _ = flush_camera_uploads_for_job(world);
@@ -96,37 +88,4 @@ pub fn upload_output_camera_uniforms(world: &mut acacia_ecs::World) {
     if queue_camera_uniforms(world, &uniforms) {
         let _ = flush_camera_uploads_for_job(world);
     }
-}
-
-pub(super) fn upload_instance_buffer_for_job(world: &mut acacia_ecs::World) -> bool {
-    if world.get_resource::<GpuDevice>().is_none()
-        || world.get_resource::<BufferStore>().is_none()
-        || world.get_resource::<FrameUploadBatch>().is_none()
-        || world.get_resource::<BindGroupStore>().is_none()
-        || world.get_resource::<InstanceBuffer>().is_none()
-        || world.get_resource::<InstanceGpuBuffer>().is_none()
-        || world.get_resource::<ModelBindGroupStore>().is_none()
-    {
-        return false;
-    }
-
-    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
-    let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
-    let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
-    let mut model_groups = world.remove_resource::<ModelBindGroupStore>().unwrap();
-    let mut gpu_buffer = world.remove_resource::<InstanceGpuBuffer>().unwrap();
-    let result = {
-        let gpu = world.resource::<GpuDevice>();
-        let cpu_buffer = world.resource::<InstanceBuffer>();
-        gpu_buffer
-            .upload(&gpu, &mut buffers, &mut uploads, &cpu_buffer)
-            .and_then(|_| model_groups.rebind_instances(&gpu, &buffers, &mut bind_groups, gpu_buffer.buffer))
-    };
-    world.insert_resource(buffers);
-    world.insert_resource(uploads);
-    world.insert_resource(bind_groups);
-    world.insert_resource(gpu_buffer);
-    world.insert_resource(model_groups);
-    result.expect("failed to queue camera instance buffer upload");
-    true
 }

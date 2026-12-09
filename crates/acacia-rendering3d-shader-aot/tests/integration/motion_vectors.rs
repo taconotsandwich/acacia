@@ -495,15 +495,25 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             .position
             .x -= 4.0;
         let (_, motion) = render_probed(&mut app, &target, &gpu);
-        let instances = app.world.resource::<acacia_render3d::InstanceBuffer>();
-        assert!(
-            instances
-                .data()
-                .iter()
-                .any(|instance| { instance.model_matrix[3][0] - instance.previous_model_matrix[3][0] == -4.0 }),
-            "the culled instance data must retain the previous rendered transform"
+        let table = app.world.resource::<acacia_render3d::InstanceTable>();
+        let record = *table.record(table.slot_of(other_moving).unwrap());
+        drop(table);
+        assert_eq!(
+            record.model_matrix[3][0] - record.previous_model_matrix[3][0],
+            -4.0,
+            "the instance table must retain the previous rendered transform"
         );
-        drop(instances);
+        if expected_live_batch {
+            let instances = app.world.resource::<acacia_render3d::InstanceBuffer>();
+            assert!(
+                instances
+                    .data()
+                    .iter()
+                    .any(|instance| { instance.model_matrix[3][0] - instance.previous_model_matrix[3][0] == -4.0 }),
+                "the culled instance data must retain the previous rendered transform"
+            );
+            drop(instances);
+        }
         let ordinary_draws_empty = app.world.resource::<acacia_material::DrawLists>().unlit.is_empty();
         if expected_live_batch {
             assert!(
@@ -550,6 +560,9 @@ mod skinned;
 #[path = "motion_vectors/sprites.rs"]
 #[cfg(feature = "acacia-lighting2d")]
 mod sprites;
+
+#[path = "motion_vectors/table.rs"]
+mod table;
 
 #[path = "motion_vectors/teleport.rs"]
 mod teleport;

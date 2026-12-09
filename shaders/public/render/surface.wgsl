@@ -3,7 +3,7 @@
 
 #import "camera.wgsl"
 
-const ACACIA_SURFACE_ABI_REVISION: u32 = 3u;
+const ACACIA_SURFACE_ABI_REVISION: u32 = 4u;
 
 struct AcaciaSurfaceVertexInput {
     @location(0) position: vec3<f32>,
@@ -41,9 +41,7 @@ struct AcaciaInstanceData {
 @group(0) @binding(0)
 var<uniform> acacia_camera: AcaciaCameraUniforms;
 
-@group(2) @binding(0)
-var<uniform> acacia_model: mat4x4<f32>;
-
+// The instance table: each draw's record sits at its instance index.
 @group(2) @binding(1)
 var<storage, read> acacia_instances: array<AcaciaInstanceData>;
 
@@ -71,12 +69,13 @@ fn acacia_surface_vertex_at(
     object_normal: vec3<f32>,
 ) -> AcaciaSurfaceVertexOutput {
     var output: AcaciaSurfaceVertexOutput;
-    let world_position = acacia_model * vec4<f32>(object_position, 1.0);
+    let model = acacia_instances[instance_index].model_matrix;
+    let world_position = model * vec4<f32>(object_position, 1.0);
     output.clip_position = acacia_camera.view_proj * world_position;
     output.world_position = world_position.xyz;
-    output.world_normal = normalize((acacia_model * vec4<f32>(object_normal, 0.0)).xyz);
+    output.world_normal = normalize((model * vec4<f32>(object_normal, 0.0)).xyz);
     output.world_tangent = acacia_transform_tangent(
-        acacia_model,
+        model,
         input.tangent,
         output.world_normal,
     );

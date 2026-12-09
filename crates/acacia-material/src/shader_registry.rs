@@ -10,8 +10,7 @@
 //!
 //! The define sets mirror the pipeline call sites:
 //! - `lit/pipeline.rs` (`LitPipelineRes::new`): baseline, `LOD_CROSSFADE`,
-//!   the static instance batches' `STORAGE_INSTANCES`, and the slice-5
-//!   `GPU_DRIVEN_INSTANCING`+`BINDLESS` pipeline.
+//!   and the slice-5 `GPU_DRIVEN_INSTANCING`+`BINDLESS` pipeline.
 //! - `unlit/pipeline.rs` (`UnlitPipelineRes::new`): baseline,
 //!   `GPU_DRIVEN_INSTANCING`, `GPU_DRIVEN_INSTANCING`+`BINDLESS`.
 //! - `pbr/pipeline.rs` (`PbrPipelineRes::new`): baseline, `LOD_CROSSFADE`,
@@ -71,12 +70,7 @@ pub const LIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/pbr/shading/sky.wgsl"),
         include_pair!("shaders/common/sh_l2.wgsl"),
     ],
-    define_sets: &[
-        &[],
-        &["LOD_CROSSFADE"],
-        &["STORAGE_INSTANCES"],
-        &["GPU_DRIVEN_INSTANCING", "BINDLESS"],
-    ],
+    define_sets: &[&[], &["LOD_CROSSFADE"], &["GPU_DRIVEN_INSTANCING", "BINDLESS"]],
 };
 
 /// Forward unlit shader (`UnlitMaterial`), compiled by `UnlitPipelineRes::new`.
@@ -95,12 +89,7 @@ pub const UNLIT_FORWARD: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/screen_uv.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
     ],
-    define_sets: &[
-        &[],
-        &["STORAGE_INSTANCES"],
-        &["GPU_DRIVEN_INSTANCING"],
-        &["GPU_DRIVEN_INSTANCING", "BINDLESS"],
-    ],
+    define_sets: &[&[], &["GPU_DRIVEN_INSTANCING"], &["GPU_DRIVEN_INSTANCING", "BINDLESS"]],
 };
 
 /// PBR gbuffer geometry shader, compiled by `PbrPipelineRes::new`.
@@ -156,28 +145,20 @@ pub const PBR_GBUFFER: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[
         &[],
         &["LOD_CROSSFADE"],
-        &["STORAGE_INSTANCES"],
         &["HAS_SHADOWS"],
         &["HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_SHADOWS", "STORAGE_INSTANCES"],
         &["ALPHA_TO_COVERAGE"],
         &["ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
         &["ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
         &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
-        &["ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
         &["HAS_SSR"],
         &["HAS_SSR", "LOD_CROSSFADE"],
-        &["HAS_SSR", "STORAGE_INSTANCES"],
         &["HAS_SSR", "HAS_SHADOWS"],
         &["HAS_SSR", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_SSR", "HAS_SHADOWS", "STORAGE_INSTANCES"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "LOD_CROSSFADE"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS"],
         &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "LOD_CROSSFADE"],
-        &["HAS_SSR", "ALPHA_TO_COVERAGE", "STORAGE_INSTANCES"],
-        &["HAS_SSR", "ALPHA_TO_COVERAGE", "HAS_SHADOWS", "STORAGE_INSTANCES"],
     ],
 };
 
@@ -354,7 +335,7 @@ pub const SHADOW_DEPTH: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/shadow_depth_common.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
     ],
-    define_sets: &[&[], &["STORAGE_INSTANCES"]],
+    define_sets: &[&[]],
 };
 
 /// Multiview cascade shadow shader (built only on `supports_multiview()`).
@@ -366,7 +347,7 @@ pub const SHADOW_DEPTH_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/shadow_depth_common.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
     ],
-    define_sets: &[&[], &["STORAGE_INSTANCES"]],
+    define_sets: &[&[]],
 };
 
 /// Multiview point-cube shadow shader (built only on `supports_multiview()`).
@@ -378,7 +359,7 @@ pub const SHADOW_DEPTH_CUBE_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/shadow_depth_common.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
     ],
-    define_sets: &[&[], &["STORAGE_INSTANCES"]],
+    define_sets: &[&[]],
 };
 
 /// Multiview spot shadow shader (built only on `supports_multiview()`).
@@ -390,7 +371,7 @@ pub const SHADOW_DEPTH_SPOT_MULTIVIEW: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/light/shadow_depth_common.wgsl"),
         include_pair!("shaders/common/instance.wgsl"),
     ],
-    define_sets: &[&[], &["STORAGE_INSTANCES"]],
+    define_sets: &[&[]],
 };
 
 /// Screen-space decal projection shader (`decal_feature.rs`).

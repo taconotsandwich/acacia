@@ -8,8 +8,8 @@ use acacia_material::{DrawLists, MaterialStore, UnlitMaterial};
 use acacia_mesh::Mesh;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, camera::CameraClearMode};
 use acacia_render3d::{
-    Camera3D, InstanceData, InstanceRange, MaterialId, Projection, StaticInstanceBatch, StaticInstanceBatches,
-    StaticInstanceOwner,
+    Camera3D, InstanceData, InstanceRange, InstanceTable, MaterialId, Projection, StaticInstanceBatch,
+    StaticInstanceBatches, StaticInstanceOwner,
 };
 use acacia_shader::ShaderVariantCache;
 use bytemuck::Zeroable;
@@ -114,7 +114,7 @@ fn removing_an_uploaded_batch_stops_drawing() {
     let mut scene = Scene::new(&gpu);
     scene.insert(0.0);
     assert!(pixel(&scene.render(&gpu), 48)[0] > 64);
-    let model = scene.app.world.resource::<DrawLists>().unlit[0].model_bind_group;
+    let slots = scene.app.world.resource::<DrawLists>().unlit[0].instance_range();
     assert!(
         scene
             .app
@@ -125,14 +125,14 @@ fn removing_an_uploaded_batch_stops_drawing() {
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().unlit.is_empty());
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
-    assert!(
-        scene
-            .app
-            .world
-            .resource::<acacia_gpu::BindGroupStore>()
-            .get_group(model)
-            .is_err()
-    );
+    let table = scene.app.world.resource::<InstanceTable>();
+    for slot in slots {
+        assert_eq!(
+            bytemuck::bytes_of(table.record(slot)),
+            bytemuck::bytes_of(&InstanceData::zeroed()),
+            "a removed batch's slots are freed and cleared"
+        );
+    }
 }
 
 #[test]

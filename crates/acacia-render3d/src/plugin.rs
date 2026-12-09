@@ -15,7 +15,8 @@ use crate::camera3d::{Camera3D, CameraOverlayStack, Projection, camera3d_viewpor
 use crate::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
-use crate::instance_buffer::{InstanceBuffer, extract_instance_buffer_system};
+use crate::instance_buffer::InstanceBuffer;
+use crate::instance_table::{install_instance_table, sync_instance_table};
 use crate::lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_select_system};
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
@@ -54,7 +55,7 @@ impl Plugin for RenderPlugin3D {
         // app assembled from more than one plugin list can add this plugin
         // twice. Resource installs below already guard themselves, but a
         // second `build` would push every PreRender system into its set again
-        // and cull, LOD-select, and extract instances twice per frame.
+        // and cull, LOD-select, and sync instances twice per frame.
         // `MeshGpuEvictionTick` is private to this plugin, so its presence
         // means the plugin has already run.
         if app.world.get_resource::<MeshGpuEvictionTick>().is_some() {
@@ -76,15 +77,12 @@ impl Plugin for RenderPlugin3D {
             .add_system_to_set(Phase::PreRender, "UpdateCameraAspect", update_camera_aspect_system);
         app.schedule
             .add_system_to_set(Phase::PreRender, "EvictMeshGpu", evict_unreferenced_meshes);
-        app.schedule.add_system_to_set(
+        app.schedule
+            .add_exclusive_system_to_set(Phase::PreRender, "SyncInstanceTable", sync_instance_table);
+        app.schedule.add_exclusive_system_to_set(
             Phase::PreRender,
             "UploadStaticInstances",
             upload_static_instance_batches_system,
-        );
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "ExtractInstanceBuffer",
-            extract_instance_buffer_system,
         );
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "FrustumCull");
@@ -103,8 +101,12 @@ impl Plugin for RenderPlugin3D {
             .configure_set_order(Phase::PreRender, "SyncMeshAssets", "LodBridge");
         app.schedule
             .configure_set_order(Phase::PreRender, "LodBridge", "LodSelect");
+        // Records carry the selected LOD, and static batches write into the
+        // slots the sync leaves free.
         app.schedule
-            .configure_set_order(Phase::PreRender, "LodSelect", "ExtractInstanceBuffer");
+            .configure_set_order(Phase::PreRender, "LodSelect", "SyncInstanceTable");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncInstanceTable", "UploadStaticInstances");
     }
 }
 
@@ -134,6 +136,7 @@ fn install_render3d_domain(app: &mut App) {
     if app.world.get_resource::<StaticInstanceBatches>().is_none() {
         app.add_resource(StaticInstanceBatches::new());
     }
+    install_instance_table(&mut app.world);
     if app.world.get_resource::<LodConfig>().is_none() {
         app.add_resource(LodConfig::default());
     }
