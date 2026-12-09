@@ -250,6 +250,7 @@ pub(crate) fn push_compiled_node(
                 dom.inline_style = element.inline_style.clone();
                 dom.on_events = element.on_events;
                 dom.stop_events = element.stop_events;
+                dom.is_select_picker = element.is_select_picker;
                 dom
             }
         };

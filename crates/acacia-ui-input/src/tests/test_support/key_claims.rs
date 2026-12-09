@@ -58,7 +58,7 @@ pub fn claimed_keys_reach_the_focused_element_without_ui_navigation() {
 }
 
 pub fn bound_key_claims_toggle_navigation() {
-    let html = PAGE.replace("key-claims=\"*\"", "data-bind-key-claims=\"claim\"");
+    let html = PAGE.replace("acacia-key-claims=\"*\"", "data-bind-key-claims=\"claim\"");
     let (mut world, canvas) = navigation_world(&html);
     let target = node_index(&world, canvas, "#target");
     let left = node_index(&world, canvas, "#left");
@@ -94,4 +94,4 @@ button { position: absolute; width: 30px; height: 20px; }
 #up { left: 60px; top: 0; }
 #down { left: 60px; top: 80px; }
 #content { height: 400px; }
-</style></head><body><div id="scroll"><button id="left"></button><button id="target" key-claims="*" data-action="activate"></button><button id="right"></button><button id="up"></button><button id="down"></button><div id="content"></div></div></body></html>"#;
+</style></head><body><div id="scroll"><button id="left"></button><button id="target" acacia-key-claims="*" command="--activate"></button><button id="right"></button><button id="up"></button><button id="down"></button><div id="content"></div></div></body></html>"#;

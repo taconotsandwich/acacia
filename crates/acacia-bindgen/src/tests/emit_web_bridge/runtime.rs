@@ -102,7 +102,7 @@ const rust = {
   },
   acacia_ui_element_get_attribute(_handle, namePtr, nameLen, outPtrPtr, outLenPtr) {
     const name = decoder.decode(rustHeap.subarray(Number(namePtr), Number(namePtr) + Number(nameLen)));
-    if (name !== "data-action") {
+    if (name !== "command") {
       return 1;
     }
     const bytes = encoder.encode("play");
@@ -121,7 +121,7 @@ const rust = {
 const bridge = installAcaciaWebBridge(rust);
 
 const namePtr = 64;
-const nameBytes = encoder.encode("data-action");
+const nameBytes = encoder.encode("command");
 dotHeap.set(nameBytes, namePtr);
 const outPtrPtr = 128;
 const outLenPtr = 132;

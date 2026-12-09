@@ -136,6 +136,26 @@ pub enum CssProperty {
     ScrollSnapType(ScrollSnapType),
     ScrollSnapAlign(ScrollSnapAlign),
     OverflowAnchor(OverflowAnchor),
+    /// `anchor-name`: anchor names exposed by this element.
+    AnchorName(AnchorName),
+    /// `position-anchor`: anchor name an element positions against.
+    PositionAnchor(PositionAnchor),
+    /// `position-area`: region of the anchor grid a positioned element occupies.
+    PositionArea(PositionArea),
+    /// `position-try-fallbacks`: axis-flip fallbacks when the preferred area overflows.
+    PositionTryFallbacks(PositionTryFallbacks),
+    /// `interest-delay-start`: delay before interest shows on an invoker.
+    InterestDelayStart(InterestDelay),
+    /// `interest-delay-end`: delay before interest hides on an invoker.
+    InterestDelayEnd(InterestDelay),
+    /// `nav-up`: `#id` selector focused on directional Up navigation.
+    NavUp(NavTarget),
+    /// `nav-right`: `#id` selector focused on directional Right navigation.
+    NavRight(NavTarget),
+    /// `nav-down`: `#id` selector focused on directional Down navigation.
+    NavDown(NavTarget),
+    /// `nav-left`: `#id` selector focused on directional Left navigation.
+    NavLeft(NavTarget),
     /// `container-type`: what a `@container` rule may ask this box about.
     ContainerType(ContainerType),
     /// `container-name`: the name a `@container` rule may call this box by.

@@ -915,6 +915,7 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant TryGetMaterialProperty = 29
   variant TrySetMaterialProperty = 30
   variant TryClearMaterialProperty = 31
+  variant TryOpenModal = 32
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
   variant TryGet = 0 payload=UiCommandTargetProperty
@@ -949,6 +950,7 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant TryGetMaterialProperty = 29 payload=UiCommandTargetMaterialProperty
   variant TrySetMaterialProperty = 30 payload=UiCommandTargetMaterialValue
   variant TryClearMaterialProperty = 31 payload=UiCommandTargetMaterialProperty
+  variant TryOpenModal = 32 payload=UiCommandPopupAnchor
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline
   variant UnknownElement = 0

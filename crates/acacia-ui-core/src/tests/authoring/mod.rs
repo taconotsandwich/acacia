@@ -144,17 +144,25 @@ fn every_focus_attribute_the_focus_model_reads_is_authorable() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
 
     for stated in [
-        "focusable",
-        "key-claims",
         "tabindex",
         "autofocus",
+        "acacia-focusable",
+        "acacia-focus-scope",
+        "acacia-key-claims",
+        "acacia-osk-key",
+    ] {
+        assert!(attributes.iter().any(|name| name == stated), "{stated}");
+    }
+    for removed in [
+        "focusable",
+        "key-claims",
         "focus-scope",
         "navigation-left",
         "navigation-right",
         "navigation-up",
         "navigation-down",
     ] {
-        assert!(attributes.iter().any(|name| name == stated), "{stated}");
+        assert!(!attributes.iter().any(|name| name == removed), "removed: {removed}");
     }
 }
 
@@ -162,9 +170,23 @@ fn every_focus_attribute_the_focus_model_reads_is_authorable() {
 fn every_attribute_the_popup_manager_reads_is_authorable() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
 
-    for stated in ["context-menu", "popup-flip", "popup-arrow"] {
+    for stated in [
+        "popover",
+        "interestfor",
+        "closedby",
+        "acacia-contextmenu",
+        "acacia-popover-arrow",
+        "open",
+        "command",
+        "commandfor",
+    ] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
+    let elements = names(UiAuthoringEntryKind::Element);
+    assert!(elements.iter().any(|name| name == "menu"));
+    assert!(elements.iter().any(|name| name == "dialog"));
+    assert!(!elements.iter().any(|name| name == "tooltip"));
+    assert!(!elements.iter().any(|name| name == "context-menu"));
 }
 
 #[test]

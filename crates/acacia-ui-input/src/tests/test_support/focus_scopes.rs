@@ -50,7 +50,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }
 #cancel { width: 200px; height: 20px; }
 #ok { width: 200px; height: 20px; }
-</style></head><body><div id="page" focusable></div><div id="dialog" focus-scope="modal"><div id="cancel" focusable></div><div id="ok" focusable autofocus></div></div></body></html>"#;
+</style></head><body><div id="page" tabindex="0"></div><div id="dialog" acacia-focus-scope="modal"><div id="cancel" tabindex="0"></div><div id="ok" tabindex="0" autofocus></div></div></body></html>"#;
 
 /// Where the page sits, where the dialog's first button sits once the dialog is
 /// up, and a point below everything authored -- bare body, which states nothing

@@ -287,3 +287,97 @@ fn growing_a_collection_row_by_row_keeps_its_slot_ranges_few() {
     assert_eq!(state.resolve(again), Ok(node));
     assert_eq!(state.read_text(again), Ok(Some("again".into())));
 }
+
+#[test]
+fn releasing_item_with_hovered_tooltip_invoker_or_popup_clears_tooltip_hover() {
+    let html = r#"<html><head>
+    <template name="inv_row"><button id="inv_btn" data-item-key="$key" interestfor="doc_tip"></button></template>
+    <template name="tip_row"><div id="tip_box" data-item-key="$key" popover="hint">Hint</div></template>
+    </head><body>
+    <button id="doc_btn" interestfor="tip_box"></button>
+    <div id="doc_tip" popover="hint">DocHint</div>
+    <div id="inv_list" data-items="inv_rows" data-item-template="inv_row"></div>
+    <div id="tip_list" data-items="tip_rows" data-item-template="tip_row"></div>
+    </body></html>"#;
+    let mut state = MountedUiInstance::new(Arc::new(crate::test_support::document(html)), None);
+    let inv_collection = UiCollectionId::from_name("inv_rows");
+    let tip_collection = UiCollectionId::from_name("tip_rows");
+    let doc_tip = state.find_authored_node("doc_tip").unwrap();
+    let doc_btn = state.find_authored_node("doc_btn").unwrap();
+    let inv_list = state.element_handle("inv_list").unwrap();
+    let tip_list = state.element_handle("tip_list").unwrap();
+
+    replace_presentation_collection(
+        &mut state,
+        inv_collection,
+        vec![UiCollectionRecord::new(key(1), Vec::new())],
+    )
+    .unwrap();
+    let inv_btn = state
+        .resolve(state.collection_item_handle(inv_list, &key(1), "inv_btn").unwrap())
+        .unwrap();
+    state.tooltip_hover = Some(crate::popup::TooltipHover {
+        invoker: inv_btn,
+        tooltip: doc_tip,
+        since: 0.0,
+        left_since: None,
+        dismissed: false,
+    });
+    replace_presentation_collection(&mut state, inv_collection, Vec::new()).unwrap();
+    assert!(state.tooltip_hover.is_none(), "releasing hovered invoker clears hover");
+
+    replace_presentation_collection(
+        &mut state,
+        tip_collection,
+        vec![UiCollectionRecord::new(key(2), Vec::new())],
+    )
+    .unwrap();
+    let tip_box = state
+        .resolve(state.collection_item_handle(tip_list, &key(2), "tip_box").unwrap())
+        .unwrap();
+    state.tooltip_hover = Some(crate::popup::TooltipHover {
+        invoker: doc_btn,
+        tooltip: tip_box,
+        since: 0.0,
+        left_since: None,
+        dismissed: false,
+    });
+    replace_presentation_collection(&mut state, tip_collection, Vec::new()).unwrap();
+    assert!(state.tooltip_hover.is_none(), "releasing hovered tooltip clears hover");
+}
+
+#[test]
+fn collection_focus_step_moves_between_list_view_rows() {
+    let html = r#"<html><head>
+    <template name="item"><button id="btn" data-item-key="$key"></button></template>
+    </head><body>
+    <list-view id="rows" data-items="rows" data-item-template="item"></list-view>
+    </body></html>"#;
+    let mut state = MountedUiInstance::new(Arc::new(crate::test_support::document(html)), None);
+    let collection_id = UiCollectionId::from_name("rows");
+    replace_presentation_collection(
+        &mut state,
+        collection_id,
+        vec![
+            UiCollectionRecord::new(key(1), Vec::new()),
+            UiCollectionRecord::new(key(2), Vec::new()),
+        ],
+    )
+    .unwrap();
+    let list_handle = state.element_handle("rows").unwrap();
+    let row1 = state
+        .resolve(state.collection_item_handle(list_handle, &key(1), "btn").unwrap())
+        .unwrap();
+    let row2 = state
+        .resolve(state.collection_item_handle(list_handle, &key(2), "btn").unwrap())
+        .unwrap();
+    state.focused_node = Some(row1);
+    assert_eq!(
+        crate::systems::focus::order::collection_focus_step(&mut state, acacia_ui_api::UiFocusDirection::Down),
+        Some(Some(row2))
+    );
+    assert_eq!(
+        crate::systems::focus::order::collection_focus_step(&mut state, acacia_ui_api::UiFocusDirection::Right),
+        None
+    );
+}

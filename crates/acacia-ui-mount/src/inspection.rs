@@ -355,7 +355,7 @@ fn collect_element(
         && (control_kind(view, idx).is_some()
             || is_focusable(view, idx)
             || node.on_events != 0
-            || node.attribute("data-action").is_some());
+            || node.attribute("command").is_some());
     let focused = mounted_node.pseudo_state.contains(PseudoState::FOCUS) || instance.focused_node == Some(idx);
     let hovered = mounted_node.pseudo_state.contains(PseudoState::HOVER) || instance.hovered_node == Some(idx);
     let pressed = mounted_node.pseudo_state.contains(PseudoState::ACTIVE) || pressed_node == Some(idx);

@@ -55,7 +55,7 @@ impl Resource for UpdateActionProbe {}
 const ACTION_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #hit { width: 40px; height: 20px; }
-</style></head><body><div id="hit" data-action="play"></div></body></html>"#;
+</style></head><body><div id="hit" command="--play"></div></body></html>"#;
 
 fn loaded_ui_document(markup: &str) -> Handle<CompiledUiDocument> {
     let handle = Handle::<CompiledUiDocument>::new(AssetId::new());
@@ -217,7 +217,7 @@ fn actions_stay_readable_for_the_rest_of_the_producing_frame() {
     let command = actions
         .iter()
         .find(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
-        .expect("the authored data-action must publish its own command");
+        .expect("the authored command must publish its own command");
     assert_eq!(
         command.event.payload.data().expect("command payload decodes"),
         UiActionPayloadData::Command(UiActionCommand {

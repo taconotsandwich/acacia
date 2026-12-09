@@ -347,78 +347,107 @@ fn tooltips(
     now: f64,
 ) {
     let wanted = pointing.bound.and_then(|node| tooltip_for(state, node));
-    if let Some(hover) = state.tooltip_hover.filter(|hover| wanted != Some(hover.tooltip)) {
-        // The pointer has left. A tooltip that was up goes with it, and one
-        // that was still waiting never arrives.
-        manager::close(
-            state,
-            stream.as_deref_mut(),
-            canvas,
-            hover.tooltip,
-            UiPopupReason::Cancel,
-            modifiers,
-        );
-        state.tooltip_hover = None;
+    if let Some(hover) = state.tooltip_hover {
+        if wanted == Some((hover.invoker, hover.tooltip)) {
+            if let Some(active) = &mut state.tooltip_hover {
+                active.left_since = None;
+            }
+        } else {
+            let linger = if wanted.is_none() && state.popups.is_open(hover.tooltip) {
+                let delay = authored::tooltip_end_delay(state.view(), hover.invoker);
+                if delay > 0.0 {
+                    let left_since = match hover.left_since {
+                        Some(since) => since,
+                        None => {
+                            if let Some(active) = &mut state.tooltip_hover {
+                                active.left_since = Some(now);
+                            }
+                            return;
+                        }
+                    };
+                    now - left_since < delay
+                } else {
+                    false
+                }
+            } else {
+                false
+            };
+            if linger {
+                return;
+            }
+            manager::close(
+                state,
+                stream.as_deref_mut(),
+                canvas,
+                hover.tooltip,
+                UiPopupReason::Cancel,
+                modifiers,
+            );
+            state.tooltip_hover = None;
+        }
     }
-    let Some(tooltip) = wanted else {
-        state.tooltip_hover = None;
+    let Some((invoker, tooltip)) = wanted else {
         return;
     };
     let hover = *state.tooltip_hover.get_or_insert(TooltipHover {
         tooltip,
+        invoker,
         since: now,
+        left_since: None,
         dismissed: false,
     });
     if hover.dismissed
         || state.popups.is_open(tooltip)
-        || now - hover.since < authored::tooltip_delay(state.view(), tooltip)
+        || now - hover.since < authored::tooltip_delay(state.view(), invoker)
     {
         return;
     }
-    let opening = PopupOpening::authored(state, tooltip, UiPopupReason::Hover);
+    let mut opening = PopupOpening::authored(state, tooltip, UiPopupReason::Hover);
+    if matches!(
+        state.view().style(tooltip).position_anchor,
+        acacia_ui_style::PositionAnchor::Auto
+    ) {
+        opening.anchor = UiPopupAnchor::Element(invoker);
+        opening.within = Some(invoker);
+    }
     manager::open_as(state, stream, canvas, tooltip, opening, modifiers);
 }
 
-/// How long the tooltip the pointer rests on still waits before it opens, in
-/// seconds, when one is waiting. Nothing but time opens it, so the frame it
-/// opens on has to be asked for ahead.
+/// How long the tooltip the pointer rests on still waits before it opens or
+/// closes, in seconds, when one is waiting. Nothing but time drives it, so the
+/// frame it changes on has to be asked for ahead.
 pub(super) fn tooltip_wait(state: &MountedUiInstance, now: f64) -> Option<f64> {
     let hover = state.tooltip_hover?;
+    if let Some(left_since) = hover.left_since
+        && state.popups.is_open(hover.tooltip)
+    {
+        let wait = left_since + authored::tooltip_end_delay(state.view(), hover.invoker) - now;
+        return (wait > 0.0).then_some(wait);
+    }
     if hover.dismissed || state.popups.is_open(hover.tooltip) {
         return None;
     }
-    let wait = hover.since + authored::tooltip_delay(state.view(), hover.tooltip) - now;
+    let wait = hover.since + authored::tooltip_delay(state.view(), hover.invoker) - now;
     (wait > 0.0).then_some(wait)
 }
 
-/// The tooltip the pointer is inside the anchor of, innermost first.
-///
-/// An anchor nested inside another anchor explains something more particular,
-/// so the tooltip of the box the pointer is actually in wins over the tooltip
-/// of the panel around it. A tooltip its author has hidden, by the runtime
-/// gate or by `visibility`, or whose words are all empty, has nothing to say
-/// and does not stand in the way of the one around it.
-fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<u32> {
+/// The `(invoker, tooltip)` pair the pointer is inside the invoker of,
+/// innermost first.
+fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<(u32, u32)> {
     let view = state.view();
-    let mut nearest: Option<(usize, u32)> = None;
-    for node in 0..view.len() as u32 {
-        if authored::tag(view, node) != Some(UiPopupTag::Tooltip)
-            || !view.is_visible(node)
-            || view.style(node).visibility == Visibility::Hidden
+    let mut current = Some(hovered);
+    while let Some(invoker) = current {
+        if let Some(tooltip) = authored::invoker_target(state, invoker, authored::INTEREST_FOR)
+            && authored::tag(view, tooltip) == Some(UiPopupTag::Tooltip)
+            && view.is_visible(tooltip)
+            && view.style(tooltip).visibility != Visibility::Hidden
+            && says_something(view, tooltip)
         {
-            continue;
+            return Some((invoker, tooltip));
         }
-        let Some(UiPopupAnchor::Element(anchor)) = authored::anchor(state, node) else {
-            continue;
-        };
-        let Some(steps) = steps_up(view, anchor, hovered) else {
-            continue;
-        };
-        if nearest.is_none_or(|(nearest, _)| steps < nearest) && says_something(view, node) {
-            nearest = Some((steps, node));
-        }
+        current = view.parent(invoker);
     }
-    nearest.map(|(_, node)| node)
+    None
 }
 
 /// Whether `node` or anything inside it has words to show. A hint bound to
@@ -427,21 +456,6 @@ fn tooltip_for(state: &MountedUiInstance, hovered: u32) -> Option<u32> {
 fn says_something(view: MountedDom<'_>, node: u32) -> bool {
     view.text(node).is_some_and(|text| !text.trim().is_empty())
         || view.children(node).iter().any(|&child| says_something(view, child))
-}
-
-/// How far `node` sits below `ancestor`, or `None` where it does not sit under
-/// it at all.
-fn steps_up(view: MountedDom<'_>, ancestor: u32, node: u32) -> Option<usize> {
-    let mut steps = 0;
-    let mut current = Some(node);
-    while let Some(idx) = current {
-        if idx == ancestor {
-            return Some(steps);
-        }
-        steps += 1;
-        current = view.parent(idx);
-    }
-    None
 }
 
 /// Raise the context menu of what the secondary button was pressed on, where it
@@ -465,14 +479,14 @@ fn context_menu(
     else {
         return;
     };
-    let Some(menu) = context_menu_for(state, target) else {
+    let Some(menu) = authored::context_menu_target(state, target) else {
         return;
     };
     let replaced: Vec<u32> = state
         .popups
         .iter()
         .map(|popup| popup.node)
-        .filter(|&node| node != menu && authored::tag(state.view(), node) == Some(UiPopupTag::ContextMenu))
+        .filter(|&node| node != menu && authored::tag(state.view(), node) == Some(UiPopupTag::Popover))
         .collect();
     for node in replaced {
         manager::close(
@@ -491,34 +505,88 @@ fn context_menu(
     witness.raised = Some((canvas, menu));
 }
 
-/// The context menu `target` belongs to, innermost first.
-///
-/// An element that keeps a secondary press for itself stands between a press
-/// inside it and every menu of the elements around it, so only a menu of that
-/// element's own insides can open from there.
-fn context_menu_for(state: &MountedUiInstance, target: u32) -> Option<u32> {
+/// Executes built-in invoker commands (`show-modal`, `close`, `request-close`,
+/// `show-popover`, `hide-popover`, `toggle-popover`) targeting `commandfor`.
+pub(super) fn invoke_command(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    modifiers: UiActionModifiers,
+    target: u32,
+) -> bool {
     let view = state.view();
-    let kept = std::iter::successors(Some(target), |&node| view.parent(node))
-        .position(|node| authored::keeps_secondary_press(view, node));
-    let mut nearest: Option<(usize, u32)> = None;
-    for node in 0..view.len() as u32 {
-        if authored::tag(view, node) != Some(UiPopupTag::ContextMenu) {
-            continue;
-        }
-        let Some(owner) = authored::context_target(state, node) else {
-            continue;
-        };
-        let Some(steps) = steps_up(view, owner, target) else {
-            continue;
-        };
-        if kept.is_some_and(|kept| kept <= steps) {
-            continue;
-        }
-        if nearest.is_none_or(|(nearest, _)| steps < nearest) {
-            nearest = Some((steps, node));
-        }
+    let Some((invoker, command)) = std::iter::successors(Some(target), |&node| view.parent(node))
+        .find_map(|node| view.value(node, "command").map(|value| (node, value.trim().to_owned())))
+    else {
+        return false;
+    };
+    if command.starts_with("--") {
+        return false;
     }
-    nearest.map(|(_, node)| node)
+    let Some(popup) = authored::invoker_target(state, invoker, authored::COMMAND_FOR) else {
+        return false;
+    };
+    match command.as_str() {
+        "show-modal" => {
+            open_invoked(state, stream, canvas, invoker, popup, true, modifiers);
+            true
+        }
+        "close" => {
+            manager::close(state, stream, canvas, popup, UiPopupReason::Cancel, modifiers);
+            true
+        }
+        "request-close" => {
+            if state
+                .popups
+                .entry(popup)
+                .is_some_and(|entry| entry.behavior.dismiss_on_escape)
+            {
+                manager::close(state, stream, canvas, popup, UiPopupReason::Cancel, modifiers);
+            }
+            true
+        }
+        "show-popover" => {
+            open_invoked(state, stream, canvas, invoker, popup, false, modifiers);
+            true
+        }
+        "hide-popover" => {
+            manager::close(state, stream, canvas, popup, UiPopupReason::Cancel, modifiers);
+            true
+        }
+        "toggle-popover" => {
+            if state.popups.is_open(popup) {
+                manager::close(state, stream, canvas, popup, UiPopupReason::Cancel, modifiers);
+            } else {
+                open_invoked(state, stream, canvas, invoker, popup, false, modifiers);
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+fn open_invoked(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    invoker: u32,
+    popup: u32,
+    modal: bool,
+    modifiers: UiActionModifiers,
+) {
+    let mut opening = if modal {
+        PopupOpening::authored_modal(state, popup, UiPopupReason::Programmatic)
+    } else {
+        PopupOpening::authored(state, popup, UiPopupReason::Programmatic)
+    };
+    if matches!(
+        state.view().style(popup).position_anchor,
+        acacia_ui_style::PositionAnchor::Auto
+    ) {
+        opening.anchor = UiPopupAnchor::Element(invoker);
+    }
+    opening.within = Some(invoker);
+    manager::open_as(state, stream, canvas, popup, opening, modifiers);
 }
 
 /// Close the popup `target` sits in because a button inside it said so, and

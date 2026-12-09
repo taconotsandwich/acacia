@@ -99,6 +99,11 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["overscroll-behavior-x", "overscroll-behavior-y"],
     },
     Shorthand {
+        name: "interest-delay",
+        expand: layout::expand_interest_delay,
+        longhands: &["interest-delay-start", "interest-delay-end"],
+    },
+    Shorthand {
         name: "margin",
         expand: layout::expand_margin,
         longhands: &["margin-top", "margin-right", "margin-bottom", "margin-left"],

@@ -67,11 +67,11 @@ fn is_aria_hidden(view: MountedDom<'_>, idx: u32) -> bool {
 
 /// Starting from a hit node, resolve the enabled, displayed control that a
 /// surrounding `<label>` activates, unless the hit already landed inside a
-/// nested control or `data-action` element.
+/// nested control or `command` element.
 pub fn activatable_target(view: MountedDom<'_>, start: u32) -> Option<u32> {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if control_kind(view, idx).is_some() || view.node(idx).attribute("data-action").is_some() {
+        if control_kind(view, idx).is_some() || view.node(idx).attribute("command").is_some() {
             return None;
         }
         if view.node(idx).tag == "label" {

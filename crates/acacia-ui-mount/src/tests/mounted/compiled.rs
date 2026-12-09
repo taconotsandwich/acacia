@@ -53,7 +53,7 @@ fn digest() -> UiAuthoringDigest {
         .digest()
 }
 
-/// `<body><div id="panel" class="a b" data-acacia-id="panel" data-action="play"
+/// `<body><div id="panel" class="a b" data-acacia-id="panel" command="--play"
 /// style="color: red">hi</div></body>`, with one `<style>` rule and one
 /// `<link>`, compiled by hand.
 fn parts() -> CompiledUiDocumentParts {
@@ -77,8 +77,8 @@ fn fixture() -> Fixture {
     let panel = strings.intern("panel");
     let class_a = strings.intern("a");
     let class_b = strings.intern("b");
-    let action = strings.intern("data-action");
-    let play = strings.intern("play");
+    let action = strings.intern("command");
+    let play = strings.intern("--play");
     let text = strings.intern("hi");
     let selector = acacia_ui_style::parse_selector_list(".a").unwrap().remove(0);
     let href = strings.intern("ui/theme.css");
@@ -100,6 +100,7 @@ fn fixture() -> Fixture {
                     inline_style: Vec::new(),
                     on_events: 0,
                     stop_events: 0,
+                    is_select_picker: false,
                     children: vec![PANEL],
                 }),
             },
@@ -118,6 +119,7 @@ fn fixture() -> Fixture {
                     inline_style: declarations("color: red"),
                     on_events: acacia_ui_api::UiEventId::Click.bit(),
                     stop_events: acacia_ui_api::UiEventId::Scroll.bit(),
+                    is_select_picker: false,
                     children: vec![TEXT],
                 }),
             },
@@ -241,7 +243,7 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.id.as_deref(), Some("panel"));
     assert_eq!(panel.classes, vec!["a".to_owned(), "b".to_owned()]);
     assert_eq!(panel.local_id.as_deref(), Some("panel"));
-    assert_eq!(panel.attribute("data-action"), Some("play"));
+    assert_eq!(panel.attribute("command"), Some("--play"));
     // The structural attributes are the typed slots above, not attributes a
     // consumer has to split or reparse.
     assert_eq!(panel.attribute("class"), None);

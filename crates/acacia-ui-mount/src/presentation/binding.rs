@@ -339,7 +339,7 @@ pub fn drive(
 ) -> bool {
     match (target, value) {
         (UiPropertyId::KEY_CLAIMS, UiBindingValue::Value(Value::String(keys))) => {
-            state.set_value_at(element, "key-claims", keys)
+            state.set_value_at(element, "acacia-key-claims", keys)
         }
         (UiPropertyId::PATH_DATA, UiBindingValue::Value(Value::String(data))) => state.set_value_at(element, "d", data),
         (UiPropertyId::STROKE_WIDTH, UiBindingValue::Value(Value::Float(width))) => {

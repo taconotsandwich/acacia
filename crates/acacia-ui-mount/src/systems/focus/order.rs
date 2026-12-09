@@ -7,8 +7,8 @@
 //! nearest element that way, preferring the one most in line with where focus
 //! already is.
 //!
-//! An author replaces the second with `navigation-left`, `navigation-right`,
-//! `navigation-up` and `navigation-down`, each naming where that direction
+//! An author replaces the second with CSS `nav-left`, `nav-right`, `nav-up`
+//! and `nav-down`, each naming where that direction goes. An override is an
 //! goes. An override is an instruction rather than a hint, so where it names
 //! nothing that can hold focus the move goes nowhere -- falling back to the
 //! geometry it was written to replace would make it unreliable exactly where it
@@ -30,6 +30,7 @@ use std::collections::BTreeMap;
 use acacia_core::Entity;
 use acacia_core::Rect;
 use acacia_ui_api::UiFocusDirection;
+use acacia_ui_style::NavTarget;
 
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use crate::systems::controls::{self, ControlKind, control_kind};
@@ -41,14 +42,6 @@ use super::{active_trap, contains, focus_target, is_focusable, tab_index};
 /// being further away, so a column of elements walks straight down instead of
 /// wandering into whatever happens to sit nearest.
 const ACROSS_WEIGHT: f32 = 2.0;
-
-/// The attribute naming where each direction goes.
-const NAVIGATION_ATTRIBUTES: [(UiFocusDirection, &str); 4] = [
-    (UiFocusDirection::Left, "navigation-left"),
-    (UiFocusDirection::Right, "navigation-right"),
-    (UiFocusDirection::Up, "navigation-up"),
-    (UiFocusDirection::Down, "navigation-down"),
-];
 
 /// Whether `step` walks the authored order rather than the geometry, which is
 /// the whole difference between the two halves of the direction vocabulary:
@@ -86,12 +79,19 @@ pub fn focus_step(state: &MountedUiInstance, step: UiFocusDirection) -> Option<u
     }
 }
 
-/// The element the author named for this direction, when one is named.
+/// The element the author named for this direction via CSS `nav-*`, when one is named.
 fn override_selector(view: MountedDom<'_>, from: u32, step: UiFocusDirection) -> Option<&str> {
-    NAVIGATION_ATTRIBUTES
-        .iter()
-        .find(|(direction, _)| *direction == step)
-        .and_then(|(_, name)| view.value(from, name))
+    let target = match step {
+        UiFocusDirection::Left => &view.style(from).nav_left,
+        UiFocusDirection::Right => &view.style(from).nav_right,
+        UiFocusDirection::Up => &view.style(from).nav_up,
+        UiFocusDirection::Down => &view.style(from).nav_down,
+        UiFocusDirection::Next | UiFocusDirection::Previous => return None,
+    };
+    match target {
+        NavTarget::Auto => None,
+        NavTarget::Id(id) => Some(id.as_str()),
+    }
 }
 
 /// `node` where it may hold focus inside `scope`, and nothing otherwise.
@@ -330,18 +330,10 @@ pub fn collection_focus_step(state: &mut MountedUiInstance, step: UiFocusDirecti
         .focused_node
         .and_then(|node| state.collection_focus_at(node))
         .or_else(|| state.logical_focus.clone())?;
-    if state.focused_node.is_some_and(|node| {
-        state
-            .value_at(
-                node,
-                if step == UiFocusDirection::Up {
-                    "navigation-up"
-                } else {
-                    "navigation-down"
-                },
-            )
-            .is_some()
-    }) {
+    if state
+        .focused_node
+        .is_some_and(|node| override_selector(state.view(), node, step).is_some())
+    {
         return None;
     }
     let keys = state.logical_keys(focus.view);

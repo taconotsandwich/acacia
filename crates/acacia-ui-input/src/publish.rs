@@ -142,7 +142,7 @@ pub(super) fn invoke(
         );
         return;
     }
-    // The authored `data-action` name is the semantic command an invocation
+    // The authored `command="--<name>"` is the semantic command an invocation
     // stands for. It is published as its own action, so a consumer reads the
     // command it subscribed to rather than re-deriving it from the pointer.
     if let Some((owner, action)) = acacia_ui_mount::presentation::action_owner_for_node(state.dom(), target) {
@@ -158,6 +158,9 @@ pub(super) fn invoke(
                 argument: UiOptionValue::none(),
             }),
         );
+    }
+    if super::popup::invoke_command(state, stream.as_deref_mut(), canvas, modifiers, target) {
+        return;
     }
     // A popup submitted or cancelled by what was invoked inside it says so and
     // then goes, which is the whole of what invoking a dialog's buttons does.

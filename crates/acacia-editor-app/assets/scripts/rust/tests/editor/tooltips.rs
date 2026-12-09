@@ -181,10 +181,23 @@ fn splitters_offer_to_resize_on_their_own_side() {
         let element = item(&app, entity, "dock-splitters", &key, "dock-splitter");
         let point = hierarchy::center(&app, entity, element);
         rest(&mut app, point);
-        let (words, classes) = shown(&app, entity).unwrap();
+        let (words, _) = shown(&app, entity).unwrap();
         assert_eq!(words, "Drag to resize panels");
-        let side = if vertical { "vertical-tip" } else { "horizontal-tip" };
-        assert!(classes.iter().any(|class| class == side), "{classes:?}");
+        let side = {
+            let store = app.world.resource::<UiDocumentStore>();
+            let doc = store.get(entity).unwrap();
+            let view = doc.view();
+            doc.popups
+                .iter()
+                .find(|popup| view.classes(popup.node).iter().any(|c| c == "splitter-tip"))
+                .map(acacia_ui_mount::OpenPopup::side)
+        };
+        let expected = if vertical {
+            acacia_ui_api::UiPopupSide::Right
+        } else {
+            acacia_ui_api::UiPopupSide::Bottom
+        };
+        assert_eq!(side, Some(expected), "vertical={vertical}");
     }
     app.shutdown().unwrap();
     thread.stop().unwrap();

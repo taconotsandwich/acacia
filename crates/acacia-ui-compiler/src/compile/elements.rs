@@ -127,6 +127,7 @@ impl DocumentBuilder<'_> {
                     inline_style: Vec::new(),
                     on_events: 0,
                     stop_events: 0,
+                    is_select_picker: false,
                     children: Vec::new(),
                 }),
             },

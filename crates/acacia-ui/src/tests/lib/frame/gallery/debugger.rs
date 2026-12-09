@@ -63,7 +63,7 @@ fn live_debugger_gallery_exposes_layout_flags_geometry_and_computed_styles() {
             <div id="gallery-card" data-acacia-id="gallery-card" class="card">
                 <label id="gallery-title" data-acacia-id="gallery-title">UI Debugger Gallery</label>
                 <button id="gallery-primary" data-acacia-id="gallery-primary"
-                        data-action="inspect-action">Inspect Me</button>
+                        command="--inspect-action">Inspect Me</button>
                 <button id="gallery-disabled" data-acacia-id="gallery-disabled" disabled>Muted</button>
                 <span id="gallery-hidden" data-acacia-id="gallery-hidden">Hidden Node</span>
             </div>

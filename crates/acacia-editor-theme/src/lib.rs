@@ -403,7 +403,7 @@ select {
     cursor: pointer;
 }
 select:hover { background-color: var(--bg-raised-hover); }
-select > context-menu {
+select > menu {
     background-color: var(--bg-overlay);
     border-width: 0;
     border-radius: var(--r-md);
@@ -465,7 +465,7 @@ td { padding: 4px 8px; color: var(--text); }
     font-size: 12px;
 }
 #audio-doc-panels:hover { background-color: var(--bg-raised-hover); }
-#audio-doc-panels > context-menu {
+#audio-doc-panels > menu {
     display: flex;
     flex-direction: column;
     width: 160px;
@@ -489,6 +489,7 @@ td { padding: 4px 8px; color: var(--text); }
 .audio-doc-panel:hover { background-color: var(--bg-hover); }
 .audio-doc-panel:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 700; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+[interestfor] { interest-delay-start: 0s; }
 "
 );
 

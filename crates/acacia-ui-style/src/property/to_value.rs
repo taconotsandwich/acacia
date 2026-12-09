@@ -676,3 +676,108 @@ impl ToStyleValue for FontStyle {
         }))
     }
 }
+
+impl ToStyleValue for AnchorName {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match self.0.as_slice() {
+            [] => Some(keyword("none")),
+            [single] => Some(TypedValue::Text(single)),
+            _ => None,
+        }
+    }
+}
+
+impl ToStyleValue for PositionAnchor {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match self {
+            Self::Auto => keyword("auto"),
+            Self::None => keyword("none"),
+            Self::Name(name) => TypedValue::Text(name),
+        })
+    }
+}
+
+impl ToStyleValue for NavTarget {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match self {
+            Self::Auto => keyword("auto"),
+            Self::Id(id) => TypedValue::Text(id),
+        })
+    }
+}
+
+impl ToStyleValue for PositionArea {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::None => "none",
+            Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::Center,
+            } => "top",
+            Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::Start,
+            } => "top span-right",
+            Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::End,
+            } => "top span-left",
+            Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::Center,
+            } => "bottom",
+            Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::Start,
+            } => "bottom span-right",
+            Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::End,
+            } => "bottom span-left",
+            Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::Center,
+            } => "left",
+            Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::Start,
+            } => "left span-bottom",
+            Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::End,
+            } => "left span-top",
+            Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::Center,
+            } => "right",
+            Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::Start,
+            } => "right span-bottom",
+            Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::End,
+            } => "right span-top",
+        }))
+    }
+}
+
+impl ToStyleValue for PositionTryFallbacks {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match (self.flip_block, self.flip_inline) {
+            (false, false) => "none",
+            (true, false) => "flip-block",
+            (false, true) => "flip-inline",
+            (true, true) => "flip-block flip-inline",
+        }))
+    }
+}
+
+impl ToStyleValue for InterestDelay {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match *self {
+            Self::Normal => keyword("normal"),
+            Self::Seconds(seconds) => TypedValue::Duration(seconds),
+        })
+    }
+}

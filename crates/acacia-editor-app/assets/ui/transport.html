@@ -3,17 +3,17 @@
 .transport button { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-sm, 4px); background-color: transparent; cursor: pointer; pointer-events: auto; }
 .transport button:hover { background-color: var(--bg-hover, #282a35); }
 .transport button:active, .transport button.active { background-color: var(--bg-selected, #2b3344); box-shadow: inset 0 -2px 0 var(--accent, #6e94cc); }
-.transport button[data-action="stop"].active { background-color: rgba(224, 192, 144, 0.20); box-shadow: inset 0 -2px 0 var(--accent-gold, #e0c090); }
+.transport button[command="--stop"].active { background-color: rgba(224, 192, 144, 0.20); box-shadow: inset 0 -2px 0 var(--accent-gold, #e0c090); }
 .transport button:disabled { background-color: transparent; box-shadow: none; cursor: default; }
 .transport img { width: 16px; height: 16px; pointer-events: none; }
 </style></head><body>
 <ui-component name="transport-pill">
   <ui-param name="id"></ui-param>
   <div id="$id" class="transport">
-    <button id="$id-play" data-action="play" data-bind-visible="transport-stopped" data-bind-enabled="transport-can-play" focusable="false"><img src="project://assets/ui/icons/play.png"><ui-use component="tooltip" text="Enter play mode"></ui-use></button>
-    <button id="$id-stop" class="active" data-action="stop" data-bind-visible="transport-playing" focusable="false"><img src="project://assets/ui/icons/stop.png"><ui-use component="tooltip" text="Stop play mode"></ui-use></button>
-    <button id="$id-pause" data-action="pause" data-bind-class="transport-pause" data-bind-enabled="transport-can-pause" focusable="false"><img src="project://assets/ui/icons/pause.png"><ui-use component="bound-tooltip" text="transport-pause-tooltip"></ui-use></button>
-    <button id="$id-step" data-action="step" data-bind-enabled="transport-can-step" focusable="false"><img src="project://assets/ui/icons/forward.png"><ui-use component="tooltip" text="Step one frame"></ui-use></button>
+    <button id="$id-play" command="--play" data-bind-visible="transport-stopped" data-bind-enabled="transport-can-play" acacia-focusable="false" interestfor="$id-play-tip"><img src="project://assets/ui/icons/play.png"><ui-use component="tooltip" text="Enter play mode" id="$id-play-tip"></ui-use></button>
+    <button id="$id-stop" class="active" command="--stop" data-bind-visible="transport-playing" acacia-focusable="false" interestfor="$id-stop-tip"><img src="project://assets/ui/icons/stop.png"><ui-use component="tooltip" text="Stop play mode" id="$id-stop-tip"></ui-use></button>
+    <button id="$id-pause" command="--pause" data-bind-class="transport-pause" data-bind-enabled="transport-can-pause" acacia-focusable="false" interestfor="$id-pause-tip"><img src="project://assets/ui/icons/pause.png"><ui-use component="bound-tooltip" text="transport-pause-tooltip" id="$id-pause-tip"></ui-use></button>
+    <button id="$id-step" command="--step" data-bind-enabled="transport-can-step" acacia-focusable="false" interestfor="$id-step-tip"><img src="project://assets/ui/icons/forward.png"><ui-use component="tooltip" text="Step one frame" id="$id-step-tip"></ui-use></button>
   </div>
 </ui-component>
 </body></html>

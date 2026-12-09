@@ -95,7 +95,7 @@ fn mount_test_document(world: &mut World) -> (acacia_core::Entity, u32, acacia_u
     let loader = acacia_ui_core::CompiledUiDocumentLoader;
     let mut context = LoadContext::new(acacia_core::AssetId::new());
     let bytes = compiled_document(
-        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div data-action="play"><span id="child">go</span></div></div></body></html>"#,
+        r#"<html><body><div id="panel" data-acacia-id="panel"><span id="label">old</span><div command="--play"><span id="child">go</span></div></div></body></html>"#,
     );
     let document = loader.load(&bytes, &mut context).unwrap();
     let state =
@@ -292,7 +292,7 @@ fn presentation_action_read_reports_the_length_it_needs_before_writing() {
 const ACTION_DOC: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #hit { width: 40px; height: 20px; }
-</style></head><body><div id="hit" data-action="play"></div></body></html>"#;
+</style></head><body><div id="hit" command="--play"></div></body></html>"#;
 
 /// A real app running the UI plugin's schedule, with the canvas added through
 /// the same FFI entry point a C# `Start` uses.

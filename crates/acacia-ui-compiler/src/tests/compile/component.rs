@@ -383,7 +383,7 @@ fn a_dollar_a_component_cannot_read_as_a_parameter_stays_text() {
 fn a_parameter_reaches_an_attribute_as_well_as_text() {
     let definition = "<ui-component name=\"badge\">\
          <ui-param name=\"tone\"></ui-param>\
-         <span class=\"badge $tone\" data-action=\"$tone-pressed\"></span>\
+         <span class=\"badge $tone\" command=\"--$tone-pressed\"></span>\
          </ui-component>";
     let document = compile(&document(
         definition,
@@ -395,7 +395,7 @@ fn a_parameter_reaches_an_attribute_as_well_as_text() {
     let element = document.element(span).expect("the span is an element");
     let classes: Vec<&str> = element.classes.iter().map(|class| document.string(*class)).collect();
     assert_eq!(classes, ["badge", "warn"]);
-    assert_eq!(document.string(element.attributes[0].value), "warn-pressed");
+    assert_eq!(document.string(element.attributes[0].value), "--warn-pressed");
 }
 
 #[test]

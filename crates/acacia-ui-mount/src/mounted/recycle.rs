@@ -56,7 +56,10 @@ impl MountedUiInstance {
         if self.scrollbar_hover.is_some_and(|(node, _)| holds(node)) {
             crate::systems::scroll::bar::hover(self, None);
         }
-        if self.tooltip_hover.is_some_and(|hover| holds(hover.tooltip)) {
+        if self
+            .tooltip_hover
+            .is_some_and(|hover| holds(hover.tooltip) || holds(hover.invoker))
+        {
             self.tooltip_hover = None;
         }
         if match self.drag {

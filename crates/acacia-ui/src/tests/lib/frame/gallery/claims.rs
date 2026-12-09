@@ -5,7 +5,7 @@ use acacia_ui_api::UiAuthoringEntryKind::{Attribute, Element};
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: key_claims::claimed_keys_reach_the_focused_element_without_ui_navigation,
-        entries: &[(Attribute, "key-claims")],
+        entries: &[(Attribute, "acacia-key-claims")],
     },
     Scenario {
         assert: key_claims::bound_key_claims_toggle_navigation,
@@ -43,22 +43,15 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::popups,
         entries: &[
-            (Attribute, "context-menu"),
-            (Attribute, "context-menu-for"),
-            (Attribute, "dismiss-on-click-away"),
-            (Attribute, "dismiss-on-escape"),
-            (Attribute, "modal"),
+            (Attribute, "acacia-contextmenu"),
+            (Attribute, "acacia-popover-arrow"),
+            (Attribute, "closedby"),
+            (Attribute, "commandfor"),
+            (Attribute, "interestfor"),
             (Attribute, "open"),
-            (Attribute, "popup-alignment"),
-            (Attribute, "popup-anchor"),
-            (Attribute, "popup-arrow"),
-            (Attribute, "popup-flip"),
-            (Attribute, "popup-offset"),
-            (Attribute, "popup-placement"),
-            (Attribute, "tooltip-delay"),
-            (Element, "context-menu"),
+            (Attribute, "popover"),
             (Element, "dialog"),
-            (Element, "tooltip"),
+            (Element, "menu"),
         ],
     },
     Scenario {
@@ -194,24 +187,21 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::actions,
         entries: &[
-            (Attribute, "data-action"),
+            (Attribute, "aria-keyshortcuts"),
+            (Attribute, "command"),
             (Attribute, "data-drag"),
             (Attribute, "data-drop"),
             (Attribute, "data-on"),
             (Attribute, "data-on-stop"),
-            (Attribute, "data-shortcut"),
         ],
     },
     Scenario {
         assert: core::focus,
         entries: &[
+            (Attribute, "acacia-focus-scope"),
+            (Attribute, "acacia-focusable"),
+            (Attribute, "acacia-osk-key"),
             (Attribute, "autofocus"),
-            (Attribute, "focus-scope"),
-            (Attribute, "focusable"),
-            (Attribute, "navigation-down"),
-            (Attribute, "navigation-left"),
-            (Attribute, "navigation-right"),
-            (Attribute, "navigation-up"),
             (Attribute, "tabindex"),
         ],
     },

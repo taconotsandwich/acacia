@@ -5,10 +5,11 @@
 //! the canvases on a window compete for focus instead of each keeping one of
 //! their own, and the canvas that took it last is the one that has it.
 //!
-//! What may hold it is authored. `focusable` states it outright, `tabindex`
-//! implies it, and an enabled native control has it without being asked. A
-//! subtree written as a `focus-scope` groups what is inside it: `autofocus`
-//! names the element the scope starts on, and a scope written `modal` keeps
+//! What may hold it is authored. `tabindex` states it outright (and implies
+//! focusability), `acacia-focusable="false"` excludes an otherwise focusable
+//! element, and an enabled native control has it without being asked. A
+//! subtree written as an `acacia-focus-scope` groups what is inside it:
+//! `autofocus` names the element the scope starts on, and a scope written `modal` keeps
 //! focus inside itself for as long as it is there, off every canvas mounted
 //! outside it as well, handing focus back to wherever it took it from once it
 //! goes away.
@@ -30,8 +31,8 @@ use super::push_ui_event;
 pub mod order;
 pub mod settle;
 
-/// Whether an element takes keyboard focus at all.
-const FOCUSABLE: &str = "focusable";
+/// Whether an element refuses keyboard focus (`acacia-focusable="false"`).
+const FOCUSABLE: &str = "acacia-focusable";
 
 /// Where an element sits in the authored order.
 const TAB_INDEX: &str = "tabindex";
@@ -40,7 +41,7 @@ const TAB_INDEX: &str = "tabindex";
 const DEFAULT_FOCUS: &str = "autofocus";
 
 /// The subtree that is a focus scope of its own.
-const FOCUS_SCOPE: &str = "focus-scope";
+const FOCUS_SCOPE: &str = "acacia-focus-scope";
 
 /// What moved focus to where it is.
 ///
@@ -80,36 +81,33 @@ pub struct UiFocusScopeFrame {
 
 /// Whether `node` may hold keyboard focus.
 ///
-/// An author states it with `focusable`; failing that an element that names its
-/// place in the tab order is asking for focus, and so is every enabled native
-/// control. Nothing inside a disabled control takes focus whatever it states.
+/// An author refuses it with `acacia-focusable="false"`; otherwise an element
+/// that names its place in the tab order (`tabindex`) is asking for focus, and
+/// so is every enabled native control. Nothing inside a disabled control takes
+/// focus whatever it states.
 pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
     if (node as usize) >= view.len()
         || !shown(view, node)
         || !controls::panels::shown(view, node)
         || !controls::split::shown(view, node)
         || is_within_disabled_control(view, node)
+        || view.value(node, FOCUSABLE).is_some_and(|v| v.trim() == "false")
     {
         return false;
     }
-    match boolean(view, node, FOCUSABLE) {
-        Some(stated) => stated,
-        None => {
-            tab_index(view, node).is_some()
-                || view.nodes[node as usize].item_depth.is_some()
-                || (view.nodes[node as usize].item_key.is_some()
-                    && view
-                        .parent(node)
-                        .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "list-view" | "table")))
-                || (view.node(node).tag == "th" && matches!(view.value(node, "sortable"), Some("" | "true")))
-                || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
-        }
-    }
+    tab_index(view, node).is_some()
+        || view.nodes[node as usize].item_depth.is_some()
+        || (view.nodes[node as usize].item_key.is_some()
+            && view
+                .parent(node)
+                .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "list-view" | "table")))
+        || (view.node(node).tag == "th" && matches!(view.value(node, "sortable"), Some("" | "true")))
+        || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
 }
 
-/// Whether the author wrote `node` to take no focus, with `focusable="false"`.
+/// Whether the author wrote `node` to take no focus, with `acacia-focusable="false"`.
 pub fn written_unfocusable(view: MountedDom<'_>, node: u32) -> bool {
-    (node as usize) < view.len() && boolean(view, node, FOCUSABLE) == Some(false)
+    (node as usize) < view.len() && view.value(node, FOCUSABLE).is_some_and(|v| v.trim() == "false")
 }
 
 /// Where `node` sits in the authored tab order, when it names a place.

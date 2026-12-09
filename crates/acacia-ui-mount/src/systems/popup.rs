@@ -111,6 +111,16 @@ impl PopupOpening {
     /// Collision handling then settles it, so it lands somewhere on screen
     /// rather than nowhere.
     pub fn authored(state: &MountedUiInstance, node: u32, reason: UiPopupReason) -> Self {
+        Self::with_behavior(state, node, reason, authored::behavior(state.view(), node))
+    }
+
+    /// What the document says about opening `node` as a modal popup (`open_modal`,
+    /// `TryOpenModal`, `command="show-modal"`).
+    pub fn authored_modal(state: &MountedUiInstance, node: u32, reason: UiPopupReason) -> Self {
+        Self::with_behavior(state, node, reason, authored::modal_behavior(state.view(), node))
+    }
+
+    fn with_behavior(state: &MountedUiInstance, node: u32, reason: UiPopupReason, behavior: UiPopupBehavior) -> Self {
         let anchor = authored::anchor(state, node).unwrap_or(UiPopupAnchor::Element(state.root()));
         Self {
             anchor,
@@ -120,7 +130,7 @@ impl PopupOpening {
             },
             reason,
             placement: authored::placement(state.view(), node),
-            behavior: authored::behavior(state.view(), node),
+            behavior,
         }
     }
 }

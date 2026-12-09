@@ -69,6 +69,8 @@ pub struct CompiledElement {
     /// The events that go no further up than this element, one bit per event
     /// id.
     pub stop_events: u32,
+    /// Whether this element is the compiler-synthesized picker node inside a `<select>`.
+    pub is_select_picker: bool,
     /// Element and text children, in source order.
     pub children: Vec<CompiledNodeId>,
 }

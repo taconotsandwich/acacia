@@ -82,7 +82,7 @@ fn a_tap_flips_a_native_toggle_the_way_a_click_does() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #t { width: 20px; height: 20px; }
-</style></head><body><input id="t" type="checkbox" data-action="confirm"></body></html>"#;
+</style></head><body><input id="t" type="checkbox" command="--confirm"></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let toggle = node_index(&world, entity, "#t");
 
@@ -109,7 +109,7 @@ fn a_tap_that_lifts_elsewhere_on_the_control_it_pressed_still_taps() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #b { position: absolute; left: 0; top: 0; width: 40px; height: 20px; }
 #label { position: absolute; left: 0; top: 0; width: 10px; height: 10px; }
-</style></head><body><div id="b" data-action="confirm"><div id="label"></div></div></body></html>"#;
+</style></head><body><div id="b" command="--confirm"><div id="label"></div></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let label = node_index(&world, entity, "#label");
 
@@ -135,7 +135,7 @@ fn a_tap_that_lifts_outside_the_control_it_pressed_does_not_tap() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #b { position: absolute; left: 0; top: 0; width: 10px; height: 10px; }
-</style></head><body><div id="b" data-action="confirm"></div></body></html>"#;
+</style></head><body><div id="b" command="--confirm"></div></body></html>"#;
     let (mut world, _entity) = input_canvas(doc, 200, 200);
 
     drive_contacts(&mut world, &[(1, [8.0, 8.0], true)]);

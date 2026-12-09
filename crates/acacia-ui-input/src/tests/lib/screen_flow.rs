@@ -7,8 +7,8 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; display: flex; flex-direction: column; }
         #base-a, #base-b { width: 200px; height: 40px; }
     </style></head><body>
-        <button id="base-a" data-action="base_a">A</button>
-        <button id="base-b" data-action="base_b">B</button>
+        <button id="base-a" command="--base_a">A</button>
+        <button id="base-b" command="--base_b">B</button>
     </body></html>"#;
 
     let overlay_doc = acacia_ui_mount::test_support::document(
@@ -16,7 +16,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
         html, body { margin: 0; padding: 0; width: 400px; height: 300px; display: flex; flex-direction: column; }
         #top-ok, #top-select { width: 200px; height: 40px; }
     </style></head><body>
-        <button id="top-ok" autofocus data-action="top_ok">OK</button>
+        <button id="top-ok" autofocus command="--top_ok">OK</button>
         <select id="top-select"><option value="1" selected>One</option><option value="2">Two</option></select>
     </body></html>"#,
     );

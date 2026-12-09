@@ -217,7 +217,7 @@ pub(super) fn route_step(
             );
             if active_osk_canvas == Some(entity)
                 && let Some(node) = clicked_node
-                && let Some(osk_key) = state.view().value(node, "data-osk-key")
+                && let Some(osk_key) = state.view().value(node, "acacia-osk-key")
             {
                 answer.osk_keys.push(osk_key.to_owned());
             }
@@ -226,7 +226,7 @@ pub(super) fn route_step(
             let panned = recognize_canvas_gestures(state, stream.as_mut(), &routed, port, dragged, &mut tapped_nodes);
             if active_osk_canvas == Some(entity) {
                 for node in tapped_nodes {
-                    if let Some(osk_key) = state.view().value(node, "data-osk-key") {
+                    if let Some(osk_key) = state.view().value(node, "acacia-osk-key") {
                         answer.osk_keys.push(osk_key.to_owned());
                     }
                 }
@@ -324,7 +324,7 @@ fn claimed_by_focus(
     let view = state.view();
     state.focused_node.is_some_and(|focused| {
         focus::is_focusable(view, focused)
-            && view.value(focused, "key-claims").is_some_and(|claims| {
+            && view.value(focused, "acacia-key-claims").is_some_and(|claims| {
                 claims.split_ascii_whitespace().any(|name| {
                     name == "*"
                         || keyboard

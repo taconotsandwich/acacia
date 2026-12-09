@@ -11,14 +11,14 @@ use acacia_ui_style::StateReach;
 
 use super::*;
 
-/// The nearest control or `data-action` owner whose containment boundary `from`
+/// The nearest control or `command` owner whose containment boundary `from`
 /// sits inside, if any. A split view holds its panes rather than being made of
 /// them, so what they hold is no part of it.
 pub(crate) fn click_owner_requiring_containment(view: MountedDom<'_>, from: u32) -> Option<u32> {
     let mut current = Some(from);
     while let Some(node) = current {
         let control = control_kind(view, node).filter(|kind| *kind != ControlKind::SplitView);
-        if control.is_some() || view.node(node).attribute("data-action").is_some() {
+        if control.is_some() || view.node(node).attribute("command").is_some() {
             return Some(node);
         }
         current = view.parent(node);
@@ -52,7 +52,7 @@ pub(crate) fn lowest_common_ancestor(view: MountedDom<'_>, a: u32, b: u32) -> Op
 pub(crate) enum PressFocus {
     /// Focus this element with pointer modality.
     Focus(u32),
-    /// Preserve existing focus (explicit `focusable="false"` or inside an open
+    /// Preserve existing focus (explicit `acacia-focusable="false"` or inside an open
     /// popup, so toolbar buttons and popup items do not steal focus).
     Preserve,
     /// Neither `from` nor any ancestor accepts focus, so a primary press
@@ -65,7 +65,7 @@ pub(crate) enum PressFocus {
 ///   and disclosure summaries) or focusable element focuses with pointer modality.
 /// - A press on a `<label>` delegates focus targeting to its enabled,
 ///   displayed labeled control.
-/// - An element written `focusable="false"` or an open popup boundary stops
+/// - An element written `acacia-focusable="false"` or an open popup boundary stops
 ///   the walk and preserves the current focus.
 /// - Reaching the root without encountering a focusable or focus-preserving
 ///   element blurs focus on a primary press.

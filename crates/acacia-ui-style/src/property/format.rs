@@ -11,15 +11,7 @@ use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
-    ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle,
-    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation, IterationCount,
-    JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, OutlineStyle,
-    Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position,
-    ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth,
-    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
-    TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi,
-    UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, AnchorName, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -305,6 +297,28 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::OverflowAnchor(OverflowAnchor::None) => "none".to_string(),
         CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),
         CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Drag) => "drag".to_string(),
+        CssProperty::AnchorName(AnchorName(names)) => {
+            if names.is_empty() {
+                "none".to_string()
+            } else {
+                names.join(", ")
+            }
+        }
+        CssProperty::PositionAnchor(PositionAnchor::Auto) => "auto".to_string(),
+        CssProperty::PositionAnchor(PositionAnchor::None) => "none".to_string(),
+        CssProperty::PositionAnchor(PositionAnchor::Name(name)) => name.clone(),
+        CssProperty::PositionArea(area) => compound::fmt_position_area(*area).to_string(),
+        CssProperty::PositionTryFallbacks(fallbacks) => compound::fmt_position_try_fallbacks(*fallbacks).to_string(),
+        CssProperty::InterestDelayStart(delay) | CssProperty::InterestDelayEnd(delay) => {
+            compound::fmt_interest_delay(*delay)
+        }
+        CssProperty::NavUp(target)
+        | CssProperty::NavRight(target)
+        | CssProperty::NavDown(target)
+        | CssProperty::NavLeft(target) => match target {
+            NavTarget::Auto => "auto".to_string(),
+            NavTarget::Id(id) => id.clone(),
+        },
         CssProperty::ContainerType(ContainerType::Normal) => "normal".to_string(),
         CssProperty::ContainerType(ContainerType::InlineSize) => "inline-size".to_string(),
         CssProperty::ContainerType(ContainerType::Size) => "size".to_string(),

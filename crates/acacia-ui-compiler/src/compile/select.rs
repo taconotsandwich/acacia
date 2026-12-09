@@ -27,7 +27,9 @@ impl DocumentBuilder<'_> {
             name: mode_name,
             value: mode_value,
         });
-        let tag = self.strings.intern("context-menu");
+        let tag = self.strings.intern("menu");
+        let popover_name = self.strings.intern("popover");
+        let popover_value = self.strings.intern("auto");
         let popup = self.push(
             CompiledNode {
                 parent: Some(select),
@@ -37,10 +39,14 @@ impl DocumentBuilder<'_> {
                     dom_id: None,
                     classes: Vec::new(),
                     local_id: None,
-                    attributes: Vec::new(),
+                    attributes: vec![CompiledAttribute {
+                        name: popover_name,
+                        value: popover_value,
+                    }],
                     inline_style: Vec::new(),
                     on_events: 0,
                     stop_events: 0,
+                    is_select_picker: true,
                     children: Vec::new(),
                 }),
             },

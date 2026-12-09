@@ -132,7 +132,7 @@ fn capture_snapshots_canvases_hierarchy_geometry_flags_and_styles() {
             #off-btn { width: 80px; height: 24px; }
         </style></head><body>
             <div id="hud" data-acacia-id="hud-root" class="panel primary">
-                <button id="play-btn" data-acacia-id="play-action" data-action="start-game">Play</button>
+                <button id="play-btn" data-acacia-id="play-action" command="--start-game">Play</button>
                 <label id="hidden-lbl" data-acacia-id="secret-label">Secret</label>
                 <button id="off-btn" data-acacia-id="off-button" disabled>Disabled</button>
             </div>

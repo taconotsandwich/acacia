@@ -9,7 +9,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #confirm { width: 200px; height: 30px; }
 #inner { width: 200px; height: 30px; }
 #really { width: 200px; height: 30px; }
-</style></head><body><div id="page" focusable></div><div id="outer" focus-scope="modal"><div id="confirm" focusable autofocus></div><div id="inner" focus-scope="modal"><div id="really" focusable></div></div></div></body></html>"#;
+</style></head><body><div id="page" tabindex="0"></div><div id="outer" acacia-focus-scope="modal"><div id="confirm" tabindex="0" autofocus></div><div id="inner" acacia-focus-scope="modal"><div id="really" tabindex="0"></div></div></div></body></html>"#;
 
 /// The same page with a text field on it and one in the dialog, so a test can
 /// select text and watch what each field keeps as the dialog comes and goes.
@@ -19,7 +19,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }
 #rename { width: 200px; height: 20px; }
 #ok { width: 200px; height: 20px; }
-</style></head><body><input id="name" value="hello"><div id="dialog" focus-scope="modal"><input id="rename" value="world" autofocus><div id="ok" focusable></div></div></body></html>"#;
+</style></head><body><input id="name" value="hello"><div id="dialog" acacia-focus-scope="modal"><input id="rename" value="world" autofocus><div id="ok" tabindex="0"></div></div></body></html>"#;
 const ON_CANCEL: [f32; 2] = [20.0, 40.0];
 
 /// Select from `anchor` to `caret` in `field`'s text, the way a drag across it

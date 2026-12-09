@@ -42,29 +42,29 @@
           <button id="blend-remove">Remove Crossfade</button>
         </div>
         <div class="blend-row">
-          <button id="blend-shape-linear" focusable="false">Linear</button>
-          <button id="blend-shape-log" focusable="false">Log</button>
-          <button id="blend-shape-exponential" focusable="false">Exponential</button>
-          <button id="blend-shape-s-curve" focusable="false">S-Curve</button>
-          <button id="blend-shape-constant" focusable="false">Constant</button>
-          <button id="blend-zoom-in" focusable="false">In</button>
-          <button id="blend-zoom-out" focusable="false">Out</button>
+          <button id="blend-shape-linear" acacia-focusable="false">Linear</button>
+          <button id="blend-shape-log" acacia-focusable="false">Log</button>
+          <button id="blend-shape-exponential" acacia-focusable="false">Exponential</button>
+          <button id="blend-shape-s-curve" acacia-focusable="false">S-Curve</button>
+          <button id="blend-shape-constant" acacia-focusable="false">Constant</button>
+          <button id="blend-zoom-in" acacia-focusable="false">In</button>
+          <button id="blend-zoom-out" acacia-focusable="false">Out</button>
         </div>
         <label id="blend-values" class="blend-text"></label>
         <label id="blend-readout" class="blend-text" data-bind-text="blend-readout"></label>
         <div id="blend-surface">
           <vector-path id="blend-line" data-bind-path="blend-line"></vector-path>
-          <button id="blend-insert-0" class="curve-handle curve-insert" focusable="false"></button>
-          <button id="blend-insert-1" class="curve-handle curve-insert" focusable="false"></button>
-          <button id="blend-insert-2" class="curve-handle curve-insert" focusable="false"></button>
-          <button id="blend-point-0" class="curve-handle" focusable="false"></button>
-          <button id="blend-point-1" class="curve-handle" focusable="false"></button>
-          <button id="blend-point-2" class="curve-handle" focusable="false"></button>
-          <button id="blend-point-3" class="curve-handle" focusable="false"></button>
+          <button id="blend-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="blend-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="blend-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="blend-point-0" class="curve-handle" acacia-focusable="false"></button>
+          <button id="blend-point-1" class="curve-handle" acacia-focusable="false"></button>
+          <button id="blend-point-2" class="curve-handle" acacia-focusable="false"></button>
+          <button id="blend-point-3" class="curve-handle" acacia-focusable="false"></button>
         </div>
       </div>
-      <div id="blend-cancel" class="curve-key" data-action="blend-cancel" data-shortcut="Escape"></div>
-      <div id="blend-delete" class="curve-key" data-action="blend-delete" data-shortcut="Delete"></div>
+      <div id="blend-cancel" class="curve-key" command="--blend-cancel" aria-keyshortcuts="Escape"></div>
+      <div id="blend-delete" class="curve-key" command="--blend-delete" aria-keyshortcuts="Delete"></div>
     </div>
   </body>
 </html>

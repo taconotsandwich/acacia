@@ -61,6 +61,16 @@ pub(super) fn expand_overscroll_behavior<'i>(input: &mut Parser<'i>) -> Result<V
     ])
 }
 
+/// `interest-delay: <'interest-delay-start'> <'interest-delay-end'>?`.
+pub(super) fn expand_interest_delay<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_interest_delay(input)?;
+    let end = input.try_parse(parse_interest_delay).unwrap_or(start);
+    Ok(vec![
+        CssProperty::InterestDelayStart(start),
+        CssProperty::InterestDelayEnd(end),
+    ])
+}
+
 pub(super) fn expand_margin<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let (t, r, b, l) = expand_four(parse_shorthand_lpa(input)?)?;
     Ok(vec![

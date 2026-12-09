@@ -43,11 +43,14 @@ fn an_attribute_no_selected_package_declares_is_refused() {
 fn declared_attributes_are_kept_for_the_runtime() {
     let compiled = compile(&document(
         "",
-        r#"<div aria-label="Play" popup-flip="false" context-menu="none"></div>"#,
+        r#"<div aria-label="Play" popover="auto" acacia-contextmenu="none"></div>"#,
     ))
     .expect("every attribute is declared");
 
-    assert_eq!(attribute_names(&compiled), ["aria-label", "popup-flip", "context-menu"]);
+    assert_eq!(
+        attribute_names(&compiled),
+        ["aria-label", "popover", "acacia-contextmenu"]
+    );
 }
 
 #[test]

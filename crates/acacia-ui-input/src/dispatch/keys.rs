@@ -33,7 +33,7 @@ pub(super) struct Typed {
     pub(super) escape_consumed: bool,
     /// Focus navigation moved focus onto this canvas.
     pub(super) navigated: bool,
-    /// Invoked `data-osk-key` inside an active modal OSK canvas.
+    /// Invoked `acacia-osk-key` inside an active modal OSK canvas.
     pub(super) osk_key: Option<String>,
     /// Request to open the modal OSK fallback for a focused text field.
     pub(super) open_osk: Option<(u32, acacia_ui_api::input_port::UiTextInputPurpose)>,
@@ -144,7 +144,7 @@ pub(super) fn route(
             typed.navigated = true;
         }
         if keys.active_osk_canvas == Some(entity)
-            && let Some(osk_key) = state.view().value(target, "data-osk-key")
+            && let Some(osk_key) = state.view().value(target, "acacia-osk-key")
         {
             typed.osk_key = Some(osk_key.to_owned());
         }
