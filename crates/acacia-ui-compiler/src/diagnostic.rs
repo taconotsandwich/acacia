@@ -112,19 +112,17 @@ pub enum UiCompileErrorKind {
     #[error("<{tag}> needs a {attribute}")]
     MissingComponentName { tag: String, attribute: String },
     #[error(
-        "{attribute} '{value}' is not an identity: \
-         start with a letter, then letters, digits, '-' or '_'"
+        "{attribute} '{value}' is not a custom element name: start with a lowercase letter, \
+         include '-', keep letters, digits, '-' or '_', and do not start with 'acacia-'"
     )]
     InvalidComponentName { attribute: String, value: String },
     #[error("the component '{name}' is declared twice")]
     DuplicateComponent { name: String },
-    #[error("no component named '{name}' is declared")]
-    UnknownComponent { name: String },
     #[error("the component '{name}' uses itself")]
     RecursiveComponent { name: String },
-    #[error("<ui-param> is only read inside a <ui-component>")]
+    #[error("<acacia-param> is only read inside an <acacia-component>")]
     ParamOutsideComponent,
-    #[error("<ui-param> holds content: close it with </ui-param>, it is not a void element")]
+    #[error("<acacia-param> holds content: close it with </acacia-param>, it is not a void element")]
     ParamHoldsContent,
     #[error("the parameter '{name}' is declared twice")]
     DuplicateComponentParam { name: String },
@@ -153,9 +151,9 @@ pub enum UiCompileErrorKind {
     },
     #[error("{} is declared twice by the component '{component}'", slot(.name))]
     DuplicateSlot { component: String, name: Option<String> },
-    #[error("<slot> is only read inside a <ui-component>")]
+    #[error("<slot> is only read inside an <acacia-component>")]
     SlotOutsideComponent,
-    #[error("<ui-fill> is only read directly inside a <ui-use>")]
+    #[error("slot attribute is only read directly inside a component instance")]
     FillOutsideInstance,
     #[error("{} is filled twice", slot(.name))]
     DuplicateFill { name: Option<String> },
@@ -243,7 +241,6 @@ impl UiCompileErrorKind {
             | Self::InvalidComponentArgument { value, .. }
             | Self::UnknownEvent { value, .. } => Some(value),
             Self::DuplicateComponent { name }
-            | Self::UnknownComponent { name }
             | Self::RecursiveComponent { name }
             | Self::DuplicateComponentParam { name }
             | Self::UnknownComponentParam { name }

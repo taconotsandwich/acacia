@@ -17,17 +17,17 @@ use crate::ui_document::{
 /// into. It compiles as written.
 const COMPONENT: &str = r#"<html>
   <body>
-    <ui-component name="row">
+    <acacia-component name="x-row">
       <div>
         <slot></slot>
         <slot name="footer"></slot>
       </div>
-    </ui-component>
-    <ui-use component="row">
-      <ui-fill slot="footer" data-acacia-id="fill">
+    </acacia-component>
+    <x-row>
+      <div slot="footer" data-acacia-id="fill">
         <label data-acacia-id="foot">Foot</label>
-      </ui-fill>
-    </ui-use>
+      </div>
+    </x-row>
     <div data-acacia-id="outside"></div>
   </body>
 </html>
@@ -122,7 +122,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
     };
     assert_eq!(op, "move_element");
     assert!(
-        reason.contains("ui-fill"),
+        reason.contains("slot"),
         "the refusal carries what the compiler said: {reason}"
     );
 

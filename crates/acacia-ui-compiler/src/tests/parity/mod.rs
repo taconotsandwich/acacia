@@ -36,18 +36,18 @@ const DOCUMENT_PATH: &str = "assets/ui/panel.html";
 /// a scalar binding, and an element an engine package owns.
 const DOCUMENT: &str = r#"<html>
   <body>
-    <ui-component name="row">
-      <ui-param name="label" default="idle"></ui-param>
+    <acacia-component name="x-row">
+      <acacia-param name="label" default="idle"></acacia-param>
       <div data-acacia-id="row">
         <label data-acacia-id="caption" data-bind-text="status">$label</label>
         <slot name="trailing"></slot>
         <slot></slot>
       </div>
-    </ui-component>
-    <ui-use component="row" label="ready">
+    </acacia-component>
+    <x-row label="ready">
       <input name="hp" data-bind-value="health">
-      <ui-fill slot="trailing"><gizmo data-acacia-id="widget"></gizmo></ui-fill>
-    </ui-use>
+      <gizmo slot="trailing" data-acacia-id="widget"></gizmo>
+    </x-row>
   </body>
 </html>
 "#;
@@ -113,7 +113,7 @@ fn the_preview_and_the_package_name_the_same_elements() {
     let [row] = description.components() else {
         panic!("the document declares one component");
     };
-    assert_eq!(row.name, "row");
+    assert_eq!(row.name, "x-row");
     let params: Vec<(&str, Option<&str>)> = row
         .params
         .iter()

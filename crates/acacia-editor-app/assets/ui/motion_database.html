@@ -28,10 +28,10 @@
 <template name="motion-database-candidate">
   <div data-item-key="$key"><label id="motion-database-candidate" class="motion-database-status" data-bind-text="$item.label"></label></div>
 </template>
-<ui-component name="motion-database-new">
+<acacia-component name="editor-motion-database-new">
   <div class="motion-database-row motion-database-new" data-bind-visible="motion-database-closed"><input id="motion-database-create-name" placeholder="Database name" data-bind-value="motion-database-create-name"><button id="motion-database-create" class="flat-button" data-action="motion-database-create" focusable="false">Create database</button><button id="motion-database-load" class="flat-button" data-action="motion-database-load" data-bind-visible="motion-database-selected" focusable="false">Open selected database</button></div>
-</ui-component>
-<ui-component name="motion-database-panel">
+</acacia-component>
+<acacia-component name="editor-motion-database-panel">
   <div id="motion-database-panel" class="motion-database-panel" data-bind-visible="motion-database-open">
     <div>
       <label id="motion-database-name" data-bind-text="motion-database-name"></label>
@@ -72,5 +72,5 @@
       <div id="motion-database-candidates" data-items="motion-database-candidates" data-item-template="motion-database-candidate"></div>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

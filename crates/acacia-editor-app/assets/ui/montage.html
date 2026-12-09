@@ -23,10 +23,10 @@
     <div class="montage-row"><label>From</label><input id="montage-event-start" aria-label="Event start" data-bind-value="$item.start"><label>To</label><input id="montage-event-end" aria-label="Event end" data-bind-value="$item.end"></div>
   </div>
 </template>
-<ui-component name="montage-new">
+<acacia-component name="editor-montage-new">
   <div class="montage-row montage-new" data-bind-visible="montage-closed"><input id="montage-create-name" placeholder="Montage name" data-bind-value="montage-create-name"><button id="montage-create" class="flat-button" data-action="montage-create" focusable="false">Create montage</button><button id="montage-load" class="flat-button" data-action="montage-load" data-bind-visible="montage-selected" focusable="false">Open selected montage</button></div>
-</ui-component>
-<ui-component name="montage-panel">
+</acacia-component>
+<acacia-component name="editor-montage-panel">
   <div id="montage-panel" class="montage-panel" data-bind-visible="montage-open">
     <div>
       <label id="montage-name" data-bind-text="montage-name"></label>
@@ -53,5 +53,5 @@
       <label id="montage-preview-outgoing" class="montage-status" data-bind-text="montage-preview-outgoing"></label>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

@@ -1,15 +1,15 @@
 use crate::ui_document::*;
 const LIBRARY: &str = concat!(
-    "<ui-component name=card>\n",
-    "<ui-param name=count type=number></ui-param>\n",
+    "<acacia-component name=x-card>\n",
+    "<acacia-param name=count type=number></acacia-param>\n",
     "<label data-acacia-id=instance>$count</label>\n",
-    "</ui-component>\n"
+    "</acacia-component>\n"
 );
 const ENTRY: &str = concat!(
     "<!doctype html>\n<!-- keep the authored entry -->\n",
-    "<html><head><link rel='ui-component' href='controls/card.html'></head><body>\n",
+    "<html><head><link rel='acacia-component' href='controls/card.html'></head><body>\n",
     "<div data-acacia-id='panel'>\n",
-    "  <ui-use data-acacia-id='instance' component='card' count='3'></ui-use>\n",
+    "  <x-card data-acacia-id='instance' count='3'></x-card>\n",
     "</div>\n</body></html>\n"
 );
 
@@ -30,7 +30,7 @@ fn imported_parameters_describe_and_validate_the_draft_without_writing() {
     let description = describe(Some(&entry), &draft).unwrap();
     assert!(description.compiles(), "{:?}", description.diagnostics());
     let selected = description.element_by_identity("instance").unwrap();
-    assert_eq!(selected.tag, "ui-use");
+    assert_eq!(selected.tag, "x-card");
     assert_eq!(selected.range.document, 0);
     let parameter = ui_element_controls(&description, selected.source)
         .into_iter()

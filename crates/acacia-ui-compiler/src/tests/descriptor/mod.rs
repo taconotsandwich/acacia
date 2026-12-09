@@ -121,11 +121,11 @@ fn a_tag_no_package_declares_is_described_and_rejected() {
 fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
     let description = describe(
         "<html><head><style></style></head><body>\
-         <ui-component name=\"card\">\
-         <ui-param name=\"tone\" default=\"calm\"></ui-param>\
+         <acacia-component name=\"x-card\">\
+         <acacia-param name=\"tone\" default=\"calm\"></acacia-param>\
          <div><slot></slot></div>\
-         </ui-component>\
-         <ui-use component=\"card\"><span>hi</span></ui-use>\
+         </acacia-component>\
+         <x-card><span>hi</span></x-card>\
          </body></html>",
     );
 
@@ -137,11 +137,11 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
             ("head", UiAuthoredElementRole::Document),
             ("style", UiAuthoredElementRole::Document),
             ("body", UiAuthoredElementRole::Document),
-            ("ui-component", UiAuthoredElementRole::Definition),
-            ("ui-param", UiAuthoredElementRole::Definition),
+            ("acacia-component", UiAuthoredElementRole::Definition),
+            ("acacia-param", UiAuthoredElementRole::Definition),
             ("div", UiAuthoredElementRole::Mounted),
             ("slot", UiAuthoredElementRole::Definition),
-            ("ui-use", UiAuthoredElementRole::Definition),
+            ("x-card", UiAuthoredElementRole::Definition),
             ("span", UiAuthoredElementRole::Mounted),
         ],
         "the frame carries the file, a definition is expanded away, the rest mounts"
@@ -154,7 +154,7 @@ fn the_document_frame_and_the_definitions_are_told_from_what_mounts() {
         .collect();
     assert_eq!(
         named,
-        ["ui-component", "ui-param", "div", "slot", "ui-use", "span"],
+        ["acacia-component", "acacia-param", "div", "slot", "x-card", "span"],
         "the document's own frame is the only thing an author never names"
     );
 }
@@ -210,21 +210,21 @@ fn an_attribute_no_package_declares_is_described_as_undeclared() {
 fn a_component_describes_its_parameters_and_the_places_it_holds_content() {
     let description = describe(concat!(
         "<html>\n<body>\n",
-        "<ui-component name=\"card\">\n",
-        "<ui-param name=\"tone\" default=\"calm\"></ui-param>\n",
-        "<ui-param name=\"count\" type=\"number\"></ui-param>\n",
+        "<acacia-component name=\"x-card\">\n",
+        "<acacia-param name=\"tone\" default=\"calm\"></acacia-param>\n",
+        "<acacia-param name=\"count\" type=\"number\"></acacia-param>\n",
         "<div>\n",
         "<header><slot name=\"head\"></slot></header>\n",
         "<slot></slot>\n",
         "</div>\n",
-        "</ui-component>\n",
+        "</acacia-component>\n",
         "</body>\n</html>\n"
     ));
 
     let [card] = description.components() else {
         panic!("the document declares one component");
     };
-    assert_eq!(card.name, "card");
+    assert_eq!(card.name, "x-card");
     assert_eq!(card.range, UiSourceRange::new(3, 10));
     assert_eq!(
         card.params
@@ -359,11 +359,11 @@ fn a_diagnostic_covers_the_element_it_is_about() {
 fn a_rejected_value_and_what_was_expected_are_answered_without_the_message() {
     let description = describe(
         "<html><body>\
-         <ui-component name=\"card\">\
-         <ui-param name=\"count\" type=\"tally\"></ui-param>\
+         <acacia-component name=\"x-card\">\
+         <acacia-param name=\"count\" type=\"tally\"></acacia-param>\
          <div></div>\
-         </ui-component>\
-         <ui-use component=\"card\"></ui-use>\
+         </acacia-component>\
+         <x-card></x-card>\
          </body></html>",
     );
 

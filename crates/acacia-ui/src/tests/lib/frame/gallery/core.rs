@@ -362,7 +362,7 @@ pub(super) fn collections() {
 }
 
 pub(super) fn components() {
-    let markup = r#"<html><head><ui-component name="card"><ui-param name="title" default="Fallback"></ui-param><label class="title">$title</label></ui-component></head><body><div id="one"><ui-use component="card"></ui-use></div><div id="two"><ui-use component="card" title="Ready"></ui-use></div></body></html>"#;
+    let markup = r#"<html><head><acacia-component name="x-card"><acacia-param name="title" default="Fallback"></acacia-param><label class="title">$title</label></acacia-component></head><body><div id="one"><x-card></x-card></div><div id="two"><x-card title="Ready"></x-card></div></body></html>"#;
     let (mut world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let titles = [
@@ -377,7 +377,7 @@ pub(super) fn components() {
 }
 
 pub(super) fn slots() {
-    let markup = r#"<html><head><ui-component name="card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></ui-component></head><body><ui-use component="card"><p id="body">Body</p><ui-fill slot="heading"><h1 id="heading">Heading</h1></ui-fill></ui-use></body></html>"#;
+    let markup = r#"<html><head><acacia-component name="x-card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></acacia-component></head><body><x-card><p id="body">Body</p><h1 slot="heading" id="heading">Heading</h1></x-card></body></html>"#;
     let (world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let heading = state.dom().query_selector("header > h1").unwrap();

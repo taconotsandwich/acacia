@@ -40,7 +40,7 @@
     <button id="pose-mask-spread" class="flat-button" data-action="pose-mask-spread" data-bind-enabled="$item.has-children" focusable="false">Apply Below</button>
   </div>
 </template>
-<ui-component name="pose-preview-panel">
+<acacia-component name="editor-pose-preview-panel">
   <div id="pose-preview-panel" class="pose-preview-panel" data-bind-visible="pose-preview-offered">
     <div class="pose-preview-row" data-bind-visible="pose-mask-open">
       <label id="pose-mask-title" class="pose-preview-state" data-bind-text="pose-mask-title"></label>
@@ -60,5 +60,5 @@
     <div id="pose-preview-parameters" data-bind-visible="pose-preview-running" data-items="pose-preview-parameters" data-item-template="pose-preview-parameter"></div>
     <div id="pose-layers" data-bind-visible="pose-layers-visible" data-items="pose-layers" data-item-template="pose-layer"></div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

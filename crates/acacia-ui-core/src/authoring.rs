@@ -129,13 +129,13 @@ const POPUP_ELEMENTS: &[&str] = &["tooltip", "context-menu", "dialog"];
 ///
 /// None of these mount. A definition is expanded away at compile time, so a
 /// runtime never learns that a component was written.
-const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
+const COMPONENT_ELEMENTS: &[&str] = &["acacia-component", "acacia-param"];
 
-/// Elements the compiler reads as slot declarations and projected content.
+/// Elements the compiler reads as slot declarations.
 ///
 /// Neither mounts. A slot is replaced by the content its use site supplied,
 /// compiled where the slot stands.
-const SLOT_ELEMENTS: &[&str] = &["ui-fill", "slot"];
+const SLOT_ELEMENTS: &[&str] = &["slot"];
 
 /// Elements the compiler reads as item-template definitions.
 ///
@@ -276,7 +276,7 @@ const FOCUS_ATTRIBUTES: &[&str] = &[
 ];
 
 /// Attributes the component surface reads.
-const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];
+const COMPONENT_ATTRIBUTES: &[&str] = &["default"];
 
 /// Attributes the slot surface reads.
 const SLOT_ATTRIBUTES: &[&str] = &["slot"];

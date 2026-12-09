@@ -1,10 +1,10 @@
-<html><head><link rel="ui-component" href="tooltip.html"></head><body>
-<ui-component name="settings">
+<html><head><link rel="acacia-component" href="tooltip.html"></head><body>
+<acacia-component name="launcher-settings">
   <div id="settings" class="settings" data-bind-visible="settings-tab">
     <div class="settings-page">
       <div class="subpanel">
         <div class="subpanel-header"><img class="subpanel-chevron" src="project://assets/ui/icons/chevron-down.png"><label class="subpanel-title">Projects</label></div>
-        <div class="settings-row"><label class="settings-key">Projects folder</label><div id="root-box" class="field-box stretch" data-bind-class="root-box"><input id="root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div><button id="browse-root" class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button id="apply-root" class="flat-button prominent" data-action="apply-root" data-bind-enabled="can-apply-root"><label>Apply</label></button></div>
+        <div class="settings-row"><label class="settings-key">Projects folder</label><div id="root-box" class="field-box stretch" data-bind-class="root-box"><input id="root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div><button id="browse-root" class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse"><img src="project://assets/ui/icons/folder-open.png"><launcher-tooltip text="Browse for folder"></launcher-tooltip></button><button id="apply-root" class="flat-button prominent" data-action="apply-root" data-bind-enabled="can-apply-root"><label>Apply</label></button></div>
         <label id="root-caption" class="settings-note" data-bind-class="root-caption-tone" data-bind-text="root-caption"></label>
       </div>
       <div class="subpanel">
@@ -20,5 +20,5 @@
       </div>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

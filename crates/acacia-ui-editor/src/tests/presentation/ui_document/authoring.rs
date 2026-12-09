@@ -9,15 +9,15 @@ use acacia_editor::state::AssetEntry;
 /// slot filled.
 const COMPONENT_DOCUMENT: &str = concat!(
     "<html><body>",
-    "<ui-component name=\"row\">",
-    "<ui-param name=\"caption\" default=\"none\"></ui-param>",
-    "<ui-param name=\"count\" type=\"number\"></ui-param>",
+    "<acacia-component name=\"x-row\">",
+    "<acacia-param name=\"caption\" default=\"none\"></acacia-param>",
+    "<acacia-param name=\"count\" type=\"number\"></acacia-param>",
     "<div><label>$caption</label><slot></slot>",
     "<slot name=\"footer\"></slot></div>",
-    "</ui-component>",
-    "<ui-use data-acacia-id=\"row-use\" component=\"row\" count=\"3\">",
-    "<ui-fill slot=\"footer\"><label data-acacia-id=\"foot\">foot</label></ui-fill>",
-    "</ui-use>",
+    "</acacia-component>",
+    "<x-row data-acacia-id=\"row-use\" count=\"3\">",
+    "<label slot=\"footer\" data-acacia-id=\"foot\">foot</label>",
+    "</x-row>",
     "</body></html>"
 );
 

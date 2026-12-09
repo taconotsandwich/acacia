@@ -22,10 +22,10 @@
 <template name="ik-issue">
   <label id="ik-issue" class="ik-status" data-item-key="$key" data-bind-text="$item.message"></label>
 </template>
-<ui-component name="ik-offer">
+<acacia-component name="editor-ik-offer">
   <div class="ik-row" data-bind-visible="ik-can-open"><button id="ik-edit" class="flat-button" data-action="ik-edit" focusable="false">Edit Inverse Kinematics</button></div>
-</ui-component>
-<ui-component name="ik-panel">
+</acacia-component>
+<acacia-component name="editor-ik-panel">
   <div id="ik-panel" class="ik-panel" data-bind-visible="ik-open">
     <div class="ik-row">
       <label id="ik-title" class="ik-value" data-bind-text="ik-title"></label>
@@ -37,5 +37,5 @@
     <div id="ik-issues" data-items="ik-issues" data-item-template="ik-issue"></div>
     <div id="ik-rows" data-items="ik-rows" data-item-template="ik-row"></div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

@@ -26,12 +26,12 @@
 <template name="timeline-marker-mark">
   <button id="timeline-marker-mark" class="timeline-marker-mark" data-item-key="$key" data-bind-class="$item.class" focusable="false" aria-label="Timeline marker"></button>
 </template>
-<ui-component name="timeline-details">
+<acacia-component name="editor-timeline-details">
   <div id="timeline-details" class="timeline-details" data-bind-visible="timeline-editable">
     <div id="timeline-fields" class="timeline-detail-list" data-items="timeline-fields" data-item-template="timeline-field"></div>
     <label id="timeline-key-kind" class="timeline-key-caption" data-bind-visible="timeline-keyed" data-bind-text="timeline-key-kind"></label>
     <div id="timeline-first-key" class="timeline-detail-row" data-bind-visible="timeline-first-key"><label>First key value</label><input id="timeline-first-key-value" aria-label="First key value" data-bind-value="timeline-first-key-value"></div>
     <div id="timeline-keys" class="timeline-detail-list" data-items="timeline-keys" data-item-template="timeline-key"></div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

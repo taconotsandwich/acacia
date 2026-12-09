@@ -5,7 +5,7 @@
 <template name="startup-step">
   <div id="startup-step" class="startup-step" data-bind-class="$item.state" data-item-key="$key"><label id="step-title" class="stretch" data-bind-text="$item.title"></label><label id="step-elapsed" class="step-elapsed" data-bind-text="$item.elapsed"></label></div>
 </template>
-<ui-component name="startup-progress">
+<acacia-component name="launcher-startup-progress">
   <div class="opening-panel">
     <div class="opening-body">
       <div class="row"><label id="opening-heading" class="opening-heading stretch" data-bind-text="opening-heading"></label><label id="opening-elapsed" class="dim opening-elapsed" data-bind-text="opening-elapsed" data-bind-visible="opening-started"></label></div>
@@ -35,5 +35,5 @@
       <button id="retry-opening" class="flat-button primary" data-action="open-editor" data-bind-visible="opening-failed" data-bind-enabled="can-retry"><label>Retry</label></button>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

@@ -6,15 +6,15 @@ use super::{body_children, compile, document, kinds};
 use crate::diagnostic::UiCompileErrorKind;
 
 /// A component whose body names one element and reads one parameter.
-const ROW: &str = "<ui-component name=\"row\">\
-     <ui-param name=\"text\" default=\"zero\"></ui-param>\
+const ROW: &str = "<acacia-component name=\"x-row\">\
+     <acacia-param name=\"text\" default=\"zero\"></acacia-param>\
      <label data-acacia-id=\"caption\">$text</label>\
-     </ui-component>";
+     </acacia-component>";
 
 /// A component whose text a binding writes and a use site fills.
-const CAPTION: &str = "<ui-component name=\"caption\">\
+const CAPTION: &str = "<acacia-component name=\"x-caption\">\
      <label data-bind-text=\"score\"><slot></slot></label>\
-     </ui-component>";
+     </acacia-component>";
 
 /// The text one element's writable slot holds.
 fn slot_text(compiled: &CompiledUiDocument, element: CompiledNodeId) -> Option<&str> {
@@ -47,8 +47,8 @@ fn identities(compiled: &CompiledUiDocument) -> Vec<(Vec<(&str, u32)>, &str)> {
 fn each_expansion_scopes_the_identities_of_the_component_body() {
     let compiled = compile(&document(
         ROW,
-        "<ui-use component=\"row\" text=\"one\"></ui-use>\
-         <ui-use component=\"row\" text=\"two\"></ui-use>",
+        "<x-row text=\"one\"></x-row>\
+         <x-row text=\"two\"></x-row>",
     ))
     .expect("the document compiles");
 
@@ -73,11 +73,8 @@ fn each_expansion_scopes_the_identities_of_the_component_body() {
 
 #[test]
 fn one_authored_element_owns_an_identity_across_the_whole_source() {
-    let errors = compile(&document(
-        ROW,
-        "<div data-acacia-id=\"caption\"></div><ui-use component=\"row\"></ui-use>",
-    ))
-    .expect_err("the document and the row body cannot both name caption");
+    let errors = compile(&document(ROW, "<div data-acacia-id=\"caption\"></div><x-row></x-row>"))
+        .expect_err("the document and the row body cannot both name caption");
 
     assert_eq!(
         kinds(&errors),
@@ -90,14 +87,11 @@ fn one_authored_element_owns_an_identity_across_the_whole_source() {
 
 #[test]
 fn an_identity_a_body_declares_twice_is_reported_once() {
-    let definition = "<ui-component name=\"card\">\
+    let definition = "<acacia-component name=\"x-card\">\
          <div data-acacia-id=\"tag\"></div><span data-acacia-id=\"tag\"></span>\
-         </ui-component>";
-    let errors = compile(&document(
-        definition,
-        "<ui-use component=\"card\"></ui-use><ui-use component=\"card\"></ui-use>",
-    ))
-    .expect_err("one expansion cannot hold the name twice");
+         </acacia-component>";
+    let errors = compile(&document(definition, "<x-card></x-card><x-card></x-card>"))
+        .expect_err("one expansion cannot hold the name twice");
 
     assert_eq!(
         kinds(&errors),
@@ -110,12 +104,12 @@ fn an_identity_a_body_declares_twice_is_reported_once() {
 
 #[test]
 fn projected_content_cannot_reclaim_an_identity_the_component_declared() {
-    let definition = "<ui-component name=\"card\">\
+    let definition = "<acacia-component name=\"x-card\">\
          <div data-acacia-id=\"tag\"><slot></slot></div>\
-         </ui-component>";
+         </acacia-component>";
     let errors = compile(&document(
         definition,
-        "<ui-use component=\"card\"><span data-acacia-id=\"tag\"></span></ui-use>",
+        "<x-card><span data-acacia-id=\"tag\"></span></x-card>",
     ))
     .expect_err("the projected span lands in the scope the div already named");
 
@@ -129,14 +123,14 @@ fn projected_content_cannot_reclaim_an_identity_the_component_declared() {
 
 #[test]
 fn a_text_slot_follows_a_component_body_into_every_expansion() {
-    let definition = "<ui-component name=\"row\">\
-         <ui-param name=\"text\" default=\"zero\"></ui-param>\
+    let definition = "<acacia-component name=\"x-row\">\
+         <acacia-param name=\"text\" default=\"zero\"></acacia-param>\
          <label data-bind-text=\"score\">$text</label>\
-         </ui-component>";
+         </acacia-component>";
     let compiled = compile(&document(
         definition,
-        "<ui-use component=\"row\"></ui-use>\
-         <ui-use component=\"row\" text=\"nine\"></ui-use>",
+        "<x-row></x-row>\
+         <x-row text=\"nine\"></x-row>",
     ))
     .expect("the document compiles");
 
@@ -155,11 +149,8 @@ fn a_text_slot_follows_a_component_body_into_every_expansion() {
 
 #[test]
 fn text_projected_into_a_slot_is_what_a_text_binding_writes() {
-    let compiled = compile(&document(
-        CAPTION,
-        "<ui-use component=\"caption\">0</ui-use><ui-use component=\"caption\"></ui-use>",
-    ))
-    .expect("projected text is a writable slot");
+    let compiled = compile(&document(CAPTION, "<x-caption>0</x-caption><x-caption></x-caption>"))
+        .expect("projected text is a writable slot");
 
     let [filled, unfilled] = body_children(&compiled)[..] else {
         panic!("each use site expands to one label");
@@ -173,11 +164,8 @@ fn text_projected_into_a_slot_is_what_a_text_binding_writes() {
 
 #[test]
 fn a_binding_cannot_replace_the_mixed_content_a_use_site_projected() {
-    let errors = compile(&document(
-        CAPTION,
-        "<ui-use component=\"caption\">score <span>0</span></ui-use>",
-    ))
-    .expect_err("writing the text would delete the projected span");
+    let errors = compile(&document(CAPTION, "<x-caption>score <span>0</span></x-caption>"))
+        .expect_err("writing the text would delete the projected span");
 
     assert_eq!(
         kinds(&errors),
@@ -192,17 +180,17 @@ fn a_binding_cannot_replace_the_mixed_content_a_use_site_projected() {
 fn identities_survive_reimport_and_an_edit_that_leaves_them_alone() {
     let authored = concat!(
         "<html>\n<body>\n",
-        "<ui-component name=\"row\">\n",
-        "<ui-param name=\"text\" default=\"zero\"></ui-param>\n",
+        "<acacia-component name=\"x-row\">\n",
+        "<acacia-param name=\"text\" default=\"zero\"></acacia-param>\n",
         "<label data-acacia-id=\"caption\">$text</label>\n",
-        "</ui-component>\n",
-        "<ui-use component=\"row\" text=\"one\"></ui-use>\n",
-        "<ui-use component=\"row\" text=\"two\"></ui-use>\n",
+        "</acacia-component>\n",
+        "<x-row text=\"one\"></x-row>\n",
+        "<x-row text=\"two\"></x-row>\n",
         "</body>\n</html>\n"
     );
     let edited = authored.replace(
-        "text=\"one\"></ui-use>",
-        "text=\"one\"></ui-use><span class=\"spacer\"></span>",
+        "text=\"one\"></x-row>",
+        "text=\"one\"></x-row><span class=\"spacer\"></span>",
     );
     let first = compile(authored).expect("the document compiles");
     let again = compile(authored).expect("the same source compiles the same way");
@@ -210,7 +198,7 @@ fn identities_survive_reimport_and_an_edit_that_leaves_them_alone() {
 
     assert_eq!(
         identities(&first),
-        [(vec![("row", 7)], "caption"), (vec![("row", 8)], "caption")],
+        [(vec![("x-row", 7)], "caption"), (vec![("x-row", 8)], "caption")],
         "one authored identity, told apart by the use site that expanded it"
     );
     assert_eq!(

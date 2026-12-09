@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use super::{UiSourceDocument, UiSourceNodeKind, UiSourceRange, parse_ui_source};
 use crate::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 
-/// Read an entry document and its `<link rel="ui-component" href="…">` files.
+/// Read an entry document and its `<link rel="acacia-component" href="…">` files.
 /// Imports contribute declarations and styles, never a second mounted body.
 pub fn load_ui_source(path: &Path) -> Result<UiSourceDocument, UiCompileErrors> {
     let markup =
@@ -61,7 +61,7 @@ impl Loader {
         for index in parsed.elements_by_tag("link") {
             if !parsed
                 .attribute(index, "rel")
-                .is_some_and(|rel| rel.eq_ignore_ascii_case("ui-component"))
+                .is_some_and(|rel| rel.eq_ignore_ascii_case("acacia-component"))
             {
                 continue;
             }
@@ -111,7 +111,7 @@ fn validate_library(path: &Path, source: &UiSourceDocument) -> Result<(), UiComp
                 let valid = match &node.kind {
                     UiSourceNodeKind::Text(text) => text.trim().is_empty(),
                     UiSourceNodeKind::Element(element) => {
-                        matches!(element.tag.as_str(), "ui-component" | "template" | "style" | "link")
+                        matches!(element.tag.as_str(), "acacia-component" | "template" | "style" | "link")
                     }
                 };
                 if !valid {

@@ -164,8 +164,12 @@ fn an_empty_event_list_is_refused() {
 #[test]
 fn a_component_body_compiles_its_event_sets_at_every_use() {
     let compiled = compile(&document(
-        r#"<ui-component name="row"><ui-param name="events"></ui-param><div data-on="$events"></div></ui-component>"#,
-        r#"<ui-use component="row" events="click"></ui-use>"#,
+        concat!(
+            r#"<acacia-component name="x-row">"#,
+            r#"<acacia-param name="events"></acacia-param>"#,
+            r#"<div data-on="$events"></div></acacia-component>"#,
+        ),
+        r#"<x-row events="click"></x-row>"#,
     ))
     .expect("the argument names an event");
 

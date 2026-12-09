@@ -37,10 +37,10 @@
 <template name="retarget-diagnostic">
   <label id="retarget-diagnostic" class="retarget-status" data-item-key="$key" data-bind-text="$item.message"></label>
 </template>
-<ui-component name="retarget-new">
+<acacia-component name="editor-retarget-new">
   <div class="retarget-row retarget-new" data-bind-visible="retarget-closed"><input id="retarget-create-name" placeholder="Retarget map name" data-bind-value="retarget-create-name"><button id="retarget-create" class="flat-button" data-action="retarget-create" focusable="false">Create retarget map</button><button id="retarget-open" class="flat-button" data-action="retarget-open" data-bind-visible="retarget-selected" focusable="false">Open selected map</button></div>
-</ui-component>
-<ui-component name="retarget-panel">
+</acacia-component>
+<acacia-component name="editor-retarget-panel">
   <div id="retarget-panel" class="retarget-panel" data-bind-visible="retarget-open">
     <div>
       <label data-bind-text="retarget-name"></label>
@@ -65,5 +65,5 @@
       <label id="retarget-preview-status" class="retarget-status" data-bind-text="retarget-preview-status"></label>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

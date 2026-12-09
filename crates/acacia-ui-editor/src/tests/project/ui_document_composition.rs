@@ -3,13 +3,16 @@ use super::*;
 fn ui_document_imported_parameters_edit_reimport_and_undo() {
     let (_temp, mut state, service, asset_id, file) = super::element_edits::project_with_ui_fixture();
     let library = file.with_file_name("card.html");
-    let definition =
-        "<ui-component name=card><ui-param name=count type=number></ui-param><label>$count</label></ui-component>";
+    let definition = concat!(
+        "<acacia-component name=x-card>",
+        "<acacia-param name=count type=number></acacia-param>",
+        "<label>$count</label></acacia-component>",
+    );
     std::fs::write(&library, definition).unwrap();
     let before = concat!(
         "<!doctype html>\n<!-- keep this comment -->\n",
-        "<html><head><link rel='ui-component' href='card.html'></head><body>\n",
-        "<ui-use data-acacia-id='instance' component='card' count='3'></ui-use>\n",
+        "<html><head><link rel='acacia-component' href='card.html'></head><body>\n",
+        "<x-card data-acacia-id='instance' count='3'></x-card>\n",
         "</body></html>\n"
     );
     std::fs::write(&file, before).unwrap();

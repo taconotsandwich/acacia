@@ -390,13 +390,13 @@ fn whitespace_stays_wherever_its_siblings_can_still_flow() {
         ("<div>Text <div></div> <div></div></div>", 4),
         ("<span><div></div> <div></div></span>", 3),
         (
-            "<ui-component name=\"chip\"><span></span></ui-component>\
-             <div><span></span> <ui-use component=\"chip\"></ui-use></div>",
+            "<acacia-component name=\"x-chip\"><span></span></acacia-component>\
+             <div><span></span> <x-chip></x-chip></div>",
             3,
         ),
         (
-            "<ui-component name=\"pair\"><div></div> <div></div></ui-component>\
-             <div><ui-use component=\"pair\"></ui-use></div>",
+            "<acacia-component name=\"x-pair\"><div></div> <div></div></acacia-component>\
+             <div><x-pair></x-pair></div>",
             3,
         ),
     ] {

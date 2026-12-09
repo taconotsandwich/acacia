@@ -78,24 +78,24 @@ const DOCUMENT: &str = r#"<!doctype html>
     </style>
   </head>
   <body>
-    <ui-component name="meter">
-      <ui-param name="caption" default="idle"></ui-param>
+    <acacia-component name="x-meter">
+      <acacia-param name="caption" default="idle"></acacia-param>
       <div data-acacia-id="frame" class="meter">
         <label data-acacia-id="reading" data-bind-text="status">$caption</label>
         <slot name="readout"></slot>
         <slot></slot>
       </div>
-    </ui-component>
+    </acacia-component>
     <div data-acacia-id="hud" id="hud">
-      <ui-use component="meter" caption="ready">
-        <ui-fill slot="readout">
-          <input type="range" data-acacia-id="level" data-bind-value="volume">
-        </ui-fill>
+      <x-meter caption="ready">
+        
+          <input slot="readout" type="range" data-acacia-id="level" data-bind-value="volume">
+        
         <video data-acacia-id="clip" playback-speed="1.5"></video>
-      </ui-use>
-      <ui-use component="meter">
+      </x-meter>
+      <x-meter>
         <label data-acacia-id="footer">plain</label>
-      </ui-use>
+      </x-meter>
     </div>
   </body>
 </html>

@@ -14,20 +14,20 @@ use crate::ui_document::{UiElementTemplateRegistry, authoring_manifest, describe
 /// once filling neither.
 const COMPONENTS: &str = r#"<html>
   <body>
-    <ui-component name="row">
-      <ui-param name="caption" default="none"></ui-param>
-      <ui-param name="count" type="number"></ui-param>
+    <acacia-component name="x-row">
+      <acacia-param name="caption" default="none"></acacia-param>
+      <acacia-param name="count" type="number"></acacia-param>
       <div>
         <label>$caption</label>
         <slot></slot>
         <slot name="footer"></slot>
       </div>
-    </ui-component>
-    <ui-use component="row" count="3">
+    </acacia-component>
+    <x-row count="3">
       <label data-acacia-id="body">body</label>
-      <ui-fill slot="footer"><label data-acacia-id="foot">foot</label></ui-fill>
-    </ui-use>
-    <ui-use component="row" count="1"></ui-use>
+      <label slot="footer" data-acacia-id="foot">foot</label>
+    </x-row>
+    <x-row count="1"></x-row>
   </body>
 </html>
 "#;
@@ -57,9 +57,9 @@ fn element(description: &UiDocumentDescription, identity: &str) -> u32 {
         .source
 }
 
-/// The source nodes of every `<ui-use>`, in document order.
+/// The source nodes of every component instance, in document order.
 fn use_sites(description: &UiDocumentDescription) -> Vec<u32> {
-    description.source().elements_by_tag("ui-use").collect()
+    description.source().elements_by_tag("x-row").collect()
 }
 
 /// The control driving `target` on `element`.
@@ -190,10 +190,7 @@ fn a_use_site_describes_the_places_the_component_holds_content() {
     let [filled, empty] = use_sites(&description)[..] else {
         panic!("the document uses the component twice");
     };
-    let fill = description
-        .source()
-        .element_by_tag("ui-fill")
-        .expect("the first use site fills the footer");
+    let fill = element(&description, "foot");
 
     let slots = ui_element_slots(&description, filled);
     assert_eq!(slots.len(), 2, "the component holds two places");
@@ -252,7 +249,7 @@ fn only_the_elements_the_manifest_declares_and_a_body_holds_are_offered() {
         "the document's own frame is declared, but an author never inserts one"
     );
     assert!(
-        !offered.contains(&"ui-component"),
+        !offered.contains(&"acacia-component"),
         "a component definition is declared, but it is not an element a body holds"
     );
 

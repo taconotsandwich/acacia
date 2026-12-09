@@ -11,7 +11,7 @@ Package: `acacia-ui`. Zone: runtime.
 - Holds the engine's only HTML parse (`parse_ui_source`, on
   `html5ever`), producing an authored source tree with line ranges and
   no runtime state.
-- Resolves `<link rel="ui-component">` imports into one source
+- Resolves `<link rel="acacia-component">` imports into one source
   document (`load_ui_source`, `resolve_ui_source`).
 - Compiles elements, identities, bindings, components, slots, item
   templates, tables, select popups and inline CSS into compiled parts,
@@ -61,8 +61,8 @@ Package: `acacia-ui`. Zone: runtime.
    compiles one document reads one tree.
 2. The editor preview and the import run the same compile and write
    the same bytes; preview diagnostics are the import errors.
-3. Component definitions, parameters, slots, fills and templates never
-   reach the compiled document: a `<ui-use>` becomes a copy of the
+3. Component definitions, parameters, slots and templates never
+   reach the compiled document: a component tag becomes a copy of its
    body, and a template compiles once as a subgraph the root never
    walks to.
 4. `assemble_authoring_manifest` is the only assembly: it always adds

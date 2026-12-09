@@ -121,14 +121,10 @@ fn a_binding_name_is_one_slot_and_its_identity_is_the_name() {
 
 #[test]
 fn each_expansion_binds_the_element_it_holds_through_one_slot() {
-    let definition = "<ui-component name=\"row\">\
+    let definition = "<acacia-component name=\"x-row\">\
          <label data-bind-text=\"score\">0</label>\
-         </ui-component>";
-    let document = compile(&document(
-        definition,
-        "<ui-use component=\"row\"></ui-use><ui-use component=\"row\"></ui-use>",
-    ))
-    .expect("the document compiles");
+         </acacia-component>";
+    let document = compile(&document(definition, "<x-row></x-row><x-row></x-row>")).expect("the document compiles");
 
     assert_eq!(document.binding_slots().len(), 1, "one authored name");
     assert_eq!(

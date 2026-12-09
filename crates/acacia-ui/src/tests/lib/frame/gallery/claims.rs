@@ -151,11 +151,9 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::components,
         entries: &[
-            (Attribute, "component"),
             (Attribute, "default"),
-            (Element, "ui-component"),
-            (Element, "ui-param"),
-            (Element, "ui-use"),
+            (Element, "acacia-component"),
+            (Element, "acacia-param"),
         ],
     },
     Scenario {
@@ -242,7 +240,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     },
     Scenario {
         assert: core::slots,
-        entries: &[(Attribute, "slot"), (Element, "slot"), (Element, "ui-fill")],
+        entries: &[(Attribute, "slot"), (Element, "slot")],
     },
     Scenario {
         assert: core::audio_cues,
