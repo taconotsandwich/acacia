@@ -45,12 +45,26 @@ enum DialogResponse {
 
 type NativeDialogs = ActiveNativeDialog<PendingDialog>;
 
+#[derive(Default)]
+struct ReturnToLauncher(bool);
+
+impl acacia_core::Resource for ReturnToLauncher {}
+
+fn set_return_to_launcher(world: &mut World, returning: bool) {
+    world.resource_mut::<ReturnToLauncher>().0 = returning;
+}
+
+fn take_return_to_launcher(world: &mut World) -> bool {
+    std::mem::take(&mut world.resource_mut::<ReturnToLauncher>().0)
+}
+
 pub fn install(app: &mut App) {
     app.add_resource(EditorPlatform {
         templates: projects::templates(),
         ..EditorPlatform::default()
     });
     app.add_resource(NativeDialogs::default());
+    app.add_resource(ReturnToLauncher::default());
     if app.world.get_resource::<WindowCloseRequests>().is_none() {
         app.add_resource(WindowCloseRequests::default());
     }
@@ -59,6 +73,10 @@ pub fn install(app: &mut App) {
 }
 
 fn update(world: &mut World) {
+    update_with(world, spawn_launcher);
+}
+
+fn update_with(world: &mut World, mut start_launcher: impl FnMut()) {
     if world.resource_mut::<WindowCloseRequests>().take(PRIMARY_WINDOW_ID)
         && !world.resource::<EditorPlatform>().dialog_open
     {
@@ -111,13 +129,7 @@ fn update(world: &mut World) {
                     DialogResponse::File(None),
                 ) => {}
                 (DialogKind::SaveChanges, DialogResponse::SaveChanges(decision)) => {
-                    let update = transition(&session, move |services| {
-                        services
-                            .documents()
-                            .borrow_mut()
-                            .decide(&mut services.session().borrow_mut(), decision)
-                    });
-                    pending = present_document_update(world, &session, update);
+                    pending = answer_save_changes(world, &session, decision, &mut start_launcher);
                 }
                 (DialogKind::WindowClose(prompt), DialogResponse::SaveChanges(decision)) => {
                     window_close::decide(world, &session, prompt, decision);
@@ -129,7 +141,7 @@ fn update(world: &mut World) {
                             .borrow_mut()
                             .choose_world(&mut services.session().borrow_mut(), path.as_deref())
                     });
-                    pending = present_document_update(world, &session, update);
+                    pending = present_document_update(world, &session, update, &mut start_launcher);
                 }
                 (DialogKind::Rebuild, DialogResponse::Rebuild(decision)) => {
                     rebuild::decide(world, &session, decision);
@@ -153,14 +165,14 @@ fn update(world: &mut World) {
             PlatformRequest::CreateProject(draft) => projects::create(world, &session, draft),
             PlatformRequest::OpenRecentProject(path) => projects::recent(world, &session, path),
             PlatformRequest::ReturnToLauncher => {
-                spawn_launcher();
+                set_return_to_launcher(world, true);
                 let update = transition(&session, |services| {
                     services
                         .documents()
                         .borrow_mut()
                         .begin(&mut services.session().borrow_mut(), DocumentIntent::Quit)
                 });
-                present_document_update(world, &session, update)
+                present_document_update(world, &session, update, &mut start_launcher)
             }
             PlatformRequest::MoveAsset(selection) => {
                 let dialog = rfd::AsyncFileDialog::new()
@@ -223,13 +235,14 @@ fn update(world: &mut World) {
                 None
             }
             PlatformRequest::Document(intent) => {
+                set_return_to_launcher(world, false);
                 let update = transition(&session, move |services| {
                     services
                         .documents()
                         .borrow_mut()
                         .begin(&mut services.session().borrow_mut(), intent)
                 });
-                present_document_update(world, &session, update)
+                present_document_update(world, &session, update, &mut start_launcher)
             }
             PlatformRequest::ExportTrace => {
                 session
@@ -323,18 +336,40 @@ fn save_decision(response: rfd::MessageDialogResult) -> DialogResponse {
     })
 }
 
+fn answer_save_changes(
+    world: &mut World,
+    session: &SessionHandle,
+    decision: SaveDecision,
+    start_launcher: impl FnOnce(),
+) -> Option<PendingDialog> {
+    let update = transition(session, move |services| {
+        services
+            .documents()
+            .borrow_mut()
+            .decide(&mut services.session().borrow_mut(), decision)
+    });
+    present_document_update(world, session, update, start_launcher)
+}
+
 fn present_document_update(
     world: &mut World,
     session: &SessionHandle,
     update: DocumentUpdate,
+    start_launcher: impl FnOnce(),
 ) -> Option<PendingDialog> {
     world
         .resource_mut::<EditorPlatform>()
         .notifications
         .extend(update.notifications);
     match update.request {
-        DocumentRequest::None => None,
+        DocumentRequest::None => {
+            set_return_to_launcher(world, false);
+            None
+        }
         DocumentRequest::Quit => {
+            if take_return_to_launcher(world) {
+                start_launcher();
+            }
             world
                 .resource_mut::<WindowCommands>()
                 .request_close_for(PRIMARY_WINDOW_ID);

@@ -26,8 +26,9 @@ Package: `acacia-editor`. Zone: tooling.
 - Provides the native side of the shell: floating panel windows,
   dialogs through `rfd`, the window title and minimum size, surface
   frames from the World Views, asset thumbnails as UI images, and the
-  return to the launcher (`PlatformRequest::ReturnToLauncher` starts the
-  install's launcher and quits through the document workflow).
+  return to the launcher (`PlatformRequest::ReturnToLauncher` quits through
+  the document workflow and starts the install's launcher only once the
+  quit proceeds).
 - Loads the UI documents editor code shows in its windows by asset id.
 - Links the package editor crates per engine package through
   `package_editors`.
