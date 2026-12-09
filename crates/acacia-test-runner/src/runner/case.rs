@@ -123,7 +123,7 @@ pub(super) fn run_case(
                 .test_session(TestSessionRequest::Start {
                     project_root: if remote { "/project".into() } else { project.to_owned() },
                     id: descriptor.id.clone(),
-                    options: descriptor.options.clone(),
+                    options: Box::new(descriptor.options.clone()),
                     artifact_root: if remote {
                         "/artifacts".into()
                     } else {

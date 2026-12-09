@@ -148,13 +148,13 @@ fn missing_authoring_viewport_and_gameplay_capabilities_reject_before_start() {
             .test_session(TestSessionRequest::Start {
                 project_root: root.path().into(),
                 id: "unused".into(),
-                options: TestOptions {
+                options: Box::new(TestOptions {
                     host: TestHost::Editor,
                     fixture: "fixture".into(),
                     presentation,
                     requires,
                     ..Default::default()
-                },
+                }),
                 artifact_root: root.path().join("artifacts"),
                 user_root: root.path().join("user"),
                 update_baselines: false,

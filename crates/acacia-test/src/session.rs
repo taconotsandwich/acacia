@@ -15,7 +15,7 @@ pub enum TestSessionRequest {
     Start {
         project_root: PathBuf,
         id: String,
-        options: TestOptions,
+        options: Box<TestOptions>,
         artifact_root: PathBuf,
         user_root: PathBuf,
         #[serde(default)]

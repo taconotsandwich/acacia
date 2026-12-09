@@ -45,10 +45,10 @@ pub(super) fn start(name: &str, max_frames: u64, packages: &[&str]) -> (tempfile
         .test_session(TestSessionRequest::Start {
             project_root: directory.path().to_owned(),
             id: descriptor.id,
-            options: TestOptions {
+            options: Box::new(TestOptions {
                 max_frames,
                 ..descriptor.options
-            },
+            }),
             artifact_root: directory.path().join("results"),
             user_root: directory.path().join("user"),
             update_baselines: false,
@@ -162,10 +162,10 @@ fn unsupported_capability_rejects_before_case_or_runtime_startup() {
         .test_session(TestSessionRequest::Start {
             project_root: directory.path().to_owned(),
             id: "unused".into(),
-            options: TestOptions {
+            options: Box::new(TestOptions {
                 requires: vec!["unavailable.target".into()],
                 ..Default::default()
-            },
+            }),
             artifact_root: directory.path().join("artifacts"),
             user_root: directory.path().join("user"),
             update_baselines: false,
@@ -201,7 +201,7 @@ fn failed_setup_clears_the_pending_native_case_before_a_later_start() {
         .test_session(TestSessionRequest::Start {
             project_root: directory.path().to_owned(),
             id: descriptor.id,
-            options: descriptor.options,
+            options: Box::new(descriptor.options),
             artifact_root: artifact_root.clone(),
             user_root: directory.path().join("user"),
             update_baselines: false,
@@ -229,7 +229,7 @@ fn a_second_start_preserves_the_active_case_and_its_cleanup() {
         .test_session(TestSessionRequest::Start {
             project_root: directory.path().to_owned(),
             id: "unrelated-case".into(),
-            options: TestOptions::default(),
+            options: Box::default(),
             artifact_root: directory.path().join("unrelated-artifacts"),
             user_root: directory.path().join("unrelated-user"),
             update_baselines: false,
@@ -283,10 +283,10 @@ fn missing_managed_host_rejects_csharp_capability_and_releases_the_started_app()
         .test_session(TestSessionRequest::Start {
             project_root: directory.path().to_owned(),
             id: descriptor.id,
-            options: TestOptions {
+            options: Box::new(TestOptions {
                 requires: vec!["csharp".into()],
                 ..descriptor.options
-            },
+            }),
             artifact_root: directory.path().join("artifacts"),
             user_root: directory.path().join("user"),
             update_baselines: false,

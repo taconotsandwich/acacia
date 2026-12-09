@@ -81,12 +81,12 @@ fn capture_running_world() {
         .test_session(TestSessionRequest::Start {
             project_root: project.path().into(),
             id: descriptor.id,
-            options: TestOptions {
+            options: Box::new(TestOptions {
                 fixture: "scene.node".into(),
                 presentation: TestPresentation::Offscreen,
                 gpu_adapter: adapter,
                 ..descriptor.options
-            },
+            }),
             artifact_root: project.path().join("results"),
             user_root: project.path().join("user"),
             update_baselines: false,

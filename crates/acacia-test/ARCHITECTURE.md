@@ -72,6 +72,11 @@ active case is thread-local: one native test per engine thread.
 3. Evidence moves in chunks of `EVIDENCE_CHUNK_BYTES`, with per-file and
    per-transfer caps, so a device worker cannot flood the runner.
 4. Unknown fields in `TestOptions`, tolerances and recordings are errors.
+5. Large payloads in the protocol enums are boxed: `TestSessionRequest::Start`
+   carries `Box<TestOptions>` and `TestSessionResponse::Finished` a
+   `Box<TestResult>`, so no variant dwarfs its siblings or `WorkerRequest`
+   on any host (a Windows `PathBuf` is 32 bytes). Boxing leaves the JSON
+   unchanged.
 
 ## Dependencies
 
