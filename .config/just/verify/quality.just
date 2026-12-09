@@ -77,7 +77,7 @@ quality-lockfiles:
 
 # shipped player copyleft gate
 [private, group("quality")]
-[metadata("id=quality.engine-copyleft", "timeout=600", "host=any")]
+[metadata("id=quality.engine-copyleft", "timeout=600", "host=any-dev-only-host")]
 quality-engine-copyleft:
     just deps copyleft
 
