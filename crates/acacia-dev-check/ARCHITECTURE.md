@@ -33,7 +33,7 @@ Package: none. Zone: dev.
 - `Scratch`: a mutation run's disposable `SourceSnapshot`, its build
   directory `target/mutants/build` and links to the held baseline's folders.
 - `Gate`: each package's host-tier steps from `just plan` (breadth, else
-  its own libtest steps), used to admit packages, run baselines and set timeouts.
+  its own libtest steps), admitting packages, running baselines and timing out.
 - `ToolchainPins`: pins from `rust-toolchain.toml`, `global.json` and
   `.config/nextest.toml`; the rest come from `PINS`.
 
@@ -55,75 +55,61 @@ Package: none. Zone: dev.
 
 ## Invariants and decisions
 
-1. Ratchets only move one way: `COMPLEXITY_CEILING` is lowered, never
-   raised; each `LEGACY_OVER_CEILING` entry must match its function
-   exactly, so it can only be paid down; an `UNRELATED_CRATES` entry
-   whose crate stops using the name fails the gate.
+1. Ratchets move one way: `COMPLEXITY_CEILING` only drops; each
+   `LEGACY_OVER_CEILING` entry matches its function exactly to pay down;
+   unused `UNRELATED_CRATES` entries fail the gate.
 2. `just check bindgen`, not the complexity gate, checks generated bindings
    (`bindings/output`, `crates/acacia-scripting-core/src/generated`).
 3. A feature check may prune `Cargo.lock` (dropping dev-dependencies)
    but never change the version, source or checksum of an entry in it.
-4. Each lane keeps one source path: Cargo records files read from
-   outside a package by absolute path, so a fresh path per run would
-   dirty those crates every time; the identity is exported so its build
-   script does not rerun either. Checks and runs keep the copy in `TMPDIR`;
-   a test keeps its throwaway checkout's copies under a root it owns.
-5. The snapshot must live outside the caller's sources; a temporary root
-   inside the checkout is refused. A mutation run builds on disk in
-   `target/mutants/build`, not in `TMPDIR`, which may be memory: empty
-   when the run takes its snapshot lock and removed before it releases
-   it, since the copy keeps source times that can precede the last build.
+4. Each lane keeps one source path: Cargo tracks external reads by absolute
+   path, so fresh paths would dirty crates; engine identity is exported so
+   its build script skips reruns. Checks use `TMPDIR`; tests use a root
+   they own for throwaway checkout copies.
+5. Snapshots live outside caller sources (roots inside the checkout fail).
+   Mutation runs build on disk in `target/mutants/build`, not `TMPDIR`:
+   emptied after taking the snapshot lock and removed before releasing it,
+   because copy source timestamps can precede the last build.
 6. Version probes never let rustup install a toolchain; Kani is accepted
    only with its recorded bundle set up (`kani_setup::require_setup`).
 7. `REQUIRED_RUST_TARGETS` mirrors `acacia_build::TargetPlatform` without
    depending on it, held equal by `pin_formats_deserialize_expected_fields`.
-8. Shards are round-robin: shard k of N runs every Nth mutant, so one
-   samples the whole package. Without `--shard`, `package` runs shard 0 of
-   its `mutants-samples.tsv` row. Any scope passes only when its tests catch
-   every counted mutant; a timed-out one counts as caught, since a hung test
-   fails its suite. The report decides, not cargo-mutants' status.
-9. Only user-approved `.config/mutants-uncounted.tsv` entries leave the
-   score: exact name, category (`equivalent`, `production`, `device`) and
-   why. Entries run normally: missed is uncounted; caught or timeout fails
-   as stale. Malformed entries, unknown packages or absent mutants fail
-   before the run. No `#[mutants::skip]`.
-10. Each run moves `mutants.out` aside: cargo-mutants writes no report for
-    empty scopes. Empty diffs pass; an empty package or sweep fails. A diff
-    package whose mutants are all unviable passes too, since its gated
-    baseline built and passed the unmutated code; in a package or sweep it
-    fails as inert.
-11. A package is judged by its breadth steps or, having none anywhere,
-    by every libtest step whose group is exactly `<package>[...]`, bare or
-    with its own target folder or `CARGO_INCREMENTAL=0`. Mutated builds union
-    those steps with unprobed fixture-free single-package `nextest` steps,
-    reading `command`, `list` or `group`: `--no-default-features` plus
-    `<package>/<feature>` for every feature they turn on; `diff` and `sweep`
-    run each package on its own so cargo selects it. `--baseline skip` is
-    passed only when a single step the verifier baseline ran built the
-    exact same feature arguments; otherwise cargo-mutants runs its own
-    unmutated baseline under `--timeout` from the verifier baseline and
-    stops the package naming the feature set on failure.
-12. Host exclusions compare canonical source identities, including the
-    paths `cargo mutants --list --json` names, and exclude original spellings
-    so `#[path]` aliases with `..` cannot escape or hide compiled files.
-    The other way, every production source of a mutated package the host
-    compiles (its non-test library, binary and proc-macro dep-info) must be
-    in `cargo mutants --list-files --json`, read without `mutants.toml` so
-    `exclude_globs` cannot hide one, or in `.config/mutants-unlisted.tsv`:
-    cargo-mutants follows no `include!`. The list only shrinks; an entry
-    cargo-mutants lists, or whose file is gone, fails as stale.
-13. A Linux run never tests unbounded: each test process runs through
-    `mutants-runner` in a delegated systemd user scope (`MemoryMax=8G`, no
-    swap), a cargo runner only `cargo test` gets, not a `CARGO_*` variable
-    sccache would hash; with no scope, in a cgroup with a finite
-    `memory.max` and no cleanup, or not at all. Outside the process group a
-    timeout signals, the runner kills its test's cgroup once the test or
-    cargo exits, and refuses any cgroup but a `run-*.scope` made for it.
-14. A missed function is uncounted only when the probe build never compiles
-    it. One `cargo check` puts unknown attributes after its outer attributes
-    and doc comments, preserving `#[cfg]`. Positions must parse as function
-    headers, with visibility and qualifiers. Missing function spans stay
-    counted and are printed; other errors or undecidable probes fail the run.
+8. Shards are round-robin (shard k of N runs every Nth mutant). Without
+   `--shard`, `package` runs shard 0 of its `mutants-samples.tsv` row. Any
+   scope passes only if tests catch or time out every counted mutant; the
+   report decides, not cargo-mutants' exit status.
+9. Only user-approved `.config/mutants-uncounted.tsv` entries (exact name,
+   `equivalent`/`production`/`device`, why) leave the score. Entries run:
+   missed is uncounted, caught/timeout fails as stale; malformed, unknown
+   package or absent entries fail upfront. No `#[mutants::skip]`.
+10. Each run moves `mutants.out` aside: cargo-mutants omits empty reports.
+    Empty diffs pass; empty packages or sweeps fail. All-unviable mutants
+    pass in `diff` (its gated baseline built and passed) and fail as inert
+    in `package` or `sweep`.
+11. Packages use breadth steps or, having none, libtest steps with group
+    `<package>[...]` (bare, own target dir, or `CARGO_INCREMENTAL=0`),
+    unioned with unprobed fixture-free single-package `nextest` steps
+    (features from `command`, `list` or `group` as `--no-default-features`
+    `<package>/<feature>`). `diff`/`sweep` run per package. `--baseline skip`
+    applies only when one baseline step built the exact feature set; else
+    cargo-mutants runs its own baseline under the verifier `--timeout` and
+    names the feature set on failure.
+12. Host exclusions compare canonical identities (including `cargo mutants
+    --list --json` paths) and drop original spellings so `#[path]` `..`
+    aliases cannot hide files. Compiled production sources (lib, bin,
+    proc-macro dep-info) must appear in `cargo mutants --list-files --json`
+    (read without `mutants.toml`) or `.config/mutants-unlisted.tsv` (for
+    `include!`). Unlisted entries only shrink; listed or missing ones fail
+    as stale.
+13. On Linux `mutants-runner` (passed as cargo runner only to `cargo test`,
+    never via `CARGO_*` for sccache) bounds tests in a delegated systemd
+    user scope (`MemoryMax=8G`, no swap), or a finite-`memory.max` cgroup
+    with no cleanup, or not at all. Timeouts signal outside the process
+    group; the runner kills only its `run-*.scope` when test or cargo exits.
+14. A missed function is uncounted only if a `cargo check` probe placing an
+    unknown attribute after outer attributes/docs (keeping `#[cfg]`) never
+    compiles it. Positions must parse as function headers; missing spans
+    stay counted and print; other errors or undecidable probes fail.
 
 ## Dependencies
 
