@@ -43,7 +43,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 ## Features
 
-- `gpu-timings`: the pipeline warm-up bench and example. `acacia-water`,
+- `gpu-timings`: the pipeline warm-up bench, which also times line and
+  trail frames, and example. `acacia-water`,
   `acacia-lighting2d`: the water and sprite scenes of the GPU tests.
 
 ## Testing

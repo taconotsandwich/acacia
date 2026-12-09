@@ -11,6 +11,7 @@ use acacia_core::{Aabb2D, Asset, AssetId, RectInt};
 use acacia_ecs::{Entity, GlobalTransform2D, GlobalTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
+use acacia_line::LineRendererData;
 use acacia_loader::Handle;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
@@ -531,6 +532,36 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         let entity = app.world.spawn();
         app.world.add_component(entity, tilemap);
         app.world.add_component(entity, GlobalTransform2D::default());
+    }
+    app
+}
+
+/// The points of each line of [`line_scene`].
+const LINE_POINTS: usize = 64;
+
+/// `count` waving lines of [`LINE_POINTS`] points, each about a pixel wide,
+/// stacked from the bottom of the view to its top.
+pub(crate) fn line_scene(gpu: &GpuDevice, count: usize) -> App {
+    let (mut app, _) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
+    for index in 0..count {
+        let row = index as f32 / count as f32;
+        let points = (0..LINE_POINTS)
+            .map(|point| {
+                let along = point as f32 / (LINE_POINTS - 1) as f32;
+                let wave = 0.1 * (40.0 * along + 7.0 * row).sin();
+                Vec3::new(10.0 * along - 5.0, 5.0 * row - 2.5 + wave, 10.0)
+            })
+            .collect();
+        let line = app.world.spawn();
+        app.world.add_component(
+            line,
+            LineRendererData {
+                points,
+                start_width: 0.01,
+                end_width: 0.01,
+                ..Default::default()
+            },
+        );
     }
     app
 }

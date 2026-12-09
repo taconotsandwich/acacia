@@ -59,6 +59,10 @@ fn is_painter(name: &str) -> bool {
     name == "sprites"
 }
 
+fn is_line_ribbons(name: &str) -> bool {
+    name == "line_ribbons"
+}
+
 fn benchmark_suite(c: &mut Criterion) {
     let samples = BenchmarkSamples::require(&["sample-3d-minimal"])
         .expect("sample-3d-minimal sample must be valid before render pass benchmarks run");
@@ -172,6 +176,28 @@ fn benchmark_suite(c: &mut Criterion) {
         let mut app = tilemap(4096, 8, true);
         criterion_case!(group, "render-pass.tilemap.isometric.aaa", |b| {
             time_passes(b, &mut app, &gpu, is_painter);
+        });
+    }
+    // Indie, AA and AAA counts of 64-point lines.
+    {
+        let mut app = scenes::line_scene(&gpu, 50);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.lines.indie", |b| {
+            time_passes(b, &mut app, &gpu, is_line_ribbons);
+        });
+    }
+    {
+        let mut app = scenes::line_scene(&gpu, 500);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.lines.aa", |b| {
+            time_passes(b, &mut app, &gpu, is_line_ribbons);
+        });
+    }
+    {
+        let mut app = scenes::line_scene(&gpu, 5000);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.lines.aaa", |b| {
+            time_passes(b, &mut app, &gpu, is_line_ribbons);
         });
     }
     group.finish();
