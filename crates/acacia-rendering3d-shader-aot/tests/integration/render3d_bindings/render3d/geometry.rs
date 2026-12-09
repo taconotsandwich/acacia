@@ -41,10 +41,15 @@ impl Target {
         Self { color, view, depth }
     }
 
+    pub fn pixels(&self, gpu: &GpuDevice) -> Vec<[u8; 4]> {
+        pollster::block_on(acacia_gpu::read_texture_rgba8(gpu, &self.color, SIZE, SIZE))
+            .as_chunks::<4>()
+            .0
+            .to_vec()
+    }
+
     pub fn center(&self, gpu: &GpuDevice) -> [u8; 4] {
-        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(gpu, &self.color, SIZE, SIZE));
-        let offset = ((SIZE / 2 * SIZE + SIZE / 2) * 4) as usize;
-        pixels[offset..offset + 4].try_into().unwrap()
+        self.pixels(gpu)[(SIZE / 2 * SIZE + SIZE / 2) as usize]
     }
 }
 
@@ -60,12 +65,17 @@ pub fn instance(crossfade: f32) -> InstanceData {
 }
 
 impl Fixture {
-    pub fn encode(
+    pub fn encode_draws(
         &self,
         target: &Target,
         pipeline: &api::RenderPipeline,
-        groups: [&api::BindGroup; 4],
-        instances: std::ops::Range<u32>,
+        draws: &[(
+            &api::BindGroup,
+            &api::BindGroup,
+            &api::BindGroup,
+            &api::BindGroup,
+            std::ops::Range<u32>,
+        )],
     ) -> api::CommandBuffer {
         let attachments = [Some(api::RenderPassColorAttachment {
             view: &target.view,
@@ -93,17 +103,33 @@ impl Fixture {
                 ..Default::default()
             });
             pass.set_pipeline(pipeline);
-            for (slot, group) in groups.into_iter().enumerate() {
-                pass.set_bind_group(slot as u32, group, &[]);
-            }
             pass.set_vertex_buffer(0, self.buffers.get(self.vertices).unwrap().slice(..));
             pass.set_index_buffer(
                 self.buffers.get(self.indices).unwrap().slice(..),
                 acacia_rhi::IndexFormat::Uint32,
             );
-            pass.draw_indexed(0..3, 0, instances);
+            for (g0, g1, g2, g3, instances) in draws {
+                for (slot, group) in [g0, g1, g2, g3].into_iter().enumerate() {
+                    pass.set_bind_group(slot as u32, *group, &[]);
+                }
+                pass.draw_indexed(0..3, 0, instances.clone());
+            }
         }
         encoder.finish()
+    }
+
+    pub fn encode(
+        &self,
+        target: &Target,
+        pipeline: &api::RenderPipeline,
+        groups: [&api::BindGroup; 4],
+        instances: std::ops::Range<u32>,
+    ) -> api::CommandBuffer {
+        self.encode_draws(
+            target,
+            pipeline,
+            &[(groups[0], groups[1], groups[2], groups[3], instances)],
+        )
     }
 
     fn model_group(
@@ -250,5 +276,149 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
         second.center(&fixture.gpu),
         [0, 0, 0, 255],
         "cached model matrix updates still move the mesh"
+    );
+}
+
+pub fn lod_crossfade_dithers_complementary_pixels(fixture: &mut Fixture) {
+    let sky = crate::uniform_sky::uniform_sky(&fixture.gpu, 0.2);
+    let lighting = fixture.lighting(
+        LightingVariant::Lights,
+        &LightingSources {
+            environment: Some(acacia_material::Environment {
+                prefiltered: None,
+                irradiance: Some(&sky.sh),
+                reflection_probes: None,
+            }),
+            ..fixture.light_sources()
+        },
+    );
+    let mut models = ModelBindGroupStore::new();
+    let mut uploads = FrameUploadBatch::new();
+    let mut gpu_instances = InstanceGpuBuffer::with_capacity(&fixture.gpu, &mut fixture.buffers, 4);
+    let mut cpu = InstanceBuffer::with_capacity(3);
+    cpu.push(instance(0.0));
+    cpu.push(instance(0.25));
+    cpu.push(instance(-0.25));
+    gpu_instances
+        .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &cpu)
+        .unwrap();
+    let model = fixture.model_group(&mut models, &mut uploads, gpu_instances.buffer, Mat4::IDENTITY);
+    models
+        .rebind_instances(
+            &fixture.gpu,
+            &fixture.buffers,
+            &mut fixture.groups,
+            gpu_instances.buffer,
+        )
+        .unwrap();
+    uploads.submit(&fixture.gpu).unwrap();
+
+    let mut make_lit_bg = |r: f32, g: f32| {
+        acacia_material::LitMaterial {
+            base_color: acacia_core::Color::new(r, g, 0.0, 1.0),
+            ..Default::default()
+        }
+        .create_bind_group(
+            &fixture.gpu,
+            &mut fixture.buffers,
+            &mut fixture.groups,
+            &fixture.textures,
+            &fixture.samplers,
+            fixture.init.lit_pipeline.material_bg_layout,
+            fixture.init.white_fallback_texture,
+            fixture.init.material_sampler,
+        )
+        .1
+    };
+    let red_bg = make_lit_bg(1.0, 0.0);
+    let green_bg = make_lit_bg(0.0, 1.0);
+
+    let pipeline = fixture
+        .init
+        .lit_pipeline
+        .pipeline_for_with_crossfade(AlphaMode::Opaque, true)
+        .expect("lit crossfade pipeline builds");
+    let camera_group = fixture.groups.get_group(fixture.init.camera_ub.bind_group).unwrap();
+    let model_group = fixture.groups.get_group(model).unwrap();
+    let red_group = fixture.groups.get_group(red_bg).unwrap();
+    let green_group = fixture.groups.get_group(green_bg).unwrap();
+
+    let full_target = Target::new(&fixture.gpu);
+    fixture
+        .gpu
+        .submit(fixture.encode(
+            &full_target,
+            &pipeline,
+            [camera_group, &lighting, model_group, red_group],
+            0..1,
+        ))
+        .unwrap();
+    let outgoing_target = Target::new(&fixture.gpu);
+    fixture
+        .gpu
+        .submit(fixture.encode(
+            &outgoing_target,
+            &pipeline,
+            [camera_group, &lighting, model_group, red_group],
+            1..2,
+        ))
+        .unwrap();
+    let incoming_target = Target::new(&fixture.gpu);
+    fixture
+        .gpu
+        .submit(fixture.encode(
+            &incoming_target,
+            &pipeline,
+            [camera_group, &lighting, model_group, green_group],
+            2..3,
+        ))
+        .unwrap();
+    let both_target = Target::new(&fixture.gpu);
+    fixture
+        .gpu
+        .submit(fixture.encode_draws(
+            &both_target,
+            &pipeline,
+            &[
+                (camera_group, &lighting, model_group, red_group, 1..2),
+                (camera_group, &lighting, model_group, green_group, 2..3),
+            ],
+        ))
+        .unwrap();
+
+    let full = full_target.pixels(&fixture.gpu);
+    let outgoing = outgoing_target.pixels(&fixture.gpu);
+    let incoming = incoming_target.pixels(&fixture.gpu);
+    let both = both_target.pixels(&fixture.gpu);
+
+    let mut covered = 0usize;
+    let mut outgoing_kept = 0usize;
+    let mut incoming_kept = 0usize;
+    for i in 0..full.len() {
+        let is_covered = full[i][0] > 0;
+        if !is_covered {
+            assert_eq!(both[i], [0, 0, 0, 255]);
+            continue;
+        }
+        covered += 1;
+        let out_red = outgoing[i][0] > 0 && outgoing[i][1] == 0;
+        let in_green = incoming[i][1] > 0 && incoming[i][0] == 0;
+        assert_ne!(
+            out_red, in_green,
+            "pixel {i}: outgoing ({:?}) and incoming ({:?}) must partition the triangle",
+            outgoing[i], incoming[i]
+        );
+        if out_red {
+            outgoing_kept += 1;
+            assert_eq!(both[i], outgoing[i], "pixel {i}: combined draw matches outgoing");
+        } else {
+            incoming_kept += 1;
+            assert_eq!(both[i], incoming[i], "pixel {i}: combined draw matches incoming");
+        }
+    }
+    assert!(covered > 100, "triangle should cover >100 pixels, got {covered}");
+    assert!(
+        incoming_kept > 0 && outgoing_kept > incoming_kept,
+        "factor 0.25 keeps ~75% outgoing ({outgoing_kept}) and ~25% incoming ({incoming_kept})"
     );
 }

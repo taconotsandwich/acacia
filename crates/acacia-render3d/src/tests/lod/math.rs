@@ -110,7 +110,7 @@ fn lod_crossfade_default_is_zero() {
 
 #[test]
 fn select_lod_level_clamps_when_only_one_mesh() {
-    let (level, crossfade) = select_lod_level(0.001, 1, 0, 0.05);
+    let (level, crossfade) = select_lod_level(0.001, 1, 0, 0.05, lod_threshold);
     assert_eq!(level, 0);
     assert_eq!(crossfade, 0.0);
 }
@@ -118,7 +118,7 @@ fn select_lod_level_clamps_when_only_one_mesh() {
 #[test]
 fn select_lod_level_picks_finest_when_close() {
     let very_close = LOD0_SCREEN_THRESHOLD * 4.0;
-    let (level, crossfade) = select_lod_level(very_close, 3, 0, 0.05);
+    let (level, crossfade) = select_lod_level(very_close, 3, 0, 0.05, lod_threshold);
     assert_eq!(level, 0);
     assert_eq!(crossfade, 0.0);
 }
@@ -128,14 +128,14 @@ fn select_lod_level_picks_middle_at_intermediate_size() {
     // Land solidly between the level-0 (256) and level-1 (128) boundaries
     // so the entity should select level 1 with three available LODs.
     let between = (LOD0_SCREEN_THRESHOLD + LOD0_SCREEN_THRESHOLD * LOD_CROSSOVER_RATIO) * 0.5;
-    let (level, _) = select_lod_level(between, 3, 0, 0.05);
+    let (level, _) = select_lod_level(between, 3, 0, 0.05, lod_threshold);
     assert_eq!(level, 1);
 }
 
 #[test]
 fn select_lod_level_picks_coarsest_when_far() {
     let far = LOD0_SCREEN_THRESHOLD * 0.01;
-    let (level, crossfade) = select_lod_level(far, 3, 0, 0.05);
+    let (level, crossfade) = select_lod_level(far, 3, 0, 0.05, lod_threshold);
     assert_eq!(level, 2);
     // At the coarsest level there is no further level to crossfade to.
     assert_eq!(crossfade, 0.0);
@@ -146,7 +146,7 @@ fn select_lod_level_emits_crossfade_in_hysteresis_band() {
     // Sit exactly on the level-0/level-1 boundary; crossfade should be a
     // half-blend between the two LODs.
     let hysteresis = 0.1;
-    let (level, crossfade) = select_lod_level(LOD0_SCREEN_THRESHOLD, 3, 0, hysteresis);
+    let (level, crossfade) = select_lod_level(LOD0_SCREEN_THRESHOLD, 3, 0, hysteresis, lod_threshold);
     assert_eq!(level, 0);
     assert!(
         crossfade > 0.0 && crossfade < 1.0,
@@ -164,7 +164,7 @@ fn select_lod_level_holds_level_inside_hysteresis_band() {
     // level-0/level-1 boundary must NOT immediately jump back to level 0.
     let hysteresis = 0.1;
     let just_above = LOD0_SCREEN_THRESHOLD * 1.05;
-    let (level_from_one, _) = select_lod_level(just_above, 3, 1, hysteresis);
+    let (level_from_one, _) = select_lod_level(just_above, 3, 1, hysteresis, lod_threshold);
     assert_eq!(
         level_from_one, 1,
         "previous level should stick inside the band"
@@ -173,7 +173,7 @@ fn select_lod_level_holds_level_inside_hysteresis_band() {
     // Conversely, an entity that was on level 0 and is now slightly below
     // the boundary must also stick.
     let just_below = LOD0_SCREEN_THRESHOLD * 0.95;
-    let (level_from_zero, _) = select_lod_level(just_below, 3, 0, hysteresis);
+    let (level_from_zero, _) = select_lod_level(just_below, 3, 0, hysteresis, lod_threshold);
     assert_eq!(
         level_from_zero, 0,
         "previous level should stick inside the band"
@@ -186,13 +186,13 @@ fn select_lod_level_transitions_after_leaving_band() {
     // Leaving the high side of the band sends a previously-on-level-1
     // entity back up to level 0.
     let high_outside = LOD0_SCREEN_THRESHOLD * (1.0 + hysteresis) * 1.01;
-    let (level, _) = select_lod_level(high_outside, 3, 1, hysteresis);
+    let (level, _) = select_lod_level(high_outside, 3, 1, hysteresis, lod_threshold);
     assert_eq!(level, 0);
 
     // Leaving the low side of the band drops a previously-on-level-0
     // entity to level 1.
     let low_outside = LOD0_SCREEN_THRESHOLD * (1.0 - hysteresis) * 0.99;
-    let (level, _) = select_lod_level(low_outside, 3, 0, hysteresis);
+    let (level, _) = select_lod_level(low_outside, 3, 0, hysteresis, lod_threshold);
     assert_eq!(level, 1);
 }
 

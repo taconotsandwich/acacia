@@ -195,7 +195,10 @@ pub fn collect_draw_lists(
                 camera_pos: None,
                 shadow_casters: Some(&mut shadow_casters),
             },
-            lod_index.map(|l| l.0).unwrap_or(0),
+            MeshLod {
+                level: lod_index.map(|l| l.0).unwrap_or(0),
+                crossfade: crossfade.map_or(0.0, |value| value.0),
+            },
         );
     }
     if let Some(mut skinned_gpu_store) = skinned_gpu_store {

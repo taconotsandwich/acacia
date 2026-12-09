@@ -103,7 +103,7 @@ fn instance_data_for_command(cmd: &DrawCommand) -> InstanceData {
         material_id: material_instance_key(cmd.material_id),
         entity_index: cmd.entity_index,
         lod_level: 0,
-        crossfade_factor: 0.0,
+        crossfade_factor: cmd.lod_fade,
         gi_index: 0,
         _padding: [0.0; 2],
     }
@@ -167,7 +167,7 @@ impl DrawLists {
 
     pub fn rebuild_indirect_draws(&mut self, indirect: &mut IndirectDrawBuffer) {
         indirect.clear();
-        let mut first_instance = 0;
+        let mut authored_row = self.number_instance_rows();
         // `forward_pbr` / `transmissive` are chained last so existing draws
         // keep their indirect slots and instance indices; adding a lobe or
         // transmissive material never perturbs the byte layout of a frame
@@ -193,10 +193,9 @@ impl DrawLists {
                     instance_count: 1,
                     first_index: 0,
                     base_vertex: 0,
-                    first_instance,
+                    first_instance: cmd.instance_row,
                 },
             );
-            first_instance += 1;
         }
         for cmd in self
             .authored_opaque
@@ -210,11 +209,45 @@ impl DrawLists {
                     instance_count: 1,
                     first_index: 0,
                     base_vertex: 0,
-                    first_instance,
+                    first_instance: authored_row,
                 },
             );
-            first_instance += 1;
+            authored_row += 1;
         }
+    }
+
+    /// Numbers each frame draw's row of the frame instance buffer: the row
+    /// [`InstanceBuffer::push`] gives the record [`Self::instance_records`]
+    /// yields for it. The buffer keeps every record that dithers nothing
+    /// ahead of the crossfading ones, so the frame draws with a zero
+    /// `lod_fade` come first in bucket order, then the authored draws, then
+    /// the crossfading draws in bucket order. Returns the first authored row.
+    fn number_instance_rows(&mut self) -> u32 {
+        let authored = self.authored_opaque.len() + self.authored_transparent.len();
+        let frame_draws: Vec<&mut DrawCommand> = self
+            .gbuffer
+            .iter_mut()
+            .chain(self.unlit.iter_mut())
+            .chain(self.lit.iter_mut())
+            .chain(self.stylized.iter_mut())
+            .chain(self.transparent.iter_mut())
+            .chain(self.forward_pbr.iter_mut())
+            .chain(self.transmissive.iter_mut())
+            .filter(|cmd| cmd.instances.is_none())
+            .collect();
+        let steady = frame_draws.iter().filter(|cmd| cmd.lod_fade == 0.0).count() as u32;
+        let mut steady_row = 0;
+        let mut fading_row = steady + authored as u32;
+        for cmd in frame_draws {
+            let row = if cmd.lod_fade == 0.0 {
+                &mut steady_row
+            } else {
+                &mut fading_row
+            };
+            cmd.instance_row = *row;
+            *row += 1;
+        }
+        steady
     }
 
     fn instance_records(&self) -> impl Iterator<Item = InstanceData> + '_ {
@@ -240,18 +273,14 @@ impl DrawLists {
         })
     }
 
-    pub fn rebuild_instance_buffer(&self, instances: &mut InstanceBuffer) {
+    /// Refills `instances` with one record per frame draw and numbers each
+    /// draw's row of it, the row [`DrawCommand::instance_range`] draws.
+    pub fn rebuild_instance_buffer(&mut self, instances: &mut InstanceBuffer) {
+        self.number_instance_rows();
         instances.clear();
         for record in self.instance_records() {
             instances.push(record);
         }
-    }
-
-    pub(crate) fn instance_indices(&self) -> HashMap<u32, u32> {
-        self.instance_records()
-            .enumerate()
-            .map(|(index, record)| (record.entity_index, index as u32))
-            .collect()
     }
 
     pub fn apply_gi_indices(&self, instances: &mut InstanceBuffer, indices: &std::collections::HashMap<u32, u32>) {

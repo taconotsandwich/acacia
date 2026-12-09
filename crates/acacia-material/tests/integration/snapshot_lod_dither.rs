@@ -20,6 +20,10 @@
 //! discard mask, serialized as 64 hex digits (4 bits per char). Two degenerate
 //! cases (factor=0.0 and factor=1.0) are also asserted directly to lock down
 //! the trivial branches of `lod_dither_discard`.
+//!
+//! A crossfading entity draws its current level with factor `f` and its next
+//! level with `-f`; the complement test asserts the two masks partition the
+//! grid, so every pixel shows exactly one level.
 
 /// Rust port of `interleaved_gradient_noise` from `shaders/common/noise.wgsl`:
 ///
@@ -39,13 +43,17 @@ fn interleaved_gradient_noise(px: f32, py: f32) -> f32 {
 
 /// Rust port of `lod_dither_discard` from `shaders/common/lod_dither.wgsl`.
 fn lod_dither_discard(px: f32, py: f32, factor: f32) -> bool {
-    if factor <= 0.0 {
+    if factor == 0.0 {
         return false;
     }
     if factor >= 1.0 {
         return true;
     }
-    interleaved_gradient_noise(px, py) < factor
+    let noise = interleaved_gradient_noise(px, py);
+    if factor > 0.0 {
+        return noise < factor;
+    }
+    noise >= -factor
 }
 
 /// Trivial branch: `factor == 0.0` short-circuits to "keep every pixel"
@@ -73,6 +81,25 @@ fn factor_one_discards_every_pixel() {
                 lod_dither_discard(x as f32, y as f32, 1.0),
                 "factor=1.0 must discard all pixels (failed at ({x},{y}))"
             );
+        }
+    }
+}
+
+/// The incoming level's factor `-f` keeps exactly the pixels the outgoing
+/// level's `f` discards, so the two draws of a crossfade never both cover a
+/// pixel and never both leave one uncovered, at any point of the band.
+#[test]
+fn negative_factor_keeps_exactly_the_pixels_its_positive_factor_discards() {
+    for factor in [0.125f32, 0.25, 0.5, 0.75, 1.0] {
+        for y in 0..16 {
+            for x in 0..16 {
+                let (px, py) = (x as f32, y as f32);
+                assert_ne!(
+                    lod_dither_discard(px, py, factor),
+                    lod_dither_discard(px, py, -factor),
+                    "factor {factor} at ({x},{y}): exactly one level draws the pixel"
+                );
+            }
         }
     }
 }

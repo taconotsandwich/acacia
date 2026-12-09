@@ -36,6 +36,18 @@ fn frame_graph_pass_order() {
 }
 
 #[test]
+fn transparent_feature_adds_its_pass() {
+    let mut graph = RenderGraph::new(64, 64);
+    let world = World::new();
+    OpaqueUnlitFeature.build(&mut graph, &world);
+    TransparentFeature.build(&mut graph, &world);
+    assert_eq!(
+        acacia_render::debug::pass_names(&graph),
+        ["unlit_forward", "transparent"]
+    );
+}
+
+#[test]
 fn pipeline_validates_with_pbr_and_unlit() {
     use crate::pbr_features::{DeferredLightingFeature, GBufferFeature};
     let mut pipeline = acacia_render::RenderPipeline::new();

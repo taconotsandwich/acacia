@@ -48,6 +48,100 @@ fn pipeline_validates_with_pbr_features() {
     assert!(pipeline.validate().is_ok());
 }
 
+fn gbuffer_command() -> DrawCommand {
+    use acacia_gpu::{GpuBindGroupId, GpuBufferId};
+    DrawCommand {
+        entity_index: 0,
+        material_id: acacia_render3d::MaterialId(acacia_core::AssetId::NIL),
+        gpu_mesh: acacia_render3d::gpu_mesh::GpuMesh {
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
+            vertex_count: 3,
+            index_count: 3,
+            vertex_format: acacia_mesh::MeshVertexAttributes::Position,
+            has_lightmap_uvs: false,
+        },
+        vertex_buffer_override: None,
+        model_matrix: glam::Mat4::IDENTITY,
+        bounds_center: glam::Vec3::ZERO,
+        bounds_radius: 1.0,
+        material_bind_groups: crate::MaterialPassBindGroups::for_passes(
+            MaterialPassMask::GBUFFER,
+            GpuBindGroupId::PLACEHOLDER,
+        ),
+        model_bind_group: GpuBindGroupId::PLACEHOLDER,
+        previous_vertex_buffer: None,
+        moving: false,
+        alpha_mode: crate::AlphaMode::Opaque,
+        pipeline_kind: acacia_core::MaterialPipelineKind::Pbr,
+        material_passes: MaterialPassMask::GBUFFER,
+        casts_shadows: true,
+        indirect_args_offset: None,
+        sort_key: crate::sort_key::SortKey::default(),
+        crossfade: false,
+        double_sided: false,
+        instances: None,
+        lod_fade: 0.0,
+        instance_row: 0,
+    }
+}
+
+#[test]
+fn draw_pbr_reports_whether_every_draw_was_encoded() {
+    use acacia_gpu::{BindGroupStore, BufferPool, BufferStore, PipelineCache, SamplerCache, TexturePool, TextureStore};
+    use std::sync::{Arc, Mutex};
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut textures = TextureStore::new();
+    let mut buffers = BufferStore::new();
+    let output = textures.create(
+        &gpu,
+        &acacia_rhi::TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+            acacia_rhi::TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8Unorm,
+            acacia_rhi::TextureUsages::RENDER_ATTACHMENT,
+        ),
+    );
+    let encoded = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&encoded);
+    let command = gbuffer_command();
+    let mut graph = RenderGraph::new(4, 4);
+    graph.import_texture("output", output);
+    graph.add_pass("pbr", |b| {
+        b.write_to("output");
+        b.set_execute_with_world(move |ctx, world, res| {
+            let pass = ctx.pass();
+            let nothing = draw_pbr(pass, world, res, std::iter::empty(), |_| {
+                unreachable!("no draw picks a pipeline")
+            });
+            let draws = std::iter::once((&command, MaterialPassMask::GBUFFER));
+            let not_ready = draw_pbr(pass, world, res, draws, |_| Err(acacia_gpu::GpuError::PipelineNotReady));
+            recorded.lock().unwrap().extend([nothing, not_ready]);
+        });
+    });
+    graph.set_output("output");
+    graph
+        .execute_with_world(
+            &gpu,
+            &mut TexturePool::new(),
+            &mut BufferPool::new(),
+            &mut textures,
+            &mut buffers,
+            &PipelineCache::new(),
+            &BindGroupStore::new(),
+            &SamplerCache::new(),
+            &World::new(),
+        )
+        .expect("graph executes");
+    assert_eq!(*encoded.lock().unwrap(), [true, false]);
+}
+
 #[test]
 fn deferred_frame_graph_pass_order() {
     let mut graph = RenderGraph::new(1920, 1080);

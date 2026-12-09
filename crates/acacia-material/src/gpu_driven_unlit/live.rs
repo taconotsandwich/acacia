@@ -3,7 +3,7 @@ use acacia_ecs::{Active, Entity};
 
 #[cfg(test)]
 #[path = "../tests/gpu_driven_unlit/live/mod.rs"]
-mod tests;
+pub(super) mod tests;
 
 /// Per-frame state published by [`build_gpu_driven_unlit_batches`] when the
 /// live unlit forward pass is routed through the GPU-driven batch path this
@@ -133,6 +133,7 @@ pub(crate) fn gather_live_material_draws<M: crate::material::Material>(
     world: &World,
     kind: MaterialPipelineKind,
     check_overrides: bool,
+    skip_crossfade: bool,
     resolve_material: impl Fn(&M) -> Option<ResolvedBatchMaterial<'_>>,
 ) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
     let visibility = world.resource::<VisibilityBitset3D>();
@@ -153,7 +154,8 @@ pub(crate) fn gather_live_material_draws<M: crate::material::Material>(
         &GlobalTransform3D,
         Option<&acacia_render3d::SkinnedMeshRenderer3D>,
         Option<&LodIndex>,
-    ), Active, ()>(|(entity, renderer, mesh_filter, transform, skinned, lod)| {
+        Option<&LodCrossfade>,
+    ), Active, ()>(|(entity, renderer, mesh_filter, transform, skinned, lod, crossfade)| {
         if !visibility.test(entity.index()) {
             return;
         }
@@ -173,6 +175,9 @@ pub(crate) fn gather_live_material_draws<M: crate::material::Material>(
 
         let eligible = || -> Option<UnlitBatchInput> {
             if !spec.compatible || skinned.is_some() {
+                return None;
+            }
+            if skip_crossfade && crossfade.is_some_and(|fade| fade.0 != 0.0) {
                 return None;
             }
             if vertex_overrides
@@ -489,7 +494,7 @@ fn clear_gpu_driven_unlit_resources(world: &mut World) {
 /// [`UnlitBatchInput::params`] and reproduced exactly by the bindless fragment,
 /// so they no longer gate eligibility.
 fn gather_live_unlit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
-    gather_live_material_draws::<UnlitMaterial>(world, MaterialPipelineKind::Unlit, true, |unlit| {
+    gather_live_material_draws::<UnlitMaterial>(world, MaterialPipelineKind::Unlit, true, false, |unlit| {
         if !is_gpu_driven_alpha_mode(unlit) {
             return None;
         }

@@ -44,10 +44,6 @@ fn draw_pbr<'a>(
     } else {
         None
     };
-    let instance_indices = world
-        .get_resource::<DrawLists>()
-        .map(|draws| draws.instance_indices())
-        .unwrap_or_default();
     let mut encoded = true;
     let mut current_pipeline: Option<RenderPipeline> = None;
     for (cmd, pass_mask) in draws {
@@ -104,14 +100,7 @@ fn draw_pbr<'a>(
             let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
             dispatch_indirect_draws(&mut dispatcher, res.gpu.supports_multi_draw_indirect(), offset, 1);
         } else {
-            let range = cmd.instances.map_or_else(
-                || {
-                    let index = instance_indices.get(&cmd.entity_index).copied().unwrap_or(0);
-                    index..index + 1
-                },
-                |range| range.first..range.end(),
-            );
-            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, range);
+            pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
         }
     }
     encoded

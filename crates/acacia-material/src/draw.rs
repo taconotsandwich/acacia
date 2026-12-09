@@ -64,6 +64,15 @@ pub struct DrawCommand {
     pub double_sided: bool,
     /// Range in a resident static instance buffer, or a single model draw.
     pub instances: Option<InstanceRange>,
+    /// Signed LOD dither factor this draw writes to its instance row. While
+    /// an entity crossfades, its current level draws with the `LodCrossfade`
+    /// factor and its next coarser level with the negated factor, so the two
+    /// dither complementary pixels; every other draw has `0.0`.
+    pub(crate) lod_fade: f32,
+    /// This draw's row of the frame instance buffer, numbered when
+    /// [`DrawLists`] rebuilds the buffer. A static draw reads its `instances`
+    /// range instead.
+    pub(crate) instance_row: u32,
 }
 
 pub struct AuthoredDrawCommand {
@@ -90,8 +99,13 @@ impl AuthoredDrawCommand {
 }
 
 impl DrawCommand {
+    /// The instances this draw reads: its static batch range, or its own row
+    /// of the frame instance buffer.
     pub fn instance_range(&self) -> std::ops::Range<u32> {
-        self.instances.map_or(0..1, |range| range.first..range.end())
+        self.instances
+            .map_or(self.instance_row..self.instance_row + 1, |range| {
+                range.first..range.end()
+            })
     }
 
     pub fn vertex_buffer(&self) -> GpuBufferId {

@@ -379,14 +379,12 @@ fn clear_gpu_driven_lit_resources(world: &mut World) {
 /// carries the per-material `MaterialParams`, including `shininess`). Returns
 /// `(inputs, entity_indices, any_lit)`.
 ///
-/// Considered draws are opaque OR alpha-cutoff lit. Blend draws go through the
-/// transparent pass. Ineligible considered draws (skinned, runtime-textured,
-/// unloaded albedo, or a non-`PositionNormalUv` mesh) are simply not pushed;
-/// they keep their command in `draw_lists.lit` and render via the legacy lit
-/// loop, so eligible (GPU-driven) and ineligible (legacy) lit draws coexist this
-/// frame.
+/// Considers opaque or alpha-cutoff lit draws; blend goes through the
+/// transparent pass. Skips skinned, runtime-textured, unloaded-albedo,
+/// crossfading, and non-`PositionNormalUv` draws so they stay in
+/// `draw_lists.lit` for the legacy loop.
 fn gather_live_lit_draws(world: &World) -> (Vec<UnlitBatchInput>, Vec<u32>, bool) {
-    gather_live_material_draws::<LitMaterial>(world, MaterialPipelineKind::Lit, false, |lit| {
+    gather_live_material_draws::<LitMaterial>(world, MaterialPipelineKind::Lit, false, true, |lit| {
         if !is_gpu_driven_alpha_mode(lit) {
             return None;
         }

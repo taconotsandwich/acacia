@@ -37,7 +37,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         || world.get_resource::<MeshGpuStore>().is_none()
         || world.get_resource::<ModelBindGroupStore>().is_none()
         || world.get_resource::<MaterialBindGroupStore>().is_none()
-        || world.get_resource::<UnlitPipelineRes>().is_none()
         || world.get_resource::<DefaultMaterialBindGroups>().is_none()
         || world.get_resource::<MaterialStore>().is_none()
         || world.get_resource::<AuthoredMaterialGpuStore>().is_none()
@@ -68,7 +67,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
     {
         let visibility = world.resource::<VisibilityBitset3D>();
-        let unlit_pipeline = world.resource::<UnlitPipelineRes>();
         let default_materials = world.resource::<DefaultMaterialBindGroups>();
         let material_store = world.resource::<MaterialStore>();
         let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
@@ -91,7 +89,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             authored_materials: Some(&authored_materials),
             vertex_overrides: vertex_overrides.as_deref(),
             instances,
-            model_bg_layout: unlit_pipeline.model_bg_layout,
+            model_bg_layout: default_materials.model_layout,
             draw_lists: &mut draw_lists,
             live_entities: &mut live_entities,
             live_materials: &mut live_materials,
@@ -110,8 +108,10 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             if !visibility.test(entity.index()) {
                 continue;
             }
-            let lod_level = world.get_component::<LodIndex>(entity).map(|l| l.0).unwrap_or(0);
-            let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
+            let lod = MeshLod {
+                level: world.get_component::<LodIndex>(entity).map(|l| l.0).unwrap_or(0),
+                crossfade: world.get_component::<LodCrossfade>(entity).map_or(0.0, |c| c.0),
+            };
             collect_mesh_entity(
                 &mut res,
                 MeshCollectInput {
@@ -120,12 +120,12 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                     transform: &transform,
                     mesh_filter: &mesh_filter,
                     renderer: &renderer,
-                    crossfade,
+                    crossfade: lod.crossfade != 0.0,
                     visible: true,
                     camera_pos: Some(job.transform.position),
                     shadow_casters: None,
                 },
-                lod_level,
+                lod,
             );
         }
 
