@@ -183,38 +183,62 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
     }
 }
 
+fn relative_slash_path(root: &std::path::Path, path: &std::path::Path) -> String {
+    path.strip_prefix(root)
+        .expect("path under workspace root")
+        .components()
+        .map(|c| c.as_os_str().to_str().expect("UTF-8 shader path"))
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+fn collect_wgsl_files(root: &std::path::Path, dir: &std::path::Path, out: &mut Vec<String>) {
+    let entries = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("read {}: {e}", dir.display()));
+    for entry in entries {
+        let entry = entry.expect("read shader directory entry");
+        let path = entry.path();
+        let file_type = entry.file_type().expect("shader entry file type");
+        if file_type.is_dir() {
+            let name = entry.file_name();
+            if name == "target" || name == "caches" {
+                continue;
+            }
+            let rel = relative_slash_path(root, &path);
+            if matches!(
+                rel.as_str(),
+                "crates/acacia-cli/tests/fixtures/backend-conformance/builds"
+                    | "crates/acacia-editor-app/builds"
+                    | "crates/acacia-launcher-app/builds"
+            ) {
+                continue;
+            }
+            collect_wgsl_files(root, &path, out);
+        } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "wgsl") {
+            out.push(relative_slash_path(root, &path));
+        }
+    }
+}
+
 /// The camera uniform block has one WGSL declaration, the public
 /// `@acacia/render/camera.wgsl` module. Every engine pass and the project
 /// surface ABI import it, so no pass can drift from the buffer layout
 /// `CameraUniforms` uploads.
 ///
-/// Only source counts: git lists it, honoring `.gitignore`, so the copies a
-/// local build leaves in an ignored `builds/` or `caches/` are not read.
+/// Walks `shaders/` and `crates/` directly so the check works both in a git
+/// checkout and in a plain source copy, skipping `target/`, `caches/`, and
+/// ignored local `builds/` outputs.
 #[test]
 fn camera_uniform_block_is_declared_once() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = root.canonicalize().expect("workspace root");
-    let output = std::process::Command::new("git")
-        .current_dir(&root)
-        .args([
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-            "--",
-            "shaders/*.wgsl",
-            "crates/*.wgsl",
-        ])
-        .output()
-        .expect("git ls-files");
-    assert!(output.status.success(), "git ls-files: {:?}", output.status);
-    let listed = std::str::from_utf8(&output.stdout).expect("git paths");
-    let declarations: Vec<&str> = listed
-        .split('\0')
-        .filter(|path| !path.is_empty())
+    let mut wgsl_files = Vec::new();
+    for subdir in ["shaders", "crates"] {
+        collect_wgsl_files(&root, &root.join(subdir), &mut wgsl_files);
+    }
+    wgsl_files.sort();
+    let declarations: Vec<String> = wgsl_files
+        .into_iter()
         .filter(|path| {
-            // A tracked file deleted in the working tree is not source.
             std::fs::read_to_string(root.join(path)).is_ok_and(|source| {
                 source.lines().any(|line| {
                     line.trim_start().strip_prefix("struct ").is_some_and(|rest| {
