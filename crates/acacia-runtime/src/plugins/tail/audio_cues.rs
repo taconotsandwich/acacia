@@ -57,7 +57,13 @@ fn load_cue_asset(world: &World, source: &AudioCueSource) -> Option<ResolvedCueA
     let id = match source {
         AudioCueSource::None => return None,
         AudioCueSource::Asset(id) => *id,
-        AudioCueSource::Url(url) => server.key_to_id(url).or_else(|| url.parse::<AssetId>().ok())?,
+        AudioCueSource::Url(url) => server.key_to_id(url).or_else(|| {
+            let raw_id = url
+                .split_once(':')
+                .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
+                .unwrap_or(url);
+            raw_id.parse::<AssetId>().ok()
+        })?,
     };
     let hinted_type = server.type_name_for_id(id);
 

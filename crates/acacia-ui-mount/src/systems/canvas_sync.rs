@@ -602,11 +602,14 @@ fn resolve_document_css_keys(doc: &acacia_ui_core::CompiledUiDocument, document_
 }
 
 /// Resolve an external stylesheet `href` against the document's own catalog
-/// key. Hrefs that are already absolute (`assets://`, `project://`, or a
-/// leading `/`) are used as-is; otherwise the href is joined onto the
+/// key. Hrefs that are already absolute (`assets://`, `project://`, `asset:`,
+/// or a leading `/`) are used as-is; otherwise the href is joined onto the
 /// directory portion of the document key.
 pub fn resolve_css_href(document_key: &str, href: &str) -> Option<String> {
-    if href.contains("://") || href.starts_with('/') {
+    if href.contains("://")
+        || href.starts_with('/')
+        || href.split_once(':').is_some_and(|(scheme, _)| !scheme.contains('/'))
+    {
         return Some(href.trim_start_matches('/').to_string());
     }
     // Drop any `#fragment` and keep only the directory of the document key.

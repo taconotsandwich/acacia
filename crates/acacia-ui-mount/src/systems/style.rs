@@ -92,6 +92,16 @@ pub fn ui_css_load_system(world: &mut World) {
             if order == state.external_stylesheets.len() {
                 state.external_stylesheets.push(None);
             }
+            if let Some((scheme, rest)) = key.split_once(':')
+                && scheme.eq_ignore_ascii_case("asset")
+            {
+                if let Ok(id) = rest.parse::<acacia_core::AssetId>() {
+                    let handle = server.load::<CascadingStyleSheets>(id);
+                    state.css_asset_orders.insert(handle.id(), order);
+                    state.css_handles.push(handle);
+                }
+                continue;
+            }
             match server.load_key::<CascadingStyleSheets>(&key) {
                 Ok(handle) => {
                     state.css_asset_orders.insert(handle.id(), order);

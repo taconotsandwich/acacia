@@ -54,14 +54,22 @@ pub(super) fn resolve_vector_images(store: &mut UiDocumentStore, server: &AssetS
                         drawing,
                     })
                 }
-                (Some(key), _) => server
-                    .load_key::<UiVectorImage>(key)
-                    .ok()
-                    .map(|handle| VectorImageSource {
+                (Some(key), _) => {
+                    let handle = if let Some((scheme, rest)) = key.split_once(':')
+                        && scheme.eq_ignore_ascii_case("asset")
+                    {
+                        rest.parse::<acacia_core::AssetId>()
+                            .ok()
+                            .map(|id| server.load::<UiVectorImage>(id))
+                    } else {
+                        server.load_key::<UiVectorImage>(key).ok()
+                    };
+                    handle.map(|handle| VectorImageSource {
                         key: key.to_owned(),
                         drawing: handle.get(),
                         handle,
-                    }),
+                    })
+                }
             };
             if next.is_some() || current.is_some() {
                 changed.push((index, next));

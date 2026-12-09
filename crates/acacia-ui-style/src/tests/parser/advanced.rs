@@ -550,3 +550,32 @@ fn a_cursor_picture_the_window_could_not_try_is_refused() {
         assert!(!diagnostics.is_empty(), "`cursor: {value}` must say why");
     }
 }
+
+#[test]
+fn material_accepts_asset_scheme_url_and_rejects_asset_function() {
+    let id = acacia_core::AssetId::from_stable_name("materials/hero.mat");
+    let material = crate::descriptor_by_name("-acacia-material").unwrap();
+
+    let from_url = material.parse_value(&format!("url(\"asset:{id}\")")).unwrap();
+    assert_eq!(from_url, crate::CssProperty::Material(crate::MaterialSource::Asset(id)));
+    assert_eq!(from_url.format_css(), format!("url(\"asset:{id}\")"));
+
+    let from_string = material.parse_value(&format!("\"asset:{id}\"")).unwrap();
+    assert_eq!(
+        from_string,
+        crate::CssProperty::Material(crate::MaterialSource::Asset(id))
+    );
+
+    let from_project_url = material.parse_value("url(\"project://materials/hero.mat\")").unwrap();
+    assert_eq!(
+        from_project_url,
+        crate::CssProperty::Material(crate::MaterialSource::Url("project://materials/hero.mat".to_owned()))
+    );
+
+    assert_eq!(
+        material.parse_value("\"\"").unwrap(),
+        crate::CssProperty::Material(crate::MaterialSource::None)
+    );
+    assert!(material.parse_value(&format!("asset(\"{id}\")")).is_err());
+    assert!(material.parse_value("url(\"asset:not-a-uuid\")").is_err());
+}

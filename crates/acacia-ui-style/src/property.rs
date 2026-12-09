@@ -656,7 +656,7 @@ impl GeneratedContent {
     }
 }
 
-/// Custom UI material referenced by an element (`none | url("...") | asset("<uuid>")`).
+/// Custom UI material referenced by an element (`none | url("...") | url("asset:<uuid>")`).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum MaterialSource {
     /// No custom material.

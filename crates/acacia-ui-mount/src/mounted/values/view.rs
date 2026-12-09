@@ -233,7 +233,11 @@ impl<'a> MountedDom<'a> {
         if raw.is_empty() || raw.eq_ignore_ascii_case("none") || raw.starts_with('$') {
             return MaterialSource::None;
         }
-        if let Ok(id) = AssetId::from_str(raw) {
+        let raw_id = raw
+            .split_once(':')
+            .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
+            .unwrap_or(raw);
+        if let Ok(id) = AssetId::from_str(raw_id) {
             MaterialSource::Asset(id)
         } else {
             MaterialSource::Url(raw.to_owned())

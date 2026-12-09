@@ -34,7 +34,11 @@ impl UiImageMetrics {
             return Some(size);
         }
         let server = server?;
-        let id = server.key_to_id(key)?;
+        let id = server.key_to_id(key).or_else(|| {
+            key.split_once(':')
+                .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
+                .and_then(|rest| rest.parse().ok())
+        })?;
         let image = server.get_handle::<acacia_image::Texture>(id)?.get()?;
         let size = [image.width as f32, image.height as f32];
         (size[0] > 0.0 && size[1] > 0.0).then_some(size)

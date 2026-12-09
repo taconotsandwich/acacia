@@ -211,7 +211,7 @@ pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchActi
 /// `background-image`. It is deliberately not the whole of `background-image`:
 /// a border image cannot be a gradient here, so offering it the gradient
 /// grammar would accept CSS the paint path has nowhere to draw.
-/// `none | <url> | <string> | asset("<uuid>")`: an authored material reference.
+/// `none | <url> | <string> | url("asset:<uuid>")`: an authored material reference.
 enum AssetOrUrlSource {
     None,
     Url(String),
@@ -222,25 +222,19 @@ fn parse_asset_or_url_source<'i>(input: &mut Parser<'i>) -> Result<AssetOrUrlSou
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(AssetOrUrlSource::None);
     }
-    if let Ok(id) = input.try_parse(|i| {
-        i.expect_function_matching("asset").map_err(|_| ())?;
-        i.parse_nested_block(|inner| {
-            let text = inner.expect_ident_or_string()?;
-            text.as_ref()
-                .parse::<acacia_core::AssetId>()
-                .map_err(|_| ParseError::custom(()))
-        })
-        .map_err(|_: ParseError<()>| ())
-    }) {
-        return Ok(AssetOrUrlSource::Asset(id));
+    let url = parse_image_url(input)?;
+    if url.is_empty() {
+        return Ok(AssetOrUrlSource::None);
     }
-    parse_image_url(input).map(|url| {
-        if url.is_empty() {
-            AssetOrUrlSource::None
-        } else {
-            AssetOrUrlSource::Url(url)
-        }
-    })
+    if let Some((scheme, rest)) = url.split_once(':')
+        && scheme.eq_ignore_ascii_case("asset")
+    {
+        return rest
+            .parse::<acacia_core::AssetId>()
+            .map(AssetOrUrlSource::Asset)
+            .map_err(|_| ());
+    }
+    Ok(AssetOrUrlSource::Url(url))
 }
 
 pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<MaterialSource, ()> {
@@ -251,7 +245,7 @@ pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<Materi
     }
 }
 
-/// `none | ( <url> | <string> | asset("<uuid>") ) [ <volume> ]?`: declarative UI audio cue.
+/// `none | ( <url> | <string> | url("asset:<uuid>") ) [ <volume> ]?`: declarative UI audio cue.
 pub(crate) fn parse_audio_cue<'i>(input: &mut Parser<'i>) -> Result<crate::property::AudioCue, ()> {
     let cue = match parse_asset_or_url_source(input)? {
         AssetOrUrlSource::None => return Ok(crate::property::AudioCue::NONE),

@@ -70,7 +70,7 @@ fn audio_cue_attributes_name_assets_only_while_an_audio_port_is_attached() {
     let markup = format!(
         r#"<html><body>
         <button id="go" data-hint="sfx/hint.wav" audio-cue-click="sfx/click.wav 0.5"
-            audio-cue-hover='asset("{cue}")' audio-cue-press="none">Go</button>
+            audio-cue-hover='url("asset:{cue}")' audio-cue-press="none">Go</button>
     </body></html>"#
     );
     assert_eq!(references(&app, &markup), Vec::<String>::new());
@@ -84,28 +84,35 @@ fn audio_cue_attributes_name_assets_only_while_an_audio_port_is_attached() {
 #[test]
 fn style_declarations_name_their_urls_and_material() {
     let mut app = ui_app();
-    let markup = r#"<html><head><style>
-        .a { -acacia-material: "materials/rule.mat"; }
-        .b { -acacia-material: none; }
-        .c { background-image: url("images/bg.png"); }
-        .d { --icon: wrap(url("images/nested.png")); }
-        .e { font-family: "Display Face"; }
-        .f { audio-cue-click: url("sfx/rule.wav"); }
+    let mat_id = AssetId::new();
+    let bg_id = AssetId::new();
+    let markup = format!(
+        r#"<html><head><style>
+        .a {{ -acacia-material: "materials/rule.mat"; }}
+        .b {{ -acacia-material: none; }}
+        .c {{ background-image: url("images/bg.png"); }}
+        .d {{ --icon: wrap(url("images/nested.png")); }}
+        .e {{ font-family: "Display Face"; }}
+        .f {{ audio-cue-click: url("sfx/rule.wav"); }}
+        .g {{ -acacia-material: url("asset:{mat_id}"); background-image: url("asset:{bg_id}"); }}
     </style></head><body>
-        <div class="a b c d e f" style="border-image-source: url(images/border.png)"></div>
-    </body></html>"#;
-    let silent = [
-        "images/bg.png",
-        "images/border.png",
-        "images/nested.png",
-        "materials/rule.mat",
-    ]
-    .map(String::from);
-    assert_eq!(references(&app, markup), silent);
+        <div class="a b c d e f g" style="border-image-source: url(images/border.png)"></div>
+    </body></html>"#
+    );
+    let mut silent = vec![
+        bg_id.to_string(),
+        "images/bg.png".to_owned(),
+        "images/border.png".to_owned(),
+        "images/nested.png".to_owned(),
+        mat_id.to_string(),
+        "materials/rule.mat".to_owned(),
+    ];
+    silent.sort();
+    assert_eq!(references(&app, &markup), silent);
 
     app.world.resource_mut::<UiAudioCuePlayer>().set_port(SilentPort);
-    let mut heard = silent.to_vec();
-    heard.push("sfx/rule.wav".to_string());
+    let mut heard = silent;
+    heard.push("sfx/rule.wav".to_owned());
     heard.sort();
-    assert_eq!(references(&app, markup), heard);
+    assert_eq!(references(&app, &markup), heard);
 }

@@ -263,7 +263,9 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::MixBlendMode(mode) => fmt_blend_mode(*mode).to_string(),
         CssProperty::Material(MaterialSource::None) => "none".to_string(),
         CssProperty::Material(MaterialSource::Url(url)) => format!("url({})", fmt_quoted_string(url)),
-        CssProperty::Material(MaterialSource::Asset(id)) => format!("asset({})", fmt_quoted_string(&id.to_string())),
+        CssProperty::Material(MaterialSource::Asset(id)) => {
+            format!("url({})", fmt_quoted_string(&format!("asset:{id}")))
+        }
         _ => return None,
     };
     Some(out)
@@ -697,7 +699,7 @@ fn fmt_audio_cue(cue: &AudioCue) -> String {
     let source = match &cue.source {
         AudioCueSource::None => return "none".to_string(),
         AudioCueSource::Url(url) => format!("url({})", fmt_quoted_string(url)),
-        AudioCueSource::Asset(id) => format!("asset({})", fmt_quoted_string(&id.to_string())),
+        AudioCueSource::Asset(id) => format!("url({})", fmt_quoted_string(&format!("asset:{id}"))),
     };
     if (cue.volume - 1.0).abs() <= f32::EPSILON {
         source
