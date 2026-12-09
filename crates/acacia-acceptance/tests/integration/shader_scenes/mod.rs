@@ -27,5 +27,10 @@ mod render2d_camera_jobs;
 mod render2d_frame;
 #[cfg(feature = "acacia-environment3d")]
 mod render3d_bindings;
-#[cfg(all(feature = "gpu-timings", feature = "acacia-rendering3d"))]
+#[cfg(all(
+    feature = "gpu-timings",
+    feature = "acacia-rendering3d",
+    feature = "acacia-particles3d",
+    feature = "acacia-tilemap"
+))]
 mod render_pass_scenes;

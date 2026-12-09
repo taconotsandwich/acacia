@@ -41,7 +41,12 @@ required-features = ["acacia-tweening", "acacia-rendering2d", "acacia-rendering3
 [[bench]]
 name = "render_pass_costs"
 harness = false
-required-features = ["gpu-timings", "acacia-rendering2d", "acacia-rendering3d"]
+required-features = ["gpu-timings", "acacia-rendering2d", "acacia-rendering3d", "acacia-particles3d", "acacia-tilemap"]
+
+[[bench]]
+name = "particle_draw_prep"
+harness = false
+required-features = ["gpu-timings", "acacia-rendering2d", "acacia-rendering3d", "acacia-particles3d", "acacia-tilemap"]
 
 [features]
 gpu-timings = ["acacia-rendering", "acacia-render/profiler-gpu"]

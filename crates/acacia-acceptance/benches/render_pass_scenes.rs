@@ -5,15 +5,16 @@
 use std::f32::consts::{FRAC_PI_3, FRAC_PI_4, PI};
 use std::sync::{Arc, OnceLock};
 
-use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_app::{App, DefaultPlugins, FrameExecution, Time};
 use acacia_core::ShaderBackend;
-use acacia_core::{Aabb2D, Asset, AssetId, RectInt};
+use acacia_core::{Aabb2D, Asset, AssetId, AssetRef, RectInt};
 use acacia_ecs::{Entity, GlobalTransform2D, GlobalTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle};
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
+use acacia_particles3d::{CpuParticleSystem3D, ParticlePlugin3D, ParticleRenderPlugin3D};
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
 use acacia_render::{
@@ -29,6 +30,7 @@ use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
 use acacia_tilemap::{Projection as TileProjection, TileCell, TileDef, Tilemap2D, TilemapRenderPlugin, Tileset};
+use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue, RenderMode, SimulationSpace, SortMode};
 use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 
 pub(crate) const WIDTH: u32 = 1920;
@@ -40,7 +42,7 @@ pub(crate) const SCATTER_DISTANCE: f32 = 0.0025;
 const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
 
 /// The library the scenes draw with, compiled once per process.
-const REGISTRIES: [CrateRegistry; 9] = [
+const REGISTRIES: [CrateRegistry; 10] = [
     ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
     ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
     ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
@@ -50,6 +52,7 @@ const REGISTRIES: [CrateRegistry; 9] = [
     ("acacia-line", acacia_line::shader_registry::VARIANT_SETS),
     ("acacia-render2d", acacia_render2d::pipeline::RENDER2D_SHADER_VARIANTS),
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
+    ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
 ];
 
 fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
@@ -532,6 +535,126 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
         app.world.add_component(entity, tilemap);
         app.world.add_component(entity, GlobalTransform2D::default());
     }
+    app
+}
+
+/// The particles an indie, an AA or an AAA game draws at once: its CPU
+/// emitters and the particles each holds. Trails hold a quarter as many.
+#[derive(Clone, Copy)]
+pub(crate) struct ParticleScale {
+    pub(crate) emitters: u32,
+    pub(crate) particles: u32,
+}
+
+pub(crate) const PARTICLES_INDIE: ParticleScale = ParticleScale {
+    emitters: 8,
+    particles: 256,
+};
+pub(crate) const PARTICLES_AA: ParticleScale = ParticleScale {
+    emitters: 32,
+    particles: 1024,
+};
+/// Just under the default global budget of 100,000 particles.
+pub(crate) const PARTICLES_AAA: ParticleScale = ParticleScale {
+    emitters: 64,
+    particles: 1536,
+};
+
+/// Seconds a particle lives. The emitters spawn at the rate that keeps them
+/// full.
+const PARTICLE_LIFETIME: f32 = 2.0;
+/// The fixed step that fills the particle scenes, so every run draws the
+/// same particles.
+const PARTICLE_STEP: f32 = 1.0 / 30.0;
+
+/// A looping spray of `particles` from a unit sphere: sorted billboards, or
+/// unsorted half-second trails.
+fn particle_effect(particles: u32, trail: bool) -> ParticleEffect {
+    let mut effect = ParticleEffect::default();
+    effect.lifecycle.max_particles = particles;
+    effect.lifecycle.looping = true;
+    effect.lifecycle.simulation_space = SimulationSpace::World;
+    effect.emission.rate_over_time = ParticleValue::constant(particles as f32 / PARTICLE_LIFETIME);
+    effect.shape = EmitterShapeDesc::Sphere { radius: 1.0 };
+    effect.initial.lifetime = ParticleValue::constant(PARTICLE_LIFETIME);
+    effect.initial.speed = ParticleValue::constant(1.0);
+    effect.initial.size = ParticleValue::constant(0.3);
+    if trail {
+        effect.render.mode = RenderMode::Trail;
+        effect.render.trail.lifetime = 0.5;
+    } else {
+        effect.render.sort = SortMode::ByDistance;
+    }
+    effect
+}
+
+/// [`base_app`] with `scale`'s CPU emitters on a grid 25 units in front of
+/// the camera, drawing sorted billboards or, with `trail`, trails. Returns
+/// once every emitter is full, its buffers exist, and its draw pipelines are
+/// compiled.
+pub(crate) fn particle_scene(gpu: &GpuDevice, scale: ParticleScale, trail: bool) -> App {
+    let (mut app, _) = base_app(
+        gpu,
+        FrameTargetDescriptor::game_view(WIDTH, HEIGHT).with_debug_readback(),
+    );
+    app.add_plugin(ParticlePlugin3D);
+    app.add_plugin(ParticleRenderPlugin3D);
+    let particles = if trail { scale.particles / 4 } else { scale.particles };
+    let effect = acacia_binary::to_value(particle_effect(particles, trail)).expect("the effect serializes");
+    let id = AssetId::new();
+    app.world
+        .resource_mut::<AssetServer>()
+        .load_from_bytes::<ParticleEffect>(
+            id,
+            &acacia_binary::binary_value::encode(&effect).expect("the effect encodes"),
+        );
+    let side = (scale.emitters as f32).sqrt().ceil() as u32;
+    let spacing = 24.0 / side as f32;
+    let emitters: Vec<Entity> = (0..scale.emitters)
+        .map(|index| {
+            let mut emitter = CpuParticleSystem3D::from_ref(AssetRef::new(id));
+            emitter.seed = u64::from(index);
+            let cell = Vec2::new((index % side) as f32, (index / side) as f32) + 0.5;
+            let entity = app.world.spawn();
+            app.world.add_component(entity, emitter);
+            app.world.add_component(
+                entity,
+                GlobalTransform3D {
+                    position: (cell * spacing - 12.0).extend(25.0),
+                    ..Default::default()
+                },
+            );
+            entity
+        })
+        .collect();
+    let steps = (PARTICLE_LIFETIME / PARTICLE_STEP) as usize + 15;
+    for _ in 0..steps {
+        app.world
+            .resource_mut::<Time>()
+            .advance_seconds_before_schedule(PARTICLE_STEP);
+        app.run_frame(FrameExecution::UpdateOnly);
+    }
+    let live: u32 = emitters
+        .iter()
+        .map(|&entity| {
+            app.world
+                .get_component::<CpuParticleSystem3D>(entity)
+                .expect("the emitter exists")
+                .particle_count()
+        })
+        .sum();
+    assert!(
+        live >= scale.emitters * particles * 9 / 10,
+        "the particle scene must fill its emitters, holds {live}"
+    );
+    // The first draws create the buffers the later frames reuse; benchmarks
+    // warm the draw pipelines so `vfx_billboard` never times an unbuilt pass.
+    gpu.pipeline_cache().warmup(|| {
+        for _ in 0..2 {
+            app.run_frame(FrameExecution::RenderOnly);
+            gpu.poll_wait().expect("the particle draw completes");
+        }
+    });
     app
 }
 
