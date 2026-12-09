@@ -48,9 +48,11 @@ fn runtime_texture_is_not_bindless_compatible() {
     assert!(!is_bindless_material_compatible(&material));
 }
 
-/// A world holding one visible unlit mesh entity whose mesh is already on
-/// the GPU.
-fn unlit_draw_world(gpu: &acacia_gpu::GpuDevice) -> (World, Entity) {
+/// A world holding one visible mesh entity whose mesh is already on the GPU.
+pub(crate) fn material_draw_world<M: crate::material::Material>(
+    gpu: &acacia_gpu::GpuDevice,
+    material: M,
+) -> (World, Entity) {
     use acacia_core::AssetId;
     use acacia_loader::Handle;
     use acacia_mesh::{Mesh, primitives::plane_mesh};
@@ -86,12 +88,16 @@ fn unlit_draw_world(gpu: &acacia_gpu::GpuDevice) -> (World, Entity) {
     let mut visibility = VisibilityBitset3D::new();
     visibility.set(entity.index(), true);
     let mut materials = MaterialStore::new();
-    materials.insert(material_id, UnlitMaterial::default());
+    materials.insert(material_id, material);
     world.insert_resource(visibility);
     world.insert_resource(materials);
     world.insert_resource(mesh_gpu_store);
     world.insert_resource(MaterialBindGroupStore::new());
     (world, entity)
+}
+
+fn unlit_draw_world(gpu: &acacia_gpu::GpuDevice) -> (World, Entity) {
+    material_draw_world(gpu, UnlitMaterial::default())
 }
 
 #[test]

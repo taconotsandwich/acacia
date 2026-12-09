@@ -94,6 +94,16 @@ Package: `acacia-rendering3d`. Zone: runtime.
    formats or sample counts before anything binds them this frame.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`). The crate forbids `unsafe`.
+10. A mesh crossfading between LOD levels (`LodCrossfade` non-zero) with
+    a lit, stylized or PBR material draws its current level with the
+    factor and, once loaded, its next coarser level with the negated
+    factor; `lod_dither_discard` keeps complementary pixels for the two.
+    Only the current level casts shadows. Unlit and authored materials,
+    deformed vertices, skinned, billboard and static draws draw one level.
+11. Each frame draw reads its own `InstanceBuffer` row
+    (`DrawCommand::instance_range`), so one entity's draws carry different
+    factors. `DrawLists` numbers the rows in the buffer's order: draws
+    that dither nothing, then authored draws, then crossfading draws.
 
 ## Dependencies
 
@@ -129,7 +139,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `tests/integration/`: graph compilation of the advanced pass set,
   failure modes (overlapping decals, SSAO without lighting, a zero froxel
   grid), `insta` snapshots of the pass order and the LOD dither, the
-  `SortKey` round trip, and `lighting_ibl_variant` (`shader-authoring`).
+  complementary dither of a crossfade's two levels, the `SortKey` round
+  trip, and `lighting_ibl_variant` (`shader-authoring`).
 - Steps: `breadth.acacia-material` (needs a GPU adapter),
   `breadth.acacia-material.advanced-graph`,
   `breadth.acacia-material.shader`; by exact test name

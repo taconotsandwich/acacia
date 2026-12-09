@@ -29,7 +29,9 @@ pub struct InstanceData {
     pub entity_index: u32,
     /// Currently selected LOD level.
     pub lod_level: u32,
-    /// Crossfade factor for LOD transitions (0 = fully visible, 1 = fully discarded).
+    /// Signed dither factor for LOD transitions: 0 is fully visible, `f` in
+    /// `(0, 1]` discards that share of the outgoing level's pixels (all of
+    /// them at 1), and `-f` keeps exactly those pixels for the incoming level.
     pub crossfade_factor: f32,
     /// Published baked-indirect metadata row, zero for ordinary indirect light.
     pub gi_index: u32,

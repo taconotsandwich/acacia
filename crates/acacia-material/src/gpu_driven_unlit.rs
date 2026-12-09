@@ -64,7 +64,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render3d::components::{MeshFilter3D, MeshRenderer3D};
 use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
 use acacia_render3d::gpu_mesh::GpuMesh;
-use acacia_render3d::lod::LodIndex;
+use acacia_render3d::lod::{LodCrossfade, LodIndex};
 use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
 use acacia_render3d::{
     DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MeshVertexOverrideStore, MultiBatchArgs,
@@ -90,6 +90,8 @@ mod live;
 use builder::DedupIndex;
 pub(crate) use builder::build_batch_resources;
 pub use builder::{GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches, build_unlit_batches};
+#[cfg(test)]
+pub(crate) use live::tests::material_draw_world;
 pub use live::{BindlessInstanceSlots, UnlitGpuCullFeature, UnlitGpuDrivenState, build_gpu_driven_unlit_batches};
 pub(crate) use live::{
     ResolvedBatchMaterial, build_eligible_entity_indices, build_gpu_cull_feature, gather_live_material_draws,

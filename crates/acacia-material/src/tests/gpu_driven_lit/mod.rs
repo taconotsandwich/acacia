@@ -97,3 +97,24 @@ fn producer_yields_to_unlit_gpu_driven_path() {
         "lit must yield (clear its state) when the unlit GPU-driven path is active"
     );
 }
+
+#[test]
+fn crossfading_lit_entity_stays_on_legacy_lit_path() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let (mut world, entity) = crate::gpu_driven_unlit::material_draw_world(&gpu, LitMaterial::default());
+    world.register_component::<acacia_render3d::LodCrossfade>("LodCrossfade");
+    world.add_component(entity, acacia_render3d::LodCrossfade(0.0));
+
+    let (inputs, entity_indices, any_lit) = gather_live_lit_draws(&world);
+    assert!(any_lit);
+    assert_eq!(inputs.len(), 1);
+    assert_eq!(entity_indices, vec![entity.index()]);
+
+    world.add_component(entity, acacia_render3d::LodCrossfade(0.25));
+    let (inputs, entity_indices, any_lit) = gather_live_lit_draws(&world);
+    assert!(any_lit);
+    assert!(inputs.is_empty());
+    assert!(entity_indices.is_empty());
+}

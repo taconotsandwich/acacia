@@ -72,6 +72,8 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         crossfade: false,
         double_sided: false,
         instances: None,
+        lod_fade: 0.0,
+        instance_row: 0,
     });
     world.insert_resource(draws);
     assert!(

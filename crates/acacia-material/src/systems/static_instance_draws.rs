@@ -120,6 +120,8 @@ pub(super) fn collect_static_instance_draws(
             crossfade: false,
             double_sided: prepared.double_sided,
             instances: Some(batch.range),
+            lod_fade: 0.0,
+            instance_row: 0,
         };
         if shadow_owner {
             resources.shadows.as_mut().unwrap().casters.capture(&command);

@@ -24,6 +24,7 @@ pub fn qualify(gpu: &GpuDevice) {
     let mut fixture = Fixture::new(gpu);
     frame::camera_clear_reaches_the_frame_target(&fixture);
     geometry::growth_rebinds_draws_and_retains_encoded_resources(&mut fixture);
+    geometry::lod_crossfade_dithers_complementary_pixels(&mut fixture);
     scene::clustered_lit_and_transmission_use_the_scene_group(&mut fixture);
     deferred::optional_lighting_groups_render(&fixture);
     sky_fixture::cubemap_sky_turns_with_its_rotation(&fixture);
