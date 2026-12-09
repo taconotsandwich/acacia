@@ -247,3 +247,44 @@ fn covering_needs_one_covering_recipe_that_prints_only_steps() {
         stderr(&output)
     );
 }
+
+#[test]
+fn covering_output_larger_than_linux_arg_limit_still_selects_steps() {
+    let catalog = selection_catalog();
+    let long_id = format!("breadth.{}", "a".repeat(192));
+    let covered_file = catalog.root().join("covered.txt");
+    // Over 128 KiB (Linux MAX_ARG_STRLEN) of real catalog step ids so passing
+    // the JSON array on the jq command line fails with Argument list too long.
+    let repeated = format!("{long_id}\n").repeat(800);
+    fs::write(&covered_file, repeated).unwrap();
+    let justfile = catalog.root().join("justfile");
+    let mut text = fs::read_to_string(&justfile).unwrap();
+    text.push_str(&format!(
+        r#"
+[group("breadth")]
+[metadata("id={long_id}", "timeout=30", "host=any")]
+long-covered:
+    @true
+
+[metadata("covering=steps")]
+covering paths:
+    @cat covered.txt
+"#
+    ));
+    fs::write(justfile, text).unwrap();
+
+    let plan = catalog.run(&["plan", "breadth", "--covering", "crates/a/src/lib.rs", "--json"]);
+    assert_exit(&plan, 0);
+    let plan_json: Value = serde_json::from_slice(&plan.stdout).unwrap();
+    let planned = plan_json["steps"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|step| step["id"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(planned, [long_id.as_str()]);
+
+    let check = catalog.run(&["check", "breadth", "--covering", "crates/a/src/lib.rs"]);
+    assert_exit(&check, 0);
+    assert_eq!(ran(&check), [long_id]);
+}
