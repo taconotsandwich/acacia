@@ -1,8 +1,8 @@
 # acacia-line
 
 3D line and trail renderers: the `LineRenderer3D` and `TrailRenderer3D`
-components, the CPU ribbon mesh generator they share, and the render
-feature that draws the ribbons as depth-tested transparent geometry.
+components, the ribbon points they share, and the render feature whose
+vertex shader expands those points into depth-tested transparent ribbons.
 
 Package: `acacia-rendering3d`. Zone: runtime.
 
@@ -12,28 +12,35 @@ Package: `acacia-rendering3d`. Zone: runtime.
   gradients, corners, end caps, loop, `LineAlignment`, `TextureMode`) and
   `TrailRendererData` (points recorded as the entity moves, aged out over
   `time`).
-- Generates ribbon meshes on the CPU (`generate_ribbon_with_options`).
-- Collects the meshes into back-to-front `LineDrawLists`, streams them
-  to the GPU (`LineGpuResources`) and draws them in one pass of
-  `LineRenderFeature`.
+- Keeps each component's `LineRibbon`: world positions with width, colour
+  and distance along the line, and the params the shader expands them by.
+- Collects the ribbons into back-to-front `LineDrawLists`, keeps a GPU
+  copy of each (`LineGpuResources`) and draws them in one pass of
+  `LineRenderFeature`, building every vertex from `vertex_index` in
+  `shaders/line/ribbon.wgsl`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `types` | `LineAlignment` (view-facing or along local Z) and `TextureMode` |
-| `mesh_gen` | `RibbonVertex`, `RibbonOptions`, ribbon generation |
-| `line_renderer` | `LineRendererData`, `LineMeshCache`, mesh rebuilds |
+| `ribbon` | `LineRibbon`: the points and params a ribbon is drawn from, their GPU layout and vertex count |
+| `line_renderer` | `LineRendererData`, ribbon rebuilds from world points |
 | `trail_renderer` | `TrailRendererData`, `TrailRingBuffer`, sampling, eviction and rebuilds |
-| `draw` | `LineDrawCommand`, `LineDrawLists`, `line_renderer_collect_draws` |
-| `gpu` | The inline ribbon shader (`LINE_SHADER`), `LineGpuResources`, `LineRenderTarget`, `prepare_line_gpu_resources` |
+| `draw` | `LineSource`, `LineDrawCommand`, `LineDrawLists`, `line_renderer_collect_draws` |
+| `gpu` | `LineGpuResources` (pipeline, per-ribbon buffers, the view of each output), `LineRenderTarget`, `prepare_line_gpu_resources` |
 | `render_feature`, `plugin` | `LineRenderFeature`; `LinePlugin` |
 | `shader_registry` | `VARIANT_SETS`, with `shader-authoring` |
 
+The shader is `shaders/line/line.wgsl`, which imports the expansion in
+`shaders/line/ribbon.wgsl` and `shaders/common/view_uniform.wgsl`.
+
 ## Key types
 
-- `LineMeshCache`: the generated mesh with a generation counter and the
-  inputs it was built from.
+- `LineRibbon`: a ribbon's points and params, and a revision taken from
+  a process-wide counter on every rebuild or clear, so a GPU copy keyed
+  by entity and `LineSource` never mistakes a replaced component's points
+  for its own.
 - `TrailRingBuffer`: a ring of trail points that doubles when full;
   points are recorded past `min_vertex_distance` and evicted by age, the
   oldest one interpolated.
@@ -43,34 +50,44 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Flow
 
-1. `PreRender`: line meshes rebuild, trails clear deactivated entities,
-   sample and rebuild, then `line_renderer_collect_draws` gathers every
-   mesh into sorted draw lists.
+1. `PreRender`: line ribbons rebuild, trails clear deactivated entities,
+   sample and rebuild, then `line_renderer_collect_draws` names every
+   non-empty ribbon in draw lists sorted back to front from the main
+   camera.
 2. `ensure_line_render_feature` inserts the feature before temporal AA
    or tone mapping, else before composite, else at the end, when the
    pipeline lacks it.
-3. `prepare_line_gpu_resources` rebuilds its GPU resources when formats
-   or sample count change and streams the main 3D camera's view and
-   draws.
-4. The `line_ribbons` pass draws the uploaded ribbons.
+3. `prepare_line_gpu_resources` rebuilds the pipeline when formats or
+   sample count change, writes each drawn ribbon whose revision its GPU
+   copy lacks, and drops the copies of ribbons the frame does not draw.
+4. Before each output is drawn, the `RenderOutputPreparers` hook streams
+   the view of the camera drawing it, and the `line_ribbons` pass draws
+   each ribbon's vertex count from its own buffer.
 
 ## Invariants and decisions
 
-1. A mesh rebuilds only when its component is dirty or its inputs
-   (points, transform, camera position) change, and a frame drawing what
-   the one before drew writes nothing to the GPU.
-2. Line colours are display-referred: uploaded as authored, unaffected
+1. A line's ribbon rebuilds only when its component is dirty or its
+   world points or shape change; the camera is no input. A trail's
+   ribbon rebuilds every frame it has two points or more.
+2. The GPU copy of a ribbon is written only when its revision changes,
+   and an output viewed from where the one before was viewed writes no
+   view, so a still frame of still lines writes nothing to the GPU.
+3. `LineAlignment::View` ribbons face the camera of the output being
+   drawn, not the main camera; an output without a 3D camera draws no
+   ribbons rather than a stale view.
+4. Line colours are display-referred: uploaded as authored, unaffected
    by camera exposure.
-3. Without a main 3D camera the draws are cleared, not drawn from a
-   stale view.
-4. The ribbon shader is an inline constant, so its variant set names
-   `src/gpu.rs` as its root.
+5. `LinePoint` and `LineParams` are laid out as `ribbon.wgsl` reads them:
+   nine floats a point after 32 bytes of params, whose flags hold
+   TransformZ alignment in bit 0, the texture mode in bits 1 and 2 and a
+   closed loop in bit 3. Corner fans and caps stop at 64 sections.
 
 ## Dependencies
 
-- `acacia-render`, `acacia-render3d` (cameras), `acacia-material`
-  (`SortKey`), `acacia-gpu`, `acacia-rhi`, `acacia-shader`, `acacia-ecs`,
-  `acacia-app`, `acacia-core`; `glam`, `bytemuck`.
+- `acacia-render` (`RenderOutputPreparers`), `acacia-render3d`
+  (cameras), `acacia-material` (`SortKey`), `acacia-gpu`, `acacia-rhi`,
+  `acacia-shader`, `acacia-ecs`, `acacia-app`, `acacia-core`; `glam`,
+  `bytemuck`.
 - Dependents: `acacia-runtime` (with `acacia-rendering3d`),
   `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`, the rendering3d,
   environment3d and vfx `-shader-aot` crates, `acacia`,
@@ -82,9 +99,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` covers ribbon generation, the components, draws, the
-  feature's placement and the GPU resources. `tests/integration/`:
-  `shader_registry`.
+- `src/tests/` covers the ribbon's points, params and GPU layout, the
+  components, draws, the feature's placement and each output's view.
+  `tests/integration/`: `shader_registry`.
+- The shader's expansion is read back on the GPU against a CPU reference
+  generator in `acacia-rendering3d-shader-aot`
+  (`render3d_bindings::render3d::line_ribbons`).
 - Steps: `breadth.acacia-line`, `breadth.acacia-line.shader`.
 
 ## Entry points

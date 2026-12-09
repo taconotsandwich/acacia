@@ -329,7 +329,7 @@ fn system_autodestructs_empty_non_emitting_trail() {
 }
 
 #[test]
-fn rebuild_mesh_uses_oldest_to_newest_gradient() {
+fn rebuild_ribbon_uses_oldest_to_newest_gradient() {
     let mut trail = TrailRendererData {
         start_width: 2.0,
         end_width: 0.5,
@@ -341,18 +341,15 @@ fn rebuild_mesh_uses_oldest_to_newest_gradient() {
     trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
     trail.ring_buffer.record(Vec3::X * 2.0, 2.0, 0.0);
 
-    assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));
+    assert!(trail.rebuild_ribbon(Vec3::Z));
 
-    assert_eq!(trail.mesh.vertices.len(), 6);
-    assert_eq!(trail.mesh.indices.len(), 12);
-    let oldest_width =
-        Vec3::from(trail.mesh.vertices[0].position).distance(Vec3::from(trail.mesh.vertices[1].position));
-    let newest_width =
-        Vec3::from(trail.mesh.vertices[4].position).distance(Vec3::from(trail.mesh.vertices[5].position));
-    assert!((oldest_width - 0.5).abs() < 1e-5);
-    assert!((newest_width - 2.0).abs() < 1e-5);
+    assert_eq!(trail.ribbon.vertex_count(), 12);
+    let points = trail.ribbon.points();
+    assert_eq!(points.len(), 3);
+    assert!((points[0].width - 0.5).abs() < 1e-5);
+    assert!((points[2].width - 2.0).abs() < 1e-5);
     assert_eq!(
-        trail.mesh.vertices[0].color,
+        points[0].color,
         [
             trail.end_color.r,
             trail.end_color.g,
@@ -361,7 +358,7 @@ fn rebuild_mesh_uses_oldest_to_newest_gradient() {
         ]
     );
     assert_eq!(
-        trail.mesh.vertices[5].color,
+        points[2].color,
         [
             trail.start_color.r,
             trail.start_color.g,
@@ -372,7 +369,7 @@ fn rebuild_mesh_uses_oldest_to_newest_gradient() {
 }
 
 #[test]
-fn rebuild_mesh_includes_lifetime_boundary_point() {
+fn rebuild_ribbon_includes_lifetime_boundary_point() {
     let mut trail = TrailRendererData {
         partial_point: Some(TrailPoint {
             position: Vec3::ZERO,
@@ -382,14 +379,15 @@ fn rebuild_mesh_includes_lifetime_boundary_point() {
     };
     trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
 
-    assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));
+    assert!(trail.rebuild_ribbon(Vec3::Z));
 
-    assert_eq!(trail.mesh.vertices.len(), 4);
-    assert_eq!(trail.mesh.indices.len(), 6);
+    assert_eq!(trail.ribbon.points().len(), 2);
+    assert_eq!(trail.ribbon.points()[0].position, [0.0, 0.0, 0.0]);
+    assert_eq!(trail.ribbon.vertex_count(), 6);
 }
 
 #[test]
-fn rebuild_mesh_honors_trail_rounding() {
+fn rebuild_ribbon_honors_trail_rounding() {
     let mut trail = TrailRendererData {
         corner_vertices: 1,
         end_cap_vertices: 1,
@@ -399,23 +397,43 @@ fn rebuild_mesh_honors_trail_rounding() {
     trail.ring_buffer.record(Vec3::ZERO, 1.0, 0.0);
     trail.ring_buffer.record(Vec3::Y, 2.0, 0.0);
 
-    assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));
+    assert!(trail.rebuild_ribbon(Vec3::Z));
 
-    assert_eq!(trail.mesh.vertices.len(), 18);
-    assert_eq!(trail.mesh.indices.len(), 36);
+    assert_eq!(trail.ribbon.vertex_count(), 36);
 }
 
 #[test]
-fn clear_removes_cached_mesh() {
+fn clear_removes_the_ribbon() {
     let mut trail = TrailRendererData::default();
     trail.ring_buffer.record(Vec3::ZERO, 0.0, 0.0);
     trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
-    trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z);
-    assert!(!trail.mesh.is_empty());
+    trail.rebuild_ribbon(Vec3::Z);
+    assert!(!trail.ribbon.is_empty());
 
     trail.clear();
 
-    assert!(trail.mesh.is_empty());
+    assert!(trail.ribbon.is_empty());
+    assert!(!trail.rebuild_ribbon(Vec3::Z));
+}
+
+#[test]
+fn rebuild_ribbon_clears_when_points_drop_below_two_and_deduplicates_coincident_points() {
+    let mut trail = TrailRendererData::default();
+    assert!(!trail.rebuild_ribbon(Vec3::Z));
+
+    trail.partial_point = Some(TrailPoint {
+        position: Vec3::ZERO,
+        timestamp: 0.0,
+    });
+    trail.ring_buffer.record(Vec3::ZERO, 0.5, 0.0);
+    trail.ring_buffer.record(Vec3::X, 1.0, 0.0);
+    assert!(trail.rebuild_ribbon(Vec3::Z));
+    assert_eq!(trail.ribbon.points().len(), 2);
+
+    trail.partial_point = None;
+    trail.ring_buffer.evict(10.0, 1.0);
+    assert!(trail.rebuild_ribbon(Vec3::Z));
+    assert!(trail.ribbon.is_empty());
 }
 
 #[test]
@@ -458,7 +476,7 @@ fn subframe_sampling_carries_distance_between_updates() {
 }
 
 #[test]
-fn mesh_uses_current_head_before_next_fixed_sample() {
+fn ribbon_uses_current_head_before_next_fixed_sample() {
     let mut trail = TrailRendererData {
         min_vertex_distance: 1.0,
         ..Default::default()
@@ -466,12 +484,12 @@ fn mesh_uses_current_head_before_next_fixed_sample() {
     trail.update_points(Vec3::ZERO, 0.0);
     trail.update_points(Vec3::X * 0.5, 0.5);
 
-    assert!(trail.rebuild_mesh(Vec3::Z * 5.0, Vec3::Z));
+    assert!(trail.rebuild_ribbon(Vec3::Z));
 
     assert_eq!(trail.ring_buffer.len(), 1);
-    assert_eq!(trail.mesh.vertices.len(), 4);
-    let head_center = (Vec3::from(trail.mesh.vertices[2].position) + Vec3::from(trail.mesh.vertices[3].position)) * 0.5;
-    assert!((head_center.x - 0.5).abs() < 1e-5);
+    assert_eq!(trail.ribbon.vertex_count(), 6);
+    let head = Vec3::from(trail.ribbon.points()[1].position);
+    assert!((head.x - 0.5).abs() < 1e-5);
 }
 
 #[test]

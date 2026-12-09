@@ -14,6 +14,6 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // The single inline line/trail ribbon module.
+    // The single line/trail ribbon module.
     assert_eq!(total, 1);
 }

@@ -6,8 +6,7 @@ use acacia_ecs::{
 };
 use glam::Vec3;
 
-use crate::line_renderer::{LineMeshCache, active_camera_position};
-use crate::mesh_gen::{RibbonOptions, generate_ribbon_with_options, interpolate_colors, interpolate_widths};
+use crate::ribbon::{LineRibbon, RibbonShape};
 use crate::types::{LineAlignment, TextureMode};
 
 const MAX_TRAIL_SAMPLES_PER_UPDATE: usize = 4096;
@@ -249,8 +248,8 @@ pub struct TrailRendererData {
     pub partial_point: Option<TrailPoint>,
     /// Ring buffer of recorded trail points.
     pub ring_buffer: TrailRingBuffer,
-    /// Cached CPU ribbon mesh generated during `PreRender`.
-    pub mesh: LineMeshCache,
+    /// The points the GPU expands into the ribbon, rebuilt during `PreRender`.
+    pub ribbon: LineRibbon,
     /// Movement sampling state retained between frames.
     pub sampling: TrailSamplingState,
 }
@@ -272,7 +271,7 @@ impl Default for TrailRendererData {
             emitting: true,
             partial_point: None,
             ring_buffer: TrailRingBuffer::default(),
-            mesh: LineMeshCache::default(),
+            ribbon: LineRibbon::default(),
             sampling: TrailSamplingState::default(),
         }
     }
@@ -383,7 +382,13 @@ impl TrailRendererData {
         }
     }
 
-    pub fn rebuild_mesh(&mut self, camera_position: Vec3, transform_z_axis: Vec3) -> bool {
+    /// Rebuild the ribbon from the trail's points, oldest first, with the end
+    /// width and colour at the oldest point and the start ones at the head.
+    /// The camera plays no part: the GPU turns the ribbon to face each view
+    /// it is drawn in.
+    ///
+    /// Returns true when the ribbon was rebuilt or cleared.
+    pub fn rebuild_ribbon(&mut self, transform_z_axis: Vec3) -> bool {
         let mut points = Vec::with_capacity(self.ring_buffer.len() + 1);
         if let Some(partial) = self.partial_point {
             points.push(partial.position);
@@ -405,50 +410,40 @@ impl TrailRendererData {
         }
 
         if points.len() < 2 {
-            if self.mesh.is_empty() {
+            if self.ribbon.is_empty() {
                 return false;
             }
-            self.mesh.clear();
-            self.mesh.generation = self.mesh.generation.wrapping_add(1);
+            self.ribbon.clear();
             return true;
         }
 
-        let widths = interpolate_widths(&points, self.end_width, self.start_width);
-        let colors = interpolate_colors(
+        self.ribbon.rebuild(
             &points,
-            &[self.end_color.r, self.end_color.g, self.end_color.b, self.end_color.a],
-            &[
-                self.start_color.r,
-                self.start_color.g,
-                self.start_color.b,
-                self.start_color.a,
-            ],
-        );
-        let (vertices, indices) = generate_ribbon_with_options(
-            &points,
-            &widths,
-            &colors,
-            camera_position,
-            transform_z_axis,
-            self.alignment,
-            self.texture_mode,
-            RibbonOptions {
+            RibbonShape {
+                start_width: self.end_width,
+                end_width: self.start_width,
+                start_color: [self.end_color.r, self.end_color.g, self.end_color.b, self.end_color.a],
+                end_color: [
+                    self.start_color.r,
+                    self.start_color.g,
+                    self.start_color.b,
+                    self.start_color.a,
+                ],
+                transform_z: transform_z_axis,
+                alignment: self.alignment,
+                texture_mode: self.texture_mode,
                 corner_vertices: self.corner_vertices,
                 end_cap_vertices: self.end_cap_vertices,
                 closed: false,
             },
         );
-        self.mesh.vertices = vertices;
-        self.mesh.indices = indices;
-        self.mesh.generation = self.mesh.generation.wrapping_add(1);
         true
     }
 
     pub fn clear(&mut self) {
         self.partial_point = None;
         self.ring_buffer.clear();
-        self.mesh.clear();
-        self.mesh.generation = self.mesh.generation.wrapping_add(1);
+        self.ribbon.clear();
         self.sampling.reset();
     }
 }
@@ -507,15 +502,11 @@ pub fn trail_renderer_clear_deactivated(
     }
 }
 
-pub fn trail_renderer_rebuild_meshes(
-    mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), Active>,
-    cameras: Query<'_, (Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
-    exclusive: Option<Res<'_, acacia_render3d::ExclusiveCamera3D>>,
-) {
-    let camera_position = active_camera_position(cameras, exclusive.as_deref());
+/// Rebuild every active trail's ribbon from its current points.
+pub fn trail_renderer_rebuild_meshes(mut trails: Query<'_, (&mut TrailRendererData, &GlobalTransform3D), Active>) {
     for (trail, transform) in trails.iter_mut() {
         let transform_z_axis = (transform.rotation * Vec3::Z).normalize_or_zero();
-        trail.rebuild_mesh(camera_position, transform_z_axis);
+        trail.rebuild_ribbon(transform_z_axis);
     }
 }
 

@@ -6,69 +6,70 @@ fn component_name_matches_3d_public_api() {
 }
 
 #[test]
-fn rebuild_mesh_generates_cache_and_clears_dirty() {
+fn rebuild_ribbon_builds_points_and_clears_dirty() {
     let mut line = LineRendererData::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X, Vec3::new(2.0, 0.0, 0.0)]);
     line.start_width = 0.5;
     line.end_width = 1.0;
 
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(None));
 
     assert!(!line.dirty);
-    assert_eq!(line.mesh.vertices.len(), 6);
-    assert_eq!(line.mesh.indices.len(), 12);
-    assert_eq!(line.mesh.generation, 1);
+    assert_eq!(line.ribbon.vertex_count(), 12);
+    let points = line.ribbon.points();
+    assert_eq!(points.len(), 3);
+    let widths: Vec<f32> = points.iter().map(|point| point.width).collect();
+    assert_eq!(widths, [0.5, 0.75, 1.0]);
 }
 
 #[test]
-fn rebuild_mesh_skips_when_clean() {
+fn rebuild_ribbon_skips_when_clean() {
     let mut line = LineRendererData::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
 
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
-    let generation = line.mesh.generation;
+    assert!(line.rebuild_ribbon(None));
+    let revision = line.ribbon.revision();
 
-    assert!(!line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
-    assert_eq!(line.mesh.generation, generation);
+    assert!(!line.rebuild_ribbon(None));
+    assert_eq!(line.ribbon.revision(), revision);
 }
 
 #[test]
-fn rebuild_mesh_refreshes_after_direct_public_field_edit() {
+fn rebuild_ribbon_refreshes_after_direct_public_field_edit() {
     let mut line = LineRendererData::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
-    let first_generation = line.mesh.generation;
-    let first_width = Vec3::from(line.mesh.vertices[0].position).distance(Vec3::from(line.mesh.vertices[1].position));
+    assert!(line.rebuild_ribbon(None));
+    let first_revision = line.ribbon.revision();
 
     line.start_width = 3.0;
     line.end_width = 3.0;
 
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(None));
 
-    assert_eq!(line.mesh.generation, first_generation + 1);
-    let second_width = Vec3::from(line.mesh.vertices[0].position).distance(Vec3::from(line.mesh.vertices[1].position));
+    assert_ne!(line.ribbon.revision(), first_revision);
+    let points = line.ribbon.points();
     assert!(
-        second_width > first_width,
-        "expected direct width edit to rebuild wider mesh"
+        points.iter().all(|point| point.width == 3.0),
+        "expected direct width edit to rebuild a wider ribbon, got {points:?}"
     );
 }
 
 #[test]
-fn rebuild_mesh_clears_cache_for_too_few_points() {
+fn rebuild_ribbon_clears_points_for_too_few_points() {
     let mut line = LineRendererData::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(None));
 
     line.set_point_count(1);
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(None));
 
     assert!(!line.dirty);
-    assert!(line.mesh.vertices.is_empty());
-    assert!(line.mesh.indices.is_empty());
+    assert!(line.ribbon.is_empty());
+    assert_eq!(line.ribbon.vertex_count(), 0);
 }
 
 #[test]
-fn rebuild_mesh_transforms_local_points() {
+fn rebuild_ribbon_transforms_local_points() {
     let mut line = LineRendererData {
         use_world_space: false,
         ..Default::default()
@@ -79,14 +80,15 @@ fn rebuild_mesh_transforms_local_points() {
         ..Default::default()
     };
 
-    assert!(line.rebuild_mesh(Some(&transform), Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(Some(&transform)));
 
-    let first = Vec3::from(line.mesh.vertices[0].position);
-    assert!(first.x >= 9.0, "expected transformed x near entity, got {first:?}");
+    let points = line.ribbon.points();
+    assert_eq!(points[0].position, [10.0, 0.0, 0.0]);
+    assert_eq!(points[1].position, [11.0, 0.0, 0.0]);
 }
 
 #[test]
-fn rebuild_mesh_refreshes_local_points_when_transform_changes() {
+fn rebuild_ribbon_refreshes_local_points_when_transform_changes() {
     let mut line = LineRendererData {
         use_world_space: false,
         ..Default::default()
@@ -101,31 +103,18 @@ fn rebuild_mesh_refreshes_local_points_when_transform_changes() {
         ..Default::default()
     };
 
-    assert!(line.rebuild_mesh(Some(&first_transform), Vec3::new(0.0, 0.0, 5.0)));
-    let first_generation = line.mesh.generation;
+    assert!(line.rebuild_ribbon(Some(&first_transform)));
+    let first_revision = line.ribbon.revision();
 
-    assert!(line.rebuild_mesh(Some(&second_transform), Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(Some(&second_transform)));
 
-    assert_eq!(line.mesh.generation, first_generation + 1);
-    let first = Vec3::from(line.mesh.vertices[0].position);
-    assert!(first.x >= 9.0, "expected transformed x near entity, got {first:?}");
+    assert_ne!(line.ribbon.revision(), first_revision);
+    let points = line.ribbon.points();
+    assert_eq!(points[0].position, [10.0, 0.0, 0.0]);
 }
 
 #[test]
-fn rebuild_mesh_refreshes_when_camera_position_changes() {
-    let mut line = LineRendererData::default();
-    line.set_positions(&[Vec3::ZERO, Vec3::X]);
-
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
-    let first_generation = line.mesh.generation;
-
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 5.0, 0.0)));
-
-    assert_eq!(line.mesh.generation, first_generation + 1);
-}
-
-#[test]
-fn rebuild_mesh_uses_transformed_z_axis_for_transform_z_alignment() {
+fn rebuild_ribbon_uses_transformed_z_axis_for_transform_z_alignment() {
     let mut line = LineRendererData {
         alignment: LineAlignment::TransformZ,
         ..Default::default()
@@ -136,17 +125,20 @@ fn rebuild_mesh_uses_transformed_z_axis_for_transform_z_alignment() {
         ..Default::default()
     };
 
-    assert!(line.rebuild_mesh(Some(&transform), Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(Some(&transform)));
 
-    let first = Vec3::from(line.mesh.vertices[0].position);
+    let params = line.ribbon.params();
     assert!(
-        first.z.abs() > 0.0,
-        "expected transformed local z to affect ribbon offset, got {first:?}"
+        Vec3::from(params.transform_z).abs_diff_eq(Vec3::NEG_Y, 1.0e-6),
+        "expected the transform's Z axis to turn the ribbon, got {params:?}"
     );
+
+    assert!(line.rebuild_ribbon(None));
+    assert_eq!(line.ribbon.params().transform_z, [0.0, 0.0, 1.0]);
 }
 
 #[test]
-fn rebuild_mesh_refreshes_transform_z_world_space_when_transform_changes() {
+fn rebuild_ribbon_refreshes_transform_z_world_space_when_transform_changes() {
     let mut line = LineRendererData {
         alignment: LineAlignment::TransformZ,
         use_world_space: true,
@@ -159,30 +151,29 @@ fn rebuild_mesh_refreshes_transform_z_world_space_when_transform_changes() {
         ..Default::default()
     };
 
-    assert!(line.rebuild_mesh(Some(&first_transform), Vec3::new(0.0, 0.0, 5.0)));
-    let first_generation = line.mesh.generation;
+    assert!(line.rebuild_ribbon(Some(&first_transform)));
+    let first_revision = line.ribbon.revision();
 
-    assert!(line.rebuild_mesh(Some(&second_transform), Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(Some(&second_transform)));
 
-    assert_eq!(line.mesh.generation, first_generation + 1);
+    assert_ne!(line.ribbon.revision(), first_revision);
 }
 
 #[test]
-fn rebuild_mesh_closes_loop() {
+fn rebuild_ribbon_closes_loop() {
     let mut line = LineRendererData {
         loop_line: true,
         ..Default::default()
     };
     line.set_positions(&[Vec3::ZERO, Vec3::X, Vec3::Y]);
 
-    assert!(line.rebuild_mesh(None, Vec3::new(0.0, 0.0, 5.0)));
+    assert!(line.rebuild_ribbon(None));
 
-    assert_eq!(line.mesh.vertices.len(), 8);
-    assert_eq!(line.mesh.indices.len(), 18);
+    assert_eq!(line.ribbon.vertex_count(), 18);
 }
 
 #[test]
-fn rebuild_mesh_honors_rounded_corners_and_caps() {
+fn rebuild_ribbon_honors_rounded_corners_and_caps() {
     let mut line = LineRendererData {
         corner_vertices: 2,
         end_cap_vertices: 2,
@@ -190,21 +181,20 @@ fn rebuild_mesh_honors_rounded_corners_and_caps() {
     };
     line.set_positions(&[Vec3::NEG_X, Vec3::ZERO, Vec3::Y]);
 
-    assert!(line.rebuild_mesh(None, Vec3::Z * 5.0));
+    assert!(line.rebuild_ribbon(None));
 
-    assert_eq!(line.mesh.vertices.len(), 22);
-    assert_eq!(line.mesh.indices.len(), 48);
+    assert_eq!(line.ribbon.vertex_count(), 48);
 }
 
 #[test]
-fn rebuild_mesh_refreshes_after_rounding_edit() {
+fn rebuild_ribbon_refreshes_after_rounding_edit() {
     let mut line = LineRendererData::default();
     line.set_positions(&[Vec3::NEG_X, Vec3::ZERO, Vec3::Y]);
-    assert!(line.rebuild_mesh(None, Vec3::Z * 5.0));
-    let generation = line.mesh.generation;
+    assert!(line.rebuild_ribbon(None));
+    let revision = line.ribbon.revision();
 
     line.corner_vertices = 1;
 
-    assert!(line.rebuild_mesh(None, Vec3::Z * 5.0));
-    assert_eq!(line.mesh.generation, generation + 1);
+    assert!(line.rebuild_ribbon(None));
+    assert_ne!(line.ribbon.revision(), revision);
 }

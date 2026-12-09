@@ -16,7 +16,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 |---|---|
 | `subsurface` | An independent diffusion kernel (`reference`), `check` for a filtered signal, a prepared fixture (`prepare`, `load`) |
 | `src/tests/` | Corpus bakes and emission, the light record layout, PBR shading, project shader layouts |
-| `tests/integration/` | GPU scenes of the 3D passes and the pipeline cache |
+| `tests/integration/` | GPU scenes of the 3D passes and the pipeline cache; `render3d_bindings/render3d/line_ribbons` runs `shaders/line/ribbon.wgsl` in a compute root and reads it back against a CPU ribbon generator, its `oracle` |
 
 ## Key types
 
@@ -33,6 +33,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
    quadrature with the production shader.
 3. The crate stays out of the shipped runtime graph
    (`absent_from_shipped_runtime_graph`). It forbids `unsafe`.
+4. The line ribbon expansion matches the CPU generator vertex for vertex:
+   positions within 2e-3 world units and UVs within 1e-3, the GPU's
+   trigonometry error, and colours exactly.
 
 ## Dependencies
 

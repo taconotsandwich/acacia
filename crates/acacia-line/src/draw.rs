@@ -7,7 +7,6 @@ use acacia_material::SortKey;
 use glam::Vec3;
 
 use crate::line_renderer::{LineRendererData, active_camera_position};
-use crate::mesh_gen::RibbonVertex;
 use crate::trail_renderer::TrailRendererData;
 
 const LINE_TRANSPARENT_SORT_LAYER: u8 = 128;
@@ -18,26 +17,23 @@ pub enum LineMaterialBinding {
     DefaultUnlitTransparent,
 }
 
-/// A frame-local draw command produced from a [`LineRendererData`] mesh cache.
+/// Which component of an entity a draw command expands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LineSource {
+    Line,
+    Trail,
+}
+
+/// A frame-local draw command naming the ribbon of a [`LineRendererData`] or
+/// [`TrailRendererData`] the GPU expands. The points stay in the component,
+/// whose ribbon revision tells the GPU copy when to follow.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LineDrawCommand {
     pub entity: Entity,
-    pub vertices: Vec<RibbonVertex>,
-    pub indices: Vec<u32>,
-    pub mesh_generation: u64,
+    pub source: LineSource,
     pub material: LineMaterialBinding,
     pub sort_key: SortKey,
     pub sort_distance_sq: f32,
-}
-
-impl LineDrawCommand {
-    pub fn vertex_count(&self) -> usize {
-        self.vertices.len()
-    }
-
-    pub fn index_count(&self) -> usize {
-        self.indices.len()
-    }
 }
 
 /// Frame-local transparent line draw commands.
@@ -70,7 +66,8 @@ impl LineDrawLists {
     }
 }
 
-/// Collect line renderer mesh caches into frame-local transparent draw commands.
+/// Collect the ribbons of lines and trails into frame-local transparent draw
+/// commands, sorted back to front from the main camera.
 pub fn line_renderer_collect_draws(
     lines: Query<'_, (Entity, &LineRendererData, Option<&GlobalTransform3D>), Active>,
     trails: Query<'_, (Entity, &TrailRendererData), Active>,
@@ -82,57 +79,39 @@ pub fn line_renderer_collect_draws(
     draw_lists.clear();
 
     for (entity, line, transform) in lines.iter() {
-        if line.mesh.is_empty() {
+        let Some(center) = line.ribbon.center() else {
             continue;
-        }
-
-        let sort_position = transform.map_or_else(|| line_mesh_center(line), |t| t.position);
-        push_mesh_draw(&mut draw_lists, entity, &line.mesh, sort_position, camera_position);
+        };
+        let sort_position = transform.map_or(center, |transform| transform.position);
+        push_ribbon_draw(
+            &mut draw_lists,
+            entity,
+            LineSource::Line,
+            sort_position,
+            camera_position,
+        );
     }
 
     for (entity, trail) in trails.iter() {
-        if trail.mesh.is_empty() {
+        let Some(center) = trail.ribbon.center() else {
             continue;
-        }
-        push_mesh_draw(
-            &mut draw_lists,
-            entity,
-            &trail.mesh,
-            mesh_center(&trail.mesh.vertices),
-            camera_position,
-        );
+        };
+        push_ribbon_draw(&mut draw_lists, entity, LineSource::Trail, center, camera_position);
     }
 
     draw_lists.sort_back_to_front();
 }
 
-fn line_mesh_center(line: &LineRendererData) -> Vec3 {
-    mesh_center(&line.mesh.vertices)
-}
-
-fn mesh_center(vertices: &[RibbonVertex]) -> Vec3 {
-    if vertices.is_empty() {
-        return Vec3::ZERO;
-    }
-
-    let sum = vertices
-        .iter()
-        .fold(Vec3::ZERO, |acc, vertex| acc + Vec3::from(vertex.position));
-    sum / vertices.len() as f32
-}
-
-fn push_mesh_draw(
+fn push_ribbon_draw(
     draw_lists: &mut LineDrawLists,
     entity: Entity,
-    mesh: &crate::line_renderer::LineMeshCache,
+    source: LineSource,
     sort_position: Vec3,
     camera_position: Vec3,
 ) {
     draw_lists.transparent.push(LineDrawCommand {
         entity,
-        vertices: mesh.vertices.clone(),
-        indices: mesh.indices.clone(),
-        mesh_generation: mesh.generation,
+        source,
         material: LineMaterialBinding::DefaultUnlitTransparent,
         sort_key: SortKey::encode(LINE_TRANSPARENT_SORT_LAYER, 0, 0, entity.index()),
         sort_distance_sq: sort_position.distance_squared(camera_position),

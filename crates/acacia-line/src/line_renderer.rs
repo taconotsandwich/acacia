@@ -1,50 +1,13 @@
+use std::borrow::Cow;
+
 use acacia_core::{Color, Entity};
 use acacia_ecs::{Active, Component, GlobalTransform3D};
 use glam::{Affine3A, Vec3};
 
-use crate::mesh_gen::{
-    RibbonOptions, RibbonVertex, generate_ribbon_with_options, interpolate_colors, interpolate_widths,
-};
+use crate::ribbon::{LineRibbon, RibbonShape};
 use crate::types::{LineAlignment, TextureMode};
 
-/// CPU-side mesh cache generated from a [`LineRendererData`] component.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct LineMeshCache {
-    pub vertices: Vec<RibbonVertex>,
-    pub indices: Vec<u32>,
-    pub generation: u64,
-    input_key: Option<LineMeshInputKey>,
-}
-
-impl LineMeshCache {
-    pub fn clear(&mut self) {
-        self.vertices.clear();
-        self.indices.clear();
-        self.input_key = None;
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.vertices.is_empty() || self.indices.is_empty()
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-struct LineMeshInputKey {
-    points: Vec<Vec3>,
-    start_width: f32,
-    end_width: f32,
-    start_color: Color,
-    end_color: Color,
-    alignment: LineAlignment,
-    texture_mode: TextureMode,
-    loop_line: bool,
-    corner_vertices: u32,
-    end_cap_vertices: u32,
-    transform: Option<GlobalTransform3D>,
-    camera_position: Vec3,
-}
-
-/// Line renderer component. Renders a camera-facing ribbon mesh from a list of
+/// Line renderer component. Renders a camera-facing ribbon from a list of
 /// user-supplied points. Supports width/color gradients and UV texture mapping.
 #[derive(Debug, Clone, Component)]
 #[component(name = "LineRenderer3D", enableable)]
@@ -73,8 +36,8 @@ pub struct LineRendererData {
     pub loop_line: bool,
     /// Internal dirty flag, set when any parameter changes.
     pub dirty: bool,
-    /// Cached CPU ribbon mesh generated during `PreRender`.
-    pub mesh: LineMeshCache,
+    /// The points the GPU expands into the ribbon, rebuilt during `PreRender`.
+    pub ribbon: LineRibbon,
 }
 
 impl Default for LineRendererData {
@@ -92,7 +55,7 @@ impl Default for LineRendererData {
             texture_mode: TextureMode::Stretch,
             loop_line: false,
             dirty: true,
-            mesh: LineMeshCache::default(),
+            ribbon: LineRibbon::default(),
         }
     }
 }
@@ -126,117 +89,65 @@ impl LineRendererData {
         self.dirty = true;
     }
 
-    /// Rebuild the cached CPU ribbon mesh when the line is dirty.
+    /// Rebuild the ribbon's points when the line is dirty or its world
+    /// points or shape changed. The camera plays no part: the GPU turns the
+    /// ribbon to face each view it is drawn in.
     ///
-    /// Returns true when the cache was regenerated or cleared.
-    pub fn rebuild_mesh(&mut self, transform: Option<&GlobalTransform3D>, camera_position: Vec3) -> bool {
-        let points = self.world_points(transform);
-        let input_key = self.mesh_input_key(&points, transform, camera_position);
-        if !self.dirty && self.mesh.input_key.as_ref() == Some(&input_key) {
-            return false;
-        }
-
-        if points.len() < 2 {
-            self.mesh.clear();
-            self.mesh.generation = self.mesh.generation.wrapping_add(1);
-            self.mesh.input_key = Some(input_key);
-            self.dirty = false;
-            return true;
-        }
-
-        let widths = interpolate_widths(&points, self.start_width, self.end_width);
-        let colors = interpolate_colors(
-            &points,
-            &[
+    /// Returns true when the ribbon was rebuilt.
+    pub fn rebuild_ribbon(&mut self, transform: Option<&GlobalTransform3D>) -> bool {
+        let shape = RibbonShape {
+            start_width: self.start_width,
+            end_width: self.end_width,
+            start_color: [
                 self.start_color.r,
                 self.start_color.g,
                 self.start_color.b,
                 self.start_color.a,
             ],
-            &[self.end_color.r, self.end_color.g, self.end_color.b, self.end_color.a],
-        );
-        let (vertices, indices) = generate_ribbon_with_options(
-            &points,
-            &widths,
-            &colors,
-            camera_position,
-            transform_z_axis(transform),
-            self.alignment,
-            self.texture_mode,
-            RibbonOptions {
-                corner_vertices: self.corner_vertices,
-                end_cap_vertices: self.end_cap_vertices,
-                closed: self.loop_line,
+            end_color: [self.end_color.r, self.end_color.g, self.end_color.b, self.end_color.a],
+            transform_z: if self.alignment == LineAlignment::TransformZ {
+                transform_z_axis(transform)
+            } else {
+                Vec3::Z
             },
-        );
-
-        self.mesh.vertices = vertices;
-        self.mesh.indices = indices;
-        self.mesh.generation = self.mesh.generation.wrapping_add(1);
-        self.mesh.input_key = Some(input_key);
+            alignment: self.alignment,
+            texture_mode: self.texture_mode,
+            corner_vertices: self.corner_vertices,
+            end_cap_vertices: self.end_cap_vertices,
+            closed: self.loop_line,
+        };
+        let points = world_points(&self.points, self.use_world_space, transform);
+        if !self.dirty && self.ribbon.built_from(&points, &shape) {
+            return false;
+        }
+        self.ribbon.rebuild(&points, shape);
         self.dirty = false;
         true
     }
+}
 
-    fn mesh_input_key(
-        &self,
-        points: &[Vec3],
-        transform: Option<&GlobalTransform3D>,
-        camera_position: Vec3,
-    ) -> LineMeshInputKey {
-        LineMeshInputKey {
-            points: points.to_vec(),
-            start_width: self.start_width,
-            end_width: self.end_width,
-            start_color: self.start_color,
-            end_color: self.end_color,
-            alignment: self.alignment,
-            texture_mode: self.texture_mode,
-            loop_line: self.loop_line,
-            corner_vertices: self.corner_vertices,
-            end_cap_vertices: self.end_cap_vertices,
-            transform: if !self.use_world_space || self.alignment == LineAlignment::TransformZ {
-                transform.copied()
-            } else {
-                None
-            },
-            camera_position: if self.alignment == LineAlignment::View {
-                camera_position
-            } else {
-                Vec3::ZERO
-            },
-        }
-    }
-
-    fn world_points(&self, transform: Option<&GlobalTransform3D>) -> Vec<Vec3> {
-        if self.use_world_space {
-            return self.points.clone();
-        }
-
-        let Some(transform) = transform else {
-            return self.points.clone();
-        };
-        let affine = Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
-        self.points
-            .iter()
-            .map(|point| affine.transform_point3(*point))
-            .collect()
-    }
+fn world_points<'a>(
+    points: &'a [Vec3],
+    use_world_space: bool,
+    transform: Option<&GlobalTransform3D>,
+) -> Cow<'a, [Vec3]> {
+    let Some(transform) = transform.filter(|_| !use_world_space) else {
+        return Cow::Borrowed(points);
+    };
+    let affine = Affine3A::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position);
+    points.iter().map(|point| affine.transform_point3(*point)).collect()
 }
 
 fn transform_z_axis(transform: Option<&GlobalTransform3D>) -> Vec3 {
     transform.map_or(Vec3::Z, |transform| (transform.rotation * Vec3::Z).normalize_or_zero())
 }
 
-/// Rebuild dirty line renderer meshes before rendering.
+/// Rebuild the ribbons of changed lines before rendering.
 pub fn line_renderer_rebuild_meshes(
     mut lines: acacia_ecs::Query<(&mut LineRendererData, Option<&GlobalTransform3D>), Active>,
-    cameras: acacia_ecs::Query<(Entity, &acacia_render3d::Camera3D, &GlobalTransform3D), Active>,
-    exclusive: Option<acacia_ecs::Res<'_, acacia_render3d::ExclusiveCamera3D>>,
 ) {
-    let camera_position = active_camera_position(cameras, exclusive.as_deref());
     for (line, transform) in lines.iter_mut() {
-        line.rebuild_mesh(transform, camera_position);
+        line.rebuild_ribbon(transform);
     }
 }
 
