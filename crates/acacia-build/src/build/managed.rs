@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use super::dotnet_command::{build_failure, build_project};
-use super::dotnet_output::DotnetOutput;
+use super::dotnet_output::{DotnetOutput, script_engine_settings};
 use super::managed_coreclr::{build_coreclr_project, publish_coreclr_self_contained};
 use super::managed_metadata::{emit_script_metadata, reset_metadata_assembly_list};
 use super::managed_packages::{ensure_web_has_no_package_script_exports, resolve_package_script_projects};
@@ -17,7 +17,6 @@ use crate::platform::{
     BuildProfile, ManagedHostMode, TargetPlatform, resolve_managed_host_mode, resolve_requested_runtime,
 };
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
-use acacia_scripting_build::EngineBuildSettings;
 
 pub(super) struct ManagedBuildOutput {
     pub(super) scripts_dir: PathBuf,
@@ -135,12 +134,9 @@ pub(super) fn step_compile_csharp(ctx: &BuildContext) -> Result<ManagedBuildOutp
         BuildProfile::Dev => "Debug",
         BuildProfile::Release => "Release",
     };
-    let player_engine_dll = build_managed_engine_dll(
-        ctx,
-        configuration,
-        &package_defines,
-        ctx.test_host == Some(super::context::TestBuildHost::App),
-    )?;
+    let dotnet_output = DotnetOutput::acquire(ctx, &script_engine_settings(&package_defines, ctx.test_host))?;
+    let player_engine_dll = build_managed_engine_dll(ctx, configuration, &dotnet_output)?;
+    drop(dotnet_output);
     let engine_paths =
         refresh_project_directory_build_props(ctx, Some(&csproj), &package_script_projects, Some(player_engine_dll))?;
     let metadata_assembly_list = ctx.cache_dir.join("script-metadata/game-assemblies.txt");
@@ -359,8 +355,7 @@ fn refresh_project_directory_build_props(
 pub(super) fn build_managed_engine_dll(
     ctx: &BuildContext,
     configuration: &str,
-    package_defines: &str,
-    editor: bool,
+    dotnet_output: &DotnetOutput,
 ) -> Result<PathBuf, CliError> {
     let workspace = workspace_root();
     let project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
@@ -371,15 +366,6 @@ pub(super) fn build_managed_engine_dll(
     std::fs::create_dir_all(&output_dir)?;
 
     let dotnet = super::dotnet_sdk(ctx)?;
-    let dotnet_output = DotnetOutput::acquire(
-        ctx,
-        &EngineBuildSettings {
-            package_defines,
-            editor,
-            browser: false,
-            native_aot: false,
-        },
-    )?;
     let output = ctx.run_command(
         dotnet
             .command_in(&workspace)
@@ -396,7 +382,6 @@ pub(super) fn build_managed_engine_dll(
             .args(dotnet_output.arguments()),
         "player Acacia.Engine build",
     )?;
-    drop(dotnet_output);
     if !output.status.success() {
         return Err(build_failure("player Acacia.Engine", &output));
     }

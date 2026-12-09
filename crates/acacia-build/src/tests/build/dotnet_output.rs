@@ -1,5 +1,8 @@
 use super::*;
-use crate::build::dotnet_output::{DotnetOutput, browser_engine_settings, game_engine_settings};
+use crate::build::context::TestBuildHost;
+use crate::build::dotnet_output::{
+    DotnetOutput, browser_engine_settings, game_engine_settings, script_engine_settings,
+};
 use acacia_process_supervisor::ProcessRunErrorKind;
 use acacia_scripting_build::{EngineBuildSettings, WHOLE_ENGINE};
 use std::time::{Duration, Instant};
@@ -30,6 +33,20 @@ fn game_and_browser_builds_compile_the_player_engine() {
     let browser = browser_engine_settings(DEFINES);
     assert_eq!(browser.package_defines, DEFINES);
     assert!(browser.browser && !browser.editor && !browser.native_aot);
+}
+
+#[test]
+fn scripts_compile_against_the_editor_engine_only_for_tests_in_the_app() {
+    for (test_host, editor) in [
+        (None, false),
+        (Some(TestBuildHost::Player), false),
+        (Some(TestBuildHost::App), true),
+    ] {
+        let settings = script_engine_settings(DEFINES, test_host);
+        assert_eq!(settings.package_defines, DEFINES, "{test_host:?}");
+        assert_eq!(settings.editor, editor, "{test_host:?}");
+        assert!(!settings.browser && !settings.native_aot, "{test_host:?}");
+    }
 }
 
 #[test]
