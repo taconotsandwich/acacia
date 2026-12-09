@@ -35,7 +35,10 @@ html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
 optgroup, panel, tabs, split-view, dialog, scroll-view,
-tab, option, tooltip, context-menu { display: block; }
+tab, option, menu { display: block; }
+[popover] { display: block; position-area: bottom span-right; }
+[popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
+dialog { position-area: bottom span-right; position-try-fallbacks: flip-block; }
 li { display: list-item; }
 img, video, vector-path, canvas, input-prompt,
 progress, button, input, select, textarea { display: inline-block; }

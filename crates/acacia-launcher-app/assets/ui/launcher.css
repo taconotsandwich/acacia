@@ -143,9 +143,10 @@ button { padding: 0; border-width: 0; background-color: transparent; color: var(
 .graphics-box { width: 96px; }
 select.field-box { padding: 3px 18px 0 8px; background-color: var(--bg-raised); color: var(--text); font-size: 12px; }
 select.field-box:hover { background-color: var(--bg-raised-hover); }
-select > context-menu { display: flex; flex-direction: column; width: 96px; padding: 4px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); }
+select > menu { display: flex; flex-direction: column; width: 96px; padding: 4px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); }
 .sort-box { width: 112px; flex-shrink: 0; }
-.sort-box > context-menu { width: 112px; }
+.sort-box > menu { width: 112px; }
+[interestfor] { interest-delay-start: 0s; }
 option { height: 22px; flex-shrink: 0; padding: 0 8px; border-radius: var(--r-sm); align-content: center; font-size: 12px; }
 option:hover, option:active { background-color: var(--bg-hover); }
 option:checked { background-color: var(--bg-selected); font-weight: 700; }

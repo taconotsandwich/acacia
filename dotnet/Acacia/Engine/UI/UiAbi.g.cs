@@ -1312,6 +1312,7 @@ internal static class UiAbi
         internal const uint TryGetMaterialProperty = 29;
         internal const uint TrySetMaterialProperty = 30;
         internal const uint TryClearMaterialProperty = 31;
+        internal const uint TryOpenModal = 32;
     }
     internal static class UiPresentationCommand
     {
@@ -1350,6 +1351,7 @@ internal static class UiAbi
         internal const uint TryGetMaterialProperty = 29;
         internal const uint TrySetMaterialProperty = 30;
         internal const uint TryClearMaterialProperty = 31;
+        internal const uint TryOpenModal = 32;
     }
     internal static class UiCommandError
     {

@@ -231,6 +231,12 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("box-decoration-break", "clone"),
     ("accent-color", "#ff0000"),
     ("grid-template-areas", "\"head head\" \"nav main\""),
+    ("anchor-name", "--card"),
+    ("position-anchor", "--card"),
+    ("position-area", "bottom span-right"),
+    ("position-try-fallbacks", "flip-block"),
+    ("interest-delay-start", "0.5s"),
+    ("interest-delay-end", "0.2s"),
 ];
 
 pub(super) const SHORTHANDS: &[(&str, &str)] = &[
@@ -274,6 +280,7 @@ pub(super) const SHORTHANDS: &[(&str, &str)] = &[
     ("audio-cue-drag", r#"url("click.wav")"#),
     ("audio-cue-drag-over", r#"url("click.wav")"#),
     ("audio-cue-mount", r#"url("click.wav")"#),
+    ("interest-delay", "0.5s 0.2s"),
 ];
 
 pub(super) const KEYWORDS: &[&str] = &[
@@ -284,6 +291,22 @@ pub(super) const KEYWORDS: &[&str] = &[
     "column dense",
     "row dense",
     "stable both-edges",
+    "top center",
+    "top span-left",
+    "top span-right",
+    "right center",
+    "right span-top",
+    "right span-bottom",
+    "bottom center",
+    "bottom span-left",
+    "bottom span-right",
+    "left center",
+    "left span-top",
+    "left span-bottom",
+    "flip-block",
+    "flip-inline",
+    "flip-block flip-inline",
+    "flip-inline flip-block",
     "absolute",
     "all",
     "alpha",

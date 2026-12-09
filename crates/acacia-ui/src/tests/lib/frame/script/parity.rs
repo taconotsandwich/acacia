@@ -67,7 +67,7 @@ fn projected_select_popup_paints_projected_option_backgrounds() {
     };
     let markup = r#"<html><head><style>
     select { width: 100px; height: 20px; }
-    select > context-menu { display: flex; flex-direction: column; width: 100px; height: 40px; }
+    select > menu { display: flex; flex-direction: column; width: 100px; height: 40px; }
     option { width: 100px; height: 20px; background-color: red; }
     </style><template name="choice"><option id="option" data-item-key="$key" data-bind-text="$item.label"></option></template></head>
     <body><select id="pick" data-items="choices" data-item-template="choice"></select></body></html>"#;

@@ -218,3 +218,20 @@ fn an_open_popup_is_neither_copied_nor_reparented() {
         "being inside a popup is not being one: the projection is the root's"
     );
 }
+
+#[test]
+fn place_open_popups_computes_origins_from_mounted_boxes() {
+    let html = r#"<html><head><style>
+    html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
+    #bar { position: absolute; left: 20px; top: 20px; width: 40px; height: 20px; }
+    #menu { width: 60px; height: 30px; }
+    </style></head><body><div id="bar"><div id="menu" popover="auto"></div></div></body></html>"#;
+    let (mut world, canvas) = crate::test_support::systems::navigation_world(html);
+    let mut state = world.resource_mut::<crate::UiDocumentStore>().remove(canvas).unwrap();
+    let menu = state.find_authored_node("menu").unwrap();
+    let bar = state.find_authored_node("bar").unwrap();
+    state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
+    assert_eq!(state.popups.entry(menu).and_then(OpenPopup::origin), None);
+    state.place_open_popups();
+    assert!(state.popups.entry(menu).and_then(OpenPopup::origin).is_some());
+}

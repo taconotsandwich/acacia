@@ -12,7 +12,8 @@ fn select_compiles_options_into_one_immutable_popup_and_inferrs_selection_bindin
         .unwrap();
     assert_eq!(select.children.len(), 1);
     let popup = document.element(select.children[0]).unwrap();
-    assert_eq!(document.string(popup.tag), "context-menu");
+    assert_eq!(document.string(popup.tag), "menu");
+    assert!(popup.is_select_picker);
     assert_eq!(popup.children.len(), 2);
     assert_eq!(document.bindings().len(), 2);
     let bytes = document.to_bytes();

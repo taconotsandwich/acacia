@@ -31,9 +31,35 @@ pub fn try_presentation_open_popup(
     element: UiElementId,
     anchor: Option<UiElementId>,
 ) -> Result<bool, UiCommandError> {
+    try_open(state, stream, canvas, element, anchor, false)
+}
+
+/// Open the popup `element` names modally (`showModal()` semantics), against `anchor` where one is given.
+pub fn try_presentation_open_modal(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: Entity,
+    element: UiElementId,
+    anchor: Option<UiElementId>,
+) -> Result<bool, UiCommandError> {
+    try_open(state, stream, canvas, element, anchor, true)
+}
+
+fn try_open(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: Entity,
+    element: UiElementId,
+    anchor: Option<UiElementId>,
+    modal: bool,
+) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
     let node = crate::systems::controls::select::popup(state.view(), node).unwrap_or(node);
-    let mut opening = PopupOpening::authored(state, node, acacia_ui_api::UiPopupReason::Programmatic);
+    let mut opening = if modal {
+        PopupOpening::authored_modal(state, node, acacia_ui_api::UiPopupReason::Programmatic)
+    } else {
+        PopupOpening::authored(state, node, acacia_ui_api::UiPopupReason::Programmatic)
+    };
     if let Some(anchor) = anchor {
         let anchor = element_of(state, anchor)?;
         opening.anchor = UiPopupAnchor::Element(anchor);

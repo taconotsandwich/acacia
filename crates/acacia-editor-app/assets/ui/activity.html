@@ -58,11 +58,11 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 .debugger-row .debugger-detail { color: var(--text-2); }
 </style></head><body>
 <template name="log-row">
-  <div id="log-row" class="log-row" data-item-key="$key" data-bind-class="$item.class" focusable="false">
+  <div id="log-row" class="log-row" data-item-key="$key" data-bind-class="$item.class" focusable="false" interestfor="log-row-tip">
     <div class="row-icon"></div>
     <label class="log-summary" data-bind-text="$item.summary"></label>
     <label class="log-source" data-bind-text="$item.source"></label>
-    <ui-use component="bound-tooltip" text="$item.summary" align="start" variant="inset-tip"></ui-use>
+    <ui-use component="bound-tooltip" text="$item.summary" variant="inset-tip" style="position-area: bottom span-right;" id="log-row-tip"></ui-use>
   </div>
 </template>
 <template name="task-row">
@@ -71,7 +71,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
     <label class="task-label" data-bind-text="$item.label"></label>
     <div id="task-track" class="task-track"><div id="task-fill" class="task-fill"></div></div>
     <label class="task-message" data-bind-text="$item.message"></label>
-    <button id="task-cancel" class="task-cancel" data-action="task-cancel" data-bind-visible="$item.running" focusable="false" aria-label="Cancel task"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Cancel task"></ui-use></button>
+    <button id="task-cancel" class="task-cancel" data-action="task-cancel" data-bind-visible="$item.running" focusable="false" aria-label="Cancel task" interestfor="task-cancel-tip"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Cancel task" id="task-cancel-tip"></ui-use></button>
   </div>
 </template>
 <template name="debugger-row">
@@ -88,13 +88,13 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 <ui-component name="log-panel">
   <div id="log-panel" class="panel" focusable="true" tabindex="-1">
     <div class="log-toolbar">
-      <button id="log-clear" class="flat-button" data-action="log-clear" focusable="false" aria-label="Clear log"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Clear log"></ui-use></button>
-      <button id="log-help" class="flat-button" data-action="log-help" focusable="false" aria-label="List available commands"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="List available commands"></ui-use></button>
+      <button id="log-clear" class="flat-button" data-action="log-clear" focusable="false" aria-label="Clear log" interestfor="log-clear-tip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Clear log" id="log-clear-tip"></ui-use></button>
+      <button id="log-help" class="flat-button" data-action="log-help" focusable="false" aria-label="List available commands" interestfor="log-help-tip"><img src="project://assets/ui/icons/question-mark-circle.png"><ui-use component="tooltip" text="List available commands" id="log-help-tip"></ui-use></button>
       <label class="log-levels">Levels</label>
-      <div class="flat-toggle-wrap"><input id="log-info" type="checkbox" class="flat-toggle" data-bind-checked="log-info" focusable="false" aria-label="Show info messages"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="tooltip" anchor="log-info" text="Show info messages"></ui-use></div>
-      <div class="flat-toggle-wrap"><input id="log-warn" type="checkbox" class="flat-toggle" data-bind-checked="log-warn" focusable="false" aria-label="Show warning messages"><img src="project://assets/ui/icons/exclamation-triangle.png"><ui-use component="tooltip" anchor="log-warn" text="Show warning messages"></ui-use></div>
-      <div class="flat-toggle-wrap"><input id="log-error" type="checkbox" class="flat-toggle" data-bind-checked="log-error" focusable="false" aria-label="Show error messages"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" anchor="log-error" text="Show error messages"></ui-use></div>
-      <div class="mono-check-wrap"><input id="log-collapse" type="checkbox" class="mono-check" data-bind-checked="log-collapse" focusable="false"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><ui-use component="tooltip" anchor="log-collapse" text="Collapse duplicate entries" align="start"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="log-info" type="checkbox" class="flat-toggle" data-bind-checked="log-info" focusable="false" aria-label="Show info messages" interestfor="log-info-tip"><img src="project://assets/ui/icons/information-circle.png"><ui-use component="tooltip" text="Show info messages" id="log-info-tip"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="log-warn" type="checkbox" class="flat-toggle" data-bind-checked="log-warn" focusable="false" aria-label="Show warning messages" interestfor="log-warn-tip"><img src="project://assets/ui/icons/exclamation-triangle.png"><ui-use component="tooltip" text="Show warning messages" id="log-warn-tip"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="log-error" type="checkbox" class="flat-toggle" data-bind-checked="log-error" focusable="false" aria-label="Show error messages" interestfor="log-error-tip"><img src="project://assets/ui/icons/x-circle.png"><ui-use component="tooltip" text="Show error messages" id="log-error-tip"></ui-use></div>
+      <div class="mono-check-wrap"><input id="log-collapse" type="checkbox" class="mono-check" data-bind-checked="log-collapse" focusable="false" interestfor="log-collapse-tip"><div class="mono-box"><div class="mono-dot"></div></div><label>Collapse</label><ui-use component="tooltip" text="Collapse duplicate entries" style="position-area: bottom span-right;" id="log-collapse-tip"></ui-use></div>
       <input id="console-command" placeholder="command (e.g. help, spawn-empty)">
     </div>
     <list-view id="logs" data-items="logs" data-item-template="log-row" selection-mode="single" item-height="20" overscan="3"></list-view>
@@ -114,7 +114,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
     <label class="empty-state activity-empty" data-bind-visible="no-tasks">No queued tasks</label>
     <list-view id="tasks" data-items="tasks" data-item-template="task-row" item-height="20" overscan="3" data-bind-visible="has-tasks"></list-view>
     <div class="tasks-footer" data-bind-visible="has-tasks">
-      <button id="tasks-clear" class="flat-button" data-action="tasks-clear" focusable="false" aria-label="Clear finished tasks"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove completed, failed, and cancelled tasks"></ui-use></button>
+      <button id="tasks-clear" class="flat-button" data-action="tasks-clear" focusable="false" aria-label="Clear finished tasks" interestfor="tasks-clear-tip"><img src="project://assets/ui/icons/trash.png"><ui-use component="tooltip" text="Remove completed, failed, and cancelled tasks" id="tasks-clear-tip"></ui-use></button>
     </div>
   </div>
 </ui-component>

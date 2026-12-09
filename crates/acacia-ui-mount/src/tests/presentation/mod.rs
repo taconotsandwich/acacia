@@ -440,6 +440,53 @@ fn semantic_actions_resolve_from_descendants() {
     assert!(UiActionId::from_name("").is_zero());
 }
 
+#[test]
+fn presentation_open_popup_and_open_modal_distinguish_modal_and_idempotence() {
+    let mut state = mounted(concat!(
+        r#"<html><body>"#,
+        r#"<button id="anchor"></button>"#,
+        r#"<dialog id="nonmodal"><span id="inner"></span></dialog>"#,
+        r#"<dialog id="modal"></dialog>"#,
+        r#"</body></html>"#,
+    ));
+    let canvas = acacia_core::Entity::new(1, 0);
+    let anchor = state.element_handle("anchor").unwrap();
+    let nonmodal_id = state.element_handle("nonmodal").unwrap();
+    let modal_id = state.element_handle("modal").unwrap();
+    let nonmodal_node = node(&state, "nonmodal");
+    let modal_node = node(&state, "modal");
+
+    assert_eq!(
+        try_presentation_open_popup(&mut state, None, canvas, nonmodal_id, Some(anchor)),
+        Ok(true)
+    );
+    assert!(!state.popups.entry(nonmodal_node).unwrap().behavior.modal);
+    assert_eq!(
+        try_presentation_open_popup(&mut state, None, canvas, nonmodal_id, Some(anchor)),
+        Ok(false)
+    );
+
+    assert_eq!(
+        try_presentation_open_modal(&mut state, None, canvas, modal_id, None),
+        Ok(true)
+    );
+    assert!(state.popups.entry(modal_node).unwrap().behavior.modal);
+    assert_eq!(
+        try_presentation_open_modal(&mut state, None, canvas, modal_id, None),
+        Ok(false)
+    );
+
+    let missing = acacia_ui_api::UiElementId::new(999, 1);
+    assert_eq!(
+        try_presentation_open_popup(&mut state, None, canvas, missing, None),
+        Err(UiCommandError::UnknownElement)
+    );
+    assert_eq!(
+        try_presentation_open_modal(&mut state, None, canvas, missing, None),
+        Err(UiCommandError::UnknownElement)
+    );
+}
+
 include!("focus.rs");
 include!("value.rs");
 include!("selection.rs");

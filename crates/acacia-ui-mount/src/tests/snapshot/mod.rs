@@ -8,7 +8,7 @@ const MARKUP: &str = r#"<html><head><template name="row">
     <div id="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div>
     </template></head><body><div id="list" selection-mode="multiple"
     data-items="rows" data-item-template="row"></div><input id="field" type="text" value="abcdef"></input>
-    <context-menu id="menu"><button id="action">act</button></context-menu></body></html>"#;
+    <menu id="menu" popover="auto"><button id="action">act</button></menu></body></html>"#;
 
 fn mount(source: &str) -> MountedUiInstance {
     MountedUiInstance::new(

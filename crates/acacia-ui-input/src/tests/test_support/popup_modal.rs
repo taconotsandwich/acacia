@@ -45,11 +45,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #item { width: 60px; height: 30px; }
 #menu { position: absolute; left: 100px; top: 0; width: 60px; height: 20px; }
 </style></head><body>
-  <div id="opener" focusable></div>
+  <div id="opener" acacia-contextmenu="context" focusable></div>
   <div id="field" focusable></div>
   <div id="dialog"><div id="item" focusable></div></div>
   <div id="menu"></div>
-  <context-menu id="context" context-menu-for="opener"></context-menu>
+  <menu id="context" popover="auto"></menu>
 </body></html>"#;
 
 /// Open `selector` against `anchor` behaving as `behavior`, and settle the

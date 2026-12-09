@@ -37,7 +37,7 @@ pub(super) use acacia_ui_mount::presentation::element_owner as owner;
 use acacia_ui_mount::presentation::{
     UiBindingWrite, apply_presentation_bindings, clear_presentation_focus, move_presentation_focus,
     presentation_binding, presentation_hit_test, set_presentation_binding, set_presentation_class,
-    try_presentation_close_popup, try_presentation_focus, try_presentation_open_popup,
+    try_presentation_close_popup, try_presentation_focus, try_presentation_open_modal, try_presentation_open_popup,
     try_presentation_scroll_into_view,
 };
 
@@ -176,6 +176,7 @@ fn apply_one(
         Command::ApplyBindings(args) => apply_binding_batch(store, args.document_instance, args.updates, arena),
         Command::HitTestWindow(args) => hit_value(hit_test(world, store, args.window, [args.window_x, args.window_y])),
         Command::TryOpenPopup(args) => open_popup(store, stream, args.popup, args.anchor.get()),
+        Command::TryOpenModal(args) => open_modal(store, stream, args.popup, args.anchor.get()),
         Command::TryClosePopup(args) => close_popup(store, stream, args.element),
         Command::ReplaceCollection(args) => {
             replace_collection(store, args.document_instance, args.collection, args.records, arena)
@@ -262,6 +263,18 @@ fn open_popup(
     let canvas = owner(store, element)?;
     let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
     try_presentation_open_popup(state, stream, canvas, element, anchor).map(|_| UiCommandResultValue::none())
+}
+
+/// Open a popup modally, publishing the open on the stream.
+fn open_modal(
+    store: &mut UiDocumentStore,
+    stream: Option<&mut UiActionSink<'_>>,
+    element: UiElementId,
+    anchor: Option<UiElementId>,
+) -> Result<UiCommandResultValue, UiCommandError> {
+    let canvas = owner(store, element)?;
+    let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
+    try_presentation_open_modal(state, stream, canvas, element, anchor).map(|_| UiCommandResultValue::none())
 }
 
 /// Close a popup and everything it opened, publishing each close on the stream.

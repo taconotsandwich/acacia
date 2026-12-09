@@ -97,18 +97,17 @@ impl UiPopupBehavior {
     }
 }
 
-/// A tooltip's anchor being rested on, and when the pointer arrived.
-///
-/// A tooltip shows after a wait rather than at once, so something has to
-/// remember a hover that has not become a tooltip yet. It is kept on the canvas
-/// because the tooltip is not open and has no record of its own, and because a
-/// pointer rests on one anchor at a time.
+/// A tooltip's anchor being rested on, and when the pointer arrived or left.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TooltipHover {
-    /// The tooltip the anchor under the pointer belongs to.
+    /// The tooltip the invoker points to.
     pub tooltip: u32,
+    /// The invoker element carrying `interestfor`.
+    pub invoker: u32,
     /// When the pointer arrived, on the world clock.
     pub since: f64,
+    /// When the pointer left while the tooltip was open (`interest-delay-end`), if waiting to close.
+    pub left_since: Option<f64>,
     pub dismissed: bool,
 }
 
@@ -424,7 +423,7 @@ impl MountedUiInstance {
                 }
                 UiPopupAnchor::Point([x, y]) => [x, y, 0.0, 0.0],
             };
-            let placed = if authored::flips(self.view(), popup.node) {
+            let placed = if authored::flips_on_side(self.view(), popup.node, popup.placement.side) {
                 place_popup(anchor, size, viewport, popup.placement)
             } else {
                 place_popup_on_side(anchor, size, viewport, popup.placement)

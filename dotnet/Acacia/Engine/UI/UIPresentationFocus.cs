@@ -22,6 +22,12 @@ public sealed partial class UiPresentation
             UiMessageBuilder.Element(a, UiAbi.UiCommandPopupAnchor.popup, popup);
             UiMessageBuilder.OptionalElement(a, UiAbi.UiCommandPopupAnchor.anchor, anchor);
         }).Success;
+
+    public bool TryOpenModal(UiElementId popup, UiElementId? anchor = null) =>
+        Call(UiAbi.UiPresentationCommand.TryOpenModal, UiAbi.UiCommandPopupAnchor.Size, (_, a) => {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandPopupAnchor.popup, popup);
+            UiMessageBuilder.OptionalElement(a, UiAbi.UiCommandPopupAnchor.anchor, anchor);
+        }).Success;
     public bool TryClosePopup(UiElementId popup) => Target(UiAbi.UiPresentationCommand.TryClosePopup, popup).Success;
     public UiPresentationHit HitTestWindow(ulong window, Vector2 position)
     {

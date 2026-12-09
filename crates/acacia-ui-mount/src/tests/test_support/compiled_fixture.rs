@@ -29,6 +29,7 @@ pub fn from_dom(dom: DomTree, sheets: Vec<Stylesheet>) -> CompiledUiDocument {
                     inline_style: node.inline_style.clone(),
                     on_events: node.on_events,
                     stop_events: node.stop_events,
+                    is_select_picker: node.is_select_picker,
                     children: node.children.iter().copied().map(CompiledNodeId::new).collect(),
                 }),
             },

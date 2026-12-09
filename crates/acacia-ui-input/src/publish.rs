@@ -159,6 +159,9 @@ pub(super) fn invoke(
             }),
         );
     }
+    if super::popup::invoke_command(state, stream.as_deref_mut(), canvas, modifiers, target) {
+        return;
+    }
     // A popup submitted or cancelled by what was invoked inside it says so and
     // then goes, which is the whole of what invoking a dialog's buttons does.
     if super::popup::submit_or_cancel(state, stream.as_deref_mut(), canvas, modifiers, target) {

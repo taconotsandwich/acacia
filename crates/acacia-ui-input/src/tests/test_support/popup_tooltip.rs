@@ -65,20 +65,21 @@ button {{ position: absolute; top: 20px; width: 20px; height: 20px; }}
 #quiet-tip {{ visibility: hidden; }}
 #strip {{ position: absolute; left: 10px; top: 100px; width: 60px; height: 30px; }}
 #blank {{ left: 20px; top: 5px; }}
-context-menu {{ width: 60px; height: 30px; }}
+context-menu, menu {{ width: 60px; height: 30px; }}
 #item {{ position: static; display: block; width: 60px; height: 30px; }}
+[interestfor] {{ interest-delay-start: 0s; }}
 {TOOLTIP_CSS}</style></head><body>
-<button id="move">{move_tip}</button>
-<button id="play">Play Anyway{play_tip}</button>
+<button id="move" interestfor="move-tip">{move_tip}</button>
+<button id="play" interestfor="play-tip">Play Anyway{play_tip}</button>
 <button id="plain">Play Anyway</button>
-<button id="dock">{dock_tip}</button>
-<button id="quiet">{quiet_tip}</button>
-<button id="lid">{lid_tip}</button>
-<button id="edge">{edge_tip}</button>
-<button id="side">{side_tip}</button>
-<button id="low">{low_tip}</button>
-<div id="strip"><button id="blank">{blank_tip}</button>{strip_tip}</div>
-<context-menu id="menu" context-menu-for="lid"><button id="item">{item_tip}</button></context-menu>
+<button id="dock" interestfor="dock-tip">{dock_tip}</button>
+<button id="quiet" interestfor="quiet-tip">{quiet_tip}</button>
+<button id="lid" interestfor="lid-tip" acacia-contextmenu="menu">{lid_tip}</button>
+<button id="edge" interestfor="edge-tip">{edge_tip}</button>
+<button id="side" interestfor="side-tip">{side_tip}</button>
+<button id="low" interestfor="low-tip">{low_tip}</button>
+<div id="strip" interestfor="strip-tip"><button id="blank" interestfor="blank-tip">{blank_tip}</button>{strip_tip}</div>
+<menu id="menu" popover="auto"><button id="item" interestfor="item-tip">{item_tip}</button></menu>
 </body></html>"#,
         move_tip = below("move-tip", "Move tool"),
         play_tip = below("play-tip", "Play Anyway"),
@@ -86,7 +87,11 @@ context-menu {{ width: 60px; height: 30px; }}
         quiet_tip = below("quiet-tip", "Hidden"),
         lid_tip = below("lid-tip", "Lid"),
         edge_tip = below("edge-tip", "Drag to resize panels"),
-        side_tip = tip("side-tip", "Move tool", r#"popup-placement="right" popup-offset="-12""#),
+        side_tip = tip(
+            "side-tip",
+            "Move tool",
+            "position-area: right center; position-try-fallbacks: none; margin-left: -12px;"
+        ),
         low_tip = below("low-tip", "Move tool"),
         blank_tip = below("blank-tip", " "),
         strip_tip = below("strip-tip", "Strip"),
@@ -131,16 +136,20 @@ pub(crate) fn point(world: &mut World, position: [f32; 2], buttons: &[&str]) {
     }
 }
 
-/// A tooltip named `id` saying `words`, opening as `placement` says.
-pub(crate) fn tip(id: &str, words: &str, placement: &str) -> String {
+/// A tooltip named `id` saying `words`, opening as `style` says.
+pub(crate) fn tip(id: &str, words: &str, style: &str) -> String {
     format!(
-        r#"<tooltip id="{id}" class="tooltip" tooltip-delay="0" popup-flip="false" dismiss-on-click-away="false" {placement}><div class="tooltip-bubble"><label id="{id}-size" class="tooltip-size">{words}</label><label id="{id}-text" class="tooltip-text">{words}</label><div id="{id}-caret" class="tooltip-caret" popup-arrow></div></div></tooltip>"#
+        r#"<div id="{id}" class="tooltip" popover="hint" closedby="closerequest" style="{style}"><div class="tooltip-bubble"><label id="{id}-size" class="tooltip-size">{words}</label><label id="{id}-text" class="tooltip-text">{words}</label><div id="{id}-caret" class="tooltip-caret" acacia-popover-arrow></div></div></div>"#
     )
 }
 
 /// The hint below a control, 5px clear of it, as most controls open theirs.
 pub(crate) fn below(id: &str, words: &str) -> String {
-    tip(id, words, r#"popup-placement="bottom" popup-offset="5""#)
+    tip(
+        id,
+        words,
+        "position-area: bottom center; position-try-fallbacks: none; margin-top: 5px;",
+    )
 }
 
 pub(crate) fn settle(world: &mut World) {

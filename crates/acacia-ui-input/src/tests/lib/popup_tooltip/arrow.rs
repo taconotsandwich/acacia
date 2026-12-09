@@ -1,17 +1,29 @@
 use super::*;
+fn area_align(side: &str, alignment: &str) -> &'static str {
+    match (side, alignment) {
+        ("top" | "bottom", "start") => "span-right",
+        ("top" | "bottom", "end") => "span-left",
+        ("left" | "right", "start") => "span-bottom",
+        ("left" | "right", "end") => "span-top",
+        _ => "center",
+    }
+}
+
 fn aligned_tooltip(alignment: &str, left: f32) -> (World, acacia_core::Entity) {
+    let area = area_align("bottom", alignment);
     let content = tip(
         "aligned-tip",
         "A tooltip wider than its anchor",
-        &format!(r#"popup-placement="bottom" popup-alignment="{alignment}" popup-offset="5""#),
+        &format!("position-area: bottom {area}; position-try-fallbacks: none; margin-top: 5px;"),
     );
     let html = format!(
         r#"<html><head><style>
 html, body {{ margin:0; width:100%; height:100%; }}
 button {{ position:absolute; left:{left}px; top:20px; width:40px; height:20px; }}
+[interestfor] {{ interest-delay-start:0s; }}
 {TOOLTIP_CSS}
 .tooltip-bubble {{ border-radius:8px; }}
-</style></head><body><button id="anchor">{content}</button></body></html>"#
+</style></head><body><button id="anchor" interestfor="aligned-tip">{content}</button></body></html>"#
     );
     let (mut world, canvas) = world_with_page(&html);
     rest(&mut world, [left + 20.0, 30.0]);
@@ -56,14 +68,16 @@ fn nested_arrow(side: &str, alignment: &str, left: f32, width: f32) -> (World, a
         "right" => "left:-7px;top:50%;margin-top:-6px;width:7px;height:12px;",
         _ => unreachable!(),
     };
+    let area = area_align(side, alignment);
     let html = format!(
         r#"<html><head><style>
 html,body {{margin:0;width:100%;height:100%;}}
 button {{position:absolute;left:{left}px;top:20px;width:{width}px;height:100px;}}
-tooltip {{pointer-events:none;width:180px;height:120px;}}
+[interestfor] {{interest-delay-start:0s;}}
+#tip {{pointer-events:none;width:180px;height:120px;position-area:{side} {area};position-try-fallbacks:none;}}
 #bubble {{position:absolute;left:9px;top:3px;width:160px;height:100px;border-radius:12px 16px 20px 8px;}}
 #caret {{position:absolute;{caret}}}
-</style></head><body><button id="anchor"><tooltip id="tip" tooltip-delay="0" popup-flip="false" popup-placement="{side}" popup-alignment="{alignment}"><div><div id="bubble"><label>Arrow</label><div id="caret" popup-arrow></div></div></div></tooltip></button></body></html>"#
+</style></head><body><button id="anchor" interestfor="tip"><div id="tip" popover="hint"><div><div id="bubble"><label>Arrow</label><div id="caret" acacia-popover-arrow></div></div></div></div></button></body></html>"#
     );
     let (mut world, canvas) = world_with_page(&html);
     rest(&mut world, [left + width * 0.5, 70.0]);

@@ -47,6 +47,8 @@ pub struct DomNode {
     /// The events that go no further up than this element, one bit per event
     /// id.
     pub stop_events: u32,
+    /// Whether this element is the compiler-synthesized picker node inside a `<select>`.
+    pub is_select_picker: bool,
     pub parent: Option<u32>,
     /// Element and text children in source order.
     pub children: Vec<u32>,
@@ -64,6 +66,7 @@ impl DomNode {
             inline_style: Vec::new(),
             on_events: 0,
             stop_events: 0,
+            is_select_picker: false,
             parent: None,
             children: Vec::new(),
         }
@@ -220,6 +223,7 @@ fn node_content_matches(left: &DomNode, right: &DomNode) -> bool {
         && left.local_id == right.local_id
         && left.attributes == right.attributes
         && left.inline_style == right.inline_style
+        && left.is_select_picker == right.is_select_picker
         && left.parent == right.parent
         && left.children == right.children
 }

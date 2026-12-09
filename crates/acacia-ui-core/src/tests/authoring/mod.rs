@@ -160,9 +160,23 @@ fn every_focus_attribute_the_focus_model_reads_is_authorable() {
 fn every_attribute_the_popup_manager_reads_is_authorable() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
 
-    for stated in ["context-menu", "popup-flip", "popup-arrow"] {
+    for stated in [
+        "popover",
+        "interestfor",
+        "closedby",
+        "acacia-contextmenu",
+        "acacia-popover-arrow",
+        "open",
+        "command",
+        "commandfor",
+    ] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
+    let elements = names(UiAuthoringEntryKind::Element);
+    assert!(elements.iter().any(|name| name == "menu"));
+    assert!(elements.iter().any(|name| name == "dialog"));
+    assert!(!elements.iter().any(|name| name == "tooltip"));
+    assert!(!elements.iter().any(|name| name == "context-menu"));
 }
 
 #[test]

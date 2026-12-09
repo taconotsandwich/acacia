@@ -7,8 +7,8 @@
       <label class="package-description" data-bind-text="$item.description" data-bind-visible="$item.package"></label>
       <label class="package-state" data-bind-text="$item.state" data-bind-visible="$item.package"></label>
     </div>
-    <button id="package-toggle" class="flat-button package-toggle" data-bind-class="$item.toggle" data-action="package" data-bind-enabled="$item.editable" data-bind-visible="$item.action-visible"><img class="add-icon" src="project://assets/ui/icons/plus-circle.png"><img class="remove-icon" src="project://assets/ui/icons/minus-circle.png"><label data-bind-text="$item.action"></label></button>
-    <ui-use component="bound-tooltip" text="$item.tooltip" anchor="package-toggle"></ui-use>
+    <button id="package-toggle" class="flat-button package-toggle" data-bind-class="$item.toggle" data-action="package" data-bind-enabled="$item.editable" data-bind-visible="$item.action-visible" interestfor="package-toggle-tip"><img class="add-icon" src="project://assets/ui/icons/plus-circle.png"><img class="remove-icon" src="project://assets/ui/icons/minus-circle.png"><label data-bind-text="$item.action"></label></button>
+    <ui-use component="bound-tooltip" text="$item.tooltip" id="package-toggle-tip"></ui-use>
   </div>
 </template>
 <template name="template-card">
@@ -19,7 +19,7 @@
     <div id="new-project-sheet" class="dialog sheet" data-action="modal-panel" focusable="false">
       <label id="new-project-title" class="sheet-title">New Project</label>
       <div class="dialog-group"><label class="field-caption">Template</label><div id="templates" class="template-cards" data-items="templates" data-item-template="template-card"></div></div>
-      <div class="form-row"><div class="label-field"><label class="field-caption">Name</label><div id="name-box" class="field-box" data-bind-class="name-box"><input id="project-name" data-bind-value="project-name" autofocus placeholder="project-name"></div></div><div class="label-field"><label class="field-caption">Location</label><div class="field-box"><input id="create-root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div></div><button id="create-browse-root" class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button id="create-apply-root" class="flat-button" data-action="apply-root"><label>Apply</label></button></div>
+      <div class="form-row"><div class="label-field"><label class="field-caption">Name</label><div id="name-box" class="field-box" data-bind-class="name-box"><input id="project-name" data-bind-value="project-name" autofocus placeholder="project-name"></div></div><div class="label-field"><label class="field-caption">Location</label><div class="field-box"><input id="create-root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div></div><button id="create-browse-root" class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse" interestfor="create-browse-root-tip"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder" id="create-browse-root-tip"></ui-use></button><button id="create-apply-root" class="flat-button" data-action="apply-root"><label>Apply</label></button></div>
       <label id="create-caption" class="create-caption" data-bind-class="caption-tone" data-bind-text="create-caption"></label>
       <div class="git-toggle"><input id="create-git" type="checkbox" class="git-check" data-bind-checked="create-git"><div class="git-box"><div class="git-dot"></div></div><label for="create-git">Create a git repository</label></div>
       <div class="sheet-packages">

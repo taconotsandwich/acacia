@@ -92,6 +92,7 @@ const BOX_ELEMENTS: &[&str] = &[
     "figure",
     "figcaption",
     "hr",
+    "menu",
 ];
 
 /// Elements that mount as boxes and carry authored text.
@@ -118,12 +119,8 @@ const CONTROL_ELEMENTS: &[&str] = &[
 ];
 
 /// Elements that mount as popups: a subgraph shown somewhere other than where
-/// it was written. The three are one manager told different things -- what a
-/// tooltip, a context menu and a dialog own while they are up, and what closes
-/// them, are the same three answers with different defaults -- so they are
-/// declared together and there is no fourth kind to add for the next widget
-/// that hovers over the document.
-const POPUP_ELEMENTS: &[&str] = &["tooltip", "context-menu", "dialog"];
+/// it was written.
+const POPUP_ELEMENTS: &[&str] = &["dialog"];
 
 /// Elements the compiler reads as component definitions and instances.
 ///
@@ -172,7 +169,14 @@ const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["action", "scheme"];
 /// Attributes the semantic action surface reads: the command a press stands
 /// for, the keys that stand for it as well, the kind a drag source carries,
 /// and the kinds a drop target accepts.
-const ACTION_ATTRIBUTES: &[&str] = &["data-action", "data-shortcut", "data-drag", "data-drop"];
+const ACTION_ATTRIBUTES: &[&str] = &[
+    "command",
+    "commandfor",
+    "data-action",
+    "data-shortcut",
+    "data-drag",
+    "data-drop",
+];
 
 /// The attribute naming the events an element hears from the elements below
 /// it, as a space-separated list of event names.
@@ -218,28 +222,19 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     SELECTION_MODE_ATTRIBUTE,
 ];
 
-/// Attributes the popup manager reads: what a popup opens against and where,
-/// what it owns while it is up and what closes it, how long a tooltip waits
-/// before it shows, what a context menu is the menu of, what a secondary press
-/// on an element raises, whether a popup may open on its other side, the
-/// element its arrow is, and whether the popup is up at all.
+/// Attributes the popup manager reads: popover mode, interest invoker, light
+/// and escape dismissal policy, authored context-menu link, anchor arrow
+/// marker, and whether the popup is up at all.
 ///
 /// `open` is the popup's state rather than a request: the manager writes it
 /// when a gesture or a command opens or closes one, and an author or a script
 /// that writes it opens or closes the popup by saying so.
 const POPUP_ATTRIBUTES: &[&str] = &[
-    "popup-anchor",
-    "popup-placement",
-    "popup-alignment",
-    "popup-offset",
-    "modal",
-    "dismiss-on-click-away",
-    "dismiss-on-escape",
-    "tooltip-delay",
-    "context-menu-for",
-    "context-menu",
-    "popup-flip",
-    "popup-arrow",
+    "popover",
+    "interestfor",
+    "closedby",
+    "acacia-contextmenu",
+    "acacia-popover-arrow",
     "open",
 ];
 

@@ -30,14 +30,16 @@ pub fn popup(view: MountedDom<'_>, select: u32) -> Option<u32> {
             view.children(select)
                 .iter()
                 .copied()
-                .find(|&node| view.node(node).tag == "context-menu")
+                .find(|&node| view.node(node).is_select_picker)
         })
         .flatten()
 }
 
 pub fn popup_owner(view: MountedDom<'_>, popup: u32) -> Option<u32> {
-    let parent = view.parent(popup)?;
-    is_select(view, parent).then_some(parent)
+    view.node(popup)
+        .is_select_picker
+        .then(|| view.parent(popup).filter(|&parent| is_select(view, parent)))
+        .flatten()
 }
 
 pub fn option_owner(view: MountedDom<'_>, option: u32) -> Option<u32> {
