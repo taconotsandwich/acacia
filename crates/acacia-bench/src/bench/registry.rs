@@ -7,7 +7,6 @@ use std::{
 
 mod managed_discovery;
 mod rust_discovery;
-#[path = "registry/source.rs"]
 mod source;
 
 use managed_discovery::{ManagedTargetContract, validate_managed_discovery};

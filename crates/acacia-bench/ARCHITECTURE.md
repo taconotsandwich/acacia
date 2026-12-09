@@ -24,7 +24,7 @@ Package: none. Zone: dev.
 |---|---|
 | `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`), `Cases`, `Metric` and `MetricTable` |
 | `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run` and `compare` commands and help |
-| `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/rust_discovery.rs`, `src/bench/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
+| `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/registry/rust_discovery.rs`, `src/bench/registry/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
 | `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; capability probes |
 | `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate |
 | `src/bench/quiet.rs`, `src/bench/metrics.rs`, `src/bench/provenance.rs` | Host quiet qualification; metric parsing; the source digest and tool environment of a run |

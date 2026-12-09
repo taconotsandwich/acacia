@@ -75,5 +75,5 @@ pub(super) fn retained_claim_roots(
 }
 
 #[cfg(test)]
-#[path = "../tests/pipeline/claims/mod.rs"]
+#[path = "../../tests/pipeline/planning/claims/mod.rs"]
 mod tests;
