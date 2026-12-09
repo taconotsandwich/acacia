@@ -2,7 +2,7 @@ use acacia_core::Resource;
 use acacia_ecs::system::param::{Query, Res};
 use acacia_ecs::{Active, Commands, Component, GlobalTransform3D};
 use acacia_loader::Handle;
-use acacia_mesh::Mesh;
+use acacia_mesh::{LodLevel, Mesh};
 
 use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::camera3d::{Camera3D, Projection};
@@ -26,7 +26,7 @@ pub struct LodIndex(pub u8);
 pub struct LodCrossfade(pub f32);
 
 /// Pixel screen-size threshold (vertical) below which LOD level 0 transitions
-/// to level 1.
+/// to level 1 when the mesh carries no threshold of its own for that boundary.
 ///
 /// Subsequent level thresholds are derived geometrically by multiplying with
 /// [`LOD_CROSSOVER_RATIO`], so level `L` is selected while the projected
@@ -83,15 +83,37 @@ fn lod_threshold(level: u8) -> f32 {
     LOD0_SCREEN_THRESHOLD * LOD_CROSSOVER_RATIO.powi(level as i32)
 }
 
+/// Pixel screen size at which the transition from `level` to `level + 1` is
+/// centred for a mesh whose LOD table is `levels`.
+///
+/// `levels[L]` describes the geometry `MeshFilter3D::lod_mesh(L)` draws, and
+/// its `screen_threshold` is the fraction of the viewport height below which
+/// the next coarser level takes over, so the pixel threshold is that fraction
+/// of `viewport_height`. A boundary the table does not cover uses the
+/// geometric [`lod_threshold`].
+fn boundary_threshold(levels: &[LodLevel], level: u8, viewport_height: f32) -> f32 {
+    levels
+        .get(usize::from(level))
+        .map_or_else(|| lod_threshold(level), |lod| lod.screen_threshold * viewport_height)
+}
+
 /// Resolve which LOD level should be active for `screen_size`, taking the
 /// previously selected `previous` level and a `hysteresis_factor` into account.
+/// `threshold(L)` is the pixel screen size at which the boundary from level
+/// `L` to `L + 1` is centred.
 ///
 /// Returns `(level, crossfade)`. The crossfade factor is non-zero only while
 /// the entity is inside the hysteresis band around the boundary that sits at
 /// or below the returned level. A factor of `0.0` means "fully on level",
 /// while values close to `1.0` mean "almost entirely transitioned to the next
 /// (lower-detail) level".
-fn select_lod_level(screen_size: f32, lod_count: u8, previous: u8, hysteresis_factor: f32) -> (u8, f32) {
+fn select_lod_level(
+    screen_size: f32,
+    lod_count: u8,
+    previous: u8,
+    hysteresis_factor: f32,
+    threshold: impl Fn(u8) -> f32,
+) -> (u8, f32) {
     let max_level = lod_count.saturating_sub(1);
     if max_level == 0 {
         return (0, 0.0);
@@ -105,7 +127,7 @@ fn select_lod_level(screen_size: f32, lod_count: u8, previous: u8, hysteresis_fa
     //    the outer edge.
     let mut level = previous;
     while level < max_level {
-        let high = lod_threshold(level) * (1.0 - hysteresis);
+        let high = threshold(level) * (1.0 - hysteresis);
         if screen_size < high {
             level += 1;
         } else {
@@ -113,7 +135,7 @@ fn select_lod_level(screen_size: f32, lod_count: u8, previous: u8, hysteresis_fa
         }
     }
     while level > 0 {
-        let low = lod_threshold(level - 1) * (1.0 + hysteresis);
+        let low = threshold(level - 1) * (1.0 + hysteresis);
         if screen_size > low {
             level -= 1;
         } else {
@@ -125,7 +147,7 @@ fn select_lod_level(screen_size: f32, lod_count: u8, previous: u8, hysteresis_fa
     //    level. Inside the band the entity is partially blended with the next
     //    LOD; outside the band crossfade is exactly zero.
     let crossfade = if level < max_level {
-        let center = lod_threshold(level);
+        let center = threshold(level);
         let high = center * (1.0 + hysteresis);
         let low = center * (1.0 - hysteresis);
         if screen_size >= high {
@@ -206,9 +228,11 @@ type LodEntityQuery<'w> = Query<
 /// LOD selection system. Runs in PreRender after frustum culling.
 ///
 /// For each visible entity with LOD meshes, computes the screen-space
-/// projected size and writes a `LodIndex` (and, while inside the hysteresis
-/// band, a `LodCrossfade`) describing which alternative mesh the renderer
-/// should draw on the next frame.
+/// projected size, compares it with the primary mesh's own LOD thresholds
+/// (the geometric defaults for boundaries it has none for) and writes a
+/// `LodIndex` (and, while inside the hysteresis band, a `LodCrossfade`)
+/// describing which alternative mesh the renderer should draw on the next
+/// frame.
 ///
 /// The world-space bounding sphere radius is read from the entity's primary
 /// mesh asset; entities whose mesh handle has not finished loading are skipped
@@ -270,7 +294,10 @@ pub fn lod_select_system(
         let screen_size = lod_screen_size(radius, distance, fov_y, viewport_height);
 
         let previous = current.map(|c| c.0).unwrap_or(0);
-        let (level, crossfade) = select_lod_level(screen_size, lod_count, previous, config.hysteresis_factor);
+        let (level, crossfade) =
+            select_lod_level(screen_size, lod_count, previous, config.hysteresis_factor, |level| {
+                boundary_threshold(&mesh.lods, level, viewport_height)
+            });
 
         commands.insert(entity, LodIndex(level));
         commands.insert(entity, LodCrossfade(crossfade));

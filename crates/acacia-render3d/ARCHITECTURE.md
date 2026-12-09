@@ -77,10 +77,13 @@ Package: `acacia-rendering3d`. Zone: runtime.
 3. CPU culling, LOD, instance extraction and draws share
    `render_bounding_sphere`; a deformed mesh with non-finite bounds is
    never culled rather than culled by another pose's bounds.
-4. LOD thresholds are geometric (`LOD0_SCREEN_THRESHOLD` halved by
-   `LOD_CROSSOVER_RATIO` per level), with a `LodConfig` hysteresis band
-   inside which `LodCrossfade` blends toward the next level. Without a
-   frame target, selection is skipped.
+4. The boundary from LOD level `L` to `L + 1` is the primary mesh's
+   `lods[L].screen_threshold` times the viewport height in pixels, the
+   level `MeshFilter3D::lod_mesh(L)` draws. A boundary the mesh's LOD
+   table does not cover is geometric (`LOD0_SCREEN_THRESHOLD` halved by
+   `LOD_CROSSOVER_RATIO` per level). A `LodConfig` hysteresis band around
+   each boundary holds the level, and inside it `LodCrossfade` blends
+   toward the next level. Without a frame target, selection is skipped.
 5. The main camera is the highest-priority enabled base camera an
    `ExclusiveCamera3D` admits; ties go to the lower entity index.
 6. GPU culling is single-phase against the previous frame's Hi-Z unless

@@ -46,6 +46,56 @@ fn make_mesh_handle_with_bounds(
     handle
 }
 
+/// A reference-only LOD level, as mesh decode produces for imported meshes:
+/// no geometry, only the coverage threshold.
+#[cfg(test)]
+fn reference_level(threshold: f32) -> acacia_mesh::LodLevel {
+    use acacia_core::Aabb3D;
+    use acacia_mesh::{LodLevel, Mesh, MeshVertexAttributes};
+
+    LodLevel {
+        mesh: Mesh {
+            positions: Vec::new(),
+            normals: Vec::new(),
+            uvs: Vec::new(),
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: Vec::new(),
+            bounds: Aabb3D::ZERO,
+            vertex_format: MeshVertexAttributes::Position,
+            lods: Vec::new(),
+        },
+        screen_threshold: threshold,
+    }
+}
+
+/// Build a loaded unit-bounds mesh handle whose LOD table carries
+/// `thresholds`, one reference level per entry.
+#[cfg(test)]
+fn make_unit_mesh_handle_with_thresholds(thresholds: &[f32]) -> acacia_loader::Handle<acacia_mesh::Mesh> {
+    use acacia_core::{Aabb3D, AssetId};
+    use acacia_loader::Handle;
+    use acacia_mesh::{Mesh, MeshVertexAttributes};
+
+    let mesh = Mesh {
+        positions: Vec::new(),
+        normals: Vec::new(),
+        uvs: Vec::new(),
+        uv_sets: Vec::new(),
+        colors: Vec::new(),
+        tangents: Vec::new(),
+        indices: Vec::new(),
+        vertex_format: MeshVertexAttributes::Position,
+        bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
+        lods: thresholds.iter().copied().map(reference_level).collect(),
+    };
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(mesh);
+    handle
+}
+
 /// Spawn a perspective camera with the test FOV at the origin.
 #[cfg(test)]
 fn spawn_test_camera(world: &mut acacia_ecs::World) -> acacia_core::Entity {
@@ -292,25 +342,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     use acacia_core::{Aabb3D, AssetId};
     use acacia_ecs::{IntoSystem, System, World};
     use acacia_loader::Handle;
-    use acacia_mesh::{LodLevel, Mesh, MeshVertexAttributes};
-
-    fn empty_level(threshold: f32) -> LodLevel {
-        LodLevel {
-            mesh: Mesh {
-                positions: Vec::new(),
-                normals: Vec::new(),
-                uvs: Vec::new(),
-                uv_sets: Vec::new(),
-                colors: Vec::new(),
-                tangents: Vec::new(),
-                indices: Vec::new(),
-                bounds: Aabb3D::ZERO,
-                vertex_format: MeshVertexAttributes::Position,
-                lods: Vec::new(),
-            },
-            screen_threshold: threshold,
-        }
-    }
+    use acacia_mesh::{Mesh, MeshVertexAttributes};
 
     // Base mesh with three reference-only LOD levels, marked loaded.
     let base_id = AssetId::new();
@@ -324,7 +356,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
         indices: vec![0],
         bounds: Aabb3D::new(glam::Vec3::NEG_ONE, glam::Vec3::ONE),
         vertex_format: MeshVertexAttributes::Position,
-        lods: vec![empty_level(0.4), empty_level(0.15), empty_level(0.05)],
+        lods: vec![reference_level(0.4), reference_level(0.15), reference_level(0.05)],
     };
     let base_handle: Handle<Mesh> = Handle::new(base_id);
     base_handle.set_loading();
@@ -480,4 +512,67 @@ fn lod_select_skips_when_no_frame_target() {
         world.get_component::<LodCrossfade>(entity).is_none(),
         "no FrameTarget: LodCrossfade must not be written for the visible entity"
     );
+}
+
+/// Run LOD selection on a 1080p target for one unit-bounds entity at
+/// `distance` with `lod_count` LOD slots, whose mesh carries `thresholds`,
+/// and return the written `(LodIndex, LodCrossfade)`.
+///
+/// With the test camera's FOV of pi/2 the entity covers
+/// `sqrt(3) / distance` of the viewport height, `sqrt(3) * 1080 / distance`
+/// pixels.
+#[cfg(test)]
+fn select_unit_mesh_lod(thresholds: &[f32], lod_count: usize, distance: f32) -> (u8, f32) {
+    let mut world = make_lod_world();
+    insert_frame_target(&mut world, 1920, 1080);
+    spawn_test_camera(&mut world);
+    let mesh = make_unit_mesh_handle_with_thresholds(thresholds);
+    let entity = spawn_visible_lod_entity(&mut world, glam::Vec3::new(0.0, 0.0, -distance), mesh, lod_count);
+    run_lod_select(&mut world);
+    let level = world.get_component::<LodIndex>(entity).expect("LodIndex is written").0;
+    let crossfade = world
+        .get_component::<LodCrossfade>(entity)
+        .expect("LodCrossfade is written")
+        .0;
+    (level, crossfade)
+}
+
+#[test]
+fn lod_select_uses_the_mesh_lod_thresholds() {
+    // The import default: two levels whose first boundary sits at 0.4 of the
+    // viewport height, 432 px at 1080p, against the geometric 256 px.
+    let thresholds = [0.4, 0.15];
+
+    // ~312 px: below the mesh's band (410.4..453.6 px), above the geometric
+    // one (243.2..268.8 px).
+    assert_eq!(select_unit_mesh_lod(&thresholds, 2, 6.0), (1, 0.0));
+    // ~468 px: above the mesh's band.
+    assert_eq!(select_unit_mesh_lod(&thresholds, 2, 4.0), (0, 0.0));
+
+    // On the boundary itself the entity is halfway through its crossfade.
+    let on_boundary = 3f32.sqrt() * 1080.0 / 432.0;
+    let (level, crossfade) = select_unit_mesh_lod(&thresholds, 2, on_boundary);
+    assert_eq!(level, 0);
+    assert!(
+        (crossfade - 0.5).abs() < 1e-3,
+        "the mesh's boundary sits at the band midpoint, got {crossfade}"
+    );
+}
+
+#[test]
+fn lod_select_uses_geometric_thresholds_without_mesh_lod_thresholds() {
+    // ~312 px stays above the geometric 256 px band; ~234 px falls below it.
+    assert_eq!(select_unit_mesh_lod(&[], 2, 6.0), (0, 0.0));
+    assert_eq!(select_unit_mesh_lod(&[], 2, 8.0), (1, 0.0));
+}
+
+#[test]
+fn lod_select_uses_geometric_thresholds_past_the_mesh_lod_table() {
+    // The table covers only the first boundary (432 px); the second falls
+    // back to the geometric 128 px (band 121.6..134.4 px).
+    let thresholds = [0.4];
+    // ~156 px: past the mesh's boundary, above the geometric second one.
+    assert_eq!(select_unit_mesh_lod(&thresholds, 3, 12.0), (1, 0.0));
+    // ~117 px: below the geometric second boundary.
+    assert_eq!(select_unit_mesh_lod(&thresholds, 3, 16.0), (2, 0.0));
 }
