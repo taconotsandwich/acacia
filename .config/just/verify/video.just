@@ -36,7 +36,7 @@ video-importer:
 
 # packed video lifecycle (this host)
 [private, group("packed-player")]
-[metadata("id=video.packed-lifecycle", "timeout=3600", "host=per-host", "probe=packed-player-host", "kind=libtest")]
+[metadata("id=video.packed-lifecycle", "timeout=3600", "host=dev-only-host", "probe=packed-player-host", "kind=libtest")]
 [env("ACACIA_VIDEO_PACKED_PLATFORM", if os() == "macos" { "macos" } else if os() == "windows" { "windows" } else { "linux" })]
 video-packed-lifecycle:
     cargo test --locked -p acacia-video --lib packed_lifecycle::packed_catalog_drives_full_player_lifecycle -- --ignored --exact --nocapture

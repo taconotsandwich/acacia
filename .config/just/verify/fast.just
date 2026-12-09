@@ -1,6 +1,6 @@
 # rustfmt check
 [private, group("fast")]
-[metadata("id=fast.rustfmt", "timeout=240", "host=any")]
+[metadata("id=fast.rustfmt", "timeout=240", "host=any-dev-only-host")]
 fast-rustfmt:
     just lint fmt
 
@@ -36,7 +36,7 @@ fast-external-texture:
 
 # game CLI baseline clippy
 [private, group("fast")]
-[metadata("id=fast.game-cli-clippy", "timeout=1200", "host=per-host")]
+[metadata("id=fast.game-cli-clippy", "timeout=1200", "host=dev-only-host")]
 fast-game-cli-clippy:
     just lint cli --quick
 
@@ -398,7 +398,7 @@ fast-dotnet-tool-restore:
 
 # C# Weaver tests
 [private, group("fast")]
-[metadata("id=fast.dotnet-weaver-tests", "timeout=300", "host=any", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
+[metadata("id=fast.dotnet-weaver-tests", "timeout=300", "host=any-dev-only-host", "resource=dotnet-output", "kind=dotnet", "needs=dotnet")]
 [env("ACACIA_REQUIRE_ILVERIFY", "1")]
 [env("DOTNET_CLI_UI_LANGUAGE", "en-US")]
 [env("MSBUILDDISABLENODEREUSE", "1")]
