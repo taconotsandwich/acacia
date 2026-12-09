@@ -38,20 +38,20 @@
 .game-custom-error { color: var(--danger, #ff6369); min-height: 28px; }
 </style></head><body>
 <template name="game-profile-option">
-  <button id="game-profile-option" class="game-option" command="--game-profile-option" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" focusable="false"><label data-bind-text="$item.label"></label></button>
+  <button id="game-profile-option" class="game-option" command="--game-profile-option" data-item-key="$key" data-bind-class="$item.state" data-bind-enabled="$item.enabled" acacia-focusable="false"><label data-bind-text="$item.label"></label></button>
 </template>
 <!-- Slint's GameViewPanel: the preview profile combo, the camera stats
      toggle, the hint that shows while the game holds the cursor, and the
      camera status over a black stage, which centres the frame at the
      profile's aspect. The script sizes the frame. -->
 <ui-component name="game-view-panel">
-  <div id="game-panel" class="panel" focusable="true" tabindex="-1">
+  <div id="game-panel" class="panel" tabindex="-1">
     <div class="game-toolbar">
-      <button id="game-profile" class="game-combo" command="--game-profile" focusable="false" interestfor="game-profile-tip"><label id="game-profile-value" data-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Choose Game View preview profile" id="game-profile-tip"></ui-use></button>
-      <button id="game-scale-fit" class="flat-button game-scale-label" command="--game-scale-fit" focusable="false" aria-label="Fit Game View" interestfor="game-scale-fit-tip"><label data-bind-text="game-scale-label"></label><ui-use component="tooltip" text="Scale in physical pixels. Click to fit; middle-drag or Shift+wheel to pan." id="game-scale-fit-tip"></ui-use></button>
+      <button id="game-profile" class="game-combo" command="--game-profile" acacia-focusable="false" interestfor="game-profile-tip"><label id="game-profile-value" data-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><ui-use component="tooltip" text="Choose Game View preview profile" id="game-profile-tip"></ui-use></button>
+      <button id="game-scale-fit" class="flat-button game-scale-label" command="--game-scale-fit" acacia-focusable="false" aria-label="Fit Game View" interestfor="game-scale-fit-tip"><label data-bind-text="game-scale-label"></label><ui-use component="tooltip" text="Scale in physical pixels. Click to fit; middle-drag or Shift+wheel to pan." id="game-scale-fit-tip"></ui-use></button>
       <div class="slider-host game-scale"><input id="game-scale" type="range" class="flat-slider" min="0" max="1" data-bind-value="game-scale" aria-label="Game View scale"><div class="slider-track"><div id="game-scale-fill" class="slider-fill"></div><div id="game-scale-knob" class="slider-knob"></div></div></div>
       <div class="game-separator"></div>
-      <div class="flat-toggle-wrap"><input id="game-stats" type="checkbox" class="flat-toggle" data-bind-checked="game-stats" focusable="false" aria-label="Show camera stats" interestfor="game-stats-tip"><img src="project://assets/ui/icons/chart-bar.png"><ui-use component="tooltip" text="Show camera stats" id="game-stats-tip"></ui-use></div>
+      <div class="flat-toggle-wrap"><input id="game-stats" type="checkbox" class="flat-toggle" data-bind-checked="game-stats" acacia-focusable="false" aria-label="Show camera stats" interestfor="game-stats-tip"><img src="project://assets/ui/icons/chart-bar.png"><ui-use component="tooltip" text="Show camera stats" id="game-stats-tip"></ui-use></div>
       <label id="game-cursor-hint" data-bind-visible="game-cursor-hint">Shift+Esc releases the cursor</label>
       <div class="game-status" interestfor="game-status-tip"><label id="game-camera-status" data-bind-text="game-camera-status"></label><ui-use component="bound-tooltip" text="game-camera-status" style="position-area: bottom span-left;" id="game-status-tip"></ui-use></div>
     </div>

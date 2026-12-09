@@ -176,6 +176,14 @@ pub enum CssProperty {
     InterestDelayStart(InterestDelay),
     /// `interest-delay-end`: delay before interest hides on an invoker.
     InterestDelayEnd(InterestDelay),
+    /// `nav-up`: `#id` selector focused on directional Up navigation.
+    NavUp(NavTarget),
+    /// `nav-right`: `#id` selector focused on directional Right navigation.
+    NavRight(NavTarget),
+    /// `nav-down`: `#id` selector focused on directional Down navigation.
+    NavDown(NavTarget),
+    /// `nav-left`: `#id` selector focused on directional Left navigation.
+    NavLeft(NavTarget),
     /// `container-type`: what a `@container` rule may ask this box about.
     ContainerType(ContainerType),
     /// `container-name`: the name a `@container` rule may call this box by.

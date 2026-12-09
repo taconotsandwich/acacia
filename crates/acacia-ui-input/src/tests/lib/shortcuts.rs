@@ -8,7 +8,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #outer { width: 200px; height: 40px; }
 #inner { width: 200px; height: 40px; }
 #elsewhere { width: 200px; height: 40px; }
-</style></head><body><div id="outer" command="--outer" aria-keyshortcuts="Control+S"><div id="inner" focusable command="--inner" aria-keyshortcuts="Control+S"></div></div><div id="elsewhere" focusable></div></body></html>"#;
+</style></head><body><div id="outer" command="--outer" aria-keyshortcuts="Control+S"><div id="inner" tabindex="0" command="--inner" aria-keyshortcuts="Control+S"></div></div><div id="elsewhere" tabindex="0"></div></body></html>"#;
 
 /// A dialog that is up from the start over a page that still has chords of its
 /// own: one the dialog also names, and one only the page names.
@@ -18,7 +18,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #alone { width: 200px; height: 30px; }
 #dialog { width: 200px; height: 40px; }
 #ok { width: 200px; height: 40px; }
-</style></head><body><div id="page" command="--page" aria-keyshortcuts="Control+S"></div><div id="alone" command="--alone" aria-keyshortcuts="Control+P"></div><div id="dialog" focus-scope="modal"><div id="ok" focusable command="--ok" aria-keyshortcuts="Control+S"></div></div></body></html>"#;
+</style></head><body><div id="page" command="--page" aria-keyshortcuts="Control+S"></div><div id="alone" command="--alone" aria-keyshortcuts="Control+P"></div><div id="dialog" acacia-focus-scope="modal"><div id="ok" tabindex="0" command="--ok" aria-keyshortcuts="Control+S"></div></div></body></html>"#;
 
 /// A field beside a bare-letter chord, so the same key is both something typed
 /// and something asked for.

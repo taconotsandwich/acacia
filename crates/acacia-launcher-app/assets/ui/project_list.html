@@ -2,7 +2,7 @@
 <template name="project-card">
   <div id="project-row" class="project-row" data-item-key="$key">
     <div id="section-header" class="section-header" acacia-contextmenu="none" data-bind-visible="$item.header"><label data-bind-text="$item.title"></label></div>
-    <button id="project-card" class="project-card" data-bind-class="$item.class" command="--project-select" data-bind-visible="$item.project" focusable="false">
+    <button id="project-card" class="project-card" data-bind-class="$item.class" command="--project-select" data-bind-visible="$item.project" acacia-focusable="false">
       <div id="card-body" class="card-body" data-bind-class="$item.validity">
         <div id="status-dot" class="status-dot" data-bind-class="$item.dot"></div>
         <label class="card-name" data-bind-text="$item.name"></label>
@@ -15,7 +15,7 @@
   </div>
 </template>
 <ui-component name="project-toolbar">
-  <div id="project-toolbar" class="bar toolbar"><div class="filter-box" command="--focus-filter" aria-keyshortcuts="/" focusable="false"><img class="filter-icon" src="project://assets/ui/icons/magnifying-glass.png"><input id="project-filter" data-bind-value="project-filter" placeholder="Filter by name, path or pkg:id"><label class="filter-kbd" data-bind-visible="filter-kbd-shown">/</label></div><select id="project-sort" class="field-box sort-box" data-bind-selected-key="project-sort"><option id="sort-last-opened" value="last-opened">Last opened</option><option id="sort-name" value="name">Name</option></select><button id="import-project" class="flat-button" command="--import-project" data-bind-enabled="can-browse"><img src="project://assets/ui/icons/folder-plus.png"><label>Import</label></button><button id="new-project" class="flat-button primary" command="--new-project"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button></div>
+  <div id="project-toolbar" class="bar toolbar"><div class="filter-box" command="--focus-filter" aria-keyshortcuts="/" acacia-focusable="false"><img class="filter-icon" src="project://assets/ui/icons/magnifying-glass.png"><input id="project-filter" data-bind-value="project-filter" placeholder="Filter by name, path or pkg:id"><label class="filter-kbd" data-bind-visible="filter-kbd-shown">/</label></div><select id="project-sort" class="field-box sort-box" data-bind-selected-key="project-sort"><option id="sort-last-opened" value="last-opened">Last opened</option><option id="sort-name" value="name">Name</option></select><button id="import-project" class="flat-button" command="--import-project" data-bind-enabled="can-browse"><img src="project://assets/ui/icons/folder-plus.png"><label>Import</label></button><button id="new-project" class="flat-button primary" command="--new-project"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button></div>
 </ui-component>
 <ui-component name="project-list">
   <div id="project-list" class="sidebar">

@@ -217,7 +217,7 @@ fn focused_key_claims(answering: Option<&MountedUiInstance>) -> (bool, Vec<Strin
     let Some(focused) = state.focused_node.filter(|&node| focus::is_focusable(view, node)) else {
         return (false, Vec::new());
     };
-    let Some(raw) = view.value(focused, "key-claims") else {
+    let Some(raw) = view.value(focused, "acacia-key-claims") else {
         return (false, Vec::new());
     };
     let mut all = false;

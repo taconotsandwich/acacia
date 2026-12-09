@@ -13,7 +13,7 @@ pub(crate) fn bound_key_claims_toggle_navigation() {
 
 #[test]
 fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
-    let html = PAGE.replace("key-claims=\"*\"", "key-claims=\"\"");
+    let html = PAGE.replace("acacia-key-claims=\"*\"", "acacia-key-claims=\"\"");
     for (key, shift, expected) in [
         ("ArrowLeft", false, "#left"),
         ("ArrowRight", false, "#right"),
@@ -56,7 +56,7 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
 
 #[test]
 fn a_key_claim_only_keeps_the_keys_it_names() {
-    let html = PAGE.replace("key-claims=\"*\"", "key-claims=\"arrowleft Tab\"");
+    let html = PAGE.replace("acacia-key-claims=\"*\"", "acacia-key-claims=\"arrowleft Tab\"");
     let (mut world, canvas) = navigation_world(&html);
     let target = node_index(&world, canvas, "#target");
     {
@@ -115,7 +115,7 @@ fn the_window_reports_the_keys_its_focused_element_claims() {
         ("arrowleft Tab", (false, vec!["arrowleft".to_owned(), "Tab".to_owned()])),
         ("Escape *", (true, vec!["Escape".to_owned()])),
     ] {
-        let html = PAGE.replace("key-claims=\"*\"", &format!("key-claims=\"{claims}\""));
+        let html = PAGE.replace("acacia-key-claims=\"*\"", &format!("acacia-key-claims=\"{claims}\""));
         let (mut world, canvas) = navigation_world(&html);
         hold_keys(&mut world, &[]);
         assert_eq!(

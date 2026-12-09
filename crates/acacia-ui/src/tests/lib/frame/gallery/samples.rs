@@ -237,6 +237,10 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("position-try-fallbacks", "flip-block"),
     ("interest-delay-start", "0.5s"),
     ("interest-delay-end", "0.2s"),
+    ("nav-up", "#a"),
+    ("nav-right", "#b"),
+    ("nav-down", "#c"),
+    ("nav-left", "#d"),
 ];
 
 pub(super) const SHORTHANDS: &[(&str, &str)] = &[

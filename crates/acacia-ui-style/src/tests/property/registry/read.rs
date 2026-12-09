@@ -218,6 +218,11 @@ fn authored_values_read_back_as_what_writes_them() {
         ("interest-delay-start", "normal"),
         ("interest-delay-start", "0s"),
         ("interest-delay-end", "250ms"),
+        ("nav-up", "auto"),
+        ("nav-up", "#next"),
+        ("nav-right", "#next"),
+        ("nav-down", "#next"),
+        ("nav-left", "#next"),
     ] {
         assert!(reads_back(name, text), "`{name}: {text}` must read back");
     }

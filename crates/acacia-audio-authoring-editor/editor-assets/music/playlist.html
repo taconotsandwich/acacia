@@ -12,7 +12,7 @@
       .playlist-row > * { pointer-events: none; }
       .playlist-row.picked { background-color: var(--bg-selected, #2b3344); }
     </style>
-    <template name="playlist-row"><button id="playlist-row" class="playlist-row" data-item-key="$key" data-bind-text="$item.label" data-bind-class="$item.class" focusable="false"></button></template>
+    <template name="playlist-row"><button id="playlist-row" class="playlist-row" data-item-key="$key" data-bind-text="$item.label" data-bind-class="$item.class" acacia-focusable="false"></button></template>
   </head>
   <body>
     <div id="audio-music-playlist" class="music-scroll">

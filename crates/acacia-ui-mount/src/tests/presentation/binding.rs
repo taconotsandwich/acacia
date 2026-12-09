@@ -15,6 +15,7 @@ fn bound_state() -> MountedUiInstance {
         r#"<div id="menu" selection-mode="single" data-bind-selected-index="choice"></div>"#,
         r#"<img id="hero" data-bind-image="picture">"#,
         r#"<input id="who" data-bind-value="name">"#,
+        r#"<div id="keyed" data-bind-key-claims="claims"></div>"#,
         r#"</body></html>"#,
     ))
 }
@@ -283,4 +284,12 @@ fn committing_what_a_slot_already_holds_damages_nothing() {
     );
     assert!(!state.any_dirty(DirtyFlags::SEMANTICS_DIRTY));
     assert_eq!(read(&state, "muted"), Some(UiBindingValue::boolean(true)));
+}
+
+#[test]
+fn driving_key_claims_writes_the_acacia_key_claims_attribute() {
+    let mut state = bound_state();
+    let keyed = node(&state, "keyed");
+    assert_eq!(write(&mut state, "claims", UiBindingValue::text("Tab ArrowLeft".into())), Ok(true));
+    assert_eq!(state.view().value(keyed, "acacia-key-claims"), Some("Tab ArrowLeft"));
 }

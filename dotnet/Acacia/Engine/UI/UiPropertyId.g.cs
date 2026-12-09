@@ -229,6 +229,11 @@ public enum UiPropertyId : uint
     InterestDelayStart = 388,
     InterestDelayEnd = 389,
 
+    NavUp = 390,
+    NavRight = 391,
+    NavDown = 392,
+    NavLeft = 393,
+
     Perspective = 440,
     PerspectiveOrigin = 441,
     BackfaceVisibility = 442,

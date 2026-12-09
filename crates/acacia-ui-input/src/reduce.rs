@@ -52,7 +52,7 @@ pub(crate) fn lowest_common_ancestor(view: MountedDom<'_>, a: u32, b: u32) -> Op
 pub(crate) enum PressFocus {
     /// Focus this element with pointer modality.
     Focus(u32),
-    /// Preserve existing focus (explicit `focusable="false"` or inside an open
+    /// Preserve existing focus (explicit `acacia-focusable="false"` or inside an open
     /// popup, so toolbar buttons and popup items do not steal focus).
     Preserve,
     /// Neither `from` nor any ancestor accepts focus, so a primary press
@@ -65,7 +65,7 @@ pub(crate) enum PressFocus {
 ///   and disclosure summaries) or focusable element focuses with pointer modality.
 /// - A press on a `<label>` delegates focus targeting to its enabled,
 ///   displayed labeled control.
-/// - An element written `focusable="false"` or an open popup boundary stops
+/// - An element written `acacia-focusable="false"` or an open popup boundary stops
 ///   the walk and preserves the current focus.
 /// - Reaching the root without encountering a focusable or focus-preserving
 ///   element blurs focus on a primary press.

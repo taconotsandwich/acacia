@@ -76,6 +76,26 @@ macro_rules! rows_scroll_motion {
             inherit yes,
             kinds [Keyword, Duration], editor control::TEXT, damage NONE;
 
+        390, "nav-up", NavUp -> nav_up,
+            grammar grammar!(parse_nav_target => CssProperty::NavUp, values ["auto"]),
+            initial "auto",
+            kinds [Keyword, String], editor control::TEXT, damage NONE;
+
+        391, "nav-right", NavRight -> nav_right,
+            grammar grammar!(parse_nav_target => CssProperty::NavRight, values ["auto"]),
+            initial "auto",
+            kinds [Keyword, String], editor control::TEXT, damage NONE;
+
+        392, "nav-down", NavDown -> nav_down,
+            grammar grammar!(parse_nav_target => CssProperty::NavDown, values ["auto"]),
+            initial "auto",
+            kinds [Keyword, String], editor control::TEXT, damage NONE;
+
+        393, "nav-left", NavLeft -> nav_left,
+            grammar grammar!(parse_nav_target => CssProperty::NavLeft, values ["auto"]),
+            initial "auto",
+            kinds [Keyword, String], editor control::TEXT, damage NONE;
+
         }
     };
 }

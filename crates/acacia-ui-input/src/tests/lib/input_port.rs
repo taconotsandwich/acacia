@@ -372,7 +372,7 @@ fn gameplay_and_ui_keyboard_arbitration_switches_with_text_input_focus() {
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; position: relative; }
 #other { position: absolute; left: 0; top: 0; width: 80px; height: 40px; }
 #field { position: absolute; left: 0; top: 50px; width: 160px; height: 30px; }
-</style></head><body><div id="other" focusable></div><input id="field" type="text"></input></body></html>"#;
+</style></head><body><div id="other" tabindex="0"></div><input id="field" type="text"></input></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let mut input = InputResource::new();
     let dash_key = "gameplay/Dash";

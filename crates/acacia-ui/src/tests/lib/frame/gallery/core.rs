@@ -275,7 +275,7 @@ pub(super) fn focus() {
         ("down", "ArrowDown"),
     ] {
         let markup = format!(
-            r##"<html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" navigation-{direction}="#b"></button><button id="b"></button></body></html>"##
+            r##"<html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" style="nav-{direction}: #b;"></button><button id="b"></button></body></html>"##
         );
         let (mut world, entity) = navigation_world(&markup);
         // A press takes no focus to a button, as in Slint; Tab brings it to #a.

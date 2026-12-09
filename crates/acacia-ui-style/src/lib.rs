@@ -66,7 +66,7 @@ pub use property::{
     GeneratedContentPart, Gradient, GradientColorSpace, GradientGeometry, GradientStop, GridAutoFlow, GridEdge,
     GridLine, GridPlacementSpec, GridTemplateAreas, HueInterpolation, InterestDelay, Isolation, IterationCount,
     JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, LinearDirection, ListStylePosition,
-    ListStyleType, MaskClip, MaskMode, MaterialSource, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
+    ListStyleType, MaskClip, MaskMode, MaterialSource, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
     OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, PositionAlignment, PositionAnchor,
     PositionArea, PositionSide, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue,
     ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter,

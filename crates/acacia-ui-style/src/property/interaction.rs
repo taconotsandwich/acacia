@@ -134,6 +134,14 @@ pub enum PositionAnchor {
     Name(String),
 }
 
+/// CSS `nav-up`, `nav-right`, `nav-down`, `nav-left`: directional focus target (`auto | #id`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NavTarget {
+    #[default]
+    Auto,
+    Id(String),
+}
+
 /// Which side of the anchor `position-area` places an element on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PositionSide {

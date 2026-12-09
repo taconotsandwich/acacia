@@ -628,6 +628,17 @@ fn parses_anchor_positioning_and_interest_delay_properties() {
         inline_longhand("interest-delay-start", "0s"),
         CssProperty::InterestDelayStart(InterestDelay::Seconds(0.0))
     );
+    for (prop, ctor) in [
+        ("nav-up", CssProperty::NavUp as fn(NavTarget) -> CssProperty),
+        ("nav-right", CssProperty::NavRight as fn(NavTarget) -> CssProperty),
+        ("nav-down", CssProperty::NavDown as fn(NavTarget) -> CssProperty),
+        ("nav-left", CssProperty::NavLeft as fn(NavTarget) -> CssProperty),
+    ] {
+        assert_eq!(inline_longhand(prop, "auto"), ctor(NavTarget::Auto));
+        assert_eq!(inline_longhand(prop, "#target"), ctor(NavTarget::Id("#target".into())));
+        assert_eq!(ctor(NavTarget::Auto).format_css(), "auto");
+        assert_eq!(ctor(NavTarget::Id("#target".into())).format_css(), "#target");
+    }
 }
 
 #[test]
@@ -651,6 +662,10 @@ fn rejects_invalid_anchor_positioning_and_interest_delay_values() {
         ("position-try-fallbacks", "none flip-block"),
         ("interest-delay-start", "-100ms"),
         ("interest-delay-end", "auto"),
+        ("nav-up", "target"),
+        ("nav-right", "#123"),
+        ("nav-down", "10px"),
+        ("nav-left", "#a #b"),
     ] {
         let css = format!(".x {{ {prop}: {value}; }}");
         let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);

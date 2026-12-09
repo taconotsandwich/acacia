@@ -247,20 +247,19 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
     "aria-hidden",
 ];
 
-/// Attributes the focus model reads: whether an element takes focus at all,
-/// which keys it handles, its tab order, a scope's initial focus, and which
-/// subtrees are scopes. A modal scope keeps focus inside itself until it
-/// goes away. The four directions replace geometric arrow navigation.
+/// Attributes the focus model reads: whether a natively focusable element refuses
+/// focus (`acacia-focusable="false"`), its tab order (`tabindex`), a scope's
+/// initial focus (`autofocus`), which subtrees are scopes (`acacia-focus-scope`),
+/// which keys a focused element claims (`acacia-key-claims`), and on-screen
+/// keyboard buttons (`acacia-osk-key`). A modal scope keeps focus inside itself
+/// until it goes away.
 const FOCUS_ATTRIBUTES: &[&str] = &[
-    "focusable",
-    "key-claims",
     "tabindex",
     "autofocus",
-    "focus-scope",
-    "navigation-left",
-    "navigation-right",
-    "navigation-up",
-    "navigation-down",
+    "acacia-focusable",
+    "acacia-focus-scope",
+    "acacia-key-claims",
+    "acacia-osk-key",
 ];
 
 /// Attributes the component surface reads.

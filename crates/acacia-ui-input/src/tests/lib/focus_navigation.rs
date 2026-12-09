@@ -17,7 +17,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #b { width: 60px; height: 40px; }
 #c { width: 60px; height: 40px; }
 #d { width: 60px; height: 40px; }
-</style></head><body><div id="top"><div id="a" focusable navigation-right="#d"></div><div id="b" focusable navigation-down="#nowhere"></div></div><div id="bottom"><div id="c" focusable navigation-up="#top"></div><div id="d" focusable></div></div></body></html>"##;
+</style></head><body><div id="top"><div id="a" tabindex="0" style="nav-right: #d;"></div><div id="b" tabindex="0" style="nav-down: #nowhere;"></div></div><div id="bottom"><div id="c" tabindex="0" style="nav-up: #top;"></div><div id="d" tabindex="0"></div></div></body></html>"##;
 
 /// A field, a slider and a plain box in a row: the first two answer the arrow
 /// keys themselves, the third does not.
@@ -26,7 +26,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #field { width: 70px; height: 40px; }
 #level { width: 70px; height: 40px; }
 #after { width: 60px; height: 40px; }
-</style></head><body><input id="field" type="text" value="ab"><input id="level" type="range" min="0" max="10" value="5"><div id="after" focusable></div></body></html>"#;
+</style></head><body><input id="field" type="text" value="ab"><input id="level" type="range" min="0" max="10" value="5"><div id="after" tabindex="0"></div></body></html>"#;
 
 /// Where each element of the pages above is, and where the canvas holds nothing
 /// -- the pointer parks there while the keys do the work, so nothing it hovers

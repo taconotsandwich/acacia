@@ -15,12 +15,12 @@ use super::{
     ColorOrCurrent, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap,
     FontSizeFit, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec,
     GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    ListStylePosition, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState,
-    PlaybackDirection, PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors,
-    ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec,
-    TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextOverflow,
-    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility,
-    WhiteSpace, WordBreak, ZIndex,
+    ListStylePosition, MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll,
+    PlayState, PlaybackDirection, PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarButtonShape,
+    ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth,
+    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
+    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect,
+    Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -318,6 +318,13 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::InterestDelayStart(delay) | CssProperty::InterestDelayEnd(delay) => {
             compound::fmt_interest_delay(*delay)
         }
+        CssProperty::NavUp(target)
+        | CssProperty::NavRight(target)
+        | CssProperty::NavDown(target)
+        | CssProperty::NavLeft(target) => match target {
+            NavTarget::Auto => "auto".to_string(),
+            NavTarget::Id(id) => id.clone(),
+        },
         CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::None) => "none".to_string(),
         CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::Triangle) => "triangle".to_string(),
         CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),

@@ -460,6 +460,10 @@ schema_version 4
 387 position-try-fallbacks 83030101 flip-inline flip-block
 388 interest-delay-start 840300 normal
 389 interest-delay-end 850300 normal
+390 nav-up 860300 auto
+391 nav-right 870300 auto
+392 nav-down 880300 auto
+393 nav-left 890300 auto
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible

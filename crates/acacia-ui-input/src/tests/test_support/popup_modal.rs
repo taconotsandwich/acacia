@@ -45,9 +45,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #item { width: 60px; height: 30px; }
 #menu { position: absolute; left: 100px; top: 0; width: 60px; height: 20px; }
 </style></head><body>
-  <div id="opener" acacia-contextmenu="context" focusable></div>
-  <div id="field" focusable></div>
-  <div id="dialog"><div id="item" focusable></div></div>
+  <div id="opener" acacia-contextmenu="context" tabindex="0"></div>
+  <div id="field" tabindex="0"></div>
+  <div id="dialog"><div id="item" tabindex="0"></div></div>
   <div id="menu"></div>
   <menu id="context" popover="auto"></menu>
 </body></html>"#;

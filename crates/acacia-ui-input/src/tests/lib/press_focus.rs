@@ -29,7 +29,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
   <button id="button"></button>
   <input id="toggle" type="checkbox">
   <input id="slider" type="range">
-  <div id="holder" tabindex="-1"><div id="part"></div><div id="quiet" focusable="false"></div><div id="menu"><div id="row"></div></div></div>
+  <div id="holder" tabindex="-1"><div id="part"></div><div id="quiet" acacia-focusable="false"></div><div id="menu"><div id="row"></div></div></div>
   <div id="plain"></div>
 </body></html>"#;
 
@@ -248,7 +248,7 @@ fn a_primary_press_on_empty_space_blurs_another_canvas_while_focusable_false_pre
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; visibility: hidden; }
 #empty { position: absolute; left: 0; top: 0; width: 100px; height: 40px; visibility: visible; }
 #quiet { position: absolute; left: 100px; top: 0; width: 100px; height: 40px; visibility: visible; }
-</style></head><body><div id="empty"></div><button id="quiet" focusable="false"></button></body></html>"#;
+</style></head><body><div id="empty"></div><button id="quiet" acacia-focusable="false"></button></body></html>"#;
     let back_doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #field { position: absolute; left: 0; top: 60px; width: 120px; height: 20px; }

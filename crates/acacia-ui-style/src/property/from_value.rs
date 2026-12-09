@@ -879,6 +879,15 @@ impl FromStyleValue for PositionAnchor {
     }
 }
 
+impl FromStyleValue for NavTarget {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("auto") {
+            return Some(Self::Auto);
+        }
+        crate::parser::advanced::parse_nav_id_str(value.text()?).map(Self::Id)
+    }
+}
+
 impl FromStyleValue for PositionArea {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         match value {

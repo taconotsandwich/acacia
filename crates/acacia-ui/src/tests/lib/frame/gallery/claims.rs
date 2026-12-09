@@ -5,7 +5,7 @@ use acacia_ui_api::UiAuthoringEntryKind::{Attribute, Element};
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: key_claims::claimed_keys_reach_the_focused_element_without_ui_navigation,
-        entries: &[(Attribute, "key-claims")],
+        entries: &[(Attribute, "acacia-key-claims")],
     },
     Scenario {
         assert: key_claims::bound_key_claims_toggle_navigation,
@@ -196,13 +196,10 @@ pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
         assert: core::focus,
         entries: &[
+            (Attribute, "acacia-focus-scope"),
+            (Attribute, "acacia-focusable"),
+            (Attribute, "acacia-osk-key"),
             (Attribute, "autofocus"),
-            (Attribute, "focus-scope"),
-            (Attribute, "focusable"),
-            (Attribute, "navigation-down"),
-            (Attribute, "navigation-left"),
-            (Attribute, "navigation-right"),
-            (Attribute, "navigation-up"),
             (Attribute, "tabindex"),
         ],
     },

@@ -10,7 +10,7 @@ use super::*;
 fn menu_host() -> String {
     HOST_DOC.replace(
         r#"<div id="menu"></div>"#,
-        r#"<div id="menu"><div id="choice" focusable></div></div>"#,
+        r#"<div id="menu"><div id="choice" tabindex="0"></div></div>"#,
     )
 }
 
@@ -19,7 +19,7 @@ fn menu_host() -> String {
 fn dialog_host() -> String {
     HOST_DOC.replace(
         r#"<div id="hidden"></div>"#,
-        r#"<div id="dialog" focus-scope="modal"><div id="ok" focusable></div></div><div id="hidden"></div>"#,
+        r#"<div id="dialog" acacia-focus-scope="modal"><div id="ok" tabindex="0"></div></div><div id="hidden"></div>"#,
     )
 }
 
@@ -151,7 +151,7 @@ fn a_press_on_a_canvas_mounted_outside_a_host_modal_scope_takes_no_focus() {
 
 #[test]
 fn a_canvas_mounted_inside_a_host_modal_scope_keeps_the_keys() {
-    let markup = HOST_DOC.replace(r#"<div id="panel">"#, r#"<div id="panel" focus-scope="modal">"#);
+    let markup = HOST_DOC.replace(r#"<div id="panel">"#, r#"<div id="panel" acacia-focus-scope="modal">"#);
     let (mut world, host) = input_world_of(&markup);
     let panel = element(&world, host, "panel");
     let child = mount_controls(&mut world, host, panel);

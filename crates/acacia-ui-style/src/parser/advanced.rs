@@ -800,6 +800,27 @@ pub(crate) fn parse_position_anchor<'i>(input: &mut Parser<'i>) -> Result<Positi
     parse_dashed_ident(input).map(PositionAnchor::Name)
 }
 
+/// Parse a directional navigation `#id` string for typed style values.
+pub(crate) fn parse_nav_id_str(text: &str) -> Option<String> {
+    let mut parser = Parser::new(text);
+    let target = parse_nav_target(&mut parser).ok()?;
+    parser.is_exhausted().then_some(match target {
+        NavTarget::Auto => return None,
+        NavTarget::Id(id) => id,
+    })
+}
+
+/// `nav-up`, `nav-right`, `nav-down`, `nav-left`: `auto | #id`.
+pub(crate) fn parse_nav_target<'i>(input: &mut Parser<'i>) -> Result<NavTarget, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(NavTarget::Auto);
+    }
+    match input.next().map_err(|_| ())? {
+        Token::IDHash(id) => Ok(NavTarget::Id(format!("#{id}"))),
+        _ => Err(()),
+    }
+}
+
 /// `position-area`: `none | <side> [center | span-left | span-right | span-top | span-bottom]?`.
 pub(crate) fn parse_position_area<'i>(input: &mut Parser<'i>) -> Result<PositionArea, ()> {
     let first = input.expect_ident().map_err(|_| ())?;

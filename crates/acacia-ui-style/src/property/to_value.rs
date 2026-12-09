@@ -704,6 +704,15 @@ impl ToStyleValue for PositionAnchor {
     }
 }
 
+impl ToStyleValue for NavTarget {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match self {
+            Self::Auto => keyword("auto"),
+            Self::Id(id) => TypedValue::Text(id),
+        })
+    }
+}
+
 impl ToStyleValue for PositionArea {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(keyword(match self {
