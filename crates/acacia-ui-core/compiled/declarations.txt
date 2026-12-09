@@ -416,8 +416,8 @@ schema_version 4
 340 fill d40200000000000000000000000000000000 transparent
 341 fill-rule d50200 nonzero
 341 fill-rule d50201 evenodd
-360 text-stroke-width e80200000000 0px
-361 text-stroke-color e90200 currentcolor
+360 -webkit-text-stroke-width e80200000000 0px
+361 -webkit-text-stroke-color e90200 currentcolor
 362 text-shadow ea0200 none
 363 font-size-fit eb0200 none
 364 text-rendering ec0200 auto
@@ -433,6 +433,7 @@ schema_version 4
 382 scroll-snap-align fe020000 none
 383 overflow-anchor ff0200 auto
 383 overflow-anchor ff0201 none
+410 -webkit-text-fill-color 9a0300 currentcolor
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible

@@ -1,4 +1,4 @@
-//! What `text-stroke`, `text-shadow`, `font-size-fit`, text ranges and a
+//! What `-webkit-text-stroke`, `text-shadow`, `font-size-fit`, text ranges and a
 //! script's selection put on screen: the stroke colour along each glyph's
 //! outline, reaching past the fill and drawn over its edge, a copy of the
 //! glyphs moved behind them, hard or fading out from them, a line shrunk into
@@ -95,7 +95,7 @@ fn a_text_stroke_paints_its_colour_along_the_outline() {
         return;
     };
     let plain = label(&gpu, "H", "");
-    let stroked = label(&gpu, "H", "text-stroke: 2px red;");
+    let stroked = label(&gpu, "H", "-webkit-text-stroke: 2px red;");
     let plain = plain.as_chunks::<4>().0;
     let stroked = stroked.as_chunks::<4>().0;
     assert!(

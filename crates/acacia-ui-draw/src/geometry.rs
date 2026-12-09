@@ -471,7 +471,7 @@ fn all_foreground_glyphs_opaque(
         for glyph in &line.glyphs {
             let fill = match selected {
                 Some(run) if glyph.source_start >= run.range.start && glyph.source_end <= run.range.end => run.color,
-                _ => ink.of(glyph),
+                _ => style.text_fill_color.resolve(ink.of(glyph)),
             };
             if fill.a < 1.0 - f32::EPSILON {
                 return false;

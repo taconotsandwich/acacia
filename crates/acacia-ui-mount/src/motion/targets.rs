@@ -101,7 +101,7 @@ pub(super) fn clamp_layer_scalar(name: &str, v: f32) -> f32 {
         | "font-size"
         | "line-height"
         | "text-decoration-thickness"
-        | "text-stroke-width"
+        | "-webkit-text-stroke-width"
         | "outline-width"
         | "perspective" => v.max(0.0),
         _ => v,

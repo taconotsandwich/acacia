@@ -290,9 +290,9 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["outline-width", "outline-color", "outline-style"],
     },
     Shorthand {
-        name: "text-stroke",
+        name: "-webkit-text-stroke",
         expand: super::text_paint::expand_text_stroke,
-        longhands: &["text-stroke-width", "text-stroke-color"],
+        longhands: &["-webkit-text-stroke-width", "-webkit-text-stroke-color"],
     },
     Shorthand {
         name: "audio-cue-hover",

@@ -192,9 +192,11 @@ pub struct ComputedStyle {
     pub unicode_bidi: UnicodeBidi,
     pub text_transform: TextTransform,
     /// How wide a stroke is drawn along each glyph's outline, in pixels, and in
-    /// what colour. Both inherit, the way `color` does.
+    /// what colour, plus the glyph fill colour separate from `color`. All
+    /// three inherit, the way `color` does.
     pub text_stroke_width: f32,
     pub text_stroke_color: ColorOrCurrent,
+    pub text_fill_color: ColorOrCurrent,
     /// The hard shadow drawn behind the glyphs. Inherited, as `color` is.
     pub text_shadow: TextShadow,
     /// The sizes a text may be shaped at to fit its box's width. Inherited,
@@ -525,6 +527,7 @@ impl Default for ComputedStyle {
             text_transform: TextTransform::None,
             text_stroke_width: 0.0,
             text_stroke_color: ColorOrCurrent::CurrentColor,
+            text_fill_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,
             font_size_fit: FontSizeFit::None,
             text_rendering: TextRendering::Auto,

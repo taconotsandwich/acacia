@@ -98,7 +98,7 @@ pub(super) fn sampled_declaration(
                 | "font-size"
                 | "line-height"
                 | "text-decoration-thickness"
-                | "text-stroke-width"
+                | "-webkit-text-stroke-width"
                 | "outline-width" => v.max(0.),
                 _ => v,
             })
@@ -200,6 +200,7 @@ pub(super) fn read(
                 CssProperty::OutlineColor(v)
                 | CssProperty::TextDecorationColor(v)
                 | CssProperty::TextStrokeColor(v)
+                | CssProperty::TextFillColor(v)
                 | CssProperty::BorderTopColor(v)
                 | CssProperty::BorderRightColor(v)
                 | CssProperty::BorderBottomColor(v)

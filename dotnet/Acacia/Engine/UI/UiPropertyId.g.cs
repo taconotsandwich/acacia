@@ -210,8 +210,8 @@ public enum UiPropertyId : uint
     Fill = 340,
     FillRule = 341,
 
-    TextStrokeWidth = 360,
-    TextStrokeColor = 361,
+    WebkitTextStrokeWidth = 360,
+    WebkitTextStrokeColor = 361,
     TextShadow = 362,
     FontSizeFit = 363,
     TextRendering = 364,
@@ -222,6 +222,8 @@ public enum UiPropertyId : uint
     ScrollSnapType = 381,
     ScrollSnapAlign = 382,
     OverflowAnchor = 383,
+
+    WebkitTextFillColor = 410,
 
     Perspective = 440,
     PerspectiveOrigin = 441,

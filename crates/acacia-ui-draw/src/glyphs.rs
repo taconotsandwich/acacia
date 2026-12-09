@@ -1,5 +1,6 @@
 //! The glyph instances of one shaped line, in the order they are drawn: each
-//! glyph's fill, then the stroke `text-stroke` draws along its outline.
+//! glyph's fill (from `-webkit-text-fill-color`, falling back to `color`), then
+//! the stroke `-webkit-text-stroke` draws along its outline.
 //!
 //! Every fill of the line goes in before any stroke, so a glyph's neighbour
 //! never covers the part of its stroke that reaches past its own ink. A hard
@@ -58,7 +59,7 @@ pub(super) fn push_line_glyphs(
         // inside is one glyph and cannot be two colours.
         let color = match selected {
             Some(run) if glyph.source_start >= run.range.start && glyph.source_end <= run.range.end => run.color,
-            _ => ink.of(glyph),
+            _ => style.text_fill_color.resolve(ink.of(glyph)),
         };
         let rgba = srgb_rgba(color, opacity);
         if rgba[3] > 0.0 {

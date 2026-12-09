@@ -321,8 +321,8 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
             opacity: 1;
             translate: 0px 0px;
             fill: rgb(0, 0, 0);
-            text-stroke-width: 0px;
-            text-stroke-color: rgb(0, 0, 0);
+            -webkit-text-stroke-width: 0px;
+            -webkit-text-stroke-color: rgb(0, 0, 0);
             animation: anim 2s linear;
             transition: opacity 2s linear;
         }
@@ -349,7 +349,7 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
         h.world_mut(),
         canvas,
         el,
-        prop("text-stroke-width"),
+        prop("-webkit-text-stroke-width"),
         4.0,
         1.0,
         TweenSettings::default(),
@@ -359,7 +359,7 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
         h.world_mut(),
         canvas,
         el,
-        prop("text-stroke-color"),
+        prop("-webkit-text-stroke-color"),
         Vec4::new(0.0, 1.0, 0.0, 1.0),
         1.0,
         TweenSettings::default(),

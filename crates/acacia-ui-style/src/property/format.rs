@@ -148,6 +148,7 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::TextDecorationColor(value)
         | CssProperty::OutlineColor(value)
         | CssProperty::TextStrokeColor(value)
+        | CssProperty::TextFillColor(value)
         | CssProperty::BorderTopColor(value)
         | CssProperty::BorderRightColor(value)
         | CssProperty::BorderBottomColor(value)

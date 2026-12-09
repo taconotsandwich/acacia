@@ -143,6 +143,8 @@ fn authored_values_read_back_as_what_writes_them() {
         ("margin-left", "auto"),
         ("z-index", "-4"),
         ("outline-color", "currentcolor"),
+        ("-webkit-text-fill-color", "currentcolor"),
+        ("-webkit-text-fill-color", "#112233"),
         ("color", "rgba(10, 20, 30, 0.5)"),
         ("line-height", "1.4"),
         ("line-height", "150%"),

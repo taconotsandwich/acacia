@@ -324,11 +324,14 @@ pub enum CssProperty {
     /// `material`: optional custom UI material asset reference.
     Material(MaterialSource),
 
-    /// `text-stroke-width`: how wide a stroke is drawn along each glyph's
+    /// `-webkit-text-stroke-width`: how wide a stroke is drawn along each glyph's
     /// outline, in pixels. Zero draws none.
     TextStrokeWidth(f32),
-    /// `text-stroke-color`: what colour that stroke is drawn in.
+    /// `-webkit-text-stroke-color`: what colour that stroke is drawn in.
     TextStrokeColor(ColorOrCurrent),
+    /// `-webkit-text-fill-color`: what colour each glyph's fill is drawn in,
+    /// separate from `color`.
+    TextFillColor(ColorOrCurrent),
     /// `text-shadow`: a shadow of the glyphs, offset, blurred and in one colour.
     TextShadow(TextShadow),
     /// `font-size-fit`: the range of sizes a text is fitted to its box from.
