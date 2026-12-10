@@ -2,12 +2,18 @@ use acacia_core::NodePose3D;
 use acacia_editor::state::BuiltinTool;
 use glam::{Quat, Vec3};
 use std::collections::HashSet;
+
+use crate::world_view::{OrientationHit, ViewAxis};
 mod actions;
 mod interaction;
 pub use interaction::{ViewportPointer, frame_selection};
 mod play;
 mod tool;
 pub use tool::{WorldPointer, WorldPointerPhase, apply_active_tool};
+
+/// How far, in logical pixels, the pointer may move between press and
+/// release for the release to count as a click.
+pub const CLICK_SLOP: f32 = 4.0;
 
 /// Drag interaction the viewport mouse is currently driving.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -29,6 +35,8 @@ pub struct ViewportInput {
     right_down: bool,
     last: Option<(f32, f32)>,
     gizmo_start: Option<(String, NodePose3D)>,
+    /// The orientation widget part a left press landed on, and where.
+    orientation_press: Option<(OrientationHit, (f32, f32))>,
     held_keys: HashSet<String>,
     /// Mouse buttons currently held over the viewport while playing, forwarded to
     /// the running game each pointer event as `Mouse/<name>` control names.
@@ -100,6 +108,24 @@ impl ViewportInput {
         self.last = Some(point);
     }
 
+    /// Start a press on the orientation widget at `point`: a drag from it
+    /// orbits the view, and a release close by clicks `hit`.
+    pub fn begin_orientation_press(&mut self, hit: OrientationHit, point: (f32, f32)) {
+        self.active = Some(DragMode::Orbit);
+        self.last = Some(point);
+        self.orientation_press = Some((hit, point));
+    }
+
+    /// The axis a release at `point` clicks: the disc the press landed on,
+    /// when the pointer stayed within [`CLICK_SLOP`] of the press.
+    pub fn orientation_click(&mut self, point: (f32, f32)) -> Option<ViewAxis> {
+        let (hit, (x, y)) = self.orientation_press.take()?;
+        let OrientationHit::Axis(axis) = hit else {
+            return None;
+        };
+        ((point.0 - x).hypot(point.1 - y) <= CLICK_SLOP).then_some(axis)
+    }
+
     pub fn end_drag(&mut self) -> Option<(String, NodePose3D)> {
         let transform = if self.active == Some(DragMode::Gizmo) {
             self.gizmo_start.take()
@@ -109,6 +135,7 @@ impl ViewportInput {
         self.active = None;
         self.right_down = false;
         self.last = None;
+        self.orientation_press = None;
         transform
     }
 

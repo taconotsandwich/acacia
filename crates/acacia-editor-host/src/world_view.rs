@@ -76,6 +76,8 @@ pub trait WorldView {
     fn orbit_view(&mut self, dx: f32, dy: f32);
     fn pan_view(&mut self, dx: f32, dy: f32);
     fn pick_node_at(&self, x: f32, y: f32) -> Option<String>;
+    /// Whether frames are due without a request: pipelines still compile,
+    /// or the view still turns toward an axis.
     fn pipelines_need_frame(&self) -> bool;
     fn poll_pending_frame(&mut self) -> Option<Vec<u8>>;
     fn present(&mut self, surface: ViewportSurfaceKind) -> Presentation;
@@ -148,9 +150,51 @@ pub trait WorldView {
     /// The extension gizmo lines kept for the next frame.
     fn extension_gizmos(&self) -> &[GizmoLine];
     fn debug_stats(&self) -> ViewportDebugStats;
+    /// Turn the view to look down `axis` at its pivot, from the side `axis`
+    /// points to, or down the opposite axis when the view already faces
+    /// `axis`. The projection stays as it is.
+    fn align_view(&mut self, axis: ViewAxis);
+    /// The part of the view's orientation widget at buffer pixel `(x, y)`,
+    /// or `None` off it. The widget takes the pointer before the transform
+    /// gizmo.
+    fn orientation_at(&self, x: f64, y: f64) -> Option<OrientationHit>;
     /// Treat the view's device as lost when `device_lost` is set, as a lost GPU
     /// is; whether the view lost one.
     fn apply_device_loss(&mut self, device_lost: bool) -> bool;
+}
+
+/// One of the six directions along the world axes a view can look down.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ViewAxis {
+    PosX,
+    NegX,
+    PosY,
+    NegY,
+    PosZ,
+    NegZ,
+}
+
+impl ViewAxis {
+    /// The axis pointing the other way.
+    pub const fn opposite(self) -> Self {
+        match self {
+            Self::PosX => Self::NegX,
+            Self::NegX => Self::PosX,
+            Self::PosY => Self::NegY,
+            Self::NegY => Self::PosY,
+            Self::PosZ => Self::NegZ,
+            Self::NegZ => Self::PosZ,
+        }
+    }
+}
+
+/// What the orientation widget holds at a point.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OrientationHit {
+    /// The disc of an axis: a click turns the view down it.
+    Axis(ViewAxis),
+    /// The widget around the discs: a drag there orbits the view.
+    Widget,
 }
 
 /// A frame a package draws in place of the World View's plain update, as the

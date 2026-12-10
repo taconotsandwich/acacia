@@ -80,10 +80,11 @@ impl ViewportRenderer {
         }
     }
 
-    /// Hit-test the interactive gizmo part at viewport pixel `(x, y)`.
+    /// Hit-test the interactive gizmo part at viewport pixel `(x, y)`. The
+    /// orientation widget takes the pointer first: no part is hit over it.
     #[doc(hidden)]
     pub fn gizmo_part_at(&self, x: f64, y: f64) -> TransformGizmoPart {
-        if !self.gizmo_visible {
+        if !self.gizmo_visible || self.orientation_at(x, y).is_some() {
             return TransformGizmoPart::None;
         }
         let Some(pose) = self.selected_world_pose() else {

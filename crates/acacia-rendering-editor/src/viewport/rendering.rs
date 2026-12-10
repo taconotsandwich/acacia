@@ -18,7 +18,7 @@ enum SurfaceUpdate {
 
 impl ViewportRenderer {
     pub(crate) fn pipelines_need_frame(&self) -> bool {
-        self.pipeline_frame_pending
+        self.pipeline_frame_pending || self.view_turning()
     }
 
     /// Render one frame of `surface` into `target`, a texture of this
@@ -199,6 +199,7 @@ impl ViewportRenderer {
         let direct = self.select_project_composition(surface);
         match surface {
             RenderSurface::Editor => {
+                self.advance_view_turn(std::time::Instant::now());
                 self.sync_camera_effects();
                 self.prepare_editor_2d_view_for_render();
                 // Render from the editor cameras alone: the authored runtime

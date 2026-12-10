@@ -11,7 +11,7 @@ use glam::Vec3;
 use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
+use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewConfiguration};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
@@ -422,6 +422,12 @@ impl WorldView for TestWorldView {
     fn debug_stats(&self) -> ViewportDebugStats {
         DEBUG_STATS_CALLS.with(|calls| calls.set(calls.get() + 1));
         ViewportDebugStats::default()
+    }
+
+    fn align_view(&mut self, _axis: ViewAxis) {}
+
+    fn orientation_at(&self, _x: f64, _y: f64) -> Option<OrientationHit> {
+        None
     }
 
     fn apply_device_loss(&mut self, device_lost: bool) -> bool {

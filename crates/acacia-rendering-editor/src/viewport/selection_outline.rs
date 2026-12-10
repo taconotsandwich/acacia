@@ -81,6 +81,9 @@ impl ViewportRenderer {
             return None;
         }
         let (x, y) = self.hover_point?;
+        if self.orientation_at(f64::from(x), f64::from(y)).is_some() {
+            return None;
+        }
         let node = self.pick_node_at(x, y)?;
         self.entity_of(&node)
     }

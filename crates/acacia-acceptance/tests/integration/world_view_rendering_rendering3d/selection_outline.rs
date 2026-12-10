@@ -5,7 +5,7 @@ use acacia_rendering_editor::viewport::ViewportRenderer;
 use acacia_rendering_editor::viewport::test_support::scene_view_picking::spawn_cube_node;
 use glam::Vec3;
 
-const SIZE: u32 = 256;
+const SIZE: u32 = 512;
 
 fn capture(r: &mut ViewportRenderer) -> Vec<u8> {
     r.capture_frame(ViewportSurfaceKind::EditorWorld, TEST_CAPTURE_TIMEOUT)
@@ -50,11 +50,11 @@ fn the_outline_rings_the_selected_cube_and_the_hovered_one_only() {
     let mut r = ViewportRenderer::new(SIZE, SIZE);
     assert!(r.gpu_ready(), "the outline is drawn on the GPU");
     r.set_gizmo_visible(false);
-    let (left, right) = (Vec3::new(-1.0, 0.0, 0.0), Vec3::new(1.0, 0.0, 0.0));
-    spawn_cube_node(&mut r, "left", left, 0.5);
-    spawn_cube_node(&mut r, "right", right, 0.5);
-    let left_bounds = screen_bounds(&r, left, 0.5);
-    let right_bounds = screen_bounds(&r, right, 0.5);
+    let (left, right) = (Vec3::new(-0.4, 0.0, 0.0), Vec3::new(0.4, 0.0, 0.0));
+    spawn_cube_node(&mut r, "left", left, 0.3);
+    spawn_cube_node(&mut r, "right", right, 0.3);
+    let left_bounds = screen_bounds(&r, left, 0.3);
+    let right_bounds = screen_bounds(&r, right, 0.3);
     let bare = capture(&mut r);
 
     r.set_selection(&["left".to_string()]);

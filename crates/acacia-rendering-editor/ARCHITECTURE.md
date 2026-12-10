@@ -80,6 +80,13 @@ Package: `acacia-rendering`. Zone: tooling.
    under the resting pointer, picked once a frame, in `--text-2` at 0.6.
    The hover ring is left out on a selected node, during a gizmo drag and
    while the camera moves; the runtime surface rings nothing.
+9. The orientation widget (`viewport/orientation.rs`) sits in the 3D
+   view's top-right corner, below the view's toolbar, and hides in the 2D
+   view and in views shorter than 240 logical pixels. It is painted on the
+   authoring overlay, back to front, and takes the pointer before the
+   gizmo and the hover ring. `align_view` turns only the camera's yaw and
+   pitch, eased over 180 ms; any navigation stops the turn, and a turning
+   view asks for frames through `pipelines_need_frame`.
 
 ## Dependencies
 

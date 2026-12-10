@@ -15,7 +15,7 @@ use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use acacia_editor_host::world_view::{FrameOverride, WorldView};
+use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 use acacia_gizmos::GizmoSnapSpec;
 
@@ -399,6 +399,14 @@ impl WorldView for ViewportRenderer {
 
     fn debug_stats(&self) -> ViewportDebugStats {
         ViewportRenderer::debug_stats(self)
+    }
+
+    fn align_view(&mut self, axis: ViewAxis) {
+        drive_world_view!(self, { ViewportRenderer::align_view(self, axis) })
+    }
+
+    fn orientation_at(&self, x: f64, y: f64) -> Option<OrientationHit> {
+        ViewportRenderer::orientation_at(self, x, y)
     }
 
     fn apply_device_loss(&mut self, device_lost: bool) -> bool {

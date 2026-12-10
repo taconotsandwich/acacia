@@ -3,6 +3,7 @@ use acacia_editor_protocol::viewport::SnapSettings;
 
 use super::RenderCoordinator;
 use crate::viewport_contract::ViewportViewMode;
+use crate::world_view::{OrientationHit, ViewAxis};
 
 /// How the world viewport and the asset preview move, frame and pick.
 impl RenderCoordinator {
@@ -66,6 +67,18 @@ impl RenderCoordinator {
 
     pub fn pick_viewport_node(&self, x: f32, y: f32) -> Option<String> {
         self.views(|views| views.viewport.pick_node_at(x, y))
+    }
+
+    /// The part of the viewport's orientation widget at buffer pixel
+    /// `(x, y)`.
+    pub fn viewport_orientation_at(&self, x: f64, y: f64) -> Option<OrientationHit> {
+        self.views(|views| views.viewport.orientation_at(x, y))
+    }
+
+    /// Turn the viewport to look down `axis`, and draw the turn.
+    pub fn align_viewport(&self, axis: ViewAxis) {
+        self.views_mut(|views| views.viewport.align_view(axis));
+        self.request_viewport(super::VIEWPORT_SINGLE_FRAME_REQUEST);
     }
 
     pub fn end_gizmo_drag(&self) {

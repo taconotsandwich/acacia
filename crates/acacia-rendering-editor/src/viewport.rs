@@ -67,6 +67,9 @@ pub(crate) mod interaction;
 #[path = "viewport/navigation.rs"]
 #[doc(hidden)]
 pub(crate) mod navigation;
+#[path = "viewport/orientation.rs"]
+#[doc(hidden)]
+pub(crate) mod orientation;
 #[path = "viewport/picking2d.rs"]
 #[doc(hidden)]
 pub(crate) mod picking2d;
@@ -255,6 +258,9 @@ pub struct ViewportRenderer {
     /// Where the pointer rests over the view, in buffer pixels; `None` while
     /// it is away or the camera moves. The node under it is outlined.
     hover_point: Option<(f32, f32)>,
+    /// The turn toward an axis that a click on the orientation widget
+    /// started, while it runs.
+    view_turn: Option<orientation::ViewTurn>,
     /// The in-progress gizmo drag, if any.
     gizmo_drag: Option<GizmoDrag>,
     /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the

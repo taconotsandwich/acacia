@@ -33,6 +33,11 @@ impl ViewportInput {
                     // Restore the authored frame before accepting an edit gesture.
                     return None;
                 }
+                if let Some(hit) = render.viewport_orientation_at(bx as f64, by as f64) {
+                    self.begin_orientation_press(hit, (x, y));
+                    render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                    return None;
+                }
                 let start = selected_transform(&session.snapshot());
                 let grabbed = start
                     .as_ref()
@@ -48,6 +53,9 @@ impl ViewportInput {
             self.begin_camera_drag(event.button, event.alt);
             result
         } else {
+            if let Some(axis) = self.orientation_click((x, y)) {
+                render.align_viewport(axis);
+            }
             let start = self.end_drag();
             render.end_gizmo_drag();
             render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);

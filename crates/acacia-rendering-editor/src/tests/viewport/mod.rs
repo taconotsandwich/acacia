@@ -48,6 +48,8 @@ pub mod import_catalog;
 pub mod navigation_and_guides;
 #[cfg(feature = "navigation3d-test-support")]
 pub mod navigation_overlay_tests;
+#[cfg(test)]
+mod orientation;
 pub mod preview_markers;
 #[cfg(test)]
 pub mod runtime_transforms;
