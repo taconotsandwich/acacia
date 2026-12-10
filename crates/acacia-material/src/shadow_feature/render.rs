@@ -79,6 +79,9 @@ impl RenderFeature for ShadowFeature {
                     if shadow_state.cascades.is_empty() || casters.is_empty() {
                         return;
                     }
+                    let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
+                        return;
+                    };
 
                     let Ok(cascade_vp_buf) = res.buffers.get(shadow_pipeline.cascade_vp_buffer) else {
                         return;
@@ -96,7 +99,6 @@ impl RenderFeature for ShadowFeature {
                     };
 
                     let pass = ctx.pass();
-                    pass.set_pipeline(cascade_pipeline);
                     // The whole array layer is the cascade; viewport spans it.
                     let res_f = cascade_resolution as f32;
                     pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
@@ -107,10 +109,8 @@ impl RenderFeature for ShadowFeature {
                         pass,
                         &casters,
                         res,
-                        (
-                            cascade_pipeline,
-                            shadow_pipeline.static_cascade_pipeline.as_ref().unwrap(),
-                        ),
+                        cascade_pipeline,
+                        instances,
                         shadow_state.cascades.iter().map(|cascade| cascade.view_proj),
                     );
                 });
@@ -149,9 +149,11 @@ impl RenderFeature for ShadowFeature {
                 if cascade_tiles.is_empty() || casters.is_empty() {
                     return;
                 }
+                let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
+                    return;
+                };
 
                 let pass = ctx.pass();
-                pass.set_pipeline(&shadow_pipeline.pipeline);
 
                 let shadow_views = cascade_tiles
                     .iter()
@@ -187,13 +189,7 @@ impl RenderFeature for ShadowFeature {
                     };
 
                     pass.set_bind_group(0, &light_vp_bg, &[]);
-                    draw_shadow_casters(
-                        pass,
-                        &casters,
-                        res,
-                        (&shadow_pipeline.pipeline, &shadow_pipeline.static_pipeline),
-                        [vp],
-                    );
+                    draw_shadow_casters(pass, &casters, res, &shadow_pipeline.pipeline, instances, [vp]);
                 }
             });
         });

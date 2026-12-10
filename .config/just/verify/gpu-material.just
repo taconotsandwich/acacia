@@ -79,15 +79,6 @@ gpu-material-camera-renderer:
 gpu-material-lod-mesh:
     cargo test -p acacia-material --lib --locked -- --exact systems::tests::resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks systems::tests::lod_crossfade::frame_collection_draws_both_levels_of_a_crossfading_mesh systems::tests::lod_crossfade::camera_collection_draws_both_levels_of_a_crossfading_mesh gpu_driven_lit::tests::crossfading_lit_entity_stays_on_legacy_lit_path pbr_features::tests::draw_pbr_reports_whether_every_draw_was_encoded
 
-# material instance buffer upload dedup contract
-[private, group("gpu")]
-[metadata("id=gpu.material-instance-upload-dedup", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-gpu-material-instance-upload-dedup:
-    cargo test -p acacia-material --lib instance_gpu_buffer::tests::unchanged_instances_do_not_queue_another_upload --locked -- --exact
-
 # batched unlit vertex-override exclusion contract
 [private, group("gpu")]
 [metadata("id=gpu.material-unlit-vertex-override", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]

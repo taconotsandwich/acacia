@@ -200,6 +200,21 @@ fn benchmark_suite(c: &mut Criterion) {
             time_passes(b, &mut app, &gpu, is_line_ribbons);
         });
     }
+    // Indie and AA scene sizes.
+    {
+        let mut app = scenes::opaque_scene(&gpu, 2_000);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.opaque.gbuffer.2000", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
+    {
+        let mut app = scenes::opaque_scene(&gpu, 20_000);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.opaque.gbuffer.20000", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
     group.finish();
 
     gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");

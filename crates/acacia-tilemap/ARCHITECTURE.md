@@ -60,7 +60,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 3. `TilemapPlugin3D`: `HYDRATE_TILEMAP3D_SET`, then
    `GENERATE_TILEMAP3D_COLLIDERS_SET` (`physics-3d`). `TilemapRenderPlugin3D`
    runs `BUILD_TILEMAP3D_BATCHES_SET` after `PropagateTransforms`, before
-   `PrepareStaticInstanceLayout`: `StaticInstanceBatch` per chunk/tile/part.
+   `UploadStaticInstances`: `StaticInstanceBatch` per chunk/tile/part.
 
 ## Invariants and decisions
 

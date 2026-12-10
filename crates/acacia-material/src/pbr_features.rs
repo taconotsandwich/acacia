@@ -3,7 +3,7 @@ use acacia_gpu::api::{RenderPass, RenderPipeline};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath, RenderingPaths};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{RenderResources, RenderTargetSettings};
-use acacia_render3d::{IndirectDrawBuffer, RenderPassDispatcher, dispatch_indirect_draws};
+use acacia_render3d::{IndirectDrawBuffer, InstanceTable, RenderPassDispatcher, dispatch_indirect_draws};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::draw::{DrawCommand, DrawLists};
@@ -44,6 +44,9 @@ fn draw_pbr<'a>(
     } else {
         None
     };
+    let Some(table_bg) = instance_table_group(world, res) else {
+        return false;
+    };
     let mut encoded = true;
     let mut current_pipeline: Option<RenderPipeline> = None;
     for (cmd, pass_mask) in draws {
@@ -65,14 +68,9 @@ fn draw_pbr<'a>(
         };
         if current_pipeline.as_ref() != Some(&pipeline) {
             pass.set_pipeline(&pipeline);
+            pass.set_bind_group(2, table_bg, &[]);
             current_pipeline = Some(pipeline);
         }
-
-        let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-            encoded = false;
-            continue;
-        };
-        pass.set_bind_group(2, model_bg, &[]);
 
         let Some(material_bind_group) = cmd.material_bind_group_for(pass_mask) else {
             encoded = false;
@@ -104,6 +102,16 @@ fn draw_pbr<'a>(
         }
     }
     encoded
+}
+
+/// The instance table's bind group, which every mesh draw binds at its
+/// model group.
+pub(crate) fn instance_table_group<'a>(
+    world: &World,
+    res: &'a RenderResources<'_>,
+) -> Option<&'a acacia_gpu::api::BindGroup> {
+    let handle = world.get_resource::<InstanceTable>()?.bind_group()?;
+    res.bind_groups.get_group(handle).ok()
 }
 
 #[cfg(test)]

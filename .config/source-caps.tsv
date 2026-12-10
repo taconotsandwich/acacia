@@ -1767,7 +1767,6 @@ dotnet/Acacia/Weaver/Tests/WeaverTests.ScalarAndReferenceFixtures.cs	-	6
 dotnet/Acacia/Weaver/Tests/WeaverTests.cs	-	1
 justfile	-	15
 shaders/clouds/history.wgsl	-	3
-shaders/common/vertex.wgsl	-	1
 shaders/decal/codec.wgsl	-	1
 shaders/light/contact_shadows.wgsl	-	1
 shaders/light/shadow_depth.wgsl	-	1

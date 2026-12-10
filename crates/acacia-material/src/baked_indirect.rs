@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::Path, sync::Arc};
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D, Resource, World};
-use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice, GpuDeviceId, api};
+use acacia_gpu::{GpuDevice, GpuDeviceId, api};
 use acacia_light3d::{
     LightmapAtlasLayout, LightmapData, ProbeVolume, ProbeVolumeAtlas, ProbeVolumeAtlasEntry, ProbeVolumeAtlasGpu,
     ProbeVolumeData,
@@ -74,28 +74,13 @@ pub(crate) fn gi_indices(world: &World) -> std::collections::HashMap<u32, u32> {
         })
 }
 
-pub(crate) fn upload_static_gi(
-    world: &mut World,
-    gpu: &GpuDevice,
-    buffers: &mut BufferStore,
-    uploads: &mut FrameUploadBatch,
-    indices: &std::collections::HashMap<u32, u32>,
-) -> Result<usize, acacia_gpu::GpuError> {
-    let Some(mut batches) = world.remove_resource::<acacia_render3d::StaticInstanceBatches>() else {
-        return Ok(0);
-    };
-    let Some(mut groups) = world.remove_resource::<BindGroupStore>() else {
+/// Queue the static batches' lightmap rows; the next static upload writes
+/// them into the instance table.
+pub(crate) fn set_static_gi(world: &mut World, indices: &std::collections::HashMap<u32, u32>) {
+    if let Some(mut batches) = world.remove_resource::<acacia_render3d::StaticInstanceBatches>() {
+        batches.set_gi_indices(indices);
         world.insert_resource(batches);
-        return Err(acacia_gpu::GpuError::Command(
-            "static GI bind-group owner is missing".into(),
-        ));
-    };
-    batches.set_gi_indices(indices);
-    // Use the existing static uploader, including its ordinary pending writes and rebinding.
-    let result = batches.upload(gpu, buffers, uploads, &mut groups);
-    world.insert_resource(groups);
-    world.insert_resource(batches);
-    result
+    }
 }
 
 fn source_path(server: &AssetServer, source: &NodeInstanceSource) -> Option<String> {
@@ -307,3 +292,7 @@ pub(crate) fn prepare(world: &mut World) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/baked_indirect/mod.rs"]
+mod tests;

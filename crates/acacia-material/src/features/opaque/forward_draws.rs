@@ -1,59 +1,47 @@
-use acacia_gpu::api::{Buffer, RenderPass};
+use acacia_gpu::api::{BindGroup, Buffer, RenderPass};
 use acacia_render::RenderResources;
 
 use super::*;
 use crate::draw::DrawCommand;
 
+pub(crate) fn skips_unlit_command(static_only: bool, cmd: &DrawCommand) -> bool {
+    (static_only && cmd.instances.is_none()) || cmd.material_passes.contains(MaterialPassMask::TRANSPARENT)
+}
+
+pub(crate) fn crossfades_lit_command(cmd: &DrawCommand) -> bool {
+    cmd.crossfade && cmd.instances.is_none()
+}
+
+/// Draw the opaque unlit commands; with `static_only`, only static batches.
 pub(super) fn draw_unlit_commands(
     pass: &mut RenderPass<'_>,
-    world: &World,
     res: &RenderResources<'_>,
     pipeline_res: &UnlitPipelineRes,
     commands: &[DrawCommand],
+    instances: &BindGroup,
     indirect_args: Option<&Buffer>,
-    gpu_driven: bool,
+    static_only: bool,
 ) -> bool {
     let mut all_draws_encoded = true;
     let mut current_pipeline: Option<acacia_gpu::api::RenderPipeline> = None;
     for cmd in commands {
-        if gpu_driven
-            && world
-                .get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>()
-                .is_none()
-            && cmd.instances.is_none()
-        {
+        if skips_unlit_command(static_only, cmd) {
             continue;
         }
-        if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
-            continue;
-        }
-        let target_pipeline = if cmd.instances.is_some() {
-            let Ok(Some(pipeline)) = pipeline_res.static_pipeline_for(cmd.alpha_mode, cmd.double_sided) else {
+        let target_pipeline = match pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided) {
+            Ok(pipeline) => pipeline,
+            Err(error) => {
+                tracing::warn!(%error, "unlit pipeline unavailable");
                 all_draws_encoded = false;
                 continue;
-            };
-            pipeline
-        } else {
-            match pipeline_res.pipeline_for(cmd.alpha_mode, cmd.double_sided) {
-                Ok(pipeline) => pipeline,
-                Err(error) => {
-                    tracing::warn!(%error, "unlit pipeline unavailable");
-                    all_draws_encoded = false;
-                    continue;
-                }
             }
         };
         let need_switch = current_pipeline.as_ref().is_none_or(|p| p != &target_pipeline);
         if need_switch {
             pass.set_pipeline(&target_pipeline);
+            pass.set_bind_group(2, instances, &[]);
             current_pipeline = Some(target_pipeline);
         }
-
-        let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-            all_draws_encoded = false;
-            continue;
-        };
-        pass.set_bind_group(2, model_bg, &[]);
 
         let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD) else {
             all_draws_encoded = false;
@@ -93,6 +81,7 @@ pub(super) fn draw_lit_commands(
     res: &RenderResources<'_>,
     lit_pipeline: &LitPipelineRes,
     commands: &[DrawCommand],
+    instances: &BindGroup,
     indirect_args: Option<&Buffer>,
 ) -> bool {
     let mut all_draws_encoded = true;
@@ -101,33 +90,22 @@ pub(super) fn draw_lit_commands(
         if cmd.material_passes.contains(MaterialPassMask::TRANSPARENT) {
             continue;
         }
-        let target_pipeline = if cmd.instances.is_some() {
-            let Ok(Some(pipeline)) = lit_pipeline.static_pipeline_for(cmd.alpha_mode) else {
+        // Static batches never crossfade.
+        let crossfade = crossfades_lit_command(cmd);
+        let target_pipeline = match lit_pipeline.pipeline_for_with_crossfade(cmd.alpha_mode, crossfade) {
+            Ok(pipeline) => pipeline,
+            Err(error) => {
+                tracing::warn!(%error, "lit pipeline unavailable");
                 all_draws_encoded = false;
                 continue;
-            };
-            pipeline
-        } else {
-            match lit_pipeline.pipeline_for_with_crossfade(cmd.alpha_mode, cmd.crossfade) {
-                Ok(pipeline) => pipeline,
-                Err(error) => {
-                    tracing::warn!(%error, "lit pipeline unavailable");
-                    all_draws_encoded = false;
-                    continue;
-                }
             }
         };
         let need_switch = current_pipeline.as_ref().is_none_or(|p| p != &target_pipeline);
         if need_switch {
             pass.set_pipeline(&target_pipeline);
+            pass.set_bind_group(2, instances, &[]);
             current_pipeline = Some(target_pipeline);
         }
-
-        let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-            all_draws_encoded = false;
-            continue;
-        };
-        pass.set_bind_group(2, model_bg, &[]);
 
         let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD) else {
             all_draws_encoded = false;
@@ -167,6 +145,7 @@ pub(super) fn draw_stylized_commands(
     res: &RenderResources<'_>,
     stylized_pipeline: &StylizedPipelineRes,
     commands: &[DrawCommand],
+    instances: &BindGroup,
     indirect_args: Option<&Buffer>,
 ) -> bool {
     let mut all_draws_encoded = true;
@@ -182,14 +161,9 @@ pub(super) fn draw_stylized_commands(
         let need_switch = current_pipeline.as_ref().is_none_or(|p| p != &target_pipeline);
         if need_switch {
             pass.set_pipeline(&target_pipeline);
+            pass.set_bind_group(2, instances, &[]);
             current_pipeline = Some(target_pipeline);
         }
-
-        let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-            all_draws_encoded = false;
-            continue;
-        };
-        pass.set_bind_group(2, model_bg, &[]);
 
         let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::FORWARD) else {
             all_draws_encoded = false;

@@ -1,12 +1,78 @@
 use acacia_benchmark_support::criterion_case;
-use acacia_core::SkinInfluence;
-use acacia_render3d::SkinnedMeshRenderer3D;
-use criterion::{Criterion, criterion_main};
-use glam::Mat4;
+use acacia_core::{AssetId, Entity, SkinInfluence};
+use acacia_ecs::{GlobalTransform3D, World};
+use acacia_loader::Handle;
+use acacia_mesh::primitives::cube_mesh;
+use acacia_render3d::{
+    InstanceTable, MaterialId, MeshFilter3D, MeshRenderer3D, SkinnedMeshRenderer3D, install_instance_table,
+    sync_instance_table,
+};
+use criterion::{Bencher, Criterion, criterion_main};
+use glam::{Mat4, Vec3};
 use std::hint::black_box;
 
 const VERTEX_COUNT: usize = 16_384;
 const JOINT_COUNT: usize = 64;
+/// One renderable in this many moves each frame, a different one each frame.
+const MOVING_EVERY: usize = 100;
+
+/// A world of `count` cubes sharing one mesh and one material, every one in
+/// the instance table.
+fn static_scene(count: usize) -> (World, Vec<Entity>) {
+    let mut world = World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    install_instance_table(&mut world);
+    let mesh = Handle::new(AssetId::new());
+    mesh.set_loading();
+    mesh.set_loaded(cube_mesh());
+    let material = MaterialId(AssetId::new());
+    let entities = (0..count)
+        .map(|index| {
+            let entity = world.spawn();
+            world.add_component(
+                entity,
+                GlobalTransform3D {
+                    position: Vec3::new(index as f32, 0.0, 0.0),
+                    ..Default::default()
+                },
+            );
+            world.add_component(
+                entity,
+                MeshFilter3D {
+                    mesh: mesh.clone(),
+                    lod_meshes: Vec::new(),
+                },
+            );
+            world.add_component(
+                entity,
+                MeshRenderer3D {
+                    material,
+                    ..Default::default()
+                },
+            );
+            entity
+        })
+        .collect();
+    sync_instance_table(&mut world);
+    (world, entities)
+}
+
+/// One frame of `count` cubes, one in [`MOVING_EVERY`] of them moving: the
+/// records the frame's draws read, brought up to date.
+fn mostly_static(bencher: &mut Bencher<'_, acacia_benchmark_support::Instructions>, count: usize) {
+    let (mut world, entities) = static_scene(count);
+    let mut frame = 0_usize;
+    bencher.iter(|| {
+        frame += 1;
+        for &entity in entities.iter().skip(frame % MOVING_EVERY).step_by(MOVING_EVERY) {
+            world.get_component_mut::<GlobalTransform3D>(entity).unwrap().position.y = frame as f32;
+        }
+        sync_instance_table(&mut world);
+        black_box(world.resource::<InstanceTable>().pending_upload_count());
+    });
+}
 
 fn synthetic_skinning() -> (Vec<Mat4>, Vec<SkinInfluence>) {
     let matrices = vec![Mat4::IDENTITY; JOINT_COUNT];
@@ -53,6 +119,16 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
             );
             black_box(renderer.geometry_revision());
         });
+    },);
+    // Indie, AA and AAA scene sizes.
+    criterion_case!(group, "render3d.instances.mostly-static.2000", |bencher| {
+        mostly_static(bencher, 2_000);
+    },);
+    criterion_case!(group, "render3d.instances.mostly-static.20000", |bencher| {
+        mostly_static(bencher, 20_000);
+    },);
+    criterion_case!(group, "render3d.instances.mostly-static.200000", |bencher| {
+        mostly_static(bencher, 200_000);
     },);
     group.finish();
 }

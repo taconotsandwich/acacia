@@ -134,3 +134,72 @@ fn the_frame_draws_local_shadow_layers_and_outputs_only_import_them() {
         assert!(output.has_resource("shadow_spot_array"));
     }
 }
+
+#[test]
+fn shadow_casters_capture_and_pipeline_selection_policies() {
+    use crate::draw::{DrawCommand, MaterialPassBindGroups};
+    use crate::material::AlphaMode;
+    use crate::sort_key::SortKey;
+    use acacia_core::{AssetId, MaterialPipelineKind};
+    use acacia_gpu::{GpuBindGroupId, GpuBufferId};
+    use acacia_mesh::MeshVertexAttributes;
+    use acacia_render3d::{GpuMesh, MaterialId};
+
+    let make_cmd = |casts_shadows, material_passes, alpha_mode| DrawCommand {
+        entity_index: 1,
+        material_id: MaterialId(AssetId::NIL),
+        gpu_mesh: GpuMesh {
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
+            vertex_count: 3,
+            index_count: 3,
+            vertex_format: MeshVertexAttributes::Position,
+            has_lightmap_uvs: false,
+        },
+        vertex_buffer_override: None,
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::ZERO,
+        bounds_radius: 1.0,
+        material_bind_groups: MaterialPassBindGroups::for_passes(MaterialPassMask::SHADOW, GpuBindGroupId::PLACEHOLDER),
+        slot: 0,
+        previous_vertex_buffer: None,
+        moving: false,
+        alpha_mode,
+        pipeline_kind: MaterialPipelineKind::Lit,
+        material_passes,
+        casts_shadows,
+        indirect_args_offset: None,
+        sort_key: SortKey::encode(0, 0, 0, 1),
+        crossfade: false,
+        double_sided: false,
+        instances: None,
+        lod_fade: 0.0,
+    };
+
+    let mut casters = ShadowCasters::default();
+    casters.capture(&make_cmd(false, MaterialPassMask::SHADOW, AlphaMode::Opaque));
+    casters.capture(&make_cmd(true, MaterialPassMask::FORWARD, AlphaMode::Opaque));
+    casters.capture(&make_cmd(true, MaterialPassMask::SHADOW, AlphaMode::Blend));
+    assert!(casters.is_empty());
+
+    casters.capture(&make_cmd(true, MaterialPassMask::SHADOW, AlphaMode::Opaque));
+    assert!(!casters.is_empty());
+    casters.clear();
+    assert!(casters.is_empty());
+
+    assert!(local_passes::uses_area_shadow_pipeline(LocalShadowKind::Area));
+    assert!(!local_passes::uses_area_shadow_pipeline(LocalShadowKind::Spot));
+
+    let prim = pipeline::depth_primitive_state();
+    assert_eq!(prim.topology, acacia_rhi::PrimitiveTopology::TriangleList);
+    assert_eq!(prim.front_face, acacia_core::FrontFace::Ccw);
+    assert_eq!(prim.cull_mode, Some(acacia_rhi::Face::Front));
+
+    let bias = pipeline::depth_bias_state(&ShadowConfig {
+        depth_bias: 0.005,
+        slope_bias: 1.5,
+        ..Default::default()
+    });
+    assert_eq!(bias.constant, 5);
+    assert_eq!(bias.slope_scale, 1.5);
+}

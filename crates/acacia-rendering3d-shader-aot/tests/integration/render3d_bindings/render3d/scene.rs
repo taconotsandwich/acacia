@@ -43,14 +43,14 @@ pub fn sampled_texture(gpu: &GpuDevice, rgba: [u8; 4]) -> api::Texture {
 
 pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture) {
     let gpu = &fixture.gpu;
-    let (_, model) = acacia_material::draw::create_model_bind_group(
+    let (_, model) = acacia_render3d::create_instance_records_binding(
         gpu,
         &mut fixture.buffers,
         &mut fixture.groups,
         fixture.init.model_bg_layout,
-        &glam::Mat4::IDENTITY,
-        fixture.init.instance_gpu_buffer.buffer,
-    );
+        &[geometry::instance(0.0)],
+    )
+    .unwrap();
     let target = Target::new(gpu);
     let sky = crate::uniform_sky::uniform_sky(gpu, 0.03);
     let environment = Some(acacia_material::Environment {
@@ -132,7 +132,6 @@ pub fn clustered_lit_and_transmission_use_the_scene_group(fixture: &mut Fixture)
             pass: PbrPass::ForwardTransmissive,
             crossfade: false,
             double_sided: false,
-            instances: false,
         })
         .expect("transmissive PBR pipeline must build for scene-group binding pixels");
     for color in [[255, 0, 0, 255], [0, 0, 255, 255]] {
@@ -300,14 +299,14 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
         .without_shadow()],
     );
     uploads.submit(gpu).unwrap();
-    let (_, model) = acacia_material::draw::create_model_bind_group(
+    let (_, model) = acacia_render3d::create_instance_records_binding(
         gpu,
         &mut fixture.buffers,
         &mut fixture.groups,
         fixture.init.model_bg_layout,
-        &glam::Mat4::IDENTITY,
-        fixture.init.instance_gpu_buffer.buffer,
-    );
+        &[geometry::instance(0.0)],
+    )
+    .unwrap();
     let pyramid = acacia_material::SceneColorTarget::new(gpu, &fixture.shaders, SIZE, SIZE).unwrap();
     let background = sampled_texture(gpu, [80, 160, 240, 255]);
     let mut encoder = gpu.create_command_encoder(&api::CommandEncoderDescriptor::default());
@@ -338,7 +337,6 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
             pass: PbrPass::ForwardTransmissive,
             crossfade: false,
             double_sided: false,
-            instances: false,
         })
         .expect("transmissive PBR pipeline must build for texture/scalar reference pixels");
     let render = |group| {

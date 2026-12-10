@@ -81,3 +81,62 @@ fn object_motion_follows_every_pass_that_draws_the_depth() {
     }
     assert!(motion < pos("motion_probe"), "{names:?}");
 }
+
+#[test]
+fn object_motion_warmup_selects_needed_pipeline_variants() {
+    use acacia_ecs::GlobalTransform3D;
+    use acacia_render3d::MeshRenderer3D;
+
+    let mut world = World::new();
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    let mut store = crate::MaterialStore::new();
+
+    fn add_mat(world: &mut World, store: &mut crate::MaterialStore, material: crate::UnlitMaterial) {
+        let entity = world.spawn();
+        let renderer = MeshRenderer3D::default();
+        store.insert(renderer.material, material);
+        world.add_component(entity, renderer);
+        world.add_component(entity, GlobalTransform3D::identity());
+    }
+
+    assert_eq!(warmup::needed_variants(&world, &store), [false, false, false]);
+
+    // Blend materials never write motion.
+    add_mat(
+        &mut world,
+        &mut store,
+        crate::UnlitMaterial {
+            alpha_mode: crate::AlphaMode::Blend,
+            ..Default::default()
+        },
+    );
+    assert_eq!(warmup::needed_variants(&world, &store), [false, false, false]);
+
+    // Double-sided opaque selects slot 1, not GPU-driven slot 2.
+    world.insert_resource(crate::GpuDrivenUnlitConfig { enabled: true });
+    add_mat(
+        &mut world,
+        &mut store,
+        crate::UnlitMaterial {
+            double_sided: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(warmup::needed_variants(&world, &store), [false, true, false]);
+
+    // Single-sided GPU-driven unlit selects slot 0 and slot 2.
+    add_mat(&mut world, &mut store, crate::UnlitMaterial::default());
+    assert_eq!(warmup::needed_variants(&world, &store), [true, true, true]);
+
+    // Lit GPU-driven config alone also selects slot 2 for lit materials.
+    let mut lit_world = World::new();
+    let mut lit_store = crate::MaterialStore::new();
+    lit_store.insert(
+        acacia_render3d::MaterialId(acacia_core::AssetId::new()),
+        crate::LitMaterial::default(),
+    );
+    assert_eq!(warmup::needed_variants(&lit_world, &lit_store), [true, false, false]);
+    lit_world.insert_resource(crate::GpuDrivenLitConfig { enabled: true });
+    assert_eq!(warmup::needed_variants(&lit_world, &lit_store), [true, false, true]);
+}

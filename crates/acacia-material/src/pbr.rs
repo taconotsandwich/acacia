@@ -21,7 +21,7 @@ use crate::material::{
 
 mod bind_group;
 mod deferred;
-mod pipeline;
+pub(super) mod pipeline;
 mod parameters {
     include!("../../../bindings/output/pbr_parameters.rs");
 }

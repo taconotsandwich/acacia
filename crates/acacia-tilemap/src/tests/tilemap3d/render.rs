@@ -162,3 +162,19 @@ fn editing_one_cell_rebuilds_only_its_chunk_batch() {
     build_tilemap3d_batches_system(&mut world);
     assert!(world.resource::<StaticInstanceBatches>().is_empty());
 }
+
+#[test]
+fn tilemap_render_plugin_installs_cache_once_and_runs_batch_system() {
+    use acacia_app::App;
+
+    use crate::tilemap3d::TilemapRenderPlugin3D;
+
+    let mut app = App::new();
+    app.add_plugin(TilemapRenderPlugin3D);
+    app.add_plugin(TilemapRenderPlugin3D);
+    assert!(app.world.get_resource::<Tilemap3DRenderCache>().is_some());
+
+    app.world.register_component::<Tilemap3D>("Tilemap3D");
+    app.world.insert_resource(StaticInstanceBatches::new());
+    app.update();
+}

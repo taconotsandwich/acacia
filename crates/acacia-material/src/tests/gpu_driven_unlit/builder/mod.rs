@@ -14,8 +14,8 @@ where
 fn dedup_index_assigns_dense_first_appearance_indices() {
     // Distinct keys get 0,1,2..., a repeat returns the prior index, and the
     // backing `keys` vec ends up as the deduped first-appearance order. This
-    // is the contract `build_batch_resources` (bindless slot per material)
-    // and the `BindlessInstanceSlots` map both depend on agreeing exactly.
+    // is the contract `build_batch_resources` depends on for its bindless
+    // slot per material and its batch per mesh and material.
     let mut keys = DedupIndex::with_capacity(5);
     assert_eq!(keys.index(10), (0, true));
     assert_eq!(keys.index(20), (1, true));

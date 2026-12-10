@@ -18,10 +18,9 @@ use acacia_render3d::{
 use acacia_shader::ShaderVariantCache;
 
 use crate::diffusion_profile::{DiffusionProfileLoader, DiffusionProfileTable};
-use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore};
+use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore};
 use crate::features::{OpaqueUnlitFeature, TransparentFeature};
 use crate::gpu_driven_unlit::{GpuDrivenUnlitConfig, UnlitGpuCullFeature, build_gpu_driven_unlit_batches};
-use crate::instance_gpu_buffer::prepare_instance_buffer;
 use crate::light_clusters::LightClustersFeature;
 use acacia_render::material::{MaterialInstanceLoader, MaterialShaderLoader};
 
@@ -40,7 +39,7 @@ use crate::scene_color::{SceneColorCopyFeature, prepare_scene_color_target};
 use crate::shadow_feature::{ShadowFeature, prepare_shadow_output, prepare_shadows};
 use crate::sky_feature::SkyFeature;
 use crate::systems::{
-    collect_draw_lists, prepare_camera_uniforms, prepare_static_instance_layout, render3d_pipeline_system,
+    collect_draw_lists, prepare_camera_uniforms, prepare_instance_table, render3d_pipeline_system,
     sync_referenced_material_assets, upload_output_camera_uniforms,
 };
 
@@ -59,7 +58,6 @@ impl Plugin for UnlitPlugin {
         app.add_resource(AuthoredMaterialGpuStore::new());
         app.add_resource(DiffusionProfileTable::new());
         app.add_resource(MeshGpuStore::new());
-        app.add_resource(ModelBindGroupStore::new());
         app.add_resource(crate::shadow_feature::ShadowCasters::default());
         app.add_resource(MaterialBindGroupStore::new());
         app.add_resource(VisibilityBitset3D::new());
@@ -209,6 +207,11 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .add_system_to_set(Phase::PreRender, "CollectDrawLists", collect_draw_lists);
+        app.schedule.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "UploadInstanceTable",
+            acacia_render3d::upload_instance_table,
+        );
         app.schedule
             .add_system_to_set(Phase::PreRender, "SyncMaterialAssets", sync_referenced_material_assets);
         app.schedule.add_exclusive_system_to_set(
@@ -218,17 +221,10 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .add_system_to_set(Phase::PreRender, "PrepareShadows", prepare_shadows);
-        // GPU upload of the InstanceBuffer happens here. The CPU buffer is
-        // populated by `extract_instance_buffer_system` (registered by
-        // RenderPlugin3D) earlier in PreRender; this system mirrors it to
-        // the GPU `InstanceGpuBuffer` so render passes can bind it at group 2.
-        app.schedule
-            .add_system_to_set(Phase::PreRender, "PrepareInstanceBuffer", prepare_instance_buffer);
-
         // Build the GPU-driven unlit batch resources (or clear them) from the
         // freshly-collected draw lists + visibility. Exclusive so it observes
-        // the output of every PreRender system above (CollectDrawLists,
-        // ExtractInstanceBuffer, PrepareInstanceBuffer) and runs before the
+        // the output of every PreRender system above (CollectDrawLists
+        // among them) and runs before the
         // Render-phase graph build. It only acts when `GpuDrivenUnlitConfig` is
         // enabled and the frame's visible unlit opaque draws are all eligible.
         app.schedule
@@ -251,18 +247,14 @@ impl Plugin for UnlitPlugin {
         preparers.register(&["acacia::ssr"], acacia_post::ssr_temporal::prepare_ssr_output);
         app.world.insert_resource(preparers);
 
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "PrepareStaticInstanceLayout",
-            prepare_static_instance_layout,
-        );
-        app.schedule.configure_set_order(
-            Phase::PreRender,
-            "RetargetMaterialPipelines",
-            "PrepareStaticInstanceLayout",
-        );
+        // The instance table's buffer exists before the first upload writes
+        // into it, and every draw list reads the slots the sync assigned.
         app.schedule
-            .configure_set_order(Phase::PreRender, "PrepareStaticInstanceLayout", "UploadStaticInstances");
+            .add_system_to_set(Phase::PreRender, "PrepareInstanceTable", prepare_instance_table);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "RetargetMaterialPipelines", "PrepareInstanceTable");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareInstanceTable", "UploadStaticInstances");
         app.schedule
             .configure_set_order(Phase::PreRender, "UploadStaticInstances", "CollectDrawLists");
 
@@ -285,11 +277,9 @@ impl Plugin for UnlitPlugin {
         app.schedule
             .configure_set_order(Phase::PreRender, "PrepareAuthoredMaterials", "CollectDrawLists");
         app.schedule
-            .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareShadows");
-        // CollectDrawLists rebuilds the final sorted instance records after
-        // RenderPlugin3D's extraction pass. Upload only that final layout.
+            .configure_set_order(Phase::PreRender, "CollectDrawLists", "UploadInstanceTable");
         app.schedule
-            .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareInstanceBuffer");
+            .configure_set_order(Phase::PreRender, "UploadInstanceTable", "PrepareShadows");
     }
 }
 
@@ -384,7 +374,6 @@ impl UnlitPlugin {
         world.insert_resource(acacia_light3d::SceneLightBuffer(init.light_buffer.buffer));
         world.insert_resource(init.light_buffer);
         world.insert_resource(init.lighting_group);
-        world.insert_resource(init.instance_gpu_buffer);
         world.insert_resource(init.pbr_pipeline);
         world.insert_resource(init.stylized_pipeline);
         world.insert_resource(init.deferred_lighting_pipeline);

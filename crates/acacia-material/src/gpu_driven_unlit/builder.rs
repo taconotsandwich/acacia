@@ -235,7 +235,8 @@ pub(crate) fn build_batch_resources(
             lod_level: 0,
             crossfade_factor: 0.0,
             gi_index: 0,
-            _padding: [0.0; 2],
+            layer_mask: 0,
+            _padding: 0.0,
         });
     }
 
@@ -247,9 +248,11 @@ pub(crate) fn build_batch_resources(
     // batch must own a segment large enough for its worst case. Since every
     // eligible instance could (in the degenerate case) land in a single batch,
     // sizing the segment to the eligible-instance count guarantees no batch
-    // overflows into the next, while keeping the buffer as small as the scene
-    // allows.
-    let max_per_batch = (eligible.len() as u32).max(1);
+    // overflows into the next. Rounding it up keeps every segment at a
+    // storage offset the draw can bind it at.
+    let max_per_batch = (eligible.len() as u32)
+        .max(1)
+        .next_multiple_of(acacia_render3d::CULL_SEGMENT_INSTANCES);
 
     // Concatenate the batch meshes into one unified vertex buffer and one
     // unified index buffer. Bytes are copied from each batch mesh's existing
@@ -302,7 +305,7 @@ pub(crate) fn build_batch_resources(
         let mut first_index: u32 = 0;
         let mut vertex_offset: u64 = 0;
         let mut index_offset: u64 = 0;
-        for (b, geom) in batch_geom.iter().enumerate() {
+        for geom in &batch_geom {
             let vbytes = u64::from(geom.gpu_mesh.vertex_count) * vertex_stride;
             let ibytes = u64::from(geom.gpu_mesh.index_count) * index_stride;
             if vbytes > 0 {
@@ -322,7 +325,8 @@ pub(crate) fn build_batch_resources(
                 instance_count: 0,
                 first_index,
                 base_vertex,
-                first_instance: b as u32 * max_per_batch,
+                // The cull pass starts each batch at its segment.
+                first_instance: 0,
             });
             base_vertex += geom.gpu_mesh.vertex_count as i32;
             first_index += geom.gpu_mesh.index_count;
@@ -363,7 +367,7 @@ impl BatchResources {
         MultiBatchDraw {
             vertex_buffer: self.unified_vertex,
             index_buffer: self.unified_index,
-            batch_count: self.batch_count,
+            cull: self.cull,
         }
     }
 }
@@ -404,7 +408,7 @@ impl UnlitBatches {
     /// batch's `visible_indices` segment (`batch * max_per_batch + local`) fits
     /// in the cull's output buffer. Equals `batch_count * max_per_batch`. The
     /// caller should also ensure this is `>= instances.len()` for the
-    /// instance_data buffer; with `max_per_batch = instance count` and
+    /// instance_data buffer; with `max_per_batch >= instance count` and
     /// `batch_count >= 1`, that always holds.
     pub fn required_cull_capacity(&self) -> u32 {
         self.cull.batch_count.saturating_mul(self.cull.max_per_batch).max(1)

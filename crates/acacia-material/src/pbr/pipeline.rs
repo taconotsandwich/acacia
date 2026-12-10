@@ -18,7 +18,6 @@ pub struct PbrVariantKey {
     pub pass: PbrPass,
     pub crossfade: bool,
     pub double_sided: bool,
-    pub instances: bool,
 }
 
 /// ECS resource holding PBR pipeline requests and their bind group layouts.
@@ -95,7 +94,6 @@ pub struct PbrPipelineRes {
     pub empty_bg: acacia_gpu::api::BindGroup,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
-    static_pipelines: [RenderPipelineRequest; 6],
 }
 
 impl Resource for PbrPipelineRes {}
@@ -194,7 +192,7 @@ impl PbrPipelineRes {
             _ => [&plain[0], &plain[1]],
         };
 
-        let opaque_module = |label, crossfade, storage| {
+        let opaque_module = |label, crossfade| {
             let mut defines = Vec::new();
             if opaque_lighting.shadowed() {
                 defines.push("HAS_SHADOWS");
@@ -205,15 +203,12 @@ impl PbrPipelineRes {
             if crossfade {
                 defines.push("LOD_CROSSFADE");
             }
-            if storage {
-                defines.push("STORAGE_INSTANCES");
-            }
             module(label, &defines)
         };
         let reflected_modules = if opaque_lighting.reflections() {
             Some([
-                opaque_module("pbr_opaque_ssr", false, false)?,
-                opaque_module("pbr_opaque_ssr_crossfade", true, false)?,
+                opaque_module("pbr_opaque_ssr", false)?,
+                opaque_module("pbr_opaque_ssr_crossfade", true)?,
             ])
         } else {
             None
@@ -431,74 +426,8 @@ impl PbrPipelineRes {
             (true, less),
         )?;
 
-        let storage_module = module("pbr_static_instances", &["STORAGE_INSTANCES"])?;
-        let storage_opaque = if opaque_lighting.shadowed() || opaque_lighting.reflections() {
-            Some(opaque_module("pbr_static_instances_forward", false, true)?)
-        } else {
-            None
-        };
-        let storage_forward = storage_opaque.as_ref().unwrap_or(&storage_module);
-        let back = Some(acacia_rhi::Face::Back);
-        let static_pipelines = [
-            make(
-                "pbr_static_gbuffer",
-                &pipeline_layout,
-                &storage_module,
-                "fs_main",
-                &gbuffer_targets,
-                (true, less),
-                back,
-            )?,
-            make(
-                "pbr_static_gbuffer_double_sided",
-                &pipeline_layout,
-                &storage_module,
-                "fs_main",
-                &gbuffer_targets,
-                (true, less),
-                None,
-            )?,
-            make(
-                "pbr_static_forward",
-                &forward_pipeline_layout,
-                storage_forward,
-                "fs_forward_main",
-                &composite,
-                (true, acacia_core::CompareFunction::LessEqual),
-                back,
-            )?,
-            make(
-                "pbr_static_forward_double_sided",
-                &forward_pipeline_layout,
-                storage_forward,
-                "fs_forward_main",
-                &composite,
-                (true, acacia_core::CompareFunction::LessEqual),
-                None,
-            )?,
-            make(
-                "pbr_static_depth_normal",
-                &pipeline_layout,
-                &storage_module,
-                "fs_depth_normal",
-                &depth_normal_targets,
-                (true, less),
-                back,
-            )?,
-            make(
-                "pbr_static_depth_normal_double_sided",
-                &pipeline_layout,
-                &storage_module,
-                "fs_depth_normal",
-                &depth_normal_targets,
-                (true, less),
-                None,
-            )?,
-        ];
-
         Ok(Self {
             gpu: gpu.clone(),
-            static_pipelines,
             opaque_pipeline: gbuffer,
             transparent_pipeline: blend,
             opaque_pipeline_crossfade: gbuffer_fade,
@@ -532,4 +461,4 @@ impl PbrPipelineRes {
 }
 
 #[path = "pipeline_selection.rs"]
-mod selection;
+pub(super) mod selection;

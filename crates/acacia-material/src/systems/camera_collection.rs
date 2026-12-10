@@ -28,14 +28,13 @@ pub(super) fn active_entities<F: QueryFilter<Active>>(world: &World) -> Vec<Enti
 pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRenderJob) -> bool {
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
-        || world.get_resource::<InstanceGpuBuffer>().is_none()
+        || world.get_resource::<InstanceTable>().is_none()
         || world.get_resource::<FrameUploadBatch>().is_none()
         || world.get_resource::<BindGroupStore>().is_none()
         || world.get_resource::<TextureStore>().is_none()
         || world.get_resource::<Tex2DRegistry>().is_none()
         || world.get_resource::<SamplerCache>().is_none()
         || world.get_resource::<MeshGpuStore>().is_none()
-        || world.get_resource::<ModelBindGroupStore>().is_none()
         || world.get_resource::<MaterialBindGroupStore>().is_none()
         || world.get_resource::<DefaultMaterialBindGroups>().is_none()
         || world.get_resource::<MaterialStore>().is_none()
@@ -45,7 +44,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         return false;
     }
 
-    let instances = world.resource::<InstanceGpuBuffer>().buffer;
     let gpu = world.remove_resource::<GpuDevice>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
@@ -54,7 +52,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     let mut runtime_textures = world.remove_resource::<Tex2DRegistry>().unwrap();
     let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
     let mut mesh_gpu_store = world.remove_resource::<MeshGpuStore>().unwrap();
-    let mut model_bind_groups = world.remove_resource::<ModelBindGroupStore>().unwrap();
+    let mut table = world.remove_resource::<InstanceTable>().unwrap();
     let mut material_bind_groups = world.remove_resource::<MaterialBindGroupStore>().unwrap();
     let mut draw_lists = world.remove_resource::<DrawLists>().unwrap_or_default();
     let mut skinned_gpu_store = world.remove_resource::<SkinnedMeshGpuStore>();
@@ -62,7 +60,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     let profiles = world.get_resource::<crate::DiffusionProfileTable>();
     draw_lists.clear();
 
-    let mut live_entities: HashSet<Entity> = HashSet::new();
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
     {
@@ -81,17 +78,13 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             runtime_textures: &mut runtime_textures,
             samplers: &mut samplers,
             mesh_gpu_store: &mut mesh_gpu_store,
-            model_bind_groups: &mut model_bind_groups,
             material_bind_groups: &mut material_bind_groups,
             default_materials: &default_materials,
             material_store: Some(&material_store),
             profiles: profiles.as_deref(),
             authored_materials: Some(&authored_materials),
             vertex_overrides: vertex_overrides.as_deref(),
-            instances,
-            model_bg_layout: default_materials.model_layout,
             draw_lists: &mut draw_lists,
-            live_entities: &mut live_entities,
             live_materials: &mut live_materials,
         };
 
@@ -114,6 +107,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             };
             collect_mesh_entity(
                 &mut res,
+                &mut table,
                 MeshCollectInput {
                     kind_label: "mesh",
                     entity,
@@ -149,6 +143,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
                 collect_skinned_entity(
                     &mut res,
+                    &table,
                     store,
                     &mut live_skinned_entities,
                     &skinned_renderer,
@@ -191,6 +186,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             let camera_distance = transform.position.distance(job.transform.position);
             collect_billboard_entity(
                 &mut res,
+                &mut table,
                 &mut billboard_quad,
                 entity,
                 &transform,
@@ -240,7 +236,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     }
 
     drop(profiles);
-    model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
     let material_store = world.resource::<MaterialStore>();
     let authored_store = world.resource::<AuthoredMaterialStore>();
     material_bind_groups.cleanup_stale(
@@ -261,7 +256,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     world.insert_resource(runtime_textures);
     world.insert_resource(samplers);
     world.insert_resource(mesh_gpu_store);
-    world.insert_resource(model_bind_groups);
+    world.insert_resource(table);
     world.insert_resource(material_bind_groups);
     world.insert_resource(draw_lists);
     world.insert_resource(billboard_quad);

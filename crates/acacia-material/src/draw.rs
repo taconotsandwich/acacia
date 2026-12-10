@@ -1,17 +1,17 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, MaterialPipelineKind};
+use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ecs::Resource;
 use acacia_gpu::{
-    BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice,
-    GpuRenderPipelineId, GpuSamplerId, GpuTextureId, RuntimeTexture, SamplerCache, Tex2DRegistry, TextureStore,
+    BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuRenderPipelineId,
+    GpuSamplerId, GpuTextureId, RuntimeTexture, SamplerCache, Tex2DRegistry, TextureStore,
 };
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::{
-    DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceBuffer, InstanceData, InstanceRange, MaterialId,
+    DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceRange, InstanceTable, MaterialId, MultiBatchCull,
 };
 use acacia_rhi::Handle as GpuHandle;
 use glam::{Mat4, Vec3};
@@ -23,14 +23,10 @@ use acacia_render::material::MaterialPassPhase;
 mod lists;
 mod material_bind_groups;
 mod material_texture_upload;
-mod model_bind_groups;
 
 pub use lists::{BindlessDraw, DrawLists, GpuDrivenDraw, MultiBatchDraw};
 pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore};
 pub use material_texture_upload::upload_image_texture;
-pub use model_bind_groups::{
-    ModelBindGroupStore, ModelBindGroupUpdateResources, create_model_bind_group, create_model_bind_group_layout,
-};
 
 /// A single draw command.
 pub struct DrawCommand {
@@ -42,7 +38,8 @@ pub struct DrawCommand {
     pub bounds_center: Vec3,
     pub bounds_radius: f32,
     pub material_bind_groups: MaterialPassBindGroups,
-    pub model_bind_group: GpuBindGroupId,
+    /// The entity's record in the [`InstanceTable`](acacia_render3d::InstanceTable).
+    pub slot: u32,
     /// Previous deformed vertices for this frame, when the geometry moved.
     pub previous_vertex_buffer: Option<GpuBufferId>,
     /// True when the entity's model matrix or deformation changed this frame.
@@ -62,17 +59,12 @@ pub struct DrawCommand {
     /// set, the draw loop selects the cull-disabled pipeline variant so back
     /// faces are rasterized and the shader flips their shading normal.
     pub double_sided: bool,
-    /// Range in a resident static instance buffer, or a single model draw.
+    /// A static batch's range in the instance table, drawn instead of `slot`.
     pub instances: Option<InstanceRange>,
-    /// Signed LOD dither factor this draw writes to its instance row. While
-    /// an entity crossfades, its current level draws with the `LodCrossfade`
-    /// factor and its next coarser level with the negated factor, so the two
-    /// dither complementary pixels; every other draw has `0.0`.
+    /// Signed LOD dither factor recorded on the draw's table slot, kept for
+    /// unit tests that call draw emission without an `InstanceTable`.
+    #[cfg(test)]
     pub(crate) lod_fade: f32,
-    /// This draw's row of the frame instance buffer, numbered when
-    /// [`DrawLists`] rebuilds the buffer. A static draw reads its `instances`
-    /// range instead.
-    pub(crate) instance_row: u32,
 }
 
 pub struct AuthoredDrawCommand {
@@ -84,7 +76,8 @@ pub struct AuthoredDrawCommand {
     pub bounds_center: Vec3,
     pub bounds_radius: f32,
     pub material_bind_group: GpuBindGroupId,
-    pub model_bind_group: GpuBindGroupId,
+    /// The entity's record in the [`InstanceTable`](acacia_render3d::InstanceTable).
+    pub slot: u32,
     pub pipelines: Arc<[GpuRenderPipelineId]>,
     pub phase: MaterialPassPhase,
     pub indirect_args_offset: Option<u64>,
@@ -96,16 +89,17 @@ impl AuthoredDrawCommand {
     pub fn vertex_buffer(&self) -> GpuBufferId {
         self.vertex_buffer_override.unwrap_or(self.gpu_mesh.vertex_buffer)
     }
+
+    pub fn instance_range(&self) -> std::ops::Range<u32> {
+        self.slot..self.slot + 1
+    }
 }
 
 impl DrawCommand {
-    /// The instances this draw reads: its static batch range, or its own row
-    /// of the frame instance buffer.
+    /// The instance table records this command draws.
     pub fn instance_range(&self) -> std::ops::Range<u32> {
         self.instances
-            .map_or(self.instance_row..self.instance_row + 1, |range| {
-                range.first..range.end()
-            })
+            .map_or(self.slot..self.slot + 1, |range| range.first..range.end())
     }
 
     pub fn vertex_buffer(&self) -> GpuBufferId {

@@ -108,7 +108,7 @@ pub(super) fn collect_static_instance_draws(
             bounds_center: center,
             bounds_radius: radius,
             material_bind_groups: prepared.material_bind_groups,
-            model_bind_group: draw.model_bind_group,
+            slot: draw.instances().first,
             previous_vertex_buffer: None,
             moving: false,
             alpha_mode: prepared.alpha_mode,
@@ -119,9 +119,9 @@ pub(super) fn collect_static_instance_draws(
             sort_key: SortKey::encode(0, 0, 0, draw.owner.entity.index()),
             crossfade: false,
             double_sided: prepared.double_sided,
-            instances: Some(batch.range),
+            instances: Some(draw.instances()),
+            #[cfg(test)]
             lod_fade: 0.0,
-            instance_row: 0,
         };
         if shadow_owner {
             resources.shadows.as_mut().unwrap().casters.capture(&command);
@@ -132,15 +132,20 @@ pub(super) fn collect_static_instance_draws(
     }
 }
 
-pub(crate) fn prepare_static_instance_layout(
+/// Create the instance table's GPU buffer and bind group with the material
+/// pipelines' model layout, before the first upload.
+pub(crate) fn prepare_instance_table(
     gpu: Option<Res<'_, GpuDevice>>,
     buffers: Option<ResMut<'_, BufferStore>>,
-    pipeline: Option<Res<'_, UnlitPipelineRes>>,
-    batches: Option<ResMut<'_, StaticInstanceBatches>>,
+    bind_groups: Option<ResMut<'_, BindGroupStore>>,
+    defaults: Option<Res<'_, DefaultMaterialBindGroups>>,
+    table: Option<ResMut<'_, InstanceTable>>,
 ) {
-    if let (Some(gpu), Some(mut buffers), Some(pipeline), Some(mut batches)) = (gpu, buffers, pipeline, batches)
-        && !batches.is_empty()
+    if let (Some(gpu), Some(mut buffers), Some(mut bind_groups), Some(defaults), Some(mut table)) =
+        (gpu, buffers, bind_groups, defaults, table)
     {
-        batches.initialize_gpu(&gpu, &mut buffers, pipeline.model_bg_layout);
+        table
+            .initialize_gpu(&gpu, &mut buffers, &mut bind_groups, defaults.model_layout)
+            .expect("failed to create the instance table buffer");
     }
 }

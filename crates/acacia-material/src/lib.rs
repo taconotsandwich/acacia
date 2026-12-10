@@ -18,7 +18,6 @@ pub mod features;
 pub mod gpu_driven_lit;
 pub mod gpu_driven_unlit;
 pub mod gpu_init;
-pub mod instance_gpu_buffer;
 pub mod light_buffer;
 pub mod light_clusters;
 pub mod lighting_group;
@@ -63,8 +62,7 @@ pub use diffusion_profile::{
 };
 pub use draw::{
     AuthoredDrawCommand, BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw,
-    MaterialBindGroupStore, MaterialPassBindGroups, ModelBindGroupStore, MultiBatchDraw, create_model_bind_group,
-    create_model_bind_group_layout, upload_image_texture,
+    MaterialBindGroupStore, MaterialPassBindGroups, MultiBatchDraw, upload_image_texture,
 };
 pub use features::{OpaqueUnlitFeature, TransparentFeature};
 pub use gpu_driven_lit::{
@@ -76,9 +74,6 @@ pub use gpu_driven_unlit::{
     build_gpu_driven_unlit_batches, build_unlit_batches,
 };
 pub use gpu_init::{GpuPipelineConfig, GpuPipelineInit, init_gpu_pipeline_resources};
-pub use instance_gpu_buffer::{
-    DEFAULT_INSTANCE_CAPACITY, INSTANCE_DATA_SIZE, InstanceGpuBuffer, prepare_instance_buffer,
-};
 pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
 pub use light_clusters::{LightClusterGpu, LightClusterParamsGpu, LightClustersConfig, LightClustersFeature};
 pub use lighting_group::{

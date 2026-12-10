@@ -6,6 +6,7 @@ use glam::Vec3;
 
 use crate::components::MaterialId;
 use crate::instance_buffer::InstanceData;
+use crate::instance_table::InstanceTable;
 use crate::static_instances::{InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner};
 
 fn instances(count: usize) -> Vec<InstanceData> {
@@ -81,6 +82,60 @@ fn remove_frees_the_owner_entry() {
 }
 
 #[test]
+fn upload_writes_each_owner_into_a_table_range_with_its_layers() {
+    let mut table = InstanceTable::new();
+    let mut batches = StaticInstanceBatches::new();
+    batches.insert(owner(0), instances(3), vec![batch(1, 2)]);
+    batches.insert(owner(1), instances(2), vec![batch(0, 2)]);
+
+    assert_eq!(batches.upload(&mut table, |_| 0b1000), 2);
+    assert_eq!(batches.pending_upload_count(), 0);
+    let draws: Vec<_> = batches.draws().map(|draw| draw.instances()).collect();
+    assert_eq!(
+        draws,
+        [
+            InstanceRange { first: 1, count: 2 },
+            InstanceRange { first: 3, count: 2 },
+        ]
+    );
+    assert_eq!(table.record(2).model_matrix[3][0], 2.0);
+    assert!(table.records().iter().all(|record| record.layer_mask == 0b1000));
+
+    let same_size = table.len();
+    batches.insert(owner(1), instances(2), vec![batch(0, 2)]);
+    batches.upload(&mut table, |_| 0b1000);
+    assert_eq!(table.len(), same_size, "a same-sized replacement keeps its range");
+
+    assert!(batches.remove(owner(0)));
+    batches.upload(&mut table, |_| 0b1000);
+    assert!(
+        table.records()[..3].iter().all(|record| record.layer_mask == 0),
+        "a removed owner's slots are cleared"
+    );
+    batches.insert(owner(2), instances(3), vec![batch(0, 3)]);
+    batches.upload(&mut table, |_| 1);
+    assert_eq!(table.len(), same_size, "freed ranges are reused");
+}
+
+#[test]
+fn stamping_layers_rewrites_only_the_entity_ranges() {
+    let mut table = InstanceTable::new();
+    let mut batches = StaticInstanceBatches::new();
+    let other = StaticInstanceOwner {
+        entity: Entity::new(9, 1),
+        key: 0,
+    };
+    batches.insert(owner(0), instances(1), vec![batch(0, 1)]);
+    batches.insert(owner(1), instances(1), vec![batch(0, 1)]);
+    batches.insert(other, instances(1), vec![batch(0, 1)]);
+    batches.upload(&mut table, |_| 1);
+
+    batches.stamp_layers(owner(0).entity, 0b110, &mut table);
+    let masks: Vec<_> = table.records().iter().map(|record| record.layer_mask).collect();
+    assert_eq!(masks, [0b110, 0b110, 1]);
+}
+
+#[test]
 #[should_panic(expected = "reaches past 2 instances")]
 fn insert_rejects_a_batch_range_past_its_instances() {
     let mut batches = StaticInstanceBatches::new();
@@ -122,4 +177,101 @@ fn baked_row_changes_and_evictions_replace_static_metadata_in_the_current_upload
         uploaded[0].1[0].gi_index, 0,
         "eviction clears the prior atlas row before this upload"
     );
+}
+
+#[test]
+fn replacement_with_different_instance_count_moves_to_new_range_and_system_uploads() {
+    use acacia_ecs::World;
+
+    let mut world = World::new();
+    let entity = world.spawn();
+    let key = StaticInstanceOwner { entity, key: 1 };
+    let mut batches = StaticInstanceBatches::new();
+    batches.insert(key, instances(2), vec![batch(0, 2)]);
+    world.insert_resource(batches);
+    world.insert_resource(InstanceTable::new());
+
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
+    {
+        let batches = world.resource::<StaticInstanceBatches>();
+        let table = world.resource::<InstanceTable>();
+        assert_eq!(batches.pending_upload_count(), 0);
+        assert_eq!(
+            batches.draws().next().unwrap().instances(),
+            InstanceRange { first: 0, count: 2 }
+        );
+        assert_eq!(table.len(), 2);
+    }
+
+    world
+        .resource_mut::<StaticInstanceBatches>()
+        .insert(key, instances(2), vec![batch(0, 2)]);
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
+    {
+        let batches = world.resource::<StaticInstanceBatches>();
+        assert_eq!(
+            batches.draws().next().unwrap().instances(),
+            InstanceRange { first: 0, count: 2 }
+        );
+    }
+
+    world
+        .resource_mut::<StaticInstanceBatches>()
+        .insert(key, instances(4), vec![batch(0, 4)]);
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
+    {
+        let batches = world.resource::<StaticInstanceBatches>();
+        let table = world.resource::<InstanceTable>();
+        assert_eq!(
+            batches.draws().next().unwrap().instances(),
+            InstanceRange { first: 2, count: 4 }
+        );
+        assert!(table.records()[..2].iter().all(|r| r.layer_mask == 0));
+    }
+
+    world
+        .resource_mut::<StaticInstanceBatches>()
+        .insert(key, instances(1), vec![batch(0, 1)]);
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
+    let batches = world.resource::<StaticInstanceBatches>();
+    let table = world.resource::<InstanceTable>();
+    assert_eq!(
+        batches.draws().next().unwrap().instances(),
+        InstanceRange { first: 0, count: 1 }
+    );
+    assert!(table.records()[2..6].iter().all(|r| r.layer_mask == 0));
+}
+
+#[test]
+fn replacement_with_same_instance_count_keeps_existing_range() {
+    use acacia_ecs::World;
+
+    let mut world = World::new();
+    let entity = world.spawn();
+    let spacer = StaticInstanceOwner { entity, key: 1 };
+    let target = StaticInstanceOwner { entity, key: 2 };
+    let mut batches = StaticInstanceBatches::new();
+    batches.insert(spacer, instances(2), vec![batch(0, 2)]);
+    batches.insert(target, instances(2), vec![batch(0, 2)]);
+    world.insert_resource(batches);
+    world.insert_resource(InstanceTable::new());
+
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
+    world.resource_mut::<StaticInstanceBatches>().remove(spacer);
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
+
+    let mut updated = instances(2);
+    updated[0].model_matrix = glam::Mat4::from_translation(glam::Vec3::X * 9.0).to_cols_array_2d();
+    world
+        .resource_mut::<StaticInstanceBatches>()
+        .insert(target, updated, vec![batch(0, 2)]);
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
+
+    let batches = world.resource::<StaticInstanceBatches>();
+    let table = world.resource::<InstanceTable>();
+    assert_eq!(
+        batches.draws().next().unwrap().instances(),
+        InstanceRange { first: 2, count: 2 }
+    );
+    assert_eq!(table.record(2).model_matrix[3][0], 9.0);
 }

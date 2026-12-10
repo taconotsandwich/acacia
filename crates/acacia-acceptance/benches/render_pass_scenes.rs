@@ -14,6 +14,7 @@ use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
 use acacia_line::LineRendererData;
 use acacia_loader::Handle;
 use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DiffusionProfile, MaterialStore, PbrMaterial};
+use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeline};
@@ -102,25 +103,34 @@ fn loaded<T: Asset>(value: T) -> Handle<T> {
     handle
 }
 
-fn spawn_box(app: &mut App, material: PbrMaterial, transform: GlobalTransform3D) {
+fn add_material(app: &mut App, material: PbrMaterial) -> MaterialId {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
-    let mesh = app.world.spawn();
+    id
+}
+
+fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform: GlobalTransform3D) {
+    let entity = app.world.spawn();
     app.world.add_component(
-        mesh,
+        entity,
         MeshFilter3D {
-            mesh: loaded(cube_mesh()),
+            mesh,
             lod_meshes: Vec::new(),
         },
     );
     app.world.add_component(
-        mesh,
+        entity,
         MeshRenderer3D {
-            material: id,
+            material,
             ..Default::default()
         },
     );
-    app.world.add_component(mesh, transform);
+    app.world.add_component(entity, transform);
+}
+
+fn spawn_box(app: &mut App, material: PbrMaterial, transform: GlobalTransform3D) {
+    let material = add_material(app, material);
+    spawn_mesh(app, loaded(cube_mesh()), material, transform);
 }
 
 /// A mixed 2D and 3D app drawing to `target` at one sample per pixel, with a
@@ -421,6 +431,35 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
     );
     app.world.add_component(light, GlobalTransform3D::default());
     author(&mut app, 2, "acacia::subsurface");
+    app
+}
+
+/// `count` white cubes in a square grid across the view, sharing one mesh and
+/// one material, drawn on the deferred path. Nothing moves.
+pub(crate) fn opaque_scene(gpu: &GpuDevice, count: usize) -> App {
+    let (mut app, _) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
+    let material = add_material(&mut app, white());
+    let mesh = loaded(cube_mesh());
+    // The grid spans 50 units 50 units away, inside the 60 degree view.
+    let mut side = count.isqrt();
+    if side * side < count {
+        side += 1;
+    }
+    let spacing = 50.0 / side as f32;
+    for index in 0..count {
+        let cell = Vec2::new((index % side) as f32, (index / side) as f32);
+        let centre = (cell + 0.5) * spacing - 25.0;
+        spawn_mesh(
+            &mut app,
+            mesh.clone(),
+            material,
+            GlobalTransform3D {
+                position: centre.extend(50.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::splat(spacing * 0.8),
+            },
+        );
+    }
     app
 }
 

@@ -60,7 +60,7 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
             MaterialPassMask::GBUFFER,
             GpuBindGroupId::PLACEHOLDER,
         ),
-        model_bind_group: GpuBindGroupId::PLACEHOLDER,
+        slot: 0,
         previous_vertex_buffer: None,
         moving: false,
         alpha_mode: AlphaMode::Opaque,
@@ -73,7 +73,6 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         double_sided: false,
         instances: None,
         lod_fade: 0.0,
-        instance_row: 0,
     });
     world.insert_resource(draws);
     assert!(

@@ -13,7 +13,7 @@ use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshF
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere, render_bounding_sphere};
 use acacia_render3d::{
-    Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceBuffer, LodCrossfade, LodIndex,
+    Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceTable, LodCrossfade, LodIndex,
     MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
 };
 use glam::{Mat4, Vec2, Vec3};
@@ -21,13 +21,11 @@ use glam::{Mat4, Vec2, Vec3};
 use crate::camera_uniforms::{CameraUniformBuffer, CameraUniforms};
 use crate::draw::{
     AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
-    MaterialPassBindGroups, ModelBindGroupStore, ModelBindGroupUpdateResources,
+    MaterialPassBindGroups,
 };
-use crate::instance_gpu_buffer::InstanceGpuBuffer;
 use crate::material::{AlphaMode, MaterialPassMask, MaterialStore};
 use crate::project_material::{AuthoredMaterialGpuStore, AuthoredMaterialPipelines, AuthoredMaterialStore};
 use crate::sort_key::SortKey;
-use crate::unlit::UnlitPipelineRes;
 
 mod camera_collection;
 mod camera_jobs;
@@ -41,7 +39,7 @@ mod probe_capture;
 pub(crate) use probe_capture::{ProbeFace, plan_probe_face, render_probe_face, with_probe_capture_state};
 mod static_instance_draws;
 
-pub(crate) use static_instance_draws::prepare_static_instance_layout;
+pub(crate) use static_instance_draws::prepare_instance_table;
 use static_instance_draws::{StaticDrawResources, collect_static_instance_draws};
 
 use camera_collection::collect_draw_lists_for_camera;

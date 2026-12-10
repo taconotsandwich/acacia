@@ -7,8 +7,7 @@ use acacia_render::RenderTargetSettings;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 use crate::camera_uniforms::CameraUniformBuffer;
-use crate::draw::{DrawLists, create_model_bind_group_layout};
-use crate::instance_gpu_buffer::InstanceGpuBuffer;
+use crate::draw::DrawLists;
 use crate::light_buffer::LightBuffer3D;
 use crate::lighting_group::LightingGroup;
 use crate::lit::{LitMaterial, LitPipelineRes};
@@ -29,7 +28,6 @@ pub struct GpuPipelineInit {
     pub draw_lists: DrawLists,
     pub light_buffer: LightBuffer3D,
     pub lighting_group: LightingGroup,
-    pub instance_gpu_buffer: InstanceGpuBuffer,
     pub pbr_pipeline: PbrPipelineRes,
     pub stylized_pipeline: StylizedPipelineRes,
     pub deferred_lighting_pipeline: DeferredLightingPipelineRes,
@@ -72,8 +70,7 @@ pub fn init_gpu_pipeline_resources(
     config: GpuPipelineConfig,
 ) -> Result<GpuPipelineInit, ShaderError> {
     let camera_ub = CameraUniformBuffer::new(gpu, buffers, bind_groups);
-    let model_bg_layout = create_model_bind_group_layout(gpu, bind_groups);
-    let instance_gpu_buffer = InstanceGpuBuffer::new(gpu, buffers);
+    let model_bg_layout = acacia_render3d::create_instance_table_layout(gpu, bind_groups);
     let unlit_pipeline = UnlitPipelineRes::new(
         gpu,
         shaders,
@@ -188,7 +185,6 @@ pub fn init_gpu_pipeline_resources(
         draw_lists: DrawLists::new(),
         light_buffer,
         lighting_group,
-        instance_gpu_buffer,
         pbr_pipeline,
         stylized_pipeline,
         deferred_lighting_pipeline,

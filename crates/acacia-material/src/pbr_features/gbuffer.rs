@@ -109,7 +109,6 @@ impl RenderFeature for GBufferFeature {
                         pass: PbrPass::GBuffer,
                         crossfade: cmd.crossfade && cmd.instances.is_none(),
                         double_sided: cmd.double_sided,
-                        instances: cmd.instances.is_some(),
                     })
                 });
                 if encoded && let Some(attempt) = &ssr_attempt {

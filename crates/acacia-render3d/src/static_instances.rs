@@ -1,58 +1,22 @@
-//! Static instance batches: GPU storage buffers of [`InstanceData`] that stay
-//! resident across frames.
+//! Static instance batches: [`InstanceData`] records that stay resident in the
+//! instance table across frames.
 //!
 //! Geometry that draws many copies of a few meshes and rarely changes (a
 //! tilemap chunk, scattered props) inserts its instances once per owner. The
-//! upload system copies each inserted entry to its own storage buffer and
-//! builds the entry's group-2 bind group: the shared identity model uniform at
-//! binding 0 and the entry's buffer at binding 1, in the same layout every 3D
-//! material pipeline binds. The material passes then draw each batch's
-//! instance range with one draw call.
+//! upload system writes each inserted entry into a contiguous range of the
+//! [`InstanceTable`], stamped with the owner's render layers. The material
+//! passes then draw each batch's slots with one draw call.
 
 use std::collections::BTreeMap;
 
 use acacia_core::{Aabb3D, Entity};
-use acacia_ecs::Resource;
-use acacia_ecs::system::param::{Res, ResMut};
-use acacia_gpu::{
-    BindGroupStore, BufferStore, CachedBindGroupEntry, FrameUploadBatch, GpuBindGroupId, GpuBindGroupLayoutId,
-    GpuBufferId, GpuDevice, GpuError, SamplerCache, TextureStore,
-};
+use acacia_ecs::{Resource, World};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
-use acacia_rhi::BufferDescriptor;
-use acacia_rhi::{BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages};
-use bytemuck::Zeroable;
 
 use crate::components::MaterialId;
 use crate::instance_buffer::InstanceData;
-
-/// The group-2 layout every 3D material pipeline binds: a model-matrix
-/// uniform at binding 0 and the instance records at binding 1.
-pub const MODEL_BIND_GROUP_LAYOUT_ENTRIES: [BindGroupLayoutEntry; 2] = [
-    BindGroupLayoutEntry {
-        binding: 0,
-        visibility: ShaderStages::VERTEX,
-        ty: BindingType::Buffer {
-            ty: BufferBindingType::Uniform,
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    },
-    BindGroupLayoutEntry {
-        binding: 1,
-        visibility: ShaderStages::VERTEX,
-        ty: BindingType::Buffer {
-            ty: BufferBindingType::Storage { read_only: true },
-            has_dynamic_offset: false,
-            min_binding_size: None,
-        },
-        count: None,
-    },
-];
-
-const INSTANCE_DATA_SIZE: u64 = std::mem::size_of::<InstanceData>() as u64;
+use crate::instance_table::{InstanceTable, layer_mask, upload_instance_table};
 
 /// Who owns a set of static instances: an entity and a key the owner picks,
 /// such as a tilemap chunk.
@@ -62,7 +26,7 @@ pub struct StaticInstanceOwner {
     pub key: u64,
 }
 
-/// A contiguous run of instance records in one owner's buffer.
+/// A contiguous run of instance records: an owner's own, or the table's.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct InstanceRange {
     pub first: u32,
@@ -89,13 +53,24 @@ pub struct StaticInstanceBatch {
     pub casts_shadows: bool,
 }
 
-/// One drawable batch: its owner, the owner's group-2 bind group, and the
+/// One drawable batch: its owner, the owner's first table slot, and the
 /// batch itself.
 #[derive(Clone, Copy, Debug)]
 pub struct StaticInstanceDraw<'a> {
     pub owner: StaticInstanceOwner,
-    pub model_bind_group: GpuBindGroupId,
+    /// The instance table slot of the owner's first instance.
+    pub base: u32,
     pub batch: &'a StaticInstanceBatch,
+}
+
+impl StaticInstanceDraw<'_> {
+    /// The batch's slots in the instance table.
+    pub fn instances(&self) -> InstanceRange {
+        InstanceRange {
+            first: self.base + self.batch.range.first,
+            count: self.batch.range.count,
+        }
+    }
 }
 
 struct PendingUpload {
@@ -103,32 +78,21 @@ struct PendingUpload {
     batches: Vec<StaticInstanceBatch>,
 }
 
-struct EntryGpu {
-    buffer: GpuBufferId,
-    bind_group: GpuBindGroupId,
-    capacity: u32,
-}
-
 #[derive(Default)]
 struct Entry {
-    /// The batches whose instances are on the GPU.
+    /// The batches whose instances are in the table.
     batches: Vec<StaticInstanceBatch>,
     instances: Vec<InstanceData>,
     pending: Option<PendingUpload>,
-    gpu: Option<EntryGpu>,
+    /// The table slots holding `instances`, once uploaded.
+    range: Option<InstanceRange>,
 }
 
-struct SharedGpu {
-    layout: GpuBindGroupLayoutId,
-    identity_model: GpuBufferId,
-}
-
-/// Resource holding every owner's static instances and their GPU buffers.
+/// Resource holding every owner's static instances and their table ranges.
 #[derive(Default)]
 pub struct StaticInstanceBatches {
     entries: BTreeMap<StaticInstanceOwner, Entry>,
-    retired: Vec<EntryGpu>,
-    shared: Option<SharedGpu>,
+    retired: Vec<InstanceRange>,
 }
 
 impl Resource for StaticInstanceBatches {}
@@ -161,13 +125,13 @@ impl StaticInstanceBatches {
         self.entries.entry(owner).or_default().pending = Some(PendingUpload { instances, batches });
     }
 
-    /// Drop `owner`'s entry. Its GPU buffer and bind group are freed by the
-    /// next upload. Returns whether the owner had an entry.
+    /// Drop `owner`'s entry. Its table slots are freed by the next upload.
+    /// Returns whether the owner had an entry.
     pub fn remove(&mut self, owner: StaticInstanceOwner) -> bool {
         let Some(entry) = self.entries.remove(&owner) else {
             return false;
         };
-        self.retired.extend(entry.gpu);
+        self.retired.extend(entry.range);
         true
     }
 
@@ -225,7 +189,7 @@ impl StaticInstanceBatches {
         self.entries.is_empty()
     }
 
-    /// Number of owners whose latest instances are not on the GPU yet.
+    /// Number of owners whose latest instances are not in the table yet.
     pub fn pending_upload_count(&self) -> usize {
         self.entries.values().filter(|entry| entry.pending.is_some()).count()
     }
@@ -243,11 +207,11 @@ impl StaticInstanceBatches {
     /// Every uploaded batch, in owner order.
     pub fn draws(&self) -> impl Iterator<Item = StaticInstanceDraw<'_>> {
         self.entries.iter().flat_map(|(owner, entry)| {
-            let model_bind_group = entry.gpu.as_ref().map(|gpu| gpu.bind_group);
+            let base = entry.range.map(|range| range.first);
             entry.batches.iter().filter_map(move |batch| {
                 Some(StaticInstanceDraw {
                     owner: *owner,
-                    model_bind_group: model_bind_group?,
+                    base: base?,
                     batch,
                 })
             })
@@ -255,7 +219,7 @@ impl StaticInstanceBatches {
     }
 
     /// Take every queued upload, marking its batches as the owner's drawn
-    /// batches. The GPU upload writes the returned instances.
+    /// batches. The upload writes the returned instances.
     pub(crate) fn take_pending(&mut self) -> Vec<(StaticInstanceOwner, Vec<InstanceData>)> {
         self.entries
             .iter_mut()
@@ -268,149 +232,63 @@ impl StaticInstanceBatches {
             .collect()
     }
 
-    /// Use the model layout shared by the material pipelines.
-    pub fn initialize_gpu(&mut self, gpu: &GpuDevice, buffers: &mut BufferStore, layout: GpuBindGroupLayoutId) {
-        if let Some(shared) = &self.shared {
-            assert_eq!(shared.layout, layout, "static instances keep their model layout");
-        } else {
-            self.shared = Some(create_shared_gpu(gpu, buffers, layout));
-        }
-    }
-
-    /// Free retired GPU objects, then copy every queued entry to its storage
-    /// buffer and (re)build its bind group. Returns the number of entries
-    /// uploaded.
-    pub fn upload(
-        &mut self,
-        gpu: &GpuDevice,
-        buffers: &mut BufferStore,
-        uploads: &mut FrameUploadBatch,
-        bind_groups: &mut BindGroupStore,
-    ) -> Result<usize, GpuError> {
-        for retired in self.retired.drain(..) {
-            bind_groups.destroy_group(retired.bind_group)?;
-            // Earlier frames' command buffers may still reference the buffer.
-            buffers.release_handle(retired.buffer)?;
-        }
-
-        if self.shared.is_none() {
-            return Ok(0);
+    /// Free retired ranges, then write every queued entry into its table
+    /// range, stamped with its owner's render layers. Returns the number of
+    /// entries written.
+    pub fn upload(&mut self, table: &mut InstanceTable, layer_mask: impl Fn(Entity) -> u32) -> usize {
+        for range in self.retired.drain(..) {
+            table.free_range(range);
         }
         let pending = self.take_pending();
-        if pending.is_empty() {
-            return Ok(0);
-        }
-        let shared = self.shared.as_ref().expect("static model layout is initialized");
-        for (owner, instances) in &pending {
+        for (owner, mut instances) in pending.iter().cloned() {
             let entry = self
                 .entries
-                .get_mut(owner)
+                .get_mut(&owner)
                 .expect("a pending upload belongs to a live entry");
-            upload_entry(entry, instances, shared, gpu, buffers, uploads, bind_groups)?;
+            let count = instances.len() as u32;
+            let range = match entry.range {
+                Some(range) if range.count == count => range,
+                previous => {
+                    if let Some(previous) = previous {
+                        table.free_range(previous);
+                    }
+                    table.allocate_range(count)
+                }
+            };
+            entry.range = Some(range);
+            let mask = layer_mask(owner.entity);
+            for record in &mut instances {
+                record.layer_mask = mask;
+            }
+            table.write_range(range.first, &instances);
         }
-        Ok(pending.len())
+        pending.len()
+    }
+
+    /// Stamp `entity`'s render layers on the table slots of every entry it owns.
+    pub(crate) fn stamp_layers(&self, entity: Entity, layer_mask: u32, table: &mut InstanceTable) {
+        let owners = StaticInstanceOwner { entity, key: 0 }..=StaticInstanceOwner { entity, key: u64::MAX };
+        for entry in self.entries.range(owners).map(|(_, entry)| entry) {
+            if let Some(range) = entry.range {
+                table.set_layer_mask(range, layer_mask);
+            }
+        }
     }
 }
 
-fn create_shared_gpu(gpu: &GpuDevice, buffers: &mut BufferStore, layout: GpuBindGroupLayoutId) -> SharedGpu {
-    let identity = glam::Mat4::IDENTITY.to_cols_array_2d();
-    let identity_model = buffers.create_init(
-        gpu,
-        "static_instances_identity_model",
-        bytemuck::bytes_of(&identity),
-        BufferUsages::UNIFORM,
-    );
-    SharedGpu { layout, identity_model }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn upload_entry(
-    entry: &mut Entry,
-    instances: &[InstanceData],
-    shared: &SharedGpu,
-    gpu: &GpuDevice,
-    buffers: &mut BufferStore,
-    uploads: &mut FrameUploadBatch,
-    bind_groups: &mut BindGroupStore,
-) -> Result<(), GpuError> {
-    // A storage binding needs at least one record, even for an empty entry.
-    let zeroed = [InstanceData::zeroed()];
-    let records: &[InstanceData] = if instances.is_empty() { &zeroed } else { instances };
-    let needed = records.len() as u32;
-
-    if let Some(current) = entry.gpu.as_ref().filter(|gpu| gpu.capacity >= needed) {
-        return uploads.write(buffers, current.buffer, 0, bytemuck::cast_slice(records));
-    }
-
-    let capacity = needed.next_power_of_two();
-    let buffer = buffers.create(
-        gpu,
-        &BufferDescriptor::labeled(
-            "static_instances",
-            u64::from(capacity) * INSTANCE_DATA_SIZE,
-            BufferUsages::STORAGE | BufferUsages::COPY_DST,
-        ),
-    );
-    uploads.write(buffers, buffer, 0, bytemuck::cast_slice(records))?;
-    let group_entries = [
-        CachedBindGroupEntry::Buffer {
-            binding: 0,
-            handle: shared.identity_model,
-        },
-        CachedBindGroupEntry::Buffer {
-            binding: 1,
-            handle: buffer,
-        },
-    ];
-    let textures = TextureStore::new();
-    let samplers = SamplerCache::new();
-    match entry.gpu.as_mut() {
-        Some(current) => {
-            bind_groups.replace_group(
-                current.bind_group,
-                gpu,
-                shared.layout,
-                &group_entries,
-                buffers,
-                &textures,
-                &samplers,
-            )?;
-            // Earlier frames' command buffers may still reference the buffer.
-            buffers.release_handle(current.buffer)?;
-            current.buffer = buffer;
-            current.capacity = capacity;
+/// PreRender system that writes queued static instances into the instance
+/// table and uploads the table's changed records. Material draw collection
+/// runs after it, so a batch inserted before PreRender draws in the same
+/// frame.
+pub fn upload_static_instance_batches_system(world: &mut World) {
+    if let Some(mut batches) = world.remove_resource::<StaticInstanceBatches>() {
+        if let Some(mut table) = world.remove_resource::<InstanceTable>() {
+            batches.upload(&mut table, |entity| layer_mask(world, entity));
+            world.insert_resource(table);
         }
-        None => {
-            let bind_group =
-                bind_groups.create_group(gpu, shared.layout, &group_entries, buffers, &textures, &samplers)?;
-            entry.gpu = Some(EntryGpu {
-                buffer,
-                bind_group,
-                capacity,
-            });
-        }
+        world.insert_resource(batches);
     }
-    Ok(())
-}
-
-/// PreRender system that uploads queued static instances. Material draw
-/// collection runs after it, so a batch inserted before PreRender draws in
-/// the same frame.
-pub fn upload_static_instance_batches_system(
-    gpu: Option<Res<'_, GpuDevice>>,
-    buffers: Option<ResMut<'_, BufferStore>>,
-    uploads: Option<ResMut<'_, FrameUploadBatch>>,
-    bind_groups: Option<ResMut<'_, BindGroupStore>>,
-    batches: Option<ResMut<'_, StaticInstanceBatches>>,
-) {
-    let (Some(gpu), Some(mut buffers), Some(mut uploads), Some(mut bind_groups), Some(mut batches)) =
-        (gpu, buffers, uploads, bind_groups, batches)
-    else {
-        return;
-    };
-    batches
-        .upload(&gpu, &mut buffers, &mut uploads, &mut bind_groups)
-        .expect("failed to upload static instance batches");
+    upload_instance_table(world);
 }
 
 #[cfg(test)]

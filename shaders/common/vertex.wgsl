@@ -52,21 +52,19 @@ fn transform_tangent(
     return vec4<f32>(world_tangent, tangent.w * mirror_sign);
 }
 
-#ifdef GPU_DRIVEN_INSTANCING
-// GPU-driven instancing: the model matrix comes from the per-instance record
-// selected through the compacted `visible_indices` list produced by the GPU
-// culling pass, not a group-2 `model` uniform. The group-2 `model` binding is
-// omitted on this path; group 2 holds instances and visible indices. `visible_indices[i]` maps the draw's instance index `i` to the
-// surviving instance's slot in `instances`.
-@group(2) @binding(2)
-var<storage, read> visible_indices: array<u32>;
-#else
-@group(2) @binding(0)
-var<uniform> model: mat4x4<f32>;
-#endif
-
+// Group 2 is the instance table: every draw reads its model matrix from the
+// record at its instance index.
 @group(2) @binding(1)
 var<storage, read> instances: array<InstanceData>;
+
+#ifdef GPU_DRIVEN_INSTANCING
+// GPU-driven instancing: the record is selected through the compacted
+// `visible_indices` list produced by the GPU culling pass.
+// `visible_indices[i]` maps the draw's instance index `i` to the surviving
+// instance's slot in `instances`.
+@group(2) @binding(2)
+var<storage, read> visible_indices: array<u32>;
+#endif
 
 fn transform_vertex(
     in: VertexInput,
@@ -95,11 +93,7 @@ fn transform_vertex(
 #endif
     return out;
 #else
-#ifdef STORAGE_INSTANCES
     let m = instances[instance_index].model_matrix;
-#else
-    let m = model;
-#endif
     let world_pos = m * vec4<f32>(in.position, 1.0);
     out.clip_position = camera.view_proj * world_pos;
     out.world_position = world_pos.xyz;

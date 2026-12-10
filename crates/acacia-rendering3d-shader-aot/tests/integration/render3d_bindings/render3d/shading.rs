@@ -10,14 +10,14 @@ use geometry::{SIZE, Target};
 /// The model and material groups drawing `material` on the fixture triangle.
 fn pbr_groups(fixture: &mut Fixture, material: &PbrMaterial) -> [GpuBindGroupId; 2] {
     let gpu = fixture.gpu.clone();
-    let (_, model) = acacia_material::draw::create_model_bind_group(
+    let (_, model) = acacia_render3d::create_instance_records_binding(
         &gpu,
         &mut fixture.buffers,
         &mut fixture.groups,
         fixture.init.model_bg_layout,
-        &glam::Mat4::IDENTITY,
-        fixture.init.instance_gpu_buffer.buffer,
-    );
+        &[geometry::instance(0.0)],
+    )
+    .unwrap();
     let (_, material) = material.create_bind_group(
         &gpu,
         &mut fixture.buffers,
@@ -95,7 +95,6 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
                 pass: PbrPass::Transparent,
                 crossfade: false,
                 double_sided: false,
-                instances: false,
             })
             .expect("blended glass pipeline"),
         [&camera, &lighting],
@@ -133,7 +132,6 @@ pub fn blended_glass_reflects_the_ambient_transmissive_glass_does(fixture: &mut 
                 pass: PbrPass::ForwardTransmissive,
                 crossfade: false,
                 double_sided: false,
-                instances: false,
             })
             .expect("transmissive glass pipeline"),
         [&scene, &lighting],
@@ -213,7 +211,6 @@ fn shade(fixture: &Fixture, groups: [GpuBindGroupId; 2], sources: &LightingSourc
                 pass: PbrPass::ForwardOpaque,
                 crossfade: false,
                 double_sided: false,
-                instances: false,
             })
             .expect("forward opaque shading pipeline"),
         [camera, &lighting],

@@ -25,21 +25,6 @@ pub struct UnlitGpuDrivenState {
 
 impl Resource for UnlitGpuDrivenState {}
 
-/// Maps `entity_index` -> bindless material slot for the unlit draws routed
-/// through the GPU-driven path this frame.
-///
-/// The generic instance buffer packs a content-hash discriminator into
-/// `InstanceData::material_id` (see `instance_data_for_command`), but the
-/// bindless unlit fragment indexes the dense `material_params` / bindless-texture
-/// arrays by that field. `build_gpu_driven_unlit_batches` assigns those dense
-/// slots, so it publishes this map and the camera collect rewrites the eligible
-/// instances' `material_id` to their slot (via [`InstanceBuffer::remap_material_ids`])
-/// before uploading `instance_data`. Absent whenever routing falls back to legacy.
-#[derive(Clone, Debug, Default)]
-pub struct BindlessInstanceSlots(pub std::collections::HashMap<u32, u32>);
-
-impl Resource for BindlessInstanceSlots {}
-
 /// Frustum-only multi-batch GPU cull for the live unlit forward pass.
 ///
 /// A thin scheduler that, when [`UnlitGpuDrivenState`] is present this frame,
@@ -143,7 +128,7 @@ pub(crate) fn gather_live_material_draws<M: crate::material::Material>(
     let vertex_overrides = check_overrides
         .then(|| world.get_resource::<MeshVertexOverrideStore>())
         .flatten();
-    let model_history = world.get_resource::<crate::draw::ModelBindGroupStore>();
+    let instance_table = world.get_resource::<InstanceTable>();
 
     let mut draws: Vec<(u32, UnlitBatchInput)> = Vec::new();
     let mut any_matching = false;
@@ -218,10 +203,14 @@ pub(crate) fn gather_live_material_draws<M: crate::material::Material>(
                 bounds_center: center.to_array(),
                 bounds_radius: radius,
                 model_matrix: model.to_cols_array_2d(),
-                previous_model_matrix: model_history
+                previous_model_matrix: instance_table
                     .as_deref()
-                    .map_or(model, |history| history.previous_model_matrix(entity, model))
-                    .to_cols_array_2d(),
+                    .and_then(|table| {
+                        table
+                            .slot_of(entity)
+                            .map(|slot| table.record(slot).previous_model_matrix)
+                    })
+                    .unwrap_or_else(|| model.to_cols_array_2d()),
                 material_key: stable_key(renderer.material.0.uuid().as_bytes()),
                 albedo_texture,
                 params,
@@ -350,13 +339,12 @@ pub(crate) fn build_eligible_entity_indices(
 /// a skinned, cloth, or morph vertex override) are reported back in
 /// [`UnlitBatches::ineligible`] and stay on the legacy path.
 ///
-/// Runs after `collect_draw_lists` / `extract_instance_buffer` (it is exclusive,
-/// so it observes their output) and before the render graph is built. It
-/// overwrites the CPU [`InstanceBuffer`] with the per-batch records the cull
-/// consumes; the GPU `InstanceGpuBuffer` other passes bind (and the legacy
-/// leftover draws use at group 2) was already uploaded by
-/// `prepare_instance_buffer` earlier in PreRender, so lit/PBR/stylized draws --
-/// and the unlit leftovers -- are unaffected.
+/// Runs after `collect_draw_lists` (it is exclusive, so it observes its output)
+/// and before the render graph is built. It overwrites the CPU
+/// [`InstanceBuffer`] with the per-batch records the cull consumes; the
+/// instance table other passes bind (and the legacy leftover draws use at
+/// group 2) is separate, so lit/PBR/stylized draws -- and the unlit leftovers
+/// -- are unaffected.
 pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     let enabled = world
         .get_resource::<GpuDrivenUnlitConfig>()
@@ -411,26 +399,7 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     };
 
     // Map eligible inputs back to the commands replaced by the bindless batches.
-    let (ineligible_set, eligible_entity_indices) = build_eligible_entity_indices(&batches.ineligible, &entity_indices);
-
-    // `entity_index -> bindless slot` for every eligible draw, reusing the same
-    // `dedup_index` over `material_key` that `build_batch_resources` uses for the
-    // slot assignment (iterated in the same caller order, skipping the
-    // format-ineligible). The camera collect uses this to rewrite the generic
-    // instance buffer's hash `material_id` to the slot the bindless fragment
-    // indexes; without it the fragment samples an out-of-range params slot.
-    let instance_slots = {
-        let mut slot_keys = DedupIndex::with_capacity(inputs.len());
-        let mut map = HashMap::with_capacity(eligible_entity_indices.len());
-        for (i, input) in inputs.iter().enumerate() {
-            if ineligible_set.contains(&i) {
-                continue;
-            }
-            let (slot, _) = slot_keys.index(input.material_key);
-            map.insert(entity_indices[i], slot);
-        }
-        map
-    };
+    let (_, eligible_entity_indices) = build_eligible_entity_indices(&batches.ineligible, &entity_indices);
 
     // Remove only the eligible commands from the legacy unlit list, leaving the
     // ineligible leftovers for the legacy loop to draw after the GPU-driven
@@ -454,7 +423,6 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     world.insert_resource(BindlessDraw { enabled: true });
     // The cull reads the CPU `InstanceBuffer`; route it to the per-batch records.
     world.insert_resource(batches.instances);
-    world.insert_resource(BindlessInstanceSlots(instance_slots));
     world.insert_resource(state);
 }
 
@@ -468,7 +436,6 @@ fn clear_gpu_driven_unlit_resources(world: &mut World) {
     world.remove_resource::<MultiBatchArgs>();
     world.remove_resource::<BindlessTextures>();
     world.remove_resource::<BindlessDraw>();
-    world.remove_resource::<BindlessInstanceSlots>();
 }
 
 /// Walk the visible non-transparent unlit draws and turn the GPU-driven

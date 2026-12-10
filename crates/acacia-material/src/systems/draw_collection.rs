@@ -87,10 +87,9 @@ pub fn collect_draw_lists(
         runtime_textures,
         samplers,
         mesh_gpu_store,
-        model_bind_groups,
+        instance_table,
         material_bind_groups,
         default_materials,
-        instance_gpu_buffer,
     ) = gpu_resources;
     let (
         material_store,
@@ -99,10 +98,8 @@ pub fn collect_draw_lists(
         authored_assets,
         vertex_overrides,
         skinned_gpu_store,
-        instance_buffer,
         indirect_draws,
         static_batches,
-        mut motion_resets,
     ) = scene_resources;
     let (
         Some(gpu),
@@ -113,10 +110,9 @@ pub fn collect_draw_lists(
         Some(mut runtime_textures),
         Some(mut samplers),
         Some(mut mesh_gpu_store),
-        Some(mut model_bind_groups),
+        Some(mut table),
         Some(mut material_bind_groups),
         Some(default_materials),
-        Some(instance_gpu_buffer),
     ) = (
         gpu,
         buffers,
@@ -126,29 +122,14 @@ pub fn collect_draw_lists(
         runtime_textures,
         samplers,
         mesh_gpu_store,
-        model_bind_groups,
+        instance_table,
         material_bind_groups,
         default_materials,
-        instance_gpu_buffer,
     )
     else {
         return;
     };
-    // The first history consumer seals the shared request snapshot. Earlier
-    // PreRender writes are included; later outputs reuse it unchanged.
-    if let Some(resets) = motion_resets.as_deref_mut() {
-        resets.seal();
-    }
-    // Once a frame, before any draw of the frame updates a model matrix.
-    model_bind_groups.begin_frame();
-    if let Some(resets) = motion_resets {
-        for (entity, destination) in resets.iter() {
-            model_bind_groups.reset_previous_model_matrix(entity, destination);
-        }
-    }
     material_bind_groups.begin_frame();
-    let instances = instance_gpu_buffer.buffer;
-    let mut live_entities: HashSet<Entity> = HashSet::new();
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
     let mut res = CollectionResources {
@@ -160,17 +141,13 @@ pub fn collect_draw_lists(
         runtime_textures: &mut runtime_textures,
         samplers: &mut samplers,
         mesh_gpu_store: &mut mesh_gpu_store,
-        model_bind_groups: &mut model_bind_groups,
         material_bind_groups: &mut material_bind_groups,
         default_materials: &default_materials,
         material_store: material_store.as_deref(),
         profiles: profiles.as_deref(),
         authored_materials: authored_materials.as_deref(),
         vertex_overrides: vertex_overrides.as_deref(),
-        instances,
-        model_bg_layout: default_materials.model_layout,
         draw_lists: &mut draw_lists,
-        live_entities: &mut live_entities,
         live_materials: &mut live_materials,
     };
 
@@ -184,6 +161,7 @@ pub fn collect_draw_lists(
         }
         collect_mesh_entity(
             &mut res,
+            &mut table,
             MeshCollectInput {
                 kind_label: "mesh",
                 entity,
@@ -210,6 +188,7 @@ pub fn collect_draw_lists(
             }
             collect_skinned_entity(
                 &mut res,
+                &table,
                 &mut skinned_gpu_store,
                 &mut live_skinned_entities,
                 skinned_renderer,
@@ -270,7 +249,6 @@ pub fn collect_draw_lists(
             &mut live_materials,
         );
     }
-    model_bind_groups.cleanup_stale(&live_entities, &mut buffers, &mut bind_groups);
     material_bind_groups.cleanup_stale(
         &live_materials,
         material_store.as_deref(),
@@ -280,16 +258,14 @@ pub fn collect_draw_lists(
         &mut textures,
     );
     draw_lists.sort();
-    if let Some(mut instance_buffer) = instance_buffer {
-        draw_lists.rebuild_instance_buffer(&mut instance_buffer);
-        model_bind_groups.update_instance_history(&mut instance_buffer);
-    }
     // The indirect args buffer is allocated with INDIRECT usage, which requires
     // the INDIRECT_EXECUTION downlevel flag. On devices that lack it (e.g. the
     // iOS Simulator) skip building it; the draw features fall back to direct
-    // draws under the same capability check.
+    // draws under the same capability check. Each draw starts at its table
+    // slot, which an indirect draw can only name with INDIRECT_FIRST_INSTANCE.
     if let Some(mut indirect_draws) = indirect_draws
         && gpu.supports_multi_draw_indirect()
+        && acacia_render3d::supports_indirect_first_instance(&gpu)
     {
         draw_lists.rebuild_indirect_draws(&mut indirect_draws);
         let _ = indirect_draws.upload(&gpu, &mut buffers, &mut uploads);

@@ -126,7 +126,6 @@ fn rebuild_material_pipeline_resources(world: &mut World, target_settings: &Rend
     world.insert_resource(init.draw_lists);
     world.insert_resource(init.light_buffer);
     world.insert_resource(init.lighting_group);
-    world.insert_resource(init.instance_gpu_buffer);
     world.insert_resource(init.pbr_pipeline);
     world.insert_resource(init.stylized_pipeline);
     world.insert_resource(init.deferred_lighting_pipeline);

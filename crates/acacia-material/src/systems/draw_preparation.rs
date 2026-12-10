@@ -9,10 +9,9 @@ pub(super) type CollectDrawGpuResources<'a> = (
     Option<ResMut<'a, Tex2DRegistry>>,
     Option<ResMut<'a, SamplerCache>>,
     Option<ResMut<'a, MeshGpuStore>>,
-    Option<ResMut<'a, ModelBindGroupStore>>,
+    Option<ResMut<'a, InstanceTable>>,
     Option<ResMut<'a, MaterialBindGroupStore>>,
     Option<Res<'a, DefaultMaterialBindGroups>>,
-    Option<Res<'a, InstanceGpuBuffer>>,
 );
 
 pub(super) type CollectDrawSceneResources<'a> = (
@@ -22,10 +21,8 @@ pub(super) type CollectDrawSceneResources<'a> = (
     Option<Res<'a, AuthoredMaterialStore>>,
     Option<Res<'a, MeshVertexOverrideStore>>,
     Option<ResMut<'a, SkinnedMeshGpuStore>>,
-    Option<ResMut<'a, InstanceBuffer>>,
     Option<ResMut<'a, IndirectDrawBuffer>>,
     Option<Res<'a, acacia_render3d::StaticInstanceBatches>>,
-    Option<ResMut<'a, acacia_ecs::TransformMotionResets>>,
 );
 
 #[derive(Clone, Copy)]
@@ -102,7 +99,7 @@ pub(super) struct AuthoredDrawSource {
     pub(super) model_matrix: Mat4,
     pub(super) bounds_center: Vec3,
     pub(super) bounds_radius: f32,
-    pub(super) model_bind_group: GpuBindGroupId,
+    pub(super) slot: u32,
     pub(super) sort_layer: u8,
     pub(super) sort_order: u16,
     pub(super) camera_distance: f32,
@@ -126,7 +123,7 @@ impl AuthoredDrawSource {
             bounds_center: self.bounds_center,
             bounds_radius: self.bounds_radius,
             material_bind_group: prepared.material_bind_group,
-            model_bind_group: self.model_bind_group,
+            slot: self.slot,
             pipelines,
             phase,
             indirect_args_offset: None,

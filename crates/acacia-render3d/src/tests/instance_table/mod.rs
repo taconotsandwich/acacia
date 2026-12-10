@@ -1,0 +1,500 @@
+use acacia_core::{AssetId, Entity};
+use acacia_ecs::{Borrow, GlobalTransform3D, RenderLayers, World};
+use bytemuck::Zeroable;
+use glam::{Mat4, Quat, Vec3};
+
+use super::{InstanceTable, install_instance_table, sync_instance_table};
+use crate::components::{BillboardRenderer, MaterialId, MeshRenderer3D};
+use crate::instance_buffer::{InstanceData, hash_material_id};
+use crate::lod::{LodCrossfade, LodIndex};
+use crate::static_instances::InstanceRange;
+
+fn world() -> World {
+    let mut world = World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    world.register_component::<RenderLayers>("RenderLayers");
+    world.register_component::<LodIndex>("LodIndex");
+    world.register_component::<LodCrossfade>("LodCrossfade");
+    install_instance_table(&mut world);
+    world
+}
+
+fn at(position: Vec3) -> GlobalTransform3D {
+    GlobalTransform3D {
+        position,
+        ..GlobalTransform3D::identity()
+    }
+}
+
+fn model(transform: &GlobalTransform3D) -> [[f32; 4]; 4] {
+    Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position).to_cols_array_2d()
+}
+
+fn spawn_mesh(world: &mut World, transform: GlobalTransform3D) -> Entity {
+    let entity = world.spawn();
+    world.insert(entity, transform);
+    world.insert(entity, MeshRenderer3D::default());
+    entity
+}
+
+fn move_to(world: &mut World, entity: Entity, position: Vec3) {
+    world.get_component_mut::<GlobalTransform3D>(entity).unwrap().position = position;
+}
+
+/// Sync, then forget the queued writes as the GPU upload would.
+fn frame(world: &mut World) -> usize {
+    sync_instance_table(world);
+    let table = world.resource_mut::<InstanceTable>();
+    let written = table.pending_upload_count();
+    table.mark_uploaded();
+    written
+}
+
+fn table(world: &World) -> Borrow<'_, InstanceTable> {
+    world.resource::<InstanceTable>()
+}
+
+#[test]
+fn sync_writes_one_record_per_renderable_entity() {
+    let mut world = world();
+    let transform = GlobalTransform3D {
+        position: Vec3::new(1.0, 2.0, 3.0),
+        rotation: Quat::from_rotation_y(0.5),
+        scale: Vec3::new(2.0, 1.0, 0.5),
+    };
+    let mesh = spawn_mesh(&mut world, transform);
+    world.insert(mesh, RenderLayers(0b100));
+    world.insert(mesh, LodIndex(2));
+    let material = world.get_component::<MeshRenderer3D>(mesh).unwrap().material;
+    let unrendered = world.spawn();
+    world.insert(unrendered, at(Vec3::ZERO));
+
+    assert_eq!(frame(&mut world), 1);
+
+    let table = table(&world);
+    assert_eq!(table.slot_of(unrendered), None);
+    let record = table.record(table.slot_of(mesh).unwrap());
+    assert_eq!(record.model_matrix, model(&transform));
+    assert_eq!(
+        record.previous_model_matrix,
+        model(&transform),
+        "a new record starts without motion"
+    );
+    assert_eq!(record.entity_index, mesh.index());
+    assert_eq!(record.material_id, hash_material_id(&material));
+    assert_eq!(record.layer_mask, 0b100);
+    assert_eq!(record.lod_level, 2);
+}
+
+#[test]
+fn records_without_render_layers_carry_the_default_layer() {
+    let mut world = world();
+    let mesh = spawn_mesh(&mut world, at(Vec3::ZERO));
+    frame(&mut world);
+    let slot = table(&world).slot_of(mesh).unwrap();
+    assert_eq!(table(&world).record(slot).layer_mask, RenderLayers::DEFAULT.0);
+
+    world.insert(mesh, RenderLayers(0b10));
+    assert_eq!(frame(&mut world), 1);
+    assert_eq!(table(&world).record(slot).layer_mask, 0b10);
+}
+
+#[test]
+fn unchanged_entities_are_not_rewritten() {
+    let mut world = world();
+    let still = spawn_mesh(&mut world, at(Vec3::X));
+    let moving = spawn_mesh(&mut world, at(Vec3::Y));
+    assert_eq!(frame(&mut world), 2);
+    assert_eq!(frame(&mut world), 0, "nothing changed");
+
+    move_to(&mut world, moving, Vec3::Z);
+    assert_eq!(frame(&mut world), 1, "only the mover is rewritten");
+    let table = table(&world);
+    assert!(!table.is_moving(table.slot_of(still).unwrap()));
+    assert!(table.is_moving(table.slot_of(moving).unwrap()));
+}
+
+#[test]
+fn a_mover_settles_the_frame_after_it_stops() {
+    let mut world = world();
+    let mesh = spawn_mesh(&mut world, at(Vec3::ZERO));
+    frame(&mut world);
+    let slot = table(&world).slot_of(mesh).unwrap();
+
+    move_to(&mut world, mesh, Vec3::X);
+    assert_eq!(frame(&mut world), 1);
+    let record = *table(&world).record(slot);
+    assert_eq!(record.previous_model_matrix, model(&at(Vec3::ZERO)));
+    assert_eq!(record.model_matrix, model(&at(Vec3::X)));
+
+    move_to(&mut world, mesh, Vec3::Y);
+    assert_eq!(frame(&mut world), 1);
+    let record = *table(&world).record(slot);
+    assert_eq!(record.previous_model_matrix, model(&at(Vec3::X)));
+    assert_eq!(record.model_matrix, model(&at(Vec3::Y)));
+
+    assert_eq!(
+        frame(&mut world),
+        1,
+        "the frame after the entity stops rewrites its previous matrix"
+    );
+    let record = *table(&world).record(slot);
+    assert_eq!(record.previous_model_matrix, model(&at(Vec3::Y)));
+    assert!(!table(&world).is_moving(slot));
+    assert_eq!(frame(&mut world), 0, "a settled entity is not rewritten");
+}
+
+#[test]
+fn a_teleport_starts_the_destination_without_motion() {
+    let mut world = world();
+    let mesh = spawn_mesh(&mut world, at(Vec3::ZERO));
+    frame(&mut world);
+    let slot = table(&world).slot_of(mesh).unwrap();
+
+    let destination = at(Vec3::splat(50.0));
+    move_to(&mut world, mesh, destination.position);
+    sync_instance_table(&mut world);
+    let table = world.resource_mut::<InstanceTable>();
+    table.apply_teleports(std::iter::once((mesh, Mat4::from_cols_array_2d(&model(&destination)))));
+    let record = *table.record(slot);
+    assert_eq!(record.model_matrix, model(&destination));
+    assert_eq!(record.previous_model_matrix, model(&destination));
+    assert!(!table.is_moving(slot));
+    table.mark_uploaded();
+    assert_eq!(frame(&mut world), 0, "a teleported entity has nothing to settle");
+}
+
+#[test]
+fn removing_the_renderer_or_despawning_frees_the_slot() {
+    let mut world = world();
+    let removed = spawn_mesh(&mut world, at(Vec3::X));
+    let despawned = spawn_mesh(&mut world, at(Vec3::Y));
+    frame(&mut world);
+    let removed_slot = table(&world).slot_of(removed).unwrap();
+    let despawned_slot = table(&world).slot_of(despawned).unwrap();
+
+    assert!(world.remove_component::<MeshRenderer3D>(removed));
+    assert!(world.despawn(despawned));
+    assert_eq!(frame(&mut world), 2);
+    let table_ref = table(&world);
+    assert_eq!(table_ref.slot_of(removed), None);
+    assert_eq!(table_ref.slot_of(despawned), None);
+    for slot in [removed_slot, despawned_slot] {
+        assert_eq!(
+            bytemuck::bytes_of(table_ref.record(slot)),
+            bytemuck::bytes_of(&InstanceData::zeroed()),
+            "a free slot is cleared, so no view draws it"
+        );
+    }
+    drop(table_ref);
+
+    let reused = spawn_mesh(&mut world, at(Vec3::Z));
+    frame(&mut world);
+    let slot = table(&world).slot_of(reused).unwrap();
+    assert!([removed_slot, despawned_slot].contains(&slot));
+    assert_eq!(table(&world).len(), 2, "freed slots are reused before growing");
+}
+
+#[test]
+fn inactive_entities_and_disabled_renderers_hold_no_slot() {
+    let mut world = world();
+    let deactivated = spawn_mesh(&mut world, at(Vec3::X));
+    let disabled = spawn_mesh(&mut world, at(Vec3::Y));
+    let spawned_inactive = spawn_mesh(&mut world, at(Vec3::Z));
+    world.set_active(spawned_inactive, false);
+    frame(&mut world);
+    assert_eq!(table(&world).slot_of(spawned_inactive), None);
+    assert_eq!(table(&world).entity_count(), 2);
+
+    world.set_active(deactivated, false);
+    assert!(world.set_component_enabled::<MeshRenderer3D>(disabled, false));
+    frame(&mut world);
+    assert_eq!(table(&world).slot_of(deactivated), None);
+    assert_eq!(table(&world).slot_of(disabled), None);
+    assert_eq!(table(&world).entity_count(), 0);
+
+    move_to(&mut world, deactivated, Vec3::splat(4.0));
+    world.set_active(deactivated, true);
+    assert!(world.set_component_enabled::<MeshRenderer3D>(disabled, true));
+    frame(&mut world);
+    let table = table(&world);
+    assert_eq!(table.entity_count(), 2);
+    let record = table.record(table.slot_of(deactivated).unwrap());
+    assert_eq!(record.model_matrix, model(&at(Vec3::splat(4.0))));
+    assert_eq!(
+        record.previous_model_matrix, record.model_matrix,
+        "a reactivated entity starts without motion"
+    );
+    assert!(table.slot_of(disabled).is_some());
+}
+
+#[test]
+fn billboards_keep_one_previous_matrix_per_frame() {
+    let mut world = world();
+    let entity = world.spawn();
+    world.insert(entity, at(Vec3::ZERO));
+    world.insert(
+        entity,
+        BillboardRenderer {
+            material: MaterialId(AssetId::new()),
+            ..BillboardRenderer::default()
+        },
+    );
+    frame(&mut world);
+    let slot = table(&world).slot_of(entity).unwrap();
+    let face = |angle: f32| Mat4::from_rotation_y(angle);
+
+    let table_mut = world.resource_mut::<InstanceTable>();
+    table_mut.write_billboard(slot, face(0.1));
+    assert_eq!(
+        table_mut.record(slot).previous_model_matrix,
+        face(0.1).to_cols_array_2d(),
+        "a first draw has no history"
+    );
+    table_mut.write_billboard(slot, face(0.2));
+    assert_eq!(
+        table_mut.record(slot).previous_model_matrix,
+        face(0.1).to_cols_array_2d(),
+        "a second view in the same frame keeps the frame's previous matrix"
+    );
+
+    frame(&mut world);
+    let table_mut = world.resource_mut::<InstanceTable>();
+    table_mut.write_billboard(slot, face(0.3));
+    assert_eq!(
+        table_mut.record(slot).previous_model_matrix,
+        face(0.2).to_cols_array_2d(),
+        "the next frame moves from the last matrix drawn"
+    );
+
+    frame(&mut world);
+    frame(&mut world);
+    let table_mut = world.resource_mut::<InstanceTable>();
+    table_mut.write_billboard(slot, face(0.4));
+    assert_eq!(
+        table_mut.record(slot).previous_model_matrix,
+        face(0.4).to_cols_array_2d(),
+        "a skipped frame drops the history"
+    );
+}
+
+#[test]
+fn static_ranges_reuse_freed_slots_first() {
+    let mut table = InstanceTable::new();
+    let first = table.allocate_range(3);
+    let second = table.allocate_range(2);
+    assert_eq!(first, InstanceRange { first: 0, count: 3 });
+    assert_eq!(second, InstanceRange { first: 3, count: 2 });
+
+    let mut record = InstanceData::zeroed();
+    record.layer_mask = 1;
+    table.write_range(first.first, &[record; 3]);
+    table.free_range(first);
+    assert!(table.records()[..3].iter().all(|record| record.layer_mask == 0));
+
+    assert_eq!(table.allocate_range(2), InstanceRange { first: 0, count: 2 });
+    assert_eq!(table.allocate_range(2), InstanceRange { first: 5, count: 2 });
+    assert_eq!(table.allocate_range(1), InstanceRange { first: 2, count: 1 });
+    assert_eq!(table.allocate_range(0), InstanceRange::default());
+    assert_eq!(table.len(), 7);
+}
+
+#[test]
+fn crossfading_entities_hold_a_secondary_incoming_slot_until_cleared() {
+    let mut world = world();
+    let entity = spawn_mesh(&mut world, at(Vec3::X));
+    world.insert(entity, LodIndex(1));
+    world.insert(entity, LodCrossfade(0.25));
+    let billboard = world.spawn();
+    world.insert(billboard, at(Vec3::ZERO));
+    world.insert(billboard, BillboardRenderer::default());
+    frame(&mut world);
+
+    let primary = table(&world).slot_of(entity).unwrap();
+    let missing = Entity::new(999, 1);
+    {
+        let t = world.resource_mut::<InstanceTable>();
+        assert_eq!(t.crossfade_slot_of(entity), None);
+        assert_eq!(t.crossfade_slot_of(missing), None);
+        assert_eq!(t.set_crossfade(missing, 0.25), None);
+        assert_eq!(t.set_crossfade(billboard, 0.25), None);
+
+        let incoming = t.set_crossfade(entity, 0.25).expect("mesh crossfade allocates slot");
+        assert_ne!(incoming, primary);
+        assert_eq!(t.crossfade_slot_of(entity), Some(incoming));
+        assert_eq!(t.record(primary).crossfade_factor, 0.25);
+        assert_eq!(t.record(incoming).crossfade_factor, -0.25);
+        assert_eq!(t.record(incoming).lod_level, 2);
+        assert_eq!(t.record(incoming).entity_index, entity.index());
+        t.mark_uploaded();
+
+        assert_eq!(t.set_crossfade(entity, 0.25), Some(incoming));
+        assert_eq!(t.pending_upload_count(), 0, "unchanged factor queues no upload");
+
+        t.clear_crossfade(missing);
+        t.clear_crossfade(entity);
+        assert_eq!(t.crossfade_slot_of(entity), None);
+        assert_eq!(t.record(primary).crossfade_factor, 0.0);
+        assert_eq!(
+            bytemuck::bytes_of(t.record(incoming)),
+            bytemuck::bytes_of(&InstanceData::zeroed())
+        );
+        t.clear_crossfade(entity);
+        t.mark_uploaded();
+        assert_eq!(t.pending_upload_count(), 0);
+
+        let reused = t.set_crossfade(entity, 0.5).unwrap();
+        assert_eq!(reused, incoming);
+    }
+
+    // Clearing LodCrossfade to 0.0 in ECS clears the secondary slot on sync.
+    world.insert(entity, LodCrossfade(0.0));
+    frame(&mut world);
+    {
+        let t = table(&world);
+        assert_eq!(t.crossfade_slot_of(entity), None);
+        assert_eq!(t.record(primary).crossfade_factor, 0.0);
+    }
+
+    // Despawning a crossfading entity frees both primary and incoming slots.
+    world.insert(entity, LodCrossfade(0.4));
+    let incoming = world
+        .resource_mut::<InstanceTable>()
+        .set_crossfade(entity, 0.4)
+        .unwrap();
+    assert!(world.despawn(entity));
+    frame(&mut world);
+    let t = table(&world);
+    assert_eq!(t.slot_of(entity), None);
+    assert_eq!(t.crossfade_slot_of(entity), None);
+    for slot in [primary, incoming] {
+        assert_eq!(
+            bytemuck::bytes_of(t.record(slot)),
+            bytemuck::bytes_of(&InstanceData::zeroed())
+        );
+    }
+}
+
+#[test]
+fn table_buffer_descriptor_and_cpu_metadata_operations() {
+    use super::table_buffer_descriptor;
+    use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch};
+    use acacia_rhi::BufferUsages;
+
+    let desc = table_buffer_descriptor(3);
+    assert_eq!(desc.size, 3 * std::mem::size_of::<InstanceData>() as u64);
+    assert_eq!(
+        desc.usage,
+        BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC
+    );
+
+    let mut table = InstanceTable::new();
+    assert!(table.is_empty());
+
+    let range = table.allocate_range(5);
+    assert!(!table.is_empty());
+    assert_eq!(range, InstanceRange { first: 0, count: 5 });
+    table.free_range(range);
+    table.mark_uploaded();
+
+    // Allocating 2 from 5 leaves 3 (5 - 2 = 3 != 5 / 2 = 2), so 3 fits without growing.
+    assert_eq!(table.allocate_range(2), InstanceRange { first: 0, count: 2 });
+    assert_eq!(table.allocate_range(3), InstanceRange { first: 2, count: 3 });
+    assert_eq!(table.len(), 5);
+
+    table.mark_uploaded();
+    table.set_gi(3, 42);
+    assert_eq!(table.record(3).gi_index, 42);
+    assert_eq!(table.pending_upload_count(), 1);
+
+    let mut scratch = InstanceTable::new();
+    let _ = scratch.allocate_range(12);
+    scratch.mark_uploaded();
+    for slot in [5, 1, 8, 2, 7, 9] {
+        scratch.set_gi(slot, slot + 10);
+    }
+    assert_eq!(scratch.take_dirty_runs(), [1..3, 5..6, 7..10]);
+    assert_eq!(scratch.pending_upload_count(), 0);
+
+    // Without GpuDevice, upload_instance_table must return early even when all
+    // GPU store resources exist.
+    use super::sync::can_upload_instance_table;
+    assert!(can_upload_instance_table(true, true, true, true));
+    assert!(!can_upload_instance_table(false, true, true, true));
+    assert!(!can_upload_instance_table(true, false, true, true));
+    assert!(!can_upload_instance_table(true, true, false, true));
+    assert!(!can_upload_instance_table(true, true, true, false));
+    let mut world = world();
+    world.insert_resource(BufferStore::new());
+    world.insert_resource(FrameUploadBatch::new());
+    world.insert_resource(BindGroupStore::new());
+    super::upload_instance_table(&mut world);
+}
+
+#[test]
+fn gpu_init_and_upload_planning_compute_growth_offsets_and_counts() {
+    use super::{GpuInitPlan, INSTANCE_DATA_SIZE, TableUploadPlan, UploadWrite, plan_gpu_init, plan_table_upload};
+    use acacia_gpu::GpuBindGroupLayoutId;
+
+    let layout_a = GpuBindGroupLayoutId::from_parts(1, 1).unwrap();
+    let layout_b = GpuBindGroupLayoutId::from_parts(2, 1).unwrap();
+    assert_eq!(
+        plan_gpu_init(None, layout_a, 100),
+        GpuInitPlan::Create { capacity: 256 }
+    );
+    assert_eq!(plan_gpu_init(Some(layout_a), layout_a, 100), GpuInitPlan::Keep);
+    assert_eq!(plan_gpu_init(Some(layout_a), layout_b, 100), GpuInitPlan::Rebind);
+
+    let mut table = InstanceTable::new();
+    let _ = table.allocate_range(4);
+    table.mark_uploaded();
+    assert_eq!(table.pending_upload_count(), 0);
+    table.mark_all_dirty();
+    assert_eq!(table.pending_upload_count(), 4);
+    assert_eq!(table.take_dirty_runs(), std::iter::once(0..4).collect::<Vec<_>>());
+
+    let _ = table.allocate_range(6);
+    table.mark_uploaded();
+    table.set_gi(2, 11);
+    table.set_gi(5, 12);
+    table.set_gi(6, 13);
+
+    assert_eq!(
+        plan_table_upload(256, 10, || table.take_dirty_runs()),
+        TableUploadPlan::Writes {
+            writes: vec![
+                UploadWrite {
+                    byte_offset: 2 * INSTANCE_DATA_SIZE,
+                    start: 2,
+                    end: 3,
+                },
+                UploadWrite {
+                    byte_offset: 5 * INSTANCE_DATA_SIZE,
+                    start: 5,
+                    end: 7,
+                },
+            ],
+            total_records: 3,
+        }
+    );
+    assert_eq!(
+        plan_table_upload(256, 256, || std::iter::once(0..1).collect()),
+        TableUploadPlan::Writes {
+            writes: vec![UploadWrite {
+                byte_offset: 0,
+                start: 0,
+                end: 1,
+            }],
+            total_records: 1,
+        }
+    );
+    assert_eq!(
+        plan_table_upload(256, 257, || unreachable!("growth skips dirty runs")),
+        TableUploadPlan::Grow {
+            new_capacity: 512,
+            record_count: 257,
+        }
+    );
+}

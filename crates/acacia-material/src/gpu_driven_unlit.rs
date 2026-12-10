@@ -67,7 +67,8 @@ use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::lod::{LodCrossfade, LodIndex};
 use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere};
 use acacia_render3d::{
-    DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MeshVertexOverrideStore, MultiBatchArgs,
+    DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, InstanceTable, MeshGpuStore, MeshVertexOverrideStore,
+    MultiBatchArgs,
 };
 use glam::Mat4;
 use std::collections::{HashMap, HashSet};
@@ -87,13 +88,12 @@ use crate::unlit::UnlitMaterial;
 mod builder;
 mod live;
 
-use builder::DedupIndex;
 pub(crate) use builder::build_batch_resources;
 pub use builder::{GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches, build_unlit_batches};
 #[cfg(test)]
 pub(crate) use live::tests::material_draw_world;
-pub use live::{BindlessInstanceSlots, UnlitGpuCullFeature, UnlitGpuDrivenState, build_gpu_driven_unlit_batches};
 pub(crate) use live::{
     ResolvedBatchMaterial, build_eligible_entity_indices, build_gpu_cull_feature, gather_live_material_draws,
     has_live_gpu_driven_resources,
 };
+pub use live::{UnlitGpuCullFeature, UnlitGpuDrivenState, build_gpu_driven_unlit_batches};

@@ -49,7 +49,6 @@ pub struct LitPipelineRes {
     pub bindless_textures_bgl: Option<acacia_gpu::api::BindGroupLayout>,
     /// The targets the pipelines above draw into.
     pub target: PipelineTarget,
-    static_pipelines: [RenderPipelineRequest; 2],
 }
 
 impl Resource for LitPipelineRes {}
@@ -196,25 +195,11 @@ impl LitPipelineRes {
             false,
         )?;
 
-        let package = crate::shader_package::variant(
-            shaders,
-            "lit_forward",
-            BTreeSet::from(["STORAGE_INSTANCES".to_string()]),
-        )?;
-        let storage_module = gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-            label: Some("lit_static_instances"),
-            package: &package,
-        })?;
-        let static_pipelines = [
-            make_pipeline("lit_static_opaque", &storage_module, &pipeline_layout, None, true)?,
-            make_pipeline("lit_static_cutoff", &storage_module, &pipeline_layout, None, true)?,
-        ];
-
         // --- GPU-driven + BINDLESS lit pipeline (slice 5) ---
         // The instance layout fills the GPU-driven lit pipeline's group 2 in
         // place of the model group, and the bindless textures group 3.
         let gpu_driven_instance_bgl = gpu.create_bind_group_layout(
-            &acacia_rhi::BindGroupLayoutDescriptor::new(crate::binding_layouts::instance_entries(true).to_vec())
+            &acacia_rhi::BindGroupLayoutDescriptor::new(crate::binding_layouts::gpu_driven_instance_entries().to_vec())
                 .with_label("lit_instance_buffer_gpu_driven"),
         )?;
 
@@ -240,7 +225,6 @@ impl LitPipelineRes {
 
         Ok(Self {
             gpu: gpu.clone(),
-            static_pipelines,
             opaque_pipeline,
             cutoff_pipeline,
             blend_pipeline,
@@ -257,18 +241,6 @@ impl LitPipelineRes {
             bindless_textures_bgl,
             target,
         })
-    }
-
-    pub(crate) fn static_pipeline_for(
-        &self,
-        alpha_mode: AlphaMode,
-    ) -> Result<Option<acacia_gpu::api::RenderPipeline>, acacia_gpu::GpuError> {
-        let alpha = match alpha_mode {
-            AlphaMode::Opaque => 0,
-            AlphaMode::Cutoff(_) => 1,
-            AlphaMode::Blend => return Ok(None),
-        };
-        self.static_pipelines[alpha].resolve(&self.gpu).map(Some)
     }
 
     pub fn pipeline_for(&self, alpha_mode: AlphaMode) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {

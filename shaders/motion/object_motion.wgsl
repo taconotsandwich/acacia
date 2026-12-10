@@ -4,17 +4,10 @@
 #import "../common/motion.wgsl"
 #import "../common/instance.wgsl"
 
-// The model binding's buffer: the matrix, then the previous frame's.
-struct ModelMotion {
-    current: mat4x4<f32>,
-    previous: mat4x4<f32>,
-};
-
-#ifdef GPU_DRIVEN_INSTANCING
+// The instance table: each record holds the matrix, then the previous frame's.
 @group(1) @binding(1) var<storage, read> instances: array<InstanceData>;
+#ifdef GPU_DRIVEN_INSTANCING
 @group(1) @binding(2) var<storage, read> visible_indices: array<u32>;
-#else
-@group(1) @binding(0) var<uniform> model: ModelMotion;
 #endif
 
 struct MotionOutput {
@@ -31,6 +24,7 @@ fn vs_main(
 #ifdef GPU_DRIVEN_INSTANCING
     @builtin(instance_index) index: u32,
 #else
+    @builtin(instance_index) index: u32,
     @location(1) previous_position: vec3<f32>,
 #endif
 ) -> MotionOutput {
@@ -43,8 +37,9 @@ fn vs_main(
     out.moving = select(0u, 1u, any(m[0] != previous[0]) || any(m[1] != previous[1])
         || any(m[2] != previous[2]) || any(m[3] != previous[3]));
 #else
-    let m = model.current;
-    let previous = model.previous;
+    let instance = instances[index];
+    let m = instance.model_matrix;
+    let previous = instance.previous_model_matrix;
     // CPU collection selects moving draws; every covered primitive participates,
     // including triangles whose provoking vertex did not deform.
     out.moving = 1u;

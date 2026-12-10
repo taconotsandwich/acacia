@@ -56,21 +56,22 @@ pub(super) fn draw(
     let lists = world.get_resource::<DrawLists>();
     let geometry = batches
         .as_ref()
-        .map(|batch| (batch.vertex_buffer, batch.index_buffer, batch.batch_count))
+        .map(|batch| (batch.vertex_buffer, batch.index_buffer, Some(batch.cull)))
         .or_else(|| {
             lists
                 .as_deref()?
                 .unlit
                 .iter()
                 .find(|draw| draw.instances.is_none())
-                .map(|draw| (draw.vertex_buffer(), draw.gpu_mesh.index_buffer, 1))
+                .map(|draw| (draw.vertex_buffer(), draw.gpu_mesh.index_buffer, None))
         });
-    let Some((vertices, indices, count)) = geometry else {
+    let Some((vertices, indices, cull)) = geometry else {
         return;
     };
     let (Ok(vertices), Ok(indices)) = (resources.buffers.get(vertices), resources.buffers.get(indices)) else {
         return;
     };
+    let draws = acacia_render3d::CulledDraws::new(resources.gpu, cull);
     let Ok(group) = resources.gpu.create_bind_group(&api::BindGroupDescriptor {
         label: Some("object_motion_instances"),
         layout: &motion.instance_layout,
@@ -81,7 +82,7 @@ pub(super) fn draw(
             },
             api::BindGroupEntry {
                 binding: 2,
-                resource: visible.as_entire_binding(),
+                resource: draws.visible_binding(visible),
             },
         ],
     }) else {
@@ -90,9 +91,7 @@ pub(super) fn draw(
     let pass = context.pass();
     pass.set_pipeline(pipeline);
     pass.set_bind_group(0, camera, &[]);
-    pass.set_bind_group(1, &group, &[]);
     pass.set_vertex_buffer(0, vertices.slice(..));
     pass.set_index_buffer(indices.slice(..), acacia_rhi::IndexFormat::Uint32);
-    let mut dispatcher = acacia_render3d::RenderPassDispatcher::new(pass, arguments);
-    acacia_render3d::dispatch_indirect_draws(&mut dispatcher, resources.gpu.supports_multi_draw_indirect(), 0, count);
+    draws.draw(pass, 1, &group, arguments);
 }

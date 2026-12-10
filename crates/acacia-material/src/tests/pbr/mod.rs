@@ -358,3 +358,13 @@ fn an_eye_surface_draws_deferred_with_its_cornea_and_no_lobes() {
 }
 
 mod subsurface;
+
+#[test]
+fn depth_normal_variant_index_indexes_crossfade_and_double_sided() {
+    use super::pipeline::selection::depth_normal_variant_index;
+
+    assert_eq!(depth_normal_variant_index(false, false), 0);
+    assert_eq!(depth_normal_variant_index(true, false), 1);
+    assert_eq!(depth_normal_variant_index(false, true), 2);
+    assert_eq!(depth_normal_variant_index(true, true), 3);
+}

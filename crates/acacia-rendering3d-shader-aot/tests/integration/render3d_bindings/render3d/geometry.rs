@@ -1,9 +1,7 @@
 use super::*;
-use acacia_core::Entity;
 use acacia_gpu::FrameUploadBatch;
-use acacia_material::draw::ModelBindGroupUpdateResources;
-use acacia_material::{AlphaMode, InstanceGpuBuffer, ModelBindGroupStore};
-use acacia_render3d::{InstanceBuffer, InstanceData};
+use acacia_material::AlphaMode;
+use acacia_render3d::{InstanceData, InstanceTable};
 use bytemuck::Zeroable;
 use glam::Mat4;
 
@@ -131,28 +129,6 @@ impl Fixture {
             &[(groups[0], groups[1], groups[2], groups[3], instances)],
         )
     }
-
-    fn model_group(
-        &mut self,
-        models: &mut ModelBindGroupStore,
-        uploads: &mut FrameUploadBatch,
-        instances: acacia_gpu::GpuBufferId,
-        matrix: Mat4,
-    ) -> acacia_gpu::GpuBindGroupId {
-        models.get_or_update(
-            Entity::new(0, 1),
-            ModelBindGroupUpdateResources {
-                gpu: &self.gpu,
-                buffers: &mut self.buffers,
-                uploads,
-                bind_groups: &mut self.groups,
-                instances,
-            },
-            self.init.model_bg_layout,
-            &matrix,
-        )
-    }
-
     fn encode_lit(
         &self,
         target: &Target,
@@ -192,48 +168,39 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
             ..fixture.light_sources()
         },
     );
-    let mut models = ModelBindGroupStore::new();
     let mut uploads = FrameUploadBatch::new();
-    let mut gpu_instances = InstanceGpuBuffer::with_capacity(&fixture.gpu, &mut fixture.buffers, 1);
-    let mut cpu = InstanceBuffer::with_capacity(2);
-    cpu.push(instance(0.0));
-    gpu_instances
-        .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &cpu)
-        .unwrap();
-    let model = fixture.model_group(&mut models, &mut uploads, gpu_instances.buffer, Mat4::IDENTITY);
-    models
-        .rebind_instances(
+    let mut table = InstanceTable::new();
+    let first_range = table.allocate_range(1);
+    table.write_range(first_range.first, &[instance(0.0)]);
+    table
+        .initialize_gpu(
             &fixture.gpu,
-            &fixture.buffers,
+            &mut fixture.buffers,
             &mut fixture.groups,
-            gpu_instances.buffer,
+            fixture.init.model_bg_layout,
         )
         .unwrap();
+    table
+        .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &mut fixture.groups)
+        .unwrap();
     uploads.submit(&fixture.gpu).unwrap();
+    let model = table.bind_group().unwrap();
     let first = Target::new(&fixture.gpu);
     let before_growth = fixture.encode_lit(&first, model, 0, &lighting);
 
-    let previous_buffer = gpu_instances.buffer;
-    cpu.push(instance(1.0));
-    gpu_instances
-        .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &cpu)
+    // The buffer starts at 256 slots; 257 outgrow it. The crossfaded record
+    // lands in slot 1.
+    let previous_buffer = table.buffer().unwrap();
+    let grown = table.allocate_range(256);
+    table.write_range(grown.first, &[instance(1.0)]);
+    table
+        .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &mut fixture.groups)
         .unwrap();
-    assert_ne!(gpu_instances.buffer, previous_buffer);
-    models
-        .rebind_instances(
-            &fixture.gpu,
-            &fixture.buffers,
-            &mut fixture.groups,
-            gpu_instances.buffer,
-        )
-        .unwrap();
-    assert_eq!(
-        fixture.model_group(&mut models, &mut uploads, gpu_instances.buffer, Mat4::IDENTITY),
-        model
-    );
+    assert_ne!(table.buffer().unwrap(), previous_buffer);
+    assert_eq!(table.bind_group().unwrap(), model);
     uploads.submit(&fixture.gpu).unwrap();
 
-    // Submit the earlier camera after replacing its buffer and cached bind group.
+    // Submit the earlier camera after replacing its buffer and bind group.
     fixture
         .gpu
         .submit(before_growth)
@@ -245,7 +212,7 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
     let second = Target::new(&fixture.gpu);
     fixture
         .gpu
-        .submit(fixture.encode_lit(&second, model, 1, &lighting))
+        .submit(fixture.encode_lit(&second, model, grown.first, &lighting))
         .unwrap();
     assert_eq!(
         second.center(&fixture.gpu),
@@ -261,12 +228,12 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
         "the first instance remains visible after growth"
     );
 
-    fixture.model_group(
-        &mut models,
-        &mut uploads,
-        gpu_instances.buffer,
-        Mat4::from_translation(glam::Vec3::X * 4.0),
-    );
+    let mut moved = instance(0.0);
+    moved.model_matrix = Mat4::from_translation(glam::Vec3::X * 4.0).to_cols_array_2d();
+    table.write_range(first_range.first, &[moved]);
+    table
+        .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &mut fixture.groups)
+        .unwrap();
     uploads.submit(&fixture.gpu).unwrap();
     fixture
         .gpu
@@ -275,7 +242,7 @@ pub fn growth_rebinds_draws_and_retains_encoded_resources(fixture: &mut Fixture)
     assert_eq!(
         second.center(&fixture.gpu),
         [0, 0, 0, 255],
-        "cached model matrix updates still move the mesh"
+        "an updated record moves the mesh"
     );
 }
 
@@ -292,26 +259,23 @@ pub fn lod_crossfade_dithers_complementary_pixels(fixture: &mut Fixture) {
             ..fixture.light_sources()
         },
     );
-    let mut models = ModelBindGroupStore::new();
     let mut uploads = FrameUploadBatch::new();
-    let mut gpu_instances = InstanceGpuBuffer::with_capacity(&fixture.gpu, &mut fixture.buffers, 4);
-    let mut cpu = InstanceBuffer::with_capacity(3);
-    cpu.push(instance(0.0));
-    cpu.push(instance(0.25));
-    cpu.push(instance(-0.25));
-    gpu_instances
-        .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &cpu)
-        .unwrap();
-    let model = fixture.model_group(&mut models, &mut uploads, gpu_instances.buffer, Mat4::IDENTITY);
-    models
-        .rebind_instances(
+    let mut table = InstanceTable::new();
+    let range = table.allocate_range(3);
+    table.write_range(range.first, &[instance(0.0), instance(0.25), instance(-0.25)]);
+    table
+        .initialize_gpu(
             &fixture.gpu,
-            &fixture.buffers,
+            &mut fixture.buffers,
             &mut fixture.groups,
-            gpu_instances.buffer,
+            fixture.init.model_bg_layout,
         )
         .unwrap();
+    table
+        .upload(&fixture.gpu, &mut fixture.buffers, &mut uploads, &mut fixture.groups)
+        .unwrap();
     uploads.submit(&fixture.gpu).unwrap();
+    let model = table.bind_group().unwrap();
 
     let mut make_lit_bg = |r: f32, g: f32| {
         acacia_material::LitMaterial {

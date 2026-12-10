@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 
 use acacia_ecs::{Resource, World};
-use acacia_gpu::api::{Buffer, RenderPass};
+use acacia_gpu::api::{BindGroup, BindingResource, Buffer, BufferBinding, RenderPass};
 use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuDevice};
 use acacia_rhi::BufferDescriptor;
 use bytemuck::{Pod, Zeroable};
+
+use crate::gpu_cull::MultiBatchCull;
 
 use acacia_render::config::settings::{setting_bool, setting_u32_at_least};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -38,6 +40,23 @@ pub const INDIRECT_ARGS_STRIDE: u64 = std::mem::size_of::<DrawIndexedIndirectArg
 #[inline]
 pub fn should_use_multi_draw(supports_multi_draw: bool, count: u32) -> bool {
     count > 1 && supports_multi_draw
+}
+
+/// True when the adapter's feature mask allows a non-zero `first_instance` in
+/// indirect draw arguments.
+#[must_use]
+pub(crate) fn features_support_indirect_first_instance(features: acacia_rhi::GraphicsFeatures) -> bool {
+    features.contains(acacia_rhi::GraphicsFeatures::INDIRECT_FIRST_INSTANCE)
+}
+
+/// True when indirect arguments may start past instance 0. Without
+/// `INDIRECT_FIRST_INSTANCE` a non-zero `first_instance` is invalid (WebGPU
+/// rejects or ignores it), so draws that index the instance table directly
+/// draw without indirect arguments, and GPU-driven batches move their
+/// `visible_indices` binding instead (see [`CulledDraws`]).
+#[must_use]
+pub fn supports_indirect_first_instance(gpu: &GpuDevice) -> bool {
+    features_support_indirect_first_instance(gpu.features())
 }
 
 /// Abstraction over the dispatch surface so the branch logic can be exercised
@@ -102,6 +121,128 @@ impl IndirectDispatcher for RenderPassDispatcher<'_, '_> {
 
     fn multi_draw_indexed_indirect(&mut self, base_offset: u64, count: u32) {
         self.pass.multi_draw_indexed_indirect(self.buffer, base_offset, count);
+    }
+}
+
+/// The instances in each `visible_indices` segment of a multi-batch cull
+/// are a multiple of this, so every segment starts at a storage offset any
+/// device accepts (`min_storage_buffer_offset_alignment` is at most 256).
+pub const CULL_SEGMENT_INSTANCES: u32 = 64;
+
+/// How a pass draws what a GPU cull kept: one batch reading the whole
+/// `visible_indices` list, or the per-batch segments of a multi-batch cull.
+/// The draw group binds `visible_indices` with a dynamic offset. With
+/// `INDIRECT_FIRST_INSTANCE` each batch's `first_instance` selects its
+/// segment and one dispatch draws every batch; without it every batch starts
+/// at instance 0 and the group is rebound at each batch's segment instead.
+#[derive(Clone, Copy, Debug)]
+pub struct CulledDraws {
+    batches: Option<MultiBatchCull>,
+    segments_by_first_instance: bool,
+    multi_draw: bool,
+}
+
+/// Abstraction over the bind-group and indirect-draw commands a culled draw
+/// issues, so unit tests can judge segment selection without a GPU device.
+pub(crate) trait CulledDrawTarget: IndirectDispatcher {
+    fn set_visible_bind_group(&mut self, dynamic_offset: u32);
+}
+
+struct RenderPassCulledTarget<'a, 'pass, 'encoder> {
+    pass: &'a mut RenderPass<'encoder>,
+    index: u32,
+    group: &'pass BindGroup,
+    indirect: &'pass Buffer,
+}
+
+impl IndirectDispatcher for RenderPassCulledTarget<'_, '_, '_> {
+    fn draw_indexed_indirect(&mut self, offset: u64) {
+        self.pass.draw_indexed_indirect(self.indirect, offset);
+    }
+
+    fn multi_draw_indexed_indirect(&mut self, base_offset: u64, count: u32) {
+        self.pass.multi_draw_indexed_indirect(self.indirect, base_offset, count);
+    }
+}
+
+impl CulledDrawTarget for RenderPassCulledTarget<'_, '_, '_> {
+    fn set_visible_bind_group(&mut self, dynamic_offset: u32) {
+        self.pass.set_bind_group(self.index, self.group, &[dynamic_offset]);
+    }
+}
+
+impl CulledDraws {
+    #[must_use]
+    pub fn new(gpu: &GpuDevice, batches: Option<MultiBatchCull>) -> Self {
+        Self::from_capabilities(
+            batches,
+            supports_indirect_first_instance(gpu),
+            gpu.supports_multi_draw_indirect(),
+        )
+    }
+
+    #[must_use]
+    pub(crate) fn from_capabilities(
+        batches: Option<MultiBatchCull>,
+        segments_by_first_instance: bool,
+        multi_draw: bool,
+    ) -> Self {
+        Self {
+            batches,
+            segments_by_first_instance,
+            multi_draw,
+        }
+    }
+
+    pub(crate) fn segment_binding_size(&self) -> Option<u64> {
+        match self.batches {
+            Some(cull) if !self.segments_by_first_instance => Some(u64::from(cull.max_per_batch) * 4),
+            _ => None,
+        }
+    }
+
+    /// The `visible_indices` binding of the draw group: the whole list, or
+    /// one batch's segment that the draw moves by the dynamic offset.
+    #[must_use]
+    pub fn visible_binding<'a>(&self, visible: &'a Buffer) -> BindingResource<'a> {
+        match self.segment_binding_size() {
+            Some(size) => BindingResource::Buffer(BufferBinding {
+                buffer: visible,
+                offset: 0,
+                size: Some(size),
+            }),
+            None => visible.as_entire_binding(),
+        }
+    }
+
+    pub(crate) fn draw_calls<T: CulledDrawTarget + ?Sized>(&self, target: &mut T) {
+        match self.batches {
+            None => {
+                target.set_visible_bind_group(0);
+                target.draw_indexed_indirect(0);
+            }
+            Some(cull) if self.segments_by_first_instance => {
+                target.set_visible_bind_group(0);
+                dispatch_indirect_draws(target, self.multi_draw, 0, cull.batch_count);
+            }
+            Some(cull) => {
+                for batch in 0..cull.batch_count {
+                    target.set_visible_bind_group(batch * cull.max_per_batch * 4);
+                    target.draw_indexed_indirect(u64::from(batch) * INDIRECT_ARGS_STRIDE);
+                }
+            }
+        }
+    }
+
+    /// Bind `group` at `index` and draw every batch from `indirect`.
+    pub fn draw(&self, pass: &mut RenderPass<'_>, index: u32, group: &BindGroup, indirect: &Buffer) {
+        let mut target = RenderPassCulledTarget {
+            pass,
+            index,
+            group,
+            indirect,
+        };
+        self.draw_calls(&mut target);
     }
 }
 

@@ -1,7 +1,7 @@
 use super::*;
-use acacia_material::{INSTANCE_DATA_SIZE, InstanceGpuBuffer};
-use acacia_render3d::InstanceData;
+use acacia_render3d::{InstanceData, InstanceTable};
 
+const INSTANCE_DATA_SIZE: u64 = std::mem::size_of::<InstanceData>() as u64;
 const MAX_INSTANCES: u64 = 8;
 const INSTANCE_BYTES: u64 = 16 + MAX_INSTANCES * INSTANCE_DATA_SIZE;
 
@@ -26,7 +26,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     define_sets: &[&[]],
 };
 
-/// Opt-in readback of the actual generic storage buffer, through Readback's
+/// Opt-in readback of the instance table's GPU buffer, through Readback's
 /// existing shader/pipeline/staging path. It adds nothing to other scenes.
 #[derive(Clone)]
 pub(in crate::lighting) struct InstanceProbe(Readback);
@@ -49,7 +49,7 @@ impl InstanceProbe {
         let count = u32::from_le_bytes(bytes[..4].try_into().unwrap()) as usize;
         assert!(
             count > 0 && count <= MAX_INSTANCES as usize,
-            "actual generic instance count must be nonempty and fit the diagnostic: {count}"
+            "instance table slot count must be nonempty and fit the diagnostic: {count}"
         );
         bytes[16..16 + count * INSTANCE_DATA_SIZE as usize]
             .as_chunks::<{ INSTANCE_DATA_SIZE as usize }>()
@@ -81,9 +81,9 @@ impl RenderFeature for InstanceProbeFeature {
             builder.read_scene_color();
             builder.keep();
             builder.set_compute_execute_with_world(move |context, world, resources| {
-                let instances = world.resource::<InstanceGpuBuffer>();
-                let source = resources.buffers.get(instances.buffer).unwrap();
-                let bytes = u64::from(instances.len.max(1)) * INSTANCE_DATA_SIZE;
+                let table = world.resource::<InstanceTable>();
+                let source = resources.buffers.get(table.buffer().unwrap()).unwrap();
+                let bytes = table.len().max(1) as u64 * INSTANCE_DATA_SIZE;
                 let group = resources
                     .gpu
                     .create_bind_group(&BindGroupDescriptor {

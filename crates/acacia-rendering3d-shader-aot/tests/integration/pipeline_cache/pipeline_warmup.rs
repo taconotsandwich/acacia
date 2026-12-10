@@ -9,7 +9,6 @@ const BASE_VARIANT: PbrVariantKey = PbrVariantKey {
     pass: PbrPass::GBuffer,
     crossfade: false,
     double_sided: false,
-    instances: false,
 };
 
 #[test]
@@ -91,10 +90,6 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
             ..BASE_VARIANT
         },
         PbrVariantKey {
-            instances: true,
-            ..BASE_VARIANT
-        },
-        PbrVariantKey {
             pass: PbrPass::ForwardOpaque,
             ..BASE_VARIANT
         },
@@ -122,7 +117,7 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
         .unwrap();
     assert_eq!(
         gpu.pipeline_cache().statistics().render_builds,
-        before.render_builds + 5,
+        before.render_builds + 4,
         "retargeting records requests without compiling them"
     );
     let target_variant = PbrVariantKey {
@@ -136,7 +131,7 @@ fn pbr_requests_share_native_pipelines_across_resource_initializations() {
     );
     assert_eq!(retargeted.lookup(target_variant).unwrap(), hdr_pipeline);
     let after = gpu.pipeline_cache().statistics();
-    assert_eq!(after.render_builds, before.render_builds + 6);
+    assert_eq!(after.render_builds, before.render_builds + 5);
     assert_eq!(after.compute_builds, before.compute_builds);
 }
 

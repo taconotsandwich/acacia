@@ -80,6 +80,10 @@ impl RenderFeature for TransparentFeature {
                     .as_deref()
                     .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
 
+                let Some(table_bg) = crate::pbr_features::instance_table_group(world, res) else {
+                    tracing::warn!("transparent: instance table bind group missing");
+                    return;
+                };
                 let pass = ctx.pass();
                 // Track both the active kind (so we know whether to rebind the
                 // per-kind bind groups) and the exact pipeline (so we
@@ -112,6 +116,7 @@ impl RenderFeature for TransparentFeature {
                                 res,
                                 authored_camera,
                                 light_bg,
+                                table_bg,
                                 indirect_args,
                             );
                         }
@@ -149,7 +154,6 @@ impl RenderFeature for TransparentFeature {
                                     pass: PbrPass::Transparent,
                                     crossfade: cmd.crossfade,
                                     double_sided: cmd.double_sided,
-                                    instances: false,
                                 }),
                                 light_bg,
                             )
@@ -176,6 +180,7 @@ impl RenderFeature for TransparentFeature {
                     };
                     if current_pipeline.as_ref() != Some(&target) {
                         pass.set_pipeline(&target);
+                        pass.set_bind_group(2, table_bg, &[]);
                         current_pipeline = Some(target);
                     }
                     if current_kind != Some(cmd.pipeline_kind) {
@@ -183,11 +188,6 @@ impl RenderFeature for TransparentFeature {
                         pass.set_bind_group(1, scene_bg, &[]);
                         current_kind = Some(cmd.pipeline_kind);
                     }
-
-                    let Ok(model_bg) = res.bind_groups.get_group(cmd.model_bind_group) else {
-                        continue;
-                    };
-                    pass.set_bind_group(2, model_bg, &[]);
 
                     let Some(material_bind_group) = cmd.material_bind_group_for(MaterialPassMask::TRANSPARENT) else {
                         continue;

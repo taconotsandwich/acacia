@@ -1,7 +1,7 @@
+use std::ops::Range;
+
 use super::*;
 use acacia_core::Frustum;
-use acacia_gpu::GpuBindGroupId;
-use acacia_render3d::InstanceRange;
 
 use crate::draw::DrawCommand;
 use crate::material::AlphaMode;
@@ -19,8 +19,8 @@ struct ShadowCaster {
     vertex_buffer: GpuBufferId,
     index_buffer: GpuBufferId,
     index_count: u32,
-    model_bind_group: GpuBindGroupId,
-    instances: Option<InstanceRange>,
+    /// The caster's instance table slots.
+    instances: Range<u32>,
     bounds_center: Vec3,
     bounds_radius: f32,
 }
@@ -45,8 +45,7 @@ impl ShadowCasters {
             vertex_buffer: command.vertex_buffer(),
             index_buffer: command.gpu_mesh.index_buffer,
             index_count: command.gpu_mesh.index_count,
-            model_bind_group: command.model_bind_group,
-            instances: command.instances,
+            instances: command.instance_range(),
             bounds_center: command.bounds_center,
             bounds_radius: command.bounds_radius,
         });
@@ -61,10 +60,13 @@ pub(super) fn draw_shadow_casters(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     casters: &ShadowCasters,
     res: &RenderResources<'_>,
-    pipelines: (&acacia_gpu::api::RenderPipeline, &acacia_gpu::api::RenderPipeline),
+    pipeline: &acacia_gpu::api::RenderPipeline,
+    instances: &acacia_gpu::api::BindGroup,
     views: impl IntoIterator<Item = Mat4>,
 ) {
     let frusta: Vec<_> = views.into_iter().map(Frustum::from_view_proj).collect();
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(1, instances, &[]);
     for command in &casters.draws {
         if !frusta
             .iter()
@@ -72,24 +74,14 @@ pub(super) fn draw_shadow_casters(
         {
             continue;
         }
-        let Ok(model) = res.bind_groups.get_group(command.model_bind_group) else {
-            continue;
-        };
         let Ok(vertices) = res.buffers.get(command.vertex_buffer) else {
             continue;
         };
         let Ok(indices) = res.buffers.get(command.index_buffer) else {
             continue;
         };
-        pass.set_pipeline(if command.instances.is_some() {
-            pipelines.1
-        } else {
-            pipelines.0
-        });
-        pass.set_bind_group(1, model, &[]);
         pass.set_vertex_buffer(0, vertices.slice(..));
         pass.set_index_buffer(indices.slice(..), acacia_rhi::IndexFormat::Uint32);
-        let instances = command.instances.map_or(0..1, |range| range.first..range.end());
-        pass.draw_indexed(0..command.index_count, 0, instances);
+        pass.draw_indexed(0..command.index_count, 0, command.instances.clone());
     }
 }

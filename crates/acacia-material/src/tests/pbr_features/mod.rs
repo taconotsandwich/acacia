@@ -69,7 +69,7 @@ fn gbuffer_command() -> DrawCommand {
             MaterialPassMask::GBUFFER,
             GpuBindGroupId::PLACEHOLDER,
         ),
-        model_bind_group: GpuBindGroupId::PLACEHOLDER,
+        slot: 0,
         previous_vertex_buffer: None,
         moving: false,
         alpha_mode: crate::AlphaMode::Opaque,
@@ -82,7 +82,6 @@ fn gbuffer_command() -> DrawCommand {
         double_sided: false,
         instances: None,
         lod_fade: 0.0,
-        instance_row: 0,
     }
 }
 
@@ -95,6 +94,14 @@ fn draw_pbr_reports_whether_every_draw_was_encoded() {
     };
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
+    let mut bind_groups = BindGroupStore::new();
+    let layout = acacia_render3d::create_instance_table_layout(&gpu, &mut bind_groups);
+    let mut table = InstanceTable::new();
+    table
+        .initialize_gpu(&gpu, &mut buffers, &mut bind_groups, layout)
+        .unwrap();
+    let mut world = World::new();
+    world.insert_resource(table);
     let output = textures.create(
         &gpu,
         &acacia_rhi::TextureDescriptor::new(
@@ -134,9 +141,9 @@ fn draw_pbr_reports_whether_every_draw_was_encoded() {
             &mut textures,
             &mut buffers,
             &PipelineCache::new(),
-            &BindGroupStore::new(),
+            &bind_groups,
             &SamplerCache::new(),
-            &World::new(),
+            &world,
         )
         .expect("graph executes");
     assert_eq!(*encoded.lock().unwrap(), [true, false]);

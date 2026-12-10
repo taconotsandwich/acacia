@@ -270,12 +270,11 @@ fn is_bindless_material_compatible(material: &LitMaterial) -> bool {
 ///   * a GPU resource needed to build the batches is unavailable, or
 ///   * a group-3 dummy lit material bind group cannot be resolved.
 ///
-/// Runs after `collect_draw_lists` / `extract_instance_buffer` /
-/// `prepare_instance_buffer` AND after `build_gpu_driven_unlit_batches`. Like the
-/// unlit producer it overwrites the CPU [`InstanceBuffer`] with the per-batch
-/// records the cull consumes; the GPU `InstanceGpuBuffer` other passes bind was
-/// already uploaded earlier in PreRender, so PBR/unlit/stylized draws -- and the
-/// lit leftovers -- are unaffected.
+/// Runs after `collect_draw_lists` AND after `build_gpu_driven_unlit_batches`.
+/// Like the unlit producer it overwrites the CPU [`InstanceBuffer`] with the
+/// per-batch records the cull consumes; the instance table other passes bind
+/// is separate, so PBR/unlit/stylized draws -- and the lit leftovers -- are
+/// unaffected.
 pub fn build_gpu_driven_lit_batches(world: &mut World) {
     let enabled = world
         .get_resource::<GpuDrivenLitConfig>()
