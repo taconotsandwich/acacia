@@ -25,16 +25,27 @@ public readonly record struct HandleInteraction(bool Active, bool Hot, HandleCha
 /// </summary>
 public sealed class EditorHandles
 {
+    // The editor theme's axis colors, and each moved 35% of the way toward
+    // white in oklab, which a hovered axis takes.
     private static readonly Color[] AxisColors =
     {
-        new(0.96f, 0.31f, 0.33f, 1f),
-        new(0.34f, 0.83f, 0.39f, 1f),
-        new(0.31f, 0.55f, 1f, 1f),
+        Srgb(0xff, 0x6b, 0x6b),
+        Srgb(0x7b, 0xd8, 0x8f),
+        Srgb(0x6c, 0xb6, 0xff),
     };
 
-    private static readonly Color AccentColor = new(0.35f, 0.85f, 1f, 1f);
-    private static readonly Color HoverColor = new(1f, 0.84f, 0.32f, 1f);
-    private static readonly Color ActiveColor = new(1f, 0.96f, 0.75f, 1f);
+    private static readonly Color[] AxisHoverColors =
+    {
+        Srgb(0xff, 0xa3, 0x9e),
+        Srgb(0xac, 0xe6, 0xb6),
+        Srgb(0xa1, 0xd0, 0xff),
+    };
+
+    // The theme's accent, the accent moved 35% of the way toward white in
+    // oklab, and the text color a dragged part takes.
+    private static readonly Color AccentColor = Srgb(0x6e, 0x94, 0xcc);
+    private static readonly Color AccentHoverColor = Srgb(0x9f, 0xb9, 0xdf);
+    private static readonly Color ActiveColor = Srgb(0xec, 0xec, 0xf2);
 
     private ulong? hotId;
     private byte hotPart;
@@ -117,7 +128,7 @@ public sealed class EditorHandles
                 var part = (byte)(i + 1);
                 var active = activeId == id && activePart == part;
                 var hot = hotId == id && hotPart == part;
-                var color = PartColor(active, hot, AxisColors[i]);
+                var color = PartColor(active, hot, AxisColors[i], AxisHoverColors[i]);
                 var tip = position + axes[i] * scale;
                 draw.Line(position, tip, color);
                 draw.ScreenDisc(tip, 6f, color);
@@ -202,7 +213,7 @@ public sealed class EditorHandles
                 var part = (byte)(i + 1);
                 var active = activeId == id && activePart == part;
                 var hot = hotId == id && hotPart == part;
-                var color = PartColor(active, hot, AxisColors[i]);
+                var color = PartColor(active, hot, AxisColors[i], AxisHoverColors[i]);
                 DrawDisc(draw, position, axes[i], radius, color);
             }
         }
@@ -288,7 +299,7 @@ public sealed class EditorHandles
                 var part = (byte)(i + 1);
                 var active = activeId == id && activePart == part;
                 var hot = hotId == id && hotPart == part;
-                var color = PartColor(active, hot, AxisColors[i]);
+                var color = PartColor(active, hot, AxisColors[i], AxisHoverColors[i]);
                 var tip = position + axes[i] * gizmoLen;
                 draw.Line(position, tip, color);
                 draw.ScreenSquare(tip, 7f, color);
@@ -343,7 +354,7 @@ public sealed class EditorHandles
 
         if (draw is not null)
         {
-            var color = PartColor(activeId == id, hotId == id, AccentColor);
+            var color = PartColor(activeId == id, hotId == id, AccentColor, AccentHoverColor);
             draw.ScreenDisc(position, MathF.Max(sizePx, 6f), color);
         }
 
@@ -397,7 +408,7 @@ public sealed class EditorHandles
 
         if (draw is not null)
         {
-            var color = PartColor(activeId == id, hotId == id, AccentColor);
+            var color = PartColor(activeId == id, hotId == id, AccentColor, AccentHoverColor);
             DrawDisc(draw, center, n, radius, color);
             foreach (var grip in grips)
             {
@@ -433,7 +444,7 @@ public sealed class EditorHandles
 
         if (draw is not null)
         {
-            var color = PartColor(false, hotId == id, AccentColor);
+            var color = PartColor(false, hotId == id, AccentColor, AccentHoverColor);
             draw.ScreenSquare(position, MathF.Max(sizePx, 4f), color);
         }
 
@@ -454,8 +465,11 @@ public sealed class EditorHandles
         }
     }
 
-    private static Color PartColor(bool active, bool hot, Color fallback) =>
-        active ? ActiveColor : hot ? HoverColor : fallback;
+    private static Color PartColor(bool active, bool hot, Color fallback, Color hover) =>
+        active ? ActiveColor : hot ? hover : fallback;
+
+    private static Color Srgb(byte red, byte green, byte blue) =>
+        new(red / 255f, green / 255f, blue / 255f, 1f);
 
     private static Quaternion NormalizeQuat(Quaternion q)
     {

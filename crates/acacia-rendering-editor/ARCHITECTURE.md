@@ -66,9 +66,10 @@ Package: `acacia-rendering`. Zone: tooling.
    the newest frame it has.
 6. Every overlay color comes from one `ViewportPalette` of
    `acacia-editor-theme` (`ViewportRenderer::palette`): the transform
-   gizmo's `TransformGizmoPalette`, the selection outline, the 2D camera
-   guides, the 3D guides and, through `WorldViewInfo::palette`, every
-   World View extension.
+   gizmo's `TransformGizmoPalette`, which equals its default, the CPU 2D
+   gizmo fallback, the selection outline, the 2D camera guides, the 3D
+   guides and, through `WorldViewInfo::palette`, every World View
+   extension.
 7. Overlay sizes are logical pixels. The gizmo camera carries the
    window's scale factor into `GizmoCameraView`, which scales the
    transform gizmo's lengths, line widths, markers and hit radii; the CPU

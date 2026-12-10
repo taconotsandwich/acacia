@@ -3,7 +3,8 @@ macro_rules! world_view_visibility {
 use acacia_core::{Color, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor_theme::Rgba8;
 use acacia_editor_theme::viewport::{
-    GIZMO_DELTA_SECTOR_ALPHA, GIZMO_DRAG_GHOST_ALPHA, GIZMO_DRAG_GUIDE_ALPHA, GIZMO_LOCKED_ALPHA,
+    GIZMO_DELTA_SECTOR_ALPHA, GIZMO_DRAG_GHOST_ALPHA, GIZMO_DRAG_GUIDE_ALPHA, GIZMO_HOVER_WHITE_MIX,
+    GIZMO_LOCKED_ALPHA,
     GIZMO_PLANE_FILL_ALPHA, GIZMO_RECT_BORDER_ALPHA, GIZMO_SCREEN_RING_ALPHA, GIZMO_UNIFORM_CUBE_ALPHA,
     ViewportPalette, rgba_f32,
 };
@@ -230,7 +231,7 @@ $test_visibility fn transform_gizmo_palette(palette: &ViewportPalette) -> Transf
         screen_ring: rgba(palette.text_2, GIZMO_SCREEN_RING_ALPHA),
         uniform_cube: rgba(palette.text, GIZMO_UNIFORM_CUBE_ALPHA),
         rect_border: rgba(palette.accent, GIZMO_RECT_BORDER_ALPHA),
-        hover: TransformGizmoPalette::default().hover,
+        hover_white_mix: GIZMO_HOVER_WHITE_MIX,
         active: rgba(palette.text, 1.0),
         locked: rgba(palette.text_3, GIZMO_LOCKED_ALPHA),
         ghost: rgba(palette.text, GIZMO_DRAG_GHOST_ALPHA),

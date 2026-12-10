@@ -504,14 +504,14 @@ fn update_handle_lifecycle(id: u64, state: &mut HandleState, hovered: bool) -> (
     (started, is_active, finished)
 }
 
-/// A handle's color: the palette's active color while dragged, its hover
-/// color under the pointer, otherwise `base`.
+/// A handle's color: the palette's active color while dragged, `base` as
+/// the palette hovers it under the pointer, otherwise `base`.
 fn handle_color(base: Color, active: bool, hovered: bool) -> Color {
     let palette = TransformGizmoPalette::default();
     if active {
         palette.active
     } else if hovered {
-        palette.hover
+        palette.hovered(base)
     } else {
         base
     }

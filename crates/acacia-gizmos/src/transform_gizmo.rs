@@ -230,6 +230,18 @@ pub enum TransformGizmoPart {
     RectCenter = 11,
 }
 
+/// Width of the gizmo's axis lines and rotate rings, in logical pixels.
+pub(crate) const LINE_WIDTH_PX: f32 = 2.0;
+/// Width a hovered or dragged axis or ring gains.
+pub(crate) const HOT_WIDTH_GAIN_PX: f32 = 1.0;
+/// Width of the plane handles' outlines, the screen ring, the rect tool's
+/// border and the drag guide.
+pub(crate) const THIN_LINE_WIDTH_PX: f32 = 1.5;
+/// Opacity of a plane handle's outline in its color.
+pub(crate) const PLANE_OUTLINE_ALPHA: f32 = 0.9;
+/// The drag guide's dash and gap length.
+pub(crate) const GUIDE_DASH_PX: f32 = 4.0;
+
 /// Color token palette used when rendering the unified transform gizmo.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TransformGizmoPalette {
@@ -242,7 +254,8 @@ pub struct TransformGizmoPalette {
     pub screen_ring: Color,
     pub uniform_cube: Color,
     pub rect_border: Color,
-    pub hover: Color,
+    /// How far a hovered part's color moves toward white, mixed in oklab.
+    pub hover_white_mix: f32,
     pub active: Color,
     pub locked: Color,
     pub ghost: Color,
@@ -250,26 +263,70 @@ pub struct TransformGizmoPalette {
     pub delta_fill: Color,
 }
 
+/// The editor theme's viewport colors: the axis colors, `--text`, its
+/// dimmer steps and the accent.
 impl Default for TransformGizmoPalette {
     fn default() -> Self {
         Self {
-            axis_x: Color::new(0.96, 0.31, 0.33, 1.0),
-            axis_y: Color::new(0.34, 0.83, 0.39, 1.0),
-            axis_z: Color::new(0.31, 0.55, 1.00, 1.0),
-            plane_xy: Color::new(0.31, 0.55, 1.00, 0.28),
-            plane_xz: Color::new(0.34, 0.83, 0.39, 0.28),
-            plane_yz: Color::new(0.96, 0.31, 0.33, 0.28),
-            screen_ring: Color::new(0.85, 0.88, 0.92, 0.85),
-            uniform_cube: Color::new(0.90, 0.90, 0.92, 0.95),
-            rect_border: Color::new(0.35, 0.72, 1.00, 0.95),
-            hover: Color::new(1.00, 0.84, 0.32, 1.0),
-            active: Color::new(1.00, 0.96, 0.75, 1.0),
-            locked: Color::new(0.45, 0.48, 0.52, 0.55),
-            ghost: Color::new(0.85, 0.90, 1.00, 0.28),
-            guide: Color::new(0.85, 0.90, 1.00, 0.65),
-            delta_fill: Color::new(1.00, 0.82, 0.28, 0.22),
+            axis_x: srgb(0xff, 0x6b, 0x6b, 1.0),
+            axis_y: srgb(0x7b, 0xd8, 0x8f, 1.0),
+            axis_z: srgb(0x6c, 0xb6, 0xff, 1.0),
+            plane_xy: srgb(0x6c, 0xb6, 0xff, 0.22),
+            plane_xz: srgb(0x7b, 0xd8, 0x8f, 0.22),
+            plane_yz: srgb(0xff, 0x6b, 0x6b, 0.22),
+            screen_ring: srgb(0xa8, 0xa5, 0xb2, 0.85),
+            uniform_cube: srgb(0xec, 0xec, 0xf2, 0.95),
+            rect_border: srgb(0x6e, 0x94, 0xcc, 0.95),
+            hover_white_mix: 0.35,
+            active: srgb(0xec, 0xec, 0xf2, 1.0),
+            locked: srgb(0x6f, 0x6c, 0x7a, 0.55),
+            ghost: srgb(0xec, 0xec, 0xf2, 0.28),
+            guide: srgb(0xec, 0xec, 0xf2, 0.65),
+            delta_fill: srgb(0x6e, 0x94, 0xcc, 0.22),
         }
     }
+}
+
+/// An sRGB color from byte channels at `alpha`.
+fn srgb(red: u8, green: u8, blue: u8, alpha: f32) -> Color {
+    let channel = |value: u8| f32::from(value) / 255.0;
+    Color::new(channel(red), channel(green), channel(blue), alpha)
+}
+
+impl TransformGizmoPalette {
+    /// `base` as a hovered part draws it: moved `hover_white_mix` of the way
+    /// toward white in oklab, keeping its opacity.
+    #[must_use]
+    pub fn hovered(&self, base: Color) -> Color {
+        let linear = base.to_linear();
+        let [lightness, a, b] = linear_to_oklab([linear.x, linear.y, linear.z]);
+        let mix = self.hover_white_mix.clamp(0.0, 1.0);
+        let [red, green, blue] =
+            oklab_to_linear([lightness + (1.0 - lightness) * mix, a * (1.0 - mix), b * (1.0 - mix)]);
+        Color::from_linear(Vec4::new(red, green, blue, base.a))
+    }
+}
+
+fn linear_to_oklab([r, g, b]: [f32; 3]) -> [f32; 3] {
+    let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_99 * b).cbrt();
+    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
+    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
+    [
+        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
+        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
+        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
+    ]
+}
+
+fn oklab_to_linear([lightness, a, b]: [f32; 3]) -> [f32; 3] {
+    let l = (lightness + 0.396_337_77 * a + 0.215_803_76 * b).powi(3);
+    let m = (lightness - 0.105_561_346 * a - 0.063_854_17 * b).powi(3);
+    let s = (lightness - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
+    [
+        4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s,
+        -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s,
+        -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s,
+    ]
 }
 
 /// Transform snapping specification shared across editor tools and gizmo math.
@@ -496,7 +553,7 @@ pub fn draw_transform_gizmo_3d(
         if state.active == part {
             palette.active
         } else if state.hovered == part {
-            palette.hover
+            palette.hovered(base)
         } else {
             base
         }
@@ -520,11 +577,7 @@ pub fn draw_transform_gizmo_3d(
             }
             let mut color = part_color(part, base, locked);
             color.a *= fade;
-            let width = camera.px(if state.active == part || state.hovered == part {
-                3.2
-            } else {
-                2.2
-            });
+            let width = camera.px(hot_width(state, part));
             let mut gizmos = gizmos.with_line_width(width);
             let start = origin + dir * (len * 0.14);
             let end = origin + dir * len;
@@ -564,8 +617,8 @@ pub fn draw_transform_gizmo_3d(
                 origin + u * p_max + v * p_max,
                 origin + u * p_min + v * p_max,
             ];
-            let border = Color::new(c.r, c.g, c.b, (c.a * 2.5).clamp(0.4, 1.0));
-            let mut gizmos = gizmos.with_line_width(camera.px(1.6));
+            let border = Color::new(c.r, c.g, c.b, PLANE_OUTLINE_ALPHA);
+            let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
             gizmos.polyline(&q, true, border);
         }
     }
@@ -583,11 +636,7 @@ pub fn draw_transform_gizmo_3d(
         ];
         for (part, normal, ref_u, base, locked) in rings {
             let color = part_color(part, base, locked);
-            let width = camera.px(if state.active == part || state.hovered == part {
-                3.0
-            } else {
-                2.0
-            });
+            let width = camera.px(hot_width(state, part));
             let mut gizmos = gizmos.with_line_width(width);
             draw_front_hemisphere_arc(&mut gizmos, origin, normal, ref_u, ring_r, view_dir, color);
             if state.drag_active && state.active == part && state.drag_delta_angle.abs() > 1e-4 {
@@ -602,7 +651,7 @@ pub fn draw_transform_gizmo_3d(
             }
         }
         let outer_c = part_color(TransformGizmoPart::ScreenRotate, palette.screen_ring, false);
-        let mut gizmos = gizmos.with_line_width(camera.px(1.5));
+        let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
         gizmos.circle(origin, view_dir, scale * 1.08, outer_c);
     }
 
@@ -652,6 +701,15 @@ fn draw_front_hemisphere_arc(
     }
 }
 
+/// The logical line width of `part`: wider while hovered or dragged.
+fn hot_width(state: &TransformGizmoState, part: TransformGizmoPart) -> f32 {
+    if state.active == part || state.hovered == part {
+        LINE_WIDTH_PX + HOT_WIDTH_GAIN_PX
+    } else {
+        LINE_WIDTH_PX
+    }
+}
+
 fn draw_rect_tool_3d(
     gizmos: &mut Gizmos3D,
     state: &TransformGizmoState,
@@ -665,7 +723,7 @@ fn draw_rect_tool_3d(
     let up = p.rotation * Vec3::Y * half;
     let c = p.position;
     let corners = [c - right - up, c + right - up, c + right + up, c - right + up];
-    let mut gizmos = gizmos.with_line_width(camera.px(1.8));
+    let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
     gizmos.polyline(&corners, true, palette.rect_border);
     for pt in corners {
         gizmos.marker(pt, camera.px(8.0), GizmoMarkerShape::Square, palette.rect_border);
@@ -687,7 +745,8 @@ fn draw_drag_guides(
         palette.ghost,
     );
     let mut gizmos = gizmos.with_line_style(GizmoLineStyle::Dashed);
-    let mut gizmos = gizmos.with_line_width(camera.px(1.5));
+    let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
+    let mut gizmos = gizmos.with_dash_period(camera.px(2.0 * GUIDE_DASH_PX));
     gizmos.line(state.start_pose.position, state.pose.position, palette.guide);
     let guide_axis = match state.active {
         TransformGizmoPart::AxisX => Some(ax),
@@ -730,7 +789,7 @@ pub fn draw_transform_gizmo_2d(
         if state.active == part {
             palette.active
         } else if state.hovered == part {
-            palette.hover
+            palette.hovered(base)
         } else {
             base
         }
@@ -739,9 +798,13 @@ pub fn draw_transform_gizmo_2d(
     if matches!(state.tool, GizmoTool::Move | GizmoTool::Scale | GizmoTool::Universal) {
         let x_c = part_color(TransformGizmoPart::AxisX, palette.axis_x);
         let y_c = part_color(TransformGizmoPart::AxisY, palette.axis_y);
-        let mut gizmos = gizmos.with_line_width(camera.px(2.2));
-        gizmos.arrow(origin + ax * (scale * 0.14), origin + ax * scale, scale * 0.16, x_c);
-        gizmos.arrow(origin + ay * (scale * 0.14), origin + ay * scale, scale * 0.16, y_c);
+        for (part, dir, color) in [
+            (TransformGizmoPart::AxisX, ax, x_c),
+            (TransformGizmoPart::AxisY, ay, y_c),
+        ] {
+            let mut gizmos = gizmos.with_line_width(camera.px(hot_width(state, part)));
+            gizmos.arrow(origin + dir * (scale * 0.14), origin + dir * scale, scale * 0.16, color);
+        }
     }
     if matches!(state.tool, GizmoTool::Move | GizmoTool::Universal) {
         let p_c = part_color(TransformGizmoPart::PlaneXY, palette.plane_xy);
@@ -755,7 +818,7 @@ pub fn draw_transform_gizmo_2d(
             scale * 0.90
         };
         let z_c = part_color(TransformGizmoPart::AxisZ, palette.axis_z);
-        let mut gizmos = gizmos.with_line_width(camera.px(1.5));
+        let mut gizmos = gizmos.with_line_width(camera.px(hot_width(state, TransformGizmoPart::AxisZ)));
         gizmos.circle(origin, r, z_c);
         if state.drag_active && state.drag_delta_angle.abs() > 1e-4 {
             gizmos.sector(origin, r, 0.0, state.drag_delta_angle, palette.delta_fill);
@@ -763,7 +826,7 @@ pub fn draw_transform_gizmo_2d(
     }
     if state.tool == GizmoTool::Rect {
         let sz = size_2d.max(Vec2::splat(scale * 1.4));
-        let mut gizmos = gizmos.with_line_width(camera.px(1.5));
+        let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
         gizmos.rect(origin, sz, rot, palette.rect_border);
         let h = sz * 0.5;
         for local in [

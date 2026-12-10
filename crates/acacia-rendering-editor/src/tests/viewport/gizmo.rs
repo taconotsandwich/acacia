@@ -144,9 +144,9 @@ fn transform_gizmo_colors_come_from_the_viewport_palette() {
     use acacia_core::Color;
     use acacia_editor_theme::Rgba8;
     use acacia_editor_theme::viewport::{
-        GIZMO_DELTA_SECTOR_ALPHA, GIZMO_DRAG_GHOST_ALPHA, GIZMO_DRAG_GUIDE_ALPHA, GIZMO_LOCKED_ALPHA,
-        GIZMO_PLANE_FILL_ALPHA, GIZMO_RECT_BORDER_ALPHA, GIZMO_SCREEN_RING_ALPHA, GIZMO_UNIFORM_CUBE_ALPHA,
-        ViewportPalette, rgba_f32,
+        GIZMO_DELTA_SECTOR_ALPHA, GIZMO_DRAG_GHOST_ALPHA, GIZMO_DRAG_GUIDE_ALPHA, GIZMO_HOVER_WHITE_MIX,
+        GIZMO_LOCKED_ALPHA, GIZMO_PLANE_FILL_ALPHA, GIZMO_RECT_BORDER_ALPHA, GIZMO_SCREEN_RING_ALPHA,
+        GIZMO_UNIFORM_CUBE_ALPHA, ViewportPalette, rgba_f32,
     };
 
     let palette = ViewportPalette::from_theme();
@@ -169,4 +169,6 @@ fn transform_gizmo_colors_come_from_the_viewport_palette() {
     assert_eq!(gizmo.ghost, color(palette.text, GIZMO_DRAG_GHOST_ALPHA));
     assert_eq!(gizmo.guide, color(palette.text, GIZMO_DRAG_GUIDE_ALPHA));
     assert_eq!(gizmo.delta_fill, color(palette.accent, GIZMO_DELTA_SECTOR_ALPHA));
+    assert_eq!(gizmo.hover_white_mix, GIZMO_HOVER_WHITE_MIX);
+    assert_eq!(gizmo, acacia_gizmos::TransformGizmoPalette::default());
 }

@@ -1,22 +1,25 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_core::{Aabb2D, GizmoTool};
+use acacia_editor_theme::TEXT;
+use acacia_editor_theme::viewport::{AXIS_X, AXIS_Y, AXIS_Z, GIZMO_2D_LENGTH_PX, rgba_u8};
 
 use super::ViewportRenderer;
 use super::drawing::{OverlayMarks, world_point_to_screen_2d};
 
 #[doc(hidden)]
-$test_visibility const EDITOR_GIZMO_2D_X: [u8; 4] = [245, 74, 70, 255];
+$test_visibility const EDITOR_GIZMO_2D_X: [u8; 4] = rgba_u8(AXIS_X);
 #[doc(hidden)]
-$test_visibility const EDITOR_GIZMO_2D_Y: [u8; 4] = [70, 225, 96, 255];
+$test_visibility const EDITOR_GIZMO_2D_Y: [u8; 4] = rgba_u8(AXIS_Y);
 /// The rotate ring turns the node about Z, so it takes the Z axis colour the
 /// 3D handles use.
 #[doc(hidden)]
-$test_visibility const EDITOR_GIZMO_2D_Z: [u8; 4] = [71, 122, 242, 255];
+$test_visibility const EDITOR_GIZMO_2D_Z: [u8; 4] = rgba_u8(AXIS_Z);
+/// The origin cross, in the text color the gizmo's center handle takes.
 #[doc(hidden)]
-$test_visibility const EDITOR_GIZMO_2D_ORIGIN: [u8; 4] = [255, 232, 96, 255];
+$test_visibility const EDITOR_GIZMO_2D_ORIGIN: [u8; 4] = rgba_u8(TEXT);
 #[doc(hidden)]
-$test_visibility const EDITOR_GIZMO_2D_LENGTH_PX: f32 = 84.0;
+$test_visibility const EDITOR_GIZMO_2D_LENGTH_PX: f32 = GIZMO_2D_LENGTH_PX;
 #[doc(hidden)]
 $test_visibility const EDITOR_GIZMO_2D_ROTATE_RADIUS_PX: f32 = EDITOR_GIZMO_2D_LENGTH_PX * 0.90;
 #[doc(hidden)]

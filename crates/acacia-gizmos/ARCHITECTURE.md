@@ -84,6 +84,10 @@ Package: `acacia-rendering`. Zone: runtime.
 6. The transform gizmo and the handles take their pixel sizes (lengths,
    line widths, markers and hit radii) in logical pixels and draw them
    at `GizmoCameraView::scale_factor` viewport pixels each.
+7. `TransformGizmoPalette::default()` holds the editor theme's viewport
+   colors, so handles drawn outside the editor viewport match its gizmo.
+   A hovered part moves `hover_white_mix` of the way toward white in
+   oklab; a hovered or dragged axis or ring is one logical pixel wider.
 
 ## Dependencies
 
