@@ -163,6 +163,7 @@ impl Elements {
             "dock-avatar",
             "command-palette-input",
             "command-palette-results",
+            "project-switcher",
             "project-switcher-menu",
             "menu-file",
             "menu-world",
