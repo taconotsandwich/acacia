@@ -40,6 +40,7 @@ acacia-tab, acacia-tab-panel, path, option, menu { display: block; }
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
 dialog { position-area: bottom span-right; position-try-fallbacks: flip-block; }
 li { display: list-item; }
+summary { padding-left: 1.25em; }
 img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
 kbd[acacia-input-action] { display: inline-block; }

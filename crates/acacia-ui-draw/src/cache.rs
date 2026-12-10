@@ -435,6 +435,14 @@ pub(super) fn prepare_node_geometry(
             emitted_at,
             &mut geometry,
         );
+        acacia_ui_mount::systems::controls::panels::append_details_content(
+            view,
+            layout_tree,
+            idx,
+            absolute_layout,
+            emitted_at,
+            &mut geometry,
+        );
         geometry
     };
     ctx.cache.insert(idx, geometry);

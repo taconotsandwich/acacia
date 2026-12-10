@@ -142,6 +142,8 @@ impl NonTSPseudoClass for PseudoClass {
 /// `::placeholder` styles derived placeholder text, `::backdrop` styles
 /// the backdrop behind top-layer dialogs and popovers, and the
 /// `::-acacia-scrollbar*` pseudo-elements style a scroll container's bars.
+/// `::marker` styles the disclosure marker the engine draws for a `summary`,
+/// and `::details-content` the body a `details` shows below its summary.
 /// What they share is the only thing this type is for: each is addressed through
 /// its element and is never matched as the element itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -166,11 +168,15 @@ pub enum PseudoElement {
     ScrollbarButton,
     /// The corner where both axes' scrollbars meet.
     ScrollbarCorner,
+    /// The disclosure marker drawn at the start of a `summary`.
+    Marker,
+    /// The body of a `details`: everything it shows below its summary.
+    DetailsContent,
 }
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 10] = [
+    pub const ALL: [PseudoElement; 12] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
@@ -181,6 +187,8 @@ impl PseudoElement {
         PseudoElement::ScrollbarTrack,
         PseudoElement::ScrollbarButton,
         PseudoElement::ScrollbarCorner,
+        PseudoElement::Marker,
+        PseudoElement::DetailsContent,
     ];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
@@ -195,6 +203,8 @@ impl PseudoElement {
         PseudoElement::ScrollbarTrack,
         PseudoElement::ScrollbarButton,
         PseudoElement::ScrollbarCorner,
+        PseudoElement::Marker,
+        PseudoElement::DetailsContent,
     ];
 
     /// Where this slot's box sits among its owner's children, or `None` when
@@ -211,7 +221,9 @@ impl PseudoElement {
             | PseudoElement::ScrollbarThumb
             | PseudoElement::ScrollbarTrack
             | PseudoElement::ScrollbarButton
-            | PseudoElement::ScrollbarCorner => None,
+            | PseudoElement::ScrollbarCorner
+            | PseudoElement::Marker
+            | PseudoElement::DetailsContent => None,
         }
     }
 
@@ -228,6 +240,8 @@ impl PseudoElement {
             PseudoElement::ScrollbarTrack => "::-acacia-scrollbar-track",
             PseudoElement::ScrollbarButton => "::-acacia-scrollbar-button",
             PseudoElement::ScrollbarCorner => "::-acacia-scrollbar-corner",
+            PseudoElement::Marker => "::marker",
+            PseudoElement::DetailsContent => "::details-content",
         }
     }
 }
@@ -325,6 +339,8 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "-acacia-scrollbar-track" => Ok(PseudoElement::ScrollbarTrack),
             "-acacia-scrollbar-button" => Ok(PseudoElement::ScrollbarButton),
             "-acacia-scrollbar-corner" => Ok(PseudoElement::ScrollbarCorner),
+            "marker" => Ok(PseudoElement::Marker),
+            "details-content" => Ok(PseudoElement::DetailsContent),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),

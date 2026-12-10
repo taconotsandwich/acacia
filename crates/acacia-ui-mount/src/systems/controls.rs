@@ -306,8 +306,8 @@ fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> 
 
 /// Append a control's state-dependent decoration to its cached node geometry:
 /// the accent fill a checked toggle or radio shows, the played fill and knob
-/// for a slider, the caret for a focused text input, and the track a progress
-/// bar reports with. `opacity` multiplies the appended alpha so the decoration
+/// for a slider, the caret for a focused text input, the track a progress bar
+/// reports with, and the marker of a `summary`. `opacity` multiplies the appended alpha so the decoration
 /// inherits the node's opacity exactly as the base geometry does.
 pub fn append_control_parts(
     geo: &mut NodeGeometry,
@@ -320,6 +320,11 @@ pub fn append_control_parts(
 ) {
     let style = view.style(idx);
     let kind = control_kind(view, idx);
+    // A disclosure marker is no control artwork: `appearance` leaves it alone,
+    // as it leaves a list marker.
+    if kind == Some(ControlKind::Disclosure) {
+        panels::append_marker(geo, view, idx, text_layout, opacity);
+    }
     // Authored controls supply their own artwork. Text editing still paints
     // the selection, composition and caret that make its input state visible.
     if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {

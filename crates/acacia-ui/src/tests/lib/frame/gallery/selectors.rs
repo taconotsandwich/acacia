@@ -54,6 +54,8 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (PseudoElement, "-acacia-scrollbar-track"),
             (PseudoElement, "-acacia-scrollbar-button"),
             (PseudoElement, "-acacia-scrollbar-corner"),
+            (PseudoElement, "marker"),
+            (PseudoElement, "details-content"),
         ],
     },
 ];
@@ -247,6 +249,7 @@ fn generated() {
         assert!(!world.resource::<UiDrawList>().text_instances.is_empty());
     }
     a_selection_rule_replaces_the_fill_the_runtime_would_have_drawn();
+    a_disclosure_draws_its_marker_and_body_from_their_parts();
     let placeholder_markup = r#"<html><head><style>
         html, body { margin: 0; display: flex; }
         #f { width: 120px; height: 24px; color: red; }
@@ -271,4 +274,55 @@ fn generated() {
         canvas(&world, entity).nodes[field as usize].placeholder_color,
         Some(acacia_core::Color::GREEN)
     );
+}
+
+/// A `summary` draws its marker in the colour `::marker` gives it, pointing
+/// down while its `details` is open and at its content once closed, and the
+/// open body paints the background `::details-content` gives it.
+fn a_disclosure_draws_its_marker_and_body_from_their_parts() {
+    let markup = r#"<html><head><style>
+        html, body { margin: 0; }
+        #d { width: 120px; }
+        #d::details-content { background-color: #00ff00; }
+        #h::marker { color: #ff0000; }
+    </style></head><body>
+        <details id="d" open><summary id="h">Head</summary><div style="height: 20px"></div></details>
+    </body></html>"#;
+    let near = |color: [f32; 4], want: [f32; 4]| color.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3);
+    let (mut world, entity) = input_canvas(markup, 200, 100);
+    let details = node_index(&world, entity, "#d");
+    let summary = node_index(&world, entity, "#h");
+    ui_paint_system(&mut world);
+    {
+        let state = canvas(&world, entity);
+        let marker = &state.geometry_cache.get(summary).unwrap().control_rects;
+        assert!(marker.len() > 2);
+        assert!(marker.iter().all(|rect| near(rect.color, [1.0, 0.0, 0.0, 1.0])));
+        assert!(marker[0].size[0] > marker[marker.len() - 1].size[0], "open points down");
+        let body = &state.geometry_cache.get(details).unwrap().control_rects;
+        let fill = body
+            .iter()
+            .find(|rect| near(rect.color, [0.0, 1.0, 0.0, 1.0]))
+            .expect("the open body paints its background");
+        assert!((fill.size[1] - 20.0).abs() < 0.5);
+        assert!((fill.size[0] - 120.0).abs() < 0.5);
+    }
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .set_value_at(details, "open", "false");
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_text_shaping_system(&mut world);
+    ui_paint_system(&mut world);
+    let state = canvas(&world, entity);
+    let marker = &state.geometry_cache.get(summary).unwrap().control_rects;
+    let middle = marker.len() / 2;
+    assert!(
+        marker[middle].size[0] > marker[0].size[0],
+        "closed points at the content"
+    );
+    let body = &state.geometry_cache.get(details).unwrap().control_rects;
+    assert!(!body.iter().any(|rect| near(rect.color, [0.0, 1.0, 0.0, 1.0])));
 }

@@ -130,3 +130,38 @@ fn open_popover_open_and_modal_match_their_elements() {
     let select_open = TestDom::single("select").with_open(true);
     assert_eq!(resolve_style(&select_open, 0, None, std::slice::from_ref(&sheet)).opacity, 0.8);
 }
+
+#[test]
+fn marker_and_details_content_resolve_as_parts_of_their_owner() {
+    let sheet = parse_stylesheet(
+        r#"
+        summary::marker { color: #ff0000; }
+        details::details-content { background-color: #00ff00; }
+        "#,
+    )
+    .expect("stylesheet should parse");
+    let resolve = |dom: &TestDom, slot: PseudoElement| {
+        StyleResolver::resolve_pseudo_element(
+            dom,
+            0,
+            slot,
+            PseudoState::empty(),
+            &ComputedStyle::default(),
+            std::slice::from_ref(&sheet),
+            StyleContext::on(MediaEnvironment::default()),
+        )
+    };
+
+    let summary = TestDom::single("summary");
+    let marker = resolve(&summary, PseudoElement::Marker).expect("::marker must resolve");
+    assert!((marker.color.r - 1.0).abs() < 1e-5);
+    assert!(resolve(&summary, PseudoElement::DetailsContent).is_none());
+
+    let details = TestDom::single("details");
+    let body = resolve(&details, PseudoElement::DetailsContent).expect("::details-content must resolve");
+    assert!((body.background_color.g - 1.0).abs() < 1e-5);
+    assert!(resolve(&details, PseudoElement::Marker).is_none());
+
+    assert_eq!(PseudoElement::Marker.css_name(), "::marker");
+    assert_eq!(PseudoElement::DetailsContent.css_name(), "::details-content");
+}

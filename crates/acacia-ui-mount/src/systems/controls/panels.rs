@@ -1,8 +1,19 @@
+use acacia_core::Rect;
 use acacia_ui_api::{UiCommandError, UiFocusDirection};
-use acacia_ui_layout::DirtyFlags;
+use acacia_ui_layout::{DirtyFlags, LayoutTree};
+use acacia_ui_style::{GeneratedContent, ListStyleType, PseudoElement};
 
 use crate::UiBindingValue;
+use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
+
+use super::{fill_rect, paint_color};
+
+/// The side of the disclosure marker, in the marker's font size.
+const MARKER_SIZE: f32 = 0.5;
+/// The space between the marker and the summary's content, in the marker's
+/// font size.
+const MARKER_GAP: f32 = 0.25;
 
 pub fn tabs_owner(view: MountedDom<'_>, tab: u32) -> Option<u32> {
     view.parent(tab)
@@ -12,6 +23,14 @@ pub fn tabs_owner(view: MountedDom<'_>, tab: u32) -> Option<u32> {
 pub fn details_owner(view: MountedDom<'_>, summary: u32) -> Option<u32> {
     view.parent(summary)
         .filter(|&parent| view.node(parent).tag == "details")
+}
+
+/// The `summary` a `details` shows while closed: its first one.
+pub(crate) fn details_summary(view: MountedDom<'_>, details: u32) -> Option<u32> {
+    view.children(details)
+        .iter()
+        .copied()
+        .find(|&node| view.node(node).tag == "summary")
 }
 
 pub fn tabs(view: MountedDom<'_>, owner: u32) -> Vec<u32> {
@@ -152,13 +171,16 @@ pub(crate) fn selection_changed(state: &mut MountedUiInstance, owner: u32) {
 pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &str) {
     match (state.view().node(owner).tag.as_str(), name) {
         ("details", "open") => {
-            state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
-            let summary = state
-                .view()
-                .children(owner)
-                .iter()
-                .copied()
-                .find(|&node| state.view().node(node).tag == "summary");
+            // The body's `::details-content` and the summary's marker are
+            // drawn from the open state, so both repaint with it.
+            state.mark_dirty(
+                owner,
+                DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY | DirtyFlags::PAINT_DIRTY,
+            );
+            let summary = details_summary(state.view(), owner);
+            if let Some(summary) = summary {
+                state.mark_dirty(summary, DirtyFlags::PAINT_DIRTY);
+            }
             restore_hidden_focus(state, owner, summary);
         }
         ("acacia-tabs", "value") => {
@@ -249,4 +271,83 @@ pub fn tab_step(view: MountedDom<'_>, tab: u32, direction: UiFocusDirection) -> 
     let index = members.iter().position(|&node| node == tab)?;
     let next = (index as isize + delta).rem_euclid(members.len() as isize) as usize;
     Some(members[next])
+}
+
+/// Append the disclosure marker of a `summary` its `details` owns: a triangle
+/// pointing at the summary's content while the `details` is closed, and down
+/// at its body while open, drawn in the start padding the UA sheet gives every
+/// `summary`.
+///
+/// `summary::marker` styles it as a part: the marker takes its `color` and
+/// `font-size`, and `content: none` hides it. `list-style-type: none` on the
+/// summary hides it too.
+pub(crate) fn append_marker(geo: &mut NodeGeometry, view: MountedDom<'_>, summary: u32, content: &Rect, opacity: f32) {
+    let Some(details) = details_owner(view, summary) else {
+        return;
+    };
+    let own = view.style(summary);
+    let style = view.parts.get(summary, PseudoElement::Marker).unwrap_or(own);
+    if own.list_style_type == ListStyleType::None || matches!(style.content, GeneratedContent::None) {
+        return;
+    }
+    let size = (style.font_size * MARKER_SIZE).round().max(4.0);
+    let line = own.line_height.resolve(own.font_size);
+    let left = content.x - style.font_size * MARKER_GAP - size;
+    let top = content.y + ((line - size) * 0.5).round();
+    let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
+    let open = expanded(view, details);
+    for row in 0..size as u32 {
+        let along = (row as f32 + 0.5) / size;
+        let (x, width) = if open {
+            let width = size * (1.0 - along);
+            (left + (size - width) * 0.5, width)
+        } else {
+            (left, size * (1.0 - (2.0 * along - 1.0).abs()))
+        };
+        geo.control_rects
+            .push(fill_rect(x, top + row as f32, width, 1.0, color));
+    }
+}
+
+/// Append the `background-color` `details::details-content` gives the body of
+/// an open `details`: the part of its content box below its summary.
+///
+/// The body is no box of its own, so what it takes is what paints over that
+/// area, drawn under the body's children.
+pub fn append_details_content(
+    view: MountedDom<'_>,
+    tree: &LayoutTree,
+    details: u32,
+    rect: Rect,
+    opacity: f32,
+    geo: &mut NodeGeometry,
+) {
+    if view.node(details).tag != "details" || !expanded(view, details) {
+        return;
+    }
+    let Some(style) = view.parts.get(details, PseudoElement::DetailsContent) else {
+        return;
+    };
+    let Some(node) = view.nodes[details as usize].taffy_node else {
+        return;
+    };
+    let content = crate::systems::coordinates::content_rect(tree, node, rect);
+    let top = details_summary(view, details)
+        .and_then(|summary| view.nodes[summary as usize].taffy_node)
+        .map_or(content.y, |summary| {
+            let summary = tree.layout(summary);
+            (rect.y + summary.y + summary.height).max(content.y)
+        });
+    let height = content.y + content.height - top;
+    let fill = style.background_color;
+    if fill.a <= 0.0 || content.width <= 0.0 || height <= 0.0 {
+        return;
+    }
+    geo.control_rects.push(fill_rect(
+        content.x,
+        top,
+        content.width,
+        height,
+        paint_color([fill.r, fill.g, fill.b, fill.a], opacity),
+    ));
 }
