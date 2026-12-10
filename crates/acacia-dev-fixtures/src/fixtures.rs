@@ -1,6 +1,12 @@
 use std::{
+    collections::BTreeSet,
     path::{Path, PathBuf},
     process::Command,
+};
+
+use acacia_engine_packages::{
+    CargoFeatureContext, EDITOR_CORE_PACKAGE, REQUIRED_ENGINE_PACKAGE, ResolvedEnginePackages, catalog, package_spec,
+    resolve_editor_engine_packages, scoped_cargo_features,
 };
 
 use crate::acceptance_artifacts::ACCEPTANCE_TEST_WORKER;
@@ -16,6 +22,7 @@ pub const FIXTURE_TARGET: &str = "target/acacia-dev/fixtures";
 // Fixture executables are captured under the acceptance size cap, which measures
 // a shipped-shaped binary, without debug info or static symbol tables.
 pub const FIXTURE_DEBUGINFO_ENV: &str = "CARGO_PROFILE_DEV_DEBUG";
+pub const ACACIA_ENGINE_PROFILE: &str = "ACACIA_ENGINE_PROFILE";
 const FIXTURE_COMMAND: &str = "fixture";
 
 #[cfg(windows)]
@@ -34,11 +41,20 @@ const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/aca
 const CONTROLLED_PLAY_CHILD_FIXTURE: &str =
     "target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child";
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ProfileScope {
+    None,
+    ImportWorker,
+    PlayChild,
+    AcaciaCli,
+}
+
 /// One fixture executable: the cargo build that makes it in [`FIXTURE_TARGET`],
 /// and the path its consumers read, where its step copies it.
 pub struct Fixture {
     pub name: &'static str,
     args: &'static [&'static str],
+    scope: ProfileScope,
     executable: CargoArtifactSelector<'static>,
     pub published: &'static str,
 }
@@ -46,6 +62,7 @@ pub struct Fixture {
 pub const IMPORT_WORKER: Fixture = Fixture {
     name: "import-worker",
     args: IMPORT_FIXTURE_WORKER_BUILD_ARGS,
+    scope: ProfileScope::ImportWorker,
     executable: binary("import fixture worker", &["acacia-import-worker"]),
     published: IMPORT_FIXTURE_WORKER,
 };
@@ -60,6 +77,7 @@ pub const PLAY_CHILD: Fixture = Fixture {
         "--features",
         "test-support",
     ],
+    scope: ProfileScope::PlayChild,
     executable: binary("Play child fixture", &["acacia-play-child"]),
     published: PLAY_CHILD_FIXTURE,
 };
@@ -74,6 +92,7 @@ pub const CONTROLLED_PLAY_CHILD: Fixture = Fixture {
         "--features",
         "test-support",
     ],
+    scope: ProfileScope::None,
     executable: CargoArtifactSelector {
         label: "controlled-clock Play child fixture",
         target_names: &["controlled-play-child"],
@@ -93,12 +112,14 @@ pub const ACACIA_CLI: Fixture = Fixture {
         "--features",
         "full,acacia-editor-cli/import-worker-fixtures,dotnet-sdk-acceptance",
     ],
+    scope: ProfileScope::AcaciaCli,
     executable: binary("acceptance Acacia CLI", &["acacia"]),
     published: ACCEPTANCE_ACACIA_CLI,
 };
 pub const EDITOR_UI_DRIVER: Fixture = Fixture {
     name: "editor-ui-driver",
     args: &["build", "-p", "acacia-editor-ui", "--example", "hierarchy-driver"],
+    scope: ProfileScope::None,
     executable: CargoArtifactSelector {
         label: "acceptance editor UI driver",
         target_names: &["hierarchy-driver"],
@@ -110,6 +131,7 @@ pub const EDITOR_UI_DRIVER: Fixture = Fixture {
 pub const TEST_WORKER: Fixture = Fixture {
     name: "test-worker",
     args: &["test", "-p", "acacia-acceptance", "--lib", "--no-run"],
+    scope: ProfileScope::None,
     executable: CargoArtifactSelector {
         label: "acceptance-test worker",
         target_names: &["acacia_acceptance"],
@@ -127,6 +149,7 @@ pub const TARGET_DEVICE_RUNNER: Fixture = Fixture {
         "--bin",
         "acacia-target-device-runner",
     ],
+    scope: ProfileScope::None,
     executable: binary("target-device runner", &["acacia-target-device-runner"]),
     published: ACCEPTANCE_TARGET_DEVICE_RUNNER,
 };
@@ -155,10 +178,59 @@ impl Fixture {
         FIXTURES.into_iter().find(|fixture| fixture.name == name)
     }
 
-    /// The build its step runs.
+    /// The build its step runs at the full engine profile.
     pub fn build_args(&self) -> Vec<&'static str> {
         let mut args = self.args.to_vec();
         args.extend(["--locked", "--target-dir", FIXTURE_TARGET]);
+        args
+    }
+
+    /// The build arguments under `profile`, scoping host fixtures with
+    /// `scoped_cargo_features` when `profile` is narrower than `full`.
+    pub fn build_args_for_profile(&self, profile: Option<&ResolvedEnginePackages>) -> Vec<String> {
+        let Some(packages) = profile.filter(|packages| !is_full_profile(packages)) else {
+            return self.build_args().into_iter().map(str::to_owned).collect();
+        };
+        let (package, bin, features) = match self.scope {
+            ProfileScope::None => return self.build_args().into_iter().map(str::to_owned).collect(),
+            ProfileScope::ImportWorker => {
+                let mut features = scoped_cargo_features(CargoFeatureContext::Import, packages);
+                push_unique(&mut features, "import-worker-fixtures");
+                ("acacia-import", "acacia-import-worker", features)
+            }
+            ProfileScope::PlayChild => {
+                let mut features = scoped_cargo_features(CargoFeatureContext::PlayChild, packages);
+                push_unique(&mut features, "test-support");
+                ("acacia-play-child", "acacia-play-child", features)
+            }
+            ProfileScope::AcaciaCli => {
+                let mut features = scoped_cargo_features(CargoFeatureContext::Cli, packages);
+                push_unique(&mut features, "import");
+                if packages.contains(EDITOR_CORE_PACKAGE) {
+                    push_unique(&mut features, "editor");
+                    push_unique(&mut features, "acacia-editor-cli/import-worker-fixtures");
+                }
+                push_unique(&mut features, "dotnet-sdk-acceptance");
+                ("acacia-cli", "acacia", features)
+            }
+        };
+        let mut args = vec![
+            "build".to_owned(),
+            "-p".to_owned(),
+            package.to_owned(),
+            "--bin".to_owned(),
+            bin.to_owned(),
+            "--no-default-features".to_owned(),
+        ];
+        if !features.is_empty() {
+            args.push("--features".to_owned());
+            args.push(features.join(","));
+        }
+        args.extend([
+            "--locked".to_owned(),
+            "--target-dir".to_owned(),
+            FIXTURE_TARGET.to_owned(),
+        ]);
         args
     }
 
@@ -173,17 +245,61 @@ impl Fixture {
 
     /// Builds the row in [`FIXTURE_TARGET`] and returns its canonical executable.
     pub fn build(&self, root: &Path) -> Result<PathBuf, String> {
+        let profile = active_engine_profile()?;
         let label = self.executable.label;
         let mut command = Command::new("cargo");
         command
             .current_dir(root)
             .envs(self.build_env())
-            .args(self.build_args())
+            .args(self.build_args_for_profile(profile.as_ref()))
             .arg("--message-format=json-render-diagnostics");
         let artifacts = capture_cargo_artifacts(label, &self.executable, &mut command)?;
         let [artifact] = <[PathBuf; 1]>::try_from(artifacts.into_iter().collect::<Vec<_>>())
             .map_err(|artifacts| format!("{label} build reported {} executables", artifacts.len()))?;
         contained(&artifact, &root.join(FIXTURE_TARGET), label)
+    }
+}
+
+pub(crate) fn is_full_profile(packages: &ResolvedEnginePackages) -> bool {
+    catalog().iter().all(|spec| packages.contains(spec.id))
+}
+
+pub(crate) fn parse_engine_profile(raw: &str) -> Result<ResolvedEnginePackages, String> {
+    let mut seen = BTreeSet::new();
+    let mut optional = Vec::new();
+    for part in raw.split(',') {
+        let id = part.trim();
+        if id.is_empty() {
+            return Err(format!("{ACACIA_ENGINE_PROFILE} contains an empty package id"));
+        }
+        if package_spec(id).is_none() {
+            return Err(format!("{ACACIA_ENGINE_PROFILE}: unknown engine package `{id}`"));
+        }
+        if !seen.insert(id) {
+            return Err(format!("{ACACIA_ENGINE_PROFILE}: duplicate engine package `{id}`"));
+        }
+        if id != REQUIRED_ENGINE_PACKAGE {
+            optional.push(id);
+        }
+    }
+    if seen.is_empty() {
+        return Err(format!("{ACACIA_ENGINE_PROFILE} must list at least one package"));
+    }
+    resolve_editor_engine_packages(optional).map_err(|error| format!("{ACACIA_ENGINE_PROFILE}: {error}"))
+}
+
+pub(crate) fn active_engine_profile() -> Result<Option<ResolvedEnginePackages>, String> {
+    match std::env::var(ACACIA_ENGINE_PROFILE) {
+        Ok(value) if value.trim().is_empty() => Ok(None),
+        Ok(value) => parse_engine_profile(&value).map(Some),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(error) => Err(format!("read {ACACIA_ENGINE_PROFILE}: {error}")),
+    }
+}
+
+fn push_unique(features: &mut Vec<String>, feature: &str) {
+    if !features.iter().any(|existing| existing == feature) {
+        features.push(feature.to_owned());
     }
 }
 

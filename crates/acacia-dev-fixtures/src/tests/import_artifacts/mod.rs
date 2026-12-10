@@ -192,3 +192,44 @@ fn build_fixture_command_requires_its_exact_source() {
     );
     assert!(require_staged_source("build-import-fixture", &[IMPORT_FIXTURE_WORKER.to_owned()]).is_ok());
 }
+
+#[test]
+fn coreclr_locate_command_scopes_play_child_under_narrow_engine_profile() {
+    let two_d = acacia_engine_packages::resolve_bundled_editor_build_profile("2d")
+        .unwrap()
+        .packages;
+    let full = acacia_engine_packages::resolve_bundled_editor_build_profile("full")
+        .unwrap()
+        .packages;
+
+    let play_2d = host_command_arguments(&locate_coreclr_libtest_hosts_for_profile(
+        Path::new("/workspace"),
+        &BTreeMap::new(),
+        "acacia-play-child",
+        &["integration"],
+        Some(&two_d),
+    ));
+    assert!(play_2d.contains(&"--no-default-features".to_owned()));
+    let feats = &play_2d[play_2d.iter().position(|a| a == "--features").unwrap() + 1];
+    assert!(feats.split(',').any(|f| f == "play-backend"));
+    assert!(feats.split(',').any(|f| f == "editor-package-acacia-editor"));
+    assert!(!feats.split(',').any(|f| f == "editor-package-acacia-rendering3d"));
+
+    let runtime_2d = host_command_arguments(&locate_coreclr_libtest_hosts_for_profile(
+        Path::new("/workspace"),
+        &BTreeMap::new(),
+        "acacia-editor-runtime",
+        &["scripted_play"],
+        Some(&two_d),
+    ));
+    assert!(!runtime_2d.contains(&"--no-default-features".to_owned()));
+
+    let play_full = host_command_arguments(&locate_coreclr_libtest_hosts_for_profile(
+        Path::new("/workspace"),
+        &BTreeMap::new(),
+        "acacia-play-child",
+        &["integration"],
+        Some(&full),
+    ));
+    assert!(!play_full.contains(&"--no-default-features".to_owned()));
+}

@@ -1909,6 +1909,7 @@ dependencies = [
  "acacia-build",
  "acacia-core",
  "acacia-dev-support",
+ "acacia-engine-packages",
  "acacia-file-lock",
  "acacia-gpu",
  "acacia-import",
