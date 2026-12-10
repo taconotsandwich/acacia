@@ -212,7 +212,8 @@ fn the_footer_names_the_path_the_project_will_be_created_at() {
 /// A card shows its template's editor icon at 12 px, 6 px before the label.
 /// The footer sits 4 px further below the cards than the dialog's row gap and
 /// holds the path level with the buttons. Layout snaps edges to whole pixels,
-/// so the path's line centres within half a pixel of the buttons'.
+/// so the path's line is as tall as the buttons: a line of odd height would
+/// centre half a pixel off them.
 #[test]
 fn template_cards_and_the_footer_keep_the_design_spacing() {
     let (mut app, thread, entity) = fixture();
@@ -244,12 +245,7 @@ fn template_cards_and_the_footer_keep_the_design_spacing() {
         "12 px row gap and 4 px footer padding"
     );
     let middle = |rect: acacia_ui_api::UiElementRect| rect.y + rect.height.get() / 2.0;
-    assert!(
-        (middle(target) - middle(confirm)).abs() <= 0.5,
-        "the path is level with the buttons, within the half pixel edge snapping leaves: {} against {}",
-        middle(target),
-        middle(confirm)
-    );
+    assert_eq!(middle(target), middle(confirm), "the path is level with the buttons");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

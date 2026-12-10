@@ -690,7 +690,7 @@ input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cur
 .project-template.selected .template-label { color: var(--accent); }
 .template-desc { width: 100%; color: var(--text-3); font-size: 11px; line-height: 1.32; white-space: normal; pointer-events: none; }
 .new-project-footer { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; padding-top: 4px; }
-#new-project-target { flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); font-family: var(--font-mono); font-size: 11px; }
+#new-project-target { flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); font-family: var(--font-mono); font-size: 11px; line-height: 28px; }
 
 
 .inspector-lighting-status {
