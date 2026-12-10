@@ -123,7 +123,8 @@ Package: `acacia-rendering`. Zone: tooling.
   `runtime` `acacia-editor-runtime` and `acacia-editor-play`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
   `acacia-play-child`, `acacia-rendering3d-editor`,
-  `acacia-environment3d-editor`, `acacia-acceptance`.
+  `acacia-environment3d-editor`, `acacia-acceptance`;
+  `acacia-lighting2d-editor` in its tests.
 
 ## Features
 

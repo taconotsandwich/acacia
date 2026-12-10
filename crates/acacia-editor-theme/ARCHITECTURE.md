@@ -84,8 +84,9 @@ Package: none. Zone: tooling.
 - No workspace or external crates.
 - Dependents: `acacia-editor` (re-exported as `acacia_editor::theme`),
   `acacia-editor-ui`, `acacia-editor-build`, `acacia-rendering-editor`,
-  `acacia-animation3d-editor`, `acacia-timeline-editor` and
-  `acacia-audio-spatial-editor` (`world-view`).
+  `acacia-animation3d-editor`, `acacia-timeline-editor`,
+  `acacia-audio-spatial-editor` (`world-view`) and
+  `acacia-lighting2d-editor`.
 
 ## Testing
 

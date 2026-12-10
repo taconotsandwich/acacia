@@ -2163,6 +2163,7 @@ dependencies = [
  "acacia-import",
  "acacia-input",
  "acacia-input-editor",
+ "acacia-lighting2d-editor",
  "acacia-loader",
  "acacia-mesh",
  "acacia-navigation-core-editor",
@@ -3448,6 +3449,25 @@ dependencies = [
  "glam 0.34.2",
  "tempfile",
  "toml",
+ "uuid",
+]
+
+[[package]]
+name = "acacia-lighting2d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-ecs",
+ "acacia-editor-host",
+ "acacia-editor-protocol",
+ "acacia-editor-test-support",
+ "acacia-editor-theme",
+ "acacia-gizmos",
+ "acacia-light2d",
+ "acacia-node",
+ "acacia-rendering-editor",
+ "glam 0.34.2",
  "uuid",
 ]
 
