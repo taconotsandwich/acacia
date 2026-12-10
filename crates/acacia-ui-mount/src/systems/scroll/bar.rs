@@ -55,7 +55,7 @@ pub(super) fn px_len(value: &LengthPercentage, basis: f32) -> f32 {
     }
 }
 
-pub(super) fn corner_radii(corners: Option<&Corners<LengthPercentage>>, size: [f32; 2]) -> [f32; 4] {
+pub(crate) fn corner_radii(corners: Option<&Corners<LengthPercentage>>, size: [f32; 2]) -> [f32; 4] {
     let Some(corners) = corners else {
         return [0.0; 4];
     };

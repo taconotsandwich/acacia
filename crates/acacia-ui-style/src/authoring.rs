@@ -77,6 +77,9 @@ const PSEUDO_ELEMENTS: &[&str] = &[
     "picker(select)",
     "picker-icon",
     "checkmark",
+    "slider-track",
+    "slider-fill",
+    "slider-thumb",
 ];
 
 /// Every style surface an author may write.

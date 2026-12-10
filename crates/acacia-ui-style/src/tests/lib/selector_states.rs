@@ -263,3 +263,41 @@ fn base_select_is_an_appearance_and_keeps_the_ua_control_defaults() {
     assert_eq!(style.appearance, crate::Appearance::BaseSelect);
     assert_eq!(style.border_width, Sides::all(LengthPercentage::Px(1.0)));
 }
+
+#[test]
+fn slider_parts_resolve_on_range_inputs_and_progress_bars() {
+    let sheet = parse_stylesheet(
+        r#"
+        input::slider-track { background-color: #ff0000; }
+        input::slider-thumb { width: 9px; }
+        progress::slider-fill { background-color: #00ff00; }
+        "#,
+    )
+    .expect("stylesheet should parse");
+    let resolve = |tag: &str, slot: PseudoElement| {
+        StyleResolver::resolve_pseudo_element(
+            &TestDom::single(tag),
+            0,
+            slot,
+            PseudoState::empty(),
+            &ComputedStyle::default(),
+            std::slice::from_ref(&sheet),
+            StyleContext::on(MediaEnvironment::default()),
+        )
+    };
+    let track = resolve("input", PseudoElement::SliderTrack).expect("::slider-track must resolve");
+    assert!((track.background_color.r - 1.0).abs() < 1e-5);
+    let thumb = resolve("input", PseudoElement::SliderThumb).expect("::slider-thumb must resolve");
+    assert_eq!(thumb.width, LengthPercentageAuto::Px(9.0));
+    let fill = resolve("progress", PseudoElement::SliderFill).expect("::slider-fill must resolve");
+    assert!((fill.background_color.g - 1.0).abs() < 1e-5);
+    assert!(resolve("progress", PseudoElement::SliderThumb).is_none());
+    for slot in [
+        PseudoElement::SliderTrack,
+        PseudoElement::SliderFill,
+        PseudoElement::SliderThumb,
+    ] {
+        assert!(PseudoElement::PARTS.contains(&slot));
+        assert_eq!(slot.box_index(), None);
+    }
+}

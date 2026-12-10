@@ -67,6 +67,14 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Element, "selectedcontent"),
         ],
     },
+    Scenario {
+        assert: a_slider_and_a_progress_bar_draw_their_parts,
+        entries: &[
+            (PseudoElement, "slider-track"),
+            (PseudoElement, "slider-fill"),
+            (PseudoElement, "slider-thumb"),
+        ],
+    },
 ];
 
 fn basic() {
@@ -386,4 +394,47 @@ fn a_select_draws_its_parts_and_mirrors_its_selection() {
         canvas(&world, entity).direct_text_content(shown).as_deref(),
         Some("Alpha")
     );
+}
+
+/// A range input draws its track, fill and thumb from `::slider-track`,
+/// `::slider-fill` and `::slider-thumb`, and a progress bar its track and fill
+/// from the first two.
+fn a_slider_and_a_progress_bar_draw_their_parts() {
+    let markup = r#"<html><head><style>
+        html, body { margin: 0; display: flex; }
+        #s, #p { width: 100px; height: 10px; }
+        input::slider-track, progress::slider-track { background-color: #ff0000; }
+        input::slider-fill, progress::slider-fill { background-color: #00ff00; }
+        input::slider-thumb { width: 6px; height: 6px; background-color: #0000ff; }
+    </style></head><body>
+        <input id="s" type="range" min="0" max="100" value="25">
+        <progress id="p" max="100" value="75"></progress>
+    </body></html>"#;
+    let near = |color: [f32; 4], want: [f32; 4]| color.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3);
+    let (mut world, entity) = input_canvas(markup, 300, 100);
+    let slider = node_index(&world, entity, "#s");
+    let progress = node_index(&world, entity, "#p");
+    ui_paint_system(&mut world);
+    let state = canvas(&world, entity);
+    let colored = |node: u32, want: [f32; 4]| {
+        state
+            .geometry_cache
+            .get(node)
+            .unwrap()
+            .control_rects
+            .iter()
+            .filter(|rect| near(rect.color, want))
+            .map(|rect| rect.size)
+            .collect::<Vec<_>>()
+    };
+    let red = [1.0, 0.0, 0.0, 1.0];
+    let green = [0.0, 1.0, 0.0, 1.0];
+    for (node, fraction) in [(slider, 0.25), (progress, 0.75)] {
+        let track = colored(node, red);
+        let fill = colored(node, green);
+        assert_eq!((track.len(), fill.len()), (1, 1));
+        assert!((fill[0][0] - track[0][0] * fraction).abs() < 0.5);
+    }
+    assert_eq!(colored(slider, [0.0, 0.0, 1.0, 1.0]), vec![[6.0, 6.0]]);
+    assert!(colored(progress, [0.0, 0.0, 1.0, 1.0]).is_empty());
 }

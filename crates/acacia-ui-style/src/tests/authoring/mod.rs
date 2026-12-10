@@ -100,6 +100,9 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
             "picker(select)",
             "picker-icon",
             "checkmark",
+            "slider-track",
+            "slider-fill",
+            "slider-thumb",
         ]
     );
     // Declaring a name here promises an author a rule can be written against

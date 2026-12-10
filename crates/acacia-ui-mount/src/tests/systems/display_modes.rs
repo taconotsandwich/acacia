@@ -141,3 +141,63 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
     assert_close(auto_geo.control_rects[0].color[0], 0.184, "auto accent red");
     assert_close(auto_geo.control_rects[0].color[2], 0.929, "auto accent blue");
 }
+
+#[test]
+fn slider_and_progress_parts_repaint_their_track_fill_and_thumb() {
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
+        #s, #p { width: 100px; height: 10px; }
+        #s::slider-track { background-color: #ff0000; }
+        #s::slider-fill { background-color: #00ff00; }
+        #s::slider-thumb { width: 9px; height: 7px; background-color: #0000ff; border-radius: 50%; }
+        #p::slider-track { background-color: #ff0000; }
+        #p::slider-fill { display: none; }
+    </style></head><body>
+        <input id="s" type="range" min="0" max="100" value="50">
+        <progress id="p" max="100" value="50"></progress>
+    </body></html>"#;
+
+    let (world, entity) = input_canvas(html, 300, 100);
+    let s = node_index(&world, entity, "#s");
+    let p = node_index(&world, entity, "#p");
+    let state = canvas(&world, entity);
+    let rect = acacia_core::Rect {
+        x: 0.0,
+        y: 0.0,
+        width: 100.0,
+        height: 20.0,
+    };
+    let paint_parts = |idx| {
+        let mut geo = crate::geometry_cache::NodeGeometry::default();
+        let input = crate::systems::controls::TextInputPaintState {
+            shaped: None,
+            display_shaped: None,
+            text: "",
+            focused: false,
+            caret: 0,
+            caret_shown: false,
+            selection: 0..0,
+            composition_range: None,
+        };
+        crate::systems::controls::append_control_parts(&mut geo, state.view(), idx, &rect, &rect, input, 1.0);
+        geo.control_rects
+    };
+
+    let slider = paint_parts(s);
+    assert_eq!(slider.len(), 3, "track, fill and thumb");
+    let [track, fill, thumb] = [&slider[0], &slider[1], &slider[2]];
+    assert_close(track.color[0], 1.0, "track red");
+    assert_close(track.size[0], 100.0, "the track spans the slider");
+    assert_close(fill.color[1], 1.0, "fill green");
+    assert_close(fill.size[0], 50.0, "the fill stops at the value");
+    assert_close(thumb.color[2], 1.0, "thumb blue");
+    assert_close(thumb.size[0], 9.0, "thumb width");
+    assert_close(thumb.size[1], 7.0, "thumb height");
+    assert_close(thumb.position[0], 45.5, "the thumb centres on the value");
+    assert_close(thumb.corner_radii[0], 3.5, "thumb corners");
+
+    let progress = paint_parts(p);
+    assert_eq!(progress.len(), 1, "display: none hides the fill");
+    assert_close(progress[0].color[0], 1.0, "progress track red");
+    assert_close(progress[0].size[0], 100.0, "the track spans the bar");
+}

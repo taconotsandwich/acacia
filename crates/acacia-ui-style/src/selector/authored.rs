@@ -146,6 +146,8 @@ impl NonTSPseudoClass for PseudoClass {
 /// and `::details-content` the body a `details` shows below its summary.
 /// `::picker(select)` styles a select's picker, `::picker-icon` the arrow its
 /// button draws, and `::checkmark` the mark a selected option shows.
+/// `::slider-track`, `::slider-fill` and `::slider-thumb` style the pieces a
+/// range input draws, the first two also those of a `progress`.
 /// What they share is the only thing this type is for: each is addressed through
 /// its element and is never matched as the element itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -183,11 +185,18 @@ pub enum PseudoElement {
     /// The mark an option of an `appearance: base-select` select shows while
     /// it is selected.
     Checkmark,
+    /// The whole groove of a range input or a `progress`.
+    SliderTrack,
+    /// The part of the track up to the value of a range input or a
+    /// `progress`.
+    SliderFill,
+    /// The handle a range input is dragged by.
+    SliderThumb,
 }
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 15] = [
+    pub const ALL: [PseudoElement; 18] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
@@ -203,6 +212,9 @@ impl PseudoElement {
         PseudoElement::Picker,
         PseudoElement::PickerIcon,
         PseudoElement::Checkmark,
+        PseudoElement::SliderTrack,
+        PseudoElement::SliderFill,
+        PseudoElement::SliderThumb,
     ];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
@@ -221,6 +233,9 @@ impl PseudoElement {
         PseudoElement::DetailsContent,
         PseudoElement::PickerIcon,
         PseudoElement::Checkmark,
+        PseudoElement::SliderTrack,
+        PseudoElement::SliderFill,
+        PseudoElement::SliderThumb,
     ];
 
     /// Where this slot's box sits among its owner's children, or `None` when
@@ -242,7 +257,10 @@ impl PseudoElement {
             | PseudoElement::DetailsContent
             | PseudoElement::Picker
             | PseudoElement::PickerIcon
-            | PseudoElement::Checkmark => None,
+            | PseudoElement::Checkmark
+            | PseudoElement::SliderTrack
+            | PseudoElement::SliderFill
+            | PseudoElement::SliderThumb => None,
         }
     }
 
@@ -264,6 +282,9 @@ impl PseudoElement {
             PseudoElement::Picker => "::picker(select)",
             PseudoElement::PickerIcon => "::picker-icon",
             PseudoElement::Checkmark => "::checkmark",
+            PseudoElement::SliderTrack => "::slider-track",
+            PseudoElement::SliderFill => "::slider-fill",
+            PseudoElement::SliderThumb => "::slider-thumb",
         }
     }
 }
@@ -365,6 +386,9 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "details-content" => Ok(PseudoElement::DetailsContent),
             "picker-icon" => Ok(PseudoElement::PickerIcon),
             "checkmark" => Ok(PseudoElement::Checkmark),
+            "slider-track" => Ok(PseudoElement::SliderTrack),
+            "slider-fill" => Ok(PseudoElement::SliderFill),
+            "slider-thumb" => Ok(PseudoElement::SliderThumb),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),
