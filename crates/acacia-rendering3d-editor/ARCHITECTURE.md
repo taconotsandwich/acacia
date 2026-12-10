@@ -93,7 +93,10 @@ Package: `acacia-rendering3d`. Zone: tooling.
 9. The 3D guides draw in the `ViewportPalette` the viewport passes to
    `WorldView3d::draw_guides`: cameras, lights and probe volumes take
    its guide color, the accent when selected; probe validity and texel
-   density take the status colors by meaning.
+   density take the status colors by meaning. Cameras and lights draw
+   only while the painter shows their `GizmoKind`; `guides::lights`
+   draws each light's reach and hands out the point and spot light
+   handles, and `register` marks lights and `Camera3D` with icons.
 10. The ground grid is an opaque unlit mesh, so its line colors are the
     theme's tokens at the grid's opacities composited over the canvas
     color. Each bar is built in `EDITOR_GRID_BAR_PIECES` pieces so its
@@ -129,8 +132,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 - `src/tests/`: placeholder geometry, primitive mesh creation, thumbnail
   framing, model mesh reading, transform composition, picking, the
-  ground grid's colors and fade, and the
-  bake workflow on a real worker (progress, cancellation, a changed saved
+  ground grid's colors and fade, light shapes and handles, and the bake
+  workflow on a real worker (progress, cancellation, a changed saved
   world, a failed publication, profile defaults).
 - `tests/integration/` (`runtime`): camera status and, with `tweening`,
   tween preview.

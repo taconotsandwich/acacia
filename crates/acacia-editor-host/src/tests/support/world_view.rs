@@ -11,6 +11,7 @@ use glam::Vec3;
 use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
+use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewConfiguration};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
@@ -44,6 +45,11 @@ pub struct TestWorldView {
     gizmos: Vec<GizmoLine>,
     frame_override: Option<Box<dyn FrameOverride>>,
     pub(crate) pointer_ray: Option<PointerRay>,
+    /// The light handle a press anywhere grabs; a drag sets its value to the
+    /// pointer's x.
+    pub(crate) light_handle: Option<LightEdit>,
+    /// The grabbed light handle as it was grabbed, and as it is dragged.
+    light_drag: Option<(LightEdit, LightEdit)>,
 }
 
 impl TestWorldView {
@@ -64,6 +70,8 @@ impl TestWorldView {
             gizmos: Vec::new(),
             frame_override: None,
             pointer_ray: None,
+            light_handle: None,
+            light_drag: None,
         }
     }
 
@@ -436,6 +444,23 @@ impl WorldView for TestWorldView {
             self.available = false;
         }
         lost
+    }
+
+    fn begin_light_drag(&mut self, _x: f64, _y: f64) -> Option<LightEdit> {
+        let start = self.light_handle.clone()?;
+        self.light_drag = Some((start.clone(), start.clone()));
+        Some(start)
+    }
+
+    fn light_drag_to(&mut self, x: f64, _y: f64) -> Option<LightEdit> {
+        let (_, current) = self.light_drag.as_mut()?;
+        current.value = x as f32;
+        Some(current.clone())
+    }
+
+    fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit> {
+        let (start, current) = self.light_drag.take()?;
+        Some(if keep { current } else { start })
     }
 }
 

@@ -18,6 +18,7 @@ use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
+use light_handles::LightEdit;
 
 pub mod canonicalize;
 #[cfg(any(test, feature = "test-support"))]
@@ -25,6 +26,7 @@ pub mod contribution_view;
 pub mod extensions;
 pub mod factory;
 pub mod geometry;
+pub mod light_handles;
 pub mod plugins;
 pub mod stages;
 mod unavailable;
@@ -161,6 +163,17 @@ pub trait WorldView {
     /// Treat the view's device as lost when `device_lost` is set, as a lost GPU
     /// is; whether the view lost one.
     fn apply_device_loss(&mut self, device_lost: bool) -> bool;
+    /// Grab the handle of the active node's light at buffer pixel `(x, y)`:
+    /// the field it drags, at its value. `None` off every handle. The light
+    /// handles take the pointer after the orientation widget and before the
+    /// transform gizmo.
+    fn begin_light_drag(&mut self, x: f64, y: f64) -> Option<LightEdit>;
+    /// Drag the grabbed light handle to buffer pixel `(x, y)`, previewing the
+    /// field in the shown world: the field at its new value.
+    fn light_drag_to(&mut self, x: f64, y: f64) -> Option<LightEdit>;
+    /// Let go of the grabbed light handle, keeping the previewed value or,
+    /// unless `keep`, putting the field back: the field as it is left.
+    fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit>;
 }
 
 /// One of the six directions along the world axes a view can look down.

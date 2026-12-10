@@ -3,6 +3,7 @@ use acacia_editor::state::BuiltinTool;
 use glam::{Quat, Vec3};
 use std::collections::HashSet;
 
+use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{OrientationHit, ViewAxis};
 mod actions;
 mod interaction;
@@ -24,6 +25,9 @@ pub enum DragMode {
     /// Dragging a transform-gizmo axis handle; viewport-moved drives the
     /// selected node's transform instead of the camera.
     Gizmo,
+    /// Dragging a handle of the selected light; viewport-moved drives the
+    /// light field the handle edits.
+    Light,
 }
 
 /// UI-thread input state for the viewport camera: the active mouse drag, whether
@@ -35,6 +39,8 @@ pub struct ViewportInput {
     right_down: bool,
     last: Option<(f32, f32)>,
     gizmo_start: Option<(String, NodePose3D)>,
+    /// The light field a handle drag edits, at its value when grabbed.
+    light_start: Option<LightEdit>,
     /// The orientation widget part a left press landed on, and where.
     orientation_press: Option<(OrientationHit, (f32, f32))>,
     held_keys: HashSet<String>,
@@ -108,6 +114,13 @@ impl ViewportInput {
         self.last = Some(point);
     }
 
+    /// Start dragging the light handle that grabbed `start`.
+    pub fn begin_light_drag(&mut self, start: LightEdit) {
+        self.active = Some(DragMode::Light);
+        self.light_start = Some(start);
+        self.last = None;
+    }
+
     /// Start a press on the orientation widget at `point`: a drag from it
     /// orbits the view, and a release close by clicks `hit`.
     pub fn begin_orientation_press(&mut self, hit: OrientationHit, point: (f32, f32)) {
@@ -136,6 +149,7 @@ impl ViewportInput {
         self.right_down = false;
         self.last = None;
         self.orientation_press = None;
+        self.light_start = None;
         transform
     }
 
@@ -146,7 +160,7 @@ impl ViewportInput {
 
     pub fn camera_motion(&mut self, x: f32, y: f32) -> Option<(DragMode, f32, f32)> {
         let mode = self.active?;
-        if mode == DragMode::Gizmo {
+        if matches!(mode, DragMode::Gizmo | DragMode::Light) {
             return None;
         }
         let delta = self.last.map(|(lx, ly)| (x - lx, y - ly));

@@ -44,6 +44,8 @@ pub mod capture;
 pub mod display_and_camera;
 pub mod first_frame;
 pub mod gizmo;
+#[cfg(all(test, feature = "rendering3d-test-support"))]
+mod gizmo_icons;
 pub mod import_catalog;
 pub mod navigation_and_guides;
 #[cfg(feature = "navigation3d-test-support")]
@@ -85,6 +87,35 @@ pub mod canonical_fragment_tests;
 
 #[cfg(feature = "tilemap-test-support")]
 use acacia_editor_test_support::rendering2d_fixtures::loaded_tileset_2d;
+
+/// A point light's one test handle: its range, `range` along +X from the
+/// light, dragged along that axis between 0.5 and 50.
+#[cfg(all(test, feature = "rendering3d-test-support"))]
+fn point_light_range_handle(
+    world: &acacia_ecs::World,
+    entity: Entity,
+) -> Option<acacia_editor_host::world_view::light_handles::LightHandle> {
+    use acacia_editor_host::world_view::light_handles::{LightDrag, LightHandle};
+    let position = world.get_component::<GlobalTransform3D>(entity)?.position;
+    let range = world.get_component::<PointLight3D>(entity)?.range;
+    Some(LightHandle {
+        component: "PointLight3D",
+        field: "range",
+        value: range,
+        min: 0.5,
+        max: 50.0,
+        at: position + Vec3::X * range,
+        drag: LightDrag::Reach {
+            origin: position,
+            axis: Vec3::X,
+        },
+        write: |world, entity, value| {
+            if let Some(light) = world.get_component_mut::<PointLight3D>(entity) {
+                light.range = value;
+            }
+        },
+    })
+}
 
 #[cfg(test)]
 pub(super) fn install_test_view_3d(
@@ -225,6 +256,17 @@ pub(super) fn install_test_view_3d(
             _palette: &acacia_editor_theme::viewport::ViewportPalette,
             _painter: &mut dyn WorldViewGuidePainter,
         ) {
+        }
+        fn light_handles(
+            &self,
+            _world: &acacia_ecs::World,
+            _entity: Entity,
+            _view_projection: Mat4,
+        ) -> Vec<acacia_editor_host::world_view::light_handles::LightHandle> {
+            #[cfg(feature = "rendering3d-test-support")]
+            return point_light_range_handle(_world, _entity).into_iter().collect();
+            #[cfg(not(feature = "rendering3d-test-support"))]
+            Vec::new()
         }
     }
 

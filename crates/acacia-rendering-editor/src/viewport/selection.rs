@@ -58,7 +58,7 @@ impl ViewportRenderer {
 
     /// World-space pose of `entity` from the preview world's transforms, or
     /// `None` when it carries none.
-    fn world_pose_of(&self, entity: Entity) -> Option<NodePose3D> {
+    pub(super) fn world_pose_of(&self, entity: Entity) -> Option<NodePose3D> {
         self.app
             .world
             .get_component::<GlobalTransform3D>(entity)

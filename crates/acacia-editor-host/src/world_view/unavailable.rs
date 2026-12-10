@@ -17,6 +17,7 @@ use glam::Vec3;
 use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
+use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
@@ -381,6 +382,18 @@ impl WorldView for UnavailableWorldView {
     /// This view keeps no device to lose.
     fn apply_device_loss(&mut self, _device_lost: bool) -> bool {
         false
+    }
+
+    fn begin_light_drag(&mut self, _x: f64, _y: f64) -> Option<LightEdit> {
+        None
+    }
+
+    fn light_drag_to(&mut self, _x: f64, _y: f64) -> Option<LightEdit> {
+        None
+    }
+
+    fn end_light_drag(&mut self, _keep: bool) -> Option<LightEdit> {
+        None
     }
 }
 

@@ -342,3 +342,23 @@ pub enum GizmoShape {
         color: [f32; 4],
     },
 }
+
+/// What an authoring gizmo of the scene view stands for. Each kind has its
+/// own icon and its own gizmo group, so hiding the group hides the kind's
+/// icons and shapes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum GizmoKind {
+    Light,
+    Camera,
+    Audio,
+}
+
+/// A component whose nodes the scene view marks with the screen-space icon
+/// of `kind`; a click on the icon selects the node, so nodes without a mesh
+/// can be picked. Package editors add these to the `EditorRegistry`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GizmoIconComponent {
+    /// The component's descriptor key, such as `acacia.render3d.PointLight3D`.
+    pub component: &'static str,
+    pub kind: GizmoKind,
+}

@@ -1,4 +1,5 @@
 use super::*;
+mod light_handles;
 mod play;
 mod tools;
 

@@ -97,6 +97,15 @@ Package: `acacia-rendering`. Zone: tooling.
     gizmo and the hover ring. `align_view` turns only the camera's yaw and
     pitch, eased over 180 ms; any navigation stops the turn, and a turning
     view asks for frames through `pipelines_need_frame`.
+12. An active loaded node with a component a package marks
+    (`GizmoIconComponent`) shows a 24 logical pixel line icon
+    (`viewport/gizmo_icons.rs`): `--text-2`, `--text` hovered, the accent
+    selected. `pick_node_at` tries icons first, so meshless nodes click.
+13. Icons, 3D guides and light handles of a `GizmoKind` show only while
+    the `GizmoConfigStore` shows its group.
+14. The active light's handles (`viewport/light_handles.rs`) are 8
+    logical pixel accent squares, 3D only; a drag previews in the shown
+    world until `end_light_drag` keeps or reverts it.
 
 ## Dependencies
 

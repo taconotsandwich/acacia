@@ -20,7 +20,9 @@ Package: none. Zone: tooling.
   statuses and session registration records.
 - Holds the data types both sides of the editor share: asset changes and
   previews, build profiles and targets, editor event kinds, field paths,
-  and viewport tool and gizmo shapes.
+  viewport tool and gizmo shapes, and `GizmoIconComponent`, the registry
+  entry by which a package marks a component's nodes with the scene
+  view icon of a `GizmoKind` (light, camera or audio).
 - Defines how an editor reports its start to the launcher (`startup`):
   the steps and events, the snapshot and lock files in the directory
   `ACACIA_EDITOR_STARTUP_DIR` names, the editor's `StartupReport` and the

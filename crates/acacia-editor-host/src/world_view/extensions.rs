@@ -5,6 +5,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::theme::viewport::ViewportPalette;
+use acacia_editor_protocol::viewport::GizmoKind;
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::viewport_contract::{ViewportDebugStats, ViewportViewMode};
@@ -44,6 +45,9 @@ pub struct WorldViewContext<'a> {
 }
 
 pub trait WorldViewGuidePainter {
+    /// Whether the guides of `kind` show: hiding a kind's gizmo group hides
+    /// them.
+    fn shows(&self, kind: GizmoKind) -> bool;
     fn rectangle_2d(&mut self, view: [f32; 4], transform: &GlobalTransform2D, size: Vec2, color: [u8; 4]);
     fn rectangle_3d(&mut self, transform: &GlobalTransform3D, size: Vec2, view_projection: Mat4, color: [u8; 4]);
     fn segment_3d(&mut self, from: Vec3, to: Vec3, view_projection: Mat4, color: [u8; 4]);

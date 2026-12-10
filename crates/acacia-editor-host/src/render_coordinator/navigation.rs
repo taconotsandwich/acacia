@@ -3,6 +3,7 @@ use acacia_editor_protocol::viewport::SnapSettings;
 
 use super::RenderCoordinator;
 use crate::viewport_contract::ViewportViewMode;
+use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{OrientationHit, ViewAxis};
 
 /// How the world viewport and the asset preview move, frame and pick.
@@ -79,6 +80,23 @@ impl RenderCoordinator {
     pub fn align_viewport(&self, axis: ViewAxis) {
         self.views_mut(|views| views.viewport.align_view(axis));
         self.request_viewport(super::VIEWPORT_SINGLE_FRAME_REQUEST);
+    }
+
+    /// Grab the viewport's light handle at buffer pixel `(x, y)`: the field
+    /// it drags, at its value.
+    pub fn begin_light_drag(&self, x: f64, y: f64) -> Option<LightEdit> {
+        self.views_mut(|views| views.viewport.begin_light_drag(x, y))
+    }
+
+    /// Drag the grabbed light handle to buffer pixel `(x, y)`.
+    pub fn light_drag_to(&self, x: f64, y: f64) -> Option<LightEdit> {
+        self.views_mut(|views| views.viewport.light_drag_to(x, y))
+    }
+
+    /// Let go of the grabbed light handle, keeping its value or putting it
+    /// back.
+    pub fn end_light_drag(&self, keep: bool) -> Option<LightEdit> {
+        self.views_mut(|views| views.viewport.end_light_drag(keep))
     }
 
     pub fn end_gizmo_drag(&self) {

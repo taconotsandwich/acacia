@@ -14,6 +14,7 @@ use acacia_editor::theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec3};
 
 use super::extensions::{WorldViewGuidePainter, WorldViewImportStore};
+use super::light_handles::LightHandle;
 
 /// Where the editor camera looks from, and how it projects.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -96,7 +97,10 @@ pub trait WorldView3d {
     ) -> usize;
     fn remove_meshes(&self, world: &mut World, removed: &HashSet<AssetId>) -> usize;
     /// Draw the 3D authoring guides in the colors of `palette`: camera
-    /// frustums, then lights and baked lighting.
+    /// frustums, then lights and baked lighting. Cameras and lights draw only
+    /// while the painter shows their [`GizmoKind`].
+    ///
+    /// [`GizmoKind`]: acacia_editor_protocol::viewport::GizmoKind
     fn draw_guides(
         &self,
         world: &World,
@@ -105,6 +109,9 @@ pub trait WorldView3d {
         palette: &ViewportPalette,
         painter: &mut dyn WorldViewGuidePainter,
     );
+    /// The handles of the light on `entity`, placed for the view drawing with
+    /// `view_projection`; none when it holds no light with handles.
+    fn light_handles(&self, world: &World, entity: Entity, view_projection: Mat4) -> Vec<LightHandle>;
 }
 
 /// A package that renders 3D worlds. `create` takes the editor camera's

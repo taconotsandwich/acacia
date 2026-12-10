@@ -4,6 +4,7 @@ use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewProjection, WorldViewSurface,
 };
+use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec2, Vec3};
 
@@ -119,6 +120,10 @@ impl<'a> GuidePainter<'a> {
 }
 
 impl WorldViewGuidePainter for GuidePainter<'_> {
+    fn shows(&self, kind: GizmoKind) -> bool {
+        self.renderer.shows_gizmo(kind)
+    }
+
     fn rectangle_2d(&mut self, view: [f32; 4], transform: &GlobalTransform2D, size: Vec2, color: [u8; 4]) {
         self.renderer.draw_canvas2d_rect(
             self.marks,

@@ -13,6 +13,10 @@ type Observation = Box<dyn FnMut(&ViewportRenderer)>;
 struct ScreenGuideRectangles(Vec<[u32; 4]>);
 
 impl WorldViewGuidePainter for ScreenGuideRectangles {
+    fn shows(&self, _: acacia_editor_protocol::viewport::GizmoKind) -> bool {
+        true
+    }
+
     fn rectangle_2d(&mut self, _: [f32; 4], _: &acacia_ecs::GlobalTransform2D, _: glam::Vec2, _: [u8; 4]) {}
 
     fn rectangle_3d(&mut self, _: &acacia_ecs::GlobalTransform3D, _: glam::Vec2, _: glam::Mat4, _: [u8; 4]) {}

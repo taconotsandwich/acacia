@@ -151,3 +151,21 @@ fn a_source_draws_its_near_and_far_distances_in_the_theme_info_color() {
         [[info[0], info[1], info[2], 0.9], [info[0], info[1], info[2], 0.45]]
     );
 }
+
+#[test]
+fn every_2d_and_3d_source_is_marked_with_the_audio_icon() {
+    use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
+
+    crate::initialize_editor_registry();
+    let icons = acacia_editor_protocol::editor_registry().entries::<GizmoIconComponent>();
+    let audio: Vec<&str> = icons
+        .iter()
+        .filter(|icon| icon.kind == GizmoKind::Audio)
+        .map(|icon| icon.component)
+        .collect();
+    assert_eq!(audio, [SOURCE, source::SOURCE_2D]);
+    assert!(
+        icons.iter().all(|icon| icon.component != LISTENER),
+        "a listener draws its own axes and takes no icon"
+    );
+}

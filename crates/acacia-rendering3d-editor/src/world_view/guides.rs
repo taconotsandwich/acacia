@@ -1,23 +1,17 @@
 //! The 3D authoring guides: the frustums of the world's cameras, its baked
-//! lighting, and a marker at every light.
+//! lighting, and the shapes of its lights. Cameras and lights draw while the
+//! painter shows their gizmo kind.
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, World};
 use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
-use acacia_editor_host::world_view::geometry;
-use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
+use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_render3d::Camera3D;
 use glam::{Mat4, Vec3};
 
 mod lighting;
-
-/// World-space radius of the light icon octahedron and the length of the
-/// directional/spot direction indicator. Fixed rather than distance-scaled
-/// (unlike the selection gizmo): a light guide is a sparse authoring marker,
-/// not an interactive drag handle.
-const LIGHT_ICON_RADIUS: f32 = 0.35;
-const LIGHT_DIRECTION_LENGTH: f32 = 0.8;
+pub(super) mod lights;
 
 /// What the guides draw from: the world, the editor camera they skip, the
 /// selected entity, the view-projection and the palette they draw with.
@@ -30,8 +24,13 @@ pub(super) struct GuideView<'a> {
 }
 
 pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
-    draw_camera_frustums(view, painter);
-    draw_light_guides(view, painter);
+    if painter.shows(GizmoKind::Camera) {
+        draw_camera_frustums(view, painter);
+    }
+    lighting::draw_baked_lighting_guides(view, painter);
+    if painter.shows(GizmoKind::Light) {
+        lights::draw(view, painter);
+    }
 }
 
 fn draw_camera_frustums(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
@@ -70,103 +69,4 @@ fn draw_camera3d_frustum(
     for (a, b) in acacia_render::WIRE_BOX_EDGES {
         painter.segment_3d(corners[a], corners[b], editor_view_proj, color);
     }
-}
-
-/// Draw a small marker at every light's position (and a direction
-/// indicator for directional/spot lights) so an unlit scene still shows
-/// where lights are (dogfood E15: adding a light gave zero visual
-/// confirmation). 3D-only -- no 2D light component exists in the engine
-/// today, so the view skips it while the editor camera is in 2D mode.
-fn draw_light_guides(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
-    let world = view.world;
-    let view_proj = view.view_proj;
-    let selected = view.selected;
-    lighting::draw_baked_lighting_guides(view, painter);
-
-    world.for_each_instance::<PointLight3D>(Active, |entity, _light| {
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-            return;
-        };
-        let color = rgba_u8(view.palette.guide(Some(entity) == selected));
-        draw_light_icon(painter, transform.position, view_proj, color);
-    });
-
-    world.for_each_instance::<SpotLight3D>(Active, |entity, _light| {
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-            return;
-        };
-        let color = rgba_u8(view.palette.guide(Some(entity) == selected));
-        draw_light_icon(painter, transform.position, view_proj, color);
-        draw_light_direction(painter, &transform, view_proj, color);
-    });
-
-    world.for_each_instance::<DirectionalLight3D>(Active, |entity, _light| {
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-            return;
-        };
-        let color = rgba_u8(view.palette.guide(Some(entity) == selected));
-        draw_light_icon(painter, transform.position, view_proj, color);
-        draw_light_direction(painter, &transform, view_proj, color);
-    });
-
-    // An area light emits from its outline's front face, its +Z; the light
-    // takes its size from the component, not the node's scale.
-    let area_color = |entity| rgba_u8(view.palette.guide(Some(entity) == selected));
-    world.for_each_instance::<RectLight>(Active, |entity, light| {
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-            return;
-        };
-        let color = area_color(entity);
-        geometry::wire_rect(transform.position, transform.rotation, light.size, &mut |from, to| {
-            painter.segment_3d(from, to, view_proj, color)
-        });
-        draw_light_direction(painter, &transform, view_proj, color);
-    });
-    world.for_each_instance::<DiscLight>(Active, |entity, light| {
-        let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
-            return;
-        };
-        let color = area_color(entity);
-        geometry::wire_disc(
-            transform.position,
-            transform.rotation * Vec3::Z,
-            light.radius,
-            &mut |from, to| painter.segment_3d(from, to, view_proj, color),
-        );
-        draw_light_direction(painter, &transform, view_proj, color);
-    });
-}
-
-/// Small wireframe octahedron ("light bulb" marker) centered on `position`,
-/// following the same connect-the-edges template as the camera frustum.
-fn draw_light_icon(painter: &mut dyn WorldViewGuidePainter, position: Vec3, view_proj: Mat4, color: [u8; 4]) {
-    let r = LIGHT_ICON_RADIUS;
-    let local = [
-        Vec3::new(0.0, r, 0.0),  // 0: +Y pole
-        Vec3::new(0.0, -r, 0.0), // 1: -Y pole
-        Vec3::new(r, 0.0, 0.0),  // 2: +X equator
-        Vec3::new(-r, 0.0, 0.0), // 3: -X equator
-        Vec3::new(0.0, 0.0, r),  // 4: +Z equator
-        Vec3::new(0.0, 0.0, -r), // 5: -Z equator
-    ];
-    // Each pole connects to every equator point; no equator-to-equator
-    // edges, matching a standard octahedron wireframe.
-    const EDGES: [(usize, usize); 8] = [(0, 2), (0, 3), (0, 4), (0, 5), (1, 2), (1, 3), (1, 4), (1, 5)];
-    for (a, b) in EDGES {
-        painter.segment_3d(position + local[a], position + local[b], view_proj, color);
-    }
-}
-
-/// Short indicator from a directional/spot light's position toward where it
-/// points. Local +Z is forward (matches `Camera3D::view_matrix` and the C#
-/// `Transform3D.Forward` convention).
-fn draw_light_direction(
-    painter: &mut dyn WorldViewGuidePainter,
-    transform: &GlobalTransform3D,
-    view_proj: Mat4,
-    color: [u8; 4],
-) {
-    let forward = transform.rotation * Vec3::Z;
-    let tip = transform.position + forward * LIGHT_DIRECTION_LENGTH;
-    painter.segment_3d(transform.position, tip, view_proj, color);
 }

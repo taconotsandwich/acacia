@@ -1,5 +1,6 @@
 use super::{DragMode, ViewportInput, selected_transform};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SINGLE_FRAME_REQUEST};
+use crate::world_view::light_handles::LightEdit;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::ConsoleEntry;
 
@@ -38,6 +39,11 @@ impl ViewportInput {
                     render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
                     return None;
                 }
+                if let Some(start) = render.begin_light_drag(bx as f64, by as f64) {
+                    self.begin_light_drag(start);
+                    render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                    return None;
+                }
                 let start = selected_transform(&session.snapshot());
                 let grabbed = start
                     .as_ref()
@@ -55,6 +61,11 @@ impl ViewportInput {
         } else {
             if let Some(axis) = self.orientation_click((x, y)) {
                 render.align_viewport(axis);
+            }
+            if let Some(start) = self.light_start.take() {
+                self.end_drag();
+                render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                return commit_light_edit(session, &start, render.end_light_drag(true)?);
             }
             let start = self.end_drag();
             render.end_gizmo_drag();
@@ -75,6 +86,9 @@ impl ViewportInput {
         session: &mut EditorSession,
         render: &RenderCoordinator,
     ) -> Option<EditorCommandResult> {
+        if self.light_start.is_some() {
+            render.end_light_drag(false);
+        }
         let start = self.cancel_drag();
         render.end_gizmo_drag();
         render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
@@ -96,6 +110,12 @@ impl ViewportInput {
         buffer_position: [f32; 2],
     ) -> Option<EditorCommandResult> {
         let [bx, by] = buffer_position;
+        if self.drag_mode() == Some(DragMode::Light) {
+            if render.light_drag_to(bx as f64, by as f64).is_some() {
+                render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+            }
+            return None;
+        }
         if self.drag_mode() == Some(DragMode::Gizmo) {
             let (transform, id) = render.update_gizmo_drag(bx as f64, by as f64);
             return transform.zip(id).map(|(transform, id)| {
@@ -118,12 +138,20 @@ impl ViewportInput {
                 DragMode::Orbit => render.orbit_viewport(dx, dy),
                 DragMode::Pan => render.pan_viewport(dx, dy),
                 DragMode::Look => render.look_viewport(dx, dy),
-                DragMode::Gizmo => {}
+                DragMode::Gizmo | DragMode::Light => {}
             }
             render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
         None
     }
+}
+
+/// Write the light field a handle drag left at `end` through the
+/// property-edit path, as one undoable edit; nothing when the drag left it
+/// where `start` grabbed it.
+fn commit_light_edit(session: &mut EditorSession, start: &LightEdit, end: LightEdit) -> Option<EditorCommandResult> {
+    (end.value != start.value)
+        .then(|| session.set_node_component_field(&end.node, end.component, end.field, &end.value.to_string()))
 }
 
 /// Frame the selected node: by the bounds one of its component editors

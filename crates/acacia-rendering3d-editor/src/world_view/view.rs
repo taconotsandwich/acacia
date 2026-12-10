@@ -9,7 +9,9 @@ use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
 use acacia_editor::package::PreviewMarkers;
 use acacia_editor::theme::viewport::ViewportPalette;
 use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
+use acacia_editor_host::world_view::light_handles::LightHandle;
 use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d, WorldView3dProvider};
+use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_post::CameraEffectAvailability;
 use acacia_render::CameraClearMode;
@@ -255,6 +257,10 @@ impl WorldView3d for Editor3dView {
             painter,
         );
     }
+
+    fn light_handles(&self, world: &World, entity: Entity, view_projection: Mat4) -> Vec<LightHandle> {
+        guides::lights::handles(world, entity, view_projection)
+    }
 }
 
 const EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
@@ -262,6 +268,30 @@ const EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
     create,
 };
 
+/// The components whose nodes the scene view marks with an icon: the lights
+/// and the cameras.
+const ICON_COMPONENTS: [GizmoIconComponent; 6] = [
+    light_icon("acacia.render3d.PointLight3D"),
+    light_icon("acacia.render3d.SpotLight3D"),
+    light_icon("acacia.render3d.DirectionalLight3D"),
+    light_icon("acacia.render3d.RectLight"),
+    light_icon("acacia.render3d.DiscLight"),
+    GizmoIconComponent {
+        component: "acacia.render3d.Camera3D",
+        kind: GizmoKind::Camera,
+    },
+];
+
+const fn light_icon(component: &'static str) -> GizmoIconComponent {
+    GizmoIconComponent {
+        component,
+        kind: GizmoKind::Light,
+    }
+}
+
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(EDITOR_3D_VIEW);
+    for icon in ICON_COMPONENTS {
+        registry.add(icon);
+    }
 }
