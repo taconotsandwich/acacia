@@ -580,14 +580,14 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 .status-mode { height: 15px; padding: 0 6px; align-content: center; border-radius: var(--r-sm); background-color: var(--bg-raised); color: var(--accent-cyan); font-size: 10px; font-weight: 700; letter-spacing: 0.4px; }
 .status-mode.playing { background-color: var(--accent-gold-subtle); color: var(--accent-gold); }
 .status-mode.paused { background-color: var(--warn-surface); color: var(--warn); }
-.timeline-toolbar { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: var(--bg-header); }
-.panel-scope.scope-header { height: 20px; justify-content: flex-start; gap: 6px; background-color: var(--bg-panel); }
-.scope-header label:first-child { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; }
-.scope-header label:last-child { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.timeline-toolbar { display: flex; align-items: center; height: 28px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: var(--bg-header); }
+.timeline-scope-title, .animation-scope-title { font-weight: 600; color: var(--text); font-size: 12px; flex-shrink: 0; }
+.timeline-scope-context, .animation-scope-context { color: var(--text-3); font-size: 11px; flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #timeline-panel > .empty-state, #animation-panel > .empty-state { padding: 0 8px; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.timeline-toolbar > label { flex-grow: 1; min-width: 0; color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
+.timeline-toolbar > label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.timeline-toolbar > label[acacia-bind-text="timeline-status"] { flex-grow: 1; color: var(--text-2); font-size: 11px; }
 .timeline-toolbar .flat-button { height: 22px; flex-shrink: 0; }
-.timeline-track-type { width: 132px; flex-shrink: 1; min-width: 60px; }
+.timeline-track-type { width: 132px; flex-shrink: 1; min-width: 60px; border-width: 0; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); }
 .timeline-body { display: flex; flex-grow: 1; min-height: 0; }
 .timeline-main { display: flex; flex-direction: column; flex-basis: 0; flex-grow: 1; min-width: 0; }
 .timeline-toolbar .flat-button.timeline-icon { padding: 0 6px; }
@@ -595,40 +595,40 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 .timeline-toolbar .flat-button:disabled { color: var(--text-3); }
 .timeline-toolbar .flat-button img.timeline-nudge { position: relative; top: -1px; }
 #timeline-ruler { position: relative; height: 22px; flex-shrink: 0; background-color: var(--bg-header); overflow: hidden; }
-.timeline-ruler-border { position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; background-color: var(--hairline); }
-.timeline-ruler-caption { position: relative; height: 100%; padding-left: 8px; align-content: center; font-size: 10px; font-weight: 700; color: var(--text-2); }
+.timeline-ruler-border { position: absolute; left: 0; bottom: 0; width: 100%; height: 0; background-color: transparent; }
+.timeline-ruler-caption { position: relative; height: 100%; padding-left: 8px; align-content: center; font-size: 10px; font-weight: 600; color: var(--text-2); }
 #timeline-scrub { position: absolute; left: 186px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
 #timeline-scrub:disabled { cursor: default; }
 #timeline-ticks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.timeline-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--hairline); }
-.timeline-tick label { position: absolute; left: 3px; height: 100%; width: 60px; align-content: center; font-size: 10px; color: var(--text-2); }
-#timeline-marker { position: absolute; top: 3px; width: 9px; height: 9px; border-radius: 2px; background-color: var(--danger); pointer-events: none; }
-.timeline-lanes { position: relative; flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.timeline-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--border-subtle); }
+.timeline-tick label { position: absolute; left: 3px; height: 100%; width: 60px; align-content: center; font-size: 10px; color: var(--text-3); }
+#timeline-marker { position: absolute; top: 3px; width: 9px; height: 9px; border-radius: 2px; background-color: var(--accent); pointer-events: none; }
+.timeline-lanes { position: relative; flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; background-color: var(--bg-inset); }
 .timeline-lane-content { position: relative; width: 100%; min-height: 100%; }
 #timeline-tracks, #timeline-clips { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.timeline-track-row { position: absolute; left: 0; width: 100%; height: 32px; border-bottom-width: 1px; border-style: solid; border-color: var(--hairline); pointer-events: none; }
-.timeline-track-gutter { display: flex; align-items: stretch; width: 186px; height: 32px; padding: 0 4px 0 8px; gap: 4px; border-right-width: 1px; border-style: solid; border-color: var(--hairline); background-color: var(--bg-header); pointer-events: auto; }
+.timeline-track-row { position: absolute; left: 0; width: 100%; height: 32px; border-width: 0; background-color: rgba(255, 255, 255, 0.02); pointer-events: none; }
+.timeline-track-gutter { display: flex; align-items: stretch; width: 186px; height: 32px; padding: 0 6px 0 8px; gap: 4px; border-width: 0; background-color: #16171e; pointer-events: auto; }
 .timeline-track-select, .timeline-clip { pointer-events: auto; }
 .timeline-track-labels { display: flex; flex-direction: column; justify-content: flex-start; flex-grow: 1; min-width: 0; font-size: 11px; }
 .timeline-track-labels label { flex-shrink: 0; line-height: 1.32; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.timeline-caption { font-size: 10px; color: var(--text-2); }
+.timeline-caption { font-size: 10px; color: var(--text-3); }
 .timeline-track-row.muted { color: var(--text-2); }
 .timeline-badge { display: flex; align-items: center; justify-content: center; width: 14px; flex-shrink: 0; }
 .timeline-badge img { width: 12px; height: 12px; opacity: 0.6; }
-.timeline-clip { position: absolute; height: 23px; min-width: 3px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-selected); box-shadow: inset 2px 0 0 var(--accent); }
-.timeline-clip.selected { background-color: #354158; box-shadow: 0 0 0 1px var(--accent-gold), inset 2px 0 0 var(--accent-gold); }
+.timeline-clip { position: absolute; height: 23px; min-width: 3px; border-width: 0; border-radius: var(--r-sm); background-color: rgba(110, 148, 204, 0.35); box-shadow: none; }
+.timeline-clip.selected { background-color: rgba(164, 128, 220, 0.45); box-shadow: inset 2px 0 0 var(--accent-gold); }
 .timeline-clip button { position: absolute; top: 0; height: 100%; background-color: transparent; padding: 0; }
-.timeline-clip .timeline-clip-body { left: 0; width: 100%; text-align: left; font-size: 10px; padding: 0 4px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; }
+.timeline-clip .timeline-clip-body { left: 0; width: 100%; text-align: left; font-size: 10px; font-weight: 600; padding: 0 6px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; }
 .timeline-clip-body:active { cursor: grabbing; }
 .timeline-clip-grip { width: 7px; cursor: ew-resize; }
 .timeline-clip-grip.start { left: 0; }
 .timeline-clip-grip.end { right: 0; }
-#timeline-playhead-line { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--danger); pointer-events: none; }
+#timeline-playhead-line { position: absolute; top: 0; width: 2px; height: 100%; background-color: var(--accent); pointer-events: none; }
 .timeline-lanes > .empty-state { pointer-events: none; font-size: 11px; }
-.timeline-transport { display: flex; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; gap: 8px; border-width: 0; background-color: var(--bg-canvas); font-size: 10px; }
+.timeline-transport { display: flex; align-items: center; height: 22px; flex-shrink: 0; padding: 0 8px; gap: 8px; border-width: 0; background-color: var(--bg-header); font-size: 11px; }
 .timeline-transport label { min-width: 0; white-space: nowrap; overflow: hidden; }
-.timeline-duration { flex-grow: 1; color: var(--text-2); }
-.timeline-counts { color: var(--text-2); }
+.timeline-duration { flex-grow: 1; color: var(--text-3); }
+.timeline-counts { color: var(--text-3); }
 .status label { min-width: 0; white-space: nowrap; overflow: hidden; }
 #status-play { color: var(--accent-gold); font-weight: 600; }
 #status-context { flex-grow: 1; text-align: right; }

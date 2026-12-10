@@ -1,11 +1,12 @@
 <html><head><style>
-.pose-preview-panel { display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; overflow-y: auto; gap: 4px; padding: 6px 8px; background-color: var(--bg-panel); }
+.pose-preview-panel { display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; overflow-y: auto; gap: 4px; margin: 4px 6px; padding: 6px 8px; border-radius: var(--r-md); background-color: var(--bg-subpanel); }
 #pose-preview-states, #pose-preview-parameters, #pose-layers { flex-shrink: 0; }
-.pose-preview-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.pose-preview-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 24px; }
 .pose-preview-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
-.pose-preview-state { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pose-preview-state { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
 .pose-preview-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: 11px; }
-.pose-preview-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.pose-preview-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; height: 20px; padding: 0 6px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); }
+.pose-preview-row input:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
 .pose-mask-bones { flex-shrink: 0; max-height: 104px; overflow-y: auto; }
 .pose-mask-bone { flex-grow: 2; flex-basis: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
 .pose-mask-bone.selected { background-color: var(--bg-selected); color: var(--text); }

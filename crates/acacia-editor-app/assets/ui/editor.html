@@ -425,8 +425,9 @@
         <editor-input-debugger-panel></editor-input-debugger-panel>
         <editor-profiler-panel></editor-profiler-panel>
         <div id="timeline-panel" class="panel" tabindex="-1">
-          <div class="panel-scope scope-header"><label acacia-bind-text="timeline-title"></label><label acacia-bind-text="timeline-context"></label></div>
           <div class="timeline-toolbar">
+            <label class="timeline-scope-title" acacia-bind-text="timeline-title"></label>
+            <label class="timeline-scope-context" acacia-bind-text="timeline-context"></label>
             <label acacia-bind-text="timeline-status"></label>
             <button id="timeline-add-marker" class="flat-button" command="--timeline-add-marker" acacia-bind-hidden="!timeline-ordinary" acacia-bind-disabled="!timeline-editable" acacia-focusable="false" interestfor="timeline-add-marker-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Marker</label><editor-tooltip text="Add a marker at the playhead" id="timeline-add-marker-tip"></editor-tooltip></button>
             <button id="timeline-remove-marker" class="flat-button timeline-icon destructive" command="--timeline-remove-marker" acacia-bind-hidden="!timeline-ordinary" acacia-bind-disabled="!timeline-can-remove-marker" acacia-focusable="false" aria-label="Remove selected marker" interestfor="timeline-remove-marker-tip"><img src="project://assets/ui/icons/trash.png"><label>Marker</label><editor-tooltip text="Remove selected marker" id="timeline-remove-marker-tip"></editor-tooltip></button>
@@ -484,8 +485,9 @@
           <editor-motion-database-panel></editor-motion-database-panel>
           <editor-ik-offer></editor-ik-offer>
           <editor-ik-panel></editor-ik-panel>
-          <div class="panel-scope scope-header"><label acacia-bind-text="animation-title"></label><label acacia-bind-text="animation-context"></label></div>
           <div class="animation-toolbar">
+            <label class="animation-scope-title" acacia-bind-text="animation-title"></label>
+            <label class="animation-scope-context" acacia-bind-text="animation-context"></label>
             <button id="animation-new" class="flat-button" command="--animation-new" acacia-focusable="false" aria-label="Create a retarget map, montage or motion database">New</button>
             <button id="animation-clip-choice" class="flat-button" command="--animation-clip-choice" acacia-focusable="false" aria-label="Choose animation clip" acacia-bind-hidden="!animation-clip-choosable" acacia-bind-text="animation-clip-label"></button>
             <div class="animation-transport" acacia-bind-hidden="!animation-clip-preview">
