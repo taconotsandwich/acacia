@@ -34,6 +34,8 @@ pub(super) struct SurfaceBindings {
     pub(super) topology: GpuBufferId,
     pub(super) output: GpuBufferId,
     pub(super) params: GpuBufferId,
+    /// Three floats per vertex, read only with the position-stream flag.
+    pub(super) positions: GpuBufferId,
 }
 
 impl SkinnedMeshDeformerGpu {
@@ -70,6 +72,7 @@ impl SkinnedMeshDeformerGpu {
                 storage_layout_entry(0, true),
                 storage_layout_entry(1, false),
                 uniform_layout_entry(2),
+                storage_layout_entry(3, true),
             ],
         )?;
         Ok(Self {
@@ -113,6 +116,7 @@ impl SkinnedMeshDeformerGpu {
                 buffer_entry(0, buffers.get(bindings.topology)?),
                 buffer_entry(1, buffers.get(bindings.output)?),
                 buffer_entry(2, buffers.get(bindings.params)?),
+                buffer_entry(3, buffers.get(bindings.positions)?),
             ],
         })
     }

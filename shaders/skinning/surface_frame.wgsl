@@ -12,6 +12,8 @@ struct SurfaceFrameParams {
 
 // Rebuild normals from the deformed positions.
 const FLAG_REGENERATE_NORMALS: u32 = 1u;
+// Read positions from the stream and write them to the output.
+const FLAG_POSITION_STREAM: u32 = 2u;
 const EPSILON: f32 = 1.1920928955078125e-7;
 
 // Words 0..=vertex_count give each vertex's range into the incident triangle
@@ -19,7 +21,7 @@ const EPSILON: f32 = 1.1920928955078125e-7;
 @group(0) @binding(0)
 var<storage, read> topology: array<u32>;
 
-// Invocations write only their own vertex's normal and tangent,
+// Invocations write only their own vertex's position, normal and tangent,
 // and read only other vertices' positions and UVs.
 @group(0) @binding(1)
 var<storage, read_write> output_vertices: array<u32>;
@@ -27,11 +29,19 @@ var<storage, read_write> output_vertices: array<u32>;
 @group(0) @binding(2)
 var<uniform> params: SurfaceFrameParams;
 
+// Three floats per vertex; unread without FLAG_POSITION_STREAM.
+@group(0) @binding(3)
+var<storage, read> stream_positions: array<f32>;
+
 fn output_f32(word: u32) -> f32 {
     return bitcast<f32>(output_vertices[word]);
 }
 
 fn vertex_position(vertex: u32) -> vec3<f32> {
+    if (params.flags & FLAG_POSITION_STREAM) != 0u {
+        let word = vertex * 3u;
+        return vec3<f32>(stream_positions[word], stream_positions[word + 1u], stream_positions[word + 2u]);
+    }
     let word = vertex * params.vertex_words;
     return vec3<f32>(output_f32(word), output_f32(word + 1u), output_f32(word + 2u));
 }
@@ -99,6 +109,12 @@ fn cs_main(@builtin(global_invocation_id) invocation: vec3<u32>) {
     }
 
     let word = vertex * params.vertex_words;
+    if (params.flags & FLAG_POSITION_STREAM) != 0u {
+        let position = vertex_position(vertex);
+        output_vertices[word] = bitcast<u32>(position.x);
+        output_vertices[word + 1u] = bitcast<u32>(position.y);
+        output_vertices[word + 2u] = bitcast<u32>(position.z);
+    }
     var normal = vec3<f32>(output_f32(word + 3u), output_f32(word + 4u), output_f32(word + 5u));
     if regenerate {
         normal = safe_normalize(normal_sum, vec3<f32>(0.0, 1.0, 0.0));

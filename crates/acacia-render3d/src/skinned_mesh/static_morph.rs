@@ -409,6 +409,8 @@ fn build_static_entry(
                     topology,
                     output,
                     params,
+                    // Unread without the position-stream flag.
+                    positions: topology,
                 },
             );
             Some(bind_group.map(|bind_group| SurfaceBinding { params, bind_group }))

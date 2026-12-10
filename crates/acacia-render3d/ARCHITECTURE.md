@@ -19,7 +19,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `CameraExposure`, `AutomaticExposure` and its zone override).
 - Provides GPU cull and indirect-draw features, resident static instance
   batches, and the compute deformer (morphs and skinning for skinned
-  renderers, morphs of static meshes, rebuilt normals and tangents).
+  renderers, morphs of static meshes, position streams such as cloth, and
+  rebuilt normals and tangents).
 - Draws no materials, lights or post effects (`acacia-material`,
   `acacia-light3d`, `acacia-post`).
 
@@ -37,7 +38,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `instance_buffer`, `static_instances` | `InstanceData` and the per-frame `InstanceBuffer`; `StaticInstanceBatches` kept resident across frames |
 | `gpu_mesh` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore` |
 | `gpu_cull`, `indirect` | `GpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `IndirectDrawFeature` and `dispatch_indirect_draws` |
-| `skinned_mesh` | `SkinnedMeshRenderer3D`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `topology`, `pipeline` |
+| `skinned_mesh` | `SkinnedMeshRenderer3D`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
 
@@ -54,8 +55,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, with per-target
   delta extents; a renderer names only its active `MorphWeight`s.
 - `SkinnedMeshGpuStore`: persistent GPU vertex output for skinned renderers
-  (`prepare`) and static morphs (`prepare_static_morph`), sharing per-asset
-  morph deltas, mesh adjacency and static bind-pose vertices.
+  (`prepare`), static morphs (`prepare_static_morph`) and position streams
+  (`prepare_position_stream`), sharing per-asset morph deltas, mesh
+  adjacency and static bind-pose vertices.
 
 ## Flow
 
@@ -99,7 +101,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
    extents to the base box (exact for one target at non-negative weight,
    never smaller otherwise). Static morphs keep one output buffer in
    `MeshVertexOverrideStore`; the surface-frame kernel rebuilds normals for
-   position-only meshes and tangents past authored ones like `acacia-mesh`.
+   position-only meshes and position streams, and tangents past authored
+   ones like `acacia-mesh`.
 5. `dependency_contract` keeps the crate out of `acacia-zone`,
    `acacia-zone-editor`, `acacia-editor`, `acacia-editor-host` and
    `acacia-editor-app`. `shader-authoring` stays off on game-linked edges
@@ -131,8 +134,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors modules (`acacia-gpu-test-support` for GPU tests);
-  `acacia-rendering3d-shader-aot` (`mesh_deform`) tests deformation kernels
-  against CPU maths.
+  `acacia-rendering3d-shader-aot` (`mesh_deform`, `cloth_output`) tests
+  deformation kernels against CPU maths.
 - `tests/integration/`: LOD thresholds and hysteresis, `lod_screen_size`
   proptest, instance extraction, cull parity, zero-instance culling,
   indirect fallback, `shader_registry` (`shader-authoring`).

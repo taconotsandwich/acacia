@@ -40,9 +40,7 @@ pub use constraint::{generate_bend_constraints, generate_stretch_constraints};
 #[cfg(feature = "runtime")]
 pub use generate::{ClothGeometry, apply_pinning, clear_generated_geometry, vertex_inv_mass};
 #[cfg(feature = "runtime-render")]
-pub use mesh_output::{
-    ClothMeshGpuStore, ClothMeshOutput, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system,
-};
+pub use mesh_output::{ClothMeshOutput, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system};
 #[cfg(feature = "runtime-render")]
 pub use mesh_source::{ClothGeometryCache, cloth_geometry_system, resolve_cloth_geometry};
 #[cfg(feature = "runtime")]

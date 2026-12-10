@@ -2,6 +2,8 @@ use acacia_mesh::Mesh;
 
 /// Surface-frame kernel flag: rebuild normals from the deformed positions.
 pub(super) const FLAG_REGENERATE_NORMALS: u32 = 1;
+/// Surface-frame kernel flag: read positions from the stream and write them out.
+pub(super) const FLAG_POSITION_STREAM: u32 = 2;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]

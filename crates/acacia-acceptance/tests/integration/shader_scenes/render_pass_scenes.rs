@@ -133,23 +133,18 @@ fn the_deformation_scenes_deform_every_mesh_in_every_frame() {
     };
     let mut cases = Vec::new();
     #[cfg(feature = "acacia-animation3d")]
-    cases.push((
-        scenes::deform::static_morph_scene(&gpu, 8, 2),
-        Some("skinned_mesh_deform"),
-    ));
+    cases.push((scenes::deform::static_morph_scene(&gpu, 8, 2), "skinned_mesh_deform"));
     #[cfg(feature = "acacia-cloth")]
-    cases.push((scenes::deform::cloth_scene(&gpu, 8, 2), None));
+    cases.push((scenes::deform::cloth_scene(&gpu, 8, 2), "mesh_surface_frame"));
     for (mut app, pass) in cases {
         scenes::start_timing(&mut app, &gpu);
         for _ in 0..FRAMES {
             let passes = frame_passes(&mut app, &gpu);
             // A pass is only recorded on a frame whose inputs changed.
-            if let Some(pass) = pass {
-                assert!(
-                    pass_time(&passes, |name| name == pass) > 0.0,
-                    "{pass} must run in every frame"
-                );
-            }
+            assert!(
+                pass_time(&passes, |name| name == pass) > 0.0,
+                "{pass} must run in every frame"
+            );
         }
         assert_eq!(app.world.resource::<MeshVertexOverrideStore>().len(), 2);
         assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);

@@ -202,14 +202,14 @@ fn pending_dispatches_deduplicate_per_batch_and_drop_by_owner() {
 
     pending.queue(DispatchOwner::Skinned(e1), &mut q1, Some(10), None);
     pending.queue(DispatchOwner::Skinned(e1), &mut q1, Some(99), None);
-    pending.queue(DispatchOwner::StaticMorph(e2), &mut q2, None, Some(20));
+    pending.queue(DispatchOwner::PositionStream(e2), &mut q2, None, Some(20));
     let (deform, surface) = pending.take_batch().unwrap();
     assert_eq!(deform, [10]);
     assert_eq!(surface, [20]);
     assert!(pending.take_batch().is_none());
 
     pending.queue(DispatchOwner::StaticMorph(e1), &mut q1, Some(30), Some(40));
-    pending.queue(DispatchOwner::StaticMorph(e2), &mut q2, None, Some(50));
+    pending.queue(DispatchOwner::PositionStream(e2), &mut q2, None, Some(50));
     pending.drop_owner(DispatchOwner::StaticMorph(e1));
     let (deform, surface) = pending.take_batch().unwrap();
     assert!(deform.is_empty());

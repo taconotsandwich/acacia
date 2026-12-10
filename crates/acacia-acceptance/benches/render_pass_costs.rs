@@ -73,6 +73,11 @@ fn is_deformation(name: &str) -> bool {
     name == "skinned_mesh_deform"
 }
 
+#[cfg(feature = "acacia-cloth")]
+fn is_surface_frame(name: &str) -> bool {
+    name == "mesh_surface_frame"
+}
+
 fn is_cascade_map(name: &str) -> bool {
     name.starts_with("shadow_")
 }
@@ -246,6 +251,9 @@ fn benchmark_suite(c: &mut Criterion) {
     {
         let mut scene = None;
         let build = || scenes::deform::cloth_scene(&gpu, 32, 4);
+        criterion_case!(group, "render-pass.cloth.indie.surface-frame", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_surface_frame);
+        });
         criterion_case!(group, "render-pass.cloth.indie.cpu-frame", |b| {
             time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
         });
@@ -254,6 +262,9 @@ fn benchmark_suite(c: &mut Criterion) {
     {
         let mut scene = None;
         let build = || scenes::deform::cloth_scene(&gpu, 64, 8);
+        criterion_case!(group, "render-pass.cloth.aa.surface-frame", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_surface_frame);
+        });
         criterion_case!(group, "render-pass.cloth.aa.cpu-frame", |b| {
             time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
         });
@@ -262,6 +273,9 @@ fn benchmark_suite(c: &mut Criterion) {
     {
         let mut scene = None;
         let build = || scenes::deform::cloth_scene(&gpu, 128, 16);
+        criterion_case!(group, "render-pass.cloth.aaa.surface-frame", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_surface_frame);
+        });
         criterion_case!(group, "render-pass.cloth.aaa.cpu-frame", |b| {
             time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
         });

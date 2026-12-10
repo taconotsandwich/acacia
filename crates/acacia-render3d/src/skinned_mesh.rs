@@ -10,6 +10,7 @@ mod gpu;
 mod inputs;
 mod morph;
 mod pipeline;
+mod position_stream;
 mod shared;
 mod static_morph;
 mod topology;

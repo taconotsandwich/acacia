@@ -14,6 +14,7 @@ use super::inputs::{
 };
 use super::morph::MorphTargetSet;
 use super::pipeline::DeformBindings;
+use super::position_stream::PositionStreamEntry;
 use super::shared::SharedBuffers;
 use super::static_morph::StaticMorphEntry;
 use super::topology::MeshTopology;
@@ -77,6 +78,7 @@ pub(super) struct SkinnedMeshGpuBuffer {
 pub(super) enum DispatchOwner {
     Skinned(Entity),
     StaticMorph(Entity),
+    PositionStream(Entity),
 }
 
 pub(super) struct SkinnedMeshDispatch {
@@ -148,6 +150,7 @@ impl<D> PendingDispatches<D> {
 pub struct SkinnedMeshGpuStore {
     pub(super) buffers: HashMap<Entity, SkinnedMeshGpuBuffer>,
     pub(super) static_morphs: HashMap<Entity, StaticMorphEntry>,
+    pub(super) position_streams: HashMap<Entity, PositionStreamEntry>,
     /// Every morph asset's deltas, uploaded once and shared by its entities.
     pub(super) morph_deltas: SharedBuffers<MorphTargetSet, ()>,
     /// Every mesh's triangle adjacency and the word its triangles start at.
@@ -167,6 +170,7 @@ impl SkinnedMeshGpuStore {
         Self {
             buffers: HashMap::new(),
             static_morphs: HashMap::new(),
+            position_streams: HashMap::new(),
             morph_deltas: SharedBuffers::new(),
             topologies: SharedBuffers::new(),
             static_bases: SharedBuffers::new(),

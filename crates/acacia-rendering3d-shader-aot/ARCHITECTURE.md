@@ -17,7 +17,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 |---|---|
 | `subsurface` | An independent diffusion kernel (`reference`), `check` for a filtered signal, a prepared fixture (`prepare`, `load`) |
 | `src/tests/` | Corpus bakes and emission, the light record layout, PBR shading, project shader layouts |
-| `tests/integration/` | GPU scenes of the 3D passes and the pipeline cache; the deformation and surface-frame kernels against the CPU maths, with static morph lifetimes (`mesh_deform`) |
+| `tests/integration/` | GPU scenes of the 3D passes and the pipeline cache; the deformation and surface-frame kernels against the CPU maths, with static morph and cloth output lifetimes (`mesh_deform`, `cloth_output`) |
 
 ## Key types
 
@@ -38,8 +38,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Dependencies
 
 - The four 3D crates (`shader-authoring`) and `acacia-shader-groups`.
-- With `acacia-animation3d`: `acacia-animation3d` (`runtime-render`), the
-  morph sync system that drives the deformation kernels.
+- For tests, `acacia-animation3d` and `acacia-cloth` with
+  `runtime-render`: the morph sync and cloth output systems that drive
+  the deformation kernels.
 - Dependents: `acacia-build` and `acacia-editor-shaders` (their
   `acacia-rendering3d` feature), `acacia-acceptance`,
   `acacia-vfx-shader-aot`; `acacia-water-shader-aot` in its tests.
@@ -47,8 +48,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Features
 
 - `gpu-timings`: the pipeline warm-up bench and example. `acacia-water`,
-  `acacia-lighting2d`, `acacia-animation3d`: optional package dependencies
-  gating the water, sprite and morph-deform GPU tests.
+  `acacia-lighting2d`, `acacia-animation3d`, `acacia-cloth`: optional
+  package dependencies gating the water, sprite, morph-deform and
+  cloth-output GPU tests.
 
 ## Testing
 
@@ -57,6 +59,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
   `gpu.auto-exposure`, `gpu.volumetric-fog`, `gpu.volumetric-fog-builds`,
   `gpu.motion-blur`, `gpu.static-instances`, `gpu.render3d-lights`,
   `gpu.pipeline-cache`, `gpu.animation-morph-target` (`mesh_deform`),
+  `gpu.cloth-mesh-output` (`cloth_output`),
   `formal.reachability.benchmark-workloads`.
 
 ## Entry points
