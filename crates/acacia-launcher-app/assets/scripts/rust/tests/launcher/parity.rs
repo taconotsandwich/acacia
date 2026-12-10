@@ -65,13 +65,13 @@ fn create_form_warns_about_a_bad_name_and_a_failed_create() {
     let caption = fixture.element("create-caption");
     let name_box = fixture.element("name-box");
     assert!(has_class(&fixture, caption, "warn"));
-    assert!(has_class(&fixture, name_box, "invalid"));
+    assert!(has_class(&fixture, name_box, "is-invalid"));
     fixture.text("project-name", "valid-name");
     assert!(!has_class(&fixture, caption, "warn"));
-    assert!(!has_class(&fixture, name_box, "invalid"));
+    assert!(!has_class(&fixture, name_box, "is-invalid"));
     fixture.text("project-name", "Invalid Name");
     assert!(has_class(&fixture, caption, "warn"));
-    assert!(has_class(&fixture, name_box, "invalid"));
+    assert!(has_class(&fixture, name_box, "is-invalid"));
     // The folder appears after the form last looked, so the create fails.
     fixture.text("project-name", "late-folder");
     std::fs::create_dir_all(fixture.directory.path().join("projects/late-folder")).unwrap();
