@@ -17,10 +17,11 @@ use crate::property::{
     LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip, MaskMode, NavTarget, OutlineStyle,
     Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
     Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapType,
-    ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides, SvgPaint, TextAlign,
-    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
-    TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides, StrokeLinecap,
+    StrokeLinejoin, SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextFit, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TrackBreadth, TrackComponent, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
+    ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -315,14 +316,15 @@ pub struct ComputedStyle {
     /// CSS `animation-timing-function`: the pacing each animation gives a key
     /// that states none of its own.
     pub animation_timing_function: Vec<Ease>,
-    pub background_image: BackgroundImage,
-    pub background_size: BackgroundSize,
-    pub background_position: BackgroundPosition,
-    pub background_repeat: BackgroundRepeat,
-    /// Which box the background positioning area resolves against.
-    pub background_origin: BackgroundBox,
-    /// Which box the background colour and background image paint inside.
-    pub background_clip: BackgroundBox,
+    pub background_image: Vec<BackgroundImage>,
+    pub background_size: Vec<BackgroundSize>,
+    pub background_position: Vec<BackgroundPosition>,
+    pub background_repeat: Vec<BackgroundRepeat>,
+    /// Which box each background layer's positioning area resolves against.
+    pub background_origin: Vec<BackgroundBox>,
+    /// Which box each background layer (and bottom-layer background colour)
+    /// paints inside.
+    pub background_clip: Vec<BackgroundBox>,
     /// How a replaced element's own image is sized inside its box, and where
     /// the sized image sits. Meaningless on an element that presents no image
     /// of its own, exactly as in CSS.
@@ -431,6 +433,10 @@ pub struct ComputedStyle {
     /// CSS `stroke`: the colour that paints the outline of a drawn path,
     /// `none` until one is given.
     pub stroke: SvgPaint,
+    /// CSS `stroke-linecap`: how open endpoints of a stroked path are capped.
+    pub stroke_linecap: StrokeLinecap,
+    /// CSS `stroke-linejoin`: how corners of a stroked path are joined.
+    pub stroke_linejoin: StrokeLinejoin,
 
     /// CSS `filter`: what this box's drawn subtree is passed through before it
     /// reaches the screen. Layout never reads it, so a blurred box takes
@@ -461,6 +467,11 @@ pub struct ComputedStyle {
     /// it is a multiple of. Inherited whole, so an element resolves `rem`
     /// without walking up to the root.
     pub root_font_size: f32,
+    /// The language of this element's content: the nearest `lang` attribute
+    /// at or above it, as written, inherited whole like `root_font_size`.
+    /// `None` when no element above states one, or the nearest says
+    /// `lang=""`, which marks the language unknown. Text preparation reads it.
+    pub language: Option<Arc<str>>,
     /// The element-dependent units this element's own winning declarations
     /// were read with. A change to what one of them is worth restyles the
     /// elements whose values used it and nothing else.
@@ -590,12 +601,12 @@ impl Default for ComputedStyle {
             animation_fill_mode: vec![FillMode::None],
             animation_play_state: vec![PlayState::Running],
             animation_timing_function: vec![Ease::EASE],
-            background_image: BackgroundImage::None,
-            background_size: BackgroundSize::default(),
-            background_position: BackgroundPosition::default(),
-            background_repeat: BackgroundRepeat::default(),
-            background_origin: BackgroundBox::PaddingBox,
-            background_clip: BackgroundBox::default(),
+            background_image: vec![BackgroundImage::None],
+            background_size: vec![BackgroundSize::default()],
+            background_position: vec![BackgroundPosition::default()],
+            background_repeat: vec![BackgroundRepeat::default()],
+            background_origin: vec![BackgroundBox::PaddingBox],
+            background_clip: vec![BackgroundBox::default()],
             object_fit: UiObjectFit::default(),
             object_position: BackgroundPosition::CENTER,
             image_rendering: UiImageSampler::default(),
@@ -645,6 +656,8 @@ impl Default for ComputedStyle {
             fill: SvgPaint::Color(Color::BLACK),
             fill_rule: UiFillRule::default(),
             stroke: SvgPaint::None,
+            stroke_linecap: StrokeLinecap::default(),
+            stroke_linejoin: StrokeLinejoin::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
             mix_blend_mode: UiBlendMode::Normal,
@@ -654,6 +667,7 @@ impl Default for ComputedStyle {
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,
+            language: None,
             unit_dependencies: UnitDependencies::default(),
         }
     }

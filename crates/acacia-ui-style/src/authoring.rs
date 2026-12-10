@@ -63,6 +63,7 @@ const PSEUDO_ELEMENTS: &[&str] = &[
     "-acacia-scrollbar-track",
     "-acacia-scrollbar-button",
     "-acacia-scrollbar-corner",
+    "-acacia-tooltip",
 ];
 
 /// Every style surface an author may write.

@@ -182,6 +182,9 @@ pub fn settle(state: &mut MountedUiInstance) {
         if old.as_ref().map(|old| &old.drawing) != new.as_ref().map(|new| &new.drawing) {
             state.geometry_cache.remove(node);
             state.nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
+            if state.view().node(node).tag == "svg" {
+                state.mark_svg_descendants_paint_dirty(node);
+            }
         }
         let mut new = new;
         if let Some(new) = &mut new {

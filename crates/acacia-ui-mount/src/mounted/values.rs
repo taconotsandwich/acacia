@@ -254,11 +254,16 @@ impl MountedUiInstance {
         {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         }
-        // These values are the ones selectors or selection-key comparisons read,
-        // so writing one restyles the element and everything under it.
+        self.apply_svg_attribute_invalidation(idx, name);
+        if name == crate::popup::authored::TITLE {
+            self.sync_tooltip_node(idx);
+        }
+        // These values are the ones selectors, selection-key comparisons or the
+        // inherited content language read, so writing one restyles the element
+        // and everything under it.
         if matches!(
             name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
+            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected" | "lang"
         ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
@@ -281,13 +286,45 @@ impl MountedUiInstance {
         values.remove(pos);
         self.structural_readers.input_changed(idx);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+        self.apply_svg_attribute_invalidation(idx, name);
+        if name == crate::popup::authored::TITLE {
+            self.sync_tooltip_node(idx);
+        }
         if matches!(
             name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
+            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected" | "lang"
         ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
         true
+    }
+
+    fn apply_svg_attribute_invalidation(&mut self, idx: u32, name: &str) {
+        let tag = self.dom.nodes[idx as usize].tag.as_str();
+        let is_shape = matches!(tag, "circle" | "line" | "rect");
+        let is_svg = tag == "svg";
+        let is_svg_element = is_svg || is_shape || tag == "path";
+        if is_shape {
+            if matches!(
+                name,
+                "cx" | "cy" | "r" | "x1" | "y1" | "x2" | "y2" | "x" | "y" | "width" | "height" | "rx"
+            ) {
+                self.refresh_svg_shape_path(idx);
+                self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+            } else if name == "stroke-width" {
+                self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+            }
+        } else if is_svg {
+            if name == "viewBox" {
+                self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_svg_descendants_paint_dirty(idx);
+            } else if name == "stroke-width" {
+                self.mark_svg_descendants_paint_dirty(idx);
+            }
+        }
+        if is_svg_element && matches!(name, "fill" | "stroke" | "stroke-linecap" | "stroke-linejoin") {
+            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
     }
 
     /// Replace the text of an element's writable text slot, reporting whether

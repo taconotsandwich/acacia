@@ -139,11 +139,13 @@ pub enum PseudoElement {
     ScrollbarButton,
     /// The corner where both axes' scrollbars meet.
     ScrollbarCorner,
+    /// The UA hint tooltip shown for an element's `title` attribute.
+    Tooltip,
 }
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 10] = [
+    pub const ALL: [PseudoElement; 11] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
@@ -154,6 +156,7 @@ impl PseudoElement {
         PseudoElement::ScrollbarTrack,
         PseudoElement::ScrollbarButton,
         PseudoElement::ScrollbarCorner,
+        PseudoElement::Tooltip,
     ];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
@@ -184,7 +187,8 @@ impl PseudoElement {
             | PseudoElement::ScrollbarThumb
             | PseudoElement::ScrollbarTrack
             | PseudoElement::ScrollbarButton
-            | PseudoElement::ScrollbarCorner => None,
+            | PseudoElement::ScrollbarCorner
+            | PseudoElement::Tooltip => None,
         }
     }
 
@@ -201,6 +205,7 @@ impl PseudoElement {
             PseudoElement::ScrollbarTrack => "::-acacia-scrollbar-track",
             PseudoElement::ScrollbarButton => "::-acacia-scrollbar-button",
             PseudoElement::ScrollbarCorner => "::-acacia-scrollbar-corner",
+            PseudoElement::Tooltip => "::-acacia-tooltip",
         }
     }
 }
@@ -289,6 +294,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "-acacia-scrollbar-track" => Ok(PseudoElement::ScrollbarTrack),
             "-acacia-scrollbar-button" => Ok(PseudoElement::ScrollbarButton),
             "-acacia-scrollbar-corner" => Ok(PseudoElement::ScrollbarCorner),
+            "-acacia-tooltip" => Ok(PseudoElement::Tooltip),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),

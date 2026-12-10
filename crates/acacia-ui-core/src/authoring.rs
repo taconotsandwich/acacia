@@ -148,7 +148,17 @@ const VOID_ELEMENTS: &[&str] = &[
 ];
 
 /// Attributes every element accepts.
-const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "dir", "acacia-id"];
+const STRUCTURE_ATTRIBUTES: &[&str] = &[
+    "id",
+    "class",
+    "style",
+    "material",
+    "hidden",
+    "dir",
+    "lang",
+    "title",
+    "acacia-id",
+];
 
 /// Attributes the document elements read.
 const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
@@ -334,7 +344,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (BOX_ELEMENTS, STRUCTURE_SCENARIO),
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
-        (&["svg", "path"][..], IMAGE_SCENARIO),
+        (&["svg", "path", "circle", "line", "rect"][..], IMAGE_SCENARIO),
         (&["canvas"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (INPUT_PROMPT_ELEMENTS, INPUT_PROMPT_SCENARIO),
@@ -366,7 +376,30 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (STRUCTURE_ATTRIBUTES, STRUCTURE_SCENARIO),
         (DOCUMENT_ATTRIBUTES, STRUCTURE_SCENARIO),
         (IMAGE_ATTRIBUTES, IMAGE_SCENARIO),
-        (&["d", "stroke-width"][..], IMAGE_SCENARIO),
+        (
+            &[
+                "d",
+                "stroke-width",
+                "stroke-linecap",
+                "stroke-linejoin",
+                "fill",
+                "stroke",
+                "viewBox",
+                "cx",
+                "cy",
+                "r",
+                "x1",
+                "y1",
+                "x2",
+                "y2",
+                "x",
+                "y",
+                "width",
+                "height",
+                "rx",
+            ][..],
+            IMAGE_SCENARIO,
+        ),
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (INPUT_PROMPT_ATTRIBUTES, INPUT_PROMPT_SCENARIO),
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),

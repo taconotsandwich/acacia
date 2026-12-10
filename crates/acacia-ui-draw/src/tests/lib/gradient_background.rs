@@ -258,3 +258,33 @@ fn a_centre_written_from_the_far_edges_is_measured_back_from_them() {
     assert_eq!(painted.len(), 1, "one gradient: {painted:?}");
     assert_centre(gradient_center(&painted[0]), [0.9, 0.75]);
 }
+
+/// Explicitly sized and positioned gradient layers place and tile within their
+/// positioning box instead of stretching to the whole box.
+#[test]
+fn sized_and_positioned_gradient_layers_respect_size_position_and_repeat() {
+    let doc = panels_doc(
+        r#"<div style="
+            width: 100px;
+            height: 60px;
+            background-image: linear-gradient(to bottom, rgb(255, 0, 0), rgb(0, 0, 255)),
+                              linear-gradient(to right, rgb(0, 255, 0), rgb(255, 255, 0));
+            background-size: 20px 20px, 50% 100%;
+            background-position: right 10px bottom 5px, left top;
+            background-repeat: no-repeat, repeat-x;
+        "></div>"#,
+    );
+    let (mut world, _entity) = input_canvas(&doc, 200, 200);
+    ui_paint_system(&mut world);
+
+    let painted = painted_gradients(&world);
+    // Bottom layer: 50px x 60px repeated twice horizontally -> 2 quads ([0,0,50,60] and [50,0,50,60]).
+    // Top layer: 20px x 20px positioned at right 10px bottom 5px = (70, 35) no-repeat -> 1 quad.
+    assert_eq!(painted.len(), 3, "three gradient quads: {painted:?}");
+    assert_eq!(painted[0].position, [0.0, 0.0]);
+    assert_eq!(painted[0].size, [50.0, 60.0]);
+    assert_eq!(painted[1].position, [50.0, 0.0]);
+    assert_eq!(painted[1].size, [50.0, 60.0]);
+    assert_eq!(painted[2].position, [70.0, 35.0]);
+    assert_eq!(painted[2].size, [20.0, 20.0]);
+}

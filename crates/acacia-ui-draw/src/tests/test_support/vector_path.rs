@@ -4,7 +4,7 @@ pub fn authored_path_repaints_after_attribute_changes_and_keeps_canvas_state() {
 html, body { margin: 0; width: 100%; height: 100%; }
 #clip { width: 100px; height: 80px; overflow: hidden; }
 svg { display: block; width: 150px; height: 100px; }
-path { color: red; fill: none; stroke: currentColor;
+path { color: red; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round;
     opacity: 0.5; transform: translate(3px, 4px); }
 </style></head><body><div id="clip"><svg><path id="wire"
 d="M 10 20 C 40 20 60 60 90 60" stroke-width="2"
@@ -52,7 +52,8 @@ pub fn a_filled_path_paints_its_inside_under_its_stroke() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; width: 100%; height: 100%; }
 svg { display: block; width: 100px; height: 100px; }
-path { color: red; fill: lime; stroke: currentColor; fill-rule: evenodd; }
+path { color: red; fill: lime; stroke: currentColor;
+    stroke-linecap: round; stroke-linejoin: round; fill-rule: evenodd; }
 #bare { fill: none; }
 </style></head><body><svg><path id="ring"
 d="M 0 0 H 60 V 60 H 0 Z M 20 20 H 40 V 40 H 20 Z" stroke-width="2"></path></svg><svg><path id="bare"

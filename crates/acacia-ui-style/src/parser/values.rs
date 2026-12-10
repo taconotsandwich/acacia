@@ -642,6 +642,10 @@ pub(crate) fn parse_line_width<'i>(input: &mut Parser<'i>) -> Result<LengthPerce
     }
 }
 
+pub(crate) fn parse_background_box_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundBox>, ()> {
+    super::advanced::parse_comma_list(input, parse_background_box)
+}
+
 pub(crate) fn parse_background_box<'i>(input: &mut Parser<'i>) -> Result<BackgroundBox, ()> {
     let ident = input.expect_ident_cloned().map_err(|_| ())?;
     match ident.to_ascii_lowercase().as_str() {

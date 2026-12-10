@@ -34,12 +34,13 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, `::-acacia-scrollbar*` part styles, native control behaviour |
 | `src/systems/hit_test.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box hits, shared box geometry |
 | `src/popup.rs`, `src/systems/popup.rs` | `UiPopupLayer`, popup state and placement |
+| `src/mounted/tooltip.rs` | the internal hint popover an element's `title` shows |
 | `src/screen_flow.rs` | `UiScreenStack` over the input context stack |
 | `src/semantics.rs`, `src/systems/semantics.rs`, `src/systems/accessibility.rs` | `UiSemanticTree` and its platform publish |
 | `src/action_events.rs`, `src/audio_cue.rs` | `UiActionSink`, `UiActionQueueExt`, audio cue dispatch |
 | `src/packages.rs`, `src/extension.rs`, `src/extension/` | `UiPackageRegistry`, package elements and their extensions |
 | `src/element_image.rs` | render and runtime textures shown as element images |
-| `src/geometry_cache.rs` | `GeometryCache`, `NodeGeometry` |
+| `src/geometry_cache.rs` | `GeometryCache`, `NodeGeometry`, `BackgroundLayerGeometry` |
 | `src/snapshot.rs`, `src/snapshot/` | `capture` and `restore` of presentation state |
 | `src/inspection.rs` | live tree, layout and computed style inspection |
 | `src/systems/motion.rs`, `src/systems/surface.rs` | frame requests while moving, layout for a frame drawn without an update |
@@ -97,6 +98,12 @@ Package: `acacia-ui`. Zone: runtime.
    testing.
 10. Paint never samples an element's render texture directly: it is
     copied once a frame before paint and paint reads the copy.
+11. An element with a non-empty `title` owns one internal
+    `popover="hint"` node under the document root, created by the
+    instance rather than the presentation surface. It is styled as the
+    element's `::-acacia-tooltip` and inherits from the element, it is
+    anchored to the element, no selector counts it among the root's
+    children, and it raises no `toggle`.
 
 ## Dependencies
 

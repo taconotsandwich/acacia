@@ -2,7 +2,10 @@
 /// it wrote instead.
 fn gradient(value: &str) -> Gradient {
     match inline_longhand("background-image", value) {
-        CssProperty::BackgroundImage(BackgroundImage::Gradient(gradient)) => gradient,
+        CssProperty::BackgroundImage(images) => match images.as_slice() {
+            [BackgroundImage::Gradient(gradient)] => gradient.clone(),
+            other => panic!("expected a single gradient from {value:?}, got {other:?}"),
+        },
         other => panic!("expected a gradient from {value:?}, got {other:?}"),
     }
 }
@@ -208,7 +211,7 @@ fn repeating_gradients_preserve_repeating_flag_and_format() {
     ] {
         let grad = gradient(value);
         assert!(grad.repeating, "{value} sets repeating=true");
-        let prop = CssProperty::BackgroundImage(BackgroundImage::Gradient(grad));
+        let prop = CssProperty::BackgroundImage(vec![BackgroundImage::Gradient(grad)]);
         assert!(prop.format_css().starts_with("repeating-"), "formats repeating prefix");
     }
 }
@@ -217,11 +220,19 @@ fn repeating_gradients_preserve_repeating_flag_and_format() {
 fn background_image_still_reads_a_url_and_none() {
     assert_eq!(
         inline_longhand("background-image", "url(logo.png)"),
-        CssProperty::BackgroundImage(BackgroundImage::Url("logo.png".to_string()))
+        CssProperty::BackgroundImage(vec![BackgroundImage::Url("logo.png".to_string())])
     );
     assert_eq!(
         inline_longhand("background-image", "none"),
-        CssProperty::BackgroundImage(BackgroundImage::None)
+        CssProperty::BackgroundImage(vec![BackgroundImage::None])
+    );
+    assert_eq!(
+        inline_longhand("background-image", "url(a.png), none, url(b.png)"),
+        CssProperty::BackgroundImage(vec![
+            BackgroundImage::Url("a.png".to_string()),
+            BackgroundImage::None,
+            BackgroundImage::Url("b.png".to_string()),
+        ])
     );
 }
 
@@ -243,7 +254,7 @@ fn gradients_parse_color_interpolation_methods_and_format() {
     assert_eq!(grad.color_space, GradientColorSpace::Oklab);
     assert_eq!(grad.hue_interpolation, HueInterpolation::Shorter);
     assert_eq!(
-        CssProperty::BackgroundImage(BackgroundImage::Gradient(grad)).format_css(),
+        CssProperty::BackgroundImage(vec![BackgroundImage::Gradient(grad)]).format_css(),
         "linear-gradient(180deg in oklab, #ff0000, #0000ff)"
     );
 
@@ -257,7 +268,7 @@ fn gradients_parse_color_interpolation_methods_and_format() {
         }
     );
     assert_eq!(
-        CssProperty::BackgroundImage(BackgroundImage::Gradient(grad2)).format_css(),
+        CssProperty::BackgroundImage(vec![BackgroundImage::Gradient(grad2)]).format_css(),
         "linear-gradient(90deg in oklch longer hue, #ff0000, #0000ff)"
     );
 

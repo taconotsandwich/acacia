@@ -5,6 +5,23 @@ use acacia_ui_paint::{
     NineSliceSource, UiColorMatrix, UiEffect, UiGradientQuad, UiImageInstance, UiRectBorder, UiRectInstance,
     UiShadowInstance, UiTextInstance,
 };
+use acacia_ui_style::BackgroundBox;
+
+/// One painted background layer together with the CSS box (`background-clip`)
+/// it clips to on replay.
+#[derive(Debug, Clone)]
+pub struct BackgroundLayerGeometry {
+    pub clip: BackgroundBox,
+    pub kind: BackgroundLayerKind,
+}
+
+/// Payload for a single CSS background image or gradient layer, stored in
+/// back-to-front paint order.
+#[derive(Debug, Clone)]
+pub enum BackgroundLayerKind {
+    Gradient(UiGradientQuad),
+    Image(UiImageInstance),
+}
 
 /// A nine-slice (`border-image`) draw: nine destination quads in row-major order
 /// sharing one source image `key`, plus the source-space slice descriptor. The
@@ -92,6 +109,9 @@ pub struct NodeGeometry {
     /// layers in.
     pub gradients: Vec<UiGradientQuad>,
     pub images: Vec<UiImageInstance>,
+    /// Multi-layer CSS backgrounds in back-to-front paint order, each carrying
+    /// its own resolved `background-clip` box.
+    pub background_layers: Vec<BackgroundLayerGeometry>,
     pub nine_slices: Vec<NineSliceGeometry>,
     /// Native control chrome painted after image-backed box art but before
     /// text, so toggles/sliders/carets stay visible over backgrounds.
@@ -149,6 +169,7 @@ impl NodeGeometry {
         self.path_vertices.append(&mut other.path_vertices);
         self.gradients.append(&mut other.gradients);
         self.images.append(&mut other.images);
+        self.background_layers.append(&mut other.background_layers);
         self.nine_slices.append(&mut other.nine_slices);
         self.control_rects.append(&mut other.control_rects);
         self.text.append(&mut other.text);
@@ -199,6 +220,25 @@ impl NodeGeometry {
                 let mut i = i.clone();
                 i.instance.color[3] *= opacity;
                 i
+            })
+            .collect();
+        let background_layers = self
+            .background_layers
+            .iter()
+            .map(|layer| BackgroundLayerGeometry {
+                clip: layer.clip,
+                kind: match &layer.kind {
+                    BackgroundLayerKind::Gradient(g) => {
+                        let mut g = g.clone();
+                        g.color[3] *= opacity;
+                        BackgroundLayerKind::Gradient(g)
+                    }
+                    BackgroundLayerKind::Image(i) => {
+                        let mut i = i.clone();
+                        i.instance.color[3] *= opacity;
+                        BackgroundLayerKind::Image(i)
+                    }
+                },
             })
             .collect();
         let nine_slices = self
@@ -288,6 +328,7 @@ impl NodeGeometry {
                 .collect(),
             gradients,
             images,
+            background_layers,
             nine_slices,
             control_rects,
             text,

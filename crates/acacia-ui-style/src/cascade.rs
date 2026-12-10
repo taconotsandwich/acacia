@@ -35,7 +35,7 @@ html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
 optgroup, acacia-tabs, acacia-split-view, dialog,
-acacia-tab, acacia-tab-panel, path, option, menu { display: block; }
+acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: block; }
 [popover] { display: block; position-area: bottom span-right; }
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
 dialog { position-area: bottom span-right; position-try-fallbacks: flip-block; }
@@ -157,6 +157,38 @@ static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
     crate::parser::parse_stylesheet(UA_CONTROL_DEFAULTS_CSS).expect("UA control defaults stylesheet must parse")
 });
 
+const UA_TOOLTIP_CSS: &str = r#"
+*::-acacia-tooltip {
+    display: block;
+    position-area: top;
+    position-try-fallbacks: flip-block;
+    margin: 6px 0;
+    padding: 4px 8px;
+    max-width: 260px;
+    font-size: 12px;
+    color: #f0f0f5;
+    background-color: #1c1d24;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #3a3d4a;
+    border-radius: 4px;
+    pointer-events: none;
+}
+"#;
+
+static UA_TOOLTIP_STYLESHEET: LazyLock<Stylesheet> =
+    LazyLock::new(|| crate::parser::parse_stylesheet(UA_TOOLTIP_CSS).expect("UA tooltip stylesheet must parse"));
+
+/// The attribute that states the language of an element's content.
+const LANG_ATTRIBUTE: &str = "lang";
+
+/// The language a `lang` attribute states, or `None` for `lang=""`, which
+/// says the language is unknown.
+fn content_language(lang: &str) -> Option<Arc<str>> {
+    let lang = lang.trim();
+    (!lang.is_empty()).then(|| Arc::from(lang))
+}
+
 pub(crate) fn ua_stylesheets() -> [&'static Stylesheet; 2] {
     [&*UA_STYLESHEET, &*UA_CONTROL_DEFAULTS_STYLESHEET]
 }
@@ -256,6 +288,7 @@ impl StyleResolver {
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+        let svg_pres_decls = svg_presentation_declarations(dom, node_index);
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
 
@@ -282,6 +315,21 @@ impl StyleResolver {
             &mut matched,
             &mut order,
         );
+
+        // SVG presentation attributes sit at author origin with zero
+        // specificity before any author stylesheet rule, so every CSS rule
+        // (including `*`) overrides them while they beat UA rules and inheritance.
+        for decl in &svg_pres_decls {
+            matched.push(MatchedDeclaration {
+                value: &decl.value,
+                important: false,
+                specificity: 0,
+                source_order: order,
+                origin: CascadeOrigin::Author,
+                replaceable_ua_control: false,
+            });
+            order += 1;
+        }
 
         // Then collect author stylesheet matches.
         for stylesheet in stylesheets {
@@ -313,6 +361,9 @@ impl StyleResolver {
 
         let container = scope.containers.query_container(node_index, None);
         let (mut style, diagnostics) = cascade_with_container(matched, parent_style, scope, container);
+        if let Some(lang) = dom.attribute(node_index, LANG_ATTRIBUTE) {
+            style.language = content_language(lang);
+        }
         if let Some(parent) = parent_style
             && !stops_text_decoration_propagation(&style)
         {
@@ -385,6 +436,46 @@ impl StyleResolver {
         Some(style)
     }
 
+    /// Resolve an element's `::-acacia-tooltip` hint box, layering any matching
+    /// author rules over user-agent defaults and inheriting from `element_style`.
+    pub fn resolve_tooltip(
+        dom: &dyn DomAccess,
+        node_index: u32,
+        element_style: &ComputedStyle,
+        stylesheets: &[Stylesheet],
+        scope: StyleContext<'_>,
+    ) -> ComputedStyle {
+        let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
+        let mut order = 0usize;
+
+        Self::collect_matches(
+            &UA_TOOLTIP_STYLESHEET,
+            CascadeOrigin::UserAgent,
+            false,
+            dom,
+            node_index,
+            Some((PseudoElement::Tooltip, PseudoState::empty())),
+            scope,
+            &mut matched,
+            &mut order,
+        );
+        for stylesheet in stylesheets {
+            Self::collect_matches(
+                stylesheet,
+                CascadeOrigin::Author,
+                false,
+                dom,
+                node_index,
+                Some((PseudoElement::Tooltip, PseudoState::empty())),
+                scope,
+                &mut matched,
+                &mut order,
+            );
+        }
+        let container = scope.containers.query_container(node_index, None);
+        cascade_with_container(matched, Some(element_style), scope, container).0
+    }
+
     /// Collect every declaration in one stylesheet that reaches what is being
     /// styled: the element itself when `slot` is `None`, and one of its
     /// pseudo-elements when it names one.
@@ -450,6 +541,28 @@ impl StyleResolver {
             *order += 1;
         }
     }
+}
+
+fn svg_presentation_declarations(dom: &dyn DomAccess, node_index: u32) -> Vec<Declaration> {
+    if !matches!(dom.tag(node_index), "svg" | "path" | "circle" | "line" | "rect") {
+        return Vec::new();
+    }
+    let mut decls = Vec::new();
+    for attr in ["fill", "stroke", "stroke-linecap", "stroke-linejoin"] {
+        let Some(value) = dom.attribute(node_index, attr) else {
+            continue;
+        };
+        if value.contains(';') || value.contains('{') || value.contains('}') {
+            continue;
+        }
+        let css = format!("{attr}: {value};");
+        for decl in crate::parser::parse_inline_style(&css) {
+            if !decl.important {
+                decls.push(decl);
+            }
+        }
+    }
+    decls
 }
 
 /// Weigh every declaration that reached the cascade and read the winners into

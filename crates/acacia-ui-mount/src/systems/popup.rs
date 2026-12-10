@@ -180,6 +180,11 @@ pub fn open_as(
     if !state.open_popup_owned(node, opening.anchor, opening.placement, opening.behavior, owner) {
         return false;
     }
+    // A `title` hint is the runtime's own, like a browser's: it raises no
+    // `toggle` an author could listen for.
+    if state.tooltip_owner(node).is_some() {
+        return true;
+    }
     let source = UiActionSource::new(state, node);
     let element = source.element;
     push_ui_event(
@@ -219,7 +224,10 @@ pub fn close(
         .map(|node| (node, UiActionSource::new(state, node)))
         .collect();
     let closed = state.close_popup_tree(node);
-    for (popup, source) in sources.iter().filter(|(popup, _)| closed.contains(popup)) {
+    for (popup, source) in sources
+        .iter()
+        .filter(|(popup, _)| closed.contains(popup) && state.tooltip_owner(*popup).is_none())
+    {
         let reason = if *popup == node {
             reason
         } else {

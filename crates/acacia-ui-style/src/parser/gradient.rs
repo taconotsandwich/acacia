@@ -43,6 +43,10 @@ fn to_bottom() -> LinearDirection {
     LinearDirection::Angle(side_angle(GradientSide::Bottom))
 }
 
+pub(crate) fn parse_background_image_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundImage>, ()> {
+    super::advanced::parse_comma_list(input, parse_background_image)
+}
+
 /// `none | <url> | <gradient>`.
 ///
 /// The order matters only in that `none` is an identifier and would otherwise

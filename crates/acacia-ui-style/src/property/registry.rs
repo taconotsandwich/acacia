@@ -642,6 +642,7 @@ pub fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
     // The root's font size is settled for the whole document: `rem` is worth
     // the same on every element under it, however deep.
     style.root_font_size = parent.root_font_size;
+    style.language = parent.language.clone();
     style.text_align = style.text_align_spec.resolve(style.direction);
     style
 }
@@ -656,6 +657,11 @@ pub fn damage_between(old: &ComputedStyle, new: &ComputedStyle) -> UiDamage {
     }
     if old.material_properties != new.material_properties {
         damage |= UiDamage::PAINT;
+    }
+    // The language decides how text is prepared, so it changes the glyphs
+    // shaped and the width every line reports, as `text-transform` does.
+    if old.language != new.language {
+        damage |= UiDamage::LAYOUT | UiDamage::PAINT;
     }
     damage
 }

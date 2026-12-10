@@ -30,7 +30,10 @@ mod select;
 mod selection;
 mod style_storage;
 pub use style_storage::{UiMaterialReservation, UiMaterialSnapshot, UiStyleReservation, UiStyleSnapshot};
+pub(crate) mod svg_shape;
+pub use svg_shape::parse_svg_view_box;
 mod table;
+mod tooltip;
 pub mod tree;
 mod values;
 pub(crate) use values::node_audio_cue;
@@ -461,6 +464,10 @@ impl MountedUiInstance {
         crate::systems::controls::radio::initialize(&mut instance);
         crate::systems::controls::select::initialize(&mut instance);
         crate::systems::controls::panels::initialize(&mut instance);
+        for idx in 0..instance.node_count() as u32 {
+            instance.refresh_svg_shape_path(idx);
+            instance.sync_tooltip_node(idx);
+        }
         instance
     }
 

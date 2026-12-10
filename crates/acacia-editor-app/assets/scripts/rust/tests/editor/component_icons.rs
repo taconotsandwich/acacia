@@ -49,8 +49,12 @@ pub(super) fn assert_icon(app: &App, entity: acacia_core::Entity, element: UiEle
     let node = document.resolve(element).unwrap();
     assert!(document.view().classes(node).iter().any(|class| class == name));
     assert_ne!(
-        document.style(node).background_image,
-        acacia_ui_style::BackgroundImage::None
+        document
+            .style(node)
+            .background_image
+            .first()
+            .unwrap_or(&acacia_ui_style::BackgroundImage::None),
+        &acacia_ui_style::BackgroundImage::None
     );
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, element).unwrap();
     assert_eq!([rect.width.get(), rect.height.get()], [size, size]);

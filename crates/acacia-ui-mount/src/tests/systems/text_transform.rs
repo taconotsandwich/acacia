@@ -62,3 +62,45 @@ fn the_measure_key_records_the_case() {
     );
     assert_ne!(keys[0], keys[1]);
 }
+
+/// The content language reaches preparation: Turkish content upper cases `i`
+/// to the dotted capital, the same letter in English to a plain `I`, and the
+/// measure key records the language each text was shaped in.
+#[test]
+fn the_content_language_tailors_the_case_that_is_shaped() {
+    let html = concat!(
+        "<style>",
+        "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
+        "body { flex-direction: column; }",
+        "div { display: flex; width: 320px; font-size: 16px; line-height: 20px; text-transform: uppercase; }",
+        "</style>",
+        "<div id=\"tr\" lang=\"tr\">i</div><div id=\"en\" lang=\"en\">i</div><div id=\"dotted\">\u{0130}</div>"
+    );
+    let (world, entity) = input_canvas(html, 640, 320);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store
+        .get(entity)
+        .expect("the canvas should hold a document");
+
+    let mut languages = Vec::new();
+    let mut glyphs = Vec::new();
+    for selector in ["#tr", "#en", "#dotted"] {
+        let element = node_index(&world, entity, selector);
+        let text_node = state.dom().node(element).children[0];
+        let key = state
+            .shaped_text_keys
+            .get(&text_node)
+            .unwrap_or_else(|| panic!("{selector} should have a shape key"));
+        languages.push(key.language.clone());
+        let shape = state
+            .shaped_text
+            .get(&text_node)
+            .unwrap_or_else(|| panic!("{selector} should be shaped"));
+        glyphs.push(shape.lines[0].glyphs[0].glyph_id);
+    }
+    assert_eq!(languages[0].as_deref(), Some("tr"));
+    assert_eq!(languages[1].as_deref(), Some("en"));
+    assert_eq!(languages[2], None);
+    assert_eq!(glyphs[0], glyphs[2], "Turkish i upper cases to the dotted capital");
+    assert_ne!(glyphs[0], glyphs[1], "English i upper cases to a plain I");
+}

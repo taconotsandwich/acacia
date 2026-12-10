@@ -84,6 +84,7 @@ impl MountedUiInstance {
             let fresh = &mut self.nodes[node as usize];
             fresh.taffy_node = previous.taffy_node;
             fresh.computed_style = previous.computed_style;
+            fresh.tooltip_node = previous.tooltip_node;
             fresh.dirty = acacia_ui_layout::DirtyFlags::STYLE_DIRTY
                 | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
                 | acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY;
@@ -92,6 +93,8 @@ impl MountedUiInstance {
             self.wheel_boxes.remove(&node);
             self.compositor_opacity.remove(&node);
             self.parts.clear_node(node);
+            self.refresh_svg_shape_path(node);
+            self.sync_tooltip_node(node);
         }
         item.bound.fill(None);
         item.generation = item

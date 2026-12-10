@@ -1,6 +1,6 @@
 use super::*;
 fn cased(text: &str, transform: TextTransform) -> String {
-    let case = TextCase::resolve(text, transform);
+    let case = TextCase::resolve(text, transform, None);
     let mut out = String::new();
     for (offset, character) in text.char_indices() {
         match case.character(offset, character) {
@@ -13,7 +13,7 @@ fn cased(text: &str, transform: TextTransform) -> String {
 
 #[test]
 fn none_renders_every_character_as_authored() {
-    let case = TextCase::resolve("Handgloves", TextTransform::None);
+    let case = TextCase::resolve("Handgloves", TextTransform::None, None);
     for (offset, character) in "Handgloves".char_indices() {
         assert_eq!(case.character(offset, character), None);
     }
@@ -29,7 +29,7 @@ fn upper_and_lower_case_map_every_letter() {
 fn a_letter_already_in_the_case_asked_for_is_left_alone() {
     // The unchanged answer is what lets preparation keep the source bytes and
     // the byte-for-byte mapping that comes with them.
-    let case = TextCase::resolve("AB", TextTransform::Uppercase);
+    let case = TextCase::resolve("AB", TextTransform::Uppercase, None);
     assert_eq!(case.character(0, 'A'), None);
     assert_eq!(case.character(1, 'B'), None);
 }
@@ -38,9 +38,9 @@ fn a_letter_already_in_the_case_asked_for_is_left_alone() {
 fn a_case_mapping_that_grows_is_reported_whole() {
     // Sharp s upper cases to two letters, and the dotted capital I lower cases
     // to a letter plus a combining dot.
-    let case = TextCase::resolve("\u{00df}", TextTransform::Uppercase);
+    let case = TextCase::resolve("\u{00df}", TextTransform::Uppercase, None);
     assert_eq!(case.character(0, '\u{00df}').as_deref(), Some("SS"));
-    let case = TextCase::resolve("\u{0130}", TextTransform::Lowercase);
+    let case = TextCase::resolve("\u{0130}", TextTransform::Lowercase, None);
     assert_eq!(case.character(0, '\u{0130}').as_deref(), Some("i\u{0307}"));
 }
 
@@ -102,4 +102,41 @@ fn only_a_cased_letter_decides_the_form_of_a_sigma() {
         cased("\u{039f}\u{03a3}1", TextTransform::Lowercase),
         "\u{03bf}\u{03c2}1"
     );
+}
+
+/// Case `text` under `transform` as content written in `language`.
+fn cased_in(language: &str, text: &str, transform: TextTransform) -> String {
+    let case = TextCase::resolve(text, transform, Some(language));
+    let mut out = String::new();
+    for (offset, character) in text.char_indices() {
+        match case.character(offset, character) {
+            Some(mapped) => out.push_str(&mapped),
+            None => out.push(character),
+        }
+    }
+    out
+}
+
+#[test]
+fn turkic_content_keeps_the_dot_on_i_in_both_cases() {
+    for language in ["tr", "TR", "az-Latn", "tr_TR"] {
+        assert_eq!(
+            cased_in(language, "istanbul", TextTransform::Uppercase),
+            "\u{0130}STANBUL"
+        );
+        assert_eq!(
+            cased_in(language, "ISPARTA", TextTransform::Lowercase),
+            "\u{0131}sparta"
+        );
+        assert_eq!(cased_in(language, "\u{0130}zmir", TextTransform::Lowercase), "izmir");
+        assert_eq!(cased_in(language, "izmir", TextTransform::Capitalize), "\u{0130}zmir");
+    }
+}
+
+#[test]
+fn other_languages_case_i_by_the_default_mapping() {
+    for language in ["en", "trk", "", "de-AT"] {
+        assert_eq!(cased_in(language, "istanbul", TextTransform::Uppercase), "ISTANBUL");
+        assert_eq!(cased_in(language, "ISPARTA", TextTransform::Lowercase), "isparta");
+    }
 }

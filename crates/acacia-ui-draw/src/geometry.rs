@@ -103,11 +103,10 @@ pub(super) fn emit_node_geometry_with_opacity(
         });
     }
 
-    // Background: colour paints inside `background-clip`, while image/gradient
-    // layers resolve positioning and sizing against `background-origin` and are
-    // clipped to `background-clip`.
+    // Background: colour paints inside the bottom-most layer's `background-clip`,
+    // while layers resolve positioning/sizing against their own `background-origin`
+    // and clip to their own `background-clip`, painting back-to-front.
     let background_clip = background_paint_box(style, layout, cb_width);
-    let background_origin = paint_box(style, style.background_origin, layout, cb_width);
     let background_paints = background_clip.rect.width > 0.0 && background_clip.rect.height > 0.0;
     let bg = style.background_color;
     if bg.a > 0.0 && background_paints {
@@ -120,9 +119,7 @@ pub(super) fn emit_node_geometry_with_opacity(
     }
 
     let sampler = ui_image_sampler(style.image_rendering);
-    if background_paints {
-        emit_background_image(&mut geo, style, &background_origin, &background_clip, opacity, sampler);
-    }
+    emit_background_layers(&mut geo, style, layout, cb_width, opacity, sampler);
 
     // Replaced content (`<img>` or package surface), framed in content-box.
     let content_box = content_paint_box(style, layout, cb_width);
@@ -601,6 +598,49 @@ fn approx_box(pos: [f32; 2], size: [f32; 2], rect: &acacia_core::Rect) -> bool {
         && (size[1] - rect.height).abs() < 0.01
 }
 
+fn replay_background_gradient(
+    g: &acacia_ui_paint::UiGradientQuad,
+    clip_box: Option<(&PaintedBox, acacia_ui_style::Transform)>,
+    opacity: f32,
+    apply: bool,
+    builder: &mut DrawListBuilder,
+) {
+    let mut g = g.clone();
+    if apply {
+        g.color[3] *= opacity;
+    }
+    let clip = clip_box.and_then(|(bg_clip, transform)| {
+        let needs_clip = bg_clip.has_elliptical_radii() || !approx_box(g.position, g.size, &bg_clip.rect);
+        needs_clip.then(|| rounded_clip_for(&bg_clip.rect, bg_clip.elliptical_radii, transform))
+    });
+    with_optional_clip(builder, clip, |builder| builder.push_gradient(g));
+}
+
+fn replay_background_image(
+    i: &UiImageInstance,
+    clip_box: Option<(&PaintedBox, acacia_ui_style::Transform)>,
+    opacity: f32,
+    apply: bool,
+    builder: &mut DrawListBuilder,
+) {
+    let mut i = i.clone();
+    if apply {
+        i.instance.color[3] *= opacity;
+    }
+    if let Some((bg_clip, transform)) = clip_box {
+        if approx_box(i.instance.position, i.instance.size, &bg_clip.rect) {
+            builder.push_image_with_radii(i, bg_clip.elliptical_radii);
+        } else {
+            let clip = rounded_clip_for(&bg_clip.rect, bg_clip.elliptical_radii, transform);
+            with_optional_clip(builder, Some(clip), |builder| {
+                builder.push_image_with_radii(i, [[0.0; 2]; 4]);
+            });
+        }
+    } else {
+        builder.push_image_with_radii(i, [[0.0; 2]; 4]);
+    }
+}
+
 /// Replay a node's box-level painted primitives in CSS paint order:
 /// outset shadows -> background fill/gradients/images -> inset shadows ->
 /// borders & nine-slices -> replaced/vector content -> line baselines &
@@ -669,38 +709,35 @@ pub(super) fn replay_box_surfaces_with_style(
         });
     }
 
-    // 3. Background gradients & background images.
-    for g in &geo.gradients {
-        let mut g = g.clone();
-        if apply {
-            g.color[3] *= opacity;
-        }
-        let clip = style_boxes.as_ref().and_then(|(_, _, transform, _, bg_clip, _, _)| {
-            let needs_clip = bg_clip.has_elliptical_radii() || !approx_box(g.position, g.size, &bg_clip.rect);
-            needs_clip.then(|| rounded_clip_for(&bg_clip.rect, bg_clip.elliptical_radii, *transform))
+    // 3. Background gradients & background images (multi-layer back-to-front, plus legacy buckets).
+    for layer in &geo.background_layers {
+        let clip_box = style_boxes.as_ref().map(|(style, layout, transform, _, _, _, _)| {
+            let b = paint_box(style, layer.clip, layout, cb_width);
+            (b, *transform)
         });
-        with_optional_clip(builder, clip, |builder| builder.push_gradient(g));
+        match &layer.kind {
+            BackgroundLayerKind::Gradient(g) => {
+                replay_background_gradient(g, clip_box.as_ref().map(|(b, t)| (b, *t)), opacity, apply, builder);
+            }
+            BackgroundLayerKind::Image(i) => {
+                replay_background_image(i, clip_box.as_ref().map(|(b, t)| (b, *t)), opacity, apply, builder);
+            }
+        }
+    }
+    for g in &geo.gradients {
+        let clip_box = style_boxes
+            .as_ref()
+            .map(|(_, _, transform, _, bg_clip, _, _)| (bg_clip, *transform));
+        replay_background_gradient(g, clip_box, opacity, apply, builder);
     }
     for i in &geo.images {
         if !matches!(i.placement, UiImagePlacement::Background(_)) {
             continue;
         }
-        let mut i = i.clone();
-        if apply {
-            i.instance.color[3] *= opacity;
-        }
-        if let Some((_, _, transform, _, ref bg_clip, _, _)) = style_boxes {
-            if approx_box(i.instance.position, i.instance.size, &bg_clip.rect) {
-                builder.push_image_with_radii(i, bg_clip.elliptical_radii);
-            } else {
-                let clip = rounded_clip_for(&bg_clip.rect, bg_clip.elliptical_radii, transform);
-                with_optional_clip(builder, Some(clip), |builder| {
-                    builder.push_image_with_radii(i, [[0.0; 2]; 4]);
-                });
-            }
-        } else {
-            builder.push_image_with_radii(i, [[0.0; 2]; 4]);
-        }
+        let clip_box = style_boxes
+            .as_ref()
+            .map(|(_, _, transform, _, bg_clip, _, _)| (bg_clip, *transform));
+        replay_background_image(i, clip_box, opacity, apply, builder);
     }
 
     // 4. Inset box-shadows (after background fills/gradients/images, before borders & content).

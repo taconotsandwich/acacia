@@ -408,11 +408,26 @@ fn resolve_dirty_styles(
 
         let old_style = state.nodes[i].computed_style.clone();
 
-        let parent_style = state.dom().nodes[i]
-            .parent
+        // A `title` hint is its owner's `::-acacia-tooltip`, so it inherits from
+        // the owner rather than from the root it hangs under.
+        let tooltip_owner = state.nodes[i].tooltip_owner;
+        let parent_style = tooltip_owner
+            .or(state.dom().nodes[i].parent)
             .map(|pi| state.nodes[pi as usize].computed_style.clone());
 
-        let mut computed = if state.dom().nodes[i].is_text() {
+        let mut computed = if let (Some(owner), Some(owner_style)) = (tooltip_owner, parent_style.as_ref()) {
+            let containers = Containers::stored(state.dom(), &state.nodes);
+            StyleResolver::resolve_tooltip(
+                &state.view(),
+                owner,
+                owner_style,
+                &state.stylesheets,
+                StyleContext {
+                    media,
+                    containers: &containers,
+                },
+            )
+        } else if state.dom().nodes[i].is_text() {
             if let Some(parent) = parent_style.as_ref() {
                 let mut s = acacia_ui_style::ComputedStyle::inherited_from(parent);
                 s.propagate_text_decoration_from(parent, false);

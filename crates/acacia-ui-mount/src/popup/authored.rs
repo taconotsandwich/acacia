@@ -38,6 +38,9 @@ const CLOSED_BY: &str = "closedby";
 /// Whether a popup is up.
 pub(crate) const OPEN: &str = "open";
 
+/// The advisory text an element shows in its own hint popover.
+pub(crate) const TITLE: &str = "title";
+
 /// The gap a popup keeps when it does not say: none at all.
 const NO_OFFSET: UiLengthPercentage = UiLengthPercentage {
     value: 0.0,
@@ -161,12 +164,15 @@ pub fn invoker_target(state: &MountedUiInstance, invoker: u32, attribute: &str) 
     state.find_local_node(invoker, named)
 }
 
-/// What `node` opens against: its owning `<select>`, CSS `position-anchor`, or an invoker
-/// (`interestfor`, `acacia-contextmenu`, `commandfor`).
+/// What `node` opens against: its owning `<select>`, the element whose `title` it shows, CSS
+/// `position-anchor`, or an invoker (`interestfor`, `acacia-contextmenu`, `commandfor`).
 pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
     let view = state.view();
     if let Some(select) = crate::systems::controls::select::popup_owner(view, node) {
         return Some(UiPopupAnchor::Element(select));
+    }
+    if let Some(owner) = state.tooltip_owner(node) {
+        return Some(UiPopupAnchor::Element(owner));
     }
     match &view.style(node).position_anchor {
         PositionAnchor::None => return None,

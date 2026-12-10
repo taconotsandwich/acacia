@@ -206,17 +206,20 @@ public enum UiPropertyId : uint
     NavDown = 392,
     NavLeft = 393,
 
+    Stroke = 400,
+    ContainIntrinsicBlockSize = 401,
+    AcaciaScrollbarStep = 404,
+    AcaciaScrollbarTrackPress = 405,
+    AcaciaScrollbarGlyphRadius = 406,
+
     WebkitTextFillColor = 410,
     GridRowStart = 411,
     GridRowEnd = 412,
     GridColumnStart = 413,
     GridColumnEnd = 414,
 
-    AcaciaScrollbarStep = 404,
-    AcaciaScrollbarTrackPress = 405,
-    AcaciaScrollbarGlyphRadius = 406,
-    Stroke = 400,
-    ContainIntrinsicBlockSize = 401,
+    StrokeLinecap = 420,
+    StrokeLinejoin = 421,
 
     Perspective = 440,
     PerspectiveOrigin = 441,

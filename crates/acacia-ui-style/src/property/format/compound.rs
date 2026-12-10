@@ -228,6 +228,10 @@ pub(super) fn fmt_vertical_align(v: VerticalAlign) -> String {
     }
 }
 
+pub(super) fn fmt_list<T>(items: &[T], mut fmt_item: impl FnMut(&T) -> String) -> String {
+    items.iter().map(&mut fmt_item).collect::<Vec<_>>().join(", ")
+}
+
 pub(super) fn fmt_background_box(v: BackgroundBox) -> &'static str {
     match v {
         BackgroundBox::BorderBox => "border-box",
@@ -550,5 +554,21 @@ pub(super) fn fmt_interest_delay(delay: InterestDelay) -> String {
     match delay {
         InterestDelay::Normal => "normal".to_string(),
         InterestDelay::Seconds(seconds) => format!("{}s", fmt_num(seconds)),
+    }
+}
+
+pub(super) fn fmt_stroke_linecap(cap: crate::property::StrokeLinecap) -> &'static str {
+    match cap {
+        crate::property::StrokeLinecap::Butt => "butt",
+        crate::property::StrokeLinecap::Round => "round",
+        crate::property::StrokeLinecap::Square => "square",
+    }
+}
+
+pub(super) fn fmt_stroke_linejoin(join: crate::property::StrokeLinejoin) -> &'static str {
+    match join {
+        crate::property::StrokeLinejoin::Miter => "miter",
+        crate::property::StrokeLinejoin::Round => "round",
+        crate::property::StrokeLinejoin::Bevel => "bevel",
     }
 }

@@ -188,6 +188,8 @@ no_typed_form!(
     TextFit,
     BackgroundSize,
     BackgroundRepeat,
+    Vec<BackgroundSize>,
+    Vec<BackgroundRepeat>,
     ScrollbarColors,
     ScrollSnapType,
     ScrollSnapAlign,
@@ -469,15 +471,6 @@ impl FromStyleValue for TextDecorationLine {
     }
 }
 
-impl FromStyleValue for BackgroundImage {
-    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        match value {
-            TypedValue::Gradient(gradient) => Some(Self::Gradient(gradient.clone())),
-            _ => Some(Self::Url(value.text()?.to_owned())),
-        }
-    }
-}
-
 impl FromStyleValue for MaterialSource {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         match value {
@@ -497,18 +490,6 @@ impl FromStyleValue for AudioCue {
             _ if value.is_keyword("none") => Some(Self::NONE),
             _ => None,
         }
-    }
-}
-
-impl FromStyleValue for BackgroundPosition {
-    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        let TypedValue::Position(position) = value else {
-            return None;
-        };
-        Some(Self {
-            x: BackgroundPositionAxis::Offset(axis(position.x)?),
-            y: BackgroundPositionAxis::Offset(axis(position.y)?),
-        })
     }
 }
 

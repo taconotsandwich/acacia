@@ -25,7 +25,24 @@ pub(crate) fn sync_node_taffy_style(state: &mut MountedUiInstance, idx: u32) {
     let scrollbar_style = state
         .parts
         .get_in_state(idx, PseudoElement::Scrollbar, PseudoState::empty());
-    let taffy_style = computed_to_taffy_with_scrollbar(style, is_replaced, scrollbar_style);
+    let mut taffy_style = computed_to_taffy_with_scrollbar(style, is_replaced, scrollbar_style);
+    let view = state.view();
+    if view.node(idx).tag == "svg"
+        && let Some([iw, ih]) = state.nodes[idx as usize].last_replaced_size
+        && iw > 0.0
+        && ih > 0.0
+        && !view.children(idx).is_empty()
+    {
+        if taffy_style.aspect_ratio.is_none() {
+            taffy_style.aspect_ratio = Some(iw / ih);
+        }
+        if matches!(style.width, LengthPercentageAuto::Auto) && matches!(style.height, LengthPercentageAuto::Auto) {
+            taffy_style.size = taffy::Size {
+                width: taffy::Dimension::length(iw),
+                height: taffy::Dimension::length(ih),
+            };
+        }
+    }
     let fixed_cb = establishes_fixed_containing_block(style);
     let top_layer = state.popups.is_open(idx);
     state.layout_tree.set_style(taffy_id, taffy_style);
@@ -73,6 +90,9 @@ pub(crate) fn sync_replaced_intrinsic_sizes(
         let auto_sized =
             matches!(style.width, LengthPercentageAuto::Auto) || matches!(style.height, LengthPercentageAuto::Auto);
         if auto_sized {
+            if state.view().node(idx).tag == "svg" {
+                sync_node_taffy_style(state, idx);
+            }
             state.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             if let Some(taffy_id) = state.nodes[i].taffy_node {
                 state.layout_tree.mark_dirty(taffy_id, DirtyFlags::LAYOUT_DIRTY);
@@ -130,7 +150,11 @@ fn resolve_replaced_size(
                 .as_deref()
                 .and_then(|v| v.drawing.as_ref())
                 .map(|d| d.size)
-                .or_else(|| vector_size_by_key(asset_server, view.value(idx, "src")?)),
+                .or_else(|| {
+                    view.value(idx, "src")
+                        .and_then(|key| vector_size_by_key(asset_server, key))
+                })
+                .or_else(|| crate::mounted::svg_shape::svg_intrinsic_size(view, idx)),
             _ => None,
         }
     }?;

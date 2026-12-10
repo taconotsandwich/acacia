@@ -3,23 +3,27 @@ use crate::transform::TextCase;
 use acacia_ui_style::{TextTransform, WhiteSpace};
 
 /// One text fragment entering an inline formatting context, with the
-/// `white-space` mode and `text-transform` computed for the element that owns
-/// it.
+/// `white-space` mode, `text-transform` and content language computed for the
+/// element that owns it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InlineFragment<'a> {
     pub text: &'a str,
     pub white_space: WhiteSpace,
     pub text_transform: TextTransform,
+    /// The `lang` the text is written in, or `None` when it is unknown. It
+    /// tailors the case mapping `text-transform` applies.
+    pub language: Option<&'a str>,
 }
 
 impl<'a> InlineFragment<'a> {
     /// A fragment prepared under the initial `white-space` and
-    /// `text-transform` values.
+    /// `text-transform` values, in no stated language.
     pub fn normal(text: &'a str) -> Self {
         Self {
             text,
             white_space: WhiteSpace::Normal,
             text_transform: TextTransform::None,
+            language: None,
         }
     }
 }
@@ -57,7 +61,7 @@ pub fn prepare_inline_fragments(fragments: &[InlineFragment<'_>], options: Inlin
         .collect();
     let cases: Vec<TextCase> = fragments
         .iter()
-        .map(|fragment| TextCase::resolve(fragment.text, fragment.text_transform))
+        .map(|fragment| TextCase::resolve(fragment.text, fragment.text_transform, fragment.language))
         .collect();
     let mut state = CollapseState {
         emitted: options.starts_after_content,
