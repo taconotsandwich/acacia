@@ -213,3 +213,36 @@ fn a_title_opens_a_hint_above_the_element_it_is_written_on() {
     rest(&mut world, [300.0, 150.0]);
     assert!(!up(&world, canvas, hint), "gone once the pointer leaves");
 }
+
+/// A `title` left at the default `interest-delay-start` waits half a second of
+/// resting before its hint opens, and the hint goes the moment the pointer
+/// leaves, as the default `interest-delay-end` lets it.
+#[test]
+fn a_title_hint_opens_only_after_the_default_delay_and_closes_on_leave() {
+    let page = TITLE_PAGE.replace(" interest-delay-start: 0s;", "");
+    assert_ne!(page, TITLE_PAGE, "the page leaves the delay at its default");
+    let (mut world, canvas) = world_with_page(&page);
+    let owner = node_index(&world, canvas, "#save");
+    let hint = world
+        .resource::<UiDocumentStore>()
+        .get(canvas)
+        .and_then(|state| state.tooltip_node(owner))
+        .expect("a title owns a hint");
+    let wait = |world: &mut World, seconds: f32| {
+        world
+            .resource_mut::<acacia_app::Time>()
+            .advance_seconds_before_schedule(seconds);
+    };
+
+    rest(&mut world, [120.0, 90.0]);
+    assert!(!up(&world, canvas, hint), "closed the moment the pointer arrives");
+    wait(&mut world, 0.45);
+    rest(&mut world, [120.0, 90.0]);
+    assert!(!up(&world, canvas, hint), "still closed before the default delay");
+    wait(&mut world, 0.1);
+    rest(&mut world, [120.0, 90.0]);
+    assert!(up(&world, canvas, hint), "open once the default delay has passed");
+
+    rest(&mut world, [300.0, 150.0]);
+    assert!(!up(&world, canvas, hint), "gone once the pointer leaves");
+}
