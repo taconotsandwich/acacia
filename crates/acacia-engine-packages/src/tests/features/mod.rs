@@ -1,5 +1,8 @@
 use super::{cargo_feature_env_var, packages_enabled_by_cargo_features_with};
-use crate::{CargoFeatureContext, cargo_features_for_packages, resolve_engine_packages, scoped_cargo_features};
+use crate::{
+    CargoFeatureContext, cargo_features_for_packages, generated_cargo_features_for_context,
+    generated_default_cargo_features_for_context, resolve_engine_packages, scoped_cargo_features,
+};
 
 #[test]
 fn cargo_feature_env_var_matches_the_name_cargo_exports() {
@@ -21,6 +24,38 @@ fn package_selection_follows_the_activated_cargo_features() {
         vec!["acacia-rendering", "acacia-post"]
     );
     assert!(packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorApp, |_| false).is_empty());
+}
+
+#[test]
+fn generated_cli_default_includes_base_and_package_features() {
+    let context = CargoFeatureContext::Cli;
+    let mut expected = Vec::from(["build", "run", "test", "lighting"].map(str::to_owned));
+    expected.extend(
+        generated_cargo_features_for_context(context)
+            .into_iter()
+            .map(|feature| feature.name),
+    );
+
+    assert_eq!(generated_default_cargo_features_for_context(context), Some(expected));
+}
+
+#[test]
+fn generated_editor_app_default_includes_package_features() {
+    let context = CargoFeatureContext::EditorApp;
+    let expected = generated_cargo_features_for_context(context)
+        .into_iter()
+        .map(|feature| feature.name)
+        .collect::<Vec<_>>();
+
+    assert_eq!(generated_default_cargo_features_for_context(context), Some(expected));
+}
+
+#[test]
+fn runtime_has_no_generated_default() {
+    assert_eq!(
+        generated_default_cargo_features_for_context(CargoFeatureContext::Runtime),
+        None
+    );
 }
 
 #[test]
