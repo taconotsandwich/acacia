@@ -1,19 +1,167 @@
 <html>
+  <head>
+    <style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
+    </style>
+  </head>
   <body>
-    <div id="audio-recording">
-      <label id="recording-status" acacia-bind-text="recording_status"></label>
-      <label>Capture what the game does, to replay exactly</label>
-      <button id="recording-capture">Start Capture</button>
-      <button id="recording-capture-stop">Stop Capture</button>
-      <label>Take looks at what the game reports, from any game this editor reaches</label>
-      <button id="recording-looks">Start Looks</button>
-      <button id="recording-looks-stop">Stop Looks</button>
-      <label>Open a recording from this project's caches/audio_captures</label>
-      <input id="recording-file" />
-      <button id="recording-open">Open</button>
-      <button id="recording-newest">Open Newest Capture</button>
-      <label id="recording-verdict" acacia-bind-text="recording_verdict"></label>
-      <label id="recording-detail" acacia-bind-text="recording_detail"></label>
+    <div id="audio-recording" class="audio-shell audio-scroll">
+      <label id="recording-status" class="chip" acacia-bind-text="recording_status"></label>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Capture</span></div>
+        <div class="subpanel-body audio-part">
+          <label class="audio-hint">Capture what the game does, to replay exactly</label>
+          <div class="audio-row">
+            <button id="recording-capture" class="btn btn-sm btn-primary">Start Capture</button>
+            <button id="recording-capture-stop" class="btn btn-sm">Stop Capture</button>
+          </div>
+        </div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Looks</span></div>
+        <div class="subpanel-body audio-part">
+          <label class="audio-hint">Take looks at what the game reports, from any game this editor reaches</label>
+          <div class="audio-row">
+            <button id="recording-looks" class="btn btn-sm">Start Looks</button>
+            <button id="recording-looks-stop" class="btn btn-sm">Stop Looks</button>
+          </div>
+        </div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Open Capture</span></div>
+        <div class="subpanel-body audio-part">
+          <label class="audio-hint">Open a recording from this project&apos;s caches/audio_captures</label>
+          <div class="audio-row">
+            <div class="field field-sm audio-field-wide"><input id="recording-file" /></div>
+            <button id="recording-open" class="btn btn-sm">Open</button>
+            <button id="recording-newest" class="btn btn-sm">Open Newest Capture</button>
+          </div>
+        </div>
+      </div>
+      <label id="recording-verdict" class="audio-note" acacia-bind-text="recording_verdict"></label>
+      <label id="recording-detail" class="audio-note mono" acacia-bind-text="recording_detail"></label>
     </div>
   </body>
 </html>

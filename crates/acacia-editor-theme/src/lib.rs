@@ -350,6 +350,201 @@ html, body {
 /// Canonical CSS custom properties for Acacia editor and launcher documents.
 pub const THEME_CSS: &str = theme_css_literal!();
 
+/// Domain-specific package sub-widgets appended to [`PACKAGE_BASE_CSS`]:
+/// audio mixer channel strips, MIDI key strips, 3D tilemap palette grids, and
+/// UI designer stage canvases.
+macro_rules! package_domain_widgets_css_literal {
+    () => {
+        "
+.mixer-split {
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+}
+.channel-rack {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    min-height: 0;
+}
+.channel-strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 6px;
+    border-radius: var(--r-md);
+    background-color: var(--bg-subpanel);
+    min-height: 0;
+}
+.channel-name {
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    color: var(--text);
+}
+.meter-fader-wrap {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 10px;
+    flex: 1;
+    width: 100%;
+    min-height: 190px;
+    padding: 4px 0;
+}
+.meter-well {
+    position: relative;
+    width: 10px;
+    border-radius: 3px;
+    background-color: var(--bg-inset);
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+}
+.meter-fill {
+    width: 100%;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--danger) 0%, var(--warn) 18%, var(--accent-cyan) 48%, var(--ok) 100%);
+}
+.fader-well {
+    position: relative;
+    width: 16px;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-inset);
+    display: flex;
+    justify-content: center;
+}
+.fader-slot {
+    width: 4px;
+    height: 100%;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+.fader-cap {
+    position: absolute;
+    left: -3px;
+    right: -3px;
+    height: 14px;
+    border-radius: var(--r-xs);
+    background-color: var(--bg-raised-hover);
+    box-shadow: var(--shadow-2);
+}
+.fader-cap.is-master {
+    background: var(--accent-gradient);
+}
+.midi-keys {
+    display: grid;
+    grid-template-columns: repeat(14, 1fr);
+    gap: 2px;
+    height: 44px;
+    padding: 3px;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-inset);
+}
+.midi-key {
+    border-radius: 2px;
+    background-color: #272934;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 3px;
+    font-size: 9px;
+    color: var(--text-3);
+}
+.midi-key.is-mapped {
+    background-color: rgba(110, 148, 204, 0.34);
+    color: var(--text);
+    font-weight: 600;
+}
+.midi-key.is-root {
+    background: var(--accent-gradient);
+    color: var(--text-on-accent);
+    font-weight: 600;
+}
+.tile-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    overflow-y: auto;
+    padding: 2px;
+}
+.tile-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 6px;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-subpanel);
+    cursor: pointer;
+}
+.tile-card:hover {
+    background-color: var(--bg-raised);
+}
+.tile-card.is-selected {
+    background-color: rgba(110, 148, 204, 0.24);
+}
+.tile-card.is-selected .tile-label {
+    color: var(--accent);
+    font-weight: 600;
+}
+.tile-thumb {
+    width: 54px;
+    height: 44px;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-inset);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.tile-cube {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-xs);
+}
+.tile-label {
+    font-size: 10px;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+.ui-stage {
+    position: relative;
+    height: 360px;
+    border-radius: var(--r-md);
+    background-color: #101116;
+    background-image: radial-gradient(circle, rgba(236, 236, 242, 0.08) 1px, transparent 1px);
+    background-size: 16px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.ui-canvas-frame {
+    position: relative;
+    width: 540px;
+    height: 290px;
+    border-radius: var(--r-md);
+    background: linear-gradient(180deg, #181921 0%, #13141a 100%);
+    box-shadow: var(--shadow-3);
+    overflow: hidden;
+}
+.ui-handle {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background-color: var(--accent-cyan);
+    box-shadow: var(--shadow-1);
+}
+"
+    };
+}
+
 /// Layout-neutral borderless defaults shared by compiled package editor panels.
 pub const PACKAGE_BASE_CSS: &str = concat!(
     theme_css_literal!(),
@@ -464,7 +659,8 @@ td { padding: 4px 8px; color: var(--text); }
 .audio-doc-panel:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 700; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 [interestfor] { interest-delay-start: 0s; }
-"
+",
+    package_domain_widgets_css_literal!(),
 );
 
 #[cfg(test)]

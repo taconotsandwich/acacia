@@ -1,104 +1,233 @@
 <html>
   <head>
     <style>
-      html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
-      #audio-mixer-bus_bindings { width: 100%; height: 100%; display: flex; flex-direction: column; }
-      #audio-doc-chrome { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .mixer-body { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; gap: 8px; }
-      .mixer-controls { display: flex; flex-direction: column; width: 600px; flex-shrink: 0; overflow-y: auto; }
-      .mixer-results { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; overflow-y: auto; }
-      .mixer-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .mixer-row input { width: 90px; }
-      .mixer-results label { flex-shrink: 0; white-space: pre-wrap; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
     </style>
   </head>
   <body>
-    <div id="audio-mixer-bus_bindings">
-      <div id="audio-doc-chrome">
-        <label id="audio-doc-title"></label>
-        <label id="audio-doc-status"></label>
-        <button id="audio-doc-save">Save</button>
-        <button id="audio-doc-reload">Reload</button>
-        <button id="audio-doc-undo">Undo</button>
-        <button id="audio-doc-redo">Redo</button>
+    <div id="audio-mixer-bus_bindings" class="audio-shell">
+      <div id="audio-doc-chrome" class="toolbar toolbar-card">
+        <label id="audio-doc-title" class="fw-semi truncate"></label>
+        <label id="audio-doc-status" class="chip"></label>
+        <button id="audio-doc-save" class="btn btn-sm btn-primary">Save</button>
+        <button id="audio-doc-reload" class="btn btn-sm">Reload</button>
+        <button id="audio-doc-undo" class="btn btn-sm btn-ghost">Undo</button>
+        <button id="audio-doc-redo" class="btn btn-sm btn-ghost">Redo</button>
         <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
-        <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
-        <button id="audio-doc-close">Close</button>
+        <select id="audio-doc-panels" class="select push-end" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close" class="btn btn-sm btn-ghost">Close</button>
       </div>
-      <div class="mixer-body">
-        <div class="mixer-controls">
-          <div class="mixer-row">
-            <label>Parameter</label>
-            <input id="mixer-bindings-name" />
-            <label>Scope</label>
-            <input id="mixer-bindings-scope" />
+      <div class="audio-split">
+        <div class="audio-controls">
+          <div class="subpanel m-0">
+            <div class="subpanel-header"><span class="subpanel-title">Parameter Definition</span></div>
+            <div class="subpanel-body audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Parameter</label>
+                <div class="field field-sm audio-field"><input id="mixer-bindings-name" /></div>
+                <label class="audio-label">Scope</label>
+                <div class="field field-sm audio-field"><input id="mixer-bindings-scope" /></div>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">Min</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-min" /></div>
+                <label class="audio-label">Max</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-max" /></div>
+                <label class="audio-label">Default</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-default" /></div>
+              </div>
+              <div class="audio-row">
+                <button id="mixer-bindings-set-parameter" class="btn btn-sm btn-primary">Set Parameter</button>
+                <button id="mixer-bindings-remove-parameter" class="btn btn-sm btn-danger">Remove Parameter</button>
+              </div>
+            </div>
           </div>
-          <div class="mixer-row">
-            <label>Min</label>
-            <input id="mixer-bindings-min" />
-            <label>Max</label>
-            <input id="mixer-bindings-max" />
-            <label>Default</label>
-            <input id="mixer-bindings-default" />
+          <div class="subpanel m-0">
+            <div class="subpanel-header"><span class="subpanel-title">Parameter Binding</span></div>
+            <div class="subpanel-body audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Reads</label>
+                <div class="field field-sm audio-field"><input id="mixer-bindings-parameter" /></div>
+                <label class="audio-label">Writes</label>
+                <div class="field field-sm audio-field"><input id="mixer-bindings-kind" /></div>
+                <label class="audio-label">Bus</label>
+                <div class="field field-sm audio-field"><input id="mixer-bindings-bus" /></div>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">To Bus</label>
+                <div class="field field-sm audio-field"><input id="mixer-bindings-target-bus" /></div>
+                <label class="audio-label">Effect</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-slot" /></div>
+                <label class="audio-label">Value</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-index" /></div>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">Curve (at=value, ...)</label>
+                <div class="field field-sm audio-field-wide"><input id="mixer-bindings-points" /></div>
+                <label class="audio-label">Shape</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-shape" /></div>
+              </div>
+              <div class="audio-row">
+                <button id="mixer-bindings-set-binding" class="btn btn-sm btn-primary">Set Binding</button>
+              </div>
+            </div>
           </div>
-          <div class="mixer-row">
-            <button id="mixer-bindings-set-parameter">Set Parameter</button>
-            <button id="mixer-bindings-remove-parameter">Remove Parameter</button>
-          </div>
-          <div class="mixer-row">
-            <label>Reads</label>
-            <input id="mixer-bindings-parameter" />
-            <label>Writes</label>
-            <input id="mixer-bindings-kind" />
-            <label>Bus</label>
-            <input id="mixer-bindings-bus" />
-          </div>
-          <div class="mixer-row">
-            <label>To Bus</label>
-            <input id="mixer-bindings-target-bus" />
-            <label>Effect</label>
-            <input id="mixer-bindings-slot" />
-            <label>Value</label>
-            <input id="mixer-bindings-index" />
-          </div>
-          <div class="mixer-row">
-            <label>Curve (at=value, ...)</label>
-            <input id="mixer-bindings-points" style="width: 240px" />
-            <label>Shape</label>
-            <input id="mixer-bindings-shape" />
-          </div>
-          <div class="mixer-row">
-            <button id="mixer-bindings-set-binding">Set Binding</button>
-          </div>
-          <div class="mixer-row">
-            <label>Meter Bus</label>
-            <input id="mixer-bindings-meter-bus" />
-            <label>Feeds</label>
-            <input id="mixer-bindings-meter-parameter" />
-          </div>
-          <div class="mixer-row">
-            <label>Attack (ms)</label>
-            <input id="mixer-bindings-attack" />
-            <label>Release (ms)</label>
-            <input id="mixer-bindings-release" />
-            <button id="mixer-bindings-set-meter">Set Meter</button>
-          </div>
-          <div class="mixer-row">
-            <label>Row</label>
-            <input id="mixer-bindings-entry" />
-            <button id="mixer-bindings-remove-binding">Remove Binding</button>
-            <button id="mixer-bindings-remove-meter">Remove Meter</button>
-          </div>
-          <div class="mixer-row">
-            <button id="mixer-bindings-send">Send to Game</button>
-            <button id="mixer-bindings-check">Check Game</button>
+          <div class="subpanel m-0">
+            <div class="subpanel-header"><span class="subpanel-title">Envelope Meter &amp; Game Sync</span></div>
+            <div class="subpanel-body audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Meter Bus</label>
+                <div class="field field-sm audio-field"><input id="mixer-bindings-meter-bus" /></div>
+                <label class="audio-label">Feeds</label>
+                <div class="field field-sm audio-field"><input id="mixer-bindings-meter-parameter" /></div>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">Attack (ms)</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-attack" /></div>
+                <label class="audio-label">Release (ms)</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-release" /></div>
+                <button id="mixer-bindings-set-meter" class="btn btn-sm">Set Meter</button>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">Row</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-entry" /></div>
+                <button id="mixer-bindings-remove-binding" class="btn btn-sm btn-danger">Remove Binding</button>
+                <button id="mixer-bindings-remove-meter" class="btn btn-sm btn-danger">Remove Meter</button>
+              </div>
+              <div class="audio-row">
+                <button id="mixer-bindings-send" class="btn btn-sm">Send to Game</button>
+                <button id="mixer-bindings-check" class="btn btn-sm">Check Game</button>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="mixer-results">
-          <label id="mixer-bindings-table"></label>
-          <label id="mixer-bindings-problems"></label>
-          <label id="mixer-bindings-live"></label>
-          <label id="audio-doc-diagnostics"></label>
+        <div class="audio-results">
+          <label id="audio-doc-diagnostics" class="audio-note"></label>
+          <label id="mixer-bindings-table" class="audio-note mono"></label>
+          <label id="mixer-bindings-problems" class="audio-note"></label>
+          <label id="mixer-bindings-live" class="audio-note mono"></label>
         </div>
       </div>
     </div>

@@ -1,49 +1,171 @@
 <html>
   <head>
     <style>
-      .record-row { display: flex; flex-direction: row; flex-shrink: 0; }
-      .record-field { flex-shrink: 0; width: 160px; }
-      html, body { height: 100%; }
-      #audio-recording { display: flex; flex-direction: column; height: 100%; overflow-y: auto; }
-      #audio-recording label { flex-shrink: 0; }
-      #record-end { flex-shrink: 0; height: 24px; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
     </style>
   </head>
   <body>
-    <div id="audio-recording">
-      <div class="record-row">
-        <button id="record-clip-next">Next Clip</button>
-        <label id="record-clip" acacia-bind-text="record-clip"></label>
+    <div id="audio-recording" class="audio-shell audio-scroll">
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Recording Target &amp; Export</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <button id="record-clip-next" class="btn btn-sm">Next Clip</button>
+            <label id="record-clip" class="chip" acacia-bind-text="record-clip"></label>
+          </div>
+          <div class="audio-row">
+            <button id="record-bus-next" class="btn btn-sm">Next Bus</button>
+            <label id="record-bus" class="chip" acacia-bind-text="record-bus"></label>
+            <button id="record-refresh" class="btn btn-sm btn-ghost">Refresh</button>
+          </div>
+          <div class="audio-row">
+            <button id="record-format-next" class="btn btn-sm">Next Format</button>
+            <label id="record-format" class="chip" acacia-bind-text="record-format"></label>
+          </div>
+          <div class="audio-row">
+            <label class="audio-label">Name</label>
+            <div class="field field-sm audio-field"><input id="record-name" /></div>
+            <label class="audio-label">Export length (s)</label>
+            <div class="field field-sm audio-field-sm"><input id="record-seconds" /></div>
+          </div>
+          <div class="audio-row">
+            <button id="record-start" class="btn btn-sm btn-primary">Record</button>
+            <button id="record-pause" class="btn btn-sm">Pause</button>
+            <button id="record-resume" class="btn btn-sm">Resume</button>
+            <button id="record-stop" class="btn btn-sm">Stop</button>
+            <button id="record-cancel" class="btn btn-sm btn-ghost">Cancel</button>
+            <button id="record-export" class="btn btn-sm">Export</button>
+          </div>
+        </div>
       </div>
-      <div class="record-row">
-        <button id="record-bus-next">Next Bus</button>
-        <label id="record-bus" acacia-bind-text="record-bus"></label>
-        <button id="record-refresh">Refresh</button>
-      </div>
-      <div class="record-row">
-        <button id="record-format-next">Next Format</button>
-        <label id="record-format" acacia-bind-text="record-format"></label>
-      </div>
-      <div class="record-row">
-        <label>Name</label>
-        <input id="record-name" class="record-field" />
-        <label>Export length (s)</label>
-        <input id="record-seconds" class="record-field" />
-      </div>
-      <div class="record-row">
-        <button id="record-start">Record</button>
-        <button id="record-pause">Pause</button>
-        <button id="record-resume">Resume</button>
-        <button id="record-stop">Stop</button>
-        <button id="record-cancel">Cancel</button>
-        <button id="record-export">Export</button>
-      </div>
-      <label id="record-state" acacia-bind-text="record-state"></label>
-      <label id="record-counters" acacia-bind-text="record-counters"></label>
-      <label id="record-output" acacia-bind-text="record-output"></label>
-      <label id="record-result" acacia-bind-text="record-result"></label>
-      <label id="record-message" acacia-bind-text="record-message"></label>
-      <div id="record-end"></div>
+      <label id="record-state" class="audio-note" acacia-bind-text="record-state"></label>
+      <label id="record-counters" class="audio-note mono" acacia-bind-text="record-counters"></label>
+      <label id="record-output" class="audio-note" acacia-bind-text="record-output"></label>
+      <label id="record-result" class="audio-note" acacia-bind-text="record-result"></label>
+      <label id="record-message" class="audio-note" acacia-bind-text="record-message"></label>
+      <div id="record-end" class="audio-end"></div>
     </div>
   </body>
 </html>

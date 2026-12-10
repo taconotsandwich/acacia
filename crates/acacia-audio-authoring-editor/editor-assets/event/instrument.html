@@ -1,142 +1,276 @@
 <html>
   <head>
     <style>
-      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
-      .event-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
-      .event-body { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 2px; }
-      .event-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .event-part { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
-      .event-text { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
     </style>
   </head>
   <body>
-    <div id="audio-event-instrument" class="event-scroll">
-      <div class="event-body">
-        <div id="audio-doc-chrome" class="event-row">
-          <label id="audio-doc-title"></label>
-          <label id="audio-doc-status"></label>
-          <button id="audio-doc-save">Save</button>
-          <button id="audio-doc-reload">Reload</button>
-          <button id="audio-doc-undo">Undo</button>
-          <button id="audio-doc-redo">Redo</button>
-          <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
-          <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
-          <button id="audio-doc-close">Close</button>
-          <label id="audio-doc-diagnostics" class="event-text"></label>
-        </div>
-        <label>Instrument</label>
-        <label id="instrument-kind"></label>
-        <label id="instrument-note" class="event-text"></label>
-        <label id="instrument-restriction" class="event-text"></label>
-        <div class="event-row">
-          <button id="instrument-kind-single">Single</button>
-          <button id="instrument-kind-multi">Multi</button>
-          <button id="instrument-kind-scatterer">Scatterer</button>
-          <button id="instrument-kind-layered">Layered</button>
-          <button id="instrument-kind-nested">Nested</button>
-          <button id="instrument-kind-command">Command</button>
-          <button id="instrument-kind-snapshot">Snapshot</button>
-          <button id="instrument-kind-programmer">Programmer</button>
-          <button id="instrument-kind-switch">Switch</button>
-        </div>
-        <div id="instrument-part-clips" class="event-part">
-          <label>Clips, one per line</label>
-          <textarea id="instrument-clips"></textarea>
-        </div>
-        <div id="instrument-part-selection" class="event-part">
-          <label>Selection</label>
-          <label id="instrument-selection"></label>
-          <div class="event-row">
-            <button id="instrument-selection-random">Random</button>
-            <button id="instrument-selection-sequential">Sequential</button>
-            <button id="instrument-selection-shuffle">Shuffle</button>
-            <button id="instrument-selection-no-repeat">Random, No Repeat</button>
+    <div id="audio-event-instrument" class="audio-scroll">
+      <div class="audio-body">
+      <div id="audio-doc-chrome" class="toolbar toolbar-card">
+        <label id="audio-doc-title" class="fw-semi truncate"></label>
+        <label id="audio-doc-status" class="chip"></label>
+        <button id="audio-doc-save" class="btn btn-sm btn-primary">Save</button>
+        <button id="audio-doc-reload" class="btn btn-sm">Reload</button>
+        <button id="audio-doc-undo" class="btn btn-sm btn-ghost">Undo</button>
+        <button id="audio-doc-redo" class="btn btn-sm btn-ghost">Redo</button>
+        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
+        <select id="audio-doc-panels" class="select push-end" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <label id="audio-doc-diagnostics" class="audio-note"></label>
+        <div class="subpanel m-0">
+          <div class="subpanel-header">
+            <span class="subpanel-title">Instrument</span>
+            <label id="instrument-kind" class="chip"></label>
+          </div>
+          <div class="subpanel-body audio-part">
+            <label id="instrument-note" class="audio-note"></label>
+            <label id="instrument-restriction" class="audio-note"></label>
+            <div class="audio-row">
+              <button id="instrument-kind-single" class="btn btn-sm">Single</button>
+              <button id="instrument-kind-multi" class="btn btn-sm">Multi</button>
+              <button id="instrument-kind-scatterer" class="btn btn-sm">Scatterer</button>
+              <button id="instrument-kind-layered" class="btn btn-sm">Layered</button>
+              <button id="instrument-kind-nested" class="btn btn-sm">Nested</button>
+              <button id="instrument-kind-command" class="btn btn-sm">Command</button>
+              <button id="instrument-kind-snapshot" class="btn btn-sm">Snapshot</button>
+              <button id="instrument-kind-programmer" class="btn btn-sm">Programmer</button>
+              <button id="instrument-kind-switch" class="btn btn-sm">Switch</button>
+            </div>
+            <div id="instrument-part-clips" class="audio-part">
+              <label class="audio-label">Clips, one per line</label>
+              <textarea id="instrument-clips" class="audio-area mono"></textarea>
+            </div>
+            <div id="instrument-part-selection" class="audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Selection</label>
+                <label id="instrument-selection" class="chip"></label>
+                <button id="instrument-selection-random" class="btn btn-sm">Random</button>
+                <button id="instrument-selection-sequential" class="btn btn-sm">Sequential</button>
+                <button id="instrument-selection-shuffle" class="btn btn-sm">Shuffle</button>
+                <button id="instrument-selection-no-repeat" class="btn btn-sm">Random, No Repeat</button>
+              </div>
+            </div>
+            <div id="instrument-part-scatter" class="audio-row">
+              <label class="audio-label">Interval Seconds, Least</label>
+              <div class="field field-sm audio-field-sm"><input id="scatter-min" /></div>
+              <label class="audio-label">Interval Seconds, Most</label>
+              <div class="field field-sm audio-field-sm"><input id="scatter-max" /></div>
+              <label class="audio-label">Spread</label>
+              <div class="field field-sm audio-field-sm"><input id="scatter-spread" /></div>
+              <label class="audio-label">Count</label>
+              <div class="field field-sm audio-field-sm"><input id="scatter-count" /></div>
+            </div>
+            <div id="instrument-part-layers" class="audio-part">
+              <label class="audio-label">Layers, one per line: reference, volume=1, rate=1; or event reference</label>
+              <textarea id="instrument-layers" class="audio-area mono"></textarea>
+            </div>
+            <div id="instrument-part-nested" class="audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Event</label>
+                <div class="field field-sm audio-field"><input id="nested-event" /></div>
+                <label class="audio-label">Parameter Overrides: name=value, name=value</label>
+                <div class="field field-sm audio-field-wide"><input id="nested-parameters" /></div>
+              </div>
+              <div class="audio-row">
+                <label id="nested-inherits" class="chip"></label>
+                <button id="nested-inherit-parameters" class="btn btn-sm">Inherit Parameters</button>
+                <button id="nested-inherit-bus" class="btn btn-sm">Inherit Bus</button>
+              </div>
+            </div>
+            <div id="instrument-part-command" class="audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Command</label>
+                <label id="command-kind" class="chip"></label>
+                <button id="command-start" class="btn btn-sm">Start Event</button>
+                <button id="command-stop" class="btn btn-sm">Stop Event</button>
+                <button id="command-set" class="btn btn-sm">Set Parameter</button>
+                <button id="command-set-global" class="btn btn-sm">Set Global Parameter</button>
+              </div>
+              <div id="command-part-event" class="audio-row">
+                <label class="audio-label">Event</label>
+                <div class="field field-sm audio-field-wide"><input id="command-event" /></div>
+              </div>
+              <div id="command-part-parameter" class="audio-row">
+                <label class="audio-label">Parameter</label>
+                <div class="field field-sm audio-field"><input id="command-parameter" /></div>
+                <label class="audio-label">Value</label>
+                <div class="field field-sm audio-field-sm"><input id="command-value" /></div>
+              </div>
+              <div id="command-part-fade" class="audio-row">
+                <label class="audio-label">Fade: seconds, shape</label>
+                <div class="field field-sm audio-field"><input id="command-fade" /></div>
+              </div>
+              <div id="command-part-parameters" class="audio-row">
+                <label class="audio-label">Parameter Overrides: name=value, name=value</label>
+                <div class="field field-sm audio-field-wide"><input id="command-parameters" /></div>
+              </div>
+            </div>
+            <div id="instrument-part-snapshot" class="audio-row">
+              <label class="audio-label">Snapshot</label>
+              <div class="field field-sm audio-field-wide"><input id="snapshot-reference" /></div>
+              <label class="audio-label">Duration Seconds, empty holds until stopped</label>
+              <div class="field field-sm audio-field-sm"><input id="snapshot-duration" /></div>
+            </div>
+            <div id="instrument-part-programmer" class="audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Request Name</label>
+                <div class="field field-sm audio-field"><input id="programmer-name" /></div>
+                <label class="audio-label">Audition With, empty leaves the request unanswered</label>
+                <div class="field field-sm audio-field-wide"><input id="programmer-preview-clip" /></div>
+              </div>
+              <div class="audio-row">
+                <button id="programmer-preview" class="btn btn-sm btn-primary">Audition</button>
+                <button id="programmer-stop" class="btn btn-sm">Stop</button>
+              </div>
+              <label id="programmer-status" class="audio-note"></label>
+            </div>
           </div>
         </div>
-        <div id="instrument-part-scatter" class="event-part">
-          <label>Interval Seconds, Least</label>
-          <input id="scatter-min" />
-          <label>Interval Seconds, Most</label>
-          <input id="scatter-max" />
-          <label>Spread</label>
-          <input id="scatter-spread" />
-          <label>Count</label>
-          <input id="scatter-count" />
-        </div>
-        <div id="instrument-part-layers" class="event-part">
-          <label>Layers, one per line: reference, volume=1, rate=1; or event reference</label>
-          <textarea id="instrument-layers"></textarea>
-        </div>
-        <div id="instrument-part-nested" class="event-part">
-          <label>Event</label>
-          <input id="nested-event" />
-          <label>Parameter Overrides: name=value, name=value</label>
-          <input id="nested-parameters" />
-          <label id="nested-inherits"></label>
-          <div class="event-row">
-            <button id="nested-inherit-parameters">Inherit Parameters</button>
-            <button id="nested-inherit-bus">Inherit Bus</button>
+        <div class="subpanel m-0">
+          <div class="subpanel-header"><span class="subpanel-title">Envelope, Routing &amp; Voice Chain</span></div>
+          <div class="subpanel-body audio-part">
+            <div class="audio-row">
+              <label class="audio-label">Fade In: seconds, shape</label>
+              <div class="field field-sm audio-field"><input id="instrument-fade-in" /></div>
+              <label class="audio-label">Fade Out: seconds, shape</label>
+              <div class="field field-sm audio-field"><input id="instrument-fade-out" /></div>
+              <label class="audio-label">Bus</label>
+              <div class="field field-sm audio-field"><input id="instrument-bus" /></div>
+            </div>
+            <div id="instrument-part-voice" class="audio-part">
+              <label class="audio-label">Sends, one per line: bus id=level, pre</label>
+              <textarea id="instrument-sends" class="audio-area mono"></textarea>
+              <label class="audio-label">Voice Effects, one per line: kind, bypass, parameter=value</label>
+              <textarea id="instrument-effects" class="audio-area mono"></textarea>
+            </div>
+            <label class="audio-label">Depends On</label>
+            <label id="instrument-dependencies" class="audio-note mono"></label>
           </div>
         </div>
-        <div id="instrument-part-command" class="event-part">
-          <label>Command</label>
-          <label id="command-kind"></label>
-          <div class="event-row">
-            <button id="command-start">Start Event</button>
-            <button id="command-stop">Stop Event</button>
-            <button id="command-set">Set Parameter</button>
-            <button id="command-set-global">Set Global Parameter</button>
-          </div>
-          <div id="command-part-event" class="event-part">
-            <label>Event</label>
-            <input id="command-event" />
-          </div>
-          <div id="command-part-parameter" class="event-part">
-            <label>Parameter</label>
-            <input id="command-parameter" />
-            <label>Value</label>
-            <input id="command-value" />
-          </div>
-          <div id="command-part-fade" class="event-part">
-            <label>Fade: seconds, shape</label>
-            <input id="command-fade" />
-          </div>
-          <div id="command-part-parameters" class="event-part">
-            <label>Parameter Overrides: name=value, name=value</label>
-            <input id="command-parameters" />
-          </div>
-        </div>
-        <div id="instrument-part-snapshot" class="event-part">
-          <label>Snapshot</label>
-          <input id="snapshot-reference" />
-          <label>Duration Seconds, empty holds until stopped</label>
-          <input id="snapshot-duration" />
-        </div>
-        <div id="instrument-part-programmer" class="event-part">
-          <label>Request Name</label>
-          <input id="programmer-name" />
-          <label>Audition With, empty leaves the request unanswered</label>
-          <input id="programmer-preview-clip" />
-          <div class="event-row">
-            <button id="programmer-preview">Audition</button>
-            <button id="programmer-stop">Stop</button>
-          </div>
-          <label id="programmer-status" class="event-text"></label>
-        </div>
-        <label>Fade In: seconds, shape</label>
-        <input id="instrument-fade-in" />
-        <label>Fade Out: seconds, shape</label>
-        <input id="instrument-fade-out" />
-        <label>Bus</label>
-        <input id="instrument-bus" />
-        <div id="instrument-part-voice" class="event-part">
-          <label>Sends, one per line: bus id=level, pre</label>
-          <textarea id="instrument-sends"></textarea>
-          <label>Voice Effects, one per line: kind, bypass, parameter=value</label>
-          <textarea id="instrument-effects"></textarea>
-        </div>
-        <label>Depends On</label>
-        <label id="instrument-dependencies" class="event-text"></label>
       </div>
     </div>
   </body>

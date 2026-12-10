@@ -1,85 +1,281 @@
 <html>
   <head>
     <style>
-      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
-      .sync-panel { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 4px; }
-      .sync-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .sync-row input { width: 140px; height: 20px; flex-shrink: 0; }
-      .sync-row textarea { width: 200px; height: 48px; flex-shrink: 0; }
-      .sync-line { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
-      #sync-curve-surface { position: relative; flex-shrink: 0; width: 400px; height: 200px; overflow: hidden; border-radius: var(--r-sm, 4px); background-color: var(--bg-inset, #13141a); }
-      .sync-curve-svg { position: absolute; left: 0; top: 0; width: 400px; height: 200px; pointer-events: none; }
-      #sync-curve-line { width: 100%; height: 100%; color: var(--accent-cyan, #8ab8ec); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-      .curve-handle { position: absolute; left: 0; top: 0; width: 10px; height: 10px; min-width: 0; min-height: 0; margin: 0; padding: 0; border-radius: 999px; background-color: var(--text-2, #a8a5b2); }
-      .curve-handle.selected { background-color: var(--accent-gold, #e0c090); }
-      .curve-insert { background-color: var(--bg-raised, #2f323e); }
-      .curve-key { flex-shrink: 0; width: 1px; height: 1px; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
+.curve-surface {
+  position: relative;
+  width: 480px;
+  max-width: 100%;
+  height: 160px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+}
+.curve-surface > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 480px;
+  height: 160px;
+  pointer-events: none;
+}
+.curve-line {
+  width: 100%;
+  height: 100%;
+  color: var(--accent-cyan);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.curve-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  padding: 0;
+  border-width: 0;
+  border-radius: 5px;
+  background-color: var(--accent);
+}
+.curve-handle.selected {
+  background-color: var(--accent-gold);
+}
+.curve-handle.curve-insert {
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  margin-top: -4px;
+  border-radius: 4px;
+  background-color: var(--text-3);
+}
+.curve-key {
+  display: none;
+}
+#sync-curve-surface {
+  position: relative;
+  width: 480px;
+  max-width: 100%;
+  height: 160px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+}
+#sync-curve-surface > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 480px;
+  height: 160px;
+  pointer-events: none;
+}
+#sync-curve-line {
+  width: 100%;
+  height: 100%;
+  color: var(--accent-cyan);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
     </style>
   </head>
   <body>
-    <div id="sync-automation" class="sync-panel">
-      <div id="audio-doc-chrome" class="sync-row">
-        <label id="audio-doc-title"></label>
-        <label id="audio-doc-status"></label>
-        <button id="audio-doc-save">Save</button>
-        <button id="audio-doc-reload">Reload</button>
-        <button id="audio-doc-undo">Undo</button>
-        <button id="audio-doc-redo">Redo</button>
+    <div id="sync-automation" class="audio-shell audio-scroll">
+      <div id="audio-doc-chrome" class="toolbar toolbar-card">
+        <label id="audio-doc-title" class="fw-semi truncate"></label>
+        <label id="audio-doc-status" class="chip"></label>
+        <button id="audio-doc-save" class="btn btn-sm btn-primary">Save</button>
+        <button id="audio-doc-reload" class="btn btn-sm">Reload</button>
+        <button id="audio-doc-undo" class="btn btn-sm btn-ghost">Undo</button>
+        <button id="audio-doc-redo" class="btn btn-sm btn-ghost">Redo</button>
         <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
-        <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
-        <button id="audio-doc-close">Close</button>
-        <label id="audio-doc-diagnostics" class="sync-line"></label>
+        <select id="audio-doc-panels" class="select push-end" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close" class="btn btn-sm btn-ghost">Close</button>
       </div>
-      <label id="sync-automation-list" class="sync-line"></label>
-      <div class="sync-row">
-        <label>Row</label>
-        <input id="sync-automation-row" />
-        <label>Parameter</label>
-        <input id="sync-automation-parameter" />
-        <label>Target</label>
-        <input id="sync-automation-target" />
-        <label>Points</label>
-        <input id="sync-automation-points" />
-      </div>
-      <div class="sync-row">
-        <button id="sync-automation-add">Add</button>
-        <button id="sync-automation-set">Set</button>
-        <button id="sync-automation-remove">Remove</button>
-        <button id="sync-automation-linear" acacia-focusable="false">Linear</button>
-        <button id="sync-automation-log" acacia-focusable="false">Log</button>
-        <button id="sync-automation-exponential" acacia-focusable="false">Exponential</button>
-        <button id="sync-automation-s-curve" acacia-focusable="false">S-Curve</button>
-        <button id="sync-automation-constant" acacia-focusable="false">Constant</button>
-        <button id="sync-curve-zoom-in" acacia-focusable="false">In</button>
-        <button id="sync-curve-zoom-out" acacia-focusable="false">Out</button>
-      </div>
-      <label id="sync-automation-note" class="sync-line"></label>
-      <label id="sync-curve-readout" class="sync-line" acacia-bind-text="sync-curve-readout"></label>
-      <div id="sync-curve-surface">
-        <svg class="sync-curve-svg"><path id="sync-curve-line" acacia-bind-d="sync-curve-line"></path></svg>
-        <button id="sync-curve-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-3" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-4" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-5" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-6" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-7" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-8" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-9" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-insert-10" class="curve-handle curve-insert" acacia-focusable="false"></button>
-        <button id="sync-curve-point-0" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-1" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-2" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-3" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-4" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-5" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-6" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-7" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-8" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-9" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-10" class="curve-handle" acacia-focusable="false"></button>
-        <button id="sync-curve-point-11" class="curve-handle" acacia-focusable="false"></button>
+      <label id="audio-doc-diagnostics" class="audio-note"></label>
+      <label id="sync-automation-list" class="audio-note mono"></label>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Parameter Automation Curve</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <label class="audio-label">Row</label>
+            <div class="field field-sm audio-field-sm"><input id="sync-automation-row" /></div>
+            <label class="audio-label">Parameter</label>
+            <div class="field field-sm audio-field"><input id="sync-automation-parameter" /></div>
+            <label class="audio-label">Target</label>
+            <div class="field field-sm audio-field"><input id="sync-automation-target" /></div>
+            <label class="audio-label">Points</label>
+            <div class="field field-sm audio-field-wide"><input id="sync-automation-points" /></div>
+          </div>
+          <div class="audio-row">
+            <button id="sync-automation-add" class="btn btn-sm btn-primary">Add</button>
+            <button id="sync-automation-set" class="btn btn-sm">Set</button>
+            <button id="sync-automation-remove" class="btn btn-sm btn-danger">Remove</button>
+            <button id="sync-automation-linear" class="btn btn-sm" acacia-focusable="false">Linear</button>
+            <button id="sync-automation-log" class="btn btn-sm" acacia-focusable="false">Log</button>
+            <button id="sync-automation-exponential" class="btn btn-sm" acacia-focusable="false">Exponential</button>
+            <button id="sync-automation-s-curve" class="btn btn-sm" acacia-focusable="false">S-Curve</button>
+            <button id="sync-automation-constant" class="btn btn-sm" acacia-focusable="false">Constant</button>
+            <button id="sync-curve-zoom-in" class="btn btn-sm btn-ghost" acacia-focusable="false">In</button>
+            <button id="sync-curve-zoom-out" class="btn btn-sm btn-ghost" acacia-focusable="false">Out</button>
+          </div>
+          <label id="sync-automation-note" class="audio-note"></label>
+          <label id="sync-curve-readout" class="audio-note mono" acacia-bind-text="sync-curve-readout"></label>
+          <div id="sync-curve-surface">
+            <svg><path id="sync-curve-line" stroke-width="2" acacia-bind-d="sync-curve-line"></path></svg>
+          <button id="sync-curve-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-3" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-4" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-5" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-6" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-7" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-8" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-9" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-10" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="sync-curve-point-0" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-1" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-2" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-3" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-4" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-5" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-6" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-7" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-8" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-9" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-10" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-point-11" class="curve-handle" acacia-focusable="false"></button>
+          </div>
+        </div>
       </div>
       <div id="sync-curve-cancel" class="curve-key" command="--sync-curve-cancel" aria-keyshortcuts="Escape"></div>
       <div id="sync-curve-delete" class="curve-key" command="--sync-curve-delete" aria-keyshortcuts="Delete"></div>

@@ -1,102 +1,231 @@
 <html>
   <head>
     <style>
-      html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
-      #audio-mixer-routing { width: 100%; height: 100%; display: flex; flex-direction: column; }
-      #audio-doc-chrome { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .mixer-body { display: flex; flex-direction: row; flex-grow: 1; min-height: 0; gap: 8px; }
-      .mixer-controls { display: flex; flex-direction: column; width: 600px; flex-shrink: 0; overflow-y: auto; }
-      .mixer-results { display: flex; flex-direction: column; flex-grow: 1; min-width: 0; overflow-y: auto; }
-      .mixer-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .mixer-row input { width: 110px; }
-      .mixer-results label { flex-shrink: 0; white-space: pre-wrap; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
     </style>
   </head>
   <body>
-    <div id="audio-mixer-routing">
-      <div id="audio-doc-chrome">
-        <label id="audio-doc-title"></label>
-        <label id="audio-doc-status"></label>
-        <button id="audio-doc-save">Save</button>
-        <button id="audio-doc-reload">Reload</button>
-        <button id="audio-doc-undo">Undo</button>
-        <button id="audio-doc-redo">Redo</button>
+    <div id="audio-mixer-routing" class="audio-shell">
+      <div id="audio-doc-chrome" class="toolbar toolbar-card">
+        <label id="audio-doc-title" class="fw-semi truncate"></label>
+        <label id="audio-doc-status" class="chip"></label>
+        <button id="audio-doc-save" class="btn btn-sm btn-primary">Save</button>
+        <button id="audio-doc-reload" class="btn btn-sm">Reload</button>
+        <button id="audio-doc-undo" class="btn btn-sm btn-ghost">Undo</button>
+        <button id="audio-doc-redo" class="btn btn-sm btn-ghost">Redo</button>
         <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
-        <select id="audio-doc-panels" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
-        <button id="audio-doc-close">Close</button>
+        <select id="audio-doc-panels" class="select push-end" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close" class="btn btn-sm btn-ghost">Close</button>
       </div>
-      <div class="mixer-body">
-        <div class="mixer-controls">
-          <div class="mixer-row">
-            <label>Bus</label>
-            <input id="mixer-route-bus" />
-            <label>Parent (blank for Master)</label>
-            <input id="mixer-route-parent" />
-            <button id="mixer-route-set-parent">Set Parent</button>
+      <div class="audio-split">
+        <div class="audio-controls">
+          <div class="subpanel m-0">
+            <div class="subpanel-header"><span class="subpanel-title">Hierarchy &amp; VCAs</span></div>
+            <div class="subpanel-body audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Bus</label>
+                <div class="field field-sm audio-field"><input id="mixer-route-bus" /></div>
+                <label class="audio-label">Parent (blank for Master)</label>
+                <div class="field field-sm audio-field"><input id="mixer-route-parent" /></div>
+                <button id="mixer-route-set-parent" class="btn btn-sm btn-primary">Set Parent</button>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">VCA (blank for none)</label>
+                <div class="field field-sm audio-field"><input id="mixer-route-vca" /></div>
+                <button id="mixer-route-set-vca" class="btn btn-sm">Set VCA</button>
+                <button id="mixer-route-show-removal" class="btn btn-sm btn-ghost">Show Removal</button>
+                <button id="mixer-route-remove" class="btn btn-sm btn-danger">Remove Bus</button>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">VCA Name</label>
+                <div class="field field-sm audio-field"><input id="mixer-vca-name" /></div>
+                <label class="audio-label">VCA Volume (dB)</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-vca-volume" /></div>
+                <button id="mixer-vca-add" class="btn btn-sm">Add VCA</button>
+                <button id="mixer-vca-remove" class="btn btn-sm btn-danger">Remove VCA</button>
+              </div>
+            </div>
           </div>
-          <div class="mixer-row">
-            <label>VCA (blank for none)</label>
-            <input id="mixer-route-vca" />
-            <button id="mixer-route-set-vca">Set VCA</button>
-            <button id="mixer-route-show-removal">Show Removal</button>
-            <button id="mixer-route-remove">Remove Bus</button>
+          <div class="subpanel m-0">
+            <div class="subpanel-header"><span class="subpanel-title">Sends</span></div>
+            <div class="subpanel-body audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Send Number (to edit or remove)</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-send-index" /></div>
+                <label class="audio-label">Source</label>
+                <div class="field field-sm audio-field"><input id="mixer-send-source" /></div>
+                <label class="audio-label">Target</label>
+                <div class="field field-sm audio-field"><input id="mixer-send-target" /></div>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">Level</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-send-level" /></div>
+                <label class="audio-label">Tap (PreFader or PostFader)</label>
+                <div class="field field-sm audio-field"><input id="mixer-send-tap" /></div>
+              </div>
+              <div class="audio-row">
+                <button id="mixer-send-add" class="btn btn-sm btn-primary">Add Send</button>
+                <button id="mixer-send-set" class="btn btn-sm">Edit Send</button>
+                <button id="mixer-send-remove" class="btn btn-sm btn-danger">Remove Send</button>
+              </div>
+            </div>
           </div>
-          <div class="mixer-row">
-            <label>Send Number (to edit or remove)</label>
-            <input id="mixer-send-index" />
-            <label>Source</label>
-            <input id="mixer-send-source" />
-            <label>Target</label>
-            <input id="mixer-send-target" />
-          </div>
-          <div class="mixer-row">
-            <label>Level</label>
-            <input id="mixer-send-level" />
-            <label>Tap (PreFader or PostFader)</label>
-            <input id="mixer-send-tap" />
-          </div>
-          <div class="mixer-row">
-            <button id="mixer-send-add">Add Send</button>
-            <button id="mixer-send-set">Edit Send</button>
-            <button id="mixer-send-remove">Remove Send</button>
-          </div>
-          <div class="mixer-row">
-            <label>Key Bus</label>
-            <input id="mixer-sidechain-key" />
-            <label>Threshold (dB)</label>
-            <input id="mixer-sidechain-threshold" />
-            <label>Ratio</label>
-            <input id="mixer-sidechain-ratio" />
-          </div>
-          <div class="mixer-row">
-            <label>Attack (ms)</label>
-            <input id="mixer-sidechain-attack" />
-            <label>Release (ms)</label>
-            <input id="mixer-sidechain-release" />
-          </div>
-          <div class="mixer-row">
-            <button id="mixer-sidechain-set">Set Sidechain</button>
-            <button id="mixer-sidechain-clear">Clear Sidechain</button>
-          </div>
-          <div class="mixer-row">
-            <label>VCA Name</label>
-            <input id="mixer-vca-name" />
-            <label>VCA Volume (dB)</label>
-            <input id="mixer-vca-volume" />
-            <button id="mixer-vca-add">Add VCA</button>
-            <button id="mixer-vca-remove">Remove VCA</button>
+          <div class="subpanel m-0">
+            <div class="subpanel-header"><span class="subpanel-title">Sidechain</span></div>
+            <div class="subpanel-body audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Key Bus</label>
+                <div class="field field-sm audio-field"><input id="mixer-sidechain-key" /></div>
+                <label class="audio-label">Threshold (dB)</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-sidechain-threshold" /></div>
+                <label class="audio-label">Ratio</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-sidechain-ratio" /></div>
+              </div>
+              <div class="audio-row">
+                <label class="audio-label">Attack (ms)</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-sidechain-attack" /></div>
+                <label class="audio-label">Release (ms)</label>
+                <div class="field field-sm audio-field-sm"><input id="mixer-sidechain-release" /></div>
+              </div>
+              <div class="audio-row">
+                <button id="mixer-sidechain-set" class="btn btn-sm btn-primary">Set Sidechain</button>
+                <button id="mixer-sidechain-clear" class="btn btn-sm btn-ghost">Clear Sidechain</button>
+              </div>
+            </div>
           </div>
         </div>
-        <div class="mixer-results">
-          <label id="audio-doc-diagnostics"></label>
-          <label id="mixer-routing-problems"></label>
-          <label id="mixer-routing-check"></label>
-          <label id="mixer-routing-removal"></label>
-          <label id="mixer-routing-tree"></label>
-          <label id="mixer-routing-sends"></label>
-          <label id="mixer-routing-sidechains"></label>
-          <label id="mixer-routing-vcas"></label>
-          <label id="mixer-routing-retired"></label>
+        <div class="audio-results">
+          <label id="audio-doc-diagnostics" class="audio-note"></label>
+          <label id="mixer-routing-problems" class="audio-note"></label>
+          <label id="mixer-routing-check" class="audio-note"></label>
+          <label id="mixer-routing-removal" class="audio-note mono"></label>
+          <label id="mixer-routing-tree" class="audio-note mono"></label>
+          <label id="mixer-routing-sends" class="audio-note mono"></label>
+          <label id="mixer-routing-sidechains" class="audio-note mono"></label>
+          <label id="mixer-routing-vcas" class="audio-note mono"></label>
+          <label id="mixer-routing-retired" class="audio-note mono"></label>
         </div>
       </div>
     </div>

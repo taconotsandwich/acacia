@@ -44,7 +44,9 @@ Package: none. Zone: tooling.
   `::-acacia-scrollbar` parts and the widget classes (`.btn`, `.field`,
   `.segmented`, `.subpanel`, `.prop-row`, `.chip`, `.toast`, ...) written
   against those properties. `PACKAGE_BASE_CSS` is `THEME_CSS` followed by
-  borderless defaults for buttons, fields, selects and tables;
+  borderless defaults for buttons, fields, selects and tables, and the
+  domain sub-widget classes (`.channel-strip`, `.midi-keys`, `.tile-grid`,
+  `.ui-stage`);
   `acacia-editor-build` puts it ahead of every package editor document.
 
 ## Invariants and decisions

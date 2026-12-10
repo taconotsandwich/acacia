@@ -1,21 +1,166 @@
 <html>
+  <head>
+    <style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
+    </style>
+  </head>
   <body>
-    <div id="audio-voice-graph">
-      <label id="voice-graph-status" acacia-bind-text="voice_graph_status"></label>
-      <label>HDR windows</label>
-      <label id="voice-graph-windows" acacia-bind-text="voice_graph_windows"></label>
-      <label>Voice: a number, or nothing for all of them</label>
-      <input id="voice-graph-voice" />
-      <label>Voices, each with the room routes and buses it goes through</label>
-      <label id="voice-graph-voices" acacia-bind-text="voice_graph_voices"></label>
-      <label>Listeners: dimension, zone layers, winning room, and zone sends</label>
-      <label id="voice-graph-listeners" acacia-bind-text="voice_graph_listeners"></label>
-      <label>Listener slot for Zone Query Debugger (blank = first active)</label>
-      <input id="voice-graph-listener" />
-      <button id="voice-graph-inspect-zone">Inspect Listener in Zone Debugger</button>
-      <label id="voice-graph-debugger-status" acacia-bind-text="voice_graph_debugger_status"></label>
-      <label>Reverb bus slots (up to 8), fades, retiring slots, and portal routes</label>
-      <label id="voice-graph-reverb-sends" acacia-bind-text="voice_graph_reverb_sends"></label>
+    <div id="audio-voice-graph" class="audio-shell audio-scroll">
+      <label id="voice-graph-status" class="chip" acacia-bind-text="voice_graph_status"></label>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">HDR Windows</span></div>
+        <div class="subpanel-body"><label id="voice-graph-windows" class="audio-note mono" acacia-bind-text="voice_graph_windows"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Voices</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <label class="audio-label">Voice: a number, or nothing for all of them</label>
+            <div class="field field-sm audio-field-sm"><input id="voice-graph-voice" /></div>
+          </div>
+          <label class="audio-hint">Voices, each with the room routes and buses it goes through</label>
+          <label id="voice-graph-voices" class="audio-note mono" acacia-bind-text="voice_graph_voices"></label>
+        </div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Listeners &amp; Zone Debugger</span></div>
+        <div class="subpanel-body audio-part">
+          <label class="audio-hint">Listeners: dimension, zone layers, winning room, and zone sends</label>
+          <label id="voice-graph-listeners" class="audio-note mono" acacia-bind-text="voice_graph_listeners"></label>
+          <div class="audio-row">
+            <label class="audio-label">Listener slot for Zone Query Debugger (blank = first active)</label>
+            <div class="field field-sm audio-field-sm"><input id="voice-graph-listener" /></div>
+            <button id="voice-graph-inspect-zone" class="btn btn-sm">Inspect Listener in Zone Debugger</button>
+          </div>
+          <label id="voice-graph-debugger-status" class="audio-note" acacia-bind-text="voice_graph_debugger_status"></label>
+        </div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Reverb Bus Slots (up to 8), Fades, Retiring Slots &amp; Portal Routes</span></div>
+        <div class="subpanel-body"><label id="voice-graph-reverb-sends" class="audio-note mono" acacia-bind-text="voice_graph_reverb_sends"></label></div>
+      </div>
     </div>
   </body>
 </html>

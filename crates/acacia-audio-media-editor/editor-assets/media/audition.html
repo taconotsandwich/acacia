@@ -1,21 +1,160 @@
 <html>
   <head>
     <style>
-      #audition-surface { position: relative; flex-shrink: 0; width: 640px; height: 160px; overflow: hidden; border-radius: var(--r-sm, 4px); background-color: var(--bg-inset, #13141a); }
-      .audition-svg { position: absolute; left: 0; top: 0; width: 640px; height: 160px; pointer-events: none; }
-      #audition-selection { width: 100%; height: 100%; color: var(--accent, #6e94cc); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-      #audition-wave { width: 100%; height: 100%; color: var(--accent-cyan, #8ab8ec); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-      #audition-playhead { width: 100%; height: 100%; color: var(--accent-gold, #e0c090); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-      .audition-row { display: flex; flex-direction: row; flex-shrink: 0; }
-      .audition-field { flex-shrink: 0; width: 80px; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
+#audition-surface {
+  position: relative;
+  flex-shrink: 0;
+  width: 640px;
+  max-width: 100%;
+  height: 160px;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+}
+.audition-svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 640px;
+  height: 160px;
+  pointer-events: none;
+}
+#audition-selection { width: 100%; height: 100%; color: var(--accent); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#audition-wave { width: 100%; height: 100%; color: var(--accent-cyan); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+#audition-playhead { width: 100%; height: 100%; color: var(--accent-gold); fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
     </style>
   </head>
   <body>
-    <div id="audio-clip-audition">
-      <label id="audition-clip" acacia-bind-text="audition-clip"></label>
-      <label id="audition-format" acacia-bind-text="audition-format"></label>
-      <label id="audition-position" acacia-bind-text="audition-position"></label>
-      <label id="audition-message" acacia-bind-text="audition-message"></label>
+    <div id="audio-clip-audition" class="audio-shell audio-scroll">
+      <div class="audio-row">
+        <label id="audition-clip" class="fw-semi" acacia-bind-text="audition-clip"></label>
+        <label id="audition-format" class="chip" acacia-bind-text="audition-format"></label>
+        <label id="audition-position" class="chip mono" acacia-bind-text="audition-position"></label>
+      </div>
+      <label id="audition-message" class="audio-note" acacia-bind-text="audition-message"></label>
       <div id="audition-surface">
         <svg class="audition-svg">
           <path id="audition-selection" acacia-bind-d="audition-selection"></path>
@@ -23,46 +162,53 @@
           <path id="audition-playhead" acacia-bind-d="audition-playhead"></path>
         </svg>
       </div>
-      <div class="audition-row">
-        <button id="audition-play">Play</button>
-        <button id="audition-pause">Pause</button>
-        <button id="audition-stop">Stop</button>
-        <button id="audition-loop">Loop</button>
+      <div class="toolbar">
+        <button id="audition-play" class="btn btn-sm btn-primary">Play</button>
+        <button id="audition-pause" class="btn btn-sm">Pause</button>
+        <button id="audition-stop" class="btn btn-sm">Stop</button>
+        <button id="audition-loop" class="btn btn-sm">Loop</button>
+        <div class="push-end"></div>
+        <button id="audition-zoom-in" class="btn btn-sm btn-ghost">Zoom In</button>
+        <button id="audition-zoom-out" class="btn btn-sm btn-ghost">Zoom Out</button>
+        <button id="audition-fit" class="btn btn-sm btn-ghost">Fit</button>
+        <button id="audition-earlier" class="btn btn-sm btn-ghost">Earlier</button>
+        <button id="audition-later" class="btn btn-sm btn-ghost">Later</button>
+        <button id="audition-channel" class="btn btn-sm">Channel</button>
+        <label id="audition-channel-shown" class="chip" acacia-bind-text="audition-channel-shown"></label>
       </div>
-      <div class="audition-row">
-        <button id="audition-zoom-in">Zoom In</button>
-        <button id="audition-zoom-out">Zoom Out</button>
-        <button id="audition-fit">Fit</button>
-        <button id="audition-earlier">Earlier</button>
-        <button id="audition-later">Later</button>
-        <button id="audition-channel">Channel</button>
-        <label id="audition-channel-shown" acacia-bind-text="audition-channel-shown"></label>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Navigation &amp; Selection</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <label class="audio-label">Seek (seconds)</label>
+            <div class="field field-sm audio-field-sm"><input id="audition-seek-at" /></div>
+            <button id="audition-seek" class="btn btn-sm">Seek</button>
+            <label class="audio-label">Selection (seconds)</label>
+            <div class="field field-sm audio-field-sm"><input id="audition-from" /></div>
+            <div class="field field-sm audio-field-sm"><input id="audition-to" /></div>
+            <button id="audition-select" class="btn btn-sm">Select</button>
+            <button id="audition-select-all" class="btn btn-sm btn-ghost">Select All</button>
+          </div>
+        </div>
       </div>
-      <div class="audition-row">
-        <label>Seek (seconds)</label>
-        <input id="audition-seek-at" class="audition-field" />
-        <button id="audition-seek">Seek</button>
-      </div>
-      <div class="audition-row">
-        <label>Selection (seconds)</label>
-        <input id="audition-from" class="audition-field" />
-        <input id="audition-to" class="audition-field" />
-        <button id="audition-select">Select</button>
-        <button id="audition-select-all">Select All</button>
-      </div>
-      <div class="audition-row">
-        <label>Playback Rate</label>
-        <input id="audition-rate-value" class="audition-field" />
-        <button id="audition-rate">Set Rate</button>
-      </div>
-      <div class="audition-row">
-        <label>Tempo</label>
-        <input id="audition-tempo" class="audition-field" />
-        <label>Transpose (semitones)</label>
-        <input id="audition-transpose" class="audition-field" />
-        <button id="audition-quality">Quality</button>
-        <label id="audition-quality-shown" acacia-bind-text="audition-quality-shown"></label>
-        <button id="audition-stretch">Set Time Stretch</button>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Rate &amp; Time Stretch</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <label class="audio-label">Playback Rate</label>
+            <div class="field field-sm audio-field-sm"><input id="audition-rate-value" /></div>
+            <button id="audition-rate" class="btn btn-sm">Set Rate</button>
+          </div>
+          <div class="audio-row">
+            <label class="audio-label">Tempo</label>
+            <div class="field field-sm audio-field-sm"><input id="audition-tempo" /></div>
+            <label class="audio-label">Transpose (semitones)</label>
+            <div class="field field-sm audio-field-sm"><input id="audition-transpose" /></div>
+            <button id="audition-quality" class="btn btn-sm">Quality</button>
+            <label id="audition-quality-shown" class="chip" acacia-bind-text="audition-quality-shown"></label>
+            <button id="audition-stretch" class="btn btn-sm btn-primary">Set Time Stretch</button>
+          </div>
+        </div>
       </div>
     </div>
   </body>
