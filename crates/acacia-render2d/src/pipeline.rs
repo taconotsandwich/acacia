@@ -141,6 +141,63 @@ pub fn compile_sprite_lit_shader(
     })?)
 }
 
+/// Resolve the baked bindless sprite shader for `color_format` and `space`.
+/// Under `BINDLESS`, both alpha modes share one `(One, OneMinusSrcAlpha)`
+/// pipeline and branch per instance from `sorted_meta`.
+pub(crate) fn compile_sprite_bindless_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+    color_format: TextureFormat,
+    space: SpriteTargetSpace,
+) -> Result<ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new(
+            SPRITE_SHADER,
+            sprite_bindless_defines(color_format, space),
+        ))?
+        .clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
+        label: Some("acacia.render2d.shader_bindless"),
+        package: &package,
+    })?)
+}
+
+/// Resolve the baked bindless lit sprite shader for `space`.
+#[cfg(feature = "lighting-2d")]
+pub(crate) fn compile_sprite_lit_bindless_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+    space: SpriteTargetSpace,
+) -> Result<ShaderModule, ShaderError> {
+    let mut defines = BTreeSet::new();
+    defines.insert("BINDLESS".to_string());
+    let name = if space == SpriteTargetSpace::SceneReferred {
+        defines.insert("FORWARD_LIGHTING".to_string());
+        "sprite_world_lit"
+    } else {
+        "sprite_lit"
+    };
+    let package = shaders.package(&VariantKey::new(name, defines))?.clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
+        label: Some("acacia.render2d.shader_lit_bindless"),
+        package: &package,
+    })?)
+}
+
+/// Resolve the baked GPU sprite cull/pack/slice compute shader.
+pub(crate) fn compile_sprite_cull_shader(
+    gpu: &GpuDevice,
+    shaders: &ShaderLibrary,
+) -> Result<ShaderModule, ShaderError> {
+    let package = shaders
+        .package(&VariantKey::new(SPRITE_CULL_SHADER, BTreeSet::new()))?
+        .clone();
+    Ok(gpu.create_shader_module(&ShaderModuleDescriptor {
+        label: Some("acacia.render2d.shader_cull"),
+        package: &package,
+    })?)
+}
+
 /// Bind group layout for group 0 (per-frame view uniform).
 pub fn view_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(
@@ -208,6 +265,72 @@ pub fn normal_bind_group_layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuE
             },
         ])
         .with_label("acacia.render2d.normal_bgl"),
+    )
+}
+
+/// Bind group layout for group 1 under `BINDLESS`:
+/// binding 0 = `binding_array<texture_2d<f32>>` of length `capacity`,
+/// binding 1 = shared filtering sampler,
+/// binding 2 = read-only `sorted_meta` storage buffer (read in vertex stage).
+pub(crate) fn bindless_atlas_bind_group_layout(gpu: &GpuDevice, capacity: u32) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: true },
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: Some(capacity),
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 2,
+                visibility: ShaderStages::VERTEX,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ])
+        .with_label("acacia.render2d.bindless_atlas_bgl"),
+    )
+}
+
+/// Bind group layout for group 2 under `BINDLESS` lit mode:
+/// binding 0 = `binding_array<texture_2d<f32>>` of length `capacity`,
+/// binding 1 = shared filtering sampler.
+#[cfg(feature = "lighting-2d")]
+pub(crate) fn bindless_normal_bind_group_layout(gpu: &GpuDevice, capacity: u32) -> Result<BindGroupLayout, GpuError> {
+    gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: true },
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: Some(capacity),
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                count: None,
+            },
+        ])
+        .with_label("acacia.render2d.bindless_normal_bgl"),
     )
 }
 
@@ -482,6 +605,15 @@ fn sprite_defines(
     }
     if alpha_mode == SpriteAlphaEncoding::Premultiplied {
         defines.insert("PREMULTIPLIED_ALPHA".to_string());
+    }
+    defines
+}
+
+fn sprite_bindless_defines(color_format: TextureFormat, space: SpriteTargetSpace) -> BTreeSet<String> {
+    let mut defines = BTreeSet::new();
+    defines.insert("BINDLESS".to_string());
+    if space == SpriteTargetSpace::Display && !color_format.is_srgb() {
+        defines.insert("TARGET_NEEDS_SRGB_ENCODE".to_string());
     }
     defines
 }

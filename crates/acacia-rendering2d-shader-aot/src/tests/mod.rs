@@ -53,6 +53,7 @@ fn minimal_2d_does_not_select_3d_or_optional_feature_shaders() {
             "separable_blur",
             "shadow",
             "sprite",
+            "sprite_cull",
         ])
     );
 }

@@ -25,6 +25,7 @@ use acacia_tilemap::{
 };
 use glam::{IVec2, UVec2, Vec2};
 
+mod sprite_gpu_sort;
 mod tilemap_cells;
 
 /// The shader variants a 2D app with tilemaps draws with.
@@ -52,7 +53,14 @@ pub(super) fn render2d_app(gpu: &GpuDevice, registries: &[CrateRegistry], pipeli
 
 /// The app [`render2d_app`] builds, without its plugins.
 pub(super) fn render2d_resources(gpu: &GpuDevice, registries: &[CrateRegistry], pipeline: RenderPipeline) -> App {
-    let shaders = Arc::new(build_shader_library(registries, &[shader_backend(gpu)]).unwrap());
+    let mut all_registries = registries.to_vec();
+    if !all_registries.iter().any(|(_, sets)| {
+        sets.iter()
+            .any(|set| set.name == acacia_render::keyed_sort::KEYED_SORT_SHADER)
+    }) {
+        all_registries.push(("acacia-render", &[acacia_render::shader_registry::KEYED_SORT_VARIANTS]));
+    }
+    let shaders = Arc::new(build_shader_library(&all_registries, &[shader_backend(gpu)]).unwrap());
     let mut app = App::new();
     app.add_resource(gpu.clone());
     app.add_resource(TextureStore::new());

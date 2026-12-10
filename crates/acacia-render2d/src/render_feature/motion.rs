@@ -1,12 +1,8 @@
-use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
-use acacia_core::Entity;
 use acacia_ecs::World;
-use acacia_gpu::api::{
-    BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, Buffer, RenderPass, RenderPipeline,
-};
-use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffer, TextureStore};
+use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, RenderPass, RenderPipeline};
+use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, StreamedBuffer};
 use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::motion::{MOTION, MOTION_FORMAT};
 use acacia_render::{CurrentViewHistory, RenderGraph, RenderResources};
@@ -17,55 +13,39 @@ use acacia_rhi::{
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::{Pod, Zeroable};
 
-use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
+use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
+use crate::gpu_cull::SpriteGpuCullerResource;
+use crate::gpu_table::SpriteGpuTable;
 use crate::instance::SpriteInstance;
-use crate::pipeline::{SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_shader, create_sprite_pipeline};
+use crate::pipeline::{
+    SpritePipelineDescriptor, SpriteTargetSpace, compile_sprite_bindless_shader, compile_sprite_shader,
+    create_sprite_pipeline,
+};
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::SpriteAlphaEncoding;
+use crate::view_uniform::SpriteViewBuffer;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct MotionView {
     current: [[f32; 4]; 4],
     previous: [[f32; 4]; 4],
+    flags: [u32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<MotionView>() == 128);
+const _: () = assert!(std::mem::size_of::<MotionView>() == 144);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct Target {
     depth: TextureFormat,
     samples: u32,
+    bindless: bool,
 }
 
 #[derive(Default)]
 struct SpriteMotionState {
     frame: Option<u64>,
-    previous: HashMap<Entity, SpriteInstance>,
-    vertices: Vec<SpriteInstance>,
     gpu: Option<MotionGpu>,
-}
-
-impl SpriteMotionState {
-    fn prepare(&mut self, frame: &SpritePreparedFrame, history: &CurrentViewHistory, textures: &TextureStore) {
-        let continuous = history.is_valid() && self.frame == history.frame_index().checked_sub(1);
-        self.vertices.clear();
-        self.vertices.extend(frame.sprites.iter().map(|sprite| {
-            if continuous {
-                self.previous.get(&sprite.entity).copied().unwrap_or(sprite.instance)
-            } else {
-                sprite.instance
-            }
-        }));
-        self.previous.clear();
-        self.previous.extend(frame.sprites.iter().filter_map(|sprite| {
-            sprite
-                .atlas_texture
-                .filter(|texture| textures.view(*texture).is_ok())
-                .map(|_| (sprite.entity, sprite.instance))
-        }));
-        self.frame = Some(history.frame_index());
-    }
 }
 
 pub(crate) fn previous_vertex_layout() -> VertexBufferLayout {
@@ -93,21 +73,26 @@ pub(crate) fn previous_vertex_layout() -> VertexBufferLayout {
     )
 }
 
-pub(super) fn build(graph: &mut RenderGraph, world: &World, depth: Option<TextureFormat>) {
+pub(super) fn build(graph: &mut RenderGraph, world: &World, depth: Option<TextureFormat>, has_gpu_sprites: bool) {
     let Some(depth) = depth else {
         return;
     };
+    let any_sprites = has_gpu_sprites
+        || world
+            .get_resource::<SpriteGpuTable>()
+            .is_some_and(|table| table.live_count() > 0);
     if !graph.has_resource(MOTION)
         || !world
             .get_resource::<CurrentRenderCameraOutput>()
             .is_some_and(|output| output.motion_vectors)
-        || world
-            .get_resource::<SpritePreparedFrame>()
-            .is_none_or(|frame| frame.sprites.is_empty())
+        || !any_sprites
     {
         return;
     }
-    graph.add_pass("world_sprite_motion", |builder| {
+    graph.add_pass("world_sprite_motion", move |builder| {
+        if has_gpu_sprites {
+            builder.read_buffer(super::WORLD_SPRITE_CULL_READY);
+        }
         builder.read_depth("depth");
         builder.write_color(MOTION, MOTION_FORMAT);
         builder.set_execute_with_world(move |context, world, resources| {
@@ -124,27 +109,16 @@ fn draw(
     resources: &RenderResources<'_>,
     depth: TextureFormat,
 ) -> Result<(), ShaderError> {
-    let Some(history) = world.get_resource::<CurrentViewHistory>() else {
+    let (Some(history), Some(view), Some(sprites), Some(shaders), Some(sprite_view), Some(culler_res)) = (
+        world.get_resource::<CurrentViewHistory>(),
+        world.get_resource::<CurrentRenderView>(),
+        world.get_resource::<SpriteRenderResources>(),
+        world.get_resource::<ShaderVariantCache>(),
+        world.get_resource::<SpriteViewBuffer>(),
+        world.get_resource::<SpriteGpuCullerResource>(),
+    ) else {
         return Ok(());
     };
-    let Some(view) = world.get_resource::<CurrentRenderView>() else {
-        return Ok(());
-    };
-    let Some(prepared) = world.get_resource::<SpritePreparedFrame>() else {
-        return Ok(());
-    };
-    let Some(sprites) = world.get_resource::<SpriteRenderResources>() else {
-        return Ok(());
-    };
-    let Some(shaders) = world.get_resource::<ShaderVariantCache>() else {
-        return Ok(());
-    };
-    if !world
-        .get_resource::<SpriteInstanceBuffer>()
-        .is_some_and(|buffer| buffer.buffer().is_some())
-    {
-        return Ok(());
-    }
     let Some(id) = resources.resource_names.get(MOTION) else {
         return Ok(());
     };
@@ -154,24 +128,38 @@ fn draw(
     let Ok(texture) = resources.textures.texture(handle) else {
         return Ok(());
     };
+
+    let prepared_view = culler_res.lock().prepared_view().clone();
+    let use_bindless = prepared_view.gpu_indirect_ok && prepared_view.use_bindless;
     let target = Target {
         depth,
         samples: texture.sample_count(),
+        bindless: use_bindless,
     };
+    let expected_atlas_layout = if use_bindless {
+        match sprites.bindless_atlas_bgl.as_ref() {
+            Some(bgl) => bgl,
+            None => return Ok(()),
+        }
+    } else {
+        &sprites.atlas_bgl
+    };
+
     let state = history.state().get_or_default::<Mutex<SpriteMotionState>>();
     let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
     let rebuild = state.gpu.as_ref().is_none_or(|draw| {
         draw.target != target
             || draw.device != resources.gpu.id()
             || draw.view_layout != sprites.view_bgl
-            || draw.atlas_layout != sprites.atlas_bgl
+            || draw.atlas_layout != *expected_atlas_layout
     });
     if rebuild {
         state.gpu = Some(MotionGpu::new(resources.gpu, shaders.library(), &sprites, target)?);
-        state.previous.clear();
         state.frame = None;
     }
-    state.prepare(&prepared, &history, resources.textures);
+
+    let continuous = history.is_valid() && state.frame == history.frame_index().checked_sub(1);
+    state.frame = Some(history.frame_index());
     let matrices = MotionView {
         current: view.unjittered_view_projection.to_cols_array_2d(),
         previous: if history.is_valid() {
@@ -180,46 +168,130 @@ fn draw(
             view.unjittered_view_projection
         }
         .to_cols_array_2d(),
+        flags: [u32::from(continuous), 0, 0, 0],
     };
-    let upload =
-        state
-            .gpu
-            .as_ref()
-            .expect("sprite motion GPU prepared")
-            .upload(resources.gpu, &state.vertices, &matrices);
-    let draw = match upload {
-        Ok(draw) => draw,
+    let (pipeline, motion_view_bg) = match state
+        .gpu
+        .as_ref()
+        .expect("sprite motion GPU prepared")
+        .upload_view(resources.gpu, &matrices)
+    {
+        Ok(pair) => pair,
         Err(error) => {
             state.frame = None;
             return Err(error.into());
         }
     };
-    let mut batches = Vec::new();
-    super::collect_sprite_batches(&prepared.sprites, false, &mut batches);
-    drop(prepared);
-    drop(sprites);
     drop(state);
+
     pass.set_viewport(0.0, 0.0, texture.width() as f32, texture.height() as f32, 0.0, 1.0);
     pass.set_scissor_rect(0, 0, texture.width(), texture.height());
-    for batch in batches {
-        if let super::OrderedRenderDrawKind2D::SpriteBatch { start, end } = batch.kind {
-            super::submit_sprite_batch(
-                world,
-                pass,
-                resources.gpu,
-                resources.textures,
-                start..end,
-                super::SpriteBatchPipeline::Motion(&draw),
-            );
+
+    if prepared_view.gpu_indirect_ok {
+        let (Some(atlas_idx), Some(normal_idx)) = (
+            world.get_resource::<SpriteAtlasIndex>(),
+            world.get_resource::<SpriteNormalIndex>(),
+        ) else {
+            return Ok(());
+        };
+        let Some(buffers) = culler_res.lock().draw_buffers(
+            resources.gpu,
+            &sprites,
+            resources.textures,
+            &atlas_idx,
+            &normal_idx,
+            use_bindless,
+            false,
+        )?
+        else {
+            return Ok(());
+        };
+        pass.set_pipeline(&pipeline);
+        pass.set_vertex_buffer(0, sprites.quad_vertex_buffer.slice(..));
+        pass.set_vertex_buffer(1, buffers.sorted_instances.slice(0..buffers.current_bytes));
+        pass.set_vertex_buffer(
+            2,
+            buffers
+                .sorted_instances
+                .slice(buffers.current_bytes..buffers.current_bytes * 2),
+        );
+        pass.set_index_buffer(sprites.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+        pass.set_bind_group(0, &sprite_view.bind_group, &[]);
+        if use_bindless {
+            let Some(atlas_bg) = buffers.bindless_atlas_bg.as_ref() else {
+                return Ok(());
+            };
+            pass.set_bind_group(1, atlas_bg, &[]);
+        } else {
+            let Some(entry) = atlas_idx.entries().first() else {
+                return Ok(());
+            };
+            let Ok(atlas_view) = resources.textures.view(entry.texture) else {
+                return Ok(());
+            };
+            let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, atlas_view) else {
+                return Ok(());
+            };
+            pass.set_bind_group(1, &atlas_bg, &[]);
         }
+        pass.set_bind_group(2, &motion_view_bg, &[]);
+        pass.draw_indexed_indirect(&buffers.indirect_args, 0);
+        return Ok(());
+    }
+
+    // Capability fallback for non-bindless multi-atlas motion vectors.
+    let (Some(table), Some(atlas_idx)) = (
+        world.get_resource::<SpriteGpuTable>(),
+        world.get_resource::<SpriteAtlasIndex>(),
+    ) else {
+        return Ok(());
+    };
+    let entries = super::cull_and_sort_table_records(table.records(), &prepared_view.params);
+    if entries.is_empty() {
+        return Ok(());
+    }
+    let current_vec: Vec<SpriteInstance> = entries.iter().map(|e| e.instance).collect();
+    let prev_vec: Vec<SpriteInstance> = entries.iter().map(|e| e.previous).collect();
+    let current_buf = resources
+        .gpu
+        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("acacia.render2d.motion_fallback_current"),
+            contents: bytemuck::cast_slice(&current_vec),
+            usage: BufferUsages::VERTEX,
+        })?;
+    let prev_buf = resources
+        .gpu
+        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("acacia.render2d.motion_fallback_prev"),
+            contents: bytemuck::cast_slice(&prev_vec),
+            usage: BufferUsages::VERTEX,
+        })?;
+
+    pass.set_pipeline(&pipeline);
+    pass.set_vertex_buffer(0, sprites.quad_vertex_buffer.slice(..));
+    pass.set_vertex_buffer(1, current_buf.slice(..));
+    pass.set_vertex_buffer(2, prev_buf.slice(..));
+    pass.set_index_buffer(sprites.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+    pass.set_bind_group(0, &sprite_view.bind_group, &[]);
+    pass.set_bind_group(2, &motion_view_bg, &[]);
+
+    let mut i = 0usize;
+    while i < entries.len() {
+        let atlas_slot = entries[i].atlas_index;
+        let mut j = i + 1;
+        while j < entries.len() && entries[j].atlas_index == atlas_slot {
+            j += 1;
+        }
+        if let Some(entry) = atlas_idx.entries().get(atlas_slot as usize)
+            && let Ok(atlas_view) = resources.textures.view(entry.texture)
+            && let Ok(atlas_bg) = sprites.atlas_bind_group(resources.gpu, entry.texture, atlas_view)
+        {
+            pass.set_bind_group(1, &atlas_bg, &[]);
+            pass.draw_indexed(0..6, 0, (i as u32)..(j as u32));
+        }
+        i = j;
     }
     Ok(())
-}
-
-pub(super) struct MotionDraw {
-    pub(super) pipeline: RenderPipeline,
-    pub(super) previous: Buffer,
-    pub(super) view: BindGroup,
 }
 
 struct MotionGpu {
@@ -229,7 +301,6 @@ struct MotionGpu {
     atlas_layout: BindGroupLayout,
     motion_layout: BindGroupLayout,
     pipeline: RenderPipeline,
-    previous: StreamedBuffer,
     matrices: StreamedBuffer,
 }
 
@@ -253,18 +324,28 @@ impl MotionGpu {
             }])
             .with_label("world sprite motion view"),
         )?;
-        let shader = compile_sprite_shader(
-            gpu,
-            shaders,
-            MOTION_FORMAT,
-            SpriteAlphaEncoding::Straight,
-            SpriteTargetSpace::SceneReferred,
-        )?;
+        let (shader, atlas_layout) = if target.bindless {
+            let shader = compile_sprite_bindless_shader(gpu, shaders, MOTION_FORMAT, SpriteTargetSpace::SceneReferred)?;
+            let bgl = sprites
+                .bindless_atlas_bgl
+                .as_ref()
+                .expect("bindless atlas layout present for bindless motion pipeline");
+            (shader, bgl)
+        } else {
+            let shader = compile_sprite_shader(
+                gpu,
+                shaders,
+                MOTION_FORMAT,
+                SpriteAlphaEncoding::Straight,
+                SpriteTargetSpace::SceneReferred,
+            )?;
+            (shader, &sprites.atlas_bgl)
+        };
         let pipeline = create_sprite_pipeline(
             gpu,
             &shader,
             &sprites.view_bgl,
-            &sprites.atlas_bgl,
+            atlas_layout,
             None,
             None,
             SpritePipelineDescriptor {
@@ -280,20 +361,14 @@ impl MotionGpu {
             device: gpu.id(),
             target,
             view_layout: sprites.view_bgl.clone(),
-            atlas_layout: sprites.atlas_bgl.clone(),
+            atlas_layout: atlas_layout.clone(),
             motion_layout,
             pipeline,
-            previous: StreamedBuffer::new("world sprite previous vertices", BufferUsages::VERTEX),
             matrices: StreamedBuffer::new("world sprite motion view", BufferUsages::UNIFORM),
         })
     }
 
-    fn upload(
-        &self,
-        gpu: &GpuDevice,
-        vertices: &[SpriteInstance],
-        matrices: &MotionView,
-    ) -> Result<MotionDraw, GpuError> {
+    fn upload_view(&self, gpu: &GpuDevice, matrices: &MotionView) -> Result<(RenderPipeline, BindGroup), GpuError> {
         let view = self
             .matrices
             .upload_bound(gpu, bytemuck::bytes_of(matrices), |buffer| {
@@ -306,10 +381,6 @@ impl MotionGpu {
                     }],
                 })
             })?;
-        Ok(MotionDraw {
-            pipeline: self.pipeline.clone(),
-            previous: self.previous.upload(gpu, bytemuck::cast_slice(vertices))?,
-            view,
-        })
+        Ok((self.pipeline.clone(), view))
     }
 }

@@ -9,7 +9,7 @@ Package: `acacia-rendering2d`. Zone: tooling.
 ## Responsibilities
 
 - Declares two groups (`SHADER_GROUPS`): `acacia-render2d` over
-  `SPRITE_SHADER_VARIANTS` (the `sprite` set), and
+  `SPRITE_SHADER_VARIANTS` (the `sprite` and `sprite_cull` sets), and
   `acacia-render2d/light2d` over `SPRITE_LIT_SHADER_VARIANTS` (the
   `sprite_lit` and `sprite_world_lit` sets).
 - Adds `acacia-render2d`'s `RENDER2D_SHADER_VARIANTS` registry and both
@@ -33,8 +33,9 @@ Package: `acacia-rendering2d`. Zone: tooling.
    requires `acacia-lighting2d`, so a project without 2D lighting bakes
    no lit variant.
 2. A minimal 2D project (`acacia-core`, `acacia-rendering`,
-   `acacia-rendering2d`) selects `sprite` and `acacia-render`'s
-   `SHARED_VARIANT_SETS`, without the lit sprite or 3D sets.
+   `acacia-rendering2d`) selects `sprite`, `sprite_cull` and
+   `acacia-render`'s `SHARED_VARIANT_SETS`, without the lit sprite or 3D
+   sets.
 3. The crate stays out of every shipped runtime graph; the test
    `absent_from_shipped_runtime_graph` in
    `crates/acacia-shader-aot/tests/integration/runtime_graph.rs` checks it.

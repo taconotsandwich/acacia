@@ -9,7 +9,7 @@
 //! the registry. The full GPU pipeline + draw smoke test lives in
 //! `tests/draw_smoke.rs`.
 
-use acacia_render2d::{RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_SHADER_SRC};
+use acacia_render2d::{RENDER2D_SHADER_VARIANTS, SPRITE_CULL_SHADER_SRC, SPRITE_LIT_SHADER_SRC, SPRITE_SHADER_SRC};
 use acacia_shader::validate_variant_set;
 
 /// The registry must cover exactly the modules `pipeline.rs` feeds to
@@ -25,6 +25,7 @@ fn registry_covers_every_sprite_module() {
         entries,
         [
             ("sprite", SPRITE_SHADER_SRC),
+            ("sprite_cull", SPRITE_CULL_SHADER_SRC),
             ("sprite_lit", SPRITE_LIT_SHADER_SRC),
             ("sprite_world_lit", SPRITE_LIT_SHADER_SRC),
         ]

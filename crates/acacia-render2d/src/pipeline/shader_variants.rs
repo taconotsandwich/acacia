@@ -11,25 +11,35 @@ pub const SPRITE_SHADER_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shad
 pub const SPRITE_LIT_SHADER_SRC: &str =
     include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_lit.wgsl"));
 
+/// Source for [`sprite_cull.wgsl`] — GPU sprite culling, key emission,
+/// instance packing, and indirect slice argument construction.
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_CULL_SHADER_SRC: &str =
+    include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_cull.wgsl"));
+
 /// Every authored WGSL module this crate registers for AOT compilation, as
 /// statically enumerable shader variant sets. The lit MRT variant is a separate static module
 /// rather than a define of the base sprite shader (see
 /// [`SPRITE_LIT_SHADER_SRC`]). Its world-lighting variant includes the shared
-/// 2D light evaluation. Variants cover atlas alpha modes and target encoding.
+/// 2D light evaluation. Variants cover atlas alpha modes, bindless arrays and target encoding.
 ///
 /// `tests/integration/shader_parse.rs` validates every entry through
 /// `acacia_shader::validate_variant_set`; AOT staging enumerates this
 /// registry to learn the crate's full shader surface without scanning
 /// source.
 #[cfg(feature = "shader-authoring")]
-pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT];
+pub const SPRITE_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_VARIANT, SPRITE_CULL_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_LIT_SHADER_VARIANTS: &[ShaderVariantSet] = &[SPRITE_LIT_VARIANT, SPRITE_WORLD_LIT_VARIANT];
 
 #[cfg(feature = "shader-authoring")]
-pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] =
-    &[SPRITE_VARIANT, SPRITE_LIT_VARIANT, SPRITE_WORLD_LIT_VARIANT];
+pub const RENDER2D_SHADER_VARIANTS: &[ShaderVariantSet] = &[
+    SPRITE_VARIANT,
+    SPRITE_CULL_VARIANT,
+    SPRITE_LIT_VARIANT,
+    SPRITE_WORLD_LIT_VARIANT,
+];
 
 #[cfg(feature = "shader-authoring")]
 const SPRITE_COMMON_SRC: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/sprite_common.wgsl"));
@@ -58,6 +68,19 @@ pub const SPRITE_VARIANT: ShaderVariantSet = ShaderVariantSet {
 };
 
 const SPRITE_SHADER: &str = "sprite";
+const SPRITE_CULL_SHADER: &str = "sprite_cull";
+
+#[cfg(feature = "shader-authoring")]
+pub const SPRITE_CULL_VARIANT: ShaderVariantSet = ShaderVariantSet {
+    name: SPRITE_CULL_SHADER,
+    root_path: "sprite_cull.wgsl",
+    root_source: SPRITE_CULL_SHADER_SRC,
+    includes: &[(
+        "shaders/render/sort_key.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/render/sort_key.wgsl")),
+    )],
+    define_sets: &[&[]],
+};
 
 #[cfg(feature = "shader-authoring")]
 pub const SPRITE_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
@@ -87,23 +110,28 @@ pub const SPRITE_WORLD_LIT_VARIANT: ShaderVariantSet = ShaderVariantSet {
         ("shaders/light2d/evaluate.wgsl", include_str!(concat!(env!("OUT_DIR"), "/shaders/light2d/evaluate.wgsl"))),
     ],
     define_sets: &[
-        &["FORWARD_LIGHTING"], &["FORWARD_LIGHTING", "PREMULTIPLIED_ALPHA"],
+        &["FORWARD_LIGHTING"],
+        &["FORWARD_LIGHTING", "PREMULTIPLIED_ALPHA"],
+        &["FORWARD_LIGHTING", "BINDLESS"],
     ],
 };
 
 /// Every define set [`sprite_defines`] can produce. `PREMULTIPLIED_ALPHA`
 /// scales RGB by the tint alpha for premultiplied atlases, whose blend does
-/// not apply the source alpha to color; `TARGET_NEEDS_SRGB_ENCODE` encodes
-/// the output for non-sRGB display targets.
+/// not apply the source alpha to color; `BINDLESS` handles both alpha modes
+/// per instance with a unified `(One, OneMinusSrcAlpha)` blend;
+/// `TARGET_NEEDS_SRGB_ENCODE` encodes the output for non-sRGB display targets.
 #[cfg(feature = "shader-authoring")]
 const DISPLAY_DEFINE_SETS: &[&[&str]] = &[
     &[],
     &["TARGET_NEEDS_SRGB_ENCODE"],
     &["PREMULTIPLIED_ALPHA"],
     &["PREMULTIPLIED_ALPHA", "TARGET_NEEDS_SRGB_ENCODE"],
+    &["BINDLESS"],
+    &["BINDLESS", "TARGET_NEEDS_SRGB_ENCODE"],
 ];
 
 /// Every define set [`sprite_defines`] can produce for a target holding
-/// linear display light, where only the atlas alpha mode varies.
+/// linear display light, where only the atlas alpha mode or bindless mode varies.
 #[cfg(feature = "shader-authoring")]
-const LINEAR_DEFINE_SETS: &[&[&str]] = &[&[], &["PREMULTIPLIED_ALPHA"]];
+const LINEAR_DEFINE_SETS: &[&[&str]] = &[&[], &["PREMULTIPLIED_ALPHA"], &["BINDLESS"]];

@@ -2,28 +2,21 @@
 //
 // Compiled when the sprite pipeline runs under `LightPlugin2D`. Shares vertex,
 // uniform, and group(0)/group(1) bindings with `sprite.wgsl`; adds a group(2)
-// normal-map texture+sampler and a second `@location(1)` float normal output
-// (Rgba16Float, not Rgba8Snorm: wgpu's render-attachment
-// support for Rgba8Snorm isn't reliable across backends — see SPRITE_NORMAL_FORMAT).
-//
-// Vertex slot 0 = shared unit quad (positions in [0, 1], uv in [0, 1]).
-// Vertex slot 1 = per-instance SpriteInstance (see src/instance.rs).
-//
-// Group 0 binding 0 = view-projection uniform (mat4x4).
-// Group 1 binding 0 = atlas color texture, binding 1 = atlas sampler.
-// Group 2 binding 0 = normal-map texture, binding 1 = normal-map sampler.
-//
-// Tangent-space convention for axis-aligned sprite quads: tangent = (+X),
-// bitangent = (+Y), surface normal = (+Z out of screen). A sampled tangent-
-// space normal of (0, 0, 1) (i.e. neutral) maps to view-space (+Z), matching
-// the implicit normal a non-normal-mapped sprite would emit.
-//
-// The color output is linear light, whatever the attachment's format: the
-// `light2d` pass lights it and encodes the result for its own target.
+// normal-map texture+sampler (or binding_array under BINDLESS) and a second
+// `@location(1)` float normal output (`Rgba16Float`).
+
+#ifdef BINDLESS
+enable wgpu_binding_array;
+#endif
 
 #import "sprite_common.wgsl"
+#ifdef BINDLESS
+@group(2) @binding(0) var normal_textures: binding_array<texture_2d<f32>>;
+@group(2) @binding(1) var normal_sampler: sampler;
+#else
 @group(2) @binding(0) var normal_texture: texture_2d<f32>;
 @group(2) @binding(1) var normal_sampler: sampler;
+#endif
 
 #ifdef FORWARD_LIGHTING
 #import "shaders/light2d/types.wgsl"
@@ -42,6 +35,11 @@ struct VertexOutput {
     @location(5) bitangent: vec3<f32>,
     @location(6) fill: vec4<f32>,
     @location(7) world_position: vec2<f32>,
+#ifdef BINDLESS
+    @location(8) @interpolate(flat) atlas_index: u32,
+    @location(9) @interpolate(flat) normal_index: u32,
+    @location(10) @interpolate(flat) alpha_straight: u32,
+#endif
 };
 
 struct FragmentOutput {
@@ -57,9 +55,8 @@ fn safe_normalize(v: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
     return v * inverseSqrt(len_sq);
 }
 
-
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
+fn vs_main(in: VertexInput, @builtin(instance_index) instance_index: u32) -> VertexOutput {
     let world_pos = sprite_position(in.corner, in.pivot, in.affine_row0, in.affine_row1);
     let clip = view.view_projection * vec4<f32>(world_pos, 0.0, 1.0);
 
@@ -84,6 +81,14 @@ fn vs_main(in: VertexInput) -> VertexOutput {
     let bitangent_xy = vec2<f32>(in.affine_row0.y, in.affine_row1.y) * flip_sign_y;
     out.tangent = safe_normalize(vec3<f32>(tangent_xy, 0.0), vec3<f32>(1.0, 0.0, 0.0));
     out.bitangent = safe_normalize(vec3<f32>(bitangent_xy, 0.0), vec3<f32>(0.0, 1.0, 0.0));
+#ifdef BINDLESS
+    let packed_meta = sorted_meta[instance_index];
+    out.atlas_index = (in.flags_atlas >> 8u) & 0x00FFFFFFu;
+    out.normal_index = packed_meta & 0xFFFFu;
+    out.alpha_straight = (packed_meta >> 16u) & 1u;
+#else
+    let _unused = instance_index;
+#endif
     return out;
 }
 
@@ -93,28 +98,23 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 #else
 fn fs_main(in: VertexOutput) -> FragmentOutput {
 #endif
+#ifdef BINDLESS
+    let atlas_size = vec2<f32>(textureDimensions(atlas_textures[in.atlas_index], 0));
+    let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
+    let uv = clamp(in.uv, in.region_min + half_texel, in.region_max - half_texel);
+    let sampled = textureSample(atlas_textures[in.atlas_index], atlas_sampler, uv);
+    let normal_sample = textureSample(normal_textures[in.normal_index], normal_sampler, uv);
+#else
     let atlas_size = vec2<f32>(textureDimensions(atlas_texture, 0));
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
     let uv = clamp(in.uv, in.region_min + half_texel, in.region_max - half_texel);
     let sampled = textureSample(atlas_texture, atlas_sampler, uv);
+    let normal_sample = textureSample(normal_texture, normal_sampler, uv);
+#endif
 
     let tint_linear = vec4<f32>(srgb_to_linear(in.tint.rgb), in.tint.a);
-
-    // Normal sample. The normal map is bound at group(2). When no per-sprite
-    // normal map is authored, the frame-prep step binds a 1×1 neutral texture
-    // encoding (0.5, 0.5, 1.0), so the decoded tangent-space normal is
-    // (0, 0, 1) — equivalent to an unmapped sprite.
-    //
-    // The atlas-region UV is reused: the importer guarantees the normal map
-    // shares the color atlas's packing rect when present, and the neutral
-    // fallback is 1×1 so the UV is irrelevant.
-    let normal_sample = textureSample(normal_texture, normal_sampler, uv);
     let tangent_space_normal = normalize(normal_sample.rgb * 2.0 - vec3<f32>(1.0));
 
-    // Build a per-instance tangent basis from the affine transform. This keeps
-    // normal maps coherent for rotated, scaled, and UV-flipped sprites. The
-    // attachment stores the floats directly (no encoding); the downstream
-    // `light2d` pass samples and uses them without an unpack step.
     let tangent = safe_normalize(in.tangent, vec3<f32>(1.0, 0.0, 0.0));
     let bitangent = safe_normalize(in.bitangent, vec3<f32>(0.0, 1.0, 0.0));
     let surface_normal = safe_normalize(cross(tangent, bitangent), vec3<f32>(0.0, 0.0, 1.0));
@@ -126,16 +126,20 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     );
 
     let color = sampled.rgb * tint_linear.rgb;
-    // Fill mixes toward the fill colour and keeps the alpha mask (see
-    // sprite.wgsl).
+#ifdef BINDLESS
+    let fill_premul = sprite_fill_linear_premul(in.fill.rgb, sampled.a);
+    let fill_straight = srgb_to_linear(in.fill.rgb);
+    let fill_linear = select(fill_premul, fill_straight, in.alpha_straight != 0u);
+    let filled = mix(color, fill_linear, in.fill.a);
+    let rgb = select(filled * tint_linear.a, filled * (sampled.a * tint_linear.a), in.alpha_straight != 0u);
+#else
     let fill_linear = sprite_fill_linear(in.fill.rgb, sampled.a);
     let filled = mix(color, fill_linear, in.fill.a);
-    // Premultiplied atlases blend `(One, OneMinusSrcAlpha)`, so the tint alpha
-    // scales the RGB as well (see sprite.wgsl).
 #ifdef PREMULTIPLIED_ALPHA
     let rgb = filled * tint_linear.a;
 #else
     let rgb = filled;
+#endif
 #endif
 #ifdef FORWARD_LIGHTING
     let lit = evaluate_light_2d(rgb, view_normal, in.world_position);

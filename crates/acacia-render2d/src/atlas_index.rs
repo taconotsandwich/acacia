@@ -12,7 +12,7 @@ use acacia_core::{AssetId, Resource};
 use acacia_gpu::GpuTextureId;
 use acacia_render::sort_key::MAX_ATLAS_INDEX;
 
-use crate::frame_prep::PreparedAtlas;
+use crate::atlas_upload::SpriteAtlasTextures;
 use crate::sprite_asset::SpriteAlphaEncoding;
 
 /// Metadata stored per registered sprite atlas in [`SpriteAtlasIndex`].
@@ -41,6 +41,35 @@ impl SpriteAtlasIndex {
 
     pub(crate) fn index_of(&self, asset_id: AssetId) -> Option<u32> {
         self.by_id.get(&asset_id).copied()
+    }
+
+    pub(crate) fn index_revision(&self) -> u64 {
+        self.index_revision
+    }
+
+    pub(crate) fn metadata_revision(&self) -> u64 {
+        self.metadata_revision
+    }
+
+    pub(crate) fn entries(&self) -> &[AtlasEntry] {
+        &self.entries
+    }
+
+    /// Resolve any atlas still holding [`GpuTextureId::PLACEHOLDER`] against
+    /// `textures`. Returns `true` when at least one atlas acquired a texture.
+    pub(crate) fn refresh_placeholder_textures(&mut self, textures: &SpriteAtlasTextures) -> bool {
+        let mut updated = false;
+        for entry in &mut self.entries {
+            if entry.texture == GpuTextureId::PLACEHOLDER
+                && let Some(texture) = textures.get(entry.asset_id)
+                && texture != GpuTextureId::PLACEHOLDER
+            {
+                entry.texture = texture;
+                self.metadata_revision += 1;
+                updated = true;
+            }
+        }
+        updated
     }
 
     /// Register `asset_id` in ascending UUID order, updating its GPU texture
@@ -87,16 +116,64 @@ impl SpriteAtlasIndex {
         self.metadata_revision += 1;
         (pos as u32).min(MAX_ATLAS_INDEX)
     }
+}
 
-    /// Populate `out` with [`PreparedAtlas`] records indexed by `atlas_index`.
-    pub(crate) fn write_prepared_atlases(&self, out: &mut Vec<PreparedAtlas>) {
-        out.clear();
-        out.reserve(self.entries.len().saturating_sub(out.capacity()));
-        out.extend(self.entries.iter().map(|entry| PreparedAtlas {
-            asset_id: entry.asset_id,
-            texture: entry.texture,
-            alpha_mode: entry.alpha_mode,
-        }));
+/// Persistent dense table of sprite normal-map GPU textures for bindless lit
+/// draws. Slot `0` is always reserved for the default neutral normal map
+/// (`SpriteRenderResources::default_normal_texture`); authored normal maps
+/// occupy slots `1..N`.
+#[derive(Debug)]
+pub(crate) struct SpriteNormalIndex {
+    /// Indexed by normal slot; slot 0 holds `GpuTextureId::PLACEHOLDER` as the
+    /// sentinel for `default_normal_texture`.
+    textures: Vec<GpuTextureId>,
+    by_id: HashMap<AssetId, u32>,
+    metadata_revision: u64,
+}
+
+impl Default for SpriteNormalIndex {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Resource for SpriteNormalIndex {}
+
+impl SpriteNormalIndex {
+    pub(crate) const DEFAULT_SLOT: u32 = 0;
+
+    pub(crate) fn new() -> Self {
+        Self {
+            textures: vec![GpuTextureId::PLACEHOLDER],
+            by_id: HashMap::new(),
+            metadata_revision: 0,
+        }
+    }
+
+    #[cfg(feature = "lighting-2d")]
+    pub(crate) fn metadata_revision(&self) -> u64 {
+        self.metadata_revision
+    }
+
+    pub(crate) fn textures(&self) -> &[GpuTextureId] {
+        &self.textures
+    }
+
+    /// Register `asset_id` with its GPU `texture` and return its slot (`>= 1`).
+    /// Re-registering updates the texture handle if it changed.
+    pub(crate) fn register(&mut self, asset_id: AssetId, texture: GpuTextureId) -> u32 {
+        if let Some(&slot) = self.by_id.get(&asset_id) {
+            if self.textures[slot as usize] != texture {
+                self.textures[slot as usize] = texture;
+                self.metadata_revision += 1;
+            }
+            return slot;
+        }
+        let slot = self.textures.len() as u32;
+        self.textures.push(texture);
+        self.by_id.insert(asset_id, slot);
+        self.metadata_revision += 1;
+        slot
     }
 }
 

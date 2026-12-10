@@ -4,8 +4,14 @@
 #import "shaders/common/fullscreen.wgsl"
 
 @group(0) @binding(0) var<uniform> view: ViewUniform;
+#ifdef BINDLESS
+@group(1) @binding(0) var atlas_textures: binding_array<texture_2d<f32>>;
+@group(1) @binding(1) var atlas_sampler: sampler;
+@group(1) @binding(2) var<storage, read> sorted_meta: array<u32>;
+#else
 @group(1) @binding(0) var atlas_texture: texture_2d<f32>;
 @group(1) @binding(1) var atlas_sampler: sampler;
+#endif
 
 struct VertexInput {
     // Slot 0: unit quad.
@@ -40,6 +46,22 @@ fn sprite_flip_uv(uv_in: vec2<f32>, region_min: vec2<f32>, region_max: vec2<f32>
     );
 }
 
+#ifdef BINDLESS
+fn sprite_texel_at(atlas_index: u32, coords: vec2<f32>, region_min: vec2<f32>, region_max: vec2<f32>) -> vec4<f32> {
+    let atlas_size = vec2<f32>(textureDimensions(atlas_textures[atlas_index], 0));
+    let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
+    let uv = clamp(coords, region_min + half_texel, region_max - half_texel);
+    return textureSample(atlas_textures[atlas_index], atlas_sampler, uv);
+}
+
+fn sprite_fill_linear_premul(fill_rgb: vec3<f32>, sampled_alpha: f32) -> vec3<f32> {
+#ifdef TARGET_NEEDS_SRGB_ENCODE
+    return srgb_to_linear(fill_rgb * sampled_alpha);
+#else
+    return srgb_to_linear(fill_rgb) * sampled_alpha;
+#endif
+}
+#else
 fn sprite_texel(coords: vec2<f32>, region_min: vec2<f32>, region_max: vec2<f32>) -> vec4<f32> {
     let atlas_size = vec2<f32>(textureDimensions(atlas_texture, 0));
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
@@ -58,6 +80,7 @@ fn sprite_fill_linear(fill_rgb: vec3<f32>, sampled_alpha: f32) -> vec3<f32> {
     return srgb_to_linear(fill_rgb);
 #endif
 }
+#endif
 
 @vertex
 fn vs_clear(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {

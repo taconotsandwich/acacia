@@ -15,9 +15,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - Owns the 2D components: `Camera2D`, `SpriteRenderer`, `YSort`,
   `IsometricSort`, `ParallaxLayer`, `ParallaxOffset`, with their node
   descriptors.
-- Collects, culls, sorts and packs sprites each frame, uploads atlases
-  and instances, and draws them in `acacia::sprites`
-  (`SPRITES_FEATURE_ID`).
+- Maintains a persistent GPU sprite table (`SpriteGpuTable`) from ECS
+  changes, culls, sorts and packs visible sprites on the GPU
+  (`sprite_cull.wgsl` + `acacia-render`'s `KeyedSort`), and draws them
+  via indirect slices in `acacia::sprites` (`SPRITES_FEATURE_ID`).
 - Draws the sprites a 3D camera sees among its meshes in
   `acacia::world_sprites` (`WORLD_SPRITES_FEATURE_ID`), with their motion
   vectors.
@@ -34,8 +35,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D`, screen and world conversions, `ExclusiveCamera2D`, `Render2DView` |
 | `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `parallax`, `visibility` | `SpriteRenderer`, sort markers and `sprite_sort_key`, parallax, `VisibilityBitset2D` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
-| `render_feature` | `collect_sprites`, `SpritesFeature`, `RenderDrawRegistry2D`, world-sprite motion and lighting |
-| `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
+| `render_feature` | `collect_sprites` (on-demand CPU inspection), `SpritesFeature`, `RenderDrawRegistry2D`, world-sprite motion and lighting |
+| `gpu_table`, `gpu_cull` | Persistent `SpriteGpuTable` (`GpuSpriteRecord`), incremental ECS sync, `SpriteGpuCuller`, indirect slice schedule and bindless draw buffers |
+| `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
 | `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), `SpriteRenderResources` |
 | `camera_jobs` | `render2d_pipeline_system`, Camera2D jobs and output preparation |
 | `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `InterleavedCamera2DPlugin` |
@@ -46,8 +48,14 @@ Package: `acacia-rendering2d`. Zone: runtime.
 - `SpritesFeature`: the painter pass, drawing every view, a `Camera2D`
   layer over a 3D chain's tone-mapped image, or a 3D camera's world
   sprites into `hdr`.
-- `CollectedFrame` and `CollectedSprite`: one frame's culled, sorted
-  sprites with per-frame atlas indices.
+- `SpriteGpuTable` and `GpuSpriteRecord`: persistent 112-byte per-sprite
+  GPU table updated incrementally from ECS change readers and removal
+  hooks, holding current and previous transforms for motion vectors.
+- `SpriteGpuCuller`: per-world GPU scratch buffers and compute dispatch
+  state (`cs_clear`, `cs_cull`, `KeyedSort`, `cs_pack`, `cs_pack_meta`,
+  `cs_build_slices`) producing `sorted_instances` and indirect slice args.
+- `CollectedFrame` and `CollectedSprite`: on-demand CPU sprite snapshot
+  returned by `collect_sprites` for editor stats, picking and tests.
 - `SpriteInstance`: the 48-byte per-instance vertex record (affine rows,
   `unorm16` region and pivot, sRGB colour and fill, flags and atlas).
 - `RenderDrawRegistry2D` and `RenderDraw2D`: draws other packages, such
@@ -58,32 +66,39 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 1. `PreRender` builds `SpriteRenderResources` for the target format
    once a device exists, uploads the view uniform and atlas textures,
-   and runs `collect_sprites` for the active camera, uploading the
-   instances.
+   and incrementally syncs changed sprites into `SpriteGpuTable`,
+   uploading dirty slot ranges to the GPU.
 2. `render2d_pipeline_system` renders each active `Camera2D` as its own
-   job, lowest priority first; output preparation collects again unless
-   the frame was last prepared for the same view.
-3. `SpritesFeature::build` merges sprite batches and contributed draws
-   in sort order and draws them in one pass.
+   job, lowest priority first; output preparation updates the view's
+   table metadata without walking unchanged entities.
+3. `SpritesFeature::build` schedules `sprite_cull` (`sprite_world_cull`
+   for 3D views) to cull, sort, pack and slice visible sprites on the
+   GPU, then draws the `K + 1` indirect slices interleaved with
+   contributed draws and world UI in one pass (falling back to CPU table
+   batches when bindless arrays or `INDIRECT_FIRST_INSTANCE` are absent).
 
 ## Invariants and decisions
 
 1. One pass paints the 2D scene: contributors extend it rather than
    adding a feature, and an order-preserving sort puts contributed
    draws before sprites when keys tie.
-2. `sprite_sort_key` orders by sort layer, order, `sort_depth`,
-   translucency, then atlas; editor picking uses the same key, so the
-   sprite drawn on top is the one picked.
-3. `SpriteAtlasIndex` assigns each atlas a UUID-ordered index across frames
-   and views, so an identical scene sorts identically across runs and
-   culling leaves atlas indices unchanged.
-4. The first camera on a target clears all of it, so pixels no camera
+2. `sprite_sort_key` and `sprite_cull.wgsl` share `acacia-render`'s
+   `sort_key` ordering (layer, order, `sort_depth`, translucency, atlas,
+   entity tie-break); editor picking uses the same key, so the sprite
+   drawn on top is the one picked.
+3. `SpriteAtlasIndex` assigns each atlas a UUID-ordered index across
+   frames and views, and `SpriteNormalIndex` assigns dense normal-map
+   slots (slot 0 reserved for the default neutral normal), so persistent
+   table slots stay valid as sprites cull in and out of view.
+4. Every compute entry point in `sprite_cull.wgsl` binds at most four
+   storage buffers per stage, staying within downlevel hardware limits.
+5. The first camera on a target clears all of it, so pixels no camera
    covers hold its background rather than the last frame.
-5. Display colours go to the frame output and `ldr`; scene-referred
+6. Display colours go to the frame output and `ldr`; scene-referred
    light goes to `hdr`, which a tone map resolves.
-6. Animation overrides the drawn sprite through `EffectiveSpriteRegistry`,
+7. Animation overrides the drawn sprite through `EffectiveSpriteRegistry`,
    so this crate never names `acacia-animation2d`'s component.
-7. This crate depends on `acacia-light2d`, not the reverse; it writes
+8. This crate depends on `acacia-light2d`, not the reverse; it writes
    `LightViewport2D` because it owns `Camera2D` and `PixelsPerUnit`.
 
 ## Dependencies

@@ -94,37 +94,33 @@ fn collect_is_empty_without_camera() {
 }
 
 #[test]
-fn lit_batching_splits_same_atlas_by_normal_texture() {
-    let atlas = AssetId::new();
-    let normal_a = GpuTextureId::PLACEHOLDER;
-    let normal_b = GpuTextureId::from_bits(0x0000_0001_0000_0007).unwrap();
-    let sprite = CollectedSprite {
-        entity: acacia_core::Entity::new(0, 0),
+fn lit_batching_splits_same_atlas_by_normal_index() {
+    let instance = SpriteInstance {
+        affine2_row0: [0.0; 3],
+        affine2_row1: [0.0; 3],
+        region_uv: [0; 4],
+        pivot: [0; 2],
+        color: [0; 4],
+        flags_atlas: 0,
+        fill: [0; 4],
+    };
+    let entry = FallbackSpriteEntry {
         sort_key: 0,
-        instance: SpriteInstance {
-            affine2_row0: [0.0; 3],
-            affine2_row1: [0.0; 3],
-            region_uv: [0; 4],
-            pivot: [0; 2],
-            color: [0; 4],
-            flags_atlas: 0,
-            fill: [0; 4],
-        },
-        atlas_asset: atlas,
-        atlas_texture: None,
-        atlas_alpha_mode: SpriteAlphaEncoding::Premultiplied,
-        normal_map: None,
-        normal_texture: Some(normal_b),
+        entity_tie: (1, 0),
+        atlas_index: 2,
+        normal_index: 5,
+        instance,
+        previous: instance,
     };
 
-    for (normal, lighting_group, lit, expected) in [
-        (Some(normal_a), 0, false, true),
-        (Some(normal_a), 0, true, false),
-        (Some(normal_b), 0, true, true),
-        (Some(normal_b), 1, true, false),
+    for (atlas_index, normal_index, lit, expected) in [
+        (2, 0, false, true),
+        (2, 0, true, false),
+        (2, 5, true, true),
+        (3, 5, true, false),
     ] {
         assert_eq!(
-            sprite_matches_batch(&sprite, atlas, normal, lighting_group, lit),
+            fallback_entry_matches_batch(&entry, atlas_index, normal_index, lit),
             expected
         );
     }
@@ -173,14 +169,7 @@ fn collect_culls_against_the_camera_it_is_given() {
         transform: make_global(Vec2::new(1_000.0, 0.0)),
     };
 
-    let mut frame = CollectedFrame::default();
-    collect_sprites_into(
-        &world,
-        Some(&Render2DView::Camera2D(camera)),
-        None,
-        &mut frame,
-        &mut SpriteCollectScratch::default(),
-    );
+    let frame = collect_sprites_for_view(&world, Some(&Render2DView::Camera2D(camera)));
 
     assert_eq!(frame.sprites.len(), 1);
     assert!(collect_sprites(&world).sprites.is_empty());
@@ -214,14 +203,7 @@ fn collect_draws_only_the_layers_in_the_cameras_culling_mask() {
             },
             transform: make_global(Vec2::ZERO),
         };
-        let mut frame = CollectedFrame::default();
-        collect_sprites_into(
-            &world,
-            Some(&Render2DView::Camera2D(camera)),
-            None,
-            &mut frame,
-            &mut SpriteCollectScratch::default(),
-        );
+        let frame = collect_sprites_for_view(&world, Some(&Render2DView::Camera2D(camera)));
 
         // `affine2_row0[2]` is the translation x, which tells the sprites apart.
         let mut drawn: Vec<f32> = frame
@@ -256,14 +238,7 @@ fn collect_culls_against_the_cameras_target_texture() {
             },
             transform: make_global(Vec2::ZERO),
         };
-        let mut frame = CollectedFrame::default();
-        collect_sprites_into(
-            &world,
-            Some(&Render2DView::Camera2D(camera)),
-            None,
-            &mut frame,
-            &mut SpriteCollectScratch::default(),
-        );
+        let frame = collect_sprites_for_view(&world, Some(&Render2DView::Camera2D(camera)));
 
         assert_eq!(frame.sprites.len(), expected, "target {target_texture:#x}");
     }

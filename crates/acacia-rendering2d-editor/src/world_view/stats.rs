@@ -97,7 +97,8 @@ impl WorldViewExtension for SpriteStats {
         world.for_each_instance::<acacia_ecs::GlobalTransform2D>(IncludeInactive, |_, _| {
             stats.global_transforms_2d += 1;
         });
-        stats.collected_sprites = acacia_render2d::collect_sprites(world).sprites.len();
+        let collected = acacia_render2d::collect_sprites(world);
+        stats.collected_sprites = collected.sprites.len();
         stats.sprite_render_resources = world.get_resource::<acacia_render2d::SpriteRenderResources>().is_some();
         stats.sprite_view_buffer = world
             .get_resource::<acacia_render2d::view_uniform::SpriteViewBuffer>()
@@ -106,13 +107,17 @@ impl WorldViewExtension for SpriteStats {
         stats.sprite_instance_buffer = world.get_resource::<acacia_render2d::SpriteInstanceBuffer>().is_some();
         if let Some(frame) = world.get_resource::<SpritePreparedFrame>() {
             stats.prepared_sprites = frame.frame_sprites;
-            stats.prepared_alpha_max = frame
-                .sprites
+            let source = if frame.sprites.is_empty() {
+                &collected.sprites
+            } else {
+                &frame.sprites
+            };
+            stats.prepared_alpha_max = source
                 .iter()
                 .map(|sprite| sprite.instance.color[3])
                 .max()
                 .unwrap_or_default();
-            if let Some(sprite) = frame.sprites.first() {
+            if let Some(sprite) = source.first() {
                 stats.first_sprite_x = sprite.instance.affine2_row0[2];
                 stats.first_sprite_y = sprite.instance.affine2_row1[2];
             }

@@ -5,6 +5,12 @@ pub const SPRITES_FEATURE_ID: &str = "acacia::sprites";
 /// meshes.
 pub const WORLD_SPRITES_FEATURE_ID: &str = "acacia::world_sprites";
 
+/// Graph sentinel written by the GPU sprite cull compute pass and read by the
+/// sprite render and motion passes to enforce ordering without dead-code
+/// elimination.
+pub(crate) const SPRITE_CULL_READY: &str = "sprite_cull_ready";
+pub(crate) const WORLD_SPRITE_CULL_READY: &str = "world_sprite_cull_ready";
+
 /// The views a [`SpritesFeature`] draws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Render2DLayer {
@@ -78,79 +84,12 @@ impl SpritesFeature {
 fn light2d_active(world: &World) -> bool {
     #[cfg(feature = "lighting-2d")]
     {
-        world
-            .get_resource::<acacia_light2d::LightActive2D>()
-            .is_some()
+        world.get_resource::<acacia_light2d::LightActive2D>().is_some()
     }
     #[cfg(not(feature = "lighting-2d"))]
     {
         let _ = world;
         false
-    }
-}
-
-fn sprite_matches_batch(
-    sprite: &CollectedSprite,
-    atlas_asset: AssetId,
-    normal_texture: Option<GpuTextureId>,
-    sort_key: u128,
-    lit: bool,
-) -> bool {
-    sprite.sort_key == sort_key
-        && sprite.atlas_asset == atlas_asset
-        && (!lit || sprite.normal_texture == normal_texture)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct OrderedRenderDraw2D {
-    sort_key: u128,
-    kind: OrderedRenderDrawKind2D,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum OrderedRenderDrawKind2D {
-    Contributor {
-        contributor_index: usize,
-        item_index: usize,
-    },
-    SpriteBatch {
-        start: usize,
-        end: usize,
-    },
-    #[cfg(feature = "ui-integration")]
-    WorldUi(usize),
-}
-
-fn collect_sprite_batches(
-    sprites: &[CollectedSprite],
-    lit: bool,
-    output: &mut Vec<OrderedRenderDraw2D>,
-) {
-    let mut batch_start = 0usize;
-    while batch_start < sprites.len() {
-        let current_atlas = sprites[batch_start].atlas_asset;
-        let current_normal = sprites[batch_start].normal_texture;
-        let current_sort_key = sprites[batch_start].sort_key;
-        let mut batch_end = batch_start + 1;
-        while batch_end < sprites.len()
-            && sprite_matches_batch(
-                &sprites[batch_end],
-                current_atlas,
-                current_normal,
-                current_sort_key,
-                lit,
-            )
-        {
-            batch_end += 1;
-        }
-        output.push(OrderedRenderDraw2D {
-            sort_key: current_sort_key,
-            kind: OrderedRenderDrawKind2D::SpriteBatch {
-                start: batch_start,
-                end: batch_end,
-            },
-        });
-        batch_start = batch_end;
     }
 }
 
@@ -178,6 +117,78 @@ fn render2d_target_space(target: &str) -> SpriteTargetSpace {
     } else {
         SpriteTargetSpace::SceneReferred
     }
+}
+
+pub(crate) fn build_cull_params(
+    world: &World,
+    view: Render2DView,
+    sprite_count: u32,
+    supports_first_instance: bool,
+) -> SpriteCullParams {
+    let ppu = world
+        .get_resource::<PixelsPerUnit>()
+        .map(|ppu| *ppu)
+        .unwrap_or_default();
+    let iso_axis = world
+        .get_resource::<IsometricProjection>()
+        .map(|proj| proj.axis)
+        .unwrap_or(Vec2::ONE);
+    let (viewport_min, viewport_max, cull_bounds, culling_mask) = match view {
+        Render2DView::Camera2D(camera) => {
+            let screen = camera2d_target_size(world, &camera.camera);
+            let rect = viewport_rect(&camera.camera, camera.transform.position, &screen, &ppu);
+            (rect.min, rect.max, 1u32, camera.camera.culling_mask)
+        }
+        Render2DView::World3D { culling_mask, .. } => (Vec2::ZERO, Vec2::ZERO, 0u32, culling_mask),
+    };
+    SpriteCullParams {
+        viewport_min_x: viewport_min.x,
+        viewport_min_y: viewport_min.y,
+        viewport_max_x: viewport_max.x,
+        viewport_max_y: viewport_max.y,
+        iso_axis_x: iso_axis.x,
+        iso_axis_y: iso_axis.y,
+        cull_bounds,
+        culling_mask,
+        sprite_count,
+        sort_capacity: 0,
+        slice_count: 1,
+        use_first_instance: u32::from(supports_first_instance),
+    }
+}
+
+fn collect_non_sprite_draws(
+    world: &World,
+    contributes: bool,
+    world_ui_keys: &[u128],
+) -> Vec<NonSpriteDraw> {
+    let mut ordered = Vec::new();
+    let mut contributed = Vec::new();
+    if contributes && let Some(registry) = world.get_resource::<RenderDrawRegistry2D>() {
+        for (contributor_index, contributor) in registry.iter().enumerate() {
+            contributed.clear();
+            contributor.collect(world, &mut contributed);
+            ordered.extend(contributed.iter().map(|draw| NonSpriteDraw {
+                sort_key: draw.sort_key,
+                kind: NonSpriteDrawKind::Contributor {
+                    contributor_index,
+                    item_index: draw.item_index,
+                },
+            }));
+        }
+    }
+    #[cfg(feature = "ui-integration")]
+    for (ui_index, &sort_key) in world_ui_keys.iter().enumerate() {
+        ordered.push(NonSpriteDraw {
+            sort_key,
+            kind: NonSpriteDrawKind::WorldUi(ui_index),
+        });
+    }
+    #[cfg(not(feature = "ui-integration"))]
+    let _ = world_ui_keys;
+    // Stable sort preserves contributor registration order.
+    ordered.sort_by_key(|draw| draw.sort_key);
+    ordered
 }
 
 impl RenderFeature for SpritesFeature {
@@ -209,16 +220,11 @@ impl RenderFeature for SpritesFeature {
         match self.layer {
             Render2DLayer::World3D => vec![target],
             Render2DLayer::All | Render2DLayer::Camera2D => {
-                let outputs = vec![
-                    target,
-                    PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string()),
-                ];
+                let outputs = vec![target, PipelineSlot::Color(SPRITE_NORMAL_TARGET.to_string())];
                 #[cfg(feature = "lighting-2d")]
                 let outputs = outputs
                     .into_iter()
-                    .chain([PipelineSlot::Color(
-                        acacia_light2d::SHADOW_MAP_2D_NAME.into(),
-                    )])
+                    .chain([PipelineSlot::Color(acacia_light2d::SHADOW_MAP_2D_NAME.into())])
                     .collect();
                 outputs
             }
@@ -226,8 +232,7 @@ impl RenderFeature for SpritesFeature {
     }
 
     fn draws_in_output(&self, world: &World) -> bool {
-        self.layer == Render2DLayer::All
-            || render2d_view(world).is_some_and(|view| self.layer.draws(&view))
+        self.layer == Render2DLayer::All || render2d_view(world).is_some_and(|view| self.layer.draws(&view))
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -240,16 +245,12 @@ impl RenderFeature for SpritesFeature {
             return;
         }
         let format = render2d_target_format(world, graph, &settings, &self.target);
-        // Camera2D uses the fullscreen light pass; world sprites evaluate
-        // the same lights before their colour enters the scene tone map.
         let lit = self.layer != Render2DLayer::World3D && light2d_active(world);
         let forward_lit = self.layer == Render2DLayer::World3D && light2d_active(world);
         #[cfg(feature = "lighting-2d")]
         if lit || forward_lit {
             acacia_light2d::ShadowRenderFeature2D.build(graph, world);
         }
-        // The lighting pass lights the sprites in linear light and stores
-        // them in the display image it composites them onto.
         let space = if lit {
             SpriteTargetSpace::Linear
         } else {
@@ -257,16 +258,11 @@ impl RenderFeature for SpritesFeature {
         };
         let job = current_camera2d_job(world);
 
-        // A Camera2D job clears every target it draws into. When its viewport
-        // leaves part of the target to other cameras the driver keeps the
-        // target instead, and the pass fills the viewport with the colour.
         let mut fill = None;
         match job {
             Some(job) if camera2d_clears_color(&job.camera) => {
                 let background = job.camera.background_color;
                 if lit {
-                    // The lighting pass clears its actual output and keeps
-                    // the background separate from the lit sprite buffers.
                     graph.set_clear_color(camera2d_clear_color(
                         background,
                         format,
@@ -280,8 +276,6 @@ impl RenderFeature for SpritesFeature {
             }
             Some(_) => {}
             None => {
-                // An output with no camera clears to the background of the
-                // `Camera2D` it draws from.
                 if let Some(Render2DView::Camera2D(camera)) = view
                     && self.target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT
                 {
@@ -292,9 +286,6 @@ impl RenderFeature for SpritesFeature {
         }
         let native = graph.native_output_rect();
         let job_native = job.map(|_| native);
-        // A 3D camera's sprites are hidden behind what it drew nearer. The
-        // output can be larger than its depth, so only an intermediate
-        // target reads it, at the depth's sample count.
         let depth_format = (matches!(view, Some(Render2DView::World3D { .. }))
             && self.target != acacia_render::FRAME_TARGET_GRAPH_OUTPUT
             && graph.has_resource("depth"))
@@ -308,10 +299,120 @@ impl RenderFeature for SpritesFeature {
         } else {
             None
         };
-        let pass_name = match self.layer {
-            Render2DLayer::World3D => "world_sprites",
-            Render2DLayer::All | Render2DLayer::Camera2D => "sprites",
+        #[cfg(feature = "ui-integration")]
+        let world_ui_keys: Vec<u128> = world_ui
+            .as_ref()
+            .map(|ui| {
+                ui.entries
+                    .iter()
+                    .map(|entry| {
+                        acacia_render::sort_key::encode(
+                            entry.sort_layer,
+                            true,
+                            entry.sort_order,
+                            0.0,
+                            MAX_ATLAS_INDEX,
+                            0x7FFF,
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        #[cfg(not(feature = "ui-integration"))]
+        let world_ui_keys: Vec<u128> = Vec::new();
+
+        let culling_mask = crate::frame_prep::view_culling_mask(view.as_ref());
+        let has_gpu_sprites = view.is_some()
+            && world
+                .get_resource::<SpriteGpuTable>()
+                .is_some_and(|table| table.gpu_buffer().is_some() && table.live_count_for_mask(culling_mask) > 0);
+        let (cull_pass_name, cull_ready_name, pass_name) = match self.layer {
+            Render2DLayer::World3D => ("sprite_world_cull", WORLD_SPRITE_CULL_READY, "world_sprites"),
+            Render2DLayer::All | Render2DLayer::Camera2D => ("sprite_cull", SPRITE_CULL_READY, "sprites"),
         };
+
+        if has_gpu_sprites
+            && let Some(active_view) = view
+        {
+            let ui_keys_for_cull = world_ui_keys.clone();
+            let lit_any = lit || forward_lit;
+            graph.add_compute_pass(cull_pass_name, move |builder| {
+                builder.write_buffer(cull_ready_name, acacia_rhi::BufferUsages::STORAGE, 4);
+                builder.set_compute_execute_with_world(move |context, world, resources| {
+                    use crate::render_resources::SpriteRenderResources;
+
+                    let (Some(table), Some(sprite_resources), Some(culler_res)) = (
+                        world.get_resource::<SpriteGpuTable>(),
+                        world.get_resource::<SpriteRenderResources>(),
+                        world.get_resource::<SpriteGpuCullerResource>(),
+                    ) else {
+                        return;
+                    };
+                    let Some(table_buffer) = table.gpu_buffer() else {
+                        return;
+                    };
+                    let contributes = matches!(active_view, Render2DView::Camera2D(_));
+                    let non_sprite_draws = collect_non_sprite_draws(world, contributes, &ui_keys_for_cull);
+                    let keys: Vec<u128> = non_sprite_draws.iter().map(|d| d.sort_key).collect();
+                    let schedule = build_slice_schedule(&keys);
+
+                    let atlas_count = world
+                        .get_resource::<SpriteAtlasIndex>()
+                        .map_or(0, |idx| idx.entries().len());
+                    let normal_count = world
+                        .get_resource::<SpriteNormalIndex>()
+                        .map_or(1, |idx| idx.textures().len());
+                    let use_bindless = can_use_bindless(
+                        atlas_count,
+                        normal_count,
+                        lit_any,
+                        sprite_resources.bindless_atlas_capacity,
+                        sprite_resources.bindless_normal_capacity,
+                    );
+                    let gpu_indirect_ok = can_use_gpu_indirect(
+                        use_bindless,
+                        atlas_count,
+                        normal_count,
+                        lit_any,
+                        sprite_resources.supports_first_instance,
+                        schedule.slice_count(),
+                    );
+                    let params = build_cull_params(
+                        world,
+                        active_view,
+                        table.high_water() as u32,
+                        sprite_resources.supports_first_instance,
+                    );
+                    let mut culler = culler_res.lock();
+                    let encoded_ok = if gpu_indirect_ok {
+                        match culler.prepare_and_encode(
+                            resources.gpu,
+                            &sprite_resources,
+                            table_buffer,
+                            table.gpu_buffer_generation(),
+                            context.pass(),
+                            params,
+                            &schedule.boundary_keys,
+                        ) {
+                            Ok(()) => true,
+                            Err(error) => {
+                                tracing::warn!(%error, "GPU sprite cull pass failed");
+                                false
+                            }
+                        }
+                    } else {
+                        false
+                    };
+                    culler.set_prepared_view(PreparedGpuView {
+                        gpu_indirect_ok: encoded_ok,
+                        use_bindless: encoded_ok && use_bindless,
+                        params,
+                        schedule,
+                        non_sprite_draws,
+                    });
+                });
+            });
+        }
 
         graph.add_pass(pass_name, move |builder| {
             #[cfg(feature = "ui-integration")]
@@ -324,16 +425,13 @@ impl RenderFeature for SpritesFeature {
             if forward_lit {
                 builder.read(acacia_light2d::SHADOW_MAP_2D_NAME);
             }
+            if has_gpu_sprites {
+                builder.read_buffer(cull_ready_name);
+            }
             if lit {
-                // The lighting pass lays these over the camera's output, so
-                // they stay transparent where nothing draws.
                 let clear = acacia_rhi::Color::TRANSPARENT;
                 builder.write_color_with_clear(target, format, clear);
-                builder.write_color_with_clear(
-                    SPRITE_NORMAL_TARGET,
-                    crate::pipeline::SPRITE_NORMAL_FORMAT,
-                    clear,
-                );
+                builder.write_color_with_clear(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT, clear);
             } else {
                 builder.write_color(target, format);
             }
@@ -342,7 +440,6 @@ impl RenderFeature for SpritesFeature {
             }
             let target_name = target.to_owned();
             builder.set_execute_with_world(move |context, world, resources| {
-                use crate::frame_prep::SpritePreparedFrame;
                 use crate::render_resources::SpriteRenderResources;
                 use acacia_shader::ShaderVariantCache;
 
@@ -358,14 +455,9 @@ impl RenderFeature for SpritesFeature {
                     return;
                 };
                 let (width, height) = (target_texture.width(), target_texture.height());
-                // The target is multisampled when a pass that tests the depth
-                // writes it too, and the draws must match it.
                 let sample_count = target_texture.sample_count();
                 let writes_output = target_name == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
                 let viewport = match (view, job_native) {
-                    // The driver renders the job into `native`, the part of the
-                    // output its viewport selects; an intermediate target
-                    // holds just that part.
                     (Render2DView::Camera2D(camera), Some(native)) => {
                         let output = if writes_output {
                             Some((width, height))
@@ -377,10 +469,7 @@ impl RenderFeature for SpritesFeature {
                             return;
                         };
                         let Some(rect) = camera_pass_rect(
-                            camera
-                                .camera
-                                .viewport()
-                                .pixel_rect(output_width, output_height),
+                            camera.camera.viewport().pixel_rect(output_width, output_height),
                             native,
                             (!writes_output).then_some((width, height)),
                         ) else {
@@ -388,17 +477,10 @@ impl RenderFeature for SpritesFeature {
                         };
                         rect
                     }
-                    (Render2DView::Camera2D(camera), None) => {
-                        camera.camera.viewport().pixel_rect(width, height)
-                    }
+                    (Render2DView::Camera2D(camera), None) => camera.camera.viewport().pixel_rect(width, height),
                     (Render2DView::World3D { .. }, _) if writes_output => {
                         let (x, y, width, height) = native;
-                        acacia_render::CameraViewportPixels {
-                            x,
-                            y,
-                            width,
-                            height,
-                        }
+                        acacia_render::CameraViewportPixels { x, y, width, height }
                     }
                     (Render2DView::World3D { .. }, _) => acacia_render::CameraViewportPixels {
                         x: 0,
@@ -412,14 +494,7 @@ impl RenderFeature for SpritesFeature {
                 let shaders = shaders.as_deref().map(|cache| &**cache.library());
                 let sprites = world.get_resource::<SpriteRenderResources>();
                 let sprite_pipelines = sprites.as_ref().and_then(|sprites| {
-                    sprites.pipelines(
-                        resources.gpu,
-                        shaders,
-                        format,
-                        sample_count,
-                        depth_format,
-                        space,
-                    )
+                    sprites.pipelines(resources.gpu, shaders, format, sample_count, depth_format, space)
                 });
                 let pass_target = RenderPassTarget2D {
                     color_format: format,
@@ -428,66 +503,67 @@ impl RenderFeature for SpritesFeature {
                     lit,
                 };
                 let registry = world.get_resource::<RenderDrawRegistry2D>();
-                let prepared = world.get_resource::<SpritePreparedFrame>();
-                let mut ordered = Vec::new();
-                let mut contributed = Vec::new();
+                let lit_any = lit || forward_lit;
 
-                // Contributors prepare their draws for a `Camera2D`'s screen.
-                let contributes = matches!(view, Render2DView::Camera2D(_));
-                if let Some(registry) = registry.as_ref().filter(|_| contributes) {
-                    for (contributor_index, contributor) in registry.iter().enumerate() {
-                        contributed.clear();
-                        contributor.collect(world, &mut contributed);
-                        ordered.extend(contributed.iter().map(|draw| OrderedRenderDraw2D {
-                            sort_key: draw.sort_key,
-                            kind: OrderedRenderDrawKind2D::Contributor {
-                                contributor_index,
-                                item_index: draw.item_index,
-                            },
-                        }));
-                    }
-                }
-                if let Some(prepared) = prepared {
-                    collect_sprite_batches(&prepared.sprites, lit || forward_lit, &mut ordered);
-                }
-                #[cfg(feature = "ui-integration")]
-                if let Some(world_ui) = &world_ui {
-                    for (ui_index, entry) in world_ui.entries.iter().enumerate() {
-                        ordered.push(OrderedRenderDraw2D {
-                            sort_key: acacia_render::sort_key::encode(
-                                entry.sort_layer,
-                                true,
-                                entry.sort_order,
-                                0.0,
-                                MAX_ATLAS_INDEX,
-                                0x7FFF,
-                            ),
-                            kind: OrderedRenderDrawKind2D::WorldUi(ui_index),
-                        });
-                    }
-                }
-                if ordered.is_empty() && fill.is_none() {
+                // Resolve prepared GPU state when sprites are active in this view;
+                // otherwise only non-sprite draws (contributors, WorldUI) run.
+                let gpu_view = if has_gpu_sprites {
+                    world
+                        .get_resource::<SpriteGpuCullerResource>()
+                        .map(|res| res.lock().prepared_view().clone())
+                } else {
+                    None
+                };
+                let non_sprite_draws = match &gpu_view {
+                    Some(v) => v.non_sprite_draws.clone(),
+                    None => collect_non_sprite_draws(
+                        world,
+                        matches!(view, Render2DView::Camera2D(_)),
+                        &world_ui_keys,
+                    ),
+                };
+
+                if !has_gpu_sprites && non_sprite_draws.is_empty() && fill.is_none() {
                     return;
                 }
 
-                // Stable sorting preserves contributor registration order and
-                // puts contributed draws before sprites when sort keys tie,
-                // matching the prior unified tilemap/sprite painter contract.
-                ordered.sort_by_key(|draw| draw.sort_key);
-
                 #[cfg(feature = "lighting-2d")]
                 let lighting = if forward_lit {
-                    let Some(sprites) = sprites else {
+                    let Some(sprites) = sprites.as_ref() else {
                         return;
                     };
-                    let Some(group) = world_lighting::bind(world, resources, &sprites.lighting_bgl)
-                    else {
+                    let Some(group) = world_lighting::bind(world, resources, &sprites.lighting_bgl) else {
                         return;
                     };
                     Some(group)
                 } else {
                     None
                 };
+
+                let gpu_draw_buffers = if let (Some(v), Some(sprite_res)) = (&gpu_view, sprites.as_ref())
+                    && v.gpu_indirect_ok
+                    && let (Some(culler_res), Some(atlas_idx), Some(normal_idx)) = (
+                        world.get_resource::<SpriteGpuCullerResource>(),
+                        world.get_resource::<SpriteAtlasIndex>(),
+                        world.get_resource::<SpriteNormalIndex>(),
+                    ) {
+                    culler_res
+                        .lock()
+                        .draw_buffers(
+                            resources.gpu,
+                            sprite_res,
+                            resources.textures,
+                            &atlas_idx,
+                            &normal_idx,
+                            v.use_bindless,
+                            lit_any,
+                        )
+                        .ok()
+                        .flatten()
+                } else {
+                    None
+                };
+
                 let pass = context.pass();
                 #[cfg(feature = "lighting-2d")]
                 if let Some(group) = &lighting {
@@ -507,18 +583,17 @@ impl RenderFeature for SpritesFeature {
                     pass.set_blend_constant(color);
                     pass.draw(0..3, 0..1);
                 }
-                for draw in ordered {
-                    match draw.kind {
-                        OrderedRenderDrawKind2D::Contributor {
-                            contributor_index,
-                            item_index,
-                        } => {
-                            let Some(contributor) = registry
-                                .as_ref()
-                                .and_then(|registry| registry.iter().nth(contributor_index))
-                            else {
-                                continue;
-                            };
+
+                let submit_non_sprite =
+                    |pass: &mut acacia_gpu::api::RenderPass<'_>, draw: NonSpriteDraw| match draw.kind {
+                    NonSpriteDrawKind::Contributor {
+                        contributor_index,
+                        item_index,
+                    } => {
+                        if let Some(contributor) = registry
+                            .as_ref()
+                            .and_then(|reg| reg.iter().nth(contributor_index))
+                        {
                             contributor.submit(
                                 world,
                                 pass,
@@ -528,53 +603,99 @@ impl RenderFeature for SpritesFeature {
                                 pass_target,
                             );
                         }
-                        OrderedRenderDrawKind2D::SpriteBatch { start, end } => {
-                            if let Some(pipelines) = sprite_pipelines.as_ref() {
-                                submit_sprite_batch(
-                                    world,
-                                    pass,
-                                    resources.gpu,
-                                    resources.textures,
-                                    start..end,
-                                    SpriteBatchPipeline::Color {
-                                        pipelines,
-                                        lit: lit || forward_lit,
-                                    },
-                                );
-                            }
+                    }
+                    #[cfg(feature = "ui-integration")]
+                    NonSpriteDrawKind::WorldUi(ui_index) => {
+                        if let Some(world_ui) = &world_ui
+                            && let Some(entry) = world_ui.entries.get(ui_index)
+                        {
+                            acacia_ui_paint::draw_world_ui_entry(
+                                pass,
+                                world,
+                                resources,
+                                &world_ui.plans,
+                                entry,
+                                format,
+                                viewport,
+                                false,
+                            );
+                            pass.set_viewport(
+                                viewport.x as f32,
+                                viewport.y as f32,
+                                viewport.width as f32,
+                                viewport.height as f32,
+                                0.0,
+                                1.0,
+                            );
+                            pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
                         }
-                        #[cfg(feature = "ui-integration")]
-                        OrderedRenderDrawKind2D::WorldUi(ui_index) => {
-                            if let Some(world_ui) = &world_ui
-                                && let Some(entry) = world_ui.entries.get(ui_index)
-                            {
-                                acacia_ui_paint::draw_world_ui_entry(
-                                    pass,
-                                    world,
-                                    resources,
-                                    &world_ui.plans,
-                                    entry,
-                                    format,
-                                    viewport,
-                                    false,
-                                );
-                                pass.set_viewport(
-                                    viewport.x as f32,
-                                    viewport.y as f32,
-                                    viewport.width as f32,
-                                    viewport.height as f32,
-                                    0.0,
-                                    1.0,
-                                );
-                                pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
-                            }
+                    }
+                };
+
+                if let (Some(v), Some(buffers), Some(pipelines), Some(sprite_res)) = (
+                    gpu_view.as_ref(),
+                    gpu_draw_buffers.as_ref(),
+                    sprite_pipelines.as_ref(),
+                    sprites.as_ref(),
+                ) {
+                    // GPU-driven indirect path: draw slice 0, then interleave
+                    // each non-sprite boundary group with the next sprite slice.
+                    submit_gpu_sprite_slice(
+                        world,
+                        pass,
+                        resources.gpu,
+                        resources.textures,
+                        sprite_res,
+                        pipelines,
+                        buffers,
+                        v.use_bindless,
+                        lit_any,
+                        0,
+                    );
+                    for (b, range) in v.schedule.non_sprite_groups.iter().enumerate() {
+                        for &draw in &non_sprite_draws[range.clone()] {
+                            submit_non_sprite(pass, draw);
                         }
+                        submit_gpu_sprite_slice(
+                            world,
+                            pass,
+                            resources.gpu,
+                            resources.textures,
+                            sprite_res,
+                            pipelines,
+                            buffers,
+                            v.use_bindless,
+                            lit_any,
+                            b + 1,
+                        );
+                    }
+                } else if let (Some(v), Some(pipelines), Some(sprite_res)) =
+                    (gpu_view.as_ref(), sprite_pipelines.as_ref(), sprites.as_ref())
+                {
+                    // Capability fallback when bindless or INDIRECT_FIRST_INSTANCE
+                    // cannot cover this view's atlas/slice count.
+                    submit_table_fallback(
+                        world,
+                        pass,
+                        resources.gpu,
+                        resources.textures,
+                        sprite_res,
+                        pipelines,
+                        v,
+                        &non_sprite_draws,
+                        lit_any,
+                        submit_non_sprite,
+                    );
+                } else {
+                    for draw in non_sprite_draws {
+                        submit_non_sprite(pass, draw);
                     }
                 }
             });
         });
+
         if self.layer == Render2DLayer::World3D {
-            motion::build(graph, world, depth_format);
+            motion::build(graph, world, depth_format, has_gpu_sprites);
         }
     }
 }

@@ -1,0 +1,482 @@
+//! Persistent GPU-resident sprite table updated incrementally from ECS changes.
+//!
+//! Each active, visible sprite with a loaded `Sprite` + `TextureAtlas` owns a
+//! dense slot in `records` (mirrored into `gpu_buffer`). Panning a camera with
+//! unchanged sprites performs zero ECS entity walks and zero GPU uploads;
+//! moving a subset of sprites updates and uploads only the affected slots.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
+
+use acacia_core::{AssetId, ComponentTypeId, Entity, Resource};
+use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::world::{ComponentHook, World};
+use acacia_ecs::{Active, Added, ChangeReader, Changed, Deactivated, IncludeInactive, RenderLayers};
+use acacia_gpu::{GpuDevice, GpuDeviceId, GpuError, GpuTextureId};
+use acacia_loader::{AssetServer, Handle};
+use acacia_rhi::{BufferDescriptor, BufferUsages};
+use bytemuck::{Pod, Zeroable, cast_slice};
+use glam::Vec2;
+
+use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
+use crate::atlas_upload::SpriteAtlasTextures;
+use crate::effective_sprite::{EffectiveSpriteContributor, resolve_effective_sprite, snapshot_into};
+use crate::frame_prep::{PreparedAtlas, SpriteNormalMapBindings};
+use crate::instance::{pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
+use crate::parallax::ParallaxOffset;
+use crate::render_feature::{compose_affine, effective_pivot, sprite_size_world};
+use crate::renderer::SpriteRenderer;
+use crate::sort::{IsometricSort, YSort};
+use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
+
+pub(crate) const SORT_MODE_NONE: u32 = 0;
+pub(crate) const SORT_MODE_YSORT: u32 = 1;
+pub(crate) const SORT_MODE_ISO: u32 = 2;
+
+pub(crate) const SORT_MODE_SHIFT: u32 = 25;
+pub(crate) const ALPHA_STRAIGHT_BIT: u32 = 27;
+pub(crate) const FLAG_VISIBLE: u32 = 1 << 28;
+pub(crate) const FLAG_ATLAS_READY: u32 = 1 << 29;
+
+/// Persistent per-sprite record read by `sprite_cull.wgsl` (112 bytes).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub(crate) struct GpuSpriteRecord {
+    pub r0: [f32; 3],
+    pub layer_mask: u32,
+
+    pub r1: [f32; 3],
+    pub flags_atlas: u32,
+
+    pub region_uv_lo: u32,
+    pub region_uv_hi: u32,
+    pub pivot_packed: u32,
+    pub color_packed: u32,
+
+    pub fill_packed: u32,
+    pub sort_meta: u32,
+    pub pivot_x: f32,
+    pub pivot_y: f32,
+
+    pub sort_pos_x: f32,
+    pub sort_pos_y: f32,
+    pub entity_gen: u32,
+    pub entity_index: u32,
+
+    pub prev_r0: [f32; 3],
+    pub normal_index: u32,
+
+    pub prev_r1: [f32; 3],
+    pub prev_pivot_packed: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<GpuSpriteRecord>() == 112);
+
+/// Uniform parameters for `sprite_cull.wgsl` (48 bytes).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
+pub(crate) struct SpriteCullParams {
+    pub viewport_min_x: f32,
+    pub viewport_min_y: f32,
+    pub viewport_max_x: f32,
+    pub viewport_max_y: f32,
+
+    pub iso_axis_x: f32,
+    pub iso_axis_y: f32,
+    pub cull_bounds: u32,
+    pub culling_mask: u32,
+
+    pub sprite_count: u32,
+    pub sort_capacity: u32,
+    pub slice_count: u32,
+    pub use_first_instance: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<SpriteCullParams>() == 48);
+
+/// Indirect draw arguments matching wgpu / Vulkan `DrawIndexedIndirectArgs` (20 bytes).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Pod, Zeroable)]
+pub(crate) struct DrawIndexedIndirectArgs {
+    pub index_count: u32,
+    pub instance_count: u32,
+    pub first_index: u32,
+    pub base_vertex: i32,
+    pub first_instance: u32,
+}
+
+const _: () = assert!(std::mem::size_of::<DrawIndexedIndirectArgs>() == 20);
+
+/// Pack sort metadata and visibility flags into the `sort_meta` word read by
+/// `sprite_cull.wgsl`.
+#[inline]
+pub(crate) fn encode_sort_meta(
+    layer: u8,
+    order_in_layer: i16,
+    translucent: bool,
+    sort_mode: u32,
+    alpha_straight: bool,
+    visible: bool,
+    atlas_ready: bool,
+) -> u32 {
+    let order_biased = u32::from(acacia_render::sort_key::bias_order(order_in_layer));
+    let mut meta = u32::from(layer) | (order_biased << 8) | ((u32::from(translucent)) << 24);
+    meta |= (sort_mode & 3) << SORT_MODE_SHIFT;
+    if alpha_straight {
+        meta |= 1 << ALPHA_STRAIGHT_BIT;
+    }
+    if visible {
+        meta |= FLAG_VISIBLE;
+    }
+    if atlas_ready {
+        meta |= FLAG_ATLAS_READY;
+    }
+    meta
+}
+
+/// Choose the GPU sort depth mode for an entity. `YSort` wins when both
+/// markers are present, matching [`crate::sort::sort_depth`].
+#[inline]
+pub(crate) fn sort_mode_for(has_ysort: bool, has_iso: bool) -> u32 {
+    if has_ysort {
+        if has_iso {
+            tracing::error!("entity has both YSort and IsometricSort; preferring YSort");
+        }
+        SORT_MODE_YSORT
+    } else if has_iso {
+        SORT_MODE_ISO
+    } else {
+        SORT_MODE_NONE
+    }
+}
+
+/// Convert a CPU `acacia_render::sort_key` (`u128`) into the `[w0, w1,
+/// atlas_lo, tag]` boundary vector compared by `cs_build_slices`.
+#[inline]
+pub(crate) fn encode_slice_boundary_key(sort_key: u128) -> [u32; 4] {
+    [
+        ((sort_key >> 64) & 0xFFFF_FFFF) as u32,
+        ((sort_key >> 32) & 0xFFFF_FFFF) as u32,
+        ((sort_key >> 15) & 0x1_FFFF) as u32,
+        (sort_key & 0x7FFF) as u32,
+    ]
+}
+
+/// Grow table capacity in powers of two with a 64-slot floor.
+#[inline]
+pub(crate) fn next_table_capacity(current: usize, required: usize) -> usize {
+    acacia_gpu::grow_capacity_pow2(current, required, 64)
+}
+
+/// Sort, deduplicate, and merge adjacent dirty slot indices into inclusive
+/// ranges `(start, end_exclusive)` so GPU uploads coalesce contiguous writes.
+pub(crate) fn coalesce_dirty_ranges(dirty: &mut [u32], out: &mut Vec<(usize, usize)>) {
+    out.clear();
+    if dirty.is_empty() {
+        return;
+    }
+    dirty.sort_unstable();
+    let mut start = dirty[0] as usize;
+    let mut end = start + 1;
+    for &slot in &dirty[1..] {
+        let s = slot as usize;
+        if s < end {
+            continue;
+        }
+        if s == end {
+            end = s + 1;
+        } else {
+            out.push((start, end));
+            start = s;
+            end = s + 1;
+        }
+    }
+    out.push((start, end));
+}
+
+#[inline]
+fn pack_u16x2(lo: u16, hi: u16) -> u32 {
+    u32::from(lo) | (u32::from(hi) << 16)
+}
+
+#[inline]
+fn pack_u8x4(c: [u8; 4]) -> u32 {
+    u32::from(c[0]) | (u32::from(c[1]) << 8) | (u32::from(c[2]) << 16) | (u32::from(c[3]) << 24)
+}
+
+/// Build a [`GpuSpriteRecord`] for one sprite entity.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_gpu_sprite_record(
+    entity: Entity,
+    renderer: &SpriteRenderer,
+    transform: &GlobalTransform2D,
+    parallax: Vec2,
+    layer_mask: u32,
+    sort_mode: u32,
+    sprite: &Sprite,
+    atlas: &TextureAtlas,
+    atlas_index: u32,
+    atlas_ready: bool,
+    normal_index: u32,
+    previous: Option<([f32; 3], [f32; 3], u32)>,
+) -> GpuSpriteRecord {
+    let effective_position = transform.position + parallax;
+    let pivot = effective_pivot(renderer, sprite);
+    let (r0, r1) = compose_affine(
+        effective_position,
+        transform.rotation,
+        transform.scale,
+        sprite_size_world(sprite),
+    );
+    let aw = atlas.width.max(1) as f32;
+    let ah = atlas.height.max(1) as f32;
+    let region_uv = pack_region_uv(
+        sprite.rect.min.x / aw,
+        sprite.rect.min.y / ah,
+        sprite.rect.max.x / aw,
+        sprite.rect.max.y / ah,
+    );
+    let pivot_packed = pack_u16x2(quantize_unorm16(pivot.x), quantize_unorm16(pivot.y));
+    let color_packed = pack_u8x4(quantize_color([
+        renderer.color.r,
+        renderer.color.g,
+        renderer.color.b,
+        renderer.color.a,
+    ]));
+    let fill_packed = pack_u8x4(quantize_color([
+        renderer.fill.r,
+        renderer.fill.g,
+        renderer.fill.b,
+        renderer.fill.a,
+    ]));
+    let flags_atlas = pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index);
+    let translucent = renderer.color.a < 1.0 - f32::EPSILON;
+    let alpha_straight = atlas.alpha_mode == SpriteAlphaEncoding::Straight;
+    let sort_meta = encode_sort_meta(
+        renderer.sort_layer,
+        renderer.order_in_layer,
+        translucent,
+        sort_mode,
+        alpha_straight,
+        renderer.is_visible(),
+        atlas_ready,
+    );
+    let (prev_r0, prev_r1, prev_pivot_packed) = previous.unwrap_or((r0, r1, pivot_packed));
+
+    GpuSpriteRecord {
+        r0,
+        layer_mask,
+        r1,
+        flags_atlas,
+        region_uv_lo: pack_u16x2(region_uv[0], region_uv[1]),
+        region_uv_hi: pack_u16x2(region_uv[2], region_uv[3]),
+        pivot_packed,
+        color_packed,
+        fill_packed,
+        sort_meta,
+        pivot_x: pivot.x,
+        pivot_y: pivot.y,
+        sort_pos_x: transform.position.x,
+        sort_pos_y: transform.position.y,
+        entity_gen: entity.generation(),
+        entity_index: entity.index(),
+        prev_r0,
+        normal_index,
+        prev_r1,
+        prev_pivot_packed,
+    }
+}
+
+/// Persistent GPU-backed table of active 2D sprites maintained incrementally
+/// from ECS change detection and removal hooks.
+pub(crate) struct SpriteGpuTable {
+    records: Vec<GpuSpriteRecord>,
+    entity_to_slot: HashMap<Entity, u32>,
+    slot_to_entity: Vec<Option<Entity>>,
+    slot_atlas_id: Vec<Option<AssetId>>,
+    slot_normal_asset: Vec<Option<AssetId>>,
+    slot_effective_sprite: Vec<Option<AssetId>>,
+    slot_was_visible: Vec<bool>,
+    slot_was_drawable: Vec<bool>,
+    slot_layer_mask: Vec<u32>,
+    free_slots: Vec<u32>,
+    live_count: usize,
+    layer_mask_counts: HashMap<u32, usize>,
+    atlas_layer_counts: HashMap<(AssetId, u32), usize>,
+
+    prev_moved_slots: Vec<u32>,
+    pending_assets: HashSet<Entity>,
+    overridden_entities: HashSet<Entity>,
+
+    hooks_installed: bool,
+    installed_contributor_hooks: HashSet<ComponentTypeId>,
+    removed_core: Arc<Mutex<Vec<Entity>>>,
+    removed_aux: Arc<Mutex<Vec<Entity>>>,
+
+    added_renderer: ChangeReader,
+    added_transform: ChangeReader,
+    added_parallax: ChangeReader,
+    added_layers: ChangeReader,
+    added_ysort: ChangeReader,
+    added_iso: ChangeReader,
+    changed_renderer: ChangeReader,
+    changed_transform: ChangeReader,
+    changed_parallax: ChangeReader,
+    changed_layers: ChangeReader,
+    changed_ysort: ChangeReader,
+    changed_iso: ChangeReader,
+    deactivated_renderer: ChangeReader,
+    deactivated_transform: ChangeReader,
+
+    dirty_entities: Vec<Entity>,
+    dirty_entity_set: HashSet<Entity>,
+    dirty_slots: Vec<u32>,
+    dirty_ranges: Vec<(usize, usize)>,
+    contributors_scratch: Vec<EffectiveSpriteContributor>,
+
+    seen_atlas_index_rev: u64,
+    seen_atlas_meta_rev: u64,
+    seen_normal_bindings_fp: u64,
+
+    gpu_buffer: Option<acacia_gpu::api::Buffer>,
+    gpu_capacity: usize,
+    gpu_device: Option<GpuDeviceId>,
+    gpu_buffer_generation: u64,
+    needs_full_upload: bool,
+}
+
+impl Resource for SpriteGpuTable {}
+
+impl Default for SpriteGpuTable {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl SpriteGpuTable {
+    pub(crate) fn new() -> Self {
+        Self {
+            records: Vec::new(),
+            entity_to_slot: HashMap::new(),
+            slot_to_entity: Vec::new(),
+            slot_atlas_id: Vec::new(),
+            slot_normal_asset: Vec::new(),
+            slot_effective_sprite: Vec::new(),
+            slot_was_visible: Vec::new(),
+            slot_was_drawable: Vec::new(),
+            slot_layer_mask: Vec::new(),
+            free_slots: Vec::new(),
+            live_count: 0,
+            layer_mask_counts: HashMap::new(),
+            atlas_layer_counts: HashMap::new(),
+            prev_moved_slots: Vec::new(),
+            pending_assets: HashSet::new(),
+            overridden_entities: HashSet::new(),
+            hooks_installed: false,
+            installed_contributor_hooks: HashSet::new(),
+            removed_core: Arc::new(Mutex::new(Vec::new())),
+            removed_aux: Arc::new(Mutex::new(Vec::new())),
+            added_renderer: ChangeReader::from_start(),
+            added_transform: ChangeReader::from_start(),
+            added_parallax: ChangeReader::from_start(),
+            added_layers: ChangeReader::from_start(),
+            added_ysort: ChangeReader::from_start(),
+            added_iso: ChangeReader::from_start(),
+            changed_renderer: ChangeReader::from_start(),
+            changed_transform: ChangeReader::from_start(),
+            changed_parallax: ChangeReader::from_start(),
+            changed_layers: ChangeReader::from_start(),
+            changed_ysort: ChangeReader::from_start(),
+            changed_iso: ChangeReader::from_start(),
+            deactivated_renderer: ChangeReader::from_start(),
+            deactivated_transform: ChangeReader::from_start(),
+            dirty_entities: Vec::new(),
+            dirty_entity_set: HashSet::new(),
+            dirty_slots: Vec::new(),
+            dirty_ranges: Vec::new(),
+            contributors_scratch: Vec::new(),
+            seen_atlas_index_rev: 0,
+            seen_atlas_meta_rev: 0,
+            seen_normal_bindings_fp: 0,
+            gpu_buffer: None,
+            gpu_capacity: 0,
+            gpu_device: None,
+            gpu_buffer_generation: 0,
+            needs_full_upload: false,
+        }
+    }
+
+    pub(crate) fn high_water(&self) -> usize {
+        self.records.len()
+    }
+
+    pub(crate) fn live_count(&self) -> usize {
+        self.live_count
+    }
+
+    /// Count of live visible sprites whose render layers intersect `culling_mask`.
+    pub(crate) fn live_count_for_mask(&self, culling_mask: u32) -> usize {
+        if culling_mask == 0 {
+            return 0;
+        }
+        self.layer_mask_counts
+            .iter()
+            .filter(|&(&mask, _)| (mask & culling_mask) != 0)
+            .map(|(_, &count)| count)
+            .sum()
+    }
+
+    /// Populate `out` with [`PreparedAtlas`] entries for atlases referenced by
+    /// at least one live visible sprite intersecting `culling_mask`, in UUID order.
+    pub(crate) fn write_prepared_atlases_for_mask(
+        &self,
+        atlas_index: &SpriteAtlasIndex,
+        culling_mask: u32,
+        out: &mut Vec<PreparedAtlas>,
+    ) {
+        out.clear();
+        if culling_mask == 0 {
+            return;
+        }
+        for entry in atlas_index.entries() {
+            let referenced = self.atlas_layer_counts.iter().any(|(&(atlas_id, mask), &count)| {
+                atlas_id == entry.asset_id && count > 0 && (mask & culling_mask) != 0
+            });
+            if referenced {
+                out.push(PreparedAtlas {
+                    asset_id: entry.asset_id,
+                    texture: entry.texture,
+                    alpha_mode: entry.alpha_mode,
+                });
+            }
+        }
+    }
+
+    pub(crate) fn records(&self) -> &[GpuSpriteRecord] {
+        &self.records
+    }
+
+    pub(crate) fn gpu_buffer(&self) -> Option<&acacia_gpu::api::Buffer> {
+        self.gpu_buffer.as_ref()
+    }
+
+    pub(crate) fn gpu_buffer_generation(&self) -> u64 {
+        self.gpu_buffer_generation
+    }
+
+    #[cfg(test)]
+    pub(crate) fn dirty_slot_count(&self) -> usize {
+        self.dirty_slots.len()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn clear_dirty_slots(&mut self) {
+        self.dirty_slots.clear();
+    }
+}
+
+include!("gpu_table/sync.rs");
+
+#[cfg(test)]
+#[path = "tests/gpu_table/mod.rs"]
+mod tests;

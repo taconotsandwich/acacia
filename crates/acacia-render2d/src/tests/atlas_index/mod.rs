@@ -92,7 +92,7 @@ fn re_registering_updates_metadata_only_when_texture_or_alpha_changes() {
 }
 
 #[test]
-fn write_prepared_atlases_emits_entries_in_index_order() {
+fn entries_are_stored_in_ascending_uuid_index_order() {
     let mut index = SpriteAtlasIndex::new();
     let [a, b] = sorted_asset_ids::<2>();
     let tex_a = GpuTextureId::from_parts(11, 1).unwrap();
@@ -101,15 +101,14 @@ fn write_prepared_atlases_emits_entries_in_index_order() {
     index.register(b, Some(tex_b), SpriteAlphaEncoding::Straight);
     index.register(a, Some(tex_a), SpriteAlphaEncoding::Premultiplied);
 
-    let mut prepared = Vec::new();
-    index.write_prepared_atlases(&mut prepared);
-    assert_eq!(prepared.len(), 2);
-    assert_eq!(prepared[0].asset_id, a);
-    assert_eq!(prepared[0].texture, tex_a);
-    assert_eq!(prepared[0].alpha_mode, SpriteAlphaEncoding::Premultiplied);
-    assert_eq!(prepared[1].asset_id, b);
-    assert_eq!(prepared[1].texture, tex_b);
-    assert_eq!(prepared[1].alpha_mode, SpriteAlphaEncoding::Straight);
+    let entries = index.entries();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].asset_id, a);
+    assert_eq!(entries[0].texture, tex_a);
+    assert_eq!(entries[0].alpha_mode, SpriteAlphaEncoding::Premultiplied);
+    assert_eq!(entries[1].asset_id, b);
+    assert_eq!(entries[1].texture, tex_b);
+    assert_eq!(entries[1].alpha_mode, SpriteAlphaEncoding::Straight);
 }
 
 #[test]
@@ -191,4 +190,55 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
         crate::instance::unpack_atlas_index(frame.sprites[0].instance.flags_atlas),
         1
     );
+}
+
+#[test]
+fn refresh_placeholder_textures_updates_only_unresolved_atlases() {
+    let mut index = SpriteAtlasIndex::new();
+    let [a, b] = sorted_asset_ids::<2>();
+    let tex_a = GpuTextureId::from_parts(3, 1).unwrap();
+    let tex_b = GpuTextureId::from_parts(4, 1).unwrap();
+
+    index.register(a, None, SpriteAlphaEncoding::Premultiplied);
+    index.register(b, Some(tex_b), SpriteAlphaEncoding::Straight);
+    let rev = index.metadata_revision();
+
+    let mut uploaded = SpriteAtlasTextures::new();
+    assert!(!index.refresh_placeholder_textures(&uploaded));
+    assert_eq!(index.metadata_revision(), rev);
+
+    uploaded.insert(a, tex_a);
+    assert!(index.refresh_placeholder_textures(&uploaded));
+    assert_eq!(index.metadata_revision(), rev + 1);
+    assert_eq!(index.entries()[0].texture, tex_a);
+    assert_eq!(index.entries()[1].texture, tex_b);
+    assert_eq!(index.index_revision(), 0);
+
+    // Second refresh is a no-op once resolved.
+    assert!(!index.refresh_placeholder_textures(&uploaded));
+    assert_eq!(index.metadata_revision(), rev + 1);
+}
+
+#[test]
+fn normal_index_reserves_slot_zero_and_tracks_revisions() {
+    let mut normals = SpriteNormalIndex::new();
+    assert_eq!(normals.textures(), &[GpuTextureId::PLACEHOLDER]);
+    assert_eq!(normals.metadata_revision, 0);
+
+    let [a, b] = sorted_asset_ids::<2>();
+    let tex_a1 = GpuTextureId::from_parts(10, 1).unwrap();
+    let tex_a2 = GpuTextureId::from_parts(11, 1).unwrap();
+    let tex_b = GpuTextureId::from_parts(12, 1).unwrap();
+
+    assert_eq!(normals.register(a, tex_a1), 1);
+    assert_eq!(normals.metadata_revision, 1);
+    assert_eq!(normals.register(a, tex_a1), 1);
+    assert_eq!(normals.metadata_revision, 1);
+
+    assert_eq!(normals.register(b, tex_b), 2);
+    assert_eq!(normals.metadata_revision, 2);
+
+    assert_eq!(normals.register(a, tex_a2), 1);
+    assert_eq!(normals.metadata_revision, 3);
+    assert_eq!(normals.textures(), &[GpuTextureId::PLACEHOLDER, tex_a2, tex_b]);
 }
