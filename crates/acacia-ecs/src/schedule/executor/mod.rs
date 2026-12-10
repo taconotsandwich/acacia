@@ -177,7 +177,7 @@ impl PhaseExecutor {
             next_registration_order: 0,
             graph: None,
             #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
-            parallel_scratch: Mutex::new(ParallelExecutionScratch::new(0)),
+            parallel_scratch: Mutex::new(ParallelExecutionScratch::default()),
             #[cfg(test)]
             parallel: !cfg!(target_arch = "wasm32"),
         }
@@ -265,13 +265,10 @@ impl PhaseExecutor {
             .map(|node| node.access_mode == AccessMode::WorldExclusive)
             .collect();
         let ordering_edges = self.set_ordering_edges();
-        self.graph = Some(SystemGraph::build_with_extra_edges(
-            &accesses,
-            &exclusive_flags,
-            &ordering_edges,
-        ));
+        let built_graph = SystemGraph::build_with_extra_edges(&accesses, &exclusive_flags, &ordering_edges);
         #[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
-        self.parallel_scratch.get_mut().resize(self.nodes.len());
+        self.parallel_scratch.get_mut().prepare(&self.nodes, &built_graph);
+        self.graph = Some(built_graph);
     }
 }
 

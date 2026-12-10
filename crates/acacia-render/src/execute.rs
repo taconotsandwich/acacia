@@ -4,17 +4,16 @@ use crate::depth_resolve::DepthResolveGpu;
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use acacia_ecs::World;
+use acacia_ecs::schedule::ReadyRoute;
 use acacia_gpu::{
     BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
 };
 use acacia_rhi::SubmissionId;
 
 mod record;
-mod schedule;
 
 pub(crate) use record::PassJob;
 use record::record_pass;
-pub(crate) use schedule::ReadyExecutor;
 
 impl RenderGraph {
     /// Compile, allocate resources, execute all live passes, and release resources.
@@ -193,7 +192,8 @@ impl RenderGraph {
         recording_executor.execute(
             &compiled.recording_schedule.dependents,
             compiled.recording_schedule.maximum_frontier_width,
-            |job| {
+            |_| ReadyRoute::Worker,
+            |job, _| {
                 record_pass(
                     self,
                     job,

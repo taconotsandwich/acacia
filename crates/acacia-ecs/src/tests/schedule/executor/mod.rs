@@ -192,6 +192,28 @@ fn parallel_runs_reuse_dependency_scratch_allocations() {
     assert_eq!(first_allocations, second_allocations);
 }
 
+#[cfg(all(feature = "parallel", feature = "profiler"))]
+fn with_profiler_scope_enabled(f: impl FnOnce()) {
+    static PROFILER_LOCK: Mutex<()> = Mutex::new(());
+
+    struct Guard(bool);
+
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            acacia_profiler::scope::reset_thread_state();
+            acacia_profiler::scope::set_enabled(self.0);
+        }
+    }
+
+    let _lock = PROFILER_LOCK.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let _guard = Guard(acacia_profiler::scope::is_enabled());
+    acacia_profiler::scope::reset_thread_state();
+    acacia_profiler::scope::set_enabled(true);
+    f();
+}
+
+#[cfg(feature = "std")]
+mod dispatch;
 #[cfg(feature = "std")]
 mod execution;
 mod ordering;

@@ -27,7 +27,7 @@ Package: `acacia-rendering`. Zone: runtime.
 |---|---|
 | `graph`, `builder`, `pass`, `resource`, `context` | `RenderGraph`, `PassBuilder` declarations, `PassDescriptor`, `VirtualResourceDesc` and `ResourceSizing`, the pass contexts and `RenderResources` |
 | `compile`, `debug` | `CompiledGraph`: topological order, dead-pass elimination, read and orphan-writer checks, lifetimes, recording schedule, depth resolves; DOT export |
-| `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`, `src/execute/schedule.rs`), ordered submission, kept textures |
+| `execute`, `allocator`, `persistent_buffer` | Allocation (`ResourceAllocations`), pass recording (`src/execute/record.rs`) via `acacia_ecs::schedule::ReadyExecutor`, ordered submission, kept textures |
 | `timestamp_frame`, `gpu_profiler` | Per-pass GPU timestamps; `GpuProfiler` with `profiler-gpu` |
 | `feature`, `pipeline` | `RenderFeature`, `PipelineSlot`, `RenderingPath`; `RenderPipeline`, `CameraRenderers`, pipeline warm-up |
 | `config` | `PipelineConfig`, the authored feature catalog, `compile_authored_renderer`, merging, `RenderFeatureConstructorRegistry`, `apply_authored_pipeline`; `compile_project_renderers` with `authoring` |
@@ -118,8 +118,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `immediate`: adds `GizmosPlugin` (without `server`) and the immediate
   draw features; `acacia-runtime`'s `acacia-rendering` turns it on.
-- `parallel`: records independent passes concurrently through `rayon`;
-  forwarded by `acacia-runtime`'s `parallel`.
+- `parallel`: enables `acacia-ecs/parallel` for concurrent pass recording
+  through `ReadyExecutor`; forwarded by `acacia-runtime`'s `parallel`.
 - `authoring`: TOML and project renderer compilation; tooling only.
 - `shader-authoring`: `shader_registry`, for the `-shader-aot` crates.
 - `profiler`, `profiler-gpu`, `profiler-tracy`, `profiler-tracy-gpu`:

@@ -2,12 +2,14 @@ pub mod executor;
 pub mod graph;
 mod panic_cleanup;
 pub mod phase;
+mod ready;
 mod run;
 pub mod set;
 
 pub use executor::{ExecutionPlacement, PhaseExecutor, ScheduleNodeKey};
 pub use panic_cleanup::SchedulePanicCleanup;
 pub use phase::{FrameExecution, Phase};
+pub use ready::{ReadyExecutor, ReadyRoute, maximum_frontier_width};
 pub use set::{IntoSystemConfig, SystemConfig, SystemSet};
 
 use acacia_core::__private::collections::{HashMap, HashSet};

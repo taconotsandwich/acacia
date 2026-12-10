@@ -4,6 +4,7 @@ mod rollback;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use acacia_ecs::schedule::ReadyExecutor;
 use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuTextureId;
 #[cfg(test)]
@@ -14,7 +15,7 @@ use crate::builder::PassBuilder;
 use crate::compile::CompiledGraph;
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
-use crate::execute::{PassJob, ReadyExecutor};
+use crate::execute::PassJob;
 use crate::pass::{PassDescriptor, PassId, PassKind};
 use crate::resource::{VirtualResource, VirtualResourceDesc, VirtualResourceId};
 

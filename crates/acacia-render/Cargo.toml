@@ -20,8 +20,8 @@ authoring = [
 immediate = ["dep:acacia-gizmos"]
 # Threaded render-graph recording. Off, passes are recorded in dependency order
 # on the calling thread, which is what a game with a handful of passes does
-# anyway; on, independent passes record concurrently through `rayon`.
-parallel = ["dep:rayon"]
+# anyway; on, independent passes record concurrently through acacia-ecs.
+parallel = ["acacia-ecs/parallel"]
 profiler = ["dep:acacia-profiler", "acacia-app/profiler"]
 profiler-gpu = ["profiler", "acacia-profiler/profiler-gpu", "acacia-app/profiler-gpu"]
 profiler-tracy = ["profiler", "acacia-profiler/profiler-tracy", "acacia-app/profiler-tracy"]
@@ -59,7 +59,6 @@ toml = { workspace = true, optional = true, features = ["parse", "display"] }
 smallvec.workspace = true
 half.workspace = true
 xxhash-rust.workspace = true
-rayon = { workspace = true, optional = true }
 
 [build-dependencies]
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }

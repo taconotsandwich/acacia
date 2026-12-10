@@ -2,6 +2,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
+use acacia_ecs::schedule::maximum_frontier_width;
+
 use crate::depth_resolve::{DepthResolve, plan_depth_resolves};
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
@@ -326,33 +328,6 @@ fn build_recording_schedule(
         dependents,
         maximum_frontier_width,
     }
-}
-
-fn maximum_frontier_width(initial_dependencies: &[u32], dependents: &[Vec<usize>]) -> usize {
-    let mut remaining = initial_dependencies.to_vec();
-    let mut frontier: Vec<usize> = remaining
-        .iter()
-        .enumerate()
-        .filter_map(|(index, count)| (*count == 0).then_some(index))
-        .collect();
-    let mut next = Vec::with_capacity(frontier.len());
-    let mut maximum = frontier.len();
-
-    while !frontier.is_empty() {
-        next.clear();
-        for index in frontier.drain(..) {
-            for &dependent in &dependents[index] {
-                remaining[dependent] -= 1;
-                if remaining[dependent] == 0 {
-                    next.push(dependent);
-                }
-            }
-        }
-        std::mem::swap(&mut frontier, &mut next);
-        maximum = maximum.max(frontier.len());
-    }
-
-    maximum
 }
 
 /// Kahn's algorithm: returns passes in topological order.
