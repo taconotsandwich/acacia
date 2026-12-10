@@ -88,6 +88,10 @@ Package: `acacia-editor`. Zone: tooling.
    the session thread that bound it, and fails once its code unloads.
 8. Both compiled halves of a project, C# and Rust, are checked on every
    Play entry, and the prompt names what is stale.
+9. The viewport has one set of colors: World View extensions read
+   `WorldViewInfo::palette`, the 3D guides take the same palette, and
+   script gizmo shapes without a color of their own, such as `Axes`,
+   draw from the theme's `ViewportPalette`.
 
 ## Dependencies
 

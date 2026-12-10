@@ -60,7 +60,8 @@ fn drawers_read_authored_fields_and_discard_only_the_failed_invocation() {
     assert_eq!(shapes[1]["kind"], "wireSphere");
     assert_eq!(shapes[1]["radius"], 4.0);
     assert_eq!(shapes[2]["radius"], 1.5);
-    assert_eq!(shapes[2]["color"], json!([1.0, 1.0, 1.0, 1.0]));
+    let default_color: [f32; 4] = serde_json::from_value(shapes[2]["color"].clone()).unwrap();
+    assert_eq!(default_color, crate::gizmos::DEFAULT_COLOR);
     assert_eq!(result["errors"].as_array().unwrap().len(), 1);
     assert!(result["errors"][0].as_str().unwrap().contains("drawer failed"));
     assert!(EditorGizmos::draw_line([0.0; 3], [1.0; 3], None).is_err());
@@ -114,13 +115,15 @@ fn drawers_send_boxes_discs_rects_and_points() {
     ], "runs": [{"typeName": module_path!(), "method": "outline", "targets": [0]}]});
     let result = session.call("gizmos", &request).unwrap();
     assert_eq!(result["errors"], json!([]));
-    let white = [1.0, 1.0, 1.0, 1.0];
+    let text = result["shapes"][0]["color"].clone();
+    let default_color: [f32; 4] = serde_json::from_value(text.clone()).unwrap();
+    assert_eq!(default_color, crate::gizmos::DEFAULT_COLOR);
     assert_eq!(
         result["shapes"],
         json!([
-            {"kind": "wireBox", "center": [1.0,2.0,3.0], "rotation": [0.0,0.0,0.0,1.0], "size": [1.0,2.0,3.0], "color": white},
-            {"kind": "wireDisc", "center": [1.0,2.0,3.0], "normal": [0.0,0.0,1.0], "radius": 0.5, "color": white},
-            {"kind": "wireRect", "center": [1.0,2.0,3.0], "rotation": [0.0,0.0,0.0,1.0], "size": [2.0,1.0], "color": white},
+            {"kind": "wireBox", "center": [1.0,2.0,3.0], "rotation": [0.0,0.0,0.0,1.0], "size": [1.0,2.0,3.0], "color": text},
+            {"kind": "wireDisc", "center": [1.0,2.0,3.0], "normal": [0.0,0.0,1.0], "radius": 0.5, "color": text},
+            {"kind": "wireRect", "center": [1.0,2.0,3.0], "rotation": [0.0,0.0,0.0,1.0], "size": [2.0,1.0], "color": text},
             {"kind": "point", "position": [1.0,2.0,3.0], "color": [0.0,0.0,1.0,1.0]}
         ])
     );

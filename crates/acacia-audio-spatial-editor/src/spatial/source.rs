@@ -17,12 +17,15 @@ pub(crate) const SOURCE_2D: &str = "acacia.audio.AudioSource2D";
 pub(crate) const LISTENER: &str = "acacia.audio.AudioListener3D";
 pub(crate) const LISTENER_2D: &str = "acacia.audio.AudioListener2D";
 
-const MIN_COLOR: Color = [0.45, 0.8, 1.0, 1.0];
-const MAX_COLOR: Color = [0.2, 0.45, 0.9, 1.0];
-const INNER_COLOR: Color = [1.0, 0.85, 0.35, 1.0];
-const OUTER_COLOR: Color = [1.0, 0.55, 0.2, 1.0];
-const FORWARD_COLOR: Color = [0.3, 0.5, 1.0, 1.0];
-const UP_COLOR: Color = [0.35, 0.9, 0.35, 1.0];
+/// The theme's info color: the near distance and the cone's inner angle at
+/// 0.9 opacity, the far distance and the outer angle at 0.45.
+const MIN_COLOR: Color = super::geometry::srgb(0x5e, 0xb1, 0xff, 0.9);
+const MAX_COLOR: Color = super::geometry::srgb(0x5e, 0xb1, 0xff, 0.45);
+const INNER_COLOR: Color = MIN_COLOR;
+const OUTER_COLOR: Color = MAX_COLOR;
+/// A listener's forward and up axes, in the theme's Z and Y axis colors.
+const FORWARD_COLOR: Color = super::geometry::srgb(0x6c, 0xb6, 0xff, 1.0);
+const UP_COLOR: Color = super::geometry::srgb(0x7b, 0xd8, 0x8f, 1.0);
 
 /// The length of a listener's axes, and of a source's cone with no range.
 const AXIS_LENGTH: f32 = 1.0;

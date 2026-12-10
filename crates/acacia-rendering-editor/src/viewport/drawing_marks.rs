@@ -12,6 +12,10 @@ use super::pixels::{clear_rgba_rect, draw_line, fill_triangle, restore_rgba_rect
 $test_visibility struct OverlayMarks {
     width: u32,
     height: u32,
+    /// Screen pixels per logical pixel, and how many screen pixels thick a
+    /// line is painted.
+    scale_factor: f32,
+    line_px: u32,
     marks: Vec<Mark>,
 }
 
@@ -39,8 +43,20 @@ impl OverlayMarks {
         Self {
             width,
             height,
+            scale_factor: 1.0,
+            line_px: 1,
             marks: Vec::new(),
         }
+    }
+
+    /// These marks for a window of `scale_factor` screen pixels per logical
+    /// pixel: lines are painted that many pixels thick, rounded, and at
+    /// least one.
+    #[doc(hidden)]
+    $test_visibility fn with_scale_factor(mut self, scale_factor: f64) -> Self {
+        self.scale_factor = scale_factor as f32;
+        self.line_px = scale_factor.round().max(1.0) as u32;
+        self
     }
 
     #[doc(hidden)]
@@ -68,12 +84,14 @@ impl OverlayMarks {
         for mark in &self.marks {
             match *mark {
                 Mark::Line { from, to, color } => {
-                    draw_line(frame, self.width, self.height, from, to, color)
+                    draw_line(frame, self.width, self.height, from, to, color, self.line_px)
                 }
                 Mark::Triangle { points, color } => {
                     fill_triangle(frame, self.width, self.height, points, color)
                 }
-                Mark::Grid2d(rect) => draw_editor_2d_grid(frame, self.width, self.height, rect),
+                Mark::Grid2d(rect) => {
+                    draw_editor_2d_grid(frame, self.width, self.height, rect, self.scale_factor)
+                }
                 Mark::Uncover(rect) => match beneath {
                     Some(beneath) => {
                         restore_rgba_rect(beneath, frame, self.width, self.height, rect)

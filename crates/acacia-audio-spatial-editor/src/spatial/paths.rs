@@ -39,14 +39,16 @@ use super::{
     source::{LISTENER, LISTENER_2D},
 };
 
+/// Sound paths in the theme's colors: direct in dim text, diffracted in
+/// warn, transmitted in info, blocked in danger.
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-const DIRECT: Color = [0.9, 0.9, 0.9, 1.0];
+const DIRECT: Color = super::geometry::srgb(0xa8, 0xa5, 0xb2, 1.0);
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-const DIFFRACTED: Color = [1.0, 0.8, 0.2, 1.0];
+const DIFFRACTED: Color = super::geometry::srgb(0xff, 0x8f, 0x40, 1.0);
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-const TRANSMITTED: Color = [0.3, 0.7, 1.0, 1.0];
+const TRANSMITTED: Color = super::geometry::srgb(0x5e, 0xb1, 0xff, 1.0);
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
-const BLOCKED: Color = [0.7, 0.15, 0.15, 1.0];
+const BLOCKED: Color = super::geometry::srgb(0xff, 0x63, 0x69, 1.0);
 
 /// Placed 2D and 3D rooms, portals, and listeners in the open world.
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]

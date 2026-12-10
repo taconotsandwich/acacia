@@ -79,6 +79,9 @@ Package: `acacia-ui`. Zone: tooling.
    `UiDebugHighlight` resource; the runtime has no selected element.
 8. The Live Debugger and Play inspection speak only through the generic
    Play inspection routes.
+9. Canvas guides and the selection outline take their colors from
+   `WorldViewInfo::palette`: the guide color, the accent when selected,
+   and the accent for the outline.
 
 ## Dependencies
 

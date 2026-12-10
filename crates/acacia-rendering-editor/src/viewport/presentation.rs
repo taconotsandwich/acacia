@@ -101,7 +101,7 @@ impl ViewportRenderer {
     #[doc(hidden)]
 
     $test_visibility fn authoring_overlay_marks(&self) -> OverlayMarks {
-        let mut marks = OverlayMarks::new(self.width, self.height);
+        let mut marks = OverlayMarks::new(self.width, self.height).with_scale_factor(self.scale_factor);
         // Selection guides use restored authoring transforms, so they do not
         // describe the transient pose captured by the tween preview frame.
         if self.frame_override.is_some() {

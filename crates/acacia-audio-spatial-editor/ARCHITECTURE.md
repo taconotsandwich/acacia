@@ -79,6 +79,11 @@ Package: `acacia-audio`. Zone: tooling.
    `AudioReflectSettings::DOCUMENT_PATH`; the hub opens it or creates it.
 6. A dropped float keeps the digits a person would type (`decimal`), not
    the rounding error of a plain widening.
+7. Source, listener, emitter and path gizmos draw in the editor theme's
+   viewport colors, written as bytes (`geometry::srgb`) since the crate
+   does not depend on the theme: a source's near distance and inner cone
+   in the info color at 0.9 opacity, its far distance and outer cone at
+   0.45, handles in the text color.
 
 ## Dependencies
 

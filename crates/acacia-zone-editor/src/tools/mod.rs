@@ -1,5 +1,6 @@
 //! Interactive 2D and 3D scene tools for `Zone2D` and `Zone3D` bounds and falloff handles.
 
+use acacia_editor::theme::viewport::ZONE_HANDLE_SIZE_PX;
 use acacia_editor_protocol::routes::api::{
     INSPECTION_INSPECTOR_INSPECT, INSPECTION_INSPECTOR_SET_VALUE, WORLD_SELECTION_ACTIVE,
     WORLD_WORLD_NODES_GET_TRANSFORM2_D, WORLD_WORLD_NODES_GET_TRANSFORM3_D,
@@ -139,7 +140,11 @@ impl EditorTool for ZoneTool2D {
             emit_primitives(draw, &gizmo.primitives)?;
         }
         for handle in build_handles_2d(&shape, pos, rot, scale, blend) {
-            draw.screen_square([handle.position.x, handle.position.y, 0.0], 7.0, HANDLE_COLOR)?;
+            draw.screen_square(
+                [handle.position.x, handle.position.y, 0.0],
+                ZONE_HANDLE_SIZE_PX,
+                HANDLE_COLOR,
+            )?;
         }
         Ok(())
     }
@@ -237,7 +242,7 @@ impl EditorTool for ZoneTool3D {
             emit_primitives(draw, &gizmo.primitives)?;
         }
         for handle in build_handles_3d(&shape, pos, rot, scale, blend) {
-            draw.screen_square(handle.position.to_array(), 7.0, HANDLE_COLOR)?;
+            draw.screen_square(handle.position.to_array(), ZONE_HANDLE_SIZE_PX, HANDLE_COLOR)?;
         }
         Ok(())
     }

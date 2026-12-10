@@ -22,8 +22,12 @@ Package: none. Zone: tooling.
   those faces in `assets/ui/` of both `acacia-editor-app` and
   `acacia-launcher-app` equal to their source
   (`UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme` rewrites them).
-- Holds no logic, no state and no dependencies, so any editor crate can
-  take it without pulling in UI or engine code.
+- Owns the viewport's tokens: the axis and canvas colors, the sizes and
+  opacities of gizmos, guides, tools and grids in logical pixels, and
+  `ViewportPalette`, the colors every viewport drawer takes.
+- Holds no state and no dependencies, and no logic beyond color
+  conversions, so any editor crate can take it without pulling in UI or
+  engine code.
 
 ## Layout
 
@@ -32,6 +36,7 @@ Package: none. Zone: tooling.
 | crate root (`src/lib.rs`) | `Rgba8`, the token constants, the `COLOR_TOKENS`, `LENGTH_TOKENS` and `STRING_TOKENS` tables, the custom properties of `THEME_CSS`, and `PACKAGE_BASE_CSS` |
 | `fonts/` | The Medium, SemiBold, Bold and ExtraBold faces of JetBrains Mono; the regular face stays embedded by `acacia-ui-text` |
 | `src/widgets.css` | The scrollbar parts and the widget classes (buttons, fields, rows, cards, chips, progress, toasts, graph and viewport pills, layout utilities), included at the end of `THEME_CSS` |
+| `viewport` | `AXIS_X`, `AXIS_Y`, `AXIS_Z` and `CANVAS_BG`, their `VIEWPORT_COLOR_TOKENS` table and `VIEWPORT_THEME_CSS`; the gizmo, guide, tool and grid sizes and opacities; `ViewportPalette`; the `with_alpha`, `rgba_u8` and `rgba_f32` conversions |
 
 ## Key types
 
@@ -48,6 +53,9 @@ Package: none. Zone: tooling.
   domain sub-widget classes (`.channel-strip`, `.midi-keys`, `.tile-grid`,
   `.ui-stage`);
   `acacia-editor-build` puts it ahead of every package editor document.
+- `ViewportPalette`: the axis, text, accent, status and canvas colors of
+  the viewport, built by `ViewportPalette::from_theme` from the tokens.
+  `guide` gives a camera, light, probe or canvas guide its color.
 
 ## Invariants and decisions
 
@@ -67,13 +75,16 @@ Package: none. Zone: tooling.
    `theme.css` files, whose `url()` resolves beside them; `THEME_CSS`
    and `PACKAGE_BASE_CSS` hold none, so a package document never names a
    font file it has no copy of.
+6. `ViewportPalette` holds opaque tokens only. An opacity is applied
+   where the color is drawn, from the viewport's alpha constants, so
+   every drawer of one element agrees.
 
 ## Dependencies
 
 - No workspace or external crates.
 - Dependents: `acacia-editor` (re-exported as `acacia_editor::theme`),
-  `acacia-editor-ui`, `acacia-editor-build`, `acacia-animation3d-editor`
-  and `acacia-timeline-editor`.
+  `acacia-editor-ui`, `acacia-editor-build`, `acacia-rendering-editor`,
+  `acacia-animation3d-editor` and `acacia-timeline-editor`.
 
 ## Testing
 
@@ -85,6 +96,10 @@ Package: none. Zone: tooling.
   scrollbar parts are present, that every custom property the stylesheets
   read is defined, and that the generated `theme.css` and font copies in
   `acacia-editor-app` and `acacia-launcher-app` match their source.
+- `src/tests/viewport/mod.rs` checks that every viewport color token is
+  opaque and written into `VIEWPORT_THEME_CSS`, that `THEME_CSS` agrees
+  with any viewport token it also declares, the palette's tokens, guide
+  colors and the color conversions.
 - Step: `breadth.acacia-editor-theme`.
 
 ## Entry points

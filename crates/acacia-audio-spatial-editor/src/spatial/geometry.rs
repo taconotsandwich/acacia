@@ -5,6 +5,12 @@ use glam::{Affine2, Mat4, Quat, Vec2, Vec3};
 
 pub(crate) type Color = [f32; 4];
 
+/// An sRGB color from byte channels at `alpha`: the gizmos draw in the
+/// editor theme's viewport colors.
+pub(crate) const fn srgb(red: u8, green: u8, blue: u8, alpha: f32) -> Color {
+    [red as f32 / 255.0, green as f32 / 255.0, blue as f32 / 255.0, alpha]
+}
+
 /// A pointer's ray through the scene.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Ray {

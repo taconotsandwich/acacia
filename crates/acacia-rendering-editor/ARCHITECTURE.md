@@ -64,15 +64,30 @@ Package: `acacia-rendering`. Zone: tooling.
 5. Play draws at the Game View's size only. With every ring slot taken a
    frame is dropped, so the game keeps its own pace and the editor shows
    the newest frame it has.
+6. Every overlay color comes from one `ViewportPalette` of
+   `acacia-editor-theme` (`ViewportRenderer::palette`): the transform
+   gizmo's `TransformGizmoPalette`, which equals its default, the CPU 2D
+   gizmo fallback, the selection outline, the 2D camera guides, the 3D
+   guides, the 2D grid, the editor cameras' clear color (the canvas
+   color) and, through `WorldViewInfo::palette`, every World View
+   extension.
+7. Overlay sizes are logical pixels. The gizmo camera carries the
+   window's scale factor into `GizmoCameraView`, which scales the
+   transform gizmo's lengths, line widths, markers and hit radii; the CPU
+   overlay scales the 2D gizmo fallback and the 2D grid's spacing and
+   paints every line `round(scale factor)` pixels thick.
+8. A gizmo drawer's point is a filled square `SCRIPT_GIZMO_POINT_SIZE_PX`
+   logical pixels wide, drawn as two triangles so a translucent point
+   blends each pixel once.
 
 ## Dependencies
 
 - `acacia-render` (`authoring`, `profiler-gpu`), `acacia-runtime`,
   `acacia-gpu` (`editor-backend`), `acacia-app`, `acacia-asset`,
   `acacia-project`, `acacia-editor-protocol`; with `host` the editor
-  crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-shaders`),
-  `acacia-gizmos`, `acacia-window`; with `runtime` `acacia-editor-runtime`
-  and `acacia-editor-play`.
+  crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-theme`,
+  `acacia-editor-shaders`), `acacia-gizmos`, `acacia-window`; with
+  `runtime` `acacia-editor-runtime` and `acacia-editor-play`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`,
   `acacia-play-child`, `acacia-rendering3d-editor`,
   `acacia-environment3d-editor`, `acacia-acceptance`.

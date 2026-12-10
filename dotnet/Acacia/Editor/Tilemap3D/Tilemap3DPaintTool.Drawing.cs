@@ -14,7 +14,11 @@ public sealed partial class Tilemap3DPaintTool
         if (data is null || !invertible) return;
         bool pending = !stroking && (committedPreview.Count > 0 || committedBoxPreview is not null);
         var mode = stroking ? strokeMode : pending ? previewMode : Brush.Mode;
-        var color = IsErase(mode) ? new Color(1, 0.25f, 0.2f, 0.8f) : new Color(0.25f, 0.7f, 1, 0.65f);
+        // The cursor in the editor theme's danger color at 0.8 opacity when
+        // erasing, otherwise in its accent at 0.65; tile ghosts at 0.3.
+        var color = IsErase(mode)
+            ? new Color(0xff / 255f, 0x63 / 255f, 0x69 / 255f, 0.8f)
+            : new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 0.65f);
         if (cursor is { } cell)
         {
             DrawFloor(draw, cell);

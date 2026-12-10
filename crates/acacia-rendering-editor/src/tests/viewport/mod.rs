@@ -195,6 +195,7 @@ pub(super) fn install_test_view_3d(
             _world: &acacia_ecs::World,
             _selected: Option<Entity>,
             _view_projection: Mat4,
+            _palette: &acacia_editor_theme::viewport::ViewportPalette,
             _painter: &mut dyn WorldViewGuidePainter,
         ) {
         }

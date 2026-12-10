@@ -27,6 +27,7 @@ host = [
     "dep:acacia-window",
     "dep:acacia-editor",
     "dep:acacia-editor-host",
+    "dep:acacia-editor-theme",
     "dep:acacia-editor-shaders",
     "acacia-render/immediate",
 ]
@@ -53,6 +54,7 @@ acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
+acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-editor-play = { path = "../acacia-editor-play", optional = true }
 acacia-editor-runtime = { path = "../acacia-editor-runtime", default-features = false, optional = true }
 acacia-editor-shaders = { path = "../acacia-editor-shaders", default-features = false, features = ["acacia-rendering"], optional = true }

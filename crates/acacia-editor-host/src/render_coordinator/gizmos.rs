@@ -8,6 +8,7 @@
 use std::collections::HashSet;
 
 use acacia_editor::state::{EditorPanelSnapshot, Node};
+use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoBatchTarget, GizmoRun, GizmoShape};
 use acacia_script_manifest::editor::GizmoDrawerDeclaration;
 use glam::{Mat4, Quat, Vec2, Vec3};
@@ -35,6 +36,7 @@ pub struct GizmoFrame {
 pub struct ExtensionGizmos {
     components: Vec<(String, ExtensionProvider, Vec<GizmoDrawerDeclaration>)>,
     drawing: Box<dyn GizmoDrawing>,
+    palette: ViewportPalette,
     reported: HashSet<String>,
 }
 
@@ -68,6 +70,7 @@ impl ExtensionGizmos {
         Some(Self {
             components,
             drawing,
+            palette: ViewportPalette::from_theme(),
             reported: HashSet::new(),
         })
     }
@@ -83,7 +86,7 @@ impl ExtensionGizmos {
             match self.drawing.draw(*provider, &batch) {
                 Ok(result) => {
                     for shape in &result.shapes {
-                        push_shape(&mut frame, shape);
+                        push_shape(&mut frame, shape, &self.palette);
                     }
                     frame.errors.extend(result.errors);
                 }
@@ -221,7 +224,7 @@ fn segments(lines: &mut Vec<GizmoLine>, rgba: [u8; 4]) -> impl FnMut(Vec3, Vec3)
     }
 }
 
-fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
+fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape, palette: &ViewportPalette) {
     let lines = &mut frame.lines;
     match shape {
         &GizmoShape::Line { from, to, color } => {
@@ -368,12 +371,8 @@ fn push_shape(frame: &mut GizmoFrame, shape: &GizmoShape) {
         } => {
             let o = Vec3::from_array(origin);
             let r = normalize_quat(rotation);
-            for (axis, rgba) in [
-                (Vec3::X, [245, 79, 84, 255]),
-                (Vec3::Y, [87, 212, 99, 255]),
-                (Vec3::Z, [79, 140, 255, 255]),
-            ] {
-                segments(lines, rgba)(o, o + r * (axis * length));
+            for (axis, color) in [Vec3::X, Vec3::Y, Vec3::Z].into_iter().zip(palette.axes()) {
+                segments(lines, rgba_u8(color))(o, o + r * (axis * length));
             }
         }
         GizmoShape::Marker { position, color, .. } => frame.points.push(GizmoPoint {

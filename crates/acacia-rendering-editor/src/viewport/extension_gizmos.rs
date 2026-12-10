@@ -1,11 +1,9 @@
+use acacia_editor_theme::viewport::SCRIPT_GIZMO_POINT_SIZE_PX;
 use glam::Vec3;
 
 use super::ViewportRenderer;
 use super::drawing::OverlayMarks;
 use acacia_editor_host::viewport_contract::{GizmoLine, GizmoPoint};
-
-/// Half the side, in pixels, of the square a gizmo point draws.
-const POINT_HALF_SIZE: i32 = 3;
 
 impl ViewportRenderer {
     /// Replace the segments and points edit-mode gizmo drawers drew. They
@@ -33,14 +31,13 @@ impl ViewportRenderer {
             let Some((x, y)) = self.project_to_screen(Vec3::from_array(point.position), view_proj) else {
                 continue;
             };
-            let y_start = y - POINT_HALF_SIZE;
-            for offset in 0..=(POINT_HALF_SIZE * 2) {
-                marks.line(
-                    (x - POINT_HALF_SIZE, y_start + offset),
-                    (x + POINT_HALF_SIZE, y_start + offset),
-                    point.rgba,
-                );
-            }
+            // A square `SCRIPT_GIZMO_POINT_SIZE_PX` logical pixels wide,
+            // centred on the point's pixel.
+            let half = SCRIPT_GIZMO_POINT_SIZE_PX * self.scale_factor as f32 * 0.5;
+            let (cx, cy) = (x as f32 + 0.5, y as f32 + 0.5);
+            let [left, top, right, bottom] = [cx - half, cy - half, cx + half, cy + half];
+            marks.triangle([[left, top], [right, top], [right, bottom]], point.rgba);
+            marks.triangle([[left, top], [right, bottom], [left, bottom]], point.rgba);
         }
     }
 }

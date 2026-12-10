@@ -101,6 +101,10 @@ the same report from authored nodes and on-disk profiles in a scratch
    script surfaces carry no scope state. A layer catalog without its
    settings file falls back to the default `ZoneLayerSettings`.
 7. No `unsafe` code (`forbid(unsafe_code)`).
+8. Zone gizmos draw in the editor theme's `ViewportPalette`: the
+   boundary in the accent, the falloff band in the accent at
+   `ZONE_FALLOFF_ALPHA`, the hard edge and the edit handles in the text
+   color, handles `ZONE_HANDLE_SIZE_PX` logical pixels square.
 
 ## Dependencies
 

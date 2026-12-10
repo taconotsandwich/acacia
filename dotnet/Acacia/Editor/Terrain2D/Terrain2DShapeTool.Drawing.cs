@@ -77,8 +77,10 @@ public sealed partial class Terrain2DShapeTool
     {
         if (node is null)
             return;
-        var accent = new Color(0.2f, 0.65f, 1f, 1f);
-        var neutral = new Color(0.85f, 0.85f, 0.85f, 1f);
+        // The editor theme's accent, and its dim text color for points that
+        // are not selected.
+        var accent = new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 1f);
+        var neutral = new Color(0xa8 / 255f, 0xa5 / 255f, 0xb2 / 255f, 1f);
         for (int index = 1; index < outline.Length; index++)
             draw.Line(World3(outline[index - 1]), World3(outline[index]), accent);
         if (!open && outline.Length > 2)

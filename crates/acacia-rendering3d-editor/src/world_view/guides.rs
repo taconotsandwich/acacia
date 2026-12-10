@@ -3,6 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, World};
+use acacia_editor::theme::viewport::{ViewportPalette, rgba_u8};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_host::world_view::geometry;
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
@@ -10,17 +11,6 @@ use acacia_render3d::Camera3D;
 use glam::{Mat4, Vec3};
 
 mod lighting;
-
-const EDITOR_GUIDE_CAMERA: [u8; 4] = [86, 166, 255, 190];
-const EDITOR_GUIDE_CAMERA_SELECTED: [u8; 4] = [122, 210, 255, 255];
-const EDITOR_GUIDE_LIGHT_POINT: [u8; 4] = [255, 214, 89, 190];
-const EDITOR_GUIDE_LIGHT_POINT_SELECTED: [u8; 4] = [255, 235, 140, 255];
-const EDITOR_GUIDE_LIGHT_SPOT: [u8; 4] = [255, 160, 64, 190];
-const EDITOR_GUIDE_LIGHT_SPOT_SELECTED: [u8; 4] = [255, 190, 110, 255];
-const EDITOR_GUIDE_LIGHT_DIRECTIONAL: [u8; 4] = [235, 235, 255, 190];
-const EDITOR_GUIDE_LIGHT_DIRECTIONAL_SELECTED: [u8; 4] = [255, 255, 255, 255];
-const EDITOR_GUIDE_LIGHT_AREA: [u8; 4] = [255, 196, 120, 190];
-const EDITOR_GUIDE_LIGHT_AREA_SELECTED: [u8; 4] = [255, 222, 170, 255];
 
 /// World-space radius of the light icon octahedron and the length of the
 /// directional/spot direction indicator. Fixed rather than distance-scaled
@@ -30,12 +20,13 @@ const LIGHT_ICON_RADIUS: f32 = 0.35;
 const LIGHT_DIRECTION_LENGTH: f32 = 0.8;
 
 /// What the guides draw from: the world, the editor camera they skip, the
-/// selected entity and the view-projection they draw with.
+/// selected entity, the view-projection and the palette they draw with.
 pub(super) struct GuideView<'a> {
     pub world: &'a World,
     pub editor_camera: Entity,
     pub selected: Option<Entity>,
     pub view_proj: Mat4,
+    pub palette: &'a ViewportPalette,
 }
 
 pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
@@ -51,11 +42,7 @@ fn draw_camera_frustums(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePa
         let Some(transform) = view.world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        let color = if Some(entity) == view.selected {
-            EDITOR_GUIDE_CAMERA_SELECTED
-        } else {
-            EDITOR_GUIDE_CAMERA
-        };
+        let color = rgba_u8(view.palette.guide(Some(entity) == view.selected));
         draw_camera3d_frustum(painter, camera, &transform, view.view_proj, color);
     });
 }
@@ -100,11 +87,7 @@ fn draw_light_guides(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePaint
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        let color = if Some(entity) == selected {
-            EDITOR_GUIDE_LIGHT_POINT_SELECTED
-        } else {
-            EDITOR_GUIDE_LIGHT_POINT
-        };
+        let color = rgba_u8(view.palette.guide(Some(entity) == selected));
         draw_light_icon(painter, transform.position, view_proj, color);
     });
 
@@ -112,11 +95,7 @@ fn draw_light_guides(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePaint
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        let color = if Some(entity) == selected {
-            EDITOR_GUIDE_LIGHT_SPOT_SELECTED
-        } else {
-            EDITOR_GUIDE_LIGHT_SPOT
-        };
+        let color = rgba_u8(view.palette.guide(Some(entity) == selected));
         draw_light_icon(painter, transform.position, view_proj, color);
         draw_light_direction(painter, &transform, view_proj, color);
     });
@@ -125,24 +104,14 @@ fn draw_light_guides(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePaint
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        let color = if Some(entity) == selected {
-            EDITOR_GUIDE_LIGHT_DIRECTIONAL_SELECTED
-        } else {
-            EDITOR_GUIDE_LIGHT_DIRECTIONAL
-        };
+        let color = rgba_u8(view.palette.guide(Some(entity) == selected));
         draw_light_icon(painter, transform.position, view_proj, color);
         draw_light_direction(painter, &transform, view_proj, color);
     });
 
     // An area light emits from its outline's front face, its +Z; the light
     // takes its size from the component, not the node's scale.
-    let area_color = |entity| {
-        if Some(entity) == selected {
-            EDITOR_GUIDE_LIGHT_AREA_SELECTED
-        } else {
-            EDITOR_GUIDE_LIGHT_AREA
-        }
-    };
+    let area_color = |entity| rgba_u8(view.palette.guide(Some(entity) == selected));
     world.for_each_instance::<RectLight>(Active, |entity, light| {
         let Some(transform) = world.get_component::<GlobalTransform3D>(entity) else {
             return;

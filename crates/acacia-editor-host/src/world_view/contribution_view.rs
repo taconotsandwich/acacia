@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::theme::viewport::ViewportPalette;
 use glam::Mat4;
 
 use crate::viewport_contract::ViewportViewMode;
@@ -56,7 +57,7 @@ impl ContributionView {
                 view_mode: ViewportViewMode::D3,
                 navigation_overlay_visible: false,
                 selected: None,
-                selection_accent: [255, 210, 64, 230],
+                palette: ViewportPalette::from_theme(),
             },
             extensions,
             skipped: HashSet::new(),
