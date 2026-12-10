@@ -6,6 +6,40 @@ fn workspace_profile_root() -> PathBuf {
 }
 
 #[test]
+fn cli_features_include_import_and_select_lighting_and_editor_independently() {
+    let cases: [(&[&str], bool, bool); 4] = [
+        (&[], false, false),
+        (&["acacia-rendering3d"], true, false),
+        (&["acacia-editor"], false, true),
+        (&["acacia-editor", "acacia-rendering3d"], true, true),
+    ];
+
+    for (requested, lighting, editor) in cases {
+        let packages = resolve_editor_engine_packages(requested.iter().copied()).unwrap();
+        let mut expected = vec!["build".to_string(), "run".to_string(), "test".to_string()];
+        if lighting {
+            expected.push("lighting".to_string());
+        }
+        expected.extend(cargo_features_for_packages(CargoFeatureContext::Cli, &packages));
+        expected.push("import".to_string());
+        if editor {
+            expected.push("editor".to_string());
+        }
+
+        assert_eq!(cli_cargo_features_for_packages(&packages), expected);
+    }
+}
+
+#[test]
+fn play_child_features_include_backend_and_package_features() {
+    let packages = resolve_editor_engine_packages(["acacia-rendering2d"]).unwrap();
+    let mut expected = vec!["play-backend".to_string()];
+    expected.extend(cargo_features_for_packages(CargoFeatureContext::PlayChild, &packages));
+
+    assert_eq!(play_child_cargo_features_for_packages(&packages), expected);
+}
+
+#[test]
 fn exact_profile_wins_before_canonical_package_lookup() {
     let selection = resolve_bundle_selector(&workspace_profile_root(), "core").unwrap();
     let plan = selection.plan;

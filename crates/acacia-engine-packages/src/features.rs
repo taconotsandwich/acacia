@@ -136,9 +136,9 @@ pub fn generated_default_cargo_features_for_context(context: CargoFeatureContext
         | CargoFeatureContext::EditorShaders
         | CargoFeatureContext::EditorApp
         | CargoFeatureContext::Acceptance => Some(
-            default_members_of(context)
+            base_members_of(context)
                 .iter()
-                .map(|member| (*member).to_string())
+                .map(|member| member.name.to_string())
                 .chain(
                     generated_cargo_features_for_context(context)
                         .into_iter()
@@ -156,13 +156,49 @@ pub fn generated_cargo_feature_entries_for_package(context: CargoFeatureContext,
         .unwrap_or_default()
 }
 
-/// The features a context's `default` lists ahead of its packages.
-fn default_members_of(context: CargoFeatureContext) -> &'static [&'static str] {
+struct BaseMember {
+    name: &'static str,
+    required_packages: &'static [&'static str],
+}
+
+fn base_members_of(context: CargoFeatureContext) -> &'static [BaseMember] {
     match context {
-        CargoFeatureContext::PlayChild => &["play-backend"],
-        CargoFeatureContext::TestRunner => &["build"],
-        CargoFeatureContext::Cli => &["build", "run", "test", "lighting"],
-        CargoFeatureContext::Acceptance => &["harness", "facade"],
+        CargoFeatureContext::PlayChild => &[BaseMember {
+            name: "play-backend",
+            required_packages: &[],
+        }],
+        CargoFeatureContext::TestRunner => &[BaseMember {
+            name: "build",
+            required_packages: &[],
+        }],
+        CargoFeatureContext::Cli => &[
+            BaseMember {
+                name: "build",
+                required_packages: &[],
+            },
+            BaseMember {
+                name: "run",
+                required_packages: &[],
+            },
+            BaseMember {
+                name: "test",
+                required_packages: &[],
+            },
+            BaseMember {
+                name: "lighting",
+                required_packages: &["acacia-rendering3d"],
+            },
+        ],
+        CargoFeatureContext::Acceptance => &[
+            BaseMember {
+                name: "harness",
+                required_packages: &[],
+            },
+            BaseMember {
+                name: "facade",
+                required_packages: &[],
+            },
+        ],
         _ => &[],
     }
 }
@@ -506,6 +542,17 @@ pub fn cargo_features_for_packages(context: CargoFeatureContext, packages: &Reso
         }
     }
     features.into_iter().collect()
+}
+
+/// The eligible base features followed by the package features for a build
+/// with `--no-default-features`.
+pub fn scoped_cargo_features(context: CargoFeatureContext, packages: &ResolvedEnginePackages) -> Vec<String> {
+    base_members_of(context)
+        .iter()
+        .filter(|member| member.required_packages.iter().all(|id| packages.contains(id)))
+        .map(|member| member.name.to_string())
+        .chain(cargo_features_for_packages(context, packages))
+        .collect()
 }
 
 /// The engine packages a build script is compiled for, read from the

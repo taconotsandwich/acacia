@@ -140,7 +140,7 @@ fn staged_and_intermediate_apps_sit_under_a_noindex_directory() {
 fn bundle_plan_custom_editor_package_uses_headed_editor_artifacts() {
     let root = acacia_dev_support::workspace_root().unwrap();
 
-    let plan = prepare_bundle_plan(&root, "test-editor-core", "acacia-editor").unwrap();
+    let plan = prepare_bundle_plan(&root, "test-custom-acacia-editor", "acacia-editor").unwrap();
 
     assert!(plan.artifacts.contains(&BundleArtifact::Cli));
     assert!(plan.artifacts.contains(&BundleArtifact::ManagedEngine));
@@ -540,7 +540,7 @@ fn linux_bundle_stages_no_editor_dispatcher_binary() {
 fn headless_and_full_engine_profiles_both_stage_the_cli() {
     let root = acacia_dev_support::workspace_root().unwrap();
 
-    let headless = prepare_bundle_plan(&root, "test-headless", "headless").unwrap();
+    let headless = prepare_bundle_plan(&root, "test-cli-headless", "headless").unwrap();
     assert!(
         headless.artifacts.contains(&BundleArtifact::Cli),
         "the headless bundle must stage the CLI"
@@ -553,7 +553,7 @@ fn headless_and_full_engine_profiles_both_stage_the_cli() {
     assert!(!headless.artifacts.contains(&BundleArtifact::Launcher));
     assert!(!headless.artifacts.contains(&BundleArtifact::ManagedEditor));
 
-    let full = prepare_bundle_plan(&root, "test-full", "full").unwrap();
+    let full = prepare_bundle_plan(&root, "test-cli-full", "full").unwrap();
     assert!(
         full.artifacts.contains(&BundleArtifact::Cli),
         "the full bundle must also stage the CLI"

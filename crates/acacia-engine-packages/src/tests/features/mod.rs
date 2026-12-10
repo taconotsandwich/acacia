@@ -1,4 +1,8 @@
-use super::*;
+use super::{cargo_feature_env_var, packages_enabled_by_cargo_features_with};
+use crate::{
+    CargoFeatureContext, cargo_features_for_packages, generated_cargo_features_for_context,
+    generated_default_cargo_features_for_context, resolve_engine_packages, scoped_cargo_features,
+};
 
 #[test]
 fn cargo_feature_env_var_matches_the_name_cargo_exports() {
@@ -20,4 +24,94 @@ fn package_selection_follows_the_activated_cargo_features() {
         vec!["acacia-rendering", "acacia-post"]
     );
     assert!(packages_enabled_by_cargo_features_with(CargoFeatureContext::EditorApp, |_| false).is_empty());
+}
+
+#[test]
+fn generated_cli_default_includes_base_and_package_features() {
+    let context = CargoFeatureContext::Cli;
+    let mut expected = Vec::from(["build", "run", "test", "lighting"].map(str::to_owned));
+    expected.extend(
+        generated_cargo_features_for_context(context)
+            .into_iter()
+            .map(|feature| feature.name),
+    );
+
+    assert_eq!(generated_default_cargo_features_for_context(context), Some(expected));
+}
+
+#[test]
+fn generated_editor_app_default_includes_package_features() {
+    let context = CargoFeatureContext::EditorApp;
+    let expected = generated_cargo_features_for_context(context)
+        .into_iter()
+        .map(|feature| feature.name)
+        .collect::<Vec<_>>();
+
+    assert_eq!(generated_default_cargo_features_for_context(context), Some(expected));
+}
+
+#[test]
+fn runtime_has_no_generated_default() {
+    assert_eq!(
+        generated_default_cargo_features_for_context(CargoFeatureContext::Runtime),
+        None
+    );
+}
+
+#[test]
+fn scoped_cli_features_include_lighting_for_rendering3d() {
+    for (package, base_features) in [
+        ("acacia-rendering2d", ["build", "run", "test"].as_slice()),
+        ("acacia-rendering3d", ["build", "run", "test", "lighting"].as_slice()),
+    ] {
+        let packages = resolve_engine_packages([package]).unwrap();
+        let mut expected = base_features
+            .iter()
+            .map(|feature| feature.to_string())
+            .collect::<Vec<_>>();
+        expected.extend(cargo_features_for_packages(CargoFeatureContext::Cli, &packages));
+
+        assert_eq!(scoped_cargo_features(CargoFeatureContext::Cli, &packages), expected);
+    }
+}
+
+#[test]
+fn scoped_play_child_and_test_runner_features_start_with_their_base_members() {
+    let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
+
+    for (context, base_feature) in [
+        (CargoFeatureContext::PlayChild, "play-backend"),
+        (CargoFeatureContext::TestRunner, "build"),
+    ] {
+        let mut expected = vec![base_feature.to_string()];
+        expected.extend(cargo_features_for_packages(context, &packages));
+
+        assert_eq!(scoped_cargo_features(context, &packages), expected);
+    }
+}
+
+#[test]
+fn scoped_acceptance_features_start_with_harness_and_facade() {
+    let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
+
+    assert_eq!(
+        scoped_cargo_features(CargoFeatureContext::Acceptance, &packages),
+        [
+            "harness",
+            "facade",
+            "acacia-core",
+            "acacia-rendering",
+            "acacia-rendering2d"
+        ]
+    );
+}
+
+#[test]
+fn scoped_import_features_equal_its_package_features() {
+    let packages = resolve_engine_packages(["acacia-rendering2d"]).unwrap();
+
+    assert_eq!(
+        scoped_cargo_features(CargoFeatureContext::Import, &packages),
+        cargo_features_for_packages(CargoFeatureContext::Import, &packages)
+    );
 }

@@ -27,7 +27,7 @@ pub use features::{
     editor_cargo_features_for_packages, editor_plugin_name, editor_plugins_for_packages,
     generated_cargo_feature_entries_for_package, generated_cargo_features_for_context,
     generated_default_cargo_features_for_context, packages_enabled_by_cargo_features,
-    runtime_cargo_features_for_package, server_runtime_cargo_features_for_package,
+    runtime_cargo_features_for_package, scoped_cargo_features, server_runtime_cargo_features_for_package,
 };
 pub use managed::{is_editor_managed_engine_assembly, managed_engine_package_define, managed_engine_package_defines};
 pub use manifest::{

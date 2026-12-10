@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `catalog` | Parses the embedded catalog once into `EnginePackageSpec`s, rejects a malformed one, `catalog_hash`; `src/catalog/editor_crates.rs` checks editor crate lists |
 | `resolution` | `resolve_engine_packages` and `resolve_editor_engine_packages`: the `requires` closure, `EnginePackageError` |
-| `features` | `CargoFeatureContext` and the features, entries and defaults generated per context and package; forwards to the crates a host links |
+| `features` | `CargoFeatureContext`, base and package features, generated defaults, and host dependency forwards |
 | `compiled` | `emit_compiled_packages` for build scripts and `first_uncompiled_package` for hosts that refuse a package they lack |
 | `profiles`, `editor_build_plan`, `manifest` | Editor build profiles and `*` expansion; `resolve_editor_build_plan`; `EditorPackageBuildManifest` (`editor-package-build.json`) |
 | `managed`, `managed_sources` | C# defines per package and the editor engine assembly sniff; `ManagedSourceCatalog` and the generated props; `src/managed_sources/props_check.rs` |
@@ -100,6 +100,9 @@ them when asked. It then adds the contracts: `editor-build-profiles`,
    `ManagedProjectSources::selected_files` selects, for every bundled
    profile and single-package closure, so one define cannot match
    another by substring.
+9. Generated Cargo defaults include every base feature for the host.
+   `scoped_cargo_features` selects base features whose required packages
+   are enabled, then adds the package features for that host.
 
 ## Dependencies
 

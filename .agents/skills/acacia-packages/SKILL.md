@@ -58,8 +58,9 @@ just packages plan [--engine-profile <selector>] [--format json|shell] [--manife
   `build,run,test,import`, plus `lighting` if `acacia-rendering3d` is
   enabled and `editor` if `acacia-editor` is enabled),
   `import_cargo_features` (`acacia-import --bin acacia-import-worker`,
-  combined with `import-worker`), and `runtime_cargo_features`
-  (`acacia-runtime`).
+  combined with `import-worker`), `runtime_cargo_features`
+  (`acacia-runtime`), and `acceptance_cargo_features` (`acacia-acceptance`,
+  combined with the base features the target needs).
 
 Use `--format shell` to drive fast bare-metal checks on one profile:
 
@@ -86,8 +87,10 @@ at the profile, and each bench the change touches with that bench's
 `required-features` added:
 
 ```bash
-cargo clippy -p acacia-acceptance --lib --bins --locked --no-default-features --features "harness,facade,$enabled" -- -D warnings
-cargo clippy -p acacia-acceptance --bench <bench> --locked --no-default-features --features "<required-features>,$enabled" -- -D warnings
+cargo clippy -p acacia-acceptance --lib --bins --locked --no-default-features \
+  --features "harness,facade,$acceptance_cargo_features" -- -D warnings
+cargo clippy -p acacia-acceptance --bench <bench> --locked --no-default-features \
+  --features "<required-features>,$acceptance_cargo_features" -- -D warnings
 ```
 
 Its integration test binary builds only with every package: some of its

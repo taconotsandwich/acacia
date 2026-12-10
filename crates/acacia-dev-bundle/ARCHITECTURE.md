@@ -51,7 +51,10 @@ Package: none. Zone: dev.
 
 1. `build_bundle` takes the staging lock, resolves the plan, captures
    the engine identity, builds .NET and the cargo binaries, then checks
-   the source identity is unchanged.
+   the source identity is unchanged. The CLI and play child use
+   `scoped_cargo_features` from `acacia-engine-packages`. The bundle CLI
+   also enables `import` and enables `editor` when the selection includes
+   `acacia-editor`.
 2. A plan with the editor or launcher artifact builds both applications
    and stages a headed bundle (target/dev-app.noindex/acacia.app on
    macOS, target/dev-bundle/acacia-<platform> on Linux); otherwise a

@@ -5,7 +5,7 @@ use acacia_engine_packages::{
     EnginePackageKind, ResolvedEnginePackages, bundle_artifacts_for_packages, cargo_features_for_packages, catalog,
     editor_build_profile_root, editor_cargo_features_for_packages, list_editor_build_profiles,
     managed_engine_package_defines, package_spec, resolve_editor_build_plan, resolve_editor_build_profile,
-    resolve_editor_engine_packages,
+    resolve_editor_engine_packages, scoped_cargo_features,
 };
 
 use super::file_ops::write_text_file;
@@ -72,26 +72,16 @@ pub(super) fn prepare_bundle_plan(root: &Path, profile: &str, selector: &str) ->
 }
 
 pub(super) fn cli_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
-    let mut features = vec![
-        "build".to_string(),
-        "run".to_string(),
-        "test".to_string(),
-        "import".to_string(),
-    ];
-    if packages.contains("acacia-rendering3d") {
-        features.push("lighting".to_string());
-    }
+    let mut features = scoped_cargo_features(CargoFeatureContext::Cli, packages);
+    features.push("import".to_string());
     if packages.contains("acacia-editor") {
         features.push("editor".to_string());
     }
-    features.extend(cargo_features_for_packages(CargoFeatureContext::Cli, packages));
     features
 }
 
 pub(super) fn play_child_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
-    let mut features = vec!["play-backend".to_string()];
-    features.extend(cargo_features_for_packages(CargoFeatureContext::PlayChild, packages));
-    features
+    scoped_cargo_features(CargoFeatureContext::PlayChild, packages)
 }
 
 /// Whether a selector still names a bundle this checkout can build; a slot
