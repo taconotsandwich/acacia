@@ -248,9 +248,10 @@ pub struct ViewportRenderer {
     gizmo_hovered: TransformGizmoPart,
     /// Gizmo handle part currently pressed/dragged.
     gizmo_active: TransformGizmoPart,
-    /// The selected node id (mirrored from the host each frame) whose world
-    /// transform the gizmo follows; `None` hides the gizmo.
-    selected_node: Option<String>,
+    /// The selected node ids, mirrored from the host in selection order. The
+    /// last is the active node, whose world transform the gizmo follows; an
+    /// empty selection hides the gizmo.
+    selection: Vec<String>,
     /// The in-progress gizmo drag, if any.
     gizmo_drag: Option<GizmoDrag>,
     /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the

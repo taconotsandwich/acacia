@@ -40,8 +40,8 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Key types
 
 - `ViewportRenderer`: one World View: its app, editor camera
-  (`EditorCamera`), spawned entities and their authoring ids, gizmo
-  state, and the last completed capture.
+  (`EditorCamera`), spawned entities and their authoring ids, the
+  selection, gizmo state, and the last completed capture.
 - `PublishedFrames`: the exchange holding the frame the UI samples; it
   follows a play session's own textures while one is shown.
 - `EditorViewportPipeline`: how packages add and remove viewport
@@ -69,6 +69,10 @@ Package: `acacia-rendering`. Zone: tooling.
    gizmo's `TransformGizmoPalette`, the selection outline, the 2D camera
    guides, the 3D guides and, through `WorldViewInfo::palette`, every
    World View extension.
+7. The view mirrors the host's whole selection in selection order
+   (`ViewportRenderer::set_selection`). Every selected node is outlined;
+   the last is the active node, which the transform gizmo, framing and
+   guides follow.
 
 ## Dependencies
 

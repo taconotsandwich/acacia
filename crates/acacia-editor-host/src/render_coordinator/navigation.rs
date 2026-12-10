@@ -10,8 +10,14 @@ impl RenderCoordinator {
         self.views_mut(|views| views.viewport.frame_selected())
     }
 
+    /// The viewport's active node: the last of its selection.
     pub fn selected_viewport_node_id(&self) -> Option<String> {
-        self.views(|views| views.viewport.selected_node_id().map(str::to_string))
+        self.views(|views| views.viewport.selection().last().cloned())
+    }
+
+    /// The nodes the viewport shows selected, the active node last.
+    pub fn viewport_selection(&self) -> Vec<String> {
+        self.views(|views| views.viewport.selection().to_vec())
     }
 
     pub fn frame_viewport_node(&self, node_id: &str) -> bool {
@@ -86,7 +92,7 @@ impl RenderCoordinator {
         self.views(|views| {
             (
                 views.viewport.gizmo_drag_to(x, y),
-                views.viewport.selected_node_id().map(str::to_string),
+                views.viewport.selection().last().cloned(),
             )
         })
     }

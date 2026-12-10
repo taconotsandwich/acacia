@@ -7,15 +7,28 @@ use super::camera::framed_view_height;
 use super::picking2d;
 
 impl ViewportRenderer {
-    /// Mirror the host's current selection so the gizmo follows it; `None` hides
-    /// it. Cheap; pushed from `apply_refresh` when the selection changes.
-    pub fn set_selection(&mut self, node_id: Option<String>) {
-        self.selected_node = node_id;
+    /// Mirror the host's selection, in selection order: every node is
+    /// outlined, and the gizmo follows the last, the active node. An empty
+    /// selection hides the gizmo. Cheap; pushed from `apply_refresh` when the
+    /// selection changes.
+    pub fn set_selection(&mut self, nodes: &[String]) {
+        nodes.clone_into(&mut self.selection);
     }
 
-    /// The node id the gizmo is currently bound to, if any.
+    /// The selected node ids in selection order, the active node last.
+    pub fn selection(&self) -> &[String] {
+        &self.selection
+    }
+
+    /// The active node, which the gizmo is bound to, if any.
     pub fn selected_node_id(&self) -> Option<&str> {
-        self.selected_node.as_deref()
+        self.selection.last().map(String::as_str)
+    }
+
+    /// The loaded entities of the selected nodes, in selection order; nodes
+    /// the view did not load are skipped.
+    pub(super) fn selected_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.selection.iter().filter_map(|node| self.entity_of(node))
     }
 
     /// World-space position the gizmo sits at: the selected node's world
@@ -34,7 +47,7 @@ impl ViewportRenderer {
     }
 
     pub(super) fn selected_entity(&self) -> Option<Entity> {
-        self.entity_of(self.selected_node.as_deref()?)
+        self.entity_of(self.selected_node_id()?)
     }
 
     /// World-space position of `entity` from the preview world's transforms, or
@@ -75,7 +88,7 @@ impl ViewportRenderer {
     /// transform, e.g. a general node — the caller then falls back to framing a
     /// resolved ancestor via [`frame_node`](Self::frame_node)).
     pub fn frame_selected(&mut self) -> bool {
-        let Some(node_id) = self.selected_node.clone() else {
+        let Some(node_id) = self.selected_node_id().map(str::to_owned) else {
             return false;
         };
         self.frame_node(&node_id)

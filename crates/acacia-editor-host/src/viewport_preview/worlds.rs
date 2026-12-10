@@ -28,6 +28,6 @@ fn node_asset_preview_world(
             source_stamp: viewport_source_stamp(&source_file)?,
         },
         world,
-        selection: (!selected_node_id.is_empty()).then_some(selected_node_id),
+        selection: Vec::from_iter((!selected_node_id.is_empty()).then_some(selected_node_id)),
     })
 }

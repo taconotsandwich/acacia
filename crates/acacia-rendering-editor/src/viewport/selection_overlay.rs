@@ -8,18 +8,17 @@ use super::drawing::{OverlayMarks, project_world_point};
 use super::picking2d;
 
 impl ViewportRenderer {
-    /// Outline the selected node's mesh bounds or sprite quad, through the
+    /// Outline each selected node's mesh bounds or sprite quad, through the
     /// camera the scene view draws its 3D world from: in the 2D view that
     /// camera shows the z = 0 plane as the 2D layer does, in the palette's
     /// selection accent.
     pub(super) fn draw_selection_overlay(&self, marks: &mut OverlayMarks) {
-        let Some(entity) = self.selected_entity() else {
-            return;
-        };
         let view_proj = self.editor_view_projection_3d();
         let color = rgba_u8(self.palette().accent);
-        self.draw_mesh_outline(marks, entity, view_proj, color);
-        self.draw_sprite_outline(marks, entity, view_proj, color);
+        for entity in self.selected_entities() {
+            self.draw_mesh_outline(marks, entity, view_proj, color);
+            self.draw_sprite_outline(marks, entity, view_proj, color);
+        }
     }
 
     fn draw_mesh_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4, color: [u8; 4]) {

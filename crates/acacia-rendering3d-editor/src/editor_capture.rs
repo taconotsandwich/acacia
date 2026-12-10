@@ -64,10 +64,10 @@ impl EditorCapture for EditorViewport {
     fn capture(&mut self) -> Result<image::RgbaImage, TestFailure> {
         let session = self.session.try_borrow().map_err(infrastructure)?;
         let world = session.to_node_file().map_err(infrastructure)?;
-        let selected = session.snapshot().selected_node_id;
+        let selection = acacia_editor_host::world_view::view_selection(&session.snapshot());
         drop(session);
         self.renderer.reload_world(&world).map_err(infrastructure)?;
-        self.renderer.set_selection((!selected.is_empty()).then_some(selected));
+        self.renderer.set_selection(&selection);
         self.renderer.cut_editor_camera();
         let bytes = self
             .renderer

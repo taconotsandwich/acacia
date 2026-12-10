@@ -100,7 +100,8 @@ pub trait WorldView {
     fn runtime_camera_status(&self) -> String;
     fn scale_factor(&self) -> f64;
     fn screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]>;
-    fn selected_node_id(&self) -> Option<&str>;
+    /// The selected node ids in selection order, the active node last.
+    fn selection(&self) -> &[String];
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>);
     fn set_follow_game_camera_effects(&mut self, enabled: bool);
     /// Draw every frame through `frame` in place of a plain update, until
@@ -115,7 +116,10 @@ pub trait WorldView {
     fn set_navigation_overlay_visible(&mut self, visible: bool);
     fn set_profiling_enabled(&mut self, on: bool);
     fn set_screen_camera_preview_target(&mut self, width: u32, height: u32, scale_factor: f64) -> bool;
-    fn set_selection(&mut self, node_id: Option<String>);
+    /// Mirror the host's selection, in selection order: the view outlines
+    /// every node, and the transform gizmo follows the last, the active node,
+    /// by the gizmo pivot mode. An empty selection hides the gizmo.
+    fn set_selection(&mut self, nodes: &[String]);
     fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>);
     fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>);
     fn set_view_mode(&mut self, mode: ViewportViewMode);
@@ -192,4 +196,20 @@ impl WorldViews {
             thumbnails,
         )
     }
+}
+
+/// The selection the host mirrors into a World View: the selected nodes in
+/// the order the host keeps them, with the active node moved last.
+pub fn view_selection(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> Vec<String> {
+    let active = snapshot.selected_node_id.as_str();
+    let mut nodes: Vec<String> = snapshot
+        .selected_node_ids
+        .iter()
+        .filter(|node| node.as_str() != active)
+        .cloned()
+        .collect();
+    if !active.is_empty() {
+        nodes.push(active.to_owned());
+    }
+    nodes
 }

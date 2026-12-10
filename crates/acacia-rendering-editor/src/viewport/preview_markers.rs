@@ -17,7 +17,7 @@ impl ViewportRenderer {
             let entities = view.spawn_preview_markers(&mut self.app.world, markers);
             self.world_entities.extend(entities);
         }
-        self.set_selection(None);
+        self.set_selection(&[]);
         self.set_view_mode(ViewportViewMode::D3);
         if frame {
             let min = Vec3::from_array(markers.bounds_min);

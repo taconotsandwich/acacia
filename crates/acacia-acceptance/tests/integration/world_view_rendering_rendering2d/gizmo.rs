@@ -18,7 +18,7 @@ fn editor_2d_gizmo_hit_tests_and_drags_with_the_2d_camera() {
     let mut r = ViewportRenderer::new(256, 256);
     let renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
-    r.set_selection(Some("sprite".to_string()));
+    r.set_selection(&["sprite".to_string()]);
     r.configure_editor_camera_2d();
     let rect = r
         .editor_2d_view_rect()
@@ -66,7 +66,7 @@ fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     let mut r = ViewportRenderer::new(256, 256);
     let renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
-    r.set_selection(Some("sprite".to_string()));
+    r.set_selection(&["sprite".to_string()]);
     r.configure_editor_camera_2d();
     r.set_gizmo_tool(GizmoTool::Rotate);
     let rect = r
@@ -87,7 +87,7 @@ fn editor_2d_rotate_tool_draws_and_drags_a_ring_about_z() {
     let mut headless = ViewportRenderer::new_without_gpu(256, 256);
     let h_renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut headless, "sprite", Vec2::ZERO, h_renderer);
-    headless.set_selection(Some("sprite".to_string()));
+    headless.set_selection(&["sprite".to_string()]);
     headless.configure_editor_camera_2d();
     headless.set_gizmo_tool(GizmoTool::Rotate);
     let drawn = headless.presentable_frame();

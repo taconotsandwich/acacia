@@ -13,6 +13,24 @@ pub fn identity_transform() -> NodePose3D {
 }
 
 #[test]
+fn selection_keeps_every_node_and_binds_the_gizmo_to_the_last() {
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    let first = node_at(&mut renderer, "a", Vec3::new(-2.0, 0.0, 0.0));
+    let active = node_at(&mut renderer, "b", Vec3::new(3.0, 1.0, 0.0));
+    let selection = ["a".to_string(), "missing".to_string(), "b".to_string()];
+    renderer.set_selection(&selection);
+    assert_eq!(renderer.selection(), selection);
+    assert_eq!(renderer.selected_node_id(), Some("b"));
+    assert_eq!(renderer.selected_entities().collect::<Vec<_>>(), vec![first, active]);
+    assert_eq!(renderer.selected_world_position(), Some(Vec3::new(3.0, 1.0, 0.0)));
+
+    renderer.set_selection(&[]);
+    assert_eq!(renderer.selected_node_id(), None);
+    assert_eq!(renderer.selected_entities().count(), 0);
+    assert_eq!(renderer.selected_world_position(), None);
+}
+
+#[test]
 fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
     use acacia_core::{Aabb2D, GizmoTool, TransformSpace};
     use acacia_editor_host::world_view::WorldView;
@@ -100,7 +118,7 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
 
     let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
     node_at(&mut renderer, "n", Vec3::ZERO);
-    renderer.set_selection(Some("n".into()));
+    renderer.set_selection(&["n".to_string()]);
     for (axis, expected) in [
         (GizmoAxis::X, Vec3::X),
         (GizmoAxis::Y, Vec3::Y),

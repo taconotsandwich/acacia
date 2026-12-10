@@ -19,7 +19,7 @@ fn gizmo_follows_the_node_immediately_after_a_reload_world_transform_edit() {
 
     let mut renderer = ViewportRenderer::new(256, 256);
     renderer.set_world(&before).unwrap();
-    renderer.set_selection(Some(id.to_string()));
+    renderer.set_selection(&[id.to_string()]);
     renderer.update_gizmo();
     assert!(
         !renderer.app.world.resource::<Gizmos3D>().is_empty(),

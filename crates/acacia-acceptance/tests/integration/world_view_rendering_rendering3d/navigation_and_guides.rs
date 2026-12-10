@@ -56,7 +56,7 @@ fn frame_selected_targets_the_selected_node_transform() {
     crate::initialize_editor_registry();
     let mut renderer = ViewportRenderer::new(256, 256);
     node_at(&mut renderer, "selected-node", Vec3::new(3.0, 4.0, -2.0));
-    renderer.set_selection(Some("selected-node".to_string()));
+    renderer.set_selection(&["selected-node".to_string()]);
 
     assert!(renderer.frame_selected());
     assert!((renderer.camera().target() - Vec3::new(3.0, 4.0, -2.0)).length() < 1e-4);

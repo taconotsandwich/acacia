@@ -27,7 +27,7 @@ pub struct UnavailableWorldView {
     frame: Vec<u8>,
     view_mode: ViewportViewMode,
     follow_game_camera_effects: bool,
-    selected_node: Option<String>,
+    selection: Vec<String>,
     extension_gizmos: Vec<GizmoLine>,
 }
 
@@ -42,7 +42,7 @@ impl UnavailableWorldView {
             frame: opaque_black(width, height),
             view_mode: ViewportViewMode::D3,
             follow_game_camera_effects: false,
-            selected_node: None,
+            selection: Vec::new(),
             extension_gizmos: Vec::new(),
         }
     }
@@ -179,8 +179,8 @@ impl WorldView for UnavailableWorldView {
         self.view_mode
     }
 
-    fn set_selection(&mut self, node_id: Option<String>) {
-        self.selected_node = node_id;
+    fn set_selection(&mut self, nodes: &[String]) {
+        nodes.clone_into(&mut self.selection);
     }
 
     fn set_ui_selection_highlight(&mut self, _acacia_id: Option<String>) {}
@@ -205,8 +205,8 @@ impl WorldView for UnavailableWorldView {
         None
     }
 
-    fn selected_node_id(&self) -> Option<&str> {
-        self.selected_node.as_deref()
+    fn selection(&self) -> &[String] {
+        &self.selection
     }
 
     fn frame_selected(&mut self) -> bool {
