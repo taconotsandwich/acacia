@@ -43,6 +43,7 @@ fn image(server: &AssetServer, rgba: [u8; 4]) -> AssetId {
 
 fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) -> (App, GpuTextureId, GpuTextureId) {
     let registries = [
+        ("acacia-render", acacia_render::shader_registry::SHARED_VARIANT_SETS),
         ("acacia-render2d", acacia_render2d::RENDER2D_SHADER_VARIANTS),
         ("acacia-terrain2d", SHAPE_SHADER_VARIANTS),
         ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),

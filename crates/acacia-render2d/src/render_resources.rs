@@ -16,17 +16,21 @@ use acacia_gpu::{GpuDevice, GpuError, GpuTextureId, TextureStore};
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FRAME_TARGET_GRAPH_OUTPUT, FrameTarget};
 use acacia_render::{PipelineSlot, RenderPipeline};
-#[cfg(feature = "lighting-2d")]
-use acacia_rhi::{TextureDescriptor, TextureDimension};
+use acacia_rhi::{GraphicsFeatures, TextureDescriptor, TextureDimension};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache};
 use bytemuck::cast_slice;
 
+use crate::gpu_cull::{SpriteCullPipelines, bindless_capacities};
 use crate::pipeline::{
     SpritePipelineDescriptor, SpriteTargetSpace, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES, atlas_bind_group_layout,
-    compile_sprite_shader, create_sprite_fill_pipeline, create_sprite_pipeline, view_bind_group_layout,
+    bindless_atlas_bind_group_layout, compile_sprite_bindless_shader, compile_sprite_shader,
+    create_sprite_fill_pipeline, create_sprite_pipeline, view_bind_group_layout,
 };
 #[cfg(feature = "lighting-2d")]
-use crate::pipeline::{compile_sprite_lit_shader, normal_bind_group_layout};
+use crate::pipeline::{
+    bindless_normal_bind_group_layout, compile_sprite_lit_bindless_shader, compile_sprite_lit_shader,
+    normal_bind_group_layout,
+};
 use crate::render_feature::SPRITE_COLOR_TARGET;
 use crate::sprite_asset::SpriteAlphaEncoding;
 
@@ -44,10 +48,13 @@ type SpritePipelineTarget = (
 pub struct SpritePipelines {
     premul: acacia_gpu::api::RenderPipeline,
     straight: acacia_gpu::api::RenderPipeline,
+    bindless: Option<acacia_gpu::api::RenderPipeline>,
     #[cfg(feature = "lighting-2d")]
     premul_lit: acacia_gpu::api::RenderPipeline,
     #[cfg(feature = "lighting-2d")]
     straight_lit: acacia_gpu::api::RenderPipeline,
+    #[cfg(feature = "lighting-2d")]
+    bindless_lit: Option<acacia_gpu::api::RenderPipeline>,
     fill: acacia_gpu::api::RenderPipeline,
     #[cfg(feature = "lighting-2d")]
     fill_lit: acacia_gpu::api::RenderPipeline,
@@ -57,8 +64,11 @@ pub struct SpritePipelines {
 struct SpritePipelineLayouts<'a> {
     view: &'a acacia_gpu::api::BindGroupLayout,
     atlas: &'a acacia_gpu::api::BindGroupLayout,
+    bindless_atlas: Option<&'a acacia_gpu::api::BindGroupLayout>,
     #[cfg(feature = "lighting-2d")]
     normal: &'a acacia_gpu::api::BindGroupLayout,
+    #[cfg(feature = "lighting-2d")]
+    bindless_normal: Option<&'a acacia_gpu::api::BindGroupLayout>,
     #[cfg(feature = "lighting-2d")]
     lighting: &'a acacia_gpu::api::BindGroupLayout,
 }
@@ -70,8 +80,16 @@ include!("render_resources/pipelines.rs");
 pub struct SpriteRenderResources {
     pub view_bgl: acacia_gpu::api::BindGroupLayout,
     pub atlas_bgl: acacia_gpu::api::BindGroupLayout,
+    pub(crate) bindless_atlas_bgl: Option<acacia_gpu::api::BindGroupLayout>,
+    pub(crate) bindless_atlas_capacity: u32,
+    pub(crate) bindless_normal_capacity: u32,
+    pub(crate) supports_first_instance: bool,
+    pub(crate) cull_pipelines: SpriteCullPipelines,
+    pub(crate) fallback_atlas_texture: GpuTextureId,
     #[cfg(feature = "lighting-2d")]
     pub normal_bgl: acacia_gpu::api::BindGroupLayout,
+    #[cfg(feature = "lighting-2d")]
+    pub(crate) bindless_normal_bgl: Option<acacia_gpu::api::BindGroupLayout>,
     #[cfg(feature = "lighting-2d")]
     pub(crate) lighting_bgl: acacia_gpu::api::BindGroupLayout,
     /// The pipelines for a single-sampled [`Self::color_format`] target with
@@ -119,22 +137,40 @@ impl SpriteRenderResources {
         color_format: acacia_rhi::TextureFormat,
         textures: &mut TextureStore,
     ) -> Result<Self, ShaderError> {
-        #[cfg(not(feature = "lighting-2d"))]
-        let _ = textures;
         let view_bgl = view_bind_group_layout(gpu)?;
         let atlas_bgl = atlas_bind_group_layout(gpu)?;
+        let (bindless_atlas_capacity, bindless_normal_capacity) = bindless_capacities(
+            gpu.features(),
+            gpu.limits().max_binding_array_sampled_image_elements_per_shader_stage,
+        );
+        let supports_first_instance = gpu.features().contains(GraphicsFeatures::INDIRECT_FIRST_INSTANCE);
+        let bindless_atlas_bgl = if bindless_atlas_capacity > 0 {
+            Some(bindless_atlas_bind_group_layout(gpu, bindless_atlas_capacity)?)
+        } else {
+            None
+        };
         #[cfg(feature = "lighting-2d")]
         let normal_bgl = normal_bind_group_layout(gpu)?;
         #[cfg(feature = "lighting-2d")]
+        let bindless_normal_bgl = if bindless_normal_capacity > 0 {
+            Some(bindless_normal_bind_group_layout(gpu, bindless_normal_capacity)?)
+        } else {
+            None
+        };
+        #[cfg(feature = "lighting-2d")]
         let lighting_bgl = crate::render_feature::world_lighting::layout(gpu)?;
+        let cull_pipelines = SpriteCullPipelines::new(gpu, shaders)?;
         let pipelines = SpritePipelines::new(
             gpu,
             shaders,
             SpritePipelineLayouts {
                 view: &view_bgl,
                 atlas: &atlas_bgl,
+                bindless_atlas: bindless_atlas_bgl.as_ref(),
                 #[cfg(feature = "lighting-2d")]
                 normal: &normal_bgl,
+                #[cfg(feature = "lighting-2d")]
+                bindless_normal: bindless_normal_bgl.as_ref(),
                 #[cfg(feature = "lighting-2d")]
                 lighting: &lighting_bgl,
             },
@@ -163,14 +199,23 @@ impl SpriteRenderResources {
             ..Default::default()
         })?;
 
+        let fallback_atlas_texture = create_fallback_atlas_texture(gpu, textures)?;
         #[cfg(feature = "lighting-2d")]
         let default_normal_texture = create_default_normal_texture(gpu, textures)?;
 
         Ok(Self {
             view_bgl,
             atlas_bgl,
+            bindless_atlas_bgl,
+            bindless_atlas_capacity,
+            bindless_normal_capacity,
+            supports_first_instance,
+            cull_pipelines,
+            fallback_atlas_texture,
             #[cfg(feature = "lighting-2d")]
             normal_bgl,
+            #[cfg(feature = "lighting-2d")]
+            bindless_normal_bgl,
             #[cfg(feature = "lighting-2d")]
             lighting_bgl,
             pipelines,
@@ -276,8 +321,11 @@ impl SpriteRenderResources {
         let layouts = SpritePipelineLayouts {
             view: &self.view_bgl,
             atlas: &self.atlas_bgl,
+            bindless_atlas: self.bindless_atlas_bgl.as_ref(),
             #[cfg(feature = "lighting-2d")]
             normal: &self.normal_bgl,
+            #[cfg(feature = "lighting-2d")]
+            bindless_normal: self.bindless_normal_bgl.as_ref(),
             #[cfg(feature = "lighting-2d")]
             lighting: &self.lighting_bgl,
         };
@@ -399,6 +447,41 @@ fn sprite_target_format(
         .get_resource::<FrameTarget>()
         .map(|ft| ft.format)
         .unwrap_or(settings.hdr_format)
+}
+
+/// Allocate a 1×1 transparent sRGB fallback texture to fill unused bindless
+/// atlas array slots.
+fn create_fallback_atlas_texture(gpu: &GpuDevice, textures: &mut TextureStore) -> Result<GpuTextureId, GpuError> {
+    let handle = textures.create(
+        gpu,
+        &TextureDescriptor::new(
+            acacia_rhi::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+            acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST,
+        )
+        .with_label("acacia.render2d.fallback_atlas"),
+    );
+    textures.write(
+        gpu,
+        handle,
+        &[0u8, 0, 0, 0],
+        acacia_rhi::BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        acacia_rhi::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    )?;
+    Ok(handle)
 }
 
 /// Allocate a 1×1 neutral normal texture in `textures` and return its

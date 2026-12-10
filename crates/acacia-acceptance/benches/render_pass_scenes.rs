@@ -23,7 +23,10 @@ use acacia_render::config::{FeatureConfig, PipelineConfig, apply_authored_pipeli
 use acacia_render::{
     CameraClearMode, FrameTargetDescriptor, GpuProfiler, RenderPipeline, RenderTargetSettings, ScreenSize,
 };
-use acacia_render2d::{Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin, TextureAtlas};
+use acacia_render2d::{
+    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
+    TextureAtlas, YSort,
+};
 use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
@@ -749,6 +752,121 @@ fn particle_scene_with_warmup(gpu: &GpuDevice, scale: ParticleScale, trail: bool
         gpu.pipeline_cache().warmup(run_setup);
     } else {
         run_setup();
+    }
+    app
+}
+
+/// Side of a sprite benchmark atlas, in pixels.
+const SPRITE_ATLAS: u32 = 64;
+
+/// `count` sprites across `atlases` atlases, a quarter inside the 1080p view
+/// and the rest outside, half with `YSort`, seen by a 2D camera at the origin.
+pub(crate) fn sprite_scene(gpu: &GpuDevice, count: u32, atlases: u32) -> App {
+    let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT).with_usage(TextureUsages::COPY_SRC);
+    let (mut app, camera3d) = base_app(gpu, target);
+    assert!(app.world.despawn(camera3d));
+
+    let camera = app.world.spawn();
+    app.world.add_component(camera, Camera2D::default());
+    app.world.add_component(camera, GlobalTransform2D::default());
+
+    let mut atlas_handles = Vec::with_capacity(atlases as usize);
+    for atlas_idx in 0..atlases {
+        let texture = {
+            let textures = app.world.resource_mut::<TextureStore>();
+            textures.create(
+                gpu,
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: SPRITE_ATLAS,
+                        height: SPRITE_ATLAS,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Rgba8UnormSrgb,
+                    TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+                )
+                .with_label("render_pass_sprite_atlas"),
+            )
+        };
+        let r = 64 + ((atlas_idx * 47) % 192) as u8;
+        let g = 64 + ((atlas_idx * 97) % 192) as u8;
+        let b = 96 + ((atlas_idx * 53) % 160) as u8;
+        let texels: Vec<u8> = [r, g, b, 255].repeat((SPRITE_ATLAS * SPRITE_ATLAS) as usize);
+        let textures = app.world.resource::<TextureStore>();
+        gpu.write_texture(
+            acacia_gpu::api::TexelCopyTextureInfo {
+                texture: textures.texture(texture).unwrap(),
+                mip_level: 0,
+                origin: Origin3d::default(),
+                aspect: TextureAspect::All,
+            },
+            &texels,
+            BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(SPRITE_ATLAS * 4),
+                rows_per_image: Some(SPRITE_ATLAS),
+            },
+            Extent3d {
+                width: SPRITE_ATLAS,
+                height: SPRITE_ATLAS,
+                depth_or_array_layers: 1,
+            },
+        )
+        .unwrap();
+        drop(textures);
+        atlas_handles.push(loaded(TextureAtlas {
+            gpu_texture: Some(texture),
+            width: SPRITE_ATLAS,
+            height: SPRITE_ATLAS,
+            ..Default::default()
+        }));
+    }
+
+    let sprites: Vec<Handle<Sprite>> = atlas_handles
+        .into_iter()
+        .map(|atlas| {
+            loaded(Sprite::from_atlas(
+                atlas,
+                Aabb2D::new(Vec2::ZERO, Vec2::splat(SPRITE_ATLAS as f32)),
+                Vec2::splat(0.5),
+                1.0,
+            ))
+        })
+        .collect();
+
+    let mut state = 0x9E37_79B9_7F4A_7C15_u64 ^ u64::from(count);
+    let mut next_unit = || -> f32 {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        (state & 0xFFFF) as f32 / 65535.0
+    };
+
+    for i in 0..count {
+        let position = if i == 0 {
+            Vec2::ZERO
+        } else if i % 4 == 0 {
+            Vec2::new((next_unit() * 2.0 - 1.0) * 900.0, (next_unit() * 2.0 - 1.0) * 500.0)
+        } else {
+            Vec2::new(2000.0 + next_unit() * 6000.0, (next_unit() * 2.0 - 1.0) * 4000.0)
+        };
+        let sprite = sprites[(i % atlases) as usize].clone();
+        let renderer = SpriteRenderer::new(sprite)
+            .with_sort_layer((i % 2) as u8)
+            .with_order(((i % 4) as i16) - 1);
+        let entity = app.world.spawn();
+        app.world.add_component(entity, renderer);
+        app.world.add_component(
+            entity,
+            GlobalTransform2D {
+                position,
+                ..Default::default()
+            },
+        );
+        if i % 2 == 0 {
+            app.world.add_component(entity, YSort);
+        }
     }
     app
 }

@@ -1,90 +1,278 @@
-enum SpriteBatchPipeline<'a> {
-    Color { pipelines: &'a crate::render_resources::SpritePipelines, lit: bool },
-    Motion(&'a motion::MotionDraw),
-}
-
-fn submit_sprite_batch(
+#[allow(clippy::too_many_arguments)]
+fn submit_gpu_sprite_slice(
     world: &World,
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     gpu: &acacia_gpu::GpuDevice,
     textures: &acacia_gpu::TextureStore,
-    batch: std::ops::Range<usize>,
-    pipeline: SpriteBatchPipeline<'_>,
+    resources: &crate::render_resources::SpriteRenderResources,
+    pipelines: &crate::render_resources::SpritePipelines,
+    buffers: &GpuPreparedDrawBuffers,
+    use_bindless: bool,
+    lit: bool,
+    slice_index: usize,
 ) {
-    use crate::frame_prep::{SpriteInstanceBuffer, SpritePreparedFrame};
-    use crate::render_resources::SpriteRenderResources;
+    use crate::gpu_table::DrawIndexedIndirectArgs;
     use crate::view_uniform::SpriteViewBuffer;
 
-    let Some(resources) = world.get_resource::<SpriteRenderResources>() else {
-        return;
-    };
     let Some(view) = world.get_resource::<SpriteViewBuffer>() else {
         return;
     };
-    let Some(prepared) = world.get_resource::<SpritePreparedFrame>() else {
-        return;
-    };
-    let Some(instance_buffer_resource) = world.get_resource::<SpriteInstanceBuffer>() else {
-        return;
-    };
-    let Some(instance_buffer) = instance_buffer_resource.buffer() else {
-        return;
-    };
-    let Some(first) = prepared.sprites.get(batch.start) else {
-        return;
-    };
-    let Some(prepared_atlas) = prepared
-        .atlases
-        .iter()
-        .find(|atlas| atlas.asset_id == first.atlas_asset)
-    else {
-        return;
-    };
-    let Ok(atlas_view) = textures.view(prepared_atlas.texture) else {
-        return;
-    };
-    let Ok(atlas_bind_group) = resources.atlas_bind_group(gpu, prepared_atlas.texture, atlas_view)
-    else {
-        return;
-    };
 
-    let lit = match pipeline {
-        SpriteBatchPipeline::Color { pipelines, lit } => {
-            pass.set_pipeline(pipelines.sprite(prepared_atlas.alpha_mode, lit));
-            lit
-        }
-        SpriteBatchPipeline::Motion(motion) => {
-            pass.set_pipeline(&motion.pipeline);
-            pass.set_vertex_buffer(2, motion.previous.slice(..));
-            pass.set_bind_group(2, &motion.view, &[]);
-            false
-        }
-    };
-    pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
-    pass.set_vertex_buffer(1, instance_buffer.slice(..));
-    pass.set_index_buffer(
-        resources.quad_index_buffer.slice(..),
-        acacia_rhi::IndexFormat::Uint16,
-    );
-    pass.set_bind_group(0, &view.bind_group, &[]);
-    pass.set_bind_group(1, &atlas_bind_group, &[]);
-
-    #[cfg(feature = "lighting-2d")]
-    if lit {
-        let normal_handle = first
-            .normal_texture
-            .unwrap_or(resources.default_normal_texture);
-        let Ok(normal_view) = textures.view(normal_handle) else {
+    if use_bindless {
+        let Some(pipeline) = pipelines.sprite_bindless(lit) else {
             return;
         };
-        let Ok(normal_bind_group) = resources.normal_bind_group(gpu, normal_handle, normal_view)
-        else {
+        let Some(atlas_bg) = buffers.bindless_atlas_bg.as_ref() else {
             return;
         };
-        pass.set_bind_group(2, &normal_bind_group, &[]);
+        pass.set_pipeline(pipeline);
+        pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
+        pass.set_vertex_buffer(1, buffers.sorted_instances.slice(0..buffers.current_bytes));
+        pass.set_index_buffer(resources.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+        pass.set_bind_group(0, &view.bind_group, &[]);
+        pass.set_bind_group(1, atlas_bg, &[]);
+        #[cfg(feature = "lighting-2d")]
+        if lit {
+            let Some(normal_bg) = buffers.bindless_normal_bg.as_ref() else {
+                return;
+            };
+            pass.set_bind_group(2, normal_bg, &[]);
+        }
+    } else {
+        // Non-bindless single-atlas indirect path.
+        let Some(atlas_index) = world.get_resource::<SpriteAtlasIndex>() else {
+            return;
+        };
+        let Some(entry) = atlas_index.entries().first() else {
+            return;
+        };
+        let Ok(atlas_view) = textures.view(entry.texture) else {
+            return;
+        };
+        let Ok(atlas_bg) = resources.atlas_bind_group(gpu, entry.texture, atlas_view) else {
+            return;
+        };
+        pass.set_pipeline(pipelines.sprite(entry.alpha_mode, lit));
+        pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
+        pass.set_vertex_buffer(1, buffers.sorted_instances.slice(0..buffers.current_bytes));
+        pass.set_index_buffer(resources.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+        pass.set_bind_group(0, &view.bind_group, &[]);
+        pass.set_bind_group(1, &atlas_bg, &[]);
+        #[cfg(feature = "lighting-2d")]
+        if lit {
+            let normal_handle = world
+                .get_resource::<SpriteNormalIndex>()
+                .and_then(|idx| idx.textures().first().copied())
+                .filter(|&tex| tex != GpuTextureId::PLACEHOLDER)
+                .unwrap_or(resources.default_normal_texture);
+            let Ok(normal_view) = textures.view(normal_handle) else {
+                return;
+            };
+            let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, normal_view) else {
+                return;
+            };
+            pass.set_bind_group(2, &normal_bg, &[]);
+        }
     }
-    #[cfg(not(feature = "lighting-2d"))]
-    debug_assert!(!lit);
 
-    pass.draw_indexed(0..6, 0, (batch.start as u32)..(batch.end as u32));
+    let offset = (slice_index * std::mem::size_of::<DrawIndexedIndirectArgs>()) as u64;
+    pass.draw_indexed_indirect(&buffers.indirect_args, offset);
+}
+
+pub(crate) struct FallbackSpriteEntry {
+    pub sort_key: u128,
+    pub entity_tie: (u32, u32),
+    pub atlas_index: u32,
+    pub normal_index: u32,
+    pub instance: SpriteInstance,
+    pub previous: SpriteInstance,
+}
+
+/// Filter and sort persistent [`SpriteGpuTable`] records on the CPU when a
+/// device lacks `TEXTURE_BINDING_ARRAY` (or exceeds bindless capacity) or lacks
+/// `INDIRECT_FIRST_INSTANCE` with multiple interleaved slices.
+pub(crate) fn cull_and_sort_table_records(
+    records: &[crate::gpu_table::GpuSpriteRecord],
+    params: &SpriteCullParams,
+) -> Vec<FallbackSpriteEntry> {
+    use crate::gpu_table::{FLAG_ATLAS_READY, FLAG_VISIBLE, SORT_MODE_ISO, SORT_MODE_SHIFT, SORT_MODE_YSORT};
+    let viewport = Aabb2D::new(
+        Vec2::new(params.viewport_min_x, params.viewport_min_y),
+        Vec2::new(params.viewport_max_x, params.viewport_max_y),
+    );
+    let mut entries = Vec::new();
+    for rec in records {
+        if rec.layer_mask == 0 || (rec.layer_mask & params.culling_mask) == 0 {
+            continue;
+        }
+        if (rec.sort_meta & FLAG_VISIBLE) == 0 || (rec.sort_meta & FLAG_ATLAS_READY) == 0 {
+            continue;
+        }
+        if params.cull_bounds != 0
+            && !quad_bounds((rec.r0, rec.r1), Vec2::new(rec.pivot_x, rec.pivot_y)).intersects_open(&viewport)
+        {
+            continue;
+        }
+        let mode = (rec.sort_meta >> SORT_MODE_SHIFT) & 3;
+        let depth = match mode {
+            SORT_MODE_YSORT => -rec.sort_pos_y,
+            SORT_MODE_ISO => -(rec.sort_pos_x * params.iso_axis_x + rec.sort_pos_y * params.iso_axis_y),
+            _ => 0.0,
+        };
+        let layer = (rec.sort_meta & 0xFF) as u8;
+        let order = ((rec.sort_meta >> 8) & 0xFFFF) as i32 - 0x8000;
+        let translucent = ((rec.sort_meta >> 24) & 1) != 0;
+        let atlas_index = (rec.flags_atlas >> 8) & 0x00FF_FFFF;
+        let sort_key = acacia_render::sort_key::encode(layer, translucent, order as i16, depth, atlas_index, 0);
+
+        let unpack_u16x2 = |v: u32| [v as u16, (v >> 16) as u16];
+        let unpack_u8x4 = |v: u32| [v as u8, (v >> 8) as u8, (v >> 16) as u8, (v >> 24) as u8];
+        let uv_lo = unpack_u16x2(rec.region_uv_lo);
+        let uv_hi = unpack_u16x2(rec.region_uv_hi);
+        let instance = SpriteInstance {
+            affine2_row0: rec.r0,
+            affine2_row1: rec.r1,
+            region_uv: [uv_lo[0], uv_lo[1], uv_hi[0], uv_hi[1]],
+            pivot: unpack_u16x2(rec.pivot_packed),
+            color: unpack_u8x4(rec.color_packed),
+            flags_atlas: rec.flags_atlas,
+            fill: unpack_u8x4(rec.fill_packed),
+        };
+        let previous = SpriteInstance {
+            affine2_row0: rec.prev_r0,
+            affine2_row1: rec.prev_r1,
+            region_uv: [0; 4],
+            pivot: unpack_u16x2(rec.prev_pivot_packed),
+            color: [0; 4],
+            flags_atlas: 0,
+            fill: [0; 4],
+        };
+        entries.push(FallbackSpriteEntry {
+            sort_key,
+            entity_tie: (rec.entity_gen.min(0x7FFF), rec.entity_index),
+            atlas_index,
+            normal_index: rec.normal_index,
+            instance,
+            previous,
+        });
+    }
+    entries.sort_unstable_by_key(|e| (e.sort_key, e.entity_tie));
+    entries
+}
+
+pub(crate) fn fallback_entry_matches_batch(
+    entry: &FallbackSpriteEntry,
+    atlas_index: u32,
+    normal_index: u32,
+    lit: bool,
+) -> bool {
+    entry.atlas_index == atlas_index && (!lit || entry.normal_index == normal_index)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn submit_table_fallback(
+    world: &World,
+    pass: &mut acacia_gpu::api::RenderPass<'_>,
+    gpu: &acacia_gpu::GpuDevice,
+    textures: &acacia_gpu::TextureStore,
+    resources: &crate::render_resources::SpriteRenderResources,
+    pipelines: &crate::render_resources::SpritePipelines,
+    view: &PreparedGpuView,
+    non_sprite_draws: &[NonSpriteDraw],
+    lit: bool,
+    mut submit_non_sprite: impl FnMut(&mut acacia_gpu::api::RenderPass<'_>, NonSpriteDraw),
+) {
+    use crate::view_uniform::SpriteViewBuffer;
+
+    let (Some(table), Some(atlas_index), Some(sprite_view)) = (
+        world.get_resource::<SpriteGpuTable>(),
+        world.get_resource::<SpriteAtlasIndex>(),
+        world.get_resource::<SpriteViewBuffer>(),
+    ) else {
+        for &draw in non_sprite_draws {
+            submit_non_sprite(pass, draw);
+        }
+        return;
+    };
+    let entries = cull_and_sort_table_records(table.records(), &view.params);
+    if entries.is_empty() {
+        for &draw in non_sprite_draws {
+            submit_non_sprite(pass, draw);
+        }
+        return;
+    }
+    let instances: Vec<SpriteInstance> = entries.iter().map(|e| e.instance).collect();
+    let Ok(vertex_buffer) = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+        label: Some("acacia.render2d.fallback_instances"),
+        contents: bytemuck::cast_slice(&instances),
+        usage: acacia_rhi::BufferUsages::VERTEX,
+    }) else {
+        return;
+    };
+    #[cfg(feature = "lighting-2d")]
+    let normal_index = world.get_resource::<SpriteNormalIndex>();
+
+    let draw_sprite_range = |pass: &mut acacia_gpu::api::RenderPass<'_>, start: usize, end: usize| {
+        let mut i = start;
+        while i < end {
+            let atlas_slot = entries[i].atlas_index;
+            let normal_slot = entries[i].normal_index;
+            let mut j = i + 1;
+            while j < end && fallback_entry_matches_batch(&entries[j], atlas_slot, normal_slot, lit) {
+                j += 1;
+            }
+            if let Some(atlas_entry) = atlas_index.entries().get(atlas_slot as usize)
+                && let Ok(atlas_view) = textures.view(atlas_entry.texture)
+                && let Ok(atlas_bg) = resources.atlas_bind_group(gpu, atlas_entry.texture, atlas_view)
+            {
+                pass.set_pipeline(pipelines.sprite(atlas_entry.alpha_mode, lit));
+                pass.set_vertex_buffer(0, resources.quad_vertex_buffer.slice(..));
+                pass.set_vertex_buffer(1, vertex_buffer.slice(..));
+                pass.set_index_buffer(resources.quad_index_buffer.slice(..), acacia_rhi::IndexFormat::Uint16);
+                pass.set_bind_group(0, &sprite_view.bind_group, &[]);
+                pass.set_bind_group(1, &atlas_bg, &[]);
+                #[cfg(feature = "lighting-2d")]
+                let normal_ok = if lit {
+                    let normal_handle = normal_index
+                        .as_ref()
+                        .and_then(|idx| idx.textures().get(normal_slot as usize).copied())
+                        .filter(|&tex| tex != GpuTextureId::PLACEHOLDER)
+                        .unwrap_or(resources.default_normal_texture);
+                    if let Ok(normal_view) = textures.view(normal_handle)
+                        && let Ok(normal_bg) = resources.normal_bind_group(gpu, normal_handle, normal_view)
+                    {
+                        pass.set_bind_group(2, &normal_bg, &[]);
+                        true
+                    } else {
+                        false
+                    }
+                } else {
+                    true
+                };
+                #[cfg(not(feature = "lighting-2d"))]
+                let normal_ok = true;
+                if normal_ok {
+                    pass.draw_indexed(0..6, 0, (i as u32)..(j as u32));
+                }
+            }
+            i = j;
+        }
+    };
+
+    let mut sprite_cursor = 0usize;
+    for &draw in non_sprite_draws {
+        let mut next = sprite_cursor;
+        // Contributors with equal sort_key draw before sprites (`<`, not `<=`).
+        while next < entries.len() && entries[next].sort_key < draw.sort_key {
+            next += 1;
+        }
+        if next > sprite_cursor {
+            draw_sprite_range(pass, sprite_cursor, next);
+            sprite_cursor = next;
+        }
+        submit_non_sprite(pass, draw);
+    }
+    if sprite_cursor < entries.len() {
+        draw_sprite_range(pass, sprite_cursor, entries.len());
+    }
 }

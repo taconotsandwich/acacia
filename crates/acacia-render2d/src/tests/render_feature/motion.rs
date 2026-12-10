@@ -4,8 +4,9 @@ use acacia_render::{CameraClearMode, RenderGraph};
 use acacia_rhi::TextureFormat;
 use glam::Vec2;
 
-use super::{SpriteRenderer, collect_sprites, loaded_atlas, loaded_sprite, make_global, world_with_camera};
-use crate::frame_prep::SpritePreparedFrame;
+use super::{SpriteRenderer, loaded_atlas, loaded_sprite, make_global, world_with_camera};
+use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
+use crate::gpu_table::SpriteGpuTable;
 
 #[test]
 fn motion_pass_requires_requested_motion_depth_and_a_motion_target() {
@@ -13,12 +14,13 @@ fn motion_pass_requires_requested_motion_depth_and_a_motion_target() {
     let entity = world.spawn();
     world.add_component(entity, SpriteRenderer::new(loaded_sprite(loaded_atlas())));
     world.add_component(entity, make_global(Vec2::ZERO));
-    let sprites = collect_sprites(&world).sprites;
-    assert_eq!(sprites.len(), 1);
-    world.insert_resource(SpritePreparedFrame {
-        sprites,
-        ..Default::default()
-    });
+
+    let mut table = SpriteGpuTable::new();
+    let mut atlases = SpriteAtlasIndex::new();
+    let mut normals = SpriteNormalIndex::new();
+    table.sync_cpu(&mut world, &mut atlases, &mut normals, true);
+    assert_eq!(table.live_count(), 1);
+    world.insert_resource(table);
 
     for requested in [false, true] {
         world.insert_resource(CurrentRenderCameraOutput {
@@ -42,7 +44,7 @@ fn motion_pass_requires_requested_motion_depth_and_a_motion_target() {
                     }
                 });
 
-                crate::render_feature::motion::build(&mut graph, &world, depth);
+                crate::render_feature::motion::build(&mut graph, &world, depth, false);
 
                 let expected = if requested && has_target && depth.is_some() {
                     vec!["opaque", "world_sprite_motion"]

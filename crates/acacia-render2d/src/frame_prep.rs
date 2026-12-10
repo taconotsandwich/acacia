@@ -1,28 +1,18 @@
-//! `PreRender`-phase systems + resources that prepare per-frame GPU state
-//! the sprite render feature consumes during the actual draw.
-//!
-//! Pipeline:
-//! 1. `prepare_sprite_frame_system` runs `collect_sprites(world)` to produce
-//!    a sorted `CollectedFrame`, then uploads the instance data to
-//!    `SpriteInstanceBuffer` (growing the buffer if needed) and stores the
-//!    collected frame in `SpritePreparedFrame` for the render feature to
-//!    iterate during execute.
-//! 2. The render feature reads `SpritePreparedFrame` + `SpriteInstanceBuffer`
-//!    + `SpriteRenderResources` + `SpriteViewBuffer` and emits draw calls.
-//!
-//! Atlas `acacia_gpu::api::BindGroup`s are cached by `SpriteRenderResources`; this system
-//! only prepares frame-local draw data and atlas metadata.
+//! `PreRender`-phase systems and resources that maintain the persistent GPU
+//! sprite table (`SpriteGpuTable`) and atlas/normal indices consumed by the
+//! GPU cull, sort and indirect draw passes.
 
 use std::collections::HashMap;
 
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuTextureId};
-use bytemuck::cast_slice;
 
+use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera_selection::{Render2DView, active_render_camera2d};
-use crate::instance::SpriteInstance;
-use crate::render_feature::{CollectedFrame, CollectedSprite, SpriteCollectScratch, collect_sprites_into};
+use crate::gpu_cull::SpriteGpuCullerResource;
+use crate::gpu_table::SpriteGpuTable;
+use crate::render_feature::CollectedSprite;
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::SpriteAlphaEncoding;
 
@@ -31,12 +21,8 @@ use crate::sprite_asset::SpriteAlphaEncoding;
 ///
 /// Populated by `upload_sprite_atlas_textures_system` as it walks rendered
 /// sprites, and directly by tests/tooling that drive the lit pass without a
-/// real importer. The frame-prep step consults this map to convert each
-/// sprite's authored `normal_map` `Handle<Texture>` into the GPU
-/// `GpuTextureId` the render feature binds.
-///
-/// Absent entries are not an error — the render feature falls back to the
-/// 1×1 neutral default normal stored on `SpriteRenderResources`.
+/// real importer. Absent entries fall back to the 1×1 neutral default normal
+/// stored on `SpriteRenderResources`.
 #[derive(Default, Debug, Clone)]
 pub struct SpriteNormalMapBindings {
     /// Asset-id-keyed map; the asset id is read from the sprite's
@@ -60,18 +46,16 @@ impl SpriteNormalMapBindings {
     }
 }
 
-/// GPU vertex buffer holding this frame's `SpriteInstance` data. Grown on
-/// demand; never shrunk (sprite counts in real scenes are stable in the
-/// long run).
+/// GPU vertex buffer holding this frame's sorted `SpriteInstance` data written
+/// by the GPU cull/pack pass. Grown on demand; never shrunk.
 pub struct SpriteInstanceBuffer {
-    /// `acacia_gpu::api::Buffer` with usage `VERTEX | COPY_DST`. `None` until first
-    /// frame with any sprites.
+    /// `acacia_gpu::api::Buffer` holding sorted `SpriteInstance` records.
+    /// `None` until first frame with any sprites.
     buffer: Option<acacia_gpu::api::Buffer>,
     /// Capacity in **`SpriteInstance` records**, not bytes.
     capacity: usize,
-    /// How many records were written this frame (lower bound for draw calls).
+    /// Live sprites matching the active view's layer mask this frame.
     written: usize,
-    upload_snapshot: acacia_gpu::UploadSnapshot,
 }
 
 impl Resource for SpriteInstanceBuffer {}
@@ -88,29 +72,20 @@ impl SpriteInstanceBuffer {
             buffer: None,
             capacity: 0,
             written: 0,
-            upload_snapshot: acacia_gpu::UploadSnapshot::default(),
         }
     }
 
     /// Construct an instance buffer wrapping a pre-uploaded `acacia_gpu::api::Buffer`.
-    ///
-    /// The caller guarantees: (1) `buffer` was created with usage
-    /// `VERTEX | COPY_DST`; (2) it contains at least `written` valid
-    /// `SpriteInstance` records starting at byte offset 0; (3) `capacity`
-    /// is the total record count the buffer can hold. Used by integration
-    /// tests and by downstream consumers that drive sprite rendering
-    /// outside the production `prepare_sprite_frame_system`.
     pub fn from_buffer(buffer: acacia_gpu::api::Buffer, capacity: usize, written: usize) -> Self {
         Self {
             buffer: Some(buffer),
             capacity,
             written,
-            upload_snapshot: acacia_gpu::UploadSnapshot::default(),
         }
     }
 
     /// The underlying GPU buffer, or `None` if no sprite has ever been
-    /// uploaded.
+    /// prepared.
     pub fn buffer(&self) -> Option<&acacia_gpu::api::Buffer> {
         self.buffer.as_ref()
     }
@@ -120,7 +95,7 @@ impl SpriteInstanceBuffer {
         self.capacity
     }
 
-    /// Records written this frame.
+    /// Live sprite count prepared for the view.
     pub fn written(&self) -> usize {
         self.written
     }
@@ -130,18 +105,18 @@ impl SpriteInstanceBuffer {
     }
 }
 
-/// Per-frame view of the collected sprites + atlas-binding metadata, written
-/// by `prepare_sprite_frame_system` and read by the render feature's
-/// execute closure.
+/// Per-frame sprite preparation summary and atlas metadata, written by
+/// `prepare_sprite_frame_system` and read by editor stats and render outputs.
 #[derive(Default)]
 pub struct SpritePreparedFrame {
+    /// Unused by the GPU-driven render path (kept empty); CPU inspection uses
+    /// [`crate::collect_sprites`].
     pub sprites: Vec<CollectedSprite>,
-    /// Indexed by `atlas_index` from the sort key. Each entry pre-resolves
-    /// the GPU texture handle + alpha mode so the execute closure doesn't
-    /// have to re-walk assets.
+    /// Atlases referenced by live visible sprites in the last prepared view,
+    /// in ascending UUID order.
     pub atlases: Vec<PreparedAtlas>,
     /// The sprites prepared for every output rendered this frame, each output
-    /// counted once. `sprites` holds only the output prepared last.
+    /// counted once.
     pub frame_sprites: usize,
 }
 
@@ -153,36 +128,17 @@ pub struct PreparedAtlas {
     pub alpha_mode: SpriteAlphaEncoding,
 }
 
-struct PreparedAtlasMeta {
-    texture: GpuTextureId,
-    alpha_mode: SpriteAlphaEncoding,
-}
-
-#[derive(Default)]
-struct SpriteFramePrepScratch {
-    collected: CollectedFrame,
-    collect_scratch: SpriteCollectScratch,
-    instances: Vec<SpriteInstance>,
-    prepared_atlases: Vec<PreparedAtlas>,
-    atlas_metadata: HashMap<AssetId, PreparedAtlasMeta>,
-}
-
-impl Resource for SpriteFramePrepScratch {}
-
 /// The view the sprites in `SpritePreparedFrame` were last prepared for.
 #[derive(Default)]
 pub(crate) struct PreparedRender2DView(pub(crate) Option<Render2DView>);
 
 impl Resource for PreparedRender2DView {}
 
-/// `PreRender` exclusive system: collect sprites, upload instance data,
-/// resolve atlas GPU handles. Stores results in `SpritePreparedFrame` and
-/// `SpriteInstanceBuffer` for the render feature to consume.
+/// `PreRender` exclusive system: incrementally sync changed sprites into the
+/// persistent [`SpriteGpuTable`] and upload dirty slot ranges to the GPU.
 ///
 /// No-ops when `GpuDevice` or `SpriteRenderResources` is missing (headless
-/// builds, or before lazy init in PreRender runs). The render feature
-/// independently checks for the prepared resources and skips drawing when
-/// they're absent.
+/// builds, or before lazy init in PreRender runs).
 pub fn prepare_sprite_frame_system(world: &mut World) {
     if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
         frame.frame_sprites = 0;
@@ -191,39 +147,44 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     if let Some(Render2DView::Camera2D(camera)) = view {
         crate::parallax::prepare_parallax(world, camera.transform.position);
     }
-    prepare_sprite_frame(world, view.as_ref());
+    prepare_sprite_frame(world, view.as_ref(), true);
 }
 
-/// Collect and upload the sprites `view` sees, so the draws that follow
-/// render them.
-pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView>) {
-    if world.get_resource::<GpuDevice>().is_none() {
-        return;
+pub(crate) fn view_culling_mask(view: Option<&Render2DView>) -> u32 {
+    match view {
+        Some(Render2DView::Camera2D(camera)) => camera.camera.culling_mask,
+        Some(Render2DView::World3D { culling_mask, .. }) => *culling_mask,
+        None => 0,
     }
+}
+
+/// Incrementally synchronize the persistent GPU sprite table and prepare view
+/// metadata for `view`.
+pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView>, advance_motion_history: bool) {
+    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
+        return;
+    };
     if world.get_resource::<SpriteRenderResources>().is_none() {
         return;
     }
     world.insert_resource(PreparedRender2DView(view.copied()));
 
-    let mut scratch = world.remove_resource::<SpriteFramePrepScratch>().unwrap_or_default();
+    let mut atlas_index = world.remove_resource::<SpriteAtlasIndex>().unwrap_or_default();
+    let mut normal_index = world.remove_resource::<SpriteNormalIndex>().unwrap_or_default();
+    let mut table = world.remove_resource::<SpriteGpuTable>().unwrap_or_default();
 
-    // Phase 1: collect sprites (CPU-side; reads world immutably).
-    collect_sprites_into(world, view, &mut scratch.collected, &mut scratch.collect_scratch);
-    let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
-    resolve_sprite_normal_textures(&mut scratch.collected.sprites, normal_bindings.as_deref());
-    drop(normal_bindings);
-    scratch.instances.clear();
-    scratch
-        .instances
-        .extend(scratch.collected.sprites.iter().map(|s| s.instance));
-    build_prepared_atlases_into(
-        &scratch.collected.sprites,
-        &scratch.collected.atlases,
-        &mut scratch.prepared_atlases,
-        &mut scratch.atlas_metadata,
-    );
+    table.sync_cpu(world, &mut atlas_index, &mut normal_index, advance_motion_history);
+    if let Err(error) = table.upload(&gpu) {
+        tracing::warn!(%error, "failed to upload persistent sprite GPU table");
+    }
 
-    // Phase 2: ensure both resources exist.
+    let culling_mask = view_culling_mask(view);
+    let visible_in_mask = table.live_count_for_mask(culling_mask);
+    let high_water = table.high_water();
+
+    if world.get_resource::<SpriteGpuCullerResource>().is_none() {
+        world.insert_resource(SpriteGpuCullerResource::new());
+    }
     if world.get_resource::<SpriteInstanceBuffer>().is_none() {
         world.insert_resource(SpriteInstanceBuffer::new());
     }
@@ -231,134 +192,74 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
         world.insert_resource(SpritePreparedFrame::default());
     }
 
-    // Phase 3: grow the GPU buffer if needed. Allocate inside a scope so the
-    // immutable `GpuDevice` borrow is released before we re-borrow `world`
-    // mutably to swap the buffer in.
-    if !scratch.instances.is_empty() {
-        let (need_resize, current_capacity) = match world.get_resource::<SpriteInstanceBuffer>() {
-            Some(b) => (
-                scratch.instances.len() > b.capacity() || b.buffer().is_none(),
-                b.capacity(),
-            ),
-            None => (true, 0),
-        };
-        if need_resize {
-            let new_capacity = SpriteInstanceBuffer::next_capacity(current_capacity, scratch.instances.len());
-            let new_buffer = {
-                let gpu = world
-                    .get_resource::<GpuDevice>()
-                    .expect("GPU was checked before sprite frame preparation");
-                let size_bytes = (new_capacity * std::mem::size_of::<SpriteInstance>()) as u64;
-                gpu.create_buffer(&acacia_rhi::BufferDescriptor::labeled(
-                    "acacia.render2d.instance_buffer",
-                    size_bytes,
-                    acacia_rhi::BufferUsages::VERTEX | acacia_rhi::BufferUsages::COPY_DST,
-                ))
-            };
-            let Ok(new_buffer) = new_buffer else {
-                tracing::warn!("failed to allocate sprite instance buffer");
-                world.insert_resource(scratch);
-                return;
-            };
-            if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
-                buf.buffer = Some(new_buffer);
-                buf.capacity = new_capacity;
-                buf.upload_snapshot.invalidate();
+    let sorted_buffer = if high_water > 0 {
+        let resources = world.resource::<SpriteRenderResources>();
+        let culler = world.resource::<SpriteGpuCullerResource>();
+        let mut guard = culler.lock();
+        match guard.ensure_sorted_instances_buffer(&gpu, &resources, high_water) {
+            Ok(pair) => Some(pair),
+            Err(error) => {
+                tracing::warn!(%error, "failed to allocate GPU sprite cull buffers");
+                None
             }
         }
-    }
+    } else {
+        None
+    };
 
-    // Phase 4: queue-write the instance data (only needs &Buffer + &Queue).
-    if !scratch.instances.is_empty() {
-        let bytes = cast_slice(&scratch.instances);
-        let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
-            return;
-        };
-        let Some(mut buffer_res) = world.remove_resource::<SpriteInstanceBuffer>() else {
-            return;
-        };
-        let upload = buffer_res
-            .buffer
-            .as_ref()
-            .map(|buffer| buffer_res.upload_snapshot.write_if_changed(&gpu, buffer, 0, bytes));
-        world.insert_resource(buffer_res);
-        if let Some(Err(error)) = upload {
-            tracing::warn!(%error, "failed to upload sprite instances");
-            world.insert_resource(scratch);
-            return;
-        }
-    }
-
-    // Phase 5: replace SpritePreparedFrame with this frame's data. Track
-    // `written` regardless of whether instances was empty (so the render
-    // feature can detect empty frames cleanly).
     if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
-        buf.written = scratch.instances.len();
+        if let Some((buffer, capacity)) = sorted_buffer {
+            buf.buffer = Some(buffer);
+            buf.capacity = capacity;
+        }
+        buf.written = visible_in_mask;
     }
     if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
-        std::mem::swap(&mut frame.sprites, &mut scratch.collected.sprites);
-        std::mem::swap(&mut frame.atlases, &mut scratch.prepared_atlases);
+        frame.sprites.clear();
+        table.write_prepared_atlases_for_mask(&atlas_index, culling_mask, &mut frame.atlases);
     }
-    world.insert_resource(scratch);
+
+    world.insert_resource(table);
+    world.insert_resource(normal_index);
+    world.insert_resource(atlas_index);
 }
 
-/// Walk the sorted sprites and emit one `PreparedAtlas` per entry in
-/// `atlas_list`, preserving frame.atlases ordering (which corresponds to
-/// the sort key's `atlas_index` field). Sprites carry pre-resolved atlas
-/// metadata (texture handle + alpha mode) from collect time, so this is
-/// pure de-duplication — no entity walking.
-///
-/// Sprites with no GPU texture yet (atlas asset loaded but texture not
-/// uploaded) are emitted with `texture = GpuTextureId::PLACEHOLDER`; the
-/// render feature treats the placeholder as "skip this batch" via
-/// `TextureStore::view` returning `Err`.
-fn build_prepared_atlases(sprites: &[CollectedSprite], atlas_list: &[AssetId]) -> Vec<PreparedAtlas> {
-    let mut output = Vec::new();
-    let mut metadata = HashMap::new();
-    build_prepared_atlases_into(sprites, atlas_list, &mut output, &mut metadata);
-    output
-}
-
-fn build_prepared_atlases_into(
-    sprites: &[CollectedSprite],
-    atlas_list: &[AssetId],
-    output: &mut Vec<PreparedAtlas>,
-    metadata: &mut HashMap<AssetId, PreparedAtlasMeta>,
-) {
-    output.clear();
-    metadata.clear();
-    for sprite in sprites {
-        metadata.entry(sprite.atlas_asset).or_insert_with(|| PreparedAtlasMeta {
-            texture: sprite.atlas_texture.unwrap_or(GpuTextureId::PLACEHOLDER),
-            alpha_mode: sprite.atlas_alpha_mode,
-        });
-    }
-    output.reserve(atlas_list.len().saturating_sub(output.capacity()));
-    output.extend(atlas_list.iter().map(|id| {
-        let entry = metadata.get(id);
-        PreparedAtlas {
-            asset_id: *id,
-            texture: entry.map(|e| e.texture).unwrap_or(GpuTextureId::PLACEHOLDER),
-            alpha_mode: entry
-                .map(|e| e.alpha_mode)
-                .unwrap_or(SpriteAlphaEncoding::Premultiplied),
-        }
-    }));
-    metadata.clear();
-}
-
-fn resolve_sprite_normal_textures(sprites: &mut [CollectedSprite], normal_bindings: Option<&SpriteNormalMapBindings>) {
-    for sprite in sprites {
-        sprite.normal_texture = sprite
-            .normal_map
-            .as_ref()
-            .and_then(|handle| normal_bindings.and_then(|bindings| bindings.get(handle.id())));
-    }
-}
-
-/// Helper to register the prepare system.
+/// Helper to register the prepare system and persistent GPU resources.
 pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
+    if app.world.get_resource::<SpriteAtlasIndex>().is_none() {
+        app.add_resource(SpriteAtlasIndex::new());
+    }
+    if app.world.get_resource::<SpriteNormalIndex>().is_none() {
+        app.add_resource(SpriteNormalIndex::new());
+    }
+    if app.world.get_resource::<SpriteGpuTable>().is_none() {
+        app.add_resource(SpriteGpuTable::new());
+    }
+    if app.world.get_resource::<SpriteGpuCullerResource>().is_none() {
+        app.add_resource(SpriteGpuCullerResource::new());
+    }
     app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_sprite_frame_system);
+}
+
+fn build_prepared_atlases(sprites: &[CollectedSprite], atlas_list: &[AssetId]) -> Vec<PreparedAtlas> {
+    let mut metadata: HashMap<AssetId, (GpuTextureId, SpriteAlphaEncoding)> = HashMap::new();
+    for sprite in sprites {
+        metadata.entry(sprite.atlas_asset).or_insert((
+            sprite.atlas_texture.unwrap_or(GpuTextureId::PLACEHOLDER),
+            sprite.atlas_alpha_mode,
+        ));
+    }
+    atlas_list
+        .iter()
+        .map(|id| {
+            let entry = metadata.get(id).copied();
+            PreparedAtlas {
+                asset_id: *id,
+                texture: entry.map_or(GpuTextureId::PLACEHOLDER, |(tex, _)| tex),
+                alpha_mode: entry.map_or(SpriteAlphaEncoding::Premultiplied, |(_, mode)| mode),
+            }
+        })
+        .collect()
 }
 
 /// Test-facing thin wrapper around the private `build_prepared_atlases`.

@@ -426,6 +426,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-acceptance benchmark `render_pass_costs` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-acceptance",
+        target: "sprite_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-acceptance benchmark `sprite_prep` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-rendering3d-shader-aot",
         target: "subsurface_counters",
         target_kind: "example",

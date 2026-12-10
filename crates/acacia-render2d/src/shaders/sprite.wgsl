@@ -4,11 +4,16 @@
 // Vertex slot 1 = per-instance SpriteInstance (see src/instance.rs).
 //
 // Group 0 binding 0 = view uniform (view-projection).
-// Group 1 binding 0 = atlas texture, binding 1 = atlas sampler (sRGB view).
+// Group 1 binding 0 = atlas texture (or binding_array under BINDLESS),
+//         binding 1 = atlas sampler (sRGB view),
+//         binding 2 = per-instance sorted metadata (under BINDLESS).
+
+#ifdef BINDLESS
+enable wgpu_binding_array;
+#endif
 
 #import "shaders/common/motion.wgsl"
 #import "sprite_common.wgsl"
-
 
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
@@ -17,9 +22,13 @@ struct VertexOutput {
     @location(2) region_min: vec2<f32>,
     @location(3) region_max: vec2<f32>,
     @location(4) fill: vec4<f32>,
+#ifdef BINDLESS
+    @location(5) @interpolate(flat) atlas_index: u32,
+    @location(6) @interpolate(flat) alpha_straight: u32,
+#endif
 };
 
-fn sprite_vertex(in: VertexInput) -> VertexOutput {
+fn sprite_vertex(in: VertexInput, instance_index: u32) -> VertexOutput {
     // Apply pivot: shift the quad so the pivot maps to the local origin, then
     // apply the per-instance 2D affine to land in world space.
     let world_pos = sprite_position(in.corner, in.pivot, in.affine_row0, in.affine_row1);
@@ -35,6 +44,13 @@ fn sprite_vertex(in: VertexInput) -> VertexOutput {
     out.region_min = region_min;
     out.region_max = region_max;
     out.fill = in.fill;
+#ifdef BINDLESS
+    let packed_meta = sorted_meta[instance_index];
+    out.atlas_index = (in.flags_atlas >> 8u) & 0x00FFFFFFu;
+    out.alpha_straight = (packed_meta >> 16u) & 1u;
+#else
+    let _unused = instance_index;
+#endif
     return out;
 }
 
@@ -44,37 +60,42 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // bleed against neighbouring sprites in the atlas. The importer pads
     // each packed sprite with a 1px replicated gutter so the clamp range
     // sits safely inside the visible region.
+#ifdef BINDLESS
+    let sampled = sprite_texel_at(in.atlas_index, in.uv, in.region_min, in.region_max);
+#else
     let sampled = sprite_texel(in.uv, in.region_min, in.region_max);
+#endif
 
     // Tint is sRGB-encoded — decode to linear and multiply.
     let tint_linear = vec4<f32>(srgb_to_linear(in.tint.rgb), in.tint.a);
 
     let color = sampled.rgb * tint_linear.rgb;
     // Fill replaces the tinted colour by `fill.a` and keeps the texel's alpha
-    // mask; tint RGB does not apply to it. A premultiplied atlas stores RGB
-    // scaled by coverage, so the fill colour is scaled by the sampled alpha
-    // too, in the space the target blends in: encoded on a non-sRGB target,
-    // linear otherwise. A full fill then composites exactly the fill colour at
-    // the coverage the alpha channel claims.
+    // mask; tint RGB does not apply to it.
+#ifdef BINDLESS
+    let fill_premul = sprite_fill_linear_premul(in.fill.rgb, sampled.a);
+    let fill_straight = srgb_to_linear(in.fill.rgb);
+    let fill_linear = select(fill_premul, fill_straight, in.alpha_straight != 0u);
+#else
     let fill_linear = sprite_fill_linear(in.fill.rgb, sampled.a);
+#endif
     let filled = mix(color, fill_linear, in.fill.a);
 #ifdef TARGET_NEEDS_SRGB_ENCODE
     let encoded = linear_to_srgb(filled);
 #else
     let encoded = filled;
 #endif
-    // The pipeline and this variant are chosen per atlas alpha mode. Straight
-    // atlases blend `(SrcAlpha, OneMinusSrcAlpha)`, which applies the output
-    // alpha to RGB. Premultiplied atlases (RGB premultiplied at import) blend
-    // `(One, OneMinusSrcAlpha)`, so the tint alpha must scale RGB here or a
-    // faded sprite adds its color to the target instead of fading out. The
-    // scale follows the encode: a non-sRGB target blends encoded values, and
-    // scaling before the non-linear encode would leave RGB brighter than the
-    // coverage the alpha channel claims.
+    // Premultiplied atlases blend `(One, OneMinusSrcAlpha)` and scale RGB by
+    // tint alpha. Under BINDLESS the pipeline uses `(One, OneMinusSrcAlpha)`
+    // for every sprite and scales straight-alpha RGB by `sampled.a * tint.a`.
+#ifdef BINDLESS
+    let rgb = select(encoded * tint_linear.a, encoded * (sampled.a * tint_linear.a), in.alpha_straight != 0u);
+#else
 #ifdef PREMULTIPLIED_ALPHA
     let rgb = encoded * tint_linear.a;
 #else
     let rgb = encoded;
+#endif
 #endif
     return vec4<f32>(rgb, sampled.a * tint_linear.a);
 }
@@ -84,15 +105,15 @@ fn fs_clear() -> @location(0) vec4<f32> {
     return vec4<f32>(1.0);
 }
 
-
 @vertex
-fn vs_main(in: VertexInput) -> VertexOutput {
-    return sprite_vertex(in);
+fn vs_main(in: VertexInput, @builtin(instance_index) instance_index: u32) -> VertexOutput {
+    return sprite_vertex(in, instance_index);
 }
 
 struct MotionView {
     current: mat4x4<f32>,
     previous: mat4x4<f32>,
+    flags: vec4<u32>,
 };
 @group(2) @binding(0) var<uniform> motion_view: MotionView;
 
@@ -104,17 +125,23 @@ struct MotionVertexOutput {
     @location(3) region_max: vec2<f32>,
     @location(4) current_clip: vec4<f32>,
     @location(5) previous_clip: vec4<f32>,
+#ifdef BINDLESS
+    @location(6) @interpolate(flat) atlas_index: u32,
+#endif
 };
 
 @vertex
-fn vs_motion(in: VertexInput,
+fn vs_motion(
+    in: VertexInput,
+    @builtin(instance_index) instance_index: u32,
     @location(9) previous_row0: vec3<f32>,
     @location(10) previous_row1: vec3<f32>,
     @location(11) previous_pivot: vec2<f32>,
 ) -> MotionVertexOutput {
-    let sprite = sprite_vertex(in);
+    let sprite = sprite_vertex(in, instance_index);
     let current = sprite_position(in.corner, in.pivot, in.affine_row0, in.affine_row1);
-    let previous = sprite_position(in.corner, previous_pivot, previous_row0, previous_row1);
+    let prev_raw = sprite_position(in.corner, previous_pivot, previous_row0, previous_row1);
+    let previous = select(current, prev_raw, motion_view.flags.x != 0u);
     var out: MotionVertexOutput;
     out.clip_position = sprite.clip_position;
     out.uv = sprite.uv;
@@ -123,12 +150,20 @@ fn vs_motion(in: VertexInput,
     out.region_max = sprite.region_max;
     out.current_clip = motion_view.current * vec4<f32>(current, 0.0, 1.0);
     out.previous_clip = motion_view.previous * vec4<f32>(previous, 0.0, 1.0);
+#ifdef BINDLESS
+    out.atlas_index = sprite.atlas_index;
+#endif
     return out;
 }
 
 @fragment
 fn fs_motion(in: MotionVertexOutput) -> @location(0) vec4<f32> {
-    if sprite_texel(in.uv, in.region_min, in.region_max).a * in.alpha <= 0.0 {
+#ifdef BINDLESS
+    let sampled = sprite_texel_at(in.atlas_index, in.uv, in.region_min, in.region_max);
+#else
+    let sampled = sprite_texel(in.uv, in.region_min, in.region_max);
+#endif
+    if (sampled.a * in.alpha <= 0.0) {
         discard;
     }
     // The sprite owns motion at its visible coverage because its depth is

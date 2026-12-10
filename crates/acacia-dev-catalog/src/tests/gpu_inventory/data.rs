@@ -169,6 +169,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-acceptance/tests/integration/shader_scenes/render2d_camera_jobs/post_chain.rs",
     "crates/acacia-acceptance/tests/integration/shader_scenes/render2d_camera_jobs/vfx.rs",
     "crates/acacia-acceptance/tests/integration/shader_scenes/render2d_frame.rs",
+    "crates/acacia-acceptance/tests/integration/shader_scenes/render2d_frame/sprite_gpu_sort.rs",
     "crates/acacia-acceptance/tests/integration/shader_scenes/render2d_frame/tilemap_cells.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/pipeline_cache/pipeline_lifetime.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/pipeline_cache/pipeline_warmup.rs",
@@ -572,6 +573,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.render2d-camera-jobs"],
     ),
     ("crates/acacia-acceptance/tests/integration/shader_scenes/render2d_frame.rs", &["gpu.render2d-frame"]),
+    (
+        "crates/acacia-acceptance/tests/integration/shader_scenes/render2d_frame/sprite_gpu_sort.rs",
+        &["gpu.render2d-frame"],
+    ),
     (
         "crates/acacia-acceptance/tests/integration/shader_scenes/render2d_frame/tilemap_cells.rs",
         &["gpu.render2d-frame"],

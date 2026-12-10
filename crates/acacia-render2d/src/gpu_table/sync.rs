@@ -1,0 +1,593 @@
+impl SpriteGpuTable {
+    /// Incrementally synchronize `self` against ECS changes, removal hooks,
+    /// effective-sprite overrides, and late-loaded assets.
+    ///
+    /// Pass `advance_motion_history = true` once per frame in `PreRender` so
+    /// sprites that moved last frame settle their `prev_*` transform to their
+    /// current transform; pass `false` for extra views within the same frame.
+    pub(crate) fn sync_cpu(
+        &mut self,
+        world: &mut World,
+        atlas_index: &mut SpriteAtlasIndex,
+        normal_index: &mut SpriteNormalIndex,
+        advance_motion_history: bool,
+    ) {
+        self.ensure_hooks(world);
+
+        if advance_motion_history && !self.prev_moved_slots.is_empty() {
+            for slot in self.prev_moved_slots.drain(..) {
+                let idx = slot as usize;
+                if let Some(rec) = self.records.get_mut(idx)
+                    && rec.layer_mask != 0
+                {
+                    rec.prev_r0 = rec.r0;
+                    rec.prev_r1 = rec.r1;
+                    rec.prev_pivot_packed = rec.pivot_packed;
+                    self.dirty_slots.push(slot);
+                }
+            }
+        }
+
+        // Refresh any atlas whose GPU texture finished uploading after its
+        // sprites were first inserted.
+        if let Some(atlas_textures) = world.get_resource::<SpriteAtlasTextures>() {
+            atlas_index.refresh_placeholder_textures(&atlas_textures);
+        }
+
+        self.dirty_entities.clear();
+        self.dirty_entity_set.clear();
+
+        // 1. Drain removal hooks.
+        let removed_core: Vec<Entity> = {
+            let mut guard = self.removed_core.lock().expect("sprite core hook poisoned");
+            std::mem::take(&mut *guard)
+        };
+        for entity in removed_core {
+            self.remove_entity(entity);
+        }
+        let removed_aux: Vec<Entity> = {
+            let mut guard = self.removed_aux.lock().expect("sprite aux hook poisoned");
+            std::mem::take(&mut *guard)
+        };
+        for entity in removed_aux {
+            if self.entity_to_slot.contains_key(&entity) || self.pending_assets.contains(&entity) {
+                self.queue_dirty_entity(entity);
+            }
+        }
+
+        // 2. Deactivated sprites leave the table cleanly.
+        {
+            let mut deactivated = Vec::new();
+            world.query_each_tracked::<Entity, IncludeInactive, Deactivated<SpriteRenderer>>(
+                &mut self.deactivated_renderer,
+                |(_, entity)| deactivated.push(entity),
+            );
+            world.query_each_tracked::<Entity, IncludeInactive, Deactivated<GlobalTransform2D>>(
+                &mut self.deactivated_transform,
+                |(_, entity)| deactivated.push(entity),
+            );
+            for entity in deactivated {
+                self.remove_entity(entity);
+            }
+        }
+
+        // 3. Change-tracked ECS queries (chunk-skipped when nothing changed).
+        self.collect_changed_entities(world);
+
+        // 4. Retry entities whose Sprite/TextureAtlas wasn't loaded on an
+        // earlier frame.
+        if !self.pending_assets.is_empty() {
+            let pending: Vec<Entity> = self.pending_assets.iter().copied().collect();
+            for entity in pending {
+                self.queue_dirty_entity(entity);
+            }
+        }
+
+        // 5. Effective-sprite contributors (e.g. Animator2D): inspect only
+        // archetypes that actually hold a contributor's component.
+        snapshot_into(world, &mut self.contributors_scratch);
+        self.ensure_contributor_hooks(world);
+        if !self.contributors_scratch.is_empty() {
+            self.collect_effective_sprite_changes(world);
+        }
+
+        // 6. If normal-map bindings changed, refresh live slots with authored
+        // normal maps.
+        let normal_bindings_fp = world
+            .get_resource::<SpriteNormalMapBindings>()
+            .map_or(0, |b| normal_bindings_fingerprint(&b.map));
+        if normal_bindings_fp != self.seen_normal_bindings_fp {
+            self.seen_normal_bindings_fp = normal_bindings_fp;
+            for slot in 0..self.slot_to_entity.len() {
+                if let Some(entity) = self.slot_to_entity[slot]
+                    && self.slot_normal_asset[slot].is_some()
+                {
+                    self.queue_dirty_entity(entity);
+                }
+            }
+        }
+
+        // 7. Rebuild records for all dirty entities.
+        let dirty_entities = std::mem::take(&mut self.dirty_entities);
+        for entity in dirty_entities {
+            self.update_entity(world, entity, atlas_index, normal_index);
+        }
+
+        // 8. If an atlas index shifted or atlas metadata (ready/alpha_mode)
+        // changed, patch every live slot's `flags_atlas` and `sort_meta`.
+        let idx_rev = atlas_index.index_revision();
+        let meta_rev = atlas_index.metadata_revision();
+        if idx_rev != self.seen_atlas_index_rev || meta_rev != self.seen_atlas_meta_rev {
+            self.seen_atlas_index_rev = idx_rev;
+            self.seen_atlas_meta_rev = meta_rev;
+            self.refresh_atlas_metadata(atlas_index);
+        }
+    }
+
+    /// Upload all pending dirty ranges to `gpu_buffer`, growing the buffer
+    /// when `high_water()` exceeds capacity or when the device changed.
+    pub(crate) fn upload(&mut self, gpu: &GpuDevice) -> Result<(), GpuError> {
+        let count = self.records.len();
+        if count == 0 {
+            self.dirty_slots.clear();
+            self.needs_full_upload = false;
+            return Ok(());
+        }
+        let device_changed = self.gpu_device != Some(gpu.id());
+        let need_alloc = device_changed || self.gpu_buffer.is_none() || count > self.gpu_capacity;
+        if need_alloc {
+            let new_capacity = next_table_capacity(if device_changed { 0 } else { self.gpu_capacity }, count);
+            let byte_len = (new_capacity * std::mem::size_of::<GpuSpriteRecord>()) as u64;
+            let buffer = gpu.create_buffer(&BufferDescriptor::labeled(
+                "acacia.render2d.sprite_gpu_table",
+                byte_len,
+                BufferUsages::STORAGE | BufferUsages::COPY_DST,
+            ))?;
+            self.gpu_buffer = Some(buffer);
+            self.gpu_capacity = new_capacity;
+            self.gpu_device = Some(gpu.id());
+            self.gpu_buffer_generation += 1;
+            self.needs_full_upload = true;
+        }
+        let Some(buffer) = self.gpu_buffer.as_ref() else {
+            return Ok(());
+        };
+        if self.needs_full_upload {
+            gpu.write_buffer(buffer, 0, cast_slice(&self.records))?;
+            self.needs_full_upload = false;
+            self.dirty_slots.clear();
+            return Ok(());
+        }
+        if self.dirty_slots.is_empty() {
+            return Ok(());
+        }
+        coalesce_dirty_ranges(&mut self.dirty_slots, &mut self.dirty_ranges);
+        self.dirty_slots.clear();
+        let stride = std::mem::size_of::<GpuSpriteRecord>();
+        for &(start, end) in &self.dirty_ranges {
+            let end = end.min(self.records.len());
+            if start < end {
+                let offset = (start * stride) as u64;
+                gpu.write_buffer(buffer, offset, cast_slice(&self.records[start..end]))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn ensure_hooks(&mut self, world: &mut World) {
+        if self.hooks_installed {
+            return;
+        }
+        self.hooks_installed = true;
+        let push = |queue: &Arc<Mutex<Vec<Entity>>>, label: &'static str| ComponentHook {
+            label,
+            callback: {
+                let queue = Arc::clone(queue);
+                Arc::new(move |_world, entity| {
+                    queue.lock().expect("sprite hook queue poisoned").push(entity);
+                })
+            },
+        };
+        world.on_remove(
+            ComponentTypeId::of::<SpriteRenderer>(),
+            push(&self.removed_core, "sprite_table_remove_renderer"),
+        );
+        world.on_remove(
+            ComponentTypeId::of::<GlobalTransform2D>(),
+            push(&self.removed_core, "sprite_table_remove_transform"),
+        );
+        world.on_remove(
+            ComponentTypeId::of::<ParallaxOffset>(),
+            push(&self.removed_aux, "sprite_table_remove_parallax"),
+        );
+        world.on_remove(
+            ComponentTypeId::of::<RenderLayers>(),
+            push(&self.removed_aux, "sprite_table_remove_layers"),
+        );
+        world.on_remove(
+            ComponentTypeId::of::<YSort>(),
+            push(&self.removed_aux, "sprite_table_remove_ysort"),
+        );
+        world.on_remove(
+            ComponentTypeId::of::<IsometricSort>(),
+            push(&self.removed_aux, "sprite_table_remove_iso"),
+        );
+    }
+
+    fn ensure_contributor_hooks(&mut self, world: &mut World) {
+        for contributor in &self.contributors_scratch {
+            let comp = contributor.component();
+            if self.installed_contributor_hooks.insert(comp) {
+                let queue = Arc::clone(&self.removed_aux);
+                world.on_remove(
+                    comp,
+                    ComponentHook {
+                        label: "sprite_table_remove_effective_sprite",
+                        callback: Arc::new(move |_world, entity| {
+                            queue.lock().expect("sprite hook queue poisoned").push(entity);
+                        }),
+                    },
+                );
+            }
+        }
+    }
+
+    fn queue_dirty_entity(&mut self, entity: Entity) {
+        if self.dirty_entity_set.insert(entity) {
+            self.dirty_entities.push(entity);
+        }
+    }
+
+    fn collect_changed_entities(&mut self, world: &World) {
+        let mut collected = Vec::new();
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D), Active, Added<SpriteRenderer>>(
+            &mut self.added_renderer,
+            |(entity, _, _)| collected.push(entity),
+        );
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D), Active, Added<GlobalTransform2D>>(
+            &mut self.added_transform,
+            |(entity, _, _)| collected.push(entity),
+        );
+        world.query_each_tracked::<
+            (Entity, &SpriteRenderer, &GlobalTransform2D, &ParallaxOffset),
+            Active,
+            Added<ParallaxOffset>,
+        >(&mut self.added_parallax, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<
+            (Entity, &SpriteRenderer, &GlobalTransform2D, &RenderLayers),
+            Active,
+            Added<RenderLayers>,
+        >(&mut self.added_layers, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<
+            (Entity, &SpriteRenderer, &GlobalTransform2D, &YSort),
+            Active,
+            Added<YSort>,
+        >(&mut self.added_ysort, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<
+            (Entity, &SpriteRenderer, &GlobalTransform2D, &IsometricSort),
+            Active,
+            Added<IsometricSort>,
+        >(&mut self.added_iso, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D), Active, Changed<SpriteRenderer>>(
+            &mut self.changed_renderer,
+            |(entity, _, _)| collected.push(entity),
+        );
+        world.query_each_tracked::<(Entity, &SpriteRenderer, &GlobalTransform2D), Active, Changed<GlobalTransform2D>>(
+            &mut self.changed_transform,
+            |(entity, _, _)| collected.push(entity),
+        );
+        world.query_each_tracked::<
+            (Entity, &SpriteRenderer, &GlobalTransform2D, &ParallaxOffset),
+            Active,
+            Changed<ParallaxOffset>,
+        >(&mut self.changed_parallax, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<
+            (Entity, &SpriteRenderer, &GlobalTransform2D, &RenderLayers),
+            Active,
+            Changed<RenderLayers>,
+        >(&mut self.changed_layers, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<
+            (Entity, &SpriteRenderer, &GlobalTransform2D, &YSort),
+            Active,
+            Changed<YSort>,
+        >(&mut self.changed_ysort, |(entity, _, _, _)| collected.push(entity));
+        world.query_each_tracked::<
+            (Entity, &SpriteRenderer, &GlobalTransform2D, &IsometricSort),
+            Active,
+            Changed<IsometricSort>,
+        >(&mut self.changed_iso, |(entity, _, _, _)| collected.push(entity));
+        for entity in collected {
+            self.queue_dirty_entity(entity);
+        }
+    }
+
+    fn collect_effective_sprite_changes(&mut self, world: &World) {
+        let renderer_id = ComponentTypeId::of::<SpriteRenderer>();
+        let transform_id = ComponentTypeId::of::<GlobalTransform2D>();
+        let mut active_contributors = Vec::new();
+        let mut seen_overridden = Vec::new();
+        for table in world.archetypes().tables() {
+            if !table.has_component(renderer_id) || !table.has_component(transform_id) {
+                continue;
+            }
+            crate::effective_sprite::select_for_table(&self.contributors_scratch, table, &mut active_contributors);
+            if active_contributors.is_empty() {
+                continue;
+            }
+            for (_, entity) in table.rows() {
+                let resolved = resolve_effective_sprite(&active_contributors, world, entity);
+                if let Some(handle) = resolved {
+                    seen_overridden.push(entity);
+                    let id = handle.id();
+                    let changed = self
+                        .entity_to_slot
+                        .get(&entity)
+                        .is_none_or(|&slot| self.slot_effective_sprite[slot as usize] != Some(id));
+                    if changed {
+                        self.queue_dirty_entity(entity);
+                    }
+                } else if self.overridden_entities.contains(&entity) {
+                    self.queue_dirty_entity(entity);
+                }
+            }
+        }
+        self.overridden_entities.clear();
+        self.overridden_entities.extend(seen_overridden);
+    }
+
+    fn record_slot_stats(
+        &mut self,
+        idx: usize,
+        new_visible: bool,
+        new_mask: u32,
+        new_atlas: Option<AssetId>,
+    ) {
+        if self.slot_was_visible[idx] {
+            self.live_count = self.live_count.saturating_sub(1);
+            let old_mask = self.slot_layer_mask[idx];
+            if let Some(count) = self.layer_mask_counts.get_mut(&old_mask) {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    self.layer_mask_counts.remove(&old_mask);
+                }
+            }
+            if let Some(old_atlas) = self.slot_atlas_id[idx]
+                && let Some(count) = self.atlas_layer_counts.get_mut(&(old_atlas, old_mask))
+            {
+                *count = count.saturating_sub(1);
+                if *count == 0 {
+                    self.atlas_layer_counts.remove(&(old_atlas, old_mask));
+                }
+            }
+        }
+        if new_visible {
+            self.live_count += 1;
+            *self.layer_mask_counts.entry(new_mask).or_insert(0) += 1;
+            if let Some(atlas_id) = new_atlas {
+                *self.atlas_layer_counts.entry((atlas_id, new_mask)).or_insert(0) += 1;
+            }
+        }
+        self.slot_was_visible[idx] = new_visible;
+        self.slot_layer_mask[idx] = if new_visible { new_mask } else { 0 };
+        self.slot_atlas_id[idx] = new_atlas;
+    }
+
+    fn remove_entity(&mut self, entity: Entity) {
+        self.pending_assets.remove(&entity);
+        self.overridden_entities.remove(&entity);
+        let Some(slot) = self.entity_to_slot.remove(&entity) else {
+            return;
+        };
+        let idx = slot as usize;
+        self.record_slot_stats(idx, false, 0, None);
+        self.records[idx] = GpuSpriteRecord::default();
+        self.slot_to_entity[idx] = None;
+        self.slot_normal_asset[idx] = None;
+        self.slot_effective_sprite[idx] = None;
+        self.slot_was_drawable[idx] = false;
+        self.free_slots.push(slot);
+        self.dirty_slots.push(slot);
+    }
+
+    fn alloc_slot(&mut self, entity: Entity) -> u32 {
+        if let Some(&slot) = self.entity_to_slot.get(&entity) {
+            return slot;
+        }
+        if let Some(slot) = self.free_slots.pop() {
+            self.entity_to_slot.insert(entity, slot);
+            self.slot_to_entity[slot as usize] = Some(entity);
+            return slot;
+        }
+        let slot = self.records.len() as u32;
+        self.records.push(GpuSpriteRecord::default());
+        self.slot_to_entity.push(Some(entity));
+        self.slot_atlas_id.push(None);
+        self.slot_normal_asset.push(None);
+        self.slot_effective_sprite.push(None);
+        self.slot_was_visible.push(false);
+        self.slot_was_drawable.push(false);
+        self.slot_layer_mask.push(0);
+        self.entity_to_slot.insert(entity, slot);
+        slot
+    }
+
+    fn update_entity(
+        &mut self,
+        world: &World,
+        entity: Entity,
+        atlas_index: &mut SpriteAtlasIndex,
+        normal_index: &mut SpriteNormalIndex,
+    ) {
+        let Some(row) = world.query_one::<(
+            &SpriteRenderer,
+            &GlobalTransform2D,
+            Option<&ParallaxOffset>,
+            Option<&RenderLayers>,
+            Option<&YSort>,
+            Option<&IsometricSort>,
+        ), Active, ()>(entity) else {
+            self.remove_entity(entity);
+            return;
+        };
+        let (renderer, transform, parallax, layers, ysort, iso) = row.get();
+        let renderer = renderer.clone();
+        let transform = *transform;
+        let parallax = parallax.map_or(Vec2::ZERO, |offset| offset.0);
+        let layer_mask = layers.copied().unwrap_or_default().0;
+        let sort_mode = sort_mode_for(ysort.is_some(), iso.is_some());
+        drop(row);
+
+        let effective_handle = resolve_effective_sprite(&self.contributors_scratch, world, entity)
+            .unwrap_or_else(|| renderer.sprite.clone());
+        let asset_server = world.get_resource::<AssetServer>();
+        let Some(sprite) = resolve_sprite(&effective_handle, asset_server.as_deref()) else {
+            self.pending_assets.insert(entity);
+            return;
+        };
+        let Some(atlas) = resolve_atlas(&sprite.atlas, asset_server.as_deref()) else {
+            self.pending_assets.insert(entity);
+            return;
+        };
+        self.pending_assets.remove(&entity);
+
+        let atlas_id = sprite.atlas.id();
+        let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
+        let atlas_texture = atlas
+            .gpu_texture
+            .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(atlas_id)));
+        let atlas_idx = atlas_index.register(atlas_id, atlas_texture, atlas.alpha_mode);
+        let atlas_ready = atlas_texture.is_some_and(|tex| tex != GpuTextureId::PLACEHOLDER);
+
+        let normal_asset = sprite.normal_map.as_ref().map(|h| h.id());
+        let normal_idx = match normal_asset {
+            Some(normal_id) => world
+                .get_resource::<SpriteNormalMapBindings>()
+                .and_then(|bindings| bindings.get(normal_id))
+                .map_or(SpriteNormalIndex::DEFAULT_SLOT, |tex| {
+                    normal_index.register(normal_id, tex)
+                }),
+            None => SpriteNormalIndex::DEFAULT_SLOT,
+        };
+
+        let slot = self.alloc_slot(entity);
+        let idx = slot as usize;
+        let was_drawable = self.slot_was_drawable[idx];
+        let now_visible = renderer.is_visible();
+        let now_drawable = now_visible && atlas_ready;
+
+        let previous = if was_drawable && now_drawable {
+            let old = self.records[idx];
+            Some((old.prev_r0, old.prev_r1, old.prev_pivot_packed))
+        } else {
+            None
+        };
+
+        let new_record = build_gpu_sprite_record(
+            entity,
+            &renderer,
+            &transform,
+            parallax,
+            layer_mask,
+            sort_mode,
+            &sprite,
+            &atlas,
+            atlas_idx,
+            atlas_ready,
+            normal_idx,
+            previous,
+        );
+
+        let transform_changed = was_drawable
+            && now_drawable
+            && (new_record.r0 != self.records[idx].r0
+                || new_record.r1 != self.records[idx].r1
+                || new_record.pivot_packed != self.records[idx].pivot_packed);
+        if transform_changed {
+            self.prev_moved_slots.push(slot);
+        }
+
+        self.record_slot_stats(idx, now_visible, layer_mask, Some(atlas_id));
+        self.records[idx] = new_record;
+        self.slot_normal_asset[idx] = normal_asset;
+        self.slot_effective_sprite[idx] = Some(effective_handle.id());
+        self.slot_was_drawable[idx] = now_drawable;
+        self.dirty_slots.push(slot);
+    }
+
+    fn refresh_atlas_metadata(&mut self, atlas_index: &SpriteAtlasIndex) {
+        let entries = atlas_index.entries();
+        for (slot, maybe_atlas_id) in self.slot_atlas_id.iter().enumerate() {
+            let Some(atlas_id) = *maybe_atlas_id else {
+                continue;
+            };
+            let Some(new_idx) = atlas_index.index_of(atlas_id) else {
+                continue;
+            };
+            let Some(entry) = entries.get(new_idx as usize) else {
+                continue;
+            };
+            let rec = &mut self.records[slot];
+            let flip_x = (rec.flags_atlas & 1) != 0;
+            let flip_y = (rec.flags_atlas & 2) != 0;
+            let new_flags_atlas = pack_flags_atlas(flip_x, flip_y, new_idx);
+            let ready = entry.texture != GpuTextureId::PLACEHOLDER;
+            let alpha_straight = entry.alpha_mode == SpriteAlphaEncoding::Straight;
+            let mut new_sort_meta = rec.sort_meta & !(FLAG_ATLAS_READY | (1 << ALPHA_STRAIGHT_BIT));
+            if ready {
+                new_sort_meta |= FLAG_ATLAS_READY;
+            }
+            if alpha_straight {
+                new_sort_meta |= 1 << ALPHA_STRAIGHT_BIT;
+            }
+            let now_drawable = self.slot_was_visible[slot] && ready;
+            let became_drawable = !self.slot_was_drawable[slot] && now_drawable;
+            if became_drawable {
+                rec.prev_r0 = rec.r0;
+                rec.prev_r1 = rec.r1;
+                rec.prev_pivot_packed = rec.pivot_packed;
+            }
+            self.slot_was_drawable[slot] = now_drawable;
+            if rec.flags_atlas != new_flags_atlas || rec.sort_meta != new_sort_meta || became_drawable {
+                rec.flags_atlas = new_flags_atlas;
+                rec.sort_meta = new_sort_meta;
+                self.dirty_slots.push(slot as u32);
+            }
+        }
+    }
+}
+
+fn normal_bindings_fingerprint(map: &HashMap<AssetId, GpuTextureId>) -> u64 {
+    let mut fp = (map.len() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    for (id, tex) in map {
+        let (hi, lo) = id.uuid().as_u64_pair();
+        let entry = hi ^ lo.rotate_left(17) ^ u64::from(tex.index()).rotate_left(33) ^ u64::from(tex.generation());
+        fp ^= entry.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    }
+    fp
+}
+
+fn resolve_sprite(handle: &Handle<Sprite>, server: Option<&AssetServer>) -> Option<Arc<Sprite>> {
+    if let Some(sprite) = handle.get() {
+        return Some(sprite);
+    }
+    let server = server?;
+    let canonical = server.get_handle::<Sprite>(handle.id()).or_else(|| {
+        server
+            .has_catalog_entry(handle.id())
+            .then(|| server.load::<Sprite>(handle.id()))
+    })?;
+    canonical.get()
+}
+
+fn resolve_atlas(handle: &Handle<TextureAtlas>, server: Option<&AssetServer>) -> Option<Arc<TextureAtlas>> {
+    if let Some(atlas) = handle.get() {
+        return Some(atlas);
+    }
+    let server = server?;
+    let canonical = server.get_handle::<TextureAtlas>(handle.id()).or_else(|| {
+        server
+            .has_catalog_entry(handle.id())
+            .then(|| server.load::<TextureAtlas>(handle.id()))
+    })?;
+    canonical.get()
+}

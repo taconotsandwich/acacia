@@ -104,6 +104,11 @@ fn is_particle_pass(name: &str) -> bool {
     name == "vfx_billboard"
 }
 
+/// The 2D painter pass and any GPU sprite preparation passes.
+fn is_sprites(name: &str) -> bool {
+    name == "sprites" || name.starts_with("sprite_")
+}
+
 fn benchmark_suite(c: &mut Criterion) {
     let samples = BenchmarkSamples::require(&["sample-3d-minimal"])
         .expect("sample-3d-minimal sample must be valid before render pass benchmarks run");
@@ -365,6 +370,30 @@ fn benchmark_suite(c: &mut Criterion) {
         let mut app = particles(scenes::PARTICLES_AAA, true);
         criterion_case!(group, "render-pass.particles.trail.aaa", |b| {
             time_passes(b, &mut app, &gpu, is_particle_pass);
+        });
+    }
+    // 2D sprites across indie, AA and AAA counts and atlas counts.
+    let sprites = |count, atlases| {
+        let mut app = scenes::sprite_scene(&gpu, count, atlases);
+        scenes::start_timing(&mut app, &gpu);
+        app
+    };
+    {
+        let mut app = sprites(1_000, 4);
+        criterion_case!(group, "render-pass.sprites.indie", |b| {
+            time_passes(b, &mut app, &gpu, is_sprites);
+        });
+    }
+    {
+        let mut app = sprites(10_000, 16);
+        criterion_case!(group, "render-pass.sprites.aa", |b| {
+            time_passes(b, &mut app, &gpu, is_sprites);
+        });
+    }
+    {
+        let mut app = sprites(50_000, 64);
+        criterion_case!(group, "render-pass.sprites.aaa", |b| {
+            time_passes(b, &mut app, &gpu, is_sprites);
         });
     }
     group.finish();

@@ -15,6 +15,8 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "render")]
+pub(crate) mod atlas_index;
 pub mod atlas_loader;
 #[cfg(feature = "render")]
 pub mod atlas_upload;
@@ -32,6 +34,10 @@ mod camera_viewports;
 pub mod effective_sprite;
 #[cfg(feature = "render")]
 pub mod frame_prep;
+#[cfg(feature = "render")]
+pub(crate) mod gpu_cull;
+#[cfg(feature = "render")]
+pub(crate) mod gpu_table;
 #[cfg(feature = "render")]
 pub mod instance;
 #[cfg(feature = "lighting-2d")]
@@ -97,8 +103,8 @@ pub use loader::SpriteLoader;
 pub use parallax::{ParallaxOffset, parallax_offset_system};
 #[cfg(all(feature = "render", feature = "shader-authoring"))]
 pub use pipeline::{
-    RENDER2D_SHADER_VARIANTS, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS, SPRITE_SHADER_SRC,
-    SPRITE_SHADER_VARIANTS,
+    RENDER2D_SHADER_VARIANTS, SPRITE_CULL_SHADER_SRC, SPRITE_LIT_SHADER_SRC, SPRITE_LIT_SHADER_VARIANTS,
+    SPRITE_SHADER_SRC, SPRITE_SHADER_VARIANTS,
 };
 #[cfg(feature = "render")]
 pub use pipeline::{

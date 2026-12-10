@@ -13,6 +13,7 @@ use crate::camera_selection::{
 };
 use crate::camera2d::{Camera2D, PixelsPerUnit, camera2d_target_size};
 use crate::frame_prep::{PreparedRender2DView, SpritePreparedFrame, prepare_sprite_frame};
+use crate::gpu_table::SpriteGpuTable;
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
 use crate::view_uniform::{prepare_sprite_view_uniform, prepare_world_sprite_view_uniform, sprite_view_data};
 
@@ -150,7 +151,7 @@ pub(crate) fn camera2d_planned_output(camera: &RenderCamera2D) -> PlannedOutput 
 pub fn prepare_camera2d_job(world: &mut World, camera: &RenderCamera2D) {
     crate::parallax::prepare_parallax(world, camera.transform.position);
     prepare_sprite_view_uniform(world, Some(camera));
-    prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)));
+    prepare_sprite_frame(world, Some(&Render2DView::Camera2D(*camera)), false);
     let hooks: Vec<PrepareRenderDraws2D> = world
         .get_resource::<RenderDrawRegistry2D>()
         .map(|registry| {
@@ -186,12 +187,16 @@ pub(crate) fn prepare_render2d_output(world: &mut World) {
             Render2DView::World3D { view_projection, .. } => {
                 crate::parallax::prepare_parallax(world, glam::Vec2::ZERO);
                 prepare_world_sprite_view_uniform(world, view_projection);
-                prepare_sprite_frame(world, Some(&view));
+                prepare_sprite_frame(world, Some(&view), false);
             }
         }
     }
+    let culling_mask = crate::frame_prep::view_culling_mask(Some(&view));
+    let live_sprites = world
+        .get_resource::<SpriteGpuTable>()
+        .map_or(0, |table| table.live_count_for_mask(culling_mask));
     if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
-        frame.frame_sprites += frame.sprites.len();
+        frame.frame_sprites += live_sprites;
     }
 }
 
