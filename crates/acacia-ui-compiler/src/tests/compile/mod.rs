@@ -290,7 +290,8 @@ fn style_blocks_and_stylesheet_links_cascade_in_tree_order() {
     assert_eq!(
         links(&document),
         [("base.css", 0, 0, 0), ("theme.css", 1, 0, 0), ("late.css", 3, 1, 1)],
-        "each linked sheet sits after the inline styles written above it, and only a stylesheet link with an href is one"
+        "each linked sheet sits after the inline styles written above it, and only a stylesheet \
+         link with an href is one"
     );
 }
 

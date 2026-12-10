@@ -450,7 +450,8 @@ fn a_title_shows_its_text_in_a_hint_styled_as_its_tooltip() {
     let (mut world, entity) = input_canvas(
         r##"<html><head><style>
 #save::-acacia-tooltip { color: #ff0000; }
-</style></head><body><button id="save" title="Save the scene">Save</button><button id="plain">Plain</button></body></html>"##,
+</style></head>
+<body><button id="save" title="Save the scene">Save</button><button id="plain">Plain</button></body></html>"##,
         400,
         200,
     );
