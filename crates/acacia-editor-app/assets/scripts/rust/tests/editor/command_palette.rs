@@ -206,3 +206,48 @@ fn command_palette_finds_nodes_the_hierarchy_filter_hides() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn command_palette_finds_nodes_under_a_collapsed_parent() {
+    let (mut app, thread, entity) = fixture();
+    let node = thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+            let parent = session.snapshot().selected_node_id;
+            assert!(session.rename_node(&parent, "RigParent").is_success());
+            // A node created while another is selected is created under it.
+            assert!(session.create_node().is_success());
+            let node = session.snapshot().selected_node_id;
+            assert!(session.rename_node(&node, "BeaconAnchor").is_success());
+            session.presentation_mut().hierarchy.toggle(&parent);
+            let rows = acacia_editor::presentation::hierarchy::world_hierarchy_rows(&session.snapshot());
+            assert!(rows.iter().any(|row| row.id == parent), "the parent keeps its row");
+            assert!(
+                !rows.iter().any(|row| row.id == node),
+                "the collapsed parent hides its child's row"
+            );
+            node
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+
+    let trigger = menus::point(&app, entity, "command-palette-trigger", None);
+    click_at(&mut app, trigger);
+    let source = input_source(&app, entity);
+    type_field(&mut app, entity, &source, "BeaconAnchor");
+    assert_eq!(
+        selected_key(&app, entity),
+        Some(format!(
+            "{:?}",
+            acacia_ui_mount::UiSelectionKey::Text(format!("node:{node}"))
+        ))
+    );
+    submit_field(&mut app, entity, source);
+    assert!(!is_open(&app, entity));
+    assert_eq!(thread.handle().read().snapshot.selected_node_id, node);
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

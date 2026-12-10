@@ -58,15 +58,6 @@ pub(crate) fn collect(
                         }
                     }
                 }
-                for attribute in &element.attributes {
-                    let attr_name = document.string(attribute.name);
-                    if attr_name == "material" {
-                        let value = document.string(attribute.value).trim();
-                        if !value.is_empty() && !value.starts_with('$') && !value.eq_ignore_ascii_case("none") {
-                            push_ref(&mut references, value);
-                        }
-                    }
-                }
                 declarations(&element.inline_style, collect_audio_cues, &mut references);
             }
             for rule in document.rules() {

@@ -56,6 +56,8 @@ pub mod navigation_and_guides;
 pub mod navigation_overlay_tests;
 #[cfg(test)]
 mod orientation;
+#[cfg(all(test, feature = "rendering3d-test-support"))]
+mod palette;
 pub mod preview_markers;
 #[cfg(test)]
 pub mod runtime_transforms;

@@ -46,21 +46,15 @@ fn references(app: &App, markup: &str) -> Vec<String> {
 }
 
 #[test]
-fn material_and_media_attributes_name_assets_and_no_other_attribute_does() {
+fn media_attributes_name_assets_and_no_other_attribute_does() {
     let app = ui_app();
     let markup = r##"<html><body>
-        <div id="panel" class="card" data-hint="materials/hint.mat" material="materials/glass.mat"></div>
-        <div material="$bound"></div>
-        <div material=" none "></div>
-        <div material="   "></div>
+        <div id="panel" class="card" data-hint="materials/hint.mat"></div>
         <img src="images/a.png">
         <img src="$image">
         <img src="#local">
     </body></html>"##;
-    assert_eq!(
-        references(&app, markup),
-        ["images/a.png", "materials/glass.mat"].map(String::from)
-    );
+    assert_eq!(references(&app, markup), ["images/a.png"].map(String::from));
 }
 
 #[test]

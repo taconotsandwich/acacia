@@ -89,7 +89,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "hidden"),
             (Attribute, "href"),
             (Attribute, "id"),
-            (Attribute, "material"),
             (Attribute, "rel"),
             (Attribute, "style"),
             (Element, "address"),

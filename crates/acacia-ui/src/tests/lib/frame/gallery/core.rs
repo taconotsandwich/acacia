@@ -73,7 +73,8 @@ pub(super) fn document_structure() {
         assert_eq!(state.style(auto).unicode_bidi, acacia_ui_style::UnicodeBidi::Plaintext);
     }
     let (mut mat_world, mat_entity) = input_canvas(
-        r#"<html><body><div id="fx" material="fx.mat" style="width: 32px; height: 24px;"></div></body></html>"#,
+        r#"<html><body><div id="fx"
+            style='-acacia-material: url("fx.mat"); width: 32px; height: 24px;'></div></body></html>"#,
         100,
         100,
     );
@@ -89,7 +90,7 @@ pub(super) fn document_structure() {
             .layers
             .chains()
             .any(|(_, chain)| matches!(chain, [acacia_ui_paint::UiEffect::Shader(_)])),
-        "authored material attribute must emit a UiEffect::Shader layer"
+        "an authored material must emit a UiEffect::Shader layer"
     );
     external_stylesheets_mount_in_authored_order_when_second_loads_first();
     changed_linked_document_replacement_reuses_key_and_requests_relative_css();

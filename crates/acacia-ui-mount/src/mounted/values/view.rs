@@ -1,8 +1,6 @@
 use acacia_ui_api::{UiEventId, UiEventPhase, UiStateId};
 use acacia_ui_paint::UiDynamicSourceId;
-use std::str::FromStr;
 
-use acacia_core::AssetId;
 use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_style::{Declaration, MaterialSource};
 
@@ -227,28 +225,9 @@ impl<'a> MountedDom<'a> {
         self.nodes[idx as usize].visible
     }
 
-    /// Effective custom material referenced by element `idx`, resolving CSS `material`
-    /// first and falling back to the authored/runtime `material` attribute.
+    /// Custom material of element `idx`: its computed `-acacia-material`.
     pub fn material_source(self, idx: u32) -> MaterialSource {
-        let computed = &self.nodes[idx as usize].computed_style.material;
-        if *computed != MaterialSource::None {
-            return computed.clone();
-        }
-        let Some(raw) = self.value(idx, "material").map(str::trim) else {
-            return MaterialSource::None;
-        };
-        if raw.is_empty() || raw.eq_ignore_ascii_case("none") || raw.starts_with('$') {
-            return MaterialSource::None;
-        }
-        let raw_id = raw
-            .split_once(':')
-            .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
-            .unwrap_or(raw);
-        if let Ok(id) = AssetId::from_str(raw_id) {
-            MaterialSource::Asset(id)
-        } else {
-            MaterialSource::Url(raw.to_owned())
-        }
+        self.nodes[idx as usize].computed_style.material.clone()
     }
 
     /// Effective declarative audio cue `(source, volume)` for `(event, phase)` on

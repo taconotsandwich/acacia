@@ -255,7 +255,7 @@ fn imported_visible_roots_are_refused_and_raw_imports_do_not_compile() {
 }
 
 #[test]
-fn imported_component_rebases_material_attribute_and_compiles_css_material() {
+fn imported_component_rebases_an_inline_material_and_compiles_css_material() {
     let dir = tempfile::tempdir().unwrap();
     write(
         dir.path(),
@@ -269,28 +269,25 @@ fn imported_component_rebases_material_attribute_and_compiles_css_material() {
     write(
         dir.path(),
         "components/card.html",
-        "<acacia-component name=x-card><div material=shaders/card.acaciadata></div></acacia-component>",
+        concat!(
+            r#"<acacia-component name=x-card>"#,
+            r#"<div style='-acacia-material: url("shaders/card.acaciadata")'></div>"#,
+            "</acacia-component>",
+        ),
     );
-    let document = compile(dir.path()).expect("material attributes and css compile");
-    let card_div = document
+    let document = compile(dir.path()).expect("inline and stylesheet materials compile");
+    let inline_materials: Vec<&str> = document
         .nodes()
         .iter()
         .filter_map(|node| match &node.kind {
             acacia_ui_core::compiled::CompiledNodeKind::Element(el) => Some(el),
             _ => None,
         })
-        .find(|el| {
-            el.attributes
-                .iter()
-                .any(|attr| document.string(attr.name) == "material")
-        })
-        .expect("compiled element keeps material attribute");
-    let mat_attr = card_div
-        .attributes
-        .iter()
-        .find(|attr| document.string(attr.name) == "material")
-        .unwrap();
-    assert_eq!(document.string(mat_attr.value), "components/shaders/card.acaciadata");
+        .flat_map(|el| el.inline_style.iter())
+        .filter(|decl| decl.value.written_as() == "-acacia-material")
+        .map(|decl| decl.value.css())
+        .collect();
+    assert_eq!(inline_materials, [r#"url("components/shaders/card.acaciadata")"#]);
     assert_eq!(document.rules().len(), 1);
     assert_eq!(document.rules()[0].declarations.len(), 2);
 }
@@ -367,36 +364,4 @@ fn a_component_href_must_be_a_relative_file_path() {
         );
         assert_eq!(error.line(), 2, "{href:?}");
     }
-}
-
-#[test]
-fn imported_component_keeps_a_material_of_none_as_written() {
-    let dir = tempfile::tempdir().unwrap();
-    write(
-        dir.path(),
-        "main.html",
-        "<link rel=acacia-component href=components/card.html><x-card></x-card>",
-    );
-    write(
-        dir.path(),
-        "components/card.html",
-        "<acacia-component name=x-card><div material=none></div></acacia-component>",
-    );
-    let document = compile(dir.path()).expect("a material of none compiles");
-    let materials: Vec<&str> = document
-        .nodes()
-        .iter()
-        .filter_map(|node| match &node.kind {
-            acacia_ui_core::compiled::CompiledNodeKind::Element(element) => Some(element),
-            _ => None,
-        })
-        .flat_map(|element| element.attributes.iter())
-        .filter(|attribute| document.string(attribute.name) == "material")
-        .map(|attribute| document.string(attribute.value))
-        .collect();
-    assert_eq!(
-        materials,
-        ["none"],
-        "none clears the material; it names no file to rebase onto the entry"
-    );
 }

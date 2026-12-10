@@ -62,12 +62,17 @@ Package: `acacia-rendering`. Zone: tooling.
 5. Play draws at the Game View's size only. With every ring slot taken a
    frame is dropped, so the game keeps its own pace and the editor shows
    the newest frame it has.
-6. Every overlay color comes from one `ViewportPalette` of
-   `acacia-editor-theme` (`ViewportRenderer::palette`): the transform
-   gizmo's `TransformGizmoPalette`, which equals its default, the CPU 2D
-   gizmo fallback, the selection outline, the 2D camera guides, the 3D
-   guides, the 2D grid, the editor cameras' clear color (the canvas color)
-   and, through `WorldViewInfo::palette`, every extension.
+6. The overlays draw from one `ViewportPalette` of `acacia-editor-theme`
+   (`ViewportRenderer::palette`): the transform gizmo's
+   `TransformGizmoPalette`, which equals its default, the selection
+   outline, the icons, the light handles, the 2D camera guides, the 3D
+   guides, the orientation widget, the box selection marquee and, through
+   `WorldViewInfo::palette`, every extension. The 2D grid
+   (`draw_editor_2d_grid`), the CPU 2D gizmo fallback
+   (`EDITOR_GIZMO_2D_*`) and the editor cameras' clear color
+   (`EDITOR_CAMERA_CLEAR_COLOR`, the canvas color) read the theme's
+   constants directly, with the same values as the palette;
+   `src/tests/viewport/palette.rs` checks every contributor against it.
 7. Overlay sizes are logical pixels. The gizmo camera carries the
    window's scale factor into `GizmoCameraView`, which scales the
    transform gizmo's lengths, line widths, markers and hit radii; the CPU

@@ -189,7 +189,7 @@ fn material_element_isolates_shader_layer_with_opacity_neutral_geometry() {
             opacity: 0.5;
             -acacia-material-mix: 0.25;
         }
-    </style></head><body><div id="box" material="fx.mat"></div></body></html>"#;
+    </style></head><body><div id="box" style='-acacia-material: url("fx.mat")'></div></body></html>"#;
     let (world, _) = layered_canvas(html, &[]);
     let draw_list = world.resource::<acacia_ui_paint::UiDrawList>();
     let layer = draw_list

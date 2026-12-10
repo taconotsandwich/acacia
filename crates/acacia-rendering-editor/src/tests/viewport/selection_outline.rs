@@ -1,10 +1,8 @@
 use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewExtension};
-use acacia_editor_theme::viewport::{ViewportPalette, rgba_f32, with_alpha};
 use acacia_gizmos::GizmoAxis;
 use acacia_render::{OutlineKind, SelectionOutline};
 
 use super::*;
-use crate::viewport::selection_outline::{HOVER_RING_ALPHA, SELECTED_RING_ALPHA};
 
 /// Picks its entity wherever the pointer rests.
 struct PickEverywhere(Entity);
@@ -47,16 +45,6 @@ fn outline_rings_each_selected_node_with_the_active_node_last() {
     assert_eq!(outline.shapes[0].triangles[0][0], [-2.5, -0.5, -0.5]);
     assert_eq!(outline.shapes[1].triangles[0][0], [-0.5, -0.5, -0.5]);
 
-    let palette = ViewportPalette::from_theme();
-    assert_eq!(outline.style.active, rgba_f32(palette.accent));
-    assert_eq!(
-        outline.style.selected,
-        rgba_f32(with_alpha(palette.accent, SELECTED_RING_ALPHA))
-    );
-    assert_eq!(
-        outline.style.hovered,
-        rgba_f32(with_alpha(palette.text_2, HOVER_RING_ALPHA))
-    );
     assert_eq!(outline.style.hidden_opacity, 0.35);
     assert_eq!((outline.style.selection_width, outline.style.hover_width), (2.0, 1.0));
 }

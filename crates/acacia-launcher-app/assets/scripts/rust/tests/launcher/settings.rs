@@ -285,3 +285,64 @@ fn native_edit_menu_routes_commands_to_focused_launcher_field() {
     fixture.settle();
     assert_eq!(shown(&fixture, "project-filter").1, "");
 }
+
+/// One entry of a native menu as a line: a system action by name, `-` for a
+/// separator, and an item as its id, label and shortcut.
+fn menu_line(entry: &acacia_window::WindowMenuEntry) -> String {
+    use acacia_window::WindowMenuEntry;
+
+    match entry {
+        WindowMenuEntry::System(action) => format!("{action:?}"),
+        WindowMenuEntry::Separator => "-".to_owned(),
+        WindowMenuEntry::Item(item) => {
+            let keys = item.shortcut.as_ref().map_or_else(String::new, |shortcut| {
+                let primary = if shortcut.primary { "Primary+" } else { "" };
+                let shift = if shortcut.shift { "Shift+" } else { "" };
+                let alt = if shortcut.alt { "Alt+" } else { "" };
+                format!(" {primary}{shift}{alt}{}", shortcut.key)
+            });
+            format!("{} {}{keys}", item.id, item.label)
+        }
+        WindowMenuEntry::Menu(menu) => format!("menu {}", menu.id),
+    }
+}
+
+#[test]
+fn native_app_menu_holds_its_items_in_order() {
+    let mut fixture = Fixture::new();
+    fixture.app.world.resource_mut::<WindowMenus>().set_native(true);
+    fixture.settle();
+
+    let menus = fixture.app.world.resource::<WindowMenus>();
+    let entries = menus.get(PRIMARY_WINDOW_ID);
+    let titles: Vec<&str> = entries.iter().map(|menu| menu.label.as_str()).collect();
+    assert_eq!(titles, ["Acacia", "Edit", "Window"]);
+    let lines = |index: usize| entries[index].entries.iter().map(menu_line).collect::<Vec<_>>();
+    assert_eq!(
+        lines(0),
+        [
+            "About",
+            "-",
+            "settings Settings… Primary+Keyboard/Comma",
+            "-",
+            "Hide",
+            "HideOthers",
+            "ShowAll",
+            "-",
+            "quit Quit Acacia Primary+Keyboard/KeyQ",
+        ]
+    );
+    assert_eq!(
+        lines(1),
+        [
+            "undo Undo Primary+Keyboard/KeyZ",
+            "redo Redo Primary+Shift+Keyboard/KeyZ",
+            "-",
+            "cut Cut Primary+Keyboard/KeyX",
+            "copy Copy Primary+Keyboard/KeyC",
+            "paste Paste Primary+Keyboard/KeyV",
+            "select-all Select All Primary+Keyboard/KeyA",
+        ]
+    );
+    assert_eq!(lines(2), ["Minimize", "Zoom"]);
+}
