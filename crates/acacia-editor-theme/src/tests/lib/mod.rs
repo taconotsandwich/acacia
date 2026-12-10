@@ -90,6 +90,53 @@ fn theme_and_package_stylesheets_use_valid_root_and_tokens() {
     }
     let accent_hex = format!("#{:02x}{:02x}{:02x}", ACCENT.red, ACCENT.green, ACCENT.blue);
     assert!(THEME_CSS.contains(&accent_hex), "missing {accent_hex} in THEME_CSS");
+    for token in [
+        "--hairline:",
+        "--bg-canvas:",
+        "--border-loud:",
+        "--t-fast:",
+        "--t-med:",
+        "--ease:",
+    ] {
+        assert!(THEME_CSS.contains(token), "missing {token} in THEME_CSS");
+    }
+}
+
+#[test]
+fn generated_theme_stylesheets_match_source() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let crates_dir = manifest_dir.parent().expect("crates directory");
+    let targets = [
+        crates_dir.join("acacia-editor-app/assets/ui/theme.css"),
+        crates_dir.join("acacia-launcher-app/assets/ui/theme.css"),
+    ];
+    let expected = format!(
+        "/* Generated; do not edit. Regenerate with:\n \
+         *     UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme\n \
+         */\n{THEME_CSS}\n"
+    );
+    let update = std::env::var_os("UPDATE_EDITOR_THEME").is_some();
+    for path in &targets {
+        if update {
+            if let Some(parent) = path.parent() {
+                std::fs::create_dir_all(parent).unwrap();
+            }
+            std::fs::write(path, &expected).unwrap();
+        } else {
+            let actual = std::fs::read_to_string(path).unwrap_or_else(|error| {
+                panic!(
+                    "missing {}; regenerate with: UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme ({error})",
+                    path.display()
+                )
+            });
+            assert_eq!(
+                actual,
+                expected,
+                "{} is out of date; regenerate with: UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme",
+                path.display()
+            );
+        }
+    }
 }
 
 #[test]

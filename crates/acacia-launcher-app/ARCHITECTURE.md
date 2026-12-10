@@ -23,7 +23,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/lib.rs` | The `APPLICATION_PLUGINS` entry and its `install` |
 | `src/native_dialogs.rs` | The dialog system, `delete_buttons` and `removal` |
 | `acacia.toml` | Project manifest: engine packages, startup world, native plugins |
-| `assets/ui/` | `launcher.html` and the components it links (`project_list.html`, `inspector.html`, `startup_progress.html`, `new_project.html`, `settings.html`, `notice.html`, `tooltip.html`), `theme.css`, `launcher.css` and icons |
+| `assets/ui/` | `launcher.html` and the components it links (`project_list.html`, `inspector.html`, `startup_progress.html`, `new_project.html`, `settings.html`, `notice.html`, `tooltip.html`), `theme.css` (generated from `acacia-editor-theme`), `launcher.css` and icons |
 | `assets/worlds/main.acacia` | Startup world holding the `LauncherShell` canvas |
 | `assets/scripts/rust/` | The `acacia-launcher-ui` crate |
 | `imports/`, `settings/` | The project's import registry and player settings |

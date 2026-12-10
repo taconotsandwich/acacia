@@ -15,7 +15,10 @@ Package: none. Zone: tooling.
   insets) and the UI font name (`UI_FONT`).
 - Writes the same tokens as CSS custom properties (`THEME_CSS`), and the
   control defaults every package editor document starts from
-  (`PACKAGE_BASE_CSS`).
+  (`PACKAGE_BASE_CSS`). Tests keep committed generated `theme.css` copies in
+  `crates/acacia-editor-app/assets/ui/theme.css` and
+  `crates/acacia-launcher-app/assets/ui/theme.css` equal to `THEME_CSS`
+  (`UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme`).
 - Holds no logic, no state and no dependencies, so any editor crate can
   take it without pulling in UI or engine code.
 
@@ -62,8 +65,9 @@ Package: none. Zone: tooling.
 - `src/tests/lib/mod.rs` checks name uniqueness, the style-identifier
   rules, that the tables are non-empty, that `TEXT_COLUMN` derives from
   `CONTENT_INSET`, the surface ramp and the radii, that `THEME_CSS`
-  carries the accent, and that `PACKAGE_BASE_CSS` starts with it and
-  names no unsupported selector such as `:root`.
+  carries the accent, that `PACKAGE_BASE_CSS` starts with it and names no
+  unsupported selector such as `:root`, and that the generated `theme.css`
+  files in `acacia-editor-app` and `acacia-launcher-app` match `THEME_CSS`.
 - Step: `breadth.acacia-editor-theme`.
 
 ## Entry points

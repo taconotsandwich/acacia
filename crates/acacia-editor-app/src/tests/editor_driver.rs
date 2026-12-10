@@ -214,6 +214,7 @@ pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
         "editor UI source must be compiled before benchmark execution"
     );
     let markup = [
+        ("theme.css", include_str!("../../assets/ui/theme.css")),
         ("editor.css", include_str!("../../assets/ui/editor.css")),
         ("animation.css", include_str!("../../assets/ui/animation.css")),
         ("icons.css", include_str!("../../assets/ui/icons.css")),
