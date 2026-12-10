@@ -15,6 +15,7 @@ public enum UiKeywordId : uint
     Alpha = 2350230200,
     Anywhere = 2393269698,
     Auto = 4029829137,
+    BaseSelect = 1031282450,
     Baseline = 370053818,
     Bevel = 3373742131,
     BidiOverride = 2473302090,
