@@ -81,12 +81,20 @@ AcaciaEditor=true AcaciaEnginePackageDefines="$managed_defines" dotnet build dot
 Each crate with a feature list above builds with `--no-default-features`
 and that list, for `check`, `clippy`, `test`, `bench` and `run` alike.
 `acacia-acceptance`'s package features are the package ids, and `harness`
-and `facade` are the rest of its `default`:
+and `facade` are the rest of its `default`. Lint its library and binaries
+at the profile, and each bench the change touches with that bench's
+`required-features` added:
 
 ```bash
-cargo clippy -p acacia-acceptance --all-targets --locked --no-default-features --features "harness,facade,$enabled" -- -D warnings
-cargo test -p acacia-acceptance --locked --no-default-features --features "harness,facade,$enabled" --test integration
+cargo clippy -p acacia-acceptance --lib --bins --locked --no-default-features --features "harness,facade,$enabled" -- -D warnings
+cargo clippy -p acacia-acceptance --bench <bench> --locked --no-default-features --features "<required-features>,$enabled" -- -D warnings
 ```
+
+Its integration test binary builds only with every package: some of its
+modules use packages their `cfg` gates don't name, and shared fixtures go
+unused at narrower profiles, so `--all-targets` and `--test integration`
+fail there. Run the integration tests through the `just check` steps that
+cover them.
 
 `just check` steps, `just prove mutants`, `just bench` and `just coverage`
 take no profile: they build what their recipes say.

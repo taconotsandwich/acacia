@@ -37,11 +37,12 @@ just check acceptance --step acceptance.feature-contract
 The step builds its fixtures first (its producers), runs the scenarios of
 its environment one at a time, then checks the evidence file it wrote.
 
-The crate's `default` turns on every engine package. Build, lint or test
-it by hand at the change's engine profile, with
+The crate's `default` turns on every engine package. Build or lint its
+library, binaries and benches by hand at the change's engine profile, with
 `--no-default-features --features "harness,facade,$enabled"` from
 `just packages plan` (`.agents/skills/acacia-packages/SKILL.md`, section 2).
-The evidence commands below run as the steps run them.
+Its integration tests build only with every package; run them through
+their steps. The evidence commands below run as the steps run them.
 
 | Step | Environment / target | Host gate and needs | Fixtures |
 |---|---|---|---|
