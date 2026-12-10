@@ -344,19 +344,21 @@
           </div>
         </div>
         <div id="preview-panel" class="panel" tabindex="-1">
-          <div class="panel-scope preview-scope"><label>Asset Preview</label><label id="preview-label" acacia-bind-text="preview-label"></label></div>
-          <div class="preview-modes" acacia-bind-hidden="!preview-ui">
-            <button id="preview-mode-document" class="flat-button" command="--preview-mode-document" acacia-bind-class="preview-mode-document" acacia-focusable="false" interestfor="preview-mode-document-tip"><img src="project://assets/ui/icons/rectangle-group.png"><editor-tooltip text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></editor-tooltip></button>
-            <button id="preview-mode-overlay" class="flat-button" command="--preview-mode-overlay" acacia-bind-class="preview-mode-overlay" acacia-focusable="false" interestfor="preview-mode-overlay-tip"><img src="project://assets/ui/icons/square-2-stack.png"><editor-tooltip text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></editor-tooltip></button>
-            <button id="preview-mode-camera2d" class="flat-button" command="--preview-mode-camera2d" acacia-bind-class="preview-mode-camera2d" acacia-focusable="false" interestfor="preview-mode-camera2d-tip"><img src="project://assets/ui/icons/camera.png"><editor-tooltip text="Camera — preview with a synthetic Camera2D target" id="preview-mode-camera2d-tip"></editor-tooltip></button>
-            <button id="preview-mode-world2d" class="flat-button" command="--preview-mode-world2d" acacia-bind-class="preview-mode-world2d" acacia-focusable="false" interestfor="preview-mode-world2d-tip"><img src="project://assets/ui/icons/globe-alt.png"><editor-tooltip text="World — preview with a synthetic 2D world placement" id="preview-mode-world2d-tip"></editor-tooltip></button>
+          <div class="toolbar">
+            <label id="preview-label" class="preview-title" acacia-bind-text="preview-label"></label>
+            <div class="segmented preview-modes" acacia-bind-hidden="!preview-ui">
+              <button id="preview-mode-document" class="segmented-item" command="--preview-mode-document" acacia-bind-class="preview-mode-document" acacia-focusable="false" interestfor="preview-mode-document-tip"><img src="project://assets/ui/icons/rectangle-group.png"><editor-tooltip text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></editor-tooltip></button>
+              <button id="preview-mode-overlay" class="segmented-item" command="--preview-mode-overlay" acacia-bind-class="preview-mode-overlay" acacia-focusable="false" interestfor="preview-mode-overlay-tip"><img src="project://assets/ui/icons/square-2-stack.png"><editor-tooltip text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></editor-tooltip></button>
+              <button id="preview-mode-camera2d" class="segmented-item" command="--preview-mode-camera2d" acacia-bind-class="preview-mode-camera2d" acacia-focusable="false" interestfor="preview-mode-camera2d-tip"><img src="project://assets/ui/icons/camera.png"><editor-tooltip text="Camera — preview with a synthetic Camera2D target" id="preview-mode-camera2d-tip"></editor-tooltip></button>
+              <button id="preview-mode-world2d" class="segmented-item" command="--preview-mode-world2d" acacia-bind-class="preview-mode-world2d" acacia-focusable="false" interestfor="preview-mode-world2d-tip"><img src="project://assets/ui/icons/globe-alt.png"><editor-tooltip text="World — preview with a synthetic 2D world placement" id="preview-mode-world2d-tip"></editor-tooltip></button>
+            </div>
+            <div class="preview-skeleton-modes" acacia-bind-hidden="!preview-skeleton">
+              <button class="flat-button" command="--preview-skeleton-rest" acacia-focusable="false">Rest</button>
+              <button class="flat-button" command="--preview-skeleton-bind" acacia-focusable="false">Bind</button>
+              <button class="flat-button" command="--preview-skeleton-overlay" acacia-focusable="false">Overlay</button>
+            </div>
           </div>
           <div class="preview-info" acacia-bind-hidden="!preview-info"><label id="preview-detail" acacia-bind-text="preview-detail"></label><label class="preview-message" acacia-bind-text="preview-message"></label></div>
-          <div class="preview-modes" acacia-bind-hidden="!preview-skeleton">
-            <button class="flat-button" command="--preview-skeleton-rest" acacia-focusable="false">Rest</button>
-            <button class="flat-button" command="--preview-skeleton-bind" acacia-focusable="false">Bind</button>
-            <button class="flat-button" command="--preview-skeleton-overlay" acacia-focusable="false">Overlay</button>
-          </div>
           <div id="asset-preview-input" class="viewport asset-preview" acacia-focusable="false" aria-label="Asset Preview" acacia-bind-hidden="!preview-image">
             <img id="asset-preview-surface" acacia-bind-class="preview-surface-class">
             <img id="asset-preview-overlay" acacia-bind-class="preview-surface-class">

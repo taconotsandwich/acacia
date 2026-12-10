@@ -205,15 +205,15 @@ input[type="range"].flat-slider:disabled { cursor: default; }
 
 .viewport { position: relative; flex-grow: 1; min-height: 0; }
 #world-surface, #world-overlay, #game-surface, #asset-preview-surface, #asset-preview-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.tool-pill { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: row; gap: 1px; padding: 2px; border-width: 0; border-radius: var(--r-md); background-color: rgba(26, 27, 34, 0.94); box-shadow: var(--shadow-2); pointer-events: none; }
-.tool-pill button { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-sm); background-color: transparent; cursor: pointer; pointer-events: auto; }
-.tool-pill button:hover { background-color: var(--bg-hover); }
-.tool-pill button:active, .tool-pill button.active { background-color: var(--bg-selected); box-shadow: inset 0 -2px 0 var(--accent-cyan); }
+.tool-pill { position: absolute; left: 8px; top: 8px; display: flex; flex-direction: row; align-items: center; gap: 2px; padding: 3px; border-width: 0; border-radius: var(--r-md); background-color: rgba(26, 27, 34, 0.94); box-shadow: var(--shadow-2); pointer-events: none; }
+.tool-pill button { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex-shrink: 0; padding: 0; border-radius: var(--r-sm); background-color: transparent; color: var(--text-2); cursor: pointer; pointer-events: auto; }
+.tool-pill button:hover { background-color: var(--bg-hover); color: var(--text); }
+.tool-pill button:active, .tool-pill button.active { background-color: rgba(110, 148, 204, 0.24); color: var(--text); box-shadow: none; }
 .tool-pill button:disabled { background-color: transparent; box-shadow: none; cursor: default; }
-.tool-pill img, .tool-pill .asset-icon { width: 16px; height: 16px; pointer-events: none; }
+.tool-pill img, .tool-pill .asset-icon { width: 14px; height: 14px; pointer-events: none; }
 .tool-builtin-icon { background-image: url(project://assets/ui/icons/wrench-screwdriver.png); }
-#viewport-declared-tools { display: flex; flex-direction: row; gap: 1px; }
-.pill-divider { width: 1px; height: 16px; flex-shrink: 0; background-color: var(--hairline); }
+#viewport-declared-tools { display: flex; flex-direction: row; gap: 2px; }
+.pill-divider { width: 1px; height: 14px; flex-shrink: 0; background-color: var(--border-subtle); }
 #world-overlay { pointer-events: none; }
 /* Overlay panels stack in the viewport's top right corner. Around them the
    viewport takes the pointer; a panel takes the presses inside its box. The
@@ -267,28 +267,30 @@ input::selection { background-color: #2b4a73; }
 .asset-footer label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-size: 10px; }
 #asset-zoom-host { width: 120px; height: 20px; flex-shrink: 0; }
 #asset-structure { flex-grow: 1; min-height: 0; }
-.panel-scope.preview-scope { height: 20px; justify-content: flex-start; gap: 6px; background-color: var(--bg-panel); }
-.preview-scope label:first-child { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; }
-.preview-scope label:last-child { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.preview-modes { display: flex; flex-direction: row; align-items: flex-start; height: 26px; flex-shrink: 0; padding: 2px 8px 0; gap: 4px; background-color: var(--bg-header); border-bottom-width: 1px; border-style: solid; border-color: transparent; }
-.preview-modes .flat-button, .preview-controls .flat-button { height: 22px; padding: 0 6px; }
-.preview-modes .flat-button { flex-grow: 1; flex-basis: 0; }
-.preview-modes .flat-button.active { background-color: var(--bg-selected); box-shadow: inset 0 -2px 0 var(--accent); }
-.preview-controls #preview-reset { padding: 0 8px; }
+.preview-title { flex-grow: 1; min-width: 0; font-weight: 600; color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.preview-modes { flex-shrink: 0; }
+.preview-modes .segmented-item { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 20px; padding: 0; }
+.preview-modes .segmented-item img { width: 14px; height: 14px; pointer-events: none; }
+.preview-modes .segmented-item.active { background-color: var(--bg-selected); color: var(--text); font-weight: 500; box-shadow: none; }
+.preview-skeleton-modes { display: flex; flex-direction: row; align-items: center; gap: 2px; flex-shrink: 0; }
+.preview-skeleton-modes .flat-button, .preview-controls .flat-button { height: 20px; padding: 0 6px; font-size: var(--fs-caption); background-color: transparent; }
+.preview-skeleton-modes .flat-button:hover, .preview-controls .flat-button:hover { background-color: var(--bg-hover); }
+.preview-controls .flat-button { width: 22px; padding: 0; }
+.preview-controls #preview-reset { width: auto; padding: 0 6px; }
 .preview-controls .flat-button:disabled img { opacity: 0.48; }
-.preview-info { display: flex; flex-direction: column; height: 44px; flex-shrink: 0; padding: 4px 8px 0; background-color: var(--bg-header); border-bottom-width: 1px; border-style: solid; border-color: transparent; }
-.preview-info label { height: 18px; flex-shrink: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
-.preview-info .preview-message { height: 16px; margin-top: 1px; color: var(--text-2); font-size: 10px; }
+.preview-info { display: flex; flex-direction: row; align-items: center; height: 22px; flex-shrink: 0; padding: 0 8px; gap: 8px; background-color: var(--bg-header); }
+.preview-info label { flex-shrink: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-size: var(--fs-caption); }
+.preview-info .preview-message { flex-grow: 1; min-width: 0; text-align: right; color: var(--text-3); font-size: var(--fs-caption); }
 .asset-preview { overflow: hidden; background-color: var(--bg-canvas); }
 #asset-preview-surface.hidden, #asset-preview-overlay.hidden { visibility: hidden; }
-.ui-designer-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
-.ui-designer-canvas-frame { position: absolute; left: 0; top: 0; width: 960px; height: 448px; background-color: var(--bg-panel); border-width: 1px; border-style: solid; border-color: var(--border-loud); pointer-events: none; }
+.ui-designer-stage { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; background-color: #101116; background-image: radial-gradient(circle, rgba(236, 236, 242, 0.08) 1px, transparent 1px); background-size: 16px 16px; pointer-events: none; }
+.ui-designer-canvas-frame { position: absolute; left: 0; top: 0; width: 960px; height: 448px; border-width: 0; border-radius: var(--r-md); background-color: #16171e; background-image: linear-gradient(180deg, #181921 0%, #13141a 100%); box-shadow: var(--shadow-3); pointer-events: none; }
 .ui-designer-canvas { position: absolute; left: 0; top: 0; width: 960px; height: 448px; transform-origin: 0% 0%; pointer-events: none; }
 .ui-designer-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
-.ui-designer-hover { position: absolute; box-sizing: border-box; border-width: 1px; border-style: solid; border-color: var(--accent-cyan); background-color: rgba(138, 184, 236, 0.10); pointer-events: none; }
-.ui-designer-drop { position: absolute; box-sizing: border-box; border-width: 1px; border-style: solid; border-color: var(--accent-gold); background-color: rgba(224, 192, 144, 0.20); pointer-events: none; }
-.ui-designer-selection { position: absolute; box-sizing: border-box; border-width: 1px; border-style: solid; border-color: var(--accent); background-color: transparent; pointer-events: none; }
-.ui-designer-handle { position: absolute; width: 7px; height: 7px; box-sizing: border-box; border-width: 1px; border-style: solid; border-color: var(--accent); background-color: var(--text); pointer-events: none; }
+.ui-designer-hover { position: absolute; box-sizing: border-box; border-width: 0; border-radius: var(--r-md); background-color: rgba(138, 184, 236, 0.14); pointer-events: none; }
+.ui-designer-drop { position: absolute; box-sizing: border-box; border-width: 0; border-radius: 2px; background-color: var(--accent-gold); pointer-events: none; }
+.ui-designer-selection { position: absolute; box-sizing: border-box; border-width: 0; border-radius: var(--r-md); background-color: rgba(110, 148, 204, 0.18); box-shadow: 0 0 14px rgba(138, 184, 236, 0.25); pointer-events: none; }
+.ui-designer-handle { position: absolute; width: 7px; height: 7px; box-sizing: border-box; border-width: 0; border-radius: 2px; background-color: var(--accent-cyan); box-shadow: var(--shadow-1); pointer-events: none; }
 .ui-designer-handle.nw { left: -4px; top: -4px; }
 .ui-designer-handle.n { left: 50%; top: -4px; margin-left: -3.5px; }
 .ui-designer-handle.ne { right: -4px; top: -4px; }
@@ -297,8 +299,8 @@ input::selection { background-color: #2b4a73; }
 .ui-designer-handle.s { left: 50%; bottom: -4px; margin-left: -3.5px; }
 .ui-designer-handle.sw { left: -4px; bottom: -4px; }
 .ui-designer-handle.w { left: -4px; top: 50%; margin-top: -3.5px; }
-.preview-controls { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: row; height: 30px; padding: 4px; gap: 2px; border-width: 0; border-radius: var(--r-md); background-color: rgba(26, 27, 34, 0.92); box-shadow: var(--shadow-2); }
-#preview-source { flex-grow: 1; min-height: 0; padding: 8px; background-color: var(--bg-inset); color: var(--text); white-space: pre; overflow: auto; font-size: 11px; }
+.preview-controls { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; height: 24px; padding: 2px; gap: 2px; border-width: 0; border-radius: var(--r-md); background-color: rgba(26, 27, 34, 0.94); box-shadow: var(--shadow-2); }
+#preview-source { flex-grow: 1; min-height: 0; margin: 8px; padding: 8px 10px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text-2); white-space: pre; overflow: auto; font-family: var(--font-mono); font-size: 11px; line-height: 1.5; }
 .preview-empty { display: flex; flex-grow: 1; min-height: 0; padding: 0 8px; background-color: var(--bg-panel); }
 .preview-empty .empty-state { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
