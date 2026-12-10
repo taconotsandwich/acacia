@@ -26,7 +26,7 @@ Package: none. Zone: dev.
 | `actions`, `src/actions/catalog` | `ACTIONS`: each user action (`ActionSpec`: id, category, display, `CaseKind` cases) and its coverage from the live projection: disposition, evidence, requirements, verifier steps and the tiers that run them |
 | `formal::catalog`, `formal::bindings` | The `ValidationCatalog`: one evidence definition `formal.<step id>` per test-bearing step, one `testing.verifier.<domain>` requirement per entry of `DOMAINS`; `src/formal/registry/action_bindings.tsv` binds each action to evidence with a disposition |
 | `formal::projection` | `build_projection`: binds each test-bearing step to its evidence, command and producer inputs, and builds the `CatalogProjection` |
-| `formal::inventory` | The `CompletenessInventory`: workspace subjects (`coverage`), the feature configurations each cargo step reaches (`reachability`), bound evidence (`evidence`), and reviewed exclusions for custom builds, benchmarks and release scope (`exclusions`) |
+| `formal::inventory` | The `CompletenessInventory`: workspace subjects (`coverage`), the feature configurations each cargo step reaches (`reachability`), bound evidence (`evidence`), and reviewed exclusions for custom builds, benchmarks and release scope (`exclusions`), omitting packages in `acacia_dev_catalog::rows::EXCLUDED_PACKAGES` |
 | `formal::materialize`, `formal::artifacts` | `formal-materialize`: writes the catalog and inventory artifacts as one pair |
 | `kani` | `registry::GROUPS` of packages and harnesses, the Kani run, `export::qualify` of each export, the whole-tree source identity (`source`), and the report (`report`) |
 | `miri` | `cargo miri test` over `PACKAGES` with `MIRIFLAGS`, and the reading of its output |

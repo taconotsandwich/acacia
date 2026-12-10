@@ -98,7 +98,6 @@ const KINDS: &[&str] = &["libtest", "nextest", "dotnet"];
 /// The `packages` value of a step that tests every engine package.
 pub const EVERY_PACKAGE: &str = "every";
 pub const RESOURCES: &[&str] = &[
-    "acacia-acceptance-bin",
     "acacia-bindgen-bin",
     "acacia-cli-bin",
     "acacia-dev-packages-bin",
@@ -153,8 +152,8 @@ impl CatalogStep {
         }
     }
 
-    /// Whether it runs tests: a test command that is not `--no-run`, a Kani
-    /// proof, or the acceptance catalog.
+    /// Whether it runs tests: a test command that is not `--no-run`, or a
+    /// Kani proof.
     pub fn is_test_bearing(&self) -> bool {
         let command = body::cargo_words(&self.command);
         let args = &command[1..];
@@ -163,8 +162,7 @@ impl CatalogStep {
                 .iter()
                 .take_while(|arg| **arg != "--")
                 .any(|arg| *arg == "--no-run"),
-            ("cargo", ["run", "-p", "acacia-dev-formal", "--", "kani", ..])
-            | ("cargo", ["run", "-p", "acacia-acceptance", "--", "catalog", ..]) => true,
+            ("cargo", ["run", "-p", "acacia-dev-formal", "--", "kani", ..]) => true,
             _ => false,
         }
     }

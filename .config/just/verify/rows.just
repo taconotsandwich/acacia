@@ -1,5 +1,5 @@
 # The breadth steps, as JSON lines for run-steps.
-[private, group("any"), group("any-dev-only-host"), group("dev-only-host"), group("host"), group("macos")]
+[private, group("any"), group("any-dev-only-host"), group("dev-only-host"), group("host")]
 [metadata("rows=breadth")]
 rows-breadth:
     @cargo run --quiet -p acacia-dev-catalog --locked -- breadth

@@ -16,7 +16,6 @@ pub(super) enum Fixture {
     ImportWorkerPlayChildAndManagedEditor,
     PlayChildOnly,
     SiblingImportWorker,
-    AcceptanceExecutables,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -266,7 +265,6 @@ fn parse_fixture(line_number: usize, value: &str) -> Result<Fixture, String> {
         "import-worker-play-child-managed-editor" => Ok(Fixture::ImportWorkerPlayChildAndManagedEditor),
         "play-child" => Ok(Fixture::PlayChildOnly),
         "sibling-import-worker" => Ok(Fixture::SiblingImportWorker),
-        "acceptance-executables" => Ok(Fixture::AcceptanceExecutables),
         _ => Err(format!(
             "breadth policy line {line_number} has unknown fixture `{value}`"
         )),

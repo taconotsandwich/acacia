@@ -61,9 +61,11 @@ command with the benchmark features of the packages it names.
 
 ## Invariants and decisions
 
-1. Every cargo test step runs targets the workspace has; every target no
-   step runs is in the deferred-target ledger with a reason; every test
-   group of a target a step runs is run by some step.
+1. Every cargo test step runs targets the workspace has; every target of
+   a non-excluded package that no step runs is in the deferred-target
+   ledger with a reason; every test group of a target a step runs is run
+   by some step. `EXCLUDED_PACKAGES` omits packages from breadth rows,
+   feature-coverage rows and target omissions.
 2. Breadth rows and named steps split the packages: a package in
    `NAMED_STEP_PACKAGES` must be run by a named step with exact evidence,
    so the list cannot become an unverified allowlist.
@@ -112,8 +114,8 @@ command with the benchmark features of the packages it names.
 
 - `src/tests/`: catalog pins and host labels, the live Cargo test target
   guard, breadth and feature rows, cargo selection, inventory, source
-  modules, platform cfgs, GPU inventory and step overlap, package steps,
-  covering steps and the acceptance catalog (`src/tests/acceptance_catalog/`).
+  modules, platform cfgs, GPU inventory and step overlap, package steps
+  and covering steps.
 - Steps: `fast.dev-tests-catalog`; `fast.engine-package-sync` runs
   `package-steps`. No breadth step (`NAMED_STEP_PACKAGES`).
 

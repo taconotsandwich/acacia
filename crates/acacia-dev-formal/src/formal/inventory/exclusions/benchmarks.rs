@@ -408,34 +408,6 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-rendering3d-shader-aot example `pipeline_warmup_latency` is excluded from libtest correctness evidence because the benchmark registry owns its shader pipeline warmup latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
-        package: "acacia-acceptance",
-        target: "particle_draw_prep",
-        target_kind: "bench",
-        target_class: "benchmark",
-        rationale: concat!(
-            "acacia-acceptance benchmark `particle_draw_prep` is excluded from ",
-            "correctness evidence because it measures performance without a ",
-            "qualifying correctness oracle.",
-        ),
-    },
-    ExclusionRow {
-        package: "acacia-acceptance",
-        target: "render_pass_costs",
-        target_kind: "bench",
-        target_class: "benchmark",
-        rationale: "acacia-acceptance benchmark `render_pass_costs` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
-    },
-    ExclusionRow {
-        package: "acacia-acceptance",
-        target: "sprite_prep",
-        target_kind: "bench",
-        target_class: "benchmark",
-        rationale: concat!(
-            "acacia-acceptance benchmark `sprite_prep` is excluded from correctness ",
-            "evidence because it measures performance without a qualifying correctness oracle.",
-        ),
-    },
-    ExclusionRow {
         package: "acacia-rendering3d-shader-aot",
         target: "subsurface_counters",
         target_kind: "example",

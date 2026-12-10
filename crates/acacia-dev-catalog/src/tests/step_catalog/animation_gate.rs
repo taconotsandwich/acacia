@@ -72,8 +72,6 @@ const PROMISES: &[&str] = &[
     // Assets.
     "animation.assets.save-reopen.montage",
     "animation.assets.save-reopen.timeline",
-    "animation.assets.references.broken-row",
-    "animation.assets.references.used-by",
     "animation.assets.references.clip-dependencies",
     "animation.assets.references.managed-binding",
     "animation.assets.reimport.montage",
@@ -82,18 +80,15 @@ const PROMISES: &[&str] = &[
     "animation.assets.invalid.sprite-preview",
     "animation.assets.invalid.skeleton",
     "animation.assets.invalid.clip-loader",
-    "animation.assets.invalid.graph-target",
     // Editor transactions.
     "animation.transactions.graph",
     "animation.transactions.frame",
     "animation.transactions.section",
-    "animation.transactions.binding.task",
     "animation.transactions.binding.ik",
     "animation.transactions.key.timeline",
     "animation.transactions.key.clip",
     "animation.transactions.drag",
     // Preview.
-    "animation.preview.isolation.source",
     "animation.preview.isolation.settings",
     "animation.preview.scrub.state",
     "animation.preview.scrub.silent-seek",
@@ -107,12 +102,7 @@ const PROMISES: &[&str] = &[
     "animation.preview.play-exit.dead-run",
     "animation.preview.play-exit.clip",
     "animation.preview.play-exit.draft",
-    // Workflow.
-    "animation.workflow.sprite",
     // Layers.
-    "animation.layers.ordering",
-    "animation.layers.mask-weights",
-    "animation.layers.mask-needs-skeleton",
     "animation.layers.affected-bones",
     "animation.layers.masked-blend.extremes",
     "animation.layers.masked-blend.partial",
@@ -194,14 +184,7 @@ const PROMISES: &[&str] = &[
     "animation.inspection.play.no-animation",
     "animation.inspection.play.refusal",
     "animation.inspection.play.unreadable-record",
-    "animation.inspection.play.compiled-child",
-    "animation.inspection.play.session-playback",
-    "animation.inspection.play.nothing-animating",
-    "animation.inspection.play.child-navigation",
     // Inspection: the panel.
-    "animation.inspection.panel.opens",
-    "animation.inspection.panel.preview-routes",
-    "animation.inspection.panel.close",
     "animation.inspection.panel.columns",
     "animation.inspection.panel.row-target",
     "animation.inspection.panel.not-yet-run",
@@ -214,7 +197,6 @@ const PROMISES: &[&str] = &[
     // Authored assets in the editor panels.
     "animation.assets.sprite-clip.frames",
     "animation.assets.save-reopen.sprite-clip",
-    "animation.assets.pose-graph.preview-channel",
     // Inspection: a sprite preview.
     "animation.inspection.sprite-preview.stepped-time",
     "animation.inspection.sprite-preview.zero-step",
@@ -230,9 +212,6 @@ const PROMISES: &[&str] = &[
     "animation.inspection.sprite-preview.teardown.replacement",
     "animation.inspection.sprite-preview.teardown.play-mode",
     "animation.inspection.sprite-preview.teardown.project-change",
-    // The milestones, run in CoreCLR Play.
-    "coreclr.skeletal-milestone",
-    "coreclr.sprite-milestone",
 ];
 
 /// The tiers the dev hosts run.

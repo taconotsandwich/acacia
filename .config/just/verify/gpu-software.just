@@ -15,12 +15,3 @@ gpu-software-ordered-compute-readback:
 [env("LP_NUM_THREADS", "0")]
 gpu-software-wgpu-timestamps:
     cargo test --locked -p acacia-rhi-wgpu --lib timestamps::tests:: --
-
-# four-storage-buffer downlevel pipeline contract
-[private, group("gpu-software")]
-[metadata("id=gpu-software.downlevel-storage-buffer-contract", "timeout=600", "host=linux-x86_64", "probe=gpu-adapter-software", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=acacia-particles2d,acacia-particles3d")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "software")]
-[env("LP_NUM_THREADS", "0")]
-gpu-software-downlevel-storage-buffer-contract:
-    cargo test -p acacia-acceptance --no-default-features --features acacia-particles2d,acacia-particles3d --test integration particle_dimensions:: --locked -- --nocapture

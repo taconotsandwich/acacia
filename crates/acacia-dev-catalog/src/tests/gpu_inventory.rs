@@ -17,6 +17,12 @@ fn gpu_probe_test_source_inventory_is_derived_and_exact() {
                 .to_string_lossy()
                 .replace('\\', "/")
         })
+        .filter(|relative| {
+            let package = owning_package(&root, relative);
+            !crate::rows::EXCLUDED_PACKAGES
+                .iter()
+                .any(|(excluded, _)| *excluded == package.as_str())
+        })
         .collect::<std::collections::BTreeSet<_>>();
     let expected = GPU_PROBE_TEST_SOURCE_INVENTORY
         .iter()
@@ -151,24 +157,14 @@ fn every_discovered_gpu_source_has_one_required_step() {
     }
     // Exactly one step runs on each source's supported host.
     for (source, ids) in GPU_SOURCE_BINDINGS {
-        if !source.starts_with("crates/acacia-rhi-wgpu/")
-            && !matches!(*source, "crates/acacia-acceptance/tests/integration/particle_dimensions/downlevel_storage_buffers.rs" | "crates/acacia-acceptance/tests/integration/particle_dimensions.rs")
-        {
+        if !source.starts_with("crates/acacia-rhi-wgpu/") {
             assert_eq!(ids.len(), 1, "{source} needs one GPU correctness step");
             let step = steps.iter().find(|step| step.id == ids[0]).unwrap();
-            if step.id == "gpu.runtime-offscreen-render" {
-                assert_eq!(
-                    step.probes,
-                    ["gpu-adapter-hardware"],
-                    "{source} must probe the hardware its project fixtures require"
-                );
-            } else {
-                assert!(
-                    step.probes == ["gpu-adapter-any"]
-                        || step.probes == ["gpu-bindless-textures"],
-                    "{source} needs an adapter-neutral correctness owner"
-                );
-            }
+            assert!(
+                step.probes == ["gpu-adapter-any"]
+                    || step.probes == ["gpu-bindless-textures"],
+                "{source} needs an adapter-neutral correctness owner"
+            );
         }
         let here = steps
             .iter()

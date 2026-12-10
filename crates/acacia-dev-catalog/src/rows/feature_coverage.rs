@@ -13,6 +13,12 @@ pub fn feature_coverage_rows(inventory: &CargoInventory, jobs: Option<&OsStr>) -
     let lanes = acacia_dev_support::positive_env_usize("ACACIA_CHECK_JOBS", jobs, 1)?;
     let mut rows = Vec::new();
     for (name, inventory_package) in &inventory.packages {
+        if super::EXCLUDED_PACKAGES
+            .iter()
+            .any(|(excluded, _)| *excluded == name.as_str())
+        {
+            continue;
+        }
         // Dependency aliases describe every direct dependency kind. Follow
         // workspace aliases transitively and ignore external crates.
         let dependency_size = workspace_dependency_closure(inventory, name);

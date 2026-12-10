@@ -333,8 +333,7 @@ crates/acacia-dev-catalog/src/rows/breadth/partition.rs	-	1
 crates/acacia-dev-catalog/src/step_catalog/cargo_test.rs	-	1
 crates/acacia-dev-catalog/src/tests/cargo_inventory/feature_gate/mod.rs	-	20
 crates/acacia-dev-catalog/src/tests/cargo_inventory/item_macros/mod.rs	-	4
-crates/acacia-dev-catalog/src/tests/gpu_inventory.rs	-	1
-crates/acacia-dev-catalog/src/tests/gpu_inventory/data.rs	-	48
+crates/acacia-dev-catalog/src/tests/gpu_inventory/data.rs	-	5
 crates/acacia-dev-catalog/src/tests/rows/breadth/defaults.rs	-	3
 crates/acacia-dev-catalog/src/tests/rows/breadth/mod.rs	-	1
 crates/acacia-dev-catalog/src/tests/step_catalog/bin_uplift/argv_sites.rs	-	3
@@ -355,9 +354,9 @@ crates/acacia-dev-fixtures/src/tests/ci.rs	-	2
 crates/acacia-dev-fixtures/src/tests/fixtures/mod.rs	-	2
 crates/acacia-dev-formal/src/formal/catalog.rs	-	2
 crates/acacia-dev-formal/src/formal/inventory/coverage.rs	-	1
-crates/acacia-dev-formal/src/formal/inventory/exclusions.rs	-	42
-crates/acacia-dev-formal/src/formal/inventory/exclusions/benchmarks.rs	-	71
-crates/acacia-dev-formal/src/formal/inventory/exclusions/release_scope.rs	-	28
+crates/acacia-dev-formal/src/formal/inventory/exclusions.rs	-	41
+crates/acacia-dev-formal/src/formal/inventory/exclusions/benchmarks.rs	-	70
+crates/acacia-dev-formal/src/formal/inventory/exclusions/release_scope.rs	-	27
 crates/acacia-dev-formal/src/formal/projection.rs	-	1
 crates/acacia-dev-formal/src/kani/registry.rs	-	3
 crates/acacia-dev-formal/src/tests/coverage.rs	-	1

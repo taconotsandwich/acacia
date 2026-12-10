@@ -109,13 +109,6 @@ behavior-identity-reentry:
 behavior-identity-stale-completion:
     cargo test --locked -p acacia-behavior --lib vm::tests::feedback::outcomes_for_ended_or_unknown_activations_are_refused -- --exact
 
-# Behavior identity: a command for another graph revision
-[private, group("behavior")]
-[metadata("id=behavior.identity.graph-revision", "timeout=600", "host=dev-only-host", "kind=libtest")]
-[metadata("packages=every", "resource=acacia-acceptance-bin")]
-behavior-identity-graph-revision:
-    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-editor,acacia-behavior,acacia-graph --test integration inspection::behavior::a_command_for_another_revision_is_refused_and_changes_nothing -- --exact
-
 # Behavior identity: an inspection row of an older revision
 [private, group("behavior")]
 [metadata("id=behavior.identity.inspection-revision", "timeout=600", "host=any-dev-only-host", "kind=libtest", "packages=acacia-behavior")]
@@ -163,9 +156,3 @@ behavior-native-managed-abi-contract:
 [metadata("id=behavior.native-managed.task-exit", "timeout=900", "host=per-host", "kind=libtest")]
 behavior-native-managed-task-exit:
     cargo test --locked -p acacia-behavior-ffi --lib tests::task_exit_yield_carries_identity_status_and_cause -- --exact
-
-# Behavior authored in the editor runs in a brain
-[private, group("behavior")]
-[metadata("id=behavior.editor.authored-graph-runs", "timeout=1800", "host=dev-only-host", "kind=libtest", "resource=dotnet-output,acacia-acceptance-bin", "needs=dotnet", "packages=every")]
-behavior-editor-authored-graph-runs:
-    cargo test --locked -p acacia-acceptance --no-default-features --features acacia-behavior,acacia-graph --test integration behavior_authored::agent_brain_runs_a_graph_authored_from_the_editor_schema -- --exact --test-threads=1

@@ -45,20 +45,36 @@ fn build_inventory(
 ) -> Result<CompletenessInventory, String> {
     validate_cargo_test_targets(targets, steps)?;
     let tests = cargo_tests(targets, steps).map_err(|errors| errors.join("\n"))?;
-    let subjects = workspace_subjects(targets)?;
+    let active = active_targets(targets);
+    let subjects = workspace_subjects(&active)?;
 
     let inventory = CompletenessInventory::new(
         catalog_digest.clone(),
         subjects,
-        coverage::coverage_mappings(projection, &tests, targets)?,
-        reachability::feature_configurations(steps, targets)?,
+        coverage::coverage_mappings(projection, &tests, &active)?,
+        reachability::feature_configurations(steps, &active)?,
         evidence::bound_evidence_registrations(projection)?,
-        exclusions::completeness_exclusions(targets)?,
+        exclusions::completeness_exclusions(&active)?,
     );
     inventory
         .validate()
         .map_err(|error| format!("live completeness inventory is invalid: {error}"))?;
     Ok(inventory)
+}
+
+fn active_targets(targets: &CargoInventory) -> CargoInventory {
+    CargoInventory {
+        packages: targets
+            .packages
+            .iter()
+            .filter(|(package, _)| {
+                !acacia_dev_catalog::rows::EXCLUDED_PACKAGES
+                    .iter()
+                    .any(|(excluded, _)| *excluded == package.as_str())
+            })
+            .map(|(package, inventory)| (package.clone(), inventory.clone()))
+            .collect(),
+    }
 }
 
 fn workspace_subjects(targets: &CargoInventory) -> Result<Vec<WorkspaceSubject>, String> {

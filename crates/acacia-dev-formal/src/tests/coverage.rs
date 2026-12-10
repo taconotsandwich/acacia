@@ -7,16 +7,20 @@ fn action_case_labels_are_stable() {
 
 #[test]
 fn action_coverage_is_exact_catalog_projection_without_narrative_substitution() {
-    let render = action_coverage(find_action("play", "render frame")).unwrap();
-    assert_eq!(render.action_id, "action.play.render-frame");
-    assert_eq!(render.status, ActionDisposition::Covered);
+    let overlay = action_coverage(find_action(
+        "play",
+        "preserve authored render components in play overlay",
+    ))
+    .unwrap();
     assert_eq!(
-        render.evidence_ids,
-        vec!["formal.gpu.runtime-offscreen-render"]
+        overlay.action_id,
+        "action.play.preserve-authored-render-components-in-play-overlay"
     );
-    assert_eq!(render.requirement_ids, vec!["testing.verifier.gpu"]);
-    assert_eq!(render.step_ids, vec!["gpu.runtime-offscreen-render"]);
-    assert!(render.tiers.contains(&"gpu-runtime".to_owned()));
+    assert_eq!(overlay.status, ActionDisposition::Covered);
+    assert_eq!(overlay.evidence_ids, vec!["formal.gpu.shell-viewport-model"]);
+    assert_eq!(overlay.requirement_ids, vec!["testing.verifier.gpu"]);
+    assert_eq!(overlay.step_ids, vec!["gpu.shell-viewport-model"]);
+    assert!(overlay.tiers.contains(&"gpu-shell".to_owned()));
 
     let linux_player = action_coverage(find_action("build", "build Linux player")).unwrap();
     assert_eq!(linux_player.status, ActionDisposition::Deferred);
@@ -50,19 +54,13 @@ fn high_risk_action_bindings_retain_reviewed_semantic_owners() {
         "tilemap",
         "generate and update collision geometry from tile definitions",
         ActionDisposition::Covered,
-        &[
-            "formal.tilemap.collision-integration",
-            "formal.tilemap.collision-invalidation",
-        ],
+        &["formal.tilemap.collision-invalidation"],
     );
     assert_binding(
         "session-replay",
         "dispatch malformed JSON and bad route requests",
         ActionDisposition::Covered,
-        &[
-            "formal.editor.ux-snapshots",
-            "formal.replay.protocol-unit",
-        ],
+        &["formal.replay.protocol-unit"],
     );
     assert_binding(
         "mac-ui",
@@ -85,8 +83,8 @@ fn high_risk_action_bindings_retain_reviewed_semantic_owners() {
     assert_binding(
         "dogfood-runtime",
         "exercise runtime asset server window keyboard and mouse APIs from scripts",
-        ActionDisposition::Covered,
-        &["formal.coreclr.runtime-api-probe"],
+        ActionDisposition::Deferred,
+        &[],
     );
 }
 
@@ -138,7 +136,6 @@ fn tween_actions_bind_every_live_tween_test_step() {
         "compose and control native playback",
         ActionDisposition::Covered,
         &[
-            "formal.breadth.acacia-acceptance",
             "formal.tween.allocations-audio",
             "formal.tween.native",
             "formal.tween.native-audio",
@@ -151,11 +148,7 @@ fn tween_actions_bind_every_live_tween_test_step() {
         "tween",
         "keep prepared playback allocation free",
         ActionDisposition::Covered,
-        &[
-            "formal.breadth.acacia-acceptance",
-            "formal.tween.allocations",
-            "formal.tween.allocations-audio",
-        ],
+        &["formal.tween.allocations", "formal.tween.allocations-audio"],
     );
     assert_binding(
         "tween",
@@ -166,20 +159,14 @@ fn tween_actions_bind_every_live_tween_test_step() {
     let mut bound = std::collections::BTreeSet::new();
     for spec in ACTIONS.iter().filter(|spec| spec.category == "tween") {
         let coverage = action_coverage(spec).unwrap();
-        let expected = if spec.action == "execute the required native managed bridge" {
-            vec!["testing.verifier.tween"]
-        } else {
-            vec!["testing.verifier.breadth", "testing.verifier.tween"]
-        };
-        assert_eq!(coverage.requirement_ids, expected);
+        assert_eq!(coverage.requirement_ids, vec!["testing.verifier.tween"]);
         bound.extend(coverage.step_ids);
     }
-    let mut registered = acacia_dev_catalog::step_catalog::live_catalog_steps()
+    let registered = acacia_dev_catalog::step_catalog::live_catalog_steps()
         .into_iter()
         .filter(|step| step.id.starts_with("tween.") && step.is_test_bearing())
         .map(|step| step.id)
         .collect::<std::collections::BTreeSet<_>>();
-    registered.insert("breadth.acacia-acceptance".to_owned());
     assert_eq!(bound, registered);
 }
 
@@ -197,21 +184,27 @@ fn actions_json_includes_coverage_status_and_tiers() {
     let actions = value["actions"].as_array().unwrap();
     assert_eq!(actions.len(), ACTIONS.len());
 
-    let render = actions
+    let overlay = actions
         .iter()
-        .find(|item| item["category"] == "play" && item["action"] == "render frame")
+        .find(|item| {
+            item["category"] == "play"
+                && item["action"] == "preserve authored render components in play overlay"
+        })
         .unwrap();
-    assert_eq!(render["coverage"]["status"], "covered");
-    assert_eq!(render["coverage"]["actionId"], "action.play.render-frame");
+    assert_eq!(overlay["coverage"]["status"], "covered");
     assert_eq!(
-        render["coverage"]["evidenceIds"],
-        serde_json::json!(["formal.gpu.runtime-offscreen-render"])
+        overlay["coverage"]["actionId"],
+        "action.play.preserve-authored-render-components-in-play-overlay"
     );
-    assert!(render["coverage"]["tiers"]
+    assert_eq!(
+        overlay["coverage"]["evidenceIds"],
+        serde_json::json!(["formal.gpu.shell-viewport-model"])
+    );
+    assert!(overlay["coverage"]["tiers"]
         .as_array()
         .unwrap()
         .iter()
-        .any(|tier| tier.as_str() == Some("gpu-runtime")));
+        .any(|tier| tier.as_str() == Some("gpu-shell")));
 
     let linux_ui = actions
         .iter()

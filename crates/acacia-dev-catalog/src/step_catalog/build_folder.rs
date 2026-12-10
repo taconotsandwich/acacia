@@ -98,7 +98,6 @@ const CONSUMED: &[&str] = &[
     "target/acacia-dev/nostd-host",
     "target/acacia-dev/feature-coverage",
     "target/acacia-dev/editor-declarations",
-    "target/acacia-dev/acceptance-target-runtime",
     "target/acacia-dev/acceptance-wasm-bindgen/bin",
     "target/acacia-dev/managed-network-api",
     "target/acacia-dev/managed-network-browser-contract",

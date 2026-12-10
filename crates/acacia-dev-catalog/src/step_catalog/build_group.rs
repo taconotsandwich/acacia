@@ -11,9 +11,6 @@ use std::{
 
 use serde::Serialize;
 
-#[path = "build_group/published_readers.rs"]
-mod published_readers;
-
 use crate::cargo_inventory::{CargoInventory, InventoryPackage};
 use crate::cargo_selection::{
     CargoCommandSelection, CargoSelectionCommand, CargoTargetSelector, cargo_command_selection, enabled_features,
@@ -124,7 +121,6 @@ pub fn build_groups(
         .filter(|(_, keys)| keys.len() > 1)
         .map(|(place, _)| place.clone())
         .collect::<BTreeSet<_>>();
-    let readers = published_readers::readers(root, steps, &builds, &shared);
     let users = steps
         .iter()
         .filter_map(|step| {
@@ -137,9 +133,6 @@ pub fn build_groups(
         .collect();
     let private = exclusive_folders(root, steps, users);
     let mut folders = consumed_folders(root, steps);
-    for (id, reader) in &readers {
-        folders.entry(*id).or_default().extend(reader.folders.clone());
-    }
     for (id, folder) in private {
         folders.entry(id).or_default().insert(folder);
     }
@@ -155,11 +148,7 @@ pub fn build_groups(
                 .flatten()
                 .map(|folder| root.join(folder).display().to_string())
                 .collect::<Vec<_>>();
-            let reads = readers
-                .get(step.id.as_str())
-                .map(|reader| reader.groups.iter().cloned().collect::<Vec<_>>())
-                .unwrap_or_default();
-            (build.is_some() || !folders.is_empty() || !reads.is_empty()).then(|| {
+            (build.is_some() || !folders.is_empty()).then(|| {
                 let (group, list) = build.map_or((None, None), |build| {
                     // Listing after folder removal would rebuild into the
                     // tree the folder worker just freed.
@@ -172,7 +161,7 @@ pub fn build_groups(
                 StepGroup {
                     id: step.id.clone(),
                     group,
-                    reads,
+                    reads: Vec::new(),
                     list,
                     folders,
                 }

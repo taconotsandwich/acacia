@@ -21,10 +21,6 @@ const DOMAINS: &[DomainDefinition] = &[
         subject: "bounded classification proof contracts and their explicit assumptions",
     },
     DomainDefinition {
-        id: "acceptance",
-        subject: "deterministic acceptance contracts",
-    },
-    DomainDefinition {
         id: "animation",
         subject: "animation authoring workflow contracts",
     },
@@ -55,10 +51,6 @@ const DOMAINS: &[DomainDefinition] = &[
     DomainDefinition {
         id: "gpu",
         subject: "required GPU contracts",
-    },
-    DomainDefinition {
-        id: "input",
-        subject: "input route contracts",
     },
     DomainDefinition {
         id: "isolation",
@@ -95,10 +87,6 @@ const DOMAINS: &[DomainDefinition] = &[
     DomainDefinition {
         id: "tween",
         subject: "tween lifecycle, allocation and managed bridge contracts",
-    },
-    DomainDefinition {
-        id: "ui-doc",
-        subject: "UI document contracts",
     },
     DomainDefinition {
         id: "ui-mac",

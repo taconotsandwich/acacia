@@ -69,6 +69,7 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
             .get(id)
             .is_some_and(|folders| folders.contains(&root.join(folder).display().to_string()))
     };
+    let mut produced = Vec::new();
     for fixture in acacia_dev_fixtures::fixtures::FIXTURES {
         let folder = Path::new(fixture.published)
             .components()
@@ -76,10 +77,13 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
             .collect::<std::path::PathBuf>()
             .display()
             .to_string();
-        let producer = steps
+        let Some(producer) = steps
             .iter()
             .find(|step| step.command.last().is_some_and(|arg| arg == fixture.name))
-            .unwrap();
+        else {
+            continue;
+        };
+        produced.push(fixture.name);
         assert!(has(&producer.id, &folder), "{}: {folder}", producer.id);
         for step in steps {
             if step.dependencies.contains(&producer.id)
@@ -89,6 +93,8 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
             }
         }
     }
+    produced.sort_unstable();
+    assert_eq!(produced, ["import-worker", "play-child"]);
     for (id, folder) in [
         (
             "fast.managed-package-contract",

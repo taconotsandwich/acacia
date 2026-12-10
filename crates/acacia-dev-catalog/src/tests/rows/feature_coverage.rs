@@ -260,3 +260,23 @@ fn equal_costs_preserve_the_original_package_target_and_mode_order() {
         .collect::<Vec<_>>();
     assert_eq!(sorted, original);
 }
+
+#[test]
+fn excluded_packages_produce_no_feature_coverage_rows() {
+    let mut inventory = CargoInventory::default();
+    inventory
+        .packages
+        .insert("acacia-core".to_owned(), package("acacia-core"));
+    for (excluded, _) in EXCLUDED_PACKAGES {
+        inventory.packages.insert((*excluded).to_owned(), package(excluded));
+    }
+    let rows = feature_coverage_rows(&inventory, None).unwrap();
+    assert!(!rows.is_empty());
+    for (excluded, _) in EXCLUDED_PACKAGES {
+        let prefix = format!("feature-coverage.{excluded}.");
+        assert!(
+            rows.iter().all(|row| !row.id.starts_with(&prefix)),
+            "excluded package `{excluded}` produced a feature-coverage row"
+        );
+    }
+}

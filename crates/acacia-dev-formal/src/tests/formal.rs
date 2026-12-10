@@ -94,8 +94,8 @@ fn formal_action_registry_rejects_pairwise_stable_id_substitution() {
 
 #[test]
 fn formal_catalog_oracle_and_producer_changes_invalidate_projected_cache_identity() {
-    const CONSUMER: &str = "acceptance.automated-gpu-scenarios";
-    const PRODUCER: &str = "acceptance.fixture-test-worker";
+    const CONSUMER: &str = "replay.cli-session-log";
+    const PRODUCER: &str = "import.fixture-worker";
     let catalog = formal::live_catalog().unwrap();
     let steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
     let fingerprint = |catalog: &acacia_validation::ValidationCatalog,

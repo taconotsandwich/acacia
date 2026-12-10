@@ -355,7 +355,6 @@ _lint-runtime *args:
 [private]
 _lint-editor *args:
     @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy "$@" \
-        -p acacia-acceptance \
         -p acacia-animation2d-editor \
         -p acacia-animation3d-editor \
         -p acacia-audio-authoring-editor \
@@ -404,11 +403,6 @@ _lint-editor *args:
         -p acacia-zone-editor \
         -p acacia-environment3d-editor \
         --all-targets --locked \
-        --features acacia-acceptance/harness \
-        --features acacia-acceptance/project-tests \
-        --features acacia-acceptance/acacia-tweening \
-        --features acacia-acceptance/acacia-rendering2d \
-        --features acacia-acceptance/acacia-rendering3d \
         --features acacia-editor-runtime/native-play \
         --features acacia-animation2d-editor/runtime \
         --features acacia-animation3d-editor/runtime \
@@ -427,15 +421,6 @@ _lint-editor *args:
         --features acacia-rendering3d-editor/runtime \
         --features acacia-rendering3d-editor/tweening \
         --features acacia-rendering-editor/runtime \
-        --features acacia-acceptance/world-view-tests \
-        --features acacia-acceptance/world-view-rendering2d-tests \
-        --features acacia-acceptance/world-view-tilemap-tests \
-        --features acacia-acceptance/world-view-tilemap3d-tests \
-        --features acacia-acceptance/world-view-terrain2d-tests \
-        --features acacia-acceptance/world-view-navigation3d-tests \
-        --features acacia-acceptance/world-view-animation3d-tests \
-        --features acacia-acceptance/world-view-environment3d-tests \
-        --features acacia-acceptance/world-view-post-tests \
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
         --features acacia-ui-editor/host \
@@ -450,7 +435,6 @@ _lint-editor *args:
         --features acacia-editor-app/editor-package-acacia-rendering2d \
         --features acacia-editor-app/editor-package-acacia-rendering3d \
         --features acacia-editor-app/editor-package-acacia-ui \
-        --features acacia-acceptance/import-worker-fixtures \
         --features acacia-editor/import-worker-fixtures \
         --features acacia-play-child/play-backend \
         -- -D warnings

@@ -285,28 +285,12 @@ fn rows_carry_fixture_and_capability_wiring() {
     assert!(sibling[0].workspace_env.is_empty());
     assert_eq!(sibling[0].host, Host::PerHost);
 
-    let acceptance = build_rows(&[fixture_row(Fixture::AcceptanceExecutables, Capability::None)]).unwrap();
-    // The acceptance lib tests find their fixtures in the checkout and host
-    // the test-worker fixture, not their own build, so nothing is overridden.
-    assert!(acceptance[0].workspace_env.is_empty());
-    assert!(acceptance[0].env.is_empty());
-    assert_eq!(
-        acceptance[0].waits,
-        [
-            IMPORT_WORKER_FIXTURE,
-            "editor.play-child-fixture",
-            "acceptance.fixture-acacia-cli",
-            "acceptance.fixture-editor-ui-driver",
-            "acceptance.fixture-test-worker"
-        ]
-    );
-
     let gpu = build_rows(&[fixture_row(Fixture::None, Capability::GpuAdapter)]).unwrap();
     assert!(gpu[0].env.contains(&("ACACIA_REQUIRE_GPU", "1")));
     assert!(gpu[0].env.contains(&("ACACIA_GPU_TEST_ADAPTER", "hardware")));
     // Rows run their tests in parallel; a test that shares process state
     // with its siblings takes a lock for it.
-    for row in [&acceptance[0], &sibling[0], &gpu[0]] {
+    for row in [&sibling[0], &gpu[0]] {
         assert!(!row.env.iter().any(|(key, _)| *key == "RUST_TEST_THREADS"));
     }
     assert_eq!(Capability::GpuAdapter.probe(), Some("gpu-adapter-hardware"));

@@ -23,7 +23,6 @@ fn a_body_is_an_output_cleanup_a_tool_line_and_a_check() {
     );
 
     for check in [
-        "cargo run -p acacia-acceptance -- partition target/out",
         ".config/just/require-produced target/out",
         "cargo run -p acacia-dev-catalog --locked -- package-steps",
     ] {
@@ -86,7 +85,7 @@ fn locked_wrappers_keep_the_payload_and_check_lines() {
     assert_eq!(
         command(&[
             "cargo build --locked",
-            "cargo run -p acacia-acceptance --locked -- partition target/out"
+            "cargo run -p acacia-dev-catalog --locked -- package-steps"
         ]),
         ["cargo", "build", "--locked"]
     );

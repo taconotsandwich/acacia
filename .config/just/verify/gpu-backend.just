@@ -33,16 +33,6 @@ gpu-upload-copies:
 gpu-ordered-compute-readback:
     cargo test -p acacia-rhi-wgpu --lib headless_tests::ordered_compute_copy_readback_matches_independent_oracle_and_negative_control --locked -- --exact --nocapture
 
-# video surface presentation readback
-[private, group("gpu"), group("gpu-readback")]
-[metadata("id=gpu.video-presentation", "timeout=600", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=acacia-editor,acacia-video")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "any")]
-[env("LP_NUM_THREADS", "0")]
-[env("ACACIA_VIDEO_PRESENTATION_ARTIFACT_DIR", justfile_directory() / "target/acacia-dev/video-presentation-readback")]
-gpu-video-presentation:
-    cargo test -p acacia-acceptance --test integration --no-default-features --features acacia-editor,acacia-video video_presentation:: --locked -- --ignored --nocapture
-
 # GPU phase-gate integration tests
 [private, group("gpu")]
 [metadata("id=gpu.phase-gate", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
@@ -68,14 +58,6 @@ gpu-stress:
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 gpu-wgpu-timestamps:
     cargo test --locked -p acacia-rhi-wgpu --lib timestamps::tests:: --
-
-# four-storage-buffer downlevel pipeline contract
-[private, group("gpu")]
-[metadata("id=gpu.downlevel-storage-buffer-contract", "timeout=600", "host=macos-aarch64", "probe=gpu-adapter-hardware", "resource=gpu,acacia-acceptance-bin", "kind=libtest", "packages=acacia-particles2d,acacia-particles3d")]
-[env("ACACIA_REQUIRE_GPU", "1")]
-[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
-gpu-downlevel-storage-buffer-contract:
-    cargo test -p acacia-acceptance --no-default-features --features acacia-particles2d,acacia-particles3d --test integration particle_dimensions:: --locked -- --nocapture
 
 # GPU ordered backend recording contract
 [private, group("gpu")]

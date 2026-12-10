@@ -110,10 +110,7 @@ fn every_staged_host_is_a_libtest_host_of_the_coreclr_tiers() {
     let mut hosts = std::collections::BTreeSet::new();
     for step in &steps {
         let args = step.args();
-        if !step
-            .tiers
-            .iter()
-            .any(|tier| tier == "coreclr" || tier == "dogfood-runtime")
+        if !step.tiers.iter().any(|tier| tier == "coreclr")
             || !["acacia-editor-runtime", "acacia-play-child"]
                 .iter()
                 .any(|package| args.starts_with(&["test", "-p", package]))
