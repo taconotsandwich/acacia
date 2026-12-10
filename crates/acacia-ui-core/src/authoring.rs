@@ -149,17 +149,7 @@ const VOID_ELEMENTS: &[&str] = &[
 ];
 
 /// Attributes every element accepts.
-const STRUCTURE_ATTRIBUTES: &[&str] = &[
-    "id",
-    "class",
-    "style",
-    "material",
-    "hidden",
-    "dir",
-    "lang",
-    "title",
-    "acacia-id",
-];
+const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "hidden", "dir", "lang", "title", "acacia-id"];
 
 /// Attributes the document elements read.
 const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];

@@ -244,3 +244,49 @@ fn audio_cue_attributes_are_refused() {
         ]
     );
 }
+
+#[test]
+fn an_engine_attribute_the_web_names_otherwise_is_refused() {
+    // legacy-rejected-in-test: each engine spelling the web, CSS or an
+    // `acacia-` name replaced is an unknown attribute on any element.
+    let removed = [
+        "focusable",
+        "focus-scope",
+        "key-claims",
+        "navigation-up",
+        "navigation-right",
+        "navigation-down",
+        "navigation-left",
+        "digits-only",
+        "selection-mode",
+        "orientation",
+        "popup-anchor",
+        "popup-placement",
+        "popup-alignment",
+        "popup-offset",
+        "popup-flip",
+        "popup-arrow",
+        "dismiss-on-click-away",
+        "dismiss-on-escape",
+        "tooltip-delay",
+        "modal",
+        "context-menu-for",
+        "context-menu",
+        "item-height",
+        "estimated-item-height",
+        "column-width",
+        "overscan",
+        "field",
+        "sortable",
+        "material",
+    ];
+    for name in removed {
+        let errors = compile(&document("", &format!(r#"<div {name}="1"></div>"#)))
+            .expect_err("the engine reads no attribute by this name");
+        assert_eq!(
+            kinds(&errors),
+            [UiCompileErrorKind::UnknownAttribute { name: name.into() }],
+            "{name}"
+        );
+    }
+}

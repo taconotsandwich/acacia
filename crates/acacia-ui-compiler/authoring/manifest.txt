@@ -492,7 +492,6 @@ entry b0e4ffc4-c25e-5a8f-9a93-c9b09984c228 property touch-action acacia-ui-style
 entry b1837d0e-4af6-5946-988a-eab79d6d06c2 property user-select acacia-ui-style.property.user-select coverage=ui_style_cascade
 entry b1cc0775-3f1e-5c81-b22b-60a28ae2de7e keyword evenodd acacia-ui-style.keyword.evenodd coverage=ui_style_cascade
 entry b289956a-ce40-5fde-8e87-d1e0d3eeba75 attribute aria-expanded acacia-ui-core.attribute.aria-expanded coverage=ui_accessibility
-entry b307b26c-72f2-5882-98cd-ea06db337f02 attribute material acacia-ui-core.attribute.material coverage=ui_document_structure
 entry b32bd703-08a7-5268-8310-2d6dae7f4b0c attribute role acacia-ui-core.attribute.role coverage=ui_accessibility
 entry b357c214-830f-5791-9138-57401e8a6d37 keyword justify acacia-ui-style.keyword.justify coverage=ui_style_cascade
 entry b3846b73-f70c-5bf0-a610-4826d53df934 property text-underline-offset acacia-ui-style.property.text-underline-offset coverage=ui_style_cascade
