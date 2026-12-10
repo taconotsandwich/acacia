@@ -27,6 +27,7 @@ use crate::context::RenderResources;
 use crate::feature::{PipelineSlot, RenderFeature};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::graph::RenderGraph;
+use crate::resource::VirtualResourceId;
 use crate::target_settings::RenderTargetSettings;
 
 /// The shader the outline draws with.
@@ -519,16 +520,16 @@ impl RenderFeature for SelectionOutlineFeature {
         });
 
         graph.add_pass("selection_outline", |builder| {
-            builder.read(SELECTION_OUTLINE_MASK);
-            builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
+            let mask_id = builder.read(SELECTION_OUTLINE_MASK);
+            let target_id = builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
             builder.set_execute_with_world(move |context, world, resources| {
                 let Some(gpu_outline) = world.get_resource::<SelectionOutlineGpu>() else {
                     return;
                 };
-                let Some(mask) = texture_view(resources, SELECTION_OUTLINE_MASK) else {
+                let Some(mask) = texture_view(resources, mask_id) else {
                     return;
                 };
-                let Some(format) = texture_format(resources, FRAME_TARGET_GRAPH_OUTPUT) else {
+                let Some(format) = texture_format(resources, target_id) else {
                     return;
                 };
                 let pass = context.pass();
@@ -540,15 +541,13 @@ impl RenderFeature for SelectionOutlineFeature {
     }
 }
 
-fn texture_view<'r>(resources: &'r RenderResources<'_>, name: &str) -> Option<&'r TextureView> {
-    let id = resources.resource_names.get(name)?;
-    let handle = resources.allocations.texture_handle(*id)?;
+fn texture_view<'r>(resources: &'r RenderResources<'_>, id: VirtualResourceId) -> Option<&'r TextureView> {
+    let handle = resources.allocations.texture_handle(id)?;
     resources.textures.view(handle).ok()
 }
 
-fn texture_format(resources: &RenderResources<'_>, name: &str) -> Option<TextureFormat> {
-    let id = resources.resource_names.get(name)?;
-    let handle = resources.allocations.texture_handle(*id)?;
+fn texture_format(resources: &RenderResources<'_>, id: VirtualResourceId) -> Option<TextureFormat> {
+    let handle = resources.allocations.texture_handle(id)?;
     resources.textures.format(handle).ok()
 }
 
