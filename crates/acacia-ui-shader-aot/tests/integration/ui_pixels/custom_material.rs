@@ -395,7 +395,8 @@ fn material_instance_renders_writes_properties_applies_opacity_and_clips() {
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
         #clipper { position: absolute; left: 0; top: 0; width: 40px; height: 40px; overflow: hidden; }
         #fx { position: absolute; left: 0; top: 0; width: 56px; height: 56px; }
-    </style></head><body><div id="clipper"><div id="fx" material="assets/fx_red.mat"></div></div></body></html>"#;
+    </style></head><body><div id="clipper"><div id="fx"
+        style='-acacia-material: url("assets/fx_red.mat")'></div></div></body></html>"#;
     let (mut app, canvas) = setup_app(&gpu, &fixture, html);
     let fx = element_id(&app.world, canvas, "fx");
 
@@ -519,7 +520,8 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
             position: absolute; left: 16px; top: 16px; width: 16px; height: 16px;
             background-color: white;
         }
-    </style></head><body><div id="cov" material="assets/fx_cov.mat"><div id="inner"></div></div></body></html>"#;
+    </style></head><body><div id="cov"
+        style='-acacia-material: url("assets/fx_cov.mat")'><div id="inner"></div></div></body></html>"#;
     let (mut app, canvas) = setup_app_with_motion(&gpu, &fixture, html, Some(&HOST));
     let cov = element_id(&app.world, canvas, "cov");
 
@@ -569,7 +571,7 @@ fn material_texture_property_samples_default_and_script_override() {
     let html = r#"<html><head><style>
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
         #fx { position: absolute; left: 0; top: 0; width: 64px; height: 64px; }
-    </style></head><body><div id="fx" material="assets/fx_tex.mat"></div></body></html>"#;
+    </style></head><body><div id="fx" style='-acacia-material: url("assets/fx_tex.mat")'></div></body></html>"#;
     let (mut app, canvas) = setup_app(&gpu, &fixture, html);
     let fx = element_id(&app.world, canvas, "fx");
 
