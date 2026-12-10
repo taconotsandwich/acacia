@@ -20,6 +20,7 @@ impl EditorShell {
             window,
             text_focused,
         } = frame;
+        changed |= self.notifications.take_dirty();
         let document = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
             snapshot
                 .documents()
@@ -188,6 +189,7 @@ impl EditorShell {
             self.viewport.tools = Default::default();
             self.activity.clear(&mut commands);
             self.presented = false;
+            self.presented_playing = false;
         }
         if let Some(window) = window {
             self.projects
@@ -397,9 +399,12 @@ impl EditorShell {
             .as_ref()
             .is_some_and(|frame| frame.leaves.iter().any(|leaf| leaf.selected_panel == "log"));
         self.activity.reveal(&mut commands, log_shown, &self.elements);
-        if settled && !self.presented {
-            presentation::text(&mut commands, document, "editor-class", "presented");
+        let playing = snapshot.snapshot.play_session_state.is_active();
+        if settled && (!self.presented || self.presented_playing != playing) {
+            let class = if playing { "playing" } else { "presented" };
+            presentation::text(&mut commands, document, "editor-class", class);
             self.presented = true;
+            self.presented_playing = playing;
         }
         self.workflow = workflow;
         self.document = Some((document, generation));

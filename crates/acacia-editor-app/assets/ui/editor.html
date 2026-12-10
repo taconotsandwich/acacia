@@ -271,8 +271,9 @@
         <editor-transport-pill id="world-transport"></editor-transport-pill>
       </div>
       <div class="top-bar-right">
-        <button id="command-palette-trigger" class="command-trigger" command="--command-palette" acacia-focusable="false"><img src="project://assets/ui/icons/magnifying-glass.png"><label class="command-trigger-label">Search or run…</label><label class="kbd-hint" acacia-bind-text="command-palette-shortcut"></label></button>
+        <button id="command-palette-trigger" class="command-trigger field-search" command="--command-palette" acacia-focusable="false"><img src="project://assets/ui/icons/magnifying-glass.png"><label class="command-trigger-label">Search or run…</label><label class="kbd kbd-hint" acacia-bind-text="command-palette-shortcut"></label></button>
         <button id="top-build" class="flat-button icon-button" command="--open-build" acacia-focusable="false" interestfor="top-build-tip"><img src="project://assets/ui/icons/rocket-launch.png"><editor-tooltip text="Build" id="top-build-tip"></editor-tooltip></button>
+        <button id="top-notifications" class="flat-button icon-button notif-btn" command="--open-notifications" acacia-focusable="false" interestfor="top-notifications-tip"><img src="project://assets/ui/icons/information-circle.png"><label id="top-notifications-badge" class="badge notif-badge" acacia-bind-hidden="!has-unread-notifications" acacia-bind-text="unread-notification-count"></label><editor-tooltip text="Notifications" id="top-notifications-tip"></editor-tooltip></button>
         <button id="top-layout-reset" class="flat-button icon-button" command="--dock-reset" acacia-focusable="false" interestfor="top-layout-reset-tip"><img src="project://assets/ui/icons/squares-2x2.png"><editor-tooltip text="Reset Layout" id="top-layout-reset-tip"></editor-tooltip></button>
       </div>
     </div>

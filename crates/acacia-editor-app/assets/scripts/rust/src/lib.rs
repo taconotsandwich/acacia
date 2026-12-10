@@ -99,6 +99,8 @@ pub struct EditorShell {
     /// Whether the document is shown: it stays hidden until it is laid out
     /// for its window, so a window never opens on the unfilled markup.
     presented: bool,
+    /// Whether the shell root last presented the active play-mode class.
+    presented_playing: bool,
     /// The session revision, viewport view and Game View camera status last
     /// presented.
     revision: u64,
