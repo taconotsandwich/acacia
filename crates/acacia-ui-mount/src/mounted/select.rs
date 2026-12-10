@@ -210,6 +210,10 @@ impl DomAccess for MountedDom<'_> {
         self.tag(idx) == "dialog" && self.popups.entry(idx).is_some_and(|open| open.behavior.modal)
     }
 
+    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
+        crate::systems::controls::select::popup_owner(*self, idx)
+    }
+
     fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {
         MountedDom::has_custom_state(*self, idx, state)
     }

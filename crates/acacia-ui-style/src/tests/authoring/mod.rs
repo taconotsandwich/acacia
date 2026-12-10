@@ -97,6 +97,9 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
             "-acacia-scrollbar-corner",
             "marker",
             "details-content",
+            "picker(select)",
+            "picker-icon",
+            "checkmark",
         ]
     );
     // Declaring a name here promises an author a rule can be written against

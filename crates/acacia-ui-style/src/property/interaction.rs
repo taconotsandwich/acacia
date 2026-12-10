@@ -18,6 +18,10 @@ use serde::{Deserialize, Serialize};
 pub enum Appearance {
     Auto,
     None,
+    /// A `select` drawn from parts an author can style: its picker is the
+    /// authored one, its options show `::checkmark`, and everything else
+    /// keeps what `Auto` draws. On any other element it is `Auto`.
+    BaseSelect,
 }
 
 /// Whether the pointer may hit this element's own box.

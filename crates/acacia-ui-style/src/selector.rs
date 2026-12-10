@@ -140,6 +140,12 @@ pub trait DomAccess {
         false
     }
 
+    /// The `select` whose picker the node is, which `::picker(select)` rules
+    /// are matched against when the picker is styled. Defaults to `None`.
+    fn select_picker_owner(&self, _idx: u32) -> Option<u32> {
+        None
+    }
+
     /// Whether one custom presentation state is set on the node, answering the
     /// `:state()` selector. The state is the identifier
     /// [`crate::custom_state::intern_custom_state`] handed out for the name the

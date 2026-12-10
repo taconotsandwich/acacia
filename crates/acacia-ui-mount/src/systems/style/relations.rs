@@ -179,6 +179,9 @@ impl DomAccess for TrackedDom<'_> {
         self.note(Read::Input(idx));
         DomAccess::is_modal(&self.view, idx)
     }
+    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
+        DomAccess::select_picker_owner(&self.view, idx)
+    }
     fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {
         self.note(Read::Input(idx));
         self.view.has_custom_state(idx, state)

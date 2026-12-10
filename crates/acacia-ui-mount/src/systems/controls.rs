@@ -133,6 +133,9 @@ pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
     match view.node(idx).tag.as_str() {
         "acacia-tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
         "summary" if panels::details_owner(view, idx).is_some() => Some(ControlKind::Disclosure),
+        // The button a select was written with is the select's face, not a
+        // control of its own: pressing it reaches the select.
+        "button" if view.parent(idx).and_then(|parent| select::button(view, parent)) == Some(idx) => None,
         "button" => Some(ControlKind::Button),
         "input" => Some(input_control_kind(view.value(idx, "type"))),
         "textarea" => Some(ControlKind::TextInput),
@@ -307,8 +310,9 @@ fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> 
 /// Append a control's state-dependent decoration to its cached node geometry:
 /// the accent fill a checked toggle or radio shows, the played fill and knob
 /// for a slider, the caret for a focused text input, the track a progress bar
-/// reports with, and the marker of a `summary`. `opacity` multiplies the appended alpha so the decoration
-/// inherits the node's opacity exactly as the base geometry does.
+/// reports with, the marker of a `summary` and the checkmark of an option.
+/// `opacity` multiplies the appended alpha so the decoration inherits the
+/// node's opacity exactly as the base geometry does.
 pub fn append_control_parts(
     geo: &mut NodeGeometry,
     view: MountedDom<'_>,
@@ -320,11 +324,13 @@ pub fn append_control_parts(
 ) {
     let style = view.style(idx);
     let kind = control_kind(view, idx);
-    // A disclosure marker, a sort indicator and a tree row's expander are no
-    // control artwork: `appearance` leaves them alone, as it leaves a list
-    // marker.
-    if kind == Some(ControlKind::Disclosure) {
-        panels::append_marker(geo, view, idx, text_layout, opacity);
+    // A disclosure marker, an option's checkmark, a sort indicator and a tree
+    // row's expander are no control artwork: `appearance` leaves them alone,
+    // as it leaves a list marker.
+    match kind {
+        Some(ControlKind::Disclosure) => panels::append_marker(geo, view, idx, text_layout, opacity),
+        Some(ControlKind::Option) => select::append_checkmark(geo, view, idx, text_layout, opacity),
+        _ => {}
     }
     if let Some(ascending) = view.nodes[idx as usize].table_sort {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);

@@ -183,6 +183,7 @@ macro_rules! rows_box_and_stacking {
             grammar keywords!(CssProperty::Appearance {
                 "auto" => Appearance::Auto,
                 "none" => Appearance::None,
+                "base-select" => Appearance::BaseSelect,
             }),
             initial "none",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;

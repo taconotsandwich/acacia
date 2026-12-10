@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiAuthoringEntryKind::{PseudoClass, PseudoElement, Selector};
+use acacia_ui_api::UiAuthoringEntryKind::{Element, PseudoClass, PseudoElement, Selector};
 
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
@@ -56,6 +56,15 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (PseudoElement, "-acacia-scrollbar-corner"),
             (PseudoElement, "marker"),
             (PseudoElement, "details-content"),
+        ],
+    },
+    Scenario {
+        assert: a_select_draws_its_parts_and_mirrors_its_selection,
+        entries: &[
+            (PseudoElement, "picker(select)"),
+            (PseudoElement, "picker-icon"),
+            (PseudoElement, "checkmark"),
+            (Element, "selectedcontent"),
         ],
     },
 ];
@@ -325,4 +334,56 @@ fn a_disclosure_draws_its_marker_and_body_from_their_parts() {
     );
     let body = &state.geometry_cache.get(details).unwrap().control_rects;
     assert!(!body.iter().any(|rect| near(rect.color, [0.0, 1.0, 0.0, 1.0])));
+}
+
+/// A select styles its picker through `::picker(select)` and draws its arrow
+/// in the colour `::picker-icon` gives it; its options resolve `::checkmark`;
+/// and the `selectedcontent` in the button it was written with follows the
+/// selection.
+fn a_select_draws_its_parts_and_mirrors_its_selection() {
+    let markup = concat!(
+        r#"<html><head><style>
+        html, body { margin: 0; }
+        #s { appearance: base-select; width: 120px; height: 24px; }
+        #s::picker(select) { z-index: 9; }
+        #s::picker-icon { color: #ff0000; }
+        option::checkmark { color: #00ff00; }
+    </style></head><body>"#,
+        r#"<select id="s"><button id="face"><selectedcontent id="shown"></selectedcontent></button>"#,
+        r#"<option id="a">Alpha</option><option id="b" selected>Beta</option></select></body></html>"#,
+    );
+    let near = |color: [f32; 4], want: [f32; 4]| color.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-3);
+    let (mut world, entity) = input_canvas(markup, 200, 100);
+    let select = node_index(&world, entity, "#s");
+    let shown = node_index(&world, entity, "#shown");
+    let alpha = node_index(&world, entity, "#a");
+    ui_paint_system(&mut world);
+    {
+        let state = canvas(&world, entity);
+        let picker = controls::select::popup(state.view(), select).unwrap();
+        assert_eq!(state.style(picker).z_index, acacia_ui_style::ZIndex::Integer(9));
+        let arrow = &state.geometry_cache.get(select).unwrap().control_rects;
+        assert!(arrow.iter().any(|rect| near(rect.color, [1.0, 0.0, 0.0, 1.0])));
+        let check = state
+            .parts
+            .get(alpha, acacia_ui_style::PseudoElement::Checkmark)
+            .expect("an option resolves its ::checkmark");
+        assert!((check.color.g - 1.0).abs() < 1e-3);
+        assert_eq!(state.direct_text_content(shown).as_deref(), Some("Beta"));
+    }
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .set_selection_at(
+            select,
+            acacia_ui_mount::MountedSelection {
+                index: None,
+                keys: vec![acacia_ui_mount::UiSelectionKey::Text("Alpha".to_owned())],
+            },
+        );
+    assert_eq!(
+        canvas(&world, entity).direct_text_content(shown).as_deref(),
+        Some("Alpha")
+    );
 }

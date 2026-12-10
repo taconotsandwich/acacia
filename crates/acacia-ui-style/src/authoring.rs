@@ -74,6 +74,9 @@ const PSEUDO_ELEMENTS: &[&str] = &[
     "-acacia-scrollbar-corner",
     "marker",
     "details-content",
+    "picker(select)",
+    "picker-icon",
+    "checkmark",
 ];
 
 /// Every style surface an author may write.

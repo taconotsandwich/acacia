@@ -82,4 +82,8 @@ impl DomAccess for DomTree {
     fn is_modal(&self, _: u32) -> bool {
         false
     }
+    fn select_picker_owner(&self, node: u32) -> Option<u32> {
+        let node = self.node(node);
+        node.is_select_picker.then_some(node.parent).flatten()
+    }
 }

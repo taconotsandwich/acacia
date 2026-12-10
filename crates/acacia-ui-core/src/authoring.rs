@@ -111,6 +111,7 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "select",
     "optgroup",
     "option",
+    "selectedcontent",
     "acacia-tabs",
     "acacia-tab",
     "acacia-tab-panel",

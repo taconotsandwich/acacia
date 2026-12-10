@@ -195,3 +195,71 @@ fn appearance_is_none_initially_and_auto_on_the_controls_the_ua_sheet_names() {
     assert_eq!(button.appearance, crate::Appearance::None);
     assert_eq!(button.border_width, Sides::all(LengthPercentage::Px(0.0)));
 }
+
+#[test]
+fn picker_rules_style_the_picker_its_select_matches() {
+    let sheet = parse_stylesheet(
+        r#"
+        menu { z-index: 1; }
+        select.fancy::picker(select) { z-index: 5; }
+        select::picker(select):hover { opacity: 0.5; }
+        "#,
+    )
+    .expect("stylesheet should parse");
+    let sheets = std::slice::from_ref(&sheet);
+    let mut builder = TestDom::multi();
+    let fancy = builder.add_node("select", None, &["fancy"], None);
+    let picker = builder.add_node("menu", None, &[], Some(fancy));
+    let plain = builder.add_node("select", None, &[], None);
+    let plain_picker = builder.add_node("menu", None, &[], Some(plain));
+    let loose = builder.add_node("menu", None, &["fancy"], None);
+    builder.set_pseudo(plain_picker, PseudoState::HOVER);
+    let dom = builder.build();
+
+    let styled = resolve_style(&dom, picker, None, sheets);
+    assert_eq!(styled.z_index, property::ZIndex::Integer(5));
+    assert_eq!(styled.opacity, 1.0);
+    let hovered = resolve_style(&dom, plain_picker, None, sheets);
+    assert_eq!(hovered.z_index, property::ZIndex::Integer(1));
+    assert_eq!(hovered.opacity, 0.5, "the picker's own state follows the pseudo-element");
+    assert_eq!(resolve_style(&dom, loose, None, sheets).z_index, property::ZIndex::Integer(1));
+    assert_eq!(resolve_style(&dom, fancy, None, sheets).z_index, property::ZIndex::Auto);
+
+    assert!(parse_stylesheet("select::picker(option) { z-index: 2; }").unwrap().rules.is_empty());
+    assert_eq!(PseudoElement::Picker.css_name(), "::picker(select)");
+}
+
+#[test]
+fn picker_icon_and_checkmark_resolve_as_parts() {
+    let sheet = parse_stylesheet(
+        r#"
+        select::picker-icon { color: #ff0000; }
+        option::checkmark { color: #00ff00; }
+        "#,
+    )
+    .expect("stylesheet should parse");
+    let resolve = |tag: &str, slot: PseudoElement| {
+        StyleResolver::resolve_pseudo_element(
+            &TestDom::single(tag),
+            0,
+            slot,
+            PseudoState::empty(),
+            &ComputedStyle::default(),
+            std::slice::from_ref(&sheet),
+            StyleContext::on(MediaEnvironment::default()),
+        )
+    };
+    let icon = resolve("select", PseudoElement::PickerIcon).expect("::picker-icon must resolve");
+    assert!((icon.color.r - 1.0).abs() < 1e-5);
+    let check = resolve("option", PseudoElement::Checkmark).expect("::checkmark must resolve");
+    assert!((check.color.g - 1.0).abs() < 1e-5);
+    assert!(resolve("option", PseudoElement::PickerIcon).is_none());
+}
+
+#[test]
+fn base_select_is_an_appearance_and_keeps_the_ua_control_defaults() {
+    let sheet = parse_stylesheet("select { appearance: base-select; }").unwrap();
+    let style = resolve_style(&TestDom::single("select"), 0, None, std::slice::from_ref(&sheet));
+    assert_eq!(style.appearance, crate::Appearance::BaseSelect);
+    assert_eq!(style.border_width, Sides::all(LengthPercentage::Px(1.0)));
+}

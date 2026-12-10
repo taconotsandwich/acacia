@@ -2,6 +2,7 @@
 
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiCommandError, UiSelectionMode};
 use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::{Appearance, GeneratedContent, PseudoElement};
 
 use crate::mounted::{MountedDom, MountedSelection, MountedUiInstance, UiSelectionKey};
 
@@ -89,17 +90,48 @@ pub fn label(view: MountedDom<'_>, option: u32) -> String {
         .unwrap_or_else(|| view.direct_text_content(option).unwrap_or_default())
 }
 
-pub fn display(view: MountedDom<'_>, select: u32) -> String {
+/// The labels of the options a select has selected, in option order.
+pub fn selected_label(view: MountedDom<'_>, select: u32) -> String {
     let labels: Vec<String> = options(view, select)
         .into_iter()
         .filter(|&option| view.selection(select).keys.contains(&key(view, option)))
         .map(|option| label(view, option))
         .collect();
+    labels.join(", ")
+}
+
+pub fn display(view: MountedDom<'_>, select: u32) -> String {
+    let labels = selected_label(view, select);
     if labels.is_empty() {
         view.value(select, "placeholder").unwrap_or_default().to_owned()
     } else {
-        labels.join(", ")
+        labels
     }
+}
+
+/// The `button` a select was written with in front of its options, which it
+/// shows in place of the label it would draw itself.
+pub fn button(view: MountedDom<'_>, select: u32) -> Option<u32> {
+    if !is_select(view, select) {
+        return None;
+    }
+    view.children(select)
+        .iter()
+        .copied()
+        .find(|&node| view.node(node).tag == "button")
+}
+
+/// The first `selectedcontent` inside a select's button: the element that
+/// mirrors the labels of the options the select has selected.
+pub fn selected_content(view: MountedDom<'_>, select: u32) -> Option<u32> {
+    let mut pending = vec![button(view, select)?];
+    while let Some(node) = pending.pop() {
+        if view.node(node).tag == "selectedcontent" {
+            return Some(node);
+        }
+        pending.extend(view.children(node).iter().rev().copied());
+    }
+    None
 }
 
 /// Resolve the two public single-selection facets into one record. Invalid
@@ -232,6 +264,8 @@ pub fn set_active(state: &mut MountedUiInstance, select: u32, option: Option<u32
     }
 }
 
+/// Append the arrow a select draws at its end, its `::picker-icon`: in the
+/// colour that part gives it, and not at all under `content: none`.
 pub(crate) fn append_parts(
     geometry: &mut crate::geometry_cache::NodeGeometry,
     view: MountedDom<'_>,
@@ -239,8 +273,14 @@ pub(crate) fn append_parts(
     layout: &acacia_core::Rect,
     opacity: f32,
 ) {
-    let color = view.style(select).color;
-    let color = crate::systems::geometry::linear_rgba(color, opacity);
+    let icon = view
+        .parts
+        .get(select, PseudoElement::PickerIcon)
+        .unwrap_or(view.style(select));
+    if matches!(icon.content, GeneratedContent::None) {
+        return;
+    }
+    let color = crate::systems::geometry::linear_rgba(icon.color, opacity);
     for step in 0..3 {
         let width = 6.0 - 2.0 * step as f32;
         geometry.control_rects.push(acacia_ui_paint::UiRectInstance::solid(
@@ -251,5 +291,55 @@ pub(crate) fn append_parts(
             [width, 1.0],
             color,
         ));
+    }
+}
+
+/// The side of an option's checkmark, in the checkmark's font size.
+const CHECKMARK_SIZE: f32 = 0.6;
+/// The space between the checkmark and the option's content, in the
+/// checkmark's font size.
+const CHECKMARK_GAP: f32 = 0.25;
+
+/// Append the `::checkmark` of a selected option whose select is
+/// `appearance: base-select`: a tick in the start padding of the option, in
+/// the colour that part gives it, and not at all under `content: none`.
+pub(crate) fn append_checkmark(
+    geometry: &mut crate::geometry_cache::NodeGeometry,
+    view: MountedDom<'_>,
+    option: u32,
+    content: &acacia_core::Rect,
+    opacity: f32,
+) {
+    let Some(select) = option_owner(view, option) else {
+        return;
+    };
+    if view.style(select).appearance != Appearance::BaseSelect || !view.is_selected(option) {
+        return;
+    }
+    let own = view.style(option);
+    let style = view.parts.get(option, PseudoElement::Checkmark).unwrap_or(own);
+    if matches!(style.content, GeneratedContent::None) {
+        return;
+    }
+    let size = (style.font_size * CHECKMARK_SIZE).round().max(6.0);
+    let line = own.line_height.resolve(own.font_size);
+    let left = content.x - style.font_size * CHECKMARK_GAP - size;
+    let top = content.y + ((line - size) * 0.5).round();
+    let color = crate::systems::geometry::linear_rgba(style.color, opacity);
+    // Two strokes, as fractions of the mark's box: down to the elbow, then up
+    // to the far corner. Each is drawn as a run of two-pixel squares.
+    let strokes = [([0.0, 0.55], [0.35, 0.9]), ([0.35, 0.9], [1.0, 0.1])];
+    for (from, to) in strokes {
+        let steps = ((to[0] - from[0]).abs().max((to[1] - from[1]).abs()) * size).ceil() as u32;
+        for step in 0..=steps {
+            let along = step as f32 / steps.max(1) as f32;
+            let x = left + (from[0] + (to[0] - from[0]) * along) * size;
+            let y = top + (from[1] + (to[1] - from[1]) * along) * size;
+            geometry.control_rects.push(acacia_ui_paint::UiRectInstance::solid(
+                [x - 1.0, y - 1.0],
+                [2.0, 2.0],
+                color,
+            ));
+        }
     }
 }

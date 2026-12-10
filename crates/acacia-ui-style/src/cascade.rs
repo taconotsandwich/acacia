@@ -285,7 +285,10 @@ impl StyleResolver {
             &mut order,
         );
 
-        // Then collect author stylesheet matches.
+        // Then collect author stylesheet matches. A select's picker is also
+        // reached by the `::picker(select)` rules its select matches, with the
+        // picker's own state after the pseudo-element.
+        let picker_owner = dom.select_picker_owner(node_index);
         for stylesheet in stylesheets {
             Self::collect_matches(
                 stylesheet,
@@ -298,6 +301,19 @@ impl StyleResolver {
                 &mut matched,
                 &mut order,
             );
+            if let Some(select) = picker_owner {
+                Self::collect_matches(
+                    stylesheet,
+                    CascadeOrigin::Author,
+                    false,
+                    dom,
+                    select,
+                    Some((PseudoElement::Picker, dom.pseudo_state(node_index))),
+                    scope,
+                    &mut matched,
+                    &mut order,
+                );
+            }
         }
 
         Self::collect_declarations(

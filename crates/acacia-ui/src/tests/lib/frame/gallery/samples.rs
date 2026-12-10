@@ -299,6 +299,7 @@ pub(super) const KEYWORDS: &[&str] = &[
     "alpha",
     "anywhere",
     "auto",
+    "base-select",
     "baseline",
     "bidi-override",
     "block",

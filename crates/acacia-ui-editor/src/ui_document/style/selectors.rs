@@ -199,6 +199,12 @@ impl DomAccess for StyleMatchTree<'_> {
     fn is_modal(&self, _: u32) -> bool {
         false
     }
+
+    /// The source tree holds a select's options directly, without the
+    /// picker the compiler builds around them, so no node is a picker.
+    fn select_picker_owner(&self, _: u32) -> Option<u32> {
+        None
+    }
 }
 
 pub(super) fn escape_css_identifier(value: &str) -> String {

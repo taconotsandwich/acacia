@@ -144,6 +144,8 @@ impl NonTSPseudoClass for PseudoClass {
 /// `::-acacia-scrollbar*` pseudo-elements style a scroll container's bars.
 /// `::marker` styles the disclosure marker the engine draws for a `summary`,
 /// and `::details-content` the body a `details` shows below its summary.
+/// `::picker(select)` styles a select's picker, `::picker-icon` the arrow its
+/// button draws, and `::checkmark` the mark a selected option shows.
 /// What they share is the only thing this type is for: each is addressed through
 /// its element and is never matched as the element itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -172,11 +174,20 @@ pub enum PseudoElement {
     Marker,
     /// The body of a `details`: everything it shows below its summary.
     DetailsContent,
+    /// A `select`'s picker, written `::picker(select)`: the popup that holds
+    /// its options. Unlike the other parts it is a box of its own, so its
+    /// rules style that box.
+    Picker,
+    /// The arrow a `select` draws at its end.
+    PickerIcon,
+    /// The mark an option of an `appearance: base-select` select shows while
+    /// it is selected.
+    Checkmark,
 }
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 12] = [
+    pub const ALL: [PseudoElement; 15] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
@@ -189,6 +200,9 @@ impl PseudoElement {
         PseudoElement::ScrollbarCorner,
         PseudoElement::Marker,
         PseudoElement::DetailsContent,
+        PseudoElement::Picker,
+        PseudoElement::PickerIcon,
+        PseudoElement::Checkmark,
     ];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
@@ -205,6 +219,8 @@ impl PseudoElement {
         PseudoElement::ScrollbarCorner,
         PseudoElement::Marker,
         PseudoElement::DetailsContent,
+        PseudoElement::PickerIcon,
+        PseudoElement::Checkmark,
     ];
 
     /// Where this slot's box sits among its owner's children, or `None` when
@@ -223,7 +239,10 @@ impl PseudoElement {
             | PseudoElement::ScrollbarButton
             | PseudoElement::ScrollbarCorner
             | PseudoElement::Marker
-            | PseudoElement::DetailsContent => None,
+            | PseudoElement::DetailsContent
+            | PseudoElement::Picker
+            | PseudoElement::PickerIcon
+            | PseudoElement::Checkmark => None,
         }
     }
 
@@ -242,6 +261,9 @@ impl PseudoElement {
             PseudoElement::ScrollbarCorner => "::-acacia-scrollbar-corner",
             PseudoElement::Marker => "::marker",
             PseudoElement::DetailsContent => "::details-content",
+            PseudoElement::Picker => "::picker(select)",
+            PseudoElement::PickerIcon => "::picker-icon",
+            PseudoElement::Checkmark => "::checkmark",
         }
     }
 }
@@ -341,9 +363,26 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "-acacia-scrollbar-corner" => Ok(PseudoElement::ScrollbarCorner),
             "marker" => Ok(PseudoElement::Marker),
             "details-content" => Ok(PseudoElement::DetailsContent),
+            "picker-icon" => Ok(PseudoElement::PickerIcon),
+            "checkmark" => Ok(PseudoElement::Checkmark),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),
         }
+    }
+
+    /// `::picker(select)`, the one functional pseudo-element: `select` is the
+    /// only element with a picker, so it is the only argument accepted.
+    fn parse_functional_pseudo_element(
+        &self,
+        name: &str,
+        arguments: &mut Parser<'i>,
+    ) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
+        if name.eq_ignore_ascii_case("picker") && arguments.expect_ident()?.eq_ignore_ascii_case("select") {
+            return Ok(PseudoElement::Picker);
+        }
+        Err(cssparser::ParseError::custom(
+            selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
+        ))
     }
 }

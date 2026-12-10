@@ -220,6 +220,12 @@ impl DomAccess for TestDom {
     fn is_modal(&self, idx: u32) -> bool {
         self.nodes[idx as usize].modal && self.tag(idx) == "dialog"
     }
+    /// A `menu` directly inside a `select` stands for the picker the compiler
+    /// builds there.
+    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
+        let parent = self.nodes[idx as usize].parent?;
+        (self.tag(parent) == "select" && self.tag(idx) == "menu").then_some(parent)
+    }
 }
 
 #[test]

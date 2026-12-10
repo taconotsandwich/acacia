@@ -672,6 +672,14 @@ impl DomAccess for TemplateRootDom<'_> {
         }
     }
 
+    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
+        if idx == self.probe_idx {
+            None
+        } else {
+            DomAccess::select_picker_owner(&self.mounted, idx)
+        }
+    }
+
     fn is_indeterminate(&self, idx: u32) -> bool {
         if idx == self.probe_idx {
             matches!(self.root.attribute("checked"), Some("mixed"))

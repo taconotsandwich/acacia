@@ -131,3 +131,19 @@ fn form_state_pseudo_classes_match_on_dom_tree() {
     assert!(!decoded("div:popover-open").matches(&tree, popover_div));
     assert!(!decoded("dialog:modal").matches(&tree, details_open));
 }
+
+#[test]
+fn a_select_picker_answers_to_its_select() {
+    let mut tree = DomTree::new();
+    let select = tree.add_node(tree.root, "select");
+    let picker = tree.add_node(select, "menu");
+    tree.node_mut(picker).is_select_picker = true;
+    let menu = tree.add_node(tree.root, "menu");
+    assert_eq!(tree.select_picker_owner(picker), Some(select));
+    assert_eq!(tree.select_picker_owner(menu), None);
+    assert_eq!(tree.select_picker_owner(select), None);
+    assert_eq!(
+        decoded("select::picker(select)").pseudo_element(),
+        Some(PseudoElement::Picker)
+    );
+}
