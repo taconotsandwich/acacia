@@ -5,7 +5,7 @@
 //! of its own. Its track is derived from that value and painted over its own
 //! box, so a bar is one authored element rather than a track and a fill an
 //! author has to keep in step, and nothing about it is written into the
-//! document.
+//! document. `::slider-track` and `::slider-fill` restyle the two.
 
 use acacia_core::Rect;
 use acacia_ui_controls::ProgressDisplay;
@@ -13,7 +13,9 @@ use acacia_ui_controls::ProgressDisplay;
 use crate::geometry_cache::NodeGeometry;
 use crate::mounted::MountedDom;
 
-use super::{control_accent, control_range, control_value, fill_rect, paint_color};
+use acacia_ui_style::PseudoElement;
+
+use super::{control_accent, control_range, control_value, part_rect};
 
 /// The tag a progress bar is written with.
 const PROGRESS_TAG: &str = "progress";
@@ -41,9 +43,9 @@ pub fn display(view: MountedDom<'_>, idx: u32) -> Option<ProgressDisplay> {
     ))
 }
 
-/// Append the parts a progress bar paints over its own box: the filled part of
-/// its track, or the whole track at reduced weight while it cannot say how far
-/// along it is.
+/// Append the parts a progress bar paints over its own box: the track its
+/// `::slider-track` rule paints, then the filled part of the track, or the
+/// whole track at reduced weight while it cannot say how far along it is.
 ///
 /// Nothing here moves on its own. An indeterminate bar is drawn the same way on
 /// every frame rather than swept along by a clock, so what a frame paints
@@ -54,16 +56,19 @@ pub(super) fn append_parts(geo: &mut NodeGeometry, view: MountedDom<'_>, idx: u3
         Some(ProgressDisplay::Indeterminate) => (layout.width, INDETERMINATE_ALPHA),
         None => return,
     };
+    let track = [layout.x, layout.y, layout.width, layout.height];
+    geo.control_rects
+        .extend(part_rect(view, idx, PseudoElement::SliderTrack, track, None, opacity));
     if width <= 0.0 || layout.height <= 0.0 {
         return;
     }
-    let mut fill = control_accent(view.style(idx));
-    fill[3] *= weight;
-    geo.control_rects.push(fill_rect(
-        layout.x,
-        layout.y,
-        width,
-        layout.height,
-        paint_color(fill, opacity),
+    let fill = [layout.x, layout.y, width, layout.height];
+    geo.control_rects.extend(part_rect(
+        view,
+        idx,
+        PseudoElement::SliderFill,
+        fill,
+        Some(control_accent(view.style(idx))),
+        opacity * weight,
     ));
 }

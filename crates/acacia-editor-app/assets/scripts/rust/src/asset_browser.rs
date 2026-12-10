@@ -271,7 +271,6 @@ impl AssetBrowser {
                     .text("state", &count)
                     .text("path", &row.path)
                     .text("tooltip", if list { "" } else { tooltip })
-                    .text("list-tooltip", "")
             })
             .collect::<Vec<_>>();
         records.extend(
@@ -345,12 +344,11 @@ fn asset_record(key: String, asset: &AssetEntry, snapshot: &EditorPanelSnapshot,
         .text(
             "tooltip",
             if list {
-                String::new()
+                asset.name.clone()
             } else {
                 format!("{} ({} / {state})", asset.name, asset.kind)
             },
         )
-        .text("list-tooltip", if list { asset.name.as_str() } else { "" })
 }
 
 /// A folder's own asset count, as Slint words it, or nothing for none.

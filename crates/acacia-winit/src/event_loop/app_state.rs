@@ -9,6 +9,8 @@ impl AcaciaApp {
         Self {
             #[cfg(target_os = "macos")]
             native_menu: menu::NativeMenu::new(event_proxy.clone()),
+            #[cfg(target_os = "macos")]
+            macos_dark_app_appearance: false,
             app,
             #[cfg(target_os = "ios")]
             scene_state: ios_scene::SceneState::default(),

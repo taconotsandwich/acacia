@@ -9,17 +9,19 @@ use acacia_ui_api::{UiBlendMode, UiFillRule, UiImageSampler, UiObjectFit};
 use crate::custom::{CustomDependencies, CustomProperties};
 use crate::dimension::Angle;
 use crate::property::{
-    AlignContent, AlignItems, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage, BackgroundPosition,
-    BackgroundRepeat, BackgroundSize, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow, BoxSizing, Clear,
-    ClipPath, ColorOrCurrent, ContainerType, Corners, Cursor, Direction, Display, FillMode, FilterList, FlexDirection,
-    FlexWrap, Float, FontSizeFit, FontStyle, GeneratedContent, GridAutoFlow, GridLine, GridPlacementSpec,
-    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
-    ListStylePosition, ListStyleType, MaskClip, MaskMode, OutlineStyle, Overflow, OverflowAnchor, OverflowAxes,
-    OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, ScrollBehavior, ScrollSnapAlign,
-    ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarStyle, ScrollbarVisibility, ScrollbarWidth, Sides,
-    TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
-    TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, AnchorName, Appearance, AudioCues, AutoColor, BackgroundBox, BackgroundImage,
+    BackgroundPosition, BackgroundRepeat, BackgroundSize, BorderImage, BorderStyle, BoxDecorationBreak, BoxShadow,
+    BoxSizing, Clear, ClipPath, ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, Corners, Cursor, Direction,
+    Display, FillMode, FilterList, FlexDirection, FlexWrap, Float, FontStyle, GeneratedContent, GridAutoFlow, GridLine,
+    GridPlacementSpec, GridTemplateAreas, InterestDelay, Isolation, IterationCount, JustifyContent, LengthPercentage,
+    LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip, MaskMode, NavTarget, OutlineStyle,
+    Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
+    Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapType,
+    ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides, StrokeLinecap,
+    StrokeLinejoin, SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextFit, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TrackBreadth, TrackComponent, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
+    ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -143,6 +145,9 @@ pub struct ComputedStyle {
     /// CSS `box-sizing`: whether the sizing longhands above name the content
     /// box or the border box.
     pub box_sizing: BoxSizing,
+    /// CSS `contain-intrinsic-block-size`: intrinsic block-size fallback when
+    /// virtualization estimates unmeasured rows.
+    pub contain_intrinsic_block_size: ContainIntrinsicBlockSize,
     /// CSS `aspect-ratio`. `None` is `auto`; a value is the width-to-height
     /// ratio the box keeps when one axis is left to be derived.
     pub aspect_ratio: Option<f32>,
@@ -192,14 +197,16 @@ pub struct ComputedStyle {
     pub unicode_bidi: UnicodeBidi,
     pub text_transform: TextTransform,
     /// How wide a stroke is drawn along each glyph's outline, in pixels, and in
-    /// what colour. Both inherit, the way `color` does.
+    /// what colour, plus the glyph fill colour separate from `color`. All
+    /// three inherit, the way `color` does.
     pub text_stroke_width: f32,
     pub text_stroke_color: ColorOrCurrent,
+    pub text_fill_color: ColorOrCurrent,
     /// The hard shadow drawn behind the glyphs. Inherited, as `color` is.
     pub text_shadow: TextShadow,
-    /// The sizes a text may be shaped at to fit its box's width. Inherited,
-    /// as `font-size` is, so it reaches the text nodes under the element.
-    pub font_size_fit: FontSizeFit,
+    /// How a text's font size adjusts to fit its box's width. Inherited, as
+    /// `font-size` is, so it reaches the text nodes under the element.
+    pub text_fit: TextFit,
     /// CSS `text-rendering`: whether glyphs favor pixel-grid bitmap rasterization
     /// or geometric precision (SDF). Inherited alongside font properties.
     pub text_rendering: TextRendering,
@@ -214,14 +221,12 @@ pub struct ComputedStyle {
     /// that does not scroll is never asked.
     pub overscroll_behavior_x: Overscroll,
     pub overscroll_behavior_y: Overscroll,
-    /// CSS `scrollbar-visibility`: when this box draws a scrollbar for an axis
-    /// it scrolls. Inherited, so one answer at the top of a screen covers
-    /// every list beneath it, and read only where the bars are derived.
-    pub scrollbar_visibility: ScrollbarVisibility,
-    /// The engine's `scrollbar-*` lengths and colours: how this box draws the
-    /// bars it shows. Inherited, as `scrollbar_visibility` is, and read only
-    /// where the bars are painted and pointed at.
-    pub scrollbar: ScrollbarStyle,
+    /// `-acacia-scrollbar-step`: how far a click on a scrollbar button steps.
+    pub acacia_scrollbar_step: ScrollbarLength,
+    /// `-acacia-scrollbar-track-press`: what a press on the bar beside the thumb does.
+    pub acacia_scrollbar_track_press: ScrollbarTrackPress,
+    /// `-acacia-scrollbar-glyph-radius`: tip radius of a scrollbar button triangle.
+    pub acacia_scrollbar_glyph_radius: ScrollbarLength,
     /// CSS `container-type`: what a `@container` rule may ask this box about.
     /// A box that answers nothing is not a query container, and the queries
     /// written under it read the nearest box above it that is one.
@@ -311,14 +316,15 @@ pub struct ComputedStyle {
     /// CSS `animation-timing-function`: the pacing each animation gives a key
     /// that states none of its own.
     pub animation_timing_function: Vec<Ease>,
-    pub background_image: BackgroundImage,
-    pub background_size: BackgroundSize,
-    pub background_position: BackgroundPosition,
-    pub background_repeat: BackgroundRepeat,
-    /// Which box the background positioning area resolves against.
-    pub background_origin: BackgroundBox,
-    /// Which box the background colour and background image paint inside.
-    pub background_clip: BackgroundBox,
+    pub background_image: Vec<BackgroundImage>,
+    pub background_size: Vec<BackgroundSize>,
+    pub background_position: Vec<BackgroundPosition>,
+    pub background_repeat: Vec<BackgroundRepeat>,
+    /// Which box each background layer's positioning area resolves against.
+    pub background_origin: Vec<BackgroundBox>,
+    /// Which box each background layer (and bottom-layer background colour)
+    /// paints inside.
+    pub background_clip: Vec<BackgroundBox>,
     /// How a replaced element's own image is sized inside its box, and where
     /// the sized image sits. Meaningless on an element that presents no image
     /// of its own, exactly as in CSS.
@@ -407,13 +413,30 @@ pub struct ComputedStyle {
     pub scroll_snap_type: ScrollSnapType,
     pub scroll_snap_align: ScrollSnapAlign,
     pub overflow_anchor: OverflowAnchor,
+    pub anchor_name: AnchorName,
+    pub position_anchor: PositionAnchor,
+    pub position_area: PositionArea,
+    pub position_try_fallbacks: PositionTryFallbacks,
+    pub interest_delay_start: InterestDelay,
+    pub interest_delay_end: InterestDelay,
+    pub nav_up: NavTarget,
+    pub nav_right: NavTarget,
+    pub nav_down: NavTarget,
+    pub nav_left: NavTarget,
     pub isolation: Isolation,
 
     /// CSS `fill`: the colour that paints the inside of a drawn path,
-    /// transparent -- no fill at all -- until one is given.
-    pub fill: Color,
+    /// `black` until `none` or another colour is given.
+    pub fill: SvgPaint,
     /// CSS `fill-rule`: how a drawn path decides which points it encloses.
     pub fill_rule: UiFillRule,
+    /// CSS `stroke`: the colour that paints the outline of a drawn path,
+    /// `none` until one is given.
+    pub stroke: SvgPaint,
+    /// CSS `stroke-linecap`: how open endpoints of a stroked path are capped.
+    pub stroke_linecap: StrokeLinecap,
+    /// CSS `stroke-linejoin`: how corners of a stroked path are joined.
+    pub stroke_linejoin: StrokeLinejoin,
 
     /// CSS `filter`: what this box's drawn subtree is passed through before it
     /// reaches the screen. Layout never reads it, so a blurred box takes
@@ -428,7 +451,7 @@ pub struct ComputedStyle {
     pub material: MaterialSource,
     /// CSS `material-*`: authored custom material property overrides.
     pub material_properties: MaterialPropertyMap,
-    /// CSS `audio-cue-*`: declarative per-event, per-phase audio cues and volume multiplier.
+    /// CSS `-acacia-audio-cue-*`: declarative per-event, per-phase audio cues and volume multiplier.
     pub audio_cues: AudioCues,
 
     /// The custom properties in scope on this element: what it inherited, with
@@ -444,6 +467,11 @@ pub struct ComputedStyle {
     /// it is a multiple of. Inherited whole, so an element resolves `rem`
     /// without walking up to the root.
     pub root_font_size: f32,
+    /// The language of this element's content: the nearest `lang` attribute
+    /// at or above it, as written, inherited whole like `root_font_size`.
+    /// `None` when no element above states one, or the nearest says
+    /// `lang=""`, which marks the language unknown. Text preparation reads it.
+    pub language: Option<Arc<str>>,
     /// The element-dependent units this element's own winning declarations
     /// were read with. A change to what one of them is worth restyles the
     /// elements whose values used it and nothing else.
@@ -480,6 +508,7 @@ impl Default for ComputedStyle {
             min_height: LengthPercentageAuto::Auto,
             max_height: LengthPercentageAuto::None,
             box_sizing: BoxSizing::ContentBox,
+            contain_intrinsic_block_size: ContainIntrinsicBlockSize::None,
             aspect_ratio: None,
 
             margin: Sides::all(LengthPercentageAuto::Px(0.0)),
@@ -525,19 +554,21 @@ impl Default for ComputedStyle {
             text_transform: TextTransform::None,
             text_stroke_width: 0.0,
             text_stroke_color: ColorOrCurrent::CurrentColor,
+            text_fill_color: ColorOrCurrent::CurrentColor,
             text_shadow: TextShadow::None,
-            font_size_fit: FontSizeFit::None,
+            text_fit: TextFit::None,
             text_rendering: TextRendering::Auto,
             overflow_x: Overflow::Visible,
             overflow_y: Overflow::Visible,
             overscroll_behavior_x: Overscroll::Auto,
             overscroll_behavior_y: Overscroll::Auto,
-            scrollbar_visibility: ScrollbarVisibility::Auto,
-            scrollbar: ScrollbarStyle::default(),
+            acacia_scrollbar_step: ScrollbarLength::Auto,
+            acacia_scrollbar_track_press: ScrollbarTrackPress::Page,
+            acacia_scrollbar_glyph_radius: ScrollbarLength::Auto,
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,
-            appearance: Appearance::Auto,
+            appearance: Appearance::None,
             user_select: UserSelect::Auto,
             visibility: Visibility::Visible,
             cursor: Cursor::Auto,
@@ -570,12 +601,12 @@ impl Default for ComputedStyle {
             animation_fill_mode: vec![FillMode::None],
             animation_play_state: vec![PlayState::Running],
             animation_timing_function: vec![Ease::EASE],
-            background_image: BackgroundImage::None,
-            background_size: BackgroundSize::default(),
-            background_position: BackgroundPosition::default(),
-            background_repeat: BackgroundRepeat::default(),
-            background_origin: BackgroundBox::PaddingBox,
-            background_clip: BackgroundBox::default(),
+            background_image: vec![BackgroundImage::None],
+            background_size: vec![BackgroundSize::default()],
+            background_position: vec![BackgroundPosition::default()],
+            background_repeat: vec![BackgroundRepeat::default()],
+            background_origin: vec![BackgroundBox::PaddingBox],
+            background_clip: vec![BackgroundBox::default()],
             object_fit: UiObjectFit::default(),
             object_position: BackgroundPosition::CENTER,
             image_rendering: UiImageSampler::default(),
@@ -611,9 +642,22 @@ impl Default for ComputedStyle {
             scroll_snap_type: ScrollSnapType::None,
             scroll_snap_align: ScrollSnapAlign::default(),
             overflow_anchor: OverflowAnchor::Auto,
+            anchor_name: AnchorName::default(),
+            position_anchor: PositionAnchor::Auto,
+            position_area: PositionArea::None,
+            position_try_fallbacks: PositionTryFallbacks::NONE,
+            interest_delay_start: InterestDelay::Normal,
+            interest_delay_end: InterestDelay::Normal,
+            nav_up: NavTarget::Auto,
+            nav_right: NavTarget::Auto,
+            nav_down: NavTarget::Auto,
+            nav_left: NavTarget::Auto,
             isolation: Isolation::Auto,
-            fill: Color::CLEAR,
+            fill: SvgPaint::Color(Color::BLACK),
             fill_rule: UiFillRule::default(),
+            stroke: SvgPaint::None,
+            stroke_linecap: StrokeLinecap::default(),
+            stroke_linejoin: StrokeLinejoin::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
             mix_blend_mode: UiBlendMode::Normal,
@@ -623,6 +667,7 @@ impl Default for ComputedStyle {
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,
+            language: None,
             unit_dependencies: UnitDependencies::default(),
         }
     }

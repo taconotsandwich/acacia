@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use acacia_asset::ImportTarget;
 use acacia_console::CommandResult;
-use acacia_core::{AssetId, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, AssetId, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -17,7 +17,8 @@ use glam::Vec3;
 use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use crate::world_view::{FrameOverride, WorldView};
+use crate::world_view::light_handles::LightEdit;
+use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
 pub struct UnavailableWorldView {
@@ -27,7 +28,7 @@ pub struct UnavailableWorldView {
     frame: Vec<u8>,
     view_mode: ViewportViewMode,
     follow_game_camera_effects: bool,
-    selected_node: Option<String>,
+    selection: Vec<String>,
     extension_gizmos: Vec<GizmoLine>,
 }
 
@@ -42,7 +43,7 @@ impl UnavailableWorldView {
             frame: opaque_black(width, height),
             view_mode: ViewportViewMode::D3,
             follow_game_camera_effects: false,
-            selected_node: None,
+            selection: Vec::new(),
             extension_gizmos: Vec::new(),
         }
     }
@@ -179,8 +180,8 @@ impl WorldView for UnavailableWorldView {
         self.view_mode
     }
 
-    fn set_selection(&mut self, node_id: Option<String>) {
-        self.selected_node = node_id;
+    fn set_selection(&mut self, nodes: &[String]) {
+        nodes.clone_into(&mut self.selection);
     }
 
     fn set_ui_selection_highlight(&mut self, _acacia_id: Option<String>) {}
@@ -205,8 +206,17 @@ impl WorldView for UnavailableWorldView {
         None
     }
 
-    fn selected_node_id(&self) -> Option<&str> {
-        self.selected_node.as_deref()
+    fn selection(&self) -> &[String] {
+        &self.selection
+    }
+
+    fn sync_snapshot(&mut self, _snapshot: &acacia_editor::state::EditorPanelSnapshot) {}
+
+    fn extension_pointer(
+        &mut self,
+        _pointer: crate::world_view::extensions::WorldViewPointer,
+    ) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        crate::world_view::extensions::WorldViewPointerOutcome::Ignored
     }
 
     fn frame_selected(&mut self) -> bool {
@@ -372,10 +382,46 @@ impl WorldView for UnavailableWorldView {
         ViewportDebugStats::default()
     }
 
+    fn align_view(&mut self, _axis: ViewAxis) {}
+
+    fn orientation_at(&self, _x: f64, _y: f64) -> Option<OrientationHit> {
+        None
+    }
+
     /// This view keeps no device to lose.
     fn apply_device_loss(&mut self, _device_lost: bool) -> bool {
         false
     }
+
+    fn begin_light_drag(&mut self, _x: f64, _y: f64) -> Option<LightEdit> {
+        None
+    }
+
+    fn light_drag_to(&mut self, _x: f64, _y: f64) -> Option<LightEdit> {
+        None
+    }
+
+    fn end_light_drag(&mut self, _keep: bool) -> Option<LightEdit> {
+        None
+    }
+
+    fn begin_anchor_drag(&mut self, _x: f64, _y: f64) -> bool {
+        false
+    }
+
+    fn anchor_drag_to(&mut self, _x: f64, _y: f64) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        crate::world_view::extensions::WorldViewPointerOutcome::Ignored
+    }
+
+    fn end_anchor_drag(&mut self, _keep: bool) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        crate::world_view::extensions::WorldViewPointerOutcome::Ignored
+    }
+
+    fn nodes_in_rect(&self, _rect: Aabb2D) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn set_marquee(&mut self, _rect: Option<Aabb2D>) {}
 }
 
 fn opaque_black(width: u32, height: u32) -> Vec<u8> {

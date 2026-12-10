@@ -1,14 +1,14 @@
 // -----------------------------------------------------------------------
 // Styled scrollbars.
 //
-// A box's `scrollbar-*` style says how deep its bars are, where the thumb sits
-// in them, and their colours at rest and while a pointer is on the bar or is
-// dragging its thumb. These cover each state against what was painted.
+// A box's `::-acacia-scrollbar*` rules say how deep its bars are, where the
+// thumb sits in them, and their colours at rest and while hovered or held.
+// These cover each state against what was painted.
 // -----------------------------------------------------------------------
 
-/// Report one pointer frame, route it, and paint what it left.
+/// Report one pointer frame, resolve styles, and paint what it left.
 fn pointer_painted(world: &mut World, position: [f32; 2], buttons: &[&str]) {
-    pointer_at(world, position, buttons);
+    pointer_frame(world, position, buttons);
     ui_paint_system(world);
 }
 
@@ -16,12 +16,24 @@ fn pointer_painted(world: &mut World, position: [f32; 2], buttons: &[&str]) {
 fn a_bar_under_the_pointer_is_drawn_hovered() {
     let (mut world, _) = bar_canvas(STYLED_BAR, HALF_ON_SCREEN);
 
-    // On the strip, below the thumb.
+    // On the track below the thumb: strip hovers, thumb stays at rest depth.
     pointer_painted(&mut world, [88.0, 40.0], &[]);
     assert_eq!(
         painted_in(&world, STYLED_HOVER_TRACK),
         vec![([86.0, 0.0, 14.0, 50.0], 7.0)],
         "a hovered bar paints its whole strip in the hover colour"
+    );
+    assert_eq!(
+        painted_in(&world, STYLED_THUMB),
+        vec![([94.0, 5.0, 2.0, 20.0], 1.0)],
+        "hovering the track leaves the thumb at its resting depth"
+    );
+
+    // On the thumb itself: strip stays hovered and thumb takes its hover depth.
+    pointer_painted(&mut world, [88.0, 15.0], &[]);
+    assert_eq!(
+        painted_in(&world, STYLED_HOVER_TRACK),
+        vec![([86.0, 0.0, 14.0, 50.0], 7.0)],
     );
     assert_eq!(
         painted_in(&world, STYLED_THUMB),

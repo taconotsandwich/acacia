@@ -27,6 +27,7 @@ world-view = [
     "dep:acacia-app",
     "dep:acacia-core",
     "dep:acacia-ecs",
+    "dep:acacia-editor",
     "dep:acacia-editor-host",
     "dep:acacia-gizmos",
     "dep:acacia-navigation",

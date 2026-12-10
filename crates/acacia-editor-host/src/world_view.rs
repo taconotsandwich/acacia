@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -18,6 +18,7 @@ use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
+use light_handles::LightEdit;
 
 pub mod canonicalize;
 #[cfg(any(test, feature = "test-support"))]
@@ -25,6 +26,7 @@ pub mod contribution_view;
 pub mod extensions;
 pub mod factory;
 pub mod geometry;
+pub mod light_handles;
 pub mod plugins;
 pub mod stages;
 mod unavailable;
@@ -76,6 +78,8 @@ pub trait WorldView {
     fn orbit_view(&mut self, dx: f32, dy: f32);
     fn pan_view(&mut self, dx: f32, dy: f32);
     fn pick_node_at(&self, x: f32, y: f32) -> Option<String>;
+    /// Whether frames are due without a request: pipelines still compile,
+    /// or the view still turns toward an axis.
     fn pipelines_need_frame(&self) -> bool;
     fn poll_pending_frame(&mut self) -> Option<Vec<u8>>;
     fn present(&mut self, surface: ViewportSurfaceKind) -> Presentation;
@@ -100,7 +104,14 @@ pub trait WorldView {
     fn runtime_camera_status(&self) -> String;
     fn scale_factor(&self) -> f64;
     fn screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]>;
-    fn selected_node_id(&self) -> Option<&str>;
+    /// The selected node ids in selection order, the active node last.
+    fn selection(&self) -> &[String];
+    /// Show the view's extensions the snapshot the host published, which
+    /// carries the package views they draw from.
+    fn sync_snapshot(&mut self, snapshot: &acacia_editor::state::EditorPanelSnapshot);
+    /// Offer a primary-button pointer event at a render-buffer pixel to the
+    /// view's extensions, before the gizmo and picking.
+    fn extension_pointer(&mut self, pointer: extensions::WorldViewPointer) -> extensions::WorldViewPointerOutcome;
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>);
     fn set_follow_game_camera_effects(&mut self, enabled: bool);
     /// Draw every frame through `frame` in place of a plain update, until
@@ -111,11 +122,16 @@ pub trait WorldView {
     fn set_gizmo_visible(&mut self, visible: bool);
     fn set_snap_settings(&mut self, snap: SnapSettings);
     fn set_transform_space(&mut self, space: TransformSpace);
+    /// Rest the pointer at `(x, y)`: hover the gizmo part there, and outline
+    /// the node under it in the next frame. Returns whether a frame is due.
     fn hover_gizmo(&mut self, x: f64, y: f64) -> bool;
     fn set_navigation_overlay_visible(&mut self, visible: bool);
     fn set_profiling_enabled(&mut self, on: bool);
     fn set_screen_camera_preview_target(&mut self, width: u32, height: u32, scale_factor: f64) -> bool;
-    fn set_selection(&mut self, node_id: Option<String>);
+    /// Mirror the host's selection, in selection order: the view outlines
+    /// every node, and the transform gizmo follows the last, the active node,
+    /// by the gizmo pivot mode. An empty selection hides the gizmo.
+    fn set_selection(&mut self, nodes: &[String]);
     fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>);
     fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>);
     fn set_view_mode(&mut self, mode: ViewportViewMode);
@@ -142,9 +158,80 @@ pub trait WorldView {
     /// The extension gizmo lines kept for the next frame.
     fn extension_gizmos(&self) -> &[GizmoLine];
     fn debug_stats(&self) -> ViewportDebugStats;
+    /// Turn the view to look down `axis` at its pivot, from the side `axis`
+    /// points to, or down the opposite axis when the view already faces
+    /// `axis`. The projection stays as it is.
+    fn align_view(&mut self, axis: ViewAxis);
+    /// The part of the view's orientation widget at buffer pixel `(x, y)`,
+    /// or `None` off it. The widget takes the pointer before the transform
+    /// gizmo.
+    fn orientation_at(&self, x: f64, y: f64) -> Option<OrientationHit>;
     /// Treat the view's device as lost when `device_lost` is set, as a lost GPU
     /// is; whether the view lost one.
     fn apply_device_loss(&mut self, device_lost: bool) -> bool;
+    /// Grab the handle of the active node's light at buffer pixel `(x, y)`:
+    /// the field it drags, at its value. `None` off every handle. The light
+    /// handles take the pointer after the orientation widget and before the
+    /// transform gizmo.
+    fn begin_light_drag(&mut self, x: f64, y: f64) -> Option<LightEdit>;
+    /// Drag the grabbed light handle to buffer pixel `(x, y)`, previewing the
+    /// field in the shown world: the field at its new value.
+    fn light_drag_to(&mut self, x: f64, y: f64) -> Option<LightEdit>;
+    /// Let go of the grabbed light handle, keeping the previewed value or,
+    /// unless `keep`, putting the field back: the field as it is left.
+    fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit>;
+    /// Grab the move gizmo an extension placed at its anchor, when a part of
+    /// it is under buffer pixel `(x, y)`: whether it took the press. The
+    /// placed gizmo takes the pointer after the light handles and before the
+    /// extensions' own pointer and the selected node's gizmo.
+    fn begin_anchor_drag(&mut self, x: f64, y: f64) -> bool;
+    /// Drag the grabbed anchor gizmo to buffer pixel `(x, y)`: what its
+    /// extension made of the move.
+    fn anchor_drag_to(&mut self, x: f64, y: f64) -> extensions::WorldViewPointerOutcome;
+    /// Let go of the grabbed anchor gizmo where it is or, unless `keep`,
+    /// cancel its drag: what its extension made of it.
+    fn end_anchor_drag(&mut self, keep: bool) -> extensions::WorldViewPointerOutcome;
+    /// The loaded nodes the rectangle `rect`, in buffer pixels, meets: by
+    /// their projected framing bounds or their icons. Inactive nodes are
+    /// left out.
+    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String>;
+    /// Draw the box selection marquee over `rect`, in buffer pixels, or
+    /// none.
+    fn set_marquee(&mut self, rect: Option<Aabb2D>);
+}
+
+/// One of the six directions along the world axes a view can look down.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ViewAxis {
+    PosX,
+    NegX,
+    PosY,
+    NegY,
+    PosZ,
+    NegZ,
+}
+
+impl ViewAxis {
+    /// The axis pointing the other way.
+    pub const fn opposite(self) -> Self {
+        match self {
+            Self::PosX => Self::NegX,
+            Self::NegX => Self::PosX,
+            Self::PosY => Self::NegY,
+            Self::NegY => Self::PosY,
+            Self::PosZ => Self::NegZ,
+            Self::NegZ => Self::PosZ,
+        }
+    }
+}
+
+/// What the orientation widget holds at a point.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum OrientationHit {
+    /// The disc of an axis: a click turns the view down it.
+    Axis(ViewAxis),
+    /// The widget around the discs: a drag there orbits the view.
+    Widget,
 }
 
 /// A frame a package draws in place of the World View's plain update, as the
@@ -192,4 +279,20 @@ impl WorldViews {
             thumbnails,
         )
     }
+}
+
+/// The selection the host mirrors into a World View: the selected nodes in
+/// the order the host keeps them, with the active node moved last.
+pub fn view_selection(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> Vec<String> {
+    let active = snapshot.selected_node_id.as_str();
+    let mut nodes: Vec<String> = snapshot
+        .selected_node_ids
+        .iter()
+        .filter(|node| node.as_str() != active)
+        .cloned()
+        .collect();
+    if !active.is_empty() {
+        nodes.push(active.to_owned());
+    }
+    nodes
 }

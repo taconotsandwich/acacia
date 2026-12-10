@@ -157,11 +157,26 @@ fn embedded_canvas_mounts_linked_css_selects_elements_and_isolates_child_input()
     assert!(!received_child_actions, "child canvas must not receive pointer actions");
 
     // Clicking empty background outside the artboard (and clear of dock splitters) clears selection.
+    // The fit leaves spare room on one axis only: beside the artboard when the
+    // preview is wider than the document's aspect, above and below it otherwise.
+    // The click lands in the middle of that margin and of the other axis, off
+    // the artboard and away from the splitter bands at the panel's edges.
     let preview_rect = host_element_window_rect(&app, host, "asset-preview-input");
     let artboard = host_element_window_rect(&app, host, "ui-designer-canvas");
-    let blank_x = (preview_rect[0] + artboard[0]) * 0.5 + 3.0;
-    let blank_y = preview_rect[1] + preview_rect[3] * 0.5;
-    click_at(&mut app, [blank_x, blank_y]);
+    let side_margin = artboard[0] - preview_rect[0];
+    let top_margin = artboard[1] - preview_rect[1];
+    let blank = if side_margin >= top_margin {
+        [
+            preview_rect[0] + side_margin * 0.5,
+            preview_rect[1] + preview_rect[3] * 0.5,
+        ]
+    } else {
+        [
+            preview_rect[0] + preview_rect[2] * 0.5,
+            preview_rect[1] + top_margin * 0.5,
+        ]
+    };
+    click_at(&mut app, blank);
     let sel_after_clear = thread
         .handle()
         .read()
@@ -198,9 +213,9 @@ fn dragging_move_and_resize_rewrites_html_remounts_and_supports_undo_redo() {
     </style>
   </head>
   <body>
-    <panel data-acacia-id="panel-root" id="panel-root" class="root">
-      <button data-acacia-id="button" id="button">Click</button>
-    </panel>
+    <div acacia-id="panel-root" id="panel-root" class="root">
+      <button acacia-id="button" id="button">Click</button>
+    </div>
   </body>
 </html>
 "#;
@@ -325,8 +340,8 @@ fn dragging_flow_sibling_reorders_html_and_preview_with_undo() {
     drag_window_points(&mut app, from, to);
 
     let reordered = std::fs::read_to_string(&doc_file).unwrap();
-    let btn_pos = reordered.find("data-acacia-id=\"button\"").unwrap();
-    let title_pos = reordered.find("data-acacia-id=\"title\"").unwrap();
+    let btn_pos = reordered.find("acacia-id=\"button\"").unwrap();
+    let title_pos = reordered.find("acacia-id=\"title\"").unwrap();
     assert!(btn_pos < title_pos, "{reordered}");
 
     let structure = AssetStructurePanel::from_snapshot(&thread.handle().read().snapshot);

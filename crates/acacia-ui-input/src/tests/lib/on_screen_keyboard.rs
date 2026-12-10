@@ -10,7 +10,7 @@ fn html_input_attributes_map_to_window_text_input_purpose() {
         <input id="plain" type="text">
         <input id="num" type="number">
         <input id="dec" type="number" inputmode="decimal">
-        <input id="digits" digits-only>
+        <input id="digits" inputmode="numeric">
         <input id="email" type="email">
         <input id="url" type="url">
         <input id="pw" type="password">
@@ -200,7 +200,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
             .nodes
             .iter()
             .enumerate()
-            .any(|(i, _)| self::canvas(&world, osk_canvas).view().value(i as u32, "data-osk-key") == Some("char:@")),
+            .any(|(i, _)| self::canvas(&world, osk_canvas).view().value(i as u32, "acacia-osk-key") == Some("char:@")),
         "email layout exposes '@' key"
     );
 
@@ -228,8 +228,29 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
     // Navigate Down to row 1 then Right to col 9 ('@') or invoke directly via key path & shift/symbols test.
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:@");
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "shift");
+    {
+        let st = self::canvas(&world, osk_canvas);
+        let q_upper = (0..st.node_count()).any(|i| {
+            st.view().value(i as u32, "acacia-osk-key") == Some("char:Q")
+                && st.direct_text_content(i as u32).as_deref() == Some("Q")
+        });
+        assert!(q_upper, "shift updates alpha slot keys and labels to uppercase");
+    }
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:x");
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "symbols");
+    {
+        let st = self::canvas(&world, osk_canvas);
+        let first_symbol = (0..st.node_count()).any(|i| {
+            st.view().value(i as u32, "acacia-osk-key") == Some("char:1")
+                && st.direct_text_content(i as u32).as_deref() == Some("1")
+        });
+        let toggle_abc = (0..st.node_count()).any(|i| {
+            st.view().value(i as u32, "acacia-osk-key") == Some("symbols")
+                && st.direct_text_content(i as u32).as_deref() == Some("ABC")
+        });
+        assert!(first_symbol, "symbols switches alpha slots to symbol bank");
+        assert!(toggle_abc, "symbols toggles its own key label to ABC");
+    }
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "backspace");
     crate::osk::invoke_key(&mut world, PRIMARY_WINDOW_ID, "char:y");
     assert_eq!(
@@ -323,7 +344,7 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
             .unwrap();
         let st = self::canvas(&world, c);
         let has_key = |k: &str| {
-            (0..st.node_count()).any(|i| st.view().value(i as u32, "data-osk-key") == Some(k))
+            (0..st.node_count()).any(|i| st.view().value(i as u32, "acacia-osk-key") == Some(k))
         };
         assert!(has_key(expected_key), "layout for {selector} must include {expected_key}");
         if let Some(forbidden) = forbidden_key {

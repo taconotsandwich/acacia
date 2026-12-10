@@ -46,10 +46,9 @@ fn resolve_cue_for_action(
     if !bubbles_cue_lookup(event) {
         return None;
     }
-    let bit = event.bit();
     let mut current = node;
     while (current as usize) < dom.nodes.len() {
-        if dom.nodes[current as usize].stop_events & bit != 0 {
+        if dom.nodes[current as usize].stop_events.contains(event, phase) {
             break;
         }
         let Some(parent) = dom.nodes[current as usize].parent else {

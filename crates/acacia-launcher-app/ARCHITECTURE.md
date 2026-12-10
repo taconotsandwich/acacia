@@ -15,6 +15,10 @@ Package: `acacia-editor`. Zone: tooling.
   `LauncherController` from the user's files and adds `LauncherState`.
 - Shows the folder picker and the delete confirmation through `rfd` and
   hands each answer back to `LauncherState`.
+- Claims the single-instance launcher lock and control socket through
+  `acacia-launcher`'s `LauncherInstance`; a duplicate start sends focus
+  and exits via `AppExit` before opening a window, while the running
+  launcher rescans projects and focuses its window on request.
 
 ## Layout
 
@@ -23,7 +27,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/lib.rs` | The `APPLICATION_PLUGINS` entry and its `install` |
 | `src/native_dialogs.rs` | The dialog system, `delete_buttons` and `removal` |
 | `acacia.toml` | Project manifest: engine packages, startup world, native plugins |
-| `assets/ui/` | `launcher.html` and the components it links (`project_list.html`, `inspector.html`, `startup_progress.html`, `new_project.html`, `settings.html`, `notice.html`, `tooltip.html`), `theme.css`, `launcher.css` and icons |
+| `assets/ui/` | `launcher.html` and the components it links (`project_list.html`, `inspector.html`, `startup_progress.html`, `new_project.html`, `settings.html`, `notice.html`, `tooltip.html`), `theme.css` and `fonts/` (generated from `acacia-editor-theme`), `launcher.css` and icons |
 | `assets/worlds/main.acacia` | Startup world holding the `LauncherShell` canvas |
 | `assets/scripts/rust/` | The `acacia-launcher-ui` crate |
 | `imports/`, `settings/` | The project's import registry and player settings |
@@ -33,10 +37,11 @@ Package: `acacia-editor`. Zone: tooling.
 - `LAUNCHER`: the `ApplicationPlugin` whose `install` runs
   `LauncherStore::discover`, `load_config`,
   `current_editor_package_manifest` and `template_presets`, builds
-  `LauncherState` with the boot's `EngineBuildIdentity`, opens the window
-  maximized with its title and minimum size, and exposes `LauncherState`
-  and the window resources (`WindowInputFrames`, `WindowCommands`,
-  `WindowMenus`, `Windows`) to native scripts.
+  `LauncherState` with the boot's `EngineBuildIdentity`, opens the dark
+  dark window maximized with its title and minimum size, and exposes
+  `LauncherState`, `UiInputPort` and the window resources
+  (`WindowInputFrames`, `WindowCommands`, `WindowMenus`, `Windows`,
+  `TextInputClaims`) to native scripts.
 
 ## Invariants and decisions
 

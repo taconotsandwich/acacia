@@ -14,7 +14,7 @@ use crate::viewport_preview_key::ViewportPreviewKey;
 struct ViewportPreviewWorld {
     key: ViewportPreviewKey,
     world: NodeFile,
-    selection: Option<String>,
+    selection: Vec<String>,
 }
 
 fn preview_content_matches(active_key: Option<&ViewportPreviewKey>, preview_key: &ViewportPreviewKey) -> bool {
@@ -31,18 +31,20 @@ pub fn sync_authoring_viewport_preview(
         Ok(world) => ViewportPreviewWorld {
             key: ViewportPreviewKey::World,
             world,
-            selection: (!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id),
+            selection: crate::world_view::view_selection(&snapshot),
         },
         Err(EditorStateError::NoWorldDocument) => empty_viewport_preview_world("world"),
         Err(err) => return Err(format!("viewport world serialize failed: {err}")),
     };
-    renderer.set_selection(preview.selection.clone());
+    renderer.set_selection(&preview.selection);
     if preview_content_matches(active_key.as_ref(), &preview.key) {
+        renderer.sync_snapshot(&snapshot);
         return Ok(false);
     }
 
     renderer.reload_world(&preview.world)?;
-    renderer.set_selection(preview.selection);
+    renderer.set_selection(&preview.selection);
+    renderer.sync_snapshot(&snapshot);
     *active_key = Some(preview.key);
     Ok(true)
 }
@@ -58,7 +60,7 @@ pub fn sync_asset_preview(
         return Ok(changed);
     }
     let preview = asset_preview_world(selection, &snapshot)?;
-    renderer.set_selection(preview.selection.clone());
+    renderer.set_selection(&preview.selection);
     // Cleared on every call, even when the preview key is unchanged, so
     // switching away from a package world drops its element highlight.
     renderer.set_ui_selection_highlight(None);
@@ -67,7 +69,7 @@ pub fn sync_asset_preview(
     }
 
     renderer.reload_world(&preview.world)?;
-    renderer.set_selection(preview.selection);
+    renderer.set_selection(&preview.selection);
     *active_key = Some(preview.key);
     Ok(true)
 }
@@ -154,7 +156,7 @@ fn sync_package_preview(
                 return Ok(Some(false));
             }
             renderer.reload_world(&empty.world)?;
-            renderer.set_selection(None);
+            renderer.set_selection(&[]);
             *active_key = Some(empty.key);
         }
         PackageViewportPreview::Markers {
@@ -174,7 +176,7 @@ fn sync_package_preview(
             }
             let frame = !key.preserves_framing(active_key.as_ref());
             renderer.reload_world(&empty_viewport_preview_world(world).world)?;
-            renderer.set_selection(None);
+            renderer.set_selection(&[]);
             if let Some(markers) = markers() {
                 renderer.show_preview_markers(&markers, frame);
             }
@@ -187,7 +189,7 @@ fn sync_package_preview(
             surface,
             highlight,
         } => {
-            renderer.set_selection(None);
+            renderer.set_selection(&[]);
             // Kept in sync on every call, even when the key is unchanged.
             renderer.set_ui_selection_highlight(highlight);
             let runtime_size = match surface {
@@ -207,7 +209,7 @@ fn sync_package_preview(
             } else {
                 renderer.reload_world(&nodes)?;
             }
-            renderer.set_selection(None);
+            renderer.set_selection(&[]);
             *active_key = Some(key);
         }
         PackageViewportPreview::Failed(message) => return Err(message),
@@ -240,7 +242,7 @@ fn empty_viewport_preview_world(context: &'static str) -> ViewportPreviewWorld {
                 overrides: None,
             }],
         },
-        selection: None,
+        selection: Vec::new(),
     }
 }
 

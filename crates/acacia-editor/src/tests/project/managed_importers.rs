@@ -121,15 +121,21 @@ fn build_editor() -> PathBuf {
         .parent()
         .unwrap();
     let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default()).unwrap();
+    let engine = acacia_scripting_build::WHOLE_ENGINE;
+    let root = engine.output_root(workspace);
+    // The editor build writes the engine's and the source generator's `obj`
+    // under the whole engine's root, which the session's own builds in other
+    // tests write too, so it holds that root's lock while MSBuild runs.
+    let _output_lock = acacia_scripting_build::lock_engine_output_root(&root, None, &|| false).unwrap();
     let output = sdk
         .command_in(workspace)
         .args([
             "build",
             "dotnet/Acacia/Editor/Acacia.Editor.csproj",
             "--nologo",
-            "-p:AcaciaEditor=true",
             "-p:UseSharedCompilation=false",
         ])
+        .args(engine.msbuild_arguments(&root))
         .output()
         .unwrap();
     assert!(
@@ -138,5 +144,5 @@ fn build_editor() -> PathBuf {
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    workspace.join("target/dotnet/bin/Acacia.Editor/Debug/net10.0")
+    root.join("bin/Acacia.Editor/Debug/net10.0")
 }

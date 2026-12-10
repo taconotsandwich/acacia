@@ -18,8 +18,8 @@ use acacia_ui_api::motion::{
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ColorScheme, ComputedStyle, Display, FillMode, HoverKind, IterationCount, KeyframesRule, MediaEnvironment,
-    OverflowAxes, PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, StyleContext, StyleResolver,
-    Stylesheet, Viewport, any_rule_targets, damage_between,
+    OverflowAxes, PlayState, PlaybackDirection, PointerPrecision, Position, PseudoElement, PseudoState, StyleContext,
+    StyleResolver, Stylesheet, Viewport, any_rule_targets, damage_between,
 };
 
 use restyle::{
@@ -64,8 +64,8 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
 // tags, then restyle the canvas once they arrive.
 //
 // Scene activation preloads authored references. Authoring views and documents
-// mounted explicitly at runtime still load progressively here. External sheets
-// are appended after all inline sheets so they take precedence in the cascade.
+// mounted explicitly at runtime still load progressively here. A linked sheet
+// cascades at its `<link>`'s place among the inline styles, as in a browser.
 // ---------------------------------------------------------------------------
 
 /// Request `CascadingStyleSheets` loads for any pending css keys on each canvas.
@@ -92,6 +92,16 @@ pub fn ui_css_load_system(world: &mut World) {
             if order == state.external_stylesheets.len() {
                 state.external_stylesheets.push(None);
             }
+            if let Some((scheme, rest)) = key.split_once(':')
+                && scheme.eq_ignore_ascii_case("asset")
+            {
+                if let Ok(id) = rest.parse::<acacia_core::AssetId>() {
+                    let handle = server.load::<CascadingStyleSheets>(id);
+                    state.css_asset_orders.insert(handle.id(), order);
+                    state.css_handles.push(handle);
+                }
+                continue;
+            }
             match server.load_key::<CascadingStyleSheets>(&key) {
                 Ok(handle) => {
                     state.css_asset_orders.insert(handle.id(), order);
@@ -107,11 +117,11 @@ pub fn ui_css_load_system(world: &mut World) {
     }
 }
 
-/// Poll requested external stylesheet handles; append loaded sheets to the
-/// canvas (after inline sheets) and mark the tree STYLE_DIRTY so styles
-/// re-resolve. Loaded handles remain bound so reload events can replace their
-/// mounted clone; failed or missing handles are dropped and any mounted clone
-/// is removed from the cascade.
+/// Poll requested external stylesheet handles; place loaded sheets in the
+/// canvas cascade, each at its link's place, and mark the tree STYLE_DIRTY so
+/// styles re-resolve. Loaded handles remain bound so reload events can replace
+/// their mounted clone in place; failed or missing handles are dropped and any
+/// mounted clone is removed from the cascade.
 pub fn ui_css_restyle_system(world: &mut World) {
     let reloaded_assets = super::canvas_sync::reloaded_asset_ids(world);
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
@@ -165,13 +175,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
         }
 
         if restyled {
-            state.stylesheets.truncate(state.inline_stylesheet_count);
-            state.stylesheets.extend(
-                state
-                    .external_stylesheets
-                    .iter()
-                    .filter_map(|sheet| sheet.as_ref().cloned()),
-            );
+            state.place_external_stylesheets();
             let root = state.root();
             state.mark_dirty(root, DirtyFlags::STYLE_DIRTY);
         }
@@ -323,7 +327,9 @@ pub(crate) fn media_for_canvas(
         pointer: preferences.pointer,
         hover: preferences.hover,
         reduced_motion: preferences.reduced_motion,
-        color_scheme: preferences.color_scheme,
+        color_scheme: frame_context
+            .window_color_scheme(state.target_window)
+            .unwrap_or(preferences.color_scheme),
     }
 }
 
@@ -380,6 +386,11 @@ fn resolve_dirty_styles(
     // The same question for the two slots that are boxes, asked once each so a
     // document that derives no box never resolves one.
     let boxes_authored = PseudoElement::BOXES.map(|slot| any_rule_targets(&state.stylesheets, slot));
+    let parts_authored: Vec<(PseudoElement, bool)> = PseudoElement::PARTS
+        .iter()
+        .copied()
+        .map(|slot| (slot, any_rule_targets(&state.stylesheets, slot)))
+        .collect();
     for i in 0..node_count {
         let idx = i as u32;
         if !state.nodes[i].dirty.intersects(DirtyFlags::STYLE_DIRTY) {
@@ -393,11 +404,26 @@ fn resolve_dirty_styles(
 
         let old_style = state.nodes[i].computed_style.clone();
 
-        let parent_style = state.dom().nodes[i]
-            .parent
+        // A `title` hint is its owner's `::-acacia-tooltip`, so it inherits from
+        // the owner rather than from the root it hangs under.
+        let tooltip_owner = state.nodes[i].tooltip_owner;
+        let parent_style = tooltip_owner
+            .or(state.dom().nodes[i].parent)
             .map(|pi| state.nodes[pi as usize].computed_style.clone());
 
-        let mut computed = if state.dom().nodes[i].is_text() {
+        let mut computed = if let (Some(owner), Some(owner_style)) = (tooltip_owner, parent_style.as_ref()) {
+            let containers = Containers::stored(state.dom(), &state.nodes);
+            StyleResolver::resolve_tooltip(
+                &state.view(),
+                owner,
+                owner_style,
+                &state.stylesheets,
+                StyleContext {
+                    media,
+                    containers: &containers,
+                },
+            )
+        } else if state.dom().nodes[i].is_text() {
             if let Some(parent) = parent_style.as_ref() {
                 let mut s = acacia_ui_style::ComputedStyle::inherited_from(parent);
                 s.propagate_text_decoration_from(parent, false);
@@ -546,12 +572,43 @@ fn resolve_dirty_styles(
             state.nodes[i].mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         }
 
+        for &(slot, authored) in &parts_authored {
+            let part_state = state.parts.state(idx, slot);
+            let prev_rest = if slot == PseudoElement::Scrollbar {
+                state.parts.get_in_state(idx, slot, PseudoState::empty()).cloned()
+            } else {
+                None
+            };
+            let rest = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
+            let active = if !part_state.is_empty() {
+                authored_pseudo_style(state, idx, slot, part_state, media, authored)
+                    .filter(|style| rest.as_ref() != Some(style))
+                    .map(|style| (part_state, style))
+            } else {
+                None
+            };
+            if state.parts.reconcile(idx, slot, rest, active) {
+                state.nodes[i].mark(DirtyFlags::PAINT_DIRTY);
+                if slot == PseudoElement::Scrollbar
+                    && state.nodes[i].computed_style.scrollbar_gutter != acacia_ui_style::ScrollbarGutter::Auto
+                {
+                    let owner = &state.nodes[i].computed_style;
+                    let next_rest = state.parts.get_in_state(idx, slot, PseudoState::empty());
+                    if acacia_ui_layout::scrollbar_bar_thickness(owner, prev_rest.as_ref(), 1)
+                        != acacia_ui_layout::scrollbar_bar_thickness(owner, next_rest, 1)
+                    {
+                        state.nodes[i].mark(DirtyFlags::LAYOUT_DIRTY);
+                    }
+                }
+            }
+        }
+
         crate::systems::layout::replaced::sync_node_taffy_style(state, idx);
 
         // An element's derived boxes inherit from the style just stored, so
         // they are resolved exactly when it is and never on their own.
         for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
-            let resolved = authored_pseudo_style(state, idx, slot, media, authored);
+            let resolved = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
             let is_inline_formatted = state.inline_layout.formats(idx);
             let boxed_for_candidate = !state.inline_layout.manages(idx)
                 && super::inline_layout::span_paragraph_candidate(state.view(), idx)
@@ -611,6 +668,7 @@ fn selection_fragment_style(
         &state.view(),
         node,
         PseudoElement::Selection,
+        PseudoState::empty(),
         element_style,
         &state.stylesheets,
         StyleContext {
@@ -641,6 +699,7 @@ fn placeholder_fragment_color(
         &state.view(),
         node,
         PseudoElement::Placeholder,
+        PseudoState::empty(),
         element_style,
         &state.stylesheets,
         StyleContext {
@@ -660,6 +719,7 @@ fn authored_pseudo_style(
     state: &MountedUiInstance,
     node: u32,
     slot: PseudoElement,
+    part_state: PseudoState,
     media: MediaEnvironment,
     authored: bool,
 ) -> Option<ComputedStyle> {
@@ -672,6 +732,7 @@ fn authored_pseudo_style(
         &state.view(),
         node,
         slot,
+        part_state,
         element_style,
         &state.stylesheets,
         StyleContext {
@@ -800,7 +861,7 @@ fn collect_transition_candidates(
         });
     }
     if !old_style.material_properties.is_empty() || !new_style.material_properties.is_empty() {
-        let material_event_id = acacia_ui_style::longhand_id("material").expect("a canonical longhand");
+        let material_event_id = acacia_ui_style::longhand_id("-acacia-material").expect("a canonical longhand");
         let names: BTreeSet<&str> = old_style
             .material_properties
             .keys()

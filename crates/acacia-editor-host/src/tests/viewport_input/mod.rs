@@ -1,4 +1,8 @@
 use super::*;
+mod anchor;
+mod box_select;
+mod extension;
+mod light_handles;
 mod play;
 mod tools;
 
@@ -90,4 +94,44 @@ fn game_focus_loss_releases_both_device_states_once() {
     assert_eq!(input.game_control("KeyS", true), vec!["KeyS"]);
     assert_eq!(input.release_game_input(), Some([24.0, 36.0]));
     assert_eq!(input.release_game_input(), None);
+}
+
+#[test]
+fn a_click_on_an_orientation_disc_aligns_the_view_and_a_drag_orbits_it() {
+    let mut input = ViewportInput::default();
+    input.begin_orientation_press(OrientationHit::Axis(ViewAxis::PosX), (100.0, 50.0));
+    assert_eq!(input.drag_mode(), Some(DragMode::Orbit));
+    assert_eq!(input.camera_motion(102.0, 51.0), Some((DragMode::Orbit, 2.0, 1.0)));
+    assert_eq!(input.orientation_click((102.0, 51.0)), Some(ViewAxis::PosX));
+    assert_eq!(input.end_drag(), None);
+
+    input.begin_orientation_press(OrientationHit::Axis(ViewAxis::NegY), (100.0, 50.0));
+    assert_eq!(
+        input.camera_motion(100.0 + CLICK_SLOP + 1.0, 50.0),
+        Some((DragMode::Orbit, CLICK_SLOP + 1.0, 0.0))
+    );
+    assert_eq!(input.orientation_click((100.0 + CLICK_SLOP + 1.0, 50.0)), None);
+    input.end_drag();
+
+    input.begin_orientation_press(OrientationHit::Widget, (100.0, 50.0));
+    assert_eq!(input.orientation_click((100.0, 50.0)), None);
+    input.begin_orientation_press(OrientationHit::Axis(ViewAxis::PosZ), (100.0, 50.0));
+    input.cancel_drag();
+    assert_eq!(
+        input.orientation_click((100.0, 50.0)),
+        None,
+        "a cancelled press clicks nothing"
+    );
+}
+
+#[test]
+fn view_axes_pair_with_their_opposites() {
+    for (axis, opposite) in [
+        (ViewAxis::PosX, ViewAxis::NegX),
+        (ViewAxis::PosY, ViewAxis::NegY),
+        (ViewAxis::PosZ, ViewAxis::NegZ),
+    ] {
+        assert_eq!(axis.opposite(), opposite);
+        assert_eq!(opposite.opposite(), axis);
+    }
 }

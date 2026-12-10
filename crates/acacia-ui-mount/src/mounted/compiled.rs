@@ -13,6 +13,8 @@ pub use table::UiTable;
 pub(crate) struct MountSeed {
     pub dom: DomTree,
     pub compiled_nodes: Vec<CompiledNodeId>,
+    /// The document's inline styles laid out as `MountedUiInstance::stylesheets`
+    /// holds them, with an empty sheet at each link's place.
     pub stylesheets: Vec<Stylesheet>,
     pub text_slots: Vec<UiTextSlot>,
     pub binding_slots: Vec<UiBindingSlot>,
@@ -62,6 +64,8 @@ pub struct UiBinding {
     pub target: UiPropertyId,
     /// Which of the document's binding slots supplies the value.
     pub slot: u32,
+    /// Whether to negate the Boolean slot value before driving `target`.
+    pub inverted: bool,
 }
 
 impl MountSeed {
@@ -101,6 +105,7 @@ impl MountSeed {
                         element: mounted_index(binding.element)??,
                         target: binding.target,
                         slot: binding.slot,
+                        inverted: binding.inverted,
                     })
                 })
                 .collect(),
@@ -113,7 +118,7 @@ impl MountSeed {
                     Some(UiCollectionView {
                         element: mounted_index(view.element)??,
                         collection: view.collection,
-                        layout: view.layout,
+                        overscan: view.overscan,
                         name: compiled.string(view.name).to_owned(),
                         template: view.template,
                     })
@@ -129,7 +134,7 @@ impl MountSeed {
                 })
                 .collect(),
             dom,
-            stylesheets: vec![compiled_stylesheet(compiled)],
+            stylesheets: compiled_stylesheets(compiled),
         }
     }
 }
@@ -250,6 +255,7 @@ pub(crate) fn push_compiled_node(
                 dom.inline_style = element.inline_style.clone();
                 dom.on_events = element.on_events;
                 dom.stop_events = element.stop_events;
+                dom.is_select_picker = element.is_select_picker;
                 dom
             }
         };
@@ -266,11 +272,54 @@ pub(crate) fn push_compiled_node(
     root
 }
 
+/// Where the sheet of stylesheet link `link` sits in
+/// `MountedUiInstance::stylesheets`: right after the inline run before it.
+const fn linked_stylesheet_position(link: usize) -> usize {
+    2 * link + 1
+}
+
+fn empty_stylesheet() -> Stylesheet {
+    Stylesheet {
+        rules: Vec::new().into(),
+        keyframes: Vec::new(),
+        font_faces: Vec::new(),
+    }
+}
+
+/// The document's inline styles split at each stylesheet link, in tree order:
+/// the run before each link, an empty sheet at the link's place, and the run
+/// after the last link. A linked sheet that loads takes its link's place, so
+/// it outranks the styles above its link and not the ones below it.
+fn compiled_stylesheets(compiled: &CompiledUiDocument) -> Vec<Stylesheet> {
+    let links = compiled.stylesheet_links();
+    let mut rules = compiled_rules(compiled).into_iter();
+    let mut keyframes = compiled_keyframes(compiled).into_iter();
+    let mut font_faces = compiled_font_faces(compiled).into_iter();
+    let mut taken = (0, 0, 0);
+    let mut sheets = Vec::with_capacity(linked_stylesheet_position(links.len()));
+    for link in links {
+        let place = (link.rules as usize, link.keyframes as usize, link.font_faces as usize);
+        sheets.push(Stylesheet {
+            rules: rules.by_ref().take(place.0 - taken.0).collect::<Vec<_>>().into(),
+            keyframes: keyframes.by_ref().take(place.1 - taken.1).collect(),
+            font_faces: font_faces.by_ref().take(place.2 - taken.2).collect(),
+        });
+        sheets.push(empty_stylesheet());
+        taken = place;
+    }
+    sheets.push(Stylesheet {
+        rules: rules.collect::<Vec<_>>().into(),
+        keyframes: keyframes.collect(),
+        font_faces: font_faces.collect(),
+    });
+    sheets
+}
+
 /// The document's authored rules, in the order they were authored in.
-fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
+fn compiled_rules(compiled: &CompiledUiDocument) -> Vec<StyleRule> {
     let mut rules: Vec<_> = compiled.rules().iter().collect();
     rules.sort_by_key(|rule| rule.order);
-    let rules: Vec<StyleRule> = rules
+    rules
         .into_iter()
         .map(|rule| StyleRule {
             selectors: vec![rule.selector.clone()],
@@ -278,11 +327,36 @@ fn compiled_stylesheet(compiled: &CompiledUiDocument) -> Stylesheet {
             containers: rule.containers.clone(),
             declarations: rule.declarations.clone(),
         })
-        .collect();
-    Stylesheet {
-        rules: rules.into(),
-        keyframes: compiled_keyframes(compiled),
-        font_faces: compiled_font_faces(compiled),
+        .collect()
+}
+
+impl super::MountedUiInstance {
+    /// The document's inline runs, in tree order.
+    pub(crate) fn inline_stylesheets(&self) -> impl Iterator<Item = &Stylesheet> {
+        self.stylesheets
+            .iter()
+            .step_by(2)
+            .take(self.stylesheet_link_slots.len() + 1)
+    }
+
+    /// Put every loaded external sheet into the cascade: a linked one at the
+    /// place of each link that names it, and one no link names after the last
+    /// inline run. A sheet that reloads keeps its place.
+    pub(crate) fn place_external_stylesheets(&mut self) {
+        let links = self.stylesheet_link_slots.len();
+        self.stylesheets.truncate(linked_stylesheet_position(links));
+        for (link, slot) in self.stylesheet_link_slots.iter().enumerate() {
+            self.stylesheets[linked_stylesheet_position(link)] = slot
+                .and_then(|slot| self.external_stylesheets.get(slot)?.clone())
+                .unwrap_or_else(empty_stylesheet);
+        }
+        for (slot, sheet) in self.external_stylesheets.iter().enumerate() {
+            if let Some(sheet) = sheet
+                && !self.stylesheet_link_slots.contains(&Some(slot))
+            {
+                self.stylesheets.push(sheet.clone());
+            }
+        }
     }
 }
 

@@ -4,7 +4,7 @@ use acacia_ecs::Resource;
 
 use crate::{
     CursorIcon, PRIMARY_WINDOW_ID, TextInputPurpose, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
-    WindowId,
+    WindowId, WindowTheme,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -100,6 +100,13 @@ pub enum WindowCommand {
     RequestClose {
         id: WindowId,
     },
+    Focus {
+        id: WindowId,
+    },
+    SetTheme {
+        id: WindowId,
+        theme: WindowTheme,
+    },
 }
 
 /// Queue for window commands (written by gameplay, consumed by backend).
@@ -144,6 +151,14 @@ impl WindowCommands {
 
     pub fn set_document_edited_for(&mut self, id: WindowId, edited: bool) {
         self.queue.push(WindowCommand::SetDocumentEdited { id, edited });
+    }
+
+    pub fn set_theme(&mut self, theme: WindowTheme) {
+        self.set_theme_for(PRIMARY_WINDOW_ID, theme);
+    }
+
+    pub fn set_theme_for(&mut self, id: WindowId, theme: WindowTheme) {
+        self.queue.push(WindowCommand::SetTheme { id, theme });
     }
 
     pub fn set_fullscreen(&mut self, mode: WindowMode) {
@@ -224,5 +239,15 @@ impl WindowCommands {
 
     pub fn request_close_for(&mut self, id: WindowId) {
         self.queue.push(WindowCommand::RequestClose { id });
+    }
+
+    /// Bring `PRIMARY_WINDOW_ID` forward and give it focus.
+    pub fn focus(&mut self) {
+        self.focus_for(PRIMARY_WINDOW_ID);
+    }
+
+    /// Bring window `id` forward and give it focus.
+    pub fn focus_for(&mut self, id: WindowId) {
+        self.queue.push(WindowCommand::Focus { id });
     }
 }

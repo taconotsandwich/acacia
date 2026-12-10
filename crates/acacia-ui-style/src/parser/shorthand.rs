@@ -71,7 +71,17 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
     Shorthand {
         name: "grid-area",
         expand: layout::expand_grid_area,
-        longhands: &["grid-row", "grid-column"],
+        longhands: &["grid-row-start", "grid-column-start", "grid-row-end", "grid-column-end"],
+    },
+    Shorthand {
+        name: "grid-column",
+        expand: layout::expand_grid_column,
+        longhands: &["grid-column-start", "grid-column-end"],
+    },
+    Shorthand {
+        name: "grid-row",
+        expand: layout::expand_grid_row,
+        longhands: &["grid-row-start", "grid-row-end"],
     },
     Shorthand {
         name: "container",
@@ -87,6 +97,11 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         name: "overscroll-behavior",
         expand: layout::expand_overscroll_behavior,
         longhands: &["overscroll-behavior-x", "overscroll-behavior-y"],
+    },
+    Shorthand {
+        name: "interest-delay",
+        expand: layout::expand_interest_delay,
+        longhands: &["interest-delay-start", "interest-delay-end"],
     },
     Shorthand {
         name: "margin",
@@ -290,53 +305,11 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         longhands: &["outline-width", "outline-color", "outline-style"],
     },
     Shorthand {
-        name: "text-stroke",
+        name: "-webkit-text-stroke",
         expand: super::text_paint::expand_text_stroke,
-        longhands: &["text-stroke-width", "text-stroke-color"],
-    },
-    Shorthand {
-        name: "audio-cue-hover",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueHoverStart),
-        longhands: &["audio-cue-hover-start"],
-    },
-    Shorthand {
-        name: "audio-cue-press",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCuePressStart),
-        longhands: &["audio-cue-press-start"],
-    },
-    Shorthand {
-        name: "audio-cue-focus",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueFocusStart),
-        longhands: &["audio-cue-focus-start"],
-    },
-    Shorthand {
-        name: "audio-cue-popup",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCuePopupStart),
-        longhands: &["audio-cue-popup-start"],
-    },
-    Shorthand {
-        name: "audio-cue-drag",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueDragStart),
-        longhands: &["audio-cue-drag-start"],
-    },
-    Shorthand {
-        name: "audio-cue-drag-over",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueDragOverStart),
-        longhands: &["audio-cue-drag-over-start"],
-    },
-    Shorthand {
-        name: "audio-cue-mount",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueMountStart),
-        longhands: &["audio-cue-mount-start"],
+        longhands: &["-webkit-text-stroke-width", "-webkit-text-stroke-color"],
     },
 ];
-
-fn expand_audio_cue_shorthand<'i>(
-    input: &mut Parser<'i>,
-    wrap: fn(AudioCue) -> CssProperty,
-) -> Result<Vec<CssProperty>, ()> {
-    Ok(vec![wrap(parse_audio_cue(input)?)])
-}
 
 /// The expansion for `name`, when `name` is a shorthand.
 pub(crate) fn shorthand_expander(name: &str) -> Option<ShorthandExpander> {

@@ -40,8 +40,9 @@ pub fn context_press_opens_at_the_pointer_without_dismissing_its_own_menu() {
 /// still flips, and a menu that says it may flip does.
 pub fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
     let (mut world, canvas) = page();
-    let (menu, dialog) = (
+    let (menu, menu_flip, dialog) = (
         node_index(&world, canvas, "#menu"),
+        node_index(&world, canvas, "#menu-flip"),
         node_index(&world, canvas, "#dialog"),
     );
     let side = |side| acacia_ui_api::UiPopupPlacement {
@@ -49,14 +50,11 @@ pub fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
         alignment: acacia_ui_api::UiPopupAlignment::Start,
         offset: acacia_ui_api::UiLengthPercentage::px(5.0),
     };
-    let origin = |world: &mut World, node, point, placement, flip: Option<&str>| {
+    let origin = |world: &mut World, node, point, placement| {
         {
             let store = world.resource_mut::<UiDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
             state.close_popup(node);
-            if let Some(flip) = flip {
-                state.set_value_at(node, "popup-flip", flip);
-            }
             state.open_popup(
                 node,
                 acacia_ui_mount::UiPopupAnchor::Point(point),
@@ -73,22 +71,22 @@ pub fn a_menu_without_room_is_clamped_into_the_window_rather_than_flipped() {
         side(acacia_ui_api::UiPopupSide::Right),
     );
     assert_eq!(
-        origin(&mut world, menu, [190.0, 90.0], bottom, None),
+        origin(&mut world, menu, [190.0, 90.0], bottom),
         Some([140.0, 70.0]),
         "the 60x30 menu stays below and is pushed up and left into 200x100"
     );
     assert_eq!(
-        origin(&mut world, menu, [190.0, 10.0], right, None),
+        origin(&mut world, menu, [190.0, 10.0], right),
         Some([140.0, 10.0]),
         "a menu asked for on the right overlaps an anchor at the right edge"
     );
     assert_eq!(
-        origin(&mut world, dialog, [190.0, 90.0], bottom, None),
+        origin(&mut world, dialog, [190.0, 90.0], bottom),
         Some([140.0, 55.0]),
         "a dialog with room above flips there"
     );
     assert_eq!(
-        origin(&mut world, menu, [190.0, 10.0], right, Some("true")),
+        origin(&mut world, menu_flip, [190.0, 10.0], right),
         Some([125.0, 10.0]),
         "a menu that may flip opens on the left"
     );
@@ -120,12 +118,9 @@ pub fn authored_dialog_submission_closes_and_restores_focus() {
         world.resource::<UiDocumentStore>().get(canvas).unwrap().focused_node,
         Some(opener)
     );
-    world
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .set_value_at(dialog, "open", "true");
+    hold_keys(&mut world, &["Enter"]);
     settle(&mut world);
+    hold_keys(&mut world, &[]);
     assert!(up(&world, canvas, dialog));
     assert_eq!(
         world.resource::<UiDocumentStore>().get(canvas).unwrap().focused_node,
@@ -167,16 +162,17 @@ pub(crate) const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #a, #b { position: absolute; width: 50px; height: 20px; }
 #a { left: 0; top: 0; } #b { left: 80px; top: 0; }
-tooltip, context-menu, dialog { width: 60px; height: 30px; background-color: red; }
+[popover], dialog { width: 60px; height: 30px; background-color: red; }
 #accept, #cancel { width: 30px; height: 20px; }
 #c { position: absolute; left: 160px; top: 0; width: 50px; height: 20px; }
 #keep { position: absolute; left: 0; top: 0; width: 20px; height: 20px; }
 </style></head><body>
-<button id="a"></button><button id="b"></button>
-<div id="c"><div id="keep" context-menu="none"></div></div>
-<context-menu id="c-menu" context-menu-for="c"></context-menu>
-<tooltip id="hint-a" popup-anchor="a" tooltip-delay="500">A</tooltip>
-<tooltip id="hint-b" popup-anchor="b" tooltip-delay="500">B</tooltip>
-<context-menu id="menu" context-menu-for="a"></context-menu>
-<dialog id="dialog" popup-anchor="a"><button id="accept" type="submit"></button><button id="cancel" type="cancel"></button></dialog>
+<button id="a" command="show-modal" commandfor="dialog" interestfor="hint-a" acacia-contextmenu="menu"></button><button id="b" interestfor="hint-b"></button>
+<div id="c" acacia-contextmenu="c-menu"><div id="keep" acacia-contextmenu="none"></div></div>
+<menu id="c-menu" popover="auto"></menu>
+<div id="hint-a" popover="hint">A</div>
+<div id="hint-b" popover="hint">B</div>
+<menu id="menu" popover="auto"></menu>
+<menu id="menu-flip" popover="auto" style="position-try-fallbacks: flip-inline;"></menu>
+<dialog id="dialog"><button id="accept" type="submit"></button><button id="cancel" type="cancel"></button></dialog>
 </body></html>"#;

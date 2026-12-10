@@ -1,76 +1,110 @@
 <html><head><style>
-.motion-database-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 6px; background-color: var(--bg-panel); }
-.motion-database-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.motion-database-panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  gap: 6px;
+  padding: 8px;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.motion-database-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  min-height: 24px;
+}
 .motion-database-new { flex-basis: 0; flex-grow: 1; min-width: 0; }
-.motion-database-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
-.motion-database-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
+.motion-database-row label { flex-shrink: 0; font-size: var(--fs-caption); color: var(--text-2); }
+.motion-database-row .field { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.motion-database-row .btn { min-width: 24px; min-height: 22px; padding: 0 6px; }
 .motion-database-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.motion-database-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: 11px; }
-.motion-database-issue { flex-shrink: 0; white-space: pre-wrap; color: var(--warn); font-size: 11px; }
-.motion-database-item { display: flex; flex-direction: column; flex-shrink: 0; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-subpanel); margin-bottom: 4px; padding: 6px; }
-.motion-database-heading { flex-shrink: 0; color: var(--text-2); font-size: 11px; font-weight: 600; padding-top: 4px; }
+.motion-database-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: var(--fs-caption); }
+.motion-database-issue { flex-shrink: 0; white-space: pre-wrap; color: var(--warn); font-size: var(--fs-caption); }
+.motion-database-item {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-subpanel);
+  margin-bottom: 4px;
+  padding: 6px;
+}
+.motion-database-heading {
+  flex-shrink: 0;
+  color: var(--text-2);
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  padding-top: 4px;
+}
 </style></head><body>
 <template name="motion-database-bone">
-  <div class="motion-database-item" data-item-key="$key">
-    <div class="motion-database-row"><label>Bone</label><button id="motion-database-bone" class="flat-button motion-database-asset" data-action="motion-database-bone" data-bind-text="$item.name" focusable="false"></button><button id="motion-database-bone-remove" class="flat-button destructive" data-action="motion-database-bone-remove" focusable="false">Remove</button></div>
-    <label id="motion-database-bone-issue" class="motion-database-issue" data-bind-visible="$item.has-issue" data-bind-text="$item.issue"></label>
+  <div class="motion-database-item" acacia-item-key="$key">
+    <div class="motion-database-row"><label>Bone</label><button id="motion-database-bone" class="btn btn-sm motion-database-asset" command="--motion-database-bone" acacia-bind-text="$item.name" acacia-focusable="false"></button><button id="motion-database-bone-remove" class="btn btn-sm btn-danger" command="--motion-database-bone-remove" acacia-focusable="false">Remove</button></div>
+    <label id="motion-database-bone-issue" class="motion-database-issue" acacia-bind-hidden="!$item.has-issue" acacia-bind-text="$item.issue"></label>
   </div>
 </template>
 <template name="motion-database-trajectory-time">
-  <div class="motion-database-row" data-item-key="$key"><label>Seconds ahead</label><input id="motion-database-trajectory-time" aria-label="Trajectory time" data-bind-value="$item.time"><button id="motion-database-trajectory-remove" class="flat-button destructive" data-action="motion-database-trajectory-remove" focusable="false">Remove</button></div>
+  <div class="motion-database-row" acacia-item-key="$key"><label>Seconds ahead</label><div class="field field-sm"><input id="motion-database-trajectory-time" aria-label="Trajectory time" acacia-bind-value="$item.time"></div><button id="motion-database-trajectory-remove" class="btn btn-sm btn-danger" command="--motion-database-trajectory-remove" acacia-focusable="false">Remove</button></div>
 </template>
 <template name="motion-database-clip">
-  <div class="motion-database-item" data-item-key="$key">
-    <div class="motion-database-row"><button id="motion-database-clip" class="flat-button motion-database-asset" data-action="motion-database-clip" data-bind-text="$item.clip" focusable="false"></button><button id="motion-database-map" class="flat-button motion-database-asset" data-action="motion-database-map" data-bind-text="$item.map" focusable="false"></button><button id="motion-database-clip-remove" class="flat-button destructive" data-action="motion-database-clip-remove" focusable="false">Remove</button></div>
-    <label id="motion-database-clip-issue" class="motion-database-issue" data-bind-visible="$item.has-issue" data-bind-text="$item.issue"></label>
+  <div class="motion-database-item" acacia-item-key="$key">
+    <div class="motion-database-row"><button id="motion-database-clip" class="btn btn-sm motion-database-asset" command="--motion-database-clip" acacia-bind-text="$item.clip" acacia-focusable="false"></button><button id="motion-database-map" class="btn btn-sm motion-database-asset" command="--motion-database-map" acacia-bind-text="$item.map" acacia-focusable="false"></button><button id="motion-database-clip-remove" class="btn btn-sm btn-danger" command="--motion-database-clip-remove" acacia-focusable="false">Remove</button></div>
+    <label id="motion-database-clip-issue" class="motion-database-issue" acacia-bind-hidden="!$item.has-issue" acacia-bind-text="$item.issue"></label>
   </div>
 </template>
 <template name="motion-database-candidate">
-  <div data-item-key="$key"><label id="motion-database-candidate" class="motion-database-status" data-bind-text="$item.label"></label></div>
+  <div acacia-item-key="$key"><label id="motion-database-candidate" class="motion-database-status" acacia-bind-text="$item.label"></label></div>
 </template>
-<ui-component name="motion-database-new">
-  <div class="motion-database-row motion-database-new" data-bind-visible="motion-database-closed"><input id="motion-database-create-name" placeholder="Database name" data-bind-value="motion-database-create-name"><button id="motion-database-create" class="flat-button" data-action="motion-database-create" focusable="false">Create database</button><button id="motion-database-load" class="flat-button" data-action="motion-database-load" data-bind-visible="motion-database-selected" focusable="false">Open selected database</button></div>
-</ui-component>
-<ui-component name="motion-database-panel">
-  <div id="motion-database-panel" class="motion-database-panel" data-bind-visible="motion-database-open">
+<acacia-component name="editor-motion-database-new">
+  <div class="motion-database-row motion-database-new" acacia-bind-hidden="!motion-database-closed"><div class="field field-sm"><input id="motion-database-create-name" placeholder="Database name" acacia-bind-value="motion-database-create-name"></div><button id="motion-database-create" class="btn btn-sm btn-primary" command="--motion-database-create" acacia-focusable="false">Create database</button><button id="motion-database-load" class="btn btn-sm" command="--motion-database-load" acacia-bind-hidden="!motion-database-selected" acacia-focusable="false">Open selected database</button></div>
+</acacia-component>
+<acacia-component name="editor-motion-database-panel">
+  <div id="motion-database-panel" class="motion-database-panel" acacia-bind-hidden="!motion-database-open">
     <div>
-      <label id="motion-database-name" data-bind-text="motion-database-name"></label>
+      <label id="motion-database-name" class="fw-semi" acacia-bind-text="motion-database-name"></label>
       <div class="motion-database-row">
-        <button id="motion-database-apply" class="flat-button" data-action="motion-database-apply" data-bind-enabled="motion-database-apply" focusable="false">Apply</button>
-        <button id="motion-database-discard" class="flat-button" data-action="motion-database-discard" focusable="false">Discard</button>
-        <button id="motion-database-close" class="flat-button" data-action="motion-database-close" focusable="false">Close</button>
-        <button id="motion-database-undo" class="flat-button" data-action="motion-database-undo" data-bind-enabled="motion-database-undo" focusable="false">Undo draft</button>
-        <button id="motion-database-redo" class="flat-button" data-action="motion-database-redo" data-bind-enabled="motion-database-redo" focusable="false">Redo draft</button>
+        <button id="motion-database-apply" class="btn btn-sm btn-primary" command="--motion-database-apply" acacia-bind-disabled="!motion-database-apply" acacia-focusable="false">Apply</button>
+        <button id="motion-database-discard" class="btn btn-sm btn-danger" command="--motion-database-discard" acacia-focusable="false">Discard</button>
+        <button id="motion-database-close" class="btn btn-sm btn-ghost" command="--motion-database-close" acacia-focusable="false">Close</button>
+        <button id="motion-database-undo" class="btn btn-sm btn-ghost" command="--motion-database-undo" acacia-bind-disabled="!motion-database-undo" acacia-focusable="false">Undo draft</button>
+        <button id="motion-database-redo" class="btn btn-sm btn-ghost" command="--motion-database-redo" acacia-bind-disabled="!motion-database-redo" acacia-focusable="false">Redo draft</button>
       </div>
-      <label id="motion-database-status" class="motion-database-status" data-bind-text="motion-database-status"></label>
-      <div class="motion-database-row"><label>Skeleton</label><button id="motion-database-skeleton" class="flat-button motion-database-asset" data-action="motion-database-skeleton" data-bind-text="motion-database-skeleton" focusable="false"></button></div>
-      <label id="motion-database-skeleton-issue" class="motion-database-issue" data-bind-visible="motion-database-has-skeleton-issue" data-bind-text="motion-database-skeleton-issue"></label>
-      <div class="motion-database-row"><label>Sample rate (Hz)</label><input id="motion-database-sample-rate" aria-label="Sample rate" data-bind-value="motion-database-sample-rate"></div>
+      <label id="motion-database-status" class="motion-database-status" acacia-bind-text="motion-database-status"></label>
+      <div class="motion-database-row"><label>Skeleton</label><button id="motion-database-skeleton" class="btn btn-sm motion-database-asset" command="--motion-database-skeleton" acacia-bind-text="motion-database-skeleton" acacia-focusable="false"></button></div>
+      <label id="motion-database-skeleton-issue" class="motion-database-issue" acacia-bind-hidden="!motion-database-has-skeleton-issue" acacia-bind-text="motion-database-skeleton-issue"></label>
+      <div class="motion-database-row"><label>Sample rate (Hz)</label><div class="field field-sm"><input id="motion-database-sample-rate" aria-label="Sample rate" acacia-bind-value="motion-database-sample-rate"></div></div>
       <label class="motion-database-heading">Feature weights</label>
-      <div class="motion-database-row"><label>Pose positions</label><input id="motion-database-weight-pose-positions" aria-label="Pose position weight" data-bind-value="motion-database-weight-pose-positions"><label>Pose velocities</label><input id="motion-database-weight-pose-velocities" aria-label="Pose velocity weight" data-bind-value="motion-database-weight-pose-velocities"></div>
-      <div class="motion-database-row"><label>Trajectory positions</label><input id="motion-database-weight-trajectory-positions" aria-label="Trajectory position weight" data-bind-value="motion-database-weight-trajectory-positions"><label>Trajectory facings</label><input id="motion-database-weight-trajectory-facings" aria-label="Trajectory facing weight" data-bind-value="motion-database-weight-trajectory-facings"></div>
+      <div class="motion-database-row"><label>Pose positions</label><div class="field field-sm"><input id="motion-database-weight-pose-positions" aria-label="Pose position weight" acacia-bind-value="motion-database-weight-pose-positions"></div><label>Pose velocities</label><div class="field field-sm"><input id="motion-database-weight-pose-velocities" aria-label="Pose velocity weight" acacia-bind-value="motion-database-weight-pose-velocities"></div></div>
+      <div class="motion-database-row"><label>Trajectory positions</label><div class="field field-sm"><input id="motion-database-weight-trajectory-positions" aria-label="Trajectory position weight" acacia-bind-value="motion-database-weight-trajectory-positions"></div><label>Trajectory facings</label><div class="field field-sm"><input id="motion-database-weight-trajectory-facings" aria-label="Trajectory facing weight" acacia-bind-value="motion-database-weight-trajectory-facings"></div></div>
       <label class="motion-database-heading">Pose bones</label>
-      <div id="motion-database-bones" data-items="motion-database-bones" data-item-template="motion-database-bone"></div>
-      <div class="motion-database-row"><button id="motion-database-add-bone" class="flat-button" data-action="motion-database-add-bone" focusable="false">Add bone</button></div>
+      <div id="motion-database-bones" acacia-items="motion-database-bones" acacia-item-template="motion-database-bone"></div>
+      <div class="motion-database-row"><button id="motion-database-add-bone" class="btn btn-sm" command="--motion-database-add-bone" acacia-focusable="false">Add bone</button></div>
       <label class="motion-database-heading">Trajectory</label>
-      <div id="motion-database-trajectory" data-items="motion-database-trajectory" data-item-template="motion-database-trajectory-time"></div>
-      <div class="motion-database-row"><button id="motion-database-add-time" class="flat-button" data-action="motion-database-add-time" focusable="false">Add time</button></div>
-      <label id="motion-database-config-issue" class="motion-database-issue" data-bind-visible="motion-database-has-config-issue" data-bind-text="motion-database-config-issue"></label>
+      <div id="motion-database-trajectory" acacia-items="motion-database-trajectory" acacia-item-template="motion-database-trajectory-time"></div>
+      <div class="motion-database-row"><button id="motion-database-add-time" class="btn btn-sm" command="--motion-database-add-time" acacia-focusable="false">Add time</button></div>
+      <label id="motion-database-config-issue" class="motion-database-issue" acacia-bind-hidden="!motion-database-has-config-issue" acacia-bind-text="motion-database-config-issue"></label>
       <label class="motion-database-heading">Clips</label>
-      <div id="motion-database-clips" data-items="motion-database-clips" data-item-template="motion-database-clip"></div>
-      <div class="motion-database-row"><button id="motion-database-add-clip" class="flat-button" data-action="motion-database-add-clip" focusable="false">Add clip</button></div>
+      <div id="motion-database-clips" acacia-items="motion-database-clips" acacia-item-template="motion-database-clip"></div>
+      <div class="motion-database-row"><button id="motion-database-add-clip" class="btn btn-sm btn-primary" command="--motion-database-add-clip" acacia-focusable="false">Add clip</button></div>
       <label class="motion-database-heading">Try a search. These settings belong to the graph node that plays a database, so they are not saved here.</label>
-      <div class="motion-database-row"><label>Pose weight</label><input id="motion-database-search-pose-weight" aria-label="Pose weight" data-bind-value="motion-database-search-pose-weight"><label>Trajectory weight</label><input id="motion-database-search-trajectory-weight" aria-label="Trajectory weight" data-bind-value="motion-database-search-trajectory-weight"></div>
-      <div class="motion-database-row"><label>Query rate (frames)</label><input id="motion-database-search-query-rate" aria-label="Query rate" data-bind-value="motion-database-search-query-rate"><label>Change threshold</label><input id="motion-database-search-threshold" aria-label="Change threshold" data-bind-value="motion-database-search-threshold"></div>
-      <div class="motion-database-row"><label>Inertialize (seconds)</label><input id="motion-database-search-inertialize" aria-label="Inertialize duration" data-bind-value="motion-database-search-inertialize"><label>Steering half-life</label><input id="motion-database-search-half-life" aria-label="Steering half-life" data-bind-value="motion-database-search-half-life"></div>
-      <div class="motion-database-row"><label>Desired velocity X</label><input id="motion-database-search-velocity-x" aria-label="Desired velocity X" data-bind-value="motion-database-search-velocity-x"><label>Z</label><input id="motion-database-search-velocity-z" aria-label="Desired velocity Z" data-bind-value="motion-database-search-velocity-z"></div>
-      <div class="motion-database-row"><label>Desired facing X</label><input id="motion-database-search-facing-x" aria-label="Desired facing X" data-bind-value="motion-database-search-facing-x"><label>Z</label><input id="motion-database-search-facing-z" aria-label="Desired facing Z" data-bind-value="motion-database-search-facing-z"></div>
-      <div class="motion-database-row"><label>Time (seconds)</label><input id="motion-database-time" aria-label="Preview time" data-bind-value="motion-database-time"></div>
-      <label id="motion-database-preview-status" class="motion-database-status" data-bind-text="motion-database-preview-status"></label>
-      <label id="motion-database-playback" class="motion-database-status" data-bind-text="motion-database-playback"></label>
-      <label id="motion-database-query" class="motion-database-status" data-bind-text="motion-database-query"></label>
-      <div id="motion-database-candidates" data-items="motion-database-candidates" data-item-template="motion-database-candidate"></div>
+      <div class="motion-database-row"><label>Pose weight</label><div class="field field-sm"><input id="motion-database-search-pose-weight" aria-label="Pose weight" acacia-bind-value="motion-database-search-pose-weight"></div><label>Trajectory weight</label><div class="field field-sm"><input id="motion-database-search-trajectory-weight" aria-label="Trajectory weight" acacia-bind-value="motion-database-search-trajectory-weight"></div></div>
+      <div class="motion-database-row"><label>Query rate (frames)</label><div class="field field-sm"><input id="motion-database-search-query-rate" aria-label="Query rate" acacia-bind-value="motion-database-search-query-rate"></div><label>Change threshold</label><div class="field field-sm"><input id="motion-database-search-threshold" aria-label="Change threshold" acacia-bind-value="motion-database-search-threshold"></div></div>
+      <div class="motion-database-row"><label>Inertialize (seconds)</label><div class="field field-sm"><input id="motion-database-search-inertialize" aria-label="Inertialize duration" acacia-bind-value="motion-database-search-inertialize"></div><label>Steering half-life</label><div class="field field-sm"><input id="motion-database-search-half-life" aria-label="Steering half-life" acacia-bind-value="motion-database-search-half-life"></div></div>
+      <div class="motion-database-row"><label>Desired velocity X</label><div class="field field-sm"><input id="motion-database-search-velocity-x" aria-label="Desired velocity X" acacia-bind-value="motion-database-search-velocity-x"></div><label>Z</label><div class="field field-sm"><input id="motion-database-search-velocity-z" aria-label="Desired velocity Z" acacia-bind-value="motion-database-search-velocity-z"></div></div>
+      <div class="motion-database-row"><label>Desired facing X</label><div class="field field-sm"><input id="motion-database-search-facing-x" aria-label="Desired facing X" acacia-bind-value="motion-database-search-facing-x"></div><label>Z</label><div class="field field-sm"><input id="motion-database-search-facing-z" aria-label="Desired facing Z" acacia-bind-value="motion-database-search-facing-z"></div></div>
+      <div class="motion-database-row"><label>Time (seconds)</label><div class="field field-sm"><input id="motion-database-time" aria-label="Preview time" acacia-bind-value="motion-database-time"></div></div>
+      <label id="motion-database-preview-status" class="motion-database-status" acacia-bind-text="motion-database-preview-status"></label>
+      <label id="motion-database-playback" class="motion-database-status" acacia-bind-text="motion-database-playback"></label>
+      <label id="motion-database-query" class="motion-database-status" acacia-bind-text="motion-database-query"></label>
+      <div id="motion-database-candidates" acacia-items="motion-database-candidates" acacia-item-template="motion-database-candidate"></div>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

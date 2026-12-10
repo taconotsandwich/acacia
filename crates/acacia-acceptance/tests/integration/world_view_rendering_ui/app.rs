@@ -76,7 +76,7 @@ fn styled_ui_canvas_produces_overlay_draw_entries() {
             </style>
           </head>
           <body>
-            <panel id="hud-panel"></panel>
+            <div id="hud-panel"></div>
           </body>
         </html>
     "#,

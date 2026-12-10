@@ -26,7 +26,7 @@ fn assets() -> (TomlCatalog, DelayedAssets) {
         .find(|asset| asset.id.to_string() == HUD_ID)
         .unwrap()
         .bytes = compiled_ui_document(
-        "<html><head><link rel=stylesheet href=skin.css></head><body><panel id=hud-panel></panel></body></html>",
+        "<html><head><link rel=stylesheet href=skin.css></head><body><div id=hud-panel></div></body></html>",
     );
     assets.push(ImportedAsset {
         id: CSS_ID.parse().unwrap(),

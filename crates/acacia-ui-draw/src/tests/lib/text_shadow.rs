@@ -29,7 +29,7 @@ fn a_shadow_with_no_colour_is_black_and_none_paints_nothing() {
 fn a_stroked_glyph_casts_its_stroke_too() {
     let quads = painted_glyphs(&shadowed_canvas(
         "Ag",
-        "text-shadow: 2px 3px #00ff00; text-stroke: 4px #0000ff;",
+        "text-shadow: 2px 3px #00ff00; -webkit-text-stroke: 4px #0000ff;",
     ));
     assert_eq!(quads.len(), 8, "shadow fills and strokes, then the text's: {quads:?}");
     assert!(quads[..4].iter().all(|quad| quad.color == GREEN));

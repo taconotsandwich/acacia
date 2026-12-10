@@ -1,8 +1,11 @@
-use acacia_core::{Aabb3D, GizmoPivotMode, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, Aabb3D, GizmoPivotMode, NodePose3D, TransformSpace};
 use acacia_editor_protocol::viewport::SnapSettings;
 
 use super::RenderCoordinator;
 use crate::viewport_contract::ViewportViewMode;
+use crate::world_view::extensions::{WorldViewPointer, WorldViewPointerOutcome, WorldViewPointerPhase};
+use crate::world_view::light_handles::LightEdit;
+use crate::world_view::{OrientationHit, ViewAxis};
 
 /// How the world viewport and the asset preview move, frame and pick.
 impl RenderCoordinator {
@@ -10,8 +13,14 @@ impl RenderCoordinator {
         self.views_mut(|views| views.viewport.frame_selected())
     }
 
+    /// The viewport's active node: the last of its selection.
     pub fn selected_viewport_node_id(&self) -> Option<String> {
-        self.views(|views| views.viewport.selected_node_id().map(str::to_string))
+        self.views(|views| views.viewport.selection().last().cloned())
+    }
+
+    /// The nodes the viewport shows selected, the active node last.
+    pub fn viewport_selection(&self) -> Vec<String> {
+        self.views(|views| views.viewport.selection().to_vec())
     }
 
     pub fn frame_viewport_node(&self, node_id: &str) -> bool {
@@ -58,8 +67,75 @@ impl RenderCoordinator {
         self.views_mut(|views| views.viewport.try_begin_gizmo_drag(x, y, start))
     }
 
+    /// Offer a primary-button pointer event at buffer pixel `position` to the
+    /// viewport's extensions.
+    pub fn viewport_extension_pointer(
+        &self,
+        phase: WorldViewPointerPhase,
+        position: [f32; 2],
+    ) -> WorldViewPointerOutcome {
+        self.views_mut(|views| views.viewport.extension_pointer(WorldViewPointer { phase, position }))
+    }
+
     pub fn pick_viewport_node(&self, x: f32, y: f32) -> Option<String> {
         self.views(|views| views.viewport.pick_node_at(x, y))
+    }
+
+    /// The viewport's nodes the rectangle `rect`, in buffer pixels, meets.
+    pub fn viewport_nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
+        self.views(|views| views.viewport.nodes_in_rect(rect))
+    }
+
+    /// Show the viewport's box selection marquee over `rect`, in buffer
+    /// pixels, or hide it, and draw the change.
+    pub fn set_viewport_marquee(&self, rect: Option<Aabb2D>) {
+        self.views_mut(|views| views.viewport.set_marquee(rect));
+        self.request_viewport(super::VIEWPORT_SINGLE_FRAME_REQUEST);
+    }
+
+    /// The part of the viewport's orientation widget at buffer pixel
+    /// `(x, y)`.
+    pub fn viewport_orientation_at(&self, x: f64, y: f64) -> Option<OrientationHit> {
+        self.views(|views| views.viewport.orientation_at(x, y))
+    }
+
+    /// Turn the viewport to look down `axis`, and draw the turn.
+    pub fn align_viewport(&self, axis: ViewAxis) {
+        self.views_mut(|views| views.viewport.align_view(axis));
+        self.request_viewport(super::VIEWPORT_SINGLE_FRAME_REQUEST);
+    }
+
+    /// Grab the viewport's light handle at buffer pixel `(x, y)`: the field
+    /// it drags, at its value.
+    pub fn begin_light_drag(&self, x: f64, y: f64) -> Option<LightEdit> {
+        self.views_mut(|views| views.viewport.begin_light_drag(x, y))
+    }
+
+    /// Drag the grabbed light handle to buffer pixel `(x, y)`.
+    pub fn light_drag_to(&self, x: f64, y: f64) -> Option<LightEdit> {
+        self.views_mut(|views| views.viewport.light_drag_to(x, y))
+    }
+
+    /// Let go of the grabbed light handle, keeping its value or putting it
+    /// back.
+    pub fn end_light_drag(&self, keep: bool) -> Option<LightEdit> {
+        self.views_mut(|views| views.viewport.end_light_drag(keep))
+    }
+
+    /// Grab the move gizmo an extension placed, when a part of it is under
+    /// buffer pixel `(x, y)`.
+    pub fn begin_anchor_drag(&self, x: f64, y: f64) -> bool {
+        self.views_mut(|views| views.viewport.begin_anchor_drag(x, y))
+    }
+
+    /// Drag the grabbed anchor gizmo to buffer pixel `(x, y)`.
+    pub fn anchor_drag_to(&self, x: f64, y: f64) -> WorldViewPointerOutcome {
+        self.views_mut(|views| views.viewport.anchor_drag_to(x, y))
+    }
+
+    /// Let go of the grabbed anchor gizmo, or cancel its drag.
+    pub fn end_anchor_drag(&self, keep: bool) -> WorldViewPointerOutcome {
+        self.views_mut(|views| views.viewport.end_anchor_drag(keep))
     }
 
     pub fn end_gizmo_drag(&self) {
@@ -86,7 +162,7 @@ impl RenderCoordinator {
         self.views(|views| {
             (
                 views.viewport.gizmo_drag_to(x, y),
-                views.viewport.selected_node_id().map(str::to_string),
+                views.viewport.selection().last().cloned(),
             )
         })
     }

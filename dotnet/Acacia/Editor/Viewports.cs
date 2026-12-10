@@ -198,24 +198,26 @@ public static class EditorOverlayRegistry
 
 /// <summary>
 /// Shapes a <see cref="DrawGizmoAttribute"/> method draws in the Viewport, in
-/// world space. White unless a color is given.
+/// world space. The editor theme's text color unless a color is given.
 /// </summary>
 public static class EditorGizmos
 {
+    private static readonly Color DefaultColor = new(0xec / 255f, 0xec / 255f, 0xf2 / 255f, 1f);
+
     public static void DrawLine(Vector3 from, Vector3 to, Color? color = null) =>
-        GizmoDrawers.Add(new GizmoShape("line", GizmoShape.Of(color ?? Color.White), From: GizmoShape.Of(from), To: GizmoShape.Of(to)));
+        GizmoDrawers.Add(new GizmoShape("line", GizmoShape.Of(color ?? DefaultColor), From: GizmoShape.Of(from), To: GizmoShape.Of(to)));
 
     public static void DrawWireCube(Vector3 center, Vector3 size, Color? color = null) =>
-        GizmoDrawers.Add(new GizmoShape("wireCube", GizmoShape.Of(color ?? Color.White), Center: GizmoShape.Of(center), Size: GizmoShape.Of(size)));
+        GizmoDrawers.Add(new GizmoShape("wireCube", GizmoShape.Of(color ?? DefaultColor), Center: GizmoShape.Of(center), Size: GizmoShape.Of(size)));
 
     public static void DrawWireSphere(Vector3 center, float radius, Color? color = null) =>
-        GizmoDrawers.Add(new GizmoShape("wireSphere", GizmoShape.Of(color ?? Color.White), Center: GizmoShape.Of(center), Radius: radius));
+        GizmoDrawers.Add(new GizmoShape("wireSphere", GizmoShape.Of(color ?? DefaultColor), Center: GizmoShape.Of(center), Radius: radius));
 
     /// <summary>A <paramref name="size"/> box around <paramref name="center"/> turned by <paramref name="rotation"/>.</summary>
     public static void DrawWireBox(Vector3 center, Quaternion rotation, Vector3 size, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "wireBox",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Size: GizmoShape.Of(size),
             Rotation: GizmoShape.Of(NonZero(rotation, nameof(rotation)))));
@@ -224,7 +226,7 @@ public static class EditorGizmos
     public static void DrawWireDisc(Vector3 center, Vector3 normal, float radius, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "wireDisc",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Radius: radius,
             Normal: GizmoShape.Of(normal == Vector3.Zero
@@ -238,20 +240,20 @@ public static class EditorGizmos
     public static void DrawWireRect(Vector3 center, Quaternion rotation, Vector2 size, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "wireRect",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Size: GizmoShape.Of(size),
             Rotation: GizmoShape.Of(NonZero(rotation, nameof(rotation)))));
 
     /// <summary>A marker of fixed screen size at <paramref name="position"/>.</summary>
     public static void DrawPoint(Vector3 position, Color? color = null) =>
-        GizmoDrawers.Add(new GizmoShape("point", GizmoShape.Of(color ?? Color.White), Position: GizmoShape.Of(position)));
+        GizmoDrawers.Add(new GizmoShape("point", GizmoShape.Of(color ?? DefaultColor), Position: GizmoShape.Of(position)));
 
     /// <summary>An oriented box around <paramref name="center"/> turned by <paramref name="rotation"/>.</summary>
     public static void DrawBox(Vector3 center, Quaternion rotation, Vector3 size, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "box",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Size: GizmoShape.Of(size),
             Rotation: GizmoShape.Of(NonZero(rotation, nameof(rotation)))));
@@ -260,7 +262,7 @@ public static class EditorGizmos
     public static void DrawSphere(Vector3 center, float radius, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "sphere",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Radius: radius));
 
@@ -268,7 +270,7 @@ public static class EditorGizmos
     public static void DrawArrow(Vector3 from, Vector3 to, float headSize = 0.2f, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "arrow",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             From: GizmoShape.Of(from),
             To: GizmoShape.Of(to),
             HeadSize: headSize));
@@ -283,7 +285,7 @@ public static class EditorGizmos
         Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "arc",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Radius: radius,
             Normal: GizmoShape.Of(NonZero(normal, nameof(normal))),
@@ -299,7 +301,7 @@ public static class EditorGizmos
         Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "capsule",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Radius: radius,
             Rotation: GizmoShape.Of(NonZero(rotation, nameof(rotation))),
@@ -314,7 +316,7 @@ public static class EditorGizmos
         Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "cylinder",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Radius: radius,
             Rotation: GizmoShape.Of(NonZero(rotation, nameof(rotation))),
@@ -329,7 +331,7 @@ public static class EditorGizmos
         Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "cone",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Radius: radius,
             Height: height,
             Direction: GizmoShape.Of(NonZero(direction, nameof(direction))),
@@ -339,7 +341,7 @@ public static class EditorGizmos
     public static void DrawPolyline(IReadOnlyList<Vector3> points, bool closed = false, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "polyline",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Points: GizmoShape.Of(points),
             Closed: closed));
 
@@ -347,7 +349,7 @@ public static class EditorGizmos
     public static void DrawCross(Vector3 center, float size = 0.25f, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "cross",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Center: GizmoShape.Of(center),
             Length: size));
 
@@ -368,7 +370,7 @@ public static class EditorGizmos
         Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "marker",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Position: GizmoShape.Of(position),
             SizePx: sizePx,
             Shape: shape));
@@ -377,7 +379,7 @@ public static class EditorGizmos
     public static void DrawLabel(Vector3 position, string text, Color? color = null) =>
         GizmoDrawers.Add(new GizmoShape(
             "label",
-            GizmoShape.Of(color ?? Color.White),
+            GizmoShape.Of(color ?? DefaultColor),
             Position: GizmoShape.Of(position),
             Text: text));
 

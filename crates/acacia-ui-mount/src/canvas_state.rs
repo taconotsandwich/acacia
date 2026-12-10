@@ -6,7 +6,8 @@ use acacia_core::Rect;
 use acacia_ecs::Resource;
 use acacia_loader::Handle;
 use acacia_ui_style::{
-    ComputedStyle, Direction, FontStyle, PseudoElement, TextAlign, TextTransform, UnicodeBidi, WhiteSpace,
+    ComputedStyle, Direction, FontStyle, PseudoElement, TextAlign, TextFitMethod, TextTransform, UnicodeBidi,
+    WhiteSpace,
 };
 use acacia_ui_text::{BreakPolicy, Font};
 
@@ -44,6 +45,9 @@ pub struct TextMeasureKey {
     /// The case the text was rendered in, which decides the glyphs shaped and
     /// so the width every line reports.
     pub text_transform: TextTransform,
+    /// The content language the text was prepared in, which tailors the case
+    /// `text-transform` maps it to.
+    pub language: Option<Arc<str>>,
     /// Where the line breaker was allowed to break, which `overflow-wrap` and
     /// `word-break` resolve into. Two declarations that resolve to the same
     /// policy shape identically and share this entry.
@@ -56,11 +60,11 @@ pub struct TextMeasureKey {
     /// Elision happens after the lines are broken and never changes what the
     /// text measures, so a measured shape and a cut one are two entries.
     pub elide_bucket: Option<u32>,
-    /// The `f32::to_bits` of the `font-size-fit` range the size was picked
-    /// from, or `None` when the text shaped at its `font-size`. A fitted size
-    /// is picked against the box width, which `width_bucket` then holds even
-    /// for text that shapes unbounded.
-    pub font_size_fit: Option<[u32; 2]>,
+    /// The `text-fit` method, consistency flag, and `f32::to_bits` of its
+    /// percentage limit, or `None` when the text shaped at its `font-size`. A
+    /// fitted size is picked against the box width, which `width_bucket` then
+    /// holds even for text that shapes unbounded.
+    pub text_fit: Option<(TextFitMethod, bool, Option<u32>)>,
     /// CSS `unicode-bidi` shaping override/isolate mode.
     pub unicode_bidi: UnicodeBidi,
     /// Resolved CSS `text-align` (`justify` affects inter-word glyph layout).

@@ -81,6 +81,13 @@ Package: `acacia-rendering`. Zone: runtime.
    only restore what they pushed.
 4. `GizmosPlugin` is idempotent and, with `server`, installs nothing.
 5. The crate forbids `unsafe` code.
+6. The transform gizmo and the handles take their pixel sizes (lengths,
+   line widths, markers and hit radii) in logical pixels and draw them
+   at `GizmoCameraView::scale_factor` viewport pixels each.
+7. `TransformGizmoPalette::default()` holds the editor theme's viewport
+   colors, so handles drawn outside the editor viewport match its gizmo.
+   A hovered part moves `hover_white_mix` of the way toward white in
+   oklab; a hovered or dragged axis or ring is one logical pixel wider.
 
 ## Dependencies
 
@@ -90,7 +97,8 @@ Package: `acacia-rendering`. Zone: runtime.
   `acacia-runtime`, `acacia` (re-exports it as `gizmos`),
   `acacia-rendering-editor`, `acacia-editor-host`,
   `acacia-navigation-core-editor`, `acacia-terrain`,
-  `acacia-rendering3d-shader-aot`, `acacia-acceptance`.
+  `acacia-rendering3d-shader-aot`, `acacia-acceptance`;
+  `acacia-lighting2d-editor` in its tests.
 
 ## Features
 

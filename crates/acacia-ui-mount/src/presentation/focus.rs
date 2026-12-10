@@ -5,9 +5,9 @@
 //! blur/focus pair is published, and the same elements can hold it. There is no
 //! way in here to focus something a person could not focus.
 //!
-//! What may hold focus is what the focus model says may hold it: an element the
-//! author wrote focusable, one that named its place in the tab order, and every
-//! enabled native control. Moving focus walks the same two orders the keys walk
+//! What may hold focus is what the focus model says may hold it: an element
+//! that named its place in the tab order, and every enabled native control.
+//! Moving focus walks the same two orders the keys walk
 //! -- the authored one and the laid-out one -- so a command and a key never
 //! disagree about a document.
 
@@ -122,7 +122,7 @@ pub fn clear_presentation_focus(
 /// This is the move a key makes, asked for by name. `Next` and `Previous` walk
 /// the authored order, with `tabindex` naming a place ahead of it and a
 /// negative index out of it; the four directions walk the laid-out one, or
-/// whatever `navigation-left` and its three siblings name instead. A modal
+/// whatever `nav-left` and its three siblings name instead. A modal
 /// scope owns both, so a move never leaves an open dialog. Where the walk comes
 /// back to the element that already holds focus -- a scope with one focusable
 /// element in it -- that is no move, and nothing is published.

@@ -14,9 +14,9 @@ use acacia_events::{
 use acacia_ui_api::{
     AbiError, AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun,
     UiActionDrag, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionReadError,
-    UiActionReadErrorData, UiCollectionKey, UiElementId, UiEventKey, UiEventPhase, UiMessageRootKind, UiMessageWriter,
-    UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId, UiOptionValue, UiSliceRef, UiStringRef, UiValue,
-    UiValueData,
+    UiActionReadErrorData, UiCollectionKey, UiElementId, UiEventKey, UiEventPhase, UiEventSet, UiMessageRootKind,
+    UiMessageWriter, UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId, UiOptionValue, UiSliceRef,
+    UiStringRef, UiValue, UiValueData,
 };
 
 /// How many frames of events the unified queue retains (re-exported for UI tests).
@@ -42,14 +42,14 @@ pub struct UiActionSource {
     pub element: UiElementId,
     pub authored_id: String,
     pub collection: Option<(UiElementId, crate::UiSelectionKey)>,
-    pub stop: u32,
+    pub stop: UiEventSet,
     pub listeners: Vec<UiActionListener>,
 }
 
 /// An ancestor on the way up from the element an action happened at.
 #[derive(Clone, Debug)]
 pub struct UiActionListener {
-    pub hears: u32,
+    pub hears: UiEventSet,
     pub source: UiActionSource,
 }
 
@@ -60,7 +60,7 @@ impl Default for UiActionSource {
             element: UiElementId::NONE,
             authored_id: String::new(),
             collection: None,
-            stop: 0,
+            stop: UiEventSet::EMPTY,
             listeners: Vec::new(),
         }
     }
@@ -159,15 +159,16 @@ impl<'a> UiActionSink<'a> {
         if !deliver_to_queue(self.queue, &source, &action, &self.staging) {
             return false;
         }
-        let bit = key.id.bit();
-        if source.stop & bit != 0 {
+        if source.stop.contains(key.id, key.phase) {
             return true;
         }
         for listener in &source.listeners {
-            if listener.hears & bit != 0 && !deliver_to_queue(self.queue, &listener.source, &action, &self.staging) {
+            if listener.hears.contains(key.id, key.phase)
+                && !deliver_to_queue(self.queue, &listener.source, &action, &self.staging)
+            {
                 break;
             }
-            if listener.source.stop & bit != 0 {
+            if listener.source.stop.contains(key.id, key.phase) {
                 break;
             }
         }

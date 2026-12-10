@@ -8,11 +8,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Responsibilities
 
-- Declares the `UICanvas` and `TextRenderer` components and mounts each
-  canvas's compiled document into a `MountedUiInstance` held in the
-  `UiDocumentStore`.
-- Resolves styles, settles container queries, lays out boxes through
-  `taffy`, shapes text and fills the glyph atlas.
+- Declares the `UICanvas` and `TextRenderer` components, mounting each
+  canvas's compiled document as a `MountedUiInstance` in `UiDocumentStore`.
+- Resolves styles against each window's theme, settles container queries,
+  lays out boxes through `taffy`, shapes text and fills the glyph atlas.
 - Keeps focus, scroll offsets, popups, screens, selection and control
   state, and stages semantic actions into the engine event queue.
 - Answers hit tests and canvas coordinates for the pointer and for the
@@ -25,29 +24,22 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/canvas.rs`, `src/canvas_state.rs` | `UICanvas`, `UICanvasMount`, render and scale modes, document and font assets |
-| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, collections, selection, style storage |
+| `src/canvas.rs`, `src/canvas_state.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UICanvas`, `UICanvasMount`, render and scale modes, document and font assets; mounting canvases, canvases mounted at a host element |
+| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `PartStyles`, collections, selection, style storage; the hint popover an element's `title` shows (`src/mounted/tooltip.rs`) |
 | `src/presentation.rs`, `src/presentation/` | typed reads and writes of one element's facets |
-| `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | mounting canvases, canvases mounted at a host element |
-| `src/systems/style.rs`, `src/containers.rs` | CSS load, restyle, style resolution, container settling |
-| `src/systems/layout.rs`, `src/systems/inline_layout.rs`, `src/systems/text.rs` | box layout, inline flow, shaping and glyph UVs |
-| `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, native control behaviour |
+| `src/systems/style.rs`, `src/containers.rs`, `src/systems/layout.rs`, `src/systems/inline_layout.rs`, `src/systems/text.rs` | CSS load, restyle, style resolution, container settling; box layout, inline flow, shaping and glyph UVs |
+| `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, `::-acacia-scrollbar*` part styles, native control behaviour, and the parts controls draw: `summary::marker` in the start padding the UA sheet gives a `summary`, `details::details-content` over the open body below the summary, a select's `::picker-icon` as its arrow, a `base-select` option's `::checkmark` in its start padding while selected, `::slider-track` and `::slider-fill` over a range input's or progress bar's box, and a range input's `::slider-thumb` at the value |
 | `src/systems/hit_test.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box hits, shared box geometry |
-| `src/popup.rs`, `src/systems/popup.rs` | `UiPopupLayer`, popup state and placement |
-| `src/screen_flow.rs` | `UiScreenStack` over the input context stack |
-| `src/semantics.rs`, `src/systems/semantics.rs`, `src/systems/accessibility.rs` | `UiSemanticTree` and its platform publish |
-| `src/action_events.rs`, `src/audio_cue.rs` | `UiActionSink`, `UiActionQueueExt`, audio cue dispatch |
+| `src/popup.rs`, `src/systems/popup.rs`, `src/screen_flow.rs` | `UiPopupLayer`, popup state and placement; `UiScreenStack` over the input context stack |
+| `src/semantics.rs`, `src/systems/semantics.rs`, `src/systems/accessibility.rs`, `src/action_events.rs`, `src/audio_cue.rs` | `UiSemanticTree` and its platform publish; `UiActionSink`, `UiActionQueueExt`, audio cue dispatch |
 | `src/packages.rs`, `src/extension.rs`, `src/extension/` | `UiPackageRegistry`, package elements and their extensions |
-| `src/element_image.rs` | render and runtime textures shown as element images |
-| `src/geometry_cache.rs` | `GeometryCache`, `NodeGeometry` |
-| `src/snapshot.rs`, `src/snapshot/` | `capture` and `restore` of presentation state |
-| `src/inspection.rs` | live tree, layout and computed style inspection |
-| `src/systems/motion.rs`, `src/systems/surface.rs` | frame requests while moving, layout for a frame drawn without an update |
+| `src/element_image.rs`, `src/geometry_cache.rs`, `src/systems/motion.rs`, `src/systems/surface.rs` | render and runtime textures shown as element images; `GeometryCache`, `NodeGeometry`, `BackgroundLayerGeometry`; frame requests while moving, layout for a frame drawn without an update |
+| `src/snapshot.rs`, `src/snapshot/`, `src/inspection.rs` | `capture` and `restore` of presentation state; live tree, layout and computed style inspection |
 
 ## Key types
 
-- `MountedUiInstance`: one canvas's computed styles, dirty flags,
-  layout nodes, control state, runtime text and overrides.
+- `MountedUiInstance`: one canvas's computed styles, `PartStyles` (no taffy
+  nodes), dirty flags, layout nodes, control state, runtime text, overrides.
 - `UiDocumentStore`: the mounted instance of every canvas in a world.
 - `UICanvas` / `UICanvasMount`: a canvas and its optional mount at an
   element of a host canvas, refused with `UiCanvasMountRefusal`.
@@ -59,12 +51,11 @@ Package: `acacia-ui`. Zone: runtime.
 1. `LateUpdate`, before style: `ui_canvas_sync_system` mounts canvases,
    then extensions, script commands, popup state, prompts and CSS loads
    run against the settled mount.
-2. `ui_style_resolution_system` resolves computed styles.
-3. After style: fonts, `ui_layout_system`, `ui_text_shaping_system` and
-   `ui_popup_placement_system`.
-4. After cursor sync: semantics, the accessibility publish, audio cues
+2. `ui_style_resolution_system` resolves styles; after it, fonts,
+   `ui_layout_system`, `ui_text_shaping_system`, `ui_popup_placement_system`.
+3. After cursor sync: semantics, the accessibility publish, audio cues
    and `ui_motion_frame_system`.
-5. `PreRender`: `ui_surface_layout_system` and `ui_element_image_system`
+4. `PreRender`: `ui_surface_layout_system` and `ui_element_image_system`
    run before `acacia-ui-draw` paints.
 
 ## Invariants and decisions
@@ -75,27 +66,43 @@ Package: `acacia-ui`. Zone: runtime.
 2. The presentation surface never changes topology: an element the
    author did not write cannot be reached, created or deleted, and
    every refusal comes from the closed `UiCommandError` set.
-3. A document that needs a package, schema version or extension this
-   runtime lacks is refused whole (`UiPackageRefusal`). A package gets
-   `UiElementId` handles once, at mount, and a handle from an earlier
-   mount is refused.
-4. A popup is a projection: the layer holds node indices, the subgraph
-   is never copied or reparented, and its elements keep their
-   identities.
-5. Focus is one element per window. A `modal` focus scope keeps focus
-   inside itself, and how focus arrived (`UiFocusModality`) is kept
-   apart from where it is.
+3. A document needing a package, schema version or extension the runtime
+   lacks is refused whole (`UiPackageRefusal`). A package gets `UiElementId`
+   handles once, at mount, and a handle from an earlier mount is refused.
+4. A popup is a projection: the layer holds node indices; the subgraph is
+   never copied or reparented, and its elements keep their identities.
+5. Focus is one element per window; a `modal` scope keeps focus inside it,
+   and how focus arrived (`UiFocusModality`) is kept apart from where it is.
 6. Every scroll offset comes from `src/systems/scroll.rs` and stays
-   within the box's content extent minus its viewport.
+   within the box's content extent minus its viewport. A virtual list's
+   block extent is the reach of all its rows plus its block-end inset,
+   never the rows laid out, so its clamp and the scroll area agree.
 7. The pointer and the presentation surface share one hit test: a box
    is hit where it is drawn, inside every clip above it.
 8. Container queries settle by repeated layout passes; a document whose
    rules never settle is reported, not cut off by an iteration cap.
 9. The semantic tree is derived from the document and mounted state,
-   with the same `display` and `visibility` gate as paint and hit
-   testing.
+   with the same `display` and `visibility` gate as paint and hit tests.
 10. Paint never samples an element's render texture directly: it is
     copied once a frame before paint and paint reads the copy.
+11. A non-empty `title` gives its element one internal `popover="hint"`
+    node under the document root, made by the instance, not the
+    presentation surface. Styled as the element's `::-acacia-tooltip`, it
+    inherits from and is anchored to the element, no selector counts it
+    among the root's children, and it raises no `toggle`.
+12. A part is resolved into `PartStyles` and drawn by the code that owns
+    its element, never laid out, so neither a `summary::marker` nor a
+    `details::details-content` moves a box.
+13. A select written with a leading `button` shows that button and draws
+    no label of its own; the button is no control, and a `selectedcontent`
+    in it is rewritten with the selected labels on every selection change.
+14. An immediate write over an immediate override of the same longhand
+    goes into the stored declaration, and a motion sample of a position
+    reaches it as a canonical value, so a layer list moved every frame
+    allocates nothing after its first write.
+15. `stylesheets` is the cascade in tree order: the inline runs split at
+    each stylesheet link, each link's sheet at its place, where a reload
+    replaces it; a loaded sheet no link places follows them all.
 
 ## Dependencies
 
@@ -106,45 +113,38 @@ Package: `acacia-ui`. Zone: runtime.
   `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`,
   `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`,
   `tracing`, `uuid`.
-- Must not depend on `acacia-editor`, `acacia-editor-host` or
-  `acacia-editor-app` (`runtime_facing_crates_exclude_the_editor` in
-  `dependency_contract`).
+- `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps
+  out `acacia-editor`, `acacia-editor-host` and `acacia-editor-app`.
 - Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`,
-  `acacia-ui-script`, `acacia-ui-ffi`, `acacia-ui-editor`; also
-  `acacia-runtime`, `acacia-tween`, `acacia-vfx`, `acacia-video`,
-  `acacia-graph-view-ui`, `acacia-editor-host`, `acacia-editor-app` and
-  several editor crates.
+  `acacia-ui-script`, `acacia-ui-ffi`, `acacia-ui-editor`, `acacia-runtime`,
+  `acacia-tween`, `acacia-vfx`, `acacia-video`, `acacia-graph-view-ui`,
+  `acacia-editor-host`, `acacia-editor-app` and several editor crates.
 
 ## Features
 
-- `authoring`: turns on the `authoring` features of `acacia-api-desc`,
-  `acacia-binary` and `acacia-node`; turned on by `acacia-ui`'s
-  `authoring`.
-- `test-support`: exposes `test_support` (compile helpers, value
-  builders, work counters) with `acacia-ui-compiler` and
-  `acacia-ui-style/test-support`; turned on by the `test-support`
-  features of `acacia-ui`, `acacia-ui-draw` and `acacia-ui-input`, and
-  by dev-dependencies of UI and editor crates.
+- `authoring`: turns on `authoring` in `acacia-api-desc`, `acacia-binary`
+  and `acacia-node`; turned on by `acacia-ui`'s `authoring`.
+- `test-support`: exposes `test_support` (compile helpers, value builders,
+  work counters) with `acacia-ui-compiler`, `acacia-ui-style/test-support`;
+  turned on by the `test-support` features of `acacia-ui`, `acacia-ui-draw`
+  and `acacia-ui-input`, and by dev-dependencies of UI and editor crates.
 
 ## Testing
 
 - `src/tests/systems/`: one file per pass or concern (focus, scrolling,
   wheel chaining, scrollbars, popups, container and media queries, inline
-  flow, pointer, semantics, screen flow and more).
+  flow, pointer, semantics, screen flow and more); beside it `mounted/`,
+  `presentation/`, `popup/`, `snapshot/`, `extension/` and `packages/`.
 - `src/tests/systems/controls/`: control values and ranges, with
   `radio_groups.rs` for which radios a press answers for and
   `field_lines.rs` for where a text field puts its lines, caret and hits.
-- `src/tests/mounted/`, `src/tests/presentation/`, `src/tests/popup/`,
-  `src/tests/snapshot/`, `src/tests/extension/`, `src/tests/packages/`.
-- Steps: `breadth.acacia-ui-mount`, and
-  `viewport.canvas-pointer-mapping` for
+- Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping` for
   `scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`.
 
 ## Entry points
 
-- The mount, style, layout, popup, semantics and frame systems,
-  scheduled by `crates/acacia-ui/src/plugin.rs`, which also calls
-  `register_canvas_components`.
+- The systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs`,
+  which also calls `register_canvas_components`.
 - `snapshot::capture` and `snapshot::restore`, called from
   `crates/acacia-ui-editor/src/play.rs` and
   `crates/acacia-ui-editor/src/world_view/world_loading.rs`.

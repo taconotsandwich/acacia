@@ -54,13 +54,8 @@ impl<'a> Containers<'a> {
             None => self.nodes[node as usize].container,
         }
     }
-}
-
-impl QueryContainers for Containers<'_> {
-    fn query_container(&self, element: u32, name: Option<&str>) -> Option<ContainerBox> {
-        // A box is never its own container: a query is asked of the box an
-        // element is laid out inside, so the search starts at its parent.
-        let mut current = self.dom.nodes[element as usize].parent;
+    /// Walk ancestors starting at `current` to find the nearest matching query container.
+    pub(crate) fn query_ancestor(&self, mut current: Option<u32>, name: Option<&str>) -> Option<ContainerBox> {
         while let Some(node) = current {
             if let Some(container) = self.box_of(node) {
                 let named = self.nodes[node as usize].computed_style.container_name.as_deref();
@@ -71,6 +66,14 @@ impl QueryContainers for Containers<'_> {
             current = self.dom.nodes[node as usize].parent;
         }
         None
+    }
+}
+
+impl QueryContainers for Containers<'_> {
+    fn query_container(&self, element: u32, name: Option<&str>) -> Option<ContainerBox> {
+        // A box is never its own container: a query is asked of the box an
+        // element is laid out inside, so the search starts at its parent.
+        self.query_ancestor(self.dom.nodes[element as usize].parent, name)
     }
 }
 

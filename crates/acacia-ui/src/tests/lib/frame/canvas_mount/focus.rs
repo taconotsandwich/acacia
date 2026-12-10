@@ -12,14 +12,14 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #panel { position: absolute; left: 100px; top: 100px; width: 300px; height: 200px; }
 #inside { width: 40px; height: 20px; }
 #after { position: absolute; left: 500px; top: 0; width: 40px; height: 20px; }
-</style></head><body><div id="before" focusable></div><div id="panel"><div id="inside" focusable></div></div><div id="after" focusable></div></body></html>"#;
+</style></head><body><div id="before" tabindex="0"></div><div id="panel"><div id="inside" tabindex="0"></div></div><div id="after" tabindex="0"></div></body></html>"#;
 
 /// Two boxes the mounted canvas holds, below where the host's `#inside` is.
 const TAB_CHILD: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #first { position: absolute; left: 0; top: 50px; width: 40px; height: 20px; }
 #second { position: absolute; left: 50px; top: 50px; width: 40px; height: 20px; }
-</style></head><body><div id="first" focusable></div><div id="second" focusable></div></body></html>"#;
+</style></head><body><div id="first" tabindex="0"></div><div id="second" tabindex="0"></div></body></html>"#;
 
 /// On the host's `#before`.
 const ON_BEFORE: [f32; 2] = [20.0, 10.0];

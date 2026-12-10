@@ -28,11 +28,17 @@ impl ViewportRenderer {
     /// `Tilemap3D` cell, world canvas or, in the 3D view, sprite quad on the
     /// z = 0 plane.
     ///
+    /// The icons of lights, cameras and audio sources take the click first,
+    /// so nodes without a mesh can be picked.
+    ///
     /// This is the left-click selection path: the shell maps the returned id
     /// straight to `World.Selection.Set`. No GPU is required: it reads world
     /// transforms, mesh bounds and tilemap cells, so it works on the
     /// headless/no-adapter path.
     pub fn pick_node_at(&self, x: f32, y: f32) -> Option<String> {
+        if let Some(icon) = self.icon_at(x, y) {
+            return self.entity_to_node.get(&icon.entity).cloned();
+        }
         let view_2d = self.editor_2d_view_active();
         if view_2d && let Some(node) = self.pick_node_at_2d(x, y) {
             return Some(node);

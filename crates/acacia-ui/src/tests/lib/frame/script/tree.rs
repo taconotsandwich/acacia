@@ -2,11 +2,9 @@
 fn script_tree_parent_records_and_expansion_use_the_canonical_command_arena() {
     use acacia_ui_api::{UiCollectionId, UiOptionCollectionKey};
     let markup = COLLECTION_MARKUP
-        .replace(
-            "<div id=\"list\"",
-            "<tree-view item-height=\"20\" id=\"list\"",
-        )
-        .replace("</div></body>", "</tree-view></body>");
+        .replace("acacia-item-key=\"$key\"", "acacia-item-key=\"$key\" style=\"height: 20px\"")
+        .replace("<div id=\"list\"", "<acacia-tree-view id=\"list\"")
+        .replace("</div></body>", "</acacia-tree-view></body>");
     let (mut world, canvas) = world(&markup);
     let instance = collection_instance(&world, canvas);
     let list = element(&world, canvas, "list");

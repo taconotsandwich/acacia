@@ -514,16 +514,45 @@ fn border_and_border_side_shorthands_expand_correctly() {
 #[test]
 fn background_mask_and_font_shorthands_expand_and_validate_layers() {
     let bg = properties(
-        ".x { background: repeating-linear-gradient(red, blue), url(\"bg.png\") center / cover white; }",
+        ".x { background: repeating-linear-gradient(red, blue), \
+                          url(\"bg.png\") center / cover content-box padding-box white; }",
     );
     assert_eq!(bg.len(), 7);
     assert!(matches!(bg[0], CssProperty::BackgroundColor(c) if (c.r - 1.0).abs() < 1e-4));
-    assert!(matches!(bg[1], CssProperty::BackgroundImage(BackgroundImage::Gradient(ref g)) if g.repeating));
+    assert!(matches!(
+        &bg[1],
+        CssProperty::BackgroundImage(imgs)
+            if imgs.len() == 2
+                && matches!(&imgs[0], BackgroundImage::Gradient(g) if g.repeating)
+                && imgs[1] == BackgroundImage::Url("bg.png".to_owned())
+    ));
+    assert_eq!(
+        bg[2],
+        CssProperty::BackgroundSize(vec![BackgroundSize::default(), BackgroundSize::Cover])
+    );
+    assert_eq!(
+        bg[3],
+        CssProperty::BackgroundPosition(vec![
+            BackgroundPosition::default(),
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+            },
+        ])
+    );
+    assert_eq!(
+        bg[5],
+        CssProperty::BackgroundOrigin(vec![BackgroundBox::PaddingBox, BackgroundBox::ContentBox])
+    );
+    assert_eq!(
+        bg[6],
+        CssProperty::BackgroundClip(vec![BackgroundBox::BorderBox, BackgroundBox::PaddingBox])
+    );
     assert!(properties(".x { background: red, url(\"bg.png\"); }").is_empty());
 
     let bg_boxes = properties(".x { background: content-box; }");
-    assert!(bg_boxes.contains(&CssProperty::BackgroundOrigin(BackgroundBox::ContentBox)));
-    assert!(bg_boxes.contains(&CssProperty::BackgroundClip(BackgroundBox::ContentBox)));
+    assert!(bg_boxes.contains(&CssProperty::BackgroundOrigin(vec![BackgroundBox::ContentBox])));
+    assert!(bg_boxes.contains(&CssProperty::BackgroundClip(vec![BackgroundBox::ContentBox])));
 
     let mask_props = properties(
         ".x { mask: url(\"m.png\") 10px 20% / contain no-repeat luminance padding-box no-clip; }",
@@ -588,16 +617,21 @@ fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
                 tracks: vec![TrackSize::single(TrackBreadth::Px(100.0))],
             }]),
             CssProperty::GridTemplateAreas(GridTemplateAreas::default()),
-            CssProperty::GridRow(GridPlacementSpec {
-                start: GridEdge::Line(1),
-                end: GridEdge::Line(3),
-            }),
-            CssProperty::GridColumn(GridPlacementSpec {
-                start: GridEdge::Line(2),
-                end: GridEdge::Auto,
-            }),
+            CssProperty::GridRowStart(GridEdge::Line(1)),
+            CssProperty::GridColumnStart(GridEdge::Line(2)),
+            CssProperty::GridRowEnd(GridEdge::Line(3)),
+            CssProperty::GridColumnEnd(GridEdge::Auto),
             CssProperty::ContainerName(Some(String::from("card"))),
             CssProperty::ContainerType(ContainerType::Size),
+        ]
+    );
+    assert_eq!(
+        properties(".x { grid-column: 1 / span 2; grid-row: 3; }"),
+        vec![
+            CssProperty::GridColumnStart(GridEdge::Line(1)),
+            CssProperty::GridColumnEnd(GridEdge::Span(2)),
+            CssProperty::GridRowStart(GridEdge::Line(3)),
+            CssProperty::GridRowEnd(GridEdge::Auto),
         ]
     );
     assert_eq!(
@@ -635,16 +669,30 @@ fn layout_shorthands_inset_flow_place_grid_and_container_expand() {
                 vec![Some(String::from("head")), Some(String::from("head"))],
                 vec![Some(String::from("nav")), Some(String::from("main"))],
             ])),
-            CssProperty::GridRow(GridPlacementSpec {
-                start: GridEdge::Named(String::from("head")),
-                end: GridEdge::Named(String::from("head")),
-            }),
-            CssProperty::GridColumn(GridPlacementSpec {
-                start: GridEdge::Named(String::from("head")),
-                end: GridEdge::Named(String::from("head")),
-            }),
+            CssProperty::GridRowStart(GridEdge::Named(String::from("head"))),
+            CssProperty::GridColumnStart(GridEdge::Named(String::from("head"))),
+            CssProperty::GridRowEnd(GridEdge::Named(String::from("head"))),
+            CssProperty::GridColumnEnd(GridEdge::Named(String::from("head"))),
             CssProperty::AlignContent(AlignContent::Stretch),
             CssProperty::JustifyContent(JustifyContent::Start),
+        ]
+    );
+}
+
+#[test]
+fn parse_interest_delay_shorthand() {
+    assert_eq!(
+        properties(".x { interest-delay: 200ms; }"),
+        vec![
+            CssProperty::InterestDelayStart(InterestDelay::Seconds(0.2)),
+            CssProperty::InterestDelayEnd(InterestDelay::Seconds(0.2)),
+        ]
+    );
+    assert_eq!(
+        properties(".x { interest-delay: 100ms normal; }"),
+        vec![
+            CssProperty::InterestDelayStart(InterestDelay::Seconds(0.1)),
+            CssProperty::InterestDelayEnd(InterestDelay::Normal),
         ]
     );
 }

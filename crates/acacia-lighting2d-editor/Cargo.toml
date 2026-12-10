@@ -1,0 +1,29 @@
+[package]
+name = "acacia-lighting2d-editor"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# The acacia-lighting2d package's editor: what 2D lights add to the World
+# View, linked into the editor for projects that enable the package. The
+# crate is only ever the World View's, so it has no features.
+
+[dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-theme = { path = "../acacia-editor-theme" }
+acacia-light2d = { path = "../acacia-light2d" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d"] }
+glam.workspace = true
+
+[dev-dependencies]
+acacia-binary = { path = "../acacia-binary" }
+acacia-editor-test-support = { path = "../acacia-editor-test-support", features = ["world-view"] }
+acacia-gizmos = { path = "../acacia-gizmos" }
+acacia-rendering-editor = { path = "../acacia-rendering-editor", default-features = false, features = ["host"] }
+uuid.workspace = true
+
+[lints]
+workspace = true

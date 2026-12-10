@@ -160,7 +160,7 @@ fn a_stationary_touch_or_pen_release_keeps_its_identity_and_activates_once() {
     ] {
         let doc = POINTER_TARGET_DOC.replace(
             "<div id=\"target\"></div>",
-            "<button id=\"target\" data-action=\"activate\"></button>",
+            "<button id=\"target\" command=\"--activate\"></button>",
         );
         let (mut world, canvas) = input_canvas(&doc, 200, 200);
         let target = node_index(&world, canvas, "#target");
@@ -250,7 +250,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 #target { position: absolute; left: 0; top: 0; width: 100px; height: 40px; padding: 0; border-width: 0; }
 #label { position: absolute; left: 40px; top: 10px; width: 20px; height: 20px; }
 #badge { position: absolute; left: 80px; top: 0; width: 20px; height: 40px; }
-</style></head><body><button id="target" data-action="activate"><span id="label"></span></button><div id="badge"></div></body></html>"#;
+</style></head><body><button id="target" command="--activate"><span id="label"></span></button><div id="badge"></div></body></html>"#;
 
 /// Press the primary button at `press`, drift to `release` holding it, and let
 /// go there in an action frame of its own. Answers what the pointer was over
@@ -316,7 +316,7 @@ fn click_is_blocked_by_an_occluding_overlay_unless_pointer_events_none() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #target { position: absolute; left: 0; top: 0; width: 100px; height: 40px; padding: 0; border-width: 0; }
 #badge { position: absolute; left: 80px; top: 0; width: 20px; height: 40px; pointer-events: none; }
-</style></head><body><button id="target" data-action="activate"></button><div id="badge"></div></body></html>"#;
+</style></head><body><button id="target" command="--activate"></button><div id="badge"></div></body></html>"#;
     let (mut world, entity) = input_canvas(pass_through_doc, 200, 100);
     let target = node_index(&world, entity, "#target");
     assert_eq!(
@@ -358,7 +358,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 #left { position: absolute; left: 0; top: 0; width: 50px; height: 40px; }
 #right { position: absolute; left: 60px; top: 0; width: 50px; height: 40px; }
 </style></head><body>
-  <div id="card" data-on="click"><span id="left"></span><span id="right"></span></div>
+  <div id="card" acacia-on="click"><span id="left"></span><span id="right"></span></div>
 </body></html>"#;
     let (mut world, entity) = input_canvas(sibling_doc, 200, 100);
     let card = node_index(&world, entity, "#card");
@@ -412,7 +412,7 @@ fn click_is_blocked_by_a_floating_popup_overlay() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
 #target { position: absolute; left: 0; top: 0; width: 120px; height: 40px; }
 #cover { position: absolute; left: 40px; top: 0; width: 60px; height: 40px; }
-</style></head><body><button id="target" data-action="activate"></button><div id="cover"></div></body></html>"#;
+</style></head><body><button id="target" command="--activate"></button><div id="cover"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 200, 100);
     let cover = node_index(&world, entity, "#cover");
     let canvas_entity = entity;

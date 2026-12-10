@@ -9,22 +9,22 @@ input[type="range"].flat-slider:hover + .slider-track .slider-knob, input[type="
 input[type="range"].flat-slider:disabled + .slider-track .slider-knob, input[type="range"].flat-slider:disabled + .slider-track .slider-fill { background-color: #6f6c7a; background-image: none; }
 input[type="range"].flat-slider:disabled { cursor: default; }
 </style></head><body>
-  <ui-component name="flat-slider">
-    <ui-param name="id"></ui-param>
-    <ui-param name="binding"></ui-param>
-    <ui-param name="minimum" default="0"></ui-param>
-    <ui-param name="maximum" default="1"></ui-param>
-    <ui-param name="label"></ui-param>
-    <ui-param name="sliding"></ui-param>
-    <ui-param name="editing"></ui-param>
-    <ui-param name="draft"></ui-param>
+  <acacia-component name="editor-flat-slider">
+    <acacia-param name="id"></acacia-param>
+    <acacia-param name="binding"></acacia-param>
+    <acacia-param name="minimum" default="0"></acacia-param>
+    <acacia-param name="maximum" default="1"></acacia-param>
+    <acacia-param name="label"></acacia-param>
+    <acacia-param name="sliding"></acacia-param>
+    <acacia-param name="editing"></acacia-param>
+    <acacia-param name="draft"></acacia-param>
     <div id="$id-host" class="slider-host">
-      <input id="$id" type="range" class="flat-slider" min="$minimum" max="$maximum" data-bind-value="$binding" data-bind-visible="$sliding" aria-label="$label">
+      <input id="$id" type="range" class="flat-slider" min="$minimum" max="$maximum" acacia-bind-value="$binding" acacia-bind-hidden="!$sliding" aria-label="$label">
       <div class="slider-track">
         <div id="$id-fill" class="slider-fill"></div>
         <div id="$id-knob" class="slider-knob"></div>
       </div>
-      <input id="$id-input" class="slider-input" data-bind-visible="$editing" data-bind-value="$draft" aria-label="$label">
+      <input id="$id-input" class="slider-input" acacia-bind-hidden="!$editing" acacia-bind-value="$draft" aria-label="$label">
     </div>
-  </ui-component>
+  </acacia-component>
 </body></html>

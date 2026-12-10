@@ -268,6 +268,7 @@ pub(super) fn release(
     primary: &Primary,
     dragged: bool,
     pressed_disclosure: bool,
+    select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
     let pointer = &primary.frame;
     let (Some(button), Some(target)) = (pointer.up, primary.pressed) else {
@@ -300,6 +301,7 @@ pub(super) fn release(
         click_target,
         primary.position,
         pressed_disclosure,
+        select_host,
     ) {
         return Some(click_target);
     }

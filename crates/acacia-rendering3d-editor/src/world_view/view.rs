@@ -7,8 +7,11 @@ use std::collections::HashSet;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
 use acacia_editor::package::PreviewMarkers;
+use acacia_editor::theme::viewport::ViewportPalette;
 use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
+use acacia_editor_host::world_view::light_handles::LightHandle;
 use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d, WorldView3dProvider};
+use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_post::CameraEffectAvailability;
 use acacia_render::CameraClearMode;
@@ -144,6 +147,16 @@ impl WorldView3d for Editor3dView {
         Some((mesh.bounds.min, mesh.bounds.max))
     }
 
+    fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]> {
+        let Some(mesh) = world
+            .get_component::<MeshFilter3D>(entity)
+            .and_then(|filter| filter.mesh.get())
+        else {
+            return Vec::new();
+        };
+        picking::mesh_triangles(&mesh.positions, &mesh.indices)
+    }
+
     fn draws_entity(&self, world: &World, entity: Entity) -> bool {
         world.get_component::<MeshFilter3D>(entity).is_some() || world.get_component::<Camera3D>(entity).is_some()
     }
@@ -228,19 +241,25 @@ impl WorldView3d for Editor3dView {
     fn draw_guides(
         &self,
         world: &World,
-        selected: Option<Entity>,
+        selection: &[Entity],
         view_projection: Mat4,
+        palette: &ViewportPalette,
         painter: &mut dyn WorldViewGuidePainter,
     ) {
         guides::draw(
             &GuideView {
                 world,
                 editor_camera: self.camera,
-                selected,
+                selection,
                 view_proj: view_projection,
+                palette,
             },
             painter,
         );
+    }
+
+    fn light_handles(&self, world: &World, entity: Entity, view_projection: Mat4) -> Vec<LightHandle> {
+        guides::lights::handles(world, entity, view_projection)
     }
 }
 
@@ -249,6 +268,34 @@ const EDITOR_3D_VIEW: WorldView3dProvider = WorldView3dProvider {
     create,
 };
 
+/// The components whose nodes the scene view marks with an icon: the lights
+/// and the cameras.
+const ICON_COMPONENTS: [GizmoIconComponent; 6] = [
+    light_icon("acacia.render3d.PointLight3D"),
+    light_icon("acacia.render3d.SpotLight3D"),
+    light_icon("acacia.render3d.DirectionalLight3D"),
+    light_icon("acacia.render3d.RectLight"),
+    light_icon("acacia.render3d.DiscLight"),
+    GizmoIconComponent {
+        component: "acacia.render3d.Camera3D",
+        kind: GizmoKind::Camera,
+    },
+];
+
+const fn light_icon(component: &'static str) -> GizmoIconComponent {
+    GizmoIconComponent {
+        component,
+        kind: GizmoKind::Light,
+    }
+}
+
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(EDITOR_3D_VIEW);
+    for icon in ICON_COMPONENTS {
+        registry.add(icon);
+    }
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view/view.rs"]
+mod tests;

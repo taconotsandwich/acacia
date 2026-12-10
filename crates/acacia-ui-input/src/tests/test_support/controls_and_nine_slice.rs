@@ -34,7 +34,7 @@ pub fn native_text_input_focus_type_and_edit() {
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #f { width: 160px; height: 28px; }
 #other { width: 40px; height: 28px; }
-</style></head><body><input id="f"></input><panel id="other"></panel></body></html>"#;
+</style></head><body><input id="f"></input><div id="other"></div></body></html>"#;
     let (mut world, entity) = input_canvas(doc, 300, 200);
     let f = node_index(&world, entity, "#f");
 

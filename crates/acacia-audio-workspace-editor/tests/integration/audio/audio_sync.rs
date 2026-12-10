@@ -127,7 +127,7 @@ impl EventDocument {
     fn drag(&mut self, id: &str, by: [f32; 2]) {
         self.editor
             .settle(&format!("{id} stands visible"), |editor| Self::visible(editor, id));
-        let from = self.editor.center(id);
+        let from = self.editor.revealed_center(id);
         self.pointer(from, true);
         for step in 1..=5 {
             let part = step as f32 / 5.0;

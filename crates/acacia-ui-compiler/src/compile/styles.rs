@@ -1,86 +1,133 @@
 //! Compiling authored CSS: inline `<style>` blocks, `style` attributes, and
-//! the links to stylesheets that stay separate assets.
+//! the links to stylesheets that stay separate assets, each at its place in
+//! the cascade.
 
 use acacia_ui_core::compiled::{
     CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
+    CompiledStylesheetLink,
 };
-use acacia_ui_style::{CssDiagnostic, parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics};
+use acacia_ui_style::{
+    CssDiagnostic, parse_inline_style_with_diagnostics, parse_stylesheet_with_diagnostics, rebase_css_urls,
+};
 
 use crate::compile::DocumentBuilder;
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceRange};
 
 impl DocumentBuilder<'_> {
-    /// Compile every `<style>` block in the document and record every linked
-    /// stylesheet.
+    /// Compile every `<style>` block and record every linked stylesheet, in
+    /// cascade order.
     pub(crate) fn compile_styles(&mut self, source: &UiSourceDocument) {
-        for index in source.elements_by_tag("style").collect::<Vec<_>>() {
-            let range = source.range(index).unwrap_or_default();
-            let Some(css) = source.direct_text(index) else {
+        self.compile_document_styles(source, 0);
+    }
+
+    /// Compile the styles of `document` in tree order. An imported file's
+    /// styles are compiled where its `<link rel="acacia-component">` is
+    /// written, as HTML Imports apply an imported document's styles, so a
+    /// later style outranks an earlier one wherever each was authored.
+    fn compile_document_styles(&mut self, source: &UiSourceDocument, document: u32) {
+        for (index, node) in source.nodes().iter().enumerate() {
+            let index = index as u32;
+            if node.document != document {
+                continue;
+            }
+            let Some(element) = node.element() else {
                 continue;
             };
-            let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
-            self.report_css(&diagnostics, range);
-            for rule in &stylesheet.rules {
-                for selector in &rule.selectors {
-                    let order = self.rules.len() as u32;
-                    self.rules.push(CompiledStyleRule {
-                        selector: selector.clone(),
-                        order,
-                        condition: rule.condition.clone(),
-                        containers: rule.containers.clone(),
-                        declarations: rule.declarations.clone(),
-                    });
-                }
+            match element.tag.as_str() {
+                "style" => self.compile_style_block(source, index),
+                "link" => match source.imports.iter().find(|(link, _)| *link == index) {
+                    Some(&(_, imported)) => self.compile_document_styles(source, imported),
+                    None if element
+                        .attribute("rel")
+                        .is_some_and(|rel| rel.eq_ignore_ascii_case("stylesheet")) =>
+                    {
+                        self.link_stylesheet(source, index);
+                    }
+                    None => {}
+                },
+                _ => {}
             }
-            for rule in &stylesheet.keyframes {
-                let name = self.strings.intern(&rule.name);
-                self.keyframes.push(CompiledKeyframes {
-                    name,
-                    blocks: rule
-                        .blocks
-                        .iter()
-                        .map(|block| CompiledKeyframeBlock {
-                            offsets: block.offsets.clone(),
-                            declarations: block.declarations.clone(),
-                        })
-                        .collect(),
-                });
-            }
-            for face in &stylesheet.font_faces {
-                let rebased = self.resource_href(&face.src, range);
-                let family = self.strings.intern(&face.family);
-                let src = self.strings.intern(&rebased);
-                self.font_faces.push(CompiledFontFace {
-                    family,
-                    src,
-                    weight: face.weight,
-                    style: face.style,
-                });
-            }
-        }
-        for index in source.elements_by_tag("link") {
-            if !source
-                .attribute(index, "rel")
-                .is_some_and(|rel| rel.eq_ignore_ascii_case("stylesheet"))
-            {
-                continue;
-            }
-            let Some(href) = source
-                .attribute(index, "href")
-                .map(str::trim)
-                .filter(|href| !href.is_empty())
-            else {
-                continue;
-            };
-            let href = self.resource_href(href, source.range(index).unwrap_or_default());
-            let href = self.strings.intern(&href);
-            self.links.push(href);
         }
     }
 
-    /// Compile one `style` attribute.
+    /// Compile one `<style>` block's rules, `@keyframes` and `@font-face`.
+    fn compile_style_block(&mut self, source: &UiSourceDocument, index: u32) {
+        let range = source.range(index).unwrap_or_default();
+        let Some(css) = source.direct_text(index) else {
+            return;
+        };
+        let (stylesheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        self.report_css(&diagnostics, range);
+        for rule in &stylesheet.rules {
+            for selector in &rule.selectors {
+                let order = self.rules.len() as u32;
+                self.rules.push(CompiledStyleRule {
+                    selector: selector.clone(),
+                    order,
+                    condition: rule.condition.clone(),
+                    containers: rule.containers.clone(),
+                    declarations: rule.declarations.clone(),
+                });
+            }
+        }
+        for rule in &stylesheet.keyframes {
+            let name = self.strings.intern(&rule.name);
+            self.keyframes.push(CompiledKeyframes {
+                name,
+                blocks: rule
+                    .blocks
+                    .iter()
+                    .map(|block| CompiledKeyframeBlock {
+                        offsets: block.offsets.clone(),
+                        declarations: block.declarations.clone(),
+                    })
+                    .collect(),
+            });
+        }
+        for face in &stylesheet.font_faces {
+            let rebased = self.resource_href(&face.src, range);
+            let family = self.strings.intern(&face.family);
+            let src = self.strings.intern(&rebased);
+            self.font_faces.push(CompiledFontFace {
+                family,
+                src,
+                weight: face.weight,
+                style: face.style,
+            });
+        }
+    }
+
+    /// Record one `<link rel="stylesheet">` at its place after the inline
+    /// styles compiled so far.
+    fn link_stylesheet(&mut self, source: &UiSourceDocument, index: u32) {
+        let Some(href) = source
+            .attribute(index, "href")
+            .map(str::trim)
+            .filter(|href| !href.is_empty())
+        else {
+            return;
+        };
+        let href = self.resource_href(href, source.range(index).unwrap_or_default());
+        let href = self.strings.intern(&href);
+        self.links.push(CompiledStylesheetLink {
+            href,
+            rules: self.rules.len() as u32,
+            keyframes: self.keyframes.len() as u32,
+            font_faces: self.font_faces.len() as u32,
+        });
+    }
+
+    /// Compile one `style` attribute, rebasing relative `url()` targets from
+    /// imported component documents against the entry document.
     pub(crate) fn compile_inline_style(&mut self, style: &str, range: UiSourceRange) -> Vec<CompiledDeclaration> {
+        let rebased;
+        let style = if range.document != 0 {
+            rebased = rebase_css_urls(style, |href| self.resource_href(href, range));
+            rebased.as_str()
+        } else {
+            style
+        };
         let (declarations, diagnostics) = parse_inline_style_with_diagnostics(style);
         for diagnostic in &diagnostics {
             self.error(

@@ -45,14 +45,14 @@ pub(crate) fn picked(world: &World, entity: acacia_core::Entity, points: &[[f32;
 pub(crate) const TEXELS: [[f32; 2]; 4] = [[25.0, 40.0], [35.0, 40.0], [45.0, 40.0], [55.0, 40.0]];
 
 pub fn the_pointer_passes_through_an_image_where_it_is_clearer_than_asked() {
-    let (world, entity) = masked_canvas(&strip_doc("hit-test-alpha: 0.5;"));
+    let (world, entity) = masked_canvas(&strip_doc("-acacia-hit-test-alpha: 0.5;"));
     assert_eq!(
         picked(&world, entity, &TEXELS),
         ["#picture", "#picture", "#backdrop", "#backdrop"],
         "1.0 and 0.6 are opaque enough, 0.4 and 0.0 are not"
     );
 
-    let (world, entity) = masked_canvas(&strip_doc("hit-test-alpha: 1;"));
+    let (world, entity) = masked_canvas(&strip_doc("-acacia-hit-test-alpha: 1;"));
     assert_eq!(
         picked(&world, entity, &TEXELS),
         ["#picture", "#backdrop", "#backdrop", "#backdrop"],
@@ -69,7 +69,7 @@ pub fn the_pointer_passes_through_an_image_where_it_is_clearer_than_asked() {
 
 pub fn the_alpha_is_read_through_the_fit_and_the_transform() {
     // `contain` draws the 4 by 1 strip 40 by 10, centred: from y = 35 to 45.
-    let (world, entity) = masked_canvas(&strip_doc("hit-test-alpha: 0.5; object-fit: contain;"));
+    let (world, entity) = masked_canvas(&strip_doc("-acacia-hit-test-alpha: 0.5; object-fit: contain;"));
     assert_eq!(
         picked(&world, entity, &[[25.0, 30.0], [25.0, 40.0], [55.0, 40.0]]),
         ["#backdrop", "#picture", "#backdrop"],
@@ -77,7 +77,7 @@ pub fn the_alpha_is_read_through_the_fit_and_the_transform() {
     );
 
     // Mirrored, the solid end is drawn on the right.
-    let (world, entity) = masked_canvas(&strip_doc("hit-test-alpha: 0.5; transform: scaleX(-1);"));
+    let (world, entity) = masked_canvas(&strip_doc("-acacia-hit-test-alpha: 0.5; transform: scaleX(-1);"));
     assert_eq!(
         picked(&world, entity, &TEXELS),
         ["#backdrop", "#backdrop", "#picture", "#picture"],

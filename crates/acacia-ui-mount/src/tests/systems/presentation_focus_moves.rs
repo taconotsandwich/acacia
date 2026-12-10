@@ -60,7 +60,7 @@ fn a_named_move_with_one_element_to_reach_is_no_move_at_all() {
         r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #only { width: 50px; height: 40px; }
-</style></head><body><div id="only" focusable></div><div id="plain"></div></body></html>"#,
+</style></head><body><div id="only" tabindex="0"></div><div id="plain"></div></body></html>"#,
     );
     let only = node_index(&world, canvas, "#only");
 
@@ -80,4 +80,114 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         focus_kinds(&world).is_empty(),
         "a move that did not happen publishes nothing"
     );
+}
+
+#[test]
+fn css_nav_targets_override_all_four_directions_in_mount() {
+    let (mut world, canvas) = navigation_world(
+        r##"<html><head><style>
+html, body { margin: 0; display: flex; }
+div { width: 40px; height: 40px; }
+#a { nav-right: #d; nav-down: #c; }
+#d { nav-left: #a; nav-up: #b; }
+</style></head><body>
+<div id="a" tabindex="0"></div>
+<div id="b" tabindex="0"></div>
+<div id="c" tabindex="0"></div>
+<div id="d" tabindex="0"></div>
+</body></html>"##,
+    );
+    let a = node_index(&world, canvas, "#a");
+    let b = node_index(&world, canvas, "#b");
+    let c = node_index(&world, canvas, "#c");
+    let d = node_index(&world, canvas, "#d");
+
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next).is_some());
+    assert_eq!(focused(&world, canvas), Some(a));
+
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Right).is_some());
+    assert_eq!(focused(&world, canvas), Some(d));
+
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Left).is_some());
+    assert_eq!(focused(&world, canvas), Some(a));
+
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Down).is_some());
+    assert_eq!(focused(&world, canvas), Some(c));
+
+    // Jump back to #d via sequential moves, then check nav-up: #b.
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Next).is_some());
+    assert_eq!(focused(&world, canvas), Some(d));
+    assert!(move_focus(&mut world, canvas, acacia_ui_api::UiFocusDirection::Up).is_some());
+    assert_eq!(focused(&world, canvas), Some(b));
+}
+
+#[test]
+fn acacia_focusable_false_excludes_focus_and_true_does_not_grant_it() {
+    let doc = r#"<html><body>
+<div id="yes" tabindex="0"></div>
+<div id="only_true" acacia-focusable="true"></div>
+<button id="disabled_by_attr" acacia-focusable="false">Off</button>
+<div id="tab_and_off" tabindex="0" acacia-focusable="false">No</div>
+</body></html>"#;
+    let (world, canvas) = navigation_world(doc);
+    let yes = node_index(&world, canvas, "#yes");
+    let only_true = node_index(&world, canvas, "#only_true");
+    let disabled_by_attr = node_index(&world, canvas, "#disabled_by_attr");
+    let tab_and_off = node_index(&world, canvas, "#tab_and_off");
+
+    let store = world.resource::<crate::UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    let view = state.view();
+
+    assert!(crate::systems::focus::is_focusable(view, yes));
+    assert!(!crate::systems::focus::is_focusable(view, only_true));
+    assert!(!crate::systems::focus::is_focusable(view, disabled_by_attr));
+    assert!(!crate::systems::focus::is_focusable(view, tab_and_off));
+    assert!(crate::systems::focus::written_unfocusable(view, disabled_by_attr));
+    assert!(!crate::systems::focus::written_unfocusable(view, only_true));
+    assert!(!crate::systems::focus::written_unfocusable(view, yes));
+    assert!(!crate::systems::focus::written_unfocusable(view, view.len() as u32));
+}
+
+#[test]
+fn sortable_header_and_item_key_parent_rules_gate_focusability() {
+    let doc = r#"<html><head>
+<template name="row"><div id="item_outside" acacia-item-key="$key"></div></template>
+</head><body>
+<table><thead><tr><th id="th_sort" acacia-sortable="true">Name</th><th id="th_plain">Plain</th></tr></thead></table>
+<div id="div_sort" acacia-sortable="true"></div>
+<div id="plain_parent" acacia-items="rows" acacia-item-template="row"></div>
+</body></html>"#;
+    let (mut world, canvas) = navigation_world(doc);
+    let th_sort = node_index(&world, canvas, "#th_sort");
+    let th_plain = node_index(&world, canvas, "#th_plain");
+    let div_sort = node_index(&world, canvas, "#div_sort");
+    let item_outside = {
+        let store = world.resource_mut::<crate::UiDocumentStore>();
+        let state = store.get_mut(canvas).unwrap();
+        crate::replace_presentation_collection(
+            state,
+            acacia_ui_api::UiCollectionId::from_name("rows"),
+            vec![crate::UiCollectionRecord::new(
+                crate::UiSelectionKey::Integer(1),
+                Vec::new(),
+            )],
+        )
+        .unwrap();
+        let list = state.element_handle("plain_parent").unwrap();
+        state
+            .resolve(
+                state
+                    .collection_item_handle(list, &crate::UiSelectionKey::Integer(1), "item_outside")
+                    .unwrap(),
+            )
+            .unwrap()
+    };
+
+    let store = world.resource::<crate::UiDocumentStore>();
+    let view = store.get(canvas).unwrap().view();
+    assert!(crate::systems::focus::is_focusable(view, th_sort));
+    assert!(!crate::systems::focus::is_focusable(view, th_plain));
+    assert!(!crate::systems::focus::is_focusable(view, div_sort));
+    assert!(!crate::systems::focus::is_focusable(view, item_outside));
 }

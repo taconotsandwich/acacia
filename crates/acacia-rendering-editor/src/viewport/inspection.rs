@@ -13,6 +13,10 @@ type Observation = Box<dyn FnMut(&ViewportRenderer)>;
 struct ScreenGuideRectangles(Vec<[u32; 4]>);
 
 impl WorldViewGuidePainter for ScreenGuideRectangles {
+    fn shows(&self, _: acacia_editor_protocol::viewport::GizmoKind) -> bool {
+        true
+    }
+
     fn rectangle_2d(&mut self, _: [f32; 4], _: &acacia_ecs::GlobalTransform2D, _: glam::Vec2, _: [u8; 4]) {}
 
     fn rectangle_3d(&mut self, _: &acacia_ecs::GlobalTransform3D, _: glam::Vec2, _: glam::Mat4, _: [u8; 4]) {}
@@ -22,6 +26,12 @@ impl WorldViewGuidePainter for ScreenGuideRectangles {
     fn screen_rectangle(&mut self, rect: [u32; 4], _: [u8; 4]) {
         self.0.push(rect);
     }
+
+    fn screen_line(&mut self, _: [f32; 2], _: [f32; 2], _: f32, _: [u8; 4]) {}
+
+    fn screen_disc(&mut self, _: [f32; 2], _: f32, _: [u8; 4]) {}
+
+    fn screen_ring(&mut self, _: [f32; 2], _: f32, _: f32, _: [u8; 4]) {}
 }
 
 #[derive(Default)]
@@ -41,7 +51,7 @@ impl WorldViewProbe {
             action(view);
             observed.set(true);
         }));
-        render.set_viewport_selection(render.selected_viewport_node_id());
+        render.set_viewport_selection(&render.viewport_selection());
         assert!(completed.get(), "the probe must control this coordinator's viewport");
     }
 }

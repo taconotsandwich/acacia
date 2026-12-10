@@ -1,29 +1,183 @@
 <html>
+  <head>
+    <style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
+    </style>
+  </head>
   <body>
-    <div id="audio-profiler">
-      <label id="profiler-status" data-bind-text="profiler_status"></label>
-      <label id="profiler-summary" data-bind-text="profiler_summary"></label>
-      <label>Follow: a voice's number, a bus's path or an event's name</label>
-      <input id="profiler-follow" />
-      <label id="profiler-followed" data-bind-text="profiler_followed"></label>
-      <label>Budget</label>
-      <label id="profiler-render" data-bind-text="profiler_render"></label>
-      <label>Starvation and refusals</label>
-      <label id="profiler-trouble" data-bind-text="profiler_trouble"></label>
-      <label>Memory</label>
-      <label id="profiler-memory" data-bind-text="profiler_memory"></label>
-      <label>Buses</label>
-      <label id="profiler-buses" data-bind-text="profiler_buses"></label>
-      <label>Effects</label>
-      <label id="profiler-effects" data-bind-text="profiler_effects"></label>
-      <label>Voices</label>
-      <label id="profiler-voices" data-bind-text="profiler_voices"></label>
-      <label>Events</label>
-      <label id="profiler-events" data-bind-text="profiler_events"></label>
-      <label>Banks</label>
-      <label id="profiler-banks" data-bind-text="profiler_banks"></label>
-      <label>Listeners and reverb sends</label>
-      <label id="profiler-spatial" data-bind-text="profiler_spatial"></label>
+    <div id="audio-profiler" class="audio-shell audio-scroll">
+      <div class="audio-row">
+        <label id="profiler-status" class="chip" acacia-bind-text="profiler_status"></label>
+      </div>
+      <label id="profiler-summary" class="audio-note mono" acacia-bind-text="profiler_summary"></label>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Follow Target</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <label class="audio-label">Follow: a voice&apos;s number, a bus&apos;s path or an event&apos;s name</label>
+            <div class="field field-sm audio-field-wide"><input id="profiler-follow" /></div>
+          </div>
+          <label id="profiler-followed" class="audio-note mono" acacia-bind-text="profiler_followed"></label>
+        </div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Budget</span></div>
+        <div class="subpanel-body"><label id="profiler-render" class="audio-note mono" acacia-bind-text="profiler_render"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Starvation &amp; Refusals</span></div>
+        <div class="subpanel-body"><label id="profiler-trouble" class="audio-note mono" acacia-bind-text="profiler_trouble"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Memory</span></div>
+        <div class="subpanel-body"><label id="profiler-memory" class="audio-note mono" acacia-bind-text="profiler_memory"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Buses</span></div>
+        <div class="subpanel-body"><label id="profiler-buses" class="audio-note mono" acacia-bind-text="profiler_buses"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Effects</span></div>
+        <div class="subpanel-body"><label id="profiler-effects" class="audio-note mono" acacia-bind-text="profiler_effects"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Voices</span></div>
+        <div class="subpanel-body"><label id="profiler-voices" class="audio-note mono" acacia-bind-text="profiler_voices"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Events</span></div>
+        <div class="subpanel-body"><label id="profiler-events" class="audio-note mono" acacia-bind-text="profiler_events"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Banks</span></div>
+        <div class="subpanel-body"><label id="profiler-banks" class="audio-note mono" acacia-bind-text="profiler_banks"></label></div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Listeners &amp; Reverb Sends</span></div>
+        <div class="subpanel-body"><label id="profiler-spatial" class="audio-note mono" acacia-bind-text="profiler_spatial"></label></div>
+      </div>
     </div>
   </body>
 </html>

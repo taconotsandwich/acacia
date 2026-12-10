@@ -86,6 +86,75 @@ fn project_switcher_opens_menu_and_routes_return_to_launcher() {
     thread.stop().unwrap();
 }
 
+#[test]
+fn project_switcher_opens_native_menu_when_host_menus_are_native() {
+    use acacia_window::{WindowMenuEntry, WindowMenus};
+
+    let (mut app, thread, entity) = fixture();
+    app.world.resource_mut::<WindowMenus>().set_native(true);
+    run_until_idle(&mut app);
+
+    let trigger = menus::point(&app, entity, "project-switcher", None);
+    let switcher = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui_mount::presentation_element_rect(
+            &app.world,
+            document,
+            document.element_handle("project-switcher").unwrap(),
+        )
+        .unwrap()
+    };
+    click_at(&mut app, trigger);
+
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let popup = document
+            .resolve(document.element_handle("project-switcher-menu").unwrap())
+            .unwrap();
+        assert!(!document.view().is_open_popup(popup));
+    }
+
+    let requests = app.world.resource_mut::<WindowMenus>().take_context_requests();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert_eq!(request.window, PRIMARY_WINDOW_ID);
+    assert_eq!(request.menu.id, "project-switcher-menu");
+    assert_eq!(
+        request.position,
+        [switcher.x as f64, (switcher.y + switcher.height.get()) as f64]
+    );
+    let ids: Vec<&str> = request
+        .menu
+        .entries
+        .iter()
+        .filter_map(|entry| match entry {
+            WindowMenuEntry::Item(item) => Some(item.id.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert!(ids.contains(&"new-project"));
+    assert!(ids.contains(&"open-project"));
+    assert!(ids.contains(&"return-to-launcher"));
+
+    assert!(app.world.resource_mut::<WindowMenus>().finish_context(
+        PRIMARY_WINDOW_ID,
+        request.id,
+        Ok(Some("return-to-launcher".into())),
+    ));
+    run_until_idle(&mut app);
+
+    let platform = app.world.resource::<acacia_editor_ui::platform::EditorPlatform>();
+    assert!(matches!(
+        platform.requests.as_slice(),
+        [acacia_editor_ui::platform::PlatformRequest::ReturnToLauncher]
+    ));
+    drop(platform);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// Fluent's menu bar shows an item's menu at the item's x and the bar's
 /// height, so the menu hangs flush under its item.
 #[test]
@@ -213,14 +282,14 @@ fn panel_text_follows_the_editor_type_scale() {
             ("#preview-source", 11.0),
             ("#graph-zoom-label", 11.0),
             ("#build-panel .build-label", 12.0),
-            ("#inspector-name", 11.0),
+            ("#inspector-name", 12.0),
             ("#picker-filter", 11.0),
-            ("#component-filter", 11.0),
+            ("#component-filter", 12.0),
             ("#console-command", 12.0),
             ("#tasks-panel > .empty-state", 12.0),
-            (".debugger-columns > .debugger-scope", 10.0),
+            (".debugger-columns > .debugger-scope", 11.0),
             ("#profiler-status", 11.0),
-            (".timeline-toolbar > label", 11.0),
+            (".timeline-toolbar > label", 12.0),
             ("#animation-key-duration", 11.0),
             ("#status-selection", 11.0),
         ] {

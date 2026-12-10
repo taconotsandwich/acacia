@@ -52,6 +52,7 @@ pub enum CssProperty {
     MinHeight(LengthPercentageAuto),
     MaxHeight(LengthPercentageAuto),
     BoxSizing(BoxSizing),
+    ContainIntrinsicBlockSize(ContainIntrinsicBlockSize),
     /// `aspect-ratio`. `None` is `auto`: the box takes no ratio of its own.
     /// A value is the finite, positive width-to-height ratio a `<ratio>`
     /// reduces to, so `16 / 9` and `1.7778` are one computed value.
@@ -126,37 +127,9 @@ pub enum CssProperty {
     /// is routed, and only on a box that scrolls at all.
     OverscrollBehaviorX(Overscroll),
     OverscrollBehaviorY(Overscroll),
-    /// `scrollbar-visibility`: when a box that scrolls draws a scrollbar for
-    /// an axis. Read where the bars are derived, which is the only place a
-    /// scrollbar exists at all.
-    ScrollbarVisibility(ScrollbarVisibility),
-    /// The engine's `scrollbar-*` lengths and colours: how a box that scrolls
-    /// draws its bars. Read where the bars are painted and pointed at.
-    ScrollbarSize(ScrollbarLength),
-    ScrollbarThumbSize(ScrollbarLength),
-    ScrollbarHoverThumbSize(ScrollbarLength),
-    ScrollbarThumbMinLength(ScrollbarLength),
-    ScrollbarTrackInset(ScrollbarLength),
-    ScrollbarThumbInset(ScrollbarLength),
-    ScrollbarRadius(ScrollbarLength),
-    ScrollbarThumbColor(AutoColor),
-    ScrollbarTrackColor(AutoColor),
-    ScrollbarHoverTrackColor(AutoColor),
-    /// The buttons a bar draws at either end of its strip, how a press beside
-    /// its thumb acts, and which of its parts ease to a new value.
-    ScrollbarButtonShape(ScrollbarButtonShape),
-    ScrollbarButtonBreadth(ScrollbarLength),
-    ScrollbarButtonLength(ScrollbarLength),
-    ScrollbarButtonInset(ScrollbarLength),
-    ScrollbarButtonRadius(ScrollbarLength),
-    ScrollbarButtonTipRadius(ScrollbarLength),
-    ScrollbarButtonColor(AutoColor),
-    ScrollbarHoverButtonColor(AutoColor),
-    ScrollbarActiveButtonColor(AutoColor),
-    ScrollbarActiveButtonShrink(ScrollbarLength),
-    ScrollbarButtonStep(ScrollbarLength),
-    ScrollbarTrackPress(ScrollbarTrackPress),
-    ScrollbarTransition(ScrollbarTransition),
+    AcaciaScrollbarStep(ScrollbarLength),
+    AcaciaScrollbarTrackPress(ScrollbarTrackPress),
+    AcaciaScrollbarGlyphRadius(ScrollbarLength),
     ScrollbarWidth(ScrollbarWidth),
     ScrollbarColor(ScrollbarColors),
     ScrollbarGutter(ScrollbarGutter),
@@ -164,6 +137,26 @@ pub enum CssProperty {
     ScrollSnapType(ScrollSnapType),
     ScrollSnapAlign(ScrollSnapAlign),
     OverflowAnchor(OverflowAnchor),
+    /// `anchor-name`: anchor names exposed by this element.
+    AnchorName(AnchorName),
+    /// `position-anchor`: anchor name an element positions against.
+    PositionAnchor(PositionAnchor),
+    /// `position-area`: region of the anchor grid a positioned element occupies.
+    PositionArea(PositionArea),
+    /// `position-try-fallbacks`: axis-flip fallbacks when the preferred area overflows.
+    PositionTryFallbacks(PositionTryFallbacks),
+    /// `interest-delay-start`: delay before interest shows on an invoker.
+    InterestDelayStart(InterestDelay),
+    /// `interest-delay-end`: delay before interest hides on an invoker.
+    InterestDelayEnd(InterestDelay),
+    /// `nav-up`: `#id` selector focused on directional Up navigation.
+    NavUp(NavTarget),
+    /// `nav-right`: `#id` selector focused on directional Right navigation.
+    NavRight(NavTarget),
+    /// `nav-down`: `#id` selector focused on directional Down navigation.
+    NavDown(NavTarget),
+    /// `nav-left`: `#id` selector focused on directional Left navigation.
+    NavLeft(NavTarget),
     /// `container-type`: what a `@container` rule may ask this box about.
     ContainerType(ContainerType),
     /// `container-name`: the name a `@container` rule may call this box by.
@@ -179,8 +172,10 @@ pub enum CssProperty {
 
     GridTemplateColumns(Vec<TrackComponent>),
     GridTemplateRows(Vec<TrackComponent>),
-    GridColumn(GridPlacementSpec),
-    GridRow(GridPlacementSpec),
+    GridRowStart(GridEdge),
+    GridRowEnd(GridEdge),
+    GridColumnStart(GridEdge),
+    GridColumnEnd(GridEdge),
     GridTemplateAreas(GridTemplateAreas),
     /// `grid-auto-columns` / `grid-auto-rows`: the sizing functions the tracks
     /// a grid creates outside its template take, cycled once the list runs out.
@@ -228,15 +223,15 @@ pub enum CssProperty {
     /// `animation-timing-function`: the pacing each animation gives a key that
     /// states none of its own.
     AnimationTimingFunction(Vec<Ease>),
-    BackgroundImage(BackgroundImage),
-    BackgroundSize(BackgroundSize),
-    BackgroundPosition(BackgroundPosition),
-    BackgroundRepeat(BackgroundRepeat),
-    /// `background-origin`: the positioning box for background images.
-    BackgroundOrigin(BackgroundBox),
-    /// `background-clip`: which of the element's three boxes its background
-    /// colour and background image are painted inside.
-    BackgroundClip(BackgroundBox),
+    BackgroundImage(Vec<BackgroundImage>),
+    BackgroundSize(Vec<BackgroundSize>),
+    BackgroundPosition(Vec<BackgroundPosition>),
+    BackgroundRepeat(Vec<BackgroundRepeat>),
+    /// `background-origin`: per-layer positioning boxes for background images.
+    BackgroundOrigin(Vec<BackgroundBox>),
+    /// `background-clip`: which of the element's three boxes each background
+    /// layer (and the bottom layer's background colour) is painted inside.
+    BackgroundClip(Vec<BackgroundBox>),
     /// `object-fit`: how a replaced element's image is sized inside the box
     /// layout gave it.
     ObjectFit(UiObjectFit),
@@ -309,9 +304,11 @@ pub enum CssProperty {
     MaskRepeat(BackgroundRepeat),
 
     /// `fill`: the colour that paints the inside of a drawn path.
-    Fill(Color),
+    Fill(SvgPaint),
     /// `fill-rule`: how a drawn path decides which points it encloses.
     FillRule(UiFillRule),
+    /// `stroke`: the colour that paints the outline of a drawn path.
+    Stroke(SvgPaint),
 
     /// `filter`: what the box's drawn subtree is passed through, in the order
     /// the operations were written.
@@ -323,16 +320,23 @@ pub enum CssProperty {
     MixBlendMode(UiBlendMode),
     /// `material`: optional custom UI material asset reference.
     Material(MaterialSource),
+    /// `stroke-linecap`: how open endpoints of a stroked path are capped.
+    StrokeLinecap(StrokeLinecap),
+    /// `stroke-linejoin`: how corners of a stroked path are joined.
+    StrokeLinejoin(StrokeLinejoin),
 
-    /// `text-stroke-width`: how wide a stroke is drawn along each glyph's
+    /// `-webkit-text-stroke-width`: how wide a stroke is drawn along each glyph's
     /// outline, in pixels. Zero draws none.
     TextStrokeWidth(f32),
-    /// `text-stroke-color`: what colour that stroke is drawn in.
+    /// `-webkit-text-stroke-color`: what colour that stroke is drawn in.
     TextStrokeColor(ColorOrCurrent),
+    /// `-webkit-text-fill-color`: what colour each glyph's fill is drawn in,
+    /// separate from `color`.
+    TextFillColor(ColorOrCurrent),
     /// `text-shadow`: a shadow of the glyphs, offset, blurred and in one colour.
     TextShadow(TextShadow),
-    /// `font-size-fit`: the range of sizes a text is fitted to its box from.
-    FontSizeFit(FontSizeFit),
+    /// `text-fit`: how a text's font size adjusts to fit its box width.
+    TextFit(TextFit),
     /// `text-rendering`: geometric precision vs pixel-grid bitmap rendering hint.
     TextRendering(TextRendering),
 
@@ -365,7 +369,7 @@ pub enum CssProperty {
     AudioCueAnimationStart(AudioCue),
     AudioCueAnimationEnd(AudioCue),
     AudioCueAnimationCancel(AudioCue),
-    /// `audio-cue-volume`: inherited gain multiplier applied to audio cues on this element.
+    /// `-acacia-audio-cue-volume`: inherited gain multiplier applied to audio cues on this element.
     AudioCueVolume(f32),
     /// `unicode-bidi`: bidirectional embedding/isolation algorithm control.
     UnicodeBidi(UnicodeBidi),

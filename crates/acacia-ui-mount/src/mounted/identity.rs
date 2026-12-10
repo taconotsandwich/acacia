@@ -80,9 +80,14 @@ impl MountedUiInstance {
 
     /// Identity of one mounted node.
     pub fn identify(&self, node: u32) -> UiElementId {
-        let generation = if (node as usize) < self.authored_children.len() {
+        let owner_or_node = self
+            .nodes
+            .get(node as usize)
+            .and_then(|entry| entry.tooltip_owner)
+            .unwrap_or(node);
+        let generation = if (owner_or_node as usize) < self.authored_children.len() {
             self.generation
-        } else if let Some((view, item)) = self.projected_item(node) {
+        } else if let Some((view, item)) = self.projected_item(owner_or_node) {
             self.collections.projection(view).expect("projected view").items[item].generation
         } else {
             return UiElementId::NONE;
@@ -185,7 +190,7 @@ impl MountedUiInstance {
     }
 
     /// Identity of the element the document addresses as `authored_id`, by its
-    /// `data-acacia-id` or its `id`.
+    /// `acacia-id` or its `id`.
     pub fn element_handle(&self, authored_id: &str) -> Option<UiElementId> {
         self.find_authored_node(authored_id).map(|node| self.identify(node))
     }
@@ -221,7 +226,7 @@ impl MountedUiInstance {
     /// Every authored id the document addresses, with the handle
     /// [`Self::element_handle`] answers for it.
     ///
-    /// The first node naming an id wins, by its `data-acacia-id` or its `id`,
+    /// The first node naming an id wins, by its `acacia-id` or its `id`,
     /// exactly as a lookup finds it.
     pub fn authored_handles(&self) -> HashMap<String, UiElementId> {
         let mut handles = HashMap::new();

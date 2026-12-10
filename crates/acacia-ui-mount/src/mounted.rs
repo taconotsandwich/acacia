@@ -23,16 +23,20 @@ pub mod interaction;
 mod keyed;
 pub(crate) mod keyed_focus;
 mod node;
+pub mod parts;
 pub mod project;
 mod recycle;
 mod select;
 mod selection;
 mod style_storage;
 pub use style_storage::{UiMaterialReservation, UiMaterialSnapshot, UiStyleReservation, UiStyleSnapshot};
+pub(crate) mod svg_shape;
+pub use svg_shape::parse_svg_view_box;
 mod table;
+mod tooltip;
 pub mod tree;
 mod values;
-pub(crate) use values::node_has_audio_cue_for_event;
+pub(crate) use values::node_audio_cue;
 pub mod virtual_list;
 
 use std::collections::{BTreeMap, HashMap};
@@ -85,6 +89,8 @@ pub struct MountedDom<'a> {
     /// showing -- the cascade included, for `:placeholder-shown` -- cannot
     /// answer from the document alone.
     pub text_fields: &'a HashMap<u32, TextFieldState>,
+    /// Resolved styles and states for pseudo-element parts without layout nodes.
+    pub parts: &'a parts::PartStyles,
 }
 
 impl<'a> MountedDom<'a> {
@@ -96,6 +102,7 @@ impl<'a> MountedDom<'a> {
             visual_order: &instance.visual_order,
             popups: &instance.popups,
             text_fields: &instance.text_fields,
+            parts: &instance.parts,
         }
     }
 
@@ -210,10 +217,15 @@ pub struct MountedUiInstance {
     pub(crate) image_coverage: acacia_ui_paint::UiCoverageMasks,
     pub(crate) pending_layout_structure: std::collections::BTreeSet<u32>,
     pub structural_readers: crate::systems::style::RelationIndex,
+    /// The cascade, in tree order: the run of inline styles before each
+    /// `<link rel="stylesheet">`, that link's sheet (empty until it loads),
+    /// and the run after the last link. A loaded sheet no link places
+    /// follows them all.
     pub stylesheets: Vec<Stylesheet>,
-    /// Number of authored inline sheets at the front of `stylesheets`.
-    /// External sheets are appended after this prefix as they load.
-    pub inline_stylesheet_count: usize,
+    /// For each `<link rel="stylesheet">`, in tree order, its slot in
+    /// `external_css_keys` and `external_stylesheets`, or `None` when its
+    /// href resolves to no catalog key.
+    pub stylesheet_link_slots: Vec<Option<usize>>,
     /// Catalog key of the document that produced this state. Retained so a
     /// runtime document replacement can resolve relative linked stylesheets.
     pub document_key: Option<String>,
@@ -226,9 +238,10 @@ pub struct MountedUiInstance {
     pub pending_css_keys: Vec<String>,
     /// Requested `CascadingStyleSheets` handles awaiting load.
     pub css_handles: Vec<Handle<CascadingStyleSheets>>,
-    /// Stable authored-link slot for each requested external asset.
+    /// Stable slot in `external_stylesheets` for each requested external
+    /// asset.
     pub css_asset_orders: HashMap<AssetId, usize>,
-    /// Loaded external sheets in authored `<link>` order.
+    /// Loaded external sheets, one slot for each of `external_css_keys`.
     pub external_stylesheets: Vec<Option<Stylesheet>>,
     pub needs_full_rebuild: bool,
     pub last_layout_size: Option<[f32; 2]>,
@@ -269,6 +282,8 @@ pub struct MountedUiInstance {
     /// not nodes: nothing in `nodes`, no identity, no query and no binding
     /// reaches one, and only their owner addresses them.
     pub generated: generated::GeneratedBoxes,
+    /// Resolved styles and states for pseudo-element parts without layout nodes.
+    pub parts: parts::PartStyles,
     /// DOM node index of the node the pointer is over, or `None`. What the
     /// pointer is holding is not here: a press binds a pointer rather than a
     /// canvas, so `UiPointerCapture` keys it by the pointer that took it.
@@ -350,6 +365,7 @@ impl MountedUiInstance {
     /// Mount `document`, with everything derived from it left to be computed.
     pub fn new(document: Arc<CompiledUiDocument>, document_key: Option<&str>) -> Self {
         let seed = MountSeed::from_compiled(&document);
+        let stylesheet_links = document.stylesheet_links().len();
         let node_count = seed.dom.nodes.len();
         let (slot_base, slot_capacity) = identity::allocate(node_count);
         let mut instance = Self {
@@ -387,7 +403,7 @@ impl MountedUiInstance {
             image_coverage: Default::default(),
             pending_layout_structure: Default::default(),
             structural_readers: Default::default(),
-            inline_stylesheet_count: seed.stylesheets.len(),
+            stylesheet_link_slots: vec![None; stylesheet_links],
             stylesheets: seed.stylesheets,
             document_key: document_key.map(str::to_owned),
             external_css_keys: Vec::new(),
@@ -418,6 +434,7 @@ impl MountedUiInstance {
             geometry_cache: GeometryCache::new(),
             popups: UiPopupLayer::default(),
             generated: generated::GeneratedBoxes::default(),
+            parts: parts::PartStyles::default(),
             hovered_node: None,
             focused_node: None,
             logical_focus: None,
@@ -454,6 +471,10 @@ impl MountedUiInstance {
         crate::systems::controls::radio::initialize(&mut instance);
         crate::systems::controls::select::initialize(&mut instance);
         crate::systems::controls::panels::initialize(&mut instance);
+        for idx in 0..instance.node_count() as u32 {
+            instance.refresh_svg_shape_path(idx);
+            instance.sync_tooltip_node(idx);
+        }
         instance
     }
 

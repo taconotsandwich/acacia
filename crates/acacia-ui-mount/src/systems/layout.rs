@@ -23,12 +23,12 @@ mod tables;
 mod viewport;
 mod visual_order;
 
-pub(crate) use viewport::canvas_size;
 pub use viewport::{
     authoring_screen_camera_target, canvas_layout_size, canvas_screen_rect, canvas_window_placement,
     screen_camera_viewport_for_state, screen_camera_viewports_into, window_keyboard_insets_into,
     window_logical_sizes_into, window_physical_size_scales_into, window_safe_areas_into, window_scale_factors_into,
 };
+pub(crate) use viewport::{canvas_size, window_color_schemes_into};
 // The layout size is what this crate asks for; the viewport the canvas sits in
 // is a step on the way to it, and only the tests read that step, or the screen
 // rectangle one is drawn at, on its own.
@@ -189,9 +189,8 @@ fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActio
     if stream.is_none() {
         return;
     }
-    let bit = UiEventId::Layout.bit();
     for (node, authored) in state.dom.nodes.iter().enumerate() {
-        if authored.on_events & bit == 0 {
+        if !authored.on_events.contains(UiEventId::Layout, UiEventPhase::End) {
             continue;
         }
         super::push_ui_event(
@@ -220,6 +219,7 @@ fn compute_canvas_layout(
         measure_cache,
         visual_order,
         generated,
+        parts,
         popups,
         text_fields,
         ..
@@ -230,6 +230,7 @@ fn compute_canvas_layout(
         visual_order,
         popups,
         text_fields,
+        parts,
     };
     layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, id, ctx, _style| {
         measure_text_node(

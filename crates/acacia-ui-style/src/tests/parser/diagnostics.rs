@@ -55,13 +55,13 @@ fn unsupported_value_reported() {
 
 #[test]
 fn unsupported_selector_reported() {
-    // `:enabled` is not in the runtime's supported pseudo-class set, and
+    // `:lang(en)` is not in the runtime's supported pseudo-class set, and
     // `::first-line` is a pseudo-element this engine does not have. Both drop
-    // the whole rule. `:checked` and `:disabled` are supported, and so are
-    // `::before`, `::after` and `::selection`, so none of them qualify as
-    // unsupported-selector fixtures.
+    // the whole rule. `:checked`, `:disabled` and `:enabled` are supported, and
+    // so are `::before`, `::after` and `::selection`, so none of them qualify
+    // as unsupported-selector fixtures.
     for css in [
-        ".x:enabled { color: red; }",
+        ".x:lang(en) { color: red; }",
         ".x::first-line { color: red; }",
     ] {
         let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
@@ -132,7 +132,7 @@ fn forgiving_comma_separated_media_lists_keep_valid_branches() {
 
 #[test]
 fn a_media_block_reports_what_its_own_rules_drop() {
-    let css = "@media screen { .x:enabled { color: red; } .y { wiggle: 1px; } }";
+    let css = "@media screen { .x:lang(en) { color: red; } .y { wiggle: 1px; } }";
     let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
 
     assert_eq!(sheet.rules.len(), 1, "the readable rule still applies");
@@ -162,7 +162,7 @@ fn stray_token_after_valid_rule_reported() {
 
 #[test]
 fn diagnostics_are_sorted_by_source_position() {
-    let css = ".a { wiggle: 1px; }\n.b:enabled { color: red; }\n.c { height: banana; }";
+    let css = ".a { wiggle: 1px; }\n.b:lang(en) { color: red; }\n.c { height: banana; }";
     let (_sheet, diags) = parse_stylesheet_with_diagnostics(css);
     assert_eq!(diags.len(), 3);
     // Emitted in source order across lines 1, 2, 3.

@@ -250,7 +250,7 @@ fn rows_without_ids_neither_drag_nor_take_a_drop() {
         .find(|asset| asset.id == snapshot.selected_asset_id)
         .unwrap();
     let source = std::path::Path::new(&snapshot.project_path).join(&asset.path);
-    let markup = "<html><body><div><label>Loose</label></div><div data-acacia-id=\"kept\"><label data-acacia-id=\"moved\">Moved</label></div></body></html>";
+    let markup = "<html><body><div><label>Loose</label></div><div acacia-id=\"kept\"><label acacia-id=\"moved\">Moved</label></div></body></html>";
     std::fs::write(&source, markup).unwrap();
     thread.handle().with_session(|_| ()).unwrap();
     asset_preview::show(&mut app, "world-hierarchy", "asset-structure");

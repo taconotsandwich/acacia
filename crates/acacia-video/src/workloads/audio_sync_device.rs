@@ -43,7 +43,7 @@ impl DevicePlayback {
         let device = DEVICE_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
         let path = write_temp_video(tag);
         let markup = format!(
-            "<Panel><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></Panel>",
+            "<div><Video id=\"clip\" src=\"{}\" autoplay=\"true\" loop=\"true\"/></div>",
             path.to_string_lossy()
         );
         let (mut app, entity) = audio_world(&markup);

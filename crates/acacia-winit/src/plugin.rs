@@ -2,7 +2,7 @@ use acacia_app::plugin::Plugin;
 use acacia_app::{App, PlayerConfig, Time};
 use acacia_window::{
     CurrentRenderWindow, WindowAccessibility, WindowCommands, WindowDescriptor, WindowEvents, WindowInputFrames,
-    WindowState, Windows,
+    WindowState, WindowTheme, Windows,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -36,6 +36,7 @@ impl Plugin for WinitPlugin {
             vsync: config.vsync,
             cursor_visible: config.default_cursor_visible,
             cursor_grab: config.default_cursor_lock_mode,
+            theme: WindowTheme::System,
         });
         app.add_resource(Windows::from_primary(primary_state.clone()));
         app.add_resource(primary_state);

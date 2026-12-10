@@ -38,7 +38,15 @@ pub(super) fn keyboard(
                     Some(UiActionSource::new(state, target)),
                 );
             }
-            publish::invoke(state, stream, canvas, state.target_window, keyboard.modifiers, target);
+            publish::invoke(
+                state,
+                stream,
+                canvas,
+                state.target_window,
+                keyboard.modifiers,
+                target,
+                None,
+            );
         }
         Some(ControlKind::Disclosure) => {
             let Some(owner) = controls::panels::details_owner(state.view(), node) else {
@@ -50,7 +58,15 @@ pub(super) fn keyboard(
                 _ => return,
             };
             if controls::panels::expanded(state.view(), owner) != desired {
-                publish::invoke(state, stream, canvas, state.target_window, keyboard.modifiers, node);
+                publish::invoke(
+                    state,
+                    stream,
+                    canvas,
+                    state.target_window,
+                    keyboard.modifiers,
+                    node,
+                    None,
+                );
             }
         }
         _ => {}

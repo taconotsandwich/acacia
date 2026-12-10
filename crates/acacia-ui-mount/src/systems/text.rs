@@ -41,7 +41,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
 
         if let Some(store) = resources.borrow::<UiDocumentStore>() {
             for (_entity, state) in store.iter() {
-                for inline in state.stylesheets.iter().take(state.inline_stylesheet_count) {
+                for inline in state.inline_stylesheets() {
                     queue_font_faces(&server, font_assets, &inline.font_faces, None);
                 }
                 for (idx, sheet) in state.external_stylesheets.iter().enumerate() {
@@ -150,15 +150,25 @@ fn queue_font_faces(
         if font_assets.font_faces.contains_key(&key) {
             continue;
         }
-        if let Ok(handle) = server.load_key::<Font>(&key.src) {
-            font_assets.font_faces.insert(
-                key,
-                FontFaceLoad {
-                    handle,
-                    registered: false,
-                },
-            );
-        }
+        let handle = if let Some((scheme, rest)) = key.src.split_once(':')
+            && scheme.eq_ignore_ascii_case("asset")
+        {
+            let Ok(id) = rest.parse::<acacia_core::AssetId>() else {
+                continue;
+            };
+            server.load::<Font>(id)
+        } else if let Ok(handle) = server.load_key::<Font>(&key.src) {
+            handle
+        } else {
+            continue;
+        };
+        font_assets.font_faces.insert(
+            key,
+            FontFaceLoad {
+                handle,
+                registered: false,
+            },
+        );
     }
 }
 

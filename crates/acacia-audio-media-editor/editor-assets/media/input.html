@@ -1,94 +1,216 @@
 <html>
   <head>
     <style>
-      .input-row { display: flex; flex-direction: row; flex-shrink: 0; }
-      .input-field { flex-shrink: 0; width: 80px; }
-      html, body { height: 100%; }
-      #audio-input { display: flex; flex-direction: column; height: 100%; overflow-y: auto; }
-      #audio-input label { flex-shrink: 0; }
-      #input-end { flex-shrink: 0; height: 24px; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
     </style>
   </head>
   <body>
-    <div id="audio-input">
-      <label id="input-permission" data-bind-text="input-permission"></label>
-      <div class="input-row">
-        <button id="input-ask">Ask for the Microphone</button>
-        <button id="input-refresh">Refresh</button>
+    <div id="audio-input" class="audio-shell audio-scroll">
+      <label id="input-permission" class="audio-note" acacia-bind-text="input-permission"></label>
+      <div class="audio-row">
+        <button id="input-ask" class="btn btn-sm btn-primary">Ask for the Microphone</button>
+        <button id="input-refresh" class="btn btn-sm">Refresh</button>
       </div>
-      <div class="input-row">
-        <button id="input-device-next">Next Device</button>
-        <label id="input-device" data-bind-text="input-device"></label>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Device &amp; Format</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <button id="input-device-next" class="btn btn-sm">Next Device</button>
+            <label id="input-device" class="chip" acacia-bind-text="input-device"></label>
+          </div>
+          <div class="audio-row">
+            <label class="audio-label">Channels</label>
+            <div class="field field-sm audio-field-sm"><input id="input-channels" /></div>
+            <label class="audio-label">Device channel</label>
+            <div class="field field-sm audio-field-sm"><input id="input-source" /></div>
+            <label class="audio-label">Rate (Hz)</label>
+            <div class="field field-sm audio-field-sm"><input id="input-rate" /></div>
+            <label class="audio-label">Latency (ms)</label>
+            <div class="field field-sm audio-field-sm"><input id="input-latency" /></div>
+            <label class="audio-label">Buffer (frames)</label>
+            <div class="field field-sm audio-field-sm"><input id="input-buffer" /></div>
+          </div>
+          <label id="input-processing" class="audio-note" acacia-bind-text="input-processing"></label>
+          <div class="audio-row">
+            <button id="input-echo-next" class="btn btn-sm">Echo Cancellation</button>
+            <label id="input-echo" class="chip" acacia-bind-text="input-echo"></label>
+            <button id="input-noise-next" class="btn btn-sm">Noise Suppression</button>
+            <label id="input-noise" class="chip" acacia-bind-text="input-noise"></label>
+            <button id="input-gain-next" class="btn btn-sm">Automatic Gain</button>
+            <label id="input-gain" class="chip" acacia-bind-text="input-gain"></label>
+          </div>
+          <div class="audio-row">
+            <button id="input-start" class="btn btn-sm btn-primary">Start</button>
+            <button id="input-stop" class="btn btn-sm">Stop</button>
+          </div>
+          <label id="input-state" class="audio-note" acacia-bind-text="input-state"></label>
+          <label id="input-format" class="audio-note mono" acacia-bind-text="input-format"></label>
+          <label id="input-counters" class="audio-note mono" acacia-bind-text="input-counters"></label>
+        </div>
       </div>
-      <div class="input-row">
-        <label>Channels</label>
-        <input id="input-channels" class="input-field" />
-        <label>Device channel</label>
-        <input id="input-source" class="input-field" />
-        <label>Rate (Hz)</label>
-        <input id="input-rate" class="input-field" />
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Monitoring</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <button id="input-bus-next" class="btn btn-sm">Next Bus</button>
+            <label id="input-bus" class="chip" acacia-bind-text="input-bus"></label>
+            <label class="audio-label">Gain</label>
+            <div class="field field-sm audio-field-sm"><input id="input-volume" /></div>
+            <label class="audio-label">Latency (ms)</label>
+            <div class="field field-sm audio-field-sm"><input id="input-monitor-latency" /></div>
+          </div>
+          <div class="audio-row">
+            <button id="input-monitor-start" class="btn btn-sm btn-primary">Monitor</button>
+            <button id="input-monitor-stop" class="btn btn-sm">Stop Monitor</button>
+          </div>
+          <label id="input-monitor" class="audio-note" acacia-bind-text="input-monitor"></label>
+        </div>
       </div>
-      <div class="input-row">
-        <label>Latency (ms)</label>
-        <input id="input-latency" class="input-field" />
-        <label>Buffer (frames)</label>
-        <input id="input-buffer" class="input-field" />
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Recording</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <button id="input-record-format-next" class="btn btn-sm">Next Format</button>
+            <label id="input-record-format" class="chip" acacia-bind-text="input-record-format"></label>
+            <label class="audio-label">Name</label>
+            <div class="field field-sm audio-field"><input id="input-record-name" /></div>
+            <label class="audio-label">Most frames</label>
+            <div class="field field-sm audio-field-sm"><input id="input-record-frames" /></div>
+          </div>
+          <div class="audio-row">
+            <button id="input-record" class="btn btn-sm btn-primary">Record</button>
+            <button id="input-record-stop" class="btn btn-sm">Stop Recording</button>
+            <button id="input-record-cancel" class="btn btn-sm btn-ghost">Cancel Recording</button>
+          </div>
+          <label class="audio-hint">A file recording of the input cannot pause.</label>
+          <label id="input-record-state" class="audio-note" acacia-bind-text="input-record-state"></label>
+          <label id="input-record-result" class="audio-note" acacia-bind-text="input-record-result"></label>
+        </div>
       </div>
-      <label id="input-processing" data-bind-text="input-processing"></label>
-      <div class="input-row">
-        <button id="input-echo-next">Echo Cancellation</button>
-        <label id="input-echo" data-bind-text="input-echo"></label>
-      </div>
-      <div class="input-row">
-        <button id="input-noise-next">Noise Suppression</button>
-        <label id="input-noise" data-bind-text="input-noise"></label>
-      </div>
-      <div class="input-row">
-        <button id="input-gain-next">Automatic Gain</button>
-        <label id="input-gain" data-bind-text="input-gain"></label>
-      </div>
-      <div class="input-row">
-        <button id="input-start">Start</button>
-        <button id="input-stop">Stop</button>
-      </div>
-      <label id="input-state" data-bind-text="input-state"></label>
-      <label id="input-format" data-bind-text="input-format"></label>
-      <label id="input-counters" data-bind-text="input-counters"></label>
-      <div class="input-row">
-        <button id="input-bus-next">Next Bus</button>
-        <label id="input-bus" data-bind-text="input-bus"></label>
-      </div>
-      <div class="input-row">
-        <label>Gain</label>
-        <input id="input-volume" class="input-field" />
-        <label>Latency (ms)</label>
-        <input id="input-monitor-latency" class="input-field" />
-      </div>
-      <div class="input-row">
-        <button id="input-monitor-start">Monitor</button>
-        <button id="input-monitor-stop">Stop Monitor</button>
-      </div>
-      <label id="input-monitor" data-bind-text="input-monitor"></label>
-      <div class="input-row">
-        <button id="input-record-format-next">Next Format</button>
-        <label id="input-record-format" data-bind-text="input-record-format"></label>
-      </div>
-      <div class="input-row">
-        <label>Name</label>
-        <input id="input-record-name" class="input-field" />
-        <label>Most frames</label>
-        <input id="input-record-frames" class="input-field" />
-      </div>
-      <div class="input-row">
-        <button id="input-record">Record</button>
-        <button id="input-record-stop">Stop Recording</button>
-        <button id="input-record-cancel">Cancel Recording</button>
-      </div>
-      <label>A file recording of the input cannot pause.</label>
-      <label id="input-record-state" data-bind-text="input-record-state"></label>
-      <label id="input-record-result" data-bind-text="input-record-result"></label>
-      <label id="input-message" data-bind-text="input-message"></label>
-      <div id="input-end"></div>
+      <label id="input-message" class="audio-note" acacia-bind-text="input-message"></label>
+      <div id="input-end" class="audio-end"></div>
     </div>
   </body>
 </html>

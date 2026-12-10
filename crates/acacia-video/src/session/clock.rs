@@ -41,7 +41,7 @@ pub enum ClockStep {
 ///
 /// Passed in rather than stored because all three belong to the transport and
 /// change under it -- a clock that cached them would answer with last tick's
-/// speed after a `playback-speed` edit.
+/// speed after a `playbackrate` edit.
 #[derive(Clone, Copy, Debug)]
 pub struct Motion {
     pub duration: f64,

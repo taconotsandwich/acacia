@@ -1,64 +1,122 @@
 <html><head><style>
-.pose-preview-panel { display: flex; flex-direction: column; flex-shrink: 1; min-height: 0; overflow-y: auto; gap: 4px; padding: 6px 8px; background-color: var(--bg-panel); }
-#pose-preview-states, #pose-preview-parameters, #pose-layers { flex-shrink: 0; }
-.pose-preview-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
-.pose-preview-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
-.pose-preview-state { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pose-preview-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: 11px; }
-.pose-preview-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
-.pose-mask-bones { flex-shrink: 0; max-height: 104px; overflow-y: auto; }
-.pose-mask-bone { flex-grow: 2; flex-basis: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left; }
-.pose-mask-bone.selected { background-color: var(--bg-selected); color: var(--text); }
+.pose-preview-panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 1;
+  min-height: 0;
+  overflow-y: auto;
+  gap: 4px;
+  padding: 6px 8px;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+#pose-preview-states, #pose-preview-parameters, #pose-layers {
+  flex-shrink: 0;
+}
+.pose-preview-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 4px;
+  min-height: 24px;
+}
+.pose-preview-row .btn {
+  min-width: 24px;
+  min-height: 22px;
+  padding: 0 6px;
+}
+.pose-preview-state {
+  flex-grow: 1;
+  min-width: 0;
+  font-size: var(--fs-caption);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pose-preview-status {
+  flex-shrink: 0;
+  white-space: pre-wrap;
+  color: var(--text-2);
+  font-size: var(--fs-caption);
+}
+.pose-preview-row .field {
+  min-width: 40px;
+  flex-basis: 0;
+  flex-grow: 1;
+}
+.pose-mask-bones {
+  flex-shrink: 0;
+  max-height: 104px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+}
+.pose-mask-bone {
+  flex-grow: 2;
+  flex-basis: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.pose-mask-bone.selected {
+  background-color: var(--bg-selected);
+  color: var(--text);
+  font-weight: 600;
+}
 </style></head><body>
 <template name="pose-preview-state">
-  <div class="pose-preview-row" data-item-key="$key">
-    <label class="pose-preview-state" data-bind-text="$item.label"></label>
-    <button id="pose-preview-play" class="flat-button" data-action="pose-preview-play" focusable="false">Play</button>
-    <button id="pose-preview-then" class="flat-button" data-action="pose-preview-then" data-bind-enabled="$item.can-follow" focusable="false">Then</button>
-    <button id="pose-preview-reveal" class="flat-button" data-action="pose-preview-reveal" data-bind-enabled="$item.can-reveal" focusable="false">Reveal</button>
+  <div class="pose-preview-row" acacia-item-key="$key">
+    <label class="pose-preview-state" acacia-bind-text="$item.label"></label>
+    <button id="pose-preview-play" class="btn btn-sm btn-primary" command="--pose-preview-play" acacia-focusable="false">Play</button>
+    <button id="pose-preview-then" class="btn btn-sm btn-ghost" command="--pose-preview-then" acacia-bind-disabled="!$item.can-follow" acacia-focusable="false">Then</button>
+    <button id="pose-preview-reveal" class="btn btn-sm btn-ghost" command="--pose-preview-reveal" acacia-bind-disabled="!$item.can-reveal" acacia-focusable="false">Reveal</button>
   </div>
 </template>
 <template name="pose-preview-parameter">
-  <div class="pose-preview-row" data-item-key="$key">
-    <label class="pose-preview-state" data-bind-text="$item.label"></label>
-    <input id="pose-preview-parameter" data-bind-value="$item.value">
+  <div class="pose-preview-row" acacia-item-key="$key">
+    <label class="pose-preview-state" acacia-bind-text="$item.label"></label>
+    <div class="field field-sm"><input id="pose-preview-parameter" acacia-bind-value="$item.value"></div>
   </div>
 </template>
 <template name="pose-layer">
-  <div class="pose-preview-row" data-item-key="$key">
-    <label class="pose-preview-state" data-bind-text="$item.label"></label>
-    <button id="pose-layer-up" class="flat-button" data-action="pose-layer-up" data-bind-enabled="$item.can-up" focusable="false">Up</button>
-    <button id="pose-layer-down" class="flat-button" data-action="pose-layer-down" data-bind-enabled="$item.can-down" focusable="false">Down</button>
-    <button id="pose-layer-mask" class="flat-button" data-action="pose-layer-mask" data-bind-enabled="$item.can-mask" focusable="false">Mask</button>
-    <button id="pose-layer-reveal" class="flat-button" data-action="pose-layer-reveal" focusable="false">Reveal</button>
+  <div class="pose-preview-row" acacia-item-key="$key">
+    <label class="pose-preview-state" acacia-bind-text="$item.label"></label>
+    <button id="pose-layer-up" class="btn btn-sm btn-ghost" command="--pose-layer-up" acacia-bind-disabled="!$item.can-up" acacia-focusable="false">Up</button>
+    <button id="pose-layer-down" class="btn btn-sm btn-ghost" command="--pose-layer-down" acacia-bind-disabled="!$item.can-down" acacia-focusable="false">Down</button>
+    <button id="pose-layer-mask" class="btn btn-sm" command="--pose-layer-mask" acacia-bind-disabled="!$item.can-mask" acacia-focusable="false">Mask</button>
+    <button id="pose-layer-reveal" class="btn btn-sm btn-ghost" command="--pose-layer-reveal" acacia-focusable="false">Reveal</button>
   </div>
 </template>
 <template name="pose-mask-bone">
-  <div class="pose-preview-row" data-item-key="$key">
-    <button id="pose-mask-bone" class="flat-button pose-mask-bone" data-action="pose-mask-bone" data-bind-class="$item.class" focusable="false"><label data-bind-text="$item.label"></label></button>
-    <input id="pose-mask-weight" data-bind-value="$item.weight">
-    <button id="pose-mask-spread" class="flat-button" data-action="pose-mask-spread" data-bind-enabled="$item.has-children" focusable="false">Apply Below</button>
+  <div class="pose-preview-row" acacia-item-key="$key">
+    <button id="pose-mask-bone" class="btn btn-sm pose-mask-bone" command="--pose-mask-bone" acacia-bind-class="$item.class" acacia-focusable="false"><label acacia-bind-text="$item.label"></label></button>
+    <div class="field field-sm"><input id="pose-mask-weight" acacia-bind-value="$item.weight"></div>
+    <button id="pose-mask-spread" class="btn btn-sm btn-ghost" command="--pose-mask-spread" acacia-bind-disabled="!$item.has-children" acacia-focusable="false">Apply Below</button>
   </div>
 </template>
-<ui-component name="pose-preview-panel">
-  <div id="pose-preview-panel" class="pose-preview-panel" data-bind-visible="pose-preview-offered">
-    <div class="pose-preview-row" data-bind-visible="pose-mask-open">
-      <label id="pose-mask-title" class="pose-preview-state" data-bind-text="pose-mask-title"></label>
-      <button id="pose-mask-all" class="flat-button" data-action="pose-mask-all" focusable="false">All</button>
-      <button id="pose-mask-none" class="flat-button" data-action="pose-mask-none" focusable="false">None</button>
-      <button id="pose-mask-remove" class="flat-button" data-action="pose-mask-remove" focusable="false">Remove</button>
-      <button id="pose-mask-close" class="flat-button" data-action="pose-mask-close" focusable="false">Close</button>
+<acacia-component name="editor-pose-preview-panel">
+  <div id="pose-preview-panel" class="pose-preview-panel" acacia-bind-hidden="!pose-preview-offered">
+    <div class="pose-preview-row" acacia-bind-hidden="!pose-mask-open">
+      <label id="pose-mask-title" class="pose-preview-state fw-semi" acacia-bind-text="pose-mask-title"></label>
+      <button id="pose-mask-all" class="btn btn-sm btn-ghost" command="--pose-mask-all" acacia-focusable="false">All</button>
+      <button id="pose-mask-none" class="btn btn-sm btn-ghost" command="--pose-mask-none" acacia-focusable="false">None</button>
+      <button id="pose-mask-remove" class="btn btn-sm btn-danger" command="--pose-mask-remove" acacia-focusable="false">Remove</button>
+      <button id="pose-mask-close" class="btn btn-sm btn-ghost" command="--pose-mask-close" acacia-focusable="false">Close</button>
     </div>
-    <label id="pose-mask-status" class="pose-preview-status" data-bind-visible="pose-mask-open" data-bind-text="pose-mask-status"></label>
-    <div id="pose-mask-bones" class="pose-mask-bones" data-bind-visible="pose-mask-open" data-items="pose-mask-bones" data-item-template="pose-mask-bone"></div>
+    <label id="pose-mask-status" class="pose-preview-status" acacia-bind-hidden="!pose-mask-open" acacia-bind-text="pose-mask-status"></label>
+    <div id="pose-mask-bones" class="pose-mask-bones" acacia-bind-hidden="!pose-mask-open" acacia-items="pose-mask-bones" acacia-item-template="pose-mask-bone"></div>
     <div class="pose-preview-row">
-      <button id="pose-preview-open" class="flat-button" data-action="pose-preview-open" data-bind-visible="pose-preview-closed" focusable="false">Preview Graph</button>
-      <button id="pose-preview-close" class="flat-button" data-action="pose-preview-close" data-bind-visible="pose-preview-running" focusable="false">Close Preview</button>
+      <button id="pose-preview-open" class="btn btn-sm btn-primary" command="--pose-preview-open" acacia-bind-hidden="!pose-preview-closed" acacia-focusable="false">Preview Graph</button>
+      <button id="pose-preview-close" class="btn btn-sm btn-ghost" command="--pose-preview-close" acacia-bind-hidden="!pose-preview-running" acacia-focusable="false">Close Preview</button>
     </div>
-    <label id="pose-preview-status" class="pose-preview-status" data-bind-visible="pose-preview-running" data-bind-text="pose-preview-status"></label>
-    <div id="pose-preview-states" data-bind-visible="pose-preview-running" data-items="pose-preview-states" data-item-template="pose-preview-state"></div>
-    <div id="pose-preview-parameters" data-bind-visible="pose-preview-running" data-items="pose-preview-parameters" data-item-template="pose-preview-parameter"></div>
-    <div id="pose-layers" data-bind-visible="pose-layers-visible" data-items="pose-layers" data-item-template="pose-layer"></div>
+    <label id="pose-preview-status" class="pose-preview-status" acacia-bind-hidden="!pose-preview-running" acacia-bind-text="pose-preview-status"></label>
+    <div id="pose-preview-states" acacia-bind-hidden="!pose-preview-running" acacia-items="pose-preview-states" acacia-item-template="pose-preview-state"></div>
+    <div id="pose-preview-parameters" acacia-bind-hidden="!pose-preview-running" acacia-items="pose-preview-parameters" acacia-item-template="pose-preview-parameter"></div>
+    <div id="pose-layers" acacia-bind-hidden="!pose-layers-visible" acacia-items="pose-layers" acacia-item-template="pose-layer"></div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

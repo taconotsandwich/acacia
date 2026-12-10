@@ -1,10 +1,9 @@
 # acacia-editor-host
 
-The frontend-neutral editor runtime around an `EditorSession`: the
-services and background workers that operate on it, the session thread
-and control socket that let other processes drive it, the render
-coordinator behind its viewports, and the managed and Rust editor code
-it loads.
+The frontend-neutral editor runtime around an `EditorSession`: its
+services and background workers, the session thread and control socket
+that let other processes drive it, the render coordinator behind its
+viewports, and the managed and Rust editor code it loads.
 
 Package: `acacia-editor`. Zone: tooling.
 
@@ -31,15 +30,14 @@ Package: `acacia-editor`. Zone: tooling.
   and prepares thumbnails and model previews.
 - Loads editor code: the CoreCLR editor session and its declarations,
   Rust editor images and linked package editors (`managed_editor`,
-  `RustEditor`), and delivers play-mode hooks and `EditorEvent`
-  notifications to them.
+  `RustEditor`), and delivers play-mode hooks and `EditorEvent`s to them.
 - Runs the jobs of the agentic tools on a shared board (`agentic`).
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `startup`, `project_init`, `project_packages`, `new_project` | Startup preparation, dock setup, project creation and package changes |
+| `startup`, `project_init`, `project_packages`, `new_project` | Startup preparation, dock setup, project creation (`NewProjectDraft`, `NewProjectTemplate`) and package changes |
 | `editor_services`, `background_work`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
 | `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`; `ControlRoute` |
@@ -61,10 +59,10 @@ Package: `acacia-editor`. Zone: tooling.
   one channel; each mutating route is one message with a private reply.
 - `RenderCoordinator`: sole owner of the engine-backed render surfaces
   and their scheduling; clones share it.
-- `EditorServices`: the shared session plus the workers that operate on
-  it, for one frontend.
-- `BuildService`: owns the exclusive build lease, worker channels,
-  cancellation and joins.
+- `EditorServices`: the shared session and its workers, for one frontend.
+- `NewProjectDraft`: editor form state and the destination preview. A
+  relative parent is resolved against the process working directory.
+- `BuildService`: the exclusive build lease, workers, cancels and joins.
 
 ## Invariants and decisions
 
@@ -76,18 +74,43 @@ Package: `acacia-editor`. Zone: tooling.
 3. The session thread owns every mutation and the final drop; with
    `run_frames` it also ticks surfaces and background work between
    messages and raises `revision` when something shown changes.
-4. Control connections run side by side and requests on one connection
-   are answered in order. Connection count and line length are bounded,
-   and a client that stops reading never pins shutdown.
-5. The World View is linked in by the composition root, or none; a
-   request that needs it answers accordingly. No lighting package
-   registered means lighting is not baked.
+4. Control connections run side by side, each answered in order;
+   connection count and line length are bounded, and a client that
+   stops reading never pins shutdown.
+5. The World View is linked in by the composition root, or none; a request
+   that needs it answers accordingly. No lighting package, no light bake.
 6. The play child opens no devices, so the editor reads the devices a
    package names and forwards them only while Play runs.
 7. A Rust editor hook keeps a token, not the editor, calls it only on
    the session thread that bound it, and fails once its code unloads.
 8. Both compiled halves of a project, C# and Rust, are checked on every
    Play entry, and the prompt names what is stale.
+9. The viewport has one set of colors: extensions read
+   `WorldViewInfo::palette`, the 3D guides take it too, and script gizmo
+   shapes with no color of their own, such as `Axes`, draw from the
+   theme's `ViewportPalette`. 3D guides of a `GizmoKind` draw only while
+   `WorldViewGuidePainter::shows` it.
+10. `WorldView::set_selection` mirrors the host's node selection in its
+    order, active node last (`world_view::view_selection`); the 3D guides
+    and extensions (`WorldViewContext::selection`) see the same selection.
+11. A left press goes, in order, to the orientation widget, the selected
+    light's handles (`world_view::light_handles`), the move gizmo an
+    extension places (`gizmo_anchor`, `DragMode::Anchor`), the extensions
+    (`WorldView::extension_pointer`), the gizmo and picking. A widget press
+    (`WorldView::orientation_at`) orbits; a release within `CLICK_SLOP` of
+    an axis disc turns the view down it (`WorldView::align_view`).
+12. A light drag previews in the view; a left release writes the field
+    once through `set_node_component_field`. Drags of an extension's press
+    (`DragMode::Extension`) or placed gizmo (`gizmo_moved`) go to it, and
+    its package's `ViewportGestureProvider` applies its `WorldViewGesture`.
+    Escape puts a light or gizmo back; other buttons do nothing meanwhile.
+13. A left press on empty space, or with the Select tool, picks on
+    release; dragged past `CLICK_SLOP` it shows a marquee and selects
+    `WorldView::nodes_in_rect` through `select_nodes`: Shift adds, Command
+    (Control off macOS) removes. Escape drops the marquee.
+14. Extensions read the snapshot's package views (`sync_snapshot`, from
+    `sync_authoring_viewport_preview`) and draw in render-buffer pixels;
+    `WorldViewProjection::screen_point` places world points in 2D and 3D.
 
 ## Dependencies
 
@@ -112,18 +135,16 @@ Package: `acacia-editor`. Zone: tooling.
 - `src/tests/`: session thread, snapshot queries against the session
   route table, control, builds and declaration reload, managed editor,
   render ticks and capture, import watcher, play gates and presentation,
-  profiler metrics projection, world-view geometry, contribution-view
-  selection.
+  profiler metrics projection, world-view geometry, light handle, placed
+  gizmo, extension and box selection drags, contribution-view selection.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
-  `isolation.editor-host-ui-lint`,
-  `formal.reachability.benchmark-workloads`.
+  `isolation.editor-host-ui-lint`, `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 
 - `SessionThread::spawn_services` with a constructor that builds
   `EditorServices`: `prepare_editor` and `EditorServices::new` in the
   windowed editor, `EditorServices::headless` in the headless host.
-- `SessionThread::spawn` for a bare session, as the internal session and
-  replay verbs use.
+- `SessionThread::spawn` for a bare session (internal session, replay).
 - `control::spawn` for the live control socket.

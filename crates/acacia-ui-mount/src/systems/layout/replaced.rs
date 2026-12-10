@@ -3,15 +3,15 @@ use acacia_gpu::{RenderTextureRegistry, Tex2DRegistry};
 use acacia_loader::AssetServer;
 use acacia_rhi::Handle;
 use acacia_ui_core::UiVectorImage;
-use acacia_ui_layout::{DirtyFlags, computed_to_taffy_for_element, establishes_fixed_containing_block};
+use acacia_ui_layout::{DirtyFlags, computed_to_taffy_with_scrollbar, establishes_fixed_containing_block};
 use acacia_ui_paint::{UiImageMetrics, UiImageSource};
-use acacia_ui_style::{ComputedStyle, LengthPercentageAuto};
+use acacia_ui_style::{ComputedStyle, LengthPercentageAuto, PseudoElement, PseudoState};
 
 use crate::element_image::{UiElementImage, UiElementImages};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 pub(crate) fn is_replaced_node(view: MountedDom<'_>, idx: u32) -> bool {
-    matches!(view.node(idx).tag.as_str(), "img" | "video" | "vector-path")
+    matches!(view.node(idx).tag.as_str(), "img" | "video" | "svg")
         || view.nodes[idx as usize].image_source.is_some()
         || view.nodes[idx as usize].vector_image.is_some()
 }
@@ -22,7 +22,27 @@ pub(crate) fn sync_node_taffy_style(state: &mut MountedUiInstance, idx: u32) {
     };
     let is_replaced = is_replaced_node(state.view(), idx);
     let style = &state.nodes[idx as usize].computed_style;
-    let taffy_style = computed_to_taffy_for_element(style, is_replaced);
+    let scrollbar_style = state
+        .parts
+        .get_in_state(idx, PseudoElement::Scrollbar, PseudoState::empty());
+    let mut taffy_style = computed_to_taffy_with_scrollbar(style, is_replaced, scrollbar_style);
+    let view = state.view();
+    if view.node(idx).tag == "svg"
+        && let Some([iw, ih]) = state.nodes[idx as usize].last_replaced_size
+        && iw > 0.0
+        && ih > 0.0
+        && !view.children(idx).is_empty()
+    {
+        if taffy_style.aspect_ratio.is_none() {
+            taffy_style.aspect_ratio = Some(iw / ih);
+        }
+        if matches!(style.width, LengthPercentageAuto::Auto) && matches!(style.height, LengthPercentageAuto::Auto) {
+            taffy_style.size = taffy::Size {
+                width: taffy::Dimension::length(iw),
+                height: taffy::Dimension::length(ih),
+            };
+        }
+    }
     let fixed_cb = establishes_fixed_containing_block(style);
     let top_layer = state.popups.is_open(idx);
     state.layout_tree.set_style(taffy_id, taffy_style);
@@ -70,6 +90,9 @@ pub(crate) fn sync_replaced_intrinsic_sizes(
         let auto_sized =
             matches!(style.width, LengthPercentageAuto::Auto) || matches!(style.height, LengthPercentageAuto::Auto);
         if auto_sized {
+            if state.view().node(idx).tag == "svg" {
+                sync_node_taffy_style(state, idx);
+            }
             state.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             if let Some(taffy_id) = state.nodes[i].taffy_node {
                 state.layout_tree.mark_dirty(taffy_id, DirtyFlags::LAYOUT_DIRTY);
@@ -122,12 +145,16 @@ fn resolve_replaced_size(
                     .filter(|k| !k.is_empty())?;
                 metrics.resolve_asset_size(asset_server, key)
             }
-            "vector-path" => node
+            "svg" => node
                 .vector_image
                 .as_deref()
                 .and_then(|v| v.drawing.as_ref())
                 .map(|d| d.size)
-                .or_else(|| vector_size_by_key(asset_server, view.value(idx, "src")?)),
+                .or_else(|| {
+                    view.value(idx, "src")
+                        .and_then(|key| vector_size_by_key(asset_server, key))
+                })
+                .or_else(|| crate::mounted::svg_shape::svg_intrinsic_size(view, idx)),
             _ => None,
         }
     }?;

@@ -4,18 +4,14 @@ use super::{body_children, compile, document, kinds, tags, texts};
 use crate::compile::component::ParamType;
 use crate::diagnostic::UiCompileErrorKind;
 
-const BADGE: &str = "<ui-component name=\"badge\">\
-     <ui-param name=\"label\"></ui-param>\
+const BADGE: &str = "<acacia-component name=\"x-badge\">\
+     <acacia-param name=\"label\"></acacia-param>\
      <span class=\"badge\">$label</span>\
-     </ui-component>";
+     </acacia-component>";
 
 #[test]
 fn a_component_expands_into_the_nodes_its_body_declares() {
-    let document = compile(&document(
-        BADGE,
-        "<ui-use component=\"badge\" label=\"ready\"></ui-use>",
-    ))
-    .expect("the document compiles");
+    let document = compile(&document(BADGE, "<x-badge label=\"ready\"></x-badge>")).expect("the document compiles");
 
     assert_eq!(tags(&document), ["html", "body", "span"]);
     assert_eq!(texts(&document), ["ready"]);
@@ -46,8 +42,8 @@ fn a_definition_mounts_nothing_of_its_own() {
 fn every_use_site_stands_in_its_own_instance() {
     let document = compile(&document(
         BADGE,
-        "<ui-use component=\"badge\" label=\"one\"></ui-use>\
-         <ui-use component=\"badge\" label=\"two\"></ui-use>",
+        "<x-badge label=\"one\"></x-badge>\
+         <x-badge label=\"two\"></x-badge>",
     ))
     .expect("the document compiles");
 
@@ -64,20 +60,20 @@ fn every_use_site_stands_in_its_own_instance() {
     );
     for path in [first, second] {
         let instance = document.instance(path[0]).expect("the instance resolves");
-        assert_eq!(document.string(instance.component), "badge");
+        assert_eq!(document.string(instance.component), "x-badge");
         assert_eq!(instance.parent, None, "both were used at document scope");
     }
 }
 
 #[test]
 fn a_nested_instance_extends_the_path_of_the_one_it_stands_in() {
-    let outer = "<ui-component name=\"card\">\
-         <ui-param name=\"title\"></ui-param>\
-         <div><ui-use component=\"badge\" label=\"$title\"></ui-use></div>\
-         </ui-component>";
+    let outer = "<acacia-component name=\"x-card\">\
+         <acacia-param name=\"title\"></acacia-param>\
+         <div><x-badge label=\"$title\"></x-badge></div>\
+         </acacia-component>";
     let document = compile(&document(
         &format!("{BADGE}{outer}"),
-        "<ui-use component=\"card\" title=\"deep\"></ui-use>",
+        "<x-card title=\"deep\"></x-card>",
     ))
     .expect("the document compiles");
 
@@ -91,19 +87,19 @@ fn a_nested_instance_extends_the_path_of_the_one_it_stands_in() {
     assert_eq!(inner_path.len(), 2);
     assert_eq!(inner_path[0], outer_path[0], "the inner path is the outer one extended");
     let inner = document.instance(inner_path[1]).expect("it resolves");
-    assert_eq!(document.string(inner.component), "badge");
+    assert_eq!(document.string(inner.component), "x-badge");
     assert_eq!(inner.parent, Some(outer_path[0]));
 }
 
 #[test]
 fn a_parameter_falls_back_to_the_default_it_declares() {
-    let definition = "<ui-component name=\"badge\">\
-         <ui-param name=\"label\" default=\"none\"></ui-param>\
+    let definition = "<acacia-component name=\"x-badge\">\
+         <acacia-param name=\"label\" default=\"none\"></acacia-param>\
          <span>$label</span>\
-         </ui-component>";
+         </acacia-component>";
     let document = compile(&document(
         definition,
-        "<ui-use component=\"badge\"></ui-use><ui-use component=\"badge\" label=\"set\"></ui-use>",
+        "<x-badge></x-badge><x-badge label=\"set\"></x-badge>",
     ))
     .expect("the document compiles");
 
@@ -112,12 +108,12 @@ fn a_parameter_falls_back_to_the_default_it_declares() {
 
 #[test]
 fn a_parameter_without_a_default_must_be_passed() {
-    let errors = compile(&document(BADGE, "<ui-use component=\"badge\"></ui-use>")).expect_err("label is required");
+    let errors = compile(&document(BADGE, "<x-badge></x-badge>")).expect_err("label is required");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::MissingComponentArgument {
-            component: "badge".to_owned(),
+            component: "x-badge".to_owned(),
             name: "label".to_owned(),
         }]
     );
@@ -125,15 +121,12 @@ fn a_parameter_without_a_default_must_be_passed() {
 
 #[test]
 fn a_typed_parameter_rejects_a_value_it_does_not_accept() {
-    let definition = "<ui-component name=\"gauge\">\
-         <ui-param name=\"level\" type=\"number\"></ui-param>\
+    let definition = "<acacia-component name=\"x-gauge\">\
+         <acacia-param name=\"level\" type=\"number\"></acacia-param>\
          <span>$level</span>\
-         </ui-component>";
-    let errors = compile(&document(
-        definition,
-        "<ui-use component=\"gauge\" level=\"high\"></ui-use>",
-    ))
-    .expect_err("high is not a number");
+         </acacia-component>";
+    let errors =
+        compile(&document(definition, "<x-gauge level=\"high\"></x-gauge>")).expect_err("high is not a number");
 
     assert_eq!(
         kinds(&errors),
@@ -147,10 +140,10 @@ fn a_typed_parameter_rejects_a_value_it_does_not_accept() {
 
 #[test]
 fn a_declared_default_is_checked_against_its_own_type() {
-    let definition = "<ui-component name=\"gauge\">\
-         <ui-param name=\"on\" type=\"bool\" default=\"maybe\"></ui-param>\
+    let definition = "<acacia-component name=\"x-gauge\">\
+         <acacia-param name=\"on\" type=\"bool\" default=\"maybe\"></acacia-param>\
          <span>$on</span>\
-         </ui-component>";
+         </acacia-component>";
     let errors = compile(&document(definition, "<div></div>")).expect_err("maybe is not a bool");
 
     assert_eq!(
@@ -165,10 +158,10 @@ fn a_declared_default_is_checked_against_its_own_type() {
 
 #[test]
 fn a_parameter_type_that_does_not_exist_lists_the_ones_that_do() {
-    let definition = "<ui-component name=\"gauge\">\
-         <ui-param name=\"level\" type=\"colour\"></ui-param>\
+    let definition = "<acacia-component name=\"x-gauge\">\
+         <acacia-param name=\"level\" type=\"colour\"></acacia-param>\
          <span>$level</span>\
-         </ui-component>";
+         </acacia-component>";
     let errors = compile(&document(definition, "<div></div>")).expect_err("colour is no type");
 
     assert_eq!(
@@ -183,16 +176,13 @@ fn a_parameter_type_that_does_not_exist_lists_the_ones_that_do() {
 
 #[test]
 fn an_argument_the_component_does_not_declare_is_rejected() {
-    let errors = compile(&document(
-        BADGE,
-        "<ui-use component=\"badge\" label=\"a\" colour=\"red\"></ui-use>",
-    ))
-    .expect_err("colour is not a parameter");
+    let errors = compile(&document(BADGE, "<x-badge label=\"a\" colour=\"red\"></x-badge>"))
+        .expect_err("colour is not a parameter");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::UnknownComponentArgument {
-            component: "badge".to_owned(),
+            component: "x-badge".to_owned(),
             name: "colour".to_owned(),
         }]
     );
@@ -200,101 +190,120 @@ fn an_argument_the_component_does_not_declare_is_rejected() {
 
 #[test]
 fn a_component_that_reaches_itself_is_rejected() {
-    let definition = "<ui-component name=\"loop\">\
-         <div><ui-use component=\"loop\"></ui-use></div>\
-         </ui-component>";
-    let errors =
-        compile(&document(definition, "<ui-use component=\"loop\"></ui-use>")).expect_err("the component recurses");
+    let definition = "<acacia-component name=\"x-loop\">\
+         <div><x-loop></x-loop></div>\
+         </acacia-component>";
+    let errors = compile(&document(definition, "<x-loop></x-loop>")).expect_err("the component recurses");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::RecursiveComponent {
-            name: "loop".to_owned()
+            name: "x-loop".to_owned()
         }]
     );
 }
 
 #[test]
 fn two_components_that_reach_each_other_are_rejected() {
-    let definitions = "<ui-component name=\"one\"><div><ui-use component=\"two\"></ui-use></div></ui-component>\
-         <ui-component name=\"two\"><div><ui-use component=\"one\"></ui-use></div></ui-component>";
-    let errors = compile(&document(definitions, "<ui-use component=\"one\"></ui-use>")).expect_err("the pair recurses");
+    let definitions = "<acacia-component name=\"x-one\"><div><x-two></x-two></div></acacia-component>\
+         <acacia-component name=\"x-two\"><div><x-one></x-one></div></acacia-component>";
+    let errors = compile(&document(definitions, "<x-one></x-one>")).expect_err("the pair recurses");
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::RecursiveComponent { name: "one".to_owned() }]
+        [UiCompileErrorKind::RecursiveComponent {
+            name: "x-one".to_owned()
+        }]
     );
 }
 
 #[test]
 fn a_use_of_a_component_no_one_declared_is_rejected() {
-    let errors = compile(&document("", "<ui-use component=\"badge\"></ui-use>")).expect_err("badge is undeclared");
+    let errors = compile(&document("", "<x-badge></x-badge>")).expect_err("badge is undeclared");
 
     assert_eq!(
         kinds(&errors),
-        [UiCompileErrorKind::UnknownComponent {
-            name: "badge".to_owned()
+        [UiCompileErrorKind::UnknownElement {
+            tag: "x-badge".to_owned()
         }]
     );
 }
 
 #[test]
 fn one_name_declares_one_component() {
-    let errors = compile(&document(
-        &format!("{BADGE}{BADGE}"),
-        "<ui-use component=\"badge\" label=\"a\"></ui-use>",
-    ))
-    .expect_err("badge is declared twice");
+    let errors = compile(&document(&format!("{BADGE}{BADGE}"), "<x-badge label=\"a\"></x-badge>"))
+        .expect_err("badge is declared twice");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::DuplicateComponent {
-            name: "badge".to_owned()
+            name: "x-badge".to_owned()
         }]
     );
 }
 
 #[test]
 fn a_definition_without_a_name_is_rejected() {
-    let errors = compile(&document("<ui-component><div></div></ui-component>", "<div></div>"))
-        .expect_err("the definition has no name");
+    let errors = compile(&document(
+        "<acacia-component><div></div></acacia-component>",
+        "<div></div>",
+    ))
+    .expect_err("the definition has no name");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::MissingComponentName {
-            tag: "ui-component".to_owned(),
+            tag: "acacia-component".to_owned(),
             attribute: "name".to_owned(),
         }]
     );
 }
 
 #[test]
-fn a_use_without_a_component_is_rejected() {
-    let errors = compile(&document("", "<ui-use></ui-use>")).expect_err("the use names no component");
+fn legacy_component_tags_and_invalid_component_names_are_rejected() {
+    // legacy-rejected-in-test: old component syntax tags must fail as UnknownElement
+    for legacy in [
+        "<ui-component name=\"x-badge\"><div></div></ui-component>", // legacy-rejected-in-test
+        "<ui-param name=\"label\"></ui-param>",                      // legacy-rejected-in-test
+        "<ui-use component=\"x-badge\"></ui-use>",                   // legacy-rejected-in-test
+        "<ui-fill><div></div></ui-fill>",                            // legacy-rejected-in-test
+    ] {
+        let errors = compile(&document("", legacy)).expect_err("legacy tag is rejected");
+        assert!(
+            matches!(kinds(&errors)[0], UiCompileErrorKind::UnknownElement { .. }),
+            "expected UnknownElement for {legacy}, got {:?}",
+            kinds(&errors)
+        );
+    }
 
-    assert_eq!(
-        kinds(&errors),
-        [UiCompileErrorKind::MissingComponentName {
-            tag: "ui-use".to_owned(),
-            attribute: "component".to_owned(),
-        }]
-    );
+    for bad_name in ["badge", "acacia-badge"] {
+        let markup = format!("<acacia-component name=\"{bad_name}\"><div></div></acacia-component>");
+        let errors =
+            compile(&document(&markup, "<div></div>")).expect_err("component name violates custom-element rules");
+        assert_eq!(
+            kinds(&errors),
+            [UiCompileErrorKind::InvalidComponentName {
+                attribute: "name".to_owned(),
+                value: bad_name.to_owned(),
+            }]
+        );
+    }
 }
 
 #[test]
 fn a_parameter_written_outside_a_component_is_rejected() {
-    let errors =
-        compile(&document("", "<ui-param name=\"stray\"></ui-param>")).expect_err("the parameter has no component");
+    let errors = compile(&document("", "<acacia-param name=\"stray\"></acacia-param>"))
+        .expect_err("the parameter has no component");
 
     assert_eq!(kinds(&errors), [UiCompileErrorKind::ParamOutsideComponent]);
 }
 
 #[test]
 fn a_parameter_left_unclosed_is_rejected_rather_than_swallowing_the_body() {
-    let definition = "<ui-component name=\"badge\">\
-         <ui-param name=\"label\">\
+    let definition = "<acacia-component name=\"x-badge\">\
+         <acacia-param name=\"label\">\
          <span>$label</span>\
-         </ui-component>";
+         </acacia-component>";
     let errors = compile(&document(definition, "<div></div>")).expect_err("the parameter holds the body");
 
     assert_eq!(kinds(&errors), [UiCompileErrorKind::ParamHoldsContent]);
@@ -302,15 +311,11 @@ fn a_parameter_left_unclosed_is_rejected_rather_than_swallowing_the_body() {
 
 #[test]
 fn a_reference_to_no_declared_parameter_is_rejected() {
-    let definition = "<ui-component name=\"badge\">\
-         <ui-param name=\"label\"></ui-param>\
+    let definition = "<acacia-component name=\"x-badge\">\
+         <acacia-param name=\"label\"></acacia-param>\
          <span>$labell</span>\
-         </ui-component>";
-    let errors = compile(&document(
-        definition,
-        "<ui-use component=\"badge\" label=\"a\"></ui-use>",
-    ))
-    .expect_err("labell is a typo");
+         </acacia-component>";
+    let errors = compile(&document(definition, "<x-badge label=\"a\"></x-badge>")).expect_err("labell is a typo");
 
     assert_eq!(
         kinds(&errors),
@@ -322,10 +327,10 @@ fn a_reference_to_no_declared_parameter_is_rejected() {
 
 #[test]
 fn a_parameter_name_a_reference_could_not_end_is_rejected() {
-    let definition = "<ui-component name=\"badge\">\
-         <ui-param name=\"text-tone\"></ui-param>\
+    let definition = "<acacia-component name=\"x-badge\">\
+         <acacia-param name=\"text-tone\"></acacia-param>\
          <span>$text-tone</span>\
-         </ui-component>";
+         </acacia-component>";
     let errors = compile(&document(definition, "<div></div>")).expect_err("the name holds a '-'");
 
     assert_eq!(
@@ -338,15 +343,12 @@ fn a_parameter_name_a_reference_could_not_end_is_rejected() {
 
 #[test]
 fn a_reference_ends_where_its_name_does() {
-    let definition = "<ui-component name=\"badge\">\
-         <ui-param name=\"tone\"></ui-param>\
+    let definition = "<acacia-component name=\"x-badge\">\
+         <acacia-param name=\"tone\"></acacia-param>\
          <span class=\"$tone-badge\">$tone_or_not</span>\
-         </ui-component>";
-    let errors = compile(&document(
-        definition,
-        "<ui-use component=\"badge\" tone=\"warn\"></ui-use>",
-    ))
-    .expect_err("tone_or_not is its own name");
+         </acacia-component>";
+    let errors =
+        compile(&document(definition, "<x-badge tone=\"warn\"></x-badge>")).expect_err("tone_or_not is its own name");
 
     assert_eq!(
         kinds(&errors),
@@ -366,41 +368,33 @@ fn a_dollar_outside_a_component_is_the_text_the_author_wrote() {
 
 #[test]
 fn a_dollar_a_component_cannot_read_as_a_parameter_stays_text() {
-    let definition = "<ui-component name=\"price\">\
-         <ui-param name=\"amount\"></ui-param>\
+    let definition = "<acacia-component name=\"x-price\">\
+         <acacia-param name=\"amount\"></acacia-param>\
          <label>$5 for $amount</label>\
-         </ui-component>";
-    let document = compile(&document(
-        definition,
-        "<ui-use component=\"price\" amount=\"two\"></ui-use>",
-    ))
-    .expect("the document compiles");
+         </acacia-component>";
+    let document = compile(&document(definition, "<x-price amount=\"two\"></x-price>")).expect("the document compiles");
 
     assert_eq!(texts(&document), ["$5 for two"]);
 }
 
 #[test]
 fn a_parameter_reaches_an_attribute_as_well_as_text() {
-    let definition = "<ui-component name=\"badge\">\
-         <ui-param name=\"tone\"></ui-param>\
-         <span class=\"badge $tone\" data-action=\"$tone-pressed\"></span>\
-         </ui-component>";
-    let document = compile(&document(
-        definition,
-        "<ui-use component=\"badge\" tone=\"warn\"></ui-use>",
-    ))
-    .expect("the document compiles");
+    let definition = "<acacia-component name=\"x-badge\">\
+         <acacia-param name=\"tone\"></acacia-param>\
+         <span class=\"badge $tone\" command=\"--$tone-pressed\"></span>\
+         </acacia-component>";
+    let document = compile(&document(definition, "<x-badge tone=\"warn\"></x-badge>")).expect("the document compiles");
 
     let span = body_children(&document)[0];
     let element = document.element(span).expect("the span is an element");
     let classes: Vec<&str> = element.classes.iter().map(|class| document.string(*class)).collect();
     assert_eq!(classes, ["badge", "warn"]);
-    assert_eq!(document.string(element.attributes[0].value), "warn-pressed");
+    assert_eq!(document.string(element.attributes[0].value), "--warn-pressed");
 }
 
 #[test]
 fn an_expanded_node_keeps_the_line_its_body_was_authored_on() {
-    let markup = "<html>\n<body>\n<ui-component name=\"badge\">\n<span>hi</span>\n</ui-component>\n<ui-use component=\"badge\"></ui-use>\n</body>\n</html>\n";
+    let markup = "<html>\n<body>\n<acacia-component name=\"x-badge\">\n<span>hi</span>\n</acacia-component>\n<x-badge></x-badge>\n</body>\n</html>\n";
     let document = compile(markup).expect("the document compiles");
 
     let span = body_children(&document)[0];
@@ -421,7 +415,7 @@ fn an_expanded_node_keeps_the_line_its_body_was_authored_on() {
 fn a_use_site_carries_the_authoring_identity_every_element_carries() {
     let document = compile(&document(
         BADGE,
-        "<ui-use data-acacia-id=\"badge-use\" component=\"badge\" label=\"ready\"></ui-use>",
+        "<x-badge acacia-id=\"badge-use\" label=\"ready\"></x-badge>",
     ))
     .expect("a use site may name itself the way every other authored element does");
 
@@ -436,11 +430,8 @@ fn a_use_site_carries_the_authoring_identity_every_element_carries() {
 
 #[test]
 fn a_use_site_still_rejects_an_argument_the_component_never_declared() {
-    let errors = compile(&document(
-        BADGE,
-        "<ui-use component=\"badge\" label=\"ready\" caption=\"no\"></ui-use>",
-    ))
-    .expect_err("an argument no parameter accepts is still rejected");
+    let errors = compile(&document(BADGE, "<x-badge label=\"ready\" caption=\"no\"></x-badge>"))
+        .expect_err("an argument no parameter accepts is still rejected");
 
     assert!(
         kinds(&errors).iter().any(|kind| matches!(

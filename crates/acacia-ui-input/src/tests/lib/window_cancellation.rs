@@ -66,7 +66,7 @@ fn lose_focus(world: &mut World, refocus: bool) {
 fn button_doc() -> String {
     POINTER_TARGET_DOC.replace(
         "<div id=\"target\"></div>",
-        "<button id=\"target\" data-action=\"activate\"></button>",
+        "<button id=\"target\" command=\"--activate\"></button>",
     )
 }
 

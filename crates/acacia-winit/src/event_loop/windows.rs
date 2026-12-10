@@ -1,3 +1,25 @@
+fn winit_theme(theme: WindowTheme) -> Option<Theme> {
+    match theme {
+        WindowTheme::System => None,
+        WindowTheme::Light => Some(Theme::Light),
+        WindowTheme::Dark => Some(Theme::Dark),
+    }
+}
+
+fn from_winit_theme(theme: Theme) -> WindowTheme {
+    match theme {
+        Theme::Light => WindowTheme::Light,
+        Theme::Dark => WindowTheme::Dark,
+    }
+}
+
+fn resolved_window_theme(window: &Window, requested: WindowTheme) -> WindowTheme {
+    match requested {
+        WindowTheme::System => window.theme().map(from_winit_theme).unwrap_or(WindowTheme::System),
+        explicit => explicit,
+    }
+}
+
 impl AcaciaApp {
     fn create_native_window(
         &mut self,
@@ -40,7 +62,13 @@ impl AcaciaApp {
             } else {
                 WindowLevel::Normal
             })
-            .with_fullscreen(fullscreen);
+            .with_fullscreen(fullscreen)
+            .with_theme(winit_theme(descriptor.theme));
+
+        #[cfg(target_os = "macos")]
+        if descriptor.theme == WindowTheme::Dark {
+            self.apply_macos_dark_appearance();
+        }
 
         #[cfg(all(
             not(any(target_os = "ios", target_os = "android")),
@@ -217,6 +245,7 @@ impl AcaciaApp {
             .world
             .resource_mut::<acacia_window::NativeWindowHandles>()
             .insert(id, window.clone());
+        let resolved_theme = resolved_window_theme(&window, descriptor.theme);
         self.windows.insert(id, window);
         self.update_window_state(id, |state| {
             state.width = size.width.max(1);
@@ -236,8 +265,25 @@ impl AcaciaApp {
             state.cursor_visible = descriptor.cursor_visible && !(descriptor.cursor_grab == CursorLockMode::Locked && applied_grab == CursorLockMode::Confined);
             state.cursor_grab = applied_grab;
             state.text_input_enabled = false;
+            state.theme = resolved_theme;
         });
         true
+    }
+
+    #[cfg(target_os = "macos")]
+    fn apply_macos_dark_appearance(&mut self) {
+        if self.macos_dark_app_appearance {
+            return;
+        }
+        let Some(mtm) = objc2::MainThreadMarker::new() else {
+            return;
+        };
+        // SAFETY: `NSAppearanceNameDarkAqua` is an immutable AppKit string constant
+        // initialized by the linked framework, read on the main thread.
+        let name = unsafe { objc2_app_kit::NSAppearanceNameDarkAqua };
+        let appearance = objc2_app_kit::NSAppearance::appearanceNamed(name);
+        objc2_app_kit::NSApplication::sharedApplication(mtm).setAppearance(appearance.as_deref());
+        self.macos_dark_app_appearance = true;
     }
 
     fn remove_native_window(&mut self, id: AcaciaWindowId) {

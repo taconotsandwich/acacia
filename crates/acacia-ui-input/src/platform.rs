@@ -35,12 +35,14 @@ pub fn ui_accessibility_action_system(world: &mut World) {
         accessibility.take_actions()
     };
 
+    let frame_context = ui_frame_context(world);
     let resources = world.resources();
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = stream_queue
         .as_deref_mut()
         .map(acacia_ui_mount::action_events::UiActionSink::new);
     let screens = resources.borrow::<acacia_ui_mount::screen_flow::UiScreenStack>();
+    let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
@@ -52,7 +54,21 @@ pub fn ui_accessibility_action_system(world: &mut World) {
         let Some(state) = store.get_mut(entity) else {
             continue;
         };
-        apply(state, stream.as_mut(), entity, node, action.request, covered);
+        let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+        let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
+            menus,
+            context: &frame_context,
+            runtime_viewport,
+        });
+        apply(
+            state,
+            stream.as_mut(),
+            entity,
+            node,
+            action.request,
+            covered,
+            select_host.as_mut(),
+        );
     }
 }
 
@@ -87,6 +103,7 @@ fn apply(
     node: u32,
     request: WindowAccessibilityRequest,
     covered: bool,
+    select_host: Option<&mut select::SelectMenuHost<'_>>,
 ) {
     if is_within_disabled_control(state.view(), node) {
         return;
@@ -115,7 +132,7 @@ fn apply(
             if covered && control_kind(state.view(), node) == Some(ControlKind::TextInput) {
                 return;
             }
-            invoke(state, stream, entity, window, modifiers, node);
+            invoke(state, stream, entity, window, modifiers, node, select_host);
         }
         WindowAccessibilityRequest::SetValue(value) => {
             let Some(control) = nearest_interactive_control(state.view(), node) else {

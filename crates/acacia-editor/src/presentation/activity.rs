@@ -65,6 +65,18 @@ pub fn visible_log_entries(snapshot: &EditorPanelSnapshot, options: LogOptions) 
     rows
 }
 
+/// How many warnings and errors the console and diagnostics hold, counted
+/// without the log panel's level filters.
+pub fn log_problem_counts(snapshot: &EditorPanelSnapshot) -> (usize, usize) {
+    console_entries_with_diagnostics(snapshot)
+        .iter()
+        .fold((0, 0), |(warnings, errors), entry| match entry.level {
+            ConsoleLevel::Info => (warnings, errors),
+            ConsoleLevel::Warn => (warnings + 1, errors),
+            ConsoleLevel::Error => (warnings, errors + 1),
+        })
+}
+
 fn log_level_visible(level: &ConsoleLevel, options: LogOptions) -> bool {
     match level {
         ConsoleLevel::Info => options.show_info,

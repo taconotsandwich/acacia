@@ -15,8 +15,8 @@ html, body { margin: 0; padding: 0; }
 #outer { width: 160px; height: 100px; }
 #owner { width: 100px; height: 60px; padding: 0; border-width: 0; }
 #label { display: block; width: 60px; height: 30px; }
-</style></head><body><div id="outer" data-action="outer">
-<button id="owner" data-action="open"><span id="label">File</span></button>
+</style></head><body><div id="outer" command="--outer">
+<button id="owner" command="--open"><span id="label">File</span></button>
 </div></body></html>"#,
         )),
     );
@@ -68,8 +68,8 @@ html, body { margin: 0; padding: 0; }
 button { width: 160px; height: 40px; padding: 0; border-width: 0; }
 span { display: block; width: 100px; height: 40px; }
 </style><template name="file">
-<button id="item" data-action="open" data-item-key="$key"><span id="label" data-bind-text="$key"></span></button>
-</template></head><body><div id="rows" data-items="files" data-item-template="file"></div></body></html>"#,
+<button id="item" command="--open" acacia-item-key="$key"><span id="label" acacia-bind-text="$key"></span></button>
+</template></head><body><div id="rows" acacia-items="files" acacia-item-template="file"></div></body></html>"#,
         )),
     );
     app.run_frame(FrameExecution::UpdateOnly);

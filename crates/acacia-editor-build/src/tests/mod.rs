@@ -102,10 +102,10 @@ fn prepared_package_document_inherits_shared_audio_picker_tokens() {
         "<html><body>",
         "<template name=\"audio-doc-panel\">",
         "<option id=\"audio-doc-panel\" class=\"audio-doc-panel\"",
-        " data-item-key=\"$key\" data-bind-text=\"$item.title\"></option>",
+        " acacia-item-key=\"$key\" acacia-bind-text=\"$item.title\"></option>",
         "</template>",
-        "<select id=\"audio-doc-panels\" data-items=\"audio-doc-panels\"",
-        " data-item-template=\"audio-doc-panel\"></select>",
+        "<select id=\"audio-doc-panels\" acacia-items=\"audio-doc-panels\"",
+        " acacia-item-template=\"audio-doc-panel\"></select>",
         "</body></html>"
     );
     let root = assets(&[("ui/audio.html", html)]);
@@ -118,7 +118,7 @@ fn prepared_package_document_inherits_shared_audio_picker_tokens() {
     assert!(!compiled.rules().is_empty());
 
     let styled = with_package_base_styles(html);
-    assert!(styled.contains("#audio-doc-panels > context-menu"));
+    assert!(styled.contains("#audio-doc-panels > menu"));
     let popup = acacia_editor_theme::POPUP_BG;
     let selection = acacia_editor_theme::SELECTION_BG;
     let popup_hex = format!("#{:02x}{:02x}{:02x}", popup.red, popup.green, popup.blue);

@@ -1,5 +1,6 @@
 <html><head><style>
-.tooltip { pointer-events: none; padding: 0; font-weight: 400; }
+.tooltip { pointer-events: none; padding: 0; font-weight: 400; position-area: bottom center; position-try-fallbacks: none; margin: 5px 0 0 0; }
+[interestfor] { interest-delay-start: 0s; }
 .tooltip .tooltip-bubble { position: relative; box-sizing: border-box; display: flex; flex-direction: row; align-items: center; height: 24px; max-width: 260px; padding: 0 8px; border-width: 0; border-radius: 6px; background-color: var(--bg-overlay, #22242d); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44); }
 .tooltip .tooltip-size { visibility: hidden; min-width: 0; padding: 0; overflow: hidden; white-space: nowrap; font-size: 11px; }
 .tooltip .tooltip-text { position: absolute; left: 6px; right: 6px; top: 0; bottom: 0; padding: 0; line-height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: var(--text, #ececf2); font-size: 11px; }
@@ -17,22 +18,18 @@
      it over the control. `anchor` names the control instead, for one that
      cannot hold it, such as a toggle whose box is drawn from being empty.
      `bound-tooltip` takes a binding for its words. -->
-<ui-component name="tooltip">
-  <ui-param name="text"></ui-param>
-  <ui-param name="side" default="bottom"></ui-param>
-  <ui-param name="align" default="center"></ui-param>
-  <ui-param name="offset" default="5"></ui-param>
-  <ui-param name="variant" default=""></ui-param>
-  <ui-param name="anchor" default=""></ui-param>
-  <tooltip class="tooltip $variant" tooltip-delay="0" popup-anchor="$anchor" popup-placement="$side" popup-alignment="$align" popup-offset="$offset" popup-flip="false" dismiss-on-click-away="false" dismiss-on-escape="false"><div class="tooltip-bubble"><label class="tooltip-size">$text</label><label class="tooltip-text">$text</label><div class="tooltip-caret" popup-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></tooltip>
-</ui-component>
-<ui-component name="bound-tooltip">
-  <ui-param name="text"></ui-param>
-  <ui-param name="side" default="bottom"></ui-param>
-  <ui-param name="align" default="center"></ui-param>
-  <ui-param name="offset" default="5"></ui-param>
-  <ui-param name="variant" default=""></ui-param>
-  <ui-param name="anchor" default=""></ui-param>
-  <tooltip class="tooltip $variant" tooltip-delay="0" popup-anchor="$anchor" popup-placement="$side" popup-alignment="$align" popup-offset="$offset" popup-flip="false" dismiss-on-click-away="false" dismiss-on-escape="false"><div class="tooltip-bubble"><label class="tooltip-size" data-bind-text="$text"></label><label class="tooltip-text" data-bind-text="$text"></label><div class="tooltip-caret" popup-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></tooltip>
-</ui-component>
+<acacia-component name="launcher-tooltip">
+  <acacia-param name="id"></acacia-param>
+  <acacia-param name="text"></acacia-param>
+  <acacia-param name="variant" default=""></acacia-param>
+  <acacia-param name="style" default=""></acacia-param>
+  <div id="$id" class="tooltip $variant" popover="hint" closedby="none" style="$style"><div class="tooltip-bubble"><label class="tooltip-size">$text</label><label class="tooltip-text">$text</label><div class="tooltip-caret" acacia-popover-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></div>
+</acacia-component>
+<acacia-component name="launcher-bound-tooltip">
+  <acacia-param name="id"></acacia-param>
+  <acacia-param name="text"></acacia-param>
+  <acacia-param name="variant" default=""></acacia-param>
+  <acacia-param name="style" default=""></acacia-param>
+  <div id="$id" class="tooltip $variant" popover="hint" closedby="none" style="$style"><div class="tooltip-bubble"><label class="tooltip-size" acacia-bind-text="$text"></label><label class="tooltip-text" acacia-bind-text="$text"></label><div class="tooltip-caret" acacia-popover-arrow><div class="tooltip-caret-cut"><div class="tooltip-caret-fill"></div></div></div></div></div>
+</acacia-component>
 </body></html>

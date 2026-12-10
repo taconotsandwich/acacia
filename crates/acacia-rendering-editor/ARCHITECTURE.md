@@ -29,7 +29,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register`; feature gates |
-| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration, drawing and guides, gizmos, picking, selection, readback, presentation, surfaces, profiler |
+| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration, drawing and guides, gizmos and the one an extension places, picking, selection, readback, presentation, surfaces, profiler |
 | `src/viewport/world_view.rs` | The `WorldView` implementation |
 | `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` |
 | `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |
@@ -40,12 +40,11 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Key types
 
 - `ViewportRenderer`: one World View: its app, editor camera
-  (`EditorCamera`), spawned entities and their authoring ids, gizmo
-  state, and the last completed capture.
+  (`EditorCamera`), spawned entities and their authoring ids, the
+  selection, gizmo state, and the last completed capture.
 - `PublishedFrames`: the exchange holding the frame the UI samples; it
   follows a play session's own textures while one is shown.
-- `EditorViewportPipeline`: how packages add and remove viewport
-  features in the World View's pipeline.
+- `EditorViewportPipeline`: how packages add or remove viewport features.
 - `WORLD_VIEW_FACTORY`: the `WorldViewFactory` for `acacia-rendering`.
 
 ## Invariants and decisions
@@ -59,32 +58,80 @@ Package: `acacia-rendering`. Zone: tooling.
 3. A tick that panics freezes the viewport instead of ticking a world
    left mid-unwind.
 4. The editor renderer applies the project's renderer through the same
-   compiler as player bakes, so the Game View draws what the player
-   draws.
+   compiler as player bakes, so the Game View draws what the player draws.
 5. Play draws at the Game View's size only. With every ring slot taken a
    frame is dropped, so the game keeps its own pace and the editor shows
    the newest frame it has.
+6. Every overlay color comes from one `ViewportPalette` of
+   `acacia-editor-theme` (`ViewportRenderer::palette`): the transform
+   gizmo's `TransformGizmoPalette`, which equals its default, the CPU 2D
+   gizmo fallback, the selection outline, the 2D camera guides, the 3D
+   guides, the 2D grid, the editor cameras' clear color (the canvas color)
+   and, through `WorldViewInfo::palette`, every extension.
+7. Overlay sizes are logical pixels. The gizmo camera carries the
+   window's scale factor into `GizmoCameraView`, which scales the
+   transform gizmo's lengths, line widths, markers and hit radii; the CPU
+   overlay scales the 2D gizmo fallback and the 2D grid's spacing and
+   paints every line `round(scale factor)` pixels thick.
+8. A gizmo drawer's point, a filled square `SCRIPT_GIZMO_POINT_SIZE_PX`
+   logical pixels wide, and the screen lines, discs and rings an extension
+   draws through `GuidePainter`, in render-buffer pixels, are triangles, so
+   a translucent mark blends each pixel once.
+9. The view mirrors the host's whole selection in selection order
+   (`ViewportRenderer::set_selection`). Every selected node is outlined and
+   its guides take the accent: the 3D view and the extensions get the whole
+   selection. The last is the active node, which framing, the light
+   handles and the transform gizmo follow, unless an extension places it
+   on a point of its own (`gizmo_anchor`), in Move, locked axes fixed.
+10. Each editor frame hands `acacia-render`'s `SelectionOutlineFeature`
+    the mesh triangles and sprite quads to ring
+    (`ViewportRenderer::selection_outline`): the active node in the
+    accent, the rest of the selection in the accent at 0.6, and the node
+    under the resting pointer, picked once a frame, in `--text-2` at 0.6.
+    The hover ring is left out on a selected node, during a gizmo drag and
+    while the camera moves; the runtime surface rings nothing.
+11. The orientation widget (`viewport/orientation.rs`) sits in the 3D
+    view's top-right corner, below the view's toolbar, and hides in the 2D
+    view and in views shorter than 240 logical pixels. It is painted on the
+    authoring overlay, back to front, and takes the pointer before the
+    gizmo and the hover ring. `align_view` turns only the camera's yaw and
+    pitch, eased over 180 ms; any navigation stops the turn, and a turning
+    view asks for frames through `pipelines_need_frame`.
+12. An active loaded node with a component a package marks
+    (`GizmoIconComponent`) shows a 24 logical pixel line icon
+    (`viewport/gizmo_icons.rs`): `--text-2`, `--text` hovered, the accent
+    selected. `pick_node_at` tries icons first, so meshless nodes click.
+13. Icons, 2D and 3D camera guides, light guides and light handles of a
+    `GizmoKind` show only while the `GizmoConfigStore` shows its group.
+14. The active light's handles (`viewport/light_handles.rs`) are 8
+    logical pixel accent squares, 3D only; a drag previews in the shown
+    world until `end_light_drag` keeps or reverts it.
+15. `nodes_in_rect` meets an active loaded node by the screen rectangle
+    around its framing sphere or by its icon. The box selection marquee
+    (`viewport/box_select.rs`) is drawn last on the authoring overlay: the
+    accent at 0.12 over its rectangle, ringed in the accent.
+16. `WorldViewProjection::screen_point` follows the 2D view's rectangle or
+    the 3D camera. `extension_pointer` offers a press to each extension in
+    turn; the first that takes it keeps the drag and release.
 
 ## Dependencies
 
 - `acacia-render` (`authoring`, `profiler-gpu`), `acacia-runtime`,
   `acacia-gpu` (`editor-backend`), `acacia-app`, `acacia-asset`,
   `acacia-project`, `acacia-editor-protocol`; with `host` the editor
-  crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-shaders`),
-  `acacia-gizmos`, `acacia-window`; with `runtime` `acacia-editor-runtime`
-  and `acacia-editor-play`.
-- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`, `acacia-rendering3d-editor`,
-  `acacia-environment3d-editor`, `acacia-acceptance`.
+  crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-theme`,
+  `acacia-editor-shaders`), `acacia-gizmos`, `acacia-window`; with
+  `runtime` `acacia-editor-runtime` and `acacia-editor-play`.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`,
+  `acacia-rendering3d-editor`, `acacia-environment3d-editor`,
+  `acacia-acceptance`; `acacia-lighting2d-editor` in its tests.
 
 ## Features
 
 - `host`: the World View for the editor process.
 - `runtime`: the Play presenter for the play child.
-- `test-support`, `test-control`: test devices and probe hooks;
-  `rendering2d-test-support`, `rendering3d-test-support`,
-  `ui-test-support` and the other package test-support features link
-  the packages the viewport tests draw.
+- `test-support`, `test-control`: test devices and probe hooks; each
+  `*-test-support` feature links a package the viewport tests draw.
 - `import-worker-fixtures`, `benchmarks`.
 
 ## Testing

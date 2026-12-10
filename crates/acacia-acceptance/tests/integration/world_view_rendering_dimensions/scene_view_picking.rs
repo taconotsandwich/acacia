@@ -80,7 +80,7 @@ fn the_2d_view_outlines_a_selected_mesh_where_it_draws_it() {
     spawn_cube_node(&mut r, "cube", Vec3::new(-0.6, 0.6, 0.0), 0.4);
     spawn_sprite_node(&mut r, "sprite", Vec2::new(0.6, -0.6), sprite_064());
     r.configure_editor_camera_2d();
-    r.set_selection(Some("cube".to_string()));
+    r.set_selection(&["cube".to_string()]);
 
     assert_bounds_near(
         selection_outline(&r),
@@ -95,7 +95,7 @@ fn the_2d_view_outlines_a_selected_sprite() {
     r.set_view_mode(ViewportViewMode::D2);
     spawn_sprite_node(&mut r, "sprite", Vec2::new(0.5, -0.25), sprite_064());
     r.configure_editor_camera_2d();
-    r.set_selection(Some("sprite".to_string()));
+    r.set_selection(&["sprite".to_string()]);
 
     assert_bounds_near(
         selection_outline(&r),
@@ -111,7 +111,7 @@ fn the_3d_view_outlines_a_selected_sprite() {
     let mut r = ViewportRenderer::new(256, 256);
     r.set_view_mode(ViewportViewMode::D3);
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite_064());
-    r.set_selection(Some("sprite".to_string()));
+    r.set_selection(&["sprite".to_string()]);
 
     let (transform, projection) = camera_of(perspective_pose(r.editor_camera.global_transform(), 1.0));
     let view_proj = view_projection(&transform, projection);

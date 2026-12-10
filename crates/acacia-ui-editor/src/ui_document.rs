@@ -21,7 +21,7 @@ pub struct UiDocumentOutlineRow {
     pub classes: String,
     pub inline_style: String,
     /// The element's author-facing HTML `id` attribute (empty when it has
-    /// none). Distinct from `id`, which is the immutable `data-acacia-id`
+    /// none). Distinct from `id`, which is the immutable `acacia-id`
     /// join key; the outline exposes this so the shell can seed the inline
     /// id-rename field.
     pub html_id: String,
@@ -46,6 +46,8 @@ pub use controls::{
     ui_element_controls, ui_element_slots, ui_package_element_controls, ui_style_property_control,
 };
 pub use outline::outline_rows;
+#[cfg(feature = "host")]
+pub(crate) use style::in_cascade_order;
 pub use style::{
     UiEmbeddedStyleBlock, UiResolvedStyleProperty, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind,
     UiStyleFacts, UiStyleSourceKind, UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,
@@ -173,7 +175,7 @@ pub fn delete_ui_element(path: Option<&Path>, markup: &str, element_id: &str) ->
 }
 
 /// Duplicate an element as its immediately following sibling, re-stamping fresh
-/// `data-acacia-id`s on the copied subtree. Returns the rewritten markup and the
+/// `acacia-id`s on the copied subtree. Returns the rewritten markup and the
 /// copied root's new id so the caller can select the copy.
 pub fn duplicate_ui_element(
     path: Option<&Path>,
@@ -185,7 +187,7 @@ pub fn duplicate_ui_element(
 
 /// Set the element's author-facing HTML `id` attribute, or remove it entirely
 /// when `new_html_id` is empty. This is distinct from the immutable
-/// `data-acacia-id` identity key, which is never touched.
+/// `acacia-id` identity key, which is never touched.
 pub fn rename_ui_element_html_id(
     path: Option<&Path>,
     markup: &str,

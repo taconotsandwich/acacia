@@ -2,9 +2,8 @@
 
 Editor tooling for zones: the `ZoneProfile` asset editor with schema
 discovery across engine, native and managed sources, name scopes for
-name-reference fields, named zone layer masks, 2D and 3D shape gizmos
-with drag handles, and the zone query debugger with its Play inspection
-provider.
+name-reference fields, named layer masks, 2D and 3D shape gizmos with
+drag handles, and the query debugger with its Play inspection provider.
 
 Package: `acacia-core`. Zone: tooling.
 
@@ -101,6 +100,9 @@ the same report from authored nodes and on-disk profiles in a scratch
    script surfaces carry no scope state. A layer catalog without its
    settings file falls back to the default `ZoneLayerSettings`.
 7. No `unsafe` code (`forbid(unsafe_code)`).
+8. Zone gizmos draw in the editor theme's `ViewportPalette`: boundary and
+   falloff band (at `ZONE_FALLOFF_ALPHA`) in the accent, hard edge and
+   handles (`ZONE_HANDLE_SIZE_PX` logical pixels square) in the text color.
 
 ## Dependencies
 
@@ -113,10 +115,9 @@ the same report from authored nodes and on-disk profiles in a scratch
   refuses any declared dependency whose name starts with `acacia-audio`,
   `acacia-environment`, `acacia-gizmos`, `acacia-material`,
   `acacia-post` or `acacia-render`.
-- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child` (`runtime` alone), `acacia-acceptance` and four
-  audio editors; `acacia-audio-monitor-editor` opens the debugger window
-  through `open_for_query`.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`
+  (`runtime` alone), `acacia-acceptance` and four audio editors;
+  `acacia-audio-monitor-editor` opens the debugger through `open_for_query`.
 
 ## Features
 

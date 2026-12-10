@@ -18,7 +18,7 @@ pub(super) fn ui_document_style_sources(
     markup: &str,
     source: &crate::ui_document::UiSourceDocument,
 ) -> Result<Vec<UiDocumentStyleSource>, String> {
-    let mut sources = crate::ui_document::embedded_style_blocks(markup)
+    let embedded = crate::ui_document::embedded_style_blocks(markup)
         .into_iter()
         .map(|block| UiDocumentStyleSource {
             kind: crate::ui_document::UiStyleSourceKind::EmbeddedStyle,
@@ -27,16 +27,17 @@ pub(super) fn ui_document_style_sources(
         })
         .collect::<Vec<_>>();
 
+    let mut linked = Vec::new();
     for href in source.stylesheet_links() {
         let css = read_linked_stylesheet(&snapshot.project_path, source_file, href)?;
-        sources.push(UiDocumentStyleSource {
+        linked.push(UiDocumentStyleSource {
             kind: crate::ui_document::UiStyleSourceKind::LinkedStylesheet,
             key: href.to_string(),
             css,
         });
     }
 
-    Ok(sources)
+    Ok(crate::ui_document::in_cascade_order(source, embedded, linked))
 }
 
 pub(super) fn ui_document_style_property_rows(

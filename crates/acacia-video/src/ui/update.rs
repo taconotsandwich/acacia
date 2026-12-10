@@ -67,24 +67,8 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
             // still one a game can bind to and hand a source to.
             state.observe(&id);
 
-            // Presentation is applied before anything about the source is
-            // decided, because it belongs to the box rather than to the clip: a
-            // surface with no source yet still has a fit, and one whose source
-            // failed keeps the one it was given. Edge-triggered for the reason
-            // the transport below is -- markup that has not changed must not
-            // undo a call a game made.
-            if previous.as_ref().is_none_or(|was| was.fit != markup.fit) {
-                match markup.fit {
-                    Some(fit) => state.presentation_mut(&id).set_fit(fit),
-                    None => state.presentation_mut(&id).clear_fit(),
-                }
-            }
-            if previous.as_ref().is_none_or(|was| was.align != markup.align) {
-                match markup.align {
-                    Some([x, y]) => state.presentation_mut(&id).set_alignment(x, y),
-                    None => state.presentation_mut(&id).clear_alignment(),
-                }
-            }
+            // Presentation posters are applied before anything about the source is
+            // decided, because they belong to the box rather than to the clip.
             if previous.as_ref().is_none_or(|was| was.poster != markup.poster) {
                 state.set_poster(&id, markup.poster.clone());
             }

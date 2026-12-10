@@ -165,7 +165,7 @@ fn relative_offset(style: &ComputedStyle, direction: Direction, basis_w: f32, ba
     let left = resolve_dimension(style.inset.left, basis_w);
     let right = resolve_dimension(style.inset.right, basis_w);
     let dx = match direction {
-        Direction::Ltr | Direction::Auto => left.or_else(|| right.map(|v| -v)).unwrap_or(0.0),
+        Direction::Ltr => left.or_else(|| right.map(|v| -v)).unwrap_or(0.0),
         Direction::Rtl => right.map(|v| -v).or(left).unwrap_or(0.0),
     };
     let top = resolve_dimension(style.inset.top, basis_h);

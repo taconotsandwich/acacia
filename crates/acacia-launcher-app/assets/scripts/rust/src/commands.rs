@@ -244,6 +244,36 @@ pub(crate) fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
         }
         // The open dialog answers for the project it names. Neither removal
         // goes ahead while an editor has the project.
+        "delete-project" if !state.delete_open => {
+            if let Some(project) = state
+                .controller
+                .selection()
+                .filter(|project| !state.editor_busy(&project.path))
+            {
+                let remove = removable_from_list(project.external, project.missing);
+                let trash = movable_to_trash(project.missing);
+                if remove || trash {
+                    state.delete_request = Some(DeleteRequest {
+                        path: project.path.clone(),
+                        name: project.name.clone(),
+                        message: match (remove, trash) {
+                            (true, true) => format!(
+                                "Delete {}?\n\nMove its folder to the Trash, or remove it from the \
+                                 list and keep the folder:\n{}",
+                                project.name,
+                                project.path.display()
+                            ),
+                            (false, true) => delete_message(project, true),
+                            (true, false) | (false, false) => delete_message(project, false),
+                        },
+                        remove,
+                        trash,
+                    });
+                    state.delete_open = true;
+                }
+            }
+            state.present_projects();
+        }
         "remove-project" | "trash-project" if !state.delete_open => {
             let trash = command == "trash-project";
             if let Some(project) = state.controller.selection().filter(|project| {

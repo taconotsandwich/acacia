@@ -33,7 +33,11 @@ pub fn load_by_key(assets: &AssetServer, key: &str) -> Option<LoadedUiMaterial> 
         let shader = handle.get()?;
         return Some(LoadedUiMaterial { shader, instance: None });
     }
-    AssetId::from_str(key).ok().and_then(|id| load_by_id(assets, id))
+    let raw_id = key
+        .split_once(':')
+        .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
+        .unwrap_or(key);
+    AssetId::from_str(raw_id).ok().and_then(|id| load_by_id(assets, id))
 }
 
 /// Resolve a custom UI material from its canonical [`AssetId`].

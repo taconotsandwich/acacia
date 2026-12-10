@@ -157,14 +157,10 @@ fn has_overlapping_primitives(view: MountedDom<'_>, idx: u32, geo: &NodeGeometry
             .draw_list
             .as_deref()
             .is_some_and(|dl| dl.items.len() > 1)
-        || (view.node(idx).tag == "vector-path"
-            && style.fill.a > 0.0
-            && style.color.a > 0.0
-            && view
-                .value(idx, "stroke-width")
-                .unwrap_or("1")
-                .parse::<f32>()
-                .is_ok_and(|w| w > 0.0));
+        || (matches!(view.node(idx).tag.as_str(), "path" | "circle" | "line" | "rect")
+            && style.fill.resolve(style.color).a > 0.0
+            && style.stroke.resolve(style.color).a > 0.0
+            && super::path::effective_stroke_width(view, idx).is_ok_and(|w| w > 0.0));
     let vector_layers = if geo.path_vertices.is_empty() {
         0
     } else {
@@ -178,6 +174,7 @@ fn has_overlapping_primitives(view: MountedDom<'_>, idx: u32, geo: &NodeGeometry
         + usize::from(has_border)
         + geo.gradients.len()
         + geo.images.len()
+        + geo.background_layers.len()
         + usize::from(!geo.nine_slices.is_empty())
         + usize::from(!geo.outline_rects.is_empty())
         + usize::from(!geo.control_rects.is_empty())

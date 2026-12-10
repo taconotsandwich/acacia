@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+pub mod viewport;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Rgba8 {
     pub red: u8,
@@ -74,8 +76,7 @@ pub const FIELD_HEIGHT: f32 = 22.0;
 /// Inner horizontal text inset of flat text fields.
 pub const FIELD_PAD_H: f32 = 3.0;
 pub const ICON_BUTTON_SIZE: f32 = 24.0;
-pub const TAB_HEIGHT: f32 = 28.0;
-pub const TAB_WIDTH: f32 = 120.0;
+pub const TAB_HEIGHT: f32 = 24.0;
 pub const ICON_SIZE: f32 = 16.0;
 /// Compact glyph size for dense secondary icons: dropdown/disclosure chevrons,
 /// list-row status badges, search-field hints, and trailing field affordances.
@@ -193,7 +194,7 @@ pub const COLOR_TOKENS: [(&str, Rgba8); 28] = [
     ("drop-highlight", DROP_HIGHLIGHT),
 ];
 
-pub const LENGTH_TOKENS: [(&str, f32); 48] = [
+pub const LENGTH_TOKENS: [(&str, f32); 47] = [
     ("panel-radius", PANEL_RADIUS),
     ("control-radius", CONTROL_RADIUS),
     ("menu-height", MENU_HEIGHT),
@@ -206,7 +207,6 @@ pub const LENGTH_TOKENS: [(&str, f32); 48] = [
     ("field-pad-h", FIELD_PAD_H),
     ("icon-button-size", ICON_BUTTON_SIZE),
     ("tab-height", TAB_HEIGHT),
-    ("tab-width", TAB_WIDTH),
     ("icon-size", ICON_SIZE),
     ("icon-size-sm", ICON_SIZE_SM),
     ("splitter-hit-size", SPLITTER_HIT_SIZE),
@@ -248,16 +248,19 @@ pub const STRING_TOKENS: [(&str, &str); 1] = [("ui-font", UI_FONT)];
 
 macro_rules! theme_css_literal {
     () => {
-        "\
+        concat!(
+            "\
 html, body {
     --bg-window: #0d0e12;
     --bg-status: #0d0e12;
+    --bg-canvas: #111218;
     --bg-inset: #13141a;
     --bg-panel: #1a1b22;
     --bg-header: #21232b;
     --bg-overlay: #22242d;
     --bg-subpanel: #23252e;
     --bg-hover: #282a35;
+    --bg-active: rgba(236, 236, 242, 0.10);
     --bg-selected: #2b3344;
     --bg-selected-dim: #212736;
     --bg-raised: #2f323e;
@@ -265,7 +268,10 @@ html, body {
     --bg-raised-active: #444959;
     --border: #08080c;
     --border-subtle: #2a2c36;
+    --hairline: #2a2c36;
     --border-strong: #424554;
+    --border-loud: #424554;
+    --highlight: rgba(236, 236, 242, 0.07);
     --text: #ececf2;
     --text-2: #a8a5b2;
     --text-3: #6f6c7a;
@@ -284,9 +290,16 @@ html, body {
     --accent-gradient-h: linear-gradient(90deg, #82b0e8 0%, #7c92d8 52%, #a882e0 100%);
     --drop-highlight: #8ab8ec;
     --ok: #4cc38a;
+    --ok-subtle: rgba(76, 195, 138, 0.20);
     --warn: #ff8f40;
+    --warn-subtle: rgba(255, 143, 64, 0.20);
+    --warn-surface: rgba(255, 143, 64, 0.20);
     --danger: #ff6369;
+    --danger-subtle: rgba(255, 99, 105, 0.20);
+    --danger-surface: #2b1b20;
     --info: #5eb1ff;
+    --info-subtle: rgba(94, 177, 255, 0.20);
+    --scrim: rgba(6, 7, 10, 0.70);
     --axis-x: #ff6b6b;
     --axis-y: #7bd88f;
     --axis-z: #6cb6ff;
@@ -296,25 +309,243 @@ html, body {
     --r-lg: 8px;
     --r-xl: 10px;
     --r-pill: 999px;
-    --shadow-1: 0 2px 6px rgba(0, 0, 0, 0.34);
-    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.44);
-    --shadow-3: 0 10px 28px rgba(0, 0, 0, 0.56);
+    --s-1: 4px;
+    --s-2: 8px;
+    --s-3: 12px;
+    --s-4: 16px;
+    --s-5: 20px;
+    --s-6: 24px;
+    --s-8: 32px;
+    --h-sm: 20px;
+    --h-md: 22px;
+    --h-lg: 24px;
+    --h-xl: 28px;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-2: 0 4px 10px rgba(0, 0, 0, 0.45);
+    --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --t-fast: 120ms;
+    --t-med: 180ms;
     --font-ui: \"JetBrains Mono\";
+    --font-mono: \"JetBrains Mono\";
     --fs-xs: 10px;
     --fs-sm: 11px;
     --fs-md: 12px;
     --fs-lg: 13px;
     --fs-xl: 16px;
+    --fs-caption: 11px;
+    --fs-body-sm: 12px;
+    --fs-body: 12px;
+    --fs-title: 13px;
+    --fs-page: 14px;
+    --fs-display: 18px;
     --scrollbar-thumb: rgba(236, 236, 242, 0.14);
-    --scrollbar-track-hover: rgba(255, 255, 255, 0.04);
-    --scrollbar-button: rgba(236, 236, 242, 0.08);
-    --scrollbar-button-hover: rgba(236, 236, 242, 0.45);
-}"
+    --scrollbar-thumb-hover: rgba(236, 236, 242, 0.26);
+}
+
+",
+            include_str!("widgets.css")
+        )
     };
 }
 
 /// Canonical CSS custom properties for Acacia editor and launcher documents.
 pub const THEME_CSS: &str = theme_css_literal!();
+
+/// Domain-specific package sub-widgets appended to [`PACKAGE_BASE_CSS`]:
+/// audio mixer channel strips, MIDI key strips, 3D tilemap palette grids, and
+/// UI designer stage canvases.
+macro_rules! package_domain_widgets_css_literal {
+    () => {
+        "
+.mixer-split {
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+}
+.channel-rack {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    min-height: 0;
+}
+.channel-strip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 6px;
+    border-radius: var(--r-md);
+    background-color: var(--bg-subpanel);
+    min-height: 0;
+}
+.channel-name {
+    font-size: var(--fs-caption);
+    font-weight: 600;
+    color: var(--text);
+}
+.meter-fader-wrap {
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 10px;
+    flex: 1;
+    width: 100%;
+    min-height: 190px;
+    padding: 4px 0;
+}
+.meter-well {
+    position: relative;
+    width: 10px;
+    border-radius: 3px;
+    background-color: var(--bg-inset);
+    overflow: hidden;
+    display: flex;
+    align-items: flex-end;
+}
+.meter-fill {
+    width: 100%;
+    border-radius: 3px;
+    background: linear-gradient(180deg, var(--danger) 0%, var(--warn) 18%, var(--accent-cyan) 48%, var(--ok) 100%);
+}
+.fader-well {
+    position: relative;
+    width: 16px;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-inset);
+    display: flex;
+    justify-content: center;
+}
+.fader-slot {
+    width: 4px;
+    height: 100%;
+    border-radius: 2px;
+    background-color: rgba(255, 255, 255, 0.06);
+}
+.fader-cap {
+    position: absolute;
+    left: -3px;
+    right: -3px;
+    height: 14px;
+    border-radius: var(--r-xs);
+    background-color: var(--bg-raised-hover);
+    box-shadow: var(--shadow-2);
+}
+.fader-cap.is-master {
+    background: var(--accent-gradient);
+}
+.midi-keys {
+    display: grid;
+    grid-template-columns: repeat(14, 1fr);
+    gap: 2px;
+    height: 44px;
+    padding: 3px;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-inset);
+}
+.midi-key {
+    border-radius: 2px;
+    background-color: #272934;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 3px;
+    font-size: 9px;
+    color: var(--text-3);
+}
+.midi-key.is-mapped {
+    background-color: rgba(110, 148, 204, 0.34);
+    color: var(--text);
+    font-weight: 600;
+}
+.midi-key.is-root {
+    background: var(--accent-gradient);
+    color: var(--text-on-accent);
+    font-weight: 600;
+}
+.tile-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    overflow-y: auto;
+    padding: 2px;
+}
+.tile-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 8px 6px;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-subpanel);
+    cursor: pointer;
+}
+.tile-card:hover {
+    background-color: var(--bg-raised);
+}
+.tile-card.is-selected {
+    background-color: rgba(110, 148, 204, 0.24);
+}
+.tile-card.is-selected .tile-label {
+    color: var(--accent);
+    font-weight: 600;
+}
+.tile-thumb {
+    width: 54px;
+    height: 44px;
+    border-radius: var(--r-sm);
+    background-color: var(--bg-inset);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.tile-cube {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-xs);
+}
+.tile-label {
+    font-size: 10px;
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+}
+.ui-stage {
+    position: relative;
+    height: 360px;
+    border-radius: var(--r-md);
+    background-color: #101116;
+    background-image: radial-gradient(circle, rgba(236, 236, 242, 0.08) 1px, transparent 1px);
+    background-size: 16px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+.ui-canvas-frame {
+    position: relative;
+    width: 540px;
+    height: 290px;
+    border-radius: var(--r-md);
+    background: linear-gradient(180deg, #181921 0%, #13141a 100%);
+    box-shadow: var(--shadow-3);
+    overflow: hidden;
+}
+.ui-handle {
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background-color: var(--accent-cyan);
+    box-shadow: var(--shadow-1);
+}
+"
+    };
+}
 
 /// Layout-neutral borderless defaults shared by compiled package editor panels.
 pub const PACKAGE_BASE_CSS: &str = concat!(
@@ -327,28 +558,6 @@ html, body {
     font-family: var(--font-ui);
     font-size: var(--fs-md);
     accent-color: var(--accent);
-    scrollbar-size: 14px;
-    scrollbar-thumb-size: 2px;
-    scrollbar-hover-thumb-size: 6px;
-    scrollbar-thumb-inset: 4px;
-    scrollbar-track-inset: 16px;
-    scrollbar-thumb-min-length: 16px;
-    scrollbar-radius: 7px;
-    scrollbar-thumb-color: var(--scrollbar-thumb);
-    scrollbar-track-color: transparent;
-    scrollbar-hover-track-color: var(--scrollbar-track-hover);
-    scrollbar-button-shape: triangle;
-    scrollbar-button-breadth: 8px;
-    scrollbar-button-length: 6px;
-    scrollbar-button-inset: 4px;
-    scrollbar-button-radius: 1px;
-    scrollbar-button-tip-radius: 1.474px;
-    scrollbar-button-color: var(--scrollbar-button);
-    scrollbar-hover-button-color: var(--scrollbar-button-hover);
-    scrollbar-active-button-color: var(--scrollbar-thumb);
-    scrollbar-active-button-shrink: 2px;
-    scrollbar-button-step: 10px;
-    scrollbar-track-press: drag;
 }
 a[href] { color: var(--accent-cyan); }
 hr { border-width: 0; height: 1px; background-color: var(--border-subtle); }
@@ -384,7 +593,7 @@ select {
     cursor: pointer;
 }
 select:hover { background-color: var(--bg-raised-hover); }
-select > context-menu {
+select > menu {
     background-color: var(--bg-overlay);
     border-width: 0;
     border-radius: var(--r-md);
@@ -415,25 +624,6 @@ summary { color: var(--text); font-weight: 600; cursor: pointer; }
 table { border-radius: var(--r-md); background-color: var(--bg-panel); }
 th { background-color: var(--bg-header); color: var(--text-2); font-weight: 600; padding: 4px 8px; }
 td { padding: 4px 8px; color: var(--text); }
-.subpanel {
-    background-color: var(--bg-subpanel);
-    border-width: 0;
-    border-radius: var(--r-md);
-    padding: 10px 12px;
-}
-.inset-box {
-    background-color: var(--bg-inset);
-    border-width: 0;
-    border-radius: var(--r-md);
-    padding: 8px 10px;
-}
-.chip {
-    background-color: var(--bg-raised);
-    color: var(--text-2);
-    border-width: 0;
-    border-radius: var(--r-pill);
-    padding: 2px 8px;
-}
 #audio-doc-panels {
     width: 160px;
     height: 22px;
@@ -446,7 +636,7 @@ td { padding: 4px 8px; color: var(--text); }
     font-size: 12px;
 }
 #audio-doc-panels:hover { background-color: var(--bg-raised-hover); }
-#audio-doc-panels > context-menu {
+#audio-doc-panels > menu {
     display: flex;
     flex-direction: column;
     width: 160px;
@@ -470,7 +660,9 @@ td { padding: 4px 8px; color: var(--text); }
 .audio-doc-panel:hover { background-color: var(--bg-hover); }
 .audio-doc-panel:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 700; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
-"
+[interestfor] { interest-delay-start: 0s; }
+",
+    package_domain_widgets_css_literal!(),
 );
 
 #[cfg(test)]

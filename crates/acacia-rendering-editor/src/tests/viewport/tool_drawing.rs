@@ -138,8 +138,6 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
         }
     }
 
-    assert_ne!(cx - 3, cx / 3);
-    assert_ne!(cx + 3, cx * 3);
     renderer.set_extension_gizmos(
         Vec::new(),
         vec![GizmoPoint {
@@ -149,10 +147,14 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
     );
     let mut gizmo_marks = OverlayMarks::new(64, 64);
     renderer.draw_extension_gizmos(&mut gizmo_marks);
+    // A point is `SCRIPT_GIZMO_POINT_SIZE_PX` logical pixels square: 14
+    // screen pixels at this view's scale factor of two.
+    let half = acacia_editor_theme::viewport::SCRIPT_GIZMO_POINT_SIZE_PX;
+    let (px, py) = (cx as f32 + 0.5, cy as f32 + 0.5);
+    let [left, top, right, bottom] = [px - half, py - half, px + half, py + half];
     let mut expected_gizmo_marks = OverlayMarks::new(64, 64);
-    for row in (cy - 3)..=(cy + 3) {
-        expected_gizmo_marks.line((cx - 3, row), (cx + 3, row), [0, 0, 255, 255]);
-    }
+    expected_gizmo_marks.triangle([[left, top], [right, top], [right, bottom]], [0, 0, 255, 255]);
+    expected_gizmo_marks.triangle([[left, top], [right, bottom], [left, bottom]], [0, 0, 255, 255]);
     assert_eq!(gizmo_marks, expected_gizmo_marks);
 
     let mut gizmo_pixels = vec![0_u8; 64 * 64 * 4];
@@ -160,7 +162,7 @@ fn screen_disc_and_extension_gizmo_points_paint_all_quadrants_and_rows() {
     for row in 0..64_i32 {
         for col in 0..64_i32 {
             let idx = ((row as usize) * 64 + (col as usize)) * 4;
-            let inside = ((cx - 3)..=(cx + 3)).contains(&col) && ((cy - 3)..=(cy + 3)).contains(&row);
+            let inside = ((cx - 7)..=(cx + 6)).contains(&col) && ((cy - 7)..=(cy + 6)).contains(&row);
             let expected = if inside { [0, 0, 255, 255] } else { [0, 0, 0, 0] };
             assert_eq!(
                 &gizmo_pixels[idx..idx + 4],

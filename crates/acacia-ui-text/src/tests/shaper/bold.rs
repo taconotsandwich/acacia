@@ -108,7 +108,7 @@ fn mixed_weights_and_sizes_grow_only_the_emboldened_advances_once() {
             &mut fonts,
             &spans,
             BreakPolicy::default(),
-            Direction::Auto,
+            Direction::Ltr,
             LineOverflow::Clip,
             f32::INFINITY,
         );

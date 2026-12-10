@@ -167,3 +167,42 @@ fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn command_palette_finds_nodes_the_hierarchy_filter_hides() {
+    let (mut app, thread, entity) = fixture();
+    let node = thread
+        .handle()
+        .with_session(|session| {
+            assert!(session.new_world(None).is_success());
+            assert!(session.create_node().is_success());
+            let node = session.snapshot().selected_node_id;
+            assert!(session.rename_node(&node, "BeaconAnchor").is_success());
+            session.presentation_mut().hierarchy.filter = String::from("no-node-matches-this");
+            node
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+
+    let trigger = menus::point(&app, entity, "command-palette-trigger", None);
+    click_at(&mut app, trigger);
+    let source = input_source(&app, entity);
+    type_field(&mut app, entity, &source, "BeaconAnchor");
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let list = document.element_handle("command-palette-results").unwrap();
+        assert!(
+            document
+                .collection_item_handle(
+                    list,
+                    &acacia_ui_mount::UiSelectionKey::Text(format!("node:{node}")),
+                    "command-palette-row",
+                )
+                .is_some()
+        );
+    }
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

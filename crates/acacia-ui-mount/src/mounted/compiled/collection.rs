@@ -41,6 +41,8 @@ pub struct UiItemBinding {
     pub target: UiPropertyId,
     /// Where its value comes from.
     pub source: CompiledItemSource,
+    /// Whether to negate the Boolean item value before driving `target`.
+    pub inverted: bool,
 }
 
 /// One element that projects a collection.
@@ -54,8 +56,8 @@ pub struct UiCollectionView {
     pub name: String,
     /// Which of the document's templates each record is projected through.
     pub template: u32,
-    /// The compiled row extent and overscan policy.
-    pub layout: Option<acacia_ui_core::compiled::collection::CompiledListLayout>,
+    /// Overscan count for virtualized views, or `None` for eager collections.
+    pub overscan: Option<u32>,
 }
 
 /// One record field the document's templates read.
@@ -89,6 +91,7 @@ pub fn item_templates(compiled: &CompiledUiDocument) -> Vec<UiItemTemplate> {
                         element: mounted.get(binding.element.index() as usize).copied()??,
                         target: binding.target,
                         source: binding.source,
+                        inverted: binding.inverted,
                     })
                 })
                 .collect();

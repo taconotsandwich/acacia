@@ -44,6 +44,15 @@ const PSEUDO_CLASSES: &[&str] = &[
     "checked",
     "indeterminate",
     "disabled",
+    "enabled",
+    "read-only",
+    "read-write",
+    "in-range",
+    "out-of-range",
+    "default",
+    "open",
+    "popover-open",
+    "modal",
     "placeholder-shown",
     "state",
 ];
@@ -52,7 +61,27 @@ const PSEUDO_CLASSES: &[&str] = &[
 /// [`crate::selector::PseudoElement`] order. A name CSS defines and this
 /// engine does not is refused by the selector parser, so nothing an author
 /// writes can reach anything not named here.
-const PSEUDO_ELEMENTS: &[&str] = &["before", "after", "selection", "placeholder", "backdrop"];
+const PSEUDO_ELEMENTS: &[&str] = &[
+    "before",
+    "after",
+    "selection",
+    "placeholder",
+    "backdrop",
+    "-acacia-scrollbar",
+    "-acacia-scrollbar-thumb",
+    "-acacia-scrollbar-track",
+    "-acacia-scrollbar-button",
+    "-acacia-scrollbar-corner",
+    "-acacia-tooltip",
+    "marker",
+    "details-content",
+    "picker(select)",
+    "picker-icon",
+    "checkmark",
+    "slider-track",
+    "slider-fill",
+    "slider-thumb",
+];
 
 /// Every style surface an author may write.
 ///

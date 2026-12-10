@@ -55,7 +55,10 @@ fn reconciled(work: &[Work]) -> Vec<Work> {
 
 #[test]
 fn a_freed_copys_paragraph_keeps_later_restyles_out_of_every_other_paragraph() {
-    let markup = MARKUP.replace(r#"data-item-key="$key"></div>"#, r#"data-item-key="$key">row</div>"#);
+    let markup = MARKUP.replace(
+        r#"acacia-item-key="$key"></div>"#,
+        r#"acacia-item-key="$key">row</div>"#,
+    );
     let (mut world, entity) = fixture_with(&markup, 2);
     acacia_ui_mount::apply_presentation_collection_diff(
         state_mut(&mut world, entity),
@@ -93,8 +96,8 @@ fn a_restyle_that_ends_a_paragraph_reconciles_only_that_paragraph() {
 fn a_new_copy_starts_no_paragraph_before_its_style_says_it_is_a_block() {
     let markup = MARKUP
         .replace(
-            r#"data-item-key="$key"></div>"#,
-            r#"data-item-key="$key"><span>row</span></div>"#,
+            r#"acacia-item-key="$key"></div>"#,
+            r#"acacia-item-key="$key"><span>row</span></div>"#,
         )
         .replace(".bar { flex-shrink", ".bar { display:flex; flex-shrink");
     let (mut world, entity) = fixture_with(&markup, 0);
@@ -147,9 +150,11 @@ fn structural_selection_readers_follow_the_selected_tabs_key() {
         .replace(
             "</body>",
             r#"
-        <tabs id="tabs" value="one"><tab id="selected-tab" value="one">One</tab><tab value="two">Two</tab>
-        <div id="panel" value="one"></div>
-        <div id="selection-reader" value="two">Reader</div></tabs></body>
+        <acacia-tabs id="tabs" value="one">
+            <acacia-tab id="selected-tab" value="one">One</acacia-tab>
+            <acacia-tab value="two">Two</acacia-tab>
+        <acacia-tab-panel id="panel" value="one"></acacia-tab-panel>
+        <acacia-tab-panel id="selection-reader" value="two">Reader</acacia-tab-panel></acacia-tabs></body>
     "#,
         );
     let (mut world, entity) = fixture_with(&markup, 0);
@@ -168,7 +173,8 @@ fn structural_selection_readers_follow_the_selected_tabs_key() {
 fn chart_update_leaves_unrelated_virtual_placements_idle() {
     let markup = MARKUP.replace(
         "<div id=\"hierarchy\"><span>Hierarchy</span></div>",
-        "<list-view id=\"hierarchy\" data-items=\"rows\" data-item-template=\"bar\" item-height=\"20\" overscan=\"1\"></list-view>",
+        "<acacia-list-view id=\"hierarchy\" acacia-items=\"rows\" acacia-item-template=\"bar\" \
+         acacia-overscan=\"1\"></acacia-list-view>",
     );
     let (mut world, entity) = fixture_with(&markup, 600);
     acacia_ui_mount::replace_presentation_collection(
@@ -212,9 +218,9 @@ html,body { margin:0; width:100%; height:100%; }
 #line { width:100%; font-size:16px; line-height:20px; }
 #edge.wide { padding-left:20px; border-right-width:3px; }
 #box { display: inline-block; width:20px; height:20px; } #box.wide { width:80px; height:40px; }
-</style><template name="bar"><div id="bar" data-item-key="$key"></div></template>
+</style><template name="bar"><div id="bar" acacia-item-key="$key" style="height: 20px"></div></template>
 </head><body><div id="line">before <span id="edge">middle words</span><div id="box"></div> after</div>
-<div id="chart" data-items="frames" data-item-template="bar"></div></body></html>"#;
+<div id="chart" acacia-items="frames" acacia-item-template="bar"></div></body></html>"#;
 
 #[test]
 fn inline_readers_reach_text_edges_and_embedded_box_sizes() {

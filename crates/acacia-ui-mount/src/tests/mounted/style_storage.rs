@@ -86,6 +86,52 @@ fn prepared_style_writes_clear_and_descendant_damage_allocate_nothing() {
     )));
 }
 
+fn position(x: f32, y: f32) -> UiPropertyValue {
+    UiPropertyValue::new(UiPropertyValueData::Position2(acacia_ui_api::UiPosition2 {
+        x: UiLengthPercentage::px(x),
+        y: UiLengthPercentage::px(y),
+    }))
+}
+
+#[test]
+fn layer_list_writes_reuse_the_stored_override_and_allocate_nothing() {
+    let document = Arc::new(crate::test_support::document(MARKUP));
+    let mut state = MountedUiInstance::new(document, None);
+    let panel = state.element_handle("panel").unwrap();
+    let index = state.resolve(panel).unwrap();
+    let property = longhand("background-position");
+    let row = acacia_ui_style::descriptor(property).unwrap();
+    let _lease = state.reserve_style(panel, property).unwrap();
+    // The first write stores the one-layer list that every later write reuses.
+    assert!(state.write_style_now(panel, property, &position(0., 0.)).unwrap());
+    let (_, allocations) = allocations_during(|| {
+        for i in 1..=128 {
+            state
+                .write_style_now(panel, property, &position(i as f32, 2. * i as f32))
+                .unwrap();
+        }
+    });
+    assert_eq!(allocations, 0);
+    let last = row.declaration_from_value(&position(128., 256.), &[]).unwrap();
+    assert_eq!(row.computed_declaration(state.style(index)), Some(last.clone()));
+    assert_eq!(state.view().presentation(index).len(), 1);
+    assert_eq!(state.view().presentation(index)[0].parsed(), Some(&last));
+
+    for node in &mut state.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+    assert!(!state.write_style_now(panel, property, &position(128., 256.)).unwrap());
+    assert!(state.nodes[index as usize].dirty.is_empty());
+    assert!(state.write_style_now(panel, property, &position(1., 1.)).unwrap());
+    assert!(state.nodes[index as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
+    assert!(state.nodes[index as usize].dirty.contains(DirtyFlags::PAINT_DIRTY));
+
+    let refused = state.write_style_now(panel, property, &number_value(1.));
+    assert!(matches!(refused, Err(UiHandleRefusal::UnsupportedValue)));
+    let kept = row.declaration_from_value(&position(1., 1.), &[]).unwrap();
+    assert_eq!(state.view().presentation(index)[0].parsed(), Some(&kept));
+}
+
 #[test]
 fn restoration_preserves_override_presence_keywords_and_unrelated_values() {
     use acacia_ui_style::{CssProperty, LengthPercentageAuto};

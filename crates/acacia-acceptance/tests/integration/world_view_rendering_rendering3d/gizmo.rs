@@ -7,6 +7,7 @@ use acacia_rendering_editor::viewport::test_support::draws_mesh;
 use acacia_rendering_editor::viewport::test_support::gizmo::identity_transform;
 use acacia_rendering_editor::viewport::test_support::gizmo::node_at;
 use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_BAR_PIECES;
 use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_HALF_EXTENT;
 use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_LINE_COUNT;
 use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_LINE_THICKNESS;
@@ -26,7 +27,7 @@ fn gizmo_hidden_until_selection_then_follows_the_node() {
     assert!(r.app.world.resource::<Gizmos3D>().is_empty());
 
     node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
-    r.set_selection(Some("n".to_string()));
+    r.set_selection(&["n".to_string()]);
     r.update_gizmo();
     let mut frame = GizmoRenderFrame::default();
     {
@@ -52,7 +53,7 @@ fn general_node_draws_no_gizmo_and_frames_false() {
     // A general-node entity is mapped for picking but has no transform.
     let entity = r.app.world.spawn();
     r.entity_to_node.insert(entity, "logic".to_string());
-    r.set_selection(Some("logic".to_string()));
+    r.set_selection(&["logic".to_string()]);
 
     r.update_gizmo();
     assert!(
@@ -79,7 +80,7 @@ fn select_tool_hides_the_gizmo_and_refuses_grabs() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     node_at(&mut r, "n", Vec3::new(2.0, 0.0, 0.0));
-    r.set_selection(Some("n".to_string()));
+    r.set_selection(&["n".to_string()]);
 
     // Move tool (default): gizmo shows and the X handle is grabbable.
     r.update_gizmo();
@@ -104,7 +105,7 @@ fn gizmo_move_drag_is_identity_at_start_and_axis_constrained() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     node_at(&mut r, "n", Vec3::ZERO);
-    r.set_selection(Some("n".to_string()));
+    r.set_selection(&["n".to_string()]);
     r.set_gizmo_tool(GizmoTool::Move);
 
     assert!(r.begin_gizmo_drag(GizmoAxis::X, 128.0, 128.0, identity_transform()));
@@ -122,7 +123,7 @@ fn gizmo_scale_and_rotate_are_identity_at_start() {
     crate::initialize_editor_registry();
     let mut r = ViewportRenderer::new(256, 256);
     node_at(&mut r, "n", Vec3::ZERO);
-    r.set_selection(Some("n".to_string()));
+    r.set_selection(&["n".to_string()]);
 
     r.set_gizmo_tool(GizmoTool::Scale);
     assert!(r.begin_gizmo_drag(GizmoAxis::Y, 128.0, 128.0, identity_transform()));
@@ -152,7 +153,7 @@ fn ground_grid_is_built_and_always_visible() {
         EDITOR_GRID_LINE_THICKNESS,
     );
     let unit = cube_mesh();
-    let bar_count = (EDITOR_GRID_LINE_COUNT * 4 + 2) as usize;
+    let bar_count = ((EDITOR_GRID_LINE_COUNT * 4 + 2) * EDITOR_GRID_BAR_PIECES) as usize;
     let axis_thickness = EDITOR_GRID_LINE_THICKNESS * EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER;
     assert_eq!(grid.positions.len(), bar_count * unit.positions.len());
     assert_eq!(grid.colors.len(), grid.positions.len());

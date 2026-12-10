@@ -28,7 +28,7 @@ Package: `acacia-ui`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/ui_document.rs`, `src/ui_document/` | outline, authoring manifest, element and style edits, templates |
-| `src/ui_document/html_spans.rs` | what an edit means, by `data-acacia-id` |
+| `src/ui_document/html_spans.rs` | what an edit means, by `acacia-id` |
 | `src/ui_document/rewrite.rs`, `src/ui_document/rewrite/` | byte-span splices of authored markup |
 | `src/ui_document/authoring_ids.rs` | `add_missing_authoring_ids` |
 | `src/ui_style_properties.rs` | the authorable style properties, from the engine |
@@ -65,7 +65,7 @@ Package: `acacia-ui`. Zone: tooling.
 3. Meaning and bytes are split: `src/ui_document/html_spans.rs` decides
    what an edit means; the rewriter performs splices and never consults
    the compiler.
-4. Authoring identity is added by inserting `data-acacia-id` before an
+4. Authoring identity is added by inserting `acacia-id` before an
    open tag ends, never by rewriting the element.
 5. The editor keeps no property list: style controls and keywords come
    from the `acacia-ui-style` registry, and a property the engine does
@@ -79,6 +79,13 @@ Package: `acacia-ui`. Zone: tooling.
    `UiDebugHighlight` resource; the runtime has no selected element.
 8. The Live Debugger and Play inspection speak only through the generic
    Play inspection routes.
+9. Canvas guides and the selection outline take their colors from
+   `WorldViewInfo::palette`: the guide color, the accent for every canvas
+   of the selection (`WorldViewContext::is_selected`), and the accent for
+   the outline.
+10. The style rows and style edits weigh a document's `<style>` blocks
+    and linked stylesheets in tree order (`in_cascade_order`), as the
+    runtime cascades them, so an edit lands in the source that wins.
 
 ## Dependencies
 

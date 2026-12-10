@@ -8,7 +8,7 @@ use acacia_ui_style::{Display, FlexDirection, LengthPercentageAuto, Position, Vi
 use super::{DesignerElement, DesignerLength, DesignerPosition, intersect_rect, tag_accepts_children};
 
 /// Build a visual-order designer element snapshot for every authored node in
-/// `instance` carrying a `data-acacia-id`.
+/// `instance` carrying a `acacia-id`.
 pub fn extract_designer_elements(instance: &MountedUiInstance) -> Vec<DesignerElement> {
     let Some(canvas_size) = instance.last_layout_size else {
         return Vec::new();

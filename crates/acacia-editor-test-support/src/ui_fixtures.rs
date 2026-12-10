@@ -115,9 +115,9 @@ pub fn preview_normalized_center(state: &acacia_ui_mount::MountedUiInstance, aca
 
 pub const PREVIEW_PICK_FIXTURE: &str = concat!(
     "<html><body>",
-    "<div data-acacia-id=\"alpha\" ",
+    "<div acacia-id=\"alpha\" ",
     "style=\"position: absolute; left: 12px; top: 16px; width: 80px; height: 48px;\"></div>",
-    "<div data-acacia-id=\"beta\" ",
+    "<div acacia-id=\"beta\" ",
     "style=\"position: absolute; left: 12px; top: 96px; width: 80px; height: 48px;\"></div>",
     "</body></html>"
 );

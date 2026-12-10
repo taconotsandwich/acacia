@@ -5,10 +5,12 @@ use crate::{
 use std::sync::Arc;
 
 const MARKUP: &str = r#"<html><head><template name="row">
-    <div id="row" data-item-key="$key"><label id="label" data-bind-text="$item.label"></label></div>
-    </template></head><body><div id="list" selection-mode="multiple"
-    data-items="rows" data-item-template="row"></div><input id="field" type="text" value="abcdef"></input>
-    <context-menu id="menu"><button id="action">act</button></context-menu></body></html>"#;
+    <div id="row" acacia-item-key="$key" style="height: 20px">
+        <label id="label" acacia-bind-text="$item.label"></label>
+    </div>
+    </template></head><body><div id="list" aria-multiselectable="true"
+    acacia-items="rows" acacia-item-template="row"></div><input id="field" type="text" value="abcdef"></input>
+    <menu id="menu" popover="auto"><button id="action">act</button></menu></body></html>"#;
 
 fn mount(source: &str) -> MountedUiInstance {
     MountedUiInstance::new(
@@ -172,9 +174,10 @@ fn malformed_snapshot_leaves_the_receiving_asset_and_state_unchanged() {
 
 #[test]
 fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
-    let markup = r#"<html><head><template name="row"><div id="row" data-item-key="$key">
-        <label id="label" data-bind-text="$item.label"></label></div></template></head><body>
-        <tree-view id="list" data-items="rows" data-item-template="row" item-height="20" overscan="2"></tree-view>
+    let markup = r#"<html><head><template name="row"><div id="row" acacia-item-key="$key" style="height: 20px">
+        <label id="label" acacia-bind-text="$item.label"></label></div></template></head><body>
+        <acacia-tree-view id="list" acacia-items="rows"
+            acacia-item-template="row" acacia-overscan="2"></acacia-tree-view>
         </body></html>"#;
     let mut source = mount(markup);
     crate::replace_presentation_collection(

@@ -22,7 +22,7 @@ use crate::computed::ComputedStyle;
 use crate::property::registry::{self, UiDamage};
 pub(crate) use effects::filter_list_to_animatable;
 pub use values::interpolate;
-pub(crate) use values::{color_or_current_read, color_or_current_write};
+pub(crate) use values::{color_or_current_read, color_or_current_write, svg_paint_read, svg_paint_write};
 
 /// A computed-style value an animation or transition can read and write.
 ///
@@ -50,7 +50,7 @@ pub trait Animatable: Clone {
 pub enum AnimationTarget {
     /// A canonical UI style longhand.
     Longhand(UiPropertyId),
-    /// A custom UI material property (`material-<name>`).
+    /// A custom UI material property (`-acacia-material-<name>`).
     MaterialProperty(String),
 }
 
@@ -63,7 +63,7 @@ impl AnimationTarget {
         }
     }
 
-    /// Custom material property name when this target drives `material-<name>`.
+    /// Custom material property name when this target drives `-acacia-material-<name>`.
     pub fn material_property(&self) -> Option<&str> {
         match self {
             Self::Longhand(_) => None,
@@ -87,7 +87,7 @@ impl From<UiPropertyId> for AnimationTarget {
 }
 
 static MATERIAL_PROPERTY_ID: std::sync::LazyLock<UiPropertyId> =
-    std::sync::LazyLock::new(|| registry::longhand_id("material").expect("a canonical longhand"));
+    std::sync::LazyLock::new(|| registry::longhand_id("-acacia-material").expect("a canonical longhand"));
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Segment {

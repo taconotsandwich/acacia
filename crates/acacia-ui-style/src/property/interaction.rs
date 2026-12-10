@@ -11,10 +11,17 @@ use serde::{Deserialize, Serialize};
 
 /// Whether a control paints its built-in decoration. `None` leaves its box
 /// and authored children visible, and preserves input, focus and semantics.
+///
+/// `None` is the initial value, as on the web: the UA sheet gives `Auto` to
+/// the form controls and the split view, the elements that have decoration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Appearance {
     Auto,
     None,
+    /// A `select` drawn from parts an author can style: its picker is the
+    /// authored one, its options show `::checkmark`, and everything else
+    /// keeps what `Auto` draws. On any other element it is `Auto`.
+    BaseSelect,
 }
 
 /// Whether the pointer may hit this element's own box.
@@ -119,4 +126,96 @@ pub struct CursorImage {
     pub url: String,
     pub hotspot: Option<[f32; 2]>,
     pub fallback: Box<Cursor>,
+}
+
+/// CSS `anchor-name`: `none` (empty) or one or more `<dashed-ident>` anchor names.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AnchorName(pub Vec<String>);
+
+/// CSS `position-anchor`: which named anchor an anchored element binds to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PositionAnchor {
+    #[default]
+    Auto,
+    None,
+    Name(String),
+}
+
+/// CSS `nav-up`, `nav-right`, `nav-down`, `nav-left`: directional focus target (`auto | #id`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NavTarget {
+    #[default]
+    Auto,
+    Id(String),
+}
+
+/// Which side of the anchor `position-area` places an element on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PositionSide {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+impl From<PositionSide> for acacia_ui_api::UiPopupSide {
+    fn from(side: PositionSide) -> Self {
+        match side {
+            PositionSide::Top => Self::Top,
+            PositionSide::Right => Self::Right,
+            PositionSide::Bottom => Self::Bottom,
+            PositionSide::Left => Self::Left,
+        }
+    }
+}
+
+/// How `position-area` aligns an element along the anchor's cross axis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PositionAlignment {
+    Start,
+    Center,
+    End,
+}
+
+impl From<PositionAlignment> for acacia_ui_api::UiPopupAlignment {
+    fn from(alignment: PositionAlignment) -> Self {
+        match alignment {
+            PositionAlignment::Start => Self::Start,
+            PositionAlignment::Center => Self::Center,
+            PositionAlignment::End => Self::End,
+        }
+    }
+}
+
+/// CSS `position-area`: `<side> [center | span-left | span-right | span-top | span-bottom]`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PositionArea {
+    #[default]
+    None,
+    Area {
+        side: PositionSide,
+        alignment: PositionAlignment,
+    },
+}
+
+/// CSS `position-try-fallbacks`: `none | [flip-block || flip-inline]`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PositionTryFallbacks {
+    pub flip_block: bool,
+    pub flip_inline: bool,
+}
+
+impl PositionTryFallbacks {
+    pub const NONE: Self = Self {
+        flip_block: false,
+        flip_inline: false,
+    };
+}
+
+/// CSS `interest-delay-start` / `interest-delay-end`: `normal | <time [0,∞]>`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum InterestDelay {
+    #[default]
+    Normal,
+    Seconds(f32),
 }

@@ -45,7 +45,11 @@ fn the_snapshot_names_the_frame_that_produced_it() {
 
 #[test]
 fn a_record_carries_the_keys_its_element_has_selected() {
-    let (mut world, canvas) = world(r#"<html><body><div id="tags" selection-mode="multiple"></div></body></html>"#);
+    let (mut world, canvas) = world(concat!(
+        r#"<html><body>"#,
+        r#"<acacia-list-view id="tags" aria-multiselectable="true"></acacia-list-view>"#,
+        r#"</body></html>"#,
+    ));
     let tags = element(&world, canvas, "tags");
 
     let written = queue(&mut world, |commands| {

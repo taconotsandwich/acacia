@@ -1,6 +1,6 @@
 //! Compiling authored elements: identity, attributes, slots, and bindings.
 
-use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation, UiEventSet};
 use acacia_ui_core::authoring::{
     EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
 };
@@ -9,17 +9,15 @@ use acacia_ui_core::authoring::{
 mod select;
 #[path = "table.rs"]
 mod table;
-use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_core::compiled::{
     CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind,
     CompiledPackageElement, CompiledPackageRequirement, CompiledStringId, CompiledTextSlot, bound_property,
     writable_text_slot,
 };
 use acacia_ui_core::dom::is_inline_text_element;
-use acacia_ui_style::{AudioCue, AudioCueSlot};
 
 use crate::compile::DocumentBuilder;
-use crate::compile::component::{COMPONENT_TAG, FILL_TAG, SLOT_TAG, USE_TAG};
+use crate::compile::component::{COMPONENT_LINK_REL, COMPONENT_TAG, ComponentDefinitions, SLOT_ATTRIBUTE, SLOT_TAG};
 use crate::compile::template::{ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, ITEMS_ATTRIBUTE, TEMPLATE_TAG};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
@@ -64,24 +62,25 @@ impl DocumentBuilder<'_> {
             if element.tag == "link"
                 && element
                     .attribute("rel")
-                    .is_some_and(|rel| rel.eq_ignore_ascii_case("ui-component"))
+                    .is_some_and(|rel| rel.eq_ignore_ascii_case(COMPONENT_LINK_REL))
             {
                 return;
             }
             match element.tag.as_str() {
-                "head" | COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG => return,
-                USE_TAG => {
-                    return self.expand_use(source, index, element, node.range(), parent, out);
-                }
+                "head" | COMPONENT_TAG | TEMPLATE_TAG => return,
                 SLOT_TAG => {
                     return self.expand_slot(source, index, element, parent, out);
+                }
+                tag if self.components.contains(tag) => {
+                    return self.expand_use(source, index, element, node.range(), parent, out);
                 }
                 _ => {}
             }
         }
         if node.text().is_some_and(|text| text.trim().is_empty())
             && holds_elements(source, siblings)
-            && !(separates_elements(source, index, siblings) && may_share_a_line(source, index, siblings))
+            && !(separates_elements(source, index, siblings)
+                && may_share_a_line(source, index, siblings, &self.components))
         {
             return;
         }
@@ -125,8 +124,9 @@ impl DocumentBuilder<'_> {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: 0,
-                    stop_events: 0,
+                    on_events: UiEventSet::EMPTY,
+                    stop_events: UiEventSet::EMPTY,
+                    is_select_picker: false,
                     children: Vec::new(),
                 }),
             },
@@ -139,8 +139,10 @@ impl DocumentBuilder<'_> {
         let is_virtual_table = element.tag == "table"
             && (element.attribute(ITEMS_ATTRIBUTE).is_some() || element.attribute(ITEM_TEMPLATE_ATTRIBUTE).is_some());
         let mut compiled = self.compile_attributes(element, index, id, range);
-        let options = (element.tag == "select").then(|| self.compile_select(source, index, id, range, &mut compiled));
-        let children = options.map_or_else(|| self.compile_children(source, index, id), |popup| vec![popup]);
+        let select_children =
+            (element.tag == "select").then(|| self.compile_select(source, index, id, range, &mut compiled));
+        let picker = select_children.as_ref().and_then(|children| children.first().copied());
+        let children = select_children.unwrap_or_else(|| self.compile_children(source, index, id));
         let slot = text_slot(&children, &self.nodes);
         if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
             node.dom_id = compiled.dom_id;
@@ -157,7 +159,7 @@ impl DocumentBuilder<'_> {
         }
         self.validate_panel(id, range);
         self.record_bindings(element, id, slot.is_some(), range);
-        self.record_collection_view(element, options.unwrap_or(id), range);
+        self.record_collection_view(element, picker.unwrap_or(id), range);
         if is_virtual_table {
             self.record_table(id, range);
         }
@@ -230,14 +232,8 @@ impl DocumentBuilder<'_> {
                     let value = self.strings.intern(&rebased);
                     compiled.attributes.push(CompiledAttribute { name, value });
                 }
-                name if AudioCueSlot::is_cue_source_name(name) => {
-                    let rebased = self.rebase_audio_cue_attribute(value, range);
-                    let name = self.strings.intern(name);
-                    let value = self.strings.intern(&rebased);
-                    compiled.attributes.push(CompiledAttribute { name, value });
-                }
                 LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, index, id, range),
-                ITEM_TEMPLATE_ATTRIBUTE => {}
+                ITEM_TEMPLATE_ATTRIBUTE | SLOT_ATTRIBUTE => {}
                 ITEM_KEY_ATTRIBUTE => {
                     // A key names one record, so it belongs on the element a
                     // record is projected as and nowhere else. The template's
@@ -266,17 +262,17 @@ impl DocumentBuilder<'_> {
         compiled
     }
 
-    /// The set of events `value` names on `attribute`, one bit per event.
+    /// The set of `(event, phase)` pairs `value` names on `attribute`.
     ///
-    /// The value is a space-separated list of event names. A name no published
-    /// event spells is refused rather than dropped, because an ancestor that
-    /// asked for it would wait for a record that never comes; so is an empty
-    /// list, which says nothing.
-    fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> u32 {
-        let mut events = 0;
+    /// The value is a space-separated list of web event names. A name no
+    /// published event spells is refused rather than dropped, because an
+    /// ancestor that asked for it would wait for a record that never comes; so
+    /// is an empty list, which says nothing.
+    fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> UiEventSet {
+        let mut events = UiEventSet::EMPTY;
         for name in value.split_whitespace() {
             match authored_event(name) {
-                Some(event) => events |= event.bit(),
+                Some(set) => events |= set,
                 None => self.error(
                     range,
                     UiCompileErrorKind::UnknownEvent {
@@ -297,7 +293,7 @@ impl DocumentBuilder<'_> {
         events
     }
 
-    /// Check and record one authored `data-acacia-id`.
+    /// Check and record one authored `acacia-id`.
     ///
     /// An identity is recorded once per expansion, so the element it names is
     /// addressed inside the instance it stands in. The same authored element
@@ -371,7 +367,7 @@ fn holds_elements(source: &UiSourceDocument, children: &[u32]) -> bool {
         source
             .node(*child)
             .and_then(|child| child.element())
-            .is_some_and(|element| !matches!(element.tag.as_str(), COMPONENT_TAG | FILL_TAG | TEMPLATE_TAG))
+            .is_some_and(|element| !matches!(element.tag.as_str(), COMPONENT_TAG | TEMPLATE_TAG))
     })
 }
 
@@ -386,22 +382,27 @@ fn separates_elements(source: &UiSourceDocument, index: u32, siblings: &[u32]) -
 /// text or nothing but inline elements. Any other sibling leaves them boxes that
 /// the whitespace does not separate. What an expansion holds mounts beside
 /// whatever its use site holds, so only its own use can tell.
-fn may_share_a_line(source: &UiSourceDocument, index: u32, siblings: &[u32]) -> bool {
+fn may_share_a_line(
+    source: &UiSourceDocument,
+    index: u32,
+    siblings: &[u32],
+    components: &ComponentDefinitions,
+) -> bool {
     let parent = source
         .node(index)
         .and_then(|node| node.parent)
         .and_then(|parent| source.node(parent))
         .and_then(|parent| parent.element());
     let nodes = || siblings.iter().filter_map(|sibling| source.node(*sibling));
-    parent.is_none_or(|parent| is_inline_text_element(&parent.tag) || expands(&parent.tag))
+    parent.is_none_or(|parent| is_inline_text_element(&parent.tag) || expands(&parent.tag, components))
         || nodes().any(|node| node.text().is_some_and(|text| !text.trim().is_empty()))
         || nodes()
             .filter_map(|node| node.element())
-            .all(|element| is_inline_text_element(&element.tag) || expands(&element.tag))
+            .all(|element| is_inline_text_element(&element.tag) || expands(&element.tag, components))
 }
 
-fn expands(tag: &str) -> bool {
-    matches!(tag, COMPONENT_TAG | FILL_TAG | SLOT_TAG | TEMPLATE_TAG | USE_TAG)
+fn expands(tag: &str, components: &ComponentDefinitions) -> bool {
+    matches!(tag, COMPONENT_TAG | SLOT_TAG | TEMPLATE_TAG) || components.contains(tag)
 }
 
 /// The parts of an element that are normalized out of its attribute list.
@@ -412,8 +413,8 @@ struct CompiledAttributes {
     local_id: Option<CompiledStringId>,
     attributes: Vec<CompiledAttribute>,
     inline_style: Vec<acacia_ui_core::compiled::CompiledDeclaration>,
-    on_events: u32,
-    stop_events: u32,
+    on_events: UiEventSet,
+    stop_events: UiEventSet,
 }
 
 /// The writable text slot `children` form, or `None` when replacing the
@@ -429,39 +430,11 @@ fn text_slot(children: &[CompiledNodeId], nodes: &[CompiledNode]) -> Option<Opti
 
 /// Whether `value` is an authoring identity.
 ///
-/// One statement of the `data-acacia-id` grammar: a letter, then letters,
+/// One statement of the `acacia-id` grammar: a letter, then letters,
 /// digits, `-` or `_`. The editor stamps ids against this rather than keeping
 /// a second idea of what an identity is.
 pub fn is_authoring_identity(value: &str) -> bool {
     let mut characters = value.chars();
     characters.next().is_some_and(|first| first.is_ascii_alphabetic())
         && characters.all(|rest| rest.is_ascii_alphanumeric() || matches!(rest, '-' | '_'))
-}
-
-impl DocumentBuilder<'_> {
-    fn rebase_audio_cue_attribute(&self, value: &str, range: UiSourceRange) -> String {
-        let Some(cue) = AudioCue::parse_attribute(value) else {
-            return value.to_owned();
-        };
-        let AudioCueSource::Url(url) = &cue.source else {
-            return value.to_owned();
-        };
-        if url.starts_with('$') {
-            return value.to_owned();
-        }
-        let rebased = self.resource_href(url, range);
-        if rebased == *url {
-            return value.to_owned();
-        }
-        let formatted_source = if rebased.contains(char::is_whitespace) {
-            format!("url(\"{}\")", rebased.replace('"', "\\\""))
-        } else {
-            rebased
-        };
-        if (cue.volume - 1.0).abs() <= f32::EPSILON {
-            formatted_source
-        } else {
-            format!("{formatted_source} {}", cue.volume)
-        }
-    }
 }

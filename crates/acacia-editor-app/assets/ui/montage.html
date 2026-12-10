@@ -1,57 +1,85 @@
 <html><head><style>
-.montage-panel { display: flex; flex-direction: column; flex-shrink: 0; max-height: 100%; overflow-y: auto; gap: 4px; padding: 6px; background-color: var(--bg-panel); }
-.montage-row { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; min-height: 26px; }
+.montage-panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  gap: 6px;
+  padding: 8px;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.montage-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  min-height: 24px;
+}
 .montage-new { flex-basis: 0; flex-grow: 1; min-width: 0; }
-.montage-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
-.montage-row .flat-button { min-width: 24px; min-height: 22px; padding: 0 6px; }
+.montage-row label { flex-shrink: 0; font-size: var(--fs-caption); color: var(--text-2); }
+.montage-row .field { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.montage-row .btn { min-width: 24px; min-height: 22px; padding: 0 6px; }
 .montage-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.montage-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: 11px; }
-.montage-item { display: flex; flex-direction: column; flex-shrink: 0; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-subpanel); margin-bottom: 4px; padding: 6px; }
+.montage-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: var(--fs-caption); }
+.montage-item {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-subpanel);
+  margin-bottom: 4px;
+  padding: 6px;
+}
 </style></head><body>
 <template name="montage-section">
-  <div class="montage-item" data-item-key="$key">
-    <div class="montage-row"><label>Section</label><input id="montage-section-name" aria-label="Section name" data-bind-value="$item.name"><button id="montage-section-up" class="flat-button" data-action="montage-section-up" focusable="false">Up</button><button id="montage-section-down" class="flat-button" data-action="montage-section-down" focusable="false">Down</button><button id="montage-section-remove" class="flat-button destructive" data-action="montage-section-remove" focusable="false">Remove</button></div>
-    <div class="montage-row"><button id="montage-section-clip" class="flat-button montage-asset" data-action="montage-section-clip" data-bind-text="$item.clip" focusable="false"></button><button id="montage-section-map" class="flat-button montage-asset" data-action="montage-section-map" data-bind-text="$item.map" focusable="false"></button></div>
-    <div class="montage-row"><label>Start</label><input id="montage-section-start" aria-label="Section start" data-bind-value="$item.start"><label>End</label><input id="montage-section-end" aria-label="Section end" data-bind-value="$item.end"><label>Rate</label><input id="montage-section-rate" aria-label="Section rate" data-bind-value="$item.rate"></div>
-    <div class="montage-row"><button id="montage-section-next" class="flat-button montage-asset" data-action="montage-section-next" data-bind-text="$item.next" focusable="false"></button><button id="montage-section-add-event" class="flat-button" data-action="montage-section-add-event" focusable="false">Add event</button><button id="montage-section-add-marker" class="flat-button" data-action="montage-section-add-marker" focusable="false">Add marker</button></div>
-    <div class="montage-row"><button id="montage-preview-jump" class="flat-button" data-action="montage-preview-jump" focusable="false">Preview: jump here</button><button id="montage-preview-queue" class="flat-button" data-action="montage-preview-queue" focusable="false">Preview: queue next</button></div>
+  <div class="montage-item" acacia-item-key="$key">
+    <div class="montage-row"><label>Section</label><div class="field field-sm"><input id="montage-section-name" aria-label="Section name" acacia-bind-value="$item.name"></div><button id="montage-section-up" class="btn btn-sm btn-ghost" command="--montage-section-up" acacia-focusable="false">Up</button><button id="montage-section-down" class="btn btn-sm btn-ghost" command="--montage-section-down" acacia-focusable="false">Down</button><button id="montage-section-remove" class="btn btn-sm btn-danger" command="--montage-section-remove" acacia-focusable="false">Remove</button></div>
+    <div class="montage-row"><button id="montage-section-clip" class="btn btn-sm montage-asset" command="--montage-section-clip" acacia-bind-text="$item.clip" acacia-focusable="false"></button><button id="montage-section-map" class="btn btn-sm montage-asset" command="--montage-section-map" acacia-bind-text="$item.map" acacia-focusable="false"></button></div>
+    <div class="montage-row"><label>Start</label><div class="field field-sm"><input id="montage-section-start" aria-label="Section start" acacia-bind-value="$item.start"></div><label>End</label><div class="field field-sm"><input id="montage-section-end" aria-label="Section end" acacia-bind-value="$item.end"></div><label>Rate</label><div class="field field-sm"><input id="montage-section-rate" aria-label="Section rate" acacia-bind-value="$item.rate"></div></div>
+    <div class="montage-row"><button id="montage-section-next" class="btn btn-sm montage-asset" command="--montage-section-next" acacia-bind-text="$item.next" acacia-focusable="false"></button><button id="montage-section-add-event" class="btn btn-sm" command="--montage-section-add-event" acacia-focusable="false">Add event</button><button id="montage-section-add-marker" class="btn btn-sm" command="--montage-section-add-marker" acacia-focusable="false">Add marker</button></div>
+    <div class="montage-row"><button id="montage-preview-jump" class="btn btn-sm btn-ghost" command="--montage-preview-jump" acacia-focusable="false">Preview: jump here</button><button id="montage-preview-queue" class="btn btn-sm btn-ghost" command="--montage-preview-queue" acacia-focusable="false">Preview: queue next</button></div>
   </div>
 </template>
 <template name="montage-event">
-  <div class="montage-item" data-item-key="$key">
-    <div class="montage-row"><label data-bind-text="$item.kind"></label><label data-bind-text="$item.owner"></label><input id="montage-event-name" aria-label="Event name" data-bind-value="$item.name"><button id="montage-event-remove" class="flat-button destructive" data-action="montage-event-remove" focusable="false">Remove</button></div>
-    <div class="montage-row"><label>From</label><input id="montage-event-start" aria-label="Event start" data-bind-value="$item.start"><label>To</label><input id="montage-event-end" aria-label="Event end" data-bind-value="$item.end"></div>
+  <div class="montage-item" acacia-item-key="$key">
+    <div class="montage-row"><label acacia-bind-text="$item.kind"></label><label acacia-bind-text="$item.owner"></label><div class="field field-sm"><input id="montage-event-name" aria-label="Event name" acacia-bind-value="$item.name"></div><button id="montage-event-remove" class="btn btn-sm btn-danger" command="--montage-event-remove" acacia-focusable="false">Remove</button></div>
+    <div class="montage-row"><label>From</label><div class="field field-sm"><input id="montage-event-start" aria-label="Event start" acacia-bind-value="$item.start"></div><label>To</label><div class="field field-sm"><input id="montage-event-end" aria-label="Event end" acacia-bind-value="$item.end"></div></div>
   </div>
 </template>
-<ui-component name="montage-new">
-  <div class="montage-row montage-new" data-bind-visible="montage-closed"><input id="montage-create-name" placeholder="Montage name" data-bind-value="montage-create-name"><button id="montage-create" class="flat-button" data-action="montage-create" focusable="false">Create montage</button><button id="montage-load" class="flat-button" data-action="montage-load" data-bind-visible="montage-selected" focusable="false">Open selected montage</button></div>
-</ui-component>
-<ui-component name="montage-panel">
-  <div id="montage-panel" class="montage-panel" data-bind-visible="montage-open">
+<acacia-component name="editor-montage-new">
+  <div class="montage-row montage-new" acacia-bind-hidden="!montage-closed"><div class="field field-sm"><input id="montage-create-name" placeholder="Montage name" acacia-bind-value="montage-create-name"></div><button id="montage-create" class="btn btn-sm btn-primary" command="--montage-create" acacia-focusable="false">Create montage</button><button id="montage-load" class="btn btn-sm" command="--montage-load" acacia-bind-hidden="!montage-selected" acacia-focusable="false">Open selected montage</button></div>
+</acacia-component>
+<acacia-component name="editor-montage-panel">
+  <div id="montage-panel" class="montage-panel" acacia-bind-hidden="!montage-open">
     <div>
-      <label id="montage-name" data-bind-text="montage-name"></label>
+      <label id="montage-name" class="fw-semi" acacia-bind-text="montage-name"></label>
       <div class="montage-row">
-        <button id="montage-apply" class="flat-button" data-action="montage-apply" data-bind-enabled="montage-apply" focusable="false">Apply</button>
-        <button id="montage-discard" class="flat-button" data-action="montage-discard" focusable="false">Discard</button>
-        <button id="montage-close" class="flat-button" data-action="montage-close" focusable="false">Close</button>
-        <button id="montage-undo" class="flat-button" data-action="montage-undo" data-bind-enabled="montage-undo" focusable="false">Undo draft</button>
-        <button id="montage-redo" class="flat-button" data-action="montage-redo" data-bind-enabled="montage-redo" focusable="false">Redo draft</button>
+        <button id="montage-apply" class="btn btn-sm btn-primary" command="--montage-apply" acacia-bind-disabled="!montage-apply" acacia-focusable="false">Apply</button>
+        <button id="montage-discard" class="btn btn-sm btn-danger" command="--montage-discard" acacia-focusable="false">Discard</button>
+        <button id="montage-close" class="btn btn-sm btn-ghost" command="--montage-close" acacia-focusable="false">Close</button>
+        <button id="montage-undo" class="btn btn-sm btn-ghost" command="--montage-undo" acacia-bind-disabled="!montage-undo" acacia-focusable="false">Undo draft</button>
+        <button id="montage-redo" class="btn btn-sm btn-ghost" command="--montage-redo" acacia-bind-disabled="!montage-redo" acacia-focusable="false">Redo draft</button>
       </div>
-      <label id="montage-status" class="montage-status" data-bind-text="montage-status"></label>
-      <div class="montage-row"><label>Slot</label><input id="montage-slot" aria-label="Slot" data-bind-value="montage-slot"><button id="montage-root-motion" class="flat-button" data-action="montage-root-motion" data-bind-text="montage-root-motion" focusable="false"></button></div>
-      <div class="montage-row"><label>Blend in (seconds)</label><input id="montage-blend-in" aria-label="Blend in" data-bind-value="montage-blend-in"><button id="montage-blend-in-curve" class="flat-button" data-action="montage-blend-in-curve" data-bind-text="montage-blend-in-curve" focusable="false"></button></div>
-      <div class="montage-row"><label>Blend out (seconds)</label><input id="montage-blend-out" aria-label="Blend out" data-bind-value="montage-blend-out"><button id="montage-blend-out-curve" class="flat-button" data-action="montage-blend-out-curve" data-bind-text="montage-blend-out-curve" focusable="false"></button></div>
-      <div class="montage-row"><label>Blend out before the end (seconds)</label><input id="montage-trigger" aria-label="Blend out trigger" data-bind-value="montage-trigger"></div>
-      <div class="montage-row"><button id="montage-replacement" class="flat-button montage-asset" data-action="montage-replacement" data-bind-text="montage-replacement" focusable="false"></button><button id="montage-owner-exit" class="flat-button montage-asset" data-action="montage-owner-exit" data-bind-text="montage-owner-exit" focusable="false"></button></div>
-      <div id="montage-sections" data-items="montage-sections" data-item-template="montage-section"></div>
-      <div class="montage-row"><button id="montage-add-section" class="flat-button" data-action="montage-add-section" focusable="false">Add section</button></div>
-      <div id="montage-events" data-items="montage-events" data-item-template="montage-event"></div>
+      <label id="montage-status" class="montage-status" acacia-bind-text="montage-status"></label>
+      <div class="montage-row"><label>Slot</label><div class="field field-sm"><input id="montage-slot" aria-label="Slot" acacia-bind-value="montage-slot"></div><button id="montage-root-motion" class="btn btn-sm" command="--montage-root-motion" acacia-bind-text="montage-root-motion" acacia-focusable="false"></button></div>
+      <div class="montage-row"><label>Blend in (seconds)</label><div class="field field-sm"><input id="montage-blend-in" aria-label="Blend in" acacia-bind-value="montage-blend-in"></div><button id="montage-blend-in-curve" class="btn btn-sm" command="--montage-blend-in-curve" acacia-bind-text="montage-blend-in-curve" acacia-focusable="false"></button></div>
+      <div class="montage-row"><label>Blend out (seconds)</label><div class="field field-sm"><input id="montage-blend-out" aria-label="Blend out" acacia-bind-value="montage-blend-out"></div><button id="montage-blend-out-curve" class="btn btn-sm" command="--montage-blend-out-curve" acacia-bind-text="montage-blend-out-curve" acacia-focusable="false"></button></div>
+      <div class="montage-row"><label>Blend out before the end (seconds)</label><div class="field field-sm"><input id="montage-trigger" aria-label="Blend out trigger" acacia-bind-value="montage-trigger"></div></div>
+      <div class="montage-row"><button id="montage-replacement" class="btn btn-sm montage-asset" command="--montage-replacement" acacia-bind-text="montage-replacement" acacia-focusable="false"></button><button id="montage-owner-exit" class="btn btn-sm montage-asset" command="--montage-owner-exit" acacia-bind-text="montage-owner-exit" acacia-focusable="false"></button></div>
+      <div id="montage-sections" acacia-items="montage-sections" acacia-item-template="montage-section"></div>
+      <div class="montage-row"><button id="montage-add-section" class="btn btn-sm btn-primary" command="--montage-add-section" acacia-focusable="false">Add section</button></div>
+      <div id="montage-events" acacia-items="montage-events" acacia-item-template="montage-event"></div>
       <label class="montage-status">Event times count clip seconds from the start of their section. Equal times make a marker.</label>
-      <div class="montage-row"><label>Time (seconds)</label><input id="montage-time" aria-label="Preview time" data-bind-value="montage-time"><button id="montage-preview-restart" class="flat-button" data-action="montage-preview-restart" focusable="false">Restart</button><button id="montage-preview-interrupt" class="flat-button" data-action="montage-preview-interrupt" focusable="false">Interrupt</button><button id="montage-preview-stop" class="flat-button" data-action="montage-preview-stop" focusable="false">Stop</button><button id="montage-preview-stop-now" class="flat-button" data-action="montage-preview-stop-now" focusable="false">Stop at once</button></div>
-      <label id="montage-preview-status" class="montage-status" data-bind-text="montage-preview-status"></label>
-      <label id="montage-preview-active" class="montage-status" data-bind-text="montage-preview-active"></label>
-      <label id="montage-preview-outgoing" class="montage-status" data-bind-text="montage-preview-outgoing"></label>
+      <div class="montage-row"><label>Time (seconds)</label><div class="field field-sm"><input id="montage-time" aria-label="Preview time" acacia-bind-value="montage-time"></div><button id="montage-preview-restart" class="btn btn-sm" command="--montage-preview-restart" acacia-focusable="false">Restart</button><button id="montage-preview-interrupt" class="btn btn-sm" command="--montage-preview-interrupt" acacia-focusable="false">Interrupt</button><button id="montage-preview-stop" class="btn btn-sm" command="--montage-preview-stop" acacia-focusable="false">Stop</button><button id="montage-preview-stop-now" class="btn btn-sm btn-danger" command="--montage-preview-stop-now" acacia-focusable="false">Stop at once</button></div>
+      <label id="montage-preview-status" class="montage-status" acacia-bind-text="montage-preview-status"></label>
+      <label id="montage-preview-active" class="montage-status" acacia-bind-text="montage-preview-active"></label>
+      <label id="montage-preview-outgoing" class="montage-status" acacia-bind-text="montage-preview-outgoing"></label>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

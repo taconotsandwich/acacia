@@ -1,33 +1,33 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
+use acacia_core::Entity;
+use acacia_editor_protocol::viewport::GizmoKind;
+use acacia_editor_theme::viewport::rgba_u8;
+
 use super::ViewportRenderer;
 use super::drawing::OverlayMarks;
 
-#[doc(hidden)]
-$test_visibility const EDITOR_GUIDE_CAMERA: [u8; 4] = [86, 166, 255, 190];
-#[doc(hidden)]
-$test_visibility const EDITOR_GUIDE_CAMERA_SELECTED: [u8; 4] = [122, 210, 255, 255];
-
 impl ViewportRenderer {
     /// Draw the camera guides of the active view, then the extensions'
-    /// guides. The 2D view draws its cameras' rectangles; the 3D view draws
-    /// its cameras, lights and baked lighting.
+    /// guides. The 2D view draws its cameras' rectangles while cameras
+    /// show; the 3D view draws its cameras, lights and baked lighting.
+    /// Guides take the palette's guide color, and the accent for every
+    /// selected node.
     #[doc(hidden)]
     $test_visibility fn draw_authoring_guides(&self, marks: &mut OverlayMarks) {
-        let selected = self.selected_entity();
+        let selection: Vec<Entity> = self.selected_entities().collect();
+        let palette = self.palette();
         if let (Some(rect), Some(view)) = (self.editor_2d_view_rect(), &self.view_2d) {
-            for (entity, camera_rect) in view.camera_guides(&self.app.world, self.view_size()) {
-                let color = if Some(entity) == selected {
-                    EDITOR_GUIDE_CAMERA_SELECTED
-                } else {
-                    EDITOR_GUIDE_CAMERA
-                };
-                self.draw_world_rect_2d(marks, rect, camera_rect, color);
+            if self.shows_gizmo(GizmoKind::Camera) {
+                for (entity, camera_rect) in view.camera_guides(&self.app.world, self.view_size()) {
+                    let color = rgba_u8(palette.guide(selection.contains(&entity)));
+                    self.draw_world_rect_2d(marks, rect, camera_rect, color);
+                }
             }
         } else if let Some(view) = &self.view_3d {
             let view_proj = self.editor_view_projection_3d();
             let mut painter = super::extension_context::GuidePainter::new(self, marks);
-            view.draw_guides(&self.app.world, selected, view_proj, &mut painter);
+            view.draw_guides(&self.app.world, &selection, view_proj, &palette, &mut painter);
         }
         let mut painter = super::extension_context::GuidePainter::new(self, marks);
         self.draw_extension_guides(&mut painter);

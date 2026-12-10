@@ -28,7 +28,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `manifest` | `ProjectManifest` and its sections; `load_persistence_settings`; project name and directory validation; `src/manifest/build_config.rs` holds `[build.host]`, `[build.release]`, `[build.features]` |
-| `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog; `dotnet_project` writes csproj, sln, `Directory.Build.props` and `global.json`; `rust_project` anchors plugin path dependencies |
+| `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes csproj, sln, `Directory.Build.props` and `global.json`; `rust_project` anchors plugin path dependencies |
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `NativePluginError`; `cargo_graph` asks `cargo metadata` whether a crate links `acacia-script-rs` |
 | `native_plugins::play_image` | `ProjectImageBuild` and `ProjectPlayImage`; `benchmarks` with the `benchmarks` feature |
 | `native_plugins::editor_image`, `native_plugins::editor_native` | The Rust editor plugin image; the plugins opted in to the editor process |

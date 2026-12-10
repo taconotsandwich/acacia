@@ -1,18 +1,26 @@
 use acacia_core::Rect;
 use acacia_ui_api::UiFillRule;
+use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::UiPathVertex;
+use acacia_ui_style::{StrokeLinecap, StrokeLinejoin};
 use lyon_tessellation::{
     BuffersBuilder, FillOptions, FillTessellator, FillVertex, LineCap, LineJoin, StrokeOptions, StrokeTessellator,
     StrokeVertex, VertexBuffers,
     path::{
         Path, PathEvent,
         iterator::PathIterator,
-        math::{Point, Vector, point, vector},
+        math::{Point, Transform, Vector, point, vector},
     },
 };
 use svgtypes::{SimplePathSegment, SimplifyingPathParser};
 
 use super::{MountedDom, NodeGeometry, srgb_rgba};
+
+enum ViewBoxMapping {
+    Identity,
+    Transform(Transform, f32),
+    Empty,
+}
 
 pub(super) fn bounds(vertices: &[UiPathVertex]) -> Option<[f32; 4]> {
     let first = vertices.first()?.position;
@@ -26,21 +34,110 @@ pub(super) fn bounds(vertices: &[UiPathVertex]) -> Option<[f32; 4]> {
     Some([min[0], min[1], max[0] - min[0], max[1] - min[1]])
 }
 
-pub(super) fn append_path(geometry: &mut NodeGeometry, view: MountedDom<'_>, idx: u32, layout: &Rect, opacity: f32) {
-    if view.node(idx).tag != "vector-path" {
+pub(super) fn effective_stroke_width(view: MountedDom<'_>, idx: u32) -> Result<f32, String> {
+    let mut current = Some(idx);
+    while let Some(node) = current {
+        if let Some(raw) = view.value(node, "stroke-width") {
+            let trimmed = raw.trim();
+            let numeric = trimmed.strip_suffix("px").unwrap_or(trimmed);
+            return numeric
+                .parse::<f32>()
+                .map_err(|_| "stroke-width must be numeric".into());
+        }
+        if view.node(node).tag == "svg" {
+            break;
+        }
+        current = view.parent(node);
+    }
+    Ok(1.0)
+}
+
+fn view_box_mapping(view: MountedDom<'_>, layout_tree: &LayoutTree, idx: u32, layout: &Rect) -> ViewBoxMapping {
+    let mut sum_x = 0.0f32;
+    let mut sum_y = 0.0f32;
+    let mut current = Some(idx);
+    let mut svg_idx = None;
+    while let Some(node) = current {
+        if view.node(node).tag == "svg" {
+            svg_idx = Some(node);
+            break;
+        }
+        if let Some(taffy_id) = view.nodes[node as usize].taffy_node {
+            let local = layout_tree.layout(taffy_id);
+            sum_x += local.x;
+            sum_y += local.y;
+        }
+        current = view.parent(node);
+    }
+    let Some(svg_idx) = svg_idx else {
+        return ViewBoxMapping::Identity;
+    };
+    let Some(vb_raw) = view.value(svg_idx, "viewBox") else {
+        return ViewBoxMapping::Identity;
+    };
+    let Some([min_x, min_y, vb_w, vb_h]) = acacia_ui_mount::mounted::parse_svg_view_box(vb_raw) else {
+        return ViewBoxMapping::Identity;
+    };
+    let Some(svg_taffy) = view.nodes[svg_idx as usize].taffy_node else {
+        return ViewBoxMapping::Identity;
+    };
+    let (co_x, co_y) = layout_tree.content_origin(svg_taffy);
+    let (vp_w, vp_h) = layout_tree.content_box(svg_taffy);
+    if vb_w <= 0.0 || vb_h <= 0.0 || vp_w <= 0.0 || vp_h <= 0.0 {
+        return ViewBoxMapping::Empty;
+    }
+    let vp_x = layout.x - (sum_x - co_x);
+    let vp_y = layout.y - (sum_y - co_y);
+    // Default SVG `preserveAspectRatio`: `xMidYMid meet`.
+    let scale = (vp_w / vb_w).min(vp_h / vb_h);
+    let tx = vp_x + (vp_w - vb_w * scale) * 0.5 - min_x * scale;
+    let ty = vp_y + (vp_h - vb_h * scale) * 0.5 - min_y * scale;
+    ViewBoxMapping::Transform(Transform::scale(scale, scale).then_translate(vector(tx, ty)), scale)
+}
+
+pub(super) fn append_path(
+    geometry: &mut NodeGeometry,
+    view: MountedDom<'_>,
+    layout_tree: &LayoutTree,
+    idx: u32,
+    layout: &Rect,
+    opacity: f32,
+) {
+    if !matches!(view.node(idx).tag.as_str(), "path" | "circle" | "line" | "rect") {
         return;
     }
-    let Some(data) = view.value(idx, "d") else {
+    let Some(data) = view.svg_path(idx) else {
         return;
     };
-    let width = view.value(idx, "stroke-width").unwrap_or("1").parse::<f32>();
-    let Ok(width) = width else { return };
+    let Ok(width) = effective_stroke_width(view, idx) else {
+        return;
+    };
+    let mapping = view_box_mapping(view, layout_tree, idx, layout);
+    if matches!(mapping, ViewBoxMapping::Empty) {
+        return;
+    }
     let style = view.style(idx);
-    let origin = [layout.x, layout.y];
-    let fill = srgb_rgba(style.fill, opacity);
-    let color = srgb_rgba(style.color, opacity);
-    let painted = fill_path(data, style.fill_rule, origin, fill).and_then(|mut vertices| {
-        vertices.extend(stroke_path(data, width, origin, color)?);
+    let fill = srgb_rgba(style.fill.resolve(style.color), opacity);
+    let stroke = srgb_rgba(style.stroke.resolve(style.color), opacity);
+    let painted = parse_path(data).and_then(|raw_path| {
+        let (path, origin, stroke_width) = match mapping {
+            ViewBoxMapping::Identity => (raw_path, [layout.x, layout.y], width),
+            ViewBoxMapping::Transform(tf, scale) => (raw_path.transformed(&tf), [0.0, 0.0], width * scale),
+            ViewBoxMapping::Empty => unreachable!(),
+        };
+        let mut vertices = if fill[3] > 0.0 {
+            fill_contours(&flatten(&path), style.fill_rule, origin, fill)?
+        } else {
+            Vec::new()
+        };
+        vertices.extend(stroke_parsed_path(
+            &path,
+            stroke_width,
+            style.stroke_linecap,
+            style.stroke_linejoin,
+            origin,
+            stroke,
+        )?);
         Ok(vertices)
     });
     match painted {
@@ -53,7 +150,7 @@ pub(super) fn append_path(geometry: &mut NodeGeometry, view: MountedDom<'_>, idx
 /// pixels: a tenth of a pixel, closer than coverage can show.
 const PATH_TOLERANCE: f32 = 0.1;
 
-/// `vector-path` paints an SVG path's stroke in CSS `color` over its fill,
+/// SVG `<path>` paints its stroke in CSS `stroke` over its fill,
 /// using local coordinates and round caps/joins. CSS supplies its size,
 /// clipping and transform; `d` and `stroke-width` are ordinary writable
 /// attribute slots.
@@ -70,36 +167,93 @@ pub(super) fn stroke_path(
         return Ok(Vec::new());
     }
     let path = parse_path(data)?;
-    // Leave coverage pixels outside the stroke. They are transparent except
-    // at its edge; the shader measures that edge after the canvas transform.
+    stroke_parsed_path(&path, width, StrokeLinecap::Round, StrokeLinejoin::Round, origin, color)
+}
+
+fn stroke_parsed_path(
+    path: &Path,
+    width: f32,
+    cap: StrokeLinecap,
+    join: StrokeLinejoin,
+    origin: [f32; 2],
+    color: [f32; 4],
+) -> Result<Vec<UiPathVertex>, String> {
+    if !width.is_finite() || width < 0.0 {
+        return Err("stroke-width must be finite and nonnegative".into());
+    }
+    if width == 0.0 || color[3] <= 0.0 {
+        return Ok(Vec::new());
+    }
+    if cap == StrokeLinecap::Round && join == StrokeLinejoin::Round {
+        // Leave coverage pixels outside the stroke. They are transparent except
+        // at its edge; the shader measures that edge after the canvas transform.
+        let options = StrokeOptions::default()
+            .with_line_width(width + 2.0)
+            .with_line_cap(LineCap::Round)
+            .with_line_join(LineJoin::Round)
+            .with_tolerance(PATH_TOLERANCE);
+        let mut mesh: VertexBuffers<[Point; 2], u32> = VertexBuffers::new();
+        StrokeTessellator::new()
+            .tessellate_path(
+                path,
+                &options,
+                &mut BuffersBuilder::new(&mut mesh, |vertex: StrokeVertex<'_, '_>| {
+                    [vertex.position(), vertex.position_on_path()]
+                }),
+            )
+            .map_err(|error| error.to_string())?;
+        let mut corners = Vec::with_capacity(mesh.indices.len());
+        for triangle in mesh.indices.as_chunks::<3>().0 {
+            let triangle = triangle.map(|corner| mesh.vertices[corner as usize]);
+            center_on_covered_path(triangle, options.line_width * 0.5, &mut corners);
+        }
+        return Ok(corners
+            .into_iter()
+            .map(|[position, center]| UiPathVertex {
+                position: [position.x + origin[0], position.y + origin[1]],
+                center: [center.x + origin[0], center.y + origin[1]],
+                color,
+                radius: width * 0.5,
+                padding: [0.0; 3],
+            })
+            .collect());
+    }
+    let lyon_cap = match cap {
+        StrokeLinecap::Butt => LineCap::Butt,
+        StrokeLinecap::Round => LineCap::Round,
+        StrokeLinecap::Square => LineCap::Square,
+    };
+    let lyon_join = match join {
+        StrokeLinejoin::Miter => LineJoin::Miter,
+        StrokeLinejoin::Round => LineJoin::Round,
+        StrokeLinejoin::Bevel => LineJoin::Bevel,
+    };
     let options = StrokeOptions::default()
-        .with_line_width(width + 2.0)
-        .with_line_cap(LineCap::Round)
-        .with_line_join(LineJoin::Round)
+        .with_line_width(width)
+        .with_line_cap(lyon_cap)
+        .with_line_join(lyon_join)
         .with_tolerance(PATH_TOLERANCE);
-    let mut mesh: VertexBuffers<[Point; 2], u32> = VertexBuffers::new();
+    let mut mesh: VertexBuffers<Point, u32> = VertexBuffers::new();
     StrokeTessellator::new()
         .tessellate_path(
-            &path,
+            path,
             &options,
-            &mut BuffersBuilder::new(&mut mesh, |vertex: StrokeVertex<'_, '_>| {
-                [vertex.position(), vertex.position_on_path()]
-            }),
+            &mut BuffersBuilder::new(&mut mesh, |vertex: StrokeVertex<'_, '_>| vertex.position()),
         )
         .map_err(|error| error.to_string())?;
-    let mut corners = Vec::with_capacity(mesh.indices.len());
-    for triangle in mesh.indices.as_chunks::<3>().0 {
-        let triangle = triangle.map(|corner| mesh.vertices[corner as usize]);
-        center_on_covered_path(triangle, options.line_width * 0.5, &mut corners);
-    }
-    Ok(corners
-        .into_iter()
-        .map(|[position, center]| UiPathVertex {
-            position: [position.x + origin[0], position.y + origin[1]],
-            center: [center.x + origin[0], center.y + origin[1]],
-            color,
-            radius: width * 0.5,
-            padding: [0.0; 3],
+    Ok(mesh
+        .indices
+        .iter()
+        .map(|index| {
+            let p = mesh.vertices[*index as usize];
+            let pos = [p.x + origin[0], p.y + origin[1]];
+            UiPathVertex {
+                position: pos,
+                center: pos,
+                color,
+                radius: 1.0,
+                padding: [0.0; 3],
+            }
         })
         .collect())
 }
@@ -113,7 +267,7 @@ const FILL_FRINGE: f32 = 1.0;
 /// one the fill rule puts inside.
 const SIDE_PROBE: f32 = 0.01;
 
-/// `vector-path` paints the inside of its path in CSS `fill`, by CSS
+/// SVG `<path>` paints the inside of its path in CSS `fill`, by CSS
 /// `fill-rule`, under its stroke. The tessellated inside is fully covered; the
 /// edge gets a fringe outside it whose coverage the shader measures as it
 /// measures a stroke's, so the fill is antialiased without overlapping itself

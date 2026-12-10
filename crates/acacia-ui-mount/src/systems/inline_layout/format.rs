@@ -1,5 +1,5 @@
 use acacia_core::Rect;
-use acacia_ui_style::{Direction, FontSizeFit, PseudoElement, TextAlign, TextOverflow};
+use acacia_ui_style::{Direction, PseudoElement, TextAlign, TextOverflow};
 use acacia_ui_text::{
     BreakPolicy, FontSystem, InlineFragment, InlinePreparation, LineBreaks, LineOverflow, PreparedText,
     RichShapingOptions, RichSpan, ShapedLine, ShapedText, ShapingSpan, TextShaper, fitted_size,
@@ -95,12 +95,9 @@ pub(super) fn format_context(
 ) -> FormattedContext {
     let root_style = state.style(root);
     let font_size = root_style.font_size;
-    let FontSizeFit::Range { min, max } = root_style.font_size_fit else {
+    let Some((min, max)) = root_style.text_fit.size_bounds(font_size, width) else {
         return format_scaled(state, root, width, items, 1.0, true, font_system);
     };
-    if font_size <= 0.0 {
-        return format_scaled(state, root, width, items, 1.0, true, font_system);
-    }
     let fits = |formatted: &FormattedContext| formatted.intrinsic_size[0] <= width;
     let (size, whole) = fitted_size(min, max, fits, |size| {
         let scale = size / font_size;
@@ -905,6 +902,7 @@ fn prepare_text_items(state: &MountedUiInstance, items: &mut [InlineItem], optio
                     text: text.source(),
                     white_space: style.white_space,
                     text_transform: style.text_transform,
+                    language: style.language.as_deref(),
                 })
             })
             .collect();

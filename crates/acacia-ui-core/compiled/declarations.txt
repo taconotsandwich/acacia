@@ -5,7 +5,7 @@
 # it, and its commit states the break; a new row does not.
 #
 # <property id> <css name> <stored bytes> <authored value>
-schema_version 4
+schema_version 0
 1 display 0104 inline
 1 display 0102 block
 1 display 0100 flex
@@ -87,11 +87,9 @@ schema_version 4
 15 overscroll-behavior-y 0f00 auto
 15 overscroll-behavior-y 0f01 contain
 15 overscroll-behavior-y 0f02 none
-16 scrollbar-visibility 1000 auto
-16 scrollbar-visibility 1001 always
-16 scrollbar-visibility 1002 hidden
-17 appearance 1100 auto
 17 appearance 1101 none
+17 appearance 1100 auto
+17 appearance 1102 base-select
 18 float 1200 none
 18 float 1201 left
 18 float 1202 right
@@ -180,8 +178,6 @@ schema_version 4
 34 justify-self 220109 self-end
 40 grid-template-columns 2800 none
 41 grid-template-rows 2900 none
-42 grid-column 2a0000 auto
-43 grid-row 2b0000 auto
 44 grid-auto-columns 2c010505 auto
 45 grid-auto-rows 2d010505 auto
 46 grid-auto-flow 2e00 row
@@ -250,16 +246,16 @@ schema_version 4
 142 border-image-width 8e0102020202 auto
 143 border-image-repeat 8f0100 stretch
 150 background-color 960100000000000000000000000000000000 transparent
-151 background-image 970100 none
-152 background-size 9801000000 auto
-153 background-position 9901000100000000000100000000 0% 0%
-154 background-repeat 9a010000 repeat
-155 background-clip 9b0100 border-box
-155 background-clip 9b0101 padding-box
-155 background-clip 9b0102 content-box
-156 background-origin 9c0101 padding-box
-156 background-origin 9c0100 border-box
-156 background-origin 9c0102 content-box
+151 background-image 97010100 none
+152 background-size 980101000000 auto
+153 background-position 990101000100000000000100000000 0% 0%
+154 background-repeat 9a01010000 repeat
+155 background-clip 9b010100 border-box
+155 background-clip 9b010101 padding-box
+155 background-clip 9b010102 content-box
+156 background-origin 9c010101 padding-box
+156 background-origin 9c010100 border-box
+156 background-origin 9c010102 content-box
 170 color aa010000000000000000000000000000803f black
 171 font-family ab010a73616e732d7365726966 sans-serif
 172 font-size ac010000008041 16px
@@ -298,9 +294,8 @@ schema_version 4
 185 text-decoration-style b90102 dotted
 185 text-decoration-style b90103 dashed
 185 text-decoration-style b90104 wavy
-186 direction ba0101 ltr
-186 direction ba0100 auto
-186 direction ba0102 rtl
+186 direction ba0100 ltr
+186 direction ba0101 rtl
 187 text-transform bb0100 none
 187 text-transform bb0101 uppercase
 187 text-transform bb0102 lowercase
@@ -361,31 +356,6 @@ schema_version 4
 266 mask-repeat 8a020000 repeat
 270 filter 8e0200 none
 271 backdrop-filter 8f0200 none
-280 scrollbar-size 980200 auto
-281 scrollbar-thumb-size 990200 auto
-282 scrollbar-hover-thumb-size 9a0200 auto
-283 scrollbar-thumb-min-length 9b0200 auto
-284 scrollbar-track-inset 9c0200 auto
-285 scrollbar-thumb-inset 9d0200 auto
-286 scrollbar-radius 9e0200 auto
-287 scrollbar-thumb-color 9f0200 auto
-288 scrollbar-track-color a00200 auto
-289 scrollbar-hover-track-color a10200 auto
-290 scrollbar-button-shape a20200 none
-290 scrollbar-button-shape a20201 triangle
-291 scrollbar-button-breadth a30200 auto
-292 scrollbar-button-length a40200 auto
-293 scrollbar-button-inset a50200 auto
-294 scrollbar-button-radius a60200 auto
-295 scrollbar-button-tip-radius a70200 auto
-296 scrollbar-button-color a80200 auto
-297 scrollbar-hover-button-color a90200 auto
-298 scrollbar-active-button-color aa0200 auto
-299 scrollbar-active-button-shrink ab0200 auto
-300 scrollbar-button-step ac0200 auto
-301 scrollbar-track-press ad0200 page
-301 scrollbar-track-press ad0201 drag
-302 scrollbar-transition ae020000000000 none
 303 scrollbar-width af0200 auto
 303 scrollbar-width af0201 thin
 303 scrollbar-width af0202 none
@@ -410,16 +380,18 @@ schema_version 4
 320 mix-blend-mode c0020e color
 320 mix-blend-mode c0020f luminosity
 320 mix-blend-mode c00210 plus-lighter
-321 material c10200 none
+321 -acacia-material c10200 none
 322 isolation c20200 auto
 322 isolation c20201 isolate
-340 fill d40200000000000000000000000000000000 transparent
+340 fill d402020000000000000000000000000000803f black
+340 fill d40200 none
+340 fill d40201 currentcolor
 341 fill-rule d50200 nonzero
 341 fill-rule d50201 evenodd
-360 text-stroke-width e80200000000 0px
-361 text-stroke-color e90200 currentcolor
+360 -webkit-text-stroke-width e80200000000 0px
+361 -webkit-text-stroke-color e90200 currentcolor
 362 text-shadow ea0200 none
-363 font-size-fit eb0200 none
+363 text-fit eb0200 none
 364 text-rendering ec0200 auto
 364 text-rendering ec0201 optimizeSpeed
 364 text-rendering ec0202 optimizeLegibility
@@ -433,40 +405,89 @@ schema_version 4
 382 scroll-snap-align fe020000 none
 383 overflow-anchor ff0200 auto
 383 overflow-anchor ff0201 none
+384 anchor-name 800300 none
+385 position-anchor 810300 auto
+385 position-anchor 810301 none
+386 position-area 820300 none
+386 position-area 8203010001 top
+386 position-area 8203010002 top span-left
+386 position-area 8203010001 top center
+386 position-area 8203010000 top span-right
+386 position-area 8203010201 bottom
+386 position-area 8203010202 bottom span-left
+386 position-area 8203010201 bottom center
+386 position-area 8203010200 bottom span-right
+386 position-area 8203010301 left
+386 position-area 8203010302 left span-top
+386 position-area 8203010301 left center
+386 position-area 8203010300 left span-bottom
+386 position-area 8203010101 right
+386 position-area 8203010102 right span-top
+386 position-area 8203010101 right center
+386 position-area 8203010100 right span-bottom
+387 position-try-fallbacks 83030000 none
+387 position-try-fallbacks 83030100 flip-block
+387 position-try-fallbacks 83030001 flip-inline
+387 position-try-fallbacks 83030101 flip-block flip-inline
+387 position-try-fallbacks 83030101 flip-inline flip-block
+388 interest-delay-start 840300 normal
+389 interest-delay-end 850300 normal
+390 nav-up 860300 auto
+391 nav-right 870300 auto
+392 nav-down 880300 auto
+393 nav-left 890300 auto
+400 stroke 900300 none
+400 stroke 900301 currentcolor
+401 contain-intrinsic-block-size 910300 none
+404 -acacia-scrollbar-step 940300 auto
+405 -acacia-scrollbar-track-press 950300 page
+405 -acacia-scrollbar-track-press 950301 drag
+406 -acacia-scrollbar-glyph-radius 960300 auto
+410 -webkit-text-fill-color 9a0300 currentcolor
+411 grid-row-start 9b0300 auto
+412 grid-row-end 9c0300 auto
+413 grid-column-start 9d0300 auto
+414 grid-column-end 9e0300 auto
+420 stroke-linecap a40300 butt
+420 stroke-linecap a40301 round
+420 stroke-linecap a40302 square
+421 stroke-linejoin a50300 miter
+421 stroke-linejoin a50301 round
+421 stroke-linejoin a50302 bevel
 440 perspective b80300 none
 441 perspective-origin b90301000048420100004842 50% 50%
 442 backface-visibility ba0300 visible
 442 backface-visibility ba0301 hidden
-443 hit-test-alpha bb0300000000 0
-460 audio-cue-hover-start cc03000000803f none
-461 audio-cue-hover-end cd03000000803f none
-462 audio-cue-press-start ce03000000803f none
-463 audio-cue-press-end cf03000000803f none
-464 audio-cue-press-cancel d003000000803f none
-465 audio-cue-click d103000000803f none
-466 audio-cue-focus-start d203000000803f none
-467 audio-cue-focus-end d303000000803f none
-468 audio-cue-submit d403000000803f none
-469 audio-cue-submit-cancel d503000000803f none
-470 audio-cue-change d603000000803f none
-471 audio-cue-command d703000000803f none
-472 audio-cue-popup-start d803000000803f none
-473 audio-cue-popup-end d903000000803f none
-474 audio-cue-drag-start da03000000803f none
-475 audio-cue-drag-end db03000000803f none
-476 audio-cue-drag-cancel dc03000000803f none
-477 audio-cue-drag-over-start dd03000000803f none
-478 audio-cue-drag-over-end de03000000803f none
-479 audio-cue-drag-over-cancel df03000000803f none
-480 audio-cue-scroll-end e003000000803f none
-481 audio-cue-mount-start e103000000803f none
-482 audio-cue-transition-start e203000000803f none
-483 audio-cue-transition-end e303000000803f none
-484 audio-cue-transition-cancel e403000000803f none
-485 audio-cue-animation-start e503000000803f none
-486 audio-cue-animation-end e603000000803f none
-487 audio-cue-animation-cancel e703000000803f none
-490 audio-cue-volume ea030000803f 1
+443 -acacia-hit-test-alpha bb0300000000 0
+460 -acacia-audio-cue-pointerenter cc03000000803f none
+461 -acacia-audio-cue-pointerleave cd03000000803f none
+462 -acacia-audio-cue-pointerdown ce03000000803f none
+463 -acacia-audio-cue-pointerup cf03000000803f none
+464 -acacia-audio-cue-pointercancel d003000000803f none
+465 -acacia-audio-cue-click d103000000803f none
+466 -acacia-audio-cue-focus d203000000803f none
+467 -acacia-audio-cue-blur d303000000803f none
+468 -acacia-audio-cue-submit d403000000803f none
+469 -acacia-audio-cue-cancel d503000000803f none
+470 -acacia-audio-cue-change d603000000803f none
+471 -acacia-audio-cue-command d703000000803f none
+472 -acacia-audio-cue-toggle-open d803000000803f none
+473 -acacia-audio-cue-toggle-close d903000000803f none
+474 -acacia-audio-cue-dragstart da03000000803f none
+475 -acacia-audio-cue-dragend db03000000803f none
+476 -acacia-audio-cue-dragend-cancel dc03000000803f none
+477 -acacia-audio-cue-dragenter dd03000000803f none
+478 -acacia-audio-cue-drop de03000000803f none
+479 -acacia-audio-cue-dragleave df03000000803f none
+480 -acacia-audio-cue-scrollend e003000000803f none
+481 -acacia-audio-cue-mount e103000000803f none
+482 -acacia-audio-cue-transitionstart e203000000803f none
+483 -acacia-audio-cue-transitionend e303000000803f none
+484 -acacia-audio-cue-transitioncancel e403000000803f none
+485 -acacia-audio-cue-animationstart e503000000803f none
+486 -acacia-audio-cue-animationend e603000000803f none
+487 -acacia-audio-cue-animationcancel e703000000803f none
+490 -acacia-audio-cue-volume ea030000803f 1
 500 border-top-style f40300 none
 500 border-top-style f40301 hidden
 500 border-top-style f40302 solid

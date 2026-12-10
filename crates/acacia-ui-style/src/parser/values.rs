@@ -65,6 +65,22 @@ pub(crate) fn parse_flex_basis<'i>(input: &mut Parser<'i>) -> Result<LengthPerce
     parse_sizing_length(input)
 }
 
+pub(crate) fn parse_contain_intrinsic_block_size<'i>(input: &mut Parser<'i>) -> Result<ContainIntrinsicBlockSize, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(ContainIntrinsicBlockSize::None);
+    }
+    let auto = input.try_parse(|i| i.expect_ident_matching("auto")).is_ok();
+    let value = match parse_length_percentage(input)? {
+        LengthPercentage::Px(value) if value.is_finite() && value >= 0.0 => value,
+        _ => return Err(()),
+    };
+    if auto {
+        Ok(ContainIntrinsicBlockSize::AutoLength(value))
+    } else {
+        Ok(ContainIntrinsicBlockSize::Length(value))
+    }
+}
+
 pub(crate) fn parse_corner_radius<'i>(input: &mut Parser<'i>) -> Result<CornerRadius, ()> {
     let x = parse_length_percentage(input)?;
     if matches!(x, LengthPercentage::Px(v) | LengthPercentage::Percent(v) if v < 0.0) {
@@ -624,6 +640,10 @@ pub(crate) fn parse_line_width<'i>(input: &mut Parser<'i>) -> Result<LengthPerce
         LengthPercentage::Px(v) | LengthPercentage::Percent(v) if v < 0.0 => Err(()),
         _ => Ok(width),
     }
+}
+
+pub(crate) fn parse_background_box_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundBox>, ()> {
+    super::advanced::parse_comma_list(input, parse_background_box)
 }
 
 pub(crate) fn parse_background_box<'i>(input: &mut Parser<'i>) -> Result<BackgroundBox, ()> {

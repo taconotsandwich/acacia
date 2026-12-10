@@ -204,8 +204,8 @@ fn rotation_scale_and_radius_handles_check_draw_geometry_and_hot_states() {
         })
         .collect();
     assert_eq!(disc_colors.len(), 3);
-    assert_eq!(disc_colors[2], [1.0, 0.84, 0.32, 1.0]);
-    assert_ne!(disc_colors[1], [1.0, 0.84, 0.32, 1.0]);
+    assert_eq!(disc_colors[2], crate::handles::AXIS_HOVER_COLORS[2]);
+    assert_eq!(disc_colors[1], crate::handles::AXIS_COLORS[1]);
 
     let rot_down = pointer_at(
         ToolPointerPhase::Down,
@@ -255,7 +255,7 @@ fn rotation_scale_and_radius_handles_check_draw_geometry_and_hot_states() {
         })
         .collect();
     assert_eq!(line_colors.len(), 3);
-    assert_eq!(line_colors[0], [1.0, 0.96, 0.75, 1.0]);
+    assert_eq!(line_colors[0], crate::handles::ACTIVE_COLOR);
     assert_ne!(line_colors[1], line_colors[0]);
 
     let mut scale_y_handles = EditorHandles::new();

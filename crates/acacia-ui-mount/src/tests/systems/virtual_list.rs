@@ -9,7 +9,7 @@ pub(in crate::systems) fn fixed_virtual_list_bounds_projection_recycles_and_keep
 
 #[test]
 fn virtual_list_reorder_keeps_the_visible_key_and_offset_within_it() {
-    let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
+    let (mut world, entity) = input_canvas(&markup("height: 20px;", "acacia-overscan=\"1\""), 300, 200);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -53,7 +53,7 @@ pub(in crate::systems) fn variable_virtual_list_corrects_estimates_without_movin
 
 #[test]
 fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
-    let (mut world, entity) = input_canvas(&markup("item-height=\"20\" overscan=\"1\""), 300, 200);
+    let (mut world, entity) = input_canvas(&markup("height: 20px;", "acacia-overscan=\"1\""), 300, 200);
     fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -84,6 +84,66 @@ fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
         .collection_item_handle(state.identify(list(state)), &key(1), "row")
         .unwrap();
     assert_eq!(state.layout_rect(state.resolve(row).unwrap()).unwrap().y, 25.0);
+}
+
+/// A list's block-end padding is room to scroll into before its last row is
+/// laid out as after, so a scroll to the end stays at the end once the last
+/// rows are laid out.
+#[test]
+fn padded_virtual_list_keeps_its_end_once_the_last_rows_are_laid_out() {
+    let (mut world, entity) = input_canvas(
+        &markup("height: 20px;", "acacia-overscan=\"1\" style=\"padding: 2px 4px\""),
+        300,
+        200,
+    );
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    {
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let list = list(state);
+        let limit = crate::systems::scroll::area(state.scroll_view(), list).unwrap().limit()[1];
+        // A thousand 20px rows and 2px of block-end padding, less the 104px box.
+        assert_eq!(limit, 19_898.0);
+        crate::systems::scroll::scroll_to(state, list, [0.0, limit]).unwrap();
+    }
+    ui_layout_system(&mut world);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let list = list(state);
+    assert_eq!(
+        crate::systems::scroll::area(state.scroll_view(), list).unwrap().limit()[1],
+        19_898.0
+    );
+    assert_eq!(state.nodes[list as usize].scroll_offset[1], 19_898.0);
+}
+
+/// Rows of a fractional height add up to where the list ends one way and are
+/// laid out another, so a list scrolled to its end stays exactly at the end
+/// its scroll area reports.
+#[test]
+fn a_virtual_list_of_fractional_rows_rests_exactly_at_its_end() {
+    let (mut world, entity) = input_canvas(
+        &markup("height: 17.3px;", "acacia-overscan=\"1\" style=\"padding: 2px 4px\""),
+        300,
+        200,
+    );
+    fill(world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap());
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    {
+        let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+        let list = list(state);
+        let limit = crate::systems::scroll::area(state.scroll_view(), list).unwrap().limit()[1];
+        crate::systems::scroll::scroll_to(state, list, [0.0, limit]).unwrap();
+    }
+    ui_layout_system(&mut world);
+    ui_layout_system(&mut world);
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let list = list(state);
+    let limit = crate::systems::scroll::area(state.scroll_view(), list).unwrap().limit()[1];
+    assert_eq!(state.nodes[list as usize].scroll_offset[1], limit);
 }
 
 use crate::test_support::systems::virtual_list::{fill, key, list, markup};

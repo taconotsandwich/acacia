@@ -88,11 +88,13 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
-    GridPlacementSpec,
+    GridEdge,
     GridTemplateAreas,
-    FontSizeFit,
+    TextFit,
     BackgroundSize,
     BackgroundRepeat,
+    Vec<BackgroundSize>,
+    Vec<BackgroundRepeat>,
     ScrollbarColors,
     ScrollSnapType,
     ScrollSnapAlign,
@@ -293,16 +295,29 @@ impl ToStyleValue for AutoColor {
     }
 }
 
-/// Only `none` is written as a typed value, so only `none` is read as one.
-impl ToStyleValue for ScrollbarTransition {
+impl ToStyleValue for ContainIntrinsicBlockSize {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
-        (*self == Self::default()).then(|| keyword("none"))
+        match *self {
+            Self::None => Some(keyword("none")),
+            Self::Length(value) => Some(pixels(value)),
+            Self::AutoLength(_) => None,
+        }
     }
 }
 
 impl ToStyleValue for ColorOrCurrent {
     fn to_typed_value(&self) -> Option<TypedValue<'_>> {
         Some(match *self {
+            Self::CurrentColor => keyword("currentcolor"),
+            Self::Color(value) => color(value),
+        })
+    }
+}
+
+impl ToStyleValue for SvgPaint {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match *self {
+            Self::None => keyword("none"),
             Self::CurrentColor => keyword("currentcolor"),
             Self::Color(value) => color(value),
         })
@@ -330,6 +345,15 @@ impl ToStyleValue for BackgroundImage {
             Self::None => None,
             Self::Url(url) => Some(TypedValue::Text(url)),
             Self::Gradient(gradient) => Some(TypedValue::Gradient(gradient.clone())),
+        }
+    }
+}
+
+impl ToStyleValue for Vec<BackgroundImage> {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match self.as_slice() {
+            [single] => single.to_typed_value(),
+            _ => None,
         }
     }
 }
@@ -364,6 +388,28 @@ impl ToStyleValue for BackgroundPosition {
             (BackgroundPositionAxis::Offset(x), BackgroundPositionAxis::Offset(y)) => position(x, y),
             _ => None,
         }
+    }
+}
+
+impl ToStyleValue for Vec<BackgroundPosition> {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match self.as_slice() {
+            [single] => single.to_typed_value(),
+            _ => None,
+        }
+    }
+}
+
+impl ToStyleValue for Vec<BackgroundBox> {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        let [single] = self.as_slice() else {
+            return None;
+        };
+        Some(keyword(match single {
+            BackgroundBox::BorderBox => "border-box",
+            BackgroundBox::PaddingBox => "padding-box",
+            BackgroundBox::ContentBox => "content-box",
+        }))
     }
 }
 
@@ -681,5 +727,110 @@ impl ToStyleValue for FontStyle {
             Self::Italic => "italic",
             Self::Oblique => "oblique",
         }))
+    }
+}
+
+impl ToStyleValue for AnchorName {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        match self.0.as_slice() {
+            [] => Some(keyword("none")),
+            [single] => Some(TypedValue::Text(single)),
+            _ => None,
+        }
+    }
+}
+
+impl ToStyleValue for PositionAnchor {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match self {
+            Self::Auto => keyword("auto"),
+            Self::None => keyword("none"),
+            Self::Name(name) => TypedValue::Text(name),
+        })
+    }
+}
+
+impl ToStyleValue for NavTarget {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match self {
+            Self::Auto => keyword("auto"),
+            Self::Id(id) => TypedValue::Text(id),
+        })
+    }
+}
+
+impl ToStyleValue for PositionArea {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match self {
+            Self::None => "none",
+            Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::Center,
+            } => "top",
+            Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::Start,
+            } => "top span-right",
+            Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::End,
+            } => "top span-left",
+            Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::Center,
+            } => "bottom",
+            Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::Start,
+            } => "bottom span-right",
+            Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::End,
+            } => "bottom span-left",
+            Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::Center,
+            } => "left",
+            Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::Start,
+            } => "left span-bottom",
+            Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::End,
+            } => "left span-top",
+            Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::Center,
+            } => "right",
+            Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::Start,
+            } => "right span-bottom",
+            Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::End,
+            } => "right span-top",
+        }))
+    }
+}
+
+impl ToStyleValue for PositionTryFallbacks {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(keyword(match (self.flip_block, self.flip_inline) {
+            (false, false) => "none",
+            (true, false) => "flip-block",
+            (false, true) => "flip-inline",
+            (true, true) => "flip-block flip-inline",
+        }))
+    }
+}
+
+impl ToStyleValue for InterestDelay {
+    fn to_typed_value(&self) -> Option<TypedValue<'_>> {
+        Some(match *self {
+            Self::Normal => keyword("normal"),
+            Self::Seconds(seconds) => TypedValue::Duration(seconds),
+        })
     }
 }

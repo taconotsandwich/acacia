@@ -237,7 +237,7 @@ pub struct UiInputComposition {
 }
 
 /// A raw key press paired with modifiers, used for matching authored
-/// `data-shortcut` attributes and `key-claims`.
+/// `aria-keyshortcuts` attributes and `acacia-key-claims`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiInputKeyPress {
     pub key: String,
@@ -288,7 +288,7 @@ pub struct UiScreenContextClaim {
     pub modal: bool,
 }
 
-/// Resolved binding display label and glyph asset for an authored `<input-prompt>` element.
+/// Resolved binding display label and glyph asset for an authored `<kbd acacia-input-action>` element.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UiInputPromptInfo {
     pub action: String,
@@ -323,7 +323,7 @@ pub struct UiInputKeyStep {
     pub submit_is_newline: bool,
     /// Semantic `UI/Cancel` (Escape, Gamepad East, or rebound Cancel).
     pub cancel: bool,
-    /// Keys pressed this step (for authored `data-shortcut` and `key-claims`).
+    /// Keys pressed this step (for authored `aria-keyshortcuts` and `acacia-key-claims`).
     pub pressed_keys: Vec<UiInputKeyPress>,
     /// Key transitions (`Start`, `End`, `Cancel`) to publish via `UiEventId::Key`.
     pub key_events: Vec<UiInputKeyTransition>,
@@ -472,11 +472,23 @@ pub struct UiWindowReport {
     pub screens: Vec<UiScreenContextClaim>,
 }
 
+/// A text editing command addressed to a window's focused text field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiInputTextEditCommand {
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+}
+
 /// The shared ECS resource mediating `acacia-input` and `acacia-ui-input`.
 pub struct UiInputPort {
     pub frames: Vec<UiInputWindowFrame>,
     pub reports: Vec<UiWindowReport>,
     pub pending_forget_nodes: Vec<(u64, Vec<u32>)>,
+    pub pending_text_edits: Vec<(u64, UiInputTextEditCommand)>,
     pub backend_installed: bool,
     pub ui_installed: bool,
     gesture_port: Box<dyn UiGesturePort>,
@@ -492,6 +504,7 @@ impl Default for UiInputPort {
             frames: Vec::new(),
             reports: Vec::new(),
             pending_forget_nodes: Vec::new(),
+            pending_text_edits: Vec::new(),
             backend_installed: false,
             ui_installed: false,
             gesture_port: Box::new(NoopGesturePort),
@@ -557,7 +570,7 @@ impl UiInputPort {
 }
 
 impl UiInputPort {
-    /// Publish resolved control prompt entries and active scheme/device category for `<input-prompt>`.
+    /// Publish resolved control prompt entries and active scheme/device category for `<kbd acacia-input-action>`.
     pub fn set_prompts(
         &mut self,
         active_scheme: Option<String>,

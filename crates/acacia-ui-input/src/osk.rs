@@ -211,7 +211,7 @@ pub fn open_for_field(
     sync_draft_preview(world, window);
 }
 
-/// Handle one invoked OSK button action (`data-osk-key`) on `window`.
+/// Handle one invoked OSK button action (`acacia-osk-key`) on `window`.
 pub fn invoke_key(world: &mut World, window: WindowId, key_attr: &str) {
     enum Outcome {
         Updated,
@@ -422,7 +422,7 @@ fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(u32, String)> {
     let mut slots = Vec::new();
     for (idx, _) in state.dom().nodes.iter().enumerate() {
         let node_idx = idx as u32;
-        if let Some(key) = state.view().value(node_idx, "data-osk-key")
+        if let Some(key) = state.view().value(node_idx, "acacia-osk-key")
             && let Some(suffix) = key.strip_prefix("char:")
             && suffix.len() == 1
             && suffix.chars().all(|c| c.is_ascii_alphabetic())
@@ -452,7 +452,7 @@ fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbo
         if state.dom().nodes[idx].tag != "button" {
             continue;
         }
-        if state.view().value(node_idx, "data-osk-key") == Some("symbols") {
+        if state.view().value(node_idx, "acacia-osk-key") == Some("symbols") {
             let label = if symbols { "ABC" } else { "123" };
             let _ = state.write_text_at(node_idx, label);
         }
@@ -466,7 +466,7 @@ fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbo
             base.to_ascii_lowercase()
         };
         let next_key = format!("char:{next_ch}");
-        state.set_value_at(*node_idx, "data-osk-key", &next_key);
+        state.set_value_at(*node_idx, "acacia-osk-key", &next_key);
         let _ = state.write_text_at(*node_idx, &next_ch);
     }
 }

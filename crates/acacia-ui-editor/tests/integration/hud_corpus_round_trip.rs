@@ -11,7 +11,7 @@
 //! * the edit is *local* — the entire `<head>`/`<style>` block and the closing
 //!   `</body></html>` survive byte-for-byte (the prefix/suffix diff technique
 //!   from the `html_spans` unit tests, applied to the whole file),
-//! * every `data-acacia-id` stays unique, and
+//! * every `acacia-id` stays unique, and
 //! * the element id-set changes exactly as the operation implies (no silent
 //!   element loss or duplication).
 //!
@@ -81,7 +81,7 @@ fn leaf_ids(rows: &[UiDocumentOutlineRow]) -> Vec<String> {
         .collect()
 }
 
-/// Every `data-acacia-id` in the subtree rooted at `id` (inclusive). The outline
+/// Every `acacia-id` in the subtree rooted at `id` (inclusive). The outline
 /// is depth-first, so the subtree is the run of deeper rows that follows.
 fn subtree_ids(rows: &[UiDocumentOutlineRow], id: &str) -> HashSet<String> {
     let Some(start) = rows.iter().position(|row| row.id == id) else {
@@ -139,7 +139,7 @@ enum IdDelta {
     Duplicated { new_root: String, size: usize },
 }
 
-const ATTR_NAMES: [&str; 5] = ["class", "aria-description", "data-role", "aria-label", "data-action"];
+const ATTR_NAMES: [&str; 5] = ["class", "aria-description", "data-role", "aria-label", "command"];
 
 #[test]
 fn hud_corpus_round_trip() {
@@ -227,13 +227,13 @@ fn hud_corpus_round_trip() {
                 generated += 1;
                 let (fragment, added) = if rng.below(2) == 0 {
                     (
-                        format!("<label data-acacia-id=\"corpus-gen-{generated}\" class=\"gen\">G{generated}</label>"),
+                        format!("<label acacia-id=\"corpus-gen-{generated}\" class=\"gen\">G{generated}</label>"),
                         HashSet::from([format!("corpus-gen-{generated}")]),
                     )
                 } else {
                     (
                         format!(
-                            "<panel data-acacia-id=\"corpus-genp-{generated}\">\n  <label data-acacia-id=\"corpus-genl-{generated}\">L{generated}</label>\n</panel>"
+                            "<div acacia-id=\"corpus-genp-{generated}\">\n  <label acacia-id=\"corpus-genl-{generated}\">L{generated}</label>\n</div>"
                         ),
                         HashSet::from([format!("corpus-genp-{generated}"), format!("corpus-genl-{generated}")]),
                     )
@@ -278,7 +278,7 @@ fn hud_corpus_round_trip() {
                 assert_eq!(
                     raw.len(),
                     after_ids.len(),
-                    "op {op_kind} on '{target}': duplicate data-acacia-id afterwards: {raw:?}"
+                    "op {op_kind} on '{target}': duplicate acacia-id afterwards: {raw:?}"
                 );
 
                 assert_id_delta(op_kind, &target, &before_ids, &after_ids, &delta);

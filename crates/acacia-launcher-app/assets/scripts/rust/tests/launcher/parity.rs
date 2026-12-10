@@ -65,13 +65,13 @@ fn create_form_warns_about_a_bad_name_and_a_failed_create() {
     let caption = fixture.element("create-caption");
     let name_box = fixture.element("name-box");
     assert!(has_class(&fixture, caption, "warn"));
-    assert!(has_class(&fixture, name_box, "invalid"));
+    assert!(has_class(&fixture, name_box, "is-invalid"));
     fixture.text("project-name", "valid-name");
     assert!(!has_class(&fixture, caption, "warn"));
-    assert!(!has_class(&fixture, name_box, "invalid"));
+    assert!(!has_class(&fixture, name_box, "is-invalid"));
     fixture.text("project-name", "Invalid Name");
     assert!(has_class(&fixture, caption, "warn"));
-    assert!(has_class(&fixture, name_box, "invalid"));
+    assert!(has_class(&fixture, name_box, "is-invalid"));
     // The folder appears after the form last looked, so the create fails.
     fixture.text("project-name", "late-folder");
     std::fs::create_dir_all(fixture.directory.path().join("projects/late-folder")).unwrap();
@@ -98,7 +98,7 @@ fn root_field_returns_to_the_project_root_when_the_list_is_redrawn() {
     assert_eq!(fixture.label(caption), "New projects are created here");
     fixture.text("root-input", "");
     assert!(fixture.disabled(fixture.element("apply-root")), "empty");
-    assert!(has_class(&fixture, fixture.element("root-box"), "invalid"));
+    assert!(has_class(&fixture, fixture.element("root-box"), "is-invalid"));
     assert!(has_class(&fixture, caption, "warn"));
     assert_eq!(fixture.label(caption), "Enter the folder new projects go in");
     let elsewhere = fixture.directory.path().join("elsewhere");
@@ -144,17 +144,21 @@ fn project_cards_show_selection_and_validity() {
     select(&mut fixture, &first);
     let key = |path: &Path| path.to_str().unwrap().to_owned();
     let card = |fixture: &Fixture, path: &Path, id: &str| fixture.item("projects", &key(path), id);
-    assert!(has_class(&fixture, card(&fixture, &first, "project-card"), "selected"));
+    assert!(has_class(
+        &fixture,
+        card(&fixture, &first, "project-card"),
+        "is-selected"
+    ));
     assert!(!has_class(
         &fixture,
         card(&fixture, &second, "project-card"),
-        "selected"
+        "is-selected"
     ));
-    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
+    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "is-invalid"));
     fs::rename(&second, fixture.directory.path().join("gone")).unwrap();
     fixture.refocus();
-    assert!(has_class(&fixture, card(&fixture, &second, "card-body"), "missing"));
-    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
+    assert!(has_class(&fixture, card(&fixture, &second, "card-body"), "is-missing"));
+    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "is-invalid"));
 }
 
 #[test]
@@ -188,12 +192,15 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     let details = mounted.dom().query_selector(".details").unwrap();
     let subpanel = mounted.dom().query_selector(".details .subpanel").unwrap();
     let status = mounted.dom().query_selector(".status").unwrap();
-    let filter_box = mounted.dom().query_selector("#project-toolbar > .filter-box").unwrap();
-    let filter_kbd = mounted.dom().query_selector(".filter-kbd").unwrap();
+    let filter_box = mounted
+        .dom()
+        .query_selector("#project-toolbar > .field-search")
+        .unwrap();
+    let filter_kbd = mounted.dom().query_selector("#filter-kbd").unwrap();
 
     near_rgb(launcher, [0x0d, 0x0e, 0x12], "#launcher");
-    near_rgb(top_bar, [0x21, 0x23, 0x2b], ".top-bar");
-    near_rgb(toolbar, [0x1a, 0x1b, 0x22], "#project-toolbar");
+    assert_eq!(mounted.style(top_bar).background_color.a, 0.0, ".top-bar");
+    near_rgb(toolbar, [0x21, 0x23, 0x2b], "#project-toolbar");
     near_rgb(project_list, [0x1a, 0x1b, 0x22], "#project-list");
     near_rgb(details, [0x1a, 0x1b, 0x22], ".details");
     near_rgb(subpanel, [0x23, 0x25, 0x2e], ".subpanel");
@@ -204,10 +211,10 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     assert_eq!(mounted.style(details).border_radius.top_left.resolve(0.0), 8.0);
     assert!(mounted.is_visible_at(filter_kbd));
     near_rgb(mounted.resolve(selected).unwrap(), [0x2b, 0x33, 0x44], "selected card");
-    near_rgb(
-        mounted.resolve(unselected).unwrap(),
-        [0x1a, 0x1b, 0x22],
-        "unselected card",
+    assert_eq!(
+        mounted.style(mounted.resolve(unselected).unwrap()).background_color.a,
+        0.0,
+        "unselected card"
     );
 
     for (selector, node) in [

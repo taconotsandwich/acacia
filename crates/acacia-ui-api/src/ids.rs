@@ -93,7 +93,7 @@ impl UiBindingId {
 impl UiCollectionId {
     /// Derive the identifier of an authored collection name.
     ///
-    /// `data-items` names a collection the same way `data-bind-text` names a
+    /// `acacia-items` names a collection the same way `acacia-bind-text` names a
     /// binding: the name is the identity, so a caller that knows what the
     /// document was authored with reaches the collection without asking a
     /// running engine what number it was given. Zero is reserved for "no

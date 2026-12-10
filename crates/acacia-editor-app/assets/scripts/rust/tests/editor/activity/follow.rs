@@ -71,6 +71,7 @@ fn a_log_wheeled_back_to_its_end_follows_again() {
             session.push_console_entry(ConsoleEntry::warn("Second warning", "test"));
             session.push_console_entry(ConsoleEntry::info("Uploaded", "test"));
             session.push_console_entry(ConsoleEntry::warn("Third warning", "test"));
+            session.push_console_entry(ConsoleEntry::warn("Fourth warning", "test"));
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -83,10 +84,10 @@ fn a_log_wheeled_back_to_its_end_follows_again() {
     wheel(&mut app, canvas, 10, -1.0);
     assert_eq!(scroll(&app, canvas).0, extent, "and back to the end");
     set_level(&mut app, canvas, "log-info", false);
-    assert_eq!(rows(&app, canvas, "logs").len(), 4);
+    assert_eq!(rows(&app, canvas, "logs").len(), 5);
     assert!(scroll(&app, canvas).1 > 0.0, "the rest nearly fit");
     set_level(&mut app, canvas, "log-info", true);
-    assert_eq!(rows(&app, canvas, "logs").len(), 36);
+    assert_eq!(rows(&app, canvas, "logs").len(), 37);
     thread
         .handle()
         .with_session(|session| {
@@ -95,7 +96,7 @@ fn a_log_wheeled_back_to_its_end_follows_again() {
         .unwrap();
     run_until_idle(&mut app);
     run_until_idle(&mut app);
-    assert_eq!(rows(&app, canvas, "logs").len(), 37);
+    assert_eq!(rows(&app, canvas, "logs").len(), 38);
     let (position, extent) = scroll(&app, canvas);
     assert!(extent > 0.0);
     assert_eq!(position, extent, "the log still follows its newest entry");
@@ -123,6 +124,7 @@ fn a_log_pulled_to_its_end_by_a_hidden_level_follows_again() {
             }
             session.push_console_entry(ConsoleEntry::warn("Second warning", "test"));
             session.push_console_entry(ConsoleEntry::warn("Third warning", "test"));
+            session.push_console_entry(ConsoleEntry::warn("Fourth warning", "test"));
         })
         .unwrap();
     run_until_idle(&mut app);
@@ -137,7 +139,7 @@ fn a_log_pulled_to_its_end_by_a_hidden_level_follows_again() {
     assert!(rest > 0.0, "the rest nearly fit");
     assert_eq!(position, rest, "the rest pull the log to their end");
     set_level(&mut app, canvas, "log-info", true);
-    assert_eq!(rows(&app, canvas, "logs").len(), 34);
+    assert_eq!(rows(&app, canvas, "logs").len(), 35);
     assert_eq!(
         scroll(&app, canvas),
         (extent, extent),

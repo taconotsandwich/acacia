@@ -138,7 +138,7 @@ fn package_chips(project: &ProjectInfo) -> Vec<UiCollectionRow> {
         .map(|package| {
             UiCollectionRow::new(package.as_str())
                 .text("id", package.as_str())
-                .text("class", if requested(package) { "requested" } else { "" })
+                .text("class", if requested(package) { "chip-accent" } else { "" })
                 .text("rest", "")
         })
         .collect();

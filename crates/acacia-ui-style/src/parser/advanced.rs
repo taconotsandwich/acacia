@@ -156,11 +156,8 @@ pub(crate) fn parse_grid_auto_flow<'i>(input: &mut Parser<'i>) -> Result<GridAut
     })
 }
 
-/// `touch-action`: `auto`, `none`, `manipulation`, or the single permissions
-/// `pan-x`, `pan-y` and `pinch-zoom` in that order. The order is what makes
-/// the accepted set exactly the ten spellings the row publishes: `pan-y pan-x`
-/// names the same permissions as `pan-x pan-y` and is refused rather than
-/// silently normalized into it.
+/// `touch-action`: `auto`, `none`, `manipulation`, or any subset of `pan-x`,
+/// `pan-y`, and `pinch-zoom` in any order without duplicates.
 pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchAction, ()> {
     let mut next = {
         let ident = input.expect_ident().map_err(|_| ())?;
@@ -172,23 +169,17 @@ pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchActi
         }
     };
     let (mut pan_x, mut pan_y, mut pinch) = (false, false, false);
-    let mut previous: Option<u8> = None;
     while let Some(name) = next {
-        let rank = match name.as_str() {
-            "pan-x" => 0,
-            "pan-y" => 1,
-            "pinch-zoom" => 2,
+        let flag = match name.as_str() {
+            "pan-x" => &mut pan_x,
+            "pan-y" => &mut pan_y,
+            "pinch-zoom" => &mut pinch,
             _ => return Err(()),
         };
-        if previous.is_some_and(|seen| rank <= seen) {
+        if *flag {
             return Err(());
         }
-        previous = Some(rank);
-        match rank {
-            0 => pan_x = true,
-            1 => pan_y = true,
-            _ => pinch = true,
-        }
+        *flag = true;
         next = input
             .try_parse(|input| input.expect_ident().map(|ident| ident.to_ascii_lowercase()))
             .ok();
@@ -211,7 +202,7 @@ pub(crate) fn parse_touch_action<'i>(input: &mut Parser<'i>) -> Result<TouchActi
 /// `background-image`. It is deliberately not the whole of `background-image`:
 /// a border image cannot be a gradient here, so offering it the gradient
 /// grammar would accept CSS the paint path has nowhere to draw.
-/// `none | <url> | <string> | asset("<uuid>")`: an authored material reference.
+/// `none | <url> | <string> | url("asset:<uuid>")`: an authored material reference.
 enum AssetOrUrlSource {
     None,
     Url(String),
@@ -222,25 +213,19 @@ fn parse_asset_or_url_source<'i>(input: &mut Parser<'i>) -> Result<AssetOrUrlSou
     if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
         return Ok(AssetOrUrlSource::None);
     }
-    if let Ok(id) = input.try_parse(|i| {
-        i.expect_function_matching("asset").map_err(|_| ())?;
-        i.parse_nested_block(|inner| {
-            let text = inner.expect_ident_or_string()?;
-            text.as_ref()
-                .parse::<acacia_core::AssetId>()
-                .map_err(|_| ParseError::custom(()))
-        })
-        .map_err(|_: ParseError<()>| ())
-    }) {
-        return Ok(AssetOrUrlSource::Asset(id));
+    let url = parse_image_url(input)?;
+    if url.is_empty() {
+        return Ok(AssetOrUrlSource::None);
     }
-    parse_image_url(input).map(|url| {
-        if url.is_empty() {
-            AssetOrUrlSource::None
-        } else {
-            AssetOrUrlSource::Url(url)
-        }
-    })
+    if let Some((scheme, rest)) = url.split_once(':')
+        && scheme.eq_ignore_ascii_case("asset")
+    {
+        return rest
+            .parse::<acacia_core::AssetId>()
+            .map(AssetOrUrlSource::Asset)
+            .map_err(|_| ());
+    }
+    Ok(AssetOrUrlSource::Url(url))
 }
 
 pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<MaterialSource, ()> {
@@ -251,7 +236,7 @@ pub(crate) fn parse_material_source<'i>(input: &mut Parser<'i>) -> Result<Materi
     }
 }
 
-/// `none | ( <url> | <string> | asset("<uuid>") ) [ <volume> ]?`: declarative UI audio cue.
+/// `none | ( <url> | <string> | url("asset:<uuid>") ) [ <volume> ]?`: declarative UI audio cue.
 pub(crate) fn parse_audio_cue<'i>(input: &mut Parser<'i>) -> Result<crate::property::AudioCue, ()> {
     let cue = match parse_asset_or_url_source(input)? {
         AssetOrUrlSource::None => return Ok(crate::property::AudioCue::NONE),
@@ -265,7 +250,7 @@ pub(crate) fn parse_audio_cue<'i>(input: &mut Parser<'i>) -> Result<crate::prope
     }
 }
 
-/// Finite non-negative linear gain multiplier for `audio-cue-volume` and cue gain.
+/// Finite non-negative linear gain multiplier for `-acacia-audio-cue-volume` and cue gain.
 pub(crate) fn parse_audio_cue_volume<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let value = super::values::parse_number(input)?;
     if value.is_finite() && value >= 0.0 {
@@ -473,6 +458,10 @@ pub(crate) fn parse_background_size<'i>(input: &mut Parser<'i>) -> Result<Backgr
     background_value_complete(input).then_some(size).ok_or(())
 }
 
+pub(crate) fn parse_background_size_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundSize>, ()> {
+    parse_comma_list(input, parse_background_size_inner)
+}
+
 pub(crate) fn parse_background_size_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundSize, ()> {
     if input.try_parse(|i| i.expect_ident_matching("cover")).is_ok() {
         Ok(BackgroundSize::Cover)
@@ -521,6 +510,10 @@ impl BackgroundPositionToken {
 pub(crate) fn parse_background_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
     let position = parse_position(input)?;
     background_value_complete(input).then_some(position).ok_or(())
+}
+
+pub(crate) fn parse_background_position_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundPosition>, ()> {
+    parse_comma_list(input, parse_position)
 }
 
 /// `<position>`: the same grammar `background-position` is, read as one value
@@ -677,6 +670,10 @@ pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<Back
     background_value_complete(input).then_some(repeat).ok_or(())
 }
 
+pub(crate) fn parse_background_repeat_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundRepeat>, ()> {
+    parse_comma_list(input, parse_background_repeat_inner)
+}
+
 pub(crate) fn parse_background_repeat_inner<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
     if input.try_parse(|i| i.expect_ident_matching("repeat-x")).is_ok() {
         Ok(BackgroundRepeat {
@@ -704,6 +701,21 @@ fn parse_background_repeat_style<'i>(input: &mut Parser<'i>) -> Result<UiBackgro
         "round" => Ok(UiBackgroundRepeatStyle::Round),
         _ => Err(()),
     }
+}
+
+/// Parses a non-empty comma-separated list of values for layered CSS properties.
+pub(crate) fn parse_comma_list<'i, T>(
+    input: &mut Parser<'i>,
+    mut parse_item: impl FnMut(&mut Parser<'i>) -> Result<T, ()>,
+) -> Result<Vec<T>, ()> {
+    let mut items = Vec::new();
+    loop {
+        items.push(parse_item(input)?);
+        if input.try_parse(|i| i.expect_comma()).is_err() {
+            break;
+        }
+    }
+    background_value_complete(input).then_some(items).ok_or(())
 }
 
 fn background_value_complete<'i>(input: &mut Parser<'i>) -> bool {
@@ -757,4 +769,124 @@ pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
         Token::Number { value: 0.0, .. } => Ok(0.0),
         _ => Err(()),
     }
+}
+
+pub(crate) fn parse_dashed_ident_str(text: &str) -> Option<String> {
+    let mut parser = Parser::new(text);
+    let ident = parse_dashed_ident(&mut parser).ok()?;
+    parser.is_exhausted().then_some(ident)
+}
+
+fn parse_dashed_ident<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
+    let ident = input.expect_ident().map_err(|_| ())?;
+    if ident.starts_with("--") && ident.len() > 2 {
+        Ok(ident.as_ref().to_owned())
+    } else {
+        Err(())
+    }
+}
+
+/// `anchor-name`: `none | <dashed-ident>#`.
+pub(crate) fn parse_anchor_name<'i>(input: &mut Parser<'i>) -> Result<AnchorName, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(AnchorName(Vec::new()));
+    }
+    let names = input
+        .parse_comma_separated(|item| parse_dashed_ident(item).map_err(|()| ParseError::custom(())))
+        .map_err(|_: ParseError<()>| ())?;
+    if names.is_empty() {
+        Err(())
+    } else {
+        Ok(AnchorName(names))
+    }
+}
+
+/// `position-anchor`: `auto | none | <dashed-ident>`.
+pub(crate) fn parse_position_anchor<'i>(input: &mut Parser<'i>) -> Result<PositionAnchor, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(PositionAnchor::Auto);
+    }
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(PositionAnchor::None);
+    }
+    parse_dashed_ident(input).map(PositionAnchor::Name)
+}
+
+/// Parse a directional navigation `#id` string for typed style values.
+pub(crate) fn parse_nav_id_str(text: &str) -> Option<String> {
+    let mut parser = Parser::new(text);
+    let target = parse_nav_target(&mut parser).ok()?;
+    parser.is_exhausted().then_some(match target {
+        NavTarget::Auto => return None,
+        NavTarget::Id(id) => id,
+    })
+}
+
+/// `nav-up`, `nav-right`, `nav-down`, `nav-left`: `auto | #id`.
+pub(crate) fn parse_nav_target<'i>(input: &mut Parser<'i>) -> Result<NavTarget, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("auto")).is_ok() {
+        return Ok(NavTarget::Auto);
+    }
+    match input.next().map_err(|_| ())? {
+        Token::IDHash(id) => Ok(NavTarget::Id(format!("#{id}"))),
+        _ => Err(()),
+    }
+}
+
+/// `position-area`: `none | <side> [center | span-left | span-right | span-top | span-bottom]?`.
+pub(crate) fn parse_position_area<'i>(input: &mut Parser<'i>) -> Result<PositionArea, ()> {
+    let first = input.expect_ident().map_err(|_| ())?;
+    let side = match first.to_ascii_lowercase().as_str() {
+        "none" => return Ok(PositionArea::None),
+        "top" => PositionSide::Top,
+        "bottom" => PositionSide::Bottom,
+        "left" => PositionSide::Left,
+        "right" => PositionSide::Right,
+        _ => return Err(()),
+    };
+    let alignment = match input.try_parse(|i| i.expect_ident().map(|ident| ident.to_ascii_lowercase())) {
+        Ok(second) => match (side, second.as_str()) {
+            (PositionSide::Top | PositionSide::Bottom, "center") => PositionAlignment::Center,
+            (PositionSide::Top | PositionSide::Bottom, "span-right") => PositionAlignment::Start,
+            (PositionSide::Top | PositionSide::Bottom, "span-left") => PositionAlignment::End,
+            (PositionSide::Left | PositionSide::Right, "center") => PositionAlignment::Center,
+            (PositionSide::Left | PositionSide::Right, "span-bottom") => PositionAlignment::Start,
+            (PositionSide::Left | PositionSide::Right, "span-top") => PositionAlignment::End,
+            _ => return Err(()),
+        },
+        Err(_) => PositionAlignment::Center,
+    };
+    Ok(PositionArea::Area { side, alignment })
+}
+
+/// `position-try-fallbacks`: `none | [flip-block || flip-inline]`.
+pub(crate) fn parse_position_try_fallbacks<'i>(input: &mut Parser<'i>) -> Result<PositionTryFallbacks, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("none")).is_ok() {
+        return Ok(PositionTryFallbacks::NONE);
+    }
+    let mut fallbacks = PositionTryFallbacks::NONE;
+    while !input.is_exhausted() {
+        let ident = input.expect_ident().map_err(|_| ())?;
+        match ident.to_ascii_lowercase().as_str() {
+            "flip-block" if !fallbacks.flip_block => fallbacks.flip_block = true,
+            "flip-inline" if !fallbacks.flip_inline => fallbacks.flip_inline = true,
+            _ => return Err(()),
+        }
+    }
+    if fallbacks.flip_block || fallbacks.flip_inline {
+        Ok(fallbacks)
+    } else {
+        Err(())
+    }
+}
+
+/// `interest-delay-start` / `interest-delay-end`: `normal | <time [0,∞]>`.
+pub(crate) fn parse_interest_delay<'i>(input: &mut Parser<'i>) -> Result<InterestDelay, ()> {
+    if input.try_parse(|i| i.expect_ident_matching("normal")).is_ok() {
+        return Ok(InterestDelay::Normal);
+    }
+    let seconds = crate::dimension::time(input)?;
+    (seconds.is_finite() && seconds >= 0.0)
+        .then_some(InterestDelay::Seconds(seconds))
+        .ok_or(())
 }

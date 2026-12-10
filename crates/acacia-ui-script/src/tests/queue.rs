@@ -39,6 +39,7 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
         ("set_state", q.set_state(target, busy, true)),
         ("set_class", q.set_class(target, "loud", true)),
         ("open_popup", q.open_popup(target, Some(target))),
+        ("open_modal", q.open_modal(target, Some(target))),
         ("close_popup", q.close_popup(target)),
         ("focus", q.focus(target)),
         ("clear_focus", q.clear_focus(WINDOW)),

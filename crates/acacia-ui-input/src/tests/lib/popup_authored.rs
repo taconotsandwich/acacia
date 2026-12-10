@@ -189,12 +189,9 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
                 .focused_node,
             Some(opener)
         );
-        world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(canvas)
-            .unwrap()
-            .set_value_at(dialog, "open", "true");
+        hold_keys(&mut world, &["Enter"]);
         settle(&mut world);
+        hold_keys(&mut world, &[]);
         tab_key(&mut world);
         assert_eq!(
             world
@@ -257,5 +254,163 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
                 acacia_ui_style::Display::None
             );
         }
+    }
+
+    #[test]
+    fn interest_delay_end_lingers_until_elapsed_and_switches_immediately_to_another_anchor() {
+        let html = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#a, #b { position: absolute; width: 50px; height: 20px; }
+#a { left: 0; top: 0; interest-delay-start: 125ms; interest-delay-end: 250ms; }
+#b { left: 80px; top: 0; interest-delay-start: 125ms; }
+[popover] { width: 60px; height: 20px; }
+</style></head><body>
+<button id="a" interestfor="hint-a"></button><button id="b" interestfor="hint-b"></button>
+<div id="hint-a" popover="hint">A</div>
+<div id="hint-b" popover="hint">B</div>
+</body></html>"#;
+        let (mut world, canvas) = navigation_world(html);
+        world.insert_resource(acacia_app::Time::new());
+        settle(&mut world);
+        let hint_a = node_index(&world, canvas, "#hint-a");
+        let hint_b = node_index(&world, canvas, "#hint-b");
+
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        let t0 = world.resource::<acacia_app::Time>().total_secs();
+        {
+            let store = world.resource::<UiDocumentStore>();
+            let wait_start = crate::popup::tooltip_wait(store.get(canvas).unwrap(), t0 + 0.05).unwrap();
+            assert!((wait_start - 0.075).abs() < 1e-6);
+        }
+        wait(&mut world, 0.125, [20.0, 10.0]);
+        assert!(up(&world, canvas, hint_a));
+
+        // Leave to empty area: lingers while elapsed < 250ms.
+        wait(&mut world, 0.0, [180.0, 90.0]);
+        let t_leave = world.resource::<acacia_app::Time>().total_secs();
+        assert!(up(&world, canvas, hint_a));
+        {
+            let store = world.resource::<UiDocumentStore>();
+            let state = store.get(canvas).unwrap();
+            let rem = crate::popup::tooltip_wait(state, t_leave + 0.125).unwrap();
+            assert!((rem - 0.125).abs() < 1e-6);
+            assert_eq!(crate::popup::tooltip_wait(state, t_leave + 0.25), None);
+            assert_eq!(crate::popup::tooltip_wait(state, t_leave + 0.35), None);
+        }
+        wait(&mut world, 0.125, [180.0, 90.0]);
+        assert!(up(&world, canvas, hint_a));
+
+        // At exact 250ms boundary (`now - left_since < delay` becomes false), closes cleanly.
+        wait(&mut world, 0.125, [180.0, 90.0]);
+        assert!(!up(&world, canvas, hint_a));
+
+        // Moving straight from #a onto #b closes #hint-a immediately without lingering.
+        wait(&mut world, 0.0, [20.0, 10.0]);
+        wait(&mut world, 0.125, [20.0, 10.0]);
+        assert!(up(&world, canvas, hint_a));
+        wait(&mut world, 0.0, [100.0, 10.0]);
+        assert!(!up(&world, canvas, hint_a));
+        assert!(!up(&world, canvas, hint_b));
+    }
+
+    #[test]
+    fn context_menu_replaces_only_other_popovers_and_commands_drive_popovers_and_dialogs() {
+        let html = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#t1, #t2 { position: absolute; width: 40px; height: 20px; top: 0; }
+#t1 { left: 0; } #t2 { left: 120px; }
+[popover], dialog { width: 50px; height: 20px; margin: 0; padding: 0; }
+</style></head><body>
+<div id="t1" acacia-contextmenu="m1"></div>
+<div id="t2" acacia-contextmenu="m2"></div>
+<menu id="m1" popover="manual"></menu>
+<menu id="m2" popover="auto"></menu>
+<dialog id="non-modal" closedby="none"></dialog>
+<dialog id="req-dlg" closedby="closerequest">
+  <button id="req-close" command="request-close" commandfor="req-dlg"></button>
+</dialog>
+<div id="pop" popover="manual">P</div>
+<button id="show-pop" command="show-popover" commandfor="pop"></button>
+<button id="hide-pop" command="hide-popover" commandfor="pop"></button>
+<button id="toggle-pop" command="toggle-popover" commandfor="pop"></button>
+<button id="open-req" command="show-modal" commandfor="req-dlg"></button>
+<button id="req-locked" command="request-close" commandfor="non-modal"></button>
+<button id="force-close" command="close" commandfor="non-modal"></button>
+</body></html>"#;
+        let (mut world, canvas) = navigation_world(html);
+        settle(&mut world);
+        let m1 = node_index(&world, canvas, "#m1");
+        let m2 = node_index(&world, canvas, "#m2");
+        let non_modal = node_index(&world, canvas, "#non-modal");
+        let req_dlg = node_index(&world, canvas, "#req-dlg");
+        let pop = node_index(&world, canvas, "#pop");
+
+        // Open non-modal dialog; right-clicking #t1 opens #m1 without closing dialog.
+        {
+            let store = world.resource_mut::<UiDocumentStore>();
+            store.get_mut(canvas).unwrap().open_popup(
+                non_modal,
+                acacia_ui_mount::UiPopupAnchor::Point([10.0, 40.0]),
+                BELOW,
+                UiPopupBehavior {
+                    modal: false,
+                    dismiss_on_click_away: false,
+                    dismiss_on_escape: false,
+                },
+            );
+        }
+        settle(&mut world);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["RightButton"]);
+        settle(&mut world);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
+        assert!(up(&world, canvas, m1));
+        assert!(up(&world, canvas, non_modal));
+
+        // Re-raising #m1 does not emit Replaced for #m1.
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["RightButton"]);
+        assert!(!closed(&world).contains(&(m1, acacia_ui_api::UiPopupReason::Replaced)));
+        settle(&mut world);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
+        assert!(up(&world, canvas, m1));
+
+        // Right-clicking #t2 opens #m2 and closes #m1 with Replaced, leaving #non-modal open.
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &["RightButton"]);
+        assert!(closed(&world).contains(&(m1, acacia_ui_api::UiPopupReason::Replaced)));
+        settle(&mut world);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &[]);
+        assert!(up(&world, canvas, m2));
+        assert!(!up(&world, canvas, m1));
+        assert!(up(&world, canvas, non_modal));
+
+        // Built-in invoker commands: request-close respects closedby, close always closes.
+        let activate = |world: &mut World, selector: &str| {
+            let node = node_index(world, canvas, selector);
+            {
+                let store = world.resource_mut::<UiDocumentStore>();
+                let state = store.get_mut(canvas).unwrap();
+                state.focused_node = Some(node);
+            }
+            hold_keys(world, &["Enter"]);
+            settle(world);
+            hold_keys(world, &[]);
+        };
+        activate(&mut world, "#req-locked");
+        assert!(up(&world, canvas, non_modal), "closedby=none ignores request-close");
+        activate(&mut world, "#force-close");
+        assert!(!up(&world, canvas, non_modal), "close closes dialog regardless of closedby");
+
+        activate(&mut world, "#show-pop");
+        assert!(up(&world, canvas, pop));
+        activate(&mut world, "#hide-pop");
+        assert!(!up(&world, canvas, pop));
+        activate(&mut world, "#toggle-pop");
+        assert!(up(&world, canvas, pop));
+        activate(&mut world, "#toggle-pop");
+        assert!(!up(&world, canvas, pop));
+
+        activate(&mut world, "#open-req");
+        assert!(up(&world, canvas, req_dlg));
+        activate(&mut world, "#req-close");
+        assert!(!up(&world, canvas, req_dlg));
     }
 }

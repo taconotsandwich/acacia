@@ -120,7 +120,7 @@ impl EditorHandles {
                 let part = (index + 1) as u8;
                 let active = self.active_id == Some(id) && self.active_part == part;
                 let hot = self.hot_id == Some(id) && self.hot_part == part;
-                let color = part_color(active, hot, AXIS_COLORS[index]);
+                let color = part_color(active, hot, [AXIS_COLORS[index], AXIS_HOVER_COLORS[index]]);
                 let _ = ctx.line(origin.to_array(), (origin + *axis * scale).to_array(), color, true);
                 let _ = ctx.screen_disc((origin + *axis * scale).to_array(), 6.0, color);
             }
@@ -206,7 +206,7 @@ impl EditorHandles {
                 let part = (index + 1) as u8;
                 let active = self.active_id == Some(id) && self.active_part == part;
                 let hot = self.hot_id == Some(id) && self.hot_part == part;
-                let color = part_color(active, hot, AXIS_COLORS[index]);
+                let color = part_color(active, hot, [AXIS_COLORS[index], AXIS_HOVER_COLORS[index]]);
                 let _ = ctx.wire_disc(position, axis.to_array(), radius, color, true);
             }
         }
@@ -295,7 +295,7 @@ impl EditorHandles {
                 let part = (index + 1) as u8;
                 let active = self.active_id == Some(id) && self.active_part == part;
                 let hot = self.hot_id == Some(id) && self.hot_part == part;
-                let color = part_color(active, hot, AXIS_COLORS[index]);
+                let color = part_color(active, hot, [AXIS_COLORS[index], AXIS_HOVER_COLORS[index]]);
                 let tip = (origin + *axis * gizmo_len).to_array();
                 let _ = ctx.line(position, tip, color, true);
                 let _ = ctx.screen_square(tip, 7.0, color);
@@ -361,7 +361,11 @@ impl EditorHandles {
         }
 
         if let Some(ctx) = draw {
-            let color = part_color(self.active_id == Some(id), self.hot_id == Some(id), ACCENT_COLOR);
+            let color = part_color(
+                self.active_id == Some(id),
+                self.hot_id == Some(id),
+                [ACCENT_COLOR, ACCENT_HOVER_COLOR],
+            );
             let _ = ctx.screen_disc(*position, size_px.max(6.0), color);
         }
 
@@ -428,7 +432,11 @@ impl EditorHandles {
         }
 
         if let Some(ctx) = draw {
-            let color = part_color(self.active_id == Some(id), self.hot_id == Some(id), ACCENT_COLOR);
+            let color = part_color(
+                self.active_id == Some(id),
+                self.hot_id == Some(id),
+                [ACCENT_COLOR, ACCENT_HOVER_COLOR],
+            );
             let _ = ctx.wire_disc(center, n.to_array(), *radius, color, true);
             for grip in handles {
                 let _ = ctx.screen_square(grip.to_array(), 6.0, color);
@@ -472,7 +480,7 @@ impl EditorHandles {
         }
 
         if let Some(ctx) = draw {
-            let color = part_color(false, self.hot_id == Some(id), ACCENT_COLOR);
+            let color = part_color(false, self.hot_id == Some(id), [ACCENT_COLOR, ACCENT_HOVER_COLOR]);
             let _ = ctx.screen_square(position, size_px.max(4.0), color);
         }
 
@@ -480,20 +488,30 @@ impl EditorHandles {
     }
 }
 
-const AXIS_COLORS: [[f32; 4]; 3] = [
-    [0.96, 0.31, 0.33, 1.0],
-    [0.34, 0.83, 0.39, 1.0],
-    [0.31, 0.55, 1.00, 1.0],
-];
-const ACCENT_COLOR: [f32; 4] = [0.35, 0.85, 1.0, 1.0];
-const HOVER_COLOR: [f32; 4] = [1.0, 0.84, 0.32, 1.0];
-const ACTIVE_COLOR: [f32; 4] = [1.0, 0.96, 0.75, 1.0];
+/// An opaque sRGB color from byte channels.
+const fn srgb(red: u8, green: u8, blue: u8) -> [f32; 4] {
+    [red as f32 / 255.0, green as f32 / 255.0, blue as f32 / 255.0, 1.0]
+}
 
-fn part_color(active: bool, hot: bool, base: [f32; 4]) -> [f32; 4] {
+/// The editor theme's axis colors, and each moved 35% of the way toward
+/// white in oklab, which a hovered axis takes.
+pub(crate) const AXIS_COLORS: [[f32; 4]; 3] = [srgb(0xff, 0x6b, 0x6b), srgb(0x7b, 0xd8, 0x8f), srgb(0x6c, 0xb6, 0xff)];
+pub(crate) const AXIS_HOVER_COLORS: [[f32; 4]; 3] =
+    [srgb(0xff, 0xa3, 0x9e), srgb(0xac, 0xe6, 0xb6), srgb(0xa1, 0xd0, 0xff)];
+/// The theme's accent, and the accent moved 35% of the way toward white in
+/// oklab.
+pub(crate) const ACCENT_COLOR: [f32; 4] = srgb(0x6e, 0x94, 0xcc);
+pub(crate) const ACCENT_HOVER_COLOR: [f32; 4] = srgb(0x9f, 0xb9, 0xdf);
+/// The theme's text color, which a dragged part takes.
+pub(crate) const ACTIVE_COLOR: [f32; 4] = srgb(0xec, 0xec, 0xf2);
+
+/// A part's color: `ACTIVE_COLOR` while dragged, `hover` under the pointer,
+/// otherwise `base`.
+fn part_color(active: bool, hot: bool, [base, hover]: [[f32; 4]; 2]) -> [f32; 4] {
     if active {
         ACTIVE_COLOR
     } else if hot {
-        HOVER_COLOR
+        hover
     } else {
         base
     }

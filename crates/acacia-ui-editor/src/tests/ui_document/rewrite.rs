@@ -17,18 +17,18 @@ use crate::ui_document::{
 /// into. It compiles as written.
 const COMPONENT: &str = r#"<html>
   <body>
-    <ui-component name="row">
-      <panel>
+    <acacia-component name="x-row">
+      <div>
         <slot></slot>
         <slot name="footer"></slot>
-      </panel>
-    </ui-component>
-    <ui-use component="row">
-      <ui-fill slot="footer" data-acacia-id="fill">
-        <label data-acacia-id="foot">Foot</label>
-      </ui-fill>
-    </ui-use>
-    <panel data-acacia-id="outside"></panel>
+      </div>
+    </acacia-component>
+    <x-row>
+      <div slot="footer" acacia-id="fill">
+        <label acacia-id="foot">Foot</label>
+      </div>
+    </x-row>
+    <div acacia-id="outside"></div>
   </body>
 </html>
 "#;
@@ -36,10 +36,10 @@ const COMPONENT: &str = r#"<html>
 /// An image written the way HTML writes one: opened, never closed.
 const VOID: &str = r#"<html>
   <body>
-    <panel data-acacia-id="panel">
-      <img data-acacia-id="avatar" src="project://assets/ui/avatar.png">
-      <label data-acacia-id="title">Title</label>
-    </panel>
+    <div acacia-id="panel">
+      <img acacia-id="avatar" src="project://assets/ui/avatar.png">
+      <label acacia-id="title">Title</label>
+    </div>
   </body>
 </html>
 "#;
@@ -73,9 +73,9 @@ fn a_rewrite_writes_what_it_is_asked_and_says_nothing_about_what_it_means() {
 
     // A label has nothing for a value binding to drive. The rewriter writes it
     // anyway: what an element may carry is not a question about bytes.
-    let spliced = set_attribute(VOID, title, "data-bind-value", "level")
+    let spliced = set_attribute(VOID, title, "acacia-bind-value", "level")
         .expect("writing an attribute is a splice like any other");
-    assert!(spliced.contains(r#"data-bind-value="level""#));
+    assert!(spliced.contains(r#"acacia-bind-value="level""#));
     assert!(
         check(None, &spliced).is_err(),
         "the document the rewriter produced is one the importer refuses"
@@ -83,7 +83,7 @@ fn a_rewrite_writes_what_it_is_asked_and_says_nothing_about_what_it_means() {
 
     // The same edit through the identity path is refused, and the reason is
     // the compiler's own.
-    let refused = html_spans::set_attribute(None, VOID, "title", "data-bind-value", "level")
+    let refused = html_spans::set_attribute(None, VOID, "title", "acacia-bind-value", "level")
         .expect_err("an edit is accepted only if the document still compiles");
     let refusal = refused.to_string();
     let HtmlSpanError::Validation { op, reason } = refused else {
@@ -91,7 +91,7 @@ fn a_rewrite_writes_what_it_is_asked_and_says_nothing_about_what_it_means() {
     };
     assert_eq!(op, "set_attribute");
     assert!(
-        reason.contains("data-bind-value"),
+        reason.contains("acacia-bind-value"),
         "the refusal carries what the compiler said: {reason}"
     );
 }
@@ -122,7 +122,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
     };
     assert_eq!(op, "move_element");
     assert!(
-        reason.contains("ui-fill"),
+        reason.contains("slot"),
         "the refusal carries what the compiler said: {reason}"
     );
 
@@ -140,7 +140,7 @@ fn a_move_the_compiler_refuses_leaves_neither_half_of_its_splice() {
 
 #[test]
 fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
-    let unclosed = r#"<html><body><panel data-acacia-id="p"></body></html>"#;
+    let unclosed = r#"<html><body><div acacia-id="p"></body></html>"#;
     let err = html_spans::set_attribute(None, unclosed, "p", "class", "root")
         .expect_err("a panel that never closes has no span to splice");
     assert!(matches!(err, HtmlSpanError::Scan(_)), "{err}");
@@ -154,7 +154,7 @@ fn a_rewrite_that_cannot_be_performed_hands_back_no_document() {
 #[test]
 fn the_tags_a_rewrite_closes_at_their_own_tag_are_the_ones_the_engine_names() {
     for tag in ["img", "input", "br", "link"] {
-        let markup = format!(r#"<html><body><{tag}><label data-acacia-id="after">After</label></body></html>"#);
+        let markup = format!(r#"<html><body><{tag}><label acacia-id="after">After</label></body></html>"#);
         let tree = SourceTree::scan(&markup, authored_element_is_void)
             .unwrap_or_else(|err| panic!("<{tag}> closes at its own tag: {err}"));
         assert!(
@@ -163,7 +163,7 @@ fn the_tags_a_rewrite_closes_at_their_own_tag_are_the_ones_the_engine_names() {
         );
     }
 
-    let err = SourceTree::scan(r#"<html><body><panel></body></html>"#, authored_element_is_void)
+    let err = SourceTree::scan(r#"<html><body><div></body></html>"#, authored_element_is_void)
         .expect_err("a panel is not closed at its own tag");
     assert!(matches!(err, RewriteError::Scan(_)), "{err}");
 }
@@ -178,7 +178,7 @@ fn an_element_written_without_a_closing_tag_is_edited_where_it_stands() {
 
     let edited = html_spans::set_attribute(None, VOID, "title", "class", "primary")
         .expect("the label after the image is still an element to edit");
-    assert!(edited.contains(r#"<label data-acacia-id="title" class="primary">Title</label>"#));
+    assert!(edited.contains(r#"<label acacia-id="title" class="primary">Title</label>"#));
     assert_eq!(
         edited.replace(r#" class="primary""#, ""),
         VOID,
@@ -187,5 +187,5 @@ fn an_element_written_without_a_closing_tag_is_edited_where_it_stands() {
 
     let edited =
         html_spans::set_attribute(None, VOID, "avatar", "alt", "You").expect("an image is an element like any other");
-    assert!(edited.contains(r#"<img data-acacia-id="avatar" src="project://assets/ui/avatar.png" alt="You">"#));
+    assert!(edited.contains(r#"<img acacia-id="avatar" src="project://assets/ui/avatar.png" alt="You">"#));
 }

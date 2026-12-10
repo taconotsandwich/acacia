@@ -61,6 +61,16 @@ pub(super) fn expand_overscroll_behavior<'i>(input: &mut Parser<'i>) -> Result<V
     ])
 }
 
+/// `interest-delay: <'interest-delay-start'> <'interest-delay-end'>?`.
+pub(super) fn expand_interest_delay<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let start = parse_interest_delay(input)?;
+    let end = input.try_parse(parse_interest_delay).unwrap_or(start);
+    Ok(vec![
+        CssProperty::InterestDelayStart(start),
+        CssProperty::InterestDelayEnd(end),
+    ])
+}
+
 pub(super) fn expand_margin<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     let (t, r, b, l) = expand_four(parse_shorthand_lpa(input)?)?;
     Ok(vec![
@@ -238,14 +248,28 @@ pub(super) fn expand_grid_area<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProp
         _ => return Err(()),
     };
     Ok(vec![
-        CssProperty::GridRow(GridPlacementSpec {
-            start: row_start,
-            end: row_end,
-        }),
-        CssProperty::GridColumn(GridPlacementSpec {
-            start: col_start,
-            end: col_end,
-        }),
+        CssProperty::GridRowStart(row_start),
+        CssProperty::GridColumnStart(col_start),
+        CssProperty::GridRowEnd(row_end),
+        CssProperty::GridColumnEnd(col_end),
+    ])
+}
+
+/// `grid-column: <grid-line> [ / <grid-line> ]?`.
+pub(super) fn expand_grid_column<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let spec = super::super::advanced::parse_grid_line(input)?;
+    Ok(vec![
+        CssProperty::GridColumnStart(spec.start),
+        CssProperty::GridColumnEnd(spec.end),
+    ])
+}
+
+/// `grid-row: <grid-line> [ / <grid-line> ]?`.
+pub(super) fn expand_grid_row<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
+    let spec = super::super::advanced::parse_grid_line(input)?;
+    Ok(vec![
+        CssProperty::GridRowStart(spec.start),
+        CssProperty::GridRowEnd(spec.end),
     ])
 }
 

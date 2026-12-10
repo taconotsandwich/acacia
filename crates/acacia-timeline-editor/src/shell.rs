@@ -21,6 +21,10 @@ mod tween;
 
 const GUTTER: f32 = 186.0;
 
+/// Half the width of a key or marker mark, a 7 px square turned 45 degrees
+/// about its middle, so that the middle lands on the time it marks.
+const MARK_HALF: f32 = 3.5;
+
 #[derive(Clone, Copy, PartialEq)]
 enum CaptureKind {
     Scrub,

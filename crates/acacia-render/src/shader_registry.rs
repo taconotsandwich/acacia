@@ -7,6 +7,7 @@
 //!
 //! Feed sites covered:
 //! * `immediate/gpu.rs` — the debug immediate-mode module.
+//! * `immediate/outline.rs` — the editor's selection outline.
 //! * `depth_resolve.rs` — the resolve of a multisampled depth attachment.
 //! * `depth_resolve/packed.rs` — the resolve of a multisampled integer G-buffer
 //!   carrier.
@@ -50,6 +51,14 @@ pub const GIZMO_SOLID_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "gizmo_solid",
     root_path: "shaders/debug/gizmo_solid.wgsl",
     root_source: GIZMO_SOLID,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
+pub const SELECTION_OUTLINE_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "selection_outline",
+    root_path: "shaders/render/selection_outline.wgsl",
+    root_source: include_str!(concat!(env!("OUT_DIR"), "/shaders/render/selection_outline.wgsl")),
     includes: &[],
     define_sets: &[&[]],
 };
@@ -128,12 +137,14 @@ pub const KEYED_SORT_VARIANTS: ShaderVariantSet = ShaderVariantSet {
 
 /// Shader surface installed by the shared render package in both 2D and 3D
 /// players. Every render graph resolves the multisampled depth its passes
-/// sample, supplies SDF gizmo rendering in both 2D and 3D views, and provides
-/// the keyed sort every renderer that orders its draws on the device runs.
+/// sample, supplies SDF gizmo rendering and the selection outline in both 2D
+/// and 3D views, and provides the keyed sort every renderer that orders its
+/// draws on the device runs.
 pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[
     GIZMO_LINE_VARIANTS,
     GIZMO_MARKER_VARIANTS,
     GIZMO_SOLID_VARIANTS,
+    SELECTION_OUTLINE_VARIANTS,
     DEPTH_RESOLVE_VARIANTS,
     PACKED_COLOR_VARIANTS,
     KEYED_SORT_VARIANTS,
@@ -147,6 +158,7 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
     GIZMO_LINE_VARIANTS,
     GIZMO_MARKER_VARIANTS,
     GIZMO_SOLID_VARIANTS,
+    SELECTION_OUTLINE_VARIANTS,
     DEPTH_RESOLVE_VARIANTS,
     PACKED_COLOR_VARIANTS,
     KEYED_SORT_VARIANTS,

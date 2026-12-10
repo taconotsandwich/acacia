@@ -21,7 +21,7 @@ use crate::source::sink::parse_source;
 /// One statement of the identity attribute: the compiler reads it here, and
 /// every reader that stamps or preserves an identity -- the editor included --
 /// names it from here rather than spelling the string again.
-pub const LOCAL_ID_ATTRIBUTE: &str = "data-acacia-id";
+pub const LOCAL_ID_ATTRIBUTE: &str = "acacia-id";
 
 /// One authored document, as written.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +30,10 @@ pub struct UiSourceDocument {
     root: u32,
     documents: Vec<String>,
     pub(crate) imports_resolved: bool,
+    /// Each `<link rel="acacia-component">` that loaded a file, as the link's
+    /// node and the loaded file's document index. A file imported twice is
+    /// loaded at its first import only, so only that link is here.
+    pub(crate) imports: Vec<(u32, u32)>,
 }
 
 impl UiSourceDocument {
@@ -277,6 +281,7 @@ pub fn parse_ui_source(markup: &str) -> UiSourceDocument {
         root,
         documents: vec![String::new()],
         imports_resolved: false,
+        imports: Vec::new(),
     }
 }
 

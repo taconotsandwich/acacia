@@ -9,7 +9,7 @@ pub struct ShapedText {
     pub lines: Vec<ShapedLine>,
     pub width: f32,
     pub height: f32,
-    /// Logical `text-stroke-width` the glyphs' stroke quads were placed for;
+    /// Logical `-webkit-text-stroke-width` the glyphs' stroke quads were placed for;
     /// zero when no stroke was asked of this text.
     pub stroke_width: f32,
     /// True when this text's glyphs were placed from SDF atlas regions.

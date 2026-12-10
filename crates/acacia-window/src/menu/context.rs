@@ -115,6 +115,35 @@ impl WindowMenus {
     pub fn take_context_results(&mut self, window: WindowId) -> Vec<WindowContextMenuResult> {
         self.contexts.results.remove(&window).unwrap_or_default()
     }
+
+    /// Remove and return the result for `id` on `window`, leaving any other
+    /// context menu results on that window intact.
+    pub fn take_context_result(
+        &mut self,
+        window: WindowId,
+        id: WindowContextMenuId,
+    ) -> Option<WindowContextMenuResult> {
+        let results = self.contexts.results.get_mut(&window)?;
+        let index = results.iter().position(|result| result.id == id)?;
+        let taken = results.remove(index);
+        if results.is_empty() {
+            self.contexts.results.remove(&window);
+        }
+        Some(taken)
+    }
+
+    /// Whether `id` on `window` still has an open request or an unread result.
+    pub fn has_context(&self, window: WindowId, id: WindowContextMenuId) -> bool {
+        self.contexts
+            .current
+            .get(&window)
+            .is_some_and(|(request, _)| request.id == id)
+            || self
+                .contexts
+                .results
+                .get(&window)
+                .is_some_and(|results| results.iter().any(|result| result.id == id))
+    }
 }
 
 #[cfg(test)]

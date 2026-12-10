@@ -28,7 +28,11 @@ fn compiled_ui_stylesheet_links(
 ) -> Result<Vec<String>, CliError> {
     let compiled =
         acacia_ui_core::CompiledUiDocument::from_bytes(bytes).map_err(|error| decode_error(error.to_string()))?;
-    Ok(compiled.stylesheet_links().map(str::to_string).collect())
+    Ok(compiled
+        .stylesheet_links()
+        .iter()
+        .map(|link| compiled.string(link.href).to_owned())
+        .collect())
 }
 
 /// acacia-build links acacia-ui-core only with the acacia-ui package; a build

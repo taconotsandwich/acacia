@@ -252,6 +252,7 @@ impl Proxy {
             | Command::ClearFocus(_)
             | Command::TryScrollIntoView(_)
             | Command::TryOpenPopup(_)
+            | Command::TryOpenModal(_)
             | Command::TryClosePopup(_)
             | Command::TrySetBinding(_)
             | Command::ApplyBindings(_)

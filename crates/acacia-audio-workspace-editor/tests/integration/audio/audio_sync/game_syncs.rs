@@ -1,6 +1,8 @@
 //! The Game Syncs window over a project's documents in the running editor.
 
 use super::*;
+use acacia_ui_api::{UiElementId, UiScrollAlignment};
+use acacia_ui_mount::{presentation_element_rect, presentation_hit_test, try_presentation_scroll_into_view};
 
 const STATE_GROUP_PATH: &str = "assets/audio/combat.acaciadata";
 
@@ -18,6 +20,7 @@ const REDO_STEP: &str = "sync-manager-redo";
 pub(super) const LIST: &str = "sync-manager-list";
 const USES: &str = "sync-manager-uses";
 const PROBLEMS: &str = "sync-manager-problems";
+const LISTS: &str = "sync-manager-lists";
 pub(super) const STATUS: &str = "sync-manager-status";
 
 const HEADER: &str =
@@ -407,6 +410,68 @@ fn a_rename_reaches_the_mixers_bus_bindings_and_undoes_with_the_events() {
     manager.editor.settle("the rename is back everywhere", |editor| {
         on_disk(editor, MIXER_PATH) == written
     });
+
+    manager.stop();
+}
+
+/// A list longer than the window scrolls in the room below the controls, and
+/// its last row comes into the window, where the pointer reaches it.
+#[test]
+fn a_long_list_scrolls_and_its_last_row_can_be_reached() {
+    let _turn = managed_session_turn();
+    let parameters: String = (0..80)
+        .map(|index| format!("\n[[parameters]]\nname = \"row{index:02}\"\n{STOPPED}"))
+        .collect();
+    let mut manager = open(vec![(
+        RUNNER_PATH,
+        format!("name = \"rows\"\n{HEADER}{STEP}{parameters}"),
+    )]);
+    manager.settle_shown(LIST, "rtpc row79 (instance), 1 use");
+
+    let editor = &mut manager.editor;
+    let canvas = editor.canvas(LIST).unwrap();
+    let handle = |editor: &Documents, id: &str| {
+        let store = editor.app.world.resource::<UiDocumentStore>();
+        store.get(canvas).unwrap().element_handle(id).unwrap()
+    };
+    let rect = |editor: &Documents, element: UiElementId| {
+        let store = editor.app.world.resource::<UiDocumentStore>();
+        presentation_element_rect(&editor.app.world, store.get(canvas).unwrap(), element).unwrap()
+    };
+    let (lists, list) = (handle(editor, LISTS), handle(editor, LIST));
+    let bottom = |editor: &Documents, element| {
+        let shown = rect(editor, element);
+        shown.y + shown.height.get()
+    };
+    // The lists keep to the room the window leaves them, so the list runs past their end.
+    assert!(
+        bottom(editor, list) > bottom(editor, lists),
+        "the lists grow to the list's length instead of scrolling it"
+    );
+
+    let moved = {
+        let store = editor.app.world.resource_mut::<UiDocumentStore>();
+        try_presentation_scroll_into_view(
+            store.get_mut(canvas).unwrap(),
+            None,
+            canvas,
+            list,
+            UiScrollAlignment::End,
+            UiScrollAlignment::Nearest,
+        )
+        .unwrap()
+    };
+    run_until_idle(&mut editor.app);
+    assert!(moved, "the lists scroll to the list's end");
+
+    // A pointer just above the list's bottom edge lands on its last row.
+    let shown = rect(editor, list);
+    let last_row = [shown.x + shown.width.get() / 2.0, shown.y + shown.height.get() - 4.0];
+    let hit = {
+        let store = editor.app.world.resource::<UiDocumentStore>();
+        presentation_hit_test(&editor.app.world, store.get(canvas).unwrap(), last_row)
+    };
+    assert_eq!(hit.element.get(), Some(list), "the last row at {last_row:?}");
 
     manager.stop();
 }

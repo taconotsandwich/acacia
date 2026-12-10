@@ -111,6 +111,16 @@ impl PopupOpening {
     /// Collision handling then settles it, so it lands somewhere on screen
     /// rather than nowhere.
     pub fn authored(state: &MountedUiInstance, node: u32, reason: UiPopupReason) -> Self {
+        Self::with_behavior(state, node, reason, authored::behavior(state.view(), node))
+    }
+
+    /// What the document says about opening `node` as a modal popup (`open_modal`,
+    /// `TryOpenModal`, `command="show-modal"`).
+    pub fn authored_modal(state: &MountedUiInstance, node: u32, reason: UiPopupReason) -> Self {
+        Self::with_behavior(state, node, reason, authored::modal_behavior(state.view(), node))
+    }
+
+    fn with_behavior(state: &MountedUiInstance, node: u32, reason: UiPopupReason, behavior: UiPopupBehavior) -> Self {
         let anchor = authored::anchor(state, node).unwrap_or(UiPopupAnchor::Element(state.root()));
         Self {
             anchor,
@@ -120,7 +130,7 @@ impl PopupOpening {
             },
             reason,
             placement: authored::placement(state.view(), node),
-            behavior: authored::behavior(state.view(), node),
+            behavior,
         }
     }
 }
@@ -170,6 +180,11 @@ pub fn open_as(
     if !state.open_popup_owned(node, opening.anchor, opening.placement, opening.behavior, owner) {
         return false;
     }
+    // A `title` hint is the runtime's own, like a browser's: it raises no
+    // `toggle` an author could listen for.
+    if state.tooltip_owner(node).is_some() {
+        return true;
+    }
     let source = UiActionSource::new(state, node);
     let element = source.element;
     push_ui_event(
@@ -209,7 +224,10 @@ pub fn close(
         .map(|node| (node, UiActionSource::new(state, node)))
         .collect();
     let closed = state.close_popup_tree(node);
-    for (popup, source) in sources.iter().filter(|(popup, _)| closed.contains(popup)) {
+    for (popup, source) in sources
+        .iter()
+        .filter(|(popup, _)| closed.contains(popup) && state.tooltip_owner(*popup).is_none())
+    {
         let reason = if *popup == node {
             reason
         } else {

@@ -10,7 +10,7 @@ fn selection_refresh_updates_renderer_without_consuming_pending_frames() {
     state.new_world("assets/worlds/main.acacia");
     let mut session = EditorSession::from_state(state);
     let render = render();
-    render.set_viewport_selection(Some("previous-document-node".into()));
+    render.set_viewport_selection(&["previous-document-node".to_string()]);
     render.request_game_view(9);
     let refresh = render.refresh_editor(&mut session, &[EditorRefreshHint::Inspector]);
     assert_eq!(render.selected_viewport_node_id(), None);
@@ -19,6 +19,38 @@ fn selection_refresh_updates_renderer_without_consuming_pending_frames() {
     assert_eq!(state.game_view_requests, 9);
     assert!(state.viewport_requests > 0 && state.asset_preview_requests > 0);
     drop(state);
+    render.shutdown();
+}
+
+#[test]
+fn selection_refresh_mirrors_every_selected_node_with_the_active_node_last() {
+    crate::initialize_editor_registry();
+    let mut state = EditorState::default();
+    state.new_world("assets/worlds/main.acacia");
+    for _ in 0..3 {
+        state.create_node();
+    }
+    let mut session = EditorSession::from_state(state);
+    let ids: Vec<String> = session.snapshot().nodes.iter().map(|node| node.id.clone()).collect();
+    let (first, second, third) = (
+        ids[ids.len() - 3].clone(),
+        ids[ids.len() - 2].clone(),
+        ids[ids.len() - 1].clone(),
+    );
+    let render = render();
+    let command = session.select_nodes(&[second.clone(), first.clone(), third.clone()]);
+    render.refresh_editor(&mut session, &command.refresh_hints);
+    assert_eq!(session.snapshot().selected_node_id, second);
+    assert_eq!(
+        render.viewport_selection(),
+        vec![first.clone(), third.clone(), second.clone()]
+    );
+    assert_eq!(render.selected_viewport_node_id(), Some(second));
+
+    let command = session.select_nodes(&[]);
+    render.refresh_editor(&mut session, &command.refresh_hints);
+    assert!(render.viewport_selection().is_empty());
+    assert_eq!(render.selected_viewport_node_id(), None);
     render.shutdown();
 }
 

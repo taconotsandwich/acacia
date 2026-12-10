@@ -1,8 +1,9 @@
 //! The baked lighting guides: reflection probe influence, probe volume
-//! grids with their baked samples, and the selected mesh's lightmap texel
+//! grids with their baked samples, and the active mesh's lightmap texel
 //! density.
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D};
+use acacia_editor::theme::viewport::rgba_u8;
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_host::world_view::geometry;
 use acacia_light3d::{ProbeVolume, ProbeVolumeData, ReflectionProbe, ReflectionProbeInfluence};
@@ -11,22 +12,18 @@ use glam::Vec3;
 
 use super::GuideView;
 
-const GUIDE: [u8; 4] = [90, 190, 230, 150];
-const SELECTED: [u8; 4] = [130, 225, 255, 255];
-
 pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
     let world = guide.world;
-    let selected = guide.selected;
     let view = guide.view_proj;
     world.query_each::<(&ReflectionProbe, &GlobalTransform3D, Entity), Active, ()>(|(probe, transform, entity)| {
-        let color = if selected == Some(entity) { SELECTED } else { GUIDE };
+        let color = guide.color(entity);
         let center = transform.position + transform.rotation * probe.center;
         let mut segment = |from, to| painter.segment_3d(from, to, view, color);
         match probe.influence {
             ReflectionProbeInfluence::Box => geometry::wire_box(center, transform.rotation, probe.size, &mut segment),
             ReflectionProbeInfluence::Sphere => geometry::wire_sphere(center, probe.radius, &mut segment),
         }
-        if selected == Some(entity) {
+        if guide.selected(entity) {
             let blend = probe.blend_distance.max(0.0);
             match probe.influence {
                 ReflectionProbeInfluence::Box => geometry::wire_box(
@@ -45,11 +42,11 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
         if !volume.is_valid() {
             return;
         }
-        let color = if selected == Some(entity) { SELECTED } else { GUIDE };
+        let color = guide.color(entity);
         geometry::wire_box(transform.position, transform.rotation, volume.size, &mut |from, to| {
             painter.segment_3d(from, to, view, color)
         });
-        if selected != Some(entity) {
+        if !guide.selected(entity) {
             return;
         }
         let counts = volume.probe_counts();
@@ -94,9 +91,9 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
                         );
                 let center = transform.position + transform.rotation * local;
                 let color = if sample.validity > 0.0 {
-                    [80, 220, 120, 255]
+                    rgba_u8(guide.palette.ok)
                 } else {
-                    [245, 80, 80, 255]
+                    rgba_u8(guide.palette.danger)
                 };
                 let radius = (volume.spacing * 0.08).min(0.12);
                 for axis in Vec3::AXES {
@@ -117,7 +114,7 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     else {
         return;
     };
-    let Some(entity) = guide.selected else {
+    let Some(entity) = guide.active() else {
         return;
     };
     let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
@@ -144,11 +141,11 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     };
     let ratio = density.actual_texels_per_unit / density.requested_texels_per_unit;
     let color = if ratio < 0.9 {
-        [245, 90, 70, 255]
+        rgba_u8(guide.palette.danger)
     } else if ratio > 1.1 {
-        [80, 150, 255, 255]
+        rgba_u8(guide.palette.info)
     } else {
-        [80, 225, 120, 255]
+        rgba_u8(guide.palette.ok)
     };
     let indices = if mesh.indices.is_empty() {
         (0..mesh.positions.len() as u32).collect()

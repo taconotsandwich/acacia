@@ -125,13 +125,14 @@ fn pinned_samples_read_back_as_what_writes_them() {
     assert_eq!(
         unread,
         [
-            // Two rules, a shorthand's four longhands, and lists of several
-            // durations: each is more than one typed value says.
+            // Two rules, a shorthand's four longhands, lists of several
+            // durations, and compound `auto <length>`: each is more than one
+            // typed value says.
             "text-decoration-line: underline line-through",
             "transition-property: opacity, margin",
             "transition-duration: 0.2s, 250ms",
             "animation-duration: 0.2s, 250ms",
-            "scrollbar-transition: thumb-size 150ms ease-out 150ms",
+            "contain-intrinsic-block-size: auto 24px",
         ]
     );
 }
@@ -139,10 +140,14 @@ fn pinned_samples_read_back_as_what_writes_them() {
 #[test]
 fn authored_values_read_back_as_what_writes_them() {
     for (name, text) in [
+        ("contain-intrinsic-block-size", "24px"),
+        ("contain-intrinsic-block-size", "none"),
         ("width", "37.5%"),
         ("margin-left", "auto"),
         ("z-index", "-4"),
         ("outline-color", "currentcolor"),
+        ("-webkit-text-fill-color", "currentcolor"),
+        ("-webkit-text-fill-color", "#112233"),
         ("color", "rgba(10, 20, 30, 0.5)"),
         ("line-height", "1.4"),
         ("line-height", "150%"),
@@ -175,7 +180,7 @@ fn authored_values_read_back_as_what_writes_them() {
         ("perspective-origin", "10px 80%"),
         ("text-rendering", "geometricPrecision"),
         ("backface-visibility", "hidden"),
-        ("hit-test-alpha", "0.5"),
+        ("-acacia-hit-test-alpha", "0.5"),
         ("filter", "contrast(0.5) brightness(2) blur(3px)"),
         ("box-shadow", "inset 2px 3px 4px -1px red, 1px 1px blue"),
         ("clip-path", "inset(2px round 40px 30px 20px 10px / 10% 20% 25% 40%)"),
@@ -201,6 +206,28 @@ fn authored_values_read_back_as_what_writes_them() {
         ),
         ("animation-name", "fade, none"),
         ("content", "\"x\""),
+        ("overflow-anchor", "none"),
+        ("anchor-name", "--tip"),
+        ("anchor-name", "none"),
+        ("position-anchor", "auto"),
+        ("position-anchor", "none"),
+        ("position-anchor", "--tip"),
+        ("position-area", "top"),
+        ("position-area", "top center"),
+        ("position-area", "bottom span-left"),
+        ("position-area", "left span-bottom"),
+        ("position-area", "right span-top"),
+        ("position-try-fallbacks", "none"),
+        ("position-try-fallbacks", "flip-inline"),
+        ("position-try-fallbacks", "flip-inline flip-block"),
+        ("interest-delay-start", "normal"),
+        ("interest-delay-start", "0s"),
+        ("interest-delay-end", "250ms"),
+        ("nav-up", "auto"),
+        ("nav-up", "#next"),
+        ("nav-right", "#next"),
+        ("nav-down", "#next"),
+        ("nav-left", "#next"),
     ] {
         assert!(reads_back(name, text), "`{name}: {text}` must read back");
     }

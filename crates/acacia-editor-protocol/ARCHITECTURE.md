@@ -20,11 +20,16 @@ Package: none. Zone: tooling.
   statuses and session registration records.
 - Holds the data types both sides of the editor share: asset changes and
   previews, build profiles and targets, editor event kinds, field paths,
-  and viewport tool and gizmo shapes.
+  viewport tool and gizmo shapes, and `GizmoIconComponent`, the registry
+  entry by which a package marks a component's nodes with the scene
+  view icon of a `GizmoKind` (light, camera or audio).
 - Defines how an editor reports its start to the launcher (`startup`):
   the steps and events, the snapshot and lock files in the directory
   `ACACIA_EDITOR_STARTUP_DIR` names, the editor's `StartupReport` and the
   launcher's reads of those files.
+- Defines the single-instance launcher lock and control socket
+  (`launcher`): `try_acquire_lock`, `LauncherControlGuard` and
+  `send_focus` over `launcher.lock` and `launcher.sock`.
 
 ## Layout
 
@@ -37,6 +42,7 @@ Package: none. Zone: tooling.
 | `agentic` | `editor_tool_definitions`, `ListArguments`, `RunArguments`, `ObserveArguments`, `AgenticJobStatus`, `SessionRegistration`, `sessions_dir`; `src/agentic/catalog.rs` turns a `RouteSpec` into a tool descriptor |
 | `callback` | Two-phase byte exchange helpers for managed editor callbacks |
 | `assets`, `build`, `events`, `field_path`, `viewport` | Shared value types |
+| `launcher` | `LAUNCHER_LOCK_FILE`, `LAUNCHER_SOCKET_FILE`, `LauncherLock`, `try_acquire_lock`, `LauncherControlGuard`, `send_focus` |
 | `startup` | `STARTUP_DIR_ENV`, `StartupStep`, `StartupEvent`, `StartupProgress`, `StartupFiles`, `unix_now_ms`; `startup::report` holds `StartupReport`, `startup::snapshot` holds `StartupSnapshot`, `StartupVerdict` and `StepDuration` |
 
 ## Key types
@@ -96,7 +102,8 @@ Package: none. Zone: tooling.
 ## Testing
 
 - `src/tests/`: registry, envelope helpers, asset, build, callback,
-  event, field path and agentic session types; `src/tests/startup/`
+  event, field path and agentic session types; `src/tests/launcher/`
+  covers the launcher lock and control socket; `src/tests/startup/`
   covers the files and lock, snapshot updates and durations, and when the
   report writes.
 - `tests/integration/`: one binary covering wire shapes and value

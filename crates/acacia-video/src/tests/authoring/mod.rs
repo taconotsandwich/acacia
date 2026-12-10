@@ -24,12 +24,10 @@ fn the_package_declares_the_video_element_and_its_attributes() {
         [
             "autoplay",
             "loop",
-            "playback-speed",
+            "playbackrate",
             "poster",
             "error-poster",
             "poster-when-stopped",
-            "object-fit",
-            "object-position"
         ]
     );
     assert_eq!(fragment.owner().as_str(), VIDEO_AUTHORING_OWNER);

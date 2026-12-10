@@ -149,6 +149,7 @@ pub struct UiFrameContext {
     window_scales: HashMap<WindowId, f32>,
     window_safe_areas: HashMap<WindowId, acacia_ui_style::SafeArea>,
     window_keyboard_insets: HashMap<WindowId, f32>,
+    window_color_schemes: HashMap<WindowId, acacia_ui_style::ColorScheme>,
     pub camera_viewports: HashMap<acacia_core::Entity, acacia_ui_paint::UiCameraViewport>,
     pub authoring_preview: Option<UiScreenCameraAuthoringPreview>,
 }
@@ -161,6 +162,7 @@ impl UiFrameContext {
         window_scale_factors_into(world, &mut self.window_scales);
         window_safe_areas_into(world, &mut self.window_safe_areas);
         layout::window_keyboard_insets_into(world, &mut self.window_keyboard_insets);
+        layout::window_color_schemes_into(world, &mut self.window_color_schemes);
         screen_camera_viewports_into(world, &mut self.camera_viewports);
         self.authoring_preview = world
             .get_resource::<UiScreenCameraAuthoringPreview>()
@@ -192,6 +194,10 @@ impl UiFrameContext {
             .get(&window)
             .copied()
             .unwrap_or(acacia_ui_style::SafeArea::ZERO)
+    }
+
+    pub(super) fn window_color_scheme(&self, window: WindowId) -> Option<acacia_ui_style::ColorScheme> {
+        self.window_color_schemes.get(&window).copied()
     }
 }
 
@@ -374,7 +380,7 @@ impl UiActionSource {
         let mut ancestor = nodes[node as usize].parent;
         while let Some(index) = ancestor {
             let authored = &nodes[index as usize];
-            if authored.on_events != 0 || authored.stop_events != 0 {
+            if !authored.on_events.is_empty() || !authored.stop_events.is_empty() {
                 source.listeners.push(UiActionListener {
                     hears: authored.on_events,
                     source: Self::addressed(instance, index),

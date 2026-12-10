@@ -10,6 +10,7 @@ use super::{
     PayloadRef,
 };
 use crate::authoring::core_authoring_fragment;
+use crate::compiled::{CompiledFontFace, CompiledKeyframes, CompiledStyleRule, CompiledStylesheetLink};
 
 mod binding_targets;
 mod conditions;
@@ -27,7 +28,7 @@ fn digest() -> UiAuthoringDigest {
         .digest()
 }
 
-/// `<body><label data-acacia-id="score">0</label></body>`, compiled by hand.
+/// `<body><label acacia-id="score">0</label></body>`, compiled by hand.
 fn parts() -> CompiledUiDocumentParts {
     document_parts(&[]).0
 }
@@ -102,8 +103,9 @@ fn element(tag: CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElem
         local_id: None,
         attributes: Vec::new(),
         inline_style: Vec::new(),
-        on_events: 0,
-        stop_events: 0,
+        on_events: acacia_ui_api::UiEventSet::EMPTY,
+        stop_events: acacia_ui_api::UiEventSet::EMPTY,
+        is_select_picker: false,
         children,
     }
 }
@@ -128,7 +130,7 @@ fn a_checked_document_answers_by_identity_and_round_trips() {
 #[test]
 fn a_document_lists_its_nodes_its_elements_and_its_linked_stylesheets() {
     let (mut parts, named) = document_parts(&["ui/theme.css"]);
-    parts.stylesheet_links.push(named[0]);
+    parts.stylesheet_links.push(link(named[0], (0, 0, 0)));
     let document = CompiledUiDocument::new(parts).expect("the parts describe a document");
 
     assert_eq!(document.nodes().len(), 3);
@@ -137,7 +139,91 @@ fn a_document_lists_its_nodes_its_elements_and_its_linked_stylesheets() {
     assert_eq!(document.string(label.tag), "label");
     assert_eq!(label.children, [TEXT]);
     assert!(document.element(TEXT).is_none(), "a text node is not an element");
-    assert_eq!(document.stylesheet_links().collect::<Vec<_>>(), ["ui/theme.css"]);
+    let links: Vec<&str> = document
+        .stylesheet_links()
+        .iter()
+        .map(|link| document.string(link.href))
+        .collect();
+    assert_eq!(links, ["ui/theme.css"]);
+}
+
+fn link(href: CompiledStringId, (rules, keyframes, font_faces): (u32, u32, u32)) -> CompiledStylesheetLink {
+    CompiledStylesheetLink {
+        href,
+        rules,
+        keyframes,
+        font_faces,
+    }
+}
+
+/// The fixture with one inline rule, one `@keyframes` rule and one
+/// `@font-face` rule for stylesheet links to sit among.
+fn styled_parts() -> (CompiledUiDocumentParts, CompiledStringId) {
+    let (mut parts, named) = document_parts(&["ui/theme.css"]);
+    let name = parts.local_ids[0].name;
+    parts.rules.push(CompiledStyleRule {
+        selector: acacia_ui_style::parse_selector_list("body").unwrap().remove(0),
+        order: 0,
+        condition: None,
+        containers: Vec::new(),
+        declarations: Vec::new(),
+    });
+    parts.keyframes.push(CompiledKeyframes {
+        name,
+        blocks: Vec::new(),
+    });
+    parts.font_faces.push(CompiledFontFace {
+        family: name,
+        src: named[0],
+        weight: 400,
+        style: acacia_ui_style::FontStyle::Normal,
+    });
+    (parts, named[0])
+}
+
+#[test]
+fn stylesheet_links_sit_in_order_among_the_inline_styles() {
+    let (mut parts, href) = styled_parts();
+    parts.stylesheet_links = vec![link(href, (0, 0, 0)), link(href, (1, 0, 1)), link(href, (1, 1, 1))];
+    let document = CompiledUiDocument::new(parts).expect("every link sits at or after the one before it");
+    assert_eq!(
+        CompiledUiDocument::from_bytes(&document.to_bytes()).expect("the bytes decode"),
+        document
+    );
+    assert_eq!(document.stylesheet_links()[1], link(href, (1, 0, 1)));
+}
+
+#[test]
+fn a_stylesheet_link_past_the_inline_styles_is_rejected() {
+    for place in [(2, 0, 0), (0, 2, 0), (0, 0, 2)] {
+        let (mut parts, href) = styled_parts();
+        parts.stylesheet_links = vec![link(href, (1, 1, 1)), link(href, place)];
+        assert_eq!(
+            error(parts),
+            CompiledUiDocumentError::StylesheetLinkOutOfPlace { index: 1 },
+            "{place:?} counts past what the document holds"
+        );
+    }
+}
+
+#[test]
+fn a_stylesheet_link_before_an_earlier_one_is_rejected() {
+    for place in [(0, 1, 1), (1, 0, 1), (1, 1, 0)] {
+        let (mut parts, href) = styled_parts();
+        parts.stylesheet_links = vec![link(href, (1, 1, 1)), link(href, place)];
+        assert_eq!(
+            error(parts),
+            CompiledUiDocumentError::StylesheetLinkOutOfPlace { index: 1 },
+            "{place:?} goes back before the link written above it"
+        );
+    }
+}
+
+#[test]
+fn a_stylesheet_link_names_a_string_in_the_table() {
+    let mut parts = parts();
+    parts.stylesheet_links.push(link(CompiledStringId::new(99), (0, 0, 0)));
+    assert_eq!(error(parts), CompiledUiDocumentError::StringOutOfRange { id: 99 });
 }
 
 #[test]
@@ -224,6 +310,7 @@ fn bound_parts() -> CompiledUiDocumentParts {
         element: LABEL,
         target: UiPropertyId::TEXT,
         slot: 0,
+        inverted: false,
     }];
     parts
 }

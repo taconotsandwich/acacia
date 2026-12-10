@@ -288,9 +288,11 @@ fn game_view_toolbar_follows_slint() {
     let stats = rect(&app, entity, "game-stats-overlay");
     assert_eq!(stats.x, frame.x + 8.0);
     assert_eq!(stats.y + stats.height.get(), frame.y + frame.height.get() - 8.0);
+    // The stats bar is a borderless floating bar of the editor's 28px bar
+    // height, 8px in from the frame's sides and at most 460px wide.
     assert_eq!(
         (stats.width.get(), stats.height.get()),
-        ((frame.width.get() - 16.0).min(460.0), 30.0)
+        ((frame.width.get() - 16.0).min(460.0), 28.0)
     );
     app.shutdown().unwrap();
     thread.stop().unwrap();

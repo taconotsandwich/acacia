@@ -1,6 +1,13 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_core::{GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Color, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_editor_theme::Rgba8;
+use acacia_editor_theme::viewport::{
+    GIZMO_DELTA_SECTOR_ALPHA, GIZMO_DRAG_GHOST_ALPHA, GIZMO_DRAG_GUIDE_ALPHA, GIZMO_HOVER_WHITE_MIX,
+    GIZMO_LOCKED_ALPHA,
+    GIZMO_PLANE_FILL_ALPHA, GIZMO_RECT_BORDER_ALPHA, GIZMO_SCREEN_RING_ALPHA, GIZMO_UNIFORM_CUBE_ALPHA,
+    ViewportPalette, rgba_f32,
+};
 use acacia_gizmos::{
     GizmoAxis, GizmoSnapSpec, Gizmos2D, Gizmos3D, TransformGizmoPalette, TransformGizmoPart, TransformGizmoState,
     draw_transform_gizmo_2d, draw_transform_gizmo_3d,
@@ -50,12 +57,13 @@ impl ViewportRenderer {
     /// The camera the view draws the gizmo with: the 2D editor camera while
     /// the 2D view is up, else the 3D editor camera's eye, look-at target and vertical FOV.
     #[doc(hidden)]
-    fn gizmo_camera(&self) -> GizmoCamera {
+    pub(super) fn gizmo_camera(&self) -> GizmoCamera {
         if let Some(rect) = self.editor_2d_view_rect() {
             return GizmoCamera::Flat {
                 rect,
                 width: self.width,
                 height: self.height,
+                scale_factor: self.scale_factor as f32,
             };
         }
         let eye = self.editor_camera.eye();
@@ -71,21 +79,20 @@ impl ViewportRenderer {
             fov,
             width: self.width,
             height: self.height,
+            scale_factor: self.scale_factor as f32,
         }
     }
 
-    /// Hit-test the interactive gizmo part at viewport pixel `(x, y)`.
+    /// Hit-test the interactive gizmo part at viewport pixel `(x, y)`, of
+    /// the gizmo an extension placed or else the selected node's. The
+    /// orientation widget takes the pointer first: no part is hit over it.
     #[doc(hidden)]
     pub fn gizmo_part_at(&self, x: f64, y: f64) -> TransformGizmoPart {
-        if !self.gizmo_visible {
+        if self.orientation_at(x, y).is_some() {
             return TransformGizmoPart::None;
         }
-        let Some(pose) = self.selected_world_pose() else {
-            return TransformGizmoPart::None;
-        };
-        let view_proj_3d = self.view_3d.as_ref().map(|_| self.editor_view_projection_3d());
-        self.gizmo_camera()
-            .hit_test_part(pose, self.gizmo_tool, self.gizmo_space, view_proj_3d, x, y)
+        self.gizmo_target()
+            .map_or(TransformGizmoPart::None, |target| self.target_part_at(&target, x, y))
     }
 
     /// Hit-test the gizmo axis at viewport pixel `(x, y)`.
@@ -94,7 +101,9 @@ impl ViewportRenderer {
         part_to_axis(self.gizmo_part_at(x, y))
     }
 
-    /// Update the hovered gizmo part for `(x, y)`, returning whether hover state changed.
+    /// Update the hovered gizmo part for `(x, y)` and rest the pointer
+    /// there, where the next frame outlines the node under it. Returns
+    /// whether the hovered part or the pointer changed, so a frame is due.
     #[doc(hidden)]
     pub fn hover_gizmo(&mut self, x: f64, y: f64) -> bool {
         let next = if self.gizmo_drag.is_some() {
@@ -104,7 +113,10 @@ impl ViewportRenderer {
         };
         let changed = self.gizmo_hovered != next;
         self.gizmo_hovered = next;
-        changed
+        let point = Some((x as f32, y as f32));
+        let moved = self.hover_point != point;
+        self.hover_point = point;
+        changed || moved
     }
 
     /// Hit-test the gizmo at `(x, y)` and, if any handle part is grabbed, begin a
@@ -122,8 +134,10 @@ impl ViewportRenderer {
         self.begin_gizmo_part_drag(axis_to_part(axis), x, y, start)
     }
 
+    /// Begin a drag of the selected node's gizmo; none while an extension
+    /// holds the gizmo at its anchor.
     fn begin_gizmo_part_drag(&mut self, part: TransformGizmoPart, x: f64, y: f64, start: NodePose3D) -> bool {
-        if part == TransformGizmoPart::None {
+        if part == TransformGizmoPart::None || self.gizmo_anchor().is_some() {
             return false;
         }
         let Some(origin) = self.selected_world_position() else {
@@ -163,16 +177,15 @@ impl ViewportRenderer {
         self.gizmo_active = TransformGizmoPart::None;
     }
 
-    /// Queue the GPU-backed transform manipulator for the current selection into
-    /// [`Gizmos2D`] / [`Gizmos3D`] before the engine tick.
+    /// Queue the GPU-backed transform manipulator, at an extension's anchor
+    /// or on the current selection, into [`Gizmos2D`] / [`Gizmos3D`] before
+    /// the engine tick.
     #[doc(hidden)]
     $test_visibility fn update_gizmo(&mut self) {
-        if !self.gizmo_visible {
-            return;
-        }
-        let Some(pose) = self.selected_world_pose() else {
+        let Some(target) = self.gizmo_target() else {
             return;
         };
+        let pose = target.pose;
         let cam = self.gizmo_camera();
         let view_proj_3d = self.view_3d.as_ref().map(|_| self.editor_view_projection_3d());
         let cam_view = cam.to_camera_view(view_proj_3d);
@@ -181,8 +194,8 @@ impl ViewportRenderer {
             None => (pose, 0.0, false),
         };
         let state = TransformGizmoState {
-            tool: self.gizmo_tool,
-            space: self.gizmo_space,
+            tool: target.tool,
+            space: target.space,
             pivot_mode: self.gizmo_pivot,
             snap: self.gizmo_snap,
             hovered: self.gizmo_hovered,
@@ -191,15 +204,43 @@ impl ViewportRenderer {
             start_pose,
             drag_delta_angle,
             drag_active,
-            locked_axes: [false; 3],
+            locked_axes: target.locked,
         };
+        let gizmo_palette = transform_gizmo_palette(&self.palette());
         if self.editor_2d_view_rect().is_some() {
             if let Some(gizmos) = self.app.world.get_resource_mut::<Gizmos2D>() {
-                draw_transform_gizmo_2d(gizmos, &state, Vec2::ZERO, &cam_view, &TransformGizmoPalette::default());
+                draw_transform_gizmo_2d(gizmos, &state, Vec2::ZERO, &cam_view, &gizmo_palette);
             }
         } else if let Some(gizmos) = self.app.world.get_resource_mut::<Gizmos3D>() {
-            draw_transform_gizmo_3d(gizmos, &state, &cam_view, &TransformGizmoPalette::default());
+            draw_transform_gizmo_3d(gizmos, &state, &cam_view, &gizmo_palette);
         }
+    }
+}
+
+/// The transform gizmo's colors from the viewport palette: each part in its
+/// token at the opacity the viewport gives that part.
+#[doc(hidden)]
+$test_visibility fn transform_gizmo_palette(palette: &ViewportPalette) -> TransformGizmoPalette {
+    let rgba = |color: Rgba8, alpha: f32| {
+        let [r, g, b, _] = rgba_f32(color);
+        Color::new(r, g, b, alpha)
+    };
+    TransformGizmoPalette {
+        axis_x: rgba(palette.axis_x, 1.0),
+        axis_y: rgba(palette.axis_y, 1.0),
+        axis_z: rgba(palette.axis_z, 1.0),
+        plane_xy: rgba(palette.axis_z, GIZMO_PLANE_FILL_ALPHA),
+        plane_xz: rgba(palette.axis_y, GIZMO_PLANE_FILL_ALPHA),
+        plane_yz: rgba(palette.axis_x, GIZMO_PLANE_FILL_ALPHA),
+        screen_ring: rgba(palette.text_2, GIZMO_SCREEN_RING_ALPHA),
+        uniform_cube: rgba(palette.text, GIZMO_UNIFORM_CUBE_ALPHA),
+        rect_border: rgba(palette.accent, GIZMO_RECT_BORDER_ALPHA),
+        hover_white_mix: GIZMO_HOVER_WHITE_MIX,
+        active: rgba(palette.text, 1.0),
+        locked: rgba(palette.text_3, GIZMO_LOCKED_ALPHA),
+        ghost: rgba(palette.text, GIZMO_DRAG_GHOST_ALPHA),
+        guide: rgba(palette.text, GIZMO_DRAG_GUIDE_ALPHA),
+        delta_fill: rgba(palette.accent, GIZMO_DELTA_SECTOR_ALPHA),
     }
 }
     };

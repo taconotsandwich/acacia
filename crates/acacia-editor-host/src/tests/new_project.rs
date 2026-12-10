@@ -17,6 +17,39 @@ fn draft_cancel_and_reopen_discard_old_values_and_errors() {
     assert!(draft.open && draft.name.is_empty());
 }
 
+#[test]
+fn target_path_joins_the_trimmed_name_onto_the_absolute_location() {
+    let parent = std::env::current_dir().unwrap();
+    let mut draft = NewProjectDraft::default();
+    draft.begin(None, parent.clone());
+    assert_eq!(Path::new(&draft.target_path()), parent, "no name yet");
+    draft.edit("name", "  arena ");
+    assert_eq!(Path::new(&draft.target_path()), parent.join("arena"));
+    draft.edit("location", " relative ");
+    assert_eq!(Path::new(&draft.target_path()), parent.join("relative").join("arena"));
+    draft.edit("location", "  ");
+    assert_eq!(draft.target_path(), "", "no location");
+}
+
+#[test]
+fn a_template_keeps_its_presets_label_description_and_icon() {
+    let template = NewProjectTemplate::from(acacia_project::scaffold::TemplatePreset {
+        id: "sample-2d-minimal".into(),
+        label: "2D Minimal".into(),
+        description: "A 2D world with a camera".into(),
+        icon: "squares-2x2".into(),
+    });
+    assert_eq!(
+        template,
+        NewProjectTemplate {
+            id: "sample-2d-minimal".into(),
+            label: "2D Minimal".into(),
+            description: "A 2D world with a camera".into(),
+            icon: "squares-2x2".into(),
+        }
+    );
+}
+
 fn temp_dir() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }

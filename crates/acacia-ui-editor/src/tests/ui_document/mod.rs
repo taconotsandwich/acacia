@@ -15,10 +15,10 @@ pub(super) const MARKUP: &str = r#"<html>
     </style>
   </head>
   <body>
-    <panel data-acacia-id="panel" id="panel" class="root">
-      <label data-acacia-id="title">Title</label>
-      <button data-acacia-id="start" class="primary">Start</button>
-    </panel>
+    <div acacia-id="panel" id="panel" class="root">
+      <label acacia-id="title">Title</label>
+      <button acacia-id="start" class="primary">Start</button>
+    </div>
   </body>
 </html>
 "#;
@@ -26,7 +26,7 @@ pub(super) const MARKUP: &str = r#"<html>
 /// A hand-authored document carrying the fidelity-sensitive constructs a
 /// regenerating serializer would destroy: a doctype, a leading comment, and
 /// an inline `<style>` block with its own comment.
-pub(super) const RICH: &str = "<!doctype html>\n<!-- hand authored hud -->\n<html>\n  <head>\n    <style>\n      #panel { width: 240px; }\n      /* keep me verbatim */\n    </style>\n  </head>\n  <body>\n    <panel data-acacia-id=\"panel\" id=\"panel\" class=\"root\">\n      <label data-acacia-id=\"title\">Title</label>\n      <button data-acacia-id=\"start\" class=\"primary\">Start</button>\n    </panel>\n  </body>\n</html>\n";
+pub(super) const RICH: &str = "<!doctype html>\n<!-- hand authored hud -->\n<html>\n  <head>\n    <style>\n      #panel { width: 240px; }\n      /* keep me verbatim */\n    </style>\n  </head>\n  <body>\n    <div acacia-id=\"panel\" id=\"panel\" class=\"root\">\n      <label acacia-id=\"title\">Title</label>\n      <button acacia-id=\"start\" class=\"primary\">Start</button>\n    </div>\n  </body>\n</html>\n";
 
 /// The authoring outline of `markup`, the way the inspector reads it.
 pub(super) fn outline(markup: &str) -> Vec<crate::ui_document::UiDocumentOutlineRow> {

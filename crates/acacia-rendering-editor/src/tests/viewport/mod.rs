@@ -38,16 +38,24 @@ pub fn draws_mesh(r: &ViewportRenderer, entity: Entity) -> bool {
 pub mod asset_hydration;
 #[cfg(feature = "rendering3d-test-support")]
 pub mod authoring_overlay;
+#[cfg(test)]
+mod box_select;
 #[cfg(feature = "rendering2d-test-support")]
 pub mod canvas_picking;
 pub mod capture;
 pub mod display_and_camera;
+#[cfg(test)]
+mod extension_context;
 pub mod first_frame;
 pub mod gizmo;
+#[cfg(all(test, feature = "rendering3d-test-support"))]
+mod gizmo_icons;
 pub mod import_catalog;
 pub mod navigation_and_guides;
 #[cfg(feature = "navigation3d-test-support")]
 pub mod navigation_overlay_tests;
+#[cfg(test)]
+mod orientation;
 pub mod preview_markers;
 #[cfg(test)]
 pub mod runtime_transforms;
@@ -58,6 +66,8 @@ pub mod scene_sky;
 #[cfg(feature = "rendering2d-test-support")]
 pub mod scene_view_2d;
 pub mod scene_view_picking;
+#[cfg(test)]
+mod selection_outline;
 #[cfg(feature = "rendering2d-test-support")]
 pub mod sprite_picking;
 #[cfg(feature = "terrain2d-test-support")]
@@ -82,21 +92,54 @@ pub mod canonical_fragment_tests;
 #[cfg(feature = "tilemap-test-support")]
 use acacia_editor_test_support::rendering2d_fixtures::loaded_tileset_2d;
 
+/// A point light's one test handle: its range, `range` along +X from the
+/// light, dragged along that axis between 0.5 and 50.
+#[cfg(all(test, feature = "rendering3d-test-support"))]
+fn point_light_range_handle(
+    world: &acacia_ecs::World,
+    entity: Entity,
+) -> Option<acacia_editor_host::world_view::light_handles::LightHandle> {
+    use acacia_editor_host::world_view::light_handles::{LightDrag, LightHandle};
+    let position = world.get_component::<GlobalTransform3D>(entity)?.position;
+    let range = world.get_component::<PointLight3D>(entity)?.range;
+    Some(LightHandle {
+        component: "PointLight3D",
+        field: "range",
+        value: range,
+        min: 0.5,
+        max: 50.0,
+        at: position + Vec3::X * range,
+        drag: LightDrag::Reach {
+            origin: position,
+            axis: Vec3::X,
+        },
+        write: |world, entity, value| {
+            if let Some(light) = world.get_component_mut::<PointLight3D>(entity) {
+                light.range = value;
+            }
+        },
+    })
+}
+
+/// Draw the 3D world through a test view whose meshes have `mesh_bounds`.
+/// Returns the selection the view last drew its guides with.
 #[cfg(test)]
 pub(super) fn install_test_view_3d(
     renderer: &mut ViewportRenderer,
     mesh_bounds: Option<(Vec3, Vec3)>,
     removed_meshes: usize,
-) {
+) -> std::rc::Rc<std::cell::RefCell<Vec<Entity>>> {
     use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
     use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d};
     use glam::Mat4;
     use std::cell::RefCell;
     use std::collections::HashSet;
+    use std::rc::Rc;
 
     struct TestView3d {
         mesh_bounds: Option<(Vec3, Vec3)>,
         removed_meshes: usize,
+        guided: Rc<RefCell<Vec<Entity>>>,
     }
 
     impl WorldView3d for TestView3d {
@@ -129,6 +172,29 @@ pub(super) fn install_test_view_3d(
         }
         fn mesh_bounds(&self, _world: &acacia_ecs::World, _entity: Entity) -> Option<(Vec3, Vec3)> {
             self.mesh_bounds
+        }
+        fn mesh_triangles(&self, _world: &acacia_ecs::World, _entity: Entity) -> Vec<[Vec3; 3]> {
+            let Some((min, max)) = self.mesh_bounds else {
+                return Vec::new();
+            };
+            let corner = |index: usize| {
+                Vec3::new(
+                    if index & 1 == 0 { min.x } else { max.x },
+                    if index & 2 == 0 { min.y } else { max.y },
+                    if index & 4 == 0 { min.z } else { max.z },
+                )
+            };
+            [
+                [0, 1, 3, 2],
+                [4, 6, 7, 5],
+                [0, 4, 5, 1],
+                [2, 3, 7, 6],
+                [0, 2, 6, 4],
+                [1, 5, 7, 3],
+            ]
+            .into_iter()
+            .flat_map(|[a, b, c, d]| [[corner(a), corner(b), corner(c)], [corner(a), corner(c), corner(d)]])
+            .collect()
         }
         fn draws_entity(&self, _world: &acacia_ecs::World, _entity: Entity) -> bool {
             self.mesh_bounds.is_some()
@@ -193,15 +259,31 @@ pub(super) fn install_test_view_3d(
         fn draw_guides(
             &self,
             _world: &acacia_ecs::World,
-            _selected: Option<Entity>,
+            selection: &[Entity],
             _view_projection: Mat4,
+            _palette: &acacia_editor_theme::viewport::ViewportPalette,
             _painter: &mut dyn WorldViewGuidePainter,
         ) {
+            selection.clone_into(&mut self.guided.borrow_mut());
+        }
+        fn light_handles(
+            &self,
+            _world: &acacia_ecs::World,
+            _entity: Entity,
+            _view_projection: Mat4,
+        ) -> Vec<acacia_editor_host::world_view::light_handles::LightHandle> {
+            #[cfg(feature = "rendering3d-test-support")]
+            return point_light_range_handle(_world, _entity).into_iter().collect();
+            #[cfg(not(feature = "rendering3d-test-support"))]
+            Vec::new()
         }
     }
 
+    let guided = Rc::default();
     renderer.view_3d = Some(Box::new(TestView3d {
         mesh_bounds,
         removed_meshes,
+        guided: Rc::clone(&guided),
     }));
+    guided
 }

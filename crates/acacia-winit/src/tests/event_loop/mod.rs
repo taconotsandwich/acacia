@@ -43,6 +43,15 @@ fn frame_work_maps_to_independent_schedule_execution() {
 }
 
 #[test]
+fn window_theme_maps_to_and_from_winit_theme() {
+    assert_eq!(winit_theme(WindowTheme::System), None);
+    assert_eq!(winit_theme(WindowTheme::Light), Some(Theme::Light));
+    assert_eq!(winit_theme(WindowTheme::Dark), Some(Theme::Dark));
+    assert_eq!(from_winit_theme(Theme::Light), WindowTheme::Light);
+    assert_eq!(from_winit_theme(Theme::Dark), WindowTheme::Dark);
+}
+
+#[test]
 fn winit_input_provider_drains_composition_events_separately() {
     let queue = Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
     queue
@@ -228,6 +237,24 @@ fn requested_exit_code_observes_the_first_published_request() {
     exit.request_with_code(-17);
 
     assert_eq!(requested_exit_code(&app), Some(23));
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
+#[test]
+fn run_skips_the_event_loop_when_exit_was_already_requested() {
+    let shutdowns = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let hook_shutdowns = shutdowns.clone();
+    let mut app = App::new();
+    let exit = AppExit::default();
+    exit.request();
+    app.add_resource(exit);
+    app.add_shutdown_hook("count early exit shutdown", move |_| {
+        hook_shutdowns.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(())
+    });
+
+    assert!(crate::run_winit(app).is_ok());
+    assert_eq!(shutdowns.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

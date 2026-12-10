@@ -18,8 +18,9 @@ Package: `acacia-editor`. Zone: tooling.
 - Presents the hierarchy, inspector, asset browser and preview, activity
   log, build, profiler, notifications, menus and project panels.
 - Presents the top bar: the project switcher (recent projects, create,
-  open, Return to Launcher), the project name and the EDIT, PLAY or
-  PAUSED mode badge. Return to Launcher raises
+  open, Return to Launcher; opened through `WindowMenus::open_context` on
+  native-menu hosts and as the authored popup elsewhere), the project name
+  and the EDIT, PLAY or PAUSED mode badge. Return to Launcher raises
   `PlatformRequest::ReturnToLauncher` for the app.
 - Runs the command palette, opened with Cmd+K or Ctrl+K: a modal search
   over commands, dock panels, world nodes and assets.

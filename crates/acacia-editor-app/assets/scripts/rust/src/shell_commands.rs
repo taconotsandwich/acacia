@@ -217,6 +217,16 @@ impl EditorShell {
             self.open_command_palette(cx, session, window);
             return Some(Ok(()));
         }
+        if action == acacia_ui_api::UiActionId::from_name("open-notifications") {
+            self.notifications.clear_unread();
+            if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
+                dock.requests.push(dock::DockRequest {
+                    window,
+                    action: dock::DockAction::Select("log".into()),
+                });
+            }
+            return Some(Ok(()));
+        }
         if action == acacia_ui_api::UiActionId::from_name("open-build") {
             let snapshot = session.read();
             let capabilities = acacia_editor::project_capabilities::editor_package_capabilities_for_project(

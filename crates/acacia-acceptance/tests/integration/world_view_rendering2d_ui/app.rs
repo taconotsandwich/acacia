@@ -46,7 +46,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
             </style>
           </head>
           <body>
-            <panel id="camera-panel"></panel>
+            <div id="camera-panel"></div>
           </body>
         </html>
     "#,

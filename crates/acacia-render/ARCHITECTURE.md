@@ -17,7 +17,7 @@ Package: `acacia-rendering`. Zone: runtime.
   per camera output, view history, screen captures and render failures.
 - Owns shared GPU work: multisampled depth resolve, blur, colour-matrix
   and shadow filters, the device-ordered `KeyedSort`, and (`immediate`)
-  gizmo draw features.
+  gizmo draw features and the editor's selection outline.
 - No scene features: sprites, meshes, lighting, post and UI plug in
   via `RenderFeature`, `RenderOutputPreparers`, `InterleavedCameraJobs`.
 
@@ -35,7 +35,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
-| `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `ImmediateDepthFeature`, `ImmediateOverlayFeature` |
+| `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `ImmediateDepthFeature`, `ImmediateOverlayFeature`; `SelectionOutlineFeature`, which draws the `SelectionOutline` resource's shapes into a mask depth-tested against the scene, then rings the mask over the frame target (`src/immediate/outline.rs`, `shaders/render/selection_outline.wgsl`) |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records and loaders; `RenderTextureAsset`; mip-chain uploads |
 | `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `RenderPipelineSettings`, `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
@@ -116,8 +116,9 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Features
 
-- `immediate`: adds `GizmosPlugin` (without `server`) and the immediate
-  draw features; `acacia-runtime`'s `acacia-rendering` turns it on.
+- `immediate`: adds `GizmosPlugin` (without `server`), the immediate
+  draw features and the selection outline; `acacia-runtime`'s
+  `acacia-rendering` turns it on.
 - `parallel`: enables `acacia-ecs/parallel` for concurrent pass recording
   through `ReadyExecutor`; forwarded by `acacia-runtime`'s `parallel`.
 - `authoring`: TOML and project renderer compilation; tooling only.

@@ -83,9 +83,9 @@ fn an_empty_leaf_asks_for_panels_and_a_leaf_with_tabs_does_not() {
     let leaf = app.world.resource::<EditorDock>().frames[&0].leaves[0].clone();
     let area = app.world.resource::<EditorDock>().bounds[&0];
     let [x, y, w, h] = rect(&app, entity, empty);
-    // Below the 28 px header band the leaf would have, across the leaf.
+    // Below the tab strip the leaf would have, across the leaf.
     assert!(near(x, area[0] + leaf.x) && near(w, leaf.w));
-    assert!(near(y, area[1] + leaf.y + 28.0) && near(y + h, area[1] + leaf.y + leaf.h));
+    assert!(near(y, area[1] + leaf.y + acacia_editor_theme::TAB_HEIGHT) && near(y + h, area[1] + leaf.y + leaf.h));
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

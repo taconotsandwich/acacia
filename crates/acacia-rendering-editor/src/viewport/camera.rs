@@ -2,6 +2,7 @@ macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_ecs::GlobalTransform3D;
 use acacia_editor_host::world_view::view_3d::ViewPose;
+use acacia_editor_theme::viewport::{CANVAS_BG, rgba_u8};
 use glam::{Quat, Vec3};
 
 /// Editor world-view camera: an orbit rig with WASD freelook, driven by the
@@ -33,8 +34,12 @@ $test_visibility const ORBIT_SENSITIVITY: f32 = 0.005;
 $test_visibility const ZOOM_SENSITIVITY: f32 = 0.0015;
 #[doc(hidden)]
 $test_visibility const PAN_SENSITIVITY: f32 = 0.0015;
+/// The viewport's canvas color, which the editor cameras clear to.
 #[doc(hidden)]
-$test_visibility const EDITOR_CAMERA_CLEAR_COLOR: [f32; 4] = [0.10, 0.11, 0.13, 1.0];
+$test_visibility const EDITOR_CAMERA_CLEAR_COLOR: [f32; 4] = {
+    let [red, green, blue, alpha] = rgba_u8(CANVAS_BG);
+    [red as f32 / 255.0, green as f32 / 255.0, blue as f32 / 255.0, alpha as f32 / 255.0]
+};
 #[doc(hidden)]
 $test_visibility const DEFAULT_EDITOR_CAMERA_YAW: f32 = -2.356_194_5;
 #[doc(hidden)]
@@ -84,6 +89,19 @@ impl EditorCamera {
 
     /// World-space eye position. `Camera3D` renders along local +Z, so the eye
     /// sits behind the pivot along -forward and looks back toward it.
+    /// The yaw about Y and the pitch about X the camera looks along.
+    #[doc(hidden)]
+    $test_visibility fn angles(&self) -> (f32, f32) {
+        (self.yaw, self.pitch)
+    }
+
+    /// Look along `yaw` and `pitch` at the same pivot and distance.
+    #[doc(hidden)]
+    $test_visibility fn set_angles(&mut self, yaw: f32, pitch: f32) {
+        self.yaw = yaw;
+        self.pitch = pitch;
+    }
+
     #[doc(hidden)]
     pub fn eye(&self) -> Vec3 {
         self.pivot - self.rotation() * (Vec3::Z * self.distance)

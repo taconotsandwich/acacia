@@ -36,7 +36,7 @@ impl MountedUiInstance {
     pub fn keyed_view(&self, element: u32) -> Option<usize> {
         self.collection_views
             .iter()
-            .position(|view| view.element == element && view.layout.is_some())
+            .position(|view| view.element == element && view.overscan.is_some())
     }
 
     pub fn logical_keys(&self, view: usize) -> Vec<UiSelectionKey> {
@@ -67,7 +67,7 @@ impl MountedUiInstance {
         };
         let mode = UiSelectionMode::for_element(
             &self.view().node(element).tag,
-            self.value_at(element, "selection-mode"),
+            self.value_at(element, acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
             self.value_at(element, "multiple"),
         );
         if mode == UiSelectionMode::None {

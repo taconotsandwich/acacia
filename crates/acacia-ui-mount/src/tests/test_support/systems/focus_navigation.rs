@@ -15,7 +15,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #skipped { width: 50px; height: 40px; }
 #three { width: 50px; height: 40px; }
 #promoted { width: 50px; height: 40px; }
-</style></head><body><div id="one" focusable></div><div id="skipped" tabindex="-1"></div><div id="three" focusable></div><div id="promoted" focusable tabindex="1"></div></body></html>"#;
+</style></head><body><div id="one" tabindex="0"></div><div id="skipped" tabindex="-1"></div><div id="three" tabindex="0"></div><div id="promoted" tabindex="1"></div></body></html>"#;
 
 /// A page with a dialog over it that is up from the start, so both walks are
 /// the dialog's for as long as it stands.
@@ -25,7 +25,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; fl
 #dialog { width: 200px; height: 40px; display: flex; flex-direction: column; }
 #cancel { width: 200px; height: 20px; }
 #ok { width: 200px; height: 20px; }
-</style></head><body><div id="page" focusable></div><div id="dialog" focus-scope="modal"><div id="cancel" focusable></div><div id="ok" focusable></div></div></body></html>"#;
+</style></head><body><div id="page" tabindex="0"></div><div id="dialog" acacia-focus-scope="modal"><div id="cancel" tabindex="0"></div><div id="ok" tabindex="0"></div></div></body></html>"#;
 
 /// A world holding one canvas of `html` on the primary window, with no focus on
 /// it yet.

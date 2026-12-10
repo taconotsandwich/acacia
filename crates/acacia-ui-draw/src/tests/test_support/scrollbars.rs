@@ -4,7 +4,7 @@
 // A scrollbar is derived from the same area a wheel is routed against and is
 // no part of the document. These cover what is drawn, where the thumb sits,
 // what a pointer on one does, what a pointer on one is kept from doing, and
-// what `scrollbar-visibility` decides.
+// what `overflow` and `scrollbar-width` decide.
 // -----------------------------------------------------------------------
 
 /// A 100x50 scroll container at the canvas origin holding `content`, with

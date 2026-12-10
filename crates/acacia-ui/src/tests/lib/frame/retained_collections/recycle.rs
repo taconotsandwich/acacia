@@ -13,7 +13,7 @@ use {
 #[test]
 fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     let markup = MARKUP
-        .replace("<div id=\"bar\"", "<button id=\"bar\" data-action=\"activate\"")
+        .replace("<div id=\"bar\"", "<button id=\"bar\" command=\"--activate\"")
         .replace("</div></template>", "</button></template>")
         .replace("width:1px;", "width:24px;")
         .replace(".bar:nth-child(even) { border-top-width:1px; }", "")

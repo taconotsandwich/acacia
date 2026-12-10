@@ -6,21 +6,29 @@ use super::ViewportRenderer;
 use super::camera::framed_view_height;
 use super::picking2d;
 
-/// The editor's canonical viewport selection accent (amber). Single source of
-/// truth for every viewport selection overlay so the highlight colour never
-/// drifts between the 3D silhouette overlay and the UI-document preview.
-pub(super) const VIEWPORT_SELECTION_ACCENT_RGBA: [u8; 4] = [255, 210, 64, 230];
-
 impl ViewportRenderer {
-    /// Mirror the host's current selection so the gizmo follows it; `None` hides
-    /// it. Cheap; pushed from `apply_refresh` when the selection changes.
-    pub fn set_selection(&mut self, node_id: Option<String>) {
-        self.selected_node = node_id;
+    /// Mirror the host's selection, in selection order: every node is
+    /// outlined, and the gizmo follows the last, the active node. An empty
+    /// selection hides the gizmo. Cheap; pushed from `apply_refresh` when the
+    /// selection changes.
+    pub fn set_selection(&mut self, nodes: &[String]) {
+        nodes.clone_into(&mut self.selection);
     }
 
-    /// The node id the gizmo is currently bound to, if any.
+    /// The selected node ids in selection order, the active node last.
+    pub fn selection(&self) -> &[String] {
+        &self.selection
+    }
+
+    /// The active node, which the gizmo is bound to, if any.
     pub fn selected_node_id(&self) -> Option<&str> {
-        self.selected_node.as_deref()
+        self.selection.last().map(String::as_str)
+    }
+
+    /// The loaded entities of the selected nodes, in selection order; nodes
+    /// the view did not load are skipped.
+    pub(super) fn selected_entities(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.selection.iter().filter_map(|node| self.entity_of(node))
     }
 
     /// World-space position the gizmo sits at: the selected node's world
@@ -39,7 +47,7 @@ impl ViewportRenderer {
     }
 
     pub(super) fn selected_entity(&self) -> Option<Entity> {
-        self.entity_of(self.selected_node.as_deref()?)
+        self.entity_of(self.selected_node_id()?)
     }
 
     /// World-space position of `entity` from the preview world's transforms, or
@@ -50,7 +58,7 @@ impl ViewportRenderer {
 
     /// World-space pose of `entity` from the preview world's transforms, or
     /// `None` when it carries none.
-    fn world_pose_of(&self, entity: Entity) -> Option<NodePose3D> {
+    pub(super) fn world_pose_of(&self, entity: Entity) -> Option<NodePose3D> {
         self.app
             .world
             .get_component::<GlobalTransform3D>(entity)
@@ -80,7 +88,7 @@ impl ViewportRenderer {
     /// transform, e.g. a general node — the caller then falls back to framing a
     /// resolved ancestor via [`frame_node`](Self::frame_node)).
     pub fn frame_selected(&mut self) -> bool {
-        let Some(node_id) = self.selected_node.clone() else {
+        let Some(node_id) = self.selected_node_id().map(str::to_owned) else {
             return false;
         };
         self.frame_node(&node_id)
@@ -118,7 +126,7 @@ impl ViewportRenderer {
         true
     }
 
-    fn entity_of(&self, node_id: &str) -> Option<Entity> {
+    pub(super) fn entity_of(&self, node_id: &str) -> Option<Entity> {
         self.entity_to_node
             .iter()
             .find_map(|(entity, id)| (id == node_id).then_some(*entity))
@@ -160,7 +168,7 @@ impl ViewportRenderer {
     }
 
     /// The world centre and radius of `entity`'s mesh bounds or sprite quad.
-    fn framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+    pub(super) fn framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
         self.mesh_framing_bounds(entity)
             .or_else(|| self.sprite_framing_bounds(entity))
     }

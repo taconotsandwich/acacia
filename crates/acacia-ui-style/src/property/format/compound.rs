@@ -1,44 +1,16 @@
 use crate::property::{
     BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize,
     BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
-    FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, LinearDirection,
-    ListStyleType, MaskClip, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness,
-    ScrollSnapType, ScrollbarMotion, ScrollbarTransition, ShapeRadius, Sides, TrackBreadth, TrackComponent,
-    TrackRepeat, TrackSize, VerticalAlign,
+    FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, InterestDelay,
+    LinearDirection, ListStyleType, MaskClip, PositionAlignment, PositionArea, PositionSide, PositionTryFallbacks,
+    ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ShapeRadius, Sides,
+    TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
 use crate::transform::{TransformList, TransformOp};
 
-use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_num, fmt_quoted_string, fmt_timing_function};
-
-pub(super) fn fmt_scrollbar_transition(value: &ScrollbarTransition) -> String {
-    let entries = [
-        ("thumb-size", value.thumb_size),
-        ("thumb-length", value.thumb_length),
-        ("button-color", value.button_color),
-        ("button-width", value.button_width),
-        ("button-height", value.button_height),
-    ];
-    let formatted: Vec<String> = entries
-        .into_iter()
-        .filter_map(|(name, motion)| motion.map(|m| fmt_scrollbar_motion(name, m)))
-        .collect();
-    if formatted.is_empty() {
-        "none".to_string()
-    } else {
-        formatted.join(", ")
-    }
-}
-
-fn fmt_scrollbar_motion(name: &str, m: ScrollbarMotion) -> String {
-    format!(
-        "{name} {}s {} {}s",
-        fmt_num(m.duration),
-        fmt_timing_function(m.timing),
-        fmt_num(m.delay)
-    )
-}
+use super::{fmt_color, fmt_color_or_current, fmt_len, fmt_num, fmt_quoted_string};
 
 pub(super) fn fmt_track_components(components: &[TrackComponent]) -> String {
     if components.is_empty() {
@@ -254,6 +226,10 @@ pub(super) fn fmt_vertical_align(v: VerticalAlign) -> String {
         VerticalAlign::TextBottom => "text-bottom".to_string(),
         VerticalAlign::Length(len) => fmt_len(len),
     }
+}
+
+pub(super) fn fmt_list<T>(items: &[T], mut fmt_item: impl FnMut(&T) -> String) -> String {
+    items.iter().map(&mut fmt_item).collect::<Vec<_>>().join(", ")
 }
 
 pub(super) fn fmt_background_box(v: BackgroundBox) -> &'static str {
@@ -509,4 +485,90 @@ pub(super) fn fmt_filters(list: &FilterList) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+pub(super) fn fmt_position_area(area: PositionArea) -> &'static str {
+    match area {
+        PositionArea::None => "none",
+        PositionArea::Area {
+            side: PositionSide::Top,
+            alignment: PositionAlignment::Center,
+        } => "top",
+        PositionArea::Area {
+            side: PositionSide::Top,
+            alignment: PositionAlignment::Start,
+        } => "top span-right",
+        PositionArea::Area {
+            side: PositionSide::Top,
+            alignment: PositionAlignment::End,
+        } => "top span-left",
+        PositionArea::Area {
+            side: PositionSide::Bottom,
+            alignment: PositionAlignment::Center,
+        } => "bottom",
+        PositionArea::Area {
+            side: PositionSide::Bottom,
+            alignment: PositionAlignment::Start,
+        } => "bottom span-right",
+        PositionArea::Area {
+            side: PositionSide::Bottom,
+            alignment: PositionAlignment::End,
+        } => "bottom span-left",
+        PositionArea::Area {
+            side: PositionSide::Left,
+            alignment: PositionAlignment::Center,
+        } => "left",
+        PositionArea::Area {
+            side: PositionSide::Left,
+            alignment: PositionAlignment::Start,
+        } => "left span-bottom",
+        PositionArea::Area {
+            side: PositionSide::Left,
+            alignment: PositionAlignment::End,
+        } => "left span-top",
+        PositionArea::Area {
+            side: PositionSide::Right,
+            alignment: PositionAlignment::Center,
+        } => "right",
+        PositionArea::Area {
+            side: PositionSide::Right,
+            alignment: PositionAlignment::Start,
+        } => "right span-bottom",
+        PositionArea::Area {
+            side: PositionSide::Right,
+            alignment: PositionAlignment::End,
+        } => "right span-top",
+    }
+}
+
+pub(super) fn fmt_position_try_fallbacks(fallbacks: PositionTryFallbacks) -> &'static str {
+    match (fallbacks.flip_block, fallbacks.flip_inline) {
+        (false, false) => "none",
+        (true, false) => "flip-block",
+        (false, true) => "flip-inline",
+        (true, true) => "flip-block flip-inline",
+    }
+}
+
+pub(super) fn fmt_interest_delay(delay: InterestDelay) -> String {
+    match delay {
+        InterestDelay::Normal => "normal".to_string(),
+        InterestDelay::Seconds(seconds) => format!("{}s", fmt_num(seconds)),
+    }
+}
+
+pub(super) fn fmt_stroke_linecap(cap: crate::property::StrokeLinecap) -> &'static str {
+    match cap {
+        crate::property::StrokeLinecap::Butt => "butt",
+        crate::property::StrokeLinecap::Round => "round",
+        crate::property::StrokeLinecap::Square => "square",
+    }
+}
+
+pub(super) fn fmt_stroke_linejoin(join: crate::property::StrokeLinejoin) -> &'static str {
+    match join {
+        crate::property::StrokeLinejoin::Miter => "miter",
+        crate::property::StrokeLinejoin::Round => "round",
+        crate::property::StrokeLinejoin::Bevel => "bevel",
+    }
 }

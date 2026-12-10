@@ -1,13 +1,11 @@
 //! What an author writes a popup as.
 //!
-//! A tooltip, a context menu and a dialog are not three things. They are one
-//! manager told what a popup owns while it is up, what closes it, where it goes
-//! and what brings it up, and the difference between the three is which answers
-//! they start from. That is why this module reads defaults from the tag and
-//! then lets the attributes say otherwise: a `dialog` that is written
-//! `modal="false"` is a non-modal dialog rather than a fourth kind, and a
-//! `context-menu` that dismisses on neither is a menu that stays up. Nothing
-//! downstream branches on the tag again.
+//! A hint tooltip (`popover="hint"`), a popover menu (`popover="auto"` or
+//! `"manual"`), and a dialog (`<dialog>`) are one popup manager told what a
+//! popup owns while it is up, what closes it, where it goes and what brings it
+//! up. Tag and attributes supply the defaults and dismissal policy; CSS anchor
+//! positioning and margins supply anchor binding, side, alignment, flip
+//! fallbacks and facing gap.
 //!
 //! `open` is the state rather than the request. The manager writes it whenever
 //! a gesture, a command or a dismissal opens or closes a popup, and an author or
@@ -16,47 +14,32 @@
 //! up.
 
 use acacia_ui_api::{UiLengthPercentage, UiLengthPercentageUnit, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+use acacia_ui_style::{InterestDelay, LengthPercentageAuto, PositionAnchor, PositionArea};
 
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 use super::{UiPopupAnchor, UiPopupBehavior};
 
-/// The element a popup opens against.
-const ANCHOR: &str = "popup-anchor";
+/// The web popover mode attribute (`""`, `"auto"`, `"manual"`, `"hint"`).
+pub(crate) const POPOVER: &str = "popover";
 
-/// The anchor side a popup prefers.
-const PLACEMENT: &str = "popup-placement";
+/// The invoker attribute linking an element to a hint popover by id.
+pub const INTEREST_FOR: &str = "interestfor";
 
-/// How a popup lines up along its anchor's cross axis.
-const ALIGNMENT: &str = "popup-alignment";
+/// The invoker attribute linking an interactive element to a command target by id.
+pub const COMMAND_FOR: &str = "commandfor";
 
-/// The gap a popup keeps from its anchor.
-const OFFSET: &str = "popup-offset";
+/// The attribute linking a target element to its context menu popover by id or `"none"`.
+const CONTEXT_MENU: &str = "acacia-contextmenu";
 
-/// Whether a popup owns the window while it is up.
-const MODAL: &str = "modal";
-
-/// Whether a press away from a popup closes it.
-const DISMISS_ON_CLICK_AWAY: &str = "dismiss-on-click-away";
-
-/// Whether Escape closes a popup.
-const DISMISS_ON_ESCAPE: &str = "dismiss-on-escape";
-
-/// How long a tooltip's anchor is hovered before the tooltip shows.
-const TOOLTIP_DELAY: &str = "tooltip-delay";
-
-/// The element a context menu is the menu of.
-const CONTEXT_MENU_FOR: &str = "context-menu-for";
-
-/// What a secondary press on an element raises. `none` keeps the press for
-/// the element itself.
-const CONTEXT_MENU: &str = "context-menu";
-
-/// Whether a popup that does not fit on its side may open on the other one.
-const FLIP: &str = "popup-flip";
+/// What closes a dialog (or overrides closing policy on a popup): `"any"`, `"closerequest"`, `"none"`.
+const CLOSED_BY: &str = "closedby";
 
 /// Whether a popup is up.
 pub(crate) const OPEN: &str = "open";
+
+/// The advisory text an element shows in its own hint popover.
+pub(crate) const TITLE: &str = "title";
 
 /// The gap a popup keeps when it does not say: none at all.
 const NO_OFFSET: UiLengthPercentage = UiLengthPercentage {
@@ -64,197 +47,214 @@ const NO_OFFSET: UiLengthPercentage = UiLengthPercentage {
     unit: UiLengthPercentageUnit::Px,
 };
 
-/// How long a tooltip waits when it does not say, in seconds.
+/// How long an invoker waits before showing its hint when `interest-delay-start` is `normal`, in seconds.
 const DEFAULT_TOOLTIP_DELAY_SECS: f64 = 0.5;
 
 /// What an author wrote a popup as.
 ///
-/// The tag is read once, to pick the defaults below. It decides nothing else:
-/// two popups written with different tags and the same attributes behave the
-/// same way.
+/// The tag/attribute is read once, to pick the defaults below.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UiPopupTag {
-    /// A hint shown while its anchor is hovered.
+    /// A hint shown while its invoker has interest (`popover="hint"`).
     Tooltip,
-    /// A menu opened where a secondary press landed.
-    ContextMenu,
-    /// A window over the document that owns it while it is up.
+    /// An authored popover (`popover="auto"` or `popover="manual"`).
+    Popover,
+    /// A dialog element (`<dialog>`).
     Dialog,
 }
 
 impl UiPopupTag {
-    /// What this kind of popup owns and what closes it, before the attributes
-    /// have their say. A dialog owns the window and is cancelled deliberately;
-    /// the other two are light and go away as soon as they are pressed away
-    /// from or escaped.
-    fn behavior(self) -> UiPopupBehavior {
-        match self {
-            Self::Tooltip | Self::ContextMenu => UiPopupBehavior::menu(),
-            Self::Dialog => UiPopupBehavior::modal(),
-        }
-    }
-
-    /// Where this kind of popup goes, before the attributes have their say. A
-    /// tooltip sits over the word it explains, centred on it; everything else
-    /// hangs below the start edge of what opened it.
+    /// Where this kind of popup goes when CSS `position-area` is unset.
     fn placement(self) -> (UiPopupSide, UiPopupAlignment) {
         match self {
             Self::Tooltip => (UiPopupSide::Top, UiPopupAlignment::Center),
-            Self::ContextMenu | Self::Dialog => (UiPopupSide::Bottom, UiPopupAlignment::Start),
+            Self::Popover | Self::Dialog => (UiPopupSide::Bottom, UiPopupAlignment::Start),
         }
-    }
-
-    /// Whether this kind of popup may open on the other side when its own
-    /// has no room, before the attributes have their say. A menu may not: it
-    /// stays on its side and is pushed back inside the window, so a menu
-    /// opened near the bottom edge lifts over the point it was opened at and
-    /// a submenu at the right edge overlaps the menu it came from.
-    fn flips(self) -> bool {
-        self != Self::ContextMenu
     }
 }
 
 /// What `node` is written as, or `None` for an element that is no popup.
 pub fn tag(view: MountedDom<'_>, node: u32) -> Option<UiPopupTag> {
-    match view.node(node).tag.as_str() {
-        "tooltip" => Some(UiPopupTag::Tooltip),
-        "context-menu" => Some(UiPopupTag::ContextMenu),
-        "dialog" => Some(UiPopupTag::Dialog),
+    if let Some(popover) = view.value(node, POPOVER) {
+        return Some(if popover.trim() == "hint" {
+            UiPopupTag::Tooltip
+        } else {
+            UiPopupTag::Popover
+        });
+    }
+    (view.node(node).tag == "dialog").then_some(UiPopupTag::Dialog)
+}
+
+/// Non-modal popup behavior for `node`, reading `popover`, `closedby`, and tag defaults.
+pub fn behavior(view: MountedDom<'_>, node: u32) -> UiPopupBehavior {
+    behavior_with_modal(view, node, false)
+}
+
+/// Modal popup behavior for `node` (`open_modal` / `TryOpenModal` / `command="show-modal"`).
+pub fn modal_behavior(view: MountedDom<'_>, node: u32) -> UiPopupBehavior {
+    behavior_with_modal(view, node, true)
+}
+
+fn behavior_with_modal(view: MountedDom<'_>, node: u32, modal: bool) -> UiPopupBehavior {
+    if let Some((dismiss_on_click_away, dismiss_on_escape)) = closed_by(view, node) {
+        return UiPopupBehavior {
+            modal,
+            dismiss_on_click_away,
+            dismiss_on_escape,
+        };
+    }
+    let (dismiss_on_click_away, dismiss_on_escape) = match tag(view, node) {
+        Some(UiPopupTag::Popover) => match view.value(node, POPOVER).map(str::trim) {
+            Some("" | "auto") => (true, true),
+            _ => (false, false),
+        },
+        Some(UiPopupTag::Tooltip) => (true, true),
+        Some(UiPopupTag::Dialog) => (false, modal),
+        None => (true, true),
+    };
+    UiPopupBehavior {
+        modal,
+        dismiss_on_click_away,
+        dismiss_on_escape,
+    }
+}
+
+fn closed_by(view: MountedDom<'_>, node: u32) -> Option<(bool, bool)> {
+    match view.value(node, CLOSED_BY)?.trim() {
+        "any" => Some((true, true)),
+        "closerequest" => Some((false, true)),
+        "none" => Some((false, false)),
         _ => None,
     }
 }
 
-/// What `node` owns while it is up, and what closes it: its tag's answers with
-/// whatever it states itself in their place.
-pub fn behavior(view: MountedDom<'_>, node: u32) -> UiPopupBehavior {
-    let mut behavior = tag(view, node).map_or_else(UiPopupBehavior::menu, UiPopupTag::behavior);
-    if let Some(modal) = boolean(view, node, MODAL) {
-        behavior.modal = modal;
-    }
-    if let Some(dismiss) = boolean(view, node, DISMISS_ON_CLICK_AWAY) {
-        behavior.dismiss_on_click_away = dismiss;
-    }
-    if let Some(dismiss) = boolean(view, node, DISMISS_ON_ESCAPE) {
-        behavior.dismiss_on_escape = dismiss;
-    }
-    behavior
-}
-
-/// Where `node` opens: its tag's answers with whatever it states itself in
-/// their place. A word outside the closed set states nothing, so a typo leaves
-/// the default standing rather than putting the popup somewhere unwritten.
+/// Where `node` opens, reading CSS `position-area` (with tag fallback) and facing `margin`.
 pub fn placement(view: MountedDom<'_>, node: u32) -> UiPopupPlacement {
-    let (mut side, mut alignment) =
-        tag(view, node).map_or((UiPopupSide::Bottom, UiPopupAlignment::Start), |tag| tag.placement());
-    if let Some(stated) = view.value(node, PLACEMENT).and_then(popup_side) {
-        side = stated;
-    }
-    if let Some(stated) = view.value(node, ALIGNMENT).and_then(popup_alignment) {
-        alignment = stated;
-    }
+    let style = view.style(node);
+    let (side, alignment) = match style.position_area {
+        PositionArea::Area { side, alignment } => (side.into(), alignment.into()),
+        PositionArea::None => {
+            tag(view, node).map_or((UiPopupSide::Bottom, UiPopupAlignment::Start), UiPopupTag::placement)
+        }
+    };
+    let facing = match side {
+        UiPopupSide::Top => style.margin.bottom,
+        UiPopupSide::Bottom => style.margin.top,
+        UiPopupSide::Left => style.margin.right,
+        UiPopupSide::Right => style.margin.left,
+    };
+    let offset = match facing {
+        LengthPercentageAuto::Px(px) => UiLengthPercentage::px(px),
+        _ => NO_OFFSET,
+    };
     UiPopupPlacement {
         side,
         alignment,
-        offset: view.value(node, OFFSET).and_then(popup_offset).unwrap_or(NO_OFFSET),
+        offset,
     }
 }
 
-/// What `node` opens against: the element it names, or the element it is the
-/// context menu of. A tooltip that names neither explains the element it is
-/// written in, so a control carries its hint inside itself and a template
-/// stamps the two out together. Any other popup that names neither has no
-/// anchor of its own and is placed against whatever opened it.
+/// Resolves an element reference attribute (`interestfor`, `commandfor`, or `acacia-contextmenu`)
+/// from `invoker` to its local DOM target.
+pub fn invoker_target(state: &MountedUiInstance, invoker: u32, attribute: &str) -> Option<u32> {
+    let named = state.view().value(invoker, attribute)?.trim().trim_start_matches('#');
+    if named.is_empty() || (attribute == CONTEXT_MENU && named == "none") {
+        return None;
+    }
+    state.find_local_node(invoker, named)
+}
+
+/// What `node` opens against: its owning `<select>`, the element whose `title` it shows, CSS
+/// `position-anchor`, or an invoker (`interestfor`, `acacia-contextmenu`, `commandfor`).
 pub fn anchor(state: &MountedUiInstance, node: u32) -> Option<UiPopupAnchor> {
     let view = state.view();
     if let Some(select) = crate::systems::controls::select::popup_owner(view, node) {
         return Some(UiPopupAnchor::Element(select));
     }
-    let named = view
-        .value(node, ANCHOR)
-        .or_else(|| view.value(node, CONTEXT_MENU_FOR))
-        .map(|named| named.trim().trim_start_matches('#'))
-        .filter(|named| !named.is_empty());
-    let Some(named) = named else {
-        return (tag(view, node) == Some(UiPopupTag::Tooltip))
-            .then(|| view.parent(node))
-            .flatten()
-            .map(UiPopupAnchor::Element);
-    };
-    state.find_local_node(node, named).map(UiPopupAnchor::Element)
+    if let Some(owner) = state.tooltip_owner(node) {
+        return Some(UiPopupAnchor::Element(owner));
+    }
+    match &view.style(node).position_anchor {
+        PositionAnchor::None => return None,
+        PositionAnchor::Name(name) => return find_by_anchor_name(state, node, name).map(UiPopupAnchor::Element),
+        PositionAnchor::Auto => {}
+    }
+    for attr in [INTEREST_FOR, CONTEXT_MENU, COMMAND_FOR] {
+        for cand in 0..view.len() as u32 {
+            if invoker_target(state, cand, attr) == Some(node) {
+                return Some(UiPopupAnchor::Element(cand));
+            }
+        }
+    }
+    None
 }
 
-/// Whether `node` may open on the side opposite the one it prefers when it
-/// does not fit there: its tag's answer unless it says otherwise. One that may
-/// not stays on its side and is only shifted to stay inside the viewport.
-pub(crate) fn flips(view: MountedDom<'_>, node: u32) -> bool {
-    boolean(view, node, FLIP).unwrap_or_else(|| tag(view, node).is_none_or(UiPopupTag::flips))
+fn find_by_anchor_name(state: &MountedUiInstance, popup: u32, name: &str) -> Option<u32> {
+    let view = state.view();
+    let item = state.projected_item(popup);
+    if let Some((view_index, item_index)) = item
+        && let Some(found) = (0..view.len() as u32).find(|&cand| {
+            state.projected_item(cand) == Some((view_index, item_index))
+                && view.style(cand).anchor_name.0.iter().any(|declared| declared == name)
+        })
+    {
+        return Some(found);
+    }
+    (0..view.len() as u32).find(|&cand| view.style(cand).anchor_name.0.iter().any(|declared| declared == name))
 }
 
-/// Whether `node` keeps a secondary press for itself, so a press on it opens
-/// no context menu of an element around it, the way a control that takes
-/// every button answers that press itself.
+/// Whether `node` may flip to the opposite side when `side` lacks room in the viewport.
+pub(crate) fn flips_on_side(view: MountedDom<'_>, node: u32, side: UiPopupSide) -> bool {
+    let fallbacks = view.style(node).position_try_fallbacks;
+    match side {
+        UiPopupSide::Top | UiPopupSide::Bottom => fallbacks.flip_block,
+        UiPopupSide::Left | UiPopupSide::Right => fallbacks.flip_inline,
+    }
+}
+
+/// Whether `node` keeps a secondary press for itself (`acacia-contextmenu="none"`).
 pub fn keeps_secondary_press(view: MountedDom<'_>, node: u32) -> bool {
     view.value(node, CONTEXT_MENU).map(str::trim) == Some("none")
 }
 
-/// The element `node` is the context menu of, when it is one.
-pub fn context_target(state: &MountedUiInstance, node: u32) -> Option<u32> {
-    let named = state.view().value(node, CONTEXT_MENU_FOR)?;
-    state.find_local_node(node, named.trim().trim_start_matches('#'))
+/// The element that declares `acacia-contextmenu` pointing to `popup`, when any.
+pub fn context_target(state: &MountedUiInstance, popup: u32) -> Option<u32> {
+    (0..state.view().len() as u32).find(|&cand| invoker_target(state, cand, CONTEXT_MENU) == Some(popup))
 }
 
-/// How long `node`'s anchor is hovered before it shows, in seconds. The
-/// attribute is written in milliseconds, which is the unit a person reaches for
-/// when they are describing a wait.
-pub fn tooltip_delay(view: MountedDom<'_>, node: u32) -> f64 {
-    view.value(node, TOOLTIP_DELAY)
-        .and_then(|value| value.trim().parse::<f64>().ok())
-        .filter(|delay| delay.is_finite() && *delay >= 0.0)
-        .map_or(DEFAULT_TOOLTIP_DELAY_SECS, |delay| delay / 1000.0)
+/// Context menu popup resolved for `target` via `acacia-contextmenu`.
+pub fn context_menu_target(state: &MountedUiInstance, target: u32) -> Option<u32> {
+    let view = state.view();
+    let mut current = Some(target);
+    while let Some(node) = current {
+        if view.value(node, CONTEXT_MENU).is_some() {
+            if keeps_secondary_press(view, node) {
+                return None;
+            }
+            return invoker_target(state, node, CONTEXT_MENU).filter(|&menu| tag(view, menu).is_some());
+        }
+        current = view.parent(node);
+    }
+    None
+}
+
+/// How long `invoker` is hovered before its hint shows, in seconds (`interest-delay-start`).
+pub fn tooltip_delay(view: MountedDom<'_>, invoker: u32) -> f64 {
+    match view.style(invoker).interest_delay_start {
+        InterestDelay::Normal => DEFAULT_TOOLTIP_DELAY_SECS,
+        InterestDelay::Seconds(seconds) => f64::from(seconds),
+    }
+}
+
+/// How long an open hint lingers after leaving `invoker`, in seconds (`interest-delay-end`).
+pub fn tooltip_end_delay(view: MountedDom<'_>, invoker: u32) -> f64 {
+    match view.style(invoker).interest_delay_end {
+        InterestDelay::Normal => 0.0,
+        InterestDelay::Seconds(seconds) => f64::from(seconds),
+    }
 }
 
 /// Whether `node` states that it is up.
 pub fn is_open(view: MountedDom<'_>, node: u32) -> bool {
-    boolean(view, node, OPEN).unwrap_or(false)
-}
-
-/// Whether `node` states a boolean attribute. A bare attribute is on, the way
-/// `disabled` is, and only an explicit `false` turns one off.
-fn boolean(view: MountedDom<'_>, node: u32, name: &str) -> Option<bool> {
-    Some(view.value(node, name)?.trim() != "false")
-}
-
-/// The side `value` names, or `None` for a word the closed set does not hold.
-fn popup_side(value: &str) -> Option<UiPopupSide> {
-    match value.trim() {
-        "top" => Some(UiPopupSide::Top),
-        "right" => Some(UiPopupSide::Right),
-        "bottom" => Some(UiPopupSide::Bottom),
-        "left" => Some(UiPopupSide::Left),
-        _ => None,
-    }
-}
-
-/// The alignment `value` names, or `None` for a word the closed set does not
-/// hold.
-fn popup_alignment(value: &str) -> Option<UiPopupAlignment> {
-    match value.trim() {
-        "start" => Some(UiPopupAlignment::Start),
-        "center" => Some(UiPopupAlignment::Center),
-        "end" => Some(UiPopupAlignment::End),
-        _ => None,
-    }
-}
-
-/// The gap `value` names: a number, in pixels unless it is written as a
-/// percentage of the anchor's own extent along the side the popup opens on. A
-/// bare number is pixels, which is what an author who wrote one meant.
-fn popup_offset(value: &str) -> Option<UiLengthPercentage> {
-    let value = value.trim();
-    let (number, unit) = match value.strip_suffix('%') {
-        Some(number) => (number, UiLengthPercentageUnit::Percent),
-        None => (value.strip_suffix("px").unwrap_or(value), UiLengthPercentageUnit::Px),
-    };
-    let value: f32 = number.trim().parse().ok()?;
-    value.is_finite().then_some(UiLengthPercentage { value, unit })
+    view.value(node, OPEN).is_some_and(|value| value.trim() != "false")
 }

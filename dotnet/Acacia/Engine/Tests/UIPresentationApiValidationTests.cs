@@ -36,7 +36,7 @@ public class UIPresentationApiValidationTests
         Assert.Equal(93u, (uint)UiPropertyId.MarginLeft);
         Assert.Equal(150u, (uint)UiPropertyId.BackgroundColor);
         Assert.Equal(193u, (uint)UiPropertyId.TransitionProperty);
-        Assert.Equal(321u, (uint)UiPropertyId.Material);
+        Assert.Equal(321u, (uint)UiPropertyId.AcaciaMaterial);
     }
 
     [Fact]

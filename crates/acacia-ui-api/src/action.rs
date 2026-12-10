@@ -7,7 +7,9 @@
 mod event;
 mod payload;
 
-pub use event::{UI_EVENT_TABLE, UiEventId, UiEventKey, UiEventPhase, UiEventRow};
+pub use event::{
+    UI_EVENT_NAMES, UI_EVENT_TABLE, UiEventId, UiEventKey, UiEventNameRow, UiEventPhase, UiEventRow, UiEventSet,
+};
 pub use payload::{
     UiActionCommand, UiActionDrag, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
     UiActionPinch, UiActionPopup, UiActionScroll,

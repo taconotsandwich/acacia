@@ -45,3 +45,149 @@ fn triangles_sharing_an_edge_fill_each_pixel_along_it_once() {
         }
     }
 }
+
+/// The alpha of every pixel of an 8 by 8 frame a line from `a` to `b`,
+/// `thickness` pixels thick, paints over a transparent frame, row by row.
+fn line_alpha(a: (i32, i32), b: (i32, i32), thickness: u32) -> Vec<Vec<u8>> {
+    let mut frame = [0; 8 * 8 * 4];
+    draw_line(&mut frame, 8, 8, a, b, [200, 100, 50, 128], thickness);
+    (0..8)
+        .map(|y| (0..8).map(|x| frame[(y * 8 + x) * 4 + 3]).collect())
+        .collect()
+}
+
+#[test]
+fn thick_lines_paint_each_pixel_across_their_minor_axis_once() {
+    let horizontal = line_alpha((1, 4), (6, 4), 2);
+    for (y, row) in horizontal.iter().enumerate() {
+        for (x, alpha) in row.iter().enumerate() {
+            let painted = (1..=6).contains(&x) && (4..=5).contains(&y);
+            assert_eq!(*alpha, if painted { 128 } else { 0 }, "pixel {x}, {y}");
+        }
+    }
+
+    let vertical = line_alpha((4, 1), (4, 6), 3);
+    for (y, row) in vertical.iter().enumerate() {
+        for (x, alpha) in row.iter().enumerate() {
+            let painted = (3..=5).contains(&x) && (1..=6).contains(&y);
+            assert_eq!(*alpha, if painted { 128 } else { 0 }, "pixel {x}, {y}");
+        }
+    }
+
+    assert_eq!(line_alpha((1, 4), (6, 4), 0), line_alpha((1, 4), (6, 4), 1));
+    assert_eq!(line_alpha((1, 4), (6, 4), 1)[4][1..=6], [128_u8; 6]);
+    assert_eq!(line_alpha((1, 4), (6, 4), 1)[5], [0_u8; 8]);
+}
+
+#[test]
+fn overlay_lines_are_as_thick_as_the_rounded_scale_factor() {
+    let painted_rows = |scale_factor: f64| {
+        let mut marks = crate::viewport::drawing::OverlayMarks::new(8, 8).with_scale_factor(scale_factor);
+        marks.line((1, 4), (6, 4), [200, 100, 50, 128]);
+        let mut frame = [0; 8 * 8 * 4];
+        marks.paint(&mut frame, None);
+        (0..8_usize).filter(|&y| frame[(y * 8 + 3) * 4 + 3] != 0).count()
+    };
+    assert_eq!(painted_rows(1.0), 1);
+    assert_eq!(painted_rows(2.0), 2);
+    assert_eq!(painted_rows(2.6), 3);
+    assert_eq!(painted_rows(1.4), 1);
+    assert_eq!(painted_rows(0.5), 1);
+}
+
+#[test]
+fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
+    use crate::viewport::drawing::draw_editor_2d_grid;
+    use acacia_core::Aabb2D;
+    use glam::Vec2;
+
+    // One world unit per screen pixel: about 48 logical pixels picks a step
+    // of 50 at scale 1 and of 100 at scale 2 on the 1, 2, 5 ladder.
+    let columns = |scale_factor: f32| {
+        let mut frame = vec![0_u8; 200 * 200 * 4];
+        draw_editor_2d_grid(
+            &mut frame,
+            200,
+            200,
+            Aabb2D::new(Vec2::splat(-100.0), Vec2::splat(100.0)),
+            scale_factor,
+        );
+        (0..200_usize)
+            .map(|x| frame[(10 * 200 + x) * 4 + 3])
+            .enumerate()
+            .filter(|(_, alpha)| *alpha != 0)
+            .collect::<Vec<_>>()
+    };
+    let minor = (0.06_f32 * 255.0).round() as u8;
+    let axis = (0.75_f32 * 255.0).round() as u8;
+    assert_eq!(columns(1.0), [(0, minor), (50, minor), (100, axis), (150, minor)]);
+    assert_eq!(columns(2.0), [(0, minor), (100, axis)]);
+}
+
+/// The alpha of every pixel of a 16 by 16 frame `paint` draws on, row by row.
+fn marks_alpha(paint: impl FnOnce(&mut crate::viewport::drawing::OverlayMarks)) -> Vec<Vec<u8>> {
+    let mut marks = crate::viewport::drawing::OverlayMarks::new(16, 16);
+    paint(&mut marks);
+    let mut frame = [0; 16 * 16 * 4];
+    marks.paint(&mut frame, None);
+    (0..16)
+        .map(|y| (0..16).map(|x| frame[(y * 16 + x) * 4 + 3]).collect())
+        .collect()
+}
+
+#[test]
+fn a_disc_fills_its_diameter_and_blends_each_pixel_once() {
+    let alpha = marks_alpha(|marks| marks.disc([8.0, 8.0], 8.0, [200, 100, 50, 128]));
+    assert!(alpha.iter().flatten().all(|alpha| *alpha == 0 || *alpha == 128));
+    for (x, y) in [(8, 8), (6, 8), (10, 8), (8, 6), (8, 10), (7, 7)] {
+        assert_eq!(alpha[y][x], 128, "pixel {x}, {y}");
+    }
+    for (x, y) in [(2, 8), (14, 8), (8, 2), (8, 14), (3, 3), (12, 12)] {
+        assert_eq!(alpha[y][x], 0, "pixel {x}, {y}");
+    }
+}
+
+#[test]
+fn a_ring_leaves_its_middle_open_and_blends_each_pixel_once() {
+    let alpha = marks_alpha(|marks| marks.ring([8.0, 8.0], 12.0, 2.0, [200, 100, 50, 128]));
+    assert!(alpha.iter().flatten().all(|alpha| *alpha == 0 || *alpha == 128));
+    for (x, y) in [(8, 3), (3, 8), (13, 8), (8, 13)] {
+        assert_eq!(alpha[y][x], 128, "pixel {x}, {y}");
+    }
+    for (x, y) in [(8, 8), (8, 6), (6, 8), (9, 9), (1, 1), (8, 1)] {
+        assert_eq!(alpha[y][x], 0, "pixel {x}, {y}");
+    }
+}
+
+#[test]
+fn a_thick_line_covers_its_width_along_its_length_and_blends_each_pixel_once() {
+    let alpha = marks_alpha(|marks| marks.thick_line([2.0, 8.0], [14.0, 8.0], 3.0, [200, 100, 50, 128]));
+    assert!(alpha.iter().flatten().all(|alpha| *alpha == 0 || *alpha == 128));
+    for (y, covered) in [(7, 128), (8, 128), (4, 0), (5, 0), (11, 0), (12, 0)] {
+        assert_eq!(alpha[y][3..13], [covered; 10], "row {y}");
+    }
+    assert_eq!(alpha[8][0], 0);
+    assert_eq!(alpha[8][15], 0);
+}
+
+#[test]
+fn degenerate_discs_rings_and_lines_paint_nothing() {
+    let blank = vec![vec![0_u8; 16]; 16];
+    assert_eq!(marks_alpha(|marks| marks.disc([8.0, 8.0], 0.0, [1, 2, 3, 255])), blank);
+    assert_eq!(
+        marks_alpha(|marks| marks.ring([8.0, 8.0], 0.0, 2.0, [1, 2, 3, 255])),
+        blank
+    );
+    assert_eq!(
+        marks_alpha(|marks| marks.ring([8.0, 8.0], 8.0, 0.0, [1, 2, 3, 255])),
+        blank
+    );
+    assert_eq!(
+        marks_alpha(|marks| marks.thick_line([4.0, 4.0], [4.0, 4.0], 3.0, [1, 2, 3, 255])),
+        blank
+    );
+    assert_eq!(
+        marks_alpha(|marks| marks.thick_line([2.0, 4.0], [9.0, 4.0], 0.0, [1, 2, 3, 255])),
+        blank
+    );
+}

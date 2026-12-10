@@ -42,7 +42,7 @@ macro_rules! rows_transform_3d {
         // How opaque an image element's own picture has to be under the
         // pointer for the pointer to hit it. Zero, the initial value, hits the
         // whole box; nothing is drawn differently either way.
-        443, "hit-test-alpha", HitTestAlpha -> hit_test_alpha,
+        443, "-acacia-hit-test-alpha", HitTestAlpha -> hit_test_alpha,
             grammar grammar!(parse_number => CssProperty::HitTestAlpha),
             initial "0",
             animate Number,

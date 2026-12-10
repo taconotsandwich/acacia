@@ -234,6 +234,15 @@ impl WindowEvents {
     }
 }
 
+/// Native window chrome appearance preference requested of the platform.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum WindowTheme {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
 /// Descriptor for creating a window. Built from PlayerConfig at startup.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WindowDescriptor {
@@ -250,6 +259,7 @@ pub struct WindowDescriptor {
     pub vsync: bool,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
+    pub theme: WindowTheme,
 }
 
 impl Default for WindowDescriptor {
@@ -268,6 +278,7 @@ impl Default for WindowDescriptor {
             vsync: true,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
+            theme: WindowTheme::System,
         }
     }
 }
@@ -359,6 +370,7 @@ pub struct WindowState {
     pub keyboard_inset_bottom: f32,
     /// Whether the platform's native touch on-screen keyboard is active.
     pub native_touch_osk_active: bool,
+    pub theme: WindowTheme,
 }
 
 impl Resource for WindowState {}
@@ -396,6 +408,7 @@ impl Default for WindowState {
             keyboard_inset_bottom: 0.0,
             native_touch_osk_active: false,
             safe_area: WindowSafeArea::NONE,
+            theme: WindowTheme::System,
         }
     }
 }
@@ -437,6 +450,7 @@ impl WindowState {
             keyboard_inset_bottom: 0.0,
             native_touch_osk_active: false,
             safe_area: WindowSafeArea::NONE,
+            theme: descriptor.theme,
         }
     }
 }

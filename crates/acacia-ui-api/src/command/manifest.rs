@@ -314,6 +314,8 @@ crate::abi_union! {
             TrySetMaterialProperty = 30 (arguments: UiCommandTargetMaterialValue),
             /// Return one custom material property of the target to its stylesheet or asset default.
             TryClearMaterialProperty = 31 (arguments: UiCommandTargetMaterialProperty),
+            /// Open one modal popup, with an optional explicit anchor.
+            TryOpenModal = 32 (arguments: UiCommandPopupAnchor),
         }
     }
 }

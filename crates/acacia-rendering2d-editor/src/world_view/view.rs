@@ -4,6 +4,8 @@
 use acacia_core::{Aabb2D, Entity};
 use acacia_ecs::{Active, GlobalTransform2D, IncludeInactive, LocalTransform2D, World};
 use acacia_editor_host::world_view::view_2d::{WorldView2d, WorldView2dProvider};
+use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
+use acacia_node::NodeComponent;
 use acacia_render::ScreenSize;
 use acacia_render2d::{Camera2D, ExclusiveCamera2D, PixelsPerUnit, SpriteRenderer};
 use glam::{Vec2, Vec3};
@@ -310,6 +312,18 @@ const EDITOR_2D_VIEW: WorldView2dProvider = WorldView2dProvider {
     create,
 };
 
+/// The scene view marks every `Camera2D` with the camera icon, so a camera
+/// with nothing else to see can be seen and clicked.
+const CAMERA_ICON: GizmoIconComponent = GizmoIconComponent {
+    component: <Camera2D as NodeComponent>::DESCRIPTOR_KEY,
+    kind: GizmoKind::Camera,
+};
+
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(EDITOR_2D_VIEW);
+    registry.add(CAMERA_ICON);
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view/view.rs"]
+mod tests;

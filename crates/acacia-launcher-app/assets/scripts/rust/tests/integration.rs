@@ -36,8 +36,8 @@ use acacia_loader::{
 use acacia_runtime::NativeScriptHost;
 use acacia_script_fields::PendingScriptFields;
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames, WindowMenus, WindowState,
-    Windows,
+    PRIMARY_WINDOW_ID, TextInputClaims, WindowCommands, WindowEvent, WindowEventKind, WindowInputFrames, WindowMenus,
+    WindowState, WindowTextEvent, Windows,
 };
 use {
     acacia_ui::UiPlugin,
@@ -103,6 +103,8 @@ impl Fixture {
         NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<WindowMenus>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<Windows>(&mut app).unwrap();
+        NativeScriptHost::expose_resource::<TextInputClaims>(&mut app).unwrap();
+        NativeScriptHost::expose_ui_input_port(&mut app).unwrap();
         NativeScriptHost::expose_resource::<LauncherState>(&mut app).unwrap();
         NativeScriptHost::wire(&mut app).unwrap();
         PendingScriptFields::register(&mut app.world);
@@ -309,6 +311,20 @@ impl Fixture {
                 },
             });
         }
+        self.app.update();
+        self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
+        self.settle();
+    }
+
+    /// Commit `text` from the platform's input method in one frame, as it
+    /// reports typing that has finished composing.
+    fn commit_text(&mut self, text: &str) {
+        let frames = self.app.world.resource_mut::<WindowInputFrames>();
+        frames.begin_frame();
+        frames.ingest(&WindowEvent {
+            id: PRIMARY_WINDOW_ID,
+            kind: WindowEventKind::Text(WindowTextEvent::Committed(text.into())),
+        });
         self.app.update();
         self.app.world.resource_mut::<WindowInputFrames>().begin_frame();
         self.settle();

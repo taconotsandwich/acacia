@@ -119,6 +119,7 @@ enabled = ["acacia-rendering2d"]
             "gizmo_solid",
             "keyed_sort",
             "packed_color_resolve",
+            "selection_outline",
             "separable_blur",
             "shadow",
             "sprite",

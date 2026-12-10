@@ -4,27 +4,26 @@ use super::{body_children, compile, document, kinds, tags, texts};
 use crate::diagnostic::UiCompileErrorKind;
 
 /// A component with one unnamed slot.
-const CARD: &str = "<ui-component name=\"card\">\
+const CARD: &str = "<acacia-component name=\"x-card\">\
      <div class=\"card\"><slot></slot></div>\
-     </ui-component>";
+     </acacia-component>";
 
 /// A component with a named slot and a default one.
-const PANEL: &str = "<ui-component name=\"panel\">\
+const PANEL: &str = "<acacia-component name=\"x-panel\">\
      <div class=\"panel\">\
      <header><slot name=\"head\"></slot></header>\
      <section><slot></slot></section>\
      </div>\
-     </ui-component>";
+     </acacia-component>";
 
 /// A component with no slot at all.
-const BADGE: &str = "<ui-component name=\"badge\">\
+const BADGE: &str = "<acacia-component name=\"x-badge\">\
      <span class=\"badge\">tag</span>\
-     </ui-component>";
+     </acacia-component>";
 
 #[test]
 fn a_slot_stands_where_the_use_site_content_goes() {
-    let compiled =
-        compile(&document(CARD, "<ui-use component=\"card\"><span>hi</span></ui-use>")).expect("the document compiles");
+    let compiled = compile(&document(CARD, "<x-card><span>hi</span></x-card>")).expect("the document compiles");
 
     assert_eq!(
         tags(&compiled),
@@ -41,10 +40,10 @@ fn a_slot_stands_where_the_use_site_content_goes() {
 fn a_named_fill_reaches_the_slot_that_names_it() {
     let compiled = compile(&document(
         PANEL,
-        "<ui-use component=\"panel\">\
+        "<x-panel>\
          <p>body</p>\
-         <ui-fill slot=\"head\"><h1>title</h1></ui-fill>\
-         </ui-use>",
+         <h1 slot=\"head\">title</h1>\
+         </x-panel>",
     ))
     .expect("the document compiles");
 
@@ -58,14 +57,14 @@ fn a_named_fill_reaches_the_slot_that_names_it() {
 
 #[test]
 fn a_slot_no_one_filled_compiles_what_it_holds() {
-    let definition = "<ui-component name=\"card\">\
-         <ui-param name=\"tone\" default=\"calm\"></ui-param>\
+    let definition = "<acacia-component name=\"x-card\">\
+         <acacia-param name=\"tone\" default=\"calm\"></acacia-param>\
          <div><slot><span>$tone</span></slot></div>\
-         </ui-component>";
+         </acacia-component>";
     let compiled = compile(&document(
         definition,
-        "<ui-use component=\"card\"></ui-use>\
-         <ui-use component=\"card\"><em>filled</em></ui-use>",
+        "<x-card></x-card>\
+         <x-card><em>filled</em></x-card>",
     ))
     .expect("the document compiles");
 
@@ -81,8 +80,8 @@ fn a_slot_no_one_filled_compiles_what_it_holds() {
 fn each_use_site_projects_its_own_content() {
     let compiled = compile(&document(
         CARD,
-        "<ui-use component=\"card\"><span>one</span></ui-use>\
-         <ui-use component=\"card\"><em>two</em></ui-use>",
+        "<x-card><span>one</span></x-card>\
+         <x-card><em>two</em></x-card>",
     ))
     .expect("the document compiles");
 
@@ -101,7 +100,7 @@ fn each_use_site_projects_its_own_content() {
 
 #[test]
 fn projected_content_keeps_its_identity_and_provenance() {
-    let markup = "<html>\n<body>\n<ui-component name=\"card\">\n<div class=\"card\"><slot></slot></div>\n</ui-component>\n<ui-use component=\"card\">\n<span data-acacia-id=\"tag\">hi</span>\n</ui-use>\n</body>\n</html>\n";
+    let markup = "<html>\n<body>\n<acacia-component name=\"x-card\">\n<div class=\"card\"><slot></slot></div>\n</acacia-component>\n<x-card>\n<span acacia-id=\"tag\">hi</span>\n</x-card>\n</body>\n</html>\n";
     let compiled = compile(markup).expect("the document compiles");
 
     let div = body_children(&compiled)[0];
@@ -123,19 +122,19 @@ fn projected_content_keeps_its_identity_and_provenance() {
         "projected content takes the path of the component holding it"
     );
     let instance = compiled.instance(holder).expect("the instance resolves");
-    assert_eq!(compiled.string(instance.component), "card");
+    assert_eq!(compiled.string(instance.component), "x-card");
     assert_eq!(instance.source.line, 6, "the instance remembers the use site");
 }
 
 #[test]
 fn projected_content_reads_the_scope_it_was_written_in() {
-    let outer = "<ui-component name=\"outer\">\
-         <ui-param name=\"title\"></ui-param>\
-         <ui-use component=\"card\"><span>$title</span></ui-use>\
-         </ui-component>";
+    let outer = "<acacia-component name=\"x-outer\">\
+         <acacia-param name=\"title\"></acacia-param>\
+         <x-card><span>$title</span></x-card>\
+         </acacia-component>";
     let compiled = compile(&document(
         &format!("{CARD}{outer}"),
-        "<ui-use component=\"outer\" title=\"deep\"></ui-use>",
+        "<x-outer title=\"deep\"></x-outer>",
     ))
     .expect("the document compiles");
 
@@ -148,24 +147,24 @@ fn projected_content_reads_the_scope_it_was_written_in() {
     let span = compiled.element(div).unwrap().children[0];
     let path = compiled.instance_path(span);
     assert_eq!(path.len(), 2);
-    assert_eq!(compiled.string(compiled.instance(path[0]).unwrap().component), "outer");
-    assert_eq!(compiled.string(compiled.instance(path[1]).unwrap().component), "card");
+    assert_eq!(
+        compiled.string(compiled.instance(path[0]).unwrap().component),
+        "x-outer"
+    );
+    assert_eq!(compiled.string(compiled.instance(path[1]).unwrap().component), "x-card");
 }
 
 #[test]
 fn projected_content_cannot_read_the_parameters_of_the_component_holding_it() {
-    let definition = "<ui-component name=\"card\">\
-         <ui-param name=\"tone\" default=\"calm\"></ui-param>\
+    let definition = "<acacia-component name=\"x-card\">\
+         <acacia-param name=\"tone\" default=\"calm\"></acacia-param>\
          <div class=\"$tone\"><slot></slot></div>\
-         </ui-component>";
-    let outer = "<ui-component name=\"outer\">\
-         <ui-use component=\"card\"><span>$tone</span></ui-use>\
-         </ui-component>";
-    let errors = compile(&document(
-        &format!("{definition}{outer}"),
-        "<ui-use component=\"outer\"></ui-use>",
-    ))
-    .expect_err("tone is the card's parameter, not the outer component's");
+         </acacia-component>";
+    let outer = "<acacia-component name=\"x-outer\">\
+         <x-card><span>$tone</span></x-card>\
+         </acacia-component>";
+    let errors = compile(&document(&format!("{definition}{outer}"), "<x-outer></x-outer>"))
+        .expect_err("tone is the card's parameter, not the outer component's");
 
     assert_eq!(
         kinds(&errors),
@@ -177,11 +176,7 @@ fn projected_content_cannot_read_the_parameters_of_the_component_holding_it() {
 
 #[test]
 fn a_dollar_projected_from_document_scope_stays_the_text_the_author_wrote() {
-    let compiled = compile(&document(
-        CARD,
-        "<ui-use component=\"card\"><span>$total due</span></ui-use>",
-    ))
-    .expect("the document compiles");
+    let compiled = compile(&document(CARD, "<x-card><span>$total due</span></x-card>")).expect("the document compiles");
 
     assert_eq!(
         texts(&compiled),
@@ -192,17 +187,17 @@ fn a_dollar_projected_from_document_scope_stays_the_text_the_author_wrote() {
 
 #[test]
 fn a_component_forwards_its_own_slot_into_another() {
-    let frame = "<ui-component name=\"frame\">\
+    let frame = "<acacia-component name=\"x-frame\">\
          <section><slot></slot></section>\
-         </ui-component>";
-    let card = "<ui-component name=\"card\">\
-         <ui-use component=\"frame\">\
-         <ui-fill><div class=\"card\"><slot name=\"body\"></slot></div></ui-fill>\
-         </ui-use>\
-         </ui-component>";
+         </acacia-component>";
+    let card = "<acacia-component name=\"x-card\">\
+         <x-frame>\
+         <div class=\"card\"><slot name=\"body\"></slot></div>\
+         </x-frame>\
+         </acacia-component>";
     let compiled = compile(&document(
         &format!("{frame}{card}"),
-        "<ui-use component=\"card\"><ui-fill slot=\"body\"><span>hi</span></ui-fill></ui-use>",
+        "<x-card><span slot=\"body\">hi</span></x-card>",
     ))
     .expect("the document compiles");
 
@@ -218,20 +213,20 @@ fn a_component_forwards_its_own_slot_into_another() {
         .collect();
     assert_eq!(
         names,
-        ["card", "frame"],
+        ["x-card", "x-frame"],
         "the innermost component holding the content owns its path"
     );
 }
 
 #[test]
 fn content_a_component_declares_nowhere_to_hold_is_rejected() {
-    let errors = compile(&document(BADGE, "<ui-use component=\"badge\"><div></div></ui-use>"))
+    let errors = compile(&document(BADGE, "<x-badge><div></div></x-badge>"))
         .expect_err("the instance has nowhere to put content");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::UnknownSlot {
-            component: "badge".to_owned(),
+            component: "x-badge".to_owned(),
             name: None,
         }]
     );
@@ -239,16 +234,13 @@ fn content_a_component_declares_nowhere_to_hold_is_rejected() {
 
 #[test]
 fn a_fill_naming_a_slot_the_component_does_not_declare_is_rejected() {
-    let errors = compile(&document(
-        CARD,
-        "<ui-use component=\"card\"><ui-fill slot=\"foot\"><div></div></ui-fill></ui-use>",
-    ))
-    .expect_err("card declares no foot slot");
+    let errors =
+        compile(&document(CARD, "<x-card><div slot=\"foot\"></div></x-card>")).expect_err("card declares no foot slot");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::UnknownSlot {
-            component: "card".to_owned(),
+            component: "x-card".to_owned(),
             name: Some("foot".to_owned()),
         }]
     );
@@ -258,10 +250,10 @@ fn a_fill_naming_a_slot_the_component_does_not_declare_is_rejected() {
 fn one_slot_is_filled_once() {
     let errors = compile(&document(
         PANEL,
-        "<ui-use component=\"panel\">\
-         <ui-fill slot=\"head\"><h1>one</h1></ui-fill>\
-         <ui-fill slot=\"head\"><h1>two</h1></ui-fill>\
-         </ui-use>",
+        "<x-panel>\
+         <h1 slot=\"head\">one</h1>\
+         <h1 slot=\"head\">two</h1>\
+         </x-panel>",
     ))
     .expect_err("the head slot holds one thing");
 
@@ -275,15 +267,15 @@ fn one_slot_is_filled_once() {
 
 #[test]
 fn a_component_declares_each_slot_once() {
-    let definition = "<ui-component name=\"card\">\
+    let definition = "<acacia-component name=\"x-card\">\
          <div><slot name=\"body\"></slot><slot name=\"body\"></slot></div>\
-         </ui-component>";
+         </acacia-component>";
     let errors = compile(&document(definition, "<div></div>")).expect_err("one name holds one place");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::DuplicateSlot {
-            component: "card".to_owned(),
+            component: "x-card".to_owned(),
             name: Some("body".to_owned()),
         }]
     );
@@ -291,11 +283,8 @@ fn a_component_declares_each_slot_once() {
 
 #[test]
 fn a_slot_and_a_fill_are_rejected_where_nothing_reads_them() {
-    let errors = compile(&document(
-        CARD,
-        "<slot></slot><ui-fill slot=\"head\"><div></div></ui-fill>",
-    ))
-    .expect_err("neither stands where it can be read");
+    let errors = compile(&document(CARD, "<slot></slot><div slot=\"head\"></div>"))
+        .expect_err("neither stands where it can be read");
 
     assert_eq!(
         kinds(&errors),
@@ -308,14 +297,11 @@ fn a_slot_and_a_fill_are_rejected_where_nothing_reads_them() {
 
 #[test]
 fn a_slot_name_that_is_no_identity_is_reported_once() {
-    let definition = "<ui-component name=\"card\">\
+    let definition = "<acacia-component name=\"x-card\">\
          <div><slot name=\"9lives\"></slot></div>\
-         </ui-component>";
-    let errors = compile(&document(
-        definition,
-        "<ui-use component=\"card\"></ui-use><ui-use component=\"card\"></ui-use>",
-    ))
-    .expect_err("9lives is no identity");
+         </acacia-component>";
+    let errors =
+        compile(&document(definition, "<x-card></x-card><x-card></x-card>")).expect_err("9lives is no identity");
 
     assert_eq!(
         kinds(&errors),
@@ -331,10 +317,10 @@ fn a_slot_name_that_is_no_identity_is_reported_once() {
 fn a_slot_problem_names_the_slot_and_answers_it_as_the_rejected_value() {
     let filled_twice = compile(&document(
         PANEL,
-        "<ui-use component=\"panel\">\
-         <ui-fill slot=\"head\"><h1>one</h1></ui-fill>\
-         <ui-fill slot=\"head\"><h1>two</h1></ui-fill>\
-         </ui-use>",
+        "<x-panel>\
+         <h1 slot=\"head\">one</h1>\
+         <h1 slot=\"head\">two</h1>\
+         </x-panel>",
     ))
     .expect_err("the head slot holds one thing");
     let [error] = filled_twice.errors() else {
@@ -347,19 +333,16 @@ fn a_slot_problem_names_the_slot_and_answers_it_as_the_rejected_value() {
         "a reader offering a rename is handed the slot name itself"
     );
 
-    let unknown = compile(&document(
-        CARD,
-        "<ui-use component=\"card\"><ui-fill slot=\"foot\"><div></div></ui-fill></ui-use>",
-    ))
-    .expect_err("card declares no foot slot");
+    let unknown =
+        compile(&document(CARD, "<x-card><div slot=\"foot\"></div></x-card>")).expect_err("card declares no foot slot");
     let [error] = unknown.errors() else {
         panic!("one fill names an undeclared slot, got {unknown}");
     };
     assert_eq!(error.kind.rejected_value(), Some("foot"));
 
-    let definition = "<ui-component name=\"card\">\
+    let definition = "<acacia-component name=\"x-card\">\
          <div><slot></slot><slot></slot></div>\
-         </ui-component>";
+         </acacia-component>";
     let declared_twice =
         compile(&document(definition, "<div></div>")).expect_err("one component holds one default slot");
     let [error] = declared_twice.errors() else {
@@ -367,7 +350,7 @@ fn a_slot_problem_names_the_slot_and_answers_it_as_the_rejected_value() {
     };
     assert_eq!(
         error.kind.to_string(),
-        "the default slot is declared twice by the component 'card'"
+        "the default slot is declared twice by the component 'x-card'"
     );
     assert_eq!(
         error.kind.rejected_value(),

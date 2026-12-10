@@ -63,7 +63,7 @@ pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
     assert_eq!(
-        state.stylesheets[state.inline_stylesheet_count..],
+        state.stylesheets[state.inline_stylesheets().count()..],
         vec![first_sheet, second_sheet],
         "loaded sheets must be rebuilt in authored link order, not completion order"
     );

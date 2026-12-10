@@ -25,12 +25,12 @@ impl AcaciaApp {
         }
 
         let config = self.player_config();
-        let title = self
+        let (title, theme) = self
             .app
             .world
             .get_resource::<WindowState>()
-            .map(|state| state.title.clone())
-            .unwrap_or_else(|| "Acacia".to_string());
+            .map(|state| (state.title.clone(), state.theme))
+            .unwrap_or_else(|| ("Acacia".to_string(), WindowTheme::System));
         let descriptor = WindowDescriptor {
             title,
             width: config.default_width,
@@ -45,6 +45,7 @@ impl AcaciaApp {
             vsync: config.vsync,
             cursor_visible: config.default_cursor_visible,
             cursor_grab: config.default_cursor_lock_mode,
+            theme,
         };
 
         self.ensure_window_state_from_descriptor(PRIMARY_WINDOW_ID, &descriptor);
@@ -97,6 +98,10 @@ impl AcaciaApp {
 
 impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if requested_exit_code(&self.app).is_some() {
+            event_loop.exit();
+            return;
+        }
         // winit reports aggregate UIApplication notifications on iOS. Only the
         // scene delegate owns that platform's window/surface lifecycle.
         #[cfg(target_os = "ios")]
@@ -450,6 +455,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 if kind.is_terminal() {
                     self.touch_slots[slot] = None;
                 }
+            }
+
+            WindowEvent::ThemeChanged(theme) => {
+                self.update_window_state(id, |state| state.theme = from_winit_theme(theme));
+                self.request_frame();
             }
 
             WindowEvent::RedrawRequested => {

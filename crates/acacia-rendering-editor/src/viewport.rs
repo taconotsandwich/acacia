@@ -16,6 +16,9 @@
 #[path = "viewport/assets.rs"]
 #[doc(hidden)]
 pub(crate) mod assets;
+#[path = "viewport/box_select.rs"]
+#[doc(hidden)]
+pub(crate) mod box_select;
 #[path = "viewport/camera.rs"]
 #[doc(hidden)]
 pub mod camera;
@@ -45,9 +48,15 @@ pub(crate) mod gizmo;
 #[path = "viewport/gizmo_2d.rs"]
 #[doc(hidden)]
 pub mod gizmo_2d;
+#[path = "viewport/gizmo_anchor.rs"]
+#[doc(hidden)]
+pub(crate) mod gizmo_anchor;
 #[path = "viewport/gizmo_drag.rs"]
 #[doc(hidden)]
 pub(crate) mod gizmo_drag;
+#[path = "viewport/gizmo_icons.rs"]
+#[doc(hidden)]
+pub(crate) mod gizmo_icons;
 #[path = "viewport/guides.rs"]
 #[doc(hidden)]
 pub(crate) mod guides;
@@ -64,9 +73,15 @@ pub mod inspection;
 #[path = "viewport/interaction.rs"]
 #[doc(hidden)]
 pub(crate) mod interaction;
+#[path = "viewport/light_handles.rs"]
+#[doc(hidden)]
+pub(crate) mod light_handles;
 #[path = "viewport/navigation.rs"]
 #[doc(hidden)]
 pub(crate) mod navigation;
+#[path = "viewport/orientation.rs"]
+#[doc(hidden)]
+pub(crate) mod orientation;
 #[path = "viewport/picking2d.rs"]
 #[doc(hidden)]
 pub(crate) mod picking2d;
@@ -94,9 +109,9 @@ pub(crate) mod screen_camera_preview;
 #[path = "viewport/selection.rs"]
 #[doc(hidden)]
 pub(crate) mod selection;
-#[path = "viewport/selection_overlay.rs"]
+#[path = "viewport/selection_outline.rs"]
 #[doc(hidden)]
-pub(crate) mod selection_overlay;
+pub(crate) mod selection_outline;
 #[path = "viewport/sizing.rs"]
 #[doc(hidden)]
 pub(crate) mod sizing;
@@ -248,11 +263,24 @@ pub struct ViewportRenderer {
     gizmo_hovered: TransformGizmoPart,
     /// Gizmo handle part currently pressed/dragged.
     gizmo_active: TransformGizmoPart,
-    /// The selected node id (mirrored from the host each frame) whose world
-    /// transform the gizmo follows; `None` hides the gizmo.
-    selected_node: Option<String>,
+    /// The selected node ids, mirrored from the host in selection order. The
+    /// last is the active node, whose world transform the gizmo follows; an
+    /// empty selection hides the gizmo.
+    selection: Vec<String>,
+    /// Where the pointer rests over the view, in buffer pixels; `None` while
+    /// it is away or the camera moves. The node under it is outlined.
+    hover_point: Option<(f32, f32)>,
+    /// The turn toward an axis that a click on the orientation widget
+    /// started, while it runs.
+    view_turn: Option<orientation::ViewTurn>,
     /// The in-progress gizmo drag, if any.
     gizmo_drag: Option<GizmoDrag>,
+    /// The drag of the gizmo at an extension's anchor, while one runs.
+    anchor_drag: Option<gizmo_anchor::AnchorDrag>,
+    /// The grabbed handle of the active node's light, if any.
+    light_drag: Option<light_handles::LightHandleDrag>,
+    /// The box selection marquee, in buffer pixels, if one is dragged.
+    marquee: Option<acacia_core::Aabb2D>,
     /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the
     /// flat XY editor camera when the world has 2D-renderable content.
     view_mode: ViewportViewMode,
@@ -297,7 +325,7 @@ pub struct ViewportRenderer {
     exported_slots: frame_slots::ExportedSlots,
     scale_factor: f64,
     current_surface: RenderSurface,
-    /// The `data-acacia-id` of the element highlighted in the UI-document Asset
+    /// The `acacia-id` of the element highlighted in the UI-document Asset
     /// Preview, mirrored from the Asset Structure selection. `None` clears the
     /// highlight. Only ever set on the asset-preview renderer; the world
     /// viewport leaves it `None`, so its worlds are never touched.

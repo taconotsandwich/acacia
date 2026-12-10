@@ -4,15 +4,22 @@ use std::str::FromStr;
 
 use acacia_core::AssetId;
 use acacia_ui_api::audio_cue::AudioCueSource;
-use acacia_ui_style::{
-    AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY, AudioCue, AudioCueSlot, Declaration, MaterialSource,
-};
+use acacia_ui_style::{Declaration, MaterialSource};
 
 use super::{super::MountedDom, MountedSelection, UiSelectionKey};
-use crate::dom::DomTree;
 use crate::mounted::MountedNode;
 
 impl<'a> MountedDom<'a> {
+    /// The path data authored on `<path>` (`d`) or synthesized at mount for
+    /// `<circle>`, `<line>`, and `<rect>` inside `<svg>`.
+    pub fn svg_path(self, idx: u32) -> Option<&'a str> {
+        if self.dom.nodes[idx as usize].tag == "path" {
+            self.value(idx, "d")
+        } else {
+            self.nodes[idx as usize].svg_path.as_deref()
+        }
+    }
+
     /// One value of a mounted element: what was written at runtime, or the
     /// authored attribute it started from.
     ///
@@ -233,7 +240,11 @@ impl<'a> MountedDom<'a> {
         if raw.is_empty() || raw.eq_ignore_ascii_case("none") || raw.starts_with('$') {
             return MaterialSource::None;
         }
-        if let Ok(id) = AssetId::from_str(raw) {
+        let raw_id = raw
+            .split_once(':')
+            .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
+            .unwrap_or(raw);
+        if let Ok(id) = AssetId::from_str(raw_id) {
             MaterialSource::Asset(id)
         } else {
             MaterialSource::Url(raw.to_owned())
@@ -241,88 +252,24 @@ impl<'a> MountedDom<'a> {
     }
 
     /// Effective declarative audio cue `(source, volume)` for `(event, phase)` on
-    /// element `idx`, resolving CSS `audio-cue-*` first and falling back to
-    /// element attributes (`audio-cue-<slot>` then shorthand).
+    /// element `idx`, resolved from CSS `-acacia-audio-cue-*`.
     pub fn audio_cue(self, idx: u32, event: UiEventId, phase: UiEventPhase) -> Option<(AudioCueSource, f32)> {
-        node_audio_cue(self.dom, &self.nodes[idx as usize], idx, event, phase)
+        node_audio_cue(&self.nodes[idx as usize], event, phase)
     }
 
     /// Whether element `idx` defines any non-none audio cue for `event` across any phase.
     pub fn has_audio_cue_for_event(self, idx: u32, event: UiEventId) -> bool {
-        node_has_audio_cue_for_event(self.dom, &self.nodes[idx as usize], idx, event)
+        self.nodes[idx as usize].computed_style.audio_cues.has_event(event)
     }
-}
-
-fn node_value<'a>(dom: &'a DomTree, node: &'a MountedNode, idx: u32, name: &str) -> Option<&'a str> {
-    node.values
-        .iter()
-        .find(|(value_name, _)| value_name == name)
-        .map(|(_, value)| value.as_str())
-        .or_else(|| dom.nodes[idx as usize].attribute(name))
-}
-
-fn node_audio_cue_volume(dom: &DomTree, node: &MountedNode, idx: u32) -> f32 {
-    if let Some((_, raw)) = node.values.iter().find(|(k, _)| k == AUDIO_CUE_VOLUME_PROPERTY)
-        && let Ok(vol) = raw.trim().parse::<f32>()
-        && vol.is_finite()
-        && vol >= 0.0
-    {
-        return vol;
-    }
-    let css_vol = node.computed_style.audio_cues.volume;
-    if (css_vol - 1.0).abs() > f32::EPSILON {
-        return if css_vol.is_finite() && css_vol >= 0.0 {
-            css_vol
-        } else {
-            1.0
-        };
-    }
-    if let Some(raw) = dom.nodes[idx as usize].attribute(AUDIO_CUE_VOLUME_PROPERTY)
-        && let Ok(vol) = raw.trim().parse::<f32>()
-        && vol.is_finite()
-        && vol >= 0.0
-    {
-        return vol;
-    }
-    1.0
 }
 
 pub(crate) fn node_audio_cue(
-    dom: &DomTree,
     node: &MountedNode,
-    idx: u32,
     event: UiEventId,
     phase: UiEventPhase,
 ) -> Option<(AudioCueSource, f32)> {
-    let slot = AudioCueSlot::from_event(event, phase)?;
-    let mult = node_audio_cue_volume(dom, node, idx);
-    let scale = |cue_vol: f32| {
-        if cue_vol.is_finite() && mult.is_finite() {
-            (cue_vol * mult).max(0.0)
-        } else {
-            cue_vol
-        }
-    };
-    if let Some(cue) = node.computed_style.audio_cues.get(event, phase) {
-        return Some((cue.source.clone(), scale(cue.volume)));
-    }
-    let raw = node_value(dom, node, idx, slot.css_name())
-        .or_else(|| slot.shorthand_name().and_then(|name| node_value(dom, node, idx, name)))?;
-    let cue = AudioCue::parse_attribute(raw)?;
-    if cue.is_none() {
-        return None;
-    }
-    Some((cue.source, scale(cue.volume)))
-}
-
-pub(crate) fn node_has_audio_cue_for_event(dom: &DomTree, node: &MountedNode, idx: u32, event: UiEventId) -> bool {
-    if node.computed_style.audio_cues.has_event(event) {
-        return true;
-    }
-    AUDIO_CUE_SLOTS.iter().filter(|meta| meta.event == event).any(|meta| {
-        let raw = node_value(dom, node, idx, meta.css_name)
-            .or_else(|| meta.shorthand.and_then(|s| node_value(dom, node, idx, s)));
-        raw.and_then(AudioCue::parse_attribute)
-            .is_some_and(|cue| !cue.is_none())
-    })
+    node.computed_style
+        .audio_cues
+        .effective_cue(event, phase)
+        .map(|(source, volume)| (source.clone(), volume))
 }

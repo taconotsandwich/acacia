@@ -52,6 +52,41 @@ impl NewProjectDraft {
     pub fn cancel(&mut self) {
         *self = Self::default();
     }
+
+    /// The absolute path the project would be created at, or the parent
+    /// directory while no name is entered.
+    pub fn target_path(&self) -> String {
+        let location = self.location.trim();
+        if location.is_empty() {
+            return String::new();
+        }
+        let parent = Path::new(location);
+        let parent = std::path::absolute(parent).unwrap_or_else(|_| parent.to_path_buf());
+        let name = self.name.trim();
+        let target = if name.is_empty() { parent } else { parent.join(name) };
+        target.display().to_string()
+    }
+}
+
+/// A project template the New Project dialog offers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewProjectTemplate {
+    pub id: String,
+    pub label: String,
+    pub description: String,
+    /// The name of the editor icon that stands for the template.
+    pub icon: String,
+}
+
+impl From<acacia_project::scaffold::TemplatePreset> for NewProjectTemplate {
+    fn from(preset: acacia_project::scaffold::TemplatePreset) -> Self {
+        Self {
+            id: preset.id,
+            label: preset.label,
+            description: preset.description,
+            icon: preset.icon,
+        }
+    }
 }
 
 /// A validated New Project request, ready to hand to the launcher's scaffolder.

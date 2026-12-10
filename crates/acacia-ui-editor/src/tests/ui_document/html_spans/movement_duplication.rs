@@ -4,7 +4,7 @@ fn move_element_reorders_siblings() {
     // Move quit before start; only the two touched regions differ.
     let edited = move_element(None, SMALL, "quit", "start", InsertPosition::Before).unwrap();
     assert!(edited.contains(
-        "      <button data-acacia-id=\"quit\">Quit</button>\n      <button data-acacia-id=\"start\" class=\"primary\">Start</button>\n    </panel>"
+        "      <button acacia-id=\"quit\">Quit</button>\n      <button acacia-id=\"start\" class=\"primary\">Start</button>\n    </div>"
     ));
     // The style block and prolog are untouched.
     assert!(edited.starts_with("<!doctype html>"));
@@ -16,12 +16,12 @@ fn move_element_reorders_siblings() {
 
 #[test]
 fn move_element_before_inline_target_reparents_without_escaping_parent() {
-    let markup = r#"<html><body><panel data-acacia-id="left"><label data-acacia-id="moving">Moving</label></panel><panel data-acacia-id="right"><label data-acacia-id="target">Target</label><label data-acacia-id="last">Last</label></panel></body></html>"#;
+    let markup = r#"<html><body><div acacia-id="left"><label acacia-id="moving">Moving</label></div><div acacia-id="right"><label acacia-id="target">Target</label><label acacia-id="last">Last</label></div></body></html>"#;
     let edited = move_element(None, markup, "moving", "target", InsertPosition::Before).unwrap();
 
     assert_eq!(
         edited,
-        r#"<html><body><panel data-acacia-id="left"></panel><panel data-acacia-id="right"><label data-acacia-id="moving">Moving</label><label data-acacia-id="target">Target</label><label data-acacia-id="last">Last</label></panel></body></html>"#
+        r#"<html><body><div acacia-id="left"></div><div acacia-id="right"><label acacia-id="moving">Moving</label><label acacia-id="target">Target</label><label acacia-id="last">Last</label></div></body></html>"#
     );
     assert!(child_ids(&edited, "left").is_empty());
     assert_eq!(child_ids(&edited, "right"), vec!["moving", "target", "last"]);
@@ -30,12 +30,12 @@ fn move_element_before_inline_target_reparents_without_escaping_parent() {
 #[test]
 fn move_element_reparents_into_another_element() {
     let markup = r#"<html><body>
-    <panel data-acacia-id="left">
-      <label data-acacia-id="item">Item</label>
-    </panel>
-    <panel data-acacia-id="right">
-      <label data-acacia-id="anchor">Anchor</label>
-    </panel>
+    <div acacia-id="left">
+      <label acacia-id="item">Item</label>
+    </div>
+    <div acacia-id="right">
+      <label acacia-id="anchor">Anchor</label>
+    </div>
   </body></html>"#;
     let edited = move_element(None, markup, "item", "right", InsertPosition::Into).unwrap();
     // `item` now lives under `right`.
@@ -63,7 +63,7 @@ fn duplicate_element_inserts_copy_after_original() {
     assert_eq!(new_id, "start-copy");
     // The copy is the immediate following sibling; removing exactly the inserted
     // block restores the original byte-for-byte.
-    let insertion = "\n      <button data-acacia-id=\"start-copy\" class=\"primary\">Start</button>";
+    let insertion = "\n      <button acacia-id=\"start-copy\" class=\"primary\">Start</button>";
     assert_eq!(edited.replace(insertion, ""), SMALL);
     // doctype, comment, and inline style survive.
     assert!(edited.starts_with("<!doctype html>\n<!-- small hud fixture -->\n"));
@@ -74,10 +74,10 @@ fn duplicate_element_inserts_copy_after_original() {
 #[test]
 fn duplicate_subtree_restamps_every_descendant_id() {
     let markup = r#"<html><body>
-    <panel data-acacia-id="group" class="row">
-      <label data-acacia-id="name">Explorer</label>
-      <img data-acacia-id="icon" src="ui/badge.png" />
-    </panel>
+    <div acacia-id="group" class="row">
+      <label acacia-id="name">Explorer</label>
+      <img acacia-id="icon" src="ui/badge.png" />
+    </div>
   </body></html>"#;
     let (edited, new_id) = duplicate_element(None, markup, "group").unwrap();
     assert_eq!(new_id, "group-copy");

@@ -2,14 +2,14 @@
 
 use acacia_ui_core::compiled::{CompiledComponentInstance, CompiledInstanceId, CompiledNodeId, CompiledStringId};
 
-use crate::compile::component::{ComponentDefinition, is_use_attribute, used_component};
+use crate::compile::component::{ComponentDefinition, is_use_attribute};
 use crate::compile::{DocumentBuilder, Expansion};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
 
 impl DocumentBuilder<'_> {
-    /// Replace one `<ui-use>` with the component's body, appending whatever it
-    /// expands into to `out`.
+    /// Replace one component instance tag with the component's body, appending
+    /// whatever it expands into to `out`.
     pub(crate) fn expand_use(
         &mut self,
         source: &UiSourceDocument,
@@ -19,13 +19,8 @@ impl DocumentBuilder<'_> {
         parent: Option<CompiledNodeId>,
         out: &mut Vec<CompiledNodeId>,
     ) {
-        let Some(name) = used_component(element, range, &mut self.pending) else {
-            self.drain_pending();
-            return;
-        };
-        self.drain_pending();
+        let name = element.tag.clone();
         let Some(definition) = self.components.get(&name).cloned() else {
-            self.error(range, UiCompileErrorKind::UnknownComponent { name });
             return;
         };
         if self.expansion.stack.contains(&name) {

@@ -129,7 +129,7 @@ fn a_rich_span_spaces_only_its_own_text() {
         &mut fs,
         &spans,
         BreakPolicy::default(),
-        Direction::Auto,
+        Direction::Ltr,
         LineOverflow::Clip,
         500.0,
     );
@@ -311,7 +311,7 @@ fn a_rich_span_words_only_its_own_text() {
         &mut fs,
         &spans,
         BreakPolicy::default(),
-        Direction::Auto,
+        Direction::Ltr,
         LineOverflow::Clip,
         500.0,
     );

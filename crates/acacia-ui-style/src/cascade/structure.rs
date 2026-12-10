@@ -10,7 +10,7 @@ pub fn structural_matches(dom: &dyn DomAccess, stylesheets: &[Stylesheet], node:
     for (sheet, stylesheet) in super::ua_stylesheets().into_iter().chain(stylesheets).enumerate() {
         for (rule, selector) in stylesheet.rules.structural_candidates(dom, node) {
             let candidate = &stylesheet.rules[rule].selectors[selector];
-            if candidate.matches_pseudo(dom, node, candidate.pseudo_element()) {
+            if candidate.matches_owner(dom, node) {
                 matched.push([sheet, rule, selector]);
             }
         }

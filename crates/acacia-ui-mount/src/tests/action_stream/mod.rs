@@ -3,7 +3,7 @@ use acacia_core::Entity;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
     UiActionBatch, UiActionCursor, UiActionModifiers, UiActionMount, UiActionPayload, UiActionPayloadData,
-    UiActionReadErrorData, UiActionScroll, UiElementId, UiEventId, UiEventKey, UiEventPhase, UiMessage,
+    UiActionReadErrorData, UiActionScroll, UiElementId, UiEventId, UiEventKey, UiEventPhase, UiEventSet, UiMessage,
     UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId, UiPointerType, UiPropertyId, UiUnitScalar, UiValue,
     UiValueData,
 };
@@ -339,7 +339,7 @@ fn a_copy_for_a_listening_ancestor_reads_back_whole() {
             element: happened_at,
             authored_id: "field".to_owned(),
             listeners: vec![crate::action_events::UiActionListener {
-                hears: UiEventId::Change.bit(),
+                hears: UiEventSet::of(UiEventId::Change, UiEventPhase::End),
                 source: crate::UiActionSource {
                     node: 7,
                     element: heard_at,
@@ -404,8 +404,7 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     crate::canvas::register_canvas_components(&mut world);
     world.insert_resource(acacia_events::EngineEventQueue::new());
     world.insert_resource(crate::UiDocumentStore::new());
-    let doc =
-        crate::test_support::document(r#"<html><body data-acacia-id="point-overlay"><div>hello</div></body></html>"#);
+    let doc = crate::test_support::document(r#"<html><body acacia-id="point-overlay"><div>hello</div></body></html>"#);
     let doc_id = acacia_core::AssetId::new();
     let mut assets = crate::UiDocumentAssets::new();
     assets.insert(doc_id, doc);

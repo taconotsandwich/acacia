@@ -1,24 +1,30 @@
-<html><head><link rel="ui-component" href="tooltip.html"></head><body>
-<ui-component name="settings">
-  <div id="settings" class="settings" data-bind-visible="settings-tab">
-    <div class="settings-page">
+<html><head><link rel="acacia-component" href="tooltip.html"></head><body>
+<acacia-component name="launcher-settings">
+  <div id="settings" class="window" acacia-bind-hidden="!settings-tab">
+    <div class="settings-wrap">
       <div class="subpanel">
-        <div class="subpanel-header"><img class="subpanel-chevron" src="project://assets/ui/icons/chevron-down.png"><label class="subpanel-title">Projects</label></div>
-        <div class="settings-row"><label class="settings-key">Projects folder</label><div id="root-box" class="field-box stretch" data-bind-class="root-box"><input id="root-input" data-bind-value="root-input" placeholder="~/Documents/Acacia"></div><button id="browse-root" class="flat-button icon" data-action="browse-root" data-bind-enabled="can-browse"><img src="project://assets/ui/icons/folder-open.png"><ui-use component="tooltip" text="Browse for folder"></ui-use></button><button id="apply-root" class="flat-button prominent" data-action="apply-root" data-bind-enabled="can-apply-root"><label>Apply</label></button></div>
-        <label id="root-caption" class="settings-note" data-bind-class="root-caption-tone" data-bind-text="root-caption"></label>
+        <div class="subpanel-header"><img class="icon icon-sm icon-dim" src="project://assets/ui/icons/chevron-down.png"><label class="subpanel-title">Projects</label></div>
+        <div class="subpanel-body">
+          <div class="settings-prop-row"><label class="prop-label">Projects folder</label><div class="settings-val"><div id="root-box" class="field grow" acacia-bind-class="root-box"><input id="root-input" class="mono" acacia-bind-value="root-input" placeholder="~/Documents/Acacia"></div><button id="browse-root" class="btn btn-icon" command="--browse-root" acacia-bind-disabled="!can-browse" interestfor="browse-root-tip"><img class="icon icon-sm" src="project://assets/ui/icons/folder-open.png"><launcher-tooltip text="Browse for folder" id="browse-root-tip"></launcher-tooltip></button><button id="apply-root" class="btn" command="--apply-root" acacia-bind-disabled="!can-apply-root"><label>Apply</label></button></div></div>
+          <label id="root-caption" class="settings-note" acacia-bind-class="root-caption-tone" acacia-bind-text="root-caption"></label>
+        </div>
       </div>
       <div class="subpanel">
-        <div class="subpanel-header"><img class="subpanel-chevron" src="project://assets/ui/icons/chevron-down.png"><label class="subpanel-title">Editor</label></div>
-        <div class="settings-row"><label class="settings-key">Graphics</label><select id="graphics-backend" class="field-box graphics-box" data-bind-selected-key="graphics-backend"><option id="graphics-native" value="native" data-bind-text="graphics-native"></option><option id="graphics-wgpu" value="wgpu">wgpu</option></select></div>
-        <label id="graphics-note" class="settings-note">Applies to editors opened from now on</label>
+        <div class="subpanel-header"><img class="icon icon-sm icon-dim" src="project://assets/ui/icons/chevron-down.png"><label class="subpanel-title">Editor</label></div>
+        <div class="subpanel-body">
+          <div class="settings-prop-row"><label class="prop-label">Graphics</label><div class="settings-val"><select id="graphics-backend" class="select graphics-box" acacia-bind-selected-key="graphics-backend"><option id="graphics-native" value="native" acacia-bind-text="graphics-native"></option><option id="graphics-wgpu" value="wgpu">wgpu</option></select></div></div>
+          <label id="graphics-note" class="settings-note">Applies to editors opened from now on</label>
+        </div>
       </div>
       <div class="subpanel">
-        <div class="subpanel-header"><img class="subpanel-chevron" src="project://assets/ui/icons/chevron-down.png"><label class="subpanel-title">About</label></div>
-        <div class="settings-row"><label class="settings-key">Version</label><label id="about-version" class="stretch" data-bind-text="about-version"></label></div>
-        <div class="settings-row"><label class="settings-key">Commit</label><label id="about-commit" class="stretch" data-bind-text="about-commit"></label><button id="copy-build" class="flat-button" data-action="copy-build"><label>Copy</label></button></div>
-        <div class="settings-row"><label class="settings-key">Tree</label><label id="about-tree" class="dim stretch" data-bind-text="about-tree"></label></div>
+        <div class="subpanel-header"><img class="icon icon-sm icon-dim" src="project://assets/ui/icons/chevron-down.png"><label class="subpanel-title">About</label></div>
+        <div class="subpanel-body">
+          <div class="settings-prop-row"><label class="prop-label">Version</label><div class="settings-val"><label id="about-version" class="mono settings-mono" acacia-bind-text="about-version"></label></div></div>
+          <div class="settings-prop-row"><label class="prop-label">Commit</label><div class="settings-val"><label id="about-commit" class="mono settings-commit" acacia-bind-text="about-commit"></label><button id="copy-build" class="btn btn-sm" command="--copy-build"><label>Copy</label></button></div></div>
+          <div class="settings-prop-row"><label class="prop-label">Tree</label><div class="settings-val"><label id="about-tree" class="chip" acacia-bind-class="about-tree-class" acacia-bind-text="about-tree"></label></div></div>
+        </div>
       </div>
     </div>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

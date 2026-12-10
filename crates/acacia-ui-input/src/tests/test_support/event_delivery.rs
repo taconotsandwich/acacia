@@ -4,7 +4,7 @@ use acacia_ui_mount::UiActionQueueExt;
 use acacia_window::WindowInputFrames;
 
 pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
-    let (mut world, [outer, _, inner]) = nested([r#"data-on="click""#, "", ""]);
+    let (mut world, [outer, _, inner]) = nested([r#"acacia-on="click""#, "", ""]);
 
     let clicks = click(&mut world, UiEventId::Click);
 
@@ -25,7 +25,11 @@ pub fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
 }
 
 pub fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
-    let (mut world, [_, middle, inner]) = nested([r#"data-on="click""#, r#"data-on="click" data-on-stop="click""#, ""]);
+    let (mut world, [_, middle, inner]) = nested([
+        r#"acacia-on="click""#,
+        r#"acacia-on="click" acacia-on-stop="click""#,
+        "",
+    ]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()

@@ -1,53 +1,179 @@
 <html>
   <head>
     <style>
-      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
-      .spatial-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
-      .spatial-body { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 2px; }
-      .spatial-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .spatial-row input { width: 140px; height: 20px; flex-shrink: 0; }
-      .spatial-text { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
     </style>
   </head>
   <body>
-    <div id="audio-material" class="spatial-scroll">
-      <div class="spatial-body">
-        <div id="audio-doc-chrome" class="spatial-row">
-          <label id="audio-doc-title"></label>
-          <label id="audio-doc-status"></label>
-          <button id="audio-doc-save">Save</button>
-          <button id="audio-doc-reload">Reload</button>
-          <button id="audio-doc-undo">Undo</button>
-          <button id="audio-doc-redo">Redo</button>
-          <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></template>
-          <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
-          <button id="audio-doc-close">Close</button>
-          <label id="audio-doc-diagnostics" class="spatial-text"></label>
+    <div id="audio-material" class="audio-scroll">
+      <div class="audio-body">
+      <div id="audio-doc-chrome" class="toolbar toolbar-card">
+        <label id="audio-doc-title" class="fw-semi truncate"></label>
+        <label id="audio-doc-status" class="chip"></label>
+        <button id="audio-doc-save" class="btn btn-sm btn-primary">Save</button>
+        <button id="audio-doc-reload" class="btn btn-sm">Reload</button>
+        <button id="audio-doc-undo" class="btn btn-sm btn-ghost">Undo</button>
+        <button id="audio-doc-redo" class="btn btn-sm btn-ghost">Redo</button>
+        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
+        <select id="audio-doc-panels" class="select push-end" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <label id="audio-doc-diagnostics" class="audio-note"></label>
+        <div class="audio-row">
+          <button id="material-assign" class="btn btn-sm btn-primary">Assign to Selected Node</button>
+          <button id="material-check" class="btn btn-sm">Check World</button>
         </div>
-        <div class="spatial-row">
-          <button id="material-assign">Assign to Selected Node</button>
-          <button id="material-check">Check World</button>
+        <div class="subpanel m-0">
+          <div class="subpanel-header"><span class="subpanel-title">Surface Properties</span></div>
+          <div class="subpanel-body audio-part">
+            <div class="audio-row">
+              <label class="audio-label">Name</label>
+              <div class="field field-sm audio-field-wide"><input id="material-name" /></div>
+            </div>
+            <div class="audio-row">
+              <label class="audio-label">Transmission Occlusion</label>
+              <div class="field field-sm audio-field-sm"><input id="material-occlusion" /></div>
+              <label class="audio-label">Obstruction</label>
+              <div class="field field-sm audio-field-sm"><input id="material-obstruction" /></div>
+            </div>
+            <div class="audio-row">
+              <label class="audio-label">Absorption Low</label>
+              <div class="field field-sm audio-field-sm"><input id="material-absorption-low" /></div>
+              <label class="audio-label">Mid</label>
+              <div class="field field-sm audio-field-sm"><input id="material-absorption-mid" /></div>
+              <label class="audio-label">High</label>
+              <div class="field field-sm audio-field-sm"><input id="material-absorption-high" /></div>
+            </div>
+          </div>
         </div>
-        <div class="spatial-row">
-          <label>Name</label>
-          <input id="material-name" />
+        <div class="subpanel m-0">
+          <div class="subpanel-header"><span class="subpanel-title">Materials the World Names and No Asset Answers</span></div>
+          <div class="subpanel-body">
+            <label id="material-missing" class="audio-note"></label>
+          </div>
         </div>
-        <div class="spatial-row">
-          <label>Transmission Occlusion</label>
-          <input id="material-occlusion" />
-          <label>Obstruction</label>
-          <input id="material-obstruction" />
-        </div>
-        <div class="spatial-row">
-          <label>Absorption Low</label>
-          <input id="material-absorption-low" />
-          <label>Mid</label>
-          <input id="material-absorption-mid" />
-          <label>High</label>
-          <input id="material-absorption-high" />
-        </div>
-        <label>Materials the World Names and No Asset Answers</label>
-        <label id="material-missing" class="spatial-text"></label>
       </div>
     </div>
   </body>

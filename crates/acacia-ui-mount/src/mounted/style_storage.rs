@@ -54,14 +54,37 @@ impl MountedUiInstance {
 
     /// Apply a canonical presentation value immediately and retain it for the
     /// next cascade. Geometry and paint damage still run through normal passes.
+    ///
+    /// A value written over an immediate override of the same longhand is
+    /// written into that override, so a list value keeps the storage it has.
     pub fn write_style_now(
         &mut self,
         element: UiElementId,
         property: UiPropertyId,
         value: &UiPropertyValue,
     ) -> Result<bool, UiHandleRefusal> {
-        self.resolve(element)?;
+        let index = self.resolve(element)?;
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
+        let node = &mut self.nodes[index as usize];
+        let held_by_timeline = node.has_timeline_override(&acacia_ui_api::motion::UiAnimTarget::Longhand(property));
+        if node.immediate_styles.contains(&property)
+            && let Some(slot) = node
+                .presentation
+                .iter_mut()
+                .find(|declaration| declaration.longhand() == Some(property))
+                .and_then(Declaration::presentation_value_mut)
+            && let Some(written) = longhand.write_value_into(slot, value, &[])
+        {
+            let stored = written.map_err(|_| UiHandleRefusal::UnsupportedValue)?;
+            let changed = !held_by_timeline && longhand.apply_changed(&mut node.computed_style, slot);
+            if changed {
+                self.mark_dirty(index, longhand.damage().into());
+            }
+            if stored {
+                self.mark_dirty(index, DirtyFlags::STYLE_DIRTY);
+            }
+            return Ok(changed || stored);
+        }
         let parsed = longhand
             .declaration_from_value(value, &[])
             .map_err(|_| UiHandleRefusal::UnsupportedValue)?;
@@ -79,13 +102,8 @@ impl MountedUiInstance {
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
         let held_by_timeline =
             self.nodes[index as usize].has_timeline_override(&acacia_ui_api::motion::UiAnimTarget::Longhand(property));
-        let changed = if held_by_timeline {
-            false
-        } else {
-            let before = longhand.computed_declaration(self.style(index));
-            longhand.apply(&mut self.nodes[index as usize].computed_style, &parsed);
-            before != longhand.computed_declaration(self.style(index))
-        };
+        let changed =
+            !held_by_timeline && longhand.apply_changed(&mut self.nodes[index as usize].computed_style, &parsed);
         let stored = self.store_style_at(index, property, Some(presentation_declaration(parsed)), true)?;
         if changed {
             self.mark_dirty(index, longhand.damage().into());
@@ -99,13 +117,8 @@ impl MountedUiInstance {
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
         let held_by_timeline =
             self.nodes[index as usize].has_timeline_override(&acacia_ui_api::motion::UiAnimTarget::Longhand(property));
-        let changed = if held_by_timeline {
-            false
-        } else {
-            let before = longhand.computed_declaration(self.style(index));
-            longhand.apply(&mut self.nodes[index as usize].computed_style, &snapshot.computed);
-            before.as_ref() != Some(&snapshot.computed)
-        };
+        let changed = !held_by_timeline
+            && longhand.apply_changed(&mut self.nodes[index as usize].computed_style, &snapshot.computed);
         let stored = self.store_style_at(index, property, snapshot.presentation.clone(), snapshot.immediate)?;
         if changed {
             self.mark_dirty(index, longhand.damage().into());

@@ -498,8 +498,8 @@ fn display_none_skips_painting() {
     );
     assert_eq!(
         default_style.background_image,
-        acacia_ui_style::BackgroundImage::None,
-        "default background_image should name nothing"
+        vec![acacia_ui_style::BackgroundImage::None],
+        "default background_image should be one layer naming nothing"
     );
 }
 

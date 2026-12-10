@@ -4,8 +4,10 @@ use std::path::{Path, PathBuf};
 use super::{UiSourceDocument, UiSourceNodeKind, UiSourceRange, parse_ui_source};
 use crate::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 
-/// Read an entry document and its `<link rel="ui-component" href="…">` files.
+/// Read an entry document and its `<link rel="acacia-component" href="…">` files.
 /// Imports contribute declarations and styles, never a second mounted body.
+/// An import's styles cascade where its link is written, the way HTML Imports
+/// apply an imported document's styles.
 pub fn load_ui_source(path: &Path) -> Result<UiSourceDocument, UiCompileErrors> {
     let markup =
         std::fs::read_to_string(path).map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
@@ -23,6 +25,7 @@ pub fn resolve_ui_source(path: &Path, markup: &str) -> Result<UiSourceDocument, 
             root: 0,
             documents: Vec::new(),
             imports_resolved: true,
+            imports: Vec::new(),
         },
         active: HashSet::new(),
         loaded: HashSet::new(),
@@ -58,10 +61,11 @@ impl Loader {
         if document != 0 {
             validate_library(path, &parsed)?;
         }
+        let mut imports = Vec::new();
         for index in parsed.elements_by_tag("link") {
             if !parsed
                 .attribute(index, "rel")
-                .is_some_and(|rel| rel.eq_ignore_ascii_case("ui-component"))
+                .is_some_and(|rel| rel.eq_ignore_ascii_case("acacia-component"))
             {
                 continue;
             }
@@ -83,9 +87,15 @@ impl Loader {
             if self.active.contains(&imported) {
                 return Err(failure(path, range, format!("component import cycle through {href}")));
             }
+            if !self.loaded.contains(&imported) {
+                imports.push((index, self.source.documents.len() as u32));
+            }
             self.visit(&imported, None)?;
         }
         let offset = self.source.nodes.len() as u32;
+        self.source
+            .imports
+            .extend(imports.into_iter().map(|(link, imported)| (link + offset, imported)));
         if document == 0 {
             self.source.root = parsed.root + offset;
         }
@@ -111,7 +121,7 @@ fn validate_library(path: &Path, source: &UiSourceDocument) -> Result<(), UiComp
                 let valid = match &node.kind {
                     UiSourceNodeKind::Text(text) => text.trim().is_empty(),
                     UiSourceNodeKind::Element(element) => {
-                        matches!(element.tag.as_str(), "ui-component" | "template" | "style" | "link")
+                        matches!(element.tag.as_str(), "acacia-component" | "template" | "style" | "link")
                     }
                 };
                 if !valid {

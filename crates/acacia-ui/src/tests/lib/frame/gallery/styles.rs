@@ -45,7 +45,7 @@ pub(super) fn run(executed: &mut BTreeSet<(UiAuthoringEntryKind, String)>) {
     acacia_ui_draw::test_support::text_shadow::a_shadow_is_every_glyph_again_moved_and_drawn_first();
     super::super::text_shadow::a_blurred_shadow_is_the_drop_shadow_of_a_layer_holding_the_glyphs();
     acacia_ui_draw::test_support::text_shadow::a_transparent_blurred_shadow_casts_through_a_shadow_only_layer();
-    acacia_ui_mount::test_support::systems::font_size_fit::a_fitted_line_takes_the_largest_size_that_fits_its_box();
+    acacia_ui_mount::test_support::systems::text_fit::a_fitted_line_takes_the_largest_size_that_fits_its_box();
     use acacia_ui_mount::test_support::systems::motion_events;
     motion_events::an_element_that_names_a_rule_compiles_tracks_through_the_motion_port();
     motion_events::listener_delivery_and_suppression();

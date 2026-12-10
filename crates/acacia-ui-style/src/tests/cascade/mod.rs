@@ -109,13 +109,49 @@ fn background_fitting_longhands_reach_computed_style() {
         y: UiBackgroundRepeatStyle::Round,
     };
 
-    registry::apply(&mut style, &CssProperty::BackgroundSize(size));
-    registry::apply(&mut style, &CssProperty::BackgroundPosition(position));
-    registry::apply(&mut style, &CssProperty::BackgroundRepeat(repeat));
+    registry::apply(&mut style, &CssProperty::BackgroundSize(vec![size]));
+    registry::apply(&mut style, &CssProperty::BackgroundPosition(vec![position]));
+    registry::apply(&mut style, &CssProperty::BackgroundRepeat(vec![repeat]));
 
-    assert_eq!(style.background_size, size);
-    assert_eq!(style.background_position, position);
-    assert_eq!(style.background_repeat, repeat);
+    assert_eq!(style.background_size, vec![size]);
+    assert_eq!(style.background_position, vec![position]);
+    assert_eq!(style.background_repeat, vec![repeat]);
+
+    // Multi-layer background declarations cascade cleanly as complete lists.
+    let layered_sheet = crate::parser::parse_stylesheet(
+        ".x { background-image: linear-gradient(red, blue), url(\"top.png\"); \
+              background-clip: content-box, padding-box; background-origin: padding-box; } \
+         .x { background-image: url(\"a.png\"), linear-gradient(green, yellow), none; }",
+    )
+    .expect("test css must parse");
+    let (layered, diags) = cascade(
+        layered_sheet
+            .rules
+            .iter()
+            .flat_map(|rule| rule.declarations.iter())
+            .enumerate()
+            .map(|(i, d)| MatchedDeclaration {
+                value: &d.value,
+                important: false,
+                specificity: 10,
+                source_order: i,
+                origin: CascadeOrigin::Author,
+                replaceable_ua_control: false,
+            })
+            .collect(),
+        None,
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    assert!(diags.is_empty(), "{diags:?}");
+    assert_eq!(layered.background_image.len(), 3);
+    assert_eq!(layered.background_image[0], BackgroundImage::Url("a.png".to_owned()));
+    assert!(matches!(layered.background_image[1], BackgroundImage::Gradient(_)));
+    assert_eq!(layered.background_image[2], BackgroundImage::None);
+    assert_eq!(
+        layered.background_clip,
+        vec![BackgroundBox::ContentBox, BackgroundBox::PaddingBox]
+    );
+    assert_eq!(layered.background_origin, vec![BackgroundBox::PaddingBox]);
 }
 
 /// `gap` is a shorthand, so the two axes it writes are ordinary longhands the
@@ -205,6 +241,13 @@ fn automatic_placement_and_flow_reach_computed_style() {
     let style = cascade_rule(".x { grid-column: 3; grid-column: auto; }");
     assert_eq!(style.grid_column.start, None);
     assert_eq!(style.grid_column.end, None);
+
+    // Individual edge longhands override one end of a shorthand placement.
+    let style = cascade_rule(".x { grid-column: 1 / 4; grid-column-end: 3; grid-row-start: 2; }");
+    assert_eq!(style.grid_column.start, Some(1));
+    assert_eq!(style.grid_column.end, Some(3));
+    assert_eq!(style.grid_row.start, Some(2));
+    assert_eq!(style.grid_row.end, None);
 
     let style = cascade_rule(".x { grid-auto-flow: column dense; }");
     assert_eq!(style.grid_auto_flow, crate::GridAutoFlow::ColumnDense);
@@ -333,7 +376,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
     );
     assert!(diags.is_empty(), "{diags:?}");
     assert!((child_style.background_color.r - 1.0).abs() < 1e-4);
-    assert!((child_style.fill.r - 1.0).abs() < 1e-4);
+    assert!((child_style.fill.resolve(child_style.color).r - 1.0).abs() < 1e-4);
     assert!(matches!(child_style.accent_color, AutoColor::Color(c) if (c.r - 1.0).abs() < 1e-4));
     assert_eq!(child_style.box_shadow.len(), 1);
     assert!((child_style.box_shadow[0].color.r - 1.0).abs() < 1e-4);
@@ -344,7 +387,7 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
     assert!((child_style.border_color.top.r - 1.0).abs() < 1e-4);
     assert!((child_style.border_color.top.g - 0.5).abs() < 0.02);
     assert_eq!(child_style.border_color_current, Sides::all(false));
-    if let BackgroundImage::Gradient(ref g) = child_style.background_image {
+    if let [BackgroundImage::Gradient(g)] = child_style.background_image.as_slice() {
         assert!((g.stops[0].color.r - 1.0).abs() < 1e-4);
     } else {
         panic!("expected gradient");

@@ -16,10 +16,17 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         #spin, #blocked { width: 10px; height: 10px; }
         #spin.on, #blocked.on { animation: fade 1s linear 0.5s; }
         </style></head><body>
-        <div id="outer" data-on="transition animation">
-            <div id="box" data-on="transition" data-on-stop="transition"></div>
+        <div id="outer"
+             acacia-on="transitionstart transitionend transitioncancel
+                        animationstart animationiteration animationend animationcancel">
+            <div id="box"
+                 acacia-on="transitionstart transitionend transitioncancel"
+                 acacia-on-stop="transitionstart transitionend transitioncancel"></div>
             <div id="spin"></div>
-            <div id="muted" data-on-stop="animation"><div id="blocked"></div></div>
+            <div id="muted"
+                 acacia-on-stop="animationstart animationiteration animationend animationcancel">
+                <div id="blocked"></div>
+            </div>
         </div>
         </body></html>"#,
     );
@@ -60,7 +67,7 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     );
 
     // 3. Animation held by immediate style past its delay suppresses Start until released (bubbling to #outer);
-    //    #blocked is stopped by #muted's data-on-stop="animation" and publishes nothing.
+    //    #blocked is stopped by #muted's acacia-on-stop="animationstart ..." and publishes nothing.
     h.set_class("#blocked", "on", true);
     h.set_class("#spin", "on", true);
     assert_eq!(h.step(0.1), []);
@@ -321,8 +328,8 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
             opacity: 1;
             translate: 0px 0px;
             fill: rgb(0, 0, 0);
-            text-stroke-width: 0px;
-            text-stroke-color: rgb(0, 0, 0);
+            -webkit-text-stroke-width: 0px;
+            -webkit-text-stroke-color: rgb(0, 0, 0);
             animation: anim 2s linear;
             transition: opacity 2s linear;
         }
@@ -349,7 +356,7 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
         h.world_mut(),
         canvas,
         el,
-        prop("text-stroke-width"),
+        prop("-webkit-text-stroke-width"),
         4.0,
         1.0,
         TweenSettings::default(),
@@ -359,7 +366,7 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
         h.world_mut(),
         canvas,
         el,
-        prop("text-stroke-color"),
+        prop("-webkit-text-stroke-color"),
         Vec4::new(0.0, 1.0, 0.0, 1.0),
         1.0,
         TweenSettings::default(),
@@ -398,7 +405,10 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
     assert_close(style.opacity, 0.5);
     assert_close(style.text_stroke_width, 2.0);
     assert_eq!(style.translate.x, acacia_ui_style::LengthPercentage::Px(20.0));
-    assert_close(style.fill.r, 0.735357);
+    let acacia_ui_style::SvgPaint::Color(fill) = style.fill else {
+        panic!("fill is {:?}, not an explicit colour", style.fill);
+    };
+    assert_close(fill.r, 0.735357);
     assert_close(style.text_stroke_color.resolve(style.color).g, 0.735357);
 
     // Higher Timeline layer overrides both Script & CSS layers until cleared.
@@ -444,11 +454,11 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
         #single.on { animation: pulse 1s linear 1; }
         #neg.on { animation: pulse 1s linear -1.5s 3; }
         </style></head><body>
-        <div id="tr" data-on="transition"></div>
-        <div id="multi" data-on="animation"></div>
-        <div id="frac" data-on="animation"></div>
-        <div id="single" data-on="animation"></div>
-        <div id="neg" data-on="animation"></div>
+        <div id="tr" acacia-on="transitionstart transitionend transitioncancel"></div>
+        <div id="multi" acacia-on="animationstart animationiteration animationend animationcancel"></div>
+        <div id="frac" acacia-on="animationstart animationiteration animationend animationcancel"></div>
+        <div id="single" acacia-on="animationstart animationiteration animationend animationcancel"></div>
+        <div id="neg" acacia-on="animationstart animationiteration animationend animationcancel"></div>
         </body></html>"#,
     );
 
@@ -530,10 +540,10 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
 fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
-        #box { width: 10px; height: 10px; material-mix: 1; transition: material-mix 1s linear; }
-        #box.off { material-mix: 0; }
-        #box.held { material-mix: 1; }
-        @keyframes pulse_mix { 0% { material-mix: 0.2; } 100% { material-mix: 0.8; } }
+        #box { width: 10px; height: 10px; -acacia-material-mix: 1; transition: -acacia-material-mix 1s linear; }
+        #box.off { -acacia-material-mix: 0; }
+        #box.held { -acacia-material-mix: 1; }
+        @keyframes pulse_mix { 0% { -acacia-material-mix: 0.2; } 100% { -acacia-material-mix: 0.8; } }
         #absent { width: 10px; height: 10px; animation: pulse_mix 1s linear; }
         </style></head><body><div id="box"></div><div id="absent"></div></body></html>"#,
     );
@@ -616,16 +626,16 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
             height: 10px;
             opacity: 1;
             transition: opacity 1s linear;
-            audio-cue-transition-start: url("sfx/t_start.wav");
-            audio-cue-transition-end: url("sfx/t_end.wav");
+            -acacia-audio-cue-transitionstart: url("sfx/t_start.wav");
+            -acacia-audio-cue-transitionend: url("sfx/t_end.wav");
         }
         #box.dim { opacity: 0; }
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #spin { width: 10px; height: 10px; }
         #spin.on {
             animation: fade 1s linear;
-            audio-cue-animation-start: url("sfx/a_start.wav");
-            audio-cue-animation-end: url("sfx/a_end.wav");
+            -acacia-audio-cue-animationstart: url("sfx/a_start.wav");
+            -acacia-audio-cue-animationend: url("sfx/a_end.wav");
         }
         #plain { width: 10px; height: 10px; opacity: 1; transition: opacity 1s linear; }
         #plain.dim { opacity: 0; }

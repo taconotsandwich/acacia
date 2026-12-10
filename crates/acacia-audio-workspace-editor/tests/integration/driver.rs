@@ -168,6 +168,10 @@ fn compiled_document_bytes(markup: &str) -> Vec<u8> {
     );
     let markup = [
         (
+            "theme.css",
+            include_str!("../../../acacia-editor-app/assets/ui/theme.css"),
+        ),
+        (
             "editor.css",
             include_str!("../../../acacia-editor-app/assets/ui/editor.css"),
         ),

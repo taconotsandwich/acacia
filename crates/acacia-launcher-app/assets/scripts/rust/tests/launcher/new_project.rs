@@ -159,11 +159,11 @@ fn the_sheet_checks_the_name_before_create() {
         fixture.text("project-name", name);
         let text = fixture.label(caption);
         assert!(text.contains(says), "{name}: {text}");
-        assert!(fixture.has_class(fixture.element("name-box"), "invalid"), "{name}");
+        assert!(fixture.has_class(fixture.element("name-box"), "is-invalid"), "{name}");
         assert!(fixture.disabled(create), "{name}");
     }
     fixture.text("project-name", "free");
     assert!(fixture.label(caption).starts_with("Will be created as \"free\""));
-    assert!(!fixture.has_class(fixture.element("name-box"), "invalid"));
+    assert!(!fixture.has_class(fixture.element("name-box"), "is-invalid"));
     assert!(!fixture.disabled(create));
 }

@@ -324,7 +324,7 @@ fn an_empty_list_is_worth_the_value_css_starts_it_at() {
 #[test]
 fn keyframes_animate_material_properties_through_canonical_tracks() {
     let timeline = compiled(
-        "@keyframes glow { from { material-mix: 0; } to { material-mix: 1; } }",
+        "@keyframes glow { from { -acacia-material-mix: 0; } to { -acacia-material-mix: 1; } }",
         &ComputedStyle::default(),
     );
     assert_eq!(timeline.tracks.len(), 1);

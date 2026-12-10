@@ -30,7 +30,7 @@ fn render_markup(rows: &[Vec<(String, String)>]) -> String {
 .osk-key { flex-grow: 1; height: 34px; background-color: #2c3445; color: #f4f7fb; font-size: 14px; }
 .osk-key:focus { background-color: #4f7cff; }
 </style></head><body><div id="osk-backdrop">
-<div id="osk-panel" focus-scope="modal">
+<div id="osk-panel" acacia-focus-scope="modal">
 <div id="osk-preview"><p id="osk-draft"> </p></div>"#,
     );
 
@@ -47,15 +47,15 @@ fn render_markup(rows: &[Vec<(String, String)>]) -> String {
             let default_attr = if r == 0 && c == 0 { " autofocus" } else { "" };
             let escaped_key = escape_xml(key_attr);
             let escaped_label = escape_xml(label);
+            let nav = format!(
+                "nav-left: #osk-r{r}-c{left_c}; nav-right: #osk-r{r}-c{right_c}; \
+                 nav-up: #osk-r{up_r}-c{up_c}; nav-down: #osk-r{down_r}-c{down_c};"
+            );
             let _ = write!(
                 html,
-                r#"<button id="{id}" class="osk-key" data-osk-key="{escaped_key}""#
+                r#"<button id="{id}" class="osk-key" acacia-osk-key="{escaped_key}" "#,
             );
-            let _ = write!(html, r##" navigation-left="#osk-r{r}-c{left_c}""##);
-            let _ = write!(html, r##" navigation-right="#osk-r{r}-c{right_c}""##);
-            let _ = write!(html, r##" navigation-up="#osk-r{up_r}-c{up_c}""##);
-            let _ = write!(html, r##" navigation-down="#osk-r{down_r}-c{down_c}""##);
-            let _ = write!(html, "{default_attr}>{escaped_label}</button>");
+            let _ = write!(html, r#"style="{nav}"{default_attr}>{escaped_label}</button>"#);
         }
         html.push_str("</div>");
     }

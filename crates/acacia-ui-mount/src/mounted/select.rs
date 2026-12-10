@@ -92,6 +92,17 @@ impl MountedUiInstance {
     }
 }
 
+impl<'a> MountedDom<'a> {
+    /// `idx`'s element children as selectors count them: every one but the
+    /// internal hint popovers `title` adds, which no author wrote.
+    fn authored_element_children(self, idx: u32) -> impl Iterator<Item = u32> + 'a {
+        let nodes = self.nodes;
+        self.dom
+            .element_children(idx)
+            .filter(move |&child| nodes[child as usize].tooltip_owner.is_none())
+    }
+}
+
 impl DomAccess for MountedDom<'_> {
     fn tag(&self, idx: u32) -> &str {
         &self.dom.nodes[idx as usize].tag
@@ -114,11 +125,11 @@ impl DomAccess for MountedDom<'_> {
     }
 
     fn child_count(&self, idx: u32) -> usize {
-        self.dom.element_children(idx).count()
+        self.authored_element_children(idx).count()
     }
 
     fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
-        self.dom.element_children(idx).nth(position)
+        self.authored_element_children(idx).nth(position)
     }
 
     fn has_content(&self, idx: u32) -> bool {
@@ -129,7 +140,7 @@ impl DomAccess for MountedDom<'_> {
                 .is_some_and(|text| !text.is_empty());
         has_own_runtime_text
             || self.dom.nodes[idx as usize].children.iter().any(|child| {
-                self.dom.nodes[*child as usize].is_element()
+                (self.dom.nodes[*child as usize].is_element() && self.nodes[*child as usize].tooltip_owner.is_none())
                     || MountedDom::text(*self, *child).is_some_and(|text| !text.is_empty())
             })
     }
@@ -155,7 +166,63 @@ impl DomAccess for MountedDom<'_> {
     }
 
     fn is_disabled(&self, idx: u32) -> bool {
-        MountedDom::is_disabled(*self, idx)
+        acacia_ui_style::selector::is_control_disabled(self, idx, |dom, node| MountedDom::is_disabled(*dom, node))
+    }
+
+    fn is_enabled(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_control_enabled(self, idx)
+    }
+
+    fn is_read_write(&self, idx: u32) -> bool {
+        let has_slot = self.dom.element_children(idx).next().is_none() && self.dom.direct_text_nodes(idx).count() <= 1;
+        acacia_ui_style::selector::is_control_read_write(self, idx, has_slot)
+    }
+
+    fn is_in_range(&self, idx: u32) -> bool {
+        let raw = self.direct_text_content(idx);
+        acacia_ui_style::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            raw.as_deref(),
+        ) == Some(true)
+    }
+
+    fn is_out_of_range(&self, idx: u32) -> bool {
+        let raw = self.direct_text_content(idx);
+        acacia_ui_style::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            raw.as_deref(),
+        ) == Some(false)
+    }
+
+    fn is_default(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_default_control(self, idx)
+    }
+
+    fn is_open(&self, idx: u32) -> bool {
+        match self.tag(idx) {
+            "details" => acacia_ui_style::selector::has_open_attribute(self, idx),
+            "dialog" => self.is_open_popup(idx) || acacia_ui_style::selector::has_open_attribute(self, idx),
+            "select" => crate::systems::controls::select::is_open(*self, idx),
+            _ => false,
+        }
+    }
+
+    fn is_popover_open(&self, idx: u32) -> bool {
+        self.value(idx, "popover").is_some() && self.is_open_popup(idx)
+    }
+
+    fn is_modal(&self, idx: u32) -> bool {
+        self.tag(idx) == "dialog" && self.popups.entry(idx).is_some_and(|open| open.behavior.modal)
+    }
+
+    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
+        crate::systems::controls::select::popup_owner(*self, idx)
     }
 
     fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {

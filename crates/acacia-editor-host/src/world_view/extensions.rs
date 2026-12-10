@@ -4,6 +4,8 @@ use std::path::Path;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
 use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::theme::viewport::ViewportPalette;
+use acacia_editor_protocol::viewport::GizmoKind;
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::viewport_contract::{ViewportDebugStats, ViewportViewMode};
@@ -22,8 +24,8 @@ pub struct WorldViewInfo {
     pub surface: WorldViewSurface,
     pub view_mode: ViewportViewMode,
     pub navigation_overlay_visible: bool,
-    pub selected: Option<Entity>,
-    pub selection_accent: [u8; 4],
+    /// The colors the view's guides, overlays and gizmos draw with.
+    pub palette: ViewportPalette,
 }
 
 pub trait WorldViewProjection {
@@ -32,20 +34,105 @@ pub trait WorldViewProjection {
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])>;
     fn screen_camera_rect(&self, entity: Entity) -> Option<[u32; 4]>;
     fn viewport_frame_rect(&self) -> Option<[u32; 4]>;
+    /// The render-buffer pixel a world point draws at, in 2D or 3D alike,
+    /// while it is in front of the camera.
+    fn screen_point(&self, world: Vec3) -> Option<[f32; 2]>;
 }
 
 pub struct WorldViewContext<'a> {
     pub world: &'a World,
     pub info: WorldViewInfo,
+    /// The selected nodes, in the host's selection order: the last is the
+    /// active node. Every selected node's guide draws in the accent.
+    pub selection: &'a [String],
     pub entity_to_node: &'a HashMap<Entity, String>,
     pub projection: &'a dyn WorldViewProjection,
 }
 
+impl WorldViewContext<'_> {
+    /// Whether `entity` was loaded from a selected node.
+    pub fn is_selected(&self, entity: Entity) -> bool {
+        self.entity_to_node
+            .get(&entity)
+            .is_some_and(|node| self.selection.contains(node))
+    }
+}
+
 pub trait WorldViewGuidePainter {
+    /// Whether the guides of `kind` show: hiding a kind's gizmo group hides
+    /// them.
+    fn shows(&self, kind: GizmoKind) -> bool;
     fn rectangle_2d(&mut self, view: [f32; 4], transform: &GlobalTransform2D, size: Vec2, color: [u8; 4]);
     fn rectangle_3d(&mut self, transform: &GlobalTransform3D, size: Vec2, view_projection: Mat4, color: [u8; 4]);
     fn segment_3d(&mut self, from: Vec3, to: Vec3, view_projection: Mat4, color: [u8; 4]);
     fn screen_rectangle(&mut self, rect: [u32; 4], color: [u8; 4]);
+    /// A line `width` render-buffer pixels thick between two buffer pixels.
+    fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]);
+    /// A filled disc of `diameter` buffer pixels around a buffer pixel.
+    fn screen_disc(&mut self, center: [f32; 2], diameter: f32, color: [u8; 4]);
+    /// A ring of outer `diameter` and `thickness` buffer pixels around a
+    /// buffer pixel.
+    fn screen_ring(&mut self, center: [f32; 2], diameter: f32, thickness: f32, color: [u8; 4]);
+}
+
+/// How a pointer press, drag or release reaches a World View extension.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldViewPointerPhase {
+    Press,
+    Drag,
+    Release,
+    /// The gesture ended without a release: the extension drops what it
+    /// held.
+    Cancel,
+}
+
+/// A primary-button pointer event at a render-buffer pixel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WorldViewPointer {
+    pub phase: WorldViewPointerPhase,
+    pub position: [f32; 2],
+}
+
+/// What a package's editor session applies for a pointer gesture an
+/// extension finished: the package names the session code that reads it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WorldViewGesture {
+    pub package: &'static str,
+    pub payload: serde_json::Value,
+}
+
+/// What an extension did with a pointer event.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum WorldViewPointerOutcome {
+    /// Not the extension's: the view goes on to its gizmo and picking.
+    #[default]
+    Ignored,
+    /// The extension holds the pointer until the release.
+    Captured,
+    /// The extension holds the pointer and asks its package's session to
+    /// apply a gesture.
+    Gesture(WorldViewGesture),
+}
+
+/// Where an extension places the World View's move gizmo, in place of the
+/// selected node's gizmo: a world point, and the world axes the gizmo may not
+/// move it along.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WorldViewGizmoAnchor {
+    pub position: Vec3,
+    pub locked: [bool; 3],
+}
+
+/// How a drag of the gizmo at an extension's anchor reaches the extension.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldViewGizmoPhase {
+    /// The pointer drags the gizmo to a point.
+    Drag,
+    /// The pointer lets the gizmo go at a point.
+    Release,
+    /// The drag ended without a release, as Escape ends it: the point is
+    /// where the drag began.
+    Cancel,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -147,6 +234,37 @@ pub trait WorldViewExtension {
         None
     }
     fn before_update(&mut self, _world: &mut World, _info: WorldViewInfo) {}
+    /// Read what the editor shows into the extension, from the snapshot the
+    /// host published: the world the view draws, and which node each entity
+    /// was loaded from.
+    fn sync_snapshot(
+        &mut self,
+        _world: &mut World,
+        _entity_to_node: &HashMap<Entity, String>,
+        _snapshot: &acacia_editor::state::EditorPanelSnapshot,
+    ) {
+    }
+    /// A primary-button pointer event over the view. An extension that
+    /// takes a press gets the drag and release that follow.
+    fn pointer(&mut self, _context: &WorldViewContext<'_>, _pointer: WorldViewPointer) -> WorldViewPointerOutcome {
+        WorldViewPointerOutcome::Ignored
+    }
+    /// Where the extension places the view's move gizmo. The view draws the
+    /// gizmo there instead of on the selected node, takes its hover and its
+    /// drags, and reports each move to [`Self::gizmo_moved`]; `None` leaves
+    /// the gizmo to the node.
+    fn gizmo_anchor(&self, _context: &WorldViewContext<'_>) -> Option<WorldViewGizmoAnchor> {
+        None
+    }
+    /// The gizmo at the extension's anchor moved its point to `position`.
+    fn gizmo_moved(
+        &mut self,
+        _context: &WorldViewContext<'_>,
+        _phase: WorldViewGizmoPhase,
+        _position: Vec3,
+    ) -> WorldViewPointerOutcome {
+        WorldViewPointerOutcome::Ignored
+    }
     fn navigation_changed(&mut self, _world: &mut World, _info: WorldViewInfo) {}
     fn draw_guides(&self, _context: &WorldViewContext<'_>, _painter: &mut dyn WorldViewGuidePainter) {}
     fn set_screen_preview(&self, _world: &mut World, _preview: Option<WorldViewScreenPreview>) {}

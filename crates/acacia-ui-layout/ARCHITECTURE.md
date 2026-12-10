@@ -25,7 +25,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `tree` | `LayoutTree`, `UiNodeData`, `LayoutError`; `compute_with_measure`, rounding in root space, containing blocks and hoisted out-of-flow children |
 | `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to block, flex and grid layout, caching, `calc()` resolution and top-layer deferral |
-| `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `establishes_fixed_containing_block`, scrollbar widths |
+| `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `computed_to_taffy_with_scrollbar`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |
 | `calc_style` | `LayoutStyle`: a `taffy::Style` with the mixed `calc()` lengths it defers (`NodeCalc`) |
 | `order` | `VisualOrder` and `orders_children` |
 | `dirty` | `DirtyFlags` and its mapping from `UiDamage` |

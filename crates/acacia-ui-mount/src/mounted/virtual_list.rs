@@ -9,6 +9,9 @@ pub struct VirtualRows {
     pub offsets: Vec<f32>,
     pub indices: Vec<usize>,
     pub(crate) spacer: Option<taffy::NodeId>,
+    /// The list's block-end inset, which follows its last row in the extent
+    /// its scroll area reports.
+    pub(crate) block_end: f32,
     pub gap: f32,
     pub origin: f32,
     pub width: f32,
@@ -56,6 +59,8 @@ impl VirtualRows {
         }
     }
 
+    /// Project `records` for a list scrolled to `offset`, keeping the offset
+    /// within the rows and the list's block-end inset after them.
     pub fn sync(
         &mut self,
         records: &[UiCollectionRecord],
@@ -111,7 +116,7 @@ impl VirtualRows {
         self.prefixes();
         let offset = self
             .restore(anchor, offset)
-            .clamp(0.0, (self.total() - viewport[1]).max(0.0));
+            .clamp(0.0, (self.total() + self.block_end - viewport[1]).max(0.0));
         let first = self.row_at(offset).saturating_sub(layout.overscan());
         let end = self
             .offsets

@@ -1,20 +1,21 @@
 // What the text paint and fitting longhands accept: a stroke width in pixels
-// and a stroke colour, alone or through the `text-stroke` shorthand, one
-// shadow, and the range of sizes a text is fitted from.
+// and a stroke colour, alone or through the `-webkit-text-stroke` shorthand,
+// a text fill colour, one shadow, and the range of sizes a text is fitted
+// from.
 
 #[test]
 fn a_stroke_width_is_a_non_negative_length() {
     assert!(matches!(
-        single_property(".x { text-stroke-width: 2px; }"),
+        single_property(".x { -webkit-text-stroke-width: 2px; }"),
         CssProperty::TextStrokeWidth(w) if w == 2.0
     ));
     assert!(matches!(
-        single_property(".x { text-stroke-width: 0; }"),
+        single_property(".x { -webkit-text-stroke-width: 0; }"),
         CssProperty::TextStrokeWidth(w) if w == 0.0
     ));
     for refused in ["-1px", "50%", "red", "thin"] {
         assert!(
-            properties(&format!(".x {{ text-stroke-width: {refused}; }}")).is_empty(),
+            properties(&format!(".x {{ -webkit-text-stroke-width: {refused}; }}")).is_empty(),
             "`{refused}` is not a stroke width"
         );
     }
@@ -23,21 +24,47 @@ fn a_stroke_width_is_a_non_negative_length() {
 #[test]
 fn a_stroke_colour_is_a_colour_or_currentcolor() {
     assert!(matches!(
-        single_property(".x { text-stroke-color: #ff0000; }"),
+        single_property(".x { -webkit-text-stroke-color: #ff0000; }"),
         CssProperty::TextStrokeColor(ColorOrCurrent::Color(c)) if c.r == 1.0 && c.g == 0.0
     ));
     assert!(matches!(
-        single_property(".x { text-stroke-color: currentcolor; }"),
+        single_property(".x { -webkit-text-stroke-color: currentcolor; }"),
         CssProperty::TextStrokeColor(ColorOrCurrent::CurrentColor)
     ));
-    assert!(properties(".x { text-stroke-color: 2px; }").is_empty());
+    assert!(properties(".x { -webkit-text-stroke-color: 2px; }").is_empty());
+}
+
+#[test]
+fn a_text_fill_colour_is_a_colour_or_currentcolor() {
+    assert!(matches!(
+        single_property(".x { -webkit-text-fill-color: #0000ff; }"),
+        CssProperty::TextFillColor(ColorOrCurrent::Color(c)) if c.r == 0.0 && c.b == 1.0
+    ));
+    assert!(matches!(
+        single_property(".x { -webkit-text-fill-color: currentcolor; }"),
+        CssProperty::TextFillColor(ColorOrCurrent::CurrentColor)
+    ));
+    assert!(properties(".x { -webkit-text-fill-color: 2px; }").is_empty());
+}
+
+#[test]
+fn unprefixed_text_stroke_names_are_unknown_properties() {
+    let (_, diagnostics) = parse_stylesheet_with_diagnostics(
+        ".x { text-stroke: 2px red; text-stroke-width: 2px; text-stroke-color: red; }",
+    );
+    assert_eq!(diagnostics.len(), 3);
+    assert!(
+        diagnostics
+            .iter()
+            .all(|d| d.reason == crate::parser::CssDropReason::UnknownProperty)
+    );
 }
 
 #[test]
 fn the_stroke_shorthand_writes_both_longhands_in_either_order() {
     for value in ["3px #ff0000", "#ff0000 3px"] {
-        let props = properties(&format!(".x {{ text-stroke: {value}; }}"));
-        assert_eq!(props.len(), 2, "`text-stroke: {value}` writes two longhands");
+        let props = properties(&format!(".x {{ -webkit-text-stroke: {value}; }}"));
+        assert_eq!(props.len(), 2, "`-webkit-text-stroke: {value}` writes two longhands");
         assert!(matches!(props[0], CssProperty::TextStrokeWidth(w) if w == 3.0));
         assert!(matches!(
             props[1],
@@ -50,13 +77,13 @@ fn the_stroke_shorthand_writes_both_longhands_in_either_order() {
 /// the ones it is not given.
 #[test]
 fn the_stroke_shorthand_resets_what_it_leaves_out() {
-    let props = properties(".x { text-stroke: 2px; }");
+    let props = properties(".x { -webkit-text-stroke: 2px; }");
     assert!(matches!(props[0], CssProperty::TextStrokeWidth(w) if w == 2.0));
     assert!(matches!(
         props[1],
         CssProperty::TextStrokeColor(ColorOrCurrent::CurrentColor)
     ));
-    let props = properties(".x { text-stroke: red; }");
+    let props = properties(".x { -webkit-text-stroke: red; }");
     assert!(matches!(props[0], CssProperty::TextStrokeWidth(w) if w == 0.0));
 }
 
@@ -64,8 +91,8 @@ fn the_stroke_shorthand_resets_what_it_leaves_out() {
 fn the_stroke_shorthand_refuses_a_repeated_or_unknown_component() {
     for refused in ["2px 3px", "red blue", "2px red solid", "-2px red"] {
         assert!(
-            properties(&format!(".x {{ text-stroke: {refused}; }}")).is_empty(),
-            "`text-stroke: {refused}` must be refused"
+            properties(&format!(".x {{ -webkit-text-stroke: {refused}; }}")).is_empty(),
+            "`-webkit-text-stroke: {refused}` must be refused"
         );
     }
 }
@@ -143,37 +170,63 @@ fn a_text_shadow_refuses_spread_lists_and_half_offsets() {
 }
 
 #[test]
-fn a_font_size_fit_is_a_smallest_then_a_largest_size() {
+fn text_fit_accepts_web_methods_consistent_and_percentage() {
     assert!(matches!(
-        single_property(".x { font-size-fit: 8px 32px; }"),
-        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) if min == 8.0 && max == 32.0
+        single_property(".x { text-fit: none; }"),
+        CssProperty::TextFit(TextFit::None)
     ));
     assert!(matches!(
-        single_property(".x { font-size-fit: 12px 12px; }"),
-        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) if min == 12.0 && max == 12.0
+        single_property(".x { text-fit: shrink; }"),
+        CssProperty::TextFit(TextFit::Fit {
+            method: TextFitMethod::Shrink,
+            consistent: false,
+            limit_percent: None,
+        })
     ));
     assert!(matches!(
-        single_property(".x { font-size-fit: none; }"),
-        CssProperty::FontSizeFit(FontSizeFit::None)
+        single_property(".x { text-fit: grow consistent; }"),
+        CssProperty::TextFit(TextFit::Fit {
+            method: TextFitMethod::Grow,
+            consistent: true,
+            limit_percent: None,
+        })
+    ));
+    assert!(matches!(
+        single_property(".x { text-fit: shrink 50%; }"),
+        CssProperty::TextFit(TextFit::Fit {
+            method: TextFitMethod::Shrink,
+            consistent: false,
+            limit_percent: Some(pct),
+        }) if pct == 50.0
+    ));
+    assert!(matches!(
+        single_property(".x { text-fit: grow consistent 200%; }"),
+        CssProperty::TextFit(TextFit::Fit {
+            method: TextFitMethod::Grow,
+            consistent: true,
+            limit_percent: Some(pct),
+        }) if pct == 200.0
     ));
 }
 
-/// A size of nothing shapes no glyph, a range written backwards names no
-/// size, and a percentage would resolve against the size being searched for.
 #[test]
-fn a_font_size_fit_refuses_empty_backwards_and_percentage_ranges() {
+fn text_fit_refuses_per_line_bad_order_and_font_size_fit() {
     for refused in [
-        "8px",
-        "0 32px",
-        "-4px 32px",
-        "32px 8px",
-        "8px 50%",
-        "8px 16px 32px",
-        "none 8px",
+        "per-line",
+        "shrink per-line",
+        "consistent",
+        "50%",
+        "shrink 50% consistent",
+        "shrink -10%",
+        "8px 32px",
+        "none shrink",
     ] {
         assert!(
-            properties(&format!(".x {{ font-size-fit: {refused}; }}")).is_empty(),
-            "`font-size-fit: {refused}` must be refused"
+            properties(&format!(".x {{ text-fit: {refused}; }}")).is_empty(),
+            "`text-fit: {refused}` must be refused"
         );
     }
+    let (_, diagnostics) = parse_stylesheet_with_diagnostics(".x { font-size-fit: 8px 32px; }");
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].reason, crate::parser::CssDropReason::UnknownProperty);
 }

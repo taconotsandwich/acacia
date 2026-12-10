@@ -30,7 +30,7 @@ use cssparser::Parser;
 
 use crate::computed::ComputedStyle;
 use crate::property::CssProperty;
-use crate::property::from_value::TypedValue;
+use crate::property::from_value::{TypedValue, WrittenInPlace};
 use crate::property::to_value::UiValueArena;
 use acacia_value::Value;
 
@@ -134,6 +134,9 @@ pub struct UiGrammar {
     /// holds: the inverse of `from_value`, and `None` for a declaration no
     /// canonical value describes.
     to_value: for<'a> fn(&'a CssProperty) -> Option<TypedValue<'a>>,
+    /// Writes a canonical typed value over a declaration's own payload, where
+    /// the payload keeps storage that a new declaration would allocate again.
+    write_value: for<'a> fn(&mut CssProperty, &TypedValue<'a>) -> WrittenInPlace,
 }
 
 impl UiGrammar {
@@ -148,6 +151,7 @@ impl UiGrammar {
             keywords: &[],
             from_value: |_| None,
             to_value: |_| None,
+            write_value: |_, _| WrittenInPlace::Rebuild,
         }
     }
 }
@@ -189,6 +193,9 @@ pub struct UiPropertyDescriptor {
     inherit: Option<fn(&mut ComputedStyle, &ComputedStyle)>,
     animation: Option<UiAnimation>,
     apply: fn(&mut ComputedStyle, &CssProperty),
+    /// `apply` over the field's own storage, reporting whether the field
+    /// changed; absent where the row states how it is written.
+    assign: Option<fn(&mut ComputedStyle, &CssProperty) -> bool>,
     changed: fn(&ComputedStyle, &ComputedStyle) -> bool,
     /// The declaration that would write what a computed style holds for this
     /// longhand: the inverse of `apply`, absent where the style keeps nothing
@@ -274,6 +281,40 @@ impl UiPropertyDescriptor {
         Ok(declaration)
     }
 
+    /// Write a canonical typed value over `declaration`, a declaration of this
+    /// longhand, keeping the storage its payload already has, and say whether
+    /// that changed it.
+    ///
+    /// `None` when the payload keeps no storage worth reusing, which leaves
+    /// `declaration` as it was: build a new one with
+    /// [`Self::declaration_from_value`] instead.
+    pub fn write_value_into(
+        &self,
+        declaration: &mut CssProperty,
+        value: &UiPropertyValue,
+        arena: &[u8],
+    ) -> Option<Result<bool, UiValueRefusal>> {
+        if declaration.id() != self.id {
+            return None;
+        }
+        if !self.kinds.contains(&value.kind()) {
+            return Some(Err(UiValueRefusal::WrongKind));
+        }
+        let Some(typed) = TypedValue::resolve(value, arena) else {
+            return Some(Err(UiValueRefusal::UnsupportedValue));
+        };
+        if let TypedValue::Keyword(keyword) = typed
+            && !self.accepts_keyword(keyword)
+        {
+            return Some(Err(UiValueRefusal::UnsupportedValue));
+        }
+        match (self.grammar.write_value)(declaration, &typed) {
+            WrittenInPlace::Written(changed) => Some(Ok(changed)),
+            WrittenInPlace::Refused => Some(Err(UiValueRefusal::UnsupportedValue)),
+            WrittenInPlace::Rebuild => None,
+        }
+    }
+
     /// What `style` holds for this longhand, as a canonical typed value.
     ///
     /// The inverse of [`Self::declaration_from_value`]: a value this answers,
@@ -349,6 +390,20 @@ impl UiPropertyDescriptor {
     /// Apply one parsed declaration of this longhand to a computed style.
     pub fn apply(&self, style: &mut ComputedStyle, value: &CssProperty) {
         (self.apply)(style, value);
+    }
+
+    /// Apply one parsed declaration of this longhand to a computed style and
+    /// say whether that changed what the style holds for it.
+    ///
+    /// A row that writes its own field compares and writes it in place, so a
+    /// value with heap storage keeps the storage it already has.
+    pub fn apply_changed(&self, style: &mut ComputedStyle, value: &CssProperty) -> bool {
+        if let Some(assign) = self.assign {
+            return assign(style, value);
+        }
+        let before = self.computed_declaration(style);
+        self.apply(style, value);
+        before != self.computed_declaration(style)
     }
 
     /// The declaration that writes what `style` holds for this longhand.
@@ -642,6 +697,7 @@ pub fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
     // The root's font size is settled for the whole document: `rem` is worth
     // the same on every element under it, however deep.
     style.root_font_size = parent.root_font_size;
+    style.language = parent.language.clone();
     style.text_align = style.text_align_spec.resolve(style.direction);
     style
 }
@@ -656,6 +712,11 @@ pub fn damage_between(old: &ComputedStyle, new: &ComputedStyle) -> UiDamage {
     }
     if old.material_properties != new.material_properties {
         damage |= UiDamage::PAINT;
+    }
+    // The language decides how text is prepared, so it changes the glyphs
+    // shaped and the width every line reports, as `text-transform` does.
+    if old.language != new.language {
+        damage |= UiDamage::LAYOUT | UiDamage::PAINT;
     }
     damage
 }
@@ -687,3 +748,7 @@ mod read_tests;
 #[cfg(test)]
 #[path = "../tests/property/registry/format.rs"]
 mod format_tests;
+
+#[cfg(test)]
+#[path = "../tests/property/registry/in_place.rs"]
+mod in_place_tests;

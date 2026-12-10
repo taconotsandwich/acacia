@@ -34,11 +34,16 @@ const UA_CSS: &str = r#"
 html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
-optgroup, panel, tabs, split-view, dialog, scroll-view,
-tab, option, tooltip, context-menu { display: block; }
+optgroup, acacia-tabs, acacia-split-view, dialog,
+acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: block; }
+[popover] { display: block; position-area: bottom span-right; }
+[popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
+dialog { position-area: bottom span-right; position-try-fallbacks: flip-block; }
 li { display: list-item; }
-img, video, vector-path, canvas, input-prompt,
+summary { padding-left: 1.25em; }
+img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
+kbd[acacia-input-action] { display: inline-block; }
 head, style, script, link, meta, title, template, colgroup, col { display: none; }
 [hidden] { display: none; }
 
@@ -66,6 +71,9 @@ u { text-decoration-line: underline; }
 s { text-decoration-line: line-through; }
 bdi { unicode-bidi: isolate; }
 bdo { unicode-bidi: bidi-override; }
+[dir="ltr" i] { direction: ltr; }
+[dir="rtl" i] { direction: rtl; }
+[dir="auto" i] { unicode-bidi: plaintext; }
 small { font-size: 0.83em; }
 sub { font-size: 0.83em; vertical-align: sub; }
 sup { font-size: 0.83em; vertical-align: super; }
@@ -74,6 +82,7 @@ pre { white-space: pre; }
 a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
 hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
 table { display: table; }
+colgroup, col { display: none; }
 thead { display: table-header-group; }
 tbody { display: table-row-group; }
 tfoot { display: table-footer-group; }
@@ -82,13 +91,14 @@ th, td { display: table-cell; vertical-align: middle; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }
-list-view, tree-view, table[data-items] { position: relative; display: block; overflow-y: auto; }
-table[data-items] > thead { display: block; }
-table[data-items] tr { display: flex; flex-direction: row; }
-table[data-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
-table[data-items] th, table[data-items] td { display: block; overflow: hidden; }
-table[data-items] > tbody { display: none; }
-th[sortable] { cursor: pointer; }
+input, button, select, textarea, progress, meter, acacia-split-view { appearance: auto; }
+acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
+table[acacia-items] > thead { display: block; }
+table[acacia-items] tr { display: flex; flex-direction: row; }
+table[acacia-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
+table[acacia-items] th, table[acacia-items] td { display: block; overflow: hidden; }
+table[acacia-items] > tbody { display: none; }
+th[acacia-sortable] { cursor: pointer; }
 "#;
 
 const UA_CONTROL_DEFAULTS_CSS: &str = r#"
@@ -148,6 +158,38 @@ static UA_STYLESHEET: LazyLock<Stylesheet> =
 static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
     crate::parser::parse_stylesheet(UA_CONTROL_DEFAULTS_CSS).expect("UA control defaults stylesheet must parse")
 });
+
+const UA_TOOLTIP_CSS: &str = r#"
+*::-acacia-tooltip {
+    display: block;
+    position-area: top;
+    position-try-fallbacks: flip-block;
+    margin: 6px 0;
+    padding: 4px 8px;
+    max-width: 260px;
+    font-size: 12px;
+    color: #f0f0f5;
+    background-color: #1c1d24;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #3a3d4a;
+    border-radius: 4px;
+    pointer-events: none;
+}
+"#;
+
+static UA_TOOLTIP_STYLESHEET: LazyLock<Stylesheet> =
+    LazyLock::new(|| crate::parser::parse_stylesheet(UA_TOOLTIP_CSS).expect("UA tooltip stylesheet must parse"));
+
+/// The attribute that states the language of an element's content.
+const LANG_ATTRIBUTE: &str = "lang";
+
+/// The language a `lang` attribute states, or `None` for `lang=""`, which
+/// says the language is unknown.
+fn content_language(lang: &str) -> Option<Arc<str>> {
+    let lang = lang.trim();
+    (!lang.is_empty()).then(|| Arc::from(lang))
+}
 
 pub(crate) fn ua_stylesheets() -> [&'static Stylesheet; 2] {
     [&*UA_STYLESHEET, &*UA_CONTROL_DEFAULTS_STYLESHEET]
@@ -248,6 +290,7 @@ impl StyleResolver {
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+        let svg_pres_decls = svg_presentation_declarations(dom, node_index);
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
 
@@ -275,7 +318,25 @@ impl StyleResolver {
             &mut order,
         );
 
-        // Then collect author stylesheet matches.
+        // SVG presentation attributes sit at author origin with zero
+        // specificity before any author stylesheet rule, so every CSS rule
+        // (including `*`) overrides them while they beat UA rules and inheritance.
+        for decl in &svg_pres_decls {
+            matched.push(MatchedDeclaration {
+                value: &decl.value,
+                important: false,
+                specificity: 0,
+                source_order: order,
+                origin: CascadeOrigin::Author,
+                replaceable_ua_control: false,
+            });
+            order += 1;
+        }
+
+        // Then collect author stylesheet matches. A select's picker is also
+        // reached by the `::picker(select)` rules its select matches, with the
+        // picker's own state after the pseudo-element.
+        let picker_owner = dom.select_picker_owner(node_index);
         for stylesheet in stylesheets {
             Self::collect_matches(
                 stylesheet,
@@ -288,6 +349,19 @@ impl StyleResolver {
                 &mut matched,
                 &mut order,
             );
+            if let Some(select) = picker_owner {
+                Self::collect_matches(
+                    stylesheet,
+                    CascadeOrigin::Author,
+                    false,
+                    dom,
+                    select,
+                    Some((PseudoElement::Picker, dom.pseudo_state(node_index))),
+                    scope,
+                    &mut matched,
+                    &mut order,
+                );
+            }
         }
 
         Self::collect_declarations(
@@ -305,6 +379,9 @@ impl StyleResolver {
 
         let container = scope.containers.query_container(node_index, None);
         let (mut style, diagnostics) = cascade_with_container(matched, parent_style, scope, container);
+        if let Some(lang) = dom.attribute(node_index, LANG_ATTRIBUTE) {
+            style.language = content_language(lang);
+        }
         if let Some(parent) = parent_style
             && !stops_text_decoration_propagation(&style)
         {
@@ -334,6 +411,7 @@ impl StyleResolver {
         dom: &dyn DomAccess,
         node_index: u32,
         slot: PseudoElement,
+        part_state: PseudoState,
         element_style: &ComputedStyle,
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
@@ -348,7 +426,7 @@ impl StyleResolver {
                 false,
                 dom,
                 node_index,
-                Some(slot),
+                Some((slot, part_state)),
                 scope,
                 &mut matched,
                 &mut order,
@@ -376,6 +454,46 @@ impl StyleResolver {
         Some(style)
     }
 
+    /// Resolve an element's `::-acacia-tooltip` hint box, layering any matching
+    /// author rules over user-agent defaults and inheriting from `element_style`.
+    pub fn resolve_tooltip(
+        dom: &dyn DomAccess,
+        node_index: u32,
+        element_style: &ComputedStyle,
+        stylesheets: &[Stylesheet],
+        scope: StyleContext<'_>,
+    ) -> ComputedStyle {
+        let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
+        let mut order = 0usize;
+
+        Self::collect_matches(
+            &UA_TOOLTIP_STYLESHEET,
+            CascadeOrigin::UserAgent,
+            false,
+            dom,
+            node_index,
+            Some((PseudoElement::Tooltip, PseudoState::empty())),
+            scope,
+            &mut matched,
+            &mut order,
+        );
+        for stylesheet in stylesheets {
+            Self::collect_matches(
+                stylesheet,
+                CascadeOrigin::Author,
+                false,
+                dom,
+                node_index,
+                Some((PseudoElement::Tooltip, PseudoState::empty())),
+                scope,
+                &mut matched,
+                &mut order,
+            );
+        }
+        let container = scope.containers.query_container(node_index, None);
+        cascade_with_container(matched, Some(element_style), scope, container).0
+    }
+
     /// Collect every declaration in one stylesheet that reaches what is being
     /// styled: the element itself when `slot` is `None`, and one of its
     /// pseudo-elements when it names one.
@@ -386,7 +504,7 @@ impl StyleResolver {
         replaceable_ua_control: bool,
         dom: &dyn DomAccess,
         node_index: u32,
-        slot: Option<PseudoElement>,
+        slot: Option<(PseudoElement, PseudoState)>,
         scope: StyleContext<'_>,
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
@@ -441,6 +559,28 @@ impl StyleResolver {
             *order += 1;
         }
     }
+}
+
+fn svg_presentation_declarations(dom: &dyn DomAccess, node_index: u32) -> Vec<Declaration> {
+    if !matches!(dom.tag(node_index), "svg" | "path" | "circle" | "line" | "rect") {
+        return Vec::new();
+    }
+    let mut decls = Vec::new();
+    for attr in ["fill", "stroke", "stroke-linecap", "stroke-linejoin"] {
+        let Some(value) = dom.attribute(node_index, attr) else {
+            continue;
+        };
+        if value.contains(';') || value.contains('{') || value.contains('}') {
+            continue;
+        }
+        let css = format!("{attr}: {value};");
+        for decl in crate::parser::parse_inline_style(&css) {
+            if !decl.important {
+                decls.push(decl);
+            }
+        }
+    }
+    decls
 }
 
 /// Weigh every declaration that reached the cascade and read the winners into

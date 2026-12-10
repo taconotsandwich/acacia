@@ -35,7 +35,7 @@ internal interface IUiPropertyClip
 /// </summary>
 public sealed class TimelineUiPropertyClip<T> : TimelineClip, ITimelineCurveClip, IUiPropertyClip
 {
-    /// <summary>Target selector (for example <c>"#panel"</c> or authored <c>data-acacia-id</c>).</summary>
+    /// <summary>Target selector (for example <c>"#panel"</c> or authored <c>acacia-id</c>).</summary>
     public string ElementSelector { get; }
 
     /// <summary>Explicit element handle slot when constructed from a live handle, else 0.</summary>

@@ -7,7 +7,8 @@ use acacia_editor::state::{EditorPanelSnapshot, InspectorField, TimelinePanelVie
 use crate::project;
 
 use super::TweenEditing;
-use super::preview::{read_tween_preview, set_tween_preview_field};
+use super::preview::{read_tween_motion, read_tween_preview, set_tween_preview_field};
+use crate::motion_paths::TweenMotionView;
 
 const PACKAGE: &str = "acacia-tweening";
 
@@ -19,11 +20,16 @@ const PREVIEW_FIELDS: &str = "tween-preview:";
 struct TweenPanelFact {
     view: TimelinePanelView,
     preview_fields: Vec<InspectorField>,
+    motion: Option<TweenMotionView>,
 }
 
 impl FileFact for TweenPanelFact {
     fn fill(self: Box<Self>, snapshot: &mut EditorPanelSnapshot) {
-        let Self { view, preview_fields } = *self;
+        let Self {
+            view,
+            preview_fields,
+            motion,
+        } = *self;
         if snapshot.inspector_target_type == "asset" && view.is_tween && view.asset_id == snapshot.inspector_target_id {
             snapshot.inspector_fields.extend(preview_fields.iter().cloned());
             if let Some(section) = snapshot
@@ -35,6 +41,10 @@ impl FileFact for TweenPanelFact {
             }
         }
         snapshot.timeline_panel = Some(view);
+        match motion {
+            Some(motion) => snapshot.extensions.insert(motion),
+            None => snapshot.extensions.remove::<TweenMotionView>(),
+        }
     }
 }
 
@@ -51,7 +61,12 @@ fn read_tween_panel(session: &EditorSession) -> Option<Box<dyn FileFact>> {
     } else {
         Vec::new()
     };
-    Some(Box::new(TweenPanelFact { view, preview_fields }))
+    let motion = view.is_tween.then(|| read_tween_motion(session)).flatten();
+    Some(Box::new(TweenPanelFact {
+        view,
+        preview_fields,
+        motion,
+    }))
 }
 
 fn published_tween_panel(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn FileFact>> {
@@ -62,7 +77,12 @@ fn published_tween_panel(snapshot: &EditorPanelSnapshot) -> Option<Box<dyn FileF
         .filter(|field| field.field_key.starts_with(PREVIEW_FIELDS))
         .cloned()
         .collect();
-    Some(Box::new(TweenPanelFact { view, preview_fields }))
+    let motion = snapshot.extensions.get::<TweenMotionView>().cloned();
+    Some(Box::new(TweenPanelFact {
+        view,
+        preview_fields,
+        motion,
+    }))
 }
 
 /// A tween from the asset browser; tweens have no create route.

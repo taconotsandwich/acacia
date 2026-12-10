@@ -14,7 +14,10 @@ Package: `acacia-ui`. Zone: runtime.
 - Binds each pressed pointer to the element it pressed, and decides
   what a press, release, drag, wheel or pan means there.
 - Drives native controls, text fields (keys, selection, IME claims,
-  clipboard), selects, trees, tables, tabs and split views.
+  clipboard), selects, trees, tables, tabs and split views. A select
+  with `appearance: auto` and no `multiple` opens the OS picker through
+  `WindowMenus` where menus are native, and its authored picker
+  elsewhere.
 - Publishes semantic actions and reports focus, text input, modal state
   and cursor requests back onto the port as `UiWindowReport`s.
 - Carries out platform accessibility requests through the same
@@ -30,11 +33,11 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
 | `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes and published actions |
-| `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `data-shortcut` chords |
+| `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
-| `src/popup.rs` | which popup owns the pointer and what closes one |
+| `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title` |
 | `src/window.rs`, `src/cancel.rs` | cursor requests; what a window losing focus lets go of |
 | `src/platform.rs` | `ui_accessibility_action_system` |
 | `src/osk.rs`, `build.rs` | `UiOnScreenKeyboard` and its compiled layouts |
@@ -49,9 +52,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 1. `ui_accessibility_action_system` applies what a platform client
    asked while the previous frame was shown.
-2. `ui_input_system` releases stale captures, settles focus, takes the
-   port's frames and routes each window in the order
-   `acacia-ui-mount` gives, then writes the window reports back.
+2. `ui_input_system` releases stale captures, settles focus, applies
+   the answers of native select pickers, takes the port's frames and
+   queued `pending_text_edits`, routes each window in the order
+   `acacia-ui-mount` gives and applies any pending text-edit commands to
+   the focused field, then writes the window reports back.
 3. `publish_ui_context_claims` refreshes context claims in
    `LateUpdate`, after scripts, popups and layout changed focus.
 
@@ -73,7 +78,7 @@ Package: `acacia-ui`. Zone: runtime.
    every canvas of its window.
 6. A shortcut publishes the same command as activating its element. A
    chord naming a modifier or key no device reports matches nothing.
-7. A drop target accepts only the kinds its `data-drop` lists.
+7. A drop target accepts only the kinds its `acacia-drop` lists.
 8. A clipboard read is a request answered on a later frame; a window
    losing focus stops composing and drops a pending paste, and its
    pointers stay held until release.
@@ -83,6 +88,12 @@ Package: `acacia-ui`. Zone: runtime.
     editable field and no native touch keyboard is active. Its layouts
     are compiled at build time by `build.rs` through
     `acacia-ui-compiler`.
+11. A native select picker is one `WindowMenus` context request, anchored
+    at the select's bottom-left in logical window units, with one item
+    per eligible option keyed by its selection key. Its answer is taken
+    by id in `EarlyUpdate`, before scripts drain a window's other
+    context results: a choice selects the option and publishes `change`,
+    and a dismissal only clears the select's active option.
 
 ## Dependencies
 

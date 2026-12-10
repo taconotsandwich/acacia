@@ -10,7 +10,7 @@ fn set_attribute_replaces_double_quoted_value() {
 
 #[test]
 fn set_attribute_replaces_single_quoted_value_preserving_quotes() {
-    let markup = r#"<html><body><label data-acacia-id="l" class='primary'>Hi</label></body></html>"#;
+    let markup = r#"<html><body><label acacia-id="l" class='primary'>Hi</label></body></html>"#;
     let edited = set_attribute(None, markup, "l", "class", "danger").unwrap();
     assert!(edited.contains("class='danger'"));
     let (before, after) = diff_region(markup, &edited);
@@ -24,7 +24,7 @@ fn set_attribute_inserts_missing_attribute_before_close() {
     let (before, after) = diff_region(SMALL, &edited);
     assert_eq!(before, "");
     assert_eq!(after, " aria-description=\"Leave\"");
-    assert!(edited.contains("<button data-acacia-id=\"quit\" aria-description=\"Leave\">Quit</button>"));
+    assert!(edited.contains("<button acacia-id=\"quit\" aria-description=\"Leave\">Quit</button>"));
 }
 
 #[test]
@@ -96,9 +96,9 @@ fn set_text_rejects_elements_with_children() {
 #[test]
 fn nested_same_tag_targets_the_correct_element() {
     let markup = r#"<html><body>
-    <div data-acacia-id="a" class="outer">
-      <div data-acacia-id="b" class="middle">
-        <div data-acacia-id="c" class="inner">Deep</div>
+    <div acacia-id="a" class="outer">
+      <div acacia-id="b" class="middle">
+        <div acacia-id="c" class="inner">Deep</div>
       </div>
     </div>
   </body></html>"#;
@@ -121,17 +121,17 @@ fn nested_same_tag_targets_the_correct_element() {
 #[test]
 fn void_element_set_and_remove_attribute() {
     let markup = r#"<html><body>
-    <img data-acacia-id="logo" src="ui/logo.png" />
-    <input data-acacia-id="chat" type="text"/>
+    <img acacia-id="logo" src="ui/logo.png" />
+    <input acacia-id="chat" type="text"/>
   </body></html>"#;
 
     let edited = set_attribute(None, markup, "logo", "alt", "Logo").unwrap();
-    assert!(edited.contains("<img data-acacia-id=\"logo\" src=\"ui/logo.png\" alt=\"Logo\" />"));
+    assert!(edited.contains("<img acacia-id=\"logo\" src=\"ui/logo.png\" alt=\"Logo\" />"));
     // The attribute is inserted before the self-closing `/>`; nothing else moves.
     assert_eq!(edited.replace(" alt=\"Logo\"", ""), markup);
 
     let compact = set_attribute(None, markup, "chat", "placeholder", "Say...").unwrap();
-    assert!(compact.contains("<input data-acacia-id=\"chat\" type=\"text\" placeholder=\"Say...\"/>"));
+    assert!(compact.contains("<input acacia-id=\"chat\" type=\"text\" placeholder=\"Say...\"/>"));
 
     // remove_attribute exactly undoes set_attribute, proving byte-identity.
     let restored = remove_attribute(None, &edited, "logo", "alt").unwrap();

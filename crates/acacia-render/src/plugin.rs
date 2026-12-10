@@ -61,6 +61,9 @@ impl Plugin for RenderCorePlugin {
             prepare_immediate_draw_gpu(&mut app.world);
             app.schedule
                 .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);
+            crate::immediate::prepare_selection_outline_gpu(&mut app.world);
+            app.schedule
+                .add_exclusive_system(Phase::EarlyUpdate, crate::immediate::prepare_selection_outline_gpu);
         }
         if app.world.get_resource::<CameraViewportProviders>().is_none() {
             app.add_resource(CameraViewportProviders::new());

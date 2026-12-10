@@ -6,21 +6,21 @@ fn parses_background_image_fitting_properties() {
     assert!(diagnostics.is_empty(), "diagnostics: {diagnostics:?}");
     assert_eq!(
         *sheet.rules[0].declarations[0].parsed().unwrap(),
-        CssProperty::BackgroundSize(BackgroundSize::Contain)
+        CssProperty::BackgroundSize(vec![BackgroundSize::Contain])
     );
     assert_eq!(
         *sheet.rules[0].declarations[1].parsed().unwrap(),
-        CssProperty::BackgroundPosition(BackgroundPosition {
+        CssProperty::BackgroundPosition(vec![BackgroundPosition {
             x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
             y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
-        })
+        }])
     );
     assert_eq!(
         *sheet.rules[0].declarations[2].parsed().unwrap(),
-        CssProperty::BackgroundRepeat(BackgroundRepeat {
+        CssProperty::BackgroundRepeat(vec![BackgroundRepeat {
             x: UiBackgroundRepeatStyle::NoRepeat,
             y: UiBackgroundRepeatStyle::NoRepeat,
-        })
+        }])
     );
 }
 
@@ -52,7 +52,7 @@ fn parses_explicit_background_sizes() {
     ] {
         assert_eq!(
             inline_longhand("background-size", value),
-            CssProperty::BackgroundSize(expected)
+            CssProperty::BackgroundSize(vec![expected])
         );
     }
 }
@@ -91,7 +91,7 @@ fn parses_background_position_axes_and_edge_offsets() {
     ] {
         assert_eq!(
             inline_longhand("background-position", value),
-            CssProperty::BackgroundPosition(expected),
+            CssProperty::BackgroundPosition(vec![expected]),
             "value: {value}"
         );
     }
@@ -124,12 +124,70 @@ fn parses_background_repeat_axis_forms() {
     ] {
         assert_eq!(
             inline_longhand("background-repeat", value),
-            CssProperty::BackgroundRepeat(expected)
+            CssProperty::BackgroundRepeat(vec![expected])
         );
     }
 
     let important = parse_stylesheet(".x { background-repeat: no-repeat !important; }").unwrap();
     assert!(important.rules[0].declarations[0].important);
+}
+
+#[test]
+fn parses_comma_separated_background_layer_lists() {
+    assert_eq!(
+        inline_longhand("background-size", "cover, 12px 24px, contain"),
+        CssProperty::BackgroundSize(vec![
+            BackgroundSize::Cover,
+            BackgroundSize::Explicit {
+                width: BackgroundSizeValue::Length(LengthPercentage::Px(12.0)),
+                height: BackgroundSizeValue::Length(LengthPercentage::Px(24.0)),
+            },
+            BackgroundSize::Contain,
+        ])
+    );
+    assert_eq!(
+        inline_longhand("background-position", "left top, center, right 4px bottom 8px"),
+        CssProperty::BackgroundPosition(vec![
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+            },
+            BackgroundPosition::CENTER,
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(4.0)),
+                y: BackgroundPositionAxis::End(LengthPercentage::Px(8.0)),
+            },
+        ])
+    );
+    assert_eq!(
+        inline_longhand("background-repeat", "no-repeat, repeat-x, space round"),
+        CssProperty::BackgroundRepeat(vec![
+            BackgroundRepeat {
+                x: UiBackgroundRepeatStyle::NoRepeat,
+                y: UiBackgroundRepeatStyle::NoRepeat,
+            },
+            BackgroundRepeat {
+                x: UiBackgroundRepeatStyle::Repeat,
+                y: UiBackgroundRepeatStyle::NoRepeat,
+            },
+            BackgroundRepeat {
+                x: UiBackgroundRepeatStyle::Space,
+                y: UiBackgroundRepeatStyle::Round,
+            },
+        ])
+    );
+    assert_eq!(
+        inline_longhand("background-origin", "border-box, padding-box, content-box"),
+        CssProperty::BackgroundOrigin(vec![
+            BackgroundBox::BorderBox,
+            BackgroundBox::PaddingBox,
+            BackgroundBox::ContentBox,
+        ])
+    );
+    assert_eq!(
+        inline_longhand("background-clip", "content-box, border-box"),
+        CssProperty::BackgroundClip(vec![BackgroundBox::ContentBox, BackgroundBox::BorderBox])
+    );
 }
 
 #[test]
@@ -274,9 +332,13 @@ fn parses_every_touch_action_the_engine_implements() {
         ("pan-y", TouchAction::PanY),
         ("pinch-zoom", TouchAction::PinchZoom),
         ("pan-x pan-y", TouchAction::PanXPanY),
+        ("pan-y pan-x", TouchAction::PanXPanY),
         ("pan-x pinch-zoom", TouchAction::PanXPinchZoom),
+        ("pinch-zoom pan-x", TouchAction::PanXPinchZoom),
         ("pan-y pinch-zoom", TouchAction::PanYPinchZoom),
+        ("pinch-zoom pan-y", TouchAction::PanYPinchZoom),
         ("pan-x pan-y pinch-zoom", TouchAction::PanXPanYPinchZoom),
+        ("pinch-zoom pan-y pan-x", TouchAction::PanXPanYPinchZoom),
     ] {
         assert_eq!(
             single_property(&format!(".x {{ touch-action: {value}; }}")),
@@ -288,13 +350,11 @@ fn parses_every_touch_action_the_engine_implements() {
 
 #[test]
 fn a_touch_action_the_engine_does_not_implement_is_refused() {
-    // The combinations are written in one order, so a rearranged or repeated
-    // spelling is refused with a diagnostic rather than normalized into the
-    // permissions it happens to name.
     for value in [
-        "pan-y pan-x",
-        "pinch-zoom pan-x",
         "pan-x pan-x",
+        "pan-y pan-y",
+        "pinch-zoom pinch-zoom",
+        "pan-y pan-x pan-y",
         "auto none",
         "manipulation pinch-zoom",
         "pan-left",
@@ -434,12 +494,38 @@ fn parses_the_lines_a_grid_item_is_placed_between() {
             },
         ),
     ] {
+        let sheet = parse_stylesheet(&format!(".x {{ grid-column: {value}; }}")).unwrap();
+        let props: Vec<CssProperty> = sheet.rules[0]
+            .declarations
+            .iter()
+            .filter_map(|decl| decl.parsed().cloned())
+            .collect();
         assert_eq!(
-            single_property(&format!(".x {{ grid-column: {value}; }}")),
-            CssProperty::GridColumn(expected),
+            props,
+            vec![
+                CssProperty::GridColumnStart(expected.start.clone()),
+                CssProperty::GridColumnEnd(expected.end.clone()),
+            ],
             "`grid-column: {value}`"
         );
     }
+
+    assert_eq!(
+        single_property(".x { grid-row-start: 2; }"),
+        CssProperty::GridRowStart(GridEdge::Line(2))
+    );
+    assert_eq!(
+        single_property(".x { grid-row-end: span 3; }"),
+        CssProperty::GridRowEnd(GridEdge::Span(3))
+    );
+    assert_eq!(
+        single_property(".x { grid-column-start: named; }"),
+        CssProperty::GridColumnStart(GridEdge::Named(String::from("named")))
+    );
+    assert_eq!(
+        single_property(".x { grid-column-end: auto; }"),
+        CssProperty::GridColumnEnd(GridEdge::Auto)
+    );
 }
 
 #[test]
@@ -549,4 +635,197 @@ fn a_cursor_picture_the_window_could_not_try_is_refused() {
         );
         assert!(!diagnostics.is_empty(), "`cursor: {value}` must say why");
     }
+}
+
+#[test]
+fn material_accepts_asset_scheme_url_and_rejects_asset_function() {
+    let id = acacia_core::AssetId::from_stable_name("materials/hero.mat");
+    let material = crate::descriptor_by_name("-acacia-material").unwrap();
+
+    let from_url = material.parse_value(&format!("url(\"asset:{id}\")")).unwrap();
+    assert_eq!(from_url, crate::CssProperty::Material(crate::MaterialSource::Asset(id)));
+    assert_eq!(from_url.format_css(), format!("url(\"asset:{id}\")"));
+
+    let from_string = material.parse_value(&format!("\"asset:{id}\"")).unwrap();
+    assert_eq!(
+        from_string,
+        crate::CssProperty::Material(crate::MaterialSource::Asset(id))
+    );
+
+    let from_project_url = material.parse_value("url(\"project://materials/hero.mat\")").unwrap();
+    assert_eq!(
+        from_project_url,
+        crate::CssProperty::Material(crate::MaterialSource::Url("project://materials/hero.mat".to_owned()))
+    );
+
+    assert_eq!(
+        material.parse_value("\"\"").unwrap(),
+        crate::CssProperty::Material(crate::MaterialSource::None)
+    );
+    assert!(material.parse_value(&format!("asset(\"{id}\")")).is_err());
+    assert!(material.parse_value("url(\"asset:not-a-uuid\")").is_err());
+}
+
+#[test]
+fn parses_anchor_positioning_and_interest_delay_properties() {
+    assert_eq!(
+        inline_longhand("anchor-name", "none"),
+        CssProperty::AnchorName(AnchorName(Vec::new()))
+    );
+    assert_eq!(
+        inline_longhand("anchor-name", "--tip, --other"),
+        CssProperty::AnchorName(AnchorName(vec!["--tip".into(), "--other".into()]))
+    );
+    assert_eq!(
+        inline_longhand("position-anchor", "auto"),
+        CssProperty::PositionAnchor(PositionAnchor::Auto)
+    );
+    assert_eq!(
+        inline_longhand("position-anchor", "none"),
+        CssProperty::PositionAnchor(PositionAnchor::None)
+    );
+    assert_eq!(
+        inline_longhand("position-anchor", "--tip"),
+        CssProperty::PositionAnchor(PositionAnchor::Name("--tip".into()))
+    );
+    for (value, side, alignment) in [
+        ("top", PositionSide::Top, PositionAlignment::Center),
+        ("top center", PositionSide::Top, PositionAlignment::Center),
+        ("top span-left", PositionSide::Top, PositionAlignment::End),
+        ("top span-right", PositionSide::Top, PositionAlignment::Start),
+        ("bottom", PositionSide::Bottom, PositionAlignment::Center),
+        ("bottom span-right", PositionSide::Bottom, PositionAlignment::Start),
+        ("bottom span-left", PositionSide::Bottom, PositionAlignment::End),
+        ("left", PositionSide::Left, PositionAlignment::Center),
+        ("left span-top", PositionSide::Left, PositionAlignment::End),
+        ("left span-bottom", PositionSide::Left, PositionAlignment::Start),
+        ("right", PositionSide::Right, PositionAlignment::Center),
+        ("right span-top", PositionSide::Right, PositionAlignment::End),
+        ("right span-bottom", PositionSide::Right, PositionAlignment::Start),
+    ] {
+        assert_eq!(
+            inline_longhand("position-area", value),
+            CssProperty::PositionArea(PositionArea::Area { side, alignment }),
+            "position-area: {value}"
+        );
+    }
+    assert_eq!(
+        inline_longhand("position-area", "none"),
+        CssProperty::PositionArea(PositionArea::None)
+    );
+    assert_eq!(
+        inline_longhand("position-try-fallbacks", "none"),
+        CssProperty::PositionTryFallbacks(PositionTryFallbacks::NONE)
+    );
+    assert_eq!(
+        inline_longhand("position-try-fallbacks", "flip-block"),
+        CssProperty::PositionTryFallbacks(PositionTryFallbacks {
+            flip_block: true,
+            flip_inline: false,
+        })
+    );
+    assert_eq!(
+        inline_longhand("position-try-fallbacks", "flip-inline flip-block"),
+        CssProperty::PositionTryFallbacks(PositionTryFallbacks {
+            flip_block: true,
+            flip_inline: true,
+        })
+    );
+    assert_eq!(
+        inline_longhand("interest-delay-start", "normal"),
+        CssProperty::InterestDelayStart(InterestDelay::Normal)
+    );
+    assert_eq!(
+        inline_longhand("interest-delay-end", "250ms"),
+        CssProperty::InterestDelayEnd(InterestDelay::Seconds(0.25))
+    );
+    assert_eq!(
+        inline_longhand("interest-delay-start", "0s"),
+        CssProperty::InterestDelayStart(InterestDelay::Seconds(0.0))
+    );
+    for (prop, ctor) in [
+        ("nav-up", CssProperty::NavUp as fn(NavTarget) -> CssProperty),
+        ("nav-right", CssProperty::NavRight as fn(NavTarget) -> CssProperty),
+        ("nav-down", CssProperty::NavDown as fn(NavTarget) -> CssProperty),
+        ("nav-left", CssProperty::NavLeft as fn(NavTarget) -> CssProperty),
+    ] {
+        assert_eq!(inline_longhand(prop, "auto"), ctor(NavTarget::Auto));
+        assert_eq!(inline_longhand(prop, "#target"), ctor(NavTarget::Id("#target".into())));
+        assert_eq!(ctor(NavTarget::Auto).format_css(), "auto");
+        assert_eq!(ctor(NavTarget::Id("#target".into())).format_css(), "#target");
+    }
+}
+
+#[test]
+fn rejects_invalid_anchor_positioning_and_interest_delay_values() {
+    for (prop, value) in [
+        ("anchor-name", "card"),
+        ("anchor-name", "--"),
+        ("anchor-name", "--a --b"),
+        ("position-anchor", "card"),
+        ("position-anchor", "--"),
+        ("position-area", "center"),
+        ("position-area", "span-all"),
+        ("position-area", "top span-top"),
+        ("position-area", "bottom span-bottom"),
+        ("position-area", "left span-left"),
+        ("position-area", "right span-right"),
+        ("position-area", "top left"),
+        ("position-try-fallbacks", "flip-start"),
+        ("position-try-fallbacks", "flip-block flip-block"),
+        ("position-try-fallbacks", "flip-inline flip-inline"),
+        ("position-try-fallbacks", "none flip-block"),
+        ("interest-delay-start", "-100ms"),
+        ("interest-delay-end", "auto"),
+        ("nav-up", "target"),
+        ("nav-right", "#123"),
+        ("nav-down", "10px"),
+        ("nav-left", "#a #b"),
+    ] {
+        let css = format!(".x {{ {prop}: {value}; }}");
+        let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(&css);
+        assert!(
+            sheet.rules[0].declarations.is_empty(),
+            "`{prop}: {value}` must be refused"
+        );
+        assert!(!diagnostics.is_empty(), "`{prop}: {value}` must emit diagnostic");
+    }
+    assert_eq!(inline_longhand("position-anchor", "none").format_css(), "none");
+    assert_eq!(
+        <PositionArea as crate::property::from_value::FromStyleValue>::from_typed_value(
+            &crate::property::from_value::TypedValue::Duration(1.0),
+        ),
+        None
+    );
+    assert_eq!(
+        <PositionTryFallbacks as crate::property::from_value::FromStyleValue>::from_typed_value(
+            &crate::property::from_value::TypedValue::Duration(1.0),
+        ),
+        None
+    );
+    for value in [
+        acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
+            acacia_ui_api::UiDuration { seconds: -0.1 },
+        )),
+        acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
+            acacia_ui_api::UiDuration { seconds: f32::NAN },
+        )),
+    ] {
+        let row = crate::property::registry::descriptor_by_name("interest-delay-start").unwrap();
+        assert_eq!(
+            row.declaration_from_value(&value, &[]),
+            Err(crate::property::registry::UiValueRefusal::UnsupportedValue),
+            "`interest-delay-start` rejects {value:?}"
+        );
+    }
+    let delay_row = crate::property::registry::descriptor_by_name("interest-delay-end").unwrap();
+    assert_eq!(
+        delay_row.declaration_from_value(
+            &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
+                acacia_ui_api::UiDuration { seconds: 0.25 },
+            )),
+            &[],
+        ),
+        Ok(CssProperty::InterestDelayEnd(InterestDelay::Seconds(0.25)))
+    );
 }

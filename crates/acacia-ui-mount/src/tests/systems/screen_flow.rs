@@ -89,8 +89,9 @@ fn input_prompt_sync_updates_runtime_text_and_glyph_asset_across_devices() {
 
     let doc = crate::test_support::document(
         r#"<html><body>
-            <input-prompt id="active" action="UI/Submit" />
-            <input-prompt id="ps" action="UI/Submit" scheme="PlayStation" />
+            <kbd id="active" acacia-input-action="UI/Submit"></kbd>
+            <kbd id="ps" acacia-input-action="UI/Submit" acacia-input-scheme="PlayStation"></kbd>
+            <p>Press <kbd id="plain">Enter</kbd></p>
         </body></html>"#,
     );
     let mut world = World::new();

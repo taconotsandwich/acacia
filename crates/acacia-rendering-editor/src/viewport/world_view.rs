@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -15,7 +15,9 @@ use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use acacia_editor_host::world_view::{FrameOverride, WorldView};
+use acacia_editor_host::world_view::extensions::{WorldViewPointer, WorldViewPointerOutcome};
+use acacia_editor_host::world_view::light_handles::LightEdit;
+use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 use acacia_gizmos::GizmoSnapSpec;
 
@@ -247,8 +249,16 @@ impl WorldView for ViewportRenderer {
         ViewportRenderer::screen_point(self, world)
     }
 
-    fn selected_node_id(&self) -> Option<&str> {
-        ViewportRenderer::selected_node_id(self)
+    fn selection(&self) -> &[String] {
+        ViewportRenderer::selection(self)
+    }
+
+    fn sync_snapshot(&mut self, snapshot: &acacia_editor::state::EditorPanelSnapshot) {
+        drive_world_view!(self, { self.sync_extension_snapshot(snapshot) })
+    }
+
+    fn extension_pointer(&mut self, pointer: WorldViewPointer) -> WorldViewPointerOutcome {
+        drive_world_view!(self, { ViewportRenderer::extension_pointer(self, pointer) })
     }
 
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>) {
@@ -317,8 +327,8 @@ impl WorldView for ViewportRenderer {
         })
     }
 
-    fn set_selection(&mut self, node_id: Option<String>) {
-        drive_world_view!(self, { ViewportRenderer::set_selection(self, node_id) })
+    fn set_selection(&mut self, nodes: &[String]) {
+        drive_world_view!(self, { ViewportRenderer::set_selection(self, nodes) })
     }
 
     fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>) {
@@ -401,7 +411,47 @@ impl WorldView for ViewportRenderer {
         ViewportRenderer::debug_stats(self)
     }
 
+    fn align_view(&mut self, axis: ViewAxis) {
+        drive_world_view!(self, { ViewportRenderer::align_view(self, axis) })
+    }
+
+    fn orientation_at(&self, x: f64, y: f64) -> Option<OrientationHit> {
+        ViewportRenderer::orientation_at(self, x, y)
+    }
+
     fn apply_device_loss(&mut self, device_lost: bool) -> bool {
         drive_world_view!(self, { ViewportRenderer::apply_device_loss(self, device_lost) })
+    }
+
+    fn begin_light_drag(&mut self, x: f64, y: f64) -> Option<LightEdit> {
+        drive_world_view!(self, { ViewportRenderer::begin_light_drag(self, x, y) })
+    }
+
+    fn light_drag_to(&mut self, x: f64, y: f64) -> Option<LightEdit> {
+        drive_world_view!(self, { ViewportRenderer::light_drag_to(self, x, y) })
+    }
+
+    fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit> {
+        drive_world_view!(self, { ViewportRenderer::end_light_drag(self, keep) })
+    }
+
+    fn begin_anchor_drag(&mut self, x: f64, y: f64) -> bool {
+        drive_world_view!(self, { ViewportRenderer::begin_anchor_drag(self, x, y) })
+    }
+
+    fn anchor_drag_to(&mut self, x: f64, y: f64) -> WorldViewPointerOutcome {
+        drive_world_view!(self, { ViewportRenderer::anchor_drag_to(self, x, y) })
+    }
+
+    fn end_anchor_drag(&mut self, keep: bool) -> WorldViewPointerOutcome {
+        drive_world_view!(self, { ViewportRenderer::end_anchor_drag(self, keep) })
+    }
+
+    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
+        ViewportRenderer::nodes_in_rect(self, rect)
+    }
+
+    fn set_marquee(&mut self, rect: Option<Aabb2D>) {
+        drive_world_view!(self, { ViewportRenderer::set_marquee(self, rect) })
     }
 }

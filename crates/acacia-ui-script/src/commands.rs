@@ -340,6 +340,20 @@ impl UiPresentationCommands {
         )
     }
 
+    /// Open a popup modally (`showModal()` semantics), against `anchor` where
+    /// one is named.
+    pub fn open_modal(&mut self, popup: UiElementId, anchor: Option<UiElementId>) -> UiCommandId {
+        let command = self.claim();
+        self.push(
+            command,
+            UiPresentationCommandData::TryOpenModal(UiCommandPopupAnchor {
+                command,
+                popup,
+                anchor: anchor.into(),
+            }),
+        )
+    }
+
     /// Close a popup, and everything it opened.
     pub fn close_popup(&mut self, popup: UiElementId) -> UiCommandId {
         self.target(popup, UiPresentationCommandData::TryClosePopup)

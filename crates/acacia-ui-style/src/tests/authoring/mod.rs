@@ -56,6 +56,15 @@ fn every_matched_pseudo_class_is_authorable() {
         PseudoClass::Checked,
         PseudoClass::Indeterminate,
         PseudoClass::Disabled,
+        PseudoClass::Enabled,
+        PseudoClass::ReadOnly,
+        PseudoClass::ReadWrite,
+        PseudoClass::InRange,
+        PseudoClass::OutOfRange,
+        PseudoClass::Default,
+        PseudoClass::Open,
+        PseudoClass::PopoverOpen,
+        PseudoClass::Modal,
         PseudoClass::PlaceholderShown,
         PseudoClass::State(crate::custom_state::intern_custom_state("authorable")),
     ];
@@ -73,7 +82,30 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
         .map(|entry| entry.name())
         .collect();
 
-    assert_eq!(declared, ["before", "after", "selection", "placeholder", "backdrop"]);
+    assert_eq!(
+        declared,
+        [
+            "before",
+            "after",
+            "selection",
+            "placeholder",
+            "backdrop",
+            "-acacia-scrollbar",
+            "-acacia-scrollbar-thumb",
+            "-acacia-scrollbar-track",
+            "-acacia-scrollbar-button",
+            "-acacia-scrollbar-corner",
+            "-acacia-tooltip",
+            "marker",
+            "details-content",
+            "picker(select)",
+            "picker-icon",
+            "checkmark",
+            "slider-track",
+            "slider-fill",
+            "slider-thumb",
+        ]
+    );
     // Declaring a name here promises an author a rule can be written against
     // it, so every one of them has to parse.
     for name in declared {
@@ -217,8 +249,8 @@ fn background_image_reads_a_catalog_key_from_a_typed_value() {
     }));
     assert_eq!(
         row.declaration_from_value(&url, arena),
-        Ok(crate::property::CssProperty::BackgroundImage(
+        Ok(crate::property::CssProperty::BackgroundImage(vec![
             crate::property::BackgroundImage::Url("logo.png".to_owned())
-        ))
+        ]))
     );
 }

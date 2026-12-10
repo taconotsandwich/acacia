@@ -1,6 +1,8 @@
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::{PlayUiCanvasSnapshot, frame_ring::FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_editor::viewport::ViewportSurfaceKind;
@@ -11,10 +13,41 @@ use glam::Vec3;
 use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
+use crate::world_view::light_handles::LightEdit;
+use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewConfiguration};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
+
+/// What an extension of a test view answers a pointer, in order, and the
+/// pointer events it was offered.
+#[derive(Default)]
+pub(crate) struct PointerScript {
+    pub outcomes: std::collections::VecDeque<crate::world_view::extensions::WorldViewPointerOutcome>,
+    pub seen: Vec<crate::world_view::extensions::WorldViewPointer>,
+}
+
+/// What the view does with the move gizmo an extension placed, as a test
+/// scripts it: whether a press grabs it and what its moves answer, in
+/// order; and the gizmo calls the view was given.
+#[derive(Default)]
+pub(crate) struct AnchorScript {
+    pub grabs: bool,
+    pub outcomes: std::collections::VecDeque<crate::world_view::extensions::WorldViewPointerOutcome>,
+    pub seen: Vec<AnchorCall>,
+}
+
+/// A gizmo call a test view was given, at buffer pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum AnchorCall {
+    Hover([f64; 2]),
+    Grab([f64; 2]),
+    DragTo([f64; 2]),
+    /// The grabbed gizmo was let go, kept where it is or cancelled.
+    End {
+        keep: bool,
+    },
+}
 
 /// The app a test World View keeps its world in: the node plugin.
 pub fn authoring_app() -> acacia_app::App {
@@ -36,7 +69,7 @@ pub struct TestWorldView {
     height: u32,
     scale: f64,
     mode: ViewportViewMode,
-    selected: Option<String>,
+    selection: Vec<String>,
     navigation: bool,
     follow: bool,
     profiling: bool,
@@ -44,6 +77,22 @@ pub struct TestWorldView {
     gizmos: Vec<GizmoLine>,
     frame_override: Option<Box<dyn FrameOverride>>,
     pub(crate) pointer_ray: Option<PointerRay>,
+    /// The light handle a press anywhere grabs; a drag sets its value to the
+    /// pointer's x.
+    pub(crate) light_handle: Option<LightEdit>,
+    /// The grabbed light handle as it was grabbed, and as it is dragged.
+    light_drag: Option<(LightEdit, LightEdit)>,
+    /// The node a pick anywhere lands on.
+    pub(crate) picked: Option<String>,
+    /// Nodes shown at single buffer pixels, which a rectangle meets when it
+    /// holds their pixel.
+    pub(crate) node_points: Vec<(String, [f32; 2])>,
+    /// The box selection marquee the view shows, shared with the test.
+    pub(crate) marquee: Rc<Cell<Option<Aabb2D>>>,
+    /// What the view's extensions answer a pointer, shared with the test.
+    pub(crate) pointer_script: Option<Rc<std::cell::RefCell<PointerScript>>>,
+    /// The move gizmo an extension placed, shared with the test.
+    pub(crate) anchor_script: Option<Rc<std::cell::RefCell<AnchorScript>>>,
 }
 
 impl TestWorldView {
@@ -56,7 +105,7 @@ impl TestWorldView {
             height: height.max(1),
             scale: 1.0,
             mode: ViewportViewMode::D3,
-            selected: None,
+            selection: Vec::new(),
             navigation: false,
             follow: false,
             profiling: acacia_profiler::ProfilerConfig::default().enabled,
@@ -64,6 +113,27 @@ impl TestWorldView {
             gizmos: Vec::new(),
             frame_override: None,
             pointer_ray: None,
+            light_handle: None,
+            light_drag: None,
+            picked: None,
+            node_points: Vec::new(),
+            marquee: Rc::default(),
+            pointer_script: None,
+            anchor_script: None,
+        }
+    }
+
+    /// Record `call` in the anchor script, when there is one: what it
+    /// answers next.
+    fn anchor_call(&mut self, call: AnchorCall) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        let Some(script) = &self.anchor_script else {
+            return Default::default();
+        };
+        let mut script = script.borrow_mut();
+        script.seen.push(call);
+        match call {
+            AnchorCall::DragTo(_) | AnchorCall::End { .. } => script.outcomes.pop_front().unwrap_or_default(),
+            AnchorCall::Hover(_) | AnchorCall::Grab(_) => Default::default(),
         }
     }
 
@@ -204,7 +274,7 @@ impl WorldView for TestWorldView {
     fn pan_view(&mut self, _dx: f32, _dy: f32) {}
 
     fn pick_node_at(&self, _x: f32, _y: f32) -> Option<String> {
-        None
+        self.picked.clone()
     }
 
     fn pipelines_need_frame(&self) -> bool {
@@ -302,8 +372,22 @@ impl WorldView for TestWorldView {
         None
     }
 
-    fn selected_node_id(&self) -> Option<&str> {
-        self.selected.as_deref()
+    fn selection(&self) -> &[String] {
+        &self.selection
+    }
+
+    fn sync_snapshot(&mut self, _snapshot: &acacia_editor::state::EditorPanelSnapshot) {}
+
+    fn extension_pointer(
+        &mut self,
+        pointer: crate::world_view::extensions::WorldViewPointer,
+    ) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        let Some(script) = &self.pointer_script else {
+            return Default::default();
+        };
+        let mut script = script.borrow_mut();
+        script.seen.push(pointer);
+        script.outcomes.pop_front().unwrap_or_default()
     }
 
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, _points: Vec<GizmoPoint>) {
@@ -328,7 +412,8 @@ impl WorldView for TestWorldView {
 
     fn set_transform_space(&mut self, _space: TransformSpace) {}
 
-    fn hover_gizmo(&mut self, _x: f64, _y: f64) -> bool {
+    fn hover_gizmo(&mut self, x: f64, y: f64) -> bool {
+        self.anchor_call(AnchorCall::Hover([x, y]));
         false
     }
 
@@ -344,8 +429,8 @@ impl WorldView for TestWorldView {
         false
     }
 
-    fn set_selection(&mut self, node_id: Option<String>) {
-        self.selected = node_id;
+    fn set_selection(&mut self, nodes: &[String]) {
+        nodes.clone_into(&mut self.selection);
     }
 
     fn set_tool_shapes(&mut self, _shapes: Vec<ToolShape>) {}
@@ -424,12 +509,60 @@ impl WorldView for TestWorldView {
         ViewportDebugStats::default()
     }
 
+    fn align_view(&mut self, _axis: ViewAxis) {}
+
+    fn orientation_at(&self, _x: f64, _y: f64) -> Option<OrientationHit> {
+        None
+    }
+
     fn apply_device_loss(&mut self, device_lost: bool) -> bool {
         let lost = device_lost && self.available;
         if lost {
             self.available = false;
         }
         lost
+    }
+
+    fn begin_light_drag(&mut self, _x: f64, _y: f64) -> Option<LightEdit> {
+        let start = self.light_handle.clone()?;
+        self.light_drag = Some((start.clone(), start.clone()));
+        Some(start)
+    }
+
+    fn light_drag_to(&mut self, x: f64, _y: f64) -> Option<LightEdit> {
+        let (_, current) = self.light_drag.as_mut()?;
+        current.value = x as f32;
+        Some(current.clone())
+    }
+
+    fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit> {
+        let (start, current) = self.light_drag.take()?;
+        Some(if keep { current } else { start })
+    }
+
+    fn begin_anchor_drag(&mut self, x: f64, y: f64) -> bool {
+        self.anchor_call(AnchorCall::Grab([x, y]));
+        self.anchor_script.as_ref().is_some_and(|script| script.borrow().grabs)
+    }
+
+    fn anchor_drag_to(&mut self, x: f64, y: f64) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        self.anchor_call(AnchorCall::DragTo([x, y]))
+    }
+
+    fn end_anchor_drag(&mut self, keep: bool) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        self.anchor_call(AnchorCall::End { keep })
+    }
+
+    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
+        self.node_points
+            .iter()
+            .filter(|(_, point)| rect.contains_point(glam::Vec2::from_array(*point)))
+            .map(|(node, _)| node.clone())
+            .collect()
+    }
+
+    fn set_marquee(&mut self, rect: Option<Aabb2D>) {
+        self.marquee.set(rect);
     }
 }
 
@@ -445,4 +578,39 @@ const TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory = crate::wor
 #[cfg(test)]
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(TEST_WORLD_VIEW);
+    registry.add(TEST_VIEWPORT_GESTURES);
+    registry.add(TEST_NODE_MOVES);
 }
+
+/// The package whose viewport gestures answer with the payload's `n`.
+#[cfg(test)]
+pub(crate) const GESTURE_PACKAGE: &str = "test-gestures";
+
+#[cfg(test)]
+const TEST_VIEWPORT_GESTURES: acacia_editor::package::ViewportGestureProvider =
+    acacia_editor::package::ViewportGestureProvider {
+        package: GESTURE_PACKAGE,
+        apply: |_, payload| {
+            acacia_editor::session::EditorCommandResult::no_op(format!("applied {}", payload["n"]), "test", Vec::new())
+        },
+    };
+
+/// The package whose viewport gestures move the payload's `node` to its
+/// `position`, as one undoable transform edit.
+#[cfg(test)]
+pub(crate) const NODE_MOVES_PACKAGE: &str = "test-node-moves";
+
+#[cfg(test)]
+const TEST_NODE_MOVES: acacia_editor::package::ViewportGestureProvider =
+    acacia_editor::package::ViewportGestureProvider {
+        package: NODE_MOVES_PACKAGE,
+        apply: |session, payload| {
+            let position: [f32; 3] = serde_json::from_value(payload["position"].clone()).unwrap_or_default();
+            session.set_node_transform_3d(
+                payload["node"].as_str().unwrap_or_default(),
+                position,
+                [0.0, 0.0, 0.0, 1.0],
+                [1.0, 1.0, 1.0],
+            )
+        },
+    };

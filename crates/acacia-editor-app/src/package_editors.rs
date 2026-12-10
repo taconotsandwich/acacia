@@ -30,6 +30,8 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     acacia_graph_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-input")]
     acacia_input_editor::register(_registry);
+    #[cfg(feature = "editor-package-acacia-lighting2d")]
+    acacia_lighting2d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-navigation2d")]
     acacia_navigation2d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-navigation3d")]

@@ -3,7 +3,7 @@ use crate::mounted::generated::{GeneratedBox, GeneratedBoxes};
 use crate::mounted::{MountedDom, MountedUiInstance};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
-    ComputedStyle, Direction, Display, FontSizeFit, FontStyle, LengthPercentage, Overflow, RangeClass, TextOverflow,
+    ComputedStyle, Direction, Display, FontStyle, LengthPercentage, Overflow, RangeClass, TextFit, TextOverflow,
 };
 use acacia_ui_text::{
     BreakPolicy, ClassedRange, FontSystem, InlineFragment, InlinePreparation, LineOverflow, ShapedText, TextAttributes,
@@ -44,12 +44,17 @@ pub fn text_measure_key(
         word_spacing_bits: style.word_spacing.resolve().to_bits(),
         white_space: style.white_space,
         text_transform: style.text_transform,
+        language: style.language.clone(),
         breaks: break_policy(style),
         direction,
         elide_bucket: elide_bucket(overflow),
-        font_size_fit: match style.font_size_fit {
-            FontSizeFit::None => None,
-            FontSizeFit::Range { min, max } => Some([min.to_bits(), max.to_bits()]),
+        text_fit: match style.text_fit {
+            TextFit::None => None,
+            TextFit::Fit {
+                method,
+                consistent,
+                limit_percent,
+            } => Some((method, consistent, limit_percent.map(f32::to_bits))),
         },
         unicode_bidi: style.unicode_bidi,
         text_align: style.text_align,
@@ -148,12 +153,13 @@ pub(in crate::systems) fn shaping_width(style: &ComputedStyle, available: f32) -
 
 /// The width that decides a node's shape in a box `box_width` wide, which is
 /// what its measure key buckets: the width it shapes at, or the box width when
-/// `font-size-fit` picks its size against the box, which decides the shape of
-/// text that shapes unbounded too.
+/// `text-fit` picks its size against the box, which decides the shape of text
+/// that shapes unbounded too.
 fn deciding_width(style: &ComputedStyle, box_width: f32) -> f32 {
-    match style.font_size_fit {
-        FontSizeFit::None => shaping_width(style, box_width),
-        FontSizeFit::Range { .. } => box_width,
+    if style.text_fit.is_active() {
+        box_width
+    } else {
+        shaping_width(style, box_width)
     }
 }
 
@@ -258,10 +264,10 @@ pub(super) fn measure_text_node(
 /// `box_width` is the width of the box the text is laid out in; the width it
 /// shapes at is resolved from it through [`shaping_width`].
 ///
-/// Under `font-size-fit` the size is searched for on whole lines, never on
-/// lines `text-overflow` has cut: a cut line always fits its box, which would
-/// pick the largest size every time. A text that overflows even at the
-/// smallest size is shaped at it, and only then cut.
+/// Under `text-fit` the size is searched for on whole lines, never on lines
+/// `text-overflow` has cut: a cut line always fits its box, which would pick
+/// the largest size every time. A text that overflows even at the smallest
+/// size is shaped at it, and only then cut.
 fn shape_node_text(
     font_system: &mut FontSystem,
     style: &ComputedStyle,
@@ -273,7 +279,7 @@ fn shape_node_text(
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::Shape(u32::MAX));
     let max_width = shaping_width(style, box_width);
-    let FontSizeFit::Range { min, max } = style.font_size_fit else {
+    let Some((min, max)) = style.text_fit.size_bounds(style.font_size, box_width) else {
         return shape_at(
             font_system,
             style,
@@ -332,6 +338,7 @@ fn shape_at(
             text,
             white_space: style.white_space,
             text_transform: style.text_transform,
+            language: style.language.as_deref(),
         }],
         InlinePreparation::default(),
     )

@@ -1,6 +1,42 @@
 use crate::MountedUiInstance;
-use acacia_ui_core::compiled::table::CompiledColumnWidth;
 use acacia_ui_layout::computed_to_taffy;
+use acacia_ui_style::LengthPercentageAuto;
+
+enum ResolvedColumnWidth {
+    Fixed(f32),
+    Auto,
+}
+
+fn col_nodes(state: &MountedUiInstance, table_view: u32) -> Vec<u32> {
+    let mut cols = Vec::new();
+    for &child in &state.dom.nodes[table_view as usize].children {
+        let tag = state.dom.nodes[child as usize].tag.as_str();
+        if tag == "col" {
+            cols.push(child);
+        } else if tag == "colgroup" {
+            for &col in &state.dom.nodes[child as usize].children {
+                if state.dom.nodes[col as usize].tag == "col" {
+                    cols.push(col);
+                }
+            }
+        }
+    }
+    cols
+}
+
+fn resolved_width(style_width: LengthPercentageAuto, table_width: f32) -> Option<f32> {
+    match style_width {
+        LengthPercentageAuto::Px(value) if value.is_finite() && value >= 0.0 => Some(value),
+        LengthPercentageAuto::Percent(pct) if pct.is_finite() && pct >= 0.0 => {
+            Some((table_width * pct / 100.0).max(0.0))
+        }
+        LengthPercentageAuto::Calc(calc) => {
+            let value = calc.evaluate(table_width);
+            (value.is_finite() && value >= 0.0).then_some(value)
+        }
+        _ => None,
+    }
+}
 
 pub fn prepare(state: &mut MountedUiInstance) {
     super::static_tables::prepare(state);
@@ -9,22 +45,33 @@ pub fn prepare(state: &mut MountedUiInstance) {
             continue;
         };
         let width = state.layout_tree.layout(parent).width;
-        let fixed: f32 = table
+        let cols = col_nodes(state, table.view);
+        let widths: Vec<ResolvedColumnWidth> = table
             .columns
             .iter()
-            .filter_map(|column| match column.width {
-                CompiledColumnWidth::Fixed(value) => Some(value),
-                _ => None,
+            .enumerate()
+            .map(|(col_idx, column)| {
+                let col_w = cols
+                    .get(col_idx)
+                    .and_then(|&col| resolved_width(state.nodes[col as usize].computed_style.width, width));
+                let header_w = resolved_width(state.nodes[column.header as usize].computed_style.width, width);
+                match col_w.or(header_w) {
+                    Some(px) => ResolvedColumnWidth::Fixed(px),
+                    None => ResolvedColumnWidth::Auto,
+                }
             })
-            .sum();
-        let fractions: f32 = table
-            .columns
+            .collect();
+        let fixed: f32 = widths
             .iter()
-            .filter_map(|column| match column.width {
-                CompiledColumnWidth::Fraction(value) => Some(value),
-                _ => None,
+            .filter_map(|col| match col {
+                ResolvedColumnWidth::Fixed(value) => Some(*value),
+                ResolvedColumnWidth::Auto => None,
             })
             .sum();
+        let auto_count = widths
+            .iter()
+            .filter(|col| matches!(col, ResolvedColumnWidth::Auto))
+            .count();
         let available = (width - fixed).max(0.0);
         let Some(view) = state
             .collection_views
@@ -37,10 +84,10 @@ pub fn prepare(state: &mut MountedUiInstance) {
             continue;
         };
         projection.table_width = width;
-        for column in &table.columns {
-            let width = match column.width {
-                CompiledColumnWidth::Fixed(value) => value,
-                CompiledColumnWidth::Fraction(value) => available * value / fractions.max(f32::EPSILON),
+        for (column, col_width) in table.columns.iter().zip(widths) {
+            let width = match col_width {
+                ResolvedColumnWidth::Fixed(value) => value,
+                ResolvedColumnWidth::Auto => available / auto_count.max(1) as f32,
             };
             let cells = projection
                 .mounted

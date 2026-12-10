@@ -5,7 +5,7 @@
 //! what the pointer does from then on, wherever it travels, until it lets go.
 
 use acacia_ui_api::{UiPointerButton, UiPointerId};
-use acacia_ui_style::ScrollbarTrackPress;
+use acacia_ui_style::{PseudoElement, PseudoState, ScrollbarTrackPress};
 
 use crate::mounted::MountedUiInstance;
 use crate::systems::coordinates::absolute_node_coordinates;
@@ -19,10 +19,14 @@ enum Hold {
     /// The thumb, this far along it, so the thumb stays under the pointer
     /// rather than jumping its own length the moment it moves.
     Thumb(f32),
-    /// The bar, where the box's style drags it: where the box and the pointer
-    /// were along the axis when it was taken hold of, and how far the box
-    /// could go then.
-    Drag { offset: f32, point: f32, limit: f32 },
+    /// The bar, where the box's style drags it: what part took hold, where the
+    /// box and the pointer were along the axis then, and how far the box could go.
+    Drag {
+        part: Part,
+        offset: f32,
+        point: f32,
+        limit: f32,
+    },
     /// A button, held down until it is let go of.
     Button(usize),
 }
@@ -37,17 +41,18 @@ pub struct ScrollbarGrab {
 }
 
 impl ScrollbarGrab {
-    /// What holding the bar does to it: it is drawn hovered wherever the
-    /// pointer has travelled, and a button held down is drawn pressed.
+    /// What holding the bar does to it: its held part stays hovered and active
+    /// wherever the pointer has travelled.
     pub fn hover(&self) -> BarHover {
-        let pressed = match self.hold {
-            Hold::Button(end) => Some(end),
-            Hold::Thumb(_) | Hold::Drag { .. } => None,
+        let part = match self.hold {
+            Hold::Thumb(_) => Part::Thumb,
+            Hold::Drag { part, .. } => part,
+            Hold::Button(end) => Part::Button(end),
         };
         BarHover {
             axis: self.axis,
-            button: pressed,
-            pressed,
+            part,
+            pressed: Some(part),
         }
     }
 }
@@ -55,13 +60,6 @@ impl ScrollbarGrab {
 /// Act on a `button` press that landed on `hit`, and report the pixels it
 /// moved the box by. A hold it starts is left on the canvas, which is where a
 /// bar's pointer is remembered.
-///
-/// A primary press on a button holds it down and moves nothing yet. Where the
-/// box's style drags its bar, a primary press anywhere else on it takes hold
-/// of the bar where it landed and moves nothing yet either. Otherwise a press
-/// on the thumb takes hold of it and moves nothing yet, and a press on the
-/// track pages once toward the press and holds nothing, so a pointer left down
-/// on the track does not run away with the box.
 pub fn press(
     state: &mut MountedUiInstance,
     pointer: UiPointerId,
@@ -75,10 +73,15 @@ pub fn press(
     let axis = hit.axis;
     let area = area(view, hit.node)?;
     let primary = button == UiPointerButton::Primary;
-    let drags = view.dom.style(hit.node).scrollbar.track_press == ScrollbarTrackPress::Drag;
+    let track_style = view.dom.parts.get(hit.node, PseudoElement::ScrollbarTrack);
+    let drags = track_style
+        .unwrap_or_else(|| view.dom.style(hit.node))
+        .acacia_scrollbar_track_press
+        == ScrollbarTrackPress::Drag;
     let hold = match hit.part {
         Part::Button(end) => primary.then_some(Hold::Button(end)),
         Part::Thumb | Part::Track if drags => primary.then_some(Hold::Drag {
+            part: hit.part,
             offset: area.offset[axis],
             point: point[axis],
             limit: area.limit()[axis],
@@ -102,14 +105,6 @@ pub fn press(
 
 /// Put the held box where the pointer holding its bar now has it, and report
 /// the pixels it moved by.
-///
-/// A held thumb puts the box where the thumb now points. A bar held where the
-/// box's style drags it moves the box by as much as the pointer has travelled
-/// since it took hold, at the rate the thumb, at the length it is drawn at,
-/// travels the track -- but only when the pointer `moved`, and a move that
-/// finds the box with a different room than it had takes hold again where the
-/// pointer is rather than move the box, so content that changes under a drag
-/// never jumps it. A held button moves nothing until it is let go of.
 pub fn drag(
     state: &mut MountedUiInstance,
     grab: ScrollbarGrab,
@@ -133,6 +128,7 @@ pub fn drag(
             ((point[axis] - grabbed - start) / travel).clamp(0.0, 1.0) * limit
         }
         Hold::Drag {
+            part,
             offset,
             point: from,
             limit: held,
@@ -143,6 +139,7 @@ pub fn drag(
             if held != limit {
                 state.scrollbar_grab = Some(ScrollbarGrab {
                     hold: Hold::Drag {
+                        part,
                         offset: area.offset[axis],
                         point: point[axis],
                         limit,
@@ -175,11 +172,19 @@ pub fn release(state: &mut MountedUiInstance, grab: ScrollbarGrab, hit: BarHit) 
     if (hit.node, hit.axis, hit.part) != (grab.node, grab.axis, Part::Button(end)) {
         return None;
     }
-    let area = area(state.scroll_view(), grab.node)?;
-    let step = state.nodes[grab.node as usize]
-        .computed_style
-        .scrollbar
-        .button_step
+    let view = state.scroll_view();
+    let area = area(view, grab.node)?;
+    let step = view
+        .dom
+        .parts
+        .get_in_state(
+            grab.node,
+            PseudoElement::ScrollbarButton,
+            PseudoState::HOVER | PseudoState::ACTIVE,
+        )
+        .or_else(|| view.dom.parts.get(grab.node, PseudoElement::ScrollbarButton))
+        .unwrap_or_else(|| view.dom.style(grab.node))
+        .acacia_scrollbar_step
         .or(LINE);
     let mut wanted = area.offset;
     wanted[grab.axis] += if end == 0 { -step } else { step };

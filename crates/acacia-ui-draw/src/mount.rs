@@ -173,6 +173,7 @@ fn paint_part(
         visual_order: &state.visual_order,
         popups: &state.popups,
         text_fields: &state.text_fields,
+        parts: &state.parts,
     };
     let roots: Vec<u32> = match part {
         Part::Document => vec![state.root()],

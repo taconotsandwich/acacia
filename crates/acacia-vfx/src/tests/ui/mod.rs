@@ -24,7 +24,7 @@ fn vfx_authoring_fragment_declares_element_and_camera_attribute() {
         fragment
             .entries()
             .iter()
-            .any(|entry| entry.kind() == UiAuthoringEntryKind::Element && entry.name() == "vfx-view")
+            .any(|entry| entry.kind() == UiAuthoringEntryKind::Element && entry.name() == "acacia-vfx")
     );
     assert!(
         fragment

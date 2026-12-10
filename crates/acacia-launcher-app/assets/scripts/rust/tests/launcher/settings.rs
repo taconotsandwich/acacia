@@ -38,15 +38,15 @@ fn the_tabs_switch_between_the_projects_and_settings() {
     assert_eq!(fixture.state().tab, Tab::Projects);
     assert!(visible(&fixture, "projects-page"));
     assert!(!visible(&fixture, "settings"));
-    assert!(has_class(&fixture, "tab-projects", "active"));
-    assert!(!has_class(&fixture, "tab-settings", "active"));
+    assert!(has_class(&fixture, "tab-projects", "is-active"));
+    assert!(!has_class(&fixture, "tab-settings", "is-active"));
 
     fixture.click(fixture.element("tab-settings"));
     assert_eq!(fixture.state().tab, Tab::Settings);
     assert!(!visible(&fixture, "projects-page"));
     assert!(visible(&fixture, "settings"));
-    assert!(!has_class(&fixture, "tab-projects", "active"));
-    assert!(has_class(&fixture, "tab-settings", "active"));
+    assert!(!has_class(&fixture, "tab-projects", "is-active"));
+    assert!(has_class(&fixture, "tab-settings", "is-active"));
     assert_eq!(
         fixture.hint(fixture.element("browse-root")).as_deref(),
         Some("Browse for folder")
@@ -149,4 +149,139 @@ fn the_graphics_select_starts_native_and_keeps_the_chosen_backend() {
         fixture.selected_key("graphics-backend"),
         Some(acacia_ui_mount::UiSelectionKey::Text("native".into()))
     );
+}
+
+#[test]
+fn native_app_menu_publishes_entries_tracks_text_focus_and_runs_settings_and_quit() {
+    use acacia_window::{WindowMenuEntry, WindowSystemMenuItem};
+
+    let mut fixture = Fixture::new();
+    fixture.app.world.resource_mut::<WindowMenus>().set_native(true);
+    fixture.settle();
+
+    {
+        let menus = fixture.app.world.resource::<WindowMenus>();
+        let entries = menus.get(PRIMARY_WINDOW_ID);
+        let ids: Vec<&str> = entries.iter().map(|menu| menu.id.as_str()).collect();
+        assert_eq!(ids, ["menu-application", "menu-edit", "menu-window"]);
+        assert!(matches!(
+            entries[0].entries.first(),
+            Some(WindowMenuEntry::System(WindowSystemMenuItem::About))
+        ));
+        assert!(matches!(
+            entries[2].entries.as_slice(),
+            [
+                WindowMenuEntry::System(WindowSystemMenuItem::Minimize),
+                WindowMenuEntry::System(WindowSystemMenuItem::Zoom),
+            ]
+        ));
+        for entry in &entries[1].entries {
+            if let WindowMenuEntry::Item(item) = entry {
+                assert!(!item.enabled, "{} should be disabled without text focus", item.id);
+            }
+        }
+    }
+
+    assert!(
+        fixture
+            .app
+            .world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "settings", false)
+    );
+    fixture.settle();
+    assert_eq!(fixture.state().tab, Tab::Settings);
+
+    fixture.click(fixture.element("tab-projects"));
+    fixture.click(fixture.element("project-filter"));
+    {
+        let menus = fixture.app.world.resource::<WindowMenus>();
+        let edit = &menus.get(PRIMARY_WINDOW_ID)[1];
+        for entry in &edit.entries {
+            if let WindowMenuEntry::Item(item) = entry {
+                assert!(
+                    item.enabled,
+                    "{} should be enabled while a text field has focus",
+                    item.id
+                );
+            }
+        }
+    }
+
+    fixture.app.world.resource_mut::<WindowCommands>().queue.clear();
+    assert!(
+        fixture
+            .app
+            .world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "quit", true)
+    );
+    fixture.settle();
+    assert!(
+        fixture
+            .app
+            .world
+            .resource::<WindowCommands>()
+            .queue
+            .contains(&WindowCommand::RequestClose { id: PRIMARY_WINDOW_ID })
+    );
+}
+
+#[test]
+fn native_edit_menu_routes_commands_to_focused_launcher_field() {
+    let mut fixture = Fixture::new();
+    fixture.app.world.resource_mut::<WindowMenus>().set_native(true);
+    fixture.settle();
+
+    let search = fixture.element("project-filter");
+    fixture.click(search);
+    fixture.commit_text("alpha");
+    assert_eq!(shown(&fixture, "project-filter").1, "alpha");
+
+    fixture.app.world.resource_mut::<WindowCommands>().queue.clear();
+    {
+        let menus = fixture.app.world.resource_mut::<WindowMenus>();
+        assert!(menus.activate(PRIMARY_WINDOW_ID, "select-all", true));
+        assert!(menus.activate(PRIMARY_WINDOW_ID, "copy", true));
+    }
+    fixture.settle();
+    assert!(
+        fixture
+            .app
+            .world
+            .resource::<WindowCommands>()
+            .queue
+            .iter()
+            .any(|command| matches!(command, WindowCommand::WriteClipboardText { text, .. } if text == "alpha"))
+    );
+
+    assert!(
+        fixture
+            .app
+            .world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "cut", true)
+    );
+    fixture.settle();
+    assert_eq!(shown(&fixture, "project-filter").1, "");
+
+    assert!(
+        fixture
+            .app
+            .world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "undo", true)
+    );
+    fixture.settle();
+    assert_eq!(shown(&fixture, "project-filter").1, "alpha");
+
+    assert!(
+        fixture
+            .app
+            .world
+            .resource_mut::<WindowMenus>()
+            .activate(PRIMARY_WINDOW_ID, "redo", true)
+    );
+    fixture.settle();
+    assert_eq!(shown(&fixture, "project-filter").1, "");
 }

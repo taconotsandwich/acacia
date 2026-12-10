@@ -93,7 +93,7 @@ pub(super) fn restore_logical_focus(
         .position(|view| view.element == element)
         .ok_or_else(|| invalid("logical focus names no collection view"))?;
     let view = &state.collection_views[index];
-    if view.layout.is_none()
+    if view.overscan.is_none()
         || !state
             .collection_records(view.collection)
             .unwrap_or_default()

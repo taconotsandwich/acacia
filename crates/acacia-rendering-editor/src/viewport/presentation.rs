@@ -101,7 +101,7 @@ impl ViewportRenderer {
     #[doc(hidden)]
 
     $test_visibility fn authoring_overlay_marks(&self) -> OverlayMarks {
-        let mut marks = OverlayMarks::new(self.width, self.height);
+        let mut marks = OverlayMarks::new(self.width, self.height).with_scale_factor(self.scale_factor);
         // Selection guides use restored authoring transforms, so they do not
         // describe the transient pose captured by the tween preview frame.
         if self.frame_override.is_some() {
@@ -119,9 +119,12 @@ impl ViewportRenderer {
             self.draw_2d_gizmo(&mut marks, rect);
         }
         self.draw_authoring_guides(&mut marks);
+        self.draw_gizmo_icons(&mut marks);
         self.draw_extension_gizmos(&mut marks);
-        self.draw_selection_overlay(&mut marks);
         self.draw_tool_shapes(&mut marks);
+        self.draw_light_handles(&mut marks);
+        self.draw_orientation_widget(&mut marks);
+        self.draw_marquee(&mut marks);
         marks
     }
 

@@ -1,4 +1,5 @@
-//! Ray picking against the bounds of the meshes the view draws.
+//! Ray picking against the bounds of the meshes the view draws, and the
+//! triangles of a mesh the selection outline draws.
 
 use acacia_core::Entity;
 use acacia_ecs::{Active, GlobalTransform3D, World};
@@ -43,6 +44,27 @@ pub(super) fn nearest_mesh(
         }
     }
     nearest
+}
+
+/// The triangles of a mesh with `positions` and `indices`: every three
+/// indices, or every three positions when the mesh has no indices. A
+/// triangle naming a missing position is skipped.
+pub(super) fn mesh_triangles(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[Vec3; 3]> {
+    let corner = |index: u32| positions.get(index as usize).copied().map(Vec3::from);
+    if indices.is_empty() {
+        return positions
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|triangle| triangle.map(Vec3::from))
+            .collect();
+    }
+    indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter_map(|&[a, b, c]| Some([corner(a)?, corner(b)?, corner(c)?]))
+        .collect()
 }
 
 /// Intersect a world-space ray with an entity's local-space mesh AABB after

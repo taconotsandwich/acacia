@@ -13,26 +13,26 @@ macro_rules! rows_background {
             kinds [Color], editor control::COLOR, damage PAINT;
 
         151, "background-image", BackgroundImage -> background_image,
-            grammar grammar!(parse_background_image => CssProperty::BackgroundImage),
+            grammar grammar!(parse_background_image_list => CssProperty::BackgroundImage),
             initial "none",
             kinds [String, Gradient], editor control::TEXT, damage PAINT;
 
         // Two axes of `auto | <length-percentage> | cover | contain` have no
         // canonical payload yet.
         152, "background-size", BackgroundSize -> background_size,
-            grammar grammar!(parse_background_size => CssProperty::BackgroundSize),
+            grammar grammar!(parse_background_size_list => CssProperty::BackgroundSize),
             initial "auto",
             kinds [], editor control::TEXT, damage PAINT;
 
         153, "background-position", BackgroundPosition -> background_position,
-            grammar grammar!(parse_background_position => CssProperty::BackgroundPosition),
+            grammar grammar!(parse_background_position_list => CssProperty::BackgroundPosition),
             initial "0% 0%",
             animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;
 
         // Two axes of repeat keywords have no canonical payload yet.
         154, "background-repeat", BackgroundRepeat -> background_repeat,
-            grammar grammar!(parse_background_repeat => CssProperty::BackgroundRepeat),
+            grammar grammar!(parse_background_repeat_list => CssProperty::BackgroundRepeat),
             initial "repeat",
             kinds [], editor control::TEXT, damage PAINT;
 
@@ -40,20 +40,18 @@ macro_rules! rows_background {
         // quad are both emitted at the named box, so the rounded corners the
         // border already follows clip the background too.
         155, "background-clip", BackgroundClip -> background_clip,
-            grammar keywords!(CssProperty::BackgroundClip {
-                "border-box" => BackgroundBox::BorderBox,
-                "padding-box" => BackgroundBox::PaddingBox,
-                "content-box" => BackgroundBox::ContentBox,
-            }),
+            grammar grammar!(
+                parse_background_box_list => CssProperty::BackgroundClip,
+                values ["border-box", "padding-box", "content-box"]
+            ),
             initial "border-box",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         156, "background-origin", BackgroundOrigin -> background_origin,
-            grammar keywords!(CssProperty::BackgroundOrigin {
-                "border-box" => BackgroundBox::BorderBox,
-                "padding-box" => BackgroundBox::PaddingBox,
-                "content-box" => BackgroundBox::ContentBox,
-            }),
+            grammar grammar!(
+                parse_background_box_list => CssProperty::BackgroundOrigin,
+                values ["border-box", "padding-box", "content-box"]
+            ),
             initial "padding-box",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 

@@ -30,7 +30,7 @@ fn adapter_submits_every_navigation_primitive() {
     });
 
     let mut gizmos = Gizmos3D::new();
-    append_navigation_debug(&debug, &mut gizmos);
+    append_navigation_debug(&debug, &ViewportPalette::from_theme(), &mut gizmos);
 
     assert_eq!(gizmos.triangle_count(), 1);
     assert_eq!(gizmos.segment_count(), 24);
@@ -59,7 +59,46 @@ fn zero_sized_markers_and_degenerate_arcs_emit_nothing() {
     });
 
     let mut gizmos = Gizmos3D::new();
-    append_navigation_debug(&debug, &mut gizmos);
+    append_navigation_debug(&debug, &ViewportPalette::from_theme(), &mut gizmos);
 
     assert!(gizmos.is_empty());
+}
+
+#[test]
+fn semantic_navigation_lines_take_palette_colors_and_others_keep_theirs() {
+    let palette = ViewportPalette::from_theme();
+    let area = [0.2, 0.4, 1.0, 0.5];
+    let mut debug = NavDebugDrawBuffer::new();
+    for color in [
+        COLOR_EDGE,
+        COLOR_AGENT_PATH,
+        COLOR_AGENT_VELOCITY,
+        COLOR_OBSTACLE_CARVE,
+        area,
+    ] {
+        debug.lines.push(DebugLine {
+            a: Vec3::ZERO,
+            b: Vec3::X,
+            color,
+        });
+    }
+
+    let mut gizmos = Gizmos3D::new();
+    append_navigation_debug(&debug, &palette, &mut gizmos);
+    let mut frame = GizmoRenderFrame::default();
+    gizmos.collect_into(&Default::default(), &mut frame.batch_3d);
+
+    let drawn = |token, alpha: f32| {
+        let [red, green, blue, _] = rgba_f32(token);
+        Color::new(red, green, blue, alpha).to_linear().to_array()
+    };
+    let expected = [
+        drawn(palette.text_2, COLOR_EDGE[3]),
+        drawn(palette.accent, COLOR_AGENT_PATH[3]),
+        drawn(palette.info, COLOR_AGENT_VELOCITY[3]),
+        drawn(palette.danger, COLOR_OBSTACLE_CARVE[3]),
+        Color::new(0.2, 0.4, 1.0, 0.5).to_linear().to_array(),
+    ];
+    let actual: Vec<[f32; 4]> = frame.batch_3d.segments.iter().map(|segment| segment.color).collect();
+    assert_eq!(actual, expected);
 }

@@ -1,18 +1,64 @@
 <html>
 <head>
 <style>
-  .panel { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
-  .summary { font-size: 13px; color: var(--text, #ececf2); font-weight: 600; }
-  .list { display: flex; flex-direction: column; gap: 4px; }
-  .row { display: flex; flex-direction: row; padding: 5px 8px; border-radius: var(--r-sm, 4px); background-color: var(--bg-subpanel, #23252e); }
-  .diag { color: var(--accent-gold, #e0c090); font-size: 12px; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.zone-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.zone-summary {
+  font-size: var(--fs-body);
+  font-weight: 600;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.zone-diag {
+  font-size: var(--fs-caption);
+  white-space: pre-wrap;
+}
 </style>
 </head>
 <body>
-  <div class="panel">
-    <div id="zone-profile-summary" class="summary">No Zone Profile open</div>
-    <div id="zone-profile-blocks" class="list"></div>
-    <div id="zone-profile-diagnostics" class="list"></div>
+  <template name="zone-profile-block">
+    <div class="list-row list-row-inset" acacia-item-key="$key">
+      <label class="fw-semi grow truncate" acacia-bind-text="$item.name"></label>
+      <label class="mono text-caption" acacia-bind-text="$item.detail"></label>
+      <label class="chip" acacia-bind-text="$item.status"></label>
+    </div>
+  </template>
+  <template name="zone-profile-diagnostic">
+    <div class="banner banner-warn zone-diag" acacia-item-key="$key">
+      <label acacia-bind-text="$item.message"></label>
+    </div>
+  </template>
+  <div class="zone-scroll">
+    <div class="inset-box">
+      <div id="zone-profile-summary" class="zone-summary">No Zone Profile open</div>
+    </div>
+    <div class="subpanel m-0">
+      <div class="subpanel-header"><span class="subpanel-title">Override Blocks</span></div>
+      <div class="subpanel-body">
+        <div id="zone-profile-blocks" class="list-stack" acacia-items="zone-profile-blocks" acacia-item-template="zone-profile-block"></div>
+      </div>
+    </div>
+    <div class="subpanel m-0">
+      <div class="subpanel-header"><span class="subpanel-title">Diagnostics</span></div>
+      <div class="subpanel-body">
+        <div id="zone-profile-diagnostics" class="list-stack" acacia-items="zone-profile-diagnostics" acacia-item-template="zone-profile-diagnostic"></div>
+      </div>
+    </div>
   </div>
 </body>
 </html>

@@ -28,7 +28,7 @@ pub fn order(records: &[UiCollectionRecord], expanded: &[UiSelectionKey]) -> Vec
 
 impl MountedUiInstance {
     pub(crate) fn tree_view_index(&self, element: u32) -> Option<usize> {
-        if self.view().node(element).tag != "tree-view" {
+        if self.view().node(element).tag != "acacia-tree-view" {
             return None;
         }
         self.collection_views.iter().position(|view| view.element == element)

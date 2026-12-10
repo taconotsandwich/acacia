@@ -64,7 +64,7 @@ impl Checker<'_> {
                 .ok_or_else(invalid)?;
             let root = self.parts.item_templates[view.template as usize].root;
             if table.columns.is_empty()
-                || view.layout.is_none()
+                || view.overscan.is_none()
                 || self.element_tag(table.view) != Some("table")
                 || self.parts.nodes[thead.index() as usize].parent != Some(table.view)
                 || self.element_tag(thead) != Some("thead")
@@ -80,8 +80,7 @@ impl Checker<'_> {
                 self.string(column.name)?;
                 self.element(column.header)?;
                 self.element(column.cell)?;
-                if !column.width.is_valid()
-                    || self.parts.nodes[column.header.index() as usize].parent != Some(table.header)
+                if self.parts.nodes[column.header.index() as usize].parent != Some(table.header)
                     || self.element_tag(column.header) != Some("th")
                     || self.parts.nodes[column.cell.index() as usize].parent != Some(root)
                     || self.element_tag(column.cell) != Some("td")
@@ -278,6 +277,9 @@ impl Checker<'_> {
             self.template(binding.template)?;
             self.element(binding.element)?;
             let kind = self.binding_kind(binding.element, binding.target)?;
+            if binding.inverted && kind != CompiledBindingKind::Boolean {
+                return Err(Self::invalid_binding(binding.element, binding.target));
+            }
             let supplied = match binding.source {
                 CompiledItemSource::Field(id) => {
                     self.parts
@@ -295,11 +297,6 @@ impl Checker<'_> {
             }
         }
         for view in &self.parts.collection_views {
-            if view.layout.is_some_and(|layout| !layout.is_valid()) {
-                return Err(CompiledUiDocumentError::InvalidCollectionLayout {
-                    node: view.element.index(),
-                });
-            }
             self.element(view.element)?;
             self.string(view.name)?;
             self.template(view.template)?;
@@ -386,8 +383,9 @@ impl Checker<'_> {
             if binding.slot as usize >= self.parts.binding_slots.len() {
                 return Err(CompiledUiDocumentError::BindingSlotOutOfRange { index: binding.slot });
             }
-            if self.binding_kind(binding.element, binding.target)?
-                != self.parts.binding_slots[binding.slot as usize].kind
+            let kind = self.binding_kind(binding.element, binding.target)?;
+            if kind != self.parts.binding_slots[binding.slot as usize].kind
+                || (binding.inverted && kind != CompiledBindingKind::Boolean)
             {
                 return Err(Self::invalid_binding(binding.element, binding.target));
             }
@@ -424,7 +422,7 @@ impl Checker<'_> {
             input_type: attribute("type"),
             selection_mode: acacia_ui_api::UiSelectionMode::for_element(
                 tag,
-                attribute("selection-mode"),
+                attribute(acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
                 attribute("multiple"),
             ),
         };
@@ -461,8 +459,20 @@ impl Checker<'_> {
             self.string(face.family)?;
             self.string(face.src)?;
         }
-        for link in &self.parts.stylesheet_links {
-            self.string(*link)?;
+        let mut earlier = (0, 0, 0);
+        for (index, link) in self.parts.stylesheet_links.iter().enumerate() {
+            self.string(link.href)?;
+            let place = (link.rules, link.keyframes, link.font_faces);
+            if place.0 < earlier.0
+                || place.1 < earlier.1
+                || place.2 < earlier.2
+                || place.0 as usize > self.parts.rules.len()
+                || place.1 as usize > self.parts.keyframes.len()
+                || place.2 as usize > self.parts.font_faces.len()
+            {
+                return Err(CompiledUiDocumentError::StylesheetLinkOutOfPlace { index: index as u32 });
+            }
+            earlier = place;
         }
         Ok(())
     }

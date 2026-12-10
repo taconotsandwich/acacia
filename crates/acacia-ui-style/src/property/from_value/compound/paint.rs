@@ -137,3 +137,68 @@ pub(super) fn clip(value: UiClipPath, arena: &[u8]) -> Option<ClipPath> {
         }
     })
 }
+
+impl FromStyleValue for BackgroundImage {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            TypedValue::Gradient(gradient) => Some(Self::Gradient(gradient.clone())),
+            _ => Some(Self::Url(value.text()?.to_owned())),
+        }
+    }
+}
+
+impl FromStyleValue for Vec<BackgroundImage> {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        BackgroundImage::from_typed_value(value).map(|v| vec![v])
+    }
+}
+
+impl FromStyleValue for BackgroundPosition {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        let TypedValue::Position(position) = value else {
+            return None;
+        };
+        Some(Self {
+            x: BackgroundPositionAxis::Offset(axis(position.x)?),
+            y: BackgroundPositionAxis::Offset(axis(position.y)?),
+        })
+    }
+}
+
+impl FromStyleValue for Vec<BackgroundPosition> {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        BackgroundPosition::from_typed_value(value).map(|v| vec![v])
+    }
+
+    fn write_typed_value(&mut self, value: &TypedValue<'_>) -> WrittenInPlace {
+        match BackgroundPosition::from_typed_value(value) {
+            Some(layer) => WrittenInPlace::Written(write_one_layer(self, layer)),
+            None => WrittenInPlace::Refused,
+        }
+    }
+}
+
+impl FromStyleValue for Vec<BackgroundBox> {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        background_box(value).map(|v| vec![v])
+    }
+
+    fn write_typed_value(&mut self, value: &TypedValue<'_>) -> WrittenInPlace {
+        match background_box(value) {
+            Some(layer) => WrittenInPlace::Written(write_one_layer(self, layer)),
+            None => WrittenInPlace::Refused,
+        }
+    }
+}
+
+fn background_box(value: &TypedValue<'_>) -> Option<BackgroundBox> {
+    if value.is_keyword("border-box") {
+        Some(BackgroundBox::BorderBox)
+    } else if value.is_keyword("padding-box") {
+        Some(BackgroundBox::PaddingBox)
+    } else if value.is_keyword("content-box") {
+        Some(BackgroundBox::ContentBox)
+    } else {
+        None
+    }
+}

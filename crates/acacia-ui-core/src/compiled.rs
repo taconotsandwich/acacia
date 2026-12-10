@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 
 pub use binding::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, binding_attribute,
-    binding_attributes, binding_selection_mode, bound_property,
+    binding_attributes, binding_inverts, binding_selection_mode, bound_property,
 };
 pub use collection::{
     CompiledCollectionField, CompiledCollectionView, CompiledItemBinding, CompiledItemSource, CompiledItemTemplate,
@@ -45,10 +45,13 @@ pub use node::{CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode
 pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::{CompiledSource, CompiledSourceLocation};
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
-pub use style::{CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
+pub use style::{
+    CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
+    CompiledStylesheetLink,
+};
 pub use text::{CompiledTextSlot, writable_text_slot};
 
-/// The version of the compiled document schema. It stays at 1.
+/// The version of the compiled document schema. It stays at 0.
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
@@ -61,7 +64,7 @@ pub use text::{CompiledTextSlot, writable_text_slot};
 /// `compiled/declarations.txt` notices, the importer's cache key follows its
 /// digest so stale imports rebuild, and the commit that changes a row states
 /// the break.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 4;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 0;
 
 /// The tables a compiled document is made of.
 ///
@@ -77,18 +80,20 @@ pub struct CompiledUiDocumentParts {
     pub instances: Vec<CompiledComponentInstance>,
     /// The document's root element.
     pub root: CompiledNodeId,
-    /// Every rule from the document's inline `<style>` blocks, in authored
-    /// order.
+    /// Every rule from the document's inline `<style>` blocks, in tree order:
+    /// an imported component's rules sit where its
+    /// `<link rel="acacia-component">` was written.
     pub rules: Vec<CompiledStyleRule>,
     /// Every `@keyframes` rule from the document's inline `<style>` blocks, in
-    /// authored order.
+    /// the same tree order as `rules`.
     pub keyframes: Vec<CompiledKeyframes>,
     /// Every `@font-face` rule from the document's inline `<style>` blocks, in
-    /// authored order.
+    /// the same tree order as `rules`.
     pub font_faces: Vec<CompiledFontFace>,
-    /// The `href` of every linked stylesheet, in authored order.
-    pub stylesheet_links: Vec<CompiledStringId>,
-    /// Every authored `data-acacia-id`, in document order.
+    /// Every linked stylesheet, in tree order, each with its place among the
+    /// inline styles.
+    pub stylesheet_links: Vec<CompiledStylesheetLink>,
+    /// Every authored `acacia-id`, in document order.
     pub local_ids: Vec<CompiledLocalId>,
     /// Every element whose text may be replaced.
     pub text_slots: Vec<CompiledTextSlot>,
@@ -260,7 +265,7 @@ impl CompiledUiDocument {
         }
     }
 
-    /// Every compiled style rule, in authored order.
+    /// Every compiled style rule, in tree order.
     pub fn rules(&self) -> &[CompiledStyleRule] {
         &self.parts.rules
     }
@@ -275,20 +280,18 @@ impl CompiledUiDocument {
         &self.parts.font_faces
     }
 
-    /// The `href` of every linked stylesheet.
-    pub fn stylesheet_links(&self) -> impl Iterator<Item = &str> {
-        self.parts
-            .stylesheet_links
-            .iter()
-            .filter_map(|id| self.parts.strings.get(*id))
+    /// Every linked stylesheet, in tree order, each with its place among the
+    /// inline styles.
+    pub fn stylesheet_links(&self) -> &[CompiledStylesheetLink] {
+        &self.parts.stylesheet_links
     }
 
-    /// Every authored `data-acacia-id`.
+    /// Every authored `acacia-id`.
     pub fn local_ids(&self) -> &[CompiledLocalId] {
         &self.parts.local_ids
     }
 
-    /// The element authored as `data-acacia-id="name"` at document scope.
+    /// The element authored as `acacia-id="name"` at document scope.
     ///
     /// This answers for what the document itself named. An identity written in
     /// a component body belongs to each expansion of that body, so ask
@@ -297,7 +300,7 @@ impl CompiledUiDocument {
         self.element_by_local_id_in(None, name)
     }
 
-    /// The element authored as `data-acacia-id="name"` inside `instance`, or
+    /// The element authored as `acacia-id="name"` inside `instance`, or
     /// at document scope for `None`.
     ///
     /// The instance is half the address: one authored identity inside a

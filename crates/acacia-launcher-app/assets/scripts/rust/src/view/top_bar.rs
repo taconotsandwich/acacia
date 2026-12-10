@@ -13,7 +13,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
         (Tab::Settings, "settings-tab", "settings-tab-class"),
     ] {
         view.flag(name, state.tab == tab);
-        view.text(class, if state.tab == tab { "active" } else { "" });
+        view.text(class, if state.tab == tab { "is-active" } else { "" });
     }
     let engine = &state.engine;
     view.text(

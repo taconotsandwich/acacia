@@ -3,7 +3,7 @@ fn element(id: &str, rect: [f32; 4]) -> DesignerElement {
     DesignerElement {
         id: id.to_string(),
         parent_id: None,
-        tag: "panel".to_string(),
+        tag: "div".to_string(),
         rect,
         content_rect: rect,
         parent_content_rect: [0.0, 0.0, 960.0, 448.0],

@@ -46,7 +46,7 @@ pub struct UiInspectionQuery {
     pub canvas_entity: Option<Uuid>,
     /// Select a mounted DOM node index for detailed computed style readback.
     pub selected_node: Option<u32>,
-    /// Fallback selector (`data-acacia-id` or HTML `id`) for detailed computed style readback.
+    /// Fallback selector (`acacia-id` or HTML `id`) for detailed computed style readback.
     pub selected_element_id: Option<String>,
     /// Per-element computed style detail level in the tree payload.
     pub style_mode: UiStyleInspectionMode,
@@ -354,8 +354,8 @@ fn collect_element(
     let interactive = style.pointer_events != PointerEvents::None
         && (control_kind(view, idx).is_some()
             || is_focusable(view, idx)
-            || node.on_events != 0
-            || node.attribute("data-action").is_some());
+            || !node.on_events.is_empty()
+            || node.attribute("command").is_some());
     let focused = mounted_node.pseudo_state.contains(PseudoState::FOCUS) || instance.focused_node == Some(idx);
     let hovered = mounted_node.pseudo_state.contains(PseudoState::HOVER) || instance.hovered_node == Some(idx);
     let pressed = mounted_node.pseudo_state.contains(PseudoState::ACTIVE) || pressed_node == Some(idx);

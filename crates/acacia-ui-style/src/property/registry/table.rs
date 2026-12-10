@@ -22,7 +22,6 @@ use crate::parser::color::*;
 use crate::parser::filter::*;
 use crate::parser::gradient::*;
 use crate::parser::grid_tracks::*;
-use crate::parser::scrollbar::*;
 use crate::parser::shorthand::*;
 use crate::parser::text_paint::*;
 use crate::parser::transform::*;
@@ -83,6 +82,12 @@ mod text_paint;
 #[macro_use]
 mod scroll_motion;
 #[macro_use]
+mod web_css;
+#[macro_use]
+mod web_markup;
+#[macro_use]
+mod svg_stroke;
+#[macro_use]
 mod transform_3d;
 #[macro_use]
 mod audio_cues;
@@ -93,6 +98,7 @@ mod typography;
 #[macro_use]
 mod decoration;
 use audio_cues::{cue_changed, read_cue};
+use web_css::apply_grid_edge;
 
 properties! {
     [
@@ -122,6 +128,10 @@ properties! {
         rows_drawing,
         rows_text_paint,
         rows_scroll_motion,
+        rows_web_markup,
+        rows_scrollbar_parts,
+        rows_web_css,
+        rows_svg_stroke,
         rows_transform_3d,
         rows_audio_cues,
         rows_border_style,

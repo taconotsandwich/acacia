@@ -9,7 +9,7 @@ const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 fn drawn(shape: serde_json::Value) -> GizmoFrame {
     let shape: GizmoShape = serde_json::from_value(shape).expect("a shape drawers send");
     let mut frame = GizmoFrame::default();
-    push_shape(&mut frame, &shape);
+    push_shape(&mut frame, &shape, &ViewportPalette::from_theme());
     frame
 }
 
@@ -139,6 +139,10 @@ fn extended_gizmo_shapes_serialize_and_tessellate_cleanly() {
     let axes =
         drawn(json!({"kind": "axes", "origin": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0, 1.0], "length": 1.5}));
     assert_eq!(axes.lines.len(), 3);
+    assert_eq!(
+        [axes.lines[0].rgba, axes.lines[1].rgba, axes.lines[2].rgba],
+        ViewportPalette::from_theme().axes().map(rgba_u8)
+    );
 
     let marker = drawn(json!({
         "kind": "marker", "position": [1.0, 0.0, 0.0], "sizePx": 8.0, "shape": "diamond", "color": RED

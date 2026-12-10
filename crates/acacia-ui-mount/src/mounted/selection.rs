@@ -43,8 +43,16 @@ impl MountedUiInstance {
         crate::systems::controls::panels::selection_changed(self, idx);
         if select {
             self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY);
+            // An option draws its checkmark from the selection, so it repaints
+            // even when no rule restyles it.
             for option in crate::systems::controls::select::options(self.view(), idx) {
-                self.mark_dirty(option, DirtyFlags::STYLE_DIRTY);
+                self.mark_dirty(option, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+            }
+            if let Some(content) = crate::systems::controls::select::selected_content(self.view(), idx) {
+                let label = crate::systems::controls::select::selected_label(self.view(), idx);
+                // A `selectedcontent` the author filled with elements has no
+                // text to write and keeps what it holds.
+                let _ = self.write_text_at(content, &label);
             }
         } else {
             self.sync_selection_aria(idx);
@@ -61,14 +69,14 @@ impl MountedUiInstance {
         if crate::systems::controls::select::is_select(self.view(), owner) {
             return;
         }
-        let is_tabs = self.dom.nodes[owner as usize].tag == "tabs";
+        let is_tabs = self.dom.nodes[owner as usize].tag == "acacia-tabs";
         let is_keyed_view = self.keyed_view(owner).is_some();
         let owner_tag = self.dom.nodes[owner as usize].tag.as_str();
         let is_table = owner_tag == "table";
         let children: Vec<u32> = self.dom.element_children(owner).collect();
         for child in children {
             let participates = if is_tabs {
-                self.dom.nodes[child as usize].tag == "tab"
+                self.dom.nodes[child as usize].tag == "acacia-tab"
             } else if is_keyed_view {
                 self.nodes[child as usize].item_key.is_some()
             } else {

@@ -1,9 +1,14 @@
 mod feature;
 mod gpu;
+mod outline;
 mod systems;
 
 pub use feature::{ImmediateDepthFeature, ImmediateOverlayFeature};
 pub use gpu::ImmediateDrawGpu;
+pub use outline::{
+    OutlineKind, OutlineShape, OutlineStyle, SelectionOutline, SelectionOutlineFeature, SelectionOutlineGpu,
+    prepare_selection_outline_gpu,
+};
 pub use systems::prepare_immediate_draw_gpu;
 
 #[cfg(test)]

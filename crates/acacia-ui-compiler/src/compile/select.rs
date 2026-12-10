@@ -1,9 +1,14 @@
-//! Immutable popup subgraph for an authored select's options.
+//! Immutable popup subgraph for an authored select's options, and the button
+//! a select may be written with in front of them.
 
 use super::*;
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiSelectionMode};
 
 impl DocumentBuilder<'_> {
+    /// Compile a select's children: its options into the picker, and a
+    /// `button` written as its first element into a child of the select
+    /// itself, after the picker. The button is what the select shows, with
+    /// a `selectedcontent` in it mirroring the selected option.
     pub(super) fn compile_select(
         &mut self,
         source: &UiSourceDocument,
@@ -11,7 +16,7 @@ impl DocumentBuilder<'_> {
         select: CompiledNodeId,
         range: UiSourceRange,
         attributes: &mut CompiledAttributes,
-    ) -> CompiledNodeId {
+    ) -> Vec<CompiledNodeId> {
         let value = |name: &str| {
             attributes.attributes.iter().find_map(|attribute| {
                 (self.strings.get(attribute.name) == Some(name))
@@ -27,7 +32,9 @@ impl DocumentBuilder<'_> {
             name: mode_name,
             value: mode_value,
         });
-        let tag = self.strings.intern("context-menu");
+        let tag = self.strings.intern("menu");
+        let popover_name = self.strings.intern("popover");
+        let popover_value = self.strings.intern("auto");
         let popup = self.push(
             CompiledNode {
                 parent: Some(select),
@@ -37,16 +44,29 @@ impl DocumentBuilder<'_> {
                     dom_id: None,
                     classes: Vec::new(),
                     local_id: None,
-                    attributes: Vec::new(),
+                    attributes: vec![CompiledAttribute {
+                        name: popover_name,
+                        value: popover_value,
+                    }],
                     inline_style: Vec::new(),
-                    on_events: 0,
-                    stop_events: 0,
+                    on_events: acacia_ui_api::UiEventSet::EMPTY,
+                    stop_events: acacia_ui_api::UiEventSet::EMPTY,
+                    is_select_picker: true,
                     children: Vec::new(),
                 }),
             },
             range,
         );
-        let children = self.compile_children(source, index, popup);
+        let siblings = source.node(index).map(|node| node.children.clone()).unwrap_or_default();
+        // Only a button that is the first element counts as the select's own.
+        let button = siblings
+            .iter()
+            .find_map(|&child| Some((child, source.node(child)?.element()?.tag == "button")))
+            .and_then(|(child, is_button)| is_button.then_some(child));
+        let mut children = Vec::with_capacity(siblings.len());
+        for &child in siblings.iter().filter(|&&child| Some(child) != button) {
+            self.compile_child(source, child, Some(popup), &siblings, &mut children);
+        }
         let mut keys = Vec::new();
         for &child in &children {
             let CompiledNodeKind::Element(option) = &self.nodes[child.index() as usize].kind else {
@@ -95,6 +115,10 @@ impl DocumentBuilder<'_> {
         if let CompiledNodeKind::Element(element) = &mut self.nodes[popup.index() as usize].kind {
             element.children = children;
         }
-        popup
+        let mut compiled = vec![popup];
+        if let Some(button) = button {
+            self.compile_child(source, button, Some(select), &siblings, &mut compiled);
+        }
+        compiled
     }
 }

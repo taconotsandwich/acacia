@@ -56,7 +56,10 @@ impl MountedUiInstance {
         if self.scrollbar_hover.is_some_and(|(node, _)| holds(node)) {
             crate::systems::scroll::bar::hover(self, None);
         }
-        if self.tooltip_hover.is_some_and(|hover| holds(hover.tooltip)) {
+        if self
+            .tooltip_hover
+            .is_some_and(|hover| holds(hover.tooltip) || holds(hover.invoker))
+        {
             self.tooltip_hover = None;
         }
         if match self.drag {
@@ -81,6 +84,7 @@ impl MountedUiInstance {
             let fresh = &mut self.nodes[node as usize];
             fresh.taffy_node = previous.taffy_node;
             fresh.computed_style = previous.computed_style;
+            fresh.tooltip_node = previous.tooltip_node;
             fresh.dirty = acacia_ui_layout::DirtyFlags::STYLE_DIRTY
                 | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
                 | acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY;
@@ -88,6 +92,9 @@ impl MountedUiInstance {
             self.text_fields.remove(&node);
             self.wheel_boxes.remove(&node);
             self.compositor_opacity.remove(&node);
+            self.parts.clear_node(node);
+            self.refresh_svg_shape_path(node);
+            self.sync_tooltip_node(node);
         }
         item.bound.fill(None);
         item.generation = item

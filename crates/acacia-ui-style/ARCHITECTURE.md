@@ -67,7 +67,13 @@ Package: `acacia-ui`. Zone: runtime.
    longhand inherited or initial, with a `StyleDiagnostic` from
    `resolve_with_diagnostics`.
 5. A pseudo-element inherits only from its element and is reached only
-   by authored rules; a slot no rule names has no style at all.
+   by authored rules (except `::-acacia-tooltip`, which layers author
+   rules over user-agent tooltip defaults); a slot no rule names has no
+   style at all. State pseudo-classes after a pseudo-element match against
+   the part's own interaction state rather than the owner element's state.
+   `::picker(select)` is the one pseudo-element that styles a real
+   box: the cascade adds the rules a select matches with it to the
+   picker node `DomAccess::select_picker_owner` names.
 6. Pseudo-classes and pseudo-elements are closed sets: an unknown name
    is refused at the parse with a diagnostic, never left unmatched.
 7. A `@container` query reads only sizes, and a query no container
@@ -75,6 +81,22 @@ Package: `acacia-ui`. Zone: runtime.
 8. The authoring fragment's property, shorthand and keyword entries are
    generated from the registry, so the two cannot disagree. Keywords are
    filed once for the engine and keyed by spelling.
+9. The content language (`ComputedStyle::language`) is no CSS property:
+   the cascade reads it from the element's own `lang` attribute, and an
+   element without one inherits it whole, like the root font size.
+   `lang=""` marks it unknown. A change to it damages layout and paint.
+10. `appearance` is `none` initially, as on the web; the UA sheet sets
+    `auto` on the form controls and `acacia-split-view`. A winning
+    `none` drops the replaceable UA control defaults from the cascade,
+    so an author restyling a control starts from a bare box.
+    `base-select` keeps everything `auto` keeps and lets a select's
+    options show `::checkmark`.
+11. A value written again and again keeps the storage it has.
+    `UiPropertyDescriptor::write_value_into` writes a canonical value
+    over a declaration's own payload where that payload is a one-layer
+    list, and `apply_changed` compares a row's field and writes it in
+    place, so once a layer list is stored, rewriting it allocates
+    nothing.
 
 ## Dependencies
 
@@ -105,8 +127,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- `parse_stylesheet_with_diagnostics`, called from `acacia-ui-core`'s
-  CSS loader and `acacia-ui-compiler`.
+- `parse_stylesheet_with_diagnostics`, `parse_inline_style_with_diagnostics`
+  and `rebase_css_urls`, called from `acacia-ui-core`'s CSS loader and
+  `acacia-ui-compiler`.
 - `StyleResolver::resolve_with_diagnostics`, called from
   `crates/acacia-ui-mount/src/systems/style.rs`.
 - `style_authoring_fragment`, merged by `assemble_authoring_manifest`

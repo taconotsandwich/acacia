@@ -30,6 +30,7 @@ mod pointer_hover;
 mod press_focus;
 mod scroll_rest;
 mod select_keys;
+mod select_native;
 mod split_drag;
 mod wheel_motion;
 mod window_cancellation;

@@ -59,7 +59,7 @@ const VFX_MARKUP: &str = r#"<!doctype html>
     </style>
   </head>
   <body>
-    <vfx-view id="fx" camera="particles_cam"></vfx-view>
+    <acacia-vfx id="fx" camera="particles_cam"></acacia-vfx>
   </body>
 </html>"#;
 
@@ -73,12 +73,22 @@ fn ui_particles_authoring_requires_vfx_fragment_and_records_package() {
     let core_manifest = assemble_authoring_manifest(&[]).expect("core UI authoring merges");
     assert!(
         compile_ui_document("assets/ui/vfx.html", VFX_MARKUP, &core_manifest).is_err(),
-        "<vfx-view> must not compile without the VFX authoring fragment"
+        "<acacia-vfx> must not compile without the VFX authoring fragment"
     );
 
     let vfx_manifest = assemble_authoring_manifest(&[vfx_authoring_fragment()]).expect("VFX UI manifest merges");
+    // legacy-rejected-in-test
+    assert!(
+        compile_ui_document(
+            "assets/ui/vfx.html",
+            "<html><body><vfx-view></vfx-view></body></html>", // legacy-rejected-in-test
+            &vfx_manifest
+        )
+        .is_err(),
+        "<vfx-view> must be rejected after rename to <acacia-vfx>" // legacy-rejected-in-test
+    );
     let compiled = compile_ui_document("assets/ui/vfx.html", VFX_MARKUP, &vfx_manifest)
-        .expect("<vfx-view> compiles with VFX fragment");
+        .expect("<acacia-vfx> compiles with VFX fragment");
     assert!(compiled.packages().iter().any(|pkg| {
         compiled.string(pkg.owner) == VFX_AUTHORING_OWNER
             && compiled.string(pkg.runtime_extension.expect("extension")) == VFX_RUNTIME_EXTENSION
@@ -199,7 +209,7 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
         .get(canvas)
         .unwrap()
         .dynamic_image_at(fx_node)
-        .expect("<vfx-view> must attach a dynamic image source");
+        .expect("<acacia-vfx> must attach a dynamic image source");
     assert_eq!(
         app.world.resource::<UiDynamicImageSources>().format(source_id),
         Some(UiDynamicSourceFormat::Texture)
@@ -385,7 +395,7 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     app.world.add_component(canvas, overlay_canvas(ui_handle));
 
     // Frame 1 renders the 2D particle into particle_target; Frame 2 copies
-    // particle_target in ui_element_image_system and composites `<vfx-view>`.
+    // particle_target in ui_element_image_system and composites `<acacia-vfx>`.
     for _ in 0..2 {
         app.world
             .resource_mut::<acacia_app::Time>()
@@ -407,16 +417,16 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
     let center = at(32, 32);
     assert!(
         center[0] > 200 && center[1] < 20 && center[2] < 20,
-        "center of <vfx-view> must display the red VFX particle from particles_cam: {center:?}"
+        "center of <acacia-vfx> must display the red VFX particle from particles_cam: {center:?}"
     );
     let corner_in_vfx = at(17, 17);
     assert!(
         corner_in_vfx[0] < 10 && corner_in_vfx[2] > 100,
-        "transparent regions inside <vfx-view> composite cleanly over main camera background: {corner_in_vfx:?}"
+        "transparent regions inside <acacia-vfx> composite cleanly over main camera background: {corner_in_vfx:?}"
     );
     let outside_vfx = at(4, 4);
     assert!(
         outside_vfx[0] < 10 && outside_vfx[2] > 100,
-        "main camera must cull layer 1 particles outside <vfx-view>: {outside_vfx:?}"
+        "main camera must cull layer 1 particles outside <acacia-vfx>: {outside_vfx:?}"
     );
 }

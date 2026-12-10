@@ -36,7 +36,6 @@ pub(crate) fn is_direction_mark(character: char) -> bool {
 /// marked after the line ending that opens it, wherever that falls.
 pub(crate) fn directed_text(text: &PreparedText, direction: Direction, lead: bool) -> Option<PreparedText> {
     let mark = match direction {
-        Direction::Auto => return None,
         Direction::Ltr => LEFT_TO_RIGHT_MARK,
         Direction::Rtl => RIGHT_TO_LEFT_MARK,
     };
@@ -100,7 +99,7 @@ pub(crate) fn wrap_unicode_bidi(
         UnicodeBidi::Embed => (
             match direction {
                 Direction::Rtl => "\u{202b}",
-                Direction::Ltr | Direction::Auto => "\u{202a}",
+                Direction::Ltr => "\u{202a}",
             },
             "\u{202c}",
         ),
@@ -108,14 +107,13 @@ pub(crate) fn wrap_unicode_bidi(
             match direction {
                 Direction::Rtl => "\u{2067}",
                 Direction::Ltr => "\u{2066}",
-                Direction::Auto => "\u{2068}",
             },
             "\u{2069}",
         ),
         UnicodeBidi::BidiOverride => (
             match direction {
                 Direction::Rtl => "\u{202e}",
-                Direction::Ltr | Direction::Auto => "\u{202d}",
+                Direction::Ltr => "\u{202d}",
             },
             "\u{202c}",
         ),
@@ -123,7 +121,6 @@ pub(crate) fn wrap_unicode_bidi(
             match direction {
                 Direction::Rtl => "\u{2067}\u{202e}",
                 Direction::Ltr => "\u{2066}\u{202d}",
-                Direction::Auto => "\u{2068}\u{202d}",
             },
             "\u{202c}\u{2069}",
         ),

@@ -1,0 +1,293 @@
+use std::collections::HashMap;
+
+use acacia_binary::{Table, Value};
+use acacia_ecs::{Entity, GlobalTransform3D, World};
+use acacia_editor_host::world_view::WorldView;
+use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProjection};
+use acacia_editor_host::world_view::geometry::CIRCLE_SEGMENTS;
+use acacia_editor_test_support::world_view::{node_2d, test_world};
+use acacia_editor_theme::viewport::ViewportPalette;
+use acacia_gizmos::{GizmoConfigStore, GizmoGroup};
+use acacia_rendering_editor::viewport::ViewportRenderer;
+use glam::Mat4;
+use uuid::Uuid;
+
+use super::*;
+
+const SCALE: f64 = 2.0;
+
+/// A view that draws a world point at its X and Y, as buffer pixels.
+struct Flat;
+
+impl WorldViewProjection for Flat {
+    fn rect_2d(&self) -> Option<[f32; 4]> {
+        None
+    }
+    fn view_projection_3d(&self) -> Mat4 {
+        Mat4::IDENTITY
+    }
+    fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])> {
+        None
+    }
+    fn screen_camera_rect(&self, _: Entity) -> Option<[u32; 4]> {
+        None
+    }
+    fn viewport_frame_rect(&self) -> Option<[u32; 4]> {
+        None
+    }
+    fn screen_point(&self, world: Vec3) -> Option<[f32; 2]> {
+        Some([world.x, world.y])
+    }
+}
+
+/// One screen line a guide drew.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Line {
+    from: Vec2,
+    to: Vec2,
+    width: f32,
+    color: [u8; 4],
+}
+
+/// A painter that keeps the screen lines it is given and shows the light
+/// gizmos while `shows`.
+struct Recording {
+    shows: bool,
+    lines: Vec<Line>,
+}
+
+impl WorldViewGuidePainter for Recording {
+    fn shows(&self, kind: GizmoKind) -> bool {
+        kind == GizmoKind::Light && self.shows
+    }
+    fn rectangle_2d(&mut self, _: [f32; 4], _: &GlobalTransform2D, _: Vec2, _: [u8; 4]) {}
+    fn rectangle_3d(&mut self, _: &GlobalTransform3D, _: Vec2, _: Mat4, _: [u8; 4]) {}
+    fn segment_3d(&mut self, _: Vec3, _: Vec3, _: Mat4, _: [u8; 4]) {}
+    fn screen_rectangle(&mut self, _: [u32; 4], _: [u8; 4]) {}
+    fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]) {
+        self.lines.push(Line {
+            from: Vec2::from_array(from),
+            to: Vec2::from_array(to),
+            width,
+            color,
+        });
+    }
+    fn screen_disc(&mut self, _: [f32; 2], _: f32, _: [u8; 4]) {}
+    fn screen_ring(&mut self, _: [f32; 2], _: f32, _: f32, _: [u8; 4]) {}
+}
+
+fn guide(selected: bool) -> [u8; 4] {
+    rgba_u8(ViewportPalette::from_theme().guide(selected))
+}
+
+struct Scene {
+    world: World,
+    nodes: HashMap<Entity, String>,
+}
+
+impl Scene {
+    fn new() -> Self {
+        let mut app = App::new();
+        app.add_plugin(acacia_node::NodePlugin);
+        register_lights(&mut app);
+        app.world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        Self {
+            world: app.world,
+            nodes: HashMap::new(),
+        }
+    }
+
+    fn node(&mut self, id: &str, position: Vec2) -> Entity {
+        let entity = self.world.spawn();
+        self.world.add_component(
+            entity,
+            GlobalTransform2D {
+                position,
+                rotation: 0.0,
+                scale: Vec2::ONE,
+            },
+        );
+        self.nodes.insert(entity, id.to_owned());
+        entity
+    }
+
+    fn point(&mut self, id: &str, position: Vec2, radius: f32) {
+        let entity = self.node(id, position);
+        self.world.add_component(
+            entity,
+            PointLight2D {
+                radius,
+                ..PointLight2D::default()
+            },
+        );
+    }
+
+    fn directional(&mut self, id: &str, position: Vec2, direction: Vec2) {
+        let entity = self.node(id, position);
+        self.world.add_component(
+            entity,
+            DirectionalLight2D {
+                direction,
+                ..DirectionalLight2D::default()
+            },
+        );
+    }
+
+    /// The lines the guides draw with `selection` in `view_mode` while the
+    /// light gizmos show or not.
+    fn draw(&self, selection: &[&str], view_mode: ViewportViewMode, shows: bool) -> Vec<Line> {
+        let selection: Vec<String> = selection.iter().map(|node| (*node).to_owned()).collect();
+        let context = WorldViewContext {
+            world: &self.world,
+            info: WorldViewInfo {
+                width: 400,
+                height: 400,
+                scale_factor: SCALE,
+                surface: WorldViewSurface::Editor,
+                view_mode,
+                navigation_overlay_visible: false,
+                palette: ViewportPalette::from_theme(),
+            },
+            selection: &selection,
+            entity_to_node: &self.nodes,
+            projection: &Flat,
+        };
+        let mut painter = Recording {
+            shows,
+            lines: Vec::new(),
+        };
+        LightShapes2D.draw_guides(&context, &mut painter);
+        painter.lines
+    }
+}
+
+fn close(a: f32, b: f32) -> bool {
+    (a - b).abs() < 1e-3
+}
+
+/// How many lines in `color` run along a circle of `radius` around
+/// `center`: both their ends lie on it.
+fn arcs(lines: &[Line], color: [u8; 4], center: Vec2, radius: f32) -> usize {
+    lines
+        .iter()
+        .filter(|line| {
+            line.color == color && close(line.from.distance(center), radius) && close(line.to.distance(center), radius)
+        })
+        .count()
+}
+
+#[test]
+fn a_point_light_draws_the_circle_its_radius_reaches() {
+    let mut scene = Scene::new();
+    let center = Vec2::new(3.0, -2.0);
+    scene.point("lamp", center, 6.5);
+    let lines = scene.draw(&[], ViewportViewMode::D2, true);
+    assert_eq!(lines.len(), CIRCLE_SEGMENTS);
+    assert_eq!(arcs(&lines, guide(false), center, 6.5), CIRCLE_SEGMENTS);
+    assert!(lines.iter().all(|line| line.width == SCALE as f32), "one logical pixel");
+}
+
+#[test]
+fn every_selected_light_takes_the_accent_and_the_rest_the_guide_color() {
+    let mut scene = Scene::new();
+    let centers = [Vec2::new(-20.0, 0.0), Vec2::ZERO, Vec2::new(20.0, 0.0)];
+    for (id, center) in ["first", "active", "other"].into_iter().zip(centers) {
+        scene.point(id, center, 2.0);
+    }
+    let lines = scene.draw(&["first", "active"], ViewportViewMode::D2, true);
+    assert_eq!(arcs(&lines, guide(true), centers[0], 2.0), CIRCLE_SEGMENTS);
+    assert_eq!(arcs(&lines, guide(true), centers[1], 2.0), CIRCLE_SEGMENTS);
+    assert_eq!(arcs(&lines, guide(false), centers[2], 2.0), CIRCLE_SEGMENTS);
+    assert_ne!(guide(true), guide(false));
+}
+
+#[test]
+fn a_directional_light_draws_three_parallel_rays_the_way_it_shines() {
+    let mut scene = Scene::new();
+    let origin = Vec2::new(5.0, 5.0);
+    scene.directional("sun", origin, Vec2::new(0.0, -3.0));
+    let lines = scene.draw(&["sun"], ViewportViewMode::D2, true);
+    assert_eq!(lines.len(), 3);
+    let length = DIRECTIONAL_RAY_PX * SCALE as f32;
+    let spacing = DIRECTIONAL_RAY_SPACING_PX * SCALE as f32;
+    for line in &lines {
+        assert_eq!(line.color, guide(true));
+        assert!(close(line.to.x - line.from.x, 0.0) && close(line.to.y - line.from.y, -length));
+    }
+    let mut across: Vec<f32> = lines.iter().map(|line| line.from.x - origin.x).collect();
+    across.sort_by(f32::total_cmp);
+    assert!(close(across[0], -spacing) && close(across[1], 0.0) && close(across[2], spacing));
+}
+
+#[test]
+fn hiding_the_lighting_gizmos_or_leaving_the_2d_view_hides_the_shapes() {
+    let mut scene = Scene::new();
+    scene.point("lamp", Vec2::ZERO, 4.0);
+    scene.directional("sun", Vec2::ZERO, Vec2::X);
+    assert!(!scene.draw(&[], ViewportViewMode::D2, true).is_empty());
+    assert!(scene.draw(&[], ViewportViewMode::D2, false).is_empty());
+    assert!(scene.draw(&[], ViewportViewMode::D3, true).is_empty());
+}
+
+#[test]
+fn every_2d_light_is_marked_with_the_light_icon() {
+    crate::initialize_editor_registry();
+    let lights: Vec<&str> = acacia_editor_protocol::editor_registry()
+        .entries::<GizmoIconComponent>()
+        .iter()
+        .filter(|icon| icon.kind == GizmoKind::Light)
+        .map(|icon| icon.component)
+        .collect();
+    assert_eq!(
+        lights,
+        [
+            "acacia.render2d.PointLight2D",
+            "acacia.render2d.DirectionalLight2D",
+            "acacia.render2d.AmbientLight2D",
+        ]
+    );
+}
+
+/// A World View holding one 2D node with `component`, its id, and where its
+/// icon sits on screen.
+fn view_with(component: &str, fields: Table) -> (ViewportRenderer, String, [f32; 2]) {
+    crate::initialize_editor_registry();
+    let mut renderer = ViewportRenderer::new_without_gpu(320, 240);
+    let id = Uuid::new_v4();
+    let mut node = node_2d(id, [0.0, 0.0]);
+    node.components.insert(component.to_owned(), Value::Table(fields));
+    renderer.reload_world(&test_world(vec![node])).expect("the world loads");
+    renderer.frame_origin();
+    let [x, y] = renderer.screen_point([0.0, 0.0, 0.0]).expect("the node is in view");
+    (renderer, id.to_string(), [x as f32, y as f32])
+}
+
+#[test]
+fn a_loaded_2d_light_shows_an_icon_a_click_selects_until_the_lighting_gizmos_hide() {
+    for component in ["PointLight2D", "DirectionalLight2D", "AmbientLight2D"] {
+        let (mut renderer, id, [x, y]) = view_with(component, Table::new());
+        assert_eq!(renderer.pick_node_at(x, y), Some(id), "{component}'s icon picks it");
+        renderer
+            .world_mut()
+            .expect("the view holds a world")
+            .get_resource_mut::<GizmoConfigStore>()
+            .expect("the World View draws gizmos")
+            .set_group_enabled(GizmoGroup::LIGHTING, false);
+        assert_eq!(
+            renderer.pick_node_at(x, y),
+            None,
+            "hiding the lights hides {component}'s icon"
+        );
+    }
+}
+
+#[test]
+fn a_loaded_point_light_keeps_its_authored_radius() {
+    let mut fields = Table::new();
+    fields.insert("Radius".to_owned(), Value::Float(7.5));
+    let (renderer, id, _) = view_with("PointLight2D", fields);
+    let entity = renderer.node_entity(&id).expect("the node loaded");
+    let world = renderer.world().expect("the view holds a world");
+    let light = world.get_component::<PointLight2D>(entity).expect("the light loaded");
+    assert_eq!(light.radius, 7.5);
+}

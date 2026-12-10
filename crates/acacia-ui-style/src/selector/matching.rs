@@ -16,10 +16,23 @@ impl CanonicalSelector {
         self.pseudo.is_none() && self.matches_compound(dom, node, 0, Some(scope), None)
     }
 
-    pub(crate) fn matches_pseudo(&self, dom: &dyn DomAccess, node: u32, pseudo: Option<PseudoElement>) -> bool {
+    pub fn matches_pseudo(&self, dom: &dyn DomAccess, node: u32, pseudo: Option<(PseudoElement, PseudoState)>) -> bool {
         #[cfg(any(test, feature = "test-support"))]
         MATCH_ATTEMPTS.with(|attempts| attempts.set(attempts.get() + 1));
-        self.pseudo == pseudo && self.matches_compound(dom, node, 0, None, None)
+        match (self.pseudo, pseudo) {
+            (None, None) => self.matches_compound(dom, node, 0, None, None),
+            (Some(expected), Some((actual, part_state))) if expected == actual => {
+                self.pseudo_states
+                    .iter()
+                    .all(|state| state.interaction().is_some_and(|flag| part_state.contains(flag)))
+                    && self.matches_compound(dom, node, 0, None, None)
+            }
+            _ => false,
+        }
+    }
+
+    pub(crate) fn matches_owner(&self, dom: &dyn DomAccess, node: u32) -> bool {
+        self.matches_compound(dom, node, 0, None, None)
     }
 
     /// Selector match attempts on this thread since the previous call.
@@ -161,21 +174,6 @@ impl Compound {
     }
 }
 
-impl PseudoClass {
-    /// The interaction state this class reads, for the classes the input pass
-    /// answers rather than the tree.
-    fn interaction(self) -> Option<PseudoState> {
-        match self {
-            Self::Hover => Some(PseudoState::HOVER),
-            Self::Active => Some(PseudoState::ACTIVE),
-            Self::Focus => Some(PseudoState::FOCUS),
-            Self::FocusVisible => Some(PseudoState::FOCUS_VISIBLE),
-            Self::FocusWithin => Some(PseudoState::FOCUS_WITHIN),
-            _ => None,
-        }
-    }
-}
-
 fn previous_sibling(dom: &dyn DomAccess, node: u32) -> Option<u32> {
     let parent = dom.parent_idx(node)?;
     let position = (0..dom.child_count(parent)).find(|&position| dom.child_at(parent, position) == Some(node))?;
@@ -286,6 +284,15 @@ impl Simple {
                 PseudoClass::Checked => dom.is_checked(node),
                 PseudoClass::Indeterminate => dom.is_indeterminate(node),
                 PseudoClass::Disabled => dom.is_disabled(node),
+                PseudoClass::Enabled => dom.is_enabled(node),
+                PseudoClass::ReadOnly => dom.is_read_only(node),
+                PseudoClass::ReadWrite => dom.is_read_write(node),
+                PseudoClass::InRange => dom.is_in_range(node),
+                PseudoClass::OutOfRange => dom.is_out_of_range(node),
+                PseudoClass::Default => dom.is_default(node),
+                PseudoClass::Open => dom.is_open(node),
+                PseudoClass::PopoverOpen => dom.is_popover_open(node),
+                PseudoClass::Modal => dom.is_modal(node),
                 PseudoClass::PlaceholderShown => dom.is_placeholder_shown(node),
                 PseudoClass::State(state) => dom.has_custom_state(node, *state),
             },

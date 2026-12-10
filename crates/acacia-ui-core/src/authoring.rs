@@ -6,9 +6,7 @@
 //! add their own fragments; the compiler merges them into one manifest.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::abi::AbiEnum;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringFragment, UiEventId};
-use acacia_ui_style::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_NAMES, UiAuthoringEntryKind, UiAuthoringFragment, UiEventSet};
 
 use crate::compiled::binding_attributes;
 
@@ -33,7 +31,7 @@ const CONTROL_SCENARIO: &str = "ui_controls";
 /// Coverage owner of the semantic action surface.
 const ACTION_SCENARIO: &str = "ui_actions";
 
-/// Scenarios showing active device/scheme action prompts (`<input-prompt>`).
+/// Scenarios showing active device/scheme action prompts (`<kbd acacia-input-action>`).
 const INPUT_PROMPT_SCENARIO: &str = "ui_input_prompt";
 
 /// Coverage owner of the binding surface.
@@ -57,9 +55,6 @@ const SLOT_SCENARIO: &str = "ui_slots";
 /// Coverage owner of the collection projection surface.
 const COLLECTION_SCENARIO: &str = "ui_collections";
 
-/// Coverage owner of the declarative UI audio cue surface.
-const AUDIO_CUE_SCENARIO: &str = "ui_audio_cues";
-
 /// Elements the compiler reads as document structure rather than mounting.
 const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 
@@ -67,7 +62,6 @@ const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
 const BOX_ELEMENTS: &[&str] = &[
     "div",
     "span",
-    "panel",
     "section",
     "header",
     "footer",
@@ -85,6 +79,7 @@ const BOX_ELEMENTS: &[&str] = &[
     "dt",
     "dd",
     "blockquote",
+    "address",
     "pre",
     "form",
     "fieldset",
@@ -92,6 +87,7 @@ const BOX_ELEMENTS: &[&str] = &[
     "figure",
     "figcaption",
     "hr",
+    "menu",
 ];
 
 /// Elements that mount as boxes and carry authored text.
@@ -110,32 +106,30 @@ const CONTROL_ELEMENTS: &[&str] = &[
     "select",
     "optgroup",
     "option",
-    "tabs",
-    "tab",
+    "selectedcontent",
+    "acacia-tabs",
+    "acacia-tab",
+    "acacia-tab-panel",
     "details",
     "summary",
-    "split-view",
+    "acacia-split-view",
 ];
 
 /// Elements that mount as popups: a subgraph shown somewhere other than where
-/// it was written. The three are one manager told different things -- what a
-/// tooltip, a context menu and a dialog own while they are up, and what closes
-/// them, are the same three answers with different defaults -- so they are
-/// declared together and there is no fourth kind to add for the next widget
-/// that hovers over the document.
-const POPUP_ELEMENTS: &[&str] = &["tooltip", "context-menu", "dialog"];
+/// it was written.
+const POPUP_ELEMENTS: &[&str] = &["dialog"];
 
 /// Elements the compiler reads as component definitions and instances.
 ///
 /// None of these mount. A definition is expanded away at compile time, so a
 /// runtime never learns that a component was written.
-const COMPONENT_ELEMENTS: &[&str] = &["ui-component", "ui-param", "ui-use"];
+const COMPONENT_ELEMENTS: &[&str] = &["acacia-component", "acacia-param"];
 
-/// Elements the compiler reads as slot declarations and projected content.
+/// Elements the compiler reads as slot declarations.
 ///
 /// Neither mounts. A slot is replaced by the content its use site supplied,
 /// compiled where the slot stands.
-const SLOT_ELEMENTS: &[&str] = &["ui-fill", "slot"];
+const SLOT_ELEMENTS: &[&str] = &["slot"];
 
 /// Elements the compiler reads as item-template definitions.
 ///
@@ -155,7 +149,17 @@ const VOID_ELEMENTS: &[&str] = &[
 ];
 
 /// Attributes every element accepts.
-const STRUCTURE_ATTRIBUTES: &[&str] = &["id", "class", "style", "material", "hidden", "data-acacia-id"];
+const STRUCTURE_ATTRIBUTES: &[&str] = &[
+    "id",
+    "class",
+    "style",
+    "material",
+    "hidden",
+    "dir",
+    "lang",
+    "title",
+    "acacia-id",
+];
 
 /// Attributes the document elements read.
 const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
@@ -163,36 +167,34 @@ const DOCUMENT_ATTRIBUTES: &[&str] = &["rel", "href"];
 /// Attributes the image surface reads.
 const IMAGE_ATTRIBUTES: &[&str] = &["src", "alt"];
 
-/// Authored element displaying an active input control name and glyph.
-const INPUT_PROMPT_ELEMENTS: &[&str] = &["input-prompt"];
+/// Authored element displaying an active input control name and glyph when it carries `acacia-input-action`.
+const INPUT_PROMPT_ELEMENTS: &[&str] = &["kbd"];
 
-/// Attributes the input prompt element reads.
-const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["action", "scheme"];
+/// Attributes the input prompt `<kbd>` element reads.
+const INPUT_PROMPT_ATTRIBUTES: &[&str] = &["acacia-input-action", "acacia-input-scheme"];
 
 /// Attributes the semantic action surface reads: the command a press stands
 /// for, the keys that stand for it as well, the kind a drag source carries,
 /// and the kinds a drop target accepts.
-const ACTION_ATTRIBUTES: &[&str] = &["data-action", "data-shortcut", "data-drag", "data-drop"];
+const ACTION_ATTRIBUTES: &[&str] = &[
+    "command",
+    "commandfor",
+    "aria-keyshortcuts",
+    "acacia-drag",
+    "acacia-drop",
+];
 
 /// The attribute naming the events an element hears from the elements below
 /// it, as a space-separated list of event names.
-pub const EVENT_LISTEN_ATTRIBUTE: &str = "data-on";
+pub const EVENT_LISTEN_ATTRIBUTE: &str = "acacia-on";
 
 /// The attribute naming the events that go no further up than the element,
 /// as a space-separated list of event names.
-pub const EVENT_STOP_ATTRIBUTE: &str = "data-on-stop";
+pub const EVENT_STOP_ATTRIBUTE: &str = "acacia-on-stop";
 
 /// Attributes the event walk reads: what an ancestor asks to hear from below,
 /// and where an event's way up ends.
 const EVENT_ATTRIBUTES: &[&str] = &[EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE];
-
-/// The `data-` families the engine names its own attributes in.
-///
-/// Every other `data-` name is the author's: the engine reads nothing from it,
-/// and a stylesheet selects on it or shows it through `attr()`. A name inside
-/// one of these families that no fragment declares is a misspelling of an
-/// engine attribute, not author data.
-const ENGINE_DATA_FAMILIES: &[&str] = &["data-acacia-", "data-bind-", "data-item-", "data-on-"];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[
@@ -206,40 +208,30 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "for",
     "disabled",
     "readonly",
-    "digits-only",
     "placeholder",
     "maxlength",
     "min",
     "max",
     "step",
     "indeterminate",
-    "orientation",
+    "aria-orientation",
     "inputmode",
     SELECTION_MODE_ATTRIBUTE,
 ];
 
-/// Attributes the popup manager reads: what a popup opens against and where,
-/// what it owns while it is up and what closes it, how long a tooltip waits
-/// before it shows, what a context menu is the menu of, what a secondary press
-/// on an element raises, whether a popup may open on its other side, the
-/// element its arrow is, and whether the popup is up at all.
+/// Attributes the popup manager reads: popover mode, interest invoker, light
+/// and escape dismissal policy, authored context-menu link, anchor arrow
+/// marker, and whether the popup is up at all.
 ///
 /// `open` is the popup's state rather than a request: the manager writes it
 /// when a gesture or a command opens or closes one, and an author or a script
 /// that writes it opens or closes the popup by saying so.
 const POPUP_ATTRIBUTES: &[&str] = &[
-    "popup-anchor",
-    "popup-placement",
-    "popup-alignment",
-    "popup-offset",
-    "modal",
-    "dismiss-on-click-away",
-    "dismiss-on-escape",
-    "tooltip-delay",
-    "context-menu-for",
-    "context-menu",
-    "popup-flip",
-    "popup-arrow",
+    "popover",
+    "interestfor",
+    "closedby",
+    "acacia-contextmenu",
+    "acacia-popover-arrow",
     "open",
 ];
 
@@ -259,24 +251,23 @@ const ACCESSIBILITY_ATTRIBUTES: &[&str] = &[
     "aria-hidden",
 ];
 
-/// Attributes the focus model reads: whether an element takes focus at all,
-/// which keys it handles, its tab order, a scope's initial focus, and which
-/// subtrees are scopes. A modal scope keeps focus inside itself until it
-/// goes away. The four directions replace geometric arrow navigation.
+/// Attributes the focus model reads: whether a natively focusable element refuses
+/// focus (`acacia-focusable="false"`), its tab order (`tabindex`), a scope's
+/// initial focus (`autofocus`), which subtrees are scopes (`acacia-focus-scope`),
+/// which keys a focused element claims (`acacia-key-claims`), and on-screen
+/// keyboard buttons (`acacia-osk-key`). A modal scope keeps focus inside itself
+/// until it goes away.
 const FOCUS_ATTRIBUTES: &[&str] = &[
-    "focusable",
-    "key-claims",
     "tabindex",
     "autofocus",
-    "focus-scope",
-    "navigation-left",
-    "navigation-right",
-    "navigation-up",
-    "navigation-down",
+    "acacia-focusable",
+    "acacia-focus-scope",
+    "acacia-key-claims",
+    "acacia-osk-key",
 ];
 
 /// Attributes the component surface reads.
-const COMPONENT_ATTRIBUTES: &[&str] = &["component", "default"];
+const COMPONENT_ATTRIBUTES: &[&str] = &["default"];
 
 /// Attributes the slot surface reads.
 const SLOT_ATTRIBUTES: &[&str] = &["slot"];
@@ -286,15 +277,12 @@ const SLOT_ATTRIBUTES: &[&str] = &["slot"];
 /// repetition. The key stands on the template's own root because it identifies
 /// one record, not the element the records are projected into.
 const COLLECTION_ATTRIBUTES: &[&str] = &[
-    "data-items",
-    "data-item-template",
-    "data-item-key",
-    "item-height",
-    "estimated-item-height",
-    "overscan",
-    "field",
-    "column-width",
-    "sortable",
+    "acacia-items",
+    "acacia-item-template",
+    "acacia-item-key",
+    "acacia-overscan",
+    "acacia-field",
+    "acacia-sortable",
     "colspan",
     "rowspan",
 ];
@@ -357,7 +345,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (BOX_ELEMENTS, STRUCTURE_SCENARIO),
         (TEXT_ELEMENTS, TEXT_SCENARIO),
         (&["img"][..], IMAGE_SCENARIO),
-        (&["vector-path"][..], IMAGE_SCENARIO),
+        (&["svg", "path", "circle", "line", "rect"][..], IMAGE_SCENARIO),
         (&["canvas"][..], IMAGE_SCENARIO),
         (CONTROL_ELEMENTS, CONTROL_SCENARIO),
         (INPUT_PROMPT_ELEMENTS, INPUT_PROMPT_SCENARIO),
@@ -367,8 +355,8 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (TEMPLATE_ELEMENTS, COLLECTION_SCENARIO),
         (
             &[
-                "list-view",
-                "tree-view",
+                "acacia-list-view",
+                "acacia-tree-view",
                 "table",
                 "thead",
                 "tbody",
@@ -389,7 +377,30 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
         (STRUCTURE_ATTRIBUTES, STRUCTURE_SCENARIO),
         (DOCUMENT_ATTRIBUTES, STRUCTURE_SCENARIO),
         (IMAGE_ATTRIBUTES, IMAGE_SCENARIO),
-        (&["d", "stroke-width"][..], IMAGE_SCENARIO),
+        (
+            &[
+                "d",
+                "stroke-width",
+                "stroke-linecap",
+                "stroke-linejoin",
+                "fill",
+                "stroke",
+                "viewBox",
+                "cx",
+                "cy",
+                "r",
+                "x1",
+                "y1",
+                "x2",
+                "y2",
+                "x",
+                "y",
+                "width",
+                "height",
+                "rx",
+            ][..],
+            IMAGE_SCENARIO,
+        ),
         (CONTROL_ATTRIBUTES, CONTROL_SCENARIO),
         (INPUT_PROMPT_ATTRIBUTES, INPUT_PROMPT_SCENARIO),
         (ACTION_ATTRIBUTES, ACTION_SCENARIO),
@@ -409,60 +420,29 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
             .core_entry(UiAuthoringEntryKind::Attribute, attribute, BINDING_SCENARIO)
             .expect("binding attribute names are descriptor keys");
     }
-    for slot in AUDIO_CUE_SLOTS {
-        fragment = fragment
-            .core_entry(UiAuthoringEntryKind::Attribute, slot.css_name, AUDIO_CUE_SCENARIO)
-            .expect("audio cue attribute names are descriptor keys");
-        if let Some(shorthand) = slot.shorthand {
-            fragment = fragment
-                .core_entry(UiAuthoringEntryKind::Attribute, shorthand, AUDIO_CUE_SCENARIO)
-                .expect("audio cue shorthand attribute names are descriptor keys");
-        }
-    }
-    fragment = fragment
-        .core_entry(
-            UiAuthoringEntryKind::Attribute,
-            AUDIO_CUE_VOLUME_PROPERTY,
-            AUDIO_CUE_SCENARIO,
-        )
-        .expect("audio cue volume attribute name is a descriptor key");
     fragment
 }
 
-/// Whether `name` is author data: a `data-` attribute outside the families the
-/// engine names its own attributes in.
+/// Whether `name` is author data: any `data-` attribute with a non-empty name.
 ///
 /// The engine reads nothing from author data, so no fragment declares it and
 /// the compiler keeps it for the stylesheet rather than refusing it.
 pub fn is_author_data_attribute(name: &str) -> bool {
     name.strip_prefix("data-").is_some_and(|rest| !rest.is_empty())
-        && !ENGINE_DATA_FAMILIES.iter().any(|family| name.starts_with(family))
 }
 
-/// The event `name` spells in `data-on` and `data-on-stop`.
+/// The `(event, phase)` set `name` spells in `acacia-on` and `acacia-on-stop`.
 ///
-/// An event's name is its identifier in kebab case: `click`, `drag-over`. Only
-/// an event the event table publishes has one, so a document cannot ask to
-/// hear an event that never arrives.
-pub fn authored_event(name: &str) -> Option<UiEventId> {
-    UiEventId::ALL
-        .iter()
-        .zip(<UiEventId as AbiEnum>::ABI_VARIANTS)
-        .find(|(_, variant)| spells_in_kebab_case(variant.name, name))
-        .map(|(event, _)| *event)
-        .filter(|event| UI_EVENT_TABLE.iter().any(|row| row.id == *event))
-}
-
-/// Whether `name` is `identifier` written in kebab case.
-fn spells_in_kebab_case(identifier: &str, name: &str) -> bool {
-    let mut kebab = String::with_capacity(identifier.len() + 2);
-    for (index, character) in identifier.chars().enumerate() {
-        if character.is_ascii_uppercase() && index > 0 {
-            kebab.push('-');
+/// Names come from [`UI_EVENT_NAMES`], matching only the phases published for
+/// that web event name.
+pub fn authored_event(name: &str) -> Option<UiEventSet> {
+    let mut events = UiEventSet::EMPTY;
+    for row in UI_EVENT_NAMES {
+        if row.name == name {
+            events |= UiEventSet::of(row.id, row.phase);
         }
-        kebab.push(character.to_ascii_lowercase());
     }
-    kebab == name
+    (!events.is_empty()).then_some(events)
 }
 
 fn entries(

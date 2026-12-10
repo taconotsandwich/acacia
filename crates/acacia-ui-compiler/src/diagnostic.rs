@@ -64,7 +64,7 @@ impl fmt::Display for UiCompileError {
 pub enum UiCompileErrorKind {
     #[error("cannot compose UI source: {reason}")]
     InvalidSourceImport { reason: String },
-    #[error("virtual collection requires one positive finite row height or estimate, and nonnegative integer overscan")]
+    #[error("virtual collection requires nonnegative integer acacia-overscan")]
     InvalidListLayout,
     #[error("invalid table: {reason}")]
     InvalidTable { reason: String },
@@ -80,18 +80,18 @@ pub enum UiCompileErrorKind {
     InvalidSelectOptions { reason: String },
     #[error("invalid <{tag}>: {reason}")]
     InvalidPanel { tag: String, reason: String },
-    #[error("data-acacia-id is empty")]
+    #[error("acacia-id is empty")]
     EmptyLocalId,
     #[error(
-        "data-acacia-id '{value}' is not an identity: \
+        "acacia-id '{value}' is not an identity: \
          start with a letter, then letters, digits, '-' or '_'"
     )]
     InvalidLocalId { value: String },
-    #[error("data-acacia-id '{value}' is declared twice")]
+    #[error("acacia-id '{value}' is declared twice")]
     DuplicateLocalId { value: String },
     #[error("{attribute} names no binding")]
     EmptyBindingName { attribute: String },
-    #[error("{attribute} binding name '{value}' contains whitespace")]
+    #[error("{attribute} binding name '{value}' is not valid")]
     InvalidBindingName { attribute: String, value: String },
     #[error("{attribute} needs a writable text slot: <{tag}> holds mixed content")]
     TextSlotRequired { attribute: String, tag: String },
@@ -99,7 +99,7 @@ pub enum UiCompileErrorKind {
     DuplicateBinding { attribute: String },
     #[error("<{tag}> has nothing for {attribute} to drive")]
     UnbindableTarget { attribute: String, tag: String },
-    #[error("{attribute} needs an element with selection-mode=\"{mode}\"")]
+    #[error("{attribute} needs an element with aria-multiselectable=\"{mode}\"")]
     SelectionModeRequired { attribute: String, mode: &'static str },
     #[error("the binding '{name}' carries {carries}: it cannot also be bound to {bound}")]
     ConflictingBindingKind {
@@ -112,19 +112,17 @@ pub enum UiCompileErrorKind {
     #[error("<{tag}> needs a {attribute}")]
     MissingComponentName { tag: String, attribute: String },
     #[error(
-        "{attribute} '{value}' is not an identity: \
-         start with a letter, then letters, digits, '-' or '_'"
+        "{attribute} '{value}' is not a custom element name: start with a lowercase letter, \
+         include '-', keep letters, digits, '-' or '_', and do not start with 'acacia-'"
     )]
     InvalidComponentName { attribute: String, value: String },
     #[error("the component '{name}' is declared twice")]
     DuplicateComponent { name: String },
-    #[error("no component named '{name}' is declared")]
-    UnknownComponent { name: String },
     #[error("the component '{name}' uses itself")]
     RecursiveComponent { name: String },
-    #[error("<ui-param> is only read inside a <ui-component>")]
+    #[error("<acacia-param> is only read inside an <acacia-component>")]
     ParamOutsideComponent,
-    #[error("<ui-param> holds content: close it with </ui-param>, it is not a void element")]
+    #[error("<acacia-param> holds content: close it with </acacia-param>, it is not a void element")]
     ParamHoldsContent,
     #[error("the parameter '{name}' is declared twice")]
     DuplicateComponentParam { name: String },
@@ -153,9 +151,9 @@ pub enum UiCompileErrorKind {
     },
     #[error("{} is declared twice by the component '{component}'", slot(.name))]
     DuplicateSlot { component: String, name: Option<String> },
-    #[error("<slot> is only read inside a <ui-component>")]
+    #[error("<slot> is only read inside an <acacia-component>")]
     SlotOutsideComponent,
-    #[error("<ui-fill> is only read directly inside a <ui-use>")]
+    #[error("slot attribute is only read directly inside a component instance")]
     FillOutsideInstance,
     #[error("{} is filled twice", slot(.name))]
     DuplicateFill { name: Option<String> },
@@ -169,12 +167,12 @@ pub enum UiCompileErrorKind {
     ItemTemplateHoldsMany { name: String, count: usize },
     #[error("no item template named '{name}' is declared")]
     UnknownItemTemplate { name: String },
-    #[error("data-items needs a data-item-template naming what one record looks like")]
+    #[error("acacia-items needs an acacia-item-template naming what one record looks like")]
     MissingItemTemplate,
-    #[error("data-item-template needs a data-items naming the collection it repeats")]
+    #[error("acacia-item-template needs an acacia-items naming the collection it repeats")]
     MissingItems,
     #[error(
-        "data-items '{value}' is not an identity: \
+        "acacia-items '{value}' is not an identity: \
              start with a letter, then letters, digits, '-' or '_'"
     )]
     InvalidCollectionName { value: String },
@@ -182,11 +180,11 @@ pub enum UiCompileErrorKind {
     CollectionNameCollision { name: String, other: String },
     #[error("a collection is not projected inside an item template")]
     CollectionInsideTemplate,
-    #[error("the item template '{name}' needs data-item-key=\"$key\" on its root")]
+    #[error("the item template '{name}' needs acacia-item-key=\"$key\" on its root")]
     MissingItemKey { name: String },
-    #[error("data-item-key is written '$key', not '{value}'")]
+    #[error("acacia-item-key is written '$key', not '{value}'")]
     InvalidItemKey { value: String },
-    #[error("data-item-key is only read on the root of a <template>")]
+    #[error("acacia-item-key is only read on the root of a <template>")]
     ItemKeyOutsideTemplate,
     #[error("{attribute} reads '{value}', which only an item template holds")]
     ItemReferenceOutsideTemplate { attribute: String, value: String },
@@ -243,7 +241,6 @@ impl UiCompileErrorKind {
             | Self::InvalidComponentArgument { value, .. }
             | Self::UnknownEvent { value, .. } => Some(value),
             Self::DuplicateComponent { name }
-            | Self::UnknownComponent { name }
             | Self::RecursiveComponent { name }
             | Self::DuplicateComponentParam { name }
             | Self::UnknownComponentParam { name }

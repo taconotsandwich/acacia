@@ -34,6 +34,24 @@ pub enum PseudoClass {
     /// A control that is neither checked nor unchecked.
     Indeterminate,
     Disabled,
+    /// A control that can be disabled and is currently enabled.
+    Enabled,
+    /// An element whose content cannot be edited by the user.
+    ReadOnly,
+    /// A text control whose content can be edited by the user.
+    ReadWrite,
+    /// A range-limited control whose value lies within its bounds.
+    InRange,
+    /// A range-limited control whose value lies outside its bounds.
+    OutOfRange,
+    /// A control that is the default among a set of similar controls.
+    Default,
+    /// A `details`, `dialog`, or `select` currently in its open state.
+    Open,
+    /// An open `[popover]` element in the top layer.
+    PopoverOpen,
+    /// A `dialog` currently shown as a modal dialog.
+    Modal,
     /// A field displaying its placeholder instead of text it holds.
     PlaceholderShown,
     /// `:state(name)`, carrying the identifier the name was interned under
@@ -55,6 +73,15 @@ impl ToCss for PseudoClass {
             PseudoClass::Checked => dest.write_str(":checked"),
             PseudoClass::Indeterminate => dest.write_str(":indeterminate"),
             PseudoClass::Disabled => dest.write_str(":disabled"),
+            PseudoClass::Enabled => dest.write_str(":enabled"),
+            PseudoClass::ReadOnly => dest.write_str(":read-only"),
+            PseudoClass::ReadWrite => dest.write_str(":read-write"),
+            PseudoClass::InRange => dest.write_str(":in-range"),
+            PseudoClass::OutOfRange => dest.write_str(":out-of-range"),
+            PseudoClass::Default => dest.write_str(":default"),
+            PseudoClass::Open => dest.write_str(":open"),
+            PseudoClass::PopoverOpen => dest.write_str(":popover-open"),
+            PseudoClass::Modal => dest.write_str(":modal"),
             PseudoClass::PlaceholderShown => dest.write_str(":placeholder-shown"),
             PseudoClass::State(state) => {
                 // The identifier came from interning the name, so the store
@@ -65,6 +92,23 @@ impl ToCss for PseudoClass {
                 cssparser::serialize_identifier(&name, dest)?;
                 dest.write_str(")")
             }
+        }
+    }
+}
+
+use crate::pseudo::PseudoState;
+
+impl PseudoClass {
+    /// The interaction state this class reads, for the classes the input pass
+    /// answers rather than the tree.
+    pub(super) fn interaction(self) -> Option<PseudoState> {
+        match self {
+            Self::Hover => Some(PseudoState::HOVER),
+            Self::Active => Some(PseudoState::ACTIVE),
+            Self::Focus => Some(PseudoState::FOCUS),
+            Self::FocusVisible => Some(PseudoState::FOCUS_VISIBLE),
+            Self::FocusWithin => Some(PseudoState::FOCUS_WITHIN),
+            _ => None,
         }
     }
 }
@@ -95,10 +139,18 @@ impl NonTSPseudoClass for PseudoClass {
 /// Two of them are boxes the runtime derives: `::before` is the first box
 /// inside the element and `::after` the last, and each exists only while its
 /// own `content` says it does. `::selection` styles the selected run of text,
-/// `::placeholder` styles derived placeholder text, and `::backdrop` styles
-/// the backdrop behind top-layer dialogs and popovers. What they share is the
-/// only thing this type is for: each is addressed through its element and is
-/// never matched as the element itself.
+/// `::placeholder` styles derived placeholder text, `::backdrop` styles
+/// the backdrop behind top-layer dialogs and popovers, and the
+/// `::-acacia-scrollbar*` pseudo-elements style a scroll container's bars.
+/// `::-acacia-tooltip` styles the hint an element's `title` attribute shows.
+/// `::marker` styles the disclosure marker the engine draws for a `summary`,
+/// and `::details-content` the body a `details` shows below its summary.
+/// `::picker(select)` styles a select's picker, `::picker-icon` the arrow its
+/// button draws, and `::checkmark` the mark a selected option shows.
+/// `::slider-track`, `::slider-fill` and `::slider-thumb` style the pieces a
+/// range input draws, the first two also those of a `progress`.
+/// What they share is the only thing this type is for: each is addressed through
+/// its element and is never matched as the element itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum PseudoElement {
     /// The derived box before the element's own content.
@@ -111,21 +163,84 @@ pub enum PseudoElement {
     Placeholder,
     /// The backdrop layer rendered behind a top-layer element.
     Backdrop,
+    /// A scroll container's scrollbar strip.
+    Scrollbar,
+    /// A scrollbar's draggable thumb.
+    ScrollbarThumb,
+    /// A scrollbar's track region.
+    ScrollbarTrack,
+    /// A scrollbar's end step buttons.
+    ScrollbarButton,
+    /// The corner where both axes' scrollbars meet.
+    ScrollbarCorner,
+    /// The UA hint tooltip shown for an element's `title` attribute.
+    Tooltip,
+    /// The disclosure marker drawn at the start of a `summary`.
+    Marker,
+    /// The body of a `details`: everything it shows below its summary.
+    DetailsContent,
+    /// A `select`'s picker, written `::picker(select)`: the popup that holds
+    /// its options. Unlike the other parts it is a box of its own, so its
+    /// rules style that box.
+    Picker,
+    /// The arrow a `select` draws at its end.
+    PickerIcon,
+    /// The mark an option of an `appearance: base-select` select shows while
+    /// it is selected.
+    Checkmark,
+    /// The whole groove of a range input or a `progress`.
+    SliderTrack,
+    /// The part of the track up to the value of a range input or a
+    /// `progress`.
+    SliderFill,
+    /// The handle a range input is dragged by.
+    SliderThumb,
 }
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 5] = [
+    pub const ALL: [PseudoElement; 19] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
         PseudoElement::Placeholder,
         PseudoElement::Backdrop,
+        PseudoElement::Scrollbar,
+        PseudoElement::ScrollbarThumb,
+        PseudoElement::ScrollbarTrack,
+        PseudoElement::ScrollbarButton,
+        PseudoElement::ScrollbarCorner,
+        PseudoElement::Tooltip,
+        PseudoElement::Marker,
+        PseudoElement::DetailsContent,
+        PseudoElement::Picker,
+        PseudoElement::PickerIcon,
+        PseudoElement::Checkmark,
+        PseudoElement::SliderTrack,
+        PseudoElement::SliderFill,
+        PseudoElement::SliderThumb,
     ];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
     /// paint.
     pub const BOXES: [PseudoElement; 2] = [PseudoElement::Before, PseudoElement::After];
+
+    /// The pseudo-elements resolved as full-style parts without layout boxes.
+    pub const PARTS: &'static [PseudoElement] = &[
+        PseudoElement::Backdrop,
+        PseudoElement::Scrollbar,
+        PseudoElement::ScrollbarThumb,
+        PseudoElement::ScrollbarTrack,
+        PseudoElement::ScrollbarButton,
+        PseudoElement::ScrollbarCorner,
+        PseudoElement::Marker,
+        PseudoElement::DetailsContent,
+        PseudoElement::PickerIcon,
+        PseudoElement::Checkmark,
+        PseudoElement::SliderTrack,
+        PseudoElement::SliderFill,
+        PseudoElement::SliderThumb,
+    ];
 
     /// Where this slot's box sits among its owner's children, or `None` when
     /// the slot derives no box. `usize::MAX` is past every child, which is
@@ -134,7 +249,23 @@ impl PseudoElement {
         match self {
             PseudoElement::Before => Some(0),
             PseudoElement::After => Some(usize::MAX),
-            PseudoElement::Selection | PseudoElement::Placeholder | PseudoElement::Backdrop => None,
+            PseudoElement::Selection
+            | PseudoElement::Placeholder
+            | PseudoElement::Backdrop
+            | PseudoElement::Scrollbar
+            | PseudoElement::ScrollbarThumb
+            | PseudoElement::ScrollbarTrack
+            | PseudoElement::ScrollbarButton
+            | PseudoElement::ScrollbarCorner
+            | PseudoElement::Tooltip
+            | PseudoElement::Marker
+            | PseudoElement::DetailsContent
+            | PseudoElement::Picker
+            | PseudoElement::PickerIcon
+            | PseudoElement::Checkmark
+            | PseudoElement::SliderTrack
+            | PseudoElement::SliderFill
+            | PseudoElement::SliderThumb => None,
         }
     }
 
@@ -146,6 +277,20 @@ impl PseudoElement {
             PseudoElement::Selection => "::selection",
             PseudoElement::Placeholder => "::placeholder",
             PseudoElement::Backdrop => "::backdrop",
+            PseudoElement::Scrollbar => "::-acacia-scrollbar",
+            PseudoElement::ScrollbarThumb => "::-acacia-scrollbar-thumb",
+            PseudoElement::ScrollbarTrack => "::-acacia-scrollbar-track",
+            PseudoElement::ScrollbarButton => "::-acacia-scrollbar-button",
+            PseudoElement::ScrollbarCorner => "::-acacia-scrollbar-corner",
+            PseudoElement::Tooltip => "::-acacia-tooltip",
+            PseudoElement::Marker => "::marker",
+            PseudoElement::DetailsContent => "::details-content",
+            PseudoElement::Picker => "::picker(select)",
+            PseudoElement::PickerIcon => "::picker-icon",
+            PseudoElement::Checkmark => "::checkmark",
+            PseudoElement::SliderTrack => "::slider-track",
+            PseudoElement::SliderFill => "::slider-fill",
+            PseudoElement::SliderThumb => "::slider-thumb",
         }
     }
 }
@@ -156,7 +301,11 @@ impl ToCss for PseudoElement {
     }
 }
 
-impl parser::PseudoElement for PseudoElement {}
+impl parser::PseudoElement for PseudoElement {
+    fn accepts_state_pseudo_classes(&self) -> bool {
+        true
+    }
+}
 
 pub struct SelectorParser;
 
@@ -188,6 +337,15 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "checked" => Ok(PseudoClass::Checked),
             "indeterminate" => Ok(PseudoClass::Indeterminate),
             "disabled" => Ok(PseudoClass::Disabled),
+            "enabled" => Ok(PseudoClass::Enabled),
+            "read-only" => Ok(PseudoClass::ReadOnly),
+            "read-write" => Ok(PseudoClass::ReadWrite),
+            "in-range" => Ok(PseudoClass::InRange),
+            "out-of-range" => Ok(PseudoClass::OutOfRange),
+            "default" => Ok(PseudoClass::Default),
+            "open" => Ok(PseudoClass::Open),
+            "popover-open" => Ok(PseudoClass::PopoverOpen),
+            "modal" => Ok(PseudoClass::Modal),
             "placeholder-shown" => Ok(PseudoClass::PlaceholderShown),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
@@ -217,7 +375,7 @@ impl<'i> parser::Parser<'i> for SelectorParser {
         Ok(PseudoClass::State(intern_custom_state(&state)))
     }
 
-    /// The five pseudo-elements this engine supports, and nothing else.
+    /// The pseudo-elements this engine supports, and nothing else.
     fn parse_pseudo_element(&self, name: &str) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
         match name.to_ascii_lowercase().as_str() {
             "before" => Ok(PseudoElement::Before),
@@ -225,9 +383,37 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "selection" => Ok(PseudoElement::Selection),
             "placeholder" => Ok(PseudoElement::Placeholder),
             "backdrop" => Ok(PseudoElement::Backdrop),
+            "-acacia-scrollbar" => Ok(PseudoElement::Scrollbar),
+            "-acacia-scrollbar-thumb" => Ok(PseudoElement::ScrollbarThumb),
+            "-acacia-scrollbar-track" => Ok(PseudoElement::ScrollbarTrack),
+            "-acacia-scrollbar-button" => Ok(PseudoElement::ScrollbarButton),
+            "-acacia-scrollbar-corner" => Ok(PseudoElement::ScrollbarCorner),
+            "-acacia-tooltip" => Ok(PseudoElement::Tooltip),
+            "marker" => Ok(PseudoElement::Marker),
+            "details-content" => Ok(PseudoElement::DetailsContent),
+            "picker-icon" => Ok(PseudoElement::PickerIcon),
+            "checkmark" => Ok(PseudoElement::Checkmark),
+            "slider-track" => Ok(PseudoElement::SliderTrack),
+            "slider-fill" => Ok(PseudoElement::SliderFill),
+            "slider-thumb" => Ok(PseudoElement::SliderThumb),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),
         }
+    }
+
+    /// `::picker(select)`, the one functional pseudo-element: `select` is the
+    /// only element with a picker, so it is the only argument accepted.
+    fn parse_functional_pseudo_element(
+        &self,
+        name: &str,
+        arguments: &mut Parser<'i>,
+    ) -> Result<PseudoElement, cssparser::ParseError<Self::Error>> {
+        if name.eq_ignore_ascii_case("picker") && arguments.expect_ident()?.eq_ignore_ascii_case("select") {
+            return Ok(PseudoElement::Picker);
+        }
+        Err(cssparser::ParseError::custom(
+            selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
+        ))
     }
 }

@@ -19,7 +19,7 @@ macro_rules! rows_audio_cues {
     ($cb:ident [$($rest:ident),*] $($rows:tt)*) => {
         $cb! { [$($rest),*] $($rows)*
 
-        460, "audio-cue-hover-start", AudioCueHoverStart -> audio_cues,
+        460, "-acacia-audio-cue-pointerenter", AudioCueHoverStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueHoverStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -31,7 +31,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::HoverStart, CssProperty::AudioCueHoverStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        461, "audio-cue-hover-end", AudioCueHoverEnd -> audio_cues,
+        461, "-acacia-audio-cue-pointerleave", AudioCueHoverEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueHoverEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -43,7 +43,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::HoverEnd, CssProperty::AudioCueHoverEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        462, "audio-cue-press-start", AudioCuePressStart -> audio_cues,
+        462, "-acacia-audio-cue-pointerdown", AudioCuePressStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCuePressStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -55,7 +55,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::PressStart, CssProperty::AudioCuePressStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        463, "audio-cue-press-end", AudioCuePressEnd -> audio_cues,
+        463, "-acacia-audio-cue-pointerup", AudioCuePressEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCuePressEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -67,7 +67,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::PressEnd, CssProperty::AudioCuePressEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        464, "audio-cue-press-cancel", AudioCuePressCancel -> audio_cues,
+        464, "-acacia-audio-cue-pointercancel", AudioCuePressCancel -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCuePressCancel, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -79,7 +79,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::PressCancel, CssProperty::AudioCuePressCancel),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        465, "audio-cue-click", AudioCueClick -> audio_cues,
+        465, "-acacia-audio-cue-click", AudioCueClick -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueClick, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -91,7 +91,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::Click, CssProperty::AudioCueClick),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        466, "audio-cue-focus-start", AudioCueFocusStart -> audio_cues,
+        466, "-acacia-audio-cue-focus", AudioCueFocusStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueFocusStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -103,7 +103,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::FocusStart, CssProperty::AudioCueFocusStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        467, "audio-cue-focus-end", AudioCueFocusEnd -> audio_cues,
+        467, "-acacia-audio-cue-blur", AudioCueFocusEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueFocusEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -115,7 +115,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::FocusEnd, CssProperty::AudioCueFocusEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        468, "audio-cue-submit", AudioCueSubmit -> audio_cues,
+        468, "-acacia-audio-cue-submit", AudioCueSubmit -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueSubmit, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -127,7 +127,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::Submit, CssProperty::AudioCueSubmit),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        469, "audio-cue-submit-cancel", AudioCueSubmitCancel -> audio_cues,
+        469, "-acacia-audio-cue-cancel", AudioCueSubmitCancel -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueSubmitCancel, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -139,7 +139,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::SubmitCancel, CssProperty::AudioCueSubmitCancel),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        470, "audio-cue-change", AudioCueChange -> audio_cues,
+        470, "-acacia-audio-cue-change", AudioCueChange -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueChange, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -151,7 +151,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::Change, CssProperty::AudioCueChange),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        471, "audio-cue-command", AudioCueCommand -> audio_cues,
+        471, "-acacia-audio-cue-command", AudioCueCommand -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueCommand, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -163,7 +163,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::Command, CssProperty::AudioCueCommand),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        472, "audio-cue-popup-start", AudioCuePopupStart -> audio_cues,
+        472, "-acacia-audio-cue-toggle-open", AudioCuePopupStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCuePopupStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -175,7 +175,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::PopupStart, CssProperty::AudioCuePopupStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        473, "audio-cue-popup-end", AudioCuePopupEnd -> audio_cues,
+        473, "-acacia-audio-cue-toggle-close", AudioCuePopupEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCuePopupEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -187,7 +187,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::PopupEnd, CssProperty::AudioCuePopupEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        474, "audio-cue-drag-start", AudioCueDragStart -> audio_cues,
+        474, "-acacia-audio-cue-dragstart", AudioCueDragStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueDragStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -199,7 +199,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::DragStart, CssProperty::AudioCueDragStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        475, "audio-cue-drag-end", AudioCueDragEnd -> audio_cues,
+        475, "-acacia-audio-cue-dragend", AudioCueDragEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueDragEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -211,7 +211,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::DragEnd, CssProperty::AudioCueDragEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        476, "audio-cue-drag-cancel", AudioCueDragCancel -> audio_cues,
+        476, "-acacia-audio-cue-dragend-cancel", AudioCueDragCancel -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueDragCancel, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -223,7 +223,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::DragCancel, CssProperty::AudioCueDragCancel),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        477, "audio-cue-drag-over-start", AudioCueDragOverStart -> audio_cues,
+        477, "-acacia-audio-cue-dragenter", AudioCueDragOverStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueDragOverStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -235,7 +235,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::DragOverStart, CssProperty::AudioCueDragOverStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        478, "audio-cue-drag-over-end", AudioCueDragOverEnd -> audio_cues,
+        478, "-acacia-audio-cue-drop", AudioCueDragOverEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueDragOverEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -247,7 +247,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::DragOverEnd, CssProperty::AudioCueDragOverEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        479, "audio-cue-drag-over-cancel", AudioCueDragOverCancel -> audio_cues,
+        479, "-acacia-audio-cue-dragleave", AudioCueDragOverCancel -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueDragOverCancel, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -259,7 +259,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::DragOverCancel, CssProperty::AudioCueDragOverCancel),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        480, "audio-cue-scroll-end", AudioCueScrollEnd -> audio_cues,
+        480, "-acacia-audio-cue-scrollend", AudioCueScrollEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueScrollEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -271,7 +271,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::ScrollEnd, CssProperty::AudioCueScrollEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        481, "audio-cue-mount-start", AudioCueMountStart -> audio_cues,
+        481, "-acacia-audio-cue-mount", AudioCueMountStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueMountStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -283,7 +283,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::MountStart, CssProperty::AudioCueMountStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        482, "audio-cue-transition-start", AudioCueTransitionStart -> audio_cues,
+        482, "-acacia-audio-cue-transitionstart", AudioCueTransitionStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueTransitionStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -295,7 +295,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::TransitionStart, CssProperty::AudioCueTransitionStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        483, "audio-cue-transition-end", AudioCueTransitionEnd -> audio_cues,
+        483, "-acacia-audio-cue-transitionend", AudioCueTransitionEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueTransitionEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -307,7 +307,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::TransitionEnd, CssProperty::AudioCueTransitionEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        484, "audio-cue-transition-cancel", AudioCueTransitionCancel -> audio_cues,
+        484, "-acacia-audio-cue-transitioncancel", AudioCueTransitionCancel -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueTransitionCancel, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -319,7 +319,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::TransitionCancel, CssProperty::AudioCueTransitionCancel),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        485, "audio-cue-animation-start", AudioCueAnimationStart -> audio_cues,
+        485, "-acacia-audio-cue-animationstart", AudioCueAnimationStart -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueAnimationStart, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -331,7 +331,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::AnimationStart, CssProperty::AudioCueAnimationStart),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        486, "audio-cue-animation-end", AudioCueAnimationEnd -> audio_cues,
+        486, "-acacia-audio-cue-animationend", AudioCueAnimationEnd -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueAnimationEnd, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -343,7 +343,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::AnimationEnd, CssProperty::AudioCueAnimationEnd),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        487, "audio-cue-animation-cancel", AudioCueAnimationCancel -> audio_cues,
+        487, "-acacia-audio-cue-animationcancel", AudioCueAnimationCancel -> audio_cues,
             grammar grammar!(parse_audio_cue => CssProperty::AudioCueAnimationCancel, values ["none"]),
             initial "none",
             apply |s: &mut ComputedStyle, d: &CssProperty| {
@@ -355,7 +355,7 @@ macro_rules! rows_audio_cues {
             read |s: &ComputedStyle| read_cue(s, AudioCueSlot::AnimationCancel, CssProperty::AudioCueAnimationCancel),
             kinds [Keyword, AssetId, String], editor control::TEXT, damage NONE;
 
-        490, "audio-cue-volume", AudioCueVolume -> audio_cues.volume,
+        490, "-acacia-audio-cue-volume", AudioCueVolume -> audio_cues.volume,
             grammar non_negative_number!(parse_audio_cue_volume => CssProperty::AudioCueVolume),
             initial "1",
             inherit yes,

@@ -12,7 +12,7 @@ use acacia_ui_paint::UiDynamicSourceId;
 use super::{MountedUiInstance, UiHandleRefusal};
 
 mod view;
-pub(crate) use view::node_has_audio_cue_for_event;
+pub(crate) use view::node_audio_cue;
 
 /// One record's stable identity, as the instance that selected it holds it.
 ///
@@ -248,17 +248,33 @@ impl MountedUiInstance {
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         if name == "indeterminate"
             || name == "material"
-            || (self.dom().nodes[idx as usize].tag == "vector-path" && matches!(name, "d" | "stroke-width"))
+            || (self.dom().nodes[idx as usize].tag == "path" && matches!(name, "d" | "stroke-width"))
             || (self.dom().nodes[idx as usize].tag == "img" && name == "src")
             || (self.dom().nodes[idx as usize].tag == "video" && matches!(name, "src" | "poster"))
         {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         }
-        // These values are the ones selectors or selection-key comparisons read,
-        // so writing one restyles the element and everything under it.
+        self.apply_svg_attribute_invalidation(idx, name);
+        if name == crate::popup::authored::TITLE {
+            self.sync_tooltip_node(idx);
+        }
+        // These values are the ones selectors, selection-key comparisons or the
+        // inherited content language read, so writing one restyles the element
+        // and everything under it.
         if matches!(
             name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
+            "checked"
+                | "indeterminate"
+                | "disabled"
+                | "readonly"
+                | "open"
+                | "popover"
+                | "placeholder"
+                | "value"
+                | "min"
+                | "max"
+                | "aria-selected"
+                | "lang"
         ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
@@ -281,13 +297,56 @@ impl MountedUiInstance {
         values.remove(pos);
         self.structural_readers.input_changed(idx);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+        self.apply_svg_attribute_invalidation(idx, name);
+        if name == crate::popup::authored::TITLE {
+            self.sync_tooltip_node(idx);
+        }
         if matches!(
             name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
+            "checked"
+                | "indeterminate"
+                | "disabled"
+                | "readonly"
+                | "open"
+                | "popover"
+                | "placeholder"
+                | "value"
+                | "min"
+                | "max"
+                | "aria-selected"
+                | "lang"
         ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
         true
+    }
+
+    fn apply_svg_attribute_invalidation(&mut self, idx: u32, name: &str) {
+        let tag = self.dom.nodes[idx as usize].tag.as_str();
+        let is_shape = matches!(tag, "circle" | "line" | "rect");
+        let is_svg = tag == "svg";
+        let is_svg_element = is_svg || is_shape || tag == "path";
+        if is_shape {
+            if matches!(
+                name,
+                "cx" | "cy" | "r" | "x1" | "y1" | "x2" | "y2" | "x" | "y" | "width" | "height" | "rx"
+            ) {
+                self.refresh_svg_shape_path(idx);
+                self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+            } else if name == "stroke-width" {
+                self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+            }
+        } else if is_svg {
+            if name == "viewBox" {
+                self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_svg_descendants_paint_dirty(idx);
+            } else if name == "stroke-width" {
+                self.mark_svg_descendants_paint_dirty(idx);
+            }
+        }
+        if is_svg_element && matches!(name, "fill" | "stroke" | "stroke-linecap" | "stroke-linejoin") {
+            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        }
     }
 
     /// Replace the text of an element's writable text slot, reporting whether
@@ -310,7 +369,7 @@ impl MountedUiInstance {
         // A field that stopped being empty stopped showing its placeholder, and
         // that is something rules select on. Only the crossing costs a restyle:
         // text replaced by other text displays the same way.
-        if was_empty != value.is_empty() {
+        if was_empty != value.is_empty() || crate::systems::controls::field_variant::is_numeric(self.view(), element) {
             self.structural_readers.children_changed(element);
             self.structural_readers.input_changed(element);
             self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);

@@ -2,6 +2,7 @@
 
 use std::f32::consts::TAU;
 
+use acacia_editor::theme::viewport::{ViewportPalette, ZONE_FALLOFF_ALPHA, rgba_u8};
 use acacia_zone::{PlacedZone2D, PlacedZone3D, ZoneError, ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 use glam::{Mat2, Quat, Vec2, Vec3};
 
@@ -10,11 +11,26 @@ use super::hull::{convex_hull_edges, marching_squares_2d};
 /// RGBA color array in normalized `0.0..=1.0` linear/sRGB channels.
 pub type GizmoColor = [f32; 4];
 
-pub const BOUNDARY_COLOR: GizmoColor = [0.24, 0.78, 0.98, 1.0];
-pub const FALLOFF_COLOR: GizmoColor = [0.95, 0.72, 0.25, 0.85];
-pub const HARD_EDGE_COLOR: GizmoColor = [1.0, 0.86, 0.35, 0.9];
-pub const GLOBAL_COLOR: GizmoColor = [0.58, 0.68, 1.0, 0.95];
-pub const HANDLE_COLOR: GizmoColor = [1.0, 0.94, 0.62, 1.0];
+const PALETTE: ViewportPalette = ViewportPalette::from_theme();
+
+/// An opaque viewport color token in normalized channels.
+const fn token(color: acacia_editor::theme::Rgba8) -> GizmoColor {
+    let [red, green, blue, _] = rgba_u8(color);
+    [red as f32 / 255.0, green as f32 / 255.0, blue as f32 / 255.0, 1.0]
+}
+
+/// A zone's boundary, and a global zone's marker, in the viewport's accent.
+pub const BOUNDARY_COLOR: GizmoColor = token(PALETTE.accent);
+/// The falloff band: the accent at `ZONE_FALLOFF_ALPHA`.
+pub const FALLOFF_COLOR: GizmoColor = {
+    let [red, green, blue, _] = BOUNDARY_COLOR;
+    [red, green, blue, ZONE_FALLOFF_ALPHA]
+};
+/// The hard edge inside the falloff band and the edit handles, in the
+/// viewport's text color.
+pub const HARD_EDGE_COLOR: GizmoColor = token(PALETTE.text);
+pub const GLOBAL_COLOR: GizmoColor = BOUNDARY_COLOR;
+pub const HANDLE_COLOR: GizmoColor = HARD_EDGE_COLOR;
 
 /// Abstract gizmo draw primitive emitted by reusable zone gizmo builders.
 #[derive(Clone, Debug, PartialEq)]

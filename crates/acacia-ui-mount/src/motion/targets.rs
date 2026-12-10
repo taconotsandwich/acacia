@@ -72,7 +72,7 @@ pub(super) fn restore_cascaded_longhand(state: &mut MountedUiInstance, node_idx:
 
 pub(super) fn clamp_layer_scalar(name: &str, v: f32) -> f32 {
     match name {
-        "opacity" | "hit-test-alpha" => v.clamp(0.0, 1.0),
+        "opacity" | "-acacia-hit-test-alpha" => v.clamp(0.0, 1.0),
         "font-weight" => v.clamp(1.0, 1000.0),
         "aspect-ratio" => v.max(f32::MIN_POSITIVE),
         "width"
@@ -101,7 +101,7 @@ pub(super) fn clamp_layer_scalar(name: &str, v: f32) -> f32 {
         | "font-size"
         | "line-height"
         | "text-decoration-thickness"
-        | "text-stroke-width"
+        | "-webkit-text-stroke-width"
         | "outline-width"
         | "perspective" => v.max(0.0),
         _ => v,
@@ -172,9 +172,9 @@ pub fn reapply_timeline_overrides(node: &MountedNode, computed: &mut ComputedSty
     }
 }
 
-/// Resolve `"material-<name>"` or a canonical CSS longhand name into a [`UiAnimTarget`].
+/// Resolve `"-acacia-material-<name>"` or a canonical CSS longhand name into a [`UiAnimTarget`].
 pub fn resolve_anim_target(property: &str) -> Option<UiAnimTarget> {
-    if let Some(parameter) = property.strip_prefix("material-") {
+    if let Some(parameter) = property.strip_prefix("-acacia-material-") {
         let parameter = parameter.trim();
         return (!parameter.is_empty()).then(|| UiAnimTarget::MaterialProperty(parameter.to_owned()));
     }
@@ -186,7 +186,7 @@ pub fn resolve_anim_target(property: &str) -> Option<UiAnimTarget> {
     Some(UiAnimTarget::Longhand(id))
 }
 
-/// Resolve an authored element selector (`#id`, CSS selector, or bare `data-acacia-id`) on `canvas`.
+/// Resolve an authored element selector (`#id`, CSS selector, or bare `acacia-id`) on `canvas`.
 pub fn resolve_element_selector(world: &World, canvas: Entity, selector: &str) -> Option<UiElementId> {
     let selector = selector.trim();
     if selector.is_empty() {

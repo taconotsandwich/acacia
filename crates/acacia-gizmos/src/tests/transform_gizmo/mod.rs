@@ -268,8 +268,18 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
     draw_transform_gizmo_3d(&mut g_move, &state, &cam, &TransformGizmoPalette::default());
     let mut batch = GizmoPrimitiveBatch::default();
     g_move.collect_into(&GizmoConfigStore::new(), &mut batch);
-    assert!(batch.segments.iter().any(|s| (s.width_px - 3.2).abs() < 1e-4));
-    assert!(batch.segments.iter().any(|s| (s.width_px - 2.2).abs() < 1e-4));
+    let hot_width = crate::transform_gizmo::LINE_WIDTH_PX + crate::transform_gizmo::HOT_WIDTH_GAIN_PX;
+    assert!(batch.segments.iter().any(|s| (s.width_px - hot_width).abs() < 1e-4));
+    assert!(
+        batch
+            .segments
+            .iter()
+            .any(|s| (s.width_px - crate::transform_gizmo::LINE_WIDTH_PX).abs() < 1e-4)
+    );
+    assert!(batch.segments.iter().any(|s| {
+        s.color[3] == crate::transform_gizmo::PLANE_OUTLINE_ALPHA
+            && (s.width_px - crate::transform_gizmo::THIN_LINE_WIDTH_PX).abs() < 1e-4
+    }));
     let p_max = move_scale * 0.42;
     let plane_xy_corner = offset_pose.position - Vec3::X * p_max - Vec3::Y * p_max;
     assert!(
@@ -323,4 +333,178 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
         hit_test_transform_gizmo_2d(pose2, GizmoTool::Move, TransformSpace::Global, &cam2, plane_px),
         TransformGizmoPart::PlaneXY
     );
+}
+
+#[test]
+fn handles_draw_idle_hovered_and_dragged_in_the_palette_colors() {
+    let cam = GizmoCameraView::perspective(
+        Vec3::new(0.0, 0.0, 8.0),
+        Vec3::ZERO,
+        Vec3::Y,
+        core::f32::consts::FRAC_PI_3,
+        Vec2::new(800.0, 600.0),
+        0.1,
+        200.0,
+    );
+    let palette = TransformGizmoPalette::default();
+    let tip_px = cam
+        .world_to_screen(Vec3::X * cam.dp_scale_at(Vec3::ZERO, 72.0))
+        .expect("tip");
+    let mut handles = HandleState::default();
+    let mut drawn = |cursor_px: Vec2, down: bool| {
+        let mut g = Gizmos3D::new();
+        handles.begin_frame(cursor_px, down);
+        let mut input = HandleInput {
+            camera: &cam,
+            state: &mut handles,
+        };
+        Handles3D::axis_slider(1, &mut g, &mut input, Vec3::ZERO, Vec3::X, Color::RED);
+        handles.end_frame();
+        let mut batch = GizmoPrimitiveBatch::default();
+        g.collect_into(&GizmoConfigStore::new(), &mut batch);
+        batch.segments[0].color
+    };
+
+    assert_eq!(
+        drawn(tip_px + Vec2::splat(200.0), false),
+        Color::RED.to_linear().to_array()
+    );
+    assert_eq!(drawn(tip_px, false), palette.hovered(Color::RED).to_linear().to_array());
+    assert_eq!(drawn(tip_px, true), palette.active.to_linear().to_array());
+}
+
+#[test]
+fn camera_view_sizes_are_logical_pixels() {
+    let cam = GizmoCameraView::perspective(
+        Vec3::new(4.0, 4.0, 6.0),
+        Vec3::ZERO,
+        Vec3::Y,
+        core::f32::consts::FRAC_PI_4,
+        Vec2::new(1000.0, 800.0),
+        0.1,
+        500.0,
+    );
+    assert_eq!(cam.scale_factor, 1.0);
+    assert_eq!(cam.px(3.0), 3.0);
+    let doubled = cam.with_scale_factor(2.0);
+    assert_eq!(doubled.px(3.0), 6.0);
+    assert!((doubled.dp_scale_at(Vec3::ZERO, 96.0) - 2.0 * cam.dp_scale_at(Vec3::ZERO, 96.0)).abs() < 1e-4);
+    for invalid in [0.0, -2.0, f32::NAN, f32::INFINITY] {
+        assert_eq!(doubled.with_scale_factor(invalid).scale_factor, 1.0);
+    }
+
+    let state = TransformGizmoState {
+        tool: GizmoTool::Rect,
+        pose: NodePose3D::IDENTITY,
+        ..Default::default()
+    };
+    let mut gizmos = Gizmos3D::new();
+    draw_transform_gizmo_3d(&mut gizmos, &state, &doubled, &TransformGizmoPalette::default());
+    let mut batch = GizmoPrimitiveBatch::default();
+    gizmos.collect_into(&GizmoConfigStore::new(), &mut batch);
+    assert!(
+        batch
+            .segments
+            .iter()
+            .all(|s| (s.width_px - 2.0 * crate::transform_gizmo::THIN_LINE_WIDTH_PX).abs() < 1e-4)
+    );
+    assert!(batch.markers.iter().all(|m| (m.pos_size[3] - 16.0).abs() < 1e-4));
+    assert_eq!(batch.markers.len(), 4);
+
+    let flat = GizmoCameraView::orthographic_2d(Vec2::ZERO, 10.0, Vec2::new(800.0, 600.0));
+    let below_origin = Vec2::new(400.0, 315.0);
+    let hit = |camera: &GizmoCameraView| {
+        hit_test_transform_gizmo_2d(
+            NodePose2D::new(Vec2::ZERO, 0.0, Vec2::ONE),
+            GizmoTool::Move,
+            TransformSpace::Global,
+            camera,
+            below_origin,
+        )
+    };
+    assert_eq!(hit(&flat), TransformGizmoPart::None);
+    assert_eq!(hit(&flat.with_scale_factor(2.0)), TransformGizmoPart::Uniform);
+}
+
+#[test]
+fn handle_markers_and_hit_radii_are_logical_pixels() {
+    let cam = GizmoCameraView::orthographic_2d(Vec2::ZERO, 10.0, Vec2::new(800.0, 600.0));
+    let knob_px = cam.world_to_screen(Vec3::new(2.0, 0.0, 0.0)).unwrap();
+    let near_px = knob_px + Vec2::new(0.0, 14.0);
+    let grab = |camera: &GizmoCameraView| {
+        let mut gizmos = Gizmos2D::new();
+        let mut state = HandleState::default();
+        state.begin_frame(near_px, true);
+        let mut input = HandleInput {
+            camera,
+            state: &mut state,
+        };
+        let started = Handles2D::radius_handle(4, &mut gizmos, &mut input, Vec2::ZERO, 2.0, Color::RED).started;
+        let mut batch = GizmoPrimitiveBatch::default();
+        gizmos.collect_into(&GizmoConfigStore::new(), &mut batch);
+        (started, batch.markers[0].pos_size[3])
+    };
+    let (started, size) = grab(&cam);
+    let (doubled_started, doubled_size) = grab(&cam.with_scale_factor(2.0));
+    assert!(!started);
+    assert!(doubled_started);
+    assert_eq!(doubled_size, 2.0 * size);
+}
+
+#[test]
+fn hovered_parts_move_toward_white_in_oklab() {
+    let palette = TransformGizmoPalette::default();
+    let bytes = |c: Color| [c.r, c.g, c.b].map(|v| (v * 255.0).round() as u8);
+    assert_eq!(bytes(palette.hovered(palette.axis_x)), [0xff, 0xa3, 0x9e]);
+    assert_eq!(bytes(palette.hovered(palette.axis_y)), [0xac, 0xe6, 0xb6]);
+    assert_eq!(bytes(palette.hovered(palette.axis_z)), [0xa1, 0xd0, 0xff]);
+    assert_eq!(palette.hovered(palette.plane_xy).a, palette.plane_xy.a);
+
+    let unmixed = TransformGizmoPalette {
+        hover_white_mix: 0.0,
+        ..palette
+    };
+    assert_eq!(bytes(unmixed.hovered(palette.axis_y)), [0x7b, 0xd8, 0x8f]);
+    let white = TransformGizmoPalette {
+        hover_white_mix: 2.0,
+        ..palette
+    };
+    assert_eq!(bytes(white.hovered(palette.axis_y)), [0xff, 0xff, 0xff]);
+}
+
+#[test]
+fn drag_guides_are_dashed_four_on_four() {
+    let cam = GizmoCameraView::perspective(
+        Vec3::new(4.0, 4.0, 6.0),
+        Vec3::ZERO,
+        Vec3::Y,
+        core::f32::consts::FRAC_PI_4,
+        Vec2::new(1000.0, 800.0),
+        0.1,
+        500.0,
+    );
+    let state = TransformGizmoState {
+        tool: GizmoTool::Move,
+        active: TransformGizmoPart::AxisX,
+        drag_active: true,
+        start_pose: NodePose3D::IDENTITY,
+        pose: NodePose3D::new(Vec3::X, Quat::IDENTITY, Vec3::ONE),
+        ..Default::default()
+    };
+    let palette = TransformGizmoPalette::default();
+    let mut gizmos = Gizmos3D::new();
+    draw_transform_gizmo_3d(&mut gizmos, &state, &cam.with_scale_factor(2.0), &palette);
+    let mut batch = GizmoPrimitiveBatch::default();
+    gizmos.collect_into(&GizmoConfigStore::new(), &mut batch);
+    let guide = palette.guide.to_linear().to_array();
+    let guide_segment = batch
+        .segments
+        .iter()
+        .find(|s| s.color == guide)
+        .expect("a drag guide segment");
+    assert_eq!(
+        guide_segment.dash_period_px,
+        2.0 * 2.0 * crate::transform_gizmo::GUIDE_DASH_PX
+    );
+    assert_eq!(guide_segment.width_px, 2.0 * crate::transform_gizmo::THIN_LINE_WIDTH_PX);
 }

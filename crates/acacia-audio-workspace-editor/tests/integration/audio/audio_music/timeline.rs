@@ -68,7 +68,7 @@ fn pointer(editor: &mut Documents, at: [f32; 2], pressed: bool) {
 
 /// Press on `id`, travel `by` in five moves, and stay pressed.
 fn drag(editor: &mut Documents, id: &str, by: f32) -> [f32; 2] {
-    let from = editor.center(id);
+    let from = editor.revealed_center(id);
     pointer(editor, from, true);
     for step in 1..=5 {
         let part = step as f32 / 5.0;

@@ -6,7 +6,7 @@
 /// that is not a field.
 fn selection_state() -> MountedUiInstance {
     mounted(
-        r#"<html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="text" value="12" digits-only></input><div id="plain">aéb</div></body></html>"#,
+        r#"<html><body><input id="f" type="text" value="aéb"></input><input id="ro" type="text" value="aéb" readonly></input><input id="digits" type="text" value="12" inputmode="numeric"></input><div id="plain">aéb</div></body></html>"#,
     )
 }
 

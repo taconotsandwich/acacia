@@ -118,7 +118,8 @@ pub fn wait(app: &mut App, seconds: f32) {
 }
 
 /// Activate the menu commands the frame's key presses are shortcuts of, before
-/// the update that reads them, as a host without a native menu bar does.
+/// the update that reads them, as the host's menu bar does: with Command as the
+/// primary modifier on macOS and Control elsewhere.
 fn route_menu_shortcuts(app: &mut App) {
     let inputs: Vec<_> = app
         .world
@@ -136,7 +137,7 @@ fn route_menu_shortcuts(app: &mut App) {
         .collect();
     let menus = app.world.resource_mut::<WindowMenus>();
     for (input, text_focused) in inputs {
-        menus.route_shortcut(&input, text_focused, false);
+        menus.route_shortcut(&input, text_focused, cfg!(target_os = "macos"));
     }
 }
 
@@ -214,6 +215,7 @@ pub fn compiled_document_bytes(markup: &str) -> Vec<u8> {
         "editor UI source must be compiled before benchmark execution"
     );
     let markup = [
+        ("theme.css", include_str!("../../assets/ui/theme.css")),
         ("editor.css", include_str!("../../assets/ui/editor.css")),
         ("animation.css", include_str!("../../assets/ui/animation.css")),
         ("icons.css", include_str!("../../assets/ui/icons.css")),

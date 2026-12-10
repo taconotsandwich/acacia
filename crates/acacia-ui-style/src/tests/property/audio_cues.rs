@@ -3,13 +3,12 @@ use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_api::{UiEventId, UiEventPhase, UiPropertyValue, UiPropertyValueData};
 
 use super::*;
-use crate::computed::ComputedStyle;
-use crate::custom::CustomProperties;
 use crate::media::MediaEnvironment;
 use crate::pseudo::PseudoState;
 use crate::selector::DomAccess;
+use crate::specified::PresentationRefusal;
 use crate::specified::presentation_declarations;
-use crate::{CssProperty, StyleContext, StyleResolver, descriptor_by_name, parse_stylesheet};
+use crate::{CssProperty, StyleContext, StyleResolver, descriptor_by_name, parse_stylesheet, rebase_css_urls};
 
 struct SingleDom {
     tag: &'static str,
@@ -48,7 +47,7 @@ impl DomAccess for SingleDom {
 
 #[test]
 fn cue_grammar_parses_url_asset_none_and_optional_volume() {
-    let click = descriptor_by_name("audio-cue-click").unwrap();
+    let click = descriptor_by_name("-acacia-audio-cue-click").unwrap();
     assert_eq!(
         click.parse_value("url(\"sfx/click.wav\")").unwrap(),
         CssProperty::AudioCueClick(AudioCue::url("sfx/click.wav"))
@@ -59,9 +58,15 @@ fn cue_grammar_parses_url_asset_none_and_optional_volume() {
     );
     let id = AssetId::from_stable_name("audio/click.wav");
     assert_eq!(
-        click.parse_value(&format!("asset(\"{id}\") 1.25")).unwrap(),
+        click.parse_value(&format!("url(\"asset:{id}\") 1.25")).unwrap(),
         CssProperty::AudioCueClick(AudioCue::asset(id).with_volume(1.25))
     );
+    assert_eq!(
+        CssProperty::AudioCueClick(AudioCue::asset(id).with_volume(1.25)).format_css(),
+        format!("url(\"asset:{id}\") 1.25")
+    );
+    assert!(click.parse_value(&format!("asset(\"{id}\")")).is_err());
+    assert!(click.parse_value("url(\"asset:not-a-uuid\")").is_err());
     assert_eq!(
         click.parse_value("none").unwrap(),
         CssProperty::AudioCueClick(AudioCue::NONE)
@@ -75,30 +80,29 @@ fn cue_grammar_parses_url_asset_none_and_optional_volume() {
 }
 
 #[test]
-fn audio_cue_shorthands_expand_to_start_longhands() {
-    let pairs = [
-        ("audio-cue-hover", AudioCueSlot::HoverStart),
-        ("audio-cue-press", AudioCueSlot::PressStart),
-        ("audio-cue-focus", AudioCueSlot::FocusStart),
-        ("audio-cue-popup", AudioCueSlot::PopupStart),
-        ("audio-cue-drag", AudioCueSlot::DragStart),
-        ("audio-cue-drag-over", AudioCueSlot::DragOverStart),
-        ("audio-cue-mount", AudioCueSlot::MountStart),
+fn old_audio_cue_names_and_group_shorthands_are_unknown_properties() {
+    // Unprefixed cue longhands, the removed group shorthands and their prefixed
+    // spellings are not properties, so each one is refused.
+    let legacy = [
+        "audio-cue-hover",
+        "audio-cue-press",
+        "audio-cue-focus",
+        "audio-cue-popup",
+        "audio-cue-drag",
+        "audio-cue-drag-over",
+        "audio-cue-mount",
+        "audio-cue-hover-start",
+        "audio-cue-click",
+        "audio-cue-volume",
+        "-acacia-audio-cue-hover",
+        "-acacia-audio-cue-press",
     ];
-    for (shorthand, slot) in pairs {
-        let decls = presentation_declarations(shorthand, "url(\"ui.wav\") 0.8").unwrap();
-        assert_eq!(decls.len(), 1, "{shorthand}");
-        let mut style = ComputedStyle::default();
-        let computed = decls[0]
-            .value
-            .compute(&CustomProperties::default(), &crate::units::Context::default())
-            .unwrap()
-            .value;
-        crate::property::registry::apply(&mut style, &computed);
-        let (event, phase) = slot.event_and_phase();
-        let (source, vol) = style.audio_cues.effective_cue(event, phase).unwrap();
-        assert_eq!(source, &AudioCueSource::Url("ui.wav".to_owned()));
-        assert!((vol - 0.8).abs() < 1e-6);
+    for name in legacy {
+        assert_eq!(
+            presentation_declarations(name, "url(\"ui.wav\")"),
+            Err(PresentationRefusal::UnknownProperty),
+            "{name} must not parse"
+        );
     }
 }
 
@@ -106,15 +110,15 @@ fn audio_cue_shorthands_expand_to_start_longhands() {
 fn hover_selector_resolves_cues_and_volume_inherits_from_parent() {
     let sheet = parse_stylesheet(
         r#"
-        panel {
-            audio-cue-volume: 0.5;
+        div {
+            -acacia-audio-cue-volume: 0.5;
         }
         button {
-            audio-cue-click: url("click.wav") 0.5;
+            -acacia-audio-cue-click: url("click.wav") 0.5;
         }
         button:hover {
-            audio-cue-hover: url("hover.wav") 0.8;
-            audio-cue-click: none;
+            -acacia-audio-cue-pointerenter: url("hover.wav") 0.8;
+            -acacia-audio-cue-click: none;
         }
         "#,
     )
@@ -122,7 +126,7 @@ fn hover_selector_resolves_cues_and_volume_inherits_from_parent() {
     let sheets = [sheet];
     let ctx = StyleContext::on(MediaEnvironment::default());
     let panel_dom = SingleDom {
-        tag: "panel",
+        tag: "div",
         pseudo: PseudoState::empty(),
     };
     let panel_style = StyleResolver::resolve(&panel_dom, 0, None, &sheets, ctx);
@@ -187,20 +191,43 @@ fn typed_volume_rejects_negative_values() {
 }
 
 #[test]
-fn parse_attribute_supports_bare_paths_uuids_css_forms_and_optional_volume() {
-    assert_eq!(AudioCue::parse_attribute("none"), Some(AudioCue::NONE));
-    assert_eq!(AudioCue::parse_attribute(""), None);
-    assert_eq!(AudioCue::parse_attribute("$click"), None);
+fn parse_css_supports_urls_assets_none_and_optional_volume() {
+    assert_eq!(AudioCue::parse_css("none"), Some(AudioCue::NONE));
+    assert_eq!(AudioCue::parse_css(""), None);
+    let hover_id = AssetId::from_stable_name("audio/hover.wav");
     assert_eq!(
-        AudioCue::parse_attribute("sfx/click.wav 0.4"),
-        Some(AudioCue::url("sfx/click.wav").with_volume(0.4))
+        AudioCue::parse_css(&format!("url(\"asset:{hover_id}\") 0.5")),
+        Some(AudioCue::asset(hover_id).with_volume(0.5))
     );
-    let id = AssetId::from_stable_name("audio/hover.wav");
     assert_eq!(
-        AudioCue::parse_attribute(&format!("{id} 0.75")),
-        Some(AudioCue::asset(id).with_volume(0.75))
+        AudioCue::parse_css("url(\"project://sfx/hover.wav\") 0.4"),
+        Some(AudioCue::url("project://sfx/hover.wav").with_volume(0.4))
     );
-    assert_eq!(AudioCue::parse_attribute("url(\"a.wav\") junk"), None);
-    assert_eq!(AudioCue::parse_attribute("asset(\"not-a-uuid\")"), None);
-    assert_eq!(AudioCue::parse_attribute("none 0.5"), None);
+    assert_eq!(AudioCue::parse_css("sfx/click.wav 0.4"), None);
+    assert_eq!(AudioCue::parse_css("url(\"a.wav\") junk"), None);
+    assert_eq!(AudioCue::parse_css("url(\"asset:not-a-uuid\")"), None);
+    assert_eq!(AudioCue::parse_css("none 0.5"), None);
+
+    let rebased = rebase_css_urls(
+        concat!(
+            r#"-acacia-audio-cue-click: url(sfx/a.wav) 0.4; "#,
+            r#"-acacia-audio-cue-mount: url("sfx/b.wav"); "#,
+            r#"background-image: url("asset:1234")"#,
+        ),
+        |url| {
+            if url.contains(':') {
+                url.to_owned()
+            } else {
+                format!("components/{url}")
+            }
+        },
+    );
+    assert_eq!(
+        rebased,
+        concat!(
+            r#"-acacia-audio-cue-click: url("components/sfx/a.wav") 0.4; "#,
+            r#"-acacia-audio-cue-mount: url("components/sfx/b.wav"); "#,
+            r#"background-image: url("asset:1234")"#,
+        )
+    );
 }

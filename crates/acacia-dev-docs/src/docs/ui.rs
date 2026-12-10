@@ -187,7 +187,7 @@ fn package_facts(manifest: &UiAuthoringManifest, entry: &UiAuthoringEntry) -> Ve
 }
 
 /// The bindings `tag` accepts before anything else is authored on it. A binding's
-/// kind can still depend on a `type`, and selection can depend on a `selection-mode`,
+/// kind can still depend on a `type`, and selection can depend on `aria-multiselectable` or `multiple`,
 /// so what this answers is the name alone. A tag that never mounts has nothing for
 /// a binding to drive. Each is answered as the attribute that declares it.
 fn bindings_on(tag: &str) -> impl Iterator<Item = &'static str> + '_ {

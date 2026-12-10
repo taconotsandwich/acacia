@@ -9,8 +9,10 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Responsibilities
 
 - Provides the World View: the 3D plugins and render features of its
-  app, the editor camera, the ground grid, mesh picking, runtime camera
-  status, camera effect following, import hydration and the 3D guides.
+  app (the selection outline among them), the editor camera, the ground
+  grid, mesh picking, the mesh triangles the selection outline rings,
+  runtime camera status, camera effect following, import hydration and
+  the 3D guides.
 - Runs the lighting bakes in the background: scene lighting traced by
   `acacia-lightbake` on a worker thread, reflection probes captured by
   the Viewport's renderer, and their publication as the saved world's
@@ -88,6 +90,19 @@ Package: `acacia-rendering3d`. Zone: tooling.
 7. Thumbnail framing stays finite: inverted, zero-size or non-finite
    bounds collapse to a unit box.
 8. The crate forbids `unsafe`.
+9. The 3D guides draw in the `ViewportPalette` the viewport passes to
+   `WorldView3d::draw_guides`: cameras, lights and probes take its guide
+   color, the accent for every selected entity; the lightmap texel density
+   shows on the active entity, the last selected. Probe validity and
+   texel density take the status colors by meaning. Cameras and lights draw
+   only while the painter shows their `GizmoKind`; `guides::lights`
+   draws each light's reach and hands out the point and spot light
+   handles, and `register` marks lights and `Camera3D` with icons.
+10. The ground grid is an opaque unlit mesh, so its line colors are the
+    theme's tokens at the grid's opacities composited over the canvas
+    color. Each bar is built in `EDITOR_GRID_BAR_PIECES` pieces so its
+    vertex colors fade into the canvas color over the outer
+    `GRID_3D_FADE_OUTER_FRACTION` of the half extent.
 
 ## Dependencies
 
@@ -117,9 +132,10 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: placeholder geometry, primitive mesh creation, thumbnail
-  framing, model mesh reading, transform composition, picking, and the
-  bake workflow on a real worker (progress, cancellation, a changed saved
-  world, a failed publication, profile defaults).
+  framing, model mesh reading, transform composition, picking, the
+  ground grid's colors and fade, light shapes, handles and icon entries,
+  and the bake workflow on a real worker (progress, cancellation, a
+  changed saved world, a failed publication, profile defaults).
 - `tests/integration/` (`runtime`): camera status and, with `tweening`,
   tween preview.
 - Steps: `breadth.acacia-rendering3d-editor` (with `runtime`,

@@ -330,6 +330,10 @@ fn bars_meet_edge_to_edge_at_a_fractional_dock_position() {
 #[test]
 fn detail_columns_grow_from_their_least_widths() {
     let (mut app, thread, canvas) = service_fixture();
+    // The columns' cards and gaps take 650 px before any column grows, more
+    // than the bottom panel of a 1280 px window holds, so the panel is
+    // dragged wide enough to leave the columns room to share.
+    widen(&mut app, "profiler", 900.0);
     show(&mut app, "profiler");
     run_until_idle(&mut app);
     shares_from(&app, canvas, 132.0);
@@ -493,6 +497,21 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
     thread.stop().unwrap();
 }
 
+/// Make the dock leaf that holds `panel` `width` logical pixels wide, as a
+/// reader dragging its splitter does.
+fn widen(app: &mut App, panel: &str, width: f32) {
+    let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+    let leaf = dock
+        .frames
+        .get_mut(&0)
+        .unwrap()
+        .leaves
+        .iter_mut()
+        .find(|leaf| leaf.tabs.iter().any(|tab| tab.panel_id == panel))
+        .unwrap();
+    leaf.w = width;
+}
+
 fn shares_from(app: &App, canvas: acacia_core::Entity, gpu_least: f32) {
     let [phases, systems, spans, gpu] = {
         let store = app.world.resource::<UiDocumentStore>();
@@ -505,16 +524,24 @@ fn shares_from(app: &App, canvas: acacia_core::Entity, gpu_least: f32) {
                 .get()
         })
     };
-    assert_eq!(phases, 220.0);
-    let spare = systems + spans + gpu - 280.0 - gpu_least;
-    assert!(spare > 0.0, "the panel leaves room past the least widths");
+    // Each column is a card padded 6px on either side, so the list it holds is
+    // 12px narrower than the column: the fixed 220px Phases column holds a
+    // 208px list, and each growing list starts 12px under its column's least
+    // width.
+    let inset = 2.0 * 6.0;
+    assert_eq!(phases, 220.0 - inset);
+    let spare = systems + spans + gpu - (160.0 - inset) - (120.0 - inset) - (gpu_least - inset);
+    assert!(
+        spare > 0.0,
+        "the panel leaves room past the least widths: Systems {systems}, Spans {spans}, GPU {gpu}"
+    );
     for (column, width, least, share) in [
         ("Systems", systems, 160.0, 0.6),
         ("Spans", spans, 120.0, 0.2),
         ("GPU", gpu, gpu_least, 0.2),
     ] {
         assert!(
-            (width - least - share * spare).abs() <= 1.0,
+            (width - (least - inset) - share * spare).abs() <= 1.0,
             "{column} is {width} px wide past a {gpu_least} px GPU"
         );
     }

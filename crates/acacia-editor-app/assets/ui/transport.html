@@ -1,19 +1,23 @@
-<html><head><link rel="ui-component" href="tooltip.html"><style>
-.transport { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: row; gap: 1px; padding: 2px; border-width: 0; border-radius: var(--r-md, 6px); background-color: rgba(26, 27, 34, 0.94); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44); pointer-events: none; }
+<html><head><link rel="acacia-component" href="tooltip.html"><style>
+/* The pill takes the theme's segmented group classes, but its size comes from
+   its 20px buttons, 1px gaps and 2px padding, not the group's fixed height. The
+   theme stylesheet loads after this component, so the pill's rule names both
+   classes to outrank `.segmented`. */
+.transport.segmented { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: row; height: auto; gap: 1px; padding: 2px; border-width: 0; border-radius: var(--r-md, 6px); background-color: rgba(26, 27, 34, 0.94); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44); pointer-events: none; }
 .transport button { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-sm, 4px); background-color: transparent; cursor: pointer; pointer-events: auto; }
 .transport button:hover { background-color: var(--bg-hover, #282a35); }
 .transport button:active, .transport button.active { background-color: var(--bg-selected, #2b3344); box-shadow: inset 0 -2px 0 var(--accent, #6e94cc); }
-.transport button[data-action="stop"].active { background-color: rgba(224, 192, 144, 0.20); box-shadow: inset 0 -2px 0 var(--accent-gold, #e0c090); }
+.transport button[command="--stop"].active { background-color: rgba(224, 192, 144, 0.20); box-shadow: inset 0 -2px 0 var(--accent-gold, #e0c090); }
 .transport button:disabled { background-color: transparent; box-shadow: none; cursor: default; }
 .transport img { width: 16px; height: 16px; pointer-events: none; }
 </style></head><body>
-<ui-component name="transport-pill">
-  <ui-param name="id"></ui-param>
-  <div id="$id" class="transport">
-    <button id="$id-play" data-action="play" data-bind-visible="transport-stopped" data-bind-enabled="transport-can-play" focusable="false"><img src="project://assets/ui/icons/play.png"><ui-use component="tooltip" text="Enter play mode"></ui-use></button>
-    <button id="$id-stop" class="active" data-action="stop" data-bind-visible="transport-playing" focusable="false"><img src="project://assets/ui/icons/stop.png"><ui-use component="tooltip" text="Stop play mode"></ui-use></button>
-    <button id="$id-pause" data-action="pause" data-bind-class="transport-pause" data-bind-enabled="transport-can-pause" focusable="false"><img src="project://assets/ui/icons/pause.png"><ui-use component="bound-tooltip" text="transport-pause-tooltip"></ui-use></button>
-    <button id="$id-step" data-action="step" data-bind-enabled="transport-can-step" focusable="false"><img src="project://assets/ui/icons/forward.png"><ui-use component="tooltip" text="Step one frame"></ui-use></button>
+<acacia-component name="editor-transport-pill">
+  <acacia-param name="id"></acacia-param>
+  <div id="$id" class="transport segmented">
+    <button id="$id-play" class="segmented-item" command="--play" acacia-bind-hidden="!transport-stopped" acacia-bind-disabled="!transport-can-play" acacia-focusable="false" interestfor="$id-play-tip"><img src="project://assets/ui/icons/play.png"><editor-tooltip text="Enter play mode" id="$id-play-tip"></editor-tooltip></button>
+    <button id="$id-stop" class="segmented-item active" command="--stop" acacia-bind-hidden="!transport-playing" acacia-focusable="false" interestfor="$id-stop-tip"><img src="project://assets/ui/icons/stop.png"><editor-tooltip text="Stop play mode" id="$id-stop-tip"></editor-tooltip></button>
+    <button id="$id-pause" class="segmented-item" command="--pause" acacia-bind-class="transport-pause" acacia-bind-disabled="!transport-can-pause" acacia-focusable="false" interestfor="$id-pause-tip"><img src="project://assets/ui/icons/pause.png"><editor-bound-tooltip text="transport-pause-tooltip" id="$id-pause-tip"></editor-bound-tooltip></button>
+    <button id="$id-step" class="segmented-item" command="--step" acacia-bind-disabled="!transport-can-step" acacia-focusable="false" interestfor="$id-step-tip"><img src="project://assets/ui/icons/forward.png"><editor-tooltip text="Step one frame" id="$id-step-tip"></editor-tooltip></button>
   </div>
-</ui-component>
+</acacia-component>
 </body></html>

@@ -3,7 +3,7 @@ use acacia_editor_protocol::viewport::{
 };
 use std::rc::Rc;
 
-use super::ViewportPointer;
+use super::{BoxSelectMode, ViewportPointer};
 use crate::editor_services::EditorServices;
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
 use crate::world_view::WorldView;
@@ -73,6 +73,7 @@ impl EditorServices {
                     cancelled: false,
                     alt: pointer.modifiers.alt,
                     additive: pointer.modifiers.shift || pointer.modifiers.control,
+                    box_select: BoxSelectMode::from_modifiers(pointer.modifiers),
                     position: pointer.position,
                     buffer_position: pointer.buffer_position,
                 },

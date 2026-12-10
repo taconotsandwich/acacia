@@ -4,8 +4,29 @@ mod tests;
 
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
+/// Paint the line from `a` to `b` over `frame`, `thickness` pixels thick
+/// (at least one): parallel one-pixel lines side by side across its minor
+/// axis, so no pixel is blended twice.
 #[doc(hidden)]
 $test_visibility fn draw_line(
+    frame: &mut [u8],
+    width: u32,
+    height: u32,
+    a: (i32, i32),
+    b: (i32, i32),
+    color: [u8; 4],
+    thickness: u32,
+) {
+    let thickness = thickness.clamp(1, i32::MAX as u32) as i32;
+    let mostly_horizontal = (b.0 - a.0).abs() >= (b.1 - a.1).abs();
+    let first = -(thickness - 1) / 2;
+    for offset in first..first + thickness {
+        let (dx, dy) = if mostly_horizontal { (0, offset) } else { (offset, 0) };
+        draw_thin_line(frame, width, height, (a.0 + dx, a.1 + dy), (b.0 + dx, b.1 + dy), color);
+    }
+}
+
+fn draw_thin_line(
     frame: &mut [u8],
     width: u32,
     height: u32,

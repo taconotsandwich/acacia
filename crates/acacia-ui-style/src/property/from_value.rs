@@ -166,6 +166,35 @@ pub(crate) trait FromStyleValue: Sized {
     /// This payload from `value`, or `None` when the value is not one this
     /// payload takes.
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self>;
+
+    /// Write `value` into this payload's own storage. Only a payload that owns
+    /// heap storage it can keep has this form; every other payload is rebuilt.
+    fn write_typed_value(&mut self, _value: &TypedValue<'_>) -> WrittenInPlace {
+        WrittenInPlace::Rebuild
+    }
+}
+
+/// What writing a typed value into a payload's own storage did.
+pub(crate) enum WrittenInPlace {
+    /// The payload holds the value now; `true` when that changed it.
+    Written(bool),
+    /// The value is not one this payload takes, and the payload is unchanged.
+    Refused,
+    /// The payload has no in-place form, so a new one has to be built.
+    Rebuild,
+}
+
+/// Make `layers` the one layer `layer`, keeping the list's storage, and say
+/// whether that changed it.
+pub(crate) fn write_one_layer<T: PartialEq>(layers: &mut Vec<T>, layer: T) -> bool {
+    if let [only] = layers.as_slice()
+        && *only == layer
+    {
+        return false;
+    }
+    layers.clear();
+    layers.push(layer);
+    true
 }
 
 // Payloads without a canonical ABI representation.
@@ -183,11 +212,13 @@ macro_rules! no_typed_form {
 
 no_typed_form!(
     GridLine,
-    GridPlacementSpec,
+    GridEdge,
     GridTemplateAreas,
-    FontSizeFit,
+    TextFit,
     BackgroundSize,
     BackgroundRepeat,
+    Vec<BackgroundSize>,
+    Vec<BackgroundRepeat>,
     ScrollbarColors,
     ScrollSnapType,
     ScrollSnapAlign,
@@ -415,16 +446,30 @@ impl FromStyleValue for AutoColor {
     }
 }
 
-/// A typed value carries no list of parts, so only `none` arrives this way;
-/// a list is written as CSS text.
-impl FromStyleValue for ScrollbarTransition {
+impl FromStyleValue for ContainIntrinsicBlockSize {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        value.is_keyword("none").then(Self::default)
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
+        let pixels = value.pixels()?;
+        (pixels >= 0.0).then_some(Self::Length(pixels))
     }
 }
 
 impl FromStyleValue for ColorOrCurrent {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("currentcolor") {
+            return Some(Self::CurrentColor);
+        }
+        Some(Self::Color(value.color()?))
+    }
+}
+
+impl FromStyleValue for SvgPaint {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
         if value.is_keyword("currentcolor") {
             return Some(Self::CurrentColor);
         }
@@ -455,15 +500,6 @@ impl FromStyleValue for TextDecorationLine {
     }
 }
 
-impl FromStyleValue for BackgroundImage {
-    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        match value {
-            TypedValue::Gradient(gradient) => Some(Self::Gradient(gradient.clone())),
-            _ => Some(Self::Url(value.text()?.to_owned())),
-        }
-    }
-}
-
 impl FromStyleValue for MaterialSource {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         match value {
@@ -483,18 +519,6 @@ impl FromStyleValue for AudioCue {
             _ if value.is_keyword("none") => Some(Self::NONE),
             _ => None,
         }
-    }
-}
-
-impl FromStyleValue for BackgroundPosition {
-    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        let TypedValue::Position(position) = value else {
-            return None;
-        };
-        Some(Self {
-            x: BackgroundPositionAxis::Offset(axis(position.x)?),
-            y: BackgroundPositionAxis::Offset(axis(position.y)?),
-        })
     }
 }
 
@@ -851,6 +875,130 @@ impl FromStyleValue for FontStyle {
             _ if value.is_keyword("normal") => Some(Self::Normal),
             _ if value.is_keyword("italic") => Some(Self::Italic),
             _ if value.is_keyword("oblique") => Some(Self::Oblique),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for AnchorName {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("none") {
+            return Some(Self(Vec::new()));
+        }
+        let ident = crate::parser::advanced::parse_dashed_ident_str(value.text()?)?;
+        Some(Self(vec![ident]))
+    }
+}
+
+impl FromStyleValue for PositionAnchor {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("auto") {
+            return Some(Self::Auto);
+        }
+        if value.is_keyword("none") {
+            return Some(Self::None);
+        }
+        let ident = crate::parser::advanced::parse_dashed_ident_str(value.text()?)?;
+        Some(Self::Name(ident))
+    }
+}
+
+impl FromStyleValue for NavTarget {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("auto") {
+            return Some(Self::Auto);
+        }
+        crate::parser::advanced::parse_nav_id_str(value.text()?).map(Self::Id)
+    }
+}
+
+impl FromStyleValue for PositionArea {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("none") => Some(Self::None),
+            _ if value.is_keyword("top") || value.is_keyword("top center") => Some(Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::Center,
+            }),
+            _ if value.is_keyword("top span-right") => Some(Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::Start,
+            }),
+            _ if value.is_keyword("top span-left") => Some(Self::Area {
+                side: PositionSide::Top,
+                alignment: PositionAlignment::End,
+            }),
+            _ if value.is_keyword("bottom") || value.is_keyword("bottom center") => Some(Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::Center,
+            }),
+            _ if value.is_keyword("bottom span-right") => Some(Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::Start,
+            }),
+            _ if value.is_keyword("bottom span-left") => Some(Self::Area {
+                side: PositionSide::Bottom,
+                alignment: PositionAlignment::End,
+            }),
+            _ if value.is_keyword("left") || value.is_keyword("left center") => Some(Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::Center,
+            }),
+            _ if value.is_keyword("left span-bottom") => Some(Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::Start,
+            }),
+            _ if value.is_keyword("left span-top") => Some(Self::Area {
+                side: PositionSide::Left,
+                alignment: PositionAlignment::End,
+            }),
+            _ if value.is_keyword("right") || value.is_keyword("right center") => Some(Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::Center,
+            }),
+            _ if value.is_keyword("right span-bottom") => Some(Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::Start,
+            }),
+            _ if value.is_keyword("right span-top") => Some(Self::Area {
+                side: PositionSide::Right,
+                alignment: PositionAlignment::End,
+            }),
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for PositionTryFallbacks {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        match value {
+            _ if value.is_keyword("none") => Some(Self::NONE),
+            _ if value.is_keyword("flip-block") => Some(Self {
+                flip_block: true,
+                flip_inline: false,
+            }),
+            _ if value.is_keyword("flip-inline") => Some(Self {
+                flip_block: false,
+                flip_inline: true,
+            }),
+            _ if value.is_keyword("flip-block flip-inline") || value.is_keyword("flip-inline flip-block") => {
+                Some(Self {
+                    flip_block: true,
+                    flip_inline: true,
+                })
+            }
+            _ => None,
+        }
+    }
+}
+
+impl FromStyleValue for InterestDelay {
+    fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
+        if value.is_keyword("normal") {
+            return Some(Self::Normal);
+        }
+        match value {
+            TypedValue::Duration(seconds) if *seconds >= 0.0 => Some(Self::Seconds(*seconds)),
             _ => None,
         }
     }

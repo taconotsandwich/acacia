@@ -1,11 +1,10 @@
 use acacia_ecs::World;
+use acacia_editor::theme::viewport::{UI_SELECTION_OUTLINE_WIDTH_PX, rgba_f32};
 use acacia_editor_host::viewport_contract::game_ui_hooks;
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter, WorldViewInfo,
     WorldViewScreenPreview,
 };
-
-const HIGHLIGHT_THICKNESS: f32 = 2.0;
 
 #[derive(Default)]
 pub(super) struct UiSelectionHighlight {
@@ -44,8 +43,9 @@ impl WorldViewExtension for UiSelectionHighlight {
             return;
         };
         let rect = self.selection_rect(world);
-        let color = accent_rgba_f32(info.selection_accent);
-        (hooks.highlight)(world, rect, color, HIGHLIGHT_THICKNESS);
+        let [red, green, blue, alpha] = rgba_f32(info.palette.accent);
+        let color = acacia_core::Color::new(red, green, blue, alpha);
+        (hooks.highlight)(world, rect, color, UI_SELECTION_OUTLINE_WIDTH_PX);
     }
 
     fn draw_guides(&self, context: &WorldViewContext<'_>, painter: &mut dyn WorldViewGuidePainter) {
@@ -75,13 +75,4 @@ const UI_SELECTION: WorldViewExtensionProvider = WorldViewExtensionProvider {
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(UI_SELECTION);
-}
-
-fn accent_rgba_f32(rgba: [u8; 4]) -> acacia_core::Color {
-    acacia_core::Color::new(
-        rgba[0] as f32 / 255.0,
-        rgba[1] as f32 / 255.0,
-        rgba[2] as f32 / 255.0,
-        rgba[3] as f32 / 255.0,
-    )
 }

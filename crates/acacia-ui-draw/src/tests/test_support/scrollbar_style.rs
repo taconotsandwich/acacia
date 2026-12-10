@@ -1,19 +1,22 @@
 // -----------------------------------------------------------------------
 // Styled scrollbars.
 //
-// A box's `scrollbar-*` style says how deep its bars are, where the thumb sits
-// in them, and their colours at rest and while a pointer is on the bar or is
-// dragging its thumb. These cover each state against what was painted.
+// A box's `::-acacia-scrollbar*` rules say how deep its bars are, where the
+// thumb sits in them, and their colours at rest and while hovered or held.
 // -----------------------------------------------------------------------
 
-/// A thin red thumb on no track at rest that thickens on a green track while
-/// the bar is hovered: the shape of Slint's Fluent bar, in colours a test can
-/// tell apart, with 40 of the 50 pixels the bar runs left for the thumb.
-pub const STYLED_BAR: &str = "scrollbar-size: 14px; scrollbar-thumb-size: 2px; \
-    scrollbar-hover-thumb-size: 6px; scrollbar-thumb-inset: 4px; \
-    scrollbar-track-inset: 5px; scrollbar-thumb-min-length: 16px; scrollbar-radius: 7px; \
-    scrollbar-thumb-color: #ff0000; scrollbar-track-color: transparent; \
-    scrollbar-hover-track-color: #00ff00;";
+/// A thin red thumb on no track at rest that thickens while hovered, on a
+/// green hovered bar strip, with 40 of the 50 pixels left for the thumb.
+pub const STYLED_BAR: &str = "
+#viewport::-acacia-scrollbar { width: 14px; border-radius: 7px; background-color: transparent; }
+#viewport::-acacia-scrollbar:hover { background-color: #00ff00; }
+#viewport::-acacia-scrollbar-track { padding: 5px; }
+#viewport::-acacia-scrollbar-thumb {
+    width: 2px; min-height: 16px; margin: 4px; border-radius: 7px;
+    background-color: #ff0000;
+}
+#viewport::-acacia-scrollbar-thumb:hover { width: 6px; }
+";
 
 pub const STYLED_THUMB: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 

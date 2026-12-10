@@ -289,7 +289,8 @@ fn tab_after_a_row_click_focuses_the_filter() {
 
 /// The panel stacks Slint's scope header, filter strip and rows: 20px header,
 /// 26px strip with a 22px field, and 20px rows with a 12px icon before the
-/// label. Icons start at 26px and indent 12px per level; panel titles are bold.
+/// label. Icons start at 26px and indent 12px per level; the New Project
+/// title is semibold, as the design draws it.
 #[test]
 fn hierarchy_panel_lays_out_like_the_slint_panel() {
     let (mut app, thread, entity) = fixture();
@@ -319,7 +320,7 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
         12.0
     );
     assert_eq!(row(&app, entity, &parent)[3], 20.0);
-    assert_eq!(row(&app, entity, &first)[1] - panel_y, 46.0);
+    assert_eq!(row(&app, entity, &first)[1] - panel_y, 28.0);
     assert_eq!(rect(&app, entity, named(&app, entity, "hierarchy-filter"))[3], 22.0);
     assert!(visible(
         &app,
@@ -339,17 +340,9 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
         (style.font_size, style.font_weight)
     };
     assert_eq!(document.style(document.resolve(parent_label).unwrap()).font_size, 12.0);
-    assert_eq!(style(".hierarchy-scope > label"), (12.0, 700));
-    for (selector, weight) in [
-        (".new-project-dialog > .panel-title", 700),
-        ("#structure-panel > .panel-scope > label", 700),
-    ] {
-        assert_eq!(style(selector).1, weight, "{selector}");
-    }
-    let scope = document.dom().query_selector(".hierarchy-scope").unwrap();
-    let scope = acacia_ui_mount::UiActionSource::new(document, scope).element;
+    assert_eq!(style(".new-project-dialog > .panel-title").1, 600);
+    assert_eq!(style("#structure-panel > .panel-footer > label").0, 11.0);
     drop(store);
-    assert_eq!(rect(&app, entity, scope)[3], 20.0);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

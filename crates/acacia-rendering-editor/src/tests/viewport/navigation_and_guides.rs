@@ -294,3 +294,155 @@ fn world_view_guides_2d_picking_bounds_and_trait_delegates() {
     <ViewportRenderer as WorldView>::resize_display(&mut renderer, 64, 64, 2.0);
     assert_eq!(<ViewportRenderer as WorldView>::scale_factor(&renderer), 2.0);
 }
+
+/// A 2D view of the world from (0, 0) to (32, 32) that outlines `cameras`.
+#[cfg(test)]
+struct CameraGuideView2d {
+    camera: Entity,
+    cameras: Vec<(Entity, acacia_core::Aabb2D)>,
+}
+
+#[cfg(test)]
+impl acacia_editor_host::world_view::view_2d::WorldView2d for CameraGuideView2d {
+    fn camera(&self) -> Entity {
+        self.camera
+    }
+    fn active(&self, _world: &acacia_ecs::World) -> bool {
+        true
+    }
+    fn configure(&mut self, _world: &mut acacia_ecs::World, _size: [u32; 2]) {}
+    fn disable(&mut self, _world: &mut acacia_ecs::World) {}
+    fn bounds(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Option<acacia_core::Aabb2D> {
+        Some(acacia_core::Aabb2D::new(Vec2::ZERO, Vec2::splat(32.0)))
+    }
+    fn pan(&mut self, _world: &acacia_ecs::World, _dx: f32, _dy: f32, _size: [u32; 2]) {}
+    fn zoom(&mut self, _world: &acacia_ecs::World, _factor: f32, _size: [u32; 2]) {}
+    fn fly(&mut self, _world: &acacia_ecs::World, _direction: Vec3, _dt: f32, _size: [u32; 2]) {}
+    fn frame(&mut self, _world: &acacia_ecs::World, _size: [u32; 2], _center: Vec2, _height: Option<f32>) {}
+    fn screen_to_world(&self, _world: &acacia_ecs::World, _size: [u32; 2], _point: Vec2) -> Option<Vec2> {
+        None
+    }
+    fn render_alone(&self, _world: &mut acacia_ecs::World, _alone: bool) {}
+    fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<[f32; 4]> {
+        None
+    }
+    fn tone_mapped(&self, _world: &acacia_ecs::World) -> bool {
+        false
+    }
+    fn runtime_camera_status(&self, _world: &acacia_ecs::World, _output: &str) -> Option<String> {
+        None
+    }
+    fn runtime_camera_count(&self, _world: &acacia_ecs::World) -> usize {
+        self.cameras.len()
+    }
+    fn runtime_camera_bounds(
+        &self,
+        _world: &acacia_ecs::World,
+        _size: [u32; 2],
+    ) -> Option<(Entity, acacia_core::Aabb2D)> {
+        None
+    }
+    fn camera_bounds(
+        &self,
+        _world: &acacia_ecs::World,
+        _entity: Entity,
+        _size: [u32; 2],
+    ) -> Option<acacia_core::Aabb2D> {
+        None
+    }
+    fn camera_guides(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Vec<(Entity, acacia_core::Aabb2D)> {
+        self.cameras.clone()
+    }
+    fn select_composition(&self, _world: &mut acacia_ecs::World, _enabled: bool) -> bool {
+        false
+    }
+    fn has_surface(&self, _world: &acacia_ecs::World) -> bool {
+        true
+    }
+    fn position(&self) -> Vec2 {
+        Vec2::splat(16.0)
+    }
+    fn world_height(&self) -> Option<f32> {
+        Some(32.0)
+    }
+}
+
+/// The overlay the authoring guides of `renderer` paint.
+#[cfg(test)]
+fn authoring_guides(renderer: &ViewportRenderer) -> OverlayMarks {
+    let mut marks = OverlayMarks::new(32, 32);
+    renderer.draw_authoring_guides(&mut marks);
+    marks
+}
+
+#[test]
+fn hiding_the_camera_gizmos_hides_the_2d_camera_rectangles() {
+    use acacia_core::Aabb2D;
+    use acacia_gizmos::{GizmoConfigStore, GizmoGroup};
+
+    let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
+    let camera = renderer.app.world.spawn();
+    renderer.view_2d = Some(Box::new(CameraGuideView2d {
+        camera,
+        cameras: vec![(camera, Aabb2D::new(Vec2::splat(8.0), Vec2::splat(24.0)))],
+    }));
+    assert!(!authoring_guides(&renderer).is_empty(), "the camera's rectangle shows");
+
+    renderer
+        .app
+        .world
+        .get_resource_mut::<GizmoConfigStore>()
+        .expect("the World View draws gizmos")
+        .set_group_enabled(GizmoGroup::CAMERAS, false);
+    assert!(authoring_guides(&renderer).is_empty(), "hiding the cameras hides it");
+}
+
+#[test]
+fn every_selected_2d_camera_rectangle_takes_the_accent() {
+    use acacia_core::Aabb2D;
+    use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
+
+    let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
+    let editor_camera = renderer.app.world.spawn();
+    let rects = [
+        Aabb2D::new(Vec2::new(2.0, 2.0), Vec2::new(8.0, 8.0)),
+        Aabb2D::new(Vec2::new(12.0, 12.0), Vec2::new(18.0, 18.0)),
+        Aabb2D::new(Vec2::new(22.0, 22.0), Vec2::new(28.0, 28.0)),
+    ];
+    let cameras: Vec<(Entity, Aabb2D)> = rects
+        .into_iter()
+        .enumerate()
+        .map(|(index, rect)| {
+            let entity = renderer.app.world.spawn();
+            renderer.entity_to_node.insert(entity, format!("camera-{index}"));
+            (entity, rect)
+        })
+        .collect();
+    renderer.view_2d = Some(Box::new(CameraGuideView2d {
+        camera: editor_camera,
+        cameras,
+    }));
+    renderer.set_selection(&["camera-0".to_owned(), "camera-1".to_owned()]);
+
+    let mut frame = vec![0; 32 * 32 * 4];
+    authoring_guides(&renderer).paint(&mut frame, None);
+    let pixel = |x: usize, y: usize| {
+        let at = (y * 32 + x) * 4;
+        [frame[at], frame[at + 1], frame[at + 2], frame[at + 3]]
+    };
+    let palette = ViewportPalette::from_theme();
+    // The middle of each rectangle's top edge, with the view's y pointing
+    // down.
+    let top = |rect: Aabb2D| pixel(((rect.min.x + rect.max.x) * 0.5) as usize, 32 - rect.max.y as usize);
+    let painted = |color| {
+        let mut marks = OverlayMarks::new(1, 1);
+        marks.line((0, 0), (0, 0), rgba_u8(color));
+        let mut one = vec![0; 4];
+        marks.paint(&mut one, None);
+        [one[0], one[1], one[2], one[3]]
+    };
+    assert_eq!(top(rects[0]), painted(palette.guide(true)));
+    assert_eq!(top(rects[1]), painted(palette.guide(true)));
+    assert_eq!(top(rects[2]), painted(palette.guide(false)));
+    assert_ne!(painted(palette.guide(true)), painted(palette.guide(false)));
+}

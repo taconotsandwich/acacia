@@ -1,4 +1,4 @@
-//! Reusable curve editing on `<vector-path>`: point selection, insertion,
+//! Reusable curve editing on `<svg>` + `<path>`: point selection, insertion,
 //! deletion, dragging, snapping and interpolation.
 //!
 //! The control knows nothing about what a curve means. A [`CurveDomain`]
@@ -121,15 +121,15 @@ pub trait CurveDomain: 'static {
 ///
 /// - `<id>-surface`, sized `size`, positioning its children and clipping them;
 ///   dragging it pans the view;
-/// - a `<vector-path>` inside it with `data-bind-path="<id>-line"`;
+/// - a `<path>` inside an `<svg>` inside it with `acacia-bind-d="<id>-line"`;
 /// - `<id>-point-<n>`, absolutely positioned and `handle` pixels square, for `n`
 ///   below `capacity`; a selected one gains the class `selected`;
 /// - `<id>-insert-<n>`, the same, for `n` below `capacity - 1`, standing on the
 ///   middle of each span: pressing one inserts a point there and drags it;
-/// - `<id>-cancel`, with `data-action` and `data-shortcut="Escape"`, and
-///   `<id>-delete`, with `data-action` and `data-shortcut="Delete"`;
-/// - `<id>-zoom-in` and `<id>-zoom-out`, with `data-action`;
-/// - optionally a text with `data-bind-text="<id>-readout"`.
+/// - `<id>-cancel`, with `command` and `aria-keyshortcuts="Escape"`, and
+///   `<id>-delete`, with `command` and `aria-keyshortcuts="Delete"`;
+/// - `<id>-zoom-in` and `<id>-zoom-out`, with `command`;
+/// - optionally a text with `acacia-bind-text="<id>-readout"`.
 #[derive(Clone, Debug)]
 pub struct CurveSurface {
     pub id: String,

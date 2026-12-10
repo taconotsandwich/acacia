@@ -153,11 +153,10 @@ fn activity_rows_filter_logs_and_clear_only_finished_jobs() {
     thread.stop().unwrap();
 }
 
-/// A log row paints no fill under the pointer, even while the pointer rests on
-/// one of its labels and `:hover` holds on the row, the way Slint's log row
-/// paints only its selection.
+/// A log row paints the hover fill while the pointer rests on one of its
+/// labels, because `:hover` holds on the row through its children.
 #[test]
-fn a_log_row_takes_no_fill_under_the_pointer() {
+fn a_log_row_takes_the_hover_fill_under_the_pointer() {
     let (mut app, thread, canvas) = fixture();
     show(&mut app, "log");
     thread
@@ -165,7 +164,7 @@ fn a_log_row_takes_no_fill_under_the_pointer() {
         .with_session(|session| {
             session.clear_console();
             session.push_console_entry(ConsoleEntry::info("Entry", "test"));
-            // The log selects its newest entry, which leaves the first unlit.
+            // The log selects its newest entry, which leaves the first row to take the hover.
             session.push_console_entry(ConsoleEntry::info("Newest", "test"));
         })
         .unwrap();
@@ -186,7 +185,24 @@ fn a_log_row_takes_no_fill_under_the_pointer() {
         .find(|&node| document.classes_at(node).iter().any(|class| class == "log-row"))
         .expect("the pointer rests on a log row");
     assert_ne!(on, row, "the pointer rests on one of the row's labels");
-    assert_eq!(document.style(row).background_color.a, 0.0);
+    let fill = document.style(row).background_color;
+    let fill = [fill.r, fill.g, fill.b, fill.a];
+    let hover = acacia_editor_theme::HOVER_BG;
+    let expected = [
+        f32::from(hover.red) / 255.0,
+        f32::from(hover.green) / 255.0,
+        f32::from(hover.blue) / 255.0,
+        f32::from(hover.alpha) / 255.0,
+    ];
+    assert!(
+        fill.iter()
+            .zip(expected)
+            .all(|(channel, expected)| (channel - expected).abs() < 0.002),
+        "expected the --bg-hover fill #{:02x}{:02x}{:02x}, got {fill:?}",
+        hover.red,
+        hover.green,
+        hover.blue
+    );
     drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();

@@ -16,6 +16,9 @@ Package: `acacia-tweening`. Zone: tooling.
 - Keeps the preview bindings (which node and property each target drives)
   in the session, and with `host` draws a tween sampled at a time in the
   World View.
+- With `host`, draws the open tween's motion paths in the World View,
+  turns a click on a key into a Timeline selection, and places the view's
+  move gizmo on the selected key, whose drag is a clip edit.
 - Holds no Timeline panel UI: `acacia-timeline-editor` draws the panel and
   calls `TweenControls`, `TweenPreviewing` and `tween_preview::frame::preview`.
 
@@ -25,6 +28,7 @@ Package: `acacia-tweening`. Zone: tooling.
 |---|---|
 | `project` | `create_tween_asset`, `tween_insert_clip`, `tween_remove_clip`, `tween_move_clip`, `tween_set_field`, `tween_compose`; `TweenDocument` in `src/project/document.rs`, inspector rows in `src/project/inspector.rs`, the Timeline view in `src/project/view.rs`; registers the `TWEEN_ASSETS` asset kind |
 | `session` | `TweenEditing`, `TweenControls` and `TweenPreviewing` on `EditorSession`; registers the Timeline panel file fact, the `NEW_TWEEN` asset browser entry and the `tween-preview:` rows |
+| `motion_paths` | `TweenMotionView` and `MotionKey` (the open tween as the snapshot carries it); `gesture` (`MotionGesture`, `apply`); with `host`, `sampling` (paths and key frames) and `world_view` (the World View extension) |
 | `tween_preview` | `TweenPreviewBinding` and `TweenPreviewTarget`; `bindings` (`resolve_bindings`, `TweenPreviewAdapter`); `frame` with `host` (`TweenFramePreview`, `preview`, `show`) |
 
 ## Key types
@@ -39,6 +43,18 @@ Package: `acacia-tweening`. Zone: tooling.
 - `TweenFramePreview`: the World View `FrameOverride` that draws the clip
   sampled at one position.
 
+- `TweenMotionView`: the open tween's clip, its bindings as the session
+  holds them and its keys, projected into the snapshot's package views by
+  the tween file fact.
+- `MotionKey`: a vector clip's end value, placed on the path of the target
+  the clip drives; the key's track and clip are the Timeline labels a
+  click selects.
+- `MotionGesture`: what a click or a drag finished, as the JSON the World
+  View extension hands the session (`SelectKey`, `MoveKey`).
+- `TweenMotionPaths`: the World View extension; it samples the view when
+  the view or its bound nodes change, draws and hit-tests from that
+  sample, and anchors the view's move gizmo on the selected key.
+
 ## Flow
 
 1. The panel file fact reads the selected `.tween.json` into a
@@ -51,6 +67,13 @@ Package: `acacia-tweening`. Zone: tooling.
    as its frame override.
 4. Each frame, `TweenFramePreview::render` runs the update half, samples
    the clip, runs the render half, then restores the authored values.
+5. Motion paths: the host hands each published snapshot to the
+   extension, which samples the clip through `TweenPreview` at
+   `sample_count` times and reads each position target's node, and places
+   each key through the node's parent `Frame`. A press on a key returns a
+   `SelectKey` gesture. `gizmo_anchor` puts the view's move gizmo on the
+   selected key; each drag moves the drawn key, and the release returns
+   one `MoveKey`, which `apply` writes through `tween_set_field`.
 
 ## Invariants and decisions
 
@@ -69,6 +92,16 @@ Package: `acacia-tweening`. Zone: tooling.
    panics. An invalid request fails before it replaces the visible sample.
 6. Targets owned by other packages resolve through the registered
    `TweenPreviewAdapter`s, so this crate links none of their engine crates.
+7. A path has `max(32, ceil(64 * duration))` samples, taken from the
+   clip's own evaluation, never from a second model of it. A clip that
+   never ends, or that cannot bind in the scene, draws no paths.
+8. A key edit is an ordinary clip edit: one journaled `/to` rewrite that
+   undoes with the rest of the history, and a gesture made on a tween
+   revision that has since changed fails instead of editing.
+9. The extension draws only on the editor surface, in the palette and
+   sizes of `acacia-editor-theme`'s `ViewportPalette` and tween path
+   constants, scaled by the view's scale factor. It draws no handle: the
+   host's move gizmo moves a key, and a 2D key's gizmo locks Z.
 
 ## Dependencies
 
@@ -92,6 +125,11 @@ Package: `acacia-tweening`. Zone: tooling.
   runtime validation of edits, inspector units and curves, lane widths,
   session-owned bindings, and frame samples restored after render or a
   render panic.
+- `src/tests/motion_paths/`: the snapshot view, selection and undoable key
+  moves on a real session, sample counts and frames, the extension's
+  colors, sizes, hits and gizmo moves against a flat projection, and
+  (`editing`) a session's tween drawn, selected and edited through the
+  registered extension's gizmo hook and gesture provider (`host`).
 - `tests/integration/main.rs` (needs `host`): authored UI ids resolve to
   style bindings and restore.
 - Steps: `breadth.acacia-tweening-editor` (feature `host`, with the
@@ -99,7 +137,9 @@ Package: `acacia-tweening`. Zone: tooling.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`,
+- `register`, which also adds the `ViewportGestureProvider` and, with
+  `host`, the motion paths' `WorldViewExtensionProvider`; called from
+  `crates/acacia-editor-app/src/package_editors.rs`,
   `crates/acacia-editor-cli/src/package_editors.rs` and
   `crates/acacia-acceptance/src/linked_packages.rs`.
 - `TweenControls`, `TweenPreviewing` and `tween_preview::frame::preview`,

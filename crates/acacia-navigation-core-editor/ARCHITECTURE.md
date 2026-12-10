@@ -55,10 +55,15 @@ Package: `acacia-navigation2d`, `acacia-navigation3d`. Zone: tooling.
    2D and 3D navigation stages (orders 50 and 51), so it draws the buffer
    they filled this frame. A schedule marker keeps it to one plugin per
    app.
+4. Lines in the navigation debug systems' semantic colors (`COLOR_EDGE`,
+   `COLOR_AGENT_PATH`, `COLOR_AGENT_VELOCITY`, `COLOR_OBSTACLE_CARVE`)
+   draw in the viewport palette's colors at their own opacity; every
+   other color, such as an area's, encodes data and is drawn as sent.
 
 ## Dependencies
 
-- `acacia-editor-protocol`; `acacia-editor` (`host`);
+- `acacia-editor-protocol`; `acacia-editor` (`host`, `world-view`, for
+  the theme's `ViewportPalette`);
   `acacia-editor-play`, `acacia-editor-runtime`, `acacia-navigation3d`
   (`runtime`); `acacia-editor-host`, `acacia-gizmos`, `acacia-app`,
   `acacia-ecs`, `acacia-core` (`world-view`); `acacia-navigation` with

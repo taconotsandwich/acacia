@@ -7,7 +7,6 @@ pub(super) fn document_structure() {
     for tag in [
         "div",
         "span",
-        "panel",
         "section",
         "header",
         "footer",
@@ -25,6 +24,7 @@ pub(super) fn document_structure() {
         "dt",
         "dd",
         "blockquote",
+        "address",
         "pre",
         "form",
         "fieldset",
@@ -33,7 +33,7 @@ pub(super) fn document_structure() {
         "figcaption",
     ] {
         let markup = format!(
-            r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" data-acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
+            r#"<html><head><style>.box {{ width: 81px; height: 24px; padding: 0; border-width: 0; margin: 0; }}</style></head><body><{tag} id="box" acacia-id="identity" class="box" style="height: 32px"></{tag}></body></html>"#
         );
         let (world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#box");
@@ -57,14 +57,20 @@ pub(super) fn document_structure() {
         assert_eq!([layout.width, layout.height], [81.0, 4.0], "hr");
     }
     {
-        let (world, entity) = input_canvas(
-            r#"<html><body><div id="hid" hidden style="width: 40px; height: 20px;"></div></body></html>"#,
-            100,
-            100,
+        let markup = concat!(
+            r#"<html><body>"#,
+            r#"<div id="hid" hidden style="width: 40px; height: 20px;"></div>"#,
+            r#"<div id="rtl" dir="rtl"></div><div id="auto" dir="auto"></div>"#,
+            r#"</body></html>"#,
         );
+        let (world, entity) = input_canvas(markup, 100, 100);
         let state = canvas(&world, entity);
         let hid = node_index(&world, entity, "#hid");
         assert_eq!(state.style(hid).display, acacia_ui_style::Display::None);
+        let rtl = node_index(&world, entity, "#rtl");
+        assert_eq!(state.style(rtl).direction, acacia_ui_style::Direction::Rtl);
+        let auto = node_index(&world, entity, "#auto");
+        assert_eq!(state.style(auto).unicode_bidi, acacia_ui_style::UnicodeBidi::Plaintext);
     }
     let (mut mat_world, mat_entity) = input_canvas(
         r#"<html><body><div id="fx" material="fx.mat" style="width: 32px; height: 24px;"></div></body></html>"#,
@@ -94,14 +100,17 @@ pub(super) fn audio_cues() {
     use acacia_ui_api::{UiEventId, UiEventPhase};
     use acacia_ui_style::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY};
 
-    let mut attrs = String::from(r#"audio-cue-volume="0.5" "#);
+    let mut decls = format!("{AUDIO_CUE_VOLUME_PROPERTY}: 0.5; ");
     for meta in AUDIO_CUE_SLOTS {
-        attrs.push_str(&format!(r#"{}="sfx/{}.wav" "#, meta.css_name, meta.css_name));
-        if let Some(shorthand) = meta.shorthand {
-            attrs.push_str(&format!(r#"{}="sfx/{shorthand}.wav" "#, shorthand));
-        }
+        decls.push_str(&format!(r#"{}: url("sfx/{}.wav"); "#, meta.css_name, meta.css_name));
     }
-    let markup = format!(r#"<html><body><button id="cue-btn" {attrs}>Cue</button></body></html>"#);
+    let markup = format!(
+        concat!(
+            r#"<html><head><style>#cue-btn {{ {decls} }}</style></head>"#,
+            r#"<body><button id="cue-btn">Cue</button></body></html>"#,
+        ),
+        decls = decls
+    );
     let (world, entity) = input_canvas(&markup, 200, 100);
     let node = node_index(&world, entity, "#cue-btn");
     let mounted = canvas(&world, entity);
@@ -113,13 +122,14 @@ pub(super) fn audio_cues() {
         assert!((vol - 0.5).abs() < 1e-6);
     }
 
-    // Verify shorthand-only attribute fallback & runtime UiAudioCuePlayer integration.
-    let shorthand_markup = r#"<html><head><style>
-        button { width: 80px; height: 32px; audio-cue-volume: 0.75; }
+    // Verify inline style cues & runtime UiAudioCuePlayer integration.
+    let inline_markup = r#"<html><head><style>
+        button { width: 80px; height: 32px; -acacia-audio-cue-volume: 0.75; }
     </style></head><body>
-        <button id="sh" audio-cue-hover="sfx/sh_hover.wav" audio-cue-click="sfx/sh_click.wav 0.4">Play</button>
+        <button id="sh" style='-acacia-audio-cue-pointerenter: url("sfx/sh_hover.wav");
+            -acacia-audio-cue-click: url("sfx/sh_click.wav") 0.4'>Play</button>
     </body></html>"#;
-    let (mut sworld, sentity) = input_canvas(shorthand_markup, 200, 100);
+    let (mut sworld, sentity) = input_canvas(inline_markup, 200, 100);
     let snode = node_index(&sworld, sentity, "#sh");
     {
         let smounted = canvas(&sworld, sentity);
@@ -131,7 +141,7 @@ pub(super) fn audio_cues() {
         assert_eq!(csrc, AudioCueSource::Url("sfx/sh_click.wav".into()));
         assert!((cvol - 0.3).abs() < 1e-6);
     }
-    assert_eq!(AUDIO_CUE_VOLUME_PROPERTY, "audio-cue-volume");
+    assert_eq!(AUDIO_CUE_VOLUME_PROPERTY, "-acacia-audio-cue-volume");
     crate::ui_audio_cue_system(&mut sworld);
 }
 
@@ -174,6 +184,47 @@ pub(super) fn document_text() {
     );
 }
 
+/// `lang` states the language of an element's content: the elements under it
+/// inherit it, `lang=""` marks it unknown, and `text-transform` cases the text
+/// by it, so Turkish `i` upper cases to the dotted capital and English `i` does
+/// not.
+pub(super) fn content_language() {
+    let (world, entity) = input_canvas(
+        concat!(
+            "<html><head><style>",
+            "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
+            "body { flex-direction: column; }",
+            "div { display: flex; width: 320px; font-size: 16px; line-height: 20px; text-transform: uppercase; }",
+            "</style></head><body>",
+            "<div id=\"tr\" lang=\"tr\"><div id=\"inherited\">i</div><div id=\"unknown\" lang=\"\">i</div></div>",
+            "<div id=\"en\" lang=\"en\">i</div><div id=\"dotted\">\u{0130}</div>",
+            "</body></html>",
+        ),
+        640,
+        320,
+    );
+    let state = canvas(&world, entity);
+    let language = |selector| state.style(node_index(&world, entity, selector)).language.clone();
+    assert_eq!(language("#tr").as_deref(), Some("tr"));
+    assert_eq!(language("#inherited").as_deref(), Some("tr"));
+    assert_eq!(language("#unknown"), None, "lang=\"\" marks the language unknown");
+    assert_eq!(language("#en").as_deref(), Some("en"));
+    let first_glyph = |selector| {
+        let text = state.dom().node(node_index(&world, entity, selector)).children[0];
+        state.shaped_text.get(&text).expect("shaped text").lines[0].glyphs[0].glyph_id
+    };
+    assert_eq!(
+        first_glyph("#inherited"),
+        first_glyph("#dotted"),
+        "Turkish i upper cases to the dotted capital"
+    );
+    assert_ne!(
+        first_glyph("#inherited"),
+        first_glyph("#en"),
+        "English i upper cases to a plain I"
+    );
+}
+
 pub(super) fn document_images() {
     an_img_paints_the_image_its_src_names();
     object_fit_and_position_reach_paint_as_the_replaced_placement();
@@ -192,6 +243,81 @@ pub(super) fn document_images() {
 pub(super) fn vector_paths() {
     vector_path::authored_path_repaints_after_attribute_changes_and_keeps_canvas_state();
     vector_path::a_filled_path_paints_its_inside_under_its_stroke();
+    vector_path::a_default_svg_path_fills_black_with_no_stroke();
+}
+
+/// `circle`, `line` and `rect` become paths built from their geometry
+/// attributes, the `svg`'s `viewBox` maps that user space onto the element's
+/// box, and the presentation attributes give each shape its paint, cap and
+/// join.
+pub(super) fn svg_shapes() {
+    let (mut world, entity) = input_canvas(
+        r##"<html><head><style>
+html, body { margin: 0; }
+svg { display: block; width: 48px; height: 48px; }
+</style></head><body><svg viewBox="0 0 24 24">
+<circle id="circle" cx="12" cy="12" r="5" fill="#ff0000"></circle>
+<line id="butt" x1="2" y1="2" x2="22" y2="2" stroke="#00ff00" stroke-width="2"></line>
+<line id="square" x1="2" y1="4" x2="22" y2="4" stroke="#ffff00" stroke-width="2"
+    stroke-linecap="square" stroke-linejoin="bevel"></line>
+<rect id="rect" x="2" y="14" width="20" height="8" rx="2" fill="#0000ff"></rect>
+</svg></body></html>"##,
+        100,
+        100,
+    );
+    ui_paint_system(&mut world);
+    let [circle, butt, square, rect] =
+        ["#circle", "#butt", "#square", "#rect"].map(|selector| node_index(&world, entity, selector));
+    let state = canvas(&world, entity);
+    let view = state.view();
+    assert_eq!(
+        view.svg_path(circle),
+        Some("M 7 12 A 5 5 0 1 0 17 12 A 5 5 0 1 0 7 12 Z")
+    );
+    assert_eq!(view.svg_path(butt), Some("M 2 2 L 22 2"));
+    assert_eq!(
+        view.svg_path(rect),
+        Some("M 4 14 H 20 A 2 2 0 0 1 22 16 V 20 A 2 2 0 0 1 20 22 H 4 A 2 2 0 0 1 2 20 V 16 A 2 2 0 0 1 4 14 Z")
+    );
+    assert_eq!(state.style(butt).stroke_linecap, acacia_ui_style::StrokeLinecap::Butt);
+    assert_eq!(
+        state.style(square).stroke_linecap,
+        acacia_ui_style::StrokeLinecap::Square
+    );
+    assert_eq!(
+        state.style(square).stroke_linejoin,
+        acacia_ui_style::StrokeLinejoin::Bevel
+    );
+
+    let list = world.resource::<UiDrawList>();
+    let horizontal = |rgb: [f32; 3]| {
+        let xs: Vec<f32> = list
+            .path_vertices
+            .iter()
+            .filter(|vertex| (0..3).all(|channel| (vertex.color[channel] - rgb[channel]).abs() < 1e-4))
+            .map(|vertex| vertex.position[0])
+            .collect();
+        assert!(!xs.is_empty(), "a shape paints in {rgb:?}");
+        let min = xs.iter().copied().fold(f32::INFINITY, f32::min);
+        let max = xs.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        (min, max)
+    };
+    let (left, right) = horizontal([1.0, 0.0, 0.0]);
+    assert!(
+        ((left + right) * 0.5 - 24.0).abs() < 0.05,
+        "the viewBox centre lands on the box centre: {left}..{right}"
+    );
+    assert!(
+        (20.0..=23.0).contains(&(right - left)),
+        "the viewBox scales the r=5 circle by two: {left}..{right}"
+    );
+    let (butt_left, butt_right) = horizontal([0.0, 1.0, 0.0]);
+    let (square_left, square_right) = horizontal([1.0, 1.0, 0.0]);
+    assert!(
+        (square_right - square_left) - (butt_right - butt_left) > 1.5,
+        "a square cap reaches past the ends a butt cap stops at"
+    );
+    horizontal([0.0, 0.0, 1.0]);
 }
 
 pub(super) fn draw_lists() {
@@ -275,7 +401,7 @@ pub(super) fn focus() {
         ("down", "ArrowDown"),
     ] {
         let markup = format!(
-            r##"<html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" navigation-{direction}="#b"></button><button id="b"></button></body></html>"##
+            r##"<html><head><style>html, body {{ margin: 0; }} button {{ width: 80px; height: 24px; }}</style></head><body><button id="a" style="nav-{direction}: #b;"></button><button id="b"></button></body></html>"##
         );
         let (mut world, entity) = navigation_world(&markup);
         // A press takes no focus to a button, as in Slint; Tab brings it to #a.
@@ -362,7 +488,7 @@ pub(super) fn collections() {
 }
 
 pub(super) fn components() {
-    let markup = r#"<html><head><ui-component name="card"><ui-param name="title" default="Fallback"></ui-param><label class="title">$title</label></ui-component></head><body><div id="one"><ui-use component="card"></ui-use></div><div id="two"><ui-use component="card" title="Ready"></ui-use></div></body></html>"#;
+    let markup = r#"<html><head><acacia-component name="x-card"><acacia-param name="title" default="Fallback"></acacia-param><label class="title">$title</label></acacia-component></head><body><div id="one"><x-card></x-card></div><div id="two"><x-card title="Ready"></x-card></div></body></html>"#;
     let (mut world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let titles = [
@@ -377,7 +503,7 @@ pub(super) fn components() {
 }
 
 pub(super) fn slots() {
-    let markup = r#"<html><head><ui-component name="card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></ui-component></head><body><ui-use component="card"><p id="body">Body</p><ui-fill slot="heading"><h1 id="heading">Heading</h1></ui-fill></ui-use></body></html>"#;
+    let markup = r#"<html><head><acacia-component name="x-card"><header><slot name="heading"><label>Fallback</label></slot></header><section><slot></slot></section></acacia-component></head><body><x-card><p id="body">Body</p><h1 slot="heading" id="heading">Heading</h1></x-card></body></html>"#;
     let (world, entity) = input_canvas(markup, 200, 100);
     let state = canvas(&world, entity);
     let heading = state.dom().query_selector("header > h1").unwrap();
@@ -390,13 +516,15 @@ pub(super) fn slots() {
 pub(super) fn bindings() {
     let mut state = resolved(
         r#"<html><body>
-<label id="text" data-bind-text="text"></label>
-<input id="input" data-bind-value="input" data-bind-readonly="readonly">
-<input id="toggle" type="checkbox" data-bind-checked="checked" data-bind-enabled="enabled">
-<div id="panel" data-bind-visible="visible" data-bind-class="class"></div>
-<img id="image" data-bind-image="image">
-<div id="single" selection-mode="single" data-bind-selected-index="index" data-bind-selected-key="key"></div>
-<div id="multiple" selection-mode="multiple" data-bind-selected-keys="keys"></div>
+<label id="text" acacia-bind-text="text"></label>
+<input id="input" acacia-bind-value="input" acacia-bind-readonly="readonly">
+<input id="toggle" type="checkbox" acacia-bind-checked="checked" acacia-bind-disabled="!enabled">
+<div id="panel" acacia-bind-hidden="!visible" acacia-bind-class="class"></div>
+<img id="image" acacia-bind-src="image">
+<acacia-list-view id="single" aria-multiselectable="false" acacia-bind-selected-index="index"
+  acacia-bind-selected-key="key"></acacia-list-view>
+<acacia-list-view id="multiple" aria-multiselectable="true"
+  acacia-bind-selected-keys="keys"></acacia-list-view>
 </body></html>"#,
     );
     let image = acacia_core::AssetId::new();
@@ -430,6 +558,32 @@ pub(super) fn bindings() {
     assert_eq!(state.value_at(node("image"), "src"), Some(image.to_string().as_str()));
     assert_eq!(state.selection_at(node("single")).keys, [UiSelectionKey::Integer(42)]);
     assert_eq!(state.selection_at(node("multiple")).keys, [UiSelectionKey::Integer(5)]);
+    // Verify both directions of `!` and `disabled`/`hidden` inversion, while
+    // direct presentation setters stay uninverted (`ENABLED` / `VISIBLE`).
+    let mut inv = resolved(
+        r#"<html><body>
+<button id="busy-btn" acacia-bind-disabled="busy"></button>
+<div id="hid-box" acacia-bind-hidden="hid"></div>
+<input id="chk" type="checkbox" acacia-bind-checked="!off">
+</body></html>"#,
+    );
+    for (slot, val) in [("busy", true), ("hid", true), ("off", true)] {
+        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UiBindingValue::boolean(val))
+            .unwrap();
+    }
+    let btn = inv.dom().query_selector("#busy-btn").unwrap();
+    let box_node = inv.dom().query_selector("#hid-box").unwrap();
+    let chk = inv.dom().query_selector("#chk").unwrap();
+    assert!(inv.is_disabled(btn));
+    assert!(!inv.is_visible_at(box_node));
+    assert!(!inv.is_checked(chk));
+    for (slot, val) in [("busy", false), ("hid", false), ("off", false)] {
+        acacia_ui_mount::set_presentation_binding(&mut inv, UiBindingId::from_name(slot), UiBindingValue::boolean(val))
+            .unwrap();
+    }
+    assert!(!inv.is_disabled(btn));
+    assert!(inv.is_visible_at(box_node));
+    assert!(inv.is_checked(chk));
     select_options::select_presentation_and_binding_writes_resolve_both_facets_and_refuse_unknown_keys();
     read_only_binding_preserves_copy_and_applies_to_pending_paste();
     digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change();
@@ -441,8 +595,9 @@ pub(super) fn input_prompts() {
 
     let (mut world, entity) = input_canvas(
         r#"<html><body>
-            <input-prompt id="active" action="UI/Submit" />
-            <input-prompt id="ps" action="UI/Submit" scheme="PlayStation" />
+            <kbd id="active" acacia-input-action="UI/Submit"></kbd>
+            <kbd id="ps" acacia-input-action="UI/Submit" acacia-input-scheme="PlayStation"></kbd>
+            <p>Press <kbd id="plain">Enter</kbd></p>
         </body></html>"#,
         300,
         120,
@@ -480,12 +635,17 @@ pub(super) fn input_prompts() {
     let state = canvas(&world, entity);
     let active = node_index(&world, entity, "#active");
     let ps = node_index(&world, entity, "#ps");
+    let plain = node_index(&world, entity, "#plain");
     assert_eq!(state.direct_text_content(active).as_deref(), Some("A"));
     assert_eq!(state.direct_text_content(ps).as_deref(), Some("Cross"));
     assert_eq!(
         state.view().image_source(ps),
         Some(&UiImageSource::Asset(ps_glyph.to_string()))
     );
+    assert_eq!(state.style(active).display, acacia_ui_style::Display::InlineBlock);
+    assert_eq!(state.style(plain).display, acacia_ui_style::Display::Inline);
+    assert_eq!(state.view().image_source(plain), None);
+    assert_eq!(state.view().value(plain, "data-device-kind"), None);
 }
 
 pub(super) fn widgets() {

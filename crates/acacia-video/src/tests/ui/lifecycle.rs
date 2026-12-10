@@ -19,7 +19,7 @@ fn raised(world: &World) -> Vec<(u32, VideoEventKind)> {
 fn a_loading_source_reports_itself_before_it_shows_anything() {
     let video = write_temp_video("lifecycle");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);
@@ -59,7 +59,7 @@ fn a_loading_source_reports_itself_before_it_shows_anything() {
 fn replacing_a_source_ends_one_generation_and_begins_the_next() {
     let first = write_temp_video("lifecycle-first");
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         first.to_string_lossy()
     );
     let (mut world, entity) = world_with_video(&markup);
@@ -79,7 +79,7 @@ fn replacing_a_source_ends_one_generation_and_begins_the_next() {
         &mut world,
         entity,
         &format!(
-            "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+            "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
             second.to_string_lossy()
         ),
     );
@@ -114,7 +114,7 @@ fn a_source_that_never_loaded_replaces_nothing() {
     ));
     std::fs::remove_file(&video).ok();
     let markup = format!(
-        "<Panel><Video src=\"{}\" autoplay=\"true\"/></Panel>",
+        "<div><Video src=\"{}\" autoplay=\"true\"/></div>",
         video.to_string_lossy()
     );
     let (mut world, _) = world_with_video(&markup);

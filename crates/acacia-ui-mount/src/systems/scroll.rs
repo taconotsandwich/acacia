@@ -543,11 +543,18 @@ pub(crate) fn content_extent_for(view: ScrollView<'_>, node: u32, viewport: [f32
     while let Some((parent, origin, open)) = stack.pop() {
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::EXTENT_VISITS.with(|visits| visits.set(visits.get() + 1));
+        // A virtual list reaches as far as all its rows would, and the rows it
+        // has laid out are a window onto those, placed and rounded on their
+        // own: its reach alone is its block extent, and it takes the block-end
+        // inset a laid-out last row is given.
+        let virtual_rows = view.dom.nodes[parent as usize].virtual_extent;
         if open[1]
-            && let Some(height) = view.dom.nodes[parent as usize].virtual_extent
+            && let Some(height) = virtual_rows
         {
-            extent[1] = extent[1].max(origin[1] + height);
+            has_child[1] = true;
+            max_child[1] = max_child[1].max(origin[1] + height);
         }
+        let open = [open[0], open[1] && virtual_rows.is_none()];
         for &child in view.dom.children(parent) {
             if let Some(taffy_id) = view.dom.nodes[child as usize].taffy_node
                 && view.layout_tree.is_out_of_flow(taffy_id)

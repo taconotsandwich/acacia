@@ -358,7 +358,7 @@ startup_world = "assets/worlds/video.acacia"
         include_str!("../tests/integration/video_project/video.acacia").replace("$DOCUMENT_ID", &document_id(project)),
     )
     .unwrap();
-    fs::write(project.join("assets/ui/video.html"), r#"<Panel style="width: 100%; height: 100%; background-color: #101010; align-items: center; justify-content: center;"><Video id="picture" src="project://assets/videos/stereo.webm" autoplay="true" loop="true" style="width: 512px; height: 512px;" /></Panel>"#).unwrap();
+    fs::write(project.join("assets/ui/video.html"), r#"<div style="width: 100%; height: 100%; background-color: #101010; align-items: center; justify-content: center;"><Video id="picture" src="project://assets/videos/stereo.webm" autoplay="true" loop="true" style="width: 512px; height: 512px;" /></div>"#).unwrap();
     for name in ["stereo", "mono"] {
         fs::copy(
             root.join(format!(

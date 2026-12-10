@@ -1,166 +1,196 @@
 <html>
 <head>
 <style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
 .ui-debug-root {
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
-  padding: 6px;
-  gap: 6px;
-  background-color: var(--bg-panel, #1a1b22);
-  color: var(--text, #ececf2);
-  font-size: 11px;
-}
-.ui-debug-toolbar {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.ui-debug-btn {
-  padding: 3px 8px;
-  border-width: 0;
-  border-radius: var(--r-sm, 4px);
-  background-color: var(--bg-raised, #2f323e);
-  color: var(--text, #ececf2);
-  font-size: 11px;
+  padding: 8px;
+  gap: 8px;
+  background-color: var(--bg-panel);
+  color: var(--text);
+  overflow: hidden;
 }
 .ui-debug-toggle {
-  display: flex;
+  display: inline-flex;
   flex-direction: row;
   align-items: center;
   gap: 4px;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
 }
 .ui-debug-toggle input {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
-.ui-debug-btn:hover {
-  background-color: var(--bg-raised-hover, #393d4b);
-}
-.ui-debug-filter {
-  flex-grow: 1;
-  min-width: 80px;
-  height: 22px;
-  padding: 0 6px;
-  border-width: 0;
-  border-radius: var(--r-sm, 4px);
-  background-color: var(--bg-inset, #13141a);
-  color: var(--text, #ececf2);
-  font-size: 11px;
-}
-.ui-debug-status {
-  color: var(--text-2, #a8a5b2);
+.ui-debug-note {
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  white-space: pre-wrap;
   flex-shrink: 0;
 }
-.ui-debug-section-title {
-  color: var(--text, #ececf2);
-  font-weight: 700;
-  flex-shrink: 0;
+.ui-debug-note:empty {
+  display: none;
 }
 .ui-debug-list {
   display: flex;
   flex-direction: column;
-  min-height: 80px;
-  flex-grow: 1;
+  min-height: 72px;
+  flex: 1;
   overflow-y: auto;
-  border-width: 0;
-  border-radius: var(--r-md, 6px);
-  background-color: var(--bg-inset, #13141a);
+  padding: 4px;
+  gap: 2px;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
 }
 .ui-debug-row {
+  position: relative;
   display: flex;
   flex-direction: row;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px;
   width: 100%;
-  padding: 2px 6px;
-  background-color: transparent;
-  color: var(--text, #ececf2);
+  min-height: 20px;
+  padding: 2px 8px;
   border-width: 0;
+  border-radius: var(--r-xs);
+  background-color: transparent;
+  color: var(--text);
+  font-size: var(--fs-caption);
   text-align: left;
+  flex-shrink: 0;
 }
 .ui-debug-row:hover {
-  background-color: var(--bg-hover, #282a35);
+  background-color: var(--bg-hover);
 }
 .ui-debug-row.selected {
-  background-color: var(--bg-selected, #2b3344);
+  background-color: var(--bg-selected);
+  font-weight: 600;
 }
 .ui-debug-row.hidden-node {
-  color: var(--text-3, #6f6c7a);
+  color: var(--text-3);
+}
+.ui-debug-row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .ui-debug-row-flags {
-  color: var(--ok, #4cc38a);
-}
-.ui-debug-detail {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 6px;
-  border-width: 0;
-  border-radius: var(--r-md, 6px);
-  background-color: var(--bg-subpanel, #23252e);
+  color: var(--ok);
+  font-family: var(--font-mono);
   flex-shrink: 0;
 }
 .ui-debug-style-row {
   display: flex;
   flex-direction: row;
+  align-items: center;
   justify-content: space-between;
-  padding: 2px 6px;
-  border-width: 0 0 1px 0;
-  border-style: solid;
-  border-color: var(--hairline, #2a2c36);
+  gap: 8px;
+  min-height: 20px;
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
+  flex-shrink: 0;
+}
+.ui-debug-style-row:hover {
+  background-color: var(--bg-hover);
 }
 .ui-debug-style-row.non-initial {
-  color: var(--accent-cyan, #8ab8ec);
+  color: var(--accent-cyan);
+  background-color: rgba(110, 148, 204, 0.08);
+}
+.ui-debug-style-row.initial {
+  color: var(--text-2);
 }
 .ui-debug-prop {
   width: 48%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .ui-debug-val {
   width: 52%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+.ui-debug-detail-line {
+  font-family: var(--font-mono);
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  white-space: pre-wrap;
+}
+.ui-debug-detail-line:empty {
+  display: none;
 }
 </style>
 </head>
 <body>
   <template name="ui-debug-element-row">
-    <button id="ui-debug-element-row" class="ui-debug-row" data-item-key="$key" data-bind-class="$item.state" data-action="ui-debug-select" focusable="false">
-      <label class="ui-debug-row-label" data-bind-text="$item.label"></label>
-      <label class="ui-debug-row-flags" data-bind-text="$item.flags"></label>
+    <button id="ui-debug-element-row" class="ui-debug-row" acacia-item-key="$key" acacia-bind-class="$item.state" command="--ui-debug-select" acacia-focusable="false">
+      <label class="ui-debug-row-label" acacia-bind-text="$item.label"></label>
+      <label class="ui-debug-row-flags" acacia-bind-text="$item.flags"></label>
     </button>
   </template>
   <template name="ui-debug-style-row">
-    <div id="ui-debug-style-row" class="ui-debug-style-row" data-item-key="$key" data-bind-class="$item.kind">
-      <label class="ui-debug-prop" data-bind-text="$item.property"></label>
-      <label class="ui-debug-val" data-bind-text="$item.value"></label>
+    <div id="ui-debug-style-row" class="ui-debug-style-row" acacia-item-key="$key" acacia-bind-class="$item.kind">
+      <label class="ui-debug-prop" acacia-bind-text="$item.property"></label>
+      <label class="ui-debug-val" acacia-bind-text="$item.value"></label>
     </div>
   </template>
   <div id="ui-live-debugger" class="ui-debug-root">
-    <div class="ui-debug-toolbar">
-      <button id="ui-debug-refresh" class="ui-debug-btn" data-action="ui-debug-refresh" focusable="false">Refresh</button>
-      <button id="ui-debug-canvas" class="ui-debug-btn" data-action="ui-debug-canvas" focusable="false">
-        <label data-bind-text="ui_debug_canvas_label"></label>
+    <div class="toolbar toolbar-card">
+      <button id="ui-debug-refresh" class="btn btn-sm btn-primary" command="--ui-debug-refresh" acacia-focusable="false">Refresh</button>
+      <button id="ui-debug-canvas" class="btn btn-sm" command="--ui-debug-canvas" acacia-focusable="false">
+        <label acacia-bind-text="ui_debug_canvas_label"></label>
       </button>
-      <div class="ui-debug-toggle"><input id="ui-debug-hidden" type="checkbox" data-bind-checked="ui_debug_include_hidden" data-action="ui-debug-hidden" focusable="false"><label>Hidden</label></div>
-      <div class="ui-debug-toggle"><input id="ui-debug-initial" type="checkbox" data-bind-checked="ui_debug_show_initial" data-action="ui-debug-initial" focusable="false"><label>Initial CSS</label></div>
-      <input id="ui-debug-filter" class="ui-debug-filter" placeholder="Filter CSS..." data-bind-value="ui_debug_style_filter">
+      <div class="ui-debug-toggle"><input id="ui-debug-hidden" type="checkbox" acacia-bind-checked="ui_debug_include_hidden" command="--ui-debug-hidden" acacia-focusable="false"><label>Hidden</label></div>
+      <div class="ui-debug-toggle"><input id="ui-debug-initial" type="checkbox" acacia-bind-checked="ui_debug_show_initial" command="--ui-debug-initial" acacia-focusable="false"><label>Initial CSS</label></div>
+      <div class="field field-sm grow"><input id="ui-debug-filter" placeholder="Filter CSS..." acacia-bind-value="ui_debug_style_filter"></div>
     </div>
-    <label id="ui-debug-status" class="ui-debug-status" data-bind-text="ui_debug_status"></label>
-    <label id="ui-debug-canvas-info" data-bind-text="ui_debug_canvas_info"></label>
-    <label class="ui-debug-section-title">UI Tree</label>
-    <div id="ui-debug-tree" class="ui-debug-list" data-items="ui-debug-elements" data-item-template="ui-debug-element-row"></div>
-    <label class="ui-debug-section-title">Selected Element</label>
-    <div class="ui-debug-detail">
-      <label id="ui-debug-selected-title" data-bind-text="ui_debug_selected_title"></label>
-      <label id="ui-debug-layout-rect" data-bind-text="ui_debug_layout_rect"></label>
-      <label id="ui-debug-content-rect" data-bind-text="ui_debug_content_rect"></label>
-      <label id="ui-debug-clip-rect" data-bind-text="ui_debug_clip_rect"></label>
-      <label id="ui-debug-flags" data-bind-text="ui_debug_flags"></label>
-      <label id="ui-debug-text-preview" data-bind-text="ui_debug_text_preview"></label>
+    <label id="ui-debug-status" class="ui-debug-note" acacia-bind-text="ui_debug_status"></label>
+    <label id="ui-debug-canvas-info" class="ui-debug-note mono" acacia-bind-text="ui_debug_canvas_info"></label>
+    <div class="subpanel m-0 grow stack stack-sm" style="min-height: 0; display: flex; flex-direction: column;">
+      <div class="subpanel-header"><span class="subpanel-title">UI Tree</span></div>
+      <div class="subpanel-body grow" style="min-height: 0;">
+        <div id="ui-debug-tree" class="ui-debug-list" acacia-items="ui-debug-elements" acacia-item-template="ui-debug-element-row"></div>
+      </div>
     </div>
-    <label class="ui-debug-section-title">Computed Styles</label>
-    <div id="ui-debug-styles" class="ui-debug-list" data-items="ui-debug-styles" data-item-template="ui-debug-style-row"></div>
+    <div class="subpanel m-0">
+      <div class="subpanel-header"><span class="subpanel-title">Selected Element</span></div>
+      <div class="subpanel-body">
+        <label id="ui-debug-selected-title" class="fw-semi ui-debug-detail-line" style="color: var(--text);" acacia-bind-text="ui_debug_selected_title"></label>
+        <label id="ui-debug-layout-rect" class="ui-debug-detail-line" acacia-bind-text="ui_debug_layout_rect"></label>
+        <label id="ui-debug-content-rect" class="ui-debug-detail-line" acacia-bind-text="ui_debug_content_rect"></label>
+        <label id="ui-debug-clip-rect" class="ui-debug-detail-line" acacia-bind-text="ui_debug_clip_rect"></label>
+        <label id="ui-debug-flags" class="ui-debug-detail-line" acacia-bind-text="ui_debug_flags"></label>
+        <label id="ui-debug-text-preview" class="ui-debug-detail-line" acacia-bind-text="ui_debug_text_preview"></label>
+      </div>
+    </div>
+    <div class="subpanel m-0 grow stack stack-sm" style="min-height: 0; display: flex; flex-direction: column;">
+      <div class="subpanel-header"><span class="subpanel-title">Computed Styles</span></div>
+      <div class="subpanel-body grow" style="min-height: 0;">
+        <div id="ui-debug-styles" class="ui-debug-list" acacia-items="ui-debug-styles" acacia-item-template="ui-debug-style-row"></div>
+      </div>
+    </div>
   </div>
 </body>
 </html>

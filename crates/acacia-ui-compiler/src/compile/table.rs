@@ -1,6 +1,12 @@
 use super::*;
 use acacia_ui_api::UiCollectionFieldId;
-use acacia_ui_core::compiled::table::{CompiledColumnWidth, CompiledTable, CompiledTableColumn};
+use acacia_ui_core::compiled::table::{CompiledTable, CompiledTableColumn};
+
+/// The attribute naming the collection field a `<th>` displays.
+const FIELD_ATTRIBUTE: &str = "acacia-field";
+
+/// The attribute marking a `<th>` column as sortable.
+const SORTABLE_ATTRIBUTE: &str = "acacia-sortable";
 
 impl DocumentBuilder<'_> {
     pub(super) fn record_table(&mut self, view: CompiledNodeId, range: UiSourceRange) {
@@ -38,12 +44,19 @@ impl DocumentBuilder<'_> {
         for child_id in self.table_children(table) {
             if self.table_element(child_id, "thead").is_ok() {
                 headers.push(child_id);
+            } else if let Ok(colgroup) = self.table_element(child_id, "colgroup")
+                && self
+                    .table_children(colgroup)
+                    .iter()
+                    .all(|&col| self.table_element(col, "col").is_ok())
+            {
+                continue;
             } else if let Ok(tbody) = self.table_element(child_id, "tbody")
                 && self.table_children(tbody).is_empty()
             {
                 continue;
             } else {
-                return Err("virtual table expects <thead> and optional empty <tbody>".to_owned());
+                return Err("virtual table expects <thead> and optional <colgroup> or empty <tbody>".to_owned());
             }
         }
         let [thead_id] = headers.as_slice() else {
@@ -74,15 +87,11 @@ impl DocumentBuilder<'_> {
             let th_node = self.table_element(th_id, "th")?;
             let th_name = self.table_attribute(th_node, "name").map(str::to_owned);
             let field_name = self
-                .table_attribute(th_node, "field")
+                .table_attribute(th_node, FIELD_ATTRIBUTE)
                 .filter(|name| is_authoring_identity(name))
-                .ok_or("column requires a field read by its row template")?
+                .ok_or("column requires an acacia-field read by its row template")?
                 .to_owned();
-            let width_spec = self
-                .table_attribute(th_node, "column-width")
-                .unwrap_or("1fr")
-                .to_owned();
-            let sortable_attr = self.table_attribute(th_node, "sortable").map(str::to_owned);
+            let sortable_attr = self.table_attribute(th_node, SORTABLE_ATTRIBUTE).map(str::to_owned);
 
             let td_node = self.table_element(td_id, "td")?;
             let td_name = self.table_attribute(td_node, "name").map(str::to_owned);
@@ -119,17 +128,10 @@ impl DocumentBuilder<'_> {
             }) {
                 return Err("column field is not read by its row template".to_owned());
             }
-            let width = match width_spec.strip_suffix("fr") {
-                Some(value) => value.parse().ok().map(CompiledColumnWidth::Fraction),
-                None => width_spec.parse().ok().map(CompiledColumnWidth::Fixed),
-            }
-            .filter(|width| width.is_valid())
-            .ok_or("column-width requires a positive finite number or fraction")?;
-
             let sortable = match sortable_attr.as_deref() {
                 None | Some("false") => false,
                 Some("" | "true") => true,
-                Some(_) => return Err("sortable must be true or false".to_owned()),
+                Some(_) => return Err("acacia-sortable must be true or false".to_owned()),
             };
             if sortable
                 && !self.collection_fields.iter().any(|known| {
@@ -158,7 +160,6 @@ impl DocumentBuilder<'_> {
                 header: th_id,
                 cell: td_id,
                 field,
-                width,
                 sortable,
             });
         }

@@ -61,11 +61,13 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
 /// so a recycled row never keeps another row's text.
 fn header(section: ProjectSection, count: usize) -> UiCollectionRow {
     UiCollectionRow::new(format!("header:{}", section.label()))
-        .text("title", format!("{} · {count}", section.label()))
+        .text("title", section.label())
+        .text("count", count.to_string())
         .text("subtitle", "")
         .text("name", "")
         .text("path", "")
         .text("status", "")
+        .text("status-tone", "")
         .text("class", "")
         .text("validity", "")
         .text("dot", "")
@@ -85,6 +87,7 @@ fn card(
 ) -> UiCollectionRow {
     UiCollectionRow::new(project.path.to_string_lossy())
         .text("title", "")
+        .text("count", "")
         .text(
             "subtitle",
             opening
@@ -100,7 +103,8 @@ fn card(
                 .filter(|panel| panel.started)
                 .map_or_else(|| status(project, open, now_ms), |panel| panel.elapsed.clone()),
         )
-        .text("class", if selected { "selected" } else { "" })
+        .text("status-tone", status_tone(open, opening))
+        .text("class", if selected { "is-selected" } else { "" })
         .text("validity", validity(project))
         .text("dot", dot(project, open, opening, notice))
         .number("progress", opening.map_or(0.0, |panel| panel.overall.into()))
@@ -140,12 +144,29 @@ fn subtitle(project: &ProjectInfo) -> String {
     }
 }
 
-/// A missing project's row is dimmed, and one the editor cannot open warns.
+/// A missing project's row is dimmed, an invalid one warns, and a project
+/// with non-blocking checks warns on its status and path.
 fn validity(project: &ProjectInfo) -> &'static str {
     if project.missing {
-        "missing"
+        "is-missing"
     } else if !project.valid {
-        "invalid"
+        "is-invalid"
+    } else if !project.checks.is_empty() {
+        "is-warn"
+    } else {
+        ""
+    }
+}
+
+fn status_tone(open: Option<EditorOpen>, opening: Option<&OpeningPanel>) -> &'static str {
+    if let Some(panel) = opening {
+        if panel.failure.is_some() {
+            "is-failed"
+        } else {
+            "is-opening"
+        }
+    } else if open.is_some() {
+        "is-running"
     } else {
         ""
     }
@@ -161,20 +182,24 @@ fn dot(
     notice: Option<&Notice>,
 ) -> &'static str {
     if let Some(panel) = opening {
-        if panel.failure.is_some() { "failed" } else { "opening" }
+        if panel.failure.is_some() {
+            "is-failed"
+        } else {
+            "is-opening"
+        }
     } else if let Some(notice) = notice {
         match notice.tone {
-            NoticeTone::Warn => "warn",
-            NoticeTone::Error => "failed",
+            NoticeTone::Warn => "is-warn",
+            NoticeTone::Error => "is-failed",
         }
     } else if open.is_some() {
-        "running"
+        "is-running"
     } else if project.missing {
-        "missing"
+        "is-missing"
     } else if !project.valid || !project.checks.is_empty() {
-        "warn"
+        "is-warn"
     } else {
-        "idle"
+        ""
     }
 }
 

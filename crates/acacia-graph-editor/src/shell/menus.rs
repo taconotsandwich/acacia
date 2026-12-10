@@ -488,7 +488,7 @@ impl Menus {
                 commands.close_popup(old);
             }
             if let Some(popup) = self.current.and_then(|id| elements.get(id)) {
-                commands.open_popup(popup, anchor);
+                commands.open_modal(popup, anchor);
                 self.shown = self.current;
             } else if self.current.is_none() {
                 self.shown = None;

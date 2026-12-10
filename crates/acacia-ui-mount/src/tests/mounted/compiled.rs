@@ -1,7 +1,9 @@
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::{UiAuthoringDigest, UiBindingId, UiPropertyId, merge_authoring_fragments};
+use acacia_ui_api::{
+    UiAuthoringDigest, UiBindingId, UiEventId, UiEventPhase, UiEventSet, UiPropertyId, merge_authoring_fragments,
+};
 use acacia_ui_style::{
     CssProperty, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style, parse_media_condition,
     parse_stylesheet,
@@ -22,8 +24,8 @@ use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
     CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement,
-    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
-    CompiledUiDocumentParts,
+    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink,
+    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
 };
 
 /// The one rule the fixture document carries, as its author wrote it.
@@ -53,7 +55,7 @@ fn digest() -> UiAuthoringDigest {
         .digest()
 }
 
-/// `<body><div id="panel" class="a b" data-acacia-id="panel" data-action="play"
+/// `<body><div id="panel" class="a b" acacia-id="panel" command="--play"
 /// style="color: red">hi</div></body>`, with one `<style>` rule and one
 /// `<link>`, compiled by hand.
 fn parts() -> CompiledUiDocumentParts {
@@ -77,8 +79,8 @@ fn fixture() -> Fixture {
     let panel = strings.intern("panel");
     let class_a = strings.intern("a");
     let class_b = strings.intern("b");
-    let action = strings.intern("data-action");
-    let play = strings.intern("play");
+    let action = strings.intern("command");
+    let play = strings.intern("--play");
     let text = strings.intern("hi");
     let selector = acacia_ui_style::parse_selector_list(".a").unwrap().remove(0);
     let href = strings.intern("ui/theme.css");
@@ -98,8 +100,9 @@ fn fixture() -> Fixture {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: 0,
-                    stop_events: 0,
+                    on_events: UiEventSet::EMPTY,
+                    stop_events: UiEventSet::EMPTY,
+                    is_select_picker: false,
                     children: vec![PANEL],
                 }),
             },
@@ -116,8 +119,9 @@ fn fixture() -> Fixture {
                         value: play,
                     }],
                     inline_style: declarations("color: red"),
-                    on_events: acacia_ui_api::UiEventId::Click.bit(),
-                    stop_events: acacia_ui_api::UiEventId::Scroll.bit(),
+                    on_events: UiEventSet::of(UiEventId::Click, UiEventPhase::End),
+                    stop_events: UiEventSet::of(UiEventId::Scroll, UiEventPhase::End),
+                    is_select_picker: false,
                     children: vec![TEXT],
                 }),
             },
@@ -138,7 +142,12 @@ fn fixture() -> Fixture {
         }],
         keyframes: Vec::new(),
         font_faces: Vec::new(),
-        stylesheet_links: vec![href],
+        stylesheet_links: vec![CompiledStylesheetLink {
+            href,
+            rules: 1,
+            keyframes: 0,
+            font_faces: 0,
+        }],
         local_ids: Vec::new(),
         text_slots: Vec::new(),
         binding_slots: Vec::new(),
@@ -241,14 +250,14 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.id.as_deref(), Some("panel"));
     assert_eq!(panel.classes, vec!["a".to_owned(), "b".to_owned()]);
     assert_eq!(panel.local_id.as_deref(), Some("panel"));
-    assert_eq!(panel.attribute("data-action"), Some("play"));
+    assert_eq!(panel.attribute("command"), Some("--play"));
     // The structural attributes are the typed slots above, not attributes a
     // consumer has to split or reparse.
     assert_eq!(panel.attribute("class"), None);
     assert_eq!(panel.attribute("style"), None);
     assert_eq!(panel.attributes.len(), 1);
-    assert_eq!(panel.on_events, acacia_ui_api::UiEventId::Click.bit());
-    assert_eq!(panel.stop_events, acacia_ui_api::UiEventId::Scroll.bit());
+    assert_eq!(panel.on_events, UiEventSet::of(UiEventId::Click, UiEventPhase::End));
+    assert_eq!(panel.stop_events, UiEventSet::of(UiEventId::Scroll, UiEventPhase::End));
     assert_eq!(projected.dom.node(2).text(), Some("hi"));
     assert_eq!(projected.dom.nodes[1].children, vec![2]);
     assert_eq!(projected.dom.nodes[2].parent, Some(1));
@@ -270,11 +279,45 @@ fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
     let projected = mount(&compiled);
 
     let expected = parse_stylesheet(RULE).expect("the fixture parses");
-    assert_eq!(projected.stylesheets, vec![expected]);
+    let empty = parse_stylesheet("").expect("nothing parses");
     assert_eq!(
-        projected.document.stylesheet_links().collect::<Vec<_>>(),
-        vec!["ui/theme.css"]
+        projected.stylesheets,
+        vec![expected, empty.clone(), empty],
+        "the rule above the fixture's link, the link's place, and the empty run after it"
     );
+    let links: Vec<&str> = projected
+        .document
+        .stylesheet_links()
+        .iter()
+        .map(|link| projected.document.string(link.href))
+        .collect();
+    assert_eq!(links, vec!["ui/theme.css"]);
+}
+
+#[test]
+fn inline_styles_split_into_runs_at_each_stylesheet_link() {
+    let compiled = crate::test_support::compile(concat!(
+        "<html><head>",
+        "<style>.a { width: 1px; } @keyframes one { to { opacity: 0; } }</style>",
+        "<link rel=\"stylesheet\" href=\"theme.css\">",
+        "<style>.b { width: 2px; } .c { width: 3px; } @font-face { font-family: Body; src: url(body.ttf); }</style>",
+        "<link rel=\"stylesheet\" href=\"late.css\">",
+        "</head><body></body></html>"
+    ));
+    let projected = mount(&compiled);
+
+    let runs: Vec<(usize, usize, usize)> = projected
+        .stylesheets
+        .iter()
+        .map(|sheet| (sheet.rules.len(), sheet.keyframes.len(), sheet.font_faces.len()))
+        .collect();
+    assert_eq!(
+        runs,
+        [(1, 1, 0), (0, 0, 0), (2, 0, 1), (0, 0, 0), (0, 0, 0)],
+        "each run holds the inline styles between two links, with each link's place empty until its sheet loads"
+    );
+    assert_eq!(projected.stylesheet_link_slots, [None, None]);
+    assert_eq!(projected.inline_stylesheets().count(), 3);
 }
 
 #[test]
@@ -473,6 +516,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         element: PANEL,
         target: UiPropertyId::CLASS,
         slot: 0,
+        inverted: false,
     }];
     let projected = mount(&document(parts));
 
@@ -494,6 +538,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
             element: PANEL.index(),
             target: UiPropertyId::CLASS,
             slot: 0,
+            inverted: false,
         }],
         "the binding names the node the projection put the element at"
     );
@@ -559,6 +604,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
         element: PANEL,
         target: UiPropertyId::ENABLED,
         slot: 0,
+        inverted: false,
     });
     let before = document(parts.clone());
     let mut mounted = mount(&before);

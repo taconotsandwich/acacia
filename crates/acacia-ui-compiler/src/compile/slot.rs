@@ -1,15 +1,14 @@
 //! Slots: where a component holds the content its use site writes.
 //!
-//! `<slot>` marks the place, `<ui-fill>` supplies what stands there. Neither
+//! `<slot>` marks the place, and direct children carrying `slot="name"` (or
+//! lacking `slot` for the default slot) supply what stands there. Neither
 //! reaches the compiled document: projected content is compiled where the slot
 //! stands, keeping the identity and provenance the author wrote and taking the
 //! projection path of the component that holds it.
 
 use acacia_ui_core::compiled::CompiledNodeId;
 
-use crate::compile::component::{
-    ComponentDefinition, FILL_TAG, NAME_ATTRIBUTE, SLOT_ATTRIBUTE, slot_identity, slot_named,
-};
+use crate::compile::component::{ComponentDefinition, NAME_ATTRIBUTE, SLOT_ATTRIBUTE, slot_identity, slot_named};
 use crate::compile::{DocumentBuilder, Expansion};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{UiSourceDocument, UiSourceElement, UiSourceRange};
@@ -24,7 +23,7 @@ pub(crate) struct SlotFill {
 }
 
 impl DocumentBuilder<'_> {
-    /// Read what one `<ui-use>` supplies for the component's slots, or `None`
+    /// Read what one component use site supplies for the component's slots, or `None`
     /// when it supplies content the component declares nowhere to hold.
     pub(crate) fn collect_fills(
         &mut self,
@@ -49,7 +48,7 @@ impl DocumentBuilder<'_> {
                 }
                 continue;
             };
-            if element.tag != FILL_TAG {
+            if element.attribute(SLOT_ATTRIBUTE).is_none() {
                 default.push(*child);
                 continue;
             }
@@ -57,8 +56,7 @@ impl DocumentBuilder<'_> {
                 rejected = true;
                 continue;
             };
-            let content = child_node.children.clone();
-            rejected |= !self.record_fill(definition, slot, content, child_node.range(), &mut fills);
+            rejected |= !self.record_fill(definition, slot, vec![*child], child_node.range(), &mut fills);
         }
         if !default.is_empty() {
             rejected |= !self.record_fill(definition, None, default, range, &mut fills);
@@ -146,8 +144,9 @@ impl DocumentBuilder<'_> {
         }
     }
 
-    /// The slot one `<ui-fill>` supplies, reporting a name that is no
-    /// identity: a fill is read once per use site, so this is its only check.
+    /// The slot one direct child carrying `slot="..."` supplies, reporting a
+    /// name that is no identity: a fill is read once per use site, so this is
+    /// its only check.
     fn filled_slot(&mut self, element: &UiSourceElement, range: UiSourceRange) -> Option<Option<String>> {
         let named = slot_identity(element, SLOT_ATTRIBUTE, range, &mut self.pending);
         self.drain_pending();

@@ -28,7 +28,7 @@ pub struct EditorPlatform {
     pub dialog_open: bool,
     pub new_project: acacia_editor_host::new_project::NewProjectDraft,
     pub project_window: Option<u64>,
-    pub templates: Vec<(String, String)>,
+    pub templates: Vec<acacia_editor_host::new_project::NewProjectTemplate>,
     pub notifications: Vec<acacia_editor_host::notifications::EditorNotification>,
     /// Why the shell's last update asked for the frame after it at once, for
     /// a host to name when the editor never goes idle.

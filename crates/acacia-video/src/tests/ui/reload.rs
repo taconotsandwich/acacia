@@ -7,7 +7,7 @@ fn playing_surface(tag: &str) -> (World, VideoSurfaceId, acacia_loader::Handle<V
     let key = format!("project://assets/videos/{tag}.webm");
     let asset_id = acacia_core::AssetId::new();
     let markup = format!(
-        "<Panel name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></Panel>"
+        "<div name=\"root\"><Video name=\"screen\" src=\"{key}\" autoplay=\"true\" /></div>"
     );
     let (mut world, _entity) = world_with_video(&markup);
     install_catalog_video(&mut world, &key, asset_id, WEBM);
@@ -186,7 +186,7 @@ fn a_hot_reload_is_reported_as_a_source_change() {
 fn a_hidden_hot_reload_before_first_decode_advances_the_source_generation() {
     let key = "project://assets/videos/reload-hidden.webm";
     let asset_id = acacia_core::AssetId::new();
-    let markup = format!("<Panel><Video id=\"hidden\" src=\"{key}\" autoplay=\"true\" /></Panel>");
+    let markup = format!("<div><Video id=\"hidden\" src=\"{key}\" autoplay=\"true\" /></div>");
     let (mut world, entity) = world_with_video(&markup);
     install_catalog_video(&mut world, key, asset_id, WEBM);
     hide_video(&mut world, entity, true);
@@ -256,8 +256,8 @@ fn retargeting_an_earlier_surface_preserves_the_shared_file_watcher() {
     let earlier_src = earlier.to_string_lossy().into_owned();
     let shared_src = shared.to_string_lossy().into_owned();
     let markup = format!(
-        "<Panel><Video id=\"earlier\" src=\"{earlier_src}\" autoplay=\"true\" />\
-         <Video id=\"existing\" src=\"{shared_src}\" autoplay=\"true\" /></Panel>"
+        "<div><Video id=\"earlier\" src=\"{earlier_src}\" autoplay=\"true\" />\
+         <Video id=\"existing\" src=\"{shared_src}\" autoplay=\"true\" /></div>"
     );
     let (mut world, entity) = world_with_video(&markup);
     update_until(&mut world, |world| {

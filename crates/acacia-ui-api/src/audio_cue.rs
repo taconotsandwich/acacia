@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{UiEventId, UiEventPhase};
 
 /// Audio asset referenced by a declarative UI audio cue
-/// (`none | url("...") | asset("<uuid>")`).
+/// (`none | url("...") | url("asset:<uuid>")`).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum AudioCueSource {
     /// No audio cue.

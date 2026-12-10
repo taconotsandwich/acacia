@@ -97,18 +97,17 @@ impl UiPopupBehavior {
     }
 }
 
-/// A tooltip's anchor being rested on, and when the pointer arrived.
-///
-/// A tooltip shows after a wait rather than at once, so something has to
-/// remember a hover that has not become a tooltip yet. It is kept on the canvas
-/// because the tooltip is not open and has no record of its own, and because a
-/// pointer rests on one anchor at a time.
+/// A tooltip's anchor being rested on, and when the pointer arrived or left.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TooltipHover {
-    /// The tooltip the anchor under the pointer belongs to.
+    /// The tooltip the invoker points to.
     pub tooltip: u32,
+    /// The invoker element carrying `interestfor`.
+    pub invoker: u32,
     /// When the pointer arrived, on the world clock.
     pub since: f64,
+    /// When the pointer left while the tooltip was open (`interest-delay-end`), if waiting to close.
+    pub left_since: Option<f64>,
     pub dismissed: bool,
 }
 
@@ -296,6 +295,7 @@ impl MountedUiInstance {
         let owner = owner.filter(|&owner| owner != node && !self.popups.owned_by(node).contains(&owner));
         if let Some(popup) = self.popups.open.iter_mut().find(|open| open.node == node) {
             let moved = popup.anchor != anchor || popup.placement != placement;
+            let modal_changed = popup.behavior.modal != behavior.modal;
             let changed = moved || popup.behavior != behavior || popup.owner != owner;
             popup.anchor = anchor;
             popup.placement = placement;
@@ -303,6 +303,10 @@ impl MountedUiInstance {
             popup.owner = owner;
             if moved {
                 popup.origin = None;
+            }
+            if modal_changed {
+                self.structural_readers.input_changed(node);
+                self.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
             }
             return changed;
         }
@@ -315,6 +319,8 @@ impl MountedUiInstance {
                 .or_else(|| options.first().copied());
             crate::systems::controls::select::set_active(self, select, active);
             self.nodes[select as usize].select.prefix.clear();
+            self.structural_readers.input_changed(select);
+            self.mark_dirty(select, DirtyFlags::STYLE_DIRTY);
         }
         self.popups.open.push(OpenPopup {
             node,
@@ -327,6 +333,7 @@ impl MountedUiInstance {
             arrow: None,
         });
         self.set_value_at(node, authored::OPEN, "true");
+        self.structural_readers.input_changed(node);
         // Being projected is a used-value change -- the box leaves its
         // author's flow -- so the style pass has to say it again, and what it
         // says lays the document out and paints it once more.
@@ -341,8 +348,13 @@ impl MountedUiInstance {
         };
         self.popups.open.remove(index);
         self.set_value_at(node, authored::OPEN, "false");
+        self.structural_readers.input_changed(node);
         if let Some(hover) = self.tooltip_hover.as_mut().filter(|hover| hover.tooltip == node) {
             hover.dismissed = true;
+        }
+        if let Some(select) = crate::systems::controls::select::popup_owner(self.view(), node) {
+            self.structural_readers.input_changed(select);
+            self.mark_dirty(select, DirtyFlags::STYLE_DIRTY);
         }
         self.mark_dirty(node, DirtyFlags::all());
         mark_subtree_repaint(self, node);
@@ -424,7 +436,7 @@ impl MountedUiInstance {
                 }
                 UiPopupAnchor::Point([x, y]) => [x, y, 0.0, 0.0],
             };
-            let placed = if authored::flips(self.view(), popup.node) {
+            let placed = if authored::flips_on_side(self.view(), popup.node, popup.placement.side) {
                 place_popup(anchor, size, viewport, popup.placement)
             } else {
                 place_popup_on_side(anchor, size, viewport, popup.placement)

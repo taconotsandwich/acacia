@@ -146,4 +146,23 @@ fn only_a_progress_bar_has_a_progress_display() {
     assert_eq!(progress::display(state.view(), CONTROL), None);
 }
 
+#[test]
+fn label_activatable_target_skips_nested_controls_and_command_elements() {
+    let html = concat!(
+        r#"<html><body>"#,
+        r#"<label for="target"><span id="inside">Pick</span>"#,
+        r#"<span id="cmd" command="--go">Cmd</span>"#,
+        r#"<button id="nested"></button></label>"#,
+        r#"<button id="target"></button><span id="outside"></span>"#,
+        r#"</body></html>"#,
+    );
+    let state = crate::MountedUiInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
+    let view = state.view();
+    let id = |name: &str| state.find_authored_node(name).expect(name);
+    assert_eq!(label::activatable_target(view, id("inside")), Some(id("target")));
+    assert_eq!(label::activatable_target(view, id("cmd")), None);
+    assert_eq!(label::activatable_target(view, id("nested")), None);
+    assert_eq!(label::activatable_target(view, id("outside")), None);
+}
+
 use crate::test_support::systems::controls::{CONTROL, mounted};

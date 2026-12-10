@@ -7,6 +7,7 @@ mod gizmo;
 mod navigation_and_guides;
 mod preview_markers;
 mod runtime_transforms;
+mod selection_outline;
 mod texture_presentation;
 mod tool_drawing;
 mod world_loading_canonical_fragment_tests;

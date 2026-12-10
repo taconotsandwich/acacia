@@ -13,15 +13,17 @@ use acacia_ui_paint::{
     UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
-    BackgroundImage, BackgroundPositionAxis, BorderImage, BorderImageSliceValue, BorderImageWidthValue, ComputedStyle,
-    Display, FilterOp, LengthPercentage, MaskClip, MaskMode, OutlineStyle, PseudoElement, TextAlign,
-    TextDecorationStyle, Visibility,
+    BackgroundBox, BackgroundImage, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize, BackgroundSizeValue,
+    BorderImage, BorderImageSliceValue, BorderImageWidthValue, ComputedStyle, Display, FilterOp, LengthPercentage,
+    MaskClip, MaskMode, OutlineStyle, PseudoElement, TextAlign, TextDecorationStyle, Visibility,
 };
 use acacia_ui_text::ShapedText;
 use acacia_ui_text::{TextFieldState, TextSelection};
 
 use acacia_ui_mount::canvas_state::{TextMeasureKey, UiDebugHighlight};
-use acacia_ui_mount::geometry_cache::{GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect};
+use acacia_ui_mount::geometry_cache::{
+    BackgroundLayerGeometry, BackgroundLayerKind, GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect,
+};
 use acacia_ui_mount::mounted::generated::GeneratedBoxes;
 use acacia_ui_mount::mounted::{MountedDom, UiDocumentStore};
 use acacia_ui_mount::systems::geometry::boxes::{
@@ -31,7 +33,7 @@ use acacia_ui_mount::systems::geometry::boxes::{
 };
 use acacia_ui_mount::systems::geometry::clip_path::{clip_path_shape, transform_clip_shape};
 use acacia_ui_mount::systems::geometry::image_values::{
-    image_quad, ui_background_image_layout, ui_image_sampler, ui_mask_image_layout, ui_object_image_layout,
+    image_quad, ui_background_image_layout_at, ui_image_sampler, ui_mask_image_layout, ui_object_image_layout,
 };
 pub(crate) use acacia_ui_mount::systems::geometry::linear_rgba;
 use acacia_ui_mount::systems::geometry::resolve_lp;
@@ -61,7 +63,7 @@ mod stacking;
 mod system;
 mod vector;
 
-use background::emit_background_image;
+use background::emit_background_layers;
 use border::emit_borders_to_geo;
 use builder::DrawListBuilder;
 use cache::paint_node_cached;

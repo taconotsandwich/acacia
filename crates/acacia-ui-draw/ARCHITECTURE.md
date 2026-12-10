@@ -34,7 +34,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/background.rs`, `src/border.rs`, `src/nine_slice.rs` | backgrounds, borders, border images |
 | `src/outline.rs`, `src/decoration.rs`, `src/glyphs.rs` | outlines, text decoration, glyph fills and strokes |
 | `src/generated_text.rs`, `src/selection.rs` | generated boxes, editor selection outline |
-| `src/path.rs`, `src/vector.rs` | `vector-path` tessellation and vector `<img>` drawings |
+| `src/path.rs`, `src/vector.rs` | SVG shape/path tessellation (`viewBox`, caps/joins) and vector `<img>` drawings |
 | `src/draw.rs` | script `<canvas>` draw lists |
 | `src/mount.rs` | canvases mounted at an element of their host |
 | `src/world_text.rs` | world-space text entries |
@@ -49,7 +49,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Flow
 
 1. Shape script draw lists, refresh glyph UVs, resolve vector images
-   and share `hit-test-alpha` coverage.
+   and share `-acacia-hit-test-alpha` coverage.
 2. Take mounted canvases out of the store, then walk each remaining
    canvas through `DrawListBuilder`, opening a surface layer for camera
    and world canvases.
@@ -77,6 +77,10 @@ Package: `acacia-ui`. Zone: runtime.
    not worked out here.
 7. The selection outline reads the editor's `UiDebugHighlight`
    resource; without it the step does nothing.
+8. Comma-separated `background-*` layers emit back-to-front into
+   `NodeGeometry::background_layers`, each resolving its own origin,
+   size, position, repeat and `background-clip`; `background-color`
+   clips to the bottom-most layer's `background-clip`.
 
 ## Dependencies
 

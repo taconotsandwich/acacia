@@ -13,7 +13,7 @@ use super::{
 ///
 /// A descriptor adds convenience styling and text, never a new DOM type. If a
 /// valid tag has no descriptor, the authoring API still inserts it with stable
-/// `id` and `data-acacia-id` attributes so every HTML/custom element remains
+/// `id` and `acacia-id` attributes so every HTML/custom element remains
 /// editable through the generic inspector.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct UiElementTemplateDescriptor {
@@ -171,7 +171,7 @@ fn builtin_descriptors() -> Vec<UiElementTemplateDescriptor> {
     vec![
         descriptor(
             "panel",
-            "panel",
+            "div",
             "acacia-ui-panel",
             "",
             ".acacia-ui-panel { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; padding: 12px; background-color: rgba(20, 20, 20, 0.78); border-width: 1px; border-style: solid; border-color: rgba(255, 255, 255, 0.18); border-radius: 4px; }\n",

@@ -84,6 +84,16 @@ impl Declaration {
     pub fn parsed(&self) -> Option<&CssProperty> {
         self.value.parsed()
     }
+
+    /// The typed value of a declaration a runtime surface wrote, to write a
+    /// new value over in place. `None` for authored declarations, whose typed
+    /// value has to keep matching the text it was read from.
+    pub fn presentation_value_mut(&mut self) -> Option<&mut CssProperty> {
+        match (&self.value.origin, &mut self.value.reading) {
+            (SpecifiedOrigin::Presentation, Reading::Parsed(parsed)) => Some(parsed),
+            _ => None,
+        }
+    }
 }
 
 /// One declaration's value, as the author wrote it.
@@ -646,13 +656,14 @@ pub(crate) fn declarations(
         .collect())
 }
 
-/// Extract `<prop>` from `material-<prop>` when present and non-empty.
+/// Extract `<prop>` from `-acacia-material-<prop>` when present and non-empty.
 pub(crate) fn strip_material_property(name: &str) -> Option<&str> {
-    let prefix = name.get(..9)?;
-    if !prefix.eq_ignore_ascii_case("material-") {
+    const PREFIX: &str = "-acacia-material-";
+    let prefix = name.get(..PREFIX.len())?;
+    if !prefix.eq_ignore_ascii_case(PREFIX) {
         return None;
     }
-    let suffix = &name[9..];
+    let suffix = &name[PREFIX.len()..];
     (!suffix.is_empty()).then_some(suffix)
 }
 
@@ -714,7 +725,7 @@ pub fn presentation_declaration(property: CssProperty) -> Declaration {
 pub fn presentation_material_declaration(property: &str, value: acacia_value::Value) -> Declaration {
     Declaration {
         value: SpecifiedValue::material_here(
-            &format!("material-{property}"),
+            &format!("-acacia-material-{property}"),
             property,
             "",
             SpecifiedOrigin::Presentation,

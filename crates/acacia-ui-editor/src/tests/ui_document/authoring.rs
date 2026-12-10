@@ -7,7 +7,7 @@ fn reads_the_authored_outline() {
 
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].id, "panel");
-    assert_eq!(rows[0].label, "panel.root");
+    assert_eq!(rows[0].label, "div.root");
     assert_eq!(rows[0].html_id, "panel");
     assert_eq!(rows[2].text, "Start");
     assert!(rows[0].has_children);
@@ -27,7 +27,8 @@ fn shows_elements_without_an_authoring_identity() {
 
 #[test]
 fn keeps_mixed_content_around_an_edited_child() {
-    let markup = r#"<html><body><div data-acacia-id="mixed">before<span data-acacia-id="inner">middle</span>after</div></body></html>"#;
+    let markup =
+        r#"<html><body><div acacia-id="mixed">before<span acacia-id="inner">middle</span>after</div></body></html>"#;
 
     let edited = edit_ui_element_field(None, markup, "inner", "text", "MIDDLE").unwrap();
 
@@ -60,10 +61,10 @@ fn prepares_imported_html_with_explicit_authoring_ids() {
     assert_eq!(count, 4);
     assert!(prepared.starts_with("<!doctype html>"));
     assert!(prepared.contains("url(\"project://assets/ui/chrome/title-background.png\")"));
-    assert!(prepared.contains("id=\"title-screen\" data-acacia-id=\"title-screen\""));
-    assert!(prepared.contains("id=\"play-button\" class=\"button\" data-acacia-id=\"play-button\""));
-    assert!(prepared.contains("<span data-acacia-id=\"span\">Ready</span>"));
-    assert!(prepared.contains("id=\"play-button\" data-acacia-id=\"play-button-2\""));
+    assert!(prepared.contains("id=\"title-screen\" acacia-id=\"title-screen\""));
+    assert!(prepared.contains("id=\"play-button\" class=\"button\" acacia-id=\"play-button\""));
+    assert!(prepared.contains("<span acacia-id=\"span\">Ready</span>"));
+    assert!(prepared.contains("id=\"play-button\" acacia-id=\"play-button-2\""));
 
     let rows = outline(&prepared);
     assert_eq!(rows.len(), 4);
@@ -82,7 +83,7 @@ fn stamps_an_identity_the_compiler_accepts() {
     let (prepared, count) = add_missing_authoring_ids(None, markup).unwrap();
 
     assert_eq!(count, 1);
-    assert!(prepared.contains("data-acacia-id=\"element-2-fast\""));
+    assert!(prepared.contains("acacia-id=\"element-2-fast\""));
 }
 
 #[test]
@@ -98,7 +99,7 @@ fn prepare_keeps_valid_documents_unchanged() {
 /// import time.
 #[test]
 fn refuses_an_element_no_package_declares() {
-    let error = check(None, r#"<html><body><ui data-acacia-id="root"></ui></body></html>"#)
+    let error = check(None, r#"<html><body><ui acacia-id="root"></ui></body></html>"#)
         .unwrap_err()
         .to_string();
 
@@ -111,12 +112,12 @@ fn refuses_an_element_no_package_declares() {
 /// Compile diagnostics reach the editor with the author's line on them.
 #[test]
 fn reports_a_duplicate_identity_against_the_authored_line() {
-    let markup = "<html>\n<body>\n<div data-acacia-id=\"twice\"></div>\n<div data-acacia-id=\"twice\"></div>\n</body>\n</html>\n";
+    let markup = "<html>\n<body>\n<div acacia-id=\"twice\"></div>\n<div acacia-id=\"twice\"></div>\n</body>\n</html>\n";
 
     let error = check(None, markup).unwrap_err().to_string();
 
     assert!(
-        error.contains("line 4: data-acacia-id 'twice' is declared twice"),
+        error.contains("line 4: acacia-id 'twice' is declared twice"),
         "unexpected diagnostic: {error}"
     );
 }
@@ -141,7 +142,7 @@ fn edits_explicit_attributes_without_id_aliases() {
     let edited = edit_ui_element_field(None, MARKUP, "start", "attr:aria-label", "Begin").unwrap();
     assert!(edited.contains("aria-label=\"Begin\""));
 
-    let readonly_id = edit_ui_element_field(None, MARKUP, "start", "attr:data-acacia-id", "other")
+    let readonly_id = edit_ui_element_field(None, MARKUP, "start", "attr:acacia-id", "other")
         .unwrap_err()
         .to_string();
     assert!(readonly_id.contains("unsupported"));

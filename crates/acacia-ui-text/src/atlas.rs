@@ -32,7 +32,7 @@ const PADDING: u32 = 1;
 ///
 /// A stroked glyph is a different bitmap again -- the band a pen of the stroke
 /// width draws along the outline -- so the stroke width is in the key too, and
-/// a glyph painted with `text-stroke` holds two entries: its fill and its
+/// a glyph painted with `-webkit-text-stroke` holds two entries: its fill and its
 /// stroke.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct GlyphKey {

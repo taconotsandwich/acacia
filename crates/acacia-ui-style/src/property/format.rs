@@ -11,15 +11,16 @@ use crate::property::registry::descriptor;
 
 use super::declaration::CssProperty;
 use super::{
-    AlignContent, AlignItems, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing, ColorOrCurrent,
-    ContainerType, CornerRadius, Cursor, Direction, Display, FillMode, FlexDirection, FlexWrap, FontSizeFit, FontStyle,
-    GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge, GridPlacementSpec, GridTemplateAreas, Isolation,
-    IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight, ListStylePosition, MaskMode,
-    OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
-    Position, ScrollBehavior, ScrollbarButtonShape, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarVisibility, ScrollbarWidth, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk,
-    TextDecorationStyle, TextDecorationThickness, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform,
-    TouchAction, UnicodeBidi, UserSelect, Visibility, WhiteSpace, WordBreak, ZIndex,
+    AlignContent, AlignItems, AnchorName, Appearance, AudioCue, AutoColor, BoxDecorationBreak, BoxSizing,
+    ColorOrCurrent, ContainIntrinsicBlockSize, ContainerType, CornerRadius, Cursor, Direction, Display, FillMode,
+    FlexDirection, FlexWrap, FontStyle, GeneratedContent, GeneratedContentPart, GridAutoFlow, GridEdge,
+    GridTemplateAreas, Isolation, IterationCount, JustifyContent, LengthPercentage, LengthPercentageAuto, LineHeight,
+    ListStylePosition, MaskMode, NavTarget, OutlineStyle, Overflow, OverflowAnchor, OverflowWrap, Overscroll,
+    PlayState, PlaybackDirection, PointerEvents, Position, PositionAnchor, ScrollBehavior, ScrollbarColors,
+    ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, SvgPaint, TextAlignSpec, TextDecorationLine,
+    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow,
+    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, UnicodeBidi, UserSelect, Visibility,
+    WhiteSpace, WordBreak, ZIndex,
 };
 use crate::MaterialSource;
 
@@ -74,11 +75,21 @@ fn fmt_layout_property(property: &CssProperty) -> Option<String> {
         CssProperty::Order(value) => value.to_string(),
         CssProperty::BoxSizing(BoxSizing::ContentBox) => "content-box".to_string(),
         CssProperty::BoxSizing(BoxSizing::BorderBox) => "border-box".to_string(),
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::None) => "none".to_string(),
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::Length(px)) => {
+            format!("{}px", fmt_num(*px))
+        }
+        CssProperty::ContainIntrinsicBlockSize(ContainIntrinsicBlockSize::AutoLength(px)) => {
+            format!("auto {}px", fmt_num(*px))
+        }
         CssProperty::AspectRatio(value) => value.map_or_else(|| "auto".to_string(), fmt_num),
         CssProperty::GridTemplateColumns(value) | CssProperty::GridTemplateRows(value) => {
             compound::fmt_track_components(value)
         }
-        CssProperty::GridColumn(value) | CssProperty::GridRow(value) => fmt_grid_placement(value),
+        CssProperty::GridRowStart(value)
+        | CssProperty::GridRowEnd(value)
+        | CssProperty::GridColumnStart(value)
+        | CssProperty::GridColumnEnd(value) => fmt_grid_edge(value),
         CssProperty::GridTemplateAreas(areas) => fmt_grid_template_areas(areas),
         CssProperty::GridAutoColumns(value) | CssProperty::GridAutoRows(value) => compound::fmt_track_sizes(value),
         CssProperty::GridAutoFlow(value) => fmt_grid_auto_flow(*value).to_string(),
@@ -128,7 +139,10 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         | CssProperty::BorderBottomStyle(value)
         | CssProperty::BorderLeftStyle(value) => compound::fmt_border_style(*value).to_string(),
         CssProperty::AccentColor(value) => fmt_auto_color(*value),
-        CssProperty::Color(value) | CssProperty::BackgroundColor(value) | CssProperty::Fill(value) => fmt_color(*value),
+        CssProperty::Color(value) | CssProperty::BackgroundColor(value) => fmt_color(*value),
+        CssProperty::Fill(value) | CssProperty::Stroke(value) => fmt_svg_paint(*value),
+        CssProperty::StrokeLinecap(value) => compound::fmt_stroke_linecap(*value).to_string(),
+        CssProperty::StrokeLinejoin(value) => compound::fmt_stroke_linejoin(*value).to_string(),
         CssProperty::FontFamily(value) => fmt_font_family(value),
         CssProperty::FontSize(value) => fmt_len(*value),
         CssProperty::FontWeight(value) => value.to_string(),
@@ -148,6 +162,7 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::TextDecorationColor(value)
         | CssProperty::OutlineColor(value)
         | CssProperty::TextStrokeColor(value)
+        | CssProperty::TextFillColor(value)
         | CssProperty::BorderTopColor(value)
         | CssProperty::BorderRightColor(value)
         | CssProperty::BorderBottomColor(value)
@@ -161,7 +176,6 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::ListStyleType(value) => compound::fmt_list_style_type(*value).to_string(),
         CssProperty::ListStylePosition(ListStylePosition::Outside) => "outside".to_string(),
         CssProperty::ListStylePosition(ListStylePosition::Inside) => "inside".to_string(),
-        CssProperty::Direction(Direction::Auto) => "auto".to_string(),
         CssProperty::Direction(Direction::Ltr) => "ltr".to_string(),
         CssProperty::Direction(Direction::Rtl) => "rtl".to_string(),
         CssProperty::UnicodeBidi(value) => fmt_unicode_bidi(*value).to_string(),
@@ -170,8 +184,24 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::FontStyle(FontStyle::Italic) => "italic".to_string(),
         CssProperty::FontStyle(FontStyle::Oblique) => "oblique".to_string(),
         CssProperty::TextShadow(shadow) => fmt_text_shadow(*shadow),
-        CssProperty::FontSizeFit(FontSizeFit::None) => "none".to_string(),
-        CssProperty::FontSizeFit(FontSizeFit::Range { min, max }) => format!("{}px {}px", fmt_num(*min), fmt_num(*max)),
+        CssProperty::TextFit(TextFit::None) => "none".to_string(),
+        CssProperty::TextFit(TextFit::Fit {
+            method,
+            consistent,
+            limit_percent,
+        }) => {
+            let mut out = match method {
+                TextFitMethod::Grow => "grow".to_string(),
+                TextFitMethod::Shrink => "shrink".to_string(),
+            };
+            if *consistent {
+                out.push_str(" consistent");
+            }
+            if let Some(pct) = limit_percent {
+                out.push_str(&format!(" {}%", fmt_num(*pct)));
+            }
+            out
+        }
         CssProperty::TextRendering(value) => fmt_text_rendering(*value).to_string(),
         _ => return None,
     };
@@ -183,17 +213,20 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::Opacity(value) => fmt_num(*value),
         CssProperty::Visibility(Visibility::Visible) => "visible".to_string(),
         CssProperty::Visibility(Visibility::Hidden) => "hidden".to_string(),
-        CssProperty::BackgroundImage(image) | CssProperty::MaskImage(image) => compound::fmt_background_image(image),
-        CssProperty::BackgroundSize(size) | CssProperty::MaskSize(size) => compound::fmt_background_size(*size),
-        CssProperty::BackgroundPosition(pos) | CssProperty::MaskPosition(pos) | CssProperty::ObjectPosition(pos) => {
-            compound::fmt_background_position(*pos)
+        CssProperty::BackgroundImage(images) => compound::fmt_list(images, compound::fmt_background_image),
+        CssProperty::MaskImage(image) => compound::fmt_background_image(image),
+        CssProperty::BackgroundSize(sizes) => compound::fmt_list(sizes, |s| compound::fmt_background_size(*s)),
+        CssProperty::MaskSize(size) => compound::fmt_background_size(*size),
+        CssProperty::BackgroundPosition(positions) => {
+            compound::fmt_list(positions, |p| compound::fmt_background_position(*p))
         }
-        CssProperty::BackgroundRepeat(repeat) | CssProperty::MaskRepeat(repeat) => {
-            compound::fmt_background_repeat(*repeat)
+        CssProperty::MaskPosition(pos) | CssProperty::ObjectPosition(pos) => compound::fmt_background_position(*pos),
+        CssProperty::BackgroundRepeat(repeats) => compound::fmt_list(repeats, |r| compound::fmt_background_repeat(*r)),
+        CssProperty::MaskRepeat(repeat) => compound::fmt_background_repeat(*repeat),
+        CssProperty::BackgroundOrigin(boxes) | CssProperty::BackgroundClip(boxes) => {
+            compound::fmt_list(boxes, |b| compound::fmt_background_box(*b).to_string())
         }
-        CssProperty::BackgroundOrigin(value) | CssProperty::BackgroundClip(value) | CssProperty::MaskOrigin(value) => {
-            compound::fmt_background_box(*value).to_string()
-        }
+        CssProperty::MaskOrigin(value) => compound::fmt_background_box(*value).to_string(),
         CssProperty::MaskClip(value) => compound::fmt_mask_clip(*value).to_string(),
         CssProperty::ObjectFit(value) => fmt_object_fit(*value).to_string(),
         CssProperty::ImageRendering(UiImageSampler::Smooth) => "auto".to_string(),
@@ -246,7 +279,9 @@ fn fmt_visual_and_transform_property(property: &CssProperty) -> Option<String> {
         CssProperty::MixBlendMode(mode) => fmt_blend_mode(*mode).to_string(),
         CssProperty::Material(MaterialSource::None) => "none".to_string(),
         CssProperty::Material(MaterialSource::Url(url)) => format!("url({})", fmt_quoted_string(url)),
-        CssProperty::Material(MaterialSource::Asset(id)) => format!("asset({})", fmt_quoted_string(&id.to_string())),
+        CssProperty::Material(MaterialSource::Asset(id)) => {
+            format!("url({})", fmt_quoted_string(&format!("asset:{id}")))
+        }
         _ => return None,
     };
     Some(out)
@@ -263,29 +298,9 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::OverscrollBehaviorX(Overscroll::None) | CssProperty::OverscrollBehaviorY(Overscroll::None) => {
             "none".to_string()
         }
-        CssProperty::ScrollbarVisibility(ScrollbarVisibility::Auto) => "auto".to_string(),
-        CssProperty::ScrollbarVisibility(ScrollbarVisibility::Always) => "always".to_string(),
-        CssProperty::ScrollbarVisibility(ScrollbarVisibility::Hidden) => "hidden".to_string(),
-        CssProperty::ScrollbarSize(value)
-        | CssProperty::ScrollbarThumbSize(value)
-        | CssProperty::ScrollbarHoverThumbSize(value)
-        | CssProperty::ScrollbarThumbMinLength(value)
-        | CssProperty::ScrollbarTrackInset(value)
-        | CssProperty::ScrollbarThumbInset(value)
-        | CssProperty::ScrollbarRadius(value)
-        | CssProperty::ScrollbarButtonBreadth(value)
-        | CssProperty::ScrollbarButtonLength(value)
-        | CssProperty::ScrollbarButtonInset(value)
-        | CssProperty::ScrollbarButtonRadius(value)
-        | CssProperty::ScrollbarButtonTipRadius(value)
-        | CssProperty::ScrollbarActiveButtonShrink(value)
-        | CssProperty::ScrollbarButtonStep(value) => fmt_scrollbar_length(*value),
-        CssProperty::ScrollbarThumbColor(value)
-        | CssProperty::ScrollbarTrackColor(value)
-        | CssProperty::ScrollbarHoverTrackColor(value)
-        | CssProperty::ScrollbarButtonColor(value)
-        | CssProperty::ScrollbarHoverButtonColor(value)
-        | CssProperty::ScrollbarActiveButtonColor(value) => fmt_auto_color(*value),
+        CssProperty::AcaciaScrollbarStep(value) | CssProperty::AcaciaScrollbarGlyphRadius(value) => {
+            fmt_scrollbar_length(*value)
+        }
         CssProperty::ScrollbarWidth(ScrollbarWidth::Auto) => "auto".to_string(),
         CssProperty::ScrollbarWidth(ScrollbarWidth::Thin) => "thin".to_string(),
         CssProperty::ScrollbarWidth(ScrollbarWidth::None) => "none".to_string(),
@@ -302,11 +317,30 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::ScrollSnapAlign(value) => compound::fmt_scroll_snap_align(*value),
         CssProperty::OverflowAnchor(OverflowAnchor::Auto) => "auto".to_string(),
         CssProperty::OverflowAnchor(OverflowAnchor::None) => "none".to_string(),
-        CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::None) => "none".to_string(),
-        CssProperty::ScrollbarButtonShape(ScrollbarButtonShape::Triangle) => "triangle".to_string(),
-        CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),
-        CssProperty::ScrollbarTrackPress(ScrollbarTrackPress::Drag) => "drag".to_string(),
-        CssProperty::ScrollbarTransition(value) => compound::fmt_scrollbar_transition(value),
+        CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Page) => "page".to_string(),
+        CssProperty::AcaciaScrollbarTrackPress(ScrollbarTrackPress::Drag) => "drag".to_string(),
+        CssProperty::AnchorName(AnchorName(names)) => {
+            if names.is_empty() {
+                "none".to_string()
+            } else {
+                names.join(", ")
+            }
+        }
+        CssProperty::PositionAnchor(PositionAnchor::Auto) => "auto".to_string(),
+        CssProperty::PositionAnchor(PositionAnchor::None) => "none".to_string(),
+        CssProperty::PositionAnchor(PositionAnchor::Name(name)) => name.clone(),
+        CssProperty::PositionArea(area) => compound::fmt_position_area(*area).to_string(),
+        CssProperty::PositionTryFallbacks(fallbacks) => compound::fmt_position_try_fallbacks(*fallbacks).to_string(),
+        CssProperty::InterestDelayStart(delay) | CssProperty::InterestDelayEnd(delay) => {
+            compound::fmt_interest_delay(*delay)
+        }
+        CssProperty::NavUp(target)
+        | CssProperty::NavRight(target)
+        | CssProperty::NavDown(target)
+        | CssProperty::NavLeft(target) => match target {
+            NavTarget::Auto => "auto".to_string(),
+            NavTarget::Id(id) => id.clone(),
+        },
         CssProperty::ContainerType(ContainerType::Normal) => "normal".to_string(),
         CssProperty::ContainerType(ContainerType::InlineSize) => "inline-size".to_string(),
         CssProperty::ContainerType(ContainerType::Size) => "size".to_string(),
@@ -314,6 +348,7 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::PointerEvents(value) => fmt_pointer_events(*value).to_string(),
         CssProperty::Appearance(Appearance::Auto) => "auto".to_string(),
         CssProperty::Appearance(Appearance::None) => "none".to_string(),
+        CssProperty::Appearance(Appearance::BaseSelect) => "base-select".to_string(),
         CssProperty::UserSelect(value) => fmt_user_select(*value).to_string(),
         CssProperty::Cursor(value) => fmt_cursor(value),
         CssProperty::TouchAction(value) => fmt_touch_action(*value).to_string(),
@@ -388,14 +423,6 @@ fn fmt_grid_edge(edge: &GridEdge) -> String {
         GridEdge::Named(name) => name.clone(),
         GridEdge::NamedLine { index, name } => format!("{index} {name}"),
         GridEdge::NamedSpan { count, name } => format!("span {count} {name}"),
-    }
-}
-
-fn fmt_grid_placement(spec: &GridPlacementSpec) -> String {
-    if spec.end == GridEdge::Auto {
-        fmt_grid_edge(&spec.start)
-    } else {
-        format!("{} / {}", fmt_grid_edge(&spec.start), fmt_grid_edge(&spec.end))
     }
 }
 
@@ -603,7 +630,7 @@ fn fmt_transition_property(targets: &[crate::transition::TransitionTarget]) -> S
         .map(|target| match target {
             crate::transition::TransitionTarget::All => "all".to_string(),
             crate::transition::TransitionTarget::Longhands(ids) => fmt_transition_longhands(ids),
-            crate::transition::TransitionTarget::MaterialProperty(name) => format!("material-{name}"),
+            crate::transition::TransitionTarget::MaterialProperty(name) => format!("-acacia-material-{name}"),
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -680,7 +707,7 @@ fn fmt_audio_cue(cue: &AudioCue) -> String {
     let source = match &cue.source {
         AudioCueSource::None => return "none".to_string(),
         AudioCueSource::Url(url) => format!("url({})", fmt_quoted_string(url)),
-        AudioCueSource::Asset(id) => format!("asset({})", fmt_quoted_string(&id.to_string())),
+        AudioCueSource::Asset(id) => format!("url({})", fmt_quoted_string(&format!("asset:{id}"))),
     };
     if (cue.volume - 1.0).abs() <= f32::EPSILON {
         source
@@ -749,6 +776,14 @@ pub(super) fn fmt_color_or_current(color: ColorOrCurrent) -> String {
     match color {
         ColorOrCurrent::CurrentColor => "currentcolor".to_string(),
         ColorOrCurrent::Color(c) => fmt_color(c),
+    }
+}
+
+pub(super) fn fmt_svg_paint(paint: SvgPaint) -> String {
+    match paint {
+        SvgPaint::None => "none".to_string(),
+        SvgPaint::CurrentColor => "currentcolor".to_string(),
+        SvgPaint::Color(c) => fmt_color(c),
     }
 }
 

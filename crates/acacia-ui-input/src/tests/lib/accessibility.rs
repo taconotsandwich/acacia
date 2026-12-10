@@ -22,7 +22,7 @@ fn ask(world: &mut World, target: WindowAccessibilityNodeId, request: WindowAcce
 #[test]
 fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
     let (mut world, entity) = accessible_canvas(
-        "<html><body><input id='field' value='node-id' data-bind-readonly='locked'></body></html>",
+        "<html><body><input id='field' value='node-id' acacia-bind-readonly='locked'></body></html>",
         200,
         100,
         1.0,

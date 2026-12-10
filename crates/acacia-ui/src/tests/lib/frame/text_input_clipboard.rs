@@ -287,7 +287,7 @@ fn a_read_only_field_copies_but_neither_cuts_nor_takes_typing() {
 
 #[test]
 fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
-    let doc = READONLY_DOC.replace("readonly=\"true\"", "data-bind-readonly=\"locked\"");
+    let doc = READONLY_DOC.replace("readonly=\"true\"", "acacia-bind-readonly=\"locked\"");
     let (mut world, entity, input) = seeded_field(&doc, "abcdef");
     tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyV"]);
     let request = only_read(&world);
@@ -322,7 +322,7 @@ fn read_only_binding_preserves_copy_and_applies_to_pending_paste() {
 
 #[test]
 fn digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change() {
-    for attribute in ["digits-only", "data-bind-digits-only=\"digits\""] {
+    for attribute in ["inputmode=\"numeric\"", "acacia-bind-inputmode=\"digits\""] {
         let doc = READONLY_DOC.replace("readonly=\"true\"", attribute);
         let (mut world, entity, input) = seeded_field(&doc, "42");
         let bind = |world: &mut World, digits| {
@@ -332,11 +332,11 @@ fn digit_only_fields_filter_typing_and_pending_paste_after_a_binding_change() {
                     .get_mut(entity)
                     .unwrap(),
                 acacia_ui_api::UiBindingId::from_name("digits"),
-                acacia_ui_mount::UiBindingValue::boolean(digits),
+                acacia_ui_mount::UiBindingValue::text((if digits { "numeric" } else { "text" }).to_owned()),
             )
             .unwrap();
         };
-        let dynamic = attribute.starts_with("data-bind");
+        let dynamic = attribute.starts_with("acacia-bind");
         select_all(&mut world);
         tap_keys(&mut world, &[EDIT_ACCELERATOR], &["KeyV"]);
         let request = only_read(&world);

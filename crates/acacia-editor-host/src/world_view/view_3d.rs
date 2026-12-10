@@ -10,9 +10,11 @@ use std::collections::HashSet;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_editor::package::PreviewMarkers;
+use acacia_editor::theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec3};
 
 use super::extensions::{WorldViewGuidePainter, WorldViewImportStore};
+use super::light_handles::LightHandle;
 
 /// Where the editor camera looks from, and how it projects.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,6 +58,9 @@ pub trait WorldView3d {
     fn pick_ray(&self, world: &World, origin: Vec3, direction: Vec3) -> Option<(f32, Entity)>;
     /// The local bounds of an entity's loaded mesh.
     fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)>;
+    /// The triangles of an entity's loaded mesh, in its local space; none
+    /// when it has no loaded mesh.
+    fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]>;
     /// Whether an entity has something the package draws in 3D.
     fn draws_entity(&self, world: &World, entity: Entity) -> bool;
     /// The runtime camera that draws the authored world, if one does.
@@ -91,15 +96,25 @@ pub trait WorldView3d {
         error: &RefCell<Option<String>>,
     ) -> usize;
     fn remove_meshes(&self, world: &mut World, removed: &HashSet<AssetId>) -> usize;
-    /// Draw the 3D authoring guides: camera frustums, then lights and baked
-    /// lighting.
+    /// Draw the 3D authoring guides in the colors of `palette`: camera
+    /// frustums, then lights and baked lighting. `selection` holds the
+    /// selected entities in selection order, the active one last: every
+    /// selected guide takes the accent, and the lightmap texel density shows
+    /// on the active one. Cameras and lights draw only while the painter
+    /// shows their [`GizmoKind`].
+    ///
+    /// [`GizmoKind`]: acacia_editor_protocol::viewport::GizmoKind
     fn draw_guides(
         &self,
         world: &World,
-        selected: Option<Entity>,
+        selection: &[Entity],
         view_projection: Mat4,
+        palette: &ViewportPalette,
         painter: &mut dyn WorldViewGuidePainter,
     );
+    /// The handles of the light on `entity`, placed for the view drawing with
+    /// `view_projection`; none when it holds no light with handles.
+    fn light_handles(&self, world: &World, entity: Entity, view_projection: Mat4) -> Vec<LightHandle>;
 }
 
 /// A package that renders 3D worlds. `create` takes the editor camera's

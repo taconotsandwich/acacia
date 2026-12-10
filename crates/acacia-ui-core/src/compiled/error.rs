@@ -10,8 +10,6 @@ use thiserror::Error;
 pub enum CompiledUiDocumentError {
     #[error("compiled ui document: binding target '{target}' on node {node} cannot carry this value")]
     InvalidBindingTarget { node: u32, target: String },
-    #[error("compiled ui document: invalid collection layout at node {node}")]
-    InvalidCollectionLayout { node: u32 },
     #[error("compiled ui document: invalid table at node {node}")]
     InvalidTable { node: u32 },
     #[error("compiled ui document: {0}")]
@@ -66,6 +64,8 @@ pub enum CompiledUiDocumentError {
     InstanceOutOfRange { id: u32 },
     #[error("compiled ui document: component instance {id} does not nest inside an earlier one")]
     InstanceNotNested { id: u32 },
+    #[error("compiled ui document: stylesheet link {index} is not at a place among the inline styles")]
+    StylesheetLinkOutOfPlace { index: u32 },
     #[error("compiled ui document: {locations} source locations for {nodes} nodes")]
     SourceLocationCountMismatch { nodes: usize, locations: usize },
 }

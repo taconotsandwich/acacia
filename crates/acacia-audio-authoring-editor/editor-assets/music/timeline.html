@@ -1,102 +1,305 @@
 <html>
   <head>
     <style>
-      html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; flex-direction: column; }
-      .music-scroll { flex-grow: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
-      .music-body { display: flex; flex-direction: column; flex-shrink: 0; padding: 4px; gap: 2px; }
-      .music-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .music-part { display: flex; flex-direction: column; flex-shrink: 0; gap: 2px; }
-      .music-text { width: 100%; flex-shrink: 0; white-space: pre-wrap; }
-      #markers-surface { position: relative; flex-shrink: 0; width: 400px; height: 48px; overflow: hidden; border-radius: var(--r-sm, 4px); background-color: var(--bg-inset, #13141a); }
-      #markers-line { position: absolute; left: 0; top: 0; width: 400px; height: 48px; color: var(--text-2, #a8a5b2); pointer-events: none; }
-      .curve-handle { position: absolute; left: 0; top: 0; width: 10px; height: 10px; min-width: 0; min-height: 0; margin: 0; padding: 0; border-radius: 999px; background-color: var(--text-2, #a8a5b2); }
-      .curve-handle.selected { background-color: var(--accent-gold, #e0c090); }
-      .curve-insert { background-color: var(--bg-raised, #2f323e); }
-      .curve-key { flex-shrink: 0; width: 1px; height: 1px; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
+}
+.audio-note {
+  width: 100%;
+  padding: 2px 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
+.curve-surface {
+  position: relative;
+  width: 480px;
+  max-width: 100%;
+  height: 160px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+}
+.curve-surface > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 480px;
+  height: 160px;
+  pointer-events: none;
+}
+.curve-line {
+  width: 100%;
+  height: 100%;
+  color: var(--accent-cyan);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+/* The curve control places each handle's 10px box centred on its point. */
+.curve-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: 0;
+  padding: 0;
+  border-width: 0;
+  border-radius: 5px;
+  background-color: var(--accent);
+}
+.curve-handle.selected {
+  background-color: var(--accent-gold);
+}
+/* The smaller insert dot sits in the middle of that box. */
+.curve-handle.curve-insert {
+  width: 8px;
+  height: 8px;
+  margin-left: 1px;
+  margin-top: 1px;
+  border-radius: 4px;
+  background-color: var(--text-3);
+}
+/* A key element stays shown, or its shortcut would not answer, but takes no
+   room. */
+.curve-key {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+/* The size the panel's curve control lays its points out on. */
+#markers-surface {
+  position: relative;
+  width: 400px;
+  height: 48px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+}
+#markers-surface > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 400px;
+  height: 48px;
+  pointer-events: none;
+}
+#markers-line {
+  width: 100%;
+  height: 100%;
+  color: var(--accent-cyan);
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
     </style>
   </head>
   <body>
-    <div id="audio-music-timeline" class="music-scroll">
-      <div class="music-body">
-        <div id="audio-doc-chrome" class="music-row">
-          <label id="audio-doc-title"></label>
-          <label id="audio-doc-status"></label>
-          <button id="audio-doc-save">Save</button>
-          <button id="audio-doc-reload">Reload</button>
-          <button id="audio-doc-undo">Undo</button>
-          <button id="audio-doc-redo">Redo</button>
-          <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" data-item-key="$key" data-bind-text="$item.title"></option></template>
-          <select id="audio-doc-panels" data-items="audio-doc-panels" data-item-template="audio-doc-panel" data-bind-selected-index="audio-doc-current-panel"></select>
-          <button id="audio-doc-close">Close</button>
-          <label id="audio-doc-diagnostics" class="music-text"></label>
-        </div>
-        <label>Timeline</label>
-        <label id="timeline-note" class="music-text"></label>
-        <div id="timeline-part-fields" class="music-part">
-          <div class="music-row">
-            <button id="markers-zoom-in" focusable="false">In</button>
-            <button id="markers-zoom-out" focusable="false">Out</button>
-            <label id="markers-readout" data-bind-text="markers-readout"></label>
-          </div>
-          <div id="markers-surface">
-            <vector-path id="markers-line" data-bind-path="markers-line"></vector-path>
-            <button id="markers-insert-0" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-1" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-2" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-3" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-4" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-5" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-6" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-7" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-8" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-9" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-10" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-11" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-12" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-13" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-insert-14" class="curve-handle curve-insert" focusable="false"></button>
-            <button id="markers-point-0" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-1" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-2" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-3" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-4" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-5" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-6" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-7" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-8" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-9" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-10" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-11" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-12" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-13" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-14" class="curve-handle" focusable="false"></button>
-            <button id="markers-point-15" class="curve-handle" focusable="false"></button>
-          </div>
-          <label>Markers, one per line: seconds, name</label>
-          <textarea id="timeline-markers"></textarea>
-          <label>Regions, one per line: start..end, name</label>
-          <textarea id="timeline-regions"></textarea>
-          <label>Loop: start..end, empty for none</label>
-          <input id="timeline-loop" />
-          <label>Actions, one per line: seconds, then start event, stop event, set event, parameter=value or global parameter=value</label>
-          <textarea id="timeline-actions"></textarea>
-        </div>
-        <div id="timeline-part-stretch" class="music-part">
-          <label>Tempo, from 0.25 to 4</label>
-          <input id="stretch-tempo" />
-          <label>Transposition in semitones, from -24 to 24</label>
-          <input id="stretch-transpose" />
-          <div id="timeline-part-quality" class="music-part">
-            <label id="stretch-quality"></label>
-            <div class="music-row">
-              <button id="stretch-low-latency">Low Latency</button>
-              <button id="stretch-balanced">Balanced</button>
-              <button id="stretch-high-quality">High Quality</button>
+    <div id="audio-music-timeline" class="audio-scroll">
+      <div class="audio-body">
+      <div id="audio-doc-chrome" class="toolbar toolbar-card">
+        <label id="audio-doc-title" class="fw-semi truncate"></label>
+        <label id="audio-doc-status" class="chip"></label>
+        <button id="audio-doc-save" class="btn btn-sm btn-primary">Save</button>
+        <button id="audio-doc-reload" class="btn btn-sm">Reload</button>
+        <button id="audio-doc-undo" class="btn btn-sm btn-ghost">Undo</button>
+        <button id="audio-doc-redo" class="btn btn-sm btn-ghost">Redo</button>
+        <template name="audio-doc-panel"><option id="audio-doc-panel" class="audio-doc-panel" acacia-item-key="$key" acacia-bind-text="$item.title"></option></template>
+        <select id="audio-doc-panels" class="select push-end" acacia-items="audio-doc-panels" acacia-item-template="audio-doc-panel" acacia-bind-selected-index="audio-doc-current-panel"></select>
+        <button id="audio-doc-close" class="btn btn-sm btn-ghost">Close</button>
+      </div>
+      <label id="audio-doc-diagnostics" class="audio-note"></label>
+        <div class="subpanel m-0">
+          <div class="subpanel-header"><span class="subpanel-title">Timeline</span></div>
+          <div class="subpanel-body audio-part">
+            <label id="timeline-note" class="audio-note"></label>
+            <div id="timeline-part-fields" class="audio-part">
+              <div class="audio-row">
+                <button id="markers-zoom-in" class="btn btn-sm btn-ghost" acacia-focusable="false">In</button>
+                <button id="markers-zoom-out" class="btn btn-sm btn-ghost" acacia-focusable="false">Out</button>
+                <label id="markers-readout" class="chip mono" acacia-bind-text="markers-readout"></label>
+              </div>
+              <div id="markers-surface">
+                <svg><path id="markers-line" stroke-width="2" acacia-bind-d="markers-line"></path></svg>
+          <button id="markers-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-3" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-4" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-5" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-6" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-7" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-8" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-9" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-10" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-11" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-12" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-13" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-insert-14" class="curve-handle curve-insert" acacia-focusable="false"></button>
+          <button id="markers-point-0" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-1" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-2" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-3" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-4" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-5" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-6" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-7" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-8" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-9" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-10" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-11" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-12" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-13" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-14" class="curve-handle" acacia-focusable="false"></button>
+          <button id="markers-point-15" class="curve-handle" acacia-focusable="false"></button>
+              </div>
+              <label class="audio-label">Markers, one per line: seconds, name</label>
+              <textarea id="timeline-markers" class="audio-area mono"></textarea>
+              <label class="audio-label">Regions, one per line: start..end, name</label>
+              <textarea id="timeline-regions" class="audio-area mono"></textarea>
+              <div class="audio-row">
+                <label class="audio-label">Loop: start..end, empty for none</label>
+                <div class="field field-sm audio-field"><input id="timeline-loop" /></div>
+              </div>
+              <label class="audio-label">Actions, one per line: seconds, then start event, stop event, set event, parameter=value or global parameter=value</label>
+              <textarea id="timeline-actions" class="audio-area mono"></textarea>
+            </div>
+            <div id="timeline-part-stretch" class="audio-part">
+              <div class="audio-row">
+                <label class="audio-label">Tempo, from 0.25 to 4</label>
+                <div class="field field-sm audio-field-sm"><input id="stretch-tempo" /></div>
+                <label class="audio-label">Transposition in semitones, from -24 to 24</label>
+                <div class="field field-sm audio-field-sm"><input id="stretch-transpose" /></div>
+              </div>
+              <div id="timeline-part-quality" class="audio-row">
+                <label id="stretch-quality" class="chip"></label>
+                <button id="stretch-low-latency" class="btn btn-sm">Low Latency</button>
+                <button id="stretch-balanced" class="btn btn-sm">Balanced</button>
+                <button id="stretch-high-quality" class="btn btn-sm">High Quality</button>
+              </div>
             </div>
           </div>
         </div>
-        <div id="markers-cancel" class="curve-key" data-action="markers-cancel" data-shortcut="Escape"></div>
-        <div id="markers-delete" class="curve-key" data-action="markers-delete" data-shortcut="Delete"></div>
+        <div id="markers-cancel" class="curve-key" command="--markers-cancel" aria-keyshortcuts="Escape"></div>
+        <div id="markers-delete" class="curve-key" command="--markers-delete" aria-keyshortcuts="Delete"></div>
       </div>
     </div>
   </body>

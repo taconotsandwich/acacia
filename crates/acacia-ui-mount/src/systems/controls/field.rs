@@ -223,7 +223,10 @@ pub fn placeholder_display_text<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'
 pub(crate) fn control_display_text(state: &MountedUiInstance, idx: u32) -> Option<String> {
     let view = state.view();
     if super::select::is_select(view, idx) {
-        return Some(super::select::display(view, idx));
+        // A select written with its own button shows that instead.
+        return super::select::button(view, idx)
+            .is_none()
+            .then(|| super::select::display(view, idx));
     }
     if !is_text_input(view, idx) {
         return None;

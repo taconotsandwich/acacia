@@ -1,7 +1,7 @@
 //! The part of a popup that points at what it is anchored to.
 //!
 //! A tooltip's caret or a callout's tail is drawn by its author, inside the
-//! popup. An element written `popup-arrow` slides along its parent's edge to
+//! popup. An element written `acacia-popover-arrow` slides along its parent's edge to
 //! point at the anchor's centre, regardless of alignment or viewport shifts.
 //! Its base stays between the rounded corners of that edge. Like a
 //! placed popup's origin, the move is one answer the coordinate pass reads, so
@@ -15,7 +15,7 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 use super::PlacedPopup;
 
 /// The attribute that marks the element a popup points at its anchor with.
-const ARROW: &str = "popup-arrow";
+const ARROW: &str = "acacia-popover-arrow";
 
 impl MountedUiInstance {
     /// The arrow inside `popup`, and how far it moves from where its parent
@@ -87,7 +87,7 @@ impl MountedUiInstance {
     }
 }
 
-/// The first element inside `popup`, in document order, written `popup-arrow`.
+/// The first element inside `popup`, in document order, written `acacia-popover-arrow`.
 fn find(view: MountedDom<'_>, popup: u32) -> Option<u32> {
     let mut stack: Vec<u32> = view.children(popup).iter().rev().copied().collect();
     while let Some(node) = stack.pop() {

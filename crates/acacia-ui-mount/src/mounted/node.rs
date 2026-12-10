@@ -74,10 +74,13 @@ pub struct MountedNode {
     pub image_source: Option<UiImageSource>,
     pub image_placement: Option<acacia_ui_paint::UiImagePlacement>,
     /// Last resolved intrinsic pixel dimensions `[width, height]` for replaced
-    /// elements (`<img>`, `<video>`, `<vector-path>`, dynamic/element images).
+    /// elements (`<img>`, `<video>`, `<svg>`, dynamic/element images).
     pub(crate) last_replaced_size: Option<[f32; 2]>,
     /// What a script drew into this `<canvas>` element, when it drew anything.
     pub draw_list: Option<Box<crate::presentation::DrawList>>,
+    /// Synthesized SVG path data (`d`) for `<circle>`, `<line>`, and `<rect>`
+    /// mounted inside an `<svg>`.
+    pub(crate) svg_path: Option<String>,
     /// The vector image this `<img>`'s `src` names, while it names one.
     pub vector_image: Option<Box<VectorImageSource>>,
     /// Whether the runtime shows this node. The presentation surface's own
@@ -105,6 +108,10 @@ pub struct MountedNode {
     /// move them: the script that put them there puts them again, and until it
     /// does they are clamped to the value the field holds.
     pub text_ranges: Vec<acacia_ui_text::ClassedRange>,
+    /// Internal `popover="hint"` node created for this element's `title` attribute.
+    pub(crate) tooltip_node: Option<u32>,
+    /// Owning element when this node is an internal `title` hint popover.
+    pub(crate) tooltip_owner: Option<u32>,
 }
 
 /// How the selected run of one element's text is drawn.
@@ -222,6 +229,7 @@ impl MountedNode {
             image_placement: None,
             last_replaced_size: None,
             draw_list: None,
+            svg_path: None,
             vector_image: None,
             visible: true,
             styled: false,
@@ -230,6 +238,8 @@ impl MountedNode {
             selection_style: None,
             placeholder_color: None,
             text_ranges: Vec::new(),
+            tooltip_node: None,
+            tooltip_owner: None,
         }
     }
 }

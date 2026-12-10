@@ -99,6 +99,8 @@ pub struct EditorShell {
     /// Whether the document is shown: it stays hidden until it is laid out
     /// for its window, so a window never opens on the unfilled markup.
     presented: bool,
+    /// Whether the shell root last presented the active play-mode class.
+    presented_playing: bool,
     /// The session revision, viewport view and Game View camera status last
     /// presented.
     revision: u64,
@@ -120,6 +122,7 @@ pub struct EditorShell {
     native_context: Option<native_context::NativeContext>,
     native_menus: bool,
     pending_native_context: Option<UiActionEvent>,
+    switcher_pressed: bool,
     menu_text_focused: bool,
     projects: projects::Projects,
     authoring: EditorAuthoring,

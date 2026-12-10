@@ -19,6 +19,7 @@ mod interaction;
 mod mask;
 mod outline;
 mod scroll;
+mod svg;
 mod text;
 mod touch;
 pub use animation::*;
@@ -32,6 +33,7 @@ pub use interaction::*;
 pub use mask::*;
 pub use outline::*;
 pub use scroll::*;
+pub use svg::*;
 pub use text::*;
 pub use touch::*;
 
@@ -49,8 +51,9 @@ pub enum LengthPercentageAuto {
 }
 
 impl LengthPercentageAuto {
-    /// Resolve to pixels when definite against `basis`, returning `None` for
-    /// keyword sizes (`auto`, `none`, intrinsic sizing, `content`).
+    /// Whether this box's content is replaced or in-flow.
+    ///
+    /// None when indefinite (`auto`, `none`, intrinsic sizing, `content`).
     pub fn resolve_definite(self, basis: f32) -> Option<f32> {
         match self {
             Self::Px(px) => Some(px),
@@ -61,6 +64,19 @@ impl LengthPercentageAuto {
             }
         }
     }
+}
+
+/// CSS `contain-intrinsic-block-size`: intrinsic block size fallback (`none`,
+/// `<length>`, or `auto <length>`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub enum ContainIntrinsicBlockSize {
+    /// No intrinsic block-size fallback.
+    #[default]
+    None,
+    /// Fixed intrinsic block size in pixels.
+    Length(f32),
+    /// Remembered last rendered block size, falling back to `<length>` in pixels.
+    AutoLength(f32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -656,7 +672,7 @@ impl GeneratedContent {
     }
 }
 
-/// Custom UI material referenced by an element (`none | url("...") | asset("<uuid>")`).
+/// Custom UI material referenced by an element (`none | url("...") | url("asset:<uuid>")`).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum MaterialSource {
     /// No custom material.

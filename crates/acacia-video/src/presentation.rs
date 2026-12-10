@@ -57,8 +57,7 @@ impl VideoFit {
         }
     }
 
-    /// The fit an authored `object-fit` attribute names, or `None` when it
-    /// names none.
+    /// The fit a CSS `object-fit` keyword names, or `None` when it names none.
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "contain" => Some(Self::Contain),
@@ -205,20 +204,8 @@ impl VideoPresentation {
         ]
     }
 
-    #[cfg(feature = "ui")]
-    pub(crate) fn clear_fit(&mut self) {
-        self.fit = VideoFit::default();
-        self.fit_override = false;
-    }
-
-    #[cfg(feature = "ui")]
-    pub(crate) fn clear_alignment(&mut self) {
-        self.align = [0.5, 0.5];
-        self.align_override = false;
-    }
-
-    /// Mounted video follows CSS for fields that the media API or authored
-    /// media attributes have not overridden. Both paths use paint's fit math.
+    /// Mounted video follows CSS for fields that the media API has not overridden.
+    /// Both paths use paint's fit math.
     #[cfg(feature = "ui")]
     pub(crate) fn image_layout(
         self,

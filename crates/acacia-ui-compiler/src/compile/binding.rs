@@ -3,8 +3,8 @@
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiPropertyId, UiSelectionMode};
 use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, CompiledItemBinding,
-    CompiledItemSource, CompiledNodeId, INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE, binding_selection_mode,
-    bound_property,
+    CompiledItemSource, CompiledNodeId, INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE, binding_inverts,
+    binding_selection_mode, bound_property,
 };
 
 use crate::compile::{DocumentBuilder, is_authoring_identity};
@@ -16,7 +16,7 @@ impl DocumentBuilder<'_> {
     ///
     /// A binding is checked against what the element itself offers: the tag
     /// decides whether there is a value, a checked state or an image source to
-    /// drive, and the authored `selection-mode` decides whether there is a
+    /// drive, and the authored `aria-multiselectable` or `multiple` decides whether there is a
     /// selection. A document that binds what an element does not have is
     /// rejected here rather than mounting and dropping the write.
     pub(crate) fn record_bindings(
@@ -58,7 +58,11 @@ impl DocumentBuilder<'_> {
             }
             declared.push(target);
             let value = self.substitute(value, range);
-            if value.is_empty() {
+            let (bang, slot_name) = match value.strip_prefix('!') {
+                Some(rest) => (true, rest),
+                None => (false, value.as_str()),
+            };
+            if slot_name.is_empty() {
                 self.error(
                     range,
                     UiCompileErrorKind::EmptyBindingName {
@@ -67,7 +71,8 @@ impl DocumentBuilder<'_> {
                 );
                 continue;
             }
-            if value.split_whitespace().count() != 1 || value.trim() != value {
+            if slot_name.starts_with('!') || slot_name.split_whitespace().count() != 1 || slot_name.trim() != slot_name
+            {
                 self.error(
                     range,
                     UiCompileErrorKind::InvalidBindingName {
@@ -91,9 +96,22 @@ impl DocumentBuilder<'_> {
                 self.error(range, unbindable(target, name, &element.tag));
                 continue;
             };
+            if bang && kind != CompiledBindingKind::Boolean {
+                self.error(
+                    range,
+                    UiCompileErrorKind::InvalidBindingName {
+                        attribute: name.clone(),
+                        value,
+                    },
+                );
+                continue;
+            }
+            let inverted = binding_inverts(name) ^ bang;
             match self.template {
-                Some(template) => self.record_item_binding(template, id, target, name, &value, kind, range),
-                None => self.record_slot_binding(id, target, name, &value, kind, range),
+                Some(template) => {
+                    self.record_item_binding(template, id, target, name, slot_name, kind, inverted, range);
+                }
+                None => self.record_slot_binding(id, target, name, slot_name, kind, inverted, range),
             }
         }
     }
@@ -103,6 +121,7 @@ impl DocumentBuilder<'_> {
     /// A record reference at document scope is refused rather than taken for a
     /// slot name: `$item.label` outside a template names nothing, and a slot
     /// called `$item.label` is not what the author meant to declare.
+    #[allow(clippy::too_many_arguments)]
     fn record_slot_binding(
         &mut self,
         id: CompiledNodeId,
@@ -110,6 +129,7 @@ impl DocumentBuilder<'_> {
         attribute: &str,
         value: &str,
         kind: CompiledBindingKind,
+        inverted: bool,
         range: UiSourceRange,
     ) {
         if value.starts_with('$') {
@@ -129,6 +149,7 @@ impl DocumentBuilder<'_> {
             element: id,
             target,
             slot,
+            inverted,
         });
     }
 
@@ -147,6 +168,7 @@ impl DocumentBuilder<'_> {
         attribute: &str,
         value: &str,
         kind: CompiledBindingKind,
+        inverted: bool,
         range: UiSourceRange,
     ) {
         let Some(source) = self.item_source(attribute, value, kind, range) else {
@@ -168,6 +190,7 @@ impl DocumentBuilder<'_> {
             element: id,
             target,
             source,
+            inverted,
         });
     }
 

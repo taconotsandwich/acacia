@@ -2,7 +2,7 @@
 //! guides. Each shape hands its segments to `segment` in a fixed order.
 
 use acacia_editor_protocol::viewport::ToolShape;
-use glam::{Quat, Vec2, Vec3};
+use glam::{DVec3, Mat4, Quat, Vec2, Vec3};
 
 /// Segments drawn for each circle.
 pub const CIRCLE_SEGMENTS: usize = 32;
@@ -105,6 +105,33 @@ pub fn wire_box(center: Vec3, rotation: Quat, size: Vec3, segment: &mut impl FnM
         }
     }
 }
+
+/// The unit world directions that move a point at `at` right and up on the
+/// screen `view_projection` draws, which span the plane facing the view
+/// there. `None` when `at` is behind the view or the projection collapses.
+/// It measures in double precision, so a far plane well past `at` does not
+/// tilt the axes.
+pub fn screen_axes(view_projection: Mat4, at: Vec3) -> Option<(Vec3, Vec3)> {
+    let view_projection = view_projection.as_dmat4();
+    let at = at.as_dvec3();
+    let clip = view_projection * at.extend(1.0);
+    if clip.w <= 0.0 {
+        return None;
+    }
+    let ndc = clip.truncate() / clip.w;
+    let inverse = view_projection.inverse();
+    let toward = |offset: DVec3| {
+        let direction = (inverse.project_point3(ndc + offset) - at).try_normalize()?;
+        Some(direction.as_vec3())
+    };
+    Some((
+        toward(DVec3::X * SCREEN_AXIS_STEP)?,
+        toward(DVec3::Y * SCREEN_AXIS_STEP)?,
+    ))
+}
+
+/// The step in normalized device coordinates [`screen_axes`] measures over.
+const SCREEN_AXIS_STEP: f64 = 0.01;
 
 fn circle(center: Vec3, u: Vec3, v: Vec3, radius: f32, segment: &mut impl FnMut(Vec3, Vec3)) {
     let point = |step: usize| {

@@ -283,7 +283,7 @@ fn emit_cached_node_geometry(
             replaced,
             selected,
         );
-        super::path::append_path(&mut geometry, view, idx, absolute_layout, opacity);
+        super::path::append_path(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
         super::vector::append_vector_image(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
         if let (true, Some(shaped), Some(node)) = (own_text, shaped, view.nodes[idx as usize].taffy_node) {
@@ -428,6 +428,14 @@ pub(super) fn prepare_node_geometry(
             emitted_at,
         );
         acacia_ui_mount::systems::controls::split::append(
+            view,
+            layout_tree,
+            idx,
+            absolute_layout,
+            emitted_at,
+            &mut geometry,
+        );
+        acacia_ui_mount::systems::controls::panels::append_details_content(
             view,
             layout_tree,
             idx,
