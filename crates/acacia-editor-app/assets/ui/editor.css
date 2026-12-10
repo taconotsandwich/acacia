@@ -569,7 +569,8 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 .dialog .panel-title { height: auto; padding: 0; background-color: transparent; font-size: var(--fs-page); font-weight: 600; line-height: 1.32; color: var(--text); }
 .new-project-dialog > .dialog-icon { position: absolute; left: 20px; top: 21px; width: 16px; height: 16px; pointer-events: none; }
 .new-project-dialog > .panel-title { padding: 0 0 0 24px; }
-.dialog-group { display: flex; flex-direction: column; gap: 5px; }
+.dialog-group { display: flex; flex-direction: column; gap: 4px; }
+.template-group { gap: 6px; }
 .dialog-label { line-height: 1.32; color: var(--text-2); font-size: 11px; font-weight: 600; }
 .dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 6px; }
 .dialog-actions .flat-button { height: 28px; padding: 0 12px; }

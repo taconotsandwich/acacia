@@ -248,3 +248,33 @@ fn template_cards_and_the_footer_keep_the_design_spacing() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Each field's label sits 4 px above it, and the Template label 6 px above
+/// the cards, as the design spaces them.
+#[test]
+fn the_dialog_keeps_the_design_label_gaps() {
+    let (mut app, thread, entity) = fixture();
+    begin(&mut app, entity);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let view = document.view();
+    let rect =
+        |node: u32| acacia_ui_mount::presentation_element_rect(&app.world, document, document.identify(node)).unwrap();
+    let node = |id: &str| document.resolve(document.element_handle(id).unwrap()).unwrap();
+    let below_label = |control: u32| {
+        let label = rect(view.children(view.parent(control).unwrap())[0]);
+        rect(control).y - (label.y + label.height.get())
+    };
+    let location_row = view.parent(node("new-project-location")).unwrap();
+    assert_eq!(
+        [
+            below_label(node("new-project-name")),
+            below_label(location_row),
+            below_label(node("project-templates")),
+        ],
+        [4.0, 4.0, 6.0]
+    );
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
