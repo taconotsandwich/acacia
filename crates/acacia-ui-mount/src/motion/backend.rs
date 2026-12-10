@@ -219,15 +219,17 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         value: Value,
     ) -> Result<(), UiPropertyError> {
         drop(validate_store(world, canvas, element, property, None)?);
-        let parsed = values::sampled_declaration(shape, property, value).ok_or(UiPropertyError::BindingInvalidated)?;
+        let sample = values::sampled_write(shape, property, value).ok_or(UiPropertyError::BindingInvalidated)?;
         let store = world
             .get_resource_mut::<UiDocumentStore>()
             .ok_or(UiPropertyError::BindingInvalidated)?;
         let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
-        state
-            .write_parsed_style_now(element, parsed)
-            .map(|_| ())
-            .map_err(|_| UiPropertyError::BindingInvalidated)
+        match sample {
+            values::Sample::Value(value) => state.write_style_now(element, property, &value),
+            values::Sample::Declaration(parsed) => state.write_parsed_style_now(element, parsed),
+        }
+        .map(|_| ())
+        .map_err(|_| UiPropertyError::BindingInvalidated)
     }
 
     fn capture_snapshot(

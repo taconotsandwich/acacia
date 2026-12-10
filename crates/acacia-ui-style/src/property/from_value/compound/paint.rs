@@ -169,18 +169,36 @@ impl FromStyleValue for Vec<BackgroundPosition> {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
         BackgroundPosition::from_typed_value(value).map(|v| vec![v])
     }
+
+    fn write_typed_value(&mut self, value: &TypedValue<'_>) -> WrittenInPlace {
+        match BackgroundPosition::from_typed_value(value) {
+            Some(layer) => WrittenInPlace::Written(write_one_layer(self, layer)),
+            None => WrittenInPlace::Refused,
+        }
+    }
 }
 
 impl FromStyleValue for Vec<BackgroundBox> {
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self> {
-        if value.is_keyword("border-box") {
-            Some(vec![BackgroundBox::BorderBox])
-        } else if value.is_keyword("padding-box") {
-            Some(vec![BackgroundBox::PaddingBox])
-        } else if value.is_keyword("content-box") {
-            Some(vec![BackgroundBox::ContentBox])
-        } else {
-            None
+        background_box(value).map(|v| vec![v])
+    }
+
+    fn write_typed_value(&mut self, value: &TypedValue<'_>) -> WrittenInPlace {
+        match background_box(value) {
+            Some(layer) => WrittenInPlace::Written(write_one_layer(self, layer)),
+            None => WrittenInPlace::Refused,
         }
+    }
+}
+
+fn background_box(value: &TypedValue<'_>) -> Option<BackgroundBox> {
+    if value.is_keyword("border-box") {
+        Some(BackgroundBox::BorderBox)
+    } else if value.is_keyword("padding-box") {
+        Some(BackgroundBox::PaddingBox)
+    } else if value.is_keyword("content-box") {
+        Some(BackgroundBox::ContentBox)
+    } else {
+        None
     }
 }

@@ -91,6 +91,12 @@ Package: `acacia-ui`. Zone: runtime.
     so an author restyling a control starts from a bare box.
     `base-select` keeps everything `auto` keeps and lets a select's
     options show `::checkmark`.
+11. A value written again and again keeps the storage it has.
+    `UiPropertyDescriptor::write_value_into` writes a canonical value
+    over a declaration's own payload where that payload is a one-layer
+    list, and `apply_changed` compares a row's field and writes it in
+    place, so once a layer list is stored, rewriting it allocates
+    nothing.
 
 ## Dependencies
 

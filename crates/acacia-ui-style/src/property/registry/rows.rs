@@ -38,6 +38,7 @@ macro_rules! keywords {
                 )+
                 None
             },
+            write_value: |_, _| $crate::property::from_value::WrittenInPlace::Rebuild,
         }
     };
     ({ $($css:literal => $value:expr),+ $(,)? }) => {
@@ -68,6 +69,7 @@ macro_rules! keywords {
                 )+
                 None
             },
+            write_value: |_, _| $crate::property::from_value::WrittenInPlace::Rebuild,
         }
     };
 }
@@ -92,6 +94,10 @@ macro_rules! grammar {
                 $wrap(value) => $crate::property::to_value::ToStyleValue::to_typed_value(value),
                 _ => None,
             },
+            write_value: |declaration, value| match declaration {
+                $wrap(payload) => $crate::property::from_value::FromStyleValue::write_typed_value(payload, value),
+                _ => $crate::property::from_value::WrittenInPlace::Rebuild,
+            },
         }
     };
     ($parse:path => $wrap:path, values [$($css:literal),+ $(,)?]) => {
@@ -106,6 +112,10 @@ macro_rules! grammar {
             to_value: |declaration| match declaration {
                 $wrap(value) => $crate::property::to_value::ToStyleValue::to_typed_value(value),
                 _ => None,
+            },
+            write_value: |declaration, value| match declaration {
+                $wrap(payload) => $crate::property::from_value::FromStyleValue::write_typed_value(payload, value),
+                _ => $crate::property::from_value::WrittenInPlace::Rebuild,
             },
         }
     };
@@ -129,6 +139,7 @@ macro_rules! pixels {
                 )),
                 _ => None,
             },
+            write_value: |_, _| $crate::property::from_value::WrittenInPlace::Rebuild,
         }
     };
 }
@@ -148,6 +159,7 @@ macro_rules! non_negative_number {
                 $wrap(number) => Some($crate::property::from_value::TypedValue::Number(f64::from(*number))),
                 _ => None,
             },
+            write_value: |_, _| $crate::property::from_value::WrittenInPlace::Rebuild,
         }
     };
 }
@@ -158,12 +170,34 @@ macro_rules! apply_fn {
     ([$variant:ident, $($field:ident).+]) => {
         |style, declaration| {
             if let $crate::property::CssProperty::$variant(value) = declaration {
-                style.$($field).+ = ::core::clone::Clone::clone(value);
+                ::core::clone::Clone::clone_from(&mut style.$($field).+, value);
             }
         }
     };
     ([$variant:ident, $($field:ident).+] $custom:expr) => {
         $custom
+    };
+}
+
+/// The assigning half of a row: write the declaration's payload over the
+/// field's own storage and say whether the field changed. A row that states
+/// how it is written has none, and is compared through its read instead.
+macro_rules! assign_fn {
+    ([$variant:ident, $($field:ident).+]) => {
+        Some(
+            (|style: &mut $crate::computed::ComputedStyle, declaration: &$crate::property::CssProperty| {
+                match declaration {
+                    $crate::property::CssProperty::$variant(value) if style.$($field).+ != *value => {
+                        ::core::clone::Clone::clone_from(&mut style.$($field).+, value);
+                        true
+                    }
+                    _ => false,
+                }
+            }) as fn(&mut $crate::computed::ComputedStyle, &$crate::property::CssProperty) -> bool,
+        )
+    };
+    ([$variant:ident, $($field:ident).+] $custom:expr) => {
+        None
     };
 }
 
@@ -329,6 +363,7 @@ macro_rules! properties {
                 inherit: inherit_fn!([$($field).+] $($inherit)?),
                 animation: animation_fn!([$($field).+] $($animate $($anim_custom)?)?),
                 apply: apply_fn!([$variant, $($field).+] $($apply)?),
+                assign: assign_fn!([$variant, $($field).+] $($apply)?),
                 changed: changed_fn!([$($field).+] $($changed)?),
                 read: read_fn!([$variant, $($field).+] [$($apply)?] $($read)?),
             },)*

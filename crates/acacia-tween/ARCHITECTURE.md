@@ -127,8 +127,11 @@ Package: `acacia-tweening`. Zone: runtime.
   outputs, runtime internals and the ATB1 decoder.
 - `tests/integration/` is the one shared integration binary (snapshots in
   `tests/integration/snapshots`, property tests with `proptest`). Each
-  other file in `tests/` is its own binary because it installs a counting
-  global allocator; `acacia-dev-catalog` lists them. `benches/` holds the
+  other file in `tests/` is its own binary: all but `ui_image_targets`
+  install a counting global allocator, and `ui_image_targets` holds the
+  image-target checks the `tween.native-ui` step runs by name;
+  `acacia-dev-catalog` lists them. Allocation-free UI property writes are
+  tested in `acacia-ui-mount`, which owns them. `benches/` holds the
   criterion benches `runtime_costs` and `admission_costs`.
 - Steps: `breadth.acacia-tween`, `breadth.acacia-tween.dimension-3d`,
   `breadth.acacia-tween.profiler`, `tween.native`, `tween.native-material`,

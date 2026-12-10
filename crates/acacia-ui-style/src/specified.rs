@@ -84,6 +84,16 @@ impl Declaration {
     pub fn parsed(&self) -> Option<&CssProperty> {
         self.value.parsed()
     }
+
+    /// The typed value of a declaration a runtime surface wrote, to write a
+    /// new value over in place. `None` for authored declarations, whose typed
+    /// value has to keep matching the text it was read from.
+    pub fn presentation_value_mut(&mut self) -> Option<&mut CssProperty> {
+        match (&self.value.origin, &mut self.value.reading) {
+            (SpecifiedOrigin::Presentation, Reading::Parsed(parsed)) => Some(parsed),
+            _ => None,
+        }
+    }
 }
 
 /// One declaration's value, as the author wrote it.

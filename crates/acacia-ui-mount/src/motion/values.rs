@@ -58,11 +58,31 @@ pub(super) fn resolve_shape(
 
 // Easing may overshoot a valid endpoint. CSS's bounded values saturate;
 // reaching a bound does not invalidate the element or retire playback.
-pub(super) fn sampled_declaration(
-    shape: UiPropertyValueShape,
-    property: UiPropertyId,
-    value: Value,
-) -> Option<CssProperty> {
+pub(super) fn sampled_write(shape: UiPropertyValueShape, property: UiPropertyId, value: Value) -> Option<Sample> {
+    if let (UiPropertyValueShape::Position, Value::Vec2(position)) = (shape, &value)
+        && position.is_finite()
+    {
+        // A position has no range a declaration check refuses, so the row
+        // converts it where it is stored.
+        return Some(Sample::Value(UiPropertyValue::new(UiPropertyValueData::Position2(
+            UiPosition2 {
+                x: UiLengthPercentage::px(position.x),
+                y: UiLengthPercentage::px(position.y),
+            },
+        ))));
+    }
+    sampled_declaration(shape, property, value).map(Sample::Declaration)
+}
+
+/// One sampled value, ready to write onto its element.
+pub(super) enum Sample {
+    /// A canonical value the longhand's own row converts.
+    Value(UiPropertyValue),
+    /// A declaration built and range-checked here.
+    Declaration(CssProperty),
+}
+
+fn sampled_declaration(shape: UiPropertyValueShape, property: UiPropertyId, value: Value) -> Option<CssProperty> {
     let value = match validated_value(value)? {
         Value::Vec4(v) => Value::Vec4(v.clamp(Vec4::ZERO, Vec4::ONE)),
         v @ Value::Color(_) => saturate_color(v),

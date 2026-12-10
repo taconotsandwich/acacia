@@ -117,6 +117,10 @@ Package: `acacia-ui`. Zone: runtime.
     draws no label of its own; the button is no control, and a
     `selectedcontent` inside it is rewritten with the selected labels
     whenever the selection changes.
+14. An immediate write over an immediate override of the same longhand
+    is written into the stored declaration, and a motion sample of a
+    position reaches it as a canonical value, so a layer list moved
+    every frame allocates nothing after its first write.
 
 ## Dependencies
 

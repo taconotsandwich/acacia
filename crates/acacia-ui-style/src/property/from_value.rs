@@ -166,6 +166,35 @@ pub(crate) trait FromStyleValue: Sized {
     /// This payload from `value`, or `None` when the value is not one this
     /// payload takes.
     fn from_typed_value(value: &TypedValue<'_>) -> Option<Self>;
+
+    /// Write `value` into this payload's own storage. Only a payload that owns
+    /// heap storage it can keep has this form; every other payload is rebuilt.
+    fn write_typed_value(&mut self, _value: &TypedValue<'_>) -> WrittenInPlace {
+        WrittenInPlace::Rebuild
+    }
+}
+
+/// What writing a typed value into a payload's own storage did.
+pub(crate) enum WrittenInPlace {
+    /// The payload holds the value now; `true` when that changed it.
+    Written(bool),
+    /// The value is not one this payload takes, and the payload is unchanged.
+    Refused,
+    /// The payload has no in-place form, so a new one has to be built.
+    Rebuild,
+}
+
+/// Make `layers` the one layer `layer`, keeping the list's storage, and say
+/// whether that changed it.
+pub(crate) fn write_one_layer<T: PartialEq>(layers: &mut Vec<T>, layer: T) -> bool {
+    if let [only] = layers.as_slice()
+        && *only == layer
+    {
+        return false;
+    }
+    layers.clear();
+    layers.push(layer);
+    true
 }
 
 // Payloads without a canonical ABI representation.

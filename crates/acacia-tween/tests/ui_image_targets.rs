@@ -3,7 +3,6 @@
 mod images;
 #[path = "../../acacia-ui-ffi/src/tween_test_fixtures/scene.rs"]
 mod scene;
-use acacia_benchmark_support::{ThreadCountingAllocator, allocations_during};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenPreview, TweenTarget, TweenUpdatePhase, runtime};
@@ -11,9 +10,6 @@ use acacia_ui_api::UiElementId;
 use acacia_ui_mount::UiDocumentStore;
 use acacia_ui_style::{BackgroundPositionAxis as Axis, CssProperty, LengthPercentage as Length};
 use glam::Vec2;
-
-#[global_allocator]
-static ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 fn target(canvas: Entity, element: UiElementId, name: &str) -> TweenTarget<Vec2> {
     TweenTarget::ui_vector2(canvas, element, acacia_ui_style::longhand_id(name).unwrap()).unwrap()
@@ -121,38 +117,4 @@ fn delayed_image_capture_observes_latest_frame_and_preview_restores_units() {
         .unwrap();
     assert!(saved.presentation().is_none());
     assert!(matches!(saved.computed(), CssProperty::ObjectPosition(p) if p.x == Axis::Offset(Length::Percent(50.))));
-}
-
-#[test]
-fn image_capture_and_sampling_allocate_nothing_after_admission() {
-    let mut world = World::new();
-    let (canvas, first, _) = scene::install(&mut world);
-    images::image_metrics(&mut world, [80., 20.]);
-    let image = image(&world, canvas);
-    let handle = TweenClip::to(
-        target(canvas, image, "object-position"),
-        Vec2::new(20., 20.),
-        1.,
-        Default::default(),
-    )
-    .unwrap()
-    .join(
-        TweenClip::to(
-            target(canvas, first, "background-position"),
-            Vec2::ZERO,
-            1.,
-            Default::default(),
-        )
-        .unwrap(),
-    )
-    .unwrap()
-    .play(&mut world)
-    .unwrap();
-    let (_, stats) = allocations_during(|| {
-        for _ in 0..128 {
-            tick(&mut world, 1. / 128.);
-        }
-    });
-    assert_eq!(stats, 0, "{stats:?}");
-    assert!(!handle.is_active(&world));
 }
