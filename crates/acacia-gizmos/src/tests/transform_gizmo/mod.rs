@@ -324,3 +324,41 @@ fn transform_gizmo_grazing_threshold_widths_planes_rect_and_2d_paths() {
         TransformGizmoPart::PlaneXY
     );
 }
+
+#[test]
+fn handles_draw_idle_hovered_and_dragged_in_the_palette_colors() {
+    let cam = GizmoCameraView::perspective(
+        Vec3::new(0.0, 0.0, 8.0),
+        Vec3::ZERO,
+        Vec3::Y,
+        core::f32::consts::FRAC_PI_3,
+        Vec2::new(800.0, 600.0),
+        0.1,
+        200.0,
+    );
+    let palette = TransformGizmoPalette::default();
+    let tip_px = cam
+        .world_to_screen(Vec3::X * cam.dp_scale_at(Vec3::ZERO, 72.0))
+        .expect("tip");
+    let mut handles = HandleState::default();
+    let mut drawn = |cursor_px: Vec2, down: bool| {
+        let mut g = Gizmos3D::new();
+        handles.begin_frame(cursor_px, down);
+        let mut input = HandleInput {
+            camera: &cam,
+            state: &mut handles,
+        };
+        Handles3D::axis_slider(1, &mut g, &mut input, Vec3::ZERO, Vec3::X, Color::RED);
+        handles.end_frame();
+        let mut batch = GizmoPrimitiveBatch::default();
+        g.collect_into(&GizmoConfigStore::new(), &mut batch);
+        batch.segments[0].color
+    };
+
+    assert_eq!(
+        drawn(tip_px + Vec2::splat(200.0), false),
+        Color::RED.to_linear().to_array()
+    );
+    assert_eq!(drawn(tip_px, false), palette.hover.to_linear().to_array());
+    assert_eq!(drawn(tip_px, true), palette.active.to_linear().to_array());
+}

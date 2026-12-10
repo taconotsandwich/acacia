@@ -10,6 +10,7 @@ use std::collections::HashSet;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_editor::package::PreviewMarkers;
+use acacia_editor::theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec3};
 
 use super::extensions::{WorldViewGuidePainter, WorldViewImportStore};
@@ -91,13 +92,14 @@ pub trait WorldView3d {
         error: &RefCell<Option<String>>,
     ) -> usize;
     fn remove_meshes(&self, world: &mut World, removed: &HashSet<AssetId>) -> usize;
-    /// Draw the 3D authoring guides: camera frustums, then lights and baked
-    /// lighting.
+    /// Draw the 3D authoring guides in the colors of `palette`: camera
+    /// frustums, then lights and baked lighting.
     fn draw_guides(
         &self,
         world: &World,
         selected: Option<Entity>,
         view_projection: Mat4,
+        palette: &ViewportPalette,
         painter: &mut dyn WorldViewGuidePainter,
     );
 }

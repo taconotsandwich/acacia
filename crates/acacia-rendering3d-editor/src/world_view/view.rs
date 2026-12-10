@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, IncludeInactive, World};
 use acacia_editor::package::PreviewMarkers;
+use acacia_editor::theme::viewport::ViewportPalette;
 use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
 use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d, WorldView3dProvider};
 use acacia_loader::{AssetLoader, LoadContext};
@@ -230,6 +231,7 @@ impl WorldView3d for Editor3dView {
         world: &World,
         selected: Option<Entity>,
         view_projection: Mat4,
+        palette: &ViewportPalette,
         painter: &mut dyn WorldViewGuidePainter,
     ) {
         guides::draw(
@@ -238,6 +240,7 @@ impl WorldView3d for Editor3dView {
                 editor_camera: self.camera,
                 selected,
                 view_proj: view_projection,
+                palette,
             },
             painter,
         );

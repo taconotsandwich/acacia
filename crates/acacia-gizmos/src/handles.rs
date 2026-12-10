@@ -4,7 +4,7 @@ use glam::{Quat, Vec2, Vec3};
 use crate::gizmos2d::Gizmos2D;
 use crate::gizmos3d::Gizmos3D;
 use crate::style::{GizmoDepthMode, GizmoGroup, GizmoMarkerShape};
-use crate::transform_gizmo::GizmoCameraView;
+use crate::transform_gizmo::{GizmoCameraView, TransformGizmoPalette};
 
 /// Persistent pointer state driving immediate-mode [`Handles2D`] and [`Handles3D`] controls.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -494,11 +494,14 @@ fn update_handle_lifecycle(id: u64, state: &mut HandleState, hovered: bool) -> (
     (started, is_active, finished)
 }
 
+/// A handle's color: the palette's active color while dragged, its hover
+/// color under the pointer, otherwise `base`.
 fn handle_color(base: Color, active: bool, hovered: bool) -> Color {
+    let palette = TransformGizmoPalette::default();
     if active {
-        Color::new(1.0, 0.96, 0.75, 1.0)
+        palette.active
     } else if hovered {
-        Color::new(1.0, 0.84, 0.32, 1.0)
+        palette.hover
     } else {
         base
     }

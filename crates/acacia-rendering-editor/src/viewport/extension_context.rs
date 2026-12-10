@@ -4,6 +4,7 @@ use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewProjection, WorldViewSurface,
 };
+use acacia_editor_theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec2, Vec3};
 
 use super::ViewportRenderer;
@@ -11,6 +12,12 @@ use super::camera::RenderSurface;
 use super::drawing::OverlayMarks;
 
 impl ViewportRenderer {
+    /// The colors the viewport's gizmos, outlines, guides and extensions
+    /// draw with.
+    pub(super) fn palette(&self) -> ViewportPalette {
+        ViewportPalette::from_theme()
+    }
+
     pub(super) fn extension_info(&self, surface: RenderSurface) -> WorldViewInfo {
         WorldViewInfo {
             width: self.width,
@@ -23,7 +30,7 @@ impl ViewportRenderer {
             view_mode: self.effective_view_mode(),
             navigation_overlay_visible: self.navigation_overlay_visible,
             selected: self.selected_entity(),
-            selection_accent: super::selection::VIEWPORT_SELECTION_ACCENT_RGBA,
+            palette: self.palette(),
         }
     }
 

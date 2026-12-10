@@ -1,6 +1,12 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
-use acacia_core::{GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Color, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_editor_theme::Rgba8;
+use acacia_editor_theme::viewport::{
+    GIZMO_DELTA_SECTOR_ALPHA, GIZMO_DRAG_GHOST_ALPHA, GIZMO_DRAG_GUIDE_ALPHA, GIZMO_LOCKED_ALPHA,
+    GIZMO_PLANE_FILL_ALPHA, GIZMO_RECT_BORDER_ALPHA, GIZMO_SCREEN_RING_ALPHA, GIZMO_UNIFORM_CUBE_ALPHA,
+    ViewportPalette, rgba_f32,
+};
 use acacia_gizmos::{
     GizmoAxis, GizmoSnapSpec, Gizmos2D, Gizmos3D, TransformGizmoPalette, TransformGizmoPart, TransformGizmoState,
     draw_transform_gizmo_2d, draw_transform_gizmo_3d,
@@ -193,13 +199,41 @@ impl ViewportRenderer {
             drag_active,
             locked_axes: [false; 3],
         };
+        let gizmo_palette = transform_gizmo_palette(&self.palette());
         if self.editor_2d_view_rect().is_some() {
             if let Some(gizmos) = self.app.world.get_resource_mut::<Gizmos2D>() {
-                draw_transform_gizmo_2d(gizmos, &state, Vec2::ZERO, &cam_view, &TransformGizmoPalette::default());
+                draw_transform_gizmo_2d(gizmos, &state, Vec2::ZERO, &cam_view, &gizmo_palette);
             }
         } else if let Some(gizmos) = self.app.world.get_resource_mut::<Gizmos3D>() {
-            draw_transform_gizmo_3d(gizmos, &state, &cam_view, &TransformGizmoPalette::default());
+            draw_transform_gizmo_3d(gizmos, &state, &cam_view, &gizmo_palette);
         }
+    }
+}
+
+/// The transform gizmo's colors from the viewport palette: each part in its
+/// token at the opacity the viewport gives that part.
+#[doc(hidden)]
+$test_visibility fn transform_gizmo_palette(palette: &ViewportPalette) -> TransformGizmoPalette {
+    let rgba = |color: Rgba8, alpha: f32| {
+        let [r, g, b, _] = rgba_f32(color);
+        Color::new(r, g, b, alpha)
+    };
+    TransformGizmoPalette {
+        axis_x: rgba(palette.axis_x, 1.0),
+        axis_y: rgba(palette.axis_y, 1.0),
+        axis_z: rgba(palette.axis_z, 1.0),
+        plane_xy: rgba(palette.axis_z, GIZMO_PLANE_FILL_ALPHA),
+        plane_xz: rgba(palette.axis_y, GIZMO_PLANE_FILL_ALPHA),
+        plane_yz: rgba(palette.axis_x, GIZMO_PLANE_FILL_ALPHA),
+        screen_ring: rgba(palette.text_2, GIZMO_SCREEN_RING_ALPHA),
+        uniform_cube: rgba(palette.text, GIZMO_UNIFORM_CUBE_ALPHA),
+        rect_border: rgba(palette.accent, GIZMO_RECT_BORDER_ALPHA),
+        hover: TransformGizmoPalette::default().hover,
+        active: rgba(palette.text, 1.0),
+        locked: rgba(palette.text_3, GIZMO_LOCKED_ALPHA),
+        ghost: rgba(palette.text, GIZMO_DRAG_GHOST_ALPHA),
+        guide: rgba(palette.text, GIZMO_DRAG_GUIDE_ALPHA),
+        delta_fill: rgba(palette.accent, GIZMO_DELTA_SECTOR_ALPHA),
     }
 }
     };

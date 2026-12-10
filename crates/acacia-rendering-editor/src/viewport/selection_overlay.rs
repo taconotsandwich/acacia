@@ -1,26 +1,28 @@
 use acacia_core::Entity;
 use acacia_ecs::GlobalTransform3D;
+use acacia_editor_theme::viewport::rgba_u8;
 use glam::{Mat4, Vec3};
 
 use super::ViewportRenderer;
 use super::drawing::{OverlayMarks, project_world_point};
 use super::picking2d;
-use super::selection::VIEWPORT_SELECTION_ACCENT_RGBA;
 
 impl ViewportRenderer {
     /// Outline the selected node's mesh bounds or sprite quad, through the
     /// camera the scene view draws its 3D world from: in the 2D view that
-    /// camera shows the z = 0 plane as the 2D layer does.
+    /// camera shows the z = 0 plane as the 2D layer does, in the palette's
+    /// selection accent.
     pub(super) fn draw_selection_overlay(&self, marks: &mut OverlayMarks) {
         let Some(entity) = self.selected_entity() else {
             return;
         };
         let view_proj = self.editor_view_projection_3d();
-        self.draw_mesh_outline(marks, entity, view_proj);
-        self.draw_sprite_outline(marks, entity, view_proj);
+        let color = rgba_u8(self.palette().accent);
+        self.draw_mesh_outline(marks, entity, view_proj, color);
+        self.draw_sprite_outline(marks, entity, view_proj, color);
     }
 
-    fn draw_mesh_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4) {
+    fn draw_mesh_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4, color: [u8; 4]) {
         let Some((min, max)) = self
             .view_3d
             .as_ref()
@@ -40,12 +42,12 @@ impl ViewportRenderer {
         });
         for (a, b) in acacia_render::WIRE_BOX_EDGES {
             if let (Some(a), Some(b)) = (projected[a], projected[b]) {
-                marks.line(a, b, VIEWPORT_SELECTION_ACCENT_RGBA);
+                marks.line(a, b, color);
             }
         }
     }
 
-    fn draw_sprite_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4) {
+    fn draw_sprite_outline(&self, marks: &mut OverlayMarks, entity: Entity, view_proj: Mat4, color: [u8; 4]) {
         let Some(corners) = picking2d::sprite_corners(self, entity) else {
             return;
         };
@@ -53,7 +55,7 @@ impl ViewportRenderer {
         for index in 0..projected.len() {
             let next = (index + 1) % projected.len();
             if let (Some(a), Some(b)) = (projected[index], projected[next]) {
-                marks.line(a, b, VIEWPORT_SELECTION_ACCENT_RGBA);
+                marks.line(a, b, color);
             }
         }
     }

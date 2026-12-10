@@ -88,6 +88,10 @@ Package: `acacia-rendering3d`. Zone: tooling.
 7. Thumbnail framing stays finite: inverted, zero-size or non-finite
    bounds collapse to a unit box.
 8. The crate forbids `unsafe`.
+9. The 3D guides draw in the `ViewportPalette` the viewport passes to
+   `WorldView3d::draw_guides`: cameras, lights and probe volumes take
+   its guide color, the accent when selected; probe validity and texel
+   density take the status colors by meaning.
 
 ## Dependencies
 

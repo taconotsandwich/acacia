@@ -4,6 +4,7 @@ use std::path::Path;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, World};
 use acacia_editor::play::PlayUiCanvasSnapshot;
+use acacia_editor::theme::viewport::ViewportPalette;
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::viewport_contract::{ViewportDebugStats, ViewportViewMode};
@@ -23,7 +24,8 @@ pub struct WorldViewInfo {
     pub view_mode: ViewportViewMode,
     pub navigation_overlay_visible: bool,
     pub selected: Option<Entity>,
-    pub selection_accent: [u8; 4],
+    /// The colors the view's guides, overlays and gizmos draw with.
+    pub palette: ViewportPalette,
 }
 
 pub trait WorldViewProjection {

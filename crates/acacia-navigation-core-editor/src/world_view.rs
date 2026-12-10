@@ -4,9 +4,12 @@
 use acacia_app::{App, Plugin};
 use acacia_core::Color;
 use acacia_ecs::{Phase, Res, ResMut};
+use acacia_editor::theme::viewport::{ViewportPalette, rgba_f32};
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_gizmos::{COLLECT_GIZMOS_SET, GizmoDepthMode, GizmoGroup, Gizmos3D};
-use acacia_navigation::debug::{DebugArc, DebugPoint, NavDebugDrawBuffer};
+use acacia_navigation::debug::{
+    COLOR_AGENT_PATH, COLOR_AGENT_VELOCITY, COLOR_EDGE, COLOR_OBSTACLE_CARVE, DebugArc, DebugPoint, NavDebugDrawBuffer,
+};
 use glam::Vec3;
 
 const SURFACE_LIFT: f32 = 0.02;
@@ -39,10 +42,10 @@ impl Plugin for NavigationEditorOverlayPlugin {
 }
 
 fn queue_navigation_overlay(debug: Res<NavDebugDrawBuffer>, mut gizmos: ResMut<Gizmos3D>) {
-    append_navigation_debug(&debug, &mut gizmos);
+    append_navigation_debug(&debug, &ViewportPalette::from_theme(), &mut gizmos);
 }
 
-fn append_navigation_debug(debug: &NavDebugDrawBuffer, gizmos: &mut Gizmos3D) {
+fn append_navigation_debug(debug: &NavDebugDrawBuffer, palette: &ViewportPalette, gizmos: &mut Gizmos3D) {
     let mut scoped = gizmos.with_group(GizmoGroup::NAVIGATION);
     let mut scoped = scoped.with_depth_mode(GizmoDepthMode::Occluded(0.25));
     for triangle in &debug.triangles {
@@ -55,7 +58,7 @@ fn append_navigation_debug(debug: &NavDebugDrawBuffer, gizmos: &mut Gizmos3D) {
     }
 
     for line in &debug.lines {
-        scoped.line(lifted(line.a), lifted(line.b), color_of(line.color));
+        scoped.line(lifted(line.a), lifted(line.b), line_color(line.color, palette));
     }
 
     for point in &debug.points {
@@ -65,6 +68,26 @@ fn append_navigation_debug(debug: &NavDebugDrawBuffer, gizmos: &mut Gizmos3D) {
     for arc in &debug.arcs {
         append_arc(arc, &mut scoped);
     }
+}
+
+/// The palette color of a line the navigation debug systems draw in one of
+/// their semantic colors, at that color's opacity: edges in `--text-2`,
+/// paths in the accent, velocities in `--info` and carved obstacles in
+/// `--danger`. Any other line, such as an area's, keeps its own color.
+fn line_color(rgba: [f32; 4], palette: &ViewportPalette) -> Color {
+    let token = if rgba == COLOR_EDGE {
+        palette.text_2
+    } else if rgba == COLOR_AGENT_PATH {
+        palette.accent
+    } else if rgba == COLOR_AGENT_VELOCITY {
+        palette.info
+    } else if rgba == COLOR_OBSTACLE_CARVE {
+        palette.danger
+    } else {
+        return color_of(rgba);
+    };
+    let [red, green, blue, _] = rgba_f32(token);
+    Color::new(red, green, blue, rgba[3])
 }
 
 fn append_point(point: &DebugPoint, gizmos: &mut Gizmos3D) {
