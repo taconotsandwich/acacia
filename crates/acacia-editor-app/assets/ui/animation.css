@@ -1,49 +1,49 @@
-.animation-new { display: flex; flex-direction: row; flex-shrink: 0; gap: 8px; padding: 0 6px; }
-.animation-toolbar { display: flex; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: var(--bg-header); }
-.animation-toolbar label { color: var(--text-2); overflow: hidden; white-space: nowrap; }
+.animation-new { display: flex; flex-direction: row; flex-shrink: 0; gap: 8px; padding: 4px 6px; }
+.animation-toolbar { flex-shrink: 0; }
+.animation-toolbar label { overflow: hidden; white-space: nowrap; }
 .animation-toolbar .flat-button { height: 22px; padding: 0 6px; font-size: 11px; flex-shrink: 0; max-width: 200px; }
 .animation-status { flex-grow: 1; min-width: 0; font-size: 11px; }
 .animation-key-count { width: 54px; text-align: right; font-size: 10px; }
 .animation-fps { width: 28px; text-align: right; font-size: 10px; }
-#animation-sample-rate { width: 64px; height: 22px; font-size: 10px; text-align: right; }
+#animation-sample-rate { width: 64px; height: 22px; border-width: 0; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); font-size: 10px; text-align: right; }
 .animation-tools { display: flex; align-items: center; flex-shrink: 0; gap: 4px; }
 .animation-clip-tools { height: 26px; }
 .animation-tools label { color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; }
 .animation-tools .flat-button { height: 22px; padding: 0 4px; flex-shrink: 0; font-size: 10px; }
-.animation-tools .flat-button.active { background-color: var(--bg-selected); box-shadow: inset 0 -2px 0 var(--accent); }
+.animation-tools .flat-button.active { background-color: var(--bg-selected); color: var(--text); box-shadow: none; }
 .animation-tools-caption { flex-shrink: 0; }
-.animation-tools-number { width: 48px; height: 22px; flex-shrink: 0; font-size: 10px; text-align: right; }
+.animation-tools-number { width: 48px; height: 22px; flex-shrink: 0; border-width: 0; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); font-size: 10px; text-align: right; }
 .animation-tools-gap { flex-grow: 1; min-width: 8px; }
 .animation-toolbar .animation-preview-frame { color: var(--text); }
 .animation-toolbar .animation-problems { color: var(--danger); }
 .animation-sprite-time { width: 48px; flex-shrink: 0; text-align: right; }
 .animation-preview-total { flex-shrink: 0; }
-.animation-preview-sprite { width: 44px; height: 44px; flex-shrink: 0; margin-right: 8px; }
+.animation-preview-sprite { width: 44px; height: 44px; flex-shrink: 0; margin-right: 8px; border-radius: var(--r-sm); background-color: var(--bg-inset); }
 .animation-footer-rows { display: flex; flex-direction: column; justify-content: center; flex-grow: 1; min-width: 0; height: 100%; }
-#animation-ruler { position: relative; height: 24px; flex-shrink: 0; background-color: var(--bg-header); border-bottom-width: 1px; border-style: solid; border-color: var(--hairline); overflow: hidden; }
-.animation-ruler-caption { width: 240px; height: 100%; padding: 0 8px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 700; color: var(--text-2); }
+#animation-ruler { position: relative; height: 24px; flex-shrink: 0; margin: 4px 4px 0; border-width: 0; border-radius: var(--r-xs); background-color: var(--bg-header); overflow: hidden; }
+.animation-ruler-caption { width: 240px; height: 100%; padding: 0 8px; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 10px; font-weight: 600; color: var(--text-2); }
 #animation-scrub { position: absolute; left: 240px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
-.animation-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--hairline); pointer-events: none; }
+.animation-tick { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--border-subtle); pointer-events: none; }
 .animation-tick.start { left: 240px; }
 .animation-tick.end { right: 0; }
-.animation-tick label { position: absolute; left: 5px; height: 100%; width: 72px; color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; }
+.animation-tick label { position: absolute; left: 5px; height: 100%; width: 72px; color: var(--text-3); font-size: 10px; overflow: hidden; white-space: nowrap; }
 .animation-tick.end label { left: -77px; text-align: right; }
-#animation-marker { position: absolute; top: 3px; width: 9px; height: 9px; border-radius: 2px; background-color: var(--danger); pointer-events: none; }
-.animation-lanes-host { position: relative; flex-basis: 0; flex-grow: 2; min-height: 0; overflow: hidden; }
+#animation-marker { position: absolute; top: 3px; width: 9px; height: 9px; border-radius: 2px; background-color: var(--accent); pointer-events: none; }
+.animation-lanes-host { position: relative; flex-basis: 0; flex-grow: 2; min-height: 0; margin: 2px 4px 4px; border-radius: var(--r-sm); background-color: var(--bg-inset); overflow: hidden; }
 #animation-lanes, #animation-keys { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.animation-lane { position: absolute; left: 0; width: 100%; height: 32px; border-bottom-width: 1px; border-style: solid; border-color: var(--hairline); pointer-events: none; }
-.animation-property { display: flex; flex-direction: column; justify-content: flex-start; width: 240px; height: 100%; padding: 0 2px 0 8px; background-color: var(--bg-header); border-right-width: 1px; border-style: solid; border-color: var(--hairline); }
-.animation-property label { flex-shrink: 0; line-height: 1.32; color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.animation-property .animation-property-name { color: var(--text); font-size: 12px; font-weight: 700; }
-.animation-lane-line { position: absolute; left: 240px; right: 0; top: 16px; height: 1px; background-color: var(--hairline); }
-#animation-middle-line, #animation-playhead-line { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--hairline); pointer-events: none; }
-#animation-playhead-line { background-color: var(--danger); }
+.animation-lane { position: absolute; left: 0; width: 100%; height: 32px; border-width: 0; background-color: rgba(255, 255, 255, 0.02); pointer-events: none; }
+.animation-property { display: flex; flex-direction: column; justify-content: flex-start; width: 240px; height: 100%; padding: 0 4px 0 8px; background-color: #16171e; border-width: 0; }
+.animation-property label { flex-shrink: 0; line-height: 1.32; color: var(--text-3); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.animation-property .animation-property-name { color: var(--text-2); font-size: 11px; font-weight: 600; }
+.animation-lane-line { position: absolute; left: 240px; right: 0; top: 16px; height: 1px; background-color: rgba(255, 255, 255, 0.04); }
+#animation-middle-line, #animation-playhead-line { position: absolute; top: 0; width: 1px; height: 100%; background-color: var(--border-subtle); pointer-events: none; }
+#animation-playhead-line { width: 2px; background-color: var(--accent); }
 #animation-lane-scrub { position: absolute; left: 240px; right: 0; top: 0; height: 100%; cursor: ew-resize; }
 .animation-key-span { position: absolute; height: 2px; background-color: var(--accent); pointer-events: none; }
 .animation-key-span.selected { background-color: var(--accent-gold); }
-.animation-key-marker { position: absolute; left: -4px; top: -7px; width: 8px; height: 16px; border-width: 1px; border-style: solid; border-color: var(--accent); border-radius: 2px; background-color: var(--bg-selected); pointer-events: none; }
-.animation-key-span .animation-key-marker.missing { border-color: var(--danger); background-color: var(--danger); }
-.animation-key-span.selected .animation-key-marker { border-color: var(--accent-gold); background-color: var(--accent-gold); }
+.animation-key-marker { position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; border-width: 0; border-radius: 1.5px; background-color: var(--accent-cyan); transform: rotate(45deg); box-shadow: var(--shadow-1); pointer-events: none; }
+.animation-key-span .animation-key-marker.missing { background-color: var(--danger); }
+.animation-key-span.selected .animation-key-marker { background-color: var(--accent-gold); }
 .animation-key-value { position: absolute; left: 9px; top: -18px; width: 110px; height: 16px; font-size: 10px; overflow: hidden; white-space: nowrap; pointer-events: none; }
 .animation-key-hit { position: absolute; left: -11px; top: -16px; width: 22px; height: 32px; padding: 0; background-color: transparent; color: transparent; overflow: hidden; white-space: nowrap; pointer-events: auto; }
 .animation-key-hit:hover, .animation-key-hit:active { background-color: transparent; }
@@ -52,12 +52,12 @@
 .animation-transport label { color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; }
 .animation-transport .flat-button { height: 22px; padding: 0 6px; font-size: 11px; }
 .animation-transport .animation-preview-time { flex-grow: 1; min-width: 0; color: var(--text); }
-.animation-outputs { display: flex; flex-direction: column; flex-basis: 0; flex-grow: 1; min-height: 0; max-height: 132px; overflow-y: auto; overflow-x: hidden; padding: 2px 0; background-color: var(--bg-canvas); }
+.animation-outputs { display: flex; flex-direction: column; flex-basis: 0; flex-grow: 1; min-height: 0; max-height: 132px; overflow-y: auto; overflow-x: hidden; margin: 0 4px 4px; padding: 4px; border-radius: var(--r-sm); background-color: var(--bg-inset); }
 .animation-output { display: flex; align-items: center; flex-shrink: 0; height: 18px; padding: 0 8px; gap: 6px; }
 .animation-output label { font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .animation-output-label { width: 120px; flex-shrink: 0; color: var(--text-2); }
 .animation-output-value { flex-grow: 1; min-width: 0; color: var(--text); }
-.animation-footer { display: flex; align-items: center; height: 54px; flex-shrink: 0; padding: 0 8px; border-width: 0; border-top-width: 1px; border-style: solid; border-color: var(--hairline); background-color: var(--bg-canvas); overflow: hidden; }
+.animation-footer { display: flex; align-items: center; height: 54px; flex-shrink: 0; margin: 0 4px 4px; padding: 0 8px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-subpanel); overflow: hidden; }
 .animation-footer label { color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; }
 .animation-key-details { display: flex; align-items: center; gap: 6px; width: 100%; height: 100%; }
 .animation-key-details > div { display: flex; flex-direction: column; justify-content: center; }

@@ -1,5 +1,5 @@
 <html><head><link rel="acacia-component" href="tooltip.html"><style>
-.log-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 0 8px; gap: 4px; background-color: var(--bg-header); }
+.log-toolbar { flex-shrink: 0; }
 .log-toolbar .flat-button, .tasks-footer .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
 .log-toolbar .flat-button:active, .tasks-footer .flat-button:active { background-color: var(--bg-raised-active); }
 .log-levels { flex-shrink: 0; color: var(--text-2); font-size: 10px; font-weight: 700; }
@@ -7,45 +7,48 @@
 input[type="checkbox"].mono-check { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-xs); background-color: transparent; cursor: pointer; }
 input[type="checkbox"].mono-check:hover { background-color: var(--bg-hover); }
 input[type="checkbox"].mono-check::before, input[type="checkbox"].mono-check::after { display: none; }
-.mono-box { position: absolute; left: 4px; top: 7px; width: 8px; height: 8px; border-width: 1px; border-style: solid; border-color: var(--border-loud); border-radius: 2px; background-color: var(--bg-inset); pointer-events: none; }
-.mono-dot { position: absolute; left: 2px; top: 2px; width: 2px; height: 2px; background-color: var(--accent-cyan); display: none; }
+.mono-box { position: absolute; left: 4px; top: 6px; width: 10px; height: 10px; border-width: 0; border-radius: 2px; background-color: var(--bg-inset); pointer-events: none; }
+.mono-dot { position: absolute; left: 3px; top: 3px; width: 4px; height: 4px; border-radius: 1px; background-color: var(--text-on-accent); display: none; }
+input[type="checkbox"].mono-check:checked + .mono-box { background-color: var(--accent); }
 input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block; }
 .mono-check-wrap label { white-space: nowrap; pointer-events: none; }
-#console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 0 4px; background-color: var(--bg-inset); border-color: transparent; border-radius: var(--r-sm); font-size: 12px; }
-#console-command:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus-ring); }
-#logs, #tasks, #debugger, #input-debugger, #input-trace { flex-grow: 1; min-height: 0; }
-.log-row, .task-row, .debugger-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 6px; overflow: hidden; }
+#console-command { flex-grow: 1; min-width: 0; height: 22px; padding: 0 7px; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); font-size: 12px; }
+#console-command:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
+#logs, #tasks, #debugger, #input-debugger, #input-trace { flex-grow: 1; min-height: 0; padding: 2px 4px; }
+#tasks { padding: 6px; }
+.log-row, .task-row, .debugger-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 6px; border-radius: var(--r-xs); overflow: hidden; }
 .log-row { cursor: pointer; }
-.log-row[aria-selected="true"] { background-color: var(--bg-selected); }
-.row-icon { width: 14px; height: 20px; flex-shrink: 0; background-image: url(project://assets/ui/icons/information-circle.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; }
+.log-row:hover, .debugger-row:hover { background-color: var(--bg-hover); }
+.log-row[aria-selected="true"] { background-color: var(--bg-selected); box-shadow: inset 2px 0 0 var(--accent); }
+.task-row { height: 22px; margin-bottom: 4px; border-radius: var(--r-sm); background-color: var(--bg-subpanel); }
+.row-icon { width: 14px; height: 20px; flex-shrink: 0; background-image: url(project://assets/ui/icons/information-circle.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 4px; }
 .Warn .row-icon { background-image: url(project://assets/ui/icons/exclamation-triangle.png); }
 .Error .row-icon { background-image: url(project://assets/ui/icons/x-circle.png); }
 .log-summary { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .log-row.Warn .log-summary, .log-detail-heading.Warn .log-level { color: var(--warn); }
 .log-row.Error .log-summary, .log-detail-heading.Error .log-level { color: var(--danger); }
-.log-source { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-2); }
-.log-detail { display: flex; flex-direction: column; height: 33.333%; min-height: 96px; max-height: 240px; flex-shrink: 0; padding: 3px 8px 4px; gap: 4px; border-top-width: 1px; border-style: solid; border-color: var(--hairline); background-color: var(--bg-subpanel); overflow: hidden; }
-.log-detail-heading { display: flex; flex-direction: row; align-items: flex-start; height: 40px; flex-shrink: 0; gap: 6px; }
+.log-source { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-3); }
+.log-detail { display: flex; flex-direction: column; height: 33.333%; min-height: 76px; max-height: 220px; flex-shrink: 0; margin: 4px; padding: 6px 8px; gap: 4px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-subpanel); overflow: hidden; }
+.log-detail-heading { display: flex; flex-direction: row; align-items: flex-start; height: 32px; flex-shrink: 0; gap: 6px; }
 .log-level { min-width: 56px; flex-shrink: 0; white-space: nowrap; font-weight: 700; }
 .log-detail-summary { flex-grow: 1; min-width: 0; max-height: 32px; overflow: hidden; line-height: 16px; }
-.log-detail-source { width: 140px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-2); }
+.log-detail-source { width: 140px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; color: var(--text-3); }
 .log-detail-message { flex-grow: 1; min-height: 0; overflow: hidden; white-space: pre-wrap; color: var(--text-2); font-size: 11px; }
 .activity-empty { padding: 0 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .task-dot { width: 8px; height: 8px; flex-shrink: 0; border-radius: 4px; background-color: var(--text-3); }
-.task-row.running .task-dot { background-color: var(--accent-cyan); }
+.task-row.running .task-dot { background-color: var(--accent-gold); }
 .task-row.failed .task-dot { background-color: var(--danger); }
-.task-label { width: 120px; flex-shrink: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.task-label { width: 120px; flex-shrink: 0; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .task-row.failed .task-label { color: var(--danger); }
-.task-track { position: relative; width: 60px; height: 4px; flex-shrink: 0; border-radius: var(--r-pill); background-color: var(--bg-inset); }
-.task-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: var(--r-pill); background-color: var(--accent-cyan); }
+.task-track { position: relative; width: 60px; height: 4px; flex-shrink: 0; border-radius: var(--r-pill); background-color: var(--bg-inset); overflow: hidden; }
+.task-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: var(--r-pill); background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
 .task-message { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
 .task-cancel { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-xs); background-color: transparent; cursor: pointer; }
 .task-cancel:hover { background-color: var(--bg-hover); }
 .task-cancel:active { background-color: var(--bg-raised-active); }
 .task-cancel img { width: 12px; height: 12px; pointer-events: none; }
-.tasks-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-start; height: 26px; flex-shrink: 0; padding: 1px 8px 0; border-top-width: 1px; border-style: solid; border-color: var(--hairline); background-color: var(--bg-header); }
-.debugger-columns { position: relative; display: flex; flex-direction: row; align-items: center; height: 20px; flex-shrink: 0; padding: 0 8px; gap: 6px; color: var(--text-2); font-size: 10px; font-weight: 700; }
-.debugger-columns::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background-color: var(--hairline); }
+.tasks-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; height: 24px; flex-shrink: 0; padding: 0 8px; border-width: 0; background-color: var(--bg-header); }
+.debugger-columns { position: relative; display: flex; flex-direction: row; align-items: center; height: 22px; flex-shrink: 0; margin: 4px 4px 0; padding: 0 8px; gap: 6px; border-radius: var(--r-sm); background-color: var(--bg-header); color: var(--text-2); font-size: 11px; font-weight: 600; }
 .debugger-columns label, .debugger-row label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .debugger-icon { width: 14px; flex-shrink: 0; }
 .debugger-scope { width: 96px; flex-shrink: 0; }
@@ -53,9 +56,12 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 .debugger-signal { width: 160px; flex-shrink: 0; }
 .debugger-row.Error .debugger-signal { color: var(--danger); }
 .debugger-state { width: 140px; flex-shrink: 0; }
-.debugger-row .debugger-state { height: 20px; padding: 0 5px; border-width: 1px; border-style: solid; border-color: transparent; border-radius: var(--r-sm); background-color: var(--bg-inset); align-content: center; }
+.debugger-row .debugger-state { height: 20px; padding: 0 6px; border-width: 0; border-radius: var(--r-pill); background-color: var(--bg-inset); align-content: center; }
 .debugger-detail { flex-grow: 1; min-width: 0; }
 .debugger-row .debugger-detail { color: var(--text-2); }
+.input-dbg-split { display: flex; flex-direction: row; gap: 4px; padding: 4px; flex-grow: 1; min-height: 0; }
+.input-dbg-col { display: flex; flex-direction: column; gap: 4px; flex-grow: 13; flex-basis: 0; min-width: 0; min-height: 0; }
+.input-dbg-trace-col { display: flex; flex-direction: column; gap: 4px; flex-grow: 10; flex-basis: 0; min-width: 0; min-height: 0; padding: 4px; border-radius: var(--r-md); background-color: #16171e; }
 </style></head><body>
 <template name="log-row">
   <div id="log-row" class="log-row" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false" interestfor="log-row-tip" style="height: 20px">
@@ -66,7 +72,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </template>
 <template name="task-row">
-  <div class="task-row" acacia-item-key="$key" acacia-bind-class="$item.class" style="height: 20px">
+  <div class="task-row" acacia-item-key="$key" acacia-bind-class="$item.class" style="height: 24px">
     <div class="task-dot"></div>
     <label class="task-label" acacia-bind-text="$item.label"></label>
     <div id="task-track" class="task-track"><div id="task-fill" class="task-fill"></div></div>
@@ -87,7 +93,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
      entries, and the selected entry's detail pane. -->
 <acacia-component name="editor-log-panel">
   <div id="log-panel" class="panel" tabindex="-1">
-    <div class="log-toolbar">
+    <div class="toolbar log-toolbar">
       <button id="log-clear" class="flat-button" command="--log-clear" acacia-focusable="false" aria-label="Clear log" interestfor="log-clear-tip"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Clear log" id="log-clear-tip"></editor-tooltip></button>
       <button id="log-help" class="flat-button" command="--log-help" acacia-focusable="false" aria-label="List available commands" interestfor="log-help-tip"><img src="project://assets/ui/icons/question-mark-circle.png"><editor-tooltip text="List available commands" id="log-help-tip"></editor-tooltip></button>
       <label class="log-levels">Levels</label>
@@ -110,7 +116,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 </acacia-component>
 <acacia-component name="editor-tasks-panel">
   <div id="tasks-panel" class="panel" tabindex="-1">
-    <div class="panel-scope preview-scope"><label>Tasks</label><label>Imports, builds, and saves</label></div>
+    <div class="toolbar log-toolbar"><label class="fw-semi">Tasks</label><label class="text-muted">Imports, builds, and saves</label></div>
     <label class="empty-state activity-empty" acacia-bind-hidden="!no-tasks">No queued tasks</label>
     <acacia-list-view id="tasks" acacia-items="tasks" acacia-item-template="task-row" acacia-overscan="3" acacia-bind-hidden="!has-tasks"></acacia-list-view>
     <div class="tasks-footer" acacia-bind-hidden="!has-tasks">
@@ -120,7 +126,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 </acacia-component>
 <acacia-component name="editor-debugger-panel">
   <div id="debugger-panel" class="panel" tabindex="-1">
-    <div class="panel-scope preview-scope"><label>Debugger</label><label acacia-bind-text="debugger-session"></label></div>
+    <div class="toolbar log-toolbar"><label class="fw-semi">Debugger</label><label class="text-muted" acacia-bind-text="debugger-session"></label></div>
     <label class="empty-state activity-empty" acacia-bind-hidden="!no-debugger">No runtime diagnostics</label>
     <div class="debugger-columns" acacia-bind-hidden="!has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
     <acacia-list-view id="debugger" acacia-items="debugger" acacia-item-template="debugger-row" acacia-overscan="3" acacia-bind-hidden="!has-debugger"></acacia-list-view>
@@ -128,11 +134,17 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 </acacia-component>
 <acacia-component name="editor-input-debugger-panel">
   <div id="input-debugger-panel" class="panel" tabindex="-1">
-    <div class="panel-scope preview-scope"><label>Input Debugger</label><label acacia-bind-text="input-debugger-status"></label></div>
-    <div class="debugger-columns"><div class="debugger-icon"></div><label class="debugger-scope">User / Kind</label><label class="debugger-signal">Name</label><label class="debugger-state">State</label><label class="debugger-detail">Details</label></div>
-    <acacia-list-view id="input-debugger" acacia-items="input-debugger" acacia-item-template="debugger-row" acacia-overscan="3"></acacia-list-view>
-    <div class="log-toolbar"><label>Event trace</label><button id="input-trace-pause" class="flat-button" command="--input-trace-pause" acacia-focusable="false"><label acacia-bind-text="input-trace-pause-label">Pause trace</label></button></div>
-    <acacia-list-view id="input-trace" acacia-items="input-trace" acacia-item-template="debugger-row" acacia-overscan="3"></acacia-list-view>
+    <div class="input-dbg-split">
+      <div class="input-dbg-col">
+        <div class="toolbar log-toolbar"><label class="fw-semi">Input Debugger</label><label class="text-muted push-end" acacia-bind-text="input-debugger-status"></label></div>
+        <div class="debugger-columns"><div class="debugger-icon"></div><label class="debugger-scope">User / Kind</label><label class="debugger-signal">Name</label><label class="debugger-state">State</label><label class="debugger-detail">Details</label></div>
+        <acacia-list-view id="input-debugger" acacia-items="input-debugger" acacia-item-template="debugger-row" acacia-overscan="3"></acacia-list-view>
+      </div>
+      <div class="input-dbg-trace-col">
+        <div class="toolbar toolbar-compact log-toolbar"><label class="fw-semi">Event trace</label><button id="input-trace-pause" class="flat-button push-end" command="--input-trace-pause" acacia-focusable="false"><label acacia-bind-text="input-trace-pause-label">Pause trace</label></button></div>
+        <acacia-list-view id="input-trace" acacia-items="input-trace" acacia-item-template="debugger-row" acacia-overscan="3"></acacia-list-view>
+      </div>
+    </div>
   </div>
 </acacia-component>
 </body></html>

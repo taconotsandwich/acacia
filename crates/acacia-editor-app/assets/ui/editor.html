@@ -49,6 +49,7 @@
   </template>
   <template name="node-row">
     <div id="hierarchy-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" acacia-drop="asset" interestfor="hierarchy-row-tip" style="height: 20px">
+      <div class="hierarchy-guides" acacia-bind-class="$item.indent"></div>
       <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="hierarchy-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="hierarchy-disclosure-tip"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" variant="row-tip" id="hierarchy-row-tip"></editor-bound-tooltip>
       <div id="hierarchy-icon" class="hierarchy-icon" acacia-bind-class="$item.tone"><div id="hierarchy-icon-default" class="asset-icon" acacia-bind-class="$item.icon"></div><img id="hierarchy-icon-image"></div>
@@ -65,6 +66,7 @@
   </template>
   <template name="structure-row">
     <div id="structure-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" interestfor="structure-row-tip" style="height: 20px">
+      <div class="hierarchy-guides" acacia-bind-class="$item.indent"></div>
       <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="structure-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="structure-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="structure-disclosure-tip"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" variant="row-tip" id="structure-row-tip"></editor-bound-tooltip>
       <label class="hierarchy-label" acacia-bind-class="$item.tone" acacia-bind-hidden="!$item.label-visible" acacia-bind-text="$item.name"></label>
@@ -127,7 +129,6 @@
         <button id="field-ui-prepare" class="flat-button" command="--ui-prepare" acacia-focusable="false" interestfor="field-ui-prepare-tip"><img src="project://assets/ui/icons/identification.png"><label acacia-bind-text="$item.value"></label><editor-tooltip text="Write stable acacia-id attributes into this UIDocument" id="field-ui-prepare-tip"></editor-tooltip></button>
       </div>
       <div class="inspector-actions" acacia-bind-hidden="!$item.actions">
-        <div class="inspector-actions-line"></div>
         <button id="inspector-add" class="flat-button prominent" command="--inspector-add" acacia-bind-hidden="!$item.add-visible" acacia-bind-disabled="!$item.add-enabled" acacia-focusable="false" interestfor="inspector-add-tip"><img src="project://assets/ui/icons/plus.png"><label>Add Component</label><editor-bound-tooltip text="$item.add-tooltip" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-add-tip"></editor-bound-tooltip></button>
         <label id="inspector-multi-note" class="inspector-multi-note" acacia-bind-hidden="!$item.multi-note">Component editing disabled for multi-selection</label>
         <button id="inspector-open-asset" class="flat-button" command="--inspector-open-asset" acacia-bind-hidden="!$item.asset-actions" acacia-bind-disabled="!$item.asset-enabled" acacia-focusable="false" interestfor="inspector-open-asset-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><editor-tooltip text="Open the selected asset" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-open-asset-tip"></editor-tooltip></button>
@@ -282,9 +283,13 @@
       <div id="dock-area" class="workspace">
         <div id="dock-leaves" class="dock-layer" acacia-items="dock-leaves" acacia-item-template="dock-leaf"></div>
         <div id="hierarchy-panel" class="panel" tabindex="-1">
-          <div class="panel-scope hierarchy-scope"><label>World</label><label>Live nodes</label></div>
+          <div class="toolbar toolbar-compact">
+            <div class="field-search">
+              <div class="hierarchy-search"></div>
+              <input id="hierarchy-filter" tabindex="1" placeholder="Filter nodes (name, s:script)" acacia-bind-value="hierarchy-filter">
+            </div>
+          </div>
           <label id="hierarchy-cue" class="hierarchy-cue" acacia-bind-hidden="!hierarchy-has-mark" acacia-bind-text="hierarchy-mark"></label>
-          <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="hierarchy-filter" tabindex="1" placeholder="Filter  (name, s:script)" acacia-bind-value="hierarchy-filter"></div>
           <acacia-list-view id="hierarchy" acacia-items="nodes" acacia-item-template="node-row" acacia-overscan="3" acacia-bind-class="hierarchy-drag" acacia-contextmenu="hierarchy-menu"></acacia-list-view>
           <div id="hierarchy-blank"></div>
         </div>
@@ -316,7 +321,7 @@
           </div>
           <editor-game-view-panel></editor-game-view-panel>
           <div id="assets-panel" class="panel" tabindex="-1">
-            <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="asset-filter" placeholder="Search" acacia-bind-value="asset-filter"></div>
+            <div class="toolbar toolbar-compact"><div class="field-search"><div class="hierarchy-search"></div><input id="asset-filter" placeholder="Search" acacia-bind-value="asset-filter"></div></div>
             <div id="asset-body">
               <acacia-list-view id="folders" acacia-items="folders" acacia-item-template="folder-row" acacia-overscan="3"></acacia-list-view>
               <div id="asset-content">
@@ -327,24 +332,33 @@
             </div>
           </div>
         <div id="structure-panel" class="panel" tabindex="-1">
-          <div class="panel-scope hierarchy-scope"><label>Asset Structure</label><label acacia-bind-text="structure-detail"></label></div>
-          <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="structure-filter" placeholder="Filter Asset Structure" acacia-bind-value="structure-filter"></div>
+          <div class="toolbar toolbar-compact">
+            <div class="field-search">
+              <div class="hierarchy-search"></div>
+              <input id="structure-filter" placeholder="Filter Asset Structure" acacia-bind-value="structure-filter">
+            </div>
+          </div>
           <acacia-list-view id="asset-structure" acacia-items="structure-rows" acacia-item-template="structure-row" acacia-overscan="3" acacia-bind-class="structure-drag" acacia-contextmenu="structure-menu"></acacia-list-view>
+          <div class="panel-footer">
+            <label acacia-bind-text="structure-detail"></label>
+          </div>
         </div>
         <div id="preview-panel" class="panel" tabindex="-1">
-          <div class="panel-scope preview-scope"><label>Asset Preview</label><label id="preview-label" acacia-bind-text="preview-label"></label></div>
-          <div class="preview-modes" acacia-bind-hidden="!preview-ui">
-            <button id="preview-mode-document" class="flat-button" command="--preview-mode-document" acacia-bind-class="preview-mode-document" acacia-focusable="false" interestfor="preview-mode-document-tip"><img src="project://assets/ui/icons/rectangle-group.png"><editor-tooltip text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></editor-tooltip></button>
-            <button id="preview-mode-overlay" class="flat-button" command="--preview-mode-overlay" acacia-bind-class="preview-mode-overlay" acacia-focusable="false" interestfor="preview-mode-overlay-tip"><img src="project://assets/ui/icons/square-2-stack.png"><editor-tooltip text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></editor-tooltip></button>
-            <button id="preview-mode-camera2d" class="flat-button" command="--preview-mode-camera2d" acacia-bind-class="preview-mode-camera2d" acacia-focusable="false" interestfor="preview-mode-camera2d-tip"><img src="project://assets/ui/icons/camera.png"><editor-tooltip text="Camera — preview with a synthetic Camera2D target" id="preview-mode-camera2d-tip"></editor-tooltip></button>
-            <button id="preview-mode-world2d" class="flat-button" command="--preview-mode-world2d" acacia-bind-class="preview-mode-world2d" acacia-focusable="false" interestfor="preview-mode-world2d-tip"><img src="project://assets/ui/icons/globe-alt.png"><editor-tooltip text="World — preview with a synthetic 2D world placement" id="preview-mode-world2d-tip"></editor-tooltip></button>
+          <div class="toolbar">
+            <label id="preview-label" class="fw-semi grow" acacia-bind-text="preview-label"></label>
+            <div class="segmented preview-modes" acacia-bind-hidden="!preview-ui">
+              <button id="preview-mode-document" class="segmented-item" command="--preview-mode-document" acacia-bind-class="preview-mode-document" acacia-focusable="false" interestfor="preview-mode-document-tip"><img src="project://assets/ui/icons/rectangle-group.png"><editor-tooltip text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></editor-tooltip></button>
+              <button id="preview-mode-overlay" class="segmented-item" command="--preview-mode-overlay" acacia-bind-class="preview-mode-overlay" acacia-focusable="false" interestfor="preview-mode-overlay-tip"><img src="project://assets/ui/icons/square-2-stack.png"><editor-tooltip text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></editor-tooltip></button>
+              <button id="preview-mode-camera2d" class="segmented-item" command="--preview-mode-camera2d" acacia-bind-class="preview-mode-camera2d" acacia-focusable="false" interestfor="preview-mode-camera2d-tip"><img src="project://assets/ui/icons/camera.png"><editor-tooltip text="Camera — preview with a synthetic Camera2D target" id="preview-mode-camera2d-tip"></editor-tooltip></button>
+              <button id="preview-mode-world2d" class="segmented-item" command="--preview-mode-world2d" acacia-bind-class="preview-mode-world2d" acacia-focusable="false" interestfor="preview-mode-world2d-tip"><img src="project://assets/ui/icons/globe-alt.png"><editor-tooltip text="World — preview with a synthetic 2D world placement" id="preview-mode-world2d-tip"></editor-tooltip></button>
+            </div>
+            <div class="preview-skeleton-modes" acacia-bind-hidden="!preview-skeleton">
+              <button class="flat-button" command="--preview-skeleton-rest" acacia-focusable="false">Rest</button>
+              <button class="flat-button" command="--preview-skeleton-bind" acacia-focusable="false">Bind</button>
+              <button class="flat-button" command="--preview-skeleton-overlay" acacia-focusable="false">Overlay</button>
+            </div>
           </div>
           <div class="preview-info" acacia-bind-hidden="!preview-info"><label id="preview-detail" acacia-bind-text="preview-detail"></label><label class="preview-message" acacia-bind-text="preview-message"></label></div>
-          <div class="preview-modes" acacia-bind-hidden="!preview-skeleton">
-            <button class="flat-button" command="--preview-skeleton-rest" acacia-focusable="false">Rest</button>
-            <button class="flat-button" command="--preview-skeleton-bind" acacia-focusable="false">Bind</button>
-            <button class="flat-button" command="--preview-skeleton-overlay" acacia-focusable="false">Overlay</button>
-          </div>
           <div id="asset-preview-input" class="viewport asset-preview" acacia-focusable="false" aria-label="Asset Preview" acacia-bind-hidden="!preview-image">
             <img id="asset-preview-surface" acacia-bind-class="preview-surface-class">
             <img id="asset-preview-overlay" acacia-bind-class="preview-surface-class">
@@ -396,7 +410,7 @@
               <label class="inspector-meta-path" acacia-bind-text="inspector-path"></label>
             </div>
           </div>
-          <div class="hierarchy-filter-strip" acacia-bind-hidden="!settings-search-visible"><div class="hierarchy-search"></div><input id="settings-search" placeholder="Search Settings" acacia-bind-value="settings-search"></div>
+          <div class="toolbar toolbar-compact" acacia-bind-hidden="!settings-search-visible"><div class="field-search"><div class="hierarchy-search"></div><input id="settings-search" placeholder="Search Settings" acacia-bind-value="settings-search"></div></div>
           <div class="inspector-empty" acacia-bind-hidden="!inspector-empty">
             <label class="inspector-empty-title">No selection</label>
             <label class="inspector-empty-hint">Select a world node or asset to inspect it.</label>
@@ -412,8 +426,9 @@
         <editor-input-debugger-panel></editor-input-debugger-panel>
         <editor-profiler-panel></editor-profiler-panel>
         <div id="timeline-panel" class="panel" tabindex="-1">
-          <div class="panel-scope scope-header"><label acacia-bind-text="timeline-title"></label><label acacia-bind-text="timeline-context"></label></div>
-          <div class="timeline-toolbar">
+          <div class="toolbar toolbar-compact timeline-toolbar">
+            <label class="fw-semi" acacia-bind-text="timeline-title"></label>
+            <label class="text-muted" acacia-bind-text="timeline-context"></label>
             <label acacia-bind-text="timeline-status"></label>
             <button id="timeline-add-marker" class="flat-button" command="--timeline-add-marker" acacia-bind-hidden="!timeline-ordinary" acacia-bind-disabled="!timeline-editable" acacia-focusable="false" interestfor="timeline-add-marker-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Marker</label><editor-tooltip text="Add a marker at the playhead" id="timeline-add-marker-tip"></editor-tooltip></button>
             <button id="timeline-remove-marker" class="flat-button timeline-icon destructive" command="--timeline-remove-marker" acacia-bind-hidden="!timeline-ordinary" acacia-bind-disabled="!timeline-can-remove-marker" acacia-focusable="false" aria-label="Remove selected marker" interestfor="timeline-remove-marker-tip"><img src="project://assets/ui/icons/trash.png"><label>Marker</label><editor-tooltip text="Remove selected marker" id="timeline-remove-marker-tip"></editor-tooltip></button>
@@ -425,7 +440,7 @@
             <button id="timeline-add-clip" class="flat-button" command="--timeline-add-clip" acacia-bind-hidden="!timeline-ordinary" acacia-bind-disabled="!timeline-can-add-clip" acacia-focusable="false" interestfor="timeline-add-clip-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><editor-tooltip text="Append a clip to the selected track" id="timeline-add-clip-tip"></editor-tooltip></button>
             <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" command="--timeline-remove-clip" acacia-bind-hidden="!timeline-selected" acacia-bind-disabled="!timeline-can-remove-clip" acacia-focusable="false" aria-label="Remove selected clip" interestfor="timeline-remove-clip-tip"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Remove selected clip" id="timeline-remove-clip-tip"></editor-tooltip></button>
           </div>
-          <div class="timeline-toolbar tween-composition" acacia-bind-hidden="!timeline-tween">
+          <div class="toolbar toolbar-compact timeline-toolbar tween-composition" acacia-bind-hidden="!timeline-tween">
             <label>Parent</label><label class="tween-parent" acacia-bind-text="tween-parent"></label>
             <button id="timeline-tween-kind" command="--timeline-tween-kind" acacia-bind-text="tween-kind" aria-description="Cycle clip type: Float, Vector2, Vector3, Vector4, Quaternion, Delay, Callback, Sequence, Color"></button>
             <button id="timeline-tween-append" command="--timeline-tween-append" acacia-bind-disabled="!timeline-can-add-clip">Append</button>
@@ -433,7 +448,7 @@
             <button id="timeline-tween-insert" command="--timeline-tween-insert" acacia-bind-disabled="!timeline-can-add-clip">Insert at</button>
             <input id="timeline-tween-offset" class="tween-seconds" acacia-bind-value="tween-offset" aria-label="Tween insertion offset in seconds"><label>s</label>
           </div>
-          <div class="timeline-toolbar tween-preview" acacia-bind-hidden="!timeline-tween">
+          <div class="toolbar toolbar-compact timeline-toolbar tween-preview" acacia-bind-hidden="!timeline-tween">
             <label>Preview time</label><input id="timeline-tween-time" class="tween-seconds" acacia-bind-value="tween-time" aria-label="Tween preview time in seconds"><label>s</label>
             <button id="timeline-tween-preview" command="--timeline-tween-preview" acacia-bind-disabled="!timeline-playback">Preview</button>
             <button id="timeline-tween-stop" command="--timeline-tween-stop">Stop</button>
@@ -471,8 +486,9 @@
           <editor-motion-database-panel></editor-motion-database-panel>
           <editor-ik-offer></editor-ik-offer>
           <editor-ik-panel></editor-ik-panel>
-          <div class="panel-scope scope-header"><label acacia-bind-text="animation-title"></label><label acacia-bind-text="animation-context"></label></div>
-          <div class="animation-toolbar">
+          <div class="toolbar toolbar-compact animation-toolbar">
+            <label class="fw-semi" acacia-bind-text="animation-title"></label>
+            <label class="text-muted" acacia-bind-text="animation-context"></label>
             <button id="animation-new" class="flat-button" command="--animation-new" acacia-focusable="false" aria-label="Create a retarget map, montage or motion database">New</button>
             <button id="animation-clip-choice" class="flat-button" command="--animation-clip-choice" acacia-focusable="false" aria-label="Choose animation clip" acacia-bind-hidden="!animation-clip-choosable" acacia-bind-text="animation-clip-label"></button>
             <div class="animation-transport" acacia-bind-hidden="!animation-clip-preview">
@@ -570,10 +586,10 @@
         <div id="new-project-dialog" class="dialog new-project-dialog" command="--modal-panel" acacia-focusable="false">
           <label class="panel-title">New Project</label>
           <div class="dialog-group"><label class="dialog-label">Project Name</label><input id="new-project-name" acacia-bind-value="new-project-name" acacia-bind-disabled="!new-project-editable" placeholder="project-name"></div>
-          <div class="dialog-group"><label class="dialog-label">Location</label><div class="new-project-location-row"><input id="new-project-location" acacia-bind-value="new-project-location" acacia-bind-disabled="!new-project-editable" placeholder="Parent folder"><button id="new-project-browse" class="flat-button" command="--new-project-browse" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-browse-tip"><img src="project://assets/ui/icons/folder-open.png"><editor-tooltip text="Browse for folder" id="new-project-browse-tip"></editor-tooltip></button></div></div>
+          <div class="dialog-group"><label class="dialog-label">Location</label><div class="new-project-location-row"><input id="new-project-location" acacia-bind-value="new-project-location" acacia-bind-disabled="!new-project-editable" placeholder="Parent folder"><button id="new-project-browse" class="flat-button" command="--new-project-browse" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-browse-tip"><img src="project://assets/ui/icons/folder-open.png"><label>Browse</label><editor-tooltip text="Browse for folder" id="new-project-browse-tip"></editor-tooltip></button></div></div>
           <div class="dialog-group"><label class="dialog-label">Template</label><div class="project-templates" acacia-items="project-templates" acacia-item-template="project-template" acacia-bind-disabled="!new-project-editable"></div></div>
           <label id="new-project-error" acacia-bind-hidden="!new-project-has-error" acacia-bind-text="new-project-error"></label>
-          <div class="dialog-actions"><button id="new-project-cancel" class="flat-button" command="--new-project-cancel" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-cancel-tip"><label>Cancel</label><editor-tooltip text="Cancel" id="new-project-cancel-tip"></editor-tooltip></button><button id="new-project-confirm" class="flat-button prominent" command="--new-project-confirm" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-confirm-tip"><label>Create</label><editor-tooltip text="Create" id="new-project-confirm-tip"></editor-tooltip></button></div>
+          <div class="dialog-actions"><button id="new-project-cancel" class="flat-button btn-ghost" command="--new-project-cancel" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-cancel-tip"><label>Cancel</label><editor-tooltip text="Cancel" id="new-project-cancel-tip"></editor-tooltip></button><button id="new-project-confirm" class="flat-button prominent" command="--new-project-confirm" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-confirm-tip"><label>Create</label><editor-tooltip text="Create" id="new-project-confirm-tip"></editor-tooltip></button></div>
         </div>
       </div>
       <div id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" acacia-bind-hidden="!command-palette-open" command="--command-palette-cancel" acacia-focusable="false">

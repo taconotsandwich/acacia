@@ -377,25 +377,32 @@ fn only_a_press_on_another_clip_moves_the_clip_selection() {
     thread.stop().unwrap();
 }
 
-/// A panel's `PanelScopeHeader` row: 20 px tall, with a 120 px title.
-fn scope_header(app: &App, entity: acacia_core::Entity, panel: &str) -> acacia_ui_api::UiElementRect {
-    let scope = node_rect(app, entity, &format!("#{panel}-panel > .scope-header"));
-    let title = node_rect(app, entity, &format!("#{panel}-panel > .scope-header > label"));
-    assert_eq!([scope.height.get(), title.width.get()], [20.0, 120.0], "{panel}");
-    scope
+/// A panel's top toolbar: sits at the panel's top edge, 28 px tall, with its
+/// title label starting after the 6 px left padding.
+fn panel_toolbar(app: &App, entity: acacia_core::Entity, panel: &str) -> acacia_ui_api::UiElementRect {
+    let root = node_rect(app, entity, &format!("#{panel}-panel"));
+    let toolbar = node_rect(app, entity, &format!("#{panel}-panel > .{panel}-toolbar"));
+    let title = node_rect(app, entity, &format!("#{panel}-panel > .{panel}-toolbar > .fw-semi"));
+    assert_eq!(toolbar.y, root.y, "{panel}");
+    assert_eq!(toolbar.height.get(), 28.0, "{panel}");
+    assert_eq!(title.x, toolbar.x + 6.0, "{panel}");
+    toolbar
 }
 
-/// The scope rows, toolbar and track gutter as `panels/timeline.slint`,
-/// `panels/animation.slint` and `PanelScopeHeader` lay them out.
+/// The toolbar, ruler, track gutter, and animation toolbar as laid out inside
+/// their panels.
 #[test]
-fn timeline_header_toolbar_and_gutter_follow_the_slint_layout() {
+fn timeline_toolbar_ruler_and_gutter_match_panel_layout() {
     let (_temp, mut app, thread, entity, _source) = project_fixture();
     add_clip(&mut app, entity);
     let first = clip_body(&app, &thread, entity, 0);
     click_at(&mut app, first);
-    let scope = scope_header(&app, entity, "timeline");
-    let toolbar = node_rect(&app, entity, "#timeline-panel > .timeline-toolbar");
-    assert_eq!(toolbar.y, scope.y + 20.0);
+    let toolbar = panel_toolbar(&app, entity, "timeline");
+    let ruler = element_rect(&app, entity, "timeline-ruler");
+    let scrub = element_rect(&app, entity, "timeline-scrub");
+    assert_eq!(ruler.y, toolbar.y + 28.0);
+    assert_eq!(ruler.height.get(), 22.0);
+    assert_eq!(scrub.x, ruler.x + 186.0);
     let track = element_rect(&app, entity, "timeline-add-track");
     let clip = element_rect(&app, entity, "timeline-add-clip");
     let trash = element_rect(&app, entity, "timeline-remove-clip");
@@ -403,7 +410,7 @@ fn timeline_header_toolbar_and_gutter_follow_the_slint_layout() {
     assert_eq!(trash.width.get(), 28.0);
     assert_eq!(clip.x, track.x + track.width.get() + 6.0);
     assert_eq!(trash.x, clip.x + clip.width.get() + 6.0);
-    assert_eq!(trash.x + trash.width.get(), toolbar.x + toolbar.width.get() - 8.0);
+    assert_eq!(trash.x + trash.width.get(), toolbar.x + toolbar.width.get() - 6.0);
     for (id, words) in [
         ("timeline-add-track", "Append a new track"),
         ("timeline-add-clip", "Append a clip to the selected track"),
@@ -423,10 +430,17 @@ fn timeline_header_toolbar_and_gutter_follow_the_slint_layout() {
         .id
         .clone();
     let row = item_rect(&app, entity, "timeline-tracks", &track, "timeline-track-row");
+    let gutter = node_rect(&app, entity, "#timeline-tracks .timeline-track-gutter");
     let name = item_rect(&app, entity, "timeline-tracks", &track, "timeline-track-name");
+    assert_eq!([row.y, row.height.get()], [ruler.y + 22.0, 32.0]);
+    assert_eq!(
+        [gutter.x, gutter.y, gutter.width.get(), gutter.height.get()],
+        [row.x, row.y, 186.0, 32.0]
+    );
+    assert_eq!(name.x, gutter.x + 8.0);
     assert_eq!(name.y, row.y, "the gutter's lines start at the row's top");
     asset_preview::show(&mut app, "timeline", "animation");
-    scope_header(&app, entity, "animation");
+    panel_toolbar(&app, entity, "animation");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
