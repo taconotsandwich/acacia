@@ -94,3 +94,32 @@ fn overlay_lines_are_as_thick_as_the_rounded_scale_factor() {
     assert_eq!(painted_rows(1.4), 1);
     assert_eq!(painted_rows(0.5), 1);
 }
+
+#[test]
+fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
+    use crate::viewport::drawing::draw_editor_2d_grid;
+    use acacia_core::Aabb2D;
+    use glam::Vec2;
+
+    // One world unit per screen pixel: about 48 logical pixels picks a step
+    // of 50 at scale 1 and of 100 at scale 2 on the 1, 2, 5 ladder.
+    let columns = |scale_factor: f32| {
+        let mut frame = vec![0_u8; 200 * 200 * 4];
+        draw_editor_2d_grid(
+            &mut frame,
+            200,
+            200,
+            Aabb2D::new(Vec2::splat(-100.0), Vec2::splat(100.0)),
+            scale_factor,
+        );
+        (0..200_usize)
+            .map(|x| frame[(10 * 200 + x) * 4 + 3])
+            .enumerate()
+            .filter(|(_, alpha)| *alpha != 0)
+            .collect::<Vec<_>>()
+    };
+    let minor = (0.06_f32 * 255.0).round() as u8;
+    let axis = (0.75_f32 * 255.0).round() as u8;
+    assert_eq!(columns(1.0), [(0, minor), (50, minor), (100, axis), (150, minor)]);
+    assert_eq!(columns(2.0), [(0, minor), (100, axis)]);
+}

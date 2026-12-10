@@ -7,6 +7,7 @@ use acacia_rendering_editor::viewport::test_support::draws_mesh;
 use acacia_rendering_editor::viewport::test_support::gizmo::identity_transform;
 use acacia_rendering_editor::viewport::test_support::gizmo::node_at;
 use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER;
+use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_BAR_PIECES;
 use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_HALF_EXTENT;
 use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_LINE_COUNT;
 use acacia_rendering3d_editor::world_view::grid::EDITOR_GRID_LINE_THICKNESS;
@@ -152,7 +153,7 @@ fn ground_grid_is_built_and_always_visible() {
         EDITOR_GRID_LINE_THICKNESS,
     );
     let unit = cube_mesh();
-    let bar_count = (EDITOR_GRID_LINE_COUNT * 4 + 2) as usize;
+    let bar_count = ((EDITOR_GRID_LINE_COUNT * 4 + 2) * EDITOR_GRID_BAR_PIECES) as usize;
     let axis_thickness = EDITOR_GRID_LINE_THICKNESS * EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER;
     assert_eq!(grid.positions.len(), bar_count * unit.positions.len());
     assert_eq!(grid.colors.len(), grid.positions.len());

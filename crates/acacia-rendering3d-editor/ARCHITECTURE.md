@@ -92,6 +92,11 @@ Package: `acacia-rendering3d`. Zone: tooling.
    `WorldView3d::draw_guides`: cameras, lights and probe volumes take
    its guide color, the accent when selected; probe validity and texel
    density take the status colors by meaning.
+10. The ground grid is an opaque unlit mesh, so its line colors are the
+    theme's tokens at the grid's opacities composited over the canvas
+    color. Each bar is built in `EDITOR_GRID_BAR_PIECES` pieces so its
+    vertex colors fade into the canvas color over the outer
+    `GRID_3D_FADE_OUTER_FRACTION` of the half extent.
 
 ## Dependencies
 
@@ -121,7 +126,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: placeholder geometry, primitive mesh creation, thumbnail
-  framing, model mesh reading, transform composition, picking, and the
+  framing, model mesh reading, transform composition, picking, the
+  ground grid's colors and fade, and the
   bake workflow on a real worker (progress, cancellation, a changed saved
   world, a failed publication, profile defaults).
 - `tests/integration/` (`runtime`): camera status and, with `tweening`,

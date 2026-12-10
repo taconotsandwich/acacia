@@ -129,6 +129,7 @@ fn editor_2d_grid_draws_world_axes() {
         width as u32,
         height as u32,
         Aabb2D::new(Vec2::splat(-2.0), Vec2::splat(2.0)),
+        1.0,
     );
 
     let axis_intersection = (3 * width + 3) * 4;

@@ -1,21 +1,26 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
 use acacia_core::Aabb2D;
+use acacia_editor_theme::TEXT;
+use acacia_editor_theme::viewport::{
+    AXIS_X, AXIS_Y, GRID_2D_MAJOR_ALPHA, GRID_2D_SPACING_PX, GRID_AXIS_ALPHA, GRID_MINOR_ALPHA, rgba_u8, with_alpha,
+};
 use super::pixels::blend_pixel;
 
-const EDITOR_2D_GRID_TARGET_PX: f32 = 48.0;
 const EDITOR_2D_GRID_MAX_LINES: i32 = 4096;
-const EDITOR_2D_GRID_MINOR: [u8; 4] = [210, 216, 226, 54];
-const EDITOR_2D_GRID_MAJOR: [u8; 4] = [232, 236, 244, 86];
-const EDITOR_2D_GRID_AXIS_X: [u8; 4] = [232, 96, 96, 150];
-const EDITOR_2D_GRID_AXIS_Y: [u8; 4] = [96, 220, 132, 150];
 
+/// Draw the 2D view's grid of `rect` over `frame`: lines about
+/// `GRID_2D_SPACING_PX` logical pixels apart on a 1, 2, 5 ladder of world
+/// steps, at `scale_factor` screen pixels per logical pixel. Minor lines
+/// and every tenth, major, line are the text color at their opacities; the
+/// world axes take their axis colors.
 #[doc(hidden)]
 $test_visibility fn draw_editor_2d_grid(
     frame: &mut [u8],
     width: u32,
     height: u32,
     rect: Aabb2D,
+    scale_factor: f32,
 ) {
     if width == 0 || height == 0 || rect.width() <= f32::EPSILON || rect.height() <= f32::EPSILON {
         return;
@@ -26,7 +31,7 @@ $test_visibility fn draw_editor_2d_grid(
     }
 
     let world_per_pixel = rect.height() / height as f32;
-    let step = nice_grid_step(world_per_pixel * EDITOR_2D_GRID_TARGET_PX);
+    let step = nice_grid_step(world_per_pixel * GRID_2D_SPACING_PX * scale_factor);
     if step <= f32::EPSILON {
         return;
     }
@@ -39,15 +44,19 @@ $test_visibility fn draw_editor_2d_grid(
         return;
     }
 
+    let minor = rgba_u8(with_alpha(TEXT, GRID_MINOR_ALPHA));
+    let major = rgba_u8(with_alpha(TEXT, GRID_2D_MAJOR_ALPHA));
+    let axis_x = rgba_u8(with_alpha(AXIS_X, GRID_AXIS_ALPHA));
+    let axis_y = rgba_u8(with_alpha(AXIS_Y, GRID_AXIS_ALPHA));
     for line in start_x..=end_x {
         let world_x = line as f32 * step;
         let x = ((world_x - rect.min.x) / rect.width() * width as f32).round() as i32;
         let color = if line == 0 {
-            EDITOR_2D_GRID_AXIS_Y
+            axis_y
         } else if line.rem_euclid(10) == 0 {
-            EDITOR_2D_GRID_MAJOR
+            major
         } else {
-            EDITOR_2D_GRID_MINOR
+            minor
         };
         draw_vertical_line(frame, width, height, x, color);
     }
@@ -56,11 +65,11 @@ $test_visibility fn draw_editor_2d_grid(
         let world_y = line as f32 * step;
         let y = ((rect.max.y - world_y) / rect.height() * height as f32).round() as i32;
         let color = if line == 0 {
-            EDITOR_2D_GRID_AXIS_X
+            axis_x
         } else if line.rem_euclid(10) == 0 {
-            EDITOR_2D_GRID_MAJOR
+            major
         } else {
-            EDITOR_2D_GRID_MINOR
+            minor
         };
         draw_horizontal_line(frame, width, height, y, color);
     }
