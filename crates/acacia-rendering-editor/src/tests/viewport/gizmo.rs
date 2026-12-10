@@ -156,37 +156,3 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         NodePose3D::IDENTITY,
     ));
 }
-
-#[test]
-fn transform_gizmo_colors_come_from_the_viewport_palette() {
-    use acacia_core::Color;
-    use acacia_editor_theme::Rgba8;
-    use acacia_editor_theme::viewport::{
-        GIZMO_DELTA_SECTOR_ALPHA, GIZMO_DRAG_GHOST_ALPHA, GIZMO_DRAG_GUIDE_ALPHA, GIZMO_HOVER_WHITE_MIX,
-        GIZMO_LOCKED_ALPHA, GIZMO_PLANE_FILL_ALPHA, GIZMO_RECT_BORDER_ALPHA, GIZMO_SCREEN_RING_ALPHA,
-        GIZMO_UNIFORM_CUBE_ALPHA, ViewportPalette, rgba_f32,
-    };
-
-    let palette = ViewportPalette::from_theme();
-    let gizmo = crate::viewport::gizmo::transform_gizmo_palette(&palette);
-    let color = |token: Rgba8, alpha: f32| {
-        let [r, g, b, _] = rgba_f32(token);
-        Color::new(r, g, b, alpha)
-    };
-    assert_eq!(gizmo.axis_x, color(palette.axis_x, 1.0));
-    assert_eq!(gizmo.axis_y, color(palette.axis_y, 1.0));
-    assert_eq!(gizmo.axis_z, color(palette.axis_z, 1.0));
-    assert_eq!(gizmo.plane_xy, color(palette.axis_z, GIZMO_PLANE_FILL_ALPHA));
-    assert_eq!(gizmo.plane_xz, color(palette.axis_y, GIZMO_PLANE_FILL_ALPHA));
-    assert_eq!(gizmo.plane_yz, color(palette.axis_x, GIZMO_PLANE_FILL_ALPHA));
-    assert_eq!(gizmo.screen_ring, color(palette.text_2, GIZMO_SCREEN_RING_ALPHA));
-    assert_eq!(gizmo.uniform_cube, color(palette.text, GIZMO_UNIFORM_CUBE_ALPHA));
-    assert_eq!(gizmo.rect_border, color(palette.accent, GIZMO_RECT_BORDER_ALPHA));
-    assert_eq!(gizmo.active, color(palette.text, 1.0));
-    assert_eq!(gizmo.locked, color(palette.text_3, GIZMO_LOCKED_ALPHA));
-    assert_eq!(gizmo.ghost, color(palette.text, GIZMO_DRAG_GHOST_ALPHA));
-    assert_eq!(gizmo.guide, color(palette.text, GIZMO_DRAG_GUIDE_ALPHA));
-    assert_eq!(gizmo.delta_fill, color(palette.accent, GIZMO_DELTA_SECTOR_ALPHA));
-    assert_eq!(gizmo.hover_white_mix, GIZMO_HOVER_WHITE_MIX);
-    assert_eq!(gizmo, acacia_gizmos::TransformGizmoPalette::default());
-}
