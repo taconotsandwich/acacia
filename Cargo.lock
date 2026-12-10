@@ -1295,12 +1295,18 @@ dependencies = [
 name = "acacia-audio-spatial-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-audio",
  "acacia-audio-session-editor",
+ "acacia-binary",
  "acacia-core",
+ "acacia-ecs",
  "acacia-editor-build",
+ "acacia-editor-host",
  "acacia-editor-protocol",
  "acacia-editor-rs",
+ "acacia-editor-theme",
+ "acacia-node",
  "acacia-script-rs",
  "acacia-zone",
  "acacia-zone-editor",
@@ -1363,6 +1369,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-editor-runtime",
+ "acacia-editor-theme",
  "acacia-editor-ui",
  "acacia-engine-packages",
  "acacia-events",
@@ -2155,6 +2162,7 @@ dependencies = [
  "acacia-import",
  "acacia-input",
  "acacia-input-editor",
+ "acacia-lighting2d-editor",
  "acacia-loader",
  "acacia-mesh",
  "acacia-navigation-core-editor",
@@ -3444,6 +3452,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-lighting2d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-binary",
+ "acacia-ecs",
+ "acacia-editor-host",
+ "acacia-editor-protocol",
+ "acacia-editor-test-support",
+ "acacia-editor-theme",
+ "acacia-gizmos",
+ "acacia-light2d",
+ "acacia-node",
+ "acacia-rendering-editor",
+ "glam 0.34.2",
+ "uuid",
+]
+
+[[package]]
 name = "acacia-lighting2d-ffi"
 version = "0.1.0"
 dependencies = [
@@ -4467,6 +4494,7 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-editor-shaders",
  "acacia-editor-test-support",
+ "acacia-editor-theme",
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-gpu-test-support",
@@ -6691,6 +6719,7 @@ dependencies = [
  "copypasta",
  "muda",
  "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
  "objc2-core-foundation",
  "objc2-core-graphics",
  "objc2-foundation 0.3.2",
