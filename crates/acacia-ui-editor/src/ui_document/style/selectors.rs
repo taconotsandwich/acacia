@@ -137,6 +137,10 @@ impl DomAccess for StyleMatchTree<'_> {
         self.source.attribute(self.source_index(idx), name)
     }
 
+    fn authored_attribute(&self, idx: u32, name: &str) -> Option<&str> {
+        self.attribute(idx, name)
+    }
+
     fn inline_declarations(&self, idx: u32) -> &[Declaration] {
         &self.nodes[idx as usize].inline_style
     }
@@ -146,7 +150,42 @@ impl DomAccess for StyleMatchTree<'_> {
     }
 
     fn is_disabled(&self, idx: u32) -> bool {
-        self.present_boolean_attribute(idx, "disabled")
+        acacia_ui_style::selector::is_control_disabled(self, idx, |dom, node| {
+            dom.present_boolean_attribute(node, "disabled")
+        })
+    }
+
+    fn is_enabled(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_control_enabled(self, idx)
+    }
+
+    fn is_read_write(&self, idx: u32) -> bool {
+        let has_slot = self.child_count(idx) == 0;
+        acacia_ui_style::selector::is_control_read_write(self, idx, has_slot)
+    }
+
+    fn is_in_range(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            self.attribute(idx, "value"),
+        ) == Some(true)
+    }
+
+    fn is_out_of_range(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            self.attribute(idx, "value"),
+        ) == Some(false)
+    }
+
+    fn is_default(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_default_control(self, idx)
     }
 }
 

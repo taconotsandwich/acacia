@@ -278,3 +278,59 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(deep).opacity, 0.25);
 }
+
+#[test]
+fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_default() {
+    let mut state = resolved(
+        r#"<html><head><style>
+            button:enabled { opacity: 1; }
+            button:disabled { opacity: 0.4; }
+            #num:read-write { opacity: 0.9; }
+            #num:read-only { opacity: 0.5; }
+            #num:in-range { z-index: 1; }
+            #num:out-of-range { z-index: 9; }
+            #chk:checked { opacity: 0.6; }
+            #chk:default { z-index: 3; }
+        </style></head><body>
+            <fieldset id="fs"><button id="btn">Go</button></fieldset>
+            <input id="num" type="number" min="0" max="10" value="5">
+            <input id="chk" type="checkbox" checked>
+        </body></html>"#,
+    );
+    let fs = state.dom().query_selector("#fs").unwrap();
+    let btn = state.dom().query_selector("#btn").unwrap();
+    let num = state.dom().query_selector("#num").unwrap();
+    let chk = state.dom().query_selector("#chk").unwrap();
+
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(btn).opacity, 1.0);
+    assert_eq!(state.style(num).opacity, 0.9);
+    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(chk).opacity, 0.6);
+    assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
+
+    // Enabling `disabled` on <fieldset> dirties its descendant <button>.
+    state.set_value_at(fs, "disabled", "true");
+    assert!(state.nodes[btn as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(btn).opacity, 0.4);
+
+    // Toggling `readonly` and `max` dirties #num.
+    state.set_value_at(num, "readonly", "true");
+    state.set_value_at(num, "max", "3");
+    assert!(state.nodes[num as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(num).opacity, 0.5);
+    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(9));
+
+    // Typing an in-range number back into #num restyles it to :in-range.
+    assert_eq!(state.write_text_at(num, "2"), Ok(true));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(1));
+
+    // Unchecking #chk removes :checked while :default continues to match.
+    state.set_value_at(chk, "checked", "false");
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(chk).opacity, 1.0);
+    assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
+}

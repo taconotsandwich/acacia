@@ -44,6 +44,12 @@ const PSEUDO_CLASSES: &[&str] = &[
     "checked",
     "indeterminate",
     "disabled",
+    "enabled",
+    "read-only",
+    "read-write",
+    "in-range",
+    "out-of-range",
+    "default",
     "placeholder-shown",
     "state",
 ];

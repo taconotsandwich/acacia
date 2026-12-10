@@ -34,6 +34,18 @@ pub enum PseudoClass {
     /// A control that is neither checked nor unchecked.
     Indeterminate,
     Disabled,
+    /// A control that can be disabled and is currently enabled.
+    Enabled,
+    /// An element whose content cannot be edited by the user.
+    ReadOnly,
+    /// A text control whose content can be edited by the user.
+    ReadWrite,
+    /// A range-limited control whose value lies within its bounds.
+    InRange,
+    /// A range-limited control whose value lies outside its bounds.
+    OutOfRange,
+    /// A control that is the default among a set of similar controls.
+    Default,
     /// A field displaying its placeholder instead of text it holds.
     PlaceholderShown,
     /// `:state(name)`, carrying the identifier the name was interned under
@@ -55,6 +67,12 @@ impl ToCss for PseudoClass {
             PseudoClass::Checked => dest.write_str(":checked"),
             PseudoClass::Indeterminate => dest.write_str(":indeterminate"),
             PseudoClass::Disabled => dest.write_str(":disabled"),
+            PseudoClass::Enabled => dest.write_str(":enabled"),
+            PseudoClass::ReadOnly => dest.write_str(":read-only"),
+            PseudoClass::ReadWrite => dest.write_str(":read-write"),
+            PseudoClass::InRange => dest.write_str(":in-range"),
+            PseudoClass::OutOfRange => dest.write_str(":out-of-range"),
+            PseudoClass::Default => dest.write_str(":default"),
             PseudoClass::PlaceholderShown => dest.write_str(":placeholder-shown"),
             PseudoClass::State(state) => {
                 // The identifier came from interning the name, so the store
@@ -247,6 +265,12 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "checked" => Ok(PseudoClass::Checked),
             "indeterminate" => Ok(PseudoClass::Indeterminate),
             "disabled" => Ok(PseudoClass::Disabled),
+            "enabled" => Ok(PseudoClass::Enabled),
+            "read-only" => Ok(PseudoClass::ReadOnly),
+            "read-write" => Ok(PseudoClass::ReadWrite),
+            "in-range" => Ok(PseudoClass::InRange),
+            "out-of-range" => Ok(PseudoClass::OutOfRange),
+            "default" => Ok(PseudoClass::Default),
             "placeholder-shown" => Ok(PseudoClass::PlaceholderShown),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,

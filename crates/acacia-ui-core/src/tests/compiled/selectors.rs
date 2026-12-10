@@ -86,3 +86,36 @@ fn custom_states_serialize_names_and_pseudo_targets_keep_specificity() {
     assert_eq!(stateful.pseudo_states().len(), 2);
     assert_eq!(stateful.specificity(), (2 << 10) + 2);
 }
+
+#[test]
+fn form_state_pseudo_classes_match_on_dom_tree() {
+    let mut tree = DomTree::new();
+    let fieldset = tree.add_node(tree.root, "fieldset");
+    tree.node_mut(fieldset)
+        .attributes
+        .push(("disabled".into(), String::new()));
+    let btn_disabled = tree.add_node(fieldset, "button");
+    let text_input = tree.add_node(tree.root, "input");
+    tree.node_mut(text_input)
+        .attributes
+        .push(("type".into(), "text".into()));
+    let num_input = tree.add_node(tree.root, "input");
+    tree.node_mut(num_input).attributes.extend([
+        ("type".into(), "number".into()),
+        ("min".into(), "0".into()),
+        ("max".into(), "10".into()),
+        ("value".into(), "15".into()),
+    ]);
+    let checkbox = tree.add_node(tree.root, "input");
+    tree.node_mut(checkbox)
+        .attributes
+        .extend([("type".into(), "checkbox".into()), ("checked".into(), String::new())]);
+
+    assert!(decoded("button:disabled").matches(&tree, btn_disabled));
+    assert!(!decoded("button:enabled").matches(&tree, btn_disabled));
+    assert!(decoded("input:read-write").matches(&tree, text_input));
+    assert!(decoded("fieldset:read-only").matches(&tree, fieldset));
+    assert!(decoded("input:out-of-range").matches(&tree, num_input));
+    assert!(!decoded("input:in-range").matches(&tree, num_input));
+    assert!(decoded("input:enabled:default").matches(&tree, checkbox));
+}

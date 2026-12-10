@@ -27,6 +27,12 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (PseudoClass, "checked"),
             (PseudoClass, "indeterminate"),
             (PseudoClass, "disabled"),
+            (PseudoClass, "enabled"),
+            (PseudoClass, "read-only"),
+            (PseudoClass, "read-write"),
+            (PseudoClass, "in-range"),
+            (PseudoClass, "out-of-range"),
+            (PseudoClass, "default"),
             (PseudoClass, "selected"),
             (PseudoClass, "placeholder-shown"),
             (PseudoClass, "state"),
@@ -62,7 +68,14 @@ fn basic() {
         ("button:last-child", "#other"),
     ] {
         let markup = format!(
-            r#"<html><head><style>button {{ width: 40px; height: 20px; }} {selector} {{ width: 73px !important; }}</style></head><body><div><button id="target" class="target" command="--accept"></button><button id="other"></button></div></body></html>"#
+            concat!(
+                r#"<html><head><style>"#,
+                r#"button {{ width: 40px; height: 20px; }} {selector} {{ width: 73px !important; }}"#,
+                r#"</style></head><body><div>"#,
+                r#"<button id="target" class="target" command="--accept"></button>"#,
+                r#"<button id="other"></button></div></body></html>"#
+            ),
+            selector = selector
         );
         let (world, entity) = input_canvas(&markup, 300, 100);
         let node = node_index(&world, entity, target);
@@ -75,7 +88,13 @@ fn basic() {
 }
 
 fn states() {
-    let markup = r#"<html><head><style>html, body { margin: 0; } button { width: 80px; height: 24px; color: red; } button:hover { color: green; } button:active { color: blue; } button:state(alert) { opacity: 0.25; }</style></head><body><button id="target"></button></body></html>"#;
+    let markup = concat!(
+        r#"<html><head><style>html, body { margin: 0; } "#,
+        r#"button { width: 80px; height: 24px; color: red; } "#,
+        r#"button:hover { color: green; } button:active { color: blue; } "#,
+        r#"button:state(alert) { opacity: 0.25; }</style></head>"#,
+        r#"<body><button id="target"></button></body></html>"#
+    );
     let (mut world, entity) = input_canvas(markup, 200, 100);
     let target = node_index(&world, entity, "#target");
     pointer_frame(&mut world, [10.0, 10.0], &[]);
@@ -96,9 +115,49 @@ fn states() {
     a_selected_rule_follows_the_selection_the_parent_holds();
     a_placeholder_shown_rule_lasts_exactly_as_long_as_the_hint_does();
     let state = resolved(
-        r#"<html><head><style>button:disabled { opacity: 0.25; }</style></head><body><button id="off" disabled></button></body></html>"#,
+        r#"<html><head><style>
+            button:disabled { opacity: 0.25; }
+            button:enabled { z-index: 2; }
+            input:read-write { z-index: 3; }
+            input:read-only { opacity: 0.4; }
+            input:in-range { border-top-width: 2px; }
+            input:out-of-range { border-top-width: 5px; }
+            input:default { z-index: 6; }
+        </style></head><body>
+            <button id="off" disabled></button>
+            <button id="on"></button>
+            <input id="rw" type="text">
+            <input id="ro" type="text" readonly>
+            <input id="in" type="number" min="0" max="10" value="4">
+            <input id="out" type="number" min="0" max="10" value="20">
+            <input id="def" type="checkbox" checked>
+        </body></html>"#,
     );
     assert_eq!(state.style(state.dom().query_selector("#off").unwrap()).opacity, 0.25);
+    assert_eq!(
+        state.style(state.dom().query_selector("#on").unwrap()).z_index,
+        acacia_ui_style::ZIndex::Integer(2)
+    );
+    assert_eq!(
+        state.style(state.dom().query_selector("#rw").unwrap()).z_index,
+        acacia_ui_style::ZIndex::Integer(3)
+    );
+    assert_eq!(state.style(state.dom().query_selector("#ro").unwrap()).opacity, 0.4);
+    assert_eq!(
+        state.style(state.dom().query_selector("#in").unwrap()).border_width.top,
+        acacia_ui_style::LengthPercentage::Px(2.0)
+    );
+    assert_eq!(
+        state
+            .style(state.dom().query_selector("#out").unwrap())
+            .border_width
+            .top,
+        acacia_ui_style::LengthPercentage::Px(5.0)
+    );
+    assert_eq!(
+        state.style(state.dom().query_selector("#def").unwrap()).z_index,
+        acacia_ui_style::ZIndex::Integer(6)
+    );
 }
 
 fn generated() {
@@ -107,7 +166,12 @@ fn generated() {
         ("after", acacia_ui_style::PseudoElement::After),
     ] {
         let markup = format!(
-            r#"<html><head><style>#box {{ display: flex; width: 100px; height: 32px; }} #box::{name} {{ content: "AB"; color: red; }}</style></head><body><div id="box"></div></body></html>"#
+            concat!(
+                r#"<html><head><style>#box {{ display: flex; width: 100px; height: 32px; }} "#,
+                r#"#box::{name} {{ content: "AB"; color: red; }}</style></head>"#,
+                r#"<body><div id="box"></div></body></html>"#
+            ),
+            name = name
         );
         let (mut world, entity) = input_canvas(&markup, 200, 100);
         let node = node_index(&world, entity, "#box");

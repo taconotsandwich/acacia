@@ -80,8 +80,45 @@ pub trait DomAccess {
     }
 
     /// Whether the node's control is disabled, surfacing `DomNode::is_disabled`
-    /// to the `:disabled` selector. Defaults to `false`.
+    /// and ancestor `<fieldset disabled>` / `<optgroup disabled>` / `<select disabled>`
+    /// inheritance to the `:disabled` selector. Defaults to `false`.
     fn is_disabled(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether the node is a control that can be disabled and is currently
+    /// enabled, answering `:enabled`. Defaults to `false`.
+    fn is_enabled(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether the node is editable by the user, answering `:read-write`.
+    /// Defaults to `false`.
+    fn is_read_write(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether the node cannot be edited by the user, answering `:read-only`.
+    /// By CSS/HTML rules this is the exact complement of `:read-write`.
+    fn is_read_only(&self, idx: u32) -> bool {
+        !self.is_read_write(idx)
+    }
+
+    /// Whether a range-limited control's current value lies within its bounds,
+    /// answering `:in-range`. Defaults to `false`.
+    fn is_in_range(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether a range-limited control's current value lies outside its bounds,
+    /// answering `:out-of-range`. Defaults to `false`.
+    fn is_out_of_range(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether the control is the initially checked or selected control in its
+    /// group, answering `:default`. Defaults to `false`.
+    fn is_default(&self, _idx: u32) -> bool {
         false
     }
 
@@ -109,6 +146,149 @@ pub trait DomAccess {
     /// Defaults to `false`.
     fn is_placeholder_shown(&self, _idx: u32) -> bool {
         false
+    }
+}
+
+/// Whether `tag` names an element that participates in `:enabled` / `:disabled`.
+pub fn can_be_disabled(tag: &str) -> bool {
+    matches!(
+        tag,
+        "button"
+            | "input"
+            | "select"
+            | "textarea"
+            | "optgroup"
+            | "option"
+            | "fieldset"
+            | "acacia-tabs"
+            | "acacia-tab"
+            | "acacia-split-view"
+    )
+}
+
+fn attribute_is_enabled_flag(value: Option<&str>) -> bool {
+    matches!(value, Some(v) if v != "false")
+}
+
+/// Evaluate HTML disabled inheritance (`disabled` attribute, `<fieldset disabled>`
+/// exempting descendants of its first `<legend>` element child, `<optgroup>` /
+/// `<select>` on `<option>`, and `<acacia-tabs>` on `<acacia-tab>`).
+pub fn is_control_disabled<D: DomAccess + ?Sized>(dom: &D, idx: u32, own_disabled: impl Fn(&D, u32) -> bool) -> bool {
+    let tag = dom.tag(idx);
+    if !can_be_disabled(tag) {
+        return false;
+    }
+    if own_disabled(dom, idx) {
+        return true;
+    }
+    let mut child = idx;
+    let mut current = dom.parent_idx(idx);
+    while let Some(parent) = current {
+        let parent_tag = dom.tag(parent);
+        if parent_tag == "fieldset" && own_disabled(dom, parent) {
+            let first_legend = (0..dom.child_count(parent))
+                .filter_map(|position| dom.child_at(parent, position))
+                .find(|&candidate| dom.tag(candidate) == "legend");
+            if first_legend != Some(child) {
+                return true;
+            }
+        }
+        if tag == "option" && matches!(parent_tag, "optgroup" | "select") && own_disabled(dom, parent) {
+            return true;
+        }
+        if tag == "acacia-tab" && parent_tag == "acacia-tabs" && own_disabled(dom, parent) {
+            return true;
+        }
+        child = parent;
+        current = dom.parent_idx(parent);
+    }
+    false
+}
+
+/// Shared `:enabled` rule: a disableable control that is not disabled.
+pub fn is_control_enabled<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
+    can_be_disabled(dom.tag(idx)) && !dom.is_disabled(idx)
+}
+
+/// Whether `(tag, type)` accepts user-editable text for `:read-write`.
+pub fn is_editable_text_control(tag: &str, input_type: Option<&str>) -> bool {
+    match tag {
+        "textarea" => true,
+        "input" => !input_type.is_some_and(|kind| {
+            matches!(
+                kind.to_ascii_lowercase().as_str(),
+                "checkbox" | "radio" | "range" | "hidden" | "button" | "submit" | "reset" | "image" | "file" | "color"
+            )
+        }),
+        _ => false,
+    }
+}
+
+/// Shared `:read-write` rule combining editability, writable slot availability,
+/// `readonly`, and disabled state.
+pub fn is_control_read_write<D: DomAccess + ?Sized>(dom: &D, idx: u32, has_text_slot: bool) -> bool {
+    has_text_slot
+        && is_editable_text_control(dom.tag(idx), dom.attribute(idx, "type"))
+        && !attribute_is_enabled_flag(dom.attribute(idx, "readonly"))
+        && !dom.is_disabled(idx)
+}
+
+fn parse_finite_f32(raw: Option<&str>) -> Option<f32> {
+    raw?.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+}
+
+/// Returns `Some(true)` if the element has range bounds and its value is within
+/// them, `Some(false)` if out of bounds, or `None` if not range-limited.
+pub fn control_range_status(
+    tag: &str,
+    input_type: Option<&str>,
+    min: Option<&str>,
+    max: Option<&str>,
+    raw_value: Option<&str>,
+) -> Option<bool> {
+    if tag != "input" {
+        return None;
+    }
+    let kind = input_type?;
+    if kind.eq_ignore_ascii_case("range") {
+        // HTML range inputs clamp their value into `[min, max]`.
+        return Some(true);
+    }
+    if !kind.eq_ignore_ascii_case("number") {
+        return None;
+    }
+    let min_bound = parse_finite_f32(min);
+    let max_bound = parse_finite_f32(max);
+    if min_bound.is_none() && max_bound.is_none() {
+        return None;
+    }
+    let Some(value_str) = raw_value else {
+        return Some(true);
+    };
+    if value_str.trim().is_empty() {
+        return Some(true);
+    }
+    let Some(value) = parse_finite_f32(Some(value_str)) else {
+        return Some(true);
+    };
+    Some(min_bound.is_none_or(|lo| value >= lo) && max_bound.is_none_or(|hi| value <= hi))
+}
+
+/// Shared `:default` rule over static authored `checked` / `selected` attributes.
+pub fn is_default_control<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
+    match dom.tag(idx) {
+        "input" => {
+            let checkable = dom
+                .attribute(idx, "type")
+                .is_some_and(|kind| kind.eq_ignore_ascii_case("checkbox") || kind.eq_ignore_ascii_case("radio"));
+            checkable
+                && matches!(
+                    dom.authored_attribute(idx, "checked"),
+                    Some(value) if value != "false" && value != "mixed"
+                )
+        }
+        "option" => attribute_is_enabled_flag(dom.authored_attribute(idx, "selected")),
+        _ => false,
     }
 }
 

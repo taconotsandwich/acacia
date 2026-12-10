@@ -163,6 +163,45 @@ fn resolves_with_runtime_attribute_sibling_and_structural_selectors() {
     );
 }
 
+#[test]
+fn resolves_form_state_pseudo_classes_against_source_tree() {
+    let source = ui_source(
+        r#"<html><body>
+              <fieldset disabled="true">
+                <legend><button id="ok" acacia-id="ok">Ok</button></legend>
+                <button id="off" acacia-id="off">Off</button>
+              </fieldset>
+              <input id="field" acacia-id="field" type="number" min="0" max="10" value="20" readonly="true">
+              <input id="chk" acacia-id="chk" type="checkbox" checked="true">
+            </body></html>"#,
+    );
+    let stylesheet = UiStylesheetSource {
+        kind: UiStyleSourceKind::EmbeddedStyle,
+        key: "style:0",
+        css: r#"
+            button:enabled { opacity: 0.9; }
+            button:disabled { opacity: 0.3; }
+            input:read-only { width: 80px; }
+            input:out-of-range { height: 24px; }
+            input:default { z-index: 4; }
+        "#,
+    };
+
+    let sheets = [stylesheet];
+    let ok = resolve_element_style_properties(&source, "ok", &sheets).unwrap();
+    assert_eq!(ok.iter().find(|p| p.property == "opacity").unwrap().value, "0.9");
+
+    let off = resolve_element_style_properties(&source, "off", &sheets).unwrap();
+    assert_eq!(off.iter().find(|p| p.property == "opacity").unwrap().value, "0.3");
+
+    let field = resolve_element_style_properties(&source, "field", &sheets).unwrap();
+    assert_eq!(field.iter().find(|p| p.property == "width").unwrap().value, "80px");
+    assert_eq!(field.iter().find(|p| p.property == "height").unwrap().value, "24px");
+
+    let chk = resolve_element_style_properties(&source, "chk", &sheets).unwrap();
+    assert_eq!(chk.iter().find(|p| p.property == "z-index").unwrap().value, "4");
+}
+
 /// The inline `style` attribute the cascade reads is the one the author wrote,
 /// and setting a property rewrites that attribute in place.
 #[test]

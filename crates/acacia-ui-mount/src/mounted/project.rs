@@ -587,6 +587,75 @@ impl DomAccess for TemplateRootDom<'_> {
             self.mounted.inline_declarations(idx)
         }
     }
+
+    fn is_checked(&self, idx: u32) -> bool {
+        if idx == self.probe_idx {
+            matches!(self.root.attribute("checked"), Some(v) if v != "false" && v != "mixed")
+        } else {
+            DomAccess::is_checked(&self.mounted, idx)
+        }
+    }
+
+    fn is_disabled(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_control_disabled(
+            self,
+            idx,
+            |dom, node| matches!(dom.attribute(node, "disabled"), Some(v) if v != "false"),
+        )
+    }
+
+    fn is_enabled(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_control_enabled(self, idx)
+    }
+
+    fn is_read_write(&self, idx: u32) -> bool {
+        if idx == self.probe_idx {
+            acacia_ui_style::selector::is_control_read_write(self, idx, self.root.children.is_empty())
+        } else {
+            DomAccess::is_read_write(&self.mounted, idx)
+        }
+    }
+
+    fn is_in_range(&self, idx: u32) -> bool {
+        if idx == self.probe_idx {
+            acacia_ui_style::selector::control_range_status(
+                self.tag(idx),
+                self.attribute(idx, "type"),
+                self.attribute(idx, "min"),
+                self.attribute(idx, "max"),
+                self.attribute(idx, "value"),
+            ) == Some(true)
+        } else {
+            DomAccess::is_in_range(&self.mounted, idx)
+        }
+    }
+
+    fn is_out_of_range(&self, idx: u32) -> bool {
+        if idx == self.probe_idx {
+            acacia_ui_style::selector::control_range_status(
+                self.tag(idx),
+                self.attribute(idx, "type"),
+                self.attribute(idx, "min"),
+                self.attribute(idx, "max"),
+                self.attribute(idx, "value"),
+            ) == Some(false)
+        } else {
+            DomAccess::is_out_of_range(&self.mounted, idx)
+        }
+    }
+
+    fn is_default(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_default_control(self, idx)
+    }
+
+    fn is_indeterminate(&self, idx: u32) -> bool {
+        if idx == self.probe_idx {
+            matches!(self.root.attribute("checked"), Some("mixed"))
+                || matches!(self.root.attribute("indeterminate"), Some(v) if v != "false")
+        } else {
+            DomAccess::is_indeterminate(&self.mounted, idx)
+        }
+    }
 }
 
 struct TemplateRootContainers<'a> {

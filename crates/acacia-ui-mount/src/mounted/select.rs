@@ -155,7 +155,42 @@ impl DomAccess for MountedDom<'_> {
     }
 
     fn is_disabled(&self, idx: u32) -> bool {
-        MountedDom::is_disabled(*self, idx)
+        acacia_ui_style::selector::is_control_disabled(self, idx, |dom, node| MountedDom::is_disabled(*dom, node))
+    }
+
+    fn is_enabled(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_control_enabled(self, idx)
+    }
+
+    fn is_read_write(&self, idx: u32) -> bool {
+        let has_slot = self.dom.element_children(idx).next().is_none() && self.dom.direct_text_nodes(idx).count() <= 1;
+        acacia_ui_style::selector::is_control_read_write(self, idx, has_slot)
+    }
+
+    fn is_in_range(&self, idx: u32) -> bool {
+        let raw = self.direct_text_content(idx);
+        acacia_ui_style::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            raw.as_deref(),
+        ) == Some(true)
+    }
+
+    fn is_out_of_range(&self, idx: u32) -> bool {
+        let raw = self.direct_text_content(idx);
+        acacia_ui_style::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            raw.as_deref(),
+        ) == Some(false)
+    }
+
+    fn is_default(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_default_control(self, idx)
     }
 
     fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {

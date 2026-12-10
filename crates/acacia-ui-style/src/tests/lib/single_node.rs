@@ -158,7 +158,37 @@ impl DomAccess for TestDom {
         self.nodes[idx as usize].checked
     }
     fn is_disabled(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].disabled
+        crate::selector::is_control_disabled(self, idx, |dom, node| {
+            dom.nodes[node as usize].disabled
+                || matches!(dom.attribute(node, "disabled"), Some(v) if v != "false")
+        })
+    }
+    fn is_enabled(&self, idx: u32) -> bool {
+        crate::selector::is_control_enabled(self, idx)
+    }
+    fn is_read_write(&self, idx: u32) -> bool {
+        crate::selector::is_control_read_write(self, idx, self.child_count(idx) == 0)
+    }
+    fn is_in_range(&self, idx: u32) -> bool {
+        crate::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            self.attribute(idx, "value"),
+        ) == Some(true)
+    }
+    fn is_out_of_range(&self, idx: u32) -> bool {
+        crate::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            self.attribute(idx, "value"),
+        ) == Some(false)
+    }
+    fn is_default(&self, idx: u32) -> bool {
+        crate::selector::is_default_control(self, idx)
     }
 }
 

@@ -1,0 +1,100 @@
+#[test]
+fn enabled_and_inherited_disabled_follow_html_fieldset_and_optgroup_rules() {
+    let mut b = TestDom::multi();
+    let fieldset = b.add_node("fieldset", None, &[], None);
+    b.nodes[fieldset as usize].disabled = true;
+    let first_legend = b.add_node("legend", None, &[], Some(fieldset));
+    let legend_btn = b.add_node("button", None, &["in-legend"], Some(first_legend));
+    let second_legend = b.add_node("legend", None, &[], Some(fieldset));
+    let second_legend_btn = b.add_node("button", None, &["second-legend"], Some(second_legend));
+    let body_div = b.add_node("div", None, &["plain"], Some(fieldset));
+    let body_btn = b.add_node("button", None, &["in-body"], Some(body_div));
+    let free_btn = b.add_node("button", None, &["free"], None);
+    let select = b.add_node("select", None, &[], None);
+    let optgroup = b.add_node("optgroup", None, &[], Some(select));
+    b.nodes[optgroup as usize].disabled = true;
+    let opt = b.add_node("option", None, &["opt"], Some(optgroup));
+    let dom = b.build();
+
+    let css = r#"
+        :enabled { opacity: 0.9; }
+        :disabled { opacity: 0.3; }
+    "#;
+    let sheet = parse_stylesheet(css).unwrap();
+
+    assert!((resolve_style(&dom, legend_btn, None, std::slice::from_ref(&sheet)).opacity - 0.9).abs() < 0.01);
+    assert!((resolve_style(&dom, free_btn, None, std::slice::from_ref(&sheet)).opacity - 0.9).abs() < 0.01);
+    assert!((resolve_style(&dom, second_legend_btn, None, std::slice::from_ref(&sheet)).opacity - 0.3).abs() < 0.01);
+    assert!((resolve_style(&dom, body_btn, None, std::slice::from_ref(&sheet)).opacity - 0.3).abs() < 0.01);
+    assert!((resolve_style(&dom, opt, None, std::slice::from_ref(&sheet)).opacity - 0.3).abs() < 0.01);
+    assert!((resolve_style(&dom, body_div, None, std::slice::from_ref(&sheet)).opacity - 1.0).abs() < 0.01);
+}
+
+#[test]
+fn read_only_read_write_in_range_out_of_range_and_default_selectors_match() {
+    let sheet = parse_stylesheet(
+        r#"
+        :read-write { opacity: 0.8; }
+        :read-only { opacity: 0.2; }
+        :in-range { border-top-width: 2px; }
+        :out-of-range { border-top-width: 6px; }
+        :default { z-index: 7; }
+    "#,
+    )
+    .unwrap();
+
+    let editable = TestDom::single("input").with_attribute("type", "text");
+    assert!((resolve_style(&editable, 0, None, std::slice::from_ref(&sheet)).opacity - 0.8).abs() < 0.01);
+    assert_eq!(
+        resolve_style(&editable, 0, None, std::slice::from_ref(&sheet))
+            .border_width
+            .top,
+        LengthPercentage::Px(1.0)
+    );
+
+    let readonly_field = TestDom::single("input")
+        .with_attribute("type", "text")
+        .with_attribute("readonly", "");
+    assert!((resolve_style(&readonly_field, 0, None, std::slice::from_ref(&sheet)).opacity - 0.2).abs() < 0.01);
+
+    let plain_div = TestDom::single("div");
+    assert!((resolve_style(&plain_div, 0, None, std::slice::from_ref(&sheet)).opacity - 0.2).abs() < 0.01);
+
+    let in_bounds = TestDom::single("input")
+        .with_attribute("type", "number")
+        .with_attribute("min", "0")
+        .with_attribute("max", "10")
+        .with_attribute("value", "5");
+    assert_eq!(
+        resolve_style(&in_bounds, 0, None, std::slice::from_ref(&sheet))
+            .border_width
+            .top,
+        LengthPercentage::Px(2.0)
+    );
+
+    let out_of_bounds = TestDom::single("input")
+        .with_attribute("type", "number")
+        .with_attribute("min", "0")
+        .with_attribute("max", "10")
+        .with_attribute("value", "25");
+    assert_eq!(
+        resolve_style(&out_of_bounds, 0, None, std::slice::from_ref(&sheet))
+            .border_width
+            .top,
+        LengthPercentage::Px(6.0)
+    );
+
+    let default_box = TestDom::single("input")
+        .with_attribute("type", "checkbox")
+        .with_attribute("checked", "");
+    assert_eq!(
+        resolve_style(&default_box, 0, None, std::slice::from_ref(&sheet)).z_index,
+        property::ZIndex::Integer(7)
+    );
+
+    let default_option = TestDom::single("option").with_attribute("selected", "selected");
+    assert_eq!(
+        resolve_style(&default_option, 0, None, std::slice::from_ref(&sheet)).z_index,
+        property::ZIndex::Integer(7)
+    );
+}

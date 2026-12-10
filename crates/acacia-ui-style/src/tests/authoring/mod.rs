@@ -56,6 +56,12 @@ fn every_matched_pseudo_class_is_authorable() {
         PseudoClass::Checked,
         PseudoClass::Indeterminate,
         PseudoClass::Disabled,
+        PseudoClass::Enabled,
+        PseudoClass::ReadOnly,
+        PseudoClass::ReadWrite,
+        PseudoClass::InRange,
+        PseudoClass::OutOfRange,
+        PseudoClass::Default,
         PseudoClass::PlaceholderShown,
         PseudoClass::State(crate::custom_state::intern_custom_state("authorable")),
     ];
