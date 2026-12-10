@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -131,7 +138,7 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Name</label>
-            <input id="audio-new-name" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="audio-new-name" /></div>
             <button id="audio-new-event" class="btn btn-sm btn-primary">New Event</button>
             <button id="audio-new-snapshot" class="btn btn-sm">New Snapshot</button>
             <button id="audio-new-graph" class="btn btn-sm">New Graph</button>

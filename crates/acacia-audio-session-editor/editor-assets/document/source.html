@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -151,7 +158,7 @@ html, body {
         <button id="audio-doc-close" class="btn btn-sm btn-ghost">Close</button>
       </div>
       <label id="audio-doc-diagnostics" class="audio-note"></label>
-      <textarea id="audio-source-text" class="field mono audio-source-editor"></textarea>
+      <textarea id="audio-source-text" class="mono audio-source-editor"></textarea>
     </div>
   </body>
 </html>

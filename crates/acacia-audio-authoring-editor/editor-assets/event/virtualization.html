@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -156,7 +163,7 @@ html, body {
               </div>
               <div class="audio-row">
                 <label class="audio-label">Volume Threshold in dB, empty for none</label>
-                <input id="virtual-threshold" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="virtual-threshold" /></div>
               </div>
             </div>
           </div>

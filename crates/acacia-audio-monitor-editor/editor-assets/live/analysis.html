@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -160,10 +167,10 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Bus (blank is Master)</label>
-            <input id="analysis-bus" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="analysis-bus" /></div>
             <button id="analysis-read-bus" class="btn btn-sm btn-primary">Read Bus</button>
             <label class="audio-label">Clip file</label>
-            <input id="analysis-clip" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="analysis-clip" /></div>
             <button id="analysis-read-clip" class="btn btn-sm">Read Clip</button>
           </div>
           <div class="audio-row">
@@ -173,17 +180,17 @@ html, body {
           </div>
           <div class="audio-row">
             <label class="audio-label">Window size (blank is 2048)</label>
-            <input id="analysis-window-size" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="analysis-window-size" /></div>
             <label class="audio-label">Window (blank is hann)</label>
-            <input id="analysis-window" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="analysis-window" /></div>
             <label class="audio-label">Hop</label>
-            <input id="analysis-hop" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="analysis-hop" /></div>
           </div>
           <div class="audio-row">
             <label class="audio-label">Lowest Hz</label>
-            <input id="analysis-min-hz" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="analysis-min-hz" /></div>
             <label class="audio-label">Highest Hz</label>
-            <input id="analysis-max-hz" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="analysis-max-hz" /></div>
           </div>
           <label class="audio-hint">Window: rectangular, hann, hamming or blackman. Hop blank is half the window.</label>
         </div>

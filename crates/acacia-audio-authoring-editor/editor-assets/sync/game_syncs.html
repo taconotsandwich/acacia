@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -131,24 +138,24 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Kind</label>
-            <input id="sync-manager-kind" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-manager-kind" /></div>
             <label class="audio-label">Search</label>
-            <input id="sync-manager-search" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-manager-search" /></div>
             <button id="sync-manager-undo" class="btn btn-sm btn-ghost">Undo</button>
             <button id="sync-manager-redo" class="btn btn-sm btn-ghost">Redo</button>
           </div>
           <div class="audio-row">
             <label class="audio-label">Name</label>
-            <input id="sync-manager-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-manager-name" /></div>
             <label class="audio-label">Value</label>
-            <input id="sync-manager-value" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-manager-value" /></div>
           </div>
           <div class="audio-row">
             <label class="audio-label">New name</label>
-            <input id="sync-manager-new-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-manager-new-name" /></div>
             <button id="sync-manager-rename" class="btn btn-sm btn-primary">Rename</button>
             <label class="audio-label">Scope</label>
-            <input id="sync-manager-scope" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-manager-scope" /></div>
             <button id="sync-manager-set-scope" class="btn btn-sm">Set Scope</button>
           </div>
           <label id="sync-manager-status" class="audio-note"></label>

@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -132,7 +139,7 @@ html, body {
           <label class="audio-hint">Open a sampler document from the asset browser, or make a new one.</label>
           <div class="audio-row">
             <label class="audio-label">Name</label>
-            <input id="midi-new-name" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="midi-new-name" /></div>
             <button id="midi-new" class="btn btn-sm btn-primary">New MIDI Sampler</button>
           </div>
         </div>

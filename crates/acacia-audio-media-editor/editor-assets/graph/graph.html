@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -131,12 +138,12 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">New Graph</label>
-            <input id="graph-new-name" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="graph-new-name" /></div>
             <button id="graph-new-empty" class="btn btn-sm btn-primary">New Empty Graph</button>
           </div>
           <div class="audio-row">
             <label class="audio-label">Clip</label>
-            <input id="graph-clip-path" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="graph-clip-path" /></div>
             <button id="graph-set-clip" class="btn btn-sm">Set Clip On Selected Node</button>
           </div>
         </div>

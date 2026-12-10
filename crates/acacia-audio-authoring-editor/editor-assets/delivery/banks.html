@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -137,7 +144,7 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Group</label>
-            <input id="banks-group" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="banks-group" /></div>
             <label id="banks-closure" class="chip"></label>
           </div>
           <div class="audio-row">
@@ -155,7 +162,7 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Bytes</label>
-            <input id="banks-bytes" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="banks-bytes" /></div>
             <button id="banks-set-limit" class="btn btn-sm btn-primary">Set Limit</button>
             <button id="banks-trim" class="btn btn-sm">Trim To</button>
           </div>

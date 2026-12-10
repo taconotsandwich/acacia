@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -148,15 +155,15 @@ html, body {
             </div>
             <div class="audio-row">
               <label class="audio-label">Bounces, 1 to 4</label>
-              <input id="reflect-max-order" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="reflect-max-order" /></div>
               <label class="audio-label">Most Reflections</label>
-              <input id="reflect-max-reflections" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="reflect-max-reflections" /></div>
             </div>
             <div class="audio-row">
               <label class="audio-label">Farthest Distance</label>
-              <input id="reflect-max-distance" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="reflect-max-distance" /></div>
               <label class="audio-label">Level (dB)</label>
-              <input id="reflect-level" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="reflect-level" /></div>
             </div>
           </div>
         </div>

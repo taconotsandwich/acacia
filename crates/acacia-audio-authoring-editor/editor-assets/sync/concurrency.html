@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -143,15 +150,15 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Groups, one per line</label>
-            <textarea id="sync-concurrency-groups" class="field audio-area mono"></textarea>
+            <textarea id="sync-concurrency-groups" class="audio-area mono"></textarea>
           </div>
           <div class="audio-row">
             <label class="audio-label">Instance limit</label>
-            <input id="sync-concurrency-max-instances" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="sync-concurrency-max-instances" /></div>
             <label class="audio-label">Priority</label>
-            <input id="sync-concurrency-priority" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="sync-concurrency-priority" /></div>
             <label class="audio-label">At the limit (none, oldest, quietest)</label>
-            <input id="sync-concurrency-stealing" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-concurrency-stealing" /></div>
             <button id="sync-concurrency-set" class="btn btn-sm btn-primary">Set</button>
           </div>
         </div>

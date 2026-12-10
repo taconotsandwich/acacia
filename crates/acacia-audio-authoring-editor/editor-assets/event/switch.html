@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -146,25 +153,25 @@ html, body {
             <div id="switch-part-fields" class="audio-part">
               <div class="audio-row">
                 <label class="audio-label">Labeled Parameter</label>
-                <input id="switch-parameter" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="switch-parameter" /></div>
                 <label class="audio-label">Default Event, for a label with no case</label>
-                <input id="switch-default" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="switch-default" /></div>
               </div>
               <label class="audio-label">Cases, one per line: label = event</label>
-              <textarea id="switch-cases" class="field audio-area mono"></textarea>
+              <textarea id="switch-cases" class="audio-area mono"></textarea>
               <label id="switch-uncased" class="audio-note"></label>
               <div class="audio-row">
                 <label class="audio-label">Rename Label</label>
-                <input id="switch-rename-from" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="switch-rename-from" /></div>
                 <label class="audio-label">To</label>
-                <input id="switch-rename-to" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="switch-rename-to" /></div>
                 <button id="switch-rename" class="btn btn-sm">Rename Label and Its Case</button>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Crossfade: seconds, shape</label>
-                <input id="switch-crossfade" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="switch-crossfade" /></div>
                 <label class="audio-label">Child Parameters: name=value, name=value</label>
-                <input id="switch-child-parameters" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="switch-child-parameters" /></div>
               </div>
               <div class="audio-row">
                 <label id="switch-child-inherits" class="chip"></label>

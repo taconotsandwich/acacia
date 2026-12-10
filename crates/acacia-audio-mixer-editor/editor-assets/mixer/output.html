@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,17 +151,17 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Device (blank for the default)</label>
-                <input id="mixer-output-device" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-output-device" /></div>
                 <label class="audio-label">Backend</label>
-                <input id="mixer-output-backend" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-output-backend" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Fallback Backend</label>
-                <input id="mixer-output-fallback" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-output-fallback" /></div>
                 <label class="audio-label">Sample Rate</label>
-                <input id="mixer-output-sample-rate" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-output-sample-rate" /></div>
                 <label class="audio-label">Buffer Size</label>
-                <input id="mixer-output-buffer-size" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-output-buffer-size" /></div>
               </div>
               <div class="audio-row">
                 <button id="mixer-output-test" class="btn btn-sm">Test Output</button>

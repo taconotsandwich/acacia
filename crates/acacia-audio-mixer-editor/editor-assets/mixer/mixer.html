@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,11 +151,11 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Bus</label>
-            <input id="mixer-bus-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="mixer-bus-name" /></div>
             <label class="audio-label">Volume</label>
-            <input id="mixer-bus-volume" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="mixer-bus-volume" /></div>
             <label class="audio-label">New Name</label>
-            <input id="mixer-bus-new-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="mixer-bus-new-name" /></div>
           </div>
           <div class="audio-row">
             <button id="mixer-add-bus" class="btn btn-sm btn-primary">Add Bus</button>

@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -145,31 +152,31 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Row</label>
-            <input id="sync-modulator-row" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="sync-modulator-row" /></div>
             <label class="audio-label">Target</label>
-            <input id="sync-modulator-target" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-modulator-target" /></div>
             <label class="audio-label">Combination</label>
-            <input id="sync-modulator-combination" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-modulator-combination" /></div>
             <label class="audio-label">Source</label>
-            <input id="sync-modulator-source" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-modulator-source" /></div>
           </div>
           <div class="audio-row">
-            <div id="sync-modulator-waveform-field" class="audio-row"><label class="audio-label">Waveform</label><input id="sync-modulator-waveform" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-frequency-field" class="audio-row"><label class="audio-label">Frequency</label><input id="sync-modulator-frequency" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-phase-field" class="audio-row"><label class="audio-label">Phase</label><input id="sync-modulator-phase" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-min-field" class="audio-row"><label class="audio-label">Min</label><input id="sync-modulator-min" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-max-field" class="audio-row"><label class="audio-label">Max</label><input id="sync-modulator-max" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-attack-field" class="audio-row"><label class="audio-label">Attack</label><input id="sync-modulator-attack" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-hold-field" class="audio-row"><label class="audio-label">Hold</label><input id="sync-modulator-hold" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-decay-field" class="audio-row"><label class="audio-label">Decay</label><input id="sync-modulator-decay" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-sustain-field" class="audio-row"><label class="audio-label">Sustain</label><input id="sync-modulator-sustain" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-release-field" class="audio-row"><label class="audio-label">Release</label><input id="sync-modulator-release" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-rate-field" class="audio-row"><label class="audio-label">Rate</label><input id="sync-modulator-rate" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-seed-field" class="audio-row"><label class="audio-label">Seed</label><input id="sync-modulator-seed" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-key-bus-field" class="audio-row"><label class="audio-label">Key bus</label><input id="sync-modulator-key-bus" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-floor-field" class="audio-row"><label class="audio-label">Floor</label><input id="sync-modulator-floor" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-ceiling-field" class="audio-row"><label class="audio-label">Ceiling</label><input id="sync-modulator-ceiling" class="field field-sm audio-field-sm" /></div>
-            <div id="sync-modulator-invert-field" class="audio-row"><label class="audio-label">Invert</label><input id="sync-modulator-invert" class="field field-sm audio-field-sm" /></div>
+            <div id="sync-modulator-waveform-field" class="audio-row"><label class="audio-label">Waveform</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-waveform" /></div></div>
+            <div id="sync-modulator-frequency-field" class="audio-row"><label class="audio-label">Frequency</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-frequency" /></div></div>
+            <div id="sync-modulator-phase-field" class="audio-row"><label class="audio-label">Phase</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-phase" /></div></div>
+            <div id="sync-modulator-min-field" class="audio-row"><label class="audio-label">Min</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-min" /></div></div>
+            <div id="sync-modulator-max-field" class="audio-row"><label class="audio-label">Max</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-max" /></div></div>
+            <div id="sync-modulator-attack-field" class="audio-row"><label class="audio-label">Attack</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-attack" /></div></div>
+            <div id="sync-modulator-hold-field" class="audio-row"><label class="audio-label">Hold</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-hold" /></div></div>
+            <div id="sync-modulator-decay-field" class="audio-row"><label class="audio-label">Decay</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-decay" /></div></div>
+            <div id="sync-modulator-sustain-field" class="audio-row"><label class="audio-label">Sustain</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-sustain" /></div></div>
+            <div id="sync-modulator-release-field" class="audio-row"><label class="audio-label">Release</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-release" /></div></div>
+            <div id="sync-modulator-rate-field" class="audio-row"><label class="audio-label">Rate</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-rate" /></div></div>
+            <div id="sync-modulator-seed-field" class="audio-row"><label class="audio-label">Seed</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-seed" /></div></div>
+            <div id="sync-modulator-key-bus-field" class="audio-row"><label class="audio-label">Key bus</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-key-bus" /></div></div>
+            <div id="sync-modulator-floor-field" class="audio-row"><label class="audio-label">Floor</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-floor" /></div></div>
+            <div id="sync-modulator-ceiling-field" class="audio-row"><label class="audio-label">Ceiling</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-ceiling" /></div></div>
+            <div id="sync-modulator-invert-field" class="audio-row"><label class="audio-label">Invert</label><div class="field field-sm audio-field-sm"><input id="sync-modulator-invert" /></div></div>
           </div>
           <label id="sync-modulator-limits" class="audio-note"></label>
           <div class="audio-row">

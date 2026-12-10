@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,19 +151,19 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Bus</label>
-                <input id="mixer-hdr-bus" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-hdr-bus" /></div>
                 <label class="audio-label">Threshold (dB)</label>
-                <input id="mixer-hdr-threshold" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-hdr-threshold" /></div>
                 <label class="audio-label">Ratio</label>
-                <input id="mixer-hdr-ratio" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-hdr-ratio" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Attack (s)</label>
-                <input id="mixer-hdr-attack" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-hdr-attack" /></div>
                 <label class="audio-label">Release (s)</label>
-                <input id="mixer-hdr-release" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-hdr-release" /></div>
                 <label class="audio-label">Release Mode</label>
-                <input id="mixer-hdr-mode" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-hdr-mode" /></div>
               </div>
               <div class="audio-row">
                 <button id="mixer-hdr-set" class="btn btn-sm btn-primary">Set Window</button>

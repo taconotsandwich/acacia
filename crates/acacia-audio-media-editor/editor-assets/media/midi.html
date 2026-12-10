@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,27 +151,27 @@ html, body {
           <div class="subpanel-body audio-part">
             <div class="audio-row">
               <label class="audio-label">Name</label>
-              <input id="midi-name" class="field field-sm audio-field" />
+              <div class="field field-sm audio-field"><input id="midi-name" /></div>
               <label class="audio-label">Bus</label>
-              <input id="midi-bus" class="field field-sm audio-field" />
+              <div class="field field-sm audio-field"><input id="midi-bus" /></div>
             </div>
             <div class="audio-row">
               <label class="audio-label">Samples (references, separated by commas; a region counts into them from 0)</label>
-              <input id="midi-samples" class="field field-sm audio-field-wide" />
+              <div class="field field-sm audio-field-wide"><input id="midi-samples" /></div>
             </div>
             <div class="audio-row">
               <label class="audio-label">MIDI File (a reference, or nothing to play live)</label>
-              <input id="midi-file" class="field field-sm audio-field-wide" />
+              <div class="field field-sm audio-field-wide"><input id="midi-file" /></div>
             </div>
             <div class="audio-row">
               <label class="audio-label">Sequence</label>
-              <input id="midi-sequence" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-sequence" /></div>
               <label class="audio-label">Voices</label>
-              <input id="midi-voices" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-voices" /></div>
               <label class="audio-label">Device ID</label>
-              <input id="midi-device-id" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-device-id" /></div>
               <label class="audio-label">Drum Channels</label>
-              <input id="midi-drum-channels" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-drum-channels" /></div>
               <button id="midi-looping" class="btn btn-sm">Looping</button>
               <label id="midi-looping-state" class="chip"></label>
             </div>
@@ -181,23 +188,23 @@ html, body {
             </div>
             <div class="audio-row">
               <label class="audio-label">Name</label>
-              <input id="midi-instrument-name" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-instrument-name" /></div>
               <label class="audio-label">Bank</label>
-              <input id="midi-instrument-bank" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-instrument-bank" /></div>
               <label class="audio-label">Program</label>
-              <input id="midi-instrument-program" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-instrument-program" /></div>
               <button id="midi-drums" class="btn btn-sm">Drums</button>
               <label id="midi-drums-state" class="chip"></label>
             </div>
             <div class="audio-row">
               <label class="audio-label">Attack (s)</label>
-              <input id="midi-attack" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-attack" /></div>
               <label class="audio-label">Decay (s)</label>
-              <input id="midi-decay" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-decay" /></div>
               <label class="audio-label">Sustain</label>
-              <input id="midi-sustain" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-sustain" /></div>
               <label class="audio-label">Release (s)</label>
-              <input id="midi-release" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-release" /></div>
             </div>
           </div>
         </div>
@@ -212,23 +219,23 @@ html, body {
             </div>
             <div class="audio-row">
               <label class="audio-label">Keys</label>
-              <input id="midi-keys" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-keys" /></div>
               <label class="audio-label">Velocities</label>
-              <input id="midi-velocities" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-velocities" /></div>
               <label class="audio-label">Sample</label>
-              <input id="midi-sample" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-sample" /></div>
               <label class="audio-label">Key Group</label>
-              <input id="midi-key-group" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-key-group" /></div>
             </div>
             <div class="audio-row">
               <label class="audio-label">Root Key</label>
-              <input id="midi-root" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-root" /></div>
               <label class="audio-label">Tune (cents)</label>
-              <input id="midi-tune" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-tune" /></div>
               <label class="audio-label">Gain (dB)</label>
-              <input id="midi-gain" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-gain" /></div>
               <label class="audio-label">Loop (first, length)</label>
-              <input id="midi-sample-loop" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-sample-loop" /></div>
             </div>
           </div>
         </div>
@@ -242,13 +249,13 @@ html, body {
             </div>
             <div class="audio-row">
               <label class="audio-label">Channel</label>
-              <input id="midi-channel" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-channel" /></div>
               <label class="audio-label">Key</label>
-              <input id="midi-key" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-key" /></div>
               <label class="audio-label">Velocity</label>
-              <input id="midi-velocity" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-velocity" /></div>
               <label class="audio-label">Program</label>
-              <input id="midi-program-value" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-program-value" /></div>
             </div>
             <div class="audio-row">
               <button id="midi-note-on" class="btn btn-sm">Note On</button>
@@ -267,7 +274,7 @@ html, body {
             </div>
             <div class="audio-row">
               <label class="audio-label">Length (s)</label>
-              <input id="midi-render-seconds" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="midi-render-seconds" /></div>
               <button id="midi-render" class="btn btn-sm btn-primary">Render</button>
               <label id="midi-render-state" class="chip" acacia-bind-text="midi-render-state"></label>
             </div>

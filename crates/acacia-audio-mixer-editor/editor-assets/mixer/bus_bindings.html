@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,17 +151,17 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Parameter</label>
-                <input id="mixer-bindings-name" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-bindings-name" /></div>
                 <label class="audio-label">Scope</label>
-                <input id="mixer-bindings-scope" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-bindings-scope" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Min</label>
-                <input id="mixer-bindings-min" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-min" /></div>
                 <label class="audio-label">Max</label>
-                <input id="mixer-bindings-max" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-max" /></div>
                 <label class="audio-label">Default</label>
-                <input id="mixer-bindings-default" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-default" /></div>
               </div>
               <div class="audio-row">
                 <button id="mixer-bindings-set-parameter" class="btn btn-sm btn-primary">Set Parameter</button>
@@ -167,25 +174,25 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Reads</label>
-                <input id="mixer-bindings-parameter" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-bindings-parameter" /></div>
                 <label class="audio-label">Writes</label>
-                <input id="mixer-bindings-kind" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-bindings-kind" /></div>
                 <label class="audio-label">Bus</label>
-                <input id="mixer-bindings-bus" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-bindings-bus" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">To Bus</label>
-                <input id="mixer-bindings-target-bus" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-bindings-target-bus" /></div>
                 <label class="audio-label">Effect</label>
-                <input id="mixer-bindings-slot" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-slot" /></div>
                 <label class="audio-label">Value</label>
-                <input id="mixer-bindings-index" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-index" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Curve (at=value, ...)</label>
-                <input id="mixer-bindings-points" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="mixer-bindings-points" /></div>
                 <label class="audio-label">Shape</label>
-                <input id="mixer-bindings-shape" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-shape" /></div>
               </div>
               <div class="audio-row">
                 <button id="mixer-bindings-set-binding" class="btn btn-sm btn-primary">Set Binding</button>
@@ -197,20 +204,20 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Meter Bus</label>
-                <input id="mixer-bindings-meter-bus" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-bindings-meter-bus" /></div>
                 <label class="audio-label">Feeds</label>
-                <input id="mixer-bindings-meter-parameter" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-bindings-meter-parameter" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Attack (ms)</label>
-                <input id="mixer-bindings-attack" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-attack" /></div>
                 <label class="audio-label">Release (ms)</label>
-                <input id="mixer-bindings-release" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-release" /></div>
                 <button id="mixer-bindings-set-meter" class="btn btn-sm">Set Meter</button>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Row</label>
-                <input id="mixer-bindings-entry" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-bindings-entry" /></div>
                 <button id="mixer-bindings-remove-binding" class="btn btn-sm btn-danger">Remove Binding</button>
                 <button id="mixer-bindings-remove-meter" class="btn btn-sm btn-danger">Remove Meter</button>
               </div>

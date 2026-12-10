@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -135,7 +142,7 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Follow: a voice&apos;s number, a bus&apos;s path or an event&apos;s name</label>
-            <input id="profiler-follow" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="profiler-follow" /></div>
           </div>
           <label id="profiler-followed" class="audio-note mono" acacia-bind-text="profiler_followed"></label>
         </div>

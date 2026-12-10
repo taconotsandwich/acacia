@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,28 +151,28 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Bus (blank for Master)</label>
-                <input id="mixer-rack-bus" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-rack-bus" /></div>
                 <label class="audio-label">Effect</label>
-                <input id="mixer-rack-index" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-rack-index" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Add</label>
-                <input id="mixer-rack-kind" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-rack-kind" /></div>
                 <label class="audio-label">Impulse</label>
-                <input id="mixer-rack-impulse" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-rack-impulse" /></div>
                 <button id="mixer-rack-add" class="btn btn-sm btn-primary">Add</button>
               </div>
               <div class="audio-row">
                 <button id="mixer-rack-remove" class="btn btn-sm btn-danger">Remove</button>
                 <label class="audio-label">To</label>
-                <input id="mixer-rack-to" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-rack-to" /></div>
                 <button id="mixer-rack-move" class="btn btn-sm">Move</button>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Parameter</label>
-                <input id="mixer-rack-parameter" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-rack-parameter" /></div>
                 <label class="audio-label">Value</label>
-                <input id="mixer-rack-value" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-rack-value" /></div>
                 <button id="mixer-rack-set" class="btn btn-sm">Set</button>
               </div>
             </div>
@@ -175,9 +182,9 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">On the game: bus or voice N</label>
-                <input id="mixer-rack-live-target" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-rack-live-target" /></div>
                 <label class="audio-label">Effect</label>
-                <input id="mixer-rack-live-index" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-rack-live-index" /></div>
                 <button id="mixer-rack-live-select" class="btn btn-sm">Select</button>
               </div>
               <div class="audio-row">
@@ -185,19 +192,19 @@ html, body {
                 <button id="mixer-rack-live-enable" class="btn btn-sm">Enable</button>
                 <button id="mixer-rack-live-remove" class="btn btn-sm btn-danger">Remove</button>
                 <label class="audio-label">To</label>
-                <input id="mixer-rack-live-to" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-rack-live-to" /></div>
                 <button id="mixer-rack-live-move" class="btn btn-sm">Move</button>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Parameter</label>
-                <input id="mixer-rack-live-parameter" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-rack-live-parameter" /></div>
                 <label class="audio-label">Value</label>
-                <input id="mixer-rack-live-value" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-rack-live-value" /></div>
                 <button id="mixer-rack-live-set" class="btn btn-sm">Set</button>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Add</label>
-                <input id="mixer-rack-live-kind" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-rack-live-kind" /></div>
                 <button id="mixer-rack-live-add" class="btn btn-sm btn-primary">Add</button>
               </div>
             </div>

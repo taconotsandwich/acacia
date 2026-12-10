@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -228,7 +235,7 @@ html, body {
           </div>
           <div class="audio-row">
             <label class="audio-label">Parameter</label>
-            <input id="blend-parameter" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="blend-parameter" /></div>
             <button id="blend-add" class="btn btn-sm btn-primary">Add Crossfade</button>
             <button id="blend-remove" class="btn btn-sm btn-danger">Remove Crossfade</button>
           </div>

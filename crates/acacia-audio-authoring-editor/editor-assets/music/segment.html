@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -147,9 +154,9 @@ html, body {
               <label class="audio-hint">Cues: seconds, or on the local grid: bar n, beat n, or bar n beat m, each counted from one</label>
               <div class="audio-row">
                 <label class="audio-label">Entry: where a transition into this event lands</label>
-                <input id="segment-entry" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="segment-entry" /></div>
                 <label class="audio-label">Exit: where an exit-synced transition leaves. Empty is the end of the loop or the clip</label>
-                <input id="segment-exit" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="segment-exit" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Local grid</label>
@@ -159,13 +166,13 @@ html, body {
               <div id="segment-part-tempo" class="audio-part">
                 <div class="audio-row">
                   <label class="audio-label">Beats per minute</label>
-                  <input id="segment-bpm" class="field field-sm audio-field-sm" />
+                  <div class="field field-sm audio-field-sm"><input id="segment-bpm" /></div>
                   <label class="audio-label">Beats per bar</label>
-                  <input id="segment-beats-per-bar" class="field field-sm audio-field-sm" />
+                  <div class="field field-sm audio-field-sm"><input id="segment-beats-per-bar" /></div>
                   <label class="audio-label">Beat unit</label>
-                  <input id="segment-beat-unit" class="field field-sm audio-field-sm" />
+                  <div class="field field-sm audio-field-sm"><input id="segment-beat-unit" /></div>
                   <label class="audio-label">Seconds from the clip start to the first beat</label>
-                  <input id="segment-offset" class="field field-sm audio-field-sm" />
+                  <div class="field field-sm audio-field-sm"><input id="segment-offset" /></div>
                 </div>
                 <div><button id="segment-grid-off" class="btn btn-sm btn-ghost">Follow the shared beat clock</button></div>
               </div>

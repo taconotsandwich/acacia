@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,37 +151,37 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Group</label>
-                <input id="mixer-concurrency-name" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-concurrency-name" /></div>
                 <label class="audio-label">Max Count</label>
-                <input id="mixer-concurrency-max-count" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-concurrency-max-count" /></div>
                 <label class="audio-label">Rule</label>
-                <input id="mixer-concurrency-rule" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-concurrency-rule" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Limit to Owner</label>
-                <input id="mixer-concurrency-owner" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-concurrency-owner" /></div>
                 <label class="audio-label">Retrigger (s)</label>
-                <input id="mixer-concurrency-retrigger" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-concurrency-retrigger" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Steal Fade (s)</label>
-                <input id="mixer-concurrency-fade" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-concurrency-fade" /></div>
                 <label class="audio-label">Fade Shape</label>
-                <input id="mixer-concurrency-shape" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-concurrency-shape" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Duck Scale</label>
-                <input id="mixer-concurrency-duck-scale" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-concurrency-duck-scale" /></div>
                 <label class="audio-label">Duck Mode</label>
-                <input id="mixer-concurrency-duck-mode" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-concurrency-duck-mode" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Attack (s)</label>
-                <input id="mixer-concurrency-duck-attack" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-concurrency-duck-attack" /></div>
                 <label class="audio-label">Recovery (s)</label>
-                <input id="mixer-concurrency-duck-recovery" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-concurrency-duck-recovery" /></div>
                 <label class="audio-label">Can Recover</label>
-                <input id="mixer-concurrency-duck-recovers" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-concurrency-duck-recovers" /></div>
               </div>
               <div class="audio-row">
                 <button id="mixer-concurrency-set" class="btn btn-sm btn-primary">Set Group</button>

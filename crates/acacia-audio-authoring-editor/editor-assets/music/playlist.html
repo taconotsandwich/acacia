@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -178,7 +185,7 @@ html, body {
               <acacia-list-view id="playlist-rows" acacia-items="playlist-rows" acacia-item-template="playlist-row" acacia-overscan="3"></acacia-list-view>
               <div class="audio-row">
                 <label class="audio-label">Event a new segment plays</label>
-                <input id="playlist-reference" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="playlist-reference" /></div>
                 <button id="playlist-add-segment" class="btn btn-sm btn-primary">Add Segment</button>
                 <button id="playlist-add-group" class="btn btn-sm">Add Group</button>
                 <button id="playlist-remove" class="btn btn-sm btn-danger">Remove</button>
@@ -194,7 +201,7 @@ html, body {
               <label id="playlist-picked" class="audio-note"></label>
               <div id="playlist-part-segment" class="audio-row">
                 <label class="audio-label">Event this segment plays</label>
-                <input id="playlist-event" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="playlist-event" /></div>
               </div>
               <div id="playlist-part-group" class="audio-part">
                 <div class="audio-row">
@@ -207,13 +214,13 @@ html, body {
               </div>
               <div class="audio-row">
                 <label class="audio-label">Loop count: 0 repeats until stopped</label>
-                <input id="playlist-loops" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="playlist-loops" /></div>
                 <label class="audio-label">Weight when the group around it picks at random</label>
-                <input id="playlist-weight" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="playlist-weight" /></div>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Parameters every segment starts with: name=value, one per line or comma</label>
-                <input id="playlist-parameters" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="playlist-parameters" /></div>
               </div>
               <div class="audio-row">
                 <label id="playlist-inherits" class="chip"></label>

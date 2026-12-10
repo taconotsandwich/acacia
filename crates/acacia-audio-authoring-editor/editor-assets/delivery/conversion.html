@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -143,20 +150,20 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Name</label>
-            <input id="conversion-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="conversion-name" /></div>
             <label class="audio-label">Target (empty for the profile&apos;s own settings)</label>
-            <input id="conversion-target" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="conversion-target" /></div>
             <button id="conversion-remove-target" class="btn btn-sm btn-danger">Remove Override</button>
           </div>
           <div class="audio-row">
             <label class="audio-label">Codec (Wav, Opus, Flac, Qoa)</label>
-            <input id="conversion-codec" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="conversion-codec" /></div>
             <label class="audio-label">Channels (empty keeps the source&apos;s)</label>
-            <input id="conversion-channels" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="conversion-channels" /></div>
             <label class="audio-label">Sample Rate (empty keeps the source&apos;s)</label>
-            <input id="conversion-sample-rate" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="conversion-sample-rate" /></div>
             <label class="audio-label">Quality (0 to 1)</label>
-            <input id="conversion-quality" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="conversion-quality" /></div>
           </div>
           <label class="audio-hint">Opus always decodes at 48 kHz. Conversion drops WAV cue and loop metadata.</label>
         </div>

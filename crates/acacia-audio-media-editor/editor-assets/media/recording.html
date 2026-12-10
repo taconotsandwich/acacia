@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,9 +151,9 @@ html, body {
           </div>
           <div class="audio-row">
             <label class="audio-label">Name</label>
-            <input id="record-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="record-name" /></div>
             <label class="audio-label">Export length (s)</label>
-            <input id="record-seconds" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="record-seconds" /></div>
           </div>
           <div class="audio-row">
             <button id="record-start" class="btn btn-sm btn-primary">Record</button>

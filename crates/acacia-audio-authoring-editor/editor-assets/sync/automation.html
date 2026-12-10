@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -223,13 +230,13 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Row</label>
-            <input id="sync-automation-row" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="sync-automation-row" /></div>
             <label class="audio-label">Parameter</label>
-            <input id="sync-automation-parameter" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-automation-parameter" /></div>
             <label class="audio-label">Target</label>
-            <input id="sync-automation-target" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="sync-automation-target" /></div>
             <label class="audio-label">Points</label>
-            <input id="sync-automation-points" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="sync-automation-points" /></div>
           </div>
           <div class="audio-row">
             <button id="sync-automation-add" class="btn btn-sm btn-primary">Add</button>

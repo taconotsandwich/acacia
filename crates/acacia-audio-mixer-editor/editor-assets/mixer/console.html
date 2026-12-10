@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -145,7 +152,7 @@ input[type="range"] { display: block; width: 240px; height: 16px; }
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Bus (blank for Master)</label>
-                <input id="mixer-console-bus" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-console-bus" /></div>
                 <input id="mixer-console-bus-fader" type="range" min="-80" max="12" aria-label="Bus fader">
               </div>
               <div class="audio-row">
@@ -161,7 +168,7 @@ input[type="range"] { display: block; width: 240px; height: 16px; }
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">VCA</label>
-                <input id="mixer-console-vca" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-console-vca" /></div>
                 <input id="mixer-console-vca-fader" type="range" min="-80" max="12" aria-label="VCA fader">
               </div>
               <div class="audio-row">

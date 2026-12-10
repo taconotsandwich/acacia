@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -140,15 +147,15 @@ html, body {
           </div>
           <div class="audio-row">
             <label class="audio-label">Channels</label>
-            <input id="input-channels" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="input-channels" /></div>
             <label class="audio-label">Device channel</label>
-            <input id="input-source" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="input-source" /></div>
             <label class="audio-label">Rate (Hz)</label>
-            <input id="input-rate" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="input-rate" /></div>
             <label class="audio-label">Latency (ms)</label>
-            <input id="input-latency" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="input-latency" /></div>
             <label class="audio-label">Buffer (frames)</label>
-            <input id="input-buffer" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="input-buffer" /></div>
           </div>
           <label id="input-processing" class="audio-note" acacia-bind-text="input-processing"></label>
           <div class="audio-row">
@@ -175,9 +182,9 @@ html, body {
             <button id="input-bus-next" class="btn btn-sm">Next Bus</button>
             <label id="input-bus" class="chip" acacia-bind-text="input-bus"></label>
             <label class="audio-label">Gain</label>
-            <input id="input-volume" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="input-volume" /></div>
             <label class="audio-label">Latency (ms)</label>
-            <input id="input-monitor-latency" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="input-monitor-latency" /></div>
           </div>
           <div class="audio-row">
             <button id="input-monitor-start" class="btn btn-sm btn-primary">Monitor</button>
@@ -193,9 +200,9 @@ html, body {
             <button id="input-record-format-next" class="btn btn-sm">Next Format</button>
             <label id="input-record-format" class="chip" acacia-bind-text="input-record-format"></label>
             <label class="audio-label">Name</label>
-            <input id="input-record-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="input-record-name" /></div>
             <label class="audio-label">Most frames</label>
-            <input id="input-record-frames" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="input-record-frames" /></div>
           </div>
           <div class="audio-row">
             <button id="input-record" class="btn btn-sm btn-primary">Record</button>

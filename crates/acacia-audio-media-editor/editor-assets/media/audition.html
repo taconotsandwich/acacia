@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -179,11 +186,11 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Seek (seconds)</label>
-            <input id="audition-seek-at" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="audition-seek-at" /></div>
             <button id="audition-seek" class="btn btn-sm">Seek</button>
             <label class="audio-label">Selection (seconds)</label>
-            <input id="audition-from" class="field field-sm audio-field-sm" />
-            <input id="audition-to" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="audition-from" /></div>
+            <div class="field field-sm audio-field-sm"><input id="audition-to" /></div>
             <button id="audition-select" class="btn btn-sm">Select</button>
             <button id="audition-select-all" class="btn btn-sm btn-ghost">Select All</button>
           </div>
@@ -194,14 +201,14 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Playback Rate</label>
-            <input id="audition-rate-value" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="audition-rate-value" /></div>
             <button id="audition-rate" class="btn btn-sm">Set Rate</button>
           </div>
           <div class="audio-row">
             <label class="audio-label">Tempo</label>
-            <input id="audition-tempo" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="audition-tempo" /></div>
             <label class="audio-label">Transpose (semitones)</label>
-            <input id="audition-transpose" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="audition-transpose" /></div>
             <button id="audition-quality" class="btn btn-sm">Quality</button>
             <label id="audition-quality-shown" class="chip" acacia-bind-text="audition-quality-shown"></label>
             <button id="audition-stretch" class="btn btn-sm btn-primary">Set Time Stretch</button>

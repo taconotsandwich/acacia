@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -144,23 +151,23 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Bus</label>
-                <input id="mixer-snapshot-bus" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-snapshot-bus" /></div>
                 <label class="audio-label">dB</label>
-                <input id="mixer-snapshot-volume" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-snapshot-volume" /></div>
                 <button id="mixer-snapshot-set-volume" class="btn btn-sm btn-primary">Set Volume</button>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Effect</label>
-                <input id="mixer-snapshot-slot" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-snapshot-slot" /></div>
                 <label class="audio-label">Parameter</label>
-                <input id="mixer-snapshot-parameter" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="mixer-snapshot-parameter" /></div>
                 <label class="audio-label">Value</label>
-                <input id="mixer-snapshot-value" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-snapshot-value" /></div>
                 <button id="mixer-snapshot-set-effect" class="btn btn-sm">Set Effect Value</button>
               </div>
               <div class="audio-row">
                 <label class="audio-label">Entry</label>
-                <input id="mixer-snapshot-entry" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-snapshot-entry" /></div>
                 <button id="mixer-snapshot-remove-volume" class="btn btn-sm btn-danger">Remove Volume</button>
                 <button id="mixer-snapshot-remove-effect" class="btn btn-sm btn-danger">Remove Effect Value</button>
               </div>
@@ -171,12 +178,12 @@ html, body {
             <div class="subpanel-body audio-part">
               <div class="audio-row">
                 <label class="audio-label">Weight</label>
-                <input id="mixer-snapshot-weight" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="mixer-snapshot-weight" /></div>
                 <button id="mixer-snapshot-audition" class="btn btn-sm btn-primary">Audition</button>
               </div>
               <div class="audio-row">
                 <label class="audio-label">With (path=weight, ...)</label>
-                <input id="mixer-snapshot-layers" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="mixer-snapshot-layers" /></div>
               </div>
             </div>
           </div>

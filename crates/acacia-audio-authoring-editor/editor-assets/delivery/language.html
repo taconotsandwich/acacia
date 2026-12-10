@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -143,11 +150,11 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Reference (what a language with no variant plays)</label>
-            <input id="language-reference" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="language-reference" /></div>
           </div>
           <div class="audio-row">
             <label class="audio-label">Variants (language=reference, comma separated)</label>
-            <input id="language-variants" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="language-variants" /></div>
             <button id="language-refresh" class="btn btn-sm btn-primary">Refresh Report</button>
           </div>
         </div>

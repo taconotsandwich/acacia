@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -146,7 +153,7 @@ html, body {
             <div id="stinger-part-fields" class="audio-part">
               <label class="audio-hint">One per line: trigger -&gt; event reference</label>
               <label class="audio-hint">Then any of: sync=immediate, next_beat, next_bar, next_cue name or exit_cue; dont_repeat=seconds</label>
-              <textarea id="stinger-rows" class="field audio-area mono"></textarea>
+              <textarea id="stinger-rows" class="audio-area mono"></textarea>
             </div>
           </div>
         </div>

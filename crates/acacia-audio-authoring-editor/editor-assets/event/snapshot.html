@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -143,17 +150,17 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Name</label>
-            <input id="snapshot-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="snapshot-name" /></div>
             <label class="audio-label">Priority</label>
-            <input id="snapshot-priority" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="snapshot-priority" /></div>
           </div>
           <div class="audio-row">
             <label class="audio-label">Fade In</label>
-            <input id="snapshot-fade-in" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="snapshot-fade-in" /></div>
             <label class="audio-label">Fade Out</label>
-            <input id="snapshot-fade-out" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="snapshot-fade-out" /></div>
             <label class="audio-label">Bus Volumes</label>
-            <input id="snapshot-bus-volumes" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="snapshot-bus-volumes" /></div>
           </div>
         </div>
       </div>

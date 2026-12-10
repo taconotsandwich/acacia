@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -154,14 +161,14 @@ html, body {
               </div>
               <div id="sequence-part-continuous" class="audio-row">
                 <label class="audio-label">Passes Through The List, 0 Until Stopped</label>
-                <input id="sequence-loop-count" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="sequence-loop-count" /></div>
                 <label class="audio-label">Entry Crossfade: seconds, shape</label>
-                <input id="sequence-crossfade" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="sequence-crossfade" /></div>
               </div>
               <label class="audio-label">Clips, one per line</label>
-              <textarea id="sequence-clips" class="field audio-area mono"></textarea>
+              <textarea id="sequence-clips" class="audio-area mono"></textarea>
               <label class="audio-label">Nested Events, one per line, after the clips</label>
-              <textarea id="sequence-events" class="field audio-area mono"></textarea>
+              <textarea id="sequence-events" class="audio-area mono"></textarea>
             </div>
           </div>
         </div>

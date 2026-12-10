@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -136,7 +143,7 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Voice: a number, or nothing for all of them</label>
-            <input id="voice-graph-voice" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="voice-graph-voice" /></div>
           </div>
           <label class="audio-hint">Voices, each with the room routes and buses it goes through</label>
           <label id="voice-graph-voices" class="audio-note mono" acacia-bind-text="voice_graph_voices"></label>
@@ -149,7 +156,7 @@ html, body {
           <label id="voice-graph-listeners" class="audio-note mono" acacia-bind-text="voice_graph_listeners"></label>
           <div class="audio-row">
             <label class="audio-label">Listener slot for Zone Query Debugger (blank = first active)</label>
-            <input id="voice-graph-listener" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="voice-graph-listener" /></div>
             <button id="voice-graph-inspect-zone" class="btn btn-sm">Inspect Listener in Zone Debugger</button>
           </div>
           <label id="voice-graph-debugger-status" class="audio-note" acacia-bind-text="voice_graph_debugger_status"></label>

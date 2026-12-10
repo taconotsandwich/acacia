@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -131,7 +138,7 @@ html, body {
         <div class="subpanel-body audio-part">
           <div class="audio-row">
             <label class="audio-label">Name</label>
-            <input id="spatial-new-name" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="spatial-new-name" /></div>
             <button id="spatial-new-material" class="btn btn-sm btn-primary">New Surface Material</button>
           </div>
         </div>

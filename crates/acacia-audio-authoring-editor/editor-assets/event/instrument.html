@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -160,7 +167,7 @@ html, body {
             </div>
             <div id="instrument-part-clips" class="audio-part">
               <label class="audio-label">Clips, one per line</label>
-              <textarea id="instrument-clips" class="field audio-area mono"></textarea>
+              <textarea id="instrument-clips" class="audio-area mono"></textarea>
             </div>
             <div id="instrument-part-selection" class="audio-part">
               <div class="audio-row">
@@ -174,24 +181,24 @@ html, body {
             </div>
             <div id="instrument-part-scatter" class="audio-row">
               <label class="audio-label">Interval Seconds, Least</label>
-              <input id="scatter-min" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="scatter-min" /></div>
               <label class="audio-label">Interval Seconds, Most</label>
-              <input id="scatter-max" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="scatter-max" /></div>
               <label class="audio-label">Spread</label>
-              <input id="scatter-spread" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="scatter-spread" /></div>
               <label class="audio-label">Count</label>
-              <input id="scatter-count" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="scatter-count" /></div>
             </div>
             <div id="instrument-part-layers" class="audio-part">
               <label class="audio-label">Layers, one per line: reference, volume=1, rate=1; or event reference</label>
-              <textarea id="instrument-layers" class="field audio-area mono"></textarea>
+              <textarea id="instrument-layers" class="audio-area mono"></textarea>
             </div>
             <div id="instrument-part-nested" class="audio-part">
               <div class="audio-row">
                 <label class="audio-label">Event</label>
-                <input id="nested-event" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="nested-event" /></div>
                 <label class="audio-label">Parameter Overrides: name=value, name=value</label>
-                <input id="nested-parameters" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="nested-parameters" /></div>
               </div>
               <div class="audio-row">
                 <label id="nested-inherits" class="chip"></label>
@@ -210,35 +217,35 @@ html, body {
               </div>
               <div id="command-part-event" class="audio-row">
                 <label class="audio-label">Event</label>
-                <input id="command-event" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="command-event" /></div>
               </div>
               <div id="command-part-parameter" class="audio-row">
                 <label class="audio-label">Parameter</label>
-                <input id="command-parameter" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="command-parameter" /></div>
                 <label class="audio-label">Value</label>
-                <input id="command-value" class="field field-sm audio-field-sm" />
+                <div class="field field-sm audio-field-sm"><input id="command-value" /></div>
               </div>
               <div id="command-part-fade" class="audio-row">
                 <label class="audio-label">Fade: seconds, shape</label>
-                <input id="command-fade" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="command-fade" /></div>
               </div>
               <div id="command-part-parameters" class="audio-row">
                 <label class="audio-label">Parameter Overrides: name=value, name=value</label>
-                <input id="command-parameters" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="command-parameters" /></div>
               </div>
             </div>
             <div id="instrument-part-snapshot" class="audio-row">
               <label class="audio-label">Snapshot</label>
-              <input id="snapshot-reference" class="field field-sm audio-field-wide" />
+              <div class="field field-sm audio-field-wide"><input id="snapshot-reference" /></div>
               <label class="audio-label">Duration Seconds, empty holds until stopped</label>
-              <input id="snapshot-duration" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="snapshot-duration" /></div>
             </div>
             <div id="instrument-part-programmer" class="audio-part">
               <div class="audio-row">
                 <label class="audio-label">Request Name</label>
-                <input id="programmer-name" class="field field-sm audio-field" />
+                <div class="field field-sm audio-field"><input id="programmer-name" /></div>
                 <label class="audio-label">Audition With, empty leaves the request unanswered</label>
-                <input id="programmer-preview-clip" class="field field-sm audio-field-wide" />
+                <div class="field field-sm audio-field-wide"><input id="programmer-preview-clip" /></div>
               </div>
               <div class="audio-row">
                 <button id="programmer-preview" class="btn btn-sm btn-primary">Audition</button>
@@ -253,17 +260,17 @@ html, body {
           <div class="subpanel-body audio-part">
             <div class="audio-row">
               <label class="audio-label">Fade In: seconds, shape</label>
-              <input id="instrument-fade-in" class="field field-sm audio-field" />
+              <div class="field field-sm audio-field"><input id="instrument-fade-in" /></div>
               <label class="audio-label">Fade Out: seconds, shape</label>
-              <input id="instrument-fade-out" class="field field-sm audio-field" />
+              <div class="field field-sm audio-field"><input id="instrument-fade-out" /></div>
               <label class="audio-label">Bus</label>
-              <input id="instrument-bus" class="field field-sm audio-field" />
+              <div class="field field-sm audio-field"><input id="instrument-bus" /></div>
             </div>
             <div id="instrument-part-voice" class="audio-part">
               <label class="audio-label">Sends, one per line: bus id=level, pre</label>
-              <textarea id="instrument-sends" class="field audio-area mono"></textarea>
+              <textarea id="instrument-sends" class="audio-area mono"></textarea>
               <label class="audio-label">Voice Effects, one per line: kind, bypass, parameter=value</label>
-              <textarea id="instrument-effects" class="field audio-area mono"></textarea>
+              <textarea id="instrument-effects" class="audio-area mono"></textarea>
             </div>
             <label class="audio-label">Depends On</label>
             <label id="instrument-dependencies" class="audio-note mono"></label>

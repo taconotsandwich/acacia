@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -132,9 +139,9 @@ html, body {
           <label class="audio-hint">Connect to a game this editor did not start: the address and token its live-update service was given</label>
           <div class="audio-row">
             <label class="audio-label">Address</label>
-            <input id="remote-address" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="remote-address" /></div>
             <label class="audio-label">Token</label>
-            <input id="remote-token" type="password" class="field field-sm audio-field" />
+            <div class="field field-sm audio-field"><input id="remote-token" type="password" /></div>
             <button id="remote-connect" class="btn btn-sm btn-primary">Connect</button>
             <button id="remote-disconnect" class="btn btn-sm">Disconnect</button>
           </div>
@@ -147,9 +154,9 @@ html, body {
           <label class="audio-hint">Play a value on the game: it changes nothing in the project until saved</label>
           <div class="audio-row">
             <label class="audio-label">Control</label>
-            <input id="remote-control" class="field field-sm audio-field-wide" />
+            <div class="field field-sm audio-field-wide"><input id="remote-control" /></div>
             <label class="audio-label">Value</label>
-            <input id="remote-value" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="remote-value" /></div>
             <button id="remote-play" class="btn btn-sm">Play</button>
           </div>
           <label id="remote-result" class="audio-note mono" acacia-bind-text="remote_result"></label>
@@ -162,7 +169,7 @@ html, body {
           <label class="audio-hint">Changes kept for the project. Name rows by number, or leave blank for all</label>
           <div class="audio-row">
             <label class="audio-label">Rows</label>
-            <input id="remote-rows" class="field field-sm audio-field-sm" />
+            <div class="field field-sm audio-field-sm"><input id="remote-rows" /></div>
             <button id="remote-save" class="btn btn-sm btn-primary">Save</button>
             <button id="remote-discard" class="btn btn-sm btn-danger">Discard</button>
             <button id="remote-undo" class="btn btn-sm btn-ghost">Undo</button>

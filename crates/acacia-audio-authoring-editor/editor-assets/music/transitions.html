@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -148,7 +155,7 @@ html, body {
               <label class="audio-hint">Then any of: offset=seconds, at=quantization, from=region, when=parameter low..high, automatic, fade=seconds shape, late=keep_deadline, via=clip, bridge=seconds</label>
               <label class="audio-hint">For an event, also: marker=name, sync=immediate, next_beat, next_bar, next_cue name or exit_cue</label>
               <label class="audio-hint">Quantization: immediate, next_beat, next_half_beat, next_bar, next_beat_multiple n, next_note_division n, next_tick, and the note values such as next_quarter_note, next_dotted_eighth_note, next_eighth_note_triplet</label>
-              <textarea id="transition-rows" class="field audio-area mono"></textarea>
+              <textarea id="transition-rows" class="audio-area mono"></textarea>
             </div>
           </div>
         </div>

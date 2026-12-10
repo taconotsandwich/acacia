@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -148,21 +155,21 @@ html, body {
           <div class="subpanel-body audio-part">
             <div class="audio-row">
               <label class="audio-label">Name</label>
-              <input id="material-name" class="field field-sm audio-field-wide" />
+              <div class="field field-sm audio-field-wide"><input id="material-name" /></div>
             </div>
             <div class="audio-row">
               <label class="audio-label">Transmission Occlusion</label>
-              <input id="material-occlusion" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="material-occlusion" /></div>
               <label class="audio-label">Obstruction</label>
-              <input id="material-obstruction" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="material-obstruction" /></div>
             </div>
             <div class="audio-row">
               <label class="audio-label">Absorption Low</label>
-              <input id="material-absorption-low" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="material-absorption-low" /></div>
               <label class="audio-label">Mid</label>
-              <input id="material-absorption-mid" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="material-absorption-mid" /></div>
               <label class="audio-label">High</label>
-              <input id="material-absorption-high" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field-sm"><input id="material-absorption-high" /></div>
             </div>
           </div>
         </div>

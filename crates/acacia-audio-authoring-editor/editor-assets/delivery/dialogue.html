@@ -91,6 +91,13 @@ html, body {
   width: 100%;
   min-height: 68px;
   flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-caption);
 }
 .audio-note {
   width: 100%;
@@ -143,12 +150,12 @@ html, body {
           <div class="subpanel-header"><span class="subpanel-title">Dialogue Arguments &amp; Table</span></div>
           <div class="subpanel-body audio-part">
             <label class="audio-label">Arguments and labels, one per line: speaker: hero, villain</label>
-            <textarea id="dialogue-arguments" class="field audio-area mono"></textarea>
+            <textarea id="dialogue-arguments" class="audio-area mono"></textarea>
             <label class="audio-label">Entries, one per line: hero, * = event @ weight</label>
-            <textarea id="dialogue-entries" class="field audio-area mono"></textarea>
+            <textarea id="dialogue-entries" class="audio-area mono"></textarea>
             <div class="audio-row">
               <label class="audio-label">Fallback</label>
-              <input id="dialogue-fallback" class="field field-sm audio-field-wide" />
+              <div class="field field-sm audio-field-wide"><input id="dialogue-fallback" /></div>
             </div>
             <label id="dialogue-tree" class="audio-note mono"></label>
           </div>
@@ -158,8 +165,8 @@ html, body {
           <div class="subpanel-body audio-part">
             <div class="audio-row">
               <label class="audio-label">Test: a label for each argument, then a seed</label>
-              <input id="dialogue-test-labels" class="field field-sm audio-field" />
-              <input id="dialogue-test-seed" class="field field-sm audio-field-sm" />
+              <div class="field field-sm audio-field"><input id="dialogue-test-labels" /></div>
+              <div class="field field-sm audio-field-sm"><input id="dialogue-test-seed" /></div>
               <button id="dialogue-test" class="btn btn-sm btn-primary">Test</button>
             </div>
             <label id="dialogue-result" class="audio-note"></label>
