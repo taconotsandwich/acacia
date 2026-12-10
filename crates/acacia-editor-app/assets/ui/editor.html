@@ -584,7 +584,7 @@
       </div>
       <div id="new-project-backdrop" class="modal-backdrop" acacia-bind-hidden="!new-project-open" command="--new-project-cancel" acacia-focusable="false">
         <div id="new-project-dialog" class="dialog new-project-dialog" command="--modal-panel" acacia-focusable="false">
-          <label class="panel-title">New Project</label>
+          <img class="dialog-icon" src="project://assets/ui/icons/folder-plus.png"><label class="panel-title">New Project</label>
           <div class="dialog-group"><label class="dialog-label">Project Name</label><input id="new-project-name" acacia-bind-value="new-project-name" acacia-bind-disabled="!new-project-editable" placeholder="project-name"></div>
           <div class="dialog-group"><label class="dialog-label">Location</label><div class="new-project-location-row"><input id="new-project-location" acacia-bind-value="new-project-location" acacia-bind-disabled="!new-project-editable" placeholder="Parent folder"><button id="new-project-browse" class="flat-button" command="--new-project-browse" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-browse-tip"><img src="project://assets/ui/icons/folder-open.png"><label>Browse</label><editor-tooltip text="Browse for folder" id="new-project-browse-tip"></editor-tooltip></button></div></div>
           <div class="dialog-group"><label class="dialog-label">Template</label><div class="project-templates" acacia-items="project-templates" acacia-item-template="project-template" acacia-bind-disabled="!new-project-editable"></div></div>
