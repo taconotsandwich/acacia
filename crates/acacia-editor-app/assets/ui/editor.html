@@ -129,7 +129,6 @@
         <button id="field-ui-prepare" class="flat-button" command="--ui-prepare" acacia-focusable="false" interestfor="field-ui-prepare-tip"><img src="project://assets/ui/icons/identification.png"><label acacia-bind-text="$item.value"></label><editor-tooltip text="Write stable acacia-id attributes into this UIDocument" id="field-ui-prepare-tip"></editor-tooltip></button>
       </div>
       <div class="inspector-actions" acacia-bind-hidden="!$item.actions">
-        <div class="inspector-actions-line"></div>
         <button id="inspector-add" class="flat-button prominent" command="--inspector-add" acacia-bind-hidden="!$item.add-visible" acacia-bind-disabled="!$item.add-enabled" acacia-focusable="false" interestfor="inspector-add-tip"><img src="project://assets/ui/icons/plus.png"><label>Add Component</label><editor-bound-tooltip text="$item.add-tooltip" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-add-tip"></editor-bound-tooltip></button>
         <label id="inspector-multi-note" class="inspector-multi-note" acacia-bind-hidden="!$item.multi-note">Component editing disabled for multi-selection</label>
         <button id="inspector-open-asset" class="flat-button" command="--inspector-open-asset" acacia-bind-hidden="!$item.asset-actions" acacia-bind-disabled="!$item.asset-enabled" acacia-focusable="false" interestfor="inspector-open-asset-tip"><img src="project://assets/ui/icons/arrow-top-right-on-square.png"><editor-tooltip text="Open the selected asset" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-open-asset-tip"></editor-tooltip></button>
@@ -410,7 +409,7 @@
               <label class="inspector-meta-path" acacia-bind-text="inspector-path"></label>
             </div>
           </div>
-          <div class="hierarchy-filter-strip" acacia-bind-hidden="!settings-search-visible"><div class="hierarchy-search"></div><input id="settings-search" placeholder="Search Settings" acacia-bind-value="settings-search"></div>
+          <div class="toolbar toolbar-compact" acacia-bind-hidden="!settings-search-visible"><div class="field-search"><div class="hierarchy-search"></div><input id="settings-search" placeholder="Search Settings" acacia-bind-value="settings-search"></div></div>
           <div class="inspector-empty" acacia-bind-hidden="!inspector-empty">
             <label class="inspector-empty-title">No selection</label>
             <label class="inspector-empty-hint">Select a world node or asset to inspect it.</label>

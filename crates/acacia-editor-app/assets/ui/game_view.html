@@ -1,5 +1,5 @@
 <html><head><link rel="acacia-component" href="tooltip.html"><link rel="acacia-component" href="transport.html"><style>
-.game-toolbar { display: flex; flex-direction: row; align-items: center; height: 30px; min-height: 30px; flex-shrink: 0; padding: 0 8px; gap: 6px; border-width: 0; background-color: var(--bg-header); }
+.game-toolbar { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px 1px 8px; gap: 6px; border-width: 0; background-color: var(--bg-header); }
 .game-combo { display: flex; flex-direction: row; align-items: center; width: 168px; height: 22px; flex-shrink: 0; padding: 0 7px; gap: 6px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); color: var(--text); font-size: 11px; text-align: left; cursor: pointer; pointer-events: auto; }
 .game-combo > * { pointer-events: none; }
 .game-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
@@ -31,11 +31,14 @@
 .game-option:hover { background-color: var(--bg-hover); }
 .game-option:active { background-color: var(--bg-active); }
 .game-option:disabled { color: var(--text-3); cursor: default; }
-.game-custom { width: 300px; padding: 10px; display: flex; flex-direction: column; gap: 6px; border-width: 0; border-radius: var(--r-xl, 10px); background-color: var(--bg-panel, #1a1b22); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56); font-size: 11px; }
-.game-custom-row { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 22px; }
-.game-custom-row > label { width: 58px; flex-shrink: 0; }
-.game-custom-row input:not([type="checkbox"]) { flex-grow: 1; min-width: 0; height: 22px; background-color: var(--bg-inset, #13141a); border-width: 1px; border-style: solid; border-color: transparent; border-radius: var(--r-sm, 4px); }
-.game-custom-error { color: var(--danger, #ff6369); min-height: 28px; }
+.game-custom { width: 312px; padding: 14px; display: flex; flex-direction: column; gap: 8px; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); font-size: 12px; }
+.game-custom-title { font-size: var(--fs-title); font-weight: 600; color: var(--text); }
+.game-custom-row { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 22px; }
+.game-custom-row > label { width: 72px; flex-shrink: 0; color: var(--text-2); }
+.game-custom-row input:not([type="checkbox"]) { flex-grow: 1; min-width: 0; height: 22px; padding: 0 7px; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text); }
+.game-custom-row input:not([type="checkbox"]):focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
+.game-custom-actions { justify-content: flex-end; gap: 6px; padding-top: 4px; }
+.game-custom-error { color: var(--danger); min-height: 20px; font-size: 11px; }
 </style></head><body>
 <template name="game-profile-option">
   <button id="game-profile-option" class="game-option" command="--game-profile-option" acacia-item-key="$key" acacia-bind-class="$item.state" acacia-bind-disabled="!$item.enabled" acacia-focusable="false"><label acacia-bind-text="$item.label"></label></button>
@@ -75,13 +78,13 @@
 </acacia-component>
 <acacia-component name="editor-game-custom-popup">
   <menu id="game-custom-popup" class="game-custom" popover="auto" style="margin-top: 4px;">
-    <label>Custom Game View size</label>
+    <label class="game-custom-title">Custom Game View size</label>
     <div class="game-custom-row"><label>Label</label><input id="game-custom-label" acacia-bind-value="game-custom-label" aria-label="Custom size label"></div>
     <div class="game-custom-row"><input id="game-custom-aspect" type="checkbox" acacia-bind-checked="game-custom-aspect" aria-label="Use aspect ratio"><span acacia-bind-text="game-custom-kind"></span></div>
     <div class="game-custom-row"><label>Width</label><input id="game-custom-width" acacia-bind-value="game-custom-width" aria-label="Custom width or aspect numerator"></div>
     <div class="game-custom-row"><label>Height</label><input id="game-custom-height" acacia-bind-value="game-custom-height" aria-label="Custom height or aspect denominator"></div>
     <label id="game-custom-error" class="game-custom-error" acacia-bind-text="game-custom-error"></label>
-    <div class="game-custom-row"><button id="game-custom-save" class="flat-button" command="--game-custom-save">Save</button><button id="game-custom-cancel" class="flat-button" command="--game-custom-cancel">Cancel</button></div>
+    <div class="game-custom-row game-custom-actions"><button id="game-custom-cancel" class="flat-button btn-ghost" command="--game-custom-cancel">Cancel</button><button id="game-custom-save" class="flat-button prominent" command="--game-custom-save">Save</button></div>
   </menu>
 </acacia-component>
 </body></html>
