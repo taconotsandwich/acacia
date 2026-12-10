@@ -54,7 +54,7 @@ fn rows(notices: Vec<(String, Notice)>) -> Vec<UiCollectionRow> {
         .map(|(key, notice)| {
             let action = notice.action.as_ref().map_or("", |action| action.label());
             UiCollectionRow::new(key)
-                .text("tone", notice.tone.name())
+                .text("tone", format!("banner-{}", notice.tone.name()))
                 .text("text", notice.text)
                 .text("action", action)
                 .flag("has-action", !action.is_empty())

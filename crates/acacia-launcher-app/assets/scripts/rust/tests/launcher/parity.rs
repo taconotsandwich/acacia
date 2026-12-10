@@ -188,12 +188,15 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     let details = mounted.dom().query_selector(".details").unwrap();
     let subpanel = mounted.dom().query_selector(".details .subpanel").unwrap();
     let status = mounted.dom().query_selector(".status").unwrap();
-    let filter_box = mounted.dom().query_selector("#project-toolbar > .filter-box").unwrap();
-    let filter_kbd = mounted.dom().query_selector(".filter-kbd").unwrap();
+    let filter_box = mounted
+        .dom()
+        .query_selector("#project-toolbar > .field-search")
+        .unwrap();
+    let filter_kbd = mounted.dom().query_selector("#filter-kbd").unwrap();
 
     near_rgb(launcher, [0x0d, 0x0e, 0x12], "#launcher");
-    near_rgb(top_bar, [0x21, 0x23, 0x2b], ".top-bar");
-    near_rgb(toolbar, [0x1a, 0x1b, 0x22], "#project-toolbar");
+    assert_eq!(mounted.style(top_bar).background_color.a, 0.0, ".top-bar");
+    near_rgb(toolbar, [0x21, 0x23, 0x2b], "#project-toolbar");
     near_rgb(project_list, [0x1a, 0x1b, 0x22], "#project-list");
     near_rgb(details, [0x1a, 0x1b, 0x22], ".details");
     near_rgb(subpanel, [0x23, 0x25, 0x2e], ".subpanel");

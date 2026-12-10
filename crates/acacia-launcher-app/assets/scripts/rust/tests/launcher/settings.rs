@@ -38,15 +38,15 @@ fn the_tabs_switch_between_the_projects_and_settings() {
     assert_eq!(fixture.state().tab, Tab::Projects);
     assert!(visible(&fixture, "projects-page"));
     assert!(!visible(&fixture, "settings"));
-    assert!(has_class(&fixture, "tab-projects", "active"));
-    assert!(!has_class(&fixture, "tab-settings", "active"));
+    assert!(has_class(&fixture, "tab-projects", "is-active"));
+    assert!(!has_class(&fixture, "tab-settings", "is-active"));
 
     fixture.click(fixture.element("tab-settings"));
     assert_eq!(fixture.state().tab, Tab::Settings);
     assert!(!visible(&fixture, "projects-page"));
     assert!(visible(&fixture, "settings"));
-    assert!(!has_class(&fixture, "tab-projects", "active"));
-    assert!(has_class(&fixture, "tab-settings", "active"));
+    assert!(!has_class(&fixture, "tab-projects", "is-active"));
+    assert!(has_class(&fixture, "tab-settings", "is-active"));
     assert_eq!(
         fixture.hint(fixture.element("browse-root")).as_deref(),
         Some("Browse for folder")
