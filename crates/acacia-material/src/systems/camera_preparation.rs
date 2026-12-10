@@ -2,16 +2,30 @@ use super::*;
 use acacia_render::camera::CurrentRenderCameraOutput;
 use acacia_render::{CameraSourceKind, CurrentRenderCamera, CurrentViewHistory};
 
-pub(super) fn prepare_camera_render_job(world: &mut acacia_ecs::World, job: &CameraRenderJob) {
-    rebuild_visibility_for_camera(world, job);
-    let _ = collect_draw_lists_for_camera(world, job);
-    finalize_camera_draws(world);
+pub(crate) fn is_main_opaque_view(is_main: bool, is_capture: bool) -> bool {
+    is_main && !is_capture
 }
 
-pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
-    let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
+pub(super) fn prepare_camera_render_job(world: &mut acacia_ecs::World, job: &CameraRenderJob) {
+    let _ = collect_draw_lists_for_camera(world, job);
+    finalize_camera_draws_for_view(world, Some(job));
+}
+
+pub(crate) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
+    finalize_camera_draws_for_view(world, None);
+}
+
+fn finalize_camera_draws_for_view(world: &mut acacia_ecs::World, job: Option<&CameraRenderJob>) {
+    let is_main_view = is_main_opaque_view(
+        job.is_none_or(|job| job.is_main),
+        world.get_resource::<acacia_render3d::CaptureCamera3D>().is_some(),
+    );
+    if !is_main_view && let Some(batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
+        batches.clear();
+    }
+    if world.get_resource::<GpuDevice>().is_none() {
         return;
-    };
+    }
     if world.get_resource::<DrawLists>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<FrameUploadBatch>().is_none()
@@ -22,32 +36,24 @@ pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
     let gi_indices = crate::baked_indirect::gi_indices(world);
     crate::baked_indirect::set_static_gi(world, &gi_indices);
     let mut draw_lists = world.remove_resource::<DrawLists>().unwrap();
-    draw_lists.sort();
+    draw_lists.sort_transparent();
     if let Some(mut table) = world.remove_resource::<InstanceTable>() {
         draw_lists.apply_gi_indices(&mut table, &gi_indices);
         world.insert_resource(table);
-    }
-    // Non-zero first_instance in indirect arguments needs the feature; without
-    // it every entity draw goes direct with its slot as the instance range.
-    if gpu.supports_multi_draw_indirect()
-        && acacia_render3d::supports_indirect_first_instance(&gpu)
-        && let Some(mut indirect) = world.remove_resource::<IndirectDrawBuffer>()
-    {
-        let mut buffers = world.remove_resource::<BufferStore>().unwrap();
-        let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
-        draw_lists.rebuild_indirect_draws(&mut indirect);
-        let _ = indirect.upload(&gpu, &mut buffers, &mut uploads);
-        world.insert_resource(buffers);
-        world.insert_resource(uploads);
-        world.insert_resource(indirect);
     }
     world.insert_resource(draw_lists);
 
     // Writes the static batches' lightmap rows and uploads any changed
     // table records.
     acacia_render3d::upload_static_instance_batches_system(world);
-    crate::gpu_driven_unlit::build_gpu_driven_unlit_batches(world);
-    crate::gpu_driven_lit::build_gpu_driven_lit_batches(world);
+    if is_main_view {
+        crate::opaque_batches::build_opaque_batches(world);
+    } else if let Some(job) = job {
+        let frustum = job.camera.frustum(&job.transform);
+        crate::opaque_batches::build_gpu_culled_batches(world, &frustum, job.camera.culling_mask);
+    } else if let Some(batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
+        batches.clear();
+    }
     let _ = flush_camera_uploads_for_job(world);
 }
 

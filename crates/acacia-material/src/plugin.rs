@@ -20,16 +20,16 @@ use acacia_shader::ShaderVariantCache;
 use crate::diffusion_profile::{DiffusionProfileLoader, DiffusionProfileTable};
 use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore};
 use crate::features::{OpaqueUnlitFeature, TransparentFeature};
-use crate::gpu_driven_unlit::{GpuDrivenUnlitConfig, UnlitGpuCullFeature, build_gpu_driven_unlit_batches};
 use crate::light_clusters::LightClustersFeature;
 use acacia_render::material::{MaterialInstanceLoader, MaterialShaderLoader};
 
 use crate::loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 use crate::material::MaterialStore;
 use crate::object_motion::{OBJECT_MOTION, ObjectMotionFeature, prepare_object_motion};
+use crate::opaque_batches::{OpaqueBatches, OpaqueCompactionFeature, build_opaque_batches};
 use crate::pbr_features::{
-    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature,
-    GBufferFeature,
+    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardHiZFeature, ForwardOpaquePbrFeature,
+    ForwardTransmissiveFeature, GBufferFeature, GBufferPhase2Feature, Phase1DepthCopyFeature,
 };
 use crate::project_material::{
     AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore, AuthoredMaterialStore, prepare_authored_material_gpu,
@@ -63,15 +63,7 @@ impl Plugin for UnlitPlugin {
         app.add_resource(VisibilityBitset3D::new());
         app.add_resource(InstanceBuffer::new());
         app.add_resource(IndirectDrawBuffer::new());
-        // GPU-driven unlit toggle (default on). When enabled, the PreRender
-        // `BuildGpuDrivenUnlitBatches` system below routes eligible visible
-        // unlit opaque draws through the GPU-driven batch path (multi-batch
-        // cull + bindless `multi_draw_indexed_indirect`); when disabled, or when
-        // a frame is not fully eligible, that system removes its resources and
-        // the legacy per-entity unlit path runs byte-identically.
-        if app.world.get_resource::<GpuDrivenUnlitConfig>().is_none() {
-            app.add_resource(GpuDrivenUnlitConfig::default());
-        }
+        app.add_resource(OpaqueBatches::empty());
 
         let mut preparers = app
             .world
@@ -117,20 +109,20 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(ShadowFeature));
         // Every lit pass after it shades the lights its pixel's cluster lists.
         pipeline.add_feature(Box::new(LightClustersFeature::new()));
+        pipeline.add_feature(Box::new(OpaqueCompactionFeature::new()));
         pipeline.add_feature(Box::new(GBufferFeature));
+        // Two-phase Deferred split: copy phase-1 depth into `depth_linear`,
+        // rebuild the conservative max-depth HiZ pyramid, then update HiZ
+        // history and recover disocclusions into loaded G-buffer attachments.
+        pipeline.add_feature(Box::new(Phase1DepthCopyFeature));
+        pipeline.add_feature(Box::new(acacia_post::HiZBuildFeature::new()));
+        pipeline.add_feature(Box::new(GBufferPhase2Feature::default()));
         // The forward paths' stand-in for the G-buffer the screen-space
         // features read, drawn only while one draws. It precedes the depth
         // copy and SSAO, which the advanced plugin inserts before deferred
         // lighting.
         pipeline.add_feature(Box::new(DepthNormalPrepassFeature));
         pipeline.add_feature(Box::new(DeferredLightingFeature));
-        // Frustum-only multi-batch GPU cull for the unlit forward pass. Adds the
-        // `gpu_cull` passes only when `BuildGpuDrivenUnlitBatches` published an
-        // `UnlitGpuDrivenState` this frame; otherwise it adds nothing and the
-        // graph is byte-identical to the legacy pipeline. Must precede
-        // `OpaqueUnlitFeature` so its `instance_data`/`visible_instances`/
-        // `indirect_args` outputs are available to the GPU-driven draw branch.
-        pipeline.add_feature(Box::new(UnlitGpuCullFeature::default()));
         pipeline.add_feature(Box::new(OpaqueUnlitFeature));
         // Forward-extended opaque PBR pass. Registered after deferred lighting
         // and the opaque forward pass so its lobe shading composites over the
@@ -139,6 +131,7 @@ impl Plugin for UnlitPlugin {
         // materials with more lobes than the G-buffer holds route here; with
         // none the pass runs empty and returns immediately.
         pipeline.add_feature(Box::new(ForwardOpaquePbrFeature));
+        pipeline.add_feature(Box::new(ForwardHiZFeature::default()));
         // The motion of the objects that moved, over the depth every opaque
         // pass above drew, for the outputs a feature samples it in.
         pipeline.add_feature(Box::new(ObjectMotionFeature));
@@ -221,14 +214,10 @@ impl Plugin for UnlitPlugin {
         );
         app.schedule
             .add_system_to_set(Phase::PreRender, "PrepareShadows", prepare_shadows);
-        // Build the GPU-driven unlit batch resources (or clear them) from the
-        // freshly-collected draw lists + visibility. Exclusive so it observes
-        // the output of every PreRender system above (CollectDrawLists
-        // among them) and runs before the
-        // Render-phase graph build. It only acts when `GpuDrivenUnlitConfig` is
-        // enabled and the frame's visible unlit opaque draws are all eligible.
+        // Build the unified main-view opaque GPU batches from the collected draw
+        // lists, pool geometry, and visibility bitset before the Render phase.
         app.schedule
-            .add_exclusive_system(Phase::PreRender, build_gpu_driven_unlit_batches);
+            .add_exclusive_system_to_set(Phase::PreRender, "BuildOpaqueBatches", build_opaque_batches);
 
         // Create/resize the scene-color snapshot pyramid for the forward
         // transmissive pass. Exclusive (and registered after the systems
@@ -280,6 +269,12 @@ impl Plugin for UnlitPlugin {
             .configure_set_order(Phase::PreRender, "CollectDrawLists", "UploadInstanceTable");
         app.schedule
             .configure_set_order(Phase::PreRender, "UploadInstanceTable", "PrepareShadows");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "UploadInstanceTable", "BuildOpaqueBatches");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareShadows", "BuildOpaqueBatches");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareBakedIndirect", "BuildOpaqueBatches");
     }
 }
 

@@ -51,6 +51,11 @@ impl VisibilityBitset3D {
     pub fn clear(&mut self) {
         self.bits.fill(0);
     }
+
+    /// Raw 64-bit visibility words, one bit per entity index.
+    pub fn as_raw_words(&self) -> &[u64] {
+        &self.bits
+    }
 }
 
 impl Default for VisibilityBitset3D {

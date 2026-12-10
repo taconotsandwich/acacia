@@ -31,6 +31,7 @@ impl RenderFeature for TransparentFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
@@ -40,6 +41,7 @@ impl RenderFeature for TransparentFeature {
         let scene = graph.scene_color().to_owned();
         graph.add_pass("transparent", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
+            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
             b.write_color(&scene, hdr_format);
             b.read_depth("depth");
             let lighting = LightingInputs::read(b);
@@ -60,14 +62,6 @@ impl RenderFeature for TransparentFeature {
                 let lit_pipeline = world.get_resource::<LitPipelineRes>();
                 let pbr_pipeline = world.get_resource::<PbrPipelineRes>();
                 let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
-                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
-                    world
-                        .get_resource::<IndirectDrawBuffer>()
-                        .and_then(|indirect| indirect.gpu_buffer())
-                        .and_then(|handle| res.buffers.get(handle).ok())
-                } else {
-                    None
-                };
                 let Ok(media_bg) = camera_ub.media.bind(camera_ub.buffer, res) else {
                     tracing::warn!("transparent: camera bind group lookup failed");
                     return;
@@ -80,10 +74,13 @@ impl RenderFeature for TransparentFeature {
                     .as_deref()
                     .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
 
-                let Some(table_bg) = crate::pbr_features::instance_table_group(world, res) else {
+                let opaque_batches = world.get_resource::<crate::OpaqueBatches>();
+                let gpu_cull = crate::opaque_batches::draw::TransparentIndirectTarget::resolve(world, res);
+                let table_bg = crate::pbr_features::instance_table_group(world, res);
+                if gpu_cull.is_none() && table_bg.is_none() {
                     tracing::warn!("transparent: instance table bind group missing");
                     return;
-                };
+                }
                 let pass = ctx.pass();
                 // Track both the active kind (so we know whether to rebind the
                 // per-kind bind groups) and the exact pipeline (so we
@@ -110,6 +107,11 @@ impl RenderFeature for TransparentFeature {
                         if let (Some(light_bg), Ok(authored_camera)) =
                             (lit_light_bg.as_ref(), res.bind_groups.get_group(camera_ub.bind_group))
                         {
+                            let indirect = gpu_cull.as_ref().zip(
+                                opaque_batches
+                                    .as_deref()
+                                    .and_then(|batches| batches.authored_transparent_batch(authored_index)),
+                            );
                             super::project_material::draw_authored_command(
                                 pass,
                                 &draw_lists.authored_transparent[authored_index],
@@ -117,7 +119,7 @@ impl RenderFeature for TransparentFeature {
                                 authored_camera,
                                 light_bg,
                                 table_bg,
-                                indirect_args,
+                                indirect,
                             );
                         }
                         continue;
@@ -180,7 +182,11 @@ impl RenderFeature for TransparentFeature {
                     };
                     if current_pipeline.as_ref() != Some(&target) {
                         pass.set_pipeline(&target);
-                        pass.set_bind_group(2, table_bg, &[]);
+                        if gpu_cull.is_none()
+                            && let Some(bg) = table_bg
+                        {
+                            pass.set_bind_group(2, bg, &[]);
+                        }
                         current_pipeline = Some(target);
                     }
                     if current_kind != Some(cmd.pipeline_kind) {
@@ -208,10 +214,15 @@ impl RenderFeature for TransparentFeature {
                     };
                     pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
 
-                    if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
-                        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                        dispatch_indirect_draws(&mut dispatcher, res.gpu.supports_multi_draw_indirect(), offset, 1);
-                    } else {
+                    if let (Some(target), Some(batch)) = (
+                        gpu_cull.as_ref(),
+                        opaque_batches
+                            .as_deref()
+                            .and_then(|batches| batches.transparent_batch(builtin_index)),
+                    ) {
+                        target.draw(pass, res, batch);
+                    } else if let Some(bg) = table_bg {
+                        pass.set_bind_group(2, bg, &[]);
                         pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
                     }
                 }

@@ -29,7 +29,7 @@ Package: `acacia-post`. Zone: runtime.
 | `authored_features` | Constructors for `acacia::bloom`, `acacia::color_grading`, `acacia::tonemap`, `acacia::anti_aliasing`, `acacia::composite` |
 | `pipeline_cache` | `PostPipelineCell`, a build-once pipeline slot keyed by `PostPipelineKey` |
 | `uniforms`, `shader_package` | Uniform structs encoded with `encase`; baked package lookup |
-| `depth_copy`, `hiz` | `DepthCopyFeature`, `HiZBuildFeature` |
+| `depth_copy`, `hiz` | `DepthCopyFeature`, `HiZBuildFeature` (conservative max-depth pyramid via `cs_down_max` with `COPY_SRC` for occlusion culling) |
 | `ssao`, `ssao_temporal`, `ssr`, `ssr_temporal`, `temporal` | GTAO and SSR passes, their per-view temporal state and reprojection |
 | `volumetric`, `atmosphere_apply` | `VolumetricFeature` (scatter and integrate into a froxel volume), `build_atmosphere_apply` |
 | `dof`, `motion_blur`, `temporal_aa` | `DepthOfFieldFeature`, `MotionBlurFeature`, `TemporalAaFeature` |

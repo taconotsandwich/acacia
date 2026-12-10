@@ -67,7 +67,6 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         pipeline_kind: MaterialPipelineKind::Pbr,
         material_passes: MaterialPassMask::GBUFFER,
         casts_shadows: true,
-        indirect_args_offset: None,
         sort_key: crate::sort_key::SortKey::default(),
         crossfade: false,
         double_sided: false,
@@ -144,4 +143,120 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         !graph(&world, true, 1).has_resource("sss_irradiance"),
         "another output without the draw stays ordinary"
     );
+}
+
+#[test]
+fn gpu_culled_view_excludes_subsurface_draws_outside_layer_mask_or_frustum() {
+    use acacia_render3d::{InstanceData, InstanceTable};
+    use bytemuck::Zeroable;
+
+    let mut world = World::new();
+    let profile = Handle::new(AssetId::new());
+    let mut profiles = DiffusionProfileTable::new();
+    profiles.insert(profile.id(), DiffusionProfile::default());
+    world.insert_resource(profiles);
+    let material_id = MaterialId(AssetId::new());
+    let mut materials = MaterialStore::new();
+    materials.insert(
+        material_id,
+        PbrMaterial {
+            metallic: 0.0,
+            subsurface_mask: 1.0,
+            diffusion_profile: Some(profile),
+            ..Default::default()
+        },
+    );
+    world.insert_resource(materials);
+
+    let mut table = InstanceTable::new();
+    let range = table.allocate_range(1);
+    table.write_range(
+        range.first,
+        &[InstanceData {
+            model_matrix: Mat4::IDENTITY.to_cols_array_2d(),
+            previous_model_matrix: Mat4::IDENTITY.to_cols_array_2d(),
+            bounds_center: [0.0, 0.0, -5.0],
+            bounds_radius: 1.0,
+            layer_mask: 0b01,
+            ..InstanceData::zeroed()
+        }],
+    );
+    world.insert_resource(table);
+
+    let mut draws = DrawLists::new();
+    draws.gbuffer.push(DrawCommand {
+        entity_index: 0,
+        material_id,
+        gpu_mesh: GpuMesh {
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
+            vertex_count: 3,
+            index_count: 3,
+            vertex_format: acacia_mesh::MeshVertexAttributes::Position,
+            has_lightmap_uvs: false,
+        },
+        vertex_buffer_override: None,
+        model_matrix: Mat4::IDENTITY,
+        bounds_center: Vec3::new(0.0, 0.0, -5.0),
+        bounds_radius: 1.0,
+        material_bind_groups: MaterialPassBindGroups::for_passes(
+            MaterialPassMask::GBUFFER,
+            GpuBindGroupId::PLACEHOLDER,
+        ),
+        slot: range.first,
+        previous_vertex_buffer: None,
+        moving: false,
+        alpha_mode: AlphaMode::Opaque,
+        pipeline_kind: MaterialPipelineKind::Pbr,
+        material_passes: MaterialPassMask::GBUFFER,
+        casts_shadows: true,
+        sort_key: crate::sort_key::SortKey::default(),
+        crossfade: false,
+        double_sided: false,
+        instances: None,
+        lod_fade: 0.0,
+    });
+    world.insert_resource(draws);
+
+    let open_planes = [[0.0, 0.0, -1.0, 100.0]; 6];
+    let cull_planes = [[0.0, 0.0, 1.0, 0.0]; 6];
+
+    world.insert_resource(crate::opaque_batches::builder::build_gpu_culled_batch_plan(
+        Vec::new(),
+        &[],
+        &[],
+        open_planes,
+        0b10,
+        true,
+        256,
+    ));
+    let other_layer = profile_usage(&world);
+    assert!(!other_layer.packed && !other_layer.diffuse);
+    assert_eq!(graph(&world, true, 1).scene_color(), "hdr");
+
+    world.insert_resource(crate::opaque_batches::builder::build_gpu_culled_batch_plan(
+        Vec::new(),
+        &[],
+        &[],
+        cull_planes,
+        0b01,
+        true,
+        256,
+    ));
+    let outside_frustum = profile_usage(&world);
+    assert!(!outside_frustum.packed && !outside_frustum.diffuse);
+    assert_eq!(graph(&world, true, 1).scene_color(), "hdr");
+
+    world.insert_resource(crate::opaque_batches::builder::build_gpu_culled_batch_plan(
+        Vec::new(),
+        &[],
+        &[],
+        open_planes,
+        0b01,
+        true,
+        256,
+    ));
+    let visible = profile_usage(&world);
+    assert!(visible.packed && visible.diffuse);
+    assert_eq!(graph(&world, true, 1).scene_color(), "sss_hdr");
 }

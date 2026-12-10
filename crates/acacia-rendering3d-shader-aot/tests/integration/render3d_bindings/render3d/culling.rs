@@ -1,4 +1,6 @@
 use super::*;
+
+pub mod hiz;
 use acacia_ecs::World;
 use acacia_material::bindless::{BindlessTextures, MaterialParams};
 use acacia_render::{RenderGraph, feature::RenderFeature};

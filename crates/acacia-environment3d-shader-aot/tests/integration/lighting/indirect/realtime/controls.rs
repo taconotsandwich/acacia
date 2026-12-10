@@ -2,7 +2,7 @@ use super::*;
 use acacia_ecs::{Active, World};
 use acacia_render::camera::{CameraRenderType, CurrentRenderCameraOutput};
 use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline, RenderingPath};
-use acacia_render3d::{Camera3D, DrawIndexedIndirectArgs, IndirectDrawBuffer};
+use acacia_render3d::{Camera3D, DrawIndexedIndirectArgs};
 use acacia_rhi::{TextureFormat, TextureFormatFeatures, TextureUsages};
 
 pub(super) struct CaptureError;
@@ -60,7 +60,11 @@ fn capture_error_feature_fails_compile_recoverably_only_during_capture() {
 }
 
 fn indirect_args(scene: &mut LitScene) -> Vec<DrawIndexedIndirectArgs> {
-    scene.world_mut().resource::<IndirectDrawBuffer>().args().to_vec()
+    scene
+        .world_mut()
+        .resource::<acacia_material::OpaqueBatches>()
+        .indirect_templates()
+        .to_vec()
 }
 
 fn fallback_material() -> PbrMaterial {

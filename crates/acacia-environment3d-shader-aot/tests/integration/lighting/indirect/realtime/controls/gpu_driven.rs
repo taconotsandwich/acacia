@@ -1,18 +1,19 @@
 use super::*;
 use crate::lighting::direct::probe::{InstanceProbe, InstanceProbeFeature};
-use acacia_material::gpu_driven_unlit::UnlitGpuDrivenState;
-use acacia_material::{DrawLists, GpuDrivenUnlitConfig, UnlitMaterial};
+use acacia_material::{DrawLists, OpaqueBatches, OpaqueBucket, UnlitMaterial};
 use acacia_render3d::InstanceData;
 use glam::Mat4;
 
 fn routed_default(scene: &mut LitScene, entity: Entity) -> bool {
     let world = scene.world_mut();
-    world.get_resource::<UnlitGpuDrivenState>().is_some()
+    world
+        .get_resource::<OpaqueBatches>()
+        .is_some_and(|batches| batches.has_bucket(OpaqueBucket::Unlit))
         && world
             .resource::<DrawLists>()
             .unlit
             .iter()
-            .all(|draw| draw.entity_index != entity.index())
+            .any(|draw| draw.entity_index == entity.index())
 }
 
 fn foreground_color(scene: &mut LitScene, material: MaterialId, color: Vec3) {
@@ -79,9 +80,6 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
     let shaders = shader_library(gpu);
     for config in configs() {
         let mut scene = runtime_scene(gpu, &shaders, config);
-        scene
-            .world_mut()
-            .insert_resource(GpuDrivenUnlitConfig { enabled: true });
         let instances = InstanceProbe::new(gpu, &shaders);
         scene.world_mut().insert_resource(instances.clone());
         scene

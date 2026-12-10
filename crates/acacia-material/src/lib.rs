@@ -15,8 +15,6 @@ pub mod decal_feature;
 pub mod diffusion_profile;
 pub mod draw;
 pub mod features;
-pub mod gpu_driven_lit;
-pub mod gpu_driven_unlit;
 pub mod gpu_init;
 pub mod light_buffer;
 pub mod light_clusters;
@@ -26,6 +24,7 @@ pub mod lit_plugin;
 pub mod loader;
 pub mod material;
 pub mod object_motion;
+pub mod opaque_batches;
 pub mod pbr;
 pub mod pbr_features;
 pub mod pbr_plugin;
@@ -61,18 +60,10 @@ pub use diffusion_profile::{
     GpuDiffusionProfile, InvalidDiffusionProfile, burley_radius,
 };
 pub use draw::{
-    AuthoredDrawCommand, BindlessDraw, DefaultMaterialBindGroups, DrawCommand, DrawLists, GpuDrivenDraw,
-    MaterialBindGroupStore, MaterialPassBindGroups, MultiBatchDraw, upload_image_texture,
+    AuthoredDrawCommand, DefaultMaterialBindGroups, DrawCommand, DrawLists, MaterialBindGroupStore,
+    MaterialPassBindGroups, upload_image_texture,
 };
 pub use features::{OpaqueUnlitFeature, TransparentFeature};
-pub use gpu_driven_lit::{
-    GpuDrivenLitConfig, LitBatches, LitGpuCullFeature, LitGpuDrivenDraw, LitGpuDrivenState,
-    build_gpu_driven_lit_batches, build_lit_batches,
-};
-pub use gpu_driven_unlit::{
-    GpuDrivenUnlitConfig, UnlitBatchInput, UnlitBatches, UnlitGpuCullFeature, UnlitGpuDrivenState,
-    build_gpu_driven_unlit_batches, build_unlit_batches,
-};
 pub use gpu_init::{GpuPipelineConfig, GpuPipelineInit, init_gpu_pipeline_resources};
 pub use light_buffer::{GpuLight3D, LightBuffer3D, MAX_LIGHTS_3D};
 pub use light_clusters::{LightClusterGpu, LightClusterParamsGpu, LightClustersConfig, LightClustersFeature};
@@ -87,6 +78,7 @@ pub use material::{
     MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION, MATERIAL_LOBE_FLAGS, Material, MaterialGpuSignature,
     MaterialIdentity, MaterialPassInfo, MaterialPassMask, MaterialStore,
 };
+pub use opaque_batches::{OpaqueBatches, OpaqueBucket, OpaqueCompactionFeature};
 pub use pbr::{
     Anisotropy, Clearcoat, DeferredLightingPipelineRes, Eye, Hair, PbrMaterial, PbrMaterialUniforms, PbrPass,
     PbrPipelineRes, PbrVariantKey, ShadingModel, ShadingPath, Sheen, Specular, Subsurface, Transmission,

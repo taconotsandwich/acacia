@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-mod instances;
 mod warmup;
 
 use acacia_ecs::{Resource, World};
@@ -28,16 +27,30 @@ use crate::unlit::UnlitPipelineRes;
 /// The id of [`ObjectMotionFeature`].
 pub const OBJECT_MOTION: &str = "acacia::object_motion";
 
-/// Draws the opaque objects whose model matrix changed since the previous
-/// frame a second time, over the depth their passes wrote, and writes how far
-/// each of their pixels moved into `motion`. It draws only in the outputs a
-/// feature samples `motion` in; see
-/// [`CurrentRenderCameraOutput::motion_vectors`].
+const MOTION_BUCKETS: &[crate::OpaqueBucket] = &[
+    crate::OpaqueBucket::GBuffer,
+    crate::OpaqueBucket::ForwardPbr,
+    crate::OpaqueBucket::Unlit,
+    crate::OpaqueBucket::Lit,
+    crate::OpaqueBucket::Stylized,
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum MotionDrawMode {
+    Deformed = 0,
+    Rigid = 1,
+}
+
+/// Draws the opaque objects whose model matrix or deformation changed since the
+/// previous frame, over the depth their passes wrote, and writes how far each
+/// of their pixels moved into `motion`. It draws only in the outputs a feature
+/// samples `motion` in; see [`CurrentRenderCameraOutput::motion_vectors`].
 ///
 /// A pixel is written only where the object is the surface the depth holds,
 /// so alpha-cut and dithered pixels keep the motion of what is behind them.
-/// GPU-driven draws reuse their culled indices. Transmissive and transparent
-/// draws write nothing.
+/// Rigid opaque draws reuse the GPU-culled [`crate::OpaqueBatches`] buffers;
+/// deformed draws bind their previous vertex stream. Transmissive and
+/// transparent draws write nothing.
 pub struct ObjectMotionFeature;
 
 impl RenderFeature for ObjectMotionFeature {
@@ -73,6 +86,7 @@ impl RenderFeature for ObjectMotionFeature {
         if !writes_motion(world) || !graph.has_resource("depth") {
             return;
         }
+        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let target = PipelineTarget::of(
             &world
                 .get_resource::<RenderTargetSettings>()
@@ -83,7 +97,8 @@ impl RenderFeature for ObjectMotionFeature {
 
         graph.add_pass("object_motion", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            let instanced = instances::reads(b, world);
+            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
+            crate::opaque_batches::draw::declare_opaque_phase2_reads(b);
             b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
             // Joins the depth's writers, loading and storing it while writing
             // nothing, so that it follows every pass that draws into the depth,
@@ -109,48 +124,66 @@ impl RenderFeature for ObjectMotionFeature {
                     tracing::warn!("object_motion: camera bind group lookup failed");
                     return;
                 };
-                let Some(table_bg) = world
+
+                let pass = ctx.pass();
+                pass.set_bind_group(0, camera_bg, &[]);
+
+                let used_gpu_batches = crate::opaque_batches::draw::try_draw_rigid_motion_batches(
+                    pass,
+                    world,
+                    res,
+                    MOTION_BUCKETS,
+                    |double_sided| pipelines.request(MotionDrawMode::Rigid, double_sided).resolve(res.gpu),
+                )
+                .is_some();
+                let _ = crate::opaque_batches::draw::try_draw_rigid_motion_batches_from(
+                    pass,
+                    world,
+                    res,
+                    crate::opaque_batches::OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER,
+                    crate::opaque_batches::OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER,
+                    &[crate::OpaqueBucket::GBuffer],
+                    |double_sided| pipelines.request(MotionDrawMode::Rigid, double_sided).resolve(res.gpu),
+                );
+
+                let table_bg = world
                     .get_resource::<InstanceTable>()
                     .and_then(|table| table.bind_group())
-                    .and_then(|handle| res.bind_groups.get_group(handle).ok())
-                else {
-                    tracing::warn!("object_motion: instance table bind group missing");
+                    .and_then(|handle| res.bind_groups.get_group(handle).ok());
+                let Some(table_bg) = table_bg else {
+                    if !used_gpu_batches {
+                        tracing::warn!("object_motion: instance table bind group missing");
+                    }
                     return;
                 };
 
-                if instanced && let Ok(pipeline) = pipelines[2].resolve(res.gpu) {
-                    instances::draw(ctx, world, res, &motion, &pipeline, camera_bg);
-                }
-                let pass = ctx.pass();
-                pass.set_bind_group(0, camera_bg, &[]);
-                let mut double_sided = None;
-                let unlit_batch_only = instanced
-                    && world
-                        .get_resource::<crate::draw::GpuDrivenDraw>()
-                        .is_some_and(|draw| draw.enabled)
-                    && world
-                        .get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>()
-                        .is_none();
+                let mut active_pipeline: Option<(MotionDrawMode, bool)> = None;
                 for cmd in moving_draws(&draw_lists) {
-                    // Standalone GPU-driven draws use the command only as a
-                    // mesh/material template; its model is not another draw.
-                    if unlit_batch_only && cmd.pipeline_kind == acacia_core::MaterialPipelineKind::Unlit {
+                    if used_gpu_batches && cmd.previous_vertex_buffer.is_none() {
                         continue;
                     }
+                    let mode = draw_mode_for_command(cmd);
                     let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
                         continue;
                     };
-                    let Ok(previous_vb) = res
-                        .buffers
-                        .get(cmd.previous_vertex_buffer.unwrap_or(cmd.vertex_buffer()))
-                    else {
-                        continue;
+                    let previous_vb = match mode {
+                        MotionDrawMode::Deformed => {
+                            let Ok(prev) = res
+                                .buffers
+                                .get(cmd.previous_vertex_buffer.unwrap_or(cmd.vertex_buffer()))
+                            else {
+                                continue;
+                            };
+                            Some(prev)
+                        }
+                        MotionDrawMode::Rigid => None,
                     };
                     let Ok(ib) = res.buffers.get(cmd.gpu_mesh.index_buffer) else {
                         continue;
                     };
-                    if double_sided != Some(cmd.double_sided) {
-                        let pipeline = match pipelines[usize::from(cmd.double_sided)].resolve(res.gpu) {
+                    let state = (mode, cmd.double_sided);
+                    if active_pipeline != Some(state) {
+                        let pipeline = match pipelines.request(mode, cmd.double_sided).resolve(res.gpu) {
                             Ok(pipeline) => pipeline,
                             Err(error) => {
                                 tracing::warn!(%error, "object motion pipeline unavailable");
@@ -159,15 +192,25 @@ impl RenderFeature for ObjectMotionFeature {
                         };
                         pass.set_pipeline(&pipeline);
                         pass.set_bind_group(1, table_bg, &[]);
-                        double_sided = Some(cmd.double_sided);
+                        active_pipeline = Some(state);
                     }
                     pass.set_vertex_buffer(0, vb.slice(..));
-                    pass.set_vertex_buffer(1, previous_vb.slice(..));
+                    if let Some(prev) = previous_vb {
+                        pass.set_vertex_buffer(1, prev.slice(..));
+                    }
                     pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
                     pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
                 }
             });
         });
+    }
+}
+
+fn draw_mode_for_command(cmd: &DrawCommand) -> MotionDrawMode {
+    if cmd.previous_vertex_buffer.is_some() {
+        MotionDrawMode::Deformed
+    } else {
+        MotionDrawMode::Rigid
     }
 }
 
@@ -177,7 +220,7 @@ fn writes_motion(world: &World) -> bool {
         .is_some_and(|output| output.motion_vectors)
 }
 
-/// The opaque draws of one object each whose model matrix changed.
+/// The opaque draws of one object each whose model matrix or deformation changed.
 fn moving_draws(draw_lists: &DrawLists) -> impl Iterator<Item = &DrawCommand> {
     [
         &draw_lists.gbuffer,
@@ -207,13 +250,28 @@ impl PipelineKey {
     }
 }
 
+struct ObjectMotionPipelines {
+    deformed: [acacia_gpu::pipeline_cache::RenderPipelineRequest; 2],
+    rigid: [acacia_gpu::pipeline_cache::RenderPipelineRequest; 2],
+}
+
+impl ObjectMotionPipelines {
+    fn request(&self, mode: MotionDrawMode, double_sided: bool) -> &acacia_gpu::pipeline_cache::RenderPipelineRequest {
+        let side = usize::from(double_sided);
+        match mode {
+            MotionDrawMode::Deformed => &self.deformed[side],
+            MotionDrawMode::Rigid => &self.rigid[side],
+        }
+    }
+}
+
 /// The object motion shader and its pipelines, for each target the outputs
-/// that write motion draw into: culling back faces, then culling none.
+/// that write motion draw into: deformed (2 VBs) and rigid (1 VB), each
+/// culling back faces or culling none.
 pub struct ObjectMotionGpu {
     modules: [api::ShaderModule; 2],
-    layouts: [api::PipelineLayout; 2],
-    instance_layout: api::BindGroupLayout,
-    pipelines: HashMap<PipelineKey, [acacia_gpu::pipeline_cache::RenderPipelineRequest; 3]>,
+    layout: api::PipelineLayout,
+    pipelines: HashMap<PipelineKey, ObjectMotionPipelines>,
 }
 
 impl Resource for ObjectMotionGpu {}
@@ -253,9 +311,18 @@ impl ObjectMotionGpu {
         unlit: &UnlitPipelineRes,
     ) -> Result<Self, ObjectMotionError> {
         let package = crate::shader_package::fixed(shaders.library(), "object_motion")?;
-        let module = gpu.create_shader_module(&api::ShaderModuleDescriptor {
+        let deformed_module = gpu.create_shader_module(&api::ShaderModuleDescriptor {
             label: Some("object_motion"),
             package: &package,
+        })?;
+        let rigid_package = crate::shader_package::variant(
+            shaders.library(),
+            "object_motion",
+            BTreeSet::from(["RIGID_INSTANCING".to_string()]),
+        )?;
+        let rigid_module = gpu.create_shader_module(&api::ShaderModuleDescriptor {
+            label: Some("object_motion_rigid"),
+            package: &rigid_package,
         })?;
         let camera = bind_groups.get_layout(unlit.camera_bg_layout)?;
         let model = bind_groups.get_layout(unlit.model_bg_layout)?;
@@ -264,33 +331,14 @@ impl ObjectMotionGpu {
             bind_group_layouts: &[Some(camera), Some(model)],
             immediate_size: 0,
         })?;
-        let package = crate::shader_package::variant(
-            shaders.library(),
-            "object_motion",
-            BTreeSet::from(["GPU_DRIVEN_INSTANCING".to_string()]),
-        )?;
-        let instanced_module = gpu.create_shader_module(&api::ShaderModuleDescriptor {
-            label: Some("object_motion_instances"),
-            package: &package,
-        })?;
-        let instance_layout = unlit.gpu_driven_instance_bgl.clone();
-        let instanced_layout = gpu.create_pipeline_layout(&api::PipelineLayoutDescriptor {
-            label: Some("object_motion_instances"),
-            bind_group_layouts: &[Some(camera), Some(&instance_layout)],
-            immediate_size: 0,
-        })?;
         Ok(Self {
-            modules: [module, instanced_module],
-            layouts: [layout, instanced_layout],
-            instance_layout,
+            modules: [deformed_module, rigid_module],
+            layout,
             pipelines: HashMap::new(),
         })
     }
 
-    fn create_pipelines(
-        &self,
-        key: PipelineKey,
-    ) -> Result<[acacia_gpu::pipeline_cache::RenderPipelineRequest; 3], GpuError> {
+    fn create_pipelines(&self, key: PipelineKey) -> Result<ObjectMotionPipelines, GpuError> {
         let vertex_layout = SurfaceVertex::position_only_layout();
         let previous_layout = acacia_rhi::VertexBufferLayout::new(
             vertex_layout.array_stride,
@@ -302,14 +350,19 @@ impl ObjectMotionGpu {
             }],
         );
         let vertex_layouts = [vertex_layout, previous_layout];
-        let pipeline = |label, cull_mode, variant: usize| {
+        let pipeline = |label, cull_mode, mode: MotionDrawMode| {
+            let variant = mode as usize;
+            let buffer_count = match mode {
+                MotionDrawMode::Deformed => 2,
+                MotionDrawMode::Rigid => 1,
+            };
             acacia_gpu::pipeline_cache::RenderPipelineRequest::new(&api::RenderPipelineDescriptor {
                 label: Some(label),
-                layout: Some(&self.layouts[variant]),
+                layout: Some(&self.layout),
                 vertex: api::VertexState {
                     module: &self.modules[variant],
                     entry_point: Some("vs_main"),
-                    buffers: &vertex_layouts[..if variant == 0 { 2 } else { 1 }],
+                    buffers: &vertex_layouts[..buffer_count],
                     compilation_options: Default::default(),
                 },
                 fragment: Some(api::FragmentState {
@@ -343,11 +396,20 @@ impl ObjectMotionGpu {
                 cache: None,
             })
         };
-        Ok([
-            pipeline("object_motion", Some(acacia_rhi::Face::Back), 0)?,
-            pipeline("object_motion_double_sided", None, 0)?,
-            pipeline("object_motion_instances", Some(acacia_rhi::Face::Back), 1)?,
-        ])
+        Ok(ObjectMotionPipelines {
+            deformed: [
+                pipeline("object_motion", Some(acacia_rhi::Face::Back), MotionDrawMode::Deformed)?,
+                pipeline("object_motion_double_sided", None, MotionDrawMode::Deformed)?,
+            ],
+            rigid: [
+                pipeline(
+                    "object_motion_rigid",
+                    Some(acacia_rhi::Face::Back),
+                    MotionDrawMode::Rigid,
+                )?,
+                pipeline("object_motion_rigid_double_sided", None, MotionDrawMode::Rigid)?,
+            ],
+        })
     }
 }
 

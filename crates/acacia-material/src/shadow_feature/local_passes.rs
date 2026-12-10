@@ -1,7 +1,69 @@
+use std::sync::Arc;
+
+use crate::opaque_batches::OpaqueBatches;
+use crate::opaque_batches::compact::{ShadowCullScope, add_shadow_compaction_pass};
+
 use super::*;
 
 pub(super) fn uses_area_shadow_pipeline(kind: LocalShadowKind) -> bool {
     kind == LocalShadowKind::Area
+}
+
+pub(super) fn classify_spot_windows(local_shadows: &[LocalShadowData]) -> Vec<Option<LocalShadowKind>> {
+    (0..SPOT_MULTIVIEW_WINDOWS)
+        .map(|window| {
+            let mut kinds = local_shadows
+                .iter()
+                .filter(|shadow| {
+                    matches!(shadow.kind, LocalShadowKind::Spot | LocalShadowKind::Area)
+                        && shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS == window
+                })
+                .map(|shadow| shadow.kind);
+            let first = kinds.next()?;
+            kinds.all(|kind| kind == first).then_some(first)
+        })
+        .collect()
+}
+
+pub(super) fn uses_multiview_spot_window(
+    kind: LocalShadowKind,
+    window_kind: Option<LocalShadowKind>,
+    spot_multiview: bool,
+    area_spot_multiview: bool,
+) -> bool {
+    spot_multiview && window_kind.is_some() && (kind == LocalShadowKind::Spot || area_spot_multiview)
+}
+
+pub(super) fn point_cube_views(local_shadows: &[LocalShadowData], cube_index: u32) -> Vec<Mat4> {
+    local_shadows
+        .iter()
+        .filter(|shadow| shadow.kind == LocalShadowKind::PointFace && shadow.point_cube_index == cube_index)
+        .map(|shadow| shadow.view_proj)
+        .collect()
+}
+
+pub(super) fn spot_window_views(local_shadows: &[LocalShadowData], window_index: u32) -> Vec<Mat4> {
+    local_shadows
+        .iter()
+        .filter(|shadow| {
+            matches!(shadow.kind, LocalShadowKind::Spot | LocalShadowKind::Area)
+                && shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS == window_index
+        })
+        .map(|shadow| shadow.view_proj)
+        .collect()
+}
+
+pub(super) fn local_layer_target(shadow: LocalShadowData) -> (&'static str, u32, u32) {
+    match shadow.kind {
+        LocalShadowKind::PointFace => (
+            "shadow_point_cubes",
+            POINT_CUBE_ARRAY_LAYERS,
+            shadow.point_cube_index * POINT_SHADOW_FACE_COUNT + shadow.face_index,
+        ),
+        LocalShadowKind::Spot | LocalShadowKind::Area => {
+            ("shadow_spot_array", MAX_SPOT_SHADOWS, shadow.spot_array_index)
+        }
+    }
 }
 
 pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
@@ -25,40 +87,36 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
     let spot_multiview = pipeline
         .as_ref()
         .is_some_and(|pipeline| pipeline.spot_pipeline.is_some());
+    let area_spot_multiview = pipeline
+        .as_ref()
+        .is_some_and(|pipeline| pipeline.area_spot_pipeline.is_some());
     let point_cube_resolution = point_cube_resolution(&config);
     let spot_array_resolution = spot_array_resolution(&config);
+    let caster_plan = world
+        .get_resource::<ShadowCasters>()
+        .and_then(|casters| casters.plan_for(world.get_resource::<GpuDevice>().as_deref()));
+    let mut next_cull_slot = 0usize;
     let mut point_cube_indices = Vec::new();
     let mut spot_windows = Vec::new();
     // Classify complete windows before emitting any pass. A mixed window
     // uses layers only, so no later multiview clear can overwrite its maps.
-    let projected_kinds: Vec<_> = (0..SPOT_MULTIVIEW_WINDOWS)
-        .map(|window| {
-            let mut kinds = state
-                .local_shadows
-                .iter()
-                .filter(|shadow| {
-                    matches!(shadow.kind, LocalShadowKind::Spot | LocalShadowKind::Area)
-                        && shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS == window
-                })
-                .map(|shadow| shadow.kind);
-            let first = kinds.next()?;
-            kinds.all(|kind| kind == first).then_some(first)
-        })
-        .collect();
+    let projected_kinds = classify_spot_windows(&state.local_shadows);
     for shadow in &state.local_shadows {
         match shadow.kind {
             LocalShadowKind::PointFace if point_multiview => point_cube_indices.push(shadow.point_cube_index),
             LocalShadowKind::Spot | LocalShadowKind::Area
-                if spot_multiview
-                    && projected_kinds[(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS) as usize].is_some()
-                    && (shadow.kind == LocalShadowKind::Spot
-                        || pipeline
-                            .as_ref()
-                            .is_some_and(|pipeline| pipeline.area_spot_pipeline.is_some())) =>
+                if uses_multiview_spot_window(
+                    shadow.kind,
+                    projected_kinds[(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS) as usize],
+                    spot_multiview,
+                    area_spot_multiview,
+                ) =>
             {
                 spot_windows.push(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS)
             }
-            _ => build_layer(graph, *shadow),
+            _ => {
+                build_layer(graph, *shadow, caster_plan.as_ref(), &mut next_cull_slot);
+            }
         }
     }
     point_cube_indices.sort_unstable();
@@ -67,19 +125,23 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
     spot_windows.dedup();
     // Multiview point-cube passes: one per shadowed point light, each
     // broadcasting its casters across the light's six cube faces (a window of
-    // the shared `shadow_point_cubes` depth cube-array). `@builtin(view_index)`
-    // selects the face; the six face VPs come from the light's sub-range of
-    // the point-cube VP uniform. All passes target windows of the same array,
-    // declared at its full `POINT_CUBE_ARRAY_LAYERS` layer count so they share
-    // one physical texture.
+    // the shared `shadow_point_cubes` depth cube-array).
     for &cube_index in &point_cube_indices {
         let base_layer = cube_index * POINT_SHADOW_FACE_COUNT;
-        let views: Vec<_> = state
-            .local_shadows
-            .iter()
-            .filter(|shadow| shadow.kind == LocalShadowKind::PointFace && shadow.point_cube_index == cube_index)
-            .map(|shadow| shadow.view_proj)
-            .collect();
+        let views = point_cube_views(&state.local_shadows, cube_index);
+        let cull = caster_plan.as_ref().filter(|_| !views.is_empty()).map(|plan| {
+            let slot = next_cull_slot;
+            next_cull_slot += 1;
+            let names = add_shadow_compaction_pass(
+                graph,
+                &format!("point_cube_{cube_index}"),
+                Arc::clone(plan),
+                &views,
+                ShadowCullScope::Frame,
+                slot,
+            );
+            (Arc::clone(plan), names)
+        });
         let pass_name = format!("shadow_point_cube_{cube_index}");
         graph.add_pass(&pass_name, move |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
@@ -91,20 +153,18 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 base_layer,
                 POINT_SHADOW_FACE_COUNT,
             );
+            if let Some((_, (indirect_name, compacted_name))) = &cull {
+                b.read_buffer(indirect_name);
+                b.read_buffer(compacted_name);
+            }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                     return;
                 };
-                let Some(casters) = world.get_resource::<ShadowCasters>() else {
+                let Some((plan, (indirect_name, compacted_name))) = cull.as_ref() else {
                     return;
                 };
                 let Some(cube_pipeline) = shadow_pipeline.point_cube_pipeline.as_ref() else {
-                    return;
-                };
-                if casters.is_empty() {
-                    return;
-                }
-                let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
                     return;
                 };
 
@@ -141,33 +201,40 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
                 pass.set_bind_group(0, &cube_vp_bg, &[]);
-                // One draw per caster, broadcast across the light's six faces.
-                draw_shadow_casters(pass, &casters, res, cube_pipeline, instances, views.iter().copied());
+                draw_culled_shadow_casters(
+                    pass,
+                    res,
+                    cube_pipeline,
+                    &shadow_pipeline,
+                    plan,
+                    indirect_name,
+                    compacted_name,
+                );
             });
         });
     }
 
     // Multiview spot passes: one per present spot window, each broadcasting its
-    // casters across the window's `SPOT_MULTIVIEW_VIEWS` spot layers (a window
-    // of the shared `shadow_spot_array` depth array). `@builtin(view_index)`
-    // selects the spot; the window's spot VPs come from its sub-range of the
-    // spot VP uniform. All passes target windows of the same array, declared at
-    // its full `MAX_SPOT_SHADOWS` layer count so they share one physical
-    // texture.
+    // casters across the window's `SPOT_MULTIVIEW_VIEWS` spot layers.
     for &window_index in &spot_windows {
         let Some(kind) = projected_kinds[window_index as usize] else {
             continue;
         };
         let base_layer = window_index * SPOT_MULTIVIEW_VIEWS;
-        let views: Vec<_> = state
-            .local_shadows
-            .iter()
-            .filter(|shadow| {
-                matches!(shadow.kind, LocalShadowKind::Spot | LocalShadowKind::Area)
-                    && shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS == window_index
-            })
-            .map(|shadow| shadow.view_proj)
-            .collect();
+        let views = spot_window_views(&state.local_shadows, window_index);
+        let cull = caster_plan.as_ref().filter(|_| !views.is_empty()).map(|plan| {
+            let slot = next_cull_slot;
+            next_cull_slot += 1;
+            let names = add_shadow_compaction_pass(
+                graph,
+                &format!("spot_window_{window_index}"),
+                Arc::clone(plan),
+                &views,
+                ShadowCullScope::Frame,
+                slot,
+            );
+            (Arc::clone(plan), names)
+        });
         let pass_name = format!("shadow_spot_window_{window_index}");
         graph.add_pass(&pass_name, move |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
@@ -179,11 +246,15 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 base_layer,
                 SPOT_MULTIVIEW_VIEWS,
             );
+            if let Some((_, (indirect_name, compacted_name))) = &cull {
+                b.read_buffer(indirect_name);
+                b.read_buffer(compacted_name);
+            }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                     return;
                 };
-                let Some(casters) = world.get_resource::<ShadowCasters>() else {
+                let Some((plan, (indirect_name, compacted_name))) = cull.as_ref() else {
                     return;
                 };
                 let spot_pipeline = if uses_area_shadow_pipeline(kind) {
@@ -192,12 +263,6 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                     shadow_pipeline.spot_pipeline.as_ref()
                 };
                 let Some(spot_pipeline) = spot_pipeline else {
-                    return;
-                };
-                if casters.is_empty() {
-                    return;
-                }
-                let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
                     return;
                 };
 
@@ -235,39 +300,54 @@ pub(super) fn build_frame(graph: &mut RenderGraph, world: &World) {
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, spot_array_resolution, spot_array_resolution);
                 pass.set_bind_group(0, &spot_vp_bg, &[]);
-                // One draw per caster, broadcast across the window's spot layers.
-                draw_shadow_casters(pass, &casters, res, spot_pipeline, instances, views.iter().copied());
+                draw_culled_shadow_casters(
+                    pass,
+                    res,
+                    spot_pipeline,
+                    &shadow_pipeline,
+                    plan,
+                    indirect_name,
+                    compacted_name,
+                );
             });
         });
     }
 }
 
-fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
-    let (name, layers, layer) = match shadow.kind {
-        LocalShadowKind::PointFace => (
-            "shadow_point_cubes",
-            POINT_CUBE_ARRAY_LAYERS,
-            shadow.point_cube_index * POINT_SHADOW_FACE_COUNT + shadow.face_index,
-        ),
-        LocalShadowKind::Spot | LocalShadowKind::Area => {
-            ("shadow_spot_array", MAX_SPOT_SHADOWS, shadow.spot_array_index)
-        }
-    };
+fn build_layer(
+    graph: &mut RenderGraph,
+    shadow: LocalShadowData,
+    caster_plan: Option<&Arc<OpaqueBatches>>,
+    next_cull_slot: &mut usize,
+) {
+    let (name, layers, layer) = local_layer_target(shadow);
     let resolution = shadow.viewport[2];
-    graph.add_pass(&format!("{name}_layer_{layer}"), move |builder| {
+    let pass_key = format!("{name}_layer_{layer}");
+    let cull = caster_plan.map(|plan| {
+        let slot = *next_cull_slot;
+        *next_cull_slot += 1;
+        let names = add_shadow_compaction_pass(
+            graph,
+            &pass_key,
+            Arc::clone(plan),
+            &[shadow.view_proj],
+            ShadowCullScope::Frame,
+            slot,
+        );
+        (Arc::clone(plan), names)
+    });
+    graph.add_pass(&pass_key, move |builder| {
         acacia_render3d::depend_on_skinned_deformation(builder);
         builder.write_depth_array_layer(name, acacia_rhi::TextureFormat::Depth32Float, resolution, layers, layer);
+        if let Some((_, (indirect_name, compacted_name))) = &cull {
+            builder.read_buffer(indirect_name);
+            builder.read_buffer(compacted_name);
+        }
         builder.set_execute_with_world(move |ctx, world, res| {
             let Some(pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                 return;
             };
-            let Some(casters) = world.get_resource::<ShadowCasters>() else {
-                return;
-            };
-            if casters.is_empty() {
-                return;
-            }
-            let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
+            let Some((plan, (indirect_name, compacted_name))) = cull.as_ref() else {
                 return;
             };
             let matrix = shadow.view_proj.to_cols_array_2d();
@@ -299,7 +379,15 @@ fn build_layer(graph: &mut RenderGraph, shadow: LocalShadowData) {
             pass.set_viewport(0.0, 0.0, resolution as f32, resolution as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, resolution, resolution);
             pass.set_bind_group(0, &group, &[]);
-            draw_shadow_casters(pass, &casters, res, depth_pipeline, instances, [shadow.view_proj]);
+            draw_culled_shadow_casters(
+                pass,
+                res,
+                depth_pipeline,
+                &pipeline,
+                plan,
+                indirect_name,
+                compacted_name,
+            );
         });
     });
 }

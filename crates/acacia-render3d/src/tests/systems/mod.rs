@@ -299,3 +299,110 @@ fn cull_reads_the_exclusive_camera_over_a_higher_priority_one() {
     run_cull(&mut world);
     assert!(world.resource::<VisibilityBitset3D>().test(renderable.index()));
 }
+
+#[test]
+fn cull_marks_billboards_inside_main_view_visible_and_culls_outside_or_masked() {
+    use crate::components::BillboardRenderer;
+
+    let (mut world, camera, _) = cull_world();
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    world.register_component::<RenderLayers>("RenderLayers");
+    world.get_component_mut::<Camera3D>(camera).unwrap().culling_mask = 0b0011;
+
+    let inside = world.spawn();
+    world.add_component(
+        inside,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 5.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(inside, BillboardRenderer::default());
+
+    let outside = world.spawn();
+    world.add_component(
+        outside,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, -50.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(outside, BillboardRenderer::default());
+
+    let masked = world.spawn();
+    world.add_component(
+        masked,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 5.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    world.add_component(masked, BillboardRenderer::default());
+    world.add_component(masked, RenderLayers(0b0100));
+
+    run_cull(&mut world);
+    let vis = world.resource::<VisibilityBitset3D>();
+    assert!(vis.test(inside.index()), "billboard inside main view should be visible");
+    assert!(
+        !vis.test(outside.index()),
+        "billboard behind main view should be culled"
+    );
+    assert!(
+        !vis.test(masked.index()),
+        "billboard outside camera culling_mask should be culled"
+    );
+    drop(vis);
+
+    world.set_active(inside, false);
+    run_cull(&mut world);
+    assert!(
+        !world.resource::<VisibilityBitset3D>().test(inside.index()),
+        "inactive billboard should be culled"
+    );
+}
+
+#[test]
+fn cull_selects_main_base_camera_over_higher_priority_overlay() {
+    use acacia_render::camera::CameraRenderType;
+
+    let (mut world, _, renderable) = cull_world();
+    let overlay = world.spawn();
+    world.add_component(
+        overlay,
+        Camera3D {
+            priority: 100,
+            render_type: CameraRenderType::Overlay,
+            culling_mask: 2,
+            ..make_camera()
+        },
+    );
+    world.add_component(
+        overlay,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 200.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    run_cull(&mut world);
+    assert!(
+        world.resource::<VisibilityBitset3D>().test(renderable.index()),
+        "overlay cameras must not steal main-view CPU frustum culling"
+    );
+}
+
+#[test]
+fn cull_falls_back_to_overlay_camera_when_no_base_camera_exists() {
+    use acacia_render::camera::CameraRenderType;
+
+    let (mut world, camera, renderable) = cull_world();
+    world.get_component_mut::<Camera3D>(camera).unwrap().render_type = CameraRenderType::Overlay;
+    run_cull(&mut world);
+    assert!(
+        world.resource::<VisibilityBitset3D>().test(renderable.index()),
+        "retained-default overlay-only worlds must keep CPU frustum culling"
+    );
+}

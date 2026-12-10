@@ -1,4 +1,21 @@
+use std::sync::Arc;
+
+use crate::opaque_batches::compact::{ShadowCullScope, add_shadow_compaction_pass};
+
 use super::*;
+
+pub(super) fn cascade_multiview_settings(config: &ShadowConfig, multiview_view_count: u32) -> (u32, bool, u32) {
+    let cascade_count = config.cascade_count.clamp(1, MAX_CASCADES as u32);
+    let use_multiview = config.cascade_count >= 1 && multiview_view_count >= cascade_count;
+    let cascade_resolution = cascade_array_resolution(config, cascade_count);
+    (cascade_count, use_multiview, cascade_resolution)
+}
+
+pub(super) fn cascade_cull_views(state: Option<&ShadowState>) -> Vec<Mat4> {
+    state
+        .map(|shadow_state| shadow_state.cascades.iter().map(|cascade| cascade.view_proj).collect())
+        .unwrap_or_default()
+}
 
 /// Directional cascades per output and persistent local shadow maps per frame.
 pub struct ShadowFeature;
@@ -41,18 +58,33 @@ impl RenderFeature for ShadowFeature {
             .map(|support| *support)
             .unwrap_or_default()
             .0;
-        let cascade_count = config.cascade_count.clamp(1, MAX_CASCADES as u32);
-        let use_multiview = config.cascade_count >= 1 && multiview_view_count >= cascade_count;
-        let cascade_resolution = cascade_array_resolution(&config, cascade_count);
+        let (cascade_count, use_multiview, cascade_resolution) =
+            cascade_multiview_settings(&config, multiview_view_count);
 
         if let Some(maps) = world.get_resource::<LocalShadowMaps>() {
             maps.import(graph);
         }
 
+        let caster_plan = world
+            .get_resource::<ShadowCasters>()
+            .and_then(|casters| casters.plan_for(world.get_resource::<GpuDevice>().as_deref()));
+        let cascade_views = cascade_cull_views(world.get_resource::<ShadowState>().as_deref());
+
         // Multiview cascade pass: one draw broadcast across all cascade layers of
         // the `shadow_cascades` depth array, each layer receiving its cascade's
         // view-projection via `@builtin(view_index)`.
         if use_multiview {
+            let cascade_cull = caster_plan.as_ref().filter(|_| !cascade_views.is_empty()).map(|plan| {
+                let names = add_shadow_compaction_pass(
+                    graph,
+                    "cascades",
+                    Arc::clone(plan),
+                    &cascade_views,
+                    ShadowCullScope::Output,
+                    0,
+                );
+                (Arc::clone(plan), names)
+            });
             graph.add_pass("shadow_cascades", move |b| {
                 acacia_render3d::depend_on_skinned_deformation(b);
                 b.write_depth_array(
@@ -63,6 +95,10 @@ impl RenderFeature for ShadowFeature {
                 );
                 b.clear_depth_attachment();
                 b.set_multiview(cascade_count);
+                if let Some((_, (indirect_name, compacted_name))) = &cascade_cull {
+                    b.read_buffer(indirect_name);
+                    b.read_buffer(compacted_name);
+                }
                 b.set_execute_with_world(move |ctx, world, res| {
                     let Some(shadow_state) = world.get_resource::<ShadowState>() else {
                         return;
@@ -70,18 +106,15 @@ impl RenderFeature for ShadowFeature {
                     let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                         return;
                     };
-                    let Some(casters) = world.get_resource::<ShadowCasters>() else {
+                    let Some((plan, (indirect_name, compacted_name))) = cascade_cull.as_ref() else {
                         return;
                     };
                     let Some(cascade_pipeline) = shadow_pipeline.cascade_pipeline.as_ref() else {
                         return;
                     };
-                    if shadow_state.cascades.is_empty() || casters.is_empty() {
+                    if shadow_state.cascades.is_empty() {
                         return;
                     }
-                    let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
-                        return;
-                    };
 
                     let Ok(cascade_vp_buf) = res.buffers.get(shadow_pipeline.cascade_vp_buffer) else {
                         return;
@@ -104,14 +137,14 @@ impl RenderFeature for ShadowFeature {
                     pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                     pass.set_scissor_rect(0, 0, cascade_resolution, cascade_resolution);
                     pass.set_bind_group(0, &cascade_vp_bg, &[]);
-                    // One draw per caster, broadcast across all cascade layers.
-                    draw_shadow_casters(
+                    draw_culled_shadow_casters(
                         pass,
-                        &casters,
                         res,
                         cascade_pipeline,
-                        instances,
-                        shadow_state.cascades.iter().map(|cascade| cascade.view_proj),
+                        &shadow_pipeline,
+                        plan,
+                        indirect_name,
+                        compacted_name,
                     );
                 });
             });
@@ -119,6 +152,27 @@ impl RenderFeature for ShadowFeature {
 
         // 2D atlas pass: always produced (the lit pipeline binds `shadow_atlas`).
         // It carries directional cascade tiles when multiview is unavailable.
+        let tile_culls: Vec<(String, String)> = if use_multiview {
+            Vec::new()
+        } else if let Some(plan) = caster_plan.as_ref().filter(|_| !cascade_views.is_empty()) {
+            cascade_views
+                .iter()
+                .enumerate()
+                .map(|(tile, &view_proj)| {
+                    add_shadow_compaction_pass(
+                        graph,
+                        &format!("atlas_{tile}"),
+                        Arc::clone(plan),
+                        &[view_proj],
+                        ShadowCullScope::Output,
+                        tile,
+                    )
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let plan_for_atlas = caster_plan;
         graph.add_pass("shadow_csm", move |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             b.write_depth_region(
@@ -131,6 +185,10 @@ impl RenderFeature for ShadowFeature {
                 },
             );
             b.clear_depth_attachment();
+            for (indirect_name, compacted_name) in &tile_culls {
+                b.read_buffer(indirect_name);
+                b.read_buffer(compacted_name);
+            }
             b.set_execute_with_world(move |ctx, world, res| {
                 let Some(shadow_state) = world.get_resource::<ShadowState>() else {
                     return;
@@ -138,7 +196,7 @@ impl RenderFeature for ShadowFeature {
                 let Some(shadow_pipeline) = world.get_resource::<ShadowDepthPipelineRes>() else {
                     return;
                 };
-                let Some(casters) = world.get_resource::<ShadowCasters>() else {
+                let Some(plan) = plan_for_atlas.as_ref() else {
                     return;
                 };
 
@@ -146,12 +204,9 @@ impl RenderFeature for ShadowFeature {
                 // path; otherwise they live in the `shadow_cascades` array.
                 let cascade_tiles: &[CascadeData] = if use_multiview { &[] } else { &shadow_state.cascades };
 
-                if cascade_tiles.is_empty() || casters.is_empty() {
+                if cascade_tiles.is_empty() {
                     return;
                 }
-                let Some(instances) = crate::pbr_features::instance_table_group(world, res) else {
-                    return;
-                };
 
                 let pass = ctx.pass();
 
@@ -160,6 +215,9 @@ impl RenderFeature for ShadowFeature {
                     .map(|cascade| (cascade.view_proj, cascade.viewport));
 
                 for (tile, (vp, viewport)) in shadow_views.enumerate() {
+                    let Some((indirect_name, compacted_name)) = tile_culls.get(tile) else {
+                        continue;
+                    };
                     let [x, y, w, h] = viewport;
 
                     pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
@@ -189,7 +247,15 @@ impl RenderFeature for ShadowFeature {
                     };
 
                     pass.set_bind_group(0, &light_vp_bg, &[]);
-                    draw_shadow_casters(pass, &casters, res, &shadow_pipeline.pipeline, instances, [vp]);
+                    draw_culled_shadow_casters(
+                        pass,
+                        res,
+                        &shadow_pipeline.pipeline,
+                        &shadow_pipeline,
+                        plan,
+                        indirect_name,
+                        compacted_name,
+                    );
                 }
             });
         });

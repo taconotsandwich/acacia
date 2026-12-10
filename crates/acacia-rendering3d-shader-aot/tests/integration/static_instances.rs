@@ -487,11 +487,6 @@ fn static_batch_casts_a_shadow() {
         .world
         .resource_mut::<StaticInstanceBatches>()
         .remove(scene.owner);
-    scene
-        .app
-        .world
-        .resource_mut::<acacia_material::GpuDrivenUnlitConfig>()
-        .enabled = false;
     let ordinary = scene.app.world.spawn();
     scene.app.world.add_component(
         ordinary,

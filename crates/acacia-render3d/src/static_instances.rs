@@ -13,6 +13,7 @@ use acacia_core::{Aabb3D, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
+use glam::Mat4;
 
 use crate::components::MaterialId;
 use crate::instance_buffer::InstanceData;
@@ -259,7 +260,11 @@ impl StaticInstanceBatches {
             let mask = layer_mask(owner.entity);
             for record in &mut instances {
                 record.layer_mask = mask;
+                if record.previous_model_matrix == [[0.0; 4]; 4] {
+                    record.previous_model_matrix = record.model_matrix;
+                }
             }
+            populate_static_instance_bounds(&mut instances, &entry.batches);
             table.write_range(range.first, &instances);
         }
         pending.len()
@@ -271,6 +276,43 @@ impl StaticInstanceBatches {
         for entry in self.entries.range(owners).map(|(_, entry)| entry) {
             if let Some(range) = entry.range {
                 table.set_layer_mask(range, layer_mask);
+            }
+        }
+    }
+}
+
+/// Fill world-space bounding spheres for static instances whose caller left
+/// `bounds_radius` unset (`<= 0.0`), using each batch's mesh bounds and the
+/// instance's model matrix when the mesh is loaded or the batch's bounds
+/// otherwise.
+pub(crate) fn populate_static_instance_bounds(instances: &mut [InstanceData], batches: &[StaticInstanceBatch]) {
+    for batch in batches {
+        let start = batch.range.first as usize;
+        let end = batch.range.end() as usize;
+        let Some(slice) = instances.get_mut(start..end) else {
+            continue;
+        };
+        let mesh = batch.mesh.get();
+        let fallback_center = batch.bounds.center().to_array();
+        let fallback_radius = batch.bounds.half_extents().length();
+        for record in slice {
+            if record.bounds_radius > 0.0 && record.bounds_radius.is_finite() {
+                continue;
+            }
+            if let Some(mesh) = mesh.as_deref() {
+                let model = Mat4::from_cols_array_2d(&record.model_matrix);
+                let center = model.transform_point3(mesh.bounds.center());
+                let max_scale = model
+                    .x_axis
+                    .truncate()
+                    .length()
+                    .max(model.y_axis.truncate().length())
+                    .max(model.z_axis.truncate().length());
+                record.bounds_center = center.to_array();
+                record.bounds_radius = mesh.bounds.half_extents().length() * max_scale;
+            } else {
+                record.bounds_center = fallback_center;
+                record.bounds_radius = fallback_radius;
             }
         }
     }

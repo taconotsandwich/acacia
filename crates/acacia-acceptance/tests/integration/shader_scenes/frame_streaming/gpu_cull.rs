@@ -2,12 +2,13 @@ use std::sync::Arc;
 
 use acacia_ecs::World;
 use acacia_gpu::test_helpers::try_init_gpu;
-use acacia_gpu::{GpuDevice, GpuTextureId};
-use acacia_material::{LitGpuCullFeature, LitGpuDrivenState, UnlitGpuCullFeature, UnlitGpuDrivenState};
+use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuDevice, GpuTextureId};
+use acacia_material::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_batch_plan};
+use acacia_material::opaque_batches::{AlphaVariant, BatchPipelineSpec, OpaqueBucket, OpaqueCompactionFeature};
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_render3d::gpu_cull::{GpuCullFeature, MultiBatchCull};
-use acacia_render3d::{InstanceBuffer, InstanceData};
+use acacia_render3d::gpu_cull::GpuCullFeature;
+use acacia_render3d::{InstanceBuffer, InstanceData, InstanceTable};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -23,20 +24,17 @@ const FRAMES: usize = 8;
 /// every copy before it reuses one.
 const STILL_FROM: usize = 4;
 const INSTANCES: usize = 2;
-/// The one batch of the multi-batch culls.
-const ONE_BATCH: MultiBatchCull = MultiBatchCull {
-    batch_count: 1,
-    max_per_batch: 64,
-};
 
-/// A world with the cull shader, two instances, and the state the GPU-driven
-/// unlit and lit paths hand their culls.
-fn cull_world(gpu: &GpuDevice) -> World {
+/// A world with the cull + opaque compaction shaders, two instances, and a batch plan.
+fn cull_world(gpu: &GpuDevice, frames: &mut Frames) -> World {
     let shaders = build_shader_library(
-        &[("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS)],
+        &[
+            ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
+            ("acacia-material", acacia_material::SHADER_VARIANT_SETS),
+        ],
         &[shader_backend(gpu)],
     )
-    .expect("compile the cull shader");
+    .expect("compile the cull and compaction shaders");
     let mut world = World::new();
     world.insert_resource(ShaderVariantCache::new(Arc::new(shaders)));
     let mut instances = InstanceBuffer::with_capacity(INSTANCES as u32);
@@ -49,25 +47,57 @@ fn cull_world(gpu: &GpuDevice) -> World {
         });
     }
     world.insert_resource(instances);
-    world.insert_resource(UnlitGpuDrivenState {
-        cull: ONE_BATCH,
-        max_instances: 64,
-    });
-    world.insert_resource(LitGpuDrivenState {
-        cull: ONE_BATCH,
-        max_instances: 64,
-    });
+    let mut table = InstanceTable::new();
+    let mut uploads = acacia_gpu::FrameUploadBatch::new();
+    let layout = acacia_render3d::create_instance_table_layout(gpu, &mut frames.bind_groups);
+    table
+        .initialize_gpu(gpu, &mut frames.buffers, &mut frames.bind_groups, layout)
+        .expect("init instance table");
+    let mut sources = Vec::new();
+    for i in 0..INSTANCES as u32 {
+        let slot = table.allocate_range(1).first;
+        sources.push(OpaqueSourceEntry {
+            bucket: OpaqueBucket::Unlit,
+            pipeline: BatchPipelineSpec::Unlit {
+                alpha: AlphaVariant::Opaque,
+                double_sided: false,
+            },
+            deformed: false,
+            material_bind_group: GpuBindGroupId::PLACEHOLDER,
+            mesh_kind: 0,
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
+            first_index: 0,
+            base_vertex: 0,
+            index_count: 3,
+            table_slot: slot,
+            instance_count: 1,
+            visibility_index: i,
+            gi_override: 0,
+        });
+    }
+    let _ = table.upload(gpu, &mut frames.buffers, &mut uploads, &mut frames.bind_groups);
+    let _ = uploads.submit(gpu);
+    world.insert_resource(table);
+    world.insert_resource(build_opaque_batch_plan(sources, vec![0b11], true, 256));
     world
 }
 
-/// One frame: the cull `feature` builds, and a pass reads what it produces.
-fn draw(gpu: &GpuDevice, frames: &mut Frames, world: &World, feature: &dyn RenderFeature, target: GpuTextureId) {
+/// One frame: the cull/compaction `feature` builds, and a pass reads what it produces.
+fn draw(
+    gpu: &GpuDevice,
+    frames: &mut Frames,
+    world: &World,
+    feature: &dyn RenderFeature,
+    outputs: (&str, &str),
+    target: GpuTextureId,
+) {
     let mut graph = RenderGraph::new(SIZE, SIZE);
     feature.build(&mut graph, world);
     graph.import_texture("target", target);
     graph.add_pass("culled_draw", |pass| {
-        pass.read_buffer("indirect_args");
-        pass.read_buffer("visible_instances");
+        pass.read_buffer(outputs.0);
+        pass.read_buffer(outputs.1);
         pass.write_color("target", TextureFormat::Rgba8Unorm);
     });
     graph.set_output("target");
@@ -80,33 +110,39 @@ fn still_frames_write_no_cull_parameters() {
         return;
     }
     let gpu = counting_device();
-    let world = cull_world(&gpu);
-    // A cull kept across frames, and the GPU-driven paths' culls, which
-    // configure a cull of their own each frame.
-    let features: [(&str, Box<dyn RenderFeature>); 3] = [
-        (
-            "kept",
-            Box::new(GpuCullFeature {
+    let mut frames = Frames::default();
+    let world = cull_world(&gpu, &mut frames);
+    struct FeatureCase {
+        name: &'static str,
+        feature: Box<dyn RenderFeature>,
+        outputs: (&'static str, &'static str),
+        want: (u64, u64),
+    }
+    let features = [
+        FeatureCase {
+            name: "kept",
+            feature: Box::new(GpuCullFeature {
                 max_instances: 64,
                 hiz_enabled: false,
                 ..Default::default()
             }),
-        ),
-        ("unlit", Box::new(UnlitGpuCullFeature::default())),
-        ("lit", Box::new(LitGpuCullFeature::default())),
+            outputs: ("indirect_args", "visible_instances"),
+            want: (2, 20 + (INSTANCES * size_of::<InstanceData>()) as u64),
+        },
+        FeatureCase {
+            name: "opaque_compaction",
+            feature: Box::new(OpaqueCompactionFeature::new()),
+            outputs: ("opaque_indirect_args", "opaque_compacted_instances"),
+            want: (0, 0),
+        },
     ];
-    let mut frames = Frames::default();
     let target = frames.target(&gpu, SIZE, TextureFormat::Rgba8Unorm);
-    for (name, feature) in &features {
+    for case in &features {
         let written = frame_writes(&gpu, FRAMES, || {
-            draw(&gpu, &mut frames, &world, feature.as_ref(), target);
+            draw(&gpu, &mut frames, &world, case.feature.as_ref(), case.outputs, target);
         });
-        // Each frame resets the one record of indirect arguments and uploads
-        // the instances; the parameters do not change, so they are not
-        // written again.
-        let want = (2, 20 + (INSTANCES * size_of::<InstanceData>()) as u64);
         for (index, frame) in written.iter().enumerate().skip(STILL_FROM) {
-            assert_eq!(frame.total(), want, "{name} frame {index}: {written:?}");
+            assert_eq!(frame.total(), case.want, "{} frame {index}: {written:?}", case.name);
         }
     }
 }

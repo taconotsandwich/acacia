@@ -32,16 +32,10 @@ pub struct LitPipelineRes {
     /// from graph-resolved buffers at execute time. Identical in shape to the
     /// unlit path's `gpu_driven_instance_bgl`.
     pub gpu_driven_instance_bgl: acacia_gpu::api::BindGroupLayout,
-    /// GPU-driven + BINDLESS lit pipeline (slice 5). Compiled from the lit
-    /// shader with `GPU_DRIVEN_INSTANCING` + `BINDLESS`; samples each instance's
-    /// albedo + per-material params (base_color / tiling / offset / alpha_cutoff
-    /// / shininess / has_texture) from a dedicated group-3 bindless array, and
-    /// runs Blinn-Phong over the group-1 light list EXACTLY as the legacy lit
-    /// fragment does. Selected by the `OpaqueUnlitFeature`
-    /// lit sub-pass GPU-driven branch when a `LitGpuDrivenState` +
-    /// `BindlessTextures` are present. `None` when the adapter lacks the bindless
-    /// features, so the lit GPU-driven path is simply never taken there (the
-    /// producer also gates on it). Bindless materials occupy group 3.
+    /// Bindless lit pipeline compiled with `GPU_DRIVEN_INSTANCING` and
+    /// `BINDLESS`, sampling per-instance albedo and material parameters from
+    /// a group-3 bindless texture array. `None` when the adapter lacks the
+    /// bindless features.
     bindless_pipeline: Option<RenderPipelineRequest>,
     /// Group-3 layout the lit bindless pipeline was built with (capacity
     /// `DEFAULT_BINDLESS_CAPACITY`). A `BindlessTextures` of the same capacity is

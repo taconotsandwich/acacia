@@ -407,14 +407,27 @@ pub const OBJECT_MOTION: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/motion.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
     ],
-    define_sets: &[&[], &["GPU_DRIVEN_INSTANCING"]],
+    define_sets: &[&[], &["RIGID_INSTANCING"]],
 };
 
 /// Fullscreen shaders initialized by both the 2D-only and 3D render paths.
 pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[];
 
+pub const OPAQUE_COMPACT: ShaderVariantSet = ShaderVariantSet {
+    name: "opaque_compact",
+    root_path: "shaders/cull/opaque_compact.wgsl",
+    root_source: embedded!("shaders/cull/opaque_compact.wgsl"),
+    includes: &[
+        include_pair!("shaders/common/instance.wgsl"),
+        include_pair!("shaders/common/hiz.wgsl"),
+        include_pair!("shaders/cull/hiz_test.wgsl"),
+    ],
+    define_sets: &[&[], &["HIZ_OCCLUSION", "HIZ_PHASE1"], &["HIZ_OCCLUSION", "HIZ_PHASE2"]],
+};
+
 /// Material shaders initialized only when the 3D render package is present.
 pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
+    OPAQUE_COMPACT,
     LIT_FORWARD,
     UNLIT_FORWARD,
     PBR_GBUFFER,
@@ -437,6 +450,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
 
 /// Every shader variant set this crate can ask the GPU to compile.
 pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
+    OPAQUE_COMPACT,
     LIT_FORWARD,
     UNLIT_FORWARD,
     PBR_GBUFFER,

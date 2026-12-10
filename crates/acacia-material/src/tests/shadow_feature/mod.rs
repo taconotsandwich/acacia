@@ -168,7 +168,6 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
         pipeline_kind: MaterialPipelineKind::Lit,
         material_passes,
         casts_shadows,
-        indirect_args_offset: None,
         sort_key: SortKey::encode(0, 0, 0, 1),
         crossfade: false,
         double_sided: false,
@@ -202,4 +201,251 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
     });
     assert_eq!(bias.constant, 5);
     assert_eq!(bias.slope_scale, 1.5);
+}
+
+#[test]
+fn shadow_batch_plan_and_view_cull_params_follow_opaque_batches() {
+    use crate::opaque_batches::builder::{
+        OpaqueSourceEntry, SHADOW_BATCH_BUCKET, SHADOW_BATCH_PIPELINE, build_shadow_batch_plan,
+        frustum_planes_from_frustum,
+    };
+    use crate::opaque_batches::compact::{
+        MAX_COMPACT_CULL_VIEWS, compact_buffer_sizes, compact_params_for_views, shadow_cull_buffer_names,
+    };
+    use crate::opaque_batches::{ALWAYS_VISIBLE_SENTINEL, KEEP_GI_SENTINEL};
+    use acacia_core::Frustum;
+    use acacia_gpu::{GpuBindGroupId, GpuBufferId};
+
+    let buf_id = |n| GpuBufferId::from_parts(n, 1).unwrap();
+    let entry = |vb, ib, first_index, base_vertex, index_count, slot, count| OpaqueSourceEntry {
+        bucket: SHADOW_BATCH_BUCKET,
+        pipeline: SHADOW_BATCH_PIPELINE,
+        deformed: false,
+        material_bind_group: GpuBindGroupId::PLACEHOLDER,
+        mesh_kind: 0,
+        vertex_buffer: vb,
+        index_buffer: ib,
+        first_index,
+        base_vertex,
+        index_count,
+        table_slot: slot,
+        instance_count: count,
+        visibility_index: ALWAYS_VISIBLE_SENTINEL,
+        gi_override: KEEP_GI_SENTINEL,
+    };
+
+    assert!(build_shadow_batch_plan(Vec::new(), true, 256).is_empty());
+
+    let vb1 = buf_id(10);
+    let ib1 = buf_id(11);
+    let vb2 = buf_id(20);
+    let ib2 = buf_id(21);
+    let sources = vec![
+        entry(vb2, ib2, 0, 0, 3, 30, 1),
+        entry(vb1, ib1, 12, 4, 6, 10, 2),
+        entry(vb1, ib1, 0, 0, 6, 5, 1),
+        entry(vb1, ib1, 0, 0, 6, 8, 1),
+    ];
+
+    let direct = build_shadow_batch_plan(sources.clone(), true, 256);
+    assert!(!direct.is_empty());
+    assert_eq!(direct.item_count(), 5);
+    assert_eq!(direct.batches().len(), 3);
+    let runs = direct.runs_for(SHADOW_BATCH_BUCKET);
+    assert_eq!(runs.len(), 2);
+    assert_eq!(runs[0].first_batch, 0);
+    assert_eq!(runs[0].batch_count, 2);
+    assert_eq!(runs[1].first_batch, 2);
+    assert_eq!(runs[1].batch_count, 1);
+    assert_eq!(direct.batches()[0].compact_offset, 0);
+    assert_eq!(direct.batches()[1].compact_offset, 2);
+    assert_eq!(direct.batches()[2].compact_offset, 4);
+
+    let sliced = build_shadow_batch_plan(sources, false, 256);
+    assert_eq!(sliced.batches()[0].compact_offset, 0);
+    assert_eq!(sliced.batches()[1].compact_offset, 16);
+    assert_eq!(sliced.batches()[2].compact_offset, 32);
+    assert_eq!(sliced.indirect_templates()[1].first_instance, 0);
+    assert_eq!(
+        compact_buffer_sizes(&sliced),
+        (
+            3 * std::mem::size_of::<acacia_render3d::DrawIndexedIndirectArgs>() as u64,
+            48 * std::mem::size_of::<acacia_render3d::InstanceData>() as u64,
+        )
+    );
+
+    let view0 = compute_spot_light_view_proj(Vec3::new(0.0, 5.0, 0.0), Vec3::NEG_Y, 1.0, 25.0);
+    let view1 = compute_point_cube_face_view_proj(Vec3::new(1.0, 2.0, 3.0), 0, 20.0);
+    let params = compact_params_for_views(&direct, &[view0, view1]);
+    assert_eq!(params.cull_mode, 2);
+    assert_eq!(params.view_count, 2);
+    assert_eq!(params.item_count, 5);
+    assert_eq!(params.visibility_word_count, 0);
+    assert_eq!(params.items_word_offset, 3);
+    assert_eq!(
+        &params.frustum_planes[0..6],
+        &frustum_planes_from_frustum(&Frustum::from_view_proj(view0))
+    );
+    assert_eq!(
+        &params.frustum_planes[6..12],
+        &frustum_planes_from_frustum(&Frustum::from_view_proj(view1))
+    );
+    assert_eq!(params.frustum_planes[12], [0.0; 4]);
+    assert_eq!(MAX_COMPACT_CULL_VIEWS, 8);
+    assert_eq!(
+        shadow_cull_buffer_names("cascades"),
+        (
+            "shadow_cull_indirect_cascades".to_string(),
+            "shadow_cull_instances_cascades".to_string(),
+        )
+    );
+}
+
+#[test]
+fn shadow_view_classification_and_cascade_helpers_match_layout() {
+    let base = LocalShadowData {
+        light_index: 0,
+        kind: LocalShadowKind::PointFace,
+        point_cube_index: 0,
+        face_index: 0,
+        spot_array_index: 0,
+        view_proj: Mat4::IDENTITY,
+        viewport: [0, 0, 128, 128],
+        uv_rect: [0.0; 4],
+        world_position: Vec3::ZERO,
+    };
+    let mut shadows: Vec<LocalShadowData> = (0..6)
+        .map(|face| LocalShadowData {
+            face_index: face,
+            view_proj: Mat4::from_translation(Vec3::new(face as f32, 0.0, 0.0)),
+            ..base
+        })
+        .collect();
+    shadows.push(LocalShadowData {
+        kind: LocalShadowKind::Spot,
+        spot_array_index: 0,
+        ..base
+    });
+    shadows.push(LocalShadowData {
+        kind: LocalShadowKind::Spot,
+        spot_array_index: 1,
+        ..base
+    });
+    shadows.push(LocalShadowData {
+        kind: LocalShadowKind::Area,
+        spot_array_index: SPOT_MULTIVIEW_VIEWS,
+        ..base
+    });
+
+    let windows = local_passes::classify_spot_windows(&shadows);
+    assert_eq!(windows[0], Some(LocalShadowKind::Spot));
+    assert_eq!(windows[1], Some(LocalShadowKind::Area));
+    assert!(local_passes::uses_multiview_spot_window(
+        LocalShadowKind::Spot,
+        Some(LocalShadowKind::Spot),
+        true,
+        false
+    ));
+    assert!(!local_passes::uses_multiview_spot_window(
+        LocalShadowKind::Area,
+        Some(LocalShadowKind::Area),
+        true,
+        false
+    ));
+    assert!(local_passes::uses_multiview_spot_window(
+        LocalShadowKind::Area,
+        Some(LocalShadowKind::Area),
+        true,
+        true
+    ));
+    assert!(!local_passes::uses_multiview_spot_window(
+        LocalShadowKind::Spot,
+        None,
+        true,
+        true
+    ));
+
+    assert_eq!(local_passes::point_cube_views(&shadows, 0).len(), 6);
+    assert_eq!(local_passes::point_cube_views(&shadows, 1).len(), 0);
+    assert_eq!(local_passes::spot_window_views(&shadows, 0).len(), 2);
+    assert_eq!(local_passes::spot_window_views(&shadows, 1).len(), 1);
+
+    let point_layer = LocalShadowData {
+        kind: LocalShadowKind::PointFace,
+        point_cube_index: 1,
+        face_index: 3,
+        ..base
+    };
+    assert_eq!(
+        local_passes::local_layer_target(point_layer),
+        ("shadow_point_cubes", POINT_CUBE_ARRAY_LAYERS, 9)
+    );
+    assert_eq!(
+        local_passes::local_layer_target(shadows[7]),
+        ("shadow_spot_array", MAX_SPOT_SHADOWS, 1)
+    );
+
+    let mut cfg = ShadowConfig {
+        cascade_count: 2,
+        atlas_size: 512,
+        ..Default::default()
+    };
+    assert_eq!(render::cascade_multiview_settings(&cfg, 2), (2, true, 256));
+    assert_eq!(render::cascade_multiview_settings(&cfg, 1), (2, false, 256));
+    cfg.cascade_count = 0;
+    assert_eq!(render::cascade_multiview_settings(&cfg, 4), (1, false, 512));
+
+    assert!(render::cascade_cull_views(None).is_empty());
+    let mut state = ShadowState::default();
+    state.cascades.push(CascadeData {
+        view_proj: Mat4::from_translation(Vec3::Z),
+        split_depth: 5.0,
+        viewport: [0, 0, 64, 64],
+        uv_rect: [0.0; 4],
+    });
+    assert_eq!(
+        render::cascade_cull_views(Some(&state)),
+        vec![Mat4::from_translation(Vec3::Z)]
+    );
+}
+
+#[test]
+fn caster_lod_resolves_from_instance_table() {
+    use acacia_ecs::{GlobalTransform3D, RenderLayers, World};
+    use acacia_render3d::components::{BillboardRenderer, MeshRenderer3D};
+    use acacia_render3d::{InstanceTable, LodCrossfade, LodIndex, install_instance_table, sync_instance_table};
+
+    let mut world = World::new();
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+    world.register_component::<BillboardRenderer>("BillboardRenderer");
+    world.register_component::<RenderLayers>("RenderLayers");
+    world.register_component::<LodIndex>("LodIndex");
+    world.register_component::<LodCrossfade>("LodCrossfade");
+    install_instance_table(&mut world);
+
+    let synced = world.spawn();
+    world.add_component(synced, GlobalTransform3D::identity());
+    world.add_component(synced, MeshRenderer3D::default());
+    world.add_component(synced, LodIndex(2));
+    sync_instance_table(&mut world);
+    let unslotted = world.spawn();
+
+    let mut table = world.remove_resource::<InstanceTable>().unwrap();
+    let slot = table.slot_of(synced).expect("synced slot");
+    assert_eq!(crate::systems::resolved_entity_lod(None, &table, synced), 2);
+    assert_eq!(
+        crate::systems::resolved_entity_lod(Some(&LodIndex(0)), &table, synced),
+        2
+    );
+    assert_eq!(
+        crate::systems::resolved_entity_lod(Some(&LodIndex(1)), &table, unslotted),
+        1
+    );
+    assert_eq!(crate::systems::resolved_entity_lod(None, &table, unslotted), 0);
+
+    let mut clamp_rec = *table.record(slot);
+    clamp_rec.lod_level = 500;
+    table.write_range(slot, &[clamp_rec]);
+    assert_eq!(crate::systems::resolved_entity_lod(None, &table, synced), u8::MAX);
 }

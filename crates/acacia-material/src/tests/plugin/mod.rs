@@ -73,11 +73,61 @@ fn plugin_registers_resources_and_features() {
     // The object motion follows every opaque pass, whose depth it tests
     // against, and precedes the sky, which draws no object.
     let forward_opaque = pos("acacia::forward_opaque_pbr").expect("forward opaque registered");
+    let phase1_depth = pos("acacia::phase1_depth_copy").expect("phase-1 depth copy registered");
+    let hiz_build = pos("acacia::hiz_build").expect("HiZ build registered");
+    let gbuffer_phase2 = pos("acacia::gbuffer_phase2").expect("gbuffer phase 2 registered");
+    let forward_hiz = pos("acacia::forward_hiz_build").expect("forward HiZ build registered");
     let motion = pos("acacia::object_motion").expect("object motion registered");
     assert!(
-        opaque < motion && forward_opaque < motion && motion < skybox,
-        "object motion must register between the opaque passes and the sky; got {ids:?}"
+        gbuffer < phase1_depth && phase1_depth < hiz_build && hiz_build < gbuffer_phase2 && gbuffer_phase2 < lighting,
+        "deferred split must bracket phase-1 depth copy and HiZ build before lighting; got {ids:?}"
     );
+    assert!(
+        opaque < forward_opaque && forward_opaque < forward_hiz && forward_hiz < motion && motion < skybox,
+        "forward HiZ build must register between forward opaque passes and object motion; got {ids:?}"
+    );
+}
+
+#[test]
+fn plugin_shapes_deferred_split_and_forward_hiz_by_path() {
+    use acacia_render::feature::RenderingPath;
+
+    let mut app = App::new();
+    app.add_resource(RenderPipeline::new());
+    app.add_plugin(UnlitPlugin);
+    app.add_plugin(crate::AdvancedRenderingPlugin::with_config(
+        crate::AdvancedRenderingConfig {
+            ssao: Some(acacia_post::SsaoConfig::default()),
+            ..Default::default()
+        },
+    ));
+
+    let drawn_ids = |app: &mut App, path: RenderingPath| -> Vec<&'static str> {
+        let pipeline = app.world.resource_mut::<RenderPipeline>();
+        pipeline.shape_for(Some(path));
+        assert!(pipeline.validate().is_ok());
+        pipeline
+            .feature_info()
+            .into_iter()
+            .filter(|info| info.enabled)
+            .map(|info| info.id)
+            .collect()
+    };
+
+    let deferred = drawn_ids(&mut app, RenderingPath::Deferred);
+    assert!(deferred.contains(&"acacia::phase1_depth_copy"), "{deferred:?}");
+    assert!(deferred.contains(&"acacia::hiz_build"), "{deferred:?}");
+    assert!(deferred.contains(&"acacia::gbuffer_phase2"), "{deferred:?}");
+    assert!(deferred.contains(&"acacia::depth_copy"), "{deferred:?}");
+    assert!(!deferred.contains(&"acacia::forward_hiz_build"), "{deferred:?}");
+
+    for path in [RenderingPath::Forward, RenderingPath::ForwardPlus] {
+        let ids = drawn_ids(&mut app, path);
+        assert!(ids.contains(&"acacia::forward_hiz_build"), "{path:?}: {ids:?}");
+        assert!(!ids.contains(&"acacia::phase1_depth_copy"), "{path:?}: {ids:?}");
+        assert!(!ids.contains(&"acacia::hiz_build"), "{path:?}: {ids:?}");
+        assert!(!ids.contains(&"acacia::gbuffer_phase2"), "{path:?}: {ids:?}");
+    }
 }
 
 #[test]

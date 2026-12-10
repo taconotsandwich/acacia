@@ -86,7 +86,7 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
     use glam::{Mat4, Vec3};
 
     let mut graph = RenderGraph::new(64, 64);
-    let mut world = World::new();
+    let world = World::new();
     DepthNormalPrepassFeature.build(&mut graph, &world);
     assert_eq!(acacia_render::debug::pass_names(&graph), ["depth_normal_prepass"]);
 
@@ -116,7 +116,6 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
         pipeline_kind: MaterialPipelineKind::Unlit,
         material_passes,
         casts_shadows: true,
-        indirect_args_offset: None,
         sort_key: crate::SortKey::encode(0, 0, 0, 1),
         crossfade,
         double_sided: false,
@@ -129,16 +128,6 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
         Some(acacia_render3d::InstanceRange { first: 0, count: 2 }),
         true,
     );
-    let transparent_cmd = make_cmd(
-        MaterialPassMask::TRANSPARENT,
-        Some(acacia_render3d::InstanceRange { first: 0, count: 2 }),
-        true,
-    );
-
-    assert!(opaque::forward_draws::skips_unlit_command(true, &cmd));
-    assert!(!opaque::forward_draws::skips_unlit_command(true, &static_cmd));
-    assert!(!opaque::forward_draws::skips_unlit_command(false, &cmd));
-    assert!(opaque::forward_draws::skips_unlit_command(false, &transparent_cmd));
 
     assert!(opaque::forward_draws::crossfades_lit_command(&cmd));
     assert!(!opaque::forward_draws::crossfades_lit_command(&static_cmd));
@@ -147,15 +136,4 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
         None,
         false,
     )));
-
-    assert!(!opaque::unlit_forward_static_only(false, &world));
-    assert!(opaque::unlit_forward_static_only(true, &world));
-    world.insert_resource(crate::gpu_driven_unlit::UnlitGpuDrivenState {
-        cull: acacia_render3d::gpu_cull::MultiBatchCull {
-            batch_count: 1,
-            max_per_batch: 1,
-        },
-        max_instances: 64,
-    });
-    assert!(!opaque::unlit_forward_static_only(true, &world));
 }

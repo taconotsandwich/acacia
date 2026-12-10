@@ -91,7 +91,18 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             assert_eq!(map_handle(&app), handle);
             let mut frame = RenderGraph::frame_scoped(SIZE, SIZE);
             ShadowFeature.build_frame(&mut frame, &app.world);
-            assert_eq!(frame.pass_count(), 1, "one area map is drawn for the frame's views");
+            let compiled = frame.compile().expect("frame shadow graph compiles");
+            let names = acacia_render::debug::compiled_pass_names(&frame, &compiled);
+            assert_eq!(
+                names.iter().filter(|name| name.starts_with("shadow_")).count(),
+                1,
+                "one area map is drawn for the frame's views: {names:?}"
+            );
+            assert_eq!(
+                names.iter().filter(|name| name.starts_with("cull_shadow_")).count(),
+                1,
+                "one GPU cull feeds that area map: {names:?}"
+            );
             assert_eq!(frame.imported_texture("shadow_spot_array"), Some(handle));
 
             set_casts(&mut app.world, light, shape, false);

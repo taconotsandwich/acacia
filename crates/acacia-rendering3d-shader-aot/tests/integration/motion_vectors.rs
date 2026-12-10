@@ -13,7 +13,8 @@ use acacia_gpu::api::{
     TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
-use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
+use acacia_light3d::DirectionalLight3D;
+use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
 use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline};
@@ -427,16 +428,101 @@ fn glowing_blue() -> PbrMaterial {
     }
 }
 
+fn lit_blue() -> LitMaterial {
+    LitMaterial {
+        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
+        ..Default::default()
+    }
+}
+
+fn spawn_front_directional_light(app: &mut App) {
+    app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+    let light = app.world.spawn();
+    app.world.add_component(light, DirectionalLight3D::default());
+    app.world.add_component(
+        light,
+        GlobalTransform3D {
+            rotation: Quat::from_rotation_y(std::f32::consts::PI),
+            ..GlobalTransform3D::identity()
+        },
+    );
+}
+
+#[test]
+fn moving_lit_and_unlit_meshes_write_object_motion() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera3d) =
+        composed_mixed_app(&gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, 1);
+    look_orthographically(&mut app, camera3d);
+    install_probe(&mut app, &gpu);
+    spawn_front_directional_light(&mut app);
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+
+    let unlit_min = Vec2::new(8.75, 8.25);
+    let lit_min = Vec2::new(8.75, 40.25);
+    let moving = [
+        (
+            spawn_cube(
+                &mut app,
+                UnlitMaterial {
+                    double_sided: true,
+                    ..unlit_blue()
+                },
+                unlit_min - MOVE,
+            ),
+            unlit_min,
+        ),
+        (spawn_cube(&mut app, lit_blue(), lit_min - MOVE), lit_min),
+    ];
+    spawn_cube(&mut app, unlit_blue(), Vec2::new(40.0, 8.0));
+    spawn_cube(&mut app, lit_blue(), Vec2::new(40.0, 40.0));
+
+    let (_, motion) = render_probed(&mut app, &target, &gpu);
+    check_rows(&motion, |_| None, "the first frame for lit and unlit");
+    assert!(
+        app.world
+            .resource::<acacia_material::OpaqueBatches>()
+            .has_bucket(acacia_material::OpaqueBucket::Lit)
+    );
+
+    for (cube, min) in moving {
+        *app.world.get_component_mut::<GlobalTransform3D>(cube).unwrap() = covering(min);
+    }
+    let (frame, motion) = render_probed(&mut app, &target, &gpu);
+    for row in ROWS {
+        let start = ((row * SIZE + 48) * 4) as usize;
+        let still = &frame[start..start + 4];
+        assert!(
+            still[2] > still[0],
+            "the still cube on row {row} is drawn: got {still:?}"
+        );
+    }
+    check_rows(
+        &motion,
+        |column| (9..=24).contains(&column).then_some(MOVE),
+        "the frame the lit and unlit cubes moved",
+    );
+
+    let (_, motion) = render_probed(&mut app, &target, &gpu);
+    check_rows(&motion, |_| None, "the frame after lit and unlit stopped");
+}
+
+#[test]
+fn rigid_motion_batches_work_without_indirect_first_instance() {
+    let Some(gpu) = super::render3d_bindings::render3d::fixture::gpu_without_first_instance(false) else {
+        return;
+    };
+    check_motion(&gpu, 1, 9..=24);
+}
+
 #[test]
 fn gpu_driven_instances_keep_their_own_previous_transforms() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let required = acacia_rhi::GraphicsFeatures::MULTI_DRAW_INDIRECT
-        | acacia_rhi::GraphicsFeatures::TEXTURE_BINDING_ARRAY
-        | acacia_rhi::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-        | acacia_rhi::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-    let expected_live_batch = gpu.features().contains(required);
     for (samples, scale) in [(1, 1.0_f32), (4, 1.0), (1, 0.5), (4, 0.5)] {
         let (mut app, target, camera) =
             composed_mixed_app(&gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, samples);
@@ -477,12 +563,11 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         let other_moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(76.75, 10.25));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(104.0, 40.0));
         render_probed(&mut app, &target, &gpu);
-        assert_eq!(
+        assert!(
             app.world
-                .get_resource::<acacia_material::gpu_driven_unlit::UnlitGpuDrivenState>()
-                .is_some(),
-            expected_live_batch,
-            "live batching must match the device's required features"
+                .resource::<acacia_material::OpaqueBatches>()
+                .has_bucket(acacia_material::OpaqueBucket::Unlit),
+            "opaque unlit draws must enter OpaqueBatches"
         );
         app.world
             .get_component_mut::<GlobalTransform3D>(moving)
@@ -503,29 +588,10 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             -4.0,
             "the instance table must retain the previous rendered transform"
         );
-        if expected_live_batch {
-            let instances = app.world.resource::<acacia_render3d::InstanceBuffer>();
-            assert!(
-                instances
-                    .data()
-                    .iter()
-                    .any(|instance| { instance.model_matrix[3][0] - instance.previous_model_matrix[3][0] == -4.0 }),
-                "the culled instance data must retain the previous rendered transform"
-            );
-            drop(instances);
-        }
-        let ordinary_draws_empty = app.world.resource::<acacia_material::DrawLists>().unlit.is_empty();
-        if expected_live_batch {
-            assert!(
-                ordinary_draws_empty,
-                "the moving object must be rendered by its GPU batch"
-            );
-        } else {
-            assert!(
-                !ordinary_draws_empty,
-                "unsupported live batching must retain ordinary draws"
-            );
-        }
+        assert!(
+            !app.world.resource::<acacia_material::OpaqueBatches>().is_empty(),
+            "the moving object must be batched in OpaqueBatches"
+        );
         let coordinate = (16.0 * scale) as u32;
         let start = ((coordinate * SIZE + coordinate) * 4) as usize;
         let texel = &motion[start..start + 4];

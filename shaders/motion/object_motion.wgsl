@@ -4,11 +4,8 @@
 #import "../common/motion.wgsl"
 #import "../common/instance.wgsl"
 
-// The instance table: each record holds the matrix, then the previous frame's.
+// Compacted GPU-culled instances (RIGID_INSTANCING) or the resident InstanceTable.
 @group(1) @binding(1) var<storage, read> instances: array<InstanceData>;
-#ifdef GPU_DRIVEN_INSTANCING
-@group(1) @binding(2) var<storage, read> visible_indices: array<u32>;
-#endif
 
 struct MotionOutput {
     // Computed as common/vertex.wgsl computes it, so the depth matches.
@@ -18,10 +15,17 @@ struct MotionOutput {
     @location(2) @interpolate(flat) moving: u32,
 };
 
+fn transform_changed(current: mat4x4<f32>, previous: mat4x4<f32>) -> bool {
+    return any(current[0] != previous[0])
+        || any(current[1] != previous[1])
+        || any(current[2] != previous[2])
+        || any(current[3] != previous[3]);
+}
+
 @vertex
 fn vs_main(
     @location(0) position: vec3<f32>,
-#ifdef GPU_DRIVEN_INSTANCING
+#ifdef RIGID_INSTANCING
     @builtin(instance_index) index: u32,
 #else
     @builtin(instance_index) index: u32,
@@ -29,19 +33,15 @@ fn vs_main(
 #endif
 ) -> MotionOutput {
     var out: MotionOutput;
-#ifdef GPU_DRIVEN_INSTANCING
-    let instance = instances[visible_indices[index]];
-    let raw_m = instance.model_matrix;
-    let raw_previous = instance.previous_model_matrix;
-    let previous_position = position;
-    out.moving = select(0u, 1u, any(raw_m[0] != raw_previous[0]) || any(raw_m[1] != raw_previous[1])
-        || any(raw_m[2] != raw_previous[2]) || any(raw_m[3] != raw_previous[3]));
-#else
     let instance = instances[index];
     let raw_m = instance.model_matrix;
     let raw_previous = instance.previous_model_matrix;
-    // CPU collection selects moving draws; every covered primitive participates,
-    // including triangles whose provoking vertex did not deform.
+#ifdef RIGID_INSTANCING
+    let previous_position = position;
+    out.moving = select(0u, 1u, transform_changed(raw_m, raw_previous));
+#else
+    // CPU collection selects moving deformed draws; every covered primitive
+    // participates, including triangles whose provoking vertex did not deform.
     out.moving = 1u;
 #endif
     let m = resolve_instance_model_matrix(

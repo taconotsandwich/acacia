@@ -23,9 +23,23 @@ pub(super) struct StaticDrawResources<'a> {
     pub shadows: Option<ShadowCollection<'a>>,
 }
 
+pub(super) enum StaticCullMode<'a> {
+    Frustum(Option<&'a Frustum>),
+    Unculled,
+}
+
+impl StaticCullMode<'_> {
+    fn admits(&self, center: Vec3, radius: f32) -> bool {
+        match self {
+            Self::Frustum(frustum) => frustum.is_some_and(|frustum| frustum.contains_sphere(center, radius)),
+            Self::Unculled => true,
+        }
+    }
+}
+
 pub(super) fn collect_static_instance_draws(
     batches: &StaticInstanceBatches,
-    frustum: Option<&Frustum>,
+    cull: StaticCullMode<'_>,
     owners: &HashSet<Entity>,
     draw_lists: &mut DrawLists,
     mut resources: StaticDrawResources<'_>,
@@ -42,8 +56,7 @@ pub(super) fn collect_static_instance_draws(
         }
         let center = batch.bounds.center();
         let radius = batch.bounds.half_extents().length();
-        let visible = owners.contains(&draw.owner.entity)
-            && frustum.is_some_and(|frustum| frustum.contains_sphere(center, radius));
+        let visible = owners.contains(&draw.owner.entity) && cull.admits(center, radius);
         if !visible && !shadow_owner {
             continue;
         }
@@ -115,7 +128,6 @@ pub(super) fn collect_static_instance_draws(
             pipeline_kind: prepared.pipeline_kind,
             material_passes: prepared.material_passes,
             casts_shadows: batch.casts_shadows,
-            indirect_args_offset: None,
             sort_key: SortKey::encode(0, 0, 0, draw.owner.entity.index()),
             crossfade: false,
             double_sided: prepared.double_sided,

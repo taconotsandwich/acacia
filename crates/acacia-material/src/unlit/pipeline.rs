@@ -32,11 +32,8 @@ pub struct UnlitPipelineRes {
     /// GPU-driven pipeline compiled with both `GPU_DRIVEN_INSTANCING` and
     /// `BINDLESS`. Identical to `gpu_driven_pipeline` except it
     /// adds a group-3 `binding_array<texture_2d<f32>>` + sampler and samples each
-    /// instance's albedo by its per-instance `material_id`. Selected by the
-    /// `OpaqueUnlitFeature` bindless branch when a `BindlessTextures` registry +
-    /// `BindlessDraw { enabled: true }` opt-in are present; the other pipelines
-    /// are unaffected. `None` when the adapter lacks the bindless features, so
-    /// the bindless path is simply never taken there.
+    /// instance's albedo by its per-instance `material_id`. `None` when the
+    /// adapter lacks the bindless features.
     bindless_pipeline: Option<RenderPipelineRequest>,
     /// Group-3 layout the bindless pipeline was built with (capacity
     /// `DEFAULT_BINDLESS_CAPACITY`). Bind groups from a `BindlessTextures` of the

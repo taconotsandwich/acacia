@@ -134,7 +134,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
 }
 
 #[test]
-fn warmup_policy_flags_gate_crossfade_and_gpu_driven_variants() {
+fn warmup_policy_flags_gate_crossfade_variants() {
     assert_eq!(
         crossfade_flags(Usage {
             material: MaterialId(AssetId::NIL),
@@ -149,18 +149,4 @@ fn warmup_policy_flags_gate_crossfade_and_gpu_driven_variants() {
         }),
         &[false, true]
     );
-
-    let mut world = World::new();
-    assert_eq!(warms_gpu_driven_unlit(&world, false, false), (false, false));
-    assert!(!warms_gpu_driven_lit(&world, false));
-
-    world.insert_resource(crate::GpuDrivenUnlitConfig { enabled: true });
-    world.insert_resource(crate::draw::BindlessDraw { enabled: true });
-    world.insert_resource(crate::GpuDrivenLitConfig { enabled: true });
-
-    assert_eq!(warms_gpu_driven_unlit(&world, false, false), (true, true));
-    assert_eq!(warms_gpu_driven_unlit(&world, true, false), (false, false));
-    assert_eq!(warms_gpu_driven_unlit(&world, false, true), (false, false));
-    assert!(warms_gpu_driven_lit(&world, false));
-    assert!(!warms_gpu_driven_lit(&world, true));
 }

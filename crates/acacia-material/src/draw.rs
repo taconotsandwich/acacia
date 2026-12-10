@@ -10,9 +10,7 @@ use acacia_gpu::{
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render3d::gpu_mesh::GpuMesh;
-use acacia_render3d::{
-    DrawIndexedIndirectArgs, IndirectDrawBuffer, InstanceRange, InstanceTable, MaterialId, MultiBatchCull,
-};
+use acacia_render3d::{InstanceRange, InstanceTable, MaterialId};
 use acacia_rhi::Handle as GpuHandle;
 use glam::{Mat4, Vec3};
 
@@ -24,7 +22,7 @@ mod lists;
 mod material_bind_groups;
 mod material_texture_upload;
 
-pub use lists::{BindlessDraw, DrawLists, GpuDrivenDraw, MultiBatchDraw};
+pub use lists::DrawLists;
 pub use material_bind_groups::{DefaultMaterialBindGroups, MaterialBindGroupStore};
 pub use material_texture_upload::upload_image_texture;
 
@@ -48,7 +46,6 @@ pub struct DrawCommand {
     pub pipeline_kind: MaterialPipelineKind,
     pub material_passes: MaterialPassMask,
     pub casts_shadows: bool,
-    pub indirect_args_offset: Option<u64>,
     pub sort_key: SortKey,
     /// True when this entity is in an LOD crossfade transition this frame
     /// (its `LodCrossfade` component is non-zero). When set, the draw loop
@@ -80,7 +77,6 @@ pub struct AuthoredDrawCommand {
     pub slot: u32,
     pub pipelines: Arc<[GpuRenderPipelineId]>,
     pub phase: MaterialPassPhase,
-    pub indirect_args_offset: Option<u64>,
     pub sort_key: SortKey,
     pub crossfade: bool,
 }

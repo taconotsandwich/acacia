@@ -32,6 +32,13 @@ pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
     queue_camera_uniforms(world, &uniforms);
 }
 
+pub(crate) fn resolved_entity_lod(lod_index: Option<&LodIndex>, table: &InstanceTable, entity: Entity) -> u8 {
+    if let Some(slot) = table.slot_of(entity) {
+        return table.record(slot).lod_level.min(u8::MAX as u32) as u8;
+    }
+    lod_index.map_or(0, |l| l.0)
+}
+
 /// Runs in PreRender after frustum culling. Collects frame-wide shadow
 /// geometry and keeps the camera draw lists restricted to visible entities.
 ///
@@ -98,7 +105,6 @@ pub fn collect_draw_lists(
         authored_assets,
         vertex_overrides,
         skinned_gpu_store,
-        indirect_draws,
         static_batches,
     ) = scene_resources;
     let (
@@ -159,6 +165,7 @@ pub fn collect_draw_lists(
         if !visible && !renderer.casts_shadows {
             continue;
         }
+        let lod_level = resolved_entity_lod(lod_index, &table, entity);
         collect_mesh_entity(
             &mut res,
             &mut table,
@@ -174,7 +181,7 @@ pub fn collect_draw_lists(
                 shadow_casters: Some(&mut shadow_casters),
             },
             MeshLod {
-                level: lod_index.map(|l| l.0).unwrap_or(0),
+                level: lod_level,
                 crossfade: crossfade.map_or(0.0, |value| value.0),
             },
         );
@@ -225,7 +232,7 @@ pub fn collect_draw_lists(
             .collect();
         collect_static_instance_draws(
             &batches,
-            frustum.as_ref(),
+            static_instance_draws::StaticCullMode::Frustum(frustum.as_ref()),
             &owners,
             &mut draw_lists,
             StaticDrawResources {
@@ -257,17 +264,5 @@ pub fn collect_draw_lists(
         &mut bind_groups,
         &mut textures,
     );
-    draw_lists.sort();
-    // The indirect args buffer is allocated with INDIRECT usage, which requires
-    // the INDIRECT_EXECUTION downlevel flag. On devices that lack it (e.g. the
-    // iOS Simulator) skip building it; the draw features fall back to direct
-    // draws under the same capability check. Each draw starts at its table
-    // slot, which an indirect draw can only name with INDIRECT_FIRST_INSTANCE.
-    if let Some(mut indirect_draws) = indirect_draws
-        && gpu.supports_multi_draw_indirect()
-        && acacia_render3d::supports_indirect_first_instance(&gpu)
-    {
-        draw_lists.rebuild_indirect_draws(&mut indirect_draws);
-        let _ = indirect_draws.upload(&gpu, &mut buffers, &mut uploads);
-    }
+    draw_lists.sort_transparent();
 }

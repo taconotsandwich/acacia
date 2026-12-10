@@ -13,8 +13,8 @@ use acacia_render3d::components::{BillboardQuadGpuMesh, BillboardRenderer, MeshF
 use acacia_render3d::gpu_mesh::GpuMesh;
 use acacia_render3d::visibility::{VisibilityBitset3D, bounding_sphere, render_bounding_sphere};
 use acacia_render3d::{
-    Camera3D, CameraOverlayStack, ExclusiveCamera3D, IndirectDrawBuffer, InstanceTable, LodCrossfade, LodIndex,
-    MaterialId, MeshGpuStore, MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    Camera3D, CameraOverlayStack, ExclusiveCamera3D, InstanceTable, LodCrossfade, LodIndex, MaterialId, MeshGpuStore,
+    MeshVertexOverrideStore, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
 };
 use glam::{Mat4, Vec2, Vec3};
 
@@ -29,7 +29,7 @@ use crate::sort_key::SortKey;
 
 mod camera_collection;
 mod camera_jobs;
-mod camera_preparation;
+pub(crate) mod camera_preparation;
 mod collection;
 mod draw_collection;
 mod draw_preparation;
@@ -49,6 +49,8 @@ use collection::*;
 use draw_preparation::*;
 
 pub use camera_preparation::upload_output_camera_uniforms;
+#[cfg(test)]
+pub(crate) use draw_collection::resolved_entity_lod;
 pub use draw_collection::{collect_draw_lists, prepare_camera_uniforms};
 pub use material_assets::sync_referenced_material_assets;
 

@@ -275,3 +275,53 @@ fn replacement_with_same_instance_count_keeps_existing_range() {
     );
     assert_eq!(table.record(2).model_matrix[3][0], 9.0);
 }
+
+#[test]
+fn upload_populates_unset_static_instance_bounds_and_preserves_existing() {
+    let mut table = InstanceTable::new();
+    let mut batches = StaticInstanceBatches::new();
+
+    let loaded_draw = batch(0, 2);
+    let mut geometry = acacia_mesh::cube_mesh();
+    geometry.bounds = Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0));
+    loaded_draw.mesh.set_loading();
+    loaded_draw.mesh.set_loaded(geometry);
+
+    let mut loaded_records = instances(2);
+    loaded_records[0].model_matrix = glam::Mat4::from_scale_rotation_translation(
+        Vec3::new(1.0, 2.0, 3.0),
+        glam::Quat::IDENTITY,
+        Vec3::new(4.0, 5.0, 6.0),
+    )
+    .to_cols_array_2d();
+    loaded_records[1].bounds_center = [9.0, 8.0, 7.0];
+    loaded_records[1].bounds_radius = 12.5;
+
+    let unloaded_draw = StaticInstanceBatch {
+        mesh: Handle::<Mesh>::new(AssetId::new()),
+        material: MaterialId(AssetId::new()),
+        range: InstanceRange { first: 0, count: 1 },
+        bounds: Aabb3D::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(3.0, 4.0, 5.0)),
+        casts_shadows: false,
+    };
+
+    batches.insert(owner(0), loaded_records, vec![loaded_draw]);
+    batches.insert(owner(1), instances(1), vec![unloaded_draw]);
+    batches.upload(&mut table, |_| 1);
+
+    let rec0 = table.record(0);
+    assert_eq!(rec0.bounds_center, [4.0, 5.0, 6.0]);
+    assert!((rec0.bounds_radius - Vec3::splat(1.0).length() * 3.0).abs() < 1e-5);
+    assert_eq!(
+        rec0.previous_model_matrix, rec0.model_matrix,
+        "static instances with zeroed previous_model_matrix settle to model_matrix"
+    );
+
+    let rec1 = table.record(1);
+    assert_eq!(rec1.bounds_center, [9.0, 8.0, 7.0]);
+    assert_eq!(rec1.bounds_radius, 12.5);
+
+    let rec2 = table.record(2);
+    assert_eq!(rec2.bounds_center, [2.0, 3.0, 4.0]);
+    assert!((rec2.bounds_radius - Vec3::splat(1.0).length()).abs() < 1e-5);
+}

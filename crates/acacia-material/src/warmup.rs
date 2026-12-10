@@ -77,26 +77,6 @@ pub(crate) fn crossfade_flags(usage: Usage) -> &'static [bool] {
     if usage.crossfade { &[false, true] } else { &[false] }
 }
 
-pub(crate) fn warms_gpu_driven_unlit(world: &World, blended: bool, double_sided: bool) -> (bool, bool) {
-    let gpu_driven = !blended
-        && !double_sided
-        && world
-            .get_resource::<crate::GpuDrivenUnlitConfig>()
-            .is_some_and(|config| config.enabled);
-    let bindless = gpu_driven
-        && world
-            .get_resource::<crate::draw::BindlessDraw>()
-            .is_some_and(|draw| draw.enabled);
-    (gpu_driven, bindless)
-}
-
-pub(crate) fn warms_gpu_driven_lit(world: &World, blended: bool) -> bool {
-    !blended
-        && world
-            .get_resource::<crate::GpuDrivenLitConfig>()
-            .is_some_and(|config| config.enabled)
-}
-
 pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> Result<(), String> {
     let Some(store) = world.get_resource::<MaterialStore>() else {
         return Ok(());
@@ -145,14 +125,6 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
                                 pipelines
                                     .pipeline_for(info.alpha_mode, material.double_sided())
                                     .map_err(|error| error.to_string())?;
-                                let (gpu_driven, bindless) =
-                                    warms_gpu_driven_unlit(world, blended, material.double_sided());
-                                if gpu_driven {
-                                    pipelines.gpu_driven_pipeline().map_err(|error| error.to_string())?;
-                                    if bindless {
-                                        pipelines.bindless_pipeline().map_err(|error| error.to_string())?;
-                                    }
-                                }
                             }
                         }
                         MaterialPipelineKind::Lit => {
@@ -160,9 +132,6 @@ pub(crate) fn warm_pass(world: &World, pass: WarmPass, path: RenderingPath) -> R
                                 pipelines
                                     .pipeline_for_with_crossfade(info.alpha_mode, crossfade)
                                     .map_err(|error| error.to_string())?;
-                                if warms_gpu_driven_lit(world, blended) {
-                                    pipelines.bindless_pipeline().map_err(|error| error.to_string())?;
-                                }
                             }
                         }
                         MaterialPipelineKind::Stylized => {
@@ -205,6 +174,7 @@ pub fn warm_scene(world: &mut World) -> Result<(), String> {
         crate::skybox_load::load_skybox_cubemap(world);
         crate::retarget::retarget_material_pipelines(world);
         crate::project_material::prepare_authored_material_gpu(world);
+        crate::opaque_batches::compact::warm_opaque_compaction_pipeline(world)?;
         warm_loaded(world)
     })?;
     let after = world.resource::<GpuDevice>().pipeline_cache().statistics();

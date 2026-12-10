@@ -1,6 +1,6 @@
 //! Hierarchical Z-buffer (HiZ) pyramid builder. Reads a linear depth texture
-//! and produces a min-depth mip chain stored in a flat storage buffer. Used by
-//! occlusion culling, screen-space reflections, and contact shadows.
+//! and produces a conservative max-depth mip chain stored in a flat storage
+//! buffer for main-view occlusion culling.
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
@@ -73,13 +73,18 @@ pub(crate) fn mip_offset_elements(width: u32, height: u32, level: u32) -> u32 {
     offset
 }
 
-/// Builds a min-depth hierarchical Z-buffer pyramid from the linear depth
+/// Entry point used for occlusion HiZ downsampling (`max` reduction with
+/// odd-dimension border folding so standard [0, 1] depth stays conservative).
+pub(crate) fn hiz_down_entry_point() -> &'static str {
+    "cs_down_max"
+}
+
+/// Builds a max-depth hierarchical Z-buffer pyramid from the linear depth
 /// texture produced by [`super::DepthCopyFeature`].
 ///
 /// The pyramid is stored in a flat storage buffer with mip levels laid out
 /// sequentially: mip 0 at full resolution, mip 1 at half resolution, etc.
-/// Each texel stores the minimum depth of the corresponding 2x2 block in the
-/// parent level.
+/// Each texel stores the maximum depth of the parent texels it covers.
 pub struct HiZBuildFeature {
     config: HiZConfig,
     params: StreamedBuffers,
@@ -125,7 +130,7 @@ impl RenderFeature for HiZBuildFeature {
     }
 
     fn description(&self) -> &str {
-        "Builds a min-depth hierarchical Z-buffer pyramid from the linear depth texture"
+        "Builds a max-depth hierarchical Z-buffer pyramid from the linear depth texture"
     }
 
     fn requires(&self) -> Vec<PipelineSlot> {
@@ -136,7 +141,22 @@ impl RenderFeature for HiZBuildFeature {
         vec![PipelineSlot::Buffer("hiz_pyramid".into())]
     }
 
+    fn warm(&self, world: &World, _path: RenderingPath) -> Result<(), String> {
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let Some(shader_package) = crate::shader_package::fixed(world, "hiz_build") else {
+            return Ok(());
+        };
+        build_hiz_pipelines(&gpu, &shader_package)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if !graph.has_resource("depth_linear") || graph.has_resource("hiz_pyramid") {
+            return;
+        }
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         let max_levels = self.config.max_mip_levels;
@@ -147,7 +167,7 @@ impl RenderFeature for HiZBuildFeature {
 
         graph.add_compute_pass("hiz_build", |b| {
             b.read("depth_linear");
-            b.write_buffer("hiz_pyramid", acacia_rhi::BufferUsages::STORAGE, buf_size);
+            b.write_buffer("hiz_pyramid", BufferUsages::STORAGE | BufferUsages::COPY_SRC, buf_size);
             b.set_compute_execute(move |ctx, res| {
                 let Some(&depth_id) = res.resource_names.get("depth_linear") else {
                     tracing::warn!("hiz_build: depth_linear resource not found");
@@ -252,7 +272,7 @@ impl RenderFeature for HiZBuildFeature {
 }
 
 /// Create the shared bind group layout and the two compute pipelines (mip-0
-/// seed from the depth texture, and 2x2 min downsample) for the HiZ build.
+/// seed from the depth texture, and max-depth downsample) for the HiZ build.
 fn build_hiz_pipelines(
     gpu: &GpuDevice,
     shader_package: &ShaderArtifactPackage,
@@ -317,7 +337,7 @@ fn build_hiz_pipelines(
         label: Some("hiz_build_down"),
         layout: Some(&pipeline_layout),
         module: &shader_module,
-        entry_point: Some("cs_down"),
+        entry_point: Some(hiz_down_entry_point()),
         compilation_options: PipelineCompilationOptions::default(),
         cache: None,
     })?;

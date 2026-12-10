@@ -88,10 +88,6 @@ impl Default for MaterialParams {
 
 /// Owns the bindless texture array, its sampler, the per-material params storage
 /// buffer, the group layout, and the bind group.
-///
-/// Presence of this resource (together with `GpuDrivenDraw::bindless`) opts the
-/// unlit forward pass into the bindless GPU-driven draw. Absent it, every draw
-/// path is byte-identical to before.
 pub struct BindlessTextures {
     capacity: u32,
     sampler: acacia_gpu::api::Sampler,

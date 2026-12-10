@@ -46,6 +46,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
@@ -55,6 +56,7 @@ impl RenderFeature for ForwardTransmissiveFeature {
         let scene = graph.scene_color().to_owned();
         graph.add_pass("forward_transmissive", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
+            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
             b.write_color(&scene, hdr_format);
             // Same read-not-write depth reasoning as forward_opaque_pbr: the
             // read edge yields a writable depth attachment (LoadOp::Load +
@@ -81,7 +83,10 @@ impl RenderFeature for ForwardTransmissiveFeature {
                     tracing::warn!("forward_transmissive: DrawLists missing");
                     return;
                 };
-                if draw_lists.transmissive.is_empty() {
+                let has_batches = world
+                    .get_resource::<crate::OpaqueBatches>()
+                    .is_some_and(|batches| batches.has_bucket(crate::OpaqueBucket::ForwardTransmissive));
+                if draw_lists.transmissive.is_empty() && !has_batches {
                     return;
                 }
                 let Some(scene_color) = world.get_resource::<SceneColorTarget>() else {
@@ -110,19 +115,29 @@ impl RenderFeature for ForwardTransmissiveFeature {
                 pass.set_bind_group(0, &camera_bg, &[]);
                 pass.set_bind_group(1, &lighting_bg, &[]);
 
-                // Opaque depth semantics render order-independently (no
-                // back-to-front reversal).
-                let draws = draw_lists
-                    .transmissive
-                    .iter()
-                    .map(|cmd| (cmd, MaterialPassMask::FORWARD_TRANSMISSIVE));
-                draw_pbr(pass, world, res, draws, |cmd| {
-                    pipeline_res.lookup(PbrVariantKey {
-                        pass: PbrPass::ForwardTransmissive,
-                        crossfade: cmd.crossfade && cmd.instances.is_none(),
-                        double_sided: cmd.double_sided,
-                    })
-                });
+                // Opaque depth semantics render order-independently.
+                let used_batches = super::draw_pbr_opaque_buckets(
+                    pass,
+                    world,
+                    res,
+                    &pipeline_res,
+                    PbrPass::ForwardTransmissive,
+                    &[crate::OpaqueBucket::ForwardTransmissive],
+                )
+                .is_some();
+                if !used_batches {
+                    let draws = draw_lists
+                        .transmissive
+                        .iter()
+                        .map(|cmd| (cmd, MaterialPassMask::FORWARD_TRANSMISSIVE));
+                    draw_pbr(pass, world, res, draws, |cmd| {
+                        pipeline_res.lookup(PbrVariantKey {
+                            pass: PbrPass::ForwardTransmissive,
+                            crossfade: cmd.crossfade && cmd.instances.is_none(),
+                            double_sided: cmd.double_sided,
+                        })
+                    });
+                }
             });
         });
     }

@@ -35,7 +35,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
 | `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
-| `gpu_mesh` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore` |
+| `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
 | `gpu_cull`, `indirect` | `GpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `IndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
 | `skinned_mesh` | `SkinnedMeshRenderer3D`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
@@ -49,8 +49,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
   material, sort layer and order, shadow casting, `GlobalIllumination`.
 - `InstanceTable`: resident `InstanceData` records (per-entity, crossfade,
   static batch), rewriting only changed entities and those settling after
-  motion. `MeshGpuStore`: GPU meshes uploaded on first use.
-- `GpuCullFeature`: compute frustum and Hi-Z culling into compacted
+  motion. `MeshGpuStore`: GPU meshes uploaded on first use; `MeshPool`:
+  persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
+- `GpuCullFeature`: frustum and Hi-Z compute culling into compacted
   indices and indirect arguments.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, with per-target
   delta extents; a renderer names only its active `MorphWeight`s.
@@ -66,7 +67,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `PrepareZones`, `FrustumCull` fills `VisibilityBitset3D` (main camera).
 2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect`
    writes `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` updates
-   changed records in `InstanceTable`.
+   changed `InstanceTable` bounds spheres, layer masks and transforms.
 3. `UploadStaticInstances` writes static batches into `InstanceTable` and
    queues uploads beside `EvictMeshGpu`; `acacia-material` reads the table.
 4. Render: `SkinnedMeshDeformFeature` takes queued dispatches.
@@ -83,11 +84,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    meshes with non-finite bounds are never culled. The boundary from LOD
    level `L` to `L + 1` is the primary mesh's `lods[L].screen_threshold`
    times the viewport height (drawn by `MeshFilter3D::lod_mesh(L)`),
-   falling back to geometric `LOD0_SCREEN_THRESHOLD` halved by
-   `LOD_CROSSOVER_RATIO` per level, with `LodConfig` hysteresis and
-   `LodCrossfade`. Without a frame target, selection is skipped.
+   else `LOD0_SCREEN_THRESHOLD` halved by `LOD_CROSSOVER_RATIO` per level,
+   with `LodConfig` hysteresis and `LodCrossfade`; no frame target skips it.
 3. The main camera is the highest-priority enabled base camera
-   `ExclusiveCamera3D` admits (ties to lower entity index). GPU culling is
+   `ExclusiveCamera3D` admits (ties to lower entity index); without one,
+   `FrustumCull` takes the highest-priority admitted camera. GPU culling is
    single-phase against prior-frame Hi-Z unless `TwoPhaseCull` is set;
    `CullParams` matches `shaders/cull/gpu_cull.wgsl`. Indirect draws use
    multi-draw when supported and fall back to per-batch
@@ -134,8 +135,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors modules (`acacia-gpu-test-support` for GPU tests);
-  `acacia-rendering3d-shader-aot` (`mesh_deform`, `cloth_output`) tests
-  deformation kernels against CPU maths.
+  `acacia-rendering3d-shader-aot` tests the deformation kernels.
 - `tests/integration/`: LOD thresholds and hysteresis, `lod_screen_size`
   proptest, cull parity, zero-instance culling, indirect fallback,
   `shader_registry` (`shader-authoring`).

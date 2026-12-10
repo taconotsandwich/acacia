@@ -179,6 +179,9 @@ fn billboard_sizing_bounds_and_base_matrix_sanitize_inputs() {
         billboard_bounding_radius(Vec2::new(4.0, 2.0), Vec3::new(f32::INFINITY, 1.0, 0.0)),
         2.0
     );
+    // A non-finite size counts as 1.0.
+    assert!((billboard_bounding_radius(Vec2::new(f32::NAN, 0.0), Vec3::X) - 0.5).abs() < 1e-5);
+    assert!((billboard_bounding_radius(Vec2::new(4.0, 2.0), Vec3::ONE) - 4.0 * 3.0_f32.sqrt() * 0.5).abs() < 1e-5);
 
     // Base matrix stores extents in m[0].x / m[1].y, +Z in m[2], and center in m[3].
     let matrix = billboard_instance_matrix(Vec3::new(1.5, -2.5, 3.5), Vec2::new(4.0, 5.0));

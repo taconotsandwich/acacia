@@ -672,7 +672,6 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
     world.insert_resource(DrawLists::new());
     world.insert_resource(crate::shadow_feature::ShadowCasters::default());
     world.insert_resource(BillboardQuadGpuMesh::new());
-    world.insert_resource(IndirectDrawBuffer::new());
     world.insert_resource(acacia_render3d::StaticInstanceBatches::new());
 
     assert!(world.resource::<InstanceTable>().buffer().is_none());
@@ -894,7 +893,6 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     world.insert_resource(DrawLists::new());
     world.insert_resource(crate::shadow_feature::ShadowCasters::default());
     world.insert_resource(BillboardQuadGpuMesh::new());
-    world.insert_resource(IndirectDrawBuffer::new());
     world.insert_resource(acacia_render3d::StaticInstanceBatches::new());
     world.insert_resource(skinned_store);
 
