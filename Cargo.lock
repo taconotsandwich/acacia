@@ -1363,6 +1363,7 @@ dependencies = [
  "acacia-editor-protocol",
  "acacia-editor-rs",
  "acacia-editor-runtime",
+ "acacia-editor-theme",
  "acacia-editor-ui",
  "acacia-engine-packages",
  "acacia-events",
