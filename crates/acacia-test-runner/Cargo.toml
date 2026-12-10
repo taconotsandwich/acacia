@@ -260,4 +260,4 @@ workspace = true
 [[example]]
 name = "video-packaged"
 path = "examples/video_packaged.rs"
-required-features = ["build", "acacia-rendering"]
+required-features = ["build", "acacia-rendering", "scripting-rs", "acacia-video"]
