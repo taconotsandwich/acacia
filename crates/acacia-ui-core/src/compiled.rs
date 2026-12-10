@@ -48,7 +48,7 @@ pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
 pub use style::{CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
 pub use text::{CompiledTextSlot, writable_text_slot};
 
-/// The version of the compiled document schema. It stays at 1.
+/// The version of the compiled document schema. It stays at 0.
 ///
 /// Bytes written by a different version are rejected: a compiled document is
 /// build output, and a stale one is rebuilt rather than interpreted.
@@ -61,7 +61,7 @@ pub use text::{CompiledTextSlot, writable_text_slot};
 /// `compiled/declarations.txt` notices, the importer's cache key follows its
 /// digest so stale imports rebuild, and the commit that changes a row states
 /// the break.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 5;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 0;
 
 /// The tables a compiled document is made of.
 ///
