@@ -155,7 +155,7 @@ fn sortable_header_and_item_key_parent_rules_gate_focusability() {
 <template name="row"><div id="item_outside" acacia-item-key="$key"></div></template>
 </head><body>
 <table><thead><tr><th id="th_sort" acacia-sortable="true">Name</th><th id="th_plain">Plain</th></tr></thead></table>
-<div id="div_sort" sortable="true"></div>
+<div id="div_sort" acacia-sortable="true"></div>
 <div id="plain_parent" acacia-items="rows" acacia-item-template="row"></div>
 </body></html>"#;
     let (mut world, canvas) = navigation_world(doc);
