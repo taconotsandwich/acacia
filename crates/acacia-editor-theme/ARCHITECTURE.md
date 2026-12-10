@@ -15,10 +15,13 @@ Package: none. Zone: tooling.
   insets) and the UI font name (`UI_FONT`).
 - Writes the same tokens as CSS custom properties (`THEME_CSS`), and the
   control defaults every package editor document starts from
-  (`PACKAGE_BASE_CSS`). Tests keep committed generated `theme.css` copies in
-  `crates/acacia-editor-app/assets/ui/theme.css` and
-  `crates/acacia-launcher-app/assets/ui/theme.css` equal to `THEME_CSS`
-  (`UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme`).
+  (`PACKAGE_BASE_CSS`). Owns the JetBrains Mono Medium, SemiBold, Bold and
+  ExtraBold faces (`fonts/`, OFL 1.1) that the editor and launcher draw
+  weights 500 to 800 with. A test keeps a generated `theme.css` (the four
+  `@font-face` rules, then `THEME_CSS`) and a `fonts/` folder of copies of
+  those faces in `assets/ui/` of both `acacia-editor-app` and
+  `acacia-launcher-app` equal to their source
+  (`UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme` rewrites them).
 - Holds no logic, no state and no dependencies, so any editor crate can
   take it without pulling in UI or engine code.
 
@@ -27,6 +30,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root (`src/lib.rs`) | `Rgba8`, the token constants, the `COLOR_TOKENS`, `LENGTH_TOKENS` and `STRING_TOKENS` tables, the custom properties of `THEME_CSS`, and `PACKAGE_BASE_CSS` |
+| `fonts/` | The Medium, SemiBold, Bold and ExtraBold faces of JetBrains Mono; the regular face stays embedded by `acacia-ui-text` |
 | `src/widgets.css` | The scrollbar parts and the widget classes (buttons, fields, rows, cards, chips, progress, toasts, graph and viewport pills, layout utilities), included at the end of `THEME_CSS` |
 
 ## Key types
@@ -56,6 +60,11 @@ Package: none. Zone: tooling.
    with the shared leading inset.
 4. Token style names are unique, start with a lowercase letter and use
    only lowercase letters, digits and single hyphens.
+5. `--font-ui` and `--font-mono` both name JetBrains Mono, with no
+   system-font fallback. The `@font-face` rules sit only in the generated
+   `theme.css` files, whose `url()` resolves beside them; `THEME_CSS`
+   and `PACKAGE_BASE_CSS` hold none, so a package document never names a
+   font file it has no copy of.
 
 ## Dependencies
 
@@ -70,8 +79,10 @@ Package: none. Zone: tooling.
   rules, that the tables are non-empty, that `TEXT_COLUMN` derives from
   `CONTENT_INSET`, the surface ramp and the radii, that `THEME_CSS`
   carries the accent, that `PACKAGE_BASE_CSS` starts with it and names no
-  unsupported selector such as `:root`, and that the generated `theme.css`
-  files in `acacia-editor-app` and `acacia-launcher-app` match `THEME_CSS`.
+  unsupported selector such as `:root`, that the widget classes and
+  scrollbar parts are present, that every custom property the stylesheets
+  read is defined, and that the generated `theme.css` and font copies in
+  `acacia-editor-app` and `acacia-launcher-app` match their source.
 - Step: `breadth.acacia-editor-theme`.
 
 ## Entry points

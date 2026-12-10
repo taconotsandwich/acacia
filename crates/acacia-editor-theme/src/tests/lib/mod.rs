@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use super::{
     ACCENT, COLOR_TOKENS, CONTENT_INSET, CONTROL_IDLE_BG, CONTROL_RADIUS, DROP_HIGHLIGHT, FIELD_BG, HEADER_BG,
     HOVER_BG, LENGTH_TOKENS, PACKAGE_BASE_CSS, PANEL_BG, PANEL_RADIUS, POPUP_BG, RAISED_ACTIVE_BG, RAISED_HOVER_BG,
-    Rgba8, STRING_TOKENS, SUBPANEL_BG, TEXT_COLUMN, THEME_CSS, WINDOW_BG,
+    Rgba8, STRING_TOKENS, SUBPANEL_BG, TEXT_COLUMN, THEME_CSS, UI_FONT, WINDOW_BG,
 };
 
 fn token_names() -> impl Iterator<Item = &'static str> {
@@ -154,39 +154,56 @@ fn every_custom_property_the_stylesheets_read_is_defined() {
     }
 }
 
+/// The faces the editor and launcher documents declare beyond the embedded
+/// regular face: CSS weight and file stem suffix.
+const FONT_FACES: [(u16, &str); 4] = [(500, "Medium"), (600, "SemiBold"), (700, "Bold"), (800, "ExtraBold")];
+
+const REGENERATE: &str = "UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme";
+
+/// Make `path` hold `expected`, or with `UPDATE_EDITOR_THEME` set rewrite it.
+fn check_generated(path: &std::path::Path, expected: &[u8]) {
+    if std::env::var_os("UPDATE_EDITOR_THEME").is_some() {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).unwrap();
+        }
+        std::fs::write(path, expected).unwrap();
+        return;
+    }
+    let actual = std::fs::read(path)
+        .unwrap_or_else(|error| panic!("missing {}; regenerate with: {REGENERATE} ({error})", path.display()));
+    assert!(
+        actual == expected,
+        "{} is out of date; regenerate with: {REGENERATE}",
+        path.display()
+    );
+}
+
 #[test]
-fn generated_theme_stylesheets_match_source() {
+fn generated_theme_stylesheets_and_fonts_match_source() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let crates_dir = manifest_dir.parent().expect("crates directory");
-    let targets = [
-        crates_dir.join("acacia-editor-app/assets/ui/theme.css"),
-        crates_dir.join("acacia-launcher-app/assets/ui/theme.css"),
-    ];
-    let expected = format!(
+    let font_faces: String = FONT_FACES
+        .iter()
+        .map(|(weight, name)| {
+            format!(
+                "@font-face {{\n    font-family: \"{UI_FONT}\";\n    \
+                 src: url(\"fonts/JetBrainsMono-{name}.ttf\");\n    \
+                 font-weight: {weight};\n    font-style: normal;\n}}\n\n"
+            )
+        })
+        .collect();
+    let stylesheet = format!(
         "/* Generated; do not edit. Regenerate with:\n \
-         *     UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme\n \
-         */\n{THEME_CSS}"
+         *     {REGENERATE}\n \
+         */\n{font_faces}{THEME_CSS}"
     );
-    let update = std::env::var_os("UPDATE_EDITOR_THEME").is_some();
-    for path in &targets {
-        if update {
-            if let Some(parent) = path.parent() {
-                std::fs::create_dir_all(parent).unwrap();
-            }
-            std::fs::write(path, &expected).unwrap();
-        } else {
-            let actual = std::fs::read_to_string(path).unwrap_or_else(|error| {
-                panic!(
-                    "missing {}; regenerate with: UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme ({error})",
-                    path.display()
-                )
-            });
-            assert_eq!(
-                actual,
-                expected,
-                "{} is out of date; regenerate with: UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme",
-                path.display()
-            );
+    for app in ["acacia-editor-app", "acacia-launcher-app"] {
+        let ui = crates_dir.join(app).join("assets/ui");
+        check_generated(&ui.join("theme.css"), stylesheet.as_bytes());
+        for (_, name) in FONT_FACES {
+            let file = format!("JetBrainsMono-{name}.ttf");
+            let source = std::fs::read(manifest_dir.join("fonts").join(&file)).unwrap();
+            check_generated(&ui.join("fonts").join(&file), &source);
         }
     }
 }
