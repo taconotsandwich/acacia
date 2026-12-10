@@ -124,6 +124,9 @@ Package: `acacia-ui`. Zone: runtime.
     is written into the stored declaration, and a motion sample of a
     position reaches it as a canonical value, so a layer list moved
     every frame allocates nothing after its first write.
+15. `stylesheets` is the cascade in tree order: the inline runs split
+    at each stylesheet link, and each link's sheet at its place, where a
+    reload replaces it; a loaded sheet no link places follows them all.
 
 ## Dependencies
 

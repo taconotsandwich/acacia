@@ -100,9 +100,7 @@ pub fn restore(previous: &mut MountedUiInstance, snapshot: Snapshot) -> Result<(
         state.css_handles.clone_from(&previous.css_handles);
         state.css_asset_orders.clone_from(&previous.css_asset_orders);
         state.pending_css_keys.clone_from(&previous.pending_css_keys);
-        state
-            .stylesheets
-            .extend(state.external_stylesheets.iter().filter_map(Clone::clone));
+        state.place_external_stylesheets();
     }
     state.pending_scroll_anchors = None;
     state.needs_full_rebuild = true;

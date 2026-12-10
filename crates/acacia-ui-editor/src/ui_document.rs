@@ -46,6 +46,8 @@ pub use controls::{
     ui_element_controls, ui_element_slots, ui_package_element_controls, ui_style_property_control,
 };
 pub use outline::outline_rows;
+#[cfg(feature = "host")]
+pub(crate) use style::in_cascade_order;
 pub use style::{
     UiEmbeddedStyleBlock, UiResolvedStyleProperty, UiStyleAnimation, UiStyleCondition, UiStyleConditionKind,
     UiStyleFacts, UiStyleSourceKind, UiStylesheetDeclaration, UiStylesheetRule, UiStylesheetSource,

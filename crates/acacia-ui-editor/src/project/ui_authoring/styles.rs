@@ -151,25 +151,28 @@ fn apply_style_property_batch(
         let property = raw_property.trim();
         let source = crate::ui_document::ui_source(&markup);
         let embedded = crate::ui_document::embedded_style_blocks(&markup);
-        let mut source_refs = Vec::with_capacity(embedded.len() + linked.len());
-        let mut embedded_keys = Vec::with_capacity(embedded.len());
-        for block in &embedded {
-            embedded_keys.push(format!("style:{}", block.index));
-        }
-        for (block, key) in embedded.iter().zip(&embedded_keys) {
-            source_refs.push(crate::ui_document::UiStylesheetSource {
+        let embedded_keys = embedded
+            .iter()
+            .map(|block| format!("style:{}", block.index))
+            .collect::<Vec<_>>();
+        let embedded_refs = embedded
+            .iter()
+            .zip(&embedded_keys)
+            .map(|(block, key)| crate::ui_document::UiStylesheetSource {
                 kind: crate::ui_document::UiStyleSourceKind::EmbeddedStyle,
                 key: key.as_str(),
                 css: block.css.as_str(),
-            });
-        }
-        for buffer in &linked {
-            source_refs.push(crate::ui_document::UiStylesheetSource {
+            })
+            .collect();
+        let linked_refs = linked
+            .iter()
+            .map(|buffer| crate::ui_document::UiStylesheetSource {
                 kind: crate::ui_document::UiStyleSourceKind::LinkedStylesheet,
                 key: buffer.href.as_str(),
                 css: buffer.css.as_str(),
-            });
-        }
+            })
+            .collect();
+        let source_refs = crate::ui_document::in_cascade_order(&source, embedded_refs, linked_refs);
 
         let resolved = crate::ui_document::resolve_element_style_properties(&source, element_id, &source_refs)?;
         if let Some(active) = resolved.iter().find(|entry| entry.property == property) {

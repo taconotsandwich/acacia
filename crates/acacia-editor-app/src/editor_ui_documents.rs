@@ -12,12 +12,14 @@ use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_ui_core::CompiledUiDocument;
 
-/// The document `id` names and the stylesheets it links.
+/// The document `id` names, the stylesheet each of its links names, and,
+/// when asked for, each linked sheet, `None` where a link names none or its
+/// sheet has no import.
 fn read_editor_ui_document(
     project_root: &Path,
     id: AssetId,
     load_stylesheets: bool,
-) -> Result<(CompiledUiDocument, Vec<AssetId>, Vec<acacia_ui_style::Stylesheet>), String> {
+) -> Result<LinkedEditorUiDocument, String> {
     let store = ProjectImportStore::open(project_root)
         .map_err(|error| format!("cannot open the project's imports: {error}"))?;
     let entry = store
@@ -46,35 +48,52 @@ fn read_editor_ui_document(
     Ok((document, stylesheets, parsed_stylesheets))
 }
 
+type LinkedEditorUiDocument = (
+    CompiledUiDocument,
+    Vec<Option<AssetId>>,
+    Vec<Option<acacia_ui_style::Stylesheet>>,
+);
+
 fn load_linked_stylesheets(
     store: &ProjectImportStore,
-    stylesheets: &[AssetId],
-) -> Result<Vec<acacia_ui_style::Stylesheet>, String> {
+    stylesheets: &[Option<AssetId>],
+) -> Result<Vec<Option<acacia_ui_style::Stylesheet>>, String> {
     let mut loaded = Vec::new();
-    for &css_id in stylesheets {
+    for css_id in stylesheets {
+        let Some(css_id) = css_id else {
+            loaded.push(None);
+            continue;
+        };
         let Some(bytes) = store
-            .read_output(&ImportTarget::editor(), css_id)
+            .read_output(&ImportTarget::editor(), *css_id)
             .map_err(|error| format!("cannot read linked stylesheet '{css_id}': {error}"))?
         else {
+            loaded.push(None);
             continue;
         };
         let css =
             String::from_utf8(bytes).map_err(|error| format!("linked stylesheet '{css_id}' is not UTF-8: {error}"))?;
         let (stylesheet, _) = acacia_ui_style::parse_stylesheet_with_diagnostics(&css);
-        loaded.push(stylesheet);
+        loaded.push(Some(stylesheet));
     }
     Ok(loaded)
 }
 
-/// The assets of the stylesheets `document` links, each relative `href`
-/// resolved from the folder of the document at `document_path`, as the UI
-/// runtime resolves it.
-fn linked_stylesheets(registry: &AssetRegistry, document_path: &str, document: &CompiledUiDocument) -> Vec<AssetId> {
+/// The asset of the stylesheet each of `document`'s links names, in tree
+/// order, each relative `href` resolved from the folder of the document at
+/// `document_path`, as the UI runtime resolves it.
+fn linked_stylesheets(
+    registry: &AssetRegistry,
+    document_path: &str,
+    document: &CompiledUiDocument,
+) -> Vec<Option<AssetId>> {
     document
         .stylesheet_links()
         .iter()
-        .filter_map(|link| linked_path(document_path, document.string(link.href)))
-        .filter_map(|path| registry.lookup_by_path(&path).map(|entry| entry.id()))
+        .map(|link| {
+            let path = linked_path(document_path, document.string(link.href))?;
+            registry.lookup_by_path(&path).map(|entry| entry.id())
+        })
         .collect()
 }
 
@@ -132,7 +151,7 @@ impl EditorUiDocuments {
     pub fn load(&mut self, project_root: &Path, id: AssetId) -> Result<EditorUiDocument, String> {
         let followed = self.followed.entry(id).or_default();
         let (document, stylesheets, _) = read_editor_ui_document(project_root, id, false)?;
-        followed.stylesheets = stylesheets;
+        followed.stylesheets = stylesheets.into_iter().flatten().collect();
         Ok(EditorUiDocument {
             document,
             revision: followed.revision,
@@ -143,10 +162,10 @@ impl EditorUiDocuments {
         &mut self,
         project_root: &Path,
         id: AssetId,
-    ) -> Result<(EditorUiDocument, Vec<acacia_ui_style::Stylesheet>), String> {
+    ) -> Result<(EditorUiDocument, Vec<Option<acacia_ui_style::Stylesheet>>), String> {
         let followed = self.followed.entry(id).or_default();
         let (document, stylesheets, parsed) = read_editor_ui_document(project_root, id, true)?;
-        followed.stylesheets = stylesheets;
+        followed.stylesheets = stylesheets.into_iter().flatten().collect();
         Ok((
             EditorUiDocument {
                 document,
@@ -229,7 +248,14 @@ pub fn load_preview_document(
     services: &acacia_editor_host::editor_services::EditorServices,
     path: &str,
     previous: Option<(acacia_core::AssetId, u64)>,
-) -> Result<Option<(acacia_core::AssetId, EditorUiDocument, Vec<acacia_ui_style::Stylesheet>)>, String> {
+) -> Result<
+    Option<(
+        acacia_core::AssetId,
+        EditorUiDocument,
+        Vec<Option<acacia_ui_style::Stylesheet>>,
+    )>,
+    String,
+> {
     if path.starts_with(acacia_editor_rs::PACKAGE_SCHEME) {
         return load_package_document(services, path, previous).map(|opt| opt.map(|(id, doc)| (id, doc, Vec::new())));
     }

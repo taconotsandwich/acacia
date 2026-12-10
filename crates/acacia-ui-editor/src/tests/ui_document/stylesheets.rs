@@ -19,6 +19,63 @@ fn reads_linked_stylesheet_hrefs() {
     assert_eq!(source.stylesheet_links(), vec!["theme.css", "layout.css"]);
 }
 
+#[cfg(feature = "host")]
+#[test]
+fn style_blocks_and_linked_stylesheets_merge_in_tree_order() {
+    let source = ui_source(
+        r#"<html><head>
+              <link rel="stylesheet" href="theme.css" />
+              <style>#hud { width: 1px; }</style>
+              <link rel="icon" href="ignored.png" />
+              <link rel="stylesheet" href=" " />
+              <link rel="stylesheet" href="layout.css" />
+            </head><body><style>#hud { width: 2px; }</style></body></html>"#,
+    );
+
+    assert_eq!(
+        crate::ui_document::in_cascade_order(&source, vec!["style:0", "style:1"], vec!["theme.css", "layout.css"]),
+        ["theme.css", "style:0", "layout.css", "style:1"]
+    );
+    assert_eq!(
+        crate::ui_document::in_cascade_order(&source, vec!["style:0", "style:1", "unplaced"], vec!["theme.css"]),
+        ["theme.css", "style:0", "style:1", "unplaced"],
+        "a source the tree has no place for follows the placed ones"
+    );
+}
+
+#[cfg(feature = "host")]
+#[test]
+fn a_style_block_after_a_link_wins_the_property_the_link_also_sets() {
+    let source = ui_source(
+        r#"<html><head>
+              <link rel="stylesheet" href="theme.css" />
+              <style>#hud { width: 2px; }</style>
+            </head><body><div id="hud" acacia-id="hud"></div></body></html>"#,
+    );
+    let embedded = vec![UiStylesheetSource {
+        kind: UiStyleSourceKind::EmbeddedStyle,
+        key: "style:0",
+        css: "#hud { width: 2px; }",
+    }];
+    let linked = vec![UiStylesheetSource {
+        kind: UiStyleSourceKind::LinkedStylesheet,
+        key: "theme.css",
+        css: "#hud { width: 1px; }",
+    }];
+
+    let sources = crate::ui_document::in_cascade_order(&source, embedded, linked);
+    let resolved = resolve_element_style_properties(&source, "hud", &sources).unwrap();
+    let width = resolved
+        .iter()
+        .find(|property| property.property == "width")
+        .expect("resolved width");
+    assert_eq!(
+        (width.value.as_str(), width.source_kind),
+        ("2px", UiStyleSourceKind::EmbeddedStyle),
+        "the style block written after the link outranks it, as the runtime cascades them"
+    );
+}
+
 #[test]
 fn parses_stylesheet_rules_for_inspector_rows() {
     let css = r#"
