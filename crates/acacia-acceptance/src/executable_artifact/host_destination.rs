@@ -176,59 +176,132 @@ pub(super) fn validate_hosted_path(
     Ok(canonical_path)
 }
 
+#[cfg(unix)]
+const CREATE_NEW_WRITE_FLAGS: libc::c_int = libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_WRONLY;
+#[cfg(unix)]
+const OPEN_EXISTING_READ_FLAGS: libc::c_int = libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_RDONLY;
+
+pub(super) struct HostFileWriter {
+    #[cfg(unix)]
+    child: std::process::Child,
+}
+
+impl HostFileWriter {
+    pub(super) fn write_with<T>(
+        mut self,
+        hosted: &mut File,
+        write_contents: impl FnOnce(&mut dyn io::Write) -> io::Result<T>,
+    ) -> io::Result<T> {
+        #[cfg(unix)]
+        {
+            let _ = hosted;
+            let written = {
+                let mut stdin = self.child.stdin.take().expect("piped writer stdin");
+                write_contents(&mut stdin)
+            };
+            let status = self.child.wait()?;
+            let value = written?;
+            if !status.success() {
+                return Err(io::Error::other(format!(
+                    "hosted executable writer exited with {status}"
+                )));
+            }
+            Ok(value)
+        }
+        #[cfg(not(unix))]
+        {
+            let _ = &mut self;
+            write_contents(hosted)
+        }
+    }
+}
+
 impl PreparedHostDestination {
-    pub(super) fn create_new_file(&self) -> io::Result<File> {
+    pub(super) fn create_new_file(&self) -> io::Result<(File, HostFileWriter)> {
         #[cfg(unix)]
         {
             use std::{
                 ffi::CString,
                 os::{
                     fd::{AsRawFd as _, FromRawFd as _},
-                    unix::ffi::OsStrExt as _,
+                    unix::{ffi::OsStrExt as _, process::CommandExt as _},
                 },
+                process::{Command, Stdio},
             };
 
             let name =
                 CString::new(self.file_name().as_bytes()).map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
-            // SAFETY: `self.directory_file` is the directory `File` this value owns, so its raw
-            // descriptor stays open for the call; `name` is a `CString` alive until the end of this
-            // block, so `name.as_ptr()` is a valid NUL-terminated relative path; `O_CREAT` is set,
-            // so the variadic mode argument `0o600` is supplied as `openat` requires.
-            let descriptor = unsafe {
-                libc::openat(
-                    self.directory_file.as_raw_fd(),
-                    name.as_ptr(),
-                    libc::O_CLOEXEC | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_RDWR,
-                    0o600,
-                )
-            };
-            if descriptor == -1 {
-                return Err(io::Error::last_os_error());
+            let directory_fd = self.directory_file.as_raw_fd();
+            let child_name = name.clone();
+            let mut command = Command::new("/bin/cat");
+            command
+                .env_clear()
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null());
+            // SAFETY: The hook runs in the single-threaded forked child before `exec` and calls
+            // only async-signal-safe libc routines (`openat`, `dup2`, `close`, and `errno` read
+            // via `last_os_error`). `directory_fd` stays open in `self.directory_file` across
+            // `spawn`, `child_name` is a live NUL-terminated `CString` moved without allocating in
+            // the child, and `O_CREAT` supplies mode `0o600`. Creating the writable descriptor
+            // only inside the child keeps the multithreaded parent process free of any writable
+            // handle that a concurrent fork could inherit and trigger `ETXTBSY`.
+            unsafe {
+                command.pre_exec(move || {
+                    let descriptor = libc::openat(directory_fd, child_name.as_ptr(), CREATE_NEW_WRITE_FLAGS, 0o600);
+                    if descriptor == -1 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    let duplicated = libc::dup2(descriptor, libc::STDOUT_FILENO);
+                    if descriptor != libc::STDOUT_FILENO {
+                        let _ = libc::close(descriptor);
+                    }
+                    if duplicated == -1 {
+                        return Err(io::Error::last_os_error());
+                    }
+                    Ok(())
+                });
             }
-            // SAFETY: `descriptor` was just returned by a successful `openat` (the `-1` case
-            // returned above), so it is an open descriptor that nothing else owns or will close;
-            // the `File` takes sole ownership of it.
-            Ok(unsafe { File::from_raw_fd(descriptor) })
+            let mut child = command.spawn()?;
+            // SAFETY: `self.directory_file` keeps `directory_fd` open for the call, `name` is a
+            // live NUL-terminated `CString`, `OPEN_EXISTING_READ_FLAGS` omits `O_CREAT`, and
+            // `File::from_raw_fd` is called only when `openat` returned a valid non-negative
+            // descriptor owned solely by this call.
+            let hosted = unsafe {
+                let descriptor = libc::openat(directory_fd, name.as_ptr(), OPEN_EXISTING_READ_FLAGS);
+                if descriptor == -1 {
+                    let error = io::Error::last_os_error();
+                    drop(child.stdin.take());
+                    let _ = child.wait();
+                    return Err(error);
+                }
+                File::from_raw_fd(descriptor)
+            };
+            Ok((hosted, HostFileWriter { child }))
         }
         #[cfg(windows)]
         {
             use std::os::windows::fs::OpenOptionsExt as _;
 
             const FILE_FLAG_OPEN_REPARSE_POINT: u32 = 0x0020_0000;
-            std::fs::OpenOptions::new()
+            let hosted = std::fs::OpenOptions::new()
                 .create_new(true)
                 .read(true)
                 .write(true)
                 .share_mode(0)
                 .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
-                .open(&self.destination)
+                .open(&self.destination)?;
+            Ok((hosted, HostFileWriter {}))
         }
         #[cfg(not(any(unix, windows)))]
-        std::fs::OpenOptions::new()
-            .create_new(true)
-            .read(true)
-            .write(true)
-            .open(&self.destination)
+        {
+            let hosted = std::fs::OpenOptions::new()
+                .create_new(true)
+                .read(true)
+                .write(true)
+                .open(&self.destination)?;
+            Ok((hosted, HostFileWriter {}))
+        }
     }
 
     #[cfg_attr(target_os = "linux", allow(clippy::unnecessary_cast))]

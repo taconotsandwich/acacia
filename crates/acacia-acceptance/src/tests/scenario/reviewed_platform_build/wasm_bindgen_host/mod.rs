@@ -8,7 +8,11 @@ fn workspace_lock_binds_the_reviewed_wasm_bindgen_version() {
 #[cfg(unix)]
 #[test]
 fn prepared_wasm_bindgen_canonical_path_points_into_isolated_cache() {
-    use std::os::unix::fs::PermissionsExt as _;
+    use std::{
+        io::Write as _,
+        os::unix::fs::PermissionsExt as _,
+        process::{Command, Stdio},
+    };
 
     use crate::executable_artifact::{ExecutableRole, RequiredExecutableArtifact};
 
@@ -20,14 +24,21 @@ fn prepared_wasm_bindgen_canonical_path_points_into_isolated_cache() {
     fs::create_dir(&tools).unwrap();
 
     let shim = tools.join(ExecutableRole::WasmBindgen.file_name());
-    fs::write(
-        &shim,
-        format!("#!/bin/sh\necho \"wasm-bindgen {LOCKED_WASM_BINDGEN_VERSION}\"\n"),
-    )
-    .unwrap();
-    let mut permissions = shim.metadata().unwrap().permissions();
-    permissions.set_mode(0o755);
-    fs::set_permissions(&shim, permissions).unwrap();
+    let mut writer = Command::new("tee")
+        .arg(&shim)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let written = writer
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(format!("#!/bin/sh\necho \"wasm-bindgen {LOCKED_WASM_BINDGEN_VERSION}\"\n").as_bytes());
+    let status = writer.wait().unwrap();
+    written.unwrap();
+    assert!(status.success());
+    fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
 
     let retained = RequiredExecutableArtifact::capture(ExecutableRole::WasmBindgen, shim).unwrap();
     let prepared = prepare_wasm_bindgen(&workspace, &retained).unwrap();

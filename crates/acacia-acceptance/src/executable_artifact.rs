@@ -498,16 +498,18 @@ fn copy_file_create_new(
     source: &mut CapturedExecutable,
     prepared: host_destination::PreparedHostDestination,
 ) -> io::Result<PendingHostedCopy> {
-    let hosted = prepared.create_new_file()?;
+    let max_byte_length = source.max_byte_length;
+    source.file.seek(SeekFrom::Start(0))?;
+    let (hosted, writer) = prepared.create_new_file()?;
     let mut pending = PendingHostedCopy {
         prepared,
         hosted,
         identity: None,
         committed: false,
     };
-    let max_byte_length = source.max_byte_length;
-    source.file.seek(SeekFrom::Start(0))?;
-    let copied = copy_and_hash_bounded(&mut source.file, &mut pending.hosted, max_byte_length)?;
+    let copied = writer.write_with(&mut pending.hosted, |out| {
+        copy_and_hash_bounded(&mut source.file, out, max_byte_length)
+    })?;
     let source_after = source.file.metadata()?;
     let source_named_after = std::fs::symlink_metadata(&source.identity.canonical_path)?;
     if copied.byte_length != source.identity.byte_length
@@ -571,7 +573,7 @@ fn hash_bounded(reader: &mut impl Read, max_byte_length: u64) -> io::Result<Stre
 
 fn copy_and_hash_bounded(
     reader: &mut impl Read,
-    writer: &mut impl Write,
+    writer: &mut (impl Write + ?Sized),
     max_byte_length: u64,
 ) -> io::Result<StreamedIdentity> {
     let mut hasher = Sha256::new();
