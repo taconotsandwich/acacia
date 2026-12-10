@@ -92,6 +92,10 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 9. `WindowPreparation` checks only inspect published state and must
    never wait; a successful first present releases the window for
    showing.
+10. A context menu result belongs to the request that opened it. A
+    replaced request answers `Ok(None)`, and `take_context_result`
+    takes one result by id and leaves the rest on the window, so every
+    reader of one window's context menus reads only its own.
 
 ## Dependencies
 

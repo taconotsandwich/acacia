@@ -17,6 +17,7 @@ pub fn ui_input_system(world: &mut World) {
     }
     capture::release_stale(world);
     focus::settle::settle(world);
+    select::poll_native_results(world);
 
     let mut port = world.remove_resource::<UiInputPort>().unwrap_or_default();
     if let Some(store) = world.get_resource_mut::<UiDocumentStore>() {

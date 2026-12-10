@@ -69,6 +69,7 @@ pub(super) fn route_step(
         // Clipboard reads/writes stay gated on live window clipboard access.
         let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
         let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
+        let mut window_menus = resources.borrow_mut::<acacia_window::WindowMenus>();
         let mut store = resources.borrow_mut::<UiDocumentStore>()?;
         let mut captures = resources.borrow_mut::<UiPointerCapture>()?;
         let screens = resources.borrow::<UiScreenStack>();
@@ -206,15 +207,24 @@ pub(super) fn route_step(
             let extend = keyboard.edit_keys.extend;
             pointer::hold(state, stream.as_mut(), &routed, &primary, extend);
 
+            let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
             let dragged = drag::recognize(state, stream.as_mut(), &routed, port);
-            let clicked_node = pointer::release(
-                state,
-                stream.as_mut(),
-                &routed,
-                &primary,
-                dragged == Some(pointer.pointer),
-                captures.disclosure_on(window, pointer.pointer, entity),
-            );
+            let clicked_node = {
+                let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
+                    menus,
+                    context: frame_context,
+                    runtime_viewport,
+                });
+                pointer::release(
+                    state,
+                    stream.as_mut(),
+                    &routed,
+                    &primary,
+                    dragged == Some(pointer.pointer),
+                    captures.disclosure_on(window, pointer.pointer, entity),
+                    select_host.as_mut(),
+                )
+            };
             if active_osk_canvas == Some(entity)
                 && let Some(node) = clicked_node
                 && let Some(osk_key) = state.view().value(node, "acacia-osk-key")
@@ -223,7 +233,22 @@ pub(super) fn route_step(
             }
 
             let mut tapped_nodes = Vec::new();
-            let panned = recognize_canvas_gestures(state, stream.as_mut(), &routed, port, dragged, &mut tapped_nodes);
+            let panned = {
+                let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
+                    menus,
+                    context: frame_context,
+                    runtime_viewport,
+                });
+                recognize_canvas_gestures(
+                    state,
+                    stream.as_mut(),
+                    &routed,
+                    port,
+                    dragged,
+                    &mut tapped_nodes,
+                    select_host.as_mut(),
+                )
+            };
             if active_osk_canvas == Some(entity) {
                 for node in tapped_nodes {
                     if let Some(osk_key) = state.view().value(node, "acacia-osk-key") {
@@ -233,14 +258,22 @@ pub(super) fn route_step(
             }
 
             if takes_keys {
+                let select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
+                    menus,
+                    context: frame_context,
+                    runtime_viewport,
+                });
                 let typed = keys::route(
                     state,
                     stream.as_mut(),
                     &routed,
                     &keys,
                     &mut scrolling,
-                    input_frames.as_deref_mut(),
-                    window_commands.as_deref_mut(),
+                    keys::PlatformKeyHost {
+                        input_frames: input_frames.as_deref_mut(),
+                        window_commands: window_commands.as_deref_mut(),
+                        select_host,
+                    },
                 );
                 field_escape_consumed |= typed.escape_consumed;
                 if typed.navigated {
@@ -280,7 +313,7 @@ pub(super) fn route_step(
                         scale,
                         &frame_context.window_sizes,
                         frame_context.authoring_preview.as_ref(),
-                        screen_camera_viewport_for_state(state, &frame_context.camera_viewports),
+                        runtime_viewport,
                     )
                 });
             }
@@ -362,6 +395,7 @@ fn recognize_canvas_gestures(
     port: &mut UiInputPort,
     dragged: Option<UiPointerId>,
     tapped_nodes: &mut Vec<u32>,
+    mut select_host: Option<&mut select::SelectMenuHost<'_>>,
 ) -> UiPanned {
     let mut contacts = Vec::new();
     for pointer in frame.pointers {
@@ -449,6 +483,7 @@ fn recognize_canvas_gestures(
                     node,
                     frame.position(facts.pointer),
                     disclosure,
+                    select_host.as_deref_mut(),
                 ) {
                     tapped_nodes.push(node);
                 }

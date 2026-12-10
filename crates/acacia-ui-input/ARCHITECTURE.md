@@ -14,7 +14,10 @@ Package: `acacia-ui`. Zone: runtime.
 - Binds each pressed pointer to the element it pressed, and decides
   what a press, release, drag, wheel or pan means there.
 - Drives native controls, text fields (keys, selection, IME claims,
-  clipboard), selects, trees, tables, tabs and split views.
+  clipboard), selects, trees, tables, tabs and split views. A select
+  with `appearance: auto` and no `multiple` opens the OS picker through
+  `WindowMenus` where menus are native, and its authored picker
+  elsewhere.
 - Publishes semantic actions and reports focus, text input, modal state
   and cursor requests back onto the port as `UiWindowReport`s.
 - Carries out platform accessibility requests through the same
@@ -49,10 +52,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 1. `ui_accessibility_action_system` applies what a platform client
    asked while the previous frame was shown.
-2. `ui_input_system` releases stale captures, settles focus, takes the
-   port's frames and queued `pending_text_edits`, routes each window in
-   the order `acacia-ui-mount` gives and applies any pending text-edit
-   commands to the focused field, then writes the window reports back.
+2. `ui_input_system` releases stale captures, settles focus, applies
+   the answers of native select pickers, takes the port's frames and
+   queued `pending_text_edits`, routes each window in the order
+   `acacia-ui-mount` gives and applies any pending text-edit commands to
+   the focused field, then writes the window reports back.
 3. `publish_ui_context_claims` refreshes context claims in
    `LateUpdate`, after scripts, popups and layout changed focus.
 
@@ -84,6 +88,12 @@ Package: `acacia-ui`. Zone: runtime.
     editable field and no native touch keyboard is active. Its layouts
     are compiled at build time by `build.rs` through
     `acacia-ui-compiler`.
+11. A native select picker is one `WindowMenus` context request, anchored
+    at the select's bottom-left in logical window units, with one item
+    per eligible option keyed by its selection key. Its answer is taken
+    by id in `EarlyUpdate`, before scripts drain a window's other
+    context results: a choice selects the option and publishes `change`,
+    and a dismissal only clears the select's active option.
 
 ## Dependencies
 

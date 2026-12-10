@@ -91,3 +91,31 @@ fn a_disabled_menu_or_an_unplaceable_position_opens_nothing() {
     );
     assert!(menus.take_context_requests().is_empty());
 }
+
+#[test]
+fn targeted_result_take_preserves_other_context_menu_results() {
+    let mut menus = WindowMenus::default();
+    menus.set_native(true);
+    let first = menus.open_context(WindowId(2), [1.0, 2.0], menu(), false).unwrap();
+    let second = menus.open_context(WindowId(2), [3.0, 4.0], menu(), false).unwrap();
+    assert!(menus.has_context(WindowId(2), second));
+    assert!(menus.finish_context(WindowId(2), second, Ok(Some("open".into()))));
+
+    assert_eq!(
+        menus.take_context_result(WindowId(2), first),
+        Some(WindowContextMenuResult {
+            id: first,
+            result: Ok(None),
+        })
+    );
+    assert!(!menus.has_context(WindowId(2), first));
+    assert!(menus.has_context(WindowId(2), second));
+    assert_eq!(
+        menus.take_context_results(WindowId(2)),
+        vec![WindowContextMenuResult {
+            id: second,
+            result: Ok(Some("open".into())),
+        }]
+    );
+    assert!(!menus.has_context(WindowId(2), second));
+}
