@@ -13,7 +13,7 @@ Package: none. Zone: dev.
 - Runs `ExecutionTarget` scenarios through adapters (runtime, CLI, cargo,
   import, editor, GPU, loopback, .NET, platform builds) and oracles, writes
   per-partition evidence, and qualifies partitions, catalogs, and summaries.
-- Hosts cross-package integration tests and the GPU frame benchmarks.
+- Hosts cross-package integration tests, GPU frame and sprite benchmarks.
 
 ## Layout
 

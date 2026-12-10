@@ -377,3 +377,35 @@ fn the_particle_scene_draws_even_when_pipelines_compile_asynchronously() {
     }
     gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");
 }
+
+#[test]
+fn the_sprite_scenes_draw_visible_sprites_in_the_painter_pass() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = scenes::sprite_scene(&gpu, 1_000, 4);
+    scenes::start_timing(&mut app, &gpu);
+    for _ in 0..FRAMES {
+        let passes = frame_passes(&mut app, &gpu);
+        assert!(
+            pass_time(&passes, |name| name == "sprites") > 0.0,
+            "the painter pass must be timed"
+        );
+    }
+    let target = app.world.resource::<FrameTarget>();
+    assert_eq!((target.width, target.height), (WIDTH, HEIGHT));
+    let textures = app.world.resource::<TextureStore>();
+    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+        &gpu,
+        textures.texture(target.texture).unwrap(),
+        target.width,
+        target.height,
+    ));
+    let drawn = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|pixel| pixel[..3] != [0, 0, 0])
+        .count();
+    assert!(drawn >= 64 * 64, "visible sprites must draw pixels onto the target");
+}

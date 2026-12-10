@@ -48,6 +48,11 @@ name = "particle_draw_prep"
 harness = false
 required-features = ["gpu-timings", "acacia-rendering2d", "acacia-rendering3d", "acacia-particles3d", "acacia-tilemap"]
 
+[[bench]]
+name = "sprite_prep"
+harness = false
+required-features = ["acacia-rendering2d"]
+
 [features]
 gpu-timings = ["acacia-rendering", "acacia-render/profiler-gpu"]
 acacia-navigation = [
