@@ -44,10 +44,17 @@ fn summary_names_all_outcomes_and_missed_report() {
         ..MutationOutcomes::default()
     };
     // A timed-out mutant counts as caught, and is still named on its own.
+    // The line names the engine profile the run's steps were scoped to.
     assert_eq!(
-        summary_line(&outcomes, Path::new("target/mutants/game/mutants.out/missed.txt")).unwrap(),
+        summary_line(
+            &outcomes,
+            Path::new("target/mutants/game/mutants.out/missed.txt"),
+            "2d (given, 23 packages)"
+        )
+        .unwrap(),
         "==> Mutation outcomes: 6 caught, 2 missed, 2 timeout, 3 unviable, 1 not compiled, 3 uncounted (1 \
-         equivalent, 0 production, 2 device), score 80.00%; target/mutants/game/mutants.out/missed.txt"
+         equivalent, 0 production, 2 device), score 80.00%; engine profile 2d (given, 23 packages); \
+         target/mutants/game/mutants.out/missed.txt"
     );
 }
 

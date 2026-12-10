@@ -108,8 +108,8 @@ features and active engine profile of the packages it names.
   (fixture names and build folders), `acacia-bench` (benchmark registry),
   `acacia-dev-support`; `cargo_metadata`, `syn`, `toml`.
 - Dependents: `acacia-dev-formal` (steps and inventory),
-  `acacia-dev-policy` (module walk), `acacia-dev-check` (feature-check
-  matrix), `acacia-dev-packages` (live steps).
+  `acacia-dev-policy` (module walk), `acacia-dev-check` (engine-profile
+  resolution and feature-check matrix), `acacia-dev-packages` (live steps).
 
 ## Testing
 

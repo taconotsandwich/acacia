@@ -12,6 +12,7 @@ mod host_files;
 mod ledger;
 mod memory;
 mod outcomes;
+mod profile;
 #[cfg(target_os = "linux")]
 mod runner;
 
@@ -219,6 +220,7 @@ exit 7
     write_executable(
         &bin.join("just"),
         r#"#!/bin/bash
+printf '%s\n' "$*" >> "$MUTATION_CALLER/just-calls"
 case "$1" in
 plan)
     printf '%s\n' "$@" > "$MUTATION_CALLER/plan-args"
@@ -379,6 +381,8 @@ fn diff_passes_uncommitted_changes_to_cargo_and_cleans_up_after_failure() {
             "host",
             "--skip-tier",
             "web",
+            "--engine-profile",
+            "core",
             "--step",
             "breadth.mutation-diff-fixture",
             "--log-dir",

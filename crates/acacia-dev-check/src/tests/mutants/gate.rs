@@ -1,5 +1,180 @@
 use super::*;
 
+/// A derived profile, as `profile::resolve` returns it for a change to
+/// `acacia-physics2d`.
+fn profile() -> EngineProfile {
+    EngineProfile {
+        selector: "acacia-physics2d".to_string(),
+        label: "derived".to_string(),
+        source: "derived".to_string(),
+        enabled: ["acacia-core", "acacia-physics", "acacia-physics2d"]
+            .map(str::to_string)
+            .to_vec(),
+    }
+}
+
+fn arguments(command: &Command) -> Vec<String> {
+    command
+        .get_args()
+        .map(|arg| arg.to_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn every_plan_and_baseline_of_a_run_gets_the_one_engine_profile() {
+    let root = Path::new("/checkout");
+    let gate = gate();
+    let tiers = ["host".to_string()];
+    let cross = ["web".to_string()];
+    let loading = plan_command(root, &tiers, &cross, gate.profile(), &[]);
+    assert_eq!(
+        arguments(&loading),
+        [
+            "plan",
+            "host",
+            "--skip-tier",
+            "web",
+            "--engine-profile",
+            "acacia-physics2d",
+            "--json"
+        ]
+    );
+    let steps = ["breadth.ready".to_string()];
+    assert_eq!(
+        arguments(&gate.plan_command(root, &steps)),
+        [
+            "plan",
+            "host",
+            "--skip-tier",
+            "web",
+            "--engine-profile",
+            "acacia-physics2d",
+            "--step",
+            "breadth.ready",
+            "--json"
+        ]
+    );
+    let baseline = gate
+        .baseline_command(root, &steps, Path::new("/checkout/target/mutants/ready/baseline"))
+        .unwrap();
+    assert_eq!(
+        arguments(&baseline),
+        [
+            "check",
+            "host",
+            "--skip-tier",
+            "web",
+            "--engine-profile",
+            "acacia-physics2d",
+            "--step",
+            "breadth.ready",
+            "--log-dir",
+            "/checkout/target/mutants/ready/baseline"
+        ]
+    );
+    for command in [&loading, &baseline] {
+        assert_eq!(command.get_program(), "just");
+        assert_eq!(command.get_current_dir(), Some(root));
+    }
+}
+
+fn profile_gate() -> Gate {
+    Gate::from_plan(
+        parse_plan(
+            br#"{
+                "steps": [
+                    {"id": "breadth.scoped", "command": ["cargo", "test", "-p", "scoped", "--features", "near"]}
+                ],
+                "left_out": [
+                    {"id": "breadth.scoped.far", "missing_hosts": [], "profile_reason": "outside profile",
+                     "command": ["cargo", "test", "-p", "scoped", "--features", "far"]},
+                    {"id": "breadth.wide", "missing_hosts": [], "profile_reason": "full only"},
+                    {"id": "breadth.wide.narrow", "missing_hosts": [], "profile_reason": "outside profile"},
+                    {"id": "breadth.remote", "missing_hosts": ["windows"], "profile_reason": "outside profile"},
+                    {"id": "fast.solo-tests", "kind": "libtest", "group": "solo[]", "missing_hosts": [],
+                     "profile_reason": "outside profile"},
+                    {"id": "setup.full", "missing_hosts": [], "profile_reason": "full only"},
+                    {"id": "breadth.after-profile", "missing_hosts": [], "missing_producers": ["setup.full"]},
+                    {"id": "setup.macos", "missing_hosts": ["macos"]},
+                    {"id": "breadth.after-host", "missing_hosts": [], "missing_producers": ["setup.macos"]}
+                ]
+            }"#,
+        )
+        .unwrap(),
+        vec!["host".to_string()],
+        vec!["web".to_string()],
+        profile(),
+    )
+}
+
+#[test]
+fn a_step_the_engine_profile_leaves_out_is_no_test_of_its_package() {
+    let gate = profile_gate();
+    // The package runs only the step the profile keeps: its baseline and the
+    // features of its mutation build come from that step alone.
+    assert_eq!(gate.package("scoped"), PackageGate::In);
+    assert_eq!(gate.package_steps("scoped", &[]), ["breadth.scoped"]);
+    let features = gate.step_features("scoped");
+    assert_eq!(features.len(), 1);
+    assert_eq!(features[0].listed, ["near"]);
+    assert_eq!(
+        gate.left_out_by_profile("scoped"),
+        [("breadth.scoped.far", "outside profile")]
+    );
+    assert!(gate.left_out_by_profile("remote").is_empty());
+    assert_eq!(
+        left_out_by_profile_line("scoped", &gate.left_out_by_profile("scoped")).unwrap(),
+        "==> Left out by the engine profile, not run as tests of scoped: breadth.scoped.far (outside profile)"
+    );
+    assert_eq!(left_out_by_profile_line("ready", &[]), None);
+
+    // A package whose every step the profile leaves out has no test here.
+    assert_eq!(
+        gate.package("wide"),
+        PackageGate::OutsideProfile(vec!["full only".to_string(), "outside profile".to_string()])
+    );
+    assert_eq!(
+        gate.package("solo"),
+        PackageGate::OutsideProfile(vec!["outside profile".to_string()])
+    );
+    assert_eq!(
+        gate.package("after-profile"),
+        PackageGate::OutsideProfile(vec!["after setup.full".to_string()])
+    );
+    assert_eq!(gate.package("after-host"), PackageGate::LeftOut(Vec::new()));
+    assert!(gate.package_steps("wide", &[]).is_empty());
+    // Another host's step stays out for its host, whatever the profile.
+    assert_eq!(
+        gate.package("remote"),
+        PackageGate::LeftOut(vec!["windows".to_string()])
+    );
+
+    let names = ["scoped", "wide", "solo", "after-profile", "after-host", "remote"].map(str::to_string);
+    assert_eq!(gate.admit(&names), ["scoped"]);
+    assert!(gate.require_package("scoped").is_ok());
+    let error = gate.require_package("wide").unwrap_err();
+    assert_eq!(
+        error,
+        "package wide is left out by engine profile derived (3 packages) (full only, outside profile); \
+         name a profile with its packages in --engine-profile"
+    );
+}
+
+#[test]
+fn a_baseline_step_left_out_names_why() {
+    let by_host = LeftOut {
+        missing_hosts: vec!["windows".to_string()],
+        profile_reason: Some("outside profile".to_string()),
+    };
+    assert_eq!(by_host.reason(), "; it needs hosts: windows");
+    let by_profile = LeftOut {
+        missing_hosts: Vec::new(),
+        profile_reason: Some("full only".to_string()),
+    };
+    assert_eq!(by_profile.reason(), "; the engine profile leaves it out (full only)");
+    assert_eq!(LeftOut::default().reason(), "; it needs hosts: an unavailable producer");
+}
+
 fn gate() -> Gate {
     Gate::from_plan(
         parse_plan(
@@ -11,6 +186,7 @@ fn gate() -> Gate {
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     )
 }
 
@@ -45,6 +221,7 @@ fn variant_gate() -> Gate {
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     )
 }
 
@@ -136,6 +313,7 @@ fn a_package_is_built_with_what_each_of_its_breadth_steps_turns_on() {
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     );
     let steps = gate.step_features("audio");
     assert_eq!(steps.len(), 2);
@@ -192,6 +370,7 @@ fn plan_with(named: &str) -> Gate {
         parse_plan(json.as_bytes()).unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     )
 }
 
@@ -281,6 +460,7 @@ fn a_package_whose_single_package_steps_need_other_hosts_is_left_out() {
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     );
     assert_eq!(
         gate.package("solo"),
@@ -327,6 +507,7 @@ fn a_step_without_command_or_list_reads_its_group_features() {
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     );
     let steps = gate.step_features("acacia-dev-fixtures");
     assert_eq!(
@@ -393,6 +574,7 @@ fn a_breadth_package_also_builds_features_from_its_unprobed_nextest_steps() {
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     );
     assert_eq!(gate.package_steps("tilemap", &[]), ["breadth.tilemap"]);
     let steps = gate.step_features("tilemap");
@@ -434,6 +616,7 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     );
     let declared = BTreeSet::from(["default", "nav", "render"]);
     let nav_only = vec![
@@ -462,6 +645,7 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     );
     let nav_and_render = vec![
         "--no-default-features".to_string(),
@@ -487,6 +671,7 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     );
     assert!(!split_named.baseline_matches_features(
         &split_named.package_steps("pkg", &[]),
@@ -507,6 +692,7 @@ fn baseline_matches_features_only_when_one_baseline_step_builds_the_exact_union(
         .unwrap(),
         vec!["host".to_string()],
         vec!["web".to_string()],
+        profile(),
     );
     assert!(superset_named.baseline_matches_features(
         &superset_named.package_steps("pkg", &[]),

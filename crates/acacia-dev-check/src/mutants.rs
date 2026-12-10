@@ -19,6 +19,7 @@ mod locks;
 mod memory;
 mod outcomes;
 mod probe;
+mod profile;
 #[cfg(target_os = "linux")]
 pub(crate) mod runner;
 mod samples;
@@ -31,10 +32,23 @@ use scratch::Scratch;
 /// capped scope: `acacia-dev-check mutants-runner <test> <args>`.
 pub(crate) const RUNNER: &str = "mutants-runner";
 
+/// The two files the `render` scope mutates.
+const RENDER_FILES: [&str; 2] = [
+    "crates/acacia-render/src/config/merge.rs",
+    "crates/acacia-render/src/config/registry.rs",
+];
+
 pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
     let args = acacia_dev_support::prepare_clap_args(
         &args,
-        &["--base", "--host-tiers", "--cross-tiers", "--test-package", "--shard"],
+        &[
+            "--base",
+            "--host-tiers",
+            "--cross-tiers",
+            "--test-package",
+            "--shard",
+            "--engine-profile",
+        ],
     );
     let options: MutationOptions = acacia_dev_support::parse_clap("mutants", &args)?;
     if options.help {
@@ -45,11 +59,20 @@ pub(crate) fn mutants(args: Vec<String>) -> Result<(), String> {
         println!("  package Test one package; accepts --test-package <name> and --shard k/N.");
         println!("  render  Test render configuration; every counted mutant must be caught.");
         println!("  sweep   Run the full workspace sweep; manual/overnight only.");
+        println!("  --engine-profile <selector>  Scope every just plan and just check of the run to this");
+        println!("          engine profile; defaults to the profile derived from the files the scope mutates.");
         println!("  -h, --help  Show this help.");
         return Ok(());
     }
     if options.host_tiers.is_empty() || options.cross_tiers.is_empty() {
         return Err("--host-tiers and --cross-tiers are required by just prove mutants".to_string());
+    }
+    if options
+        .engine_profile
+        .as_deref()
+        .is_some_and(|selector| selector.trim().is_empty())
+    {
+        return Err("--engine-profile must not be empty".to_string());
     }
     if options.base.is_some() && !matches!(options.scope, MutationScope::Diff) {
         return Err("--base is only valid for mutants diff".to_string());
@@ -98,8 +121,24 @@ struct MutationOptions {
     test_package: Vec<String>,
     #[arg(long)]
     shard: Option<String>,
+    /// The engine profile every `just plan` and `just check` of the run is
+    /// scoped to; else the one derived from what the scope mutates.
+    #[arg(long)]
+    engine_profile: Option<String>,
     #[arg(long)]
     help: bool,
+}
+
+/// The run's one engine profile, given or derived from `scope`, announced
+/// before the gate plans with it.
+fn engine_profile(
+    root: &Path,
+    options: &MutationOptions,
+    scope: profile::Scope<'_>,
+) -> Result<profile::EngineProfile, String> {
+    let profile = profile::resolve(root, options.engine_profile.as_deref(), scope)?;
+    println!("{}", profile.announce());
+    Ok(profile)
 }
 
 fn require_mutants() -> Result<(), String> {
@@ -159,7 +198,8 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger
         println!("No Rust source changes to test.");
         return Ok(());
     }
-    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    let profile = engine_profile(root, options, profile::Scope::Diff { base })?;
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     let packages = scoped_packages(root, &gate, Some(&changed))?;
     if packages.is_empty() {
         println!("No host-runnable Rust source changes to test.");
@@ -181,7 +221,8 @@ fn run_diff(root: &Path, base: &str, options: &MutationOptions, ledger: &[ledger
 }
 
 fn run_sweep(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
-    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    let profile = engine_profile(root, options, profile::Scope::Everything)?;
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     let packages = scoped_packages(root, &gate, None)?;
     if packages.is_empty() {
         println!("No host-runnable packages to test.");
@@ -216,7 +257,8 @@ fn run_package(
         println!("==> The sample of {package}: shard {shard}, from {}", samples::SAMPLES);
     }
     let output = gate::package_output(root, package, shard.as_deref())?;
-    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    let profile = engine_profile(root, options, profile::Scope::Package(package))?;
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     gate.require_package(package)?;
     for test_package in &options.test_package {
         gate.require_package(test_package)?;
@@ -253,7 +295,8 @@ fn run_package(
 }
 
 fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) -> Result<(), String> {
-    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers)?;
+    let profile = engine_profile(root, options, profile::Scope::Files(&RENDER_FILES))?;
+    let gate = gate::Gate::load(root, &options.host_tiers, &options.cross_tiers, profile)?;
     gate.require_package("acacia-render")?;
     let uncounted = uncounted_mutants(root, ledger, &["acacia-render".to_string()])?;
     let output = root.join("target/mutants");
@@ -265,15 +308,9 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
     let metadata = host_files::metadata(&command)?;
     let render = host_files::named_packages(&metadata, &["acacia-render".to_string()])?;
     let status = command
-        .args([
-            "--package",
-            "acacia-render",
-            "--file",
-            "crates/acacia-render/src/config/merge.rs",
-            "--file",
-            "crates/acacia-render/src/config/registry.rs",
-            "--no-shuffle",
-        ])
+        .args(["--package", "acacia-render"])
+        .args(RENDER_FILES.iter().flat_map(|file| ["--file", *file]))
+        .arg("--no-shuffle")
         .args(&memory)
         .status()
         .map_err(|err| format!("failed to start cargo: {err}"))?;
@@ -292,7 +329,7 @@ fn run_render(root: &Path, options: &MutationOptions, ledger: &[ledger::Entry]) 
         features: &[],
     };
     let (outcomes, missed_path) = outcomes::read_outcomes(&output)?;
-    outcomes::judge(outcomes, &missed_path, &uncounted, &build)
+    outcomes::judge(outcomes, &missed_path, &uncounted, &build, &gate.profile().describe())
 }
 
 fn scoped_packages(root: &Path, gate: &gate::Gate, changed: Option<&[PathBuf]>) -> Result<Vec<String>, String> {
@@ -586,7 +623,14 @@ fn run_scope(scratch: &Scratch, gate: &gate::Gate, run: ScopeRun<'_>) -> Result<
         selected: &selected,
         features: &features,
     };
-    outcomes::judge(outcomes, &missed_path, run.uncounted, &build).map(|()| true)
+    outcomes::judge(
+        outcomes,
+        &missed_path,
+        run.uncounted,
+        &build,
+        &gate.profile().describe(),
+    )
+    .map(|()| true)
 }
 
 /// Whether cargo-mutants tested every mutant and wrote its report: it exits
@@ -626,7 +670,8 @@ fn retire_report(output: &Path) -> Result<(), String> {
 }
 
 fn package_usage() -> String {
-    "Usage: just prove mutants package <name> [--test-package <name>]... [--shard k/N]".to_string()
+    "Usage: just prove mutants package <name> [--test-package <name>]... [--shard k/N] [--engine-profile <selector>]"
+        .to_string()
 }
 
 #[cfg(test)]
