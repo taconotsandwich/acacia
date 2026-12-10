@@ -1,7 +1,5 @@
 <html><head><link rel="acacia-component" href="tooltip.html"><style>
-.profiler-toolbar { display: flex; flex-direction: row; align-items: center; height: 30px; min-height: 30px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: var(--bg-header); overflow-x: auto; overflow-y: hidden; }
-.profiler-title { font-weight: 600; color: var(--text); flex-shrink: 0; }
-.profiler-status-text { color: var(--text-3); font-size: 11px; flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.profiler-toolbar { flex-shrink: 0; overflow-x: auto; overflow-y: hidden; }
 .profiler-toolbar .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; font-size: 11px; cursor: pointer; }
 .profiler-toolbar .flat-button:active { background-color: var(--bg-raised-active); }
 .profiler-toolbar .flat-button.active { background-color: var(--bg-selected); color: var(--text); box-shadow: none; }
@@ -135,9 +133,9 @@
      sparkline of recent frames, and frame phases, systems, spans, GPU passes, counters and gauges. -->
 <acacia-component name="editor-profiler-panel">
   <div id="profiler-panel" class="panel" tabindex="-1">
-    <div class="profiler-toolbar">
-      <label class="profiler-title">Profiler</label>
-      <label id="profiler-status" class="profiler-status-text" acacia-bind-text="profiler-status"></label>
+    <div class="toolbar profiler-toolbar">
+      <label class="fw-semi">Profiler</label>
+      <label id="profiler-status" class="text-muted grow" acacia-bind-text="profiler-status"></label>
       <div class="flat-toggle-wrap"><input id="profiler-enabled" type="checkbox" class="flat-toggle" acacia-bind-checked="profiler-enabled" acacia-focusable="false" aria-label="Record profiling samples" interestfor="profiler-enabled-tip"><img src="project://assets/ui/icons/video-camera.png"><editor-tooltip text="Record profiling samples" id="profiler-enabled-tip"></editor-tooltip></div>
       <div class="flat-toggle-wrap"><input id="profiler-live" type="checkbox" class="flat-toggle" acacia-bind-checked="profiler-live" acacia-focusable="false" aria-label="Follow live frames" interestfor="profiler-live-tip"><img src="project://assets/ui/icons/signal.png"><editor-tooltip text="Follow live frames" id="profiler-live-tip"></editor-tooltip></div>
       <div class="flat-toggle-wrap"><input id="profiler-gpu-toggle" type="checkbox" class="flat-toggle" acacia-bind-checked="profiler-gpu-enabled" acacia-focusable="false" aria-label="Collect GPU pass timings" interestfor="profiler-gpu-toggle-tip"><label>GPU</label><editor-tooltip text="Collect GPU render pass timings" id="profiler-gpu-toggle-tip"></editor-tooltip></div>

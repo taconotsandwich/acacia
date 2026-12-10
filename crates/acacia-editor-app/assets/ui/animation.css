@@ -1,6 +1,6 @@
 .animation-new { display: flex; flex-direction: row; flex-shrink: 0; gap: 8px; padding: 4px 6px; }
-.animation-toolbar { display: flex; align-items: center; height: 28px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: var(--bg-header); }
-.animation-toolbar label { color: var(--text-2); overflow: hidden; white-space: nowrap; }
+.animation-toolbar { flex-shrink: 0; }
+.animation-toolbar label { overflow: hidden; white-space: nowrap; }
 .animation-toolbar .flat-button { height: 22px; padding: 0 6px; font-size: 11px; flex-shrink: 0; max-width: 200px; }
 .animation-status { flex-grow: 1; min-width: 0; font-size: 11px; }
 .animation-key-count { width: 54px; text-align: right; font-size: 10px; }

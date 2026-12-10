@@ -1,7 +1,5 @@
 <html><head><link rel="acacia-component" href="tooltip.html"><style>
-.build-toolbar { display: flex; flex-direction: row; align-items: center; height: 30px; min-height: 30px; flex-shrink: 0; padding: 0 8px; gap: 8px; background-color: var(--bg-header); }
-.build-toolbar-title { font-weight: 600; color: var(--text); }
-.build-toolbar-detail { color: var(--text-3); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.build-toolbar { flex-shrink: 0; }
 .build-body { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; padding: 12px; gap: 10px; overflow-y: auto; }
 .build-card { width: 100%; max-width: 720px; padding: 12px; gap: 10px; border-radius: var(--r-md); background-color: var(--bg-subpanel); display: flex; flex-direction: column; }
 .build-prop-row { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 22px; }
@@ -51,7 +49,7 @@
      error, and the footer that starts a build. -->
 <acacia-component name="editor-build-panel">
   <div id="build-panel" class="panel" tabindex="-1">
-    <div class="build-toolbar"><label class="build-toolbar-title">Build</label><label class="build-toolbar-detail" acacia-bind-text="build-detail"></label></div>
+    <div class="toolbar build-toolbar"><label class="fw-semi">Build</label><label class="text-muted" acacia-bind-text="build-detail"></label></div>
     <div class="build-body">
       <div class="build-card">
         <div class="build-prop-row">

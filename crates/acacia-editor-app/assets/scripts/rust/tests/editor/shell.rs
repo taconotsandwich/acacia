@@ -220,7 +220,7 @@ fn panel_text_follows_the_editor_type_scale() {
             ("#tasks-panel > .empty-state", 12.0),
             (".debugger-columns > .debugger-scope", 10.0),
             ("#profiler-status", 11.0),
-            (".timeline-toolbar > label", 11.0),
+            (".timeline-toolbar > label", 12.0),
             ("#animation-key-duration", 11.0),
             ("#status-selection", 11.0),
         ] {

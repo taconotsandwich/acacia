@@ -344,7 +344,7 @@
         </div>
         <div id="preview-panel" class="panel" tabindex="-1">
           <div class="toolbar">
-            <label id="preview-label" class="preview-title" acacia-bind-text="preview-label"></label>
+            <label id="preview-label" class="fw-semi grow" acacia-bind-text="preview-label"></label>
             <div class="segmented preview-modes" acacia-bind-hidden="!preview-ui">
               <button id="preview-mode-document" class="segmented-item" command="--preview-mode-document" acacia-bind-class="preview-mode-document" acacia-focusable="false" interestfor="preview-mode-document-tip"><img src="project://assets/ui/icons/rectangle-group.png"><editor-tooltip text="Document — preview the UI document in isolation" id="preview-mode-document-tip"></editor-tooltip></button>
               <button id="preview-mode-overlay" class="segmented-item" command="--preview-mode-overlay" acacia-bind-class="preview-mode-overlay" acacia-focusable="false" interestfor="preview-mode-overlay-tip"><img src="project://assets/ui/icons/square-2-stack.png"><editor-tooltip text="Overlay — preview as a screen-space overlay" id="preview-mode-overlay-tip"></editor-tooltip></button>
@@ -425,9 +425,9 @@
         <editor-input-debugger-panel></editor-input-debugger-panel>
         <editor-profiler-panel></editor-profiler-panel>
         <div id="timeline-panel" class="panel" tabindex="-1">
-          <div class="timeline-toolbar">
-            <label class="timeline-scope-title" acacia-bind-text="timeline-title"></label>
-            <label class="timeline-scope-context" acacia-bind-text="timeline-context"></label>
+          <div class="toolbar toolbar-compact timeline-toolbar">
+            <label class="fw-semi" acacia-bind-text="timeline-title"></label>
+            <label class="text-muted" acacia-bind-text="timeline-context"></label>
             <label acacia-bind-text="timeline-status"></label>
             <button id="timeline-add-marker" class="flat-button" command="--timeline-add-marker" acacia-bind-hidden="!timeline-ordinary" acacia-bind-disabled="!timeline-editable" acacia-focusable="false" interestfor="timeline-add-marker-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Marker</label><editor-tooltip text="Add a marker at the playhead" id="timeline-add-marker-tip"></editor-tooltip></button>
             <button id="timeline-remove-marker" class="flat-button timeline-icon destructive" command="--timeline-remove-marker" acacia-bind-hidden="!timeline-ordinary" acacia-bind-disabled="!timeline-can-remove-marker" acacia-focusable="false" aria-label="Remove selected marker" interestfor="timeline-remove-marker-tip"><img src="project://assets/ui/icons/trash.png"><label>Marker</label><editor-tooltip text="Remove selected marker" id="timeline-remove-marker-tip"></editor-tooltip></button>
@@ -439,7 +439,7 @@
             <button id="timeline-add-clip" class="flat-button" command="--timeline-add-clip" acacia-bind-hidden="!timeline-ordinary" acacia-bind-disabled="!timeline-can-add-clip" acacia-focusable="false" interestfor="timeline-add-clip-tip"><img class="timeline-nudge" src="project://assets/ui/icons/plus.png"><label>Clip</label><editor-tooltip text="Append a clip to the selected track" id="timeline-add-clip-tip"></editor-tooltip></button>
             <button id="timeline-remove-clip" class="flat-button timeline-icon destructive" command="--timeline-remove-clip" acacia-bind-hidden="!timeline-selected" acacia-bind-disabled="!timeline-can-remove-clip" acacia-focusable="false" aria-label="Remove selected clip" interestfor="timeline-remove-clip-tip"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Remove selected clip" id="timeline-remove-clip-tip"></editor-tooltip></button>
           </div>
-          <div class="timeline-toolbar tween-composition" acacia-bind-hidden="!timeline-tween">
+          <div class="toolbar toolbar-compact timeline-toolbar tween-composition" acacia-bind-hidden="!timeline-tween">
             <label>Parent</label><label class="tween-parent" acacia-bind-text="tween-parent"></label>
             <button id="timeline-tween-kind" command="--timeline-tween-kind" acacia-bind-text="tween-kind" aria-description="Cycle clip type: Float, Vector2, Vector3, Vector4, Quaternion, Delay, Callback, Sequence, Color"></button>
             <button id="timeline-tween-append" command="--timeline-tween-append" acacia-bind-disabled="!timeline-can-add-clip">Append</button>
@@ -447,7 +447,7 @@
             <button id="timeline-tween-insert" command="--timeline-tween-insert" acacia-bind-disabled="!timeline-can-add-clip">Insert at</button>
             <input id="timeline-tween-offset" class="tween-seconds" acacia-bind-value="tween-offset" aria-label="Tween insertion offset in seconds"><label>s</label>
           </div>
-          <div class="timeline-toolbar tween-preview" acacia-bind-hidden="!timeline-tween">
+          <div class="toolbar toolbar-compact timeline-toolbar tween-preview" acacia-bind-hidden="!timeline-tween">
             <label>Preview time</label><input id="timeline-tween-time" class="tween-seconds" acacia-bind-value="tween-time" aria-label="Tween preview time in seconds"><label>s</label>
             <button id="timeline-tween-preview" command="--timeline-tween-preview" acacia-bind-disabled="!timeline-playback">Preview</button>
             <button id="timeline-tween-stop" command="--timeline-tween-stop">Stop</button>
@@ -485,9 +485,9 @@
           <editor-motion-database-panel></editor-motion-database-panel>
           <editor-ik-offer></editor-ik-offer>
           <editor-ik-panel></editor-ik-panel>
-          <div class="animation-toolbar">
-            <label class="animation-scope-title" acacia-bind-text="animation-title"></label>
-            <label class="animation-scope-context" acacia-bind-text="animation-context"></label>
+          <div class="toolbar toolbar-compact animation-toolbar">
+            <label class="fw-semi" acacia-bind-text="animation-title"></label>
+            <label class="text-muted" acacia-bind-text="animation-context"></label>
             <button id="animation-new" class="flat-button" command="--animation-new" acacia-focusable="false" aria-label="Create a retarget map, montage or motion database">New</button>
             <button id="animation-clip-choice" class="flat-button" command="--animation-clip-choice" acacia-focusable="false" aria-label="Choose animation clip" acacia-bind-hidden="!animation-clip-choosable" acacia-bind-text="animation-clip-label"></button>
             <div class="animation-transport" acacia-bind-hidden="!animation-clip-preview">

@@ -1,10 +1,5 @@
 <html><head><link rel="acacia-component" href="tooltip.html"><style>
-.log-toolbar { display: flex; flex-direction: row; align-items: center; height: 30px; min-height: 30px; flex-shrink: 0; padding: 0 8px; gap: 6px; background-color: var(--bg-header); }
-.log-toolbar-compact { height: 26px; min-height: 26px; padding: 0 6px; border-radius: var(--r-sm); }
-.log-toolbar-round { border-radius: var(--r-sm); }
-.log-toolbar-title { font-weight: 600; color: var(--text); }
-.log-toolbar-sub { color: var(--text-3); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.log-toolbar-push { margin-left: auto; }
+.log-toolbar { flex-shrink: 0; }
 .log-toolbar .flat-button, .tasks-footer .flat-button { height: 22px; padding: 0 6px; flex-shrink: 0; cursor: pointer; }
 .log-toolbar .flat-button:active, .tasks-footer .flat-button:active { background-color: var(--bg-raised-active); }
 .log-levels { flex-shrink: 0; color: var(--text-2); font-size: 10px; font-weight: 700; }
@@ -98,7 +93,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
      entries, and the selected entry's detail pane. -->
 <acacia-component name="editor-log-panel">
   <div id="log-panel" class="panel" tabindex="-1">
-    <div class="log-toolbar">
+    <div class="toolbar log-toolbar">
       <button id="log-clear" class="flat-button" command="--log-clear" acacia-focusable="false" aria-label="Clear log" interestfor="log-clear-tip"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Clear log" id="log-clear-tip"></editor-tooltip></button>
       <button id="log-help" class="flat-button" command="--log-help" acacia-focusable="false" aria-label="List available commands" interestfor="log-help-tip"><img src="project://assets/ui/icons/question-mark-circle.png"><editor-tooltip text="List available commands" id="log-help-tip"></editor-tooltip></button>
       <label class="log-levels">Levels</label>
@@ -121,7 +116,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 </acacia-component>
 <acacia-component name="editor-tasks-panel">
   <div id="tasks-panel" class="panel" tabindex="-1">
-    <div class="log-toolbar"><label class="log-toolbar-title">Tasks</label><label class="log-toolbar-sub">Imports, builds, and saves</label></div>
+    <div class="toolbar log-toolbar"><label class="fw-semi">Tasks</label><label class="text-muted">Imports, builds, and saves</label></div>
     <label class="empty-state activity-empty" acacia-bind-hidden="!no-tasks">No queued tasks</label>
     <acacia-list-view id="tasks" acacia-items="tasks" acacia-item-template="task-row" acacia-overscan="3" acacia-bind-hidden="!has-tasks"></acacia-list-view>
     <div class="tasks-footer" acacia-bind-hidden="!has-tasks">
@@ -131,7 +126,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 </acacia-component>
 <acacia-component name="editor-debugger-panel">
   <div id="debugger-panel" class="panel" tabindex="-1">
-    <div class="log-toolbar"><label class="log-toolbar-title">Debugger</label><label class="log-toolbar-sub" acacia-bind-text="debugger-session"></label></div>
+    <div class="toolbar log-toolbar"><label class="fw-semi">Debugger</label><label class="text-muted" acacia-bind-text="debugger-session"></label></div>
     <label class="empty-state activity-empty" acacia-bind-hidden="!no-debugger">No runtime diagnostics</label>
     <div class="debugger-columns" acacia-bind-hidden="!has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
     <acacia-list-view id="debugger" acacia-items="debugger" acacia-item-template="debugger-row" acacia-overscan="3" acacia-bind-hidden="!has-debugger"></acacia-list-view>
@@ -141,12 +136,12 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   <div id="input-debugger-panel" class="panel" tabindex="-1">
     <div class="input-dbg-split">
       <div class="input-dbg-col">
-        <div class="log-toolbar log-toolbar-round"><label class="log-toolbar-title">Input Debugger</label><label class="log-toolbar-sub log-toolbar-push" acacia-bind-text="input-debugger-status"></label></div>
+        <div class="toolbar log-toolbar"><label class="fw-semi">Input Debugger</label><label class="text-muted push-end" acacia-bind-text="input-debugger-status"></label></div>
         <div class="debugger-columns"><div class="debugger-icon"></div><label class="debugger-scope">User / Kind</label><label class="debugger-signal">Name</label><label class="debugger-state">State</label><label class="debugger-detail">Details</label></div>
         <acacia-list-view id="input-debugger" acacia-items="input-debugger" acacia-item-template="debugger-row" acacia-overscan="3"></acacia-list-view>
       </div>
       <div class="input-dbg-trace-col">
-        <div class="log-toolbar log-toolbar-compact"><label class="log-toolbar-title">Event trace</label><button id="input-trace-pause" class="flat-button log-toolbar-push" command="--input-trace-pause" acacia-focusable="false"><label acacia-bind-text="input-trace-pause-label">Pause trace</label></button></div>
+        <div class="toolbar toolbar-compact log-toolbar"><label class="fw-semi">Event trace</label><button id="input-trace-pause" class="flat-button push-end" command="--input-trace-pause" acacia-focusable="false"><label acacia-bind-text="input-trace-pause-label">Pause trace</label></button></div>
         <acacia-list-view id="input-trace" acacia-items="input-trace" acacia-item-template="debugger-row" acacia-overscan="3"></acacia-list-view>
       </div>
     </div>
