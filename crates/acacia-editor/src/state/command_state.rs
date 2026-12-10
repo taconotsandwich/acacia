@@ -70,7 +70,9 @@ impl CommandHistory {
         Some(label)
     }
 
-    /// Leave `nodes` out of every selection undo and redo restore.
+    /// Leave `nodes` out of every selection undo and redo restore. A restore
+    /// whose active node is left out makes the first node it keeps active,
+    /// as the live selection does.
     pub(super) fn forget_nodes(&mut self, nodes: &HashSet<String>) {
         let commands = self
             .undo_stack
@@ -78,8 +80,9 @@ impl CommandHistory {
             .chain(&mut self.redo_stack)
             .chain(self.scopes.recorded_commands_mut());
         for selection in commands.flat_map(EditorCommand::selections_mut) {
+            selection.node_ids.retain(|id| !nodes.contains(id));
             if nodes.contains(&selection.node_id) {
-                selection.node_id.clear();
+                selection.node_id = selection.node_ids.first().cloned().unwrap_or_default();
             }
         }
     }

@@ -75,6 +75,8 @@ Package: `acacia-editor`. Zone: tooling.
 4. A fresh `EditorTransactionId` is generated per undoable command;
    labels never correlate history. Selection history stores the ordered
    set of selected nodes, including changes that keep the active node.
+   When Play ends its running nodes leave every stored selection, and a
+   selection that lost its active node makes the first one left active.
 5. A journaled file rewrite refuses to replay unless the file still
    holds the bytes the operation left, so an edit made outside the editor
    is never overwritten.

@@ -34,3 +34,21 @@ fn open_scopes_forget_runtime_selections_without_losing_their_edits() {
         .collect::<Vec<_>>();
     assert!(warnings.is_empty(), "{warnings:?}");
 }
+
+#[test]
+fn forgetting_a_runtime_active_node_keeps_the_authored_nodes_its_restore_selects() {
+    let [kept, clicked] = [Uuid::new_v4().to_string(), Uuid::new_v4().to_string()];
+    let runtime = Uuid::new_v4().to_string();
+    let mut state = EditorState::default();
+    state.set_nodes(vec![
+        Node::new(kept.clone(), "Kept"),
+        Node::new(clicked.clone(), "Clicked"),
+    ]);
+    assert!(state.select_running_nodes(&[runtime.clone(), kept.clone()], &[Node::new(runtime, "Runtime")]));
+    state.select_node(&clicked);
+    state.forget_running_nodes();
+
+    assert!(state.undo().is_some());
+    assert_eq!(state.selected_node_ids(), std::slice::from_ref(&kept));
+    assert_eq!(state.snapshot().selected_node_id, kept, "the first node kept is active");
+}
