@@ -88,6 +88,13 @@ pub const TERRAIN_POINT_SIZE_PX: f32 = 8.0;
 pub const TERRAIN_TANGENT_DISC_SIZE_PX: f32 = 6.0;
 /// The default size of a script gizmo point.
 pub const SCRIPT_GIZMO_POINT_SIZE_PX: f32 = 7.0;
+/// Tween motion paths: the path's line width, the key discs, the ring
+/// around the selected key and the playhead disc, as diameters.
+pub const TWEEN_PATH_WIDTH_PX: f32 = 1.5;
+pub const TWEEN_KEY_SIZE_PX: f32 = 7.0;
+pub const TWEEN_KEY_RING_SIZE_PX: f32 = 10.0;
+pub const TWEEN_KEY_RING_WIDTH_PX: f32 = 1.5;
+pub const TWEEN_PLAYHEAD_SIZE_PX: f32 = 9.0;
 
 /// Spacing of the 2D grid's minor lines, before the 1, 2, 5 step ladder.
 pub const GRID_2D_SPACING_PX: f32 = 48.0;
