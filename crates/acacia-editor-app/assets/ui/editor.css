@@ -202,7 +202,7 @@ input::selection { background-color: #2b4a73; }
 .ui-designer-handle.sw { left: -4px; bottom: -4px; }
 .ui-designer-handle.w { left: -4px; top: 50%; margin-top: -3.5px; }
 .preview-controls { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: row; align-items: center; height: 24px; padding: 2px; gap: 2px; border-width: 0; border-radius: var(--r-md); background-color: rgba(26, 27, 34, 0.94); box-shadow: var(--shadow-2); }
-#preview-source { flex-grow: 1; min-height: 0; margin: 8px; padding: 8px 10px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text-2); white-space: pre; overflow: auto; font-family: var(--font-mono); font-size: 11px; line-height: 1.5; }
+#preview-source { flex-grow: 1; min-height: 0; margin: 8px; padding: 8px 10px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text); white-space: pre; overflow: auto; font-family: var(--font-mono); font-size: 11px; line-height: 1.5; }
 .preview-empty { display: flex; flex-grow: 1; min-height: 0; padding: 0 8px; background-color: var(--bg-panel); }
 .preview-empty .empty-state { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
@@ -565,8 +565,10 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 #dock-shell { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 4px; background-color: var(--bg-window); }
 #editor.playing #dock-shell { box-shadow: inset 0 1px 0 rgba(224, 192, 144, 0.22); }
 .modal-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background-color: rgba(6, 7, 10, 0.70); }
-.dialog { width: 500px; display: flex; flex-direction: column; padding: 16px; gap: 12px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-xl); box-shadow: var(--shadow-3); }
+.dialog { position: relative; width: 580px; display: flex; flex-direction: column; padding: 20px; gap: 12px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-xl); box-shadow: var(--shadow-3); }
 .dialog .panel-title { height: auto; padding: 0; background-color: transparent; font-size: var(--fs-page); font-weight: 700; line-height: 1.32; color: var(--text); }
+.new-project-dialog > .dialog-icon { position: absolute; left: 20px; top: 21px; width: 16px; height: 16px; pointer-events: none; }
+.new-project-dialog > .panel-title { padding: 0 0 0 24px; }
 .dialog-group { display: flex; flex-direction: column; gap: 5px; }
 .dialog-label { line-height: 1.32; color: var(--text-2); font-size: 11px; font-weight: 600; }
 .dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; padding-top: 2px; }
@@ -640,7 +642,7 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 .dock-splitter.vertical .splitter-tip { position-area: right center; margin: 0 0 0 -4px; }
 .dock-splitter.horizontal .splitter-tip { position-area: bottom center; margin: -4px 0 0 0; }
 .dock-splitter:active .tooltip { visibility: hidden; }
-#dock-drop { position: absolute; pointer-events: none; background-color: rgba(110, 148, 204, 0.16); border-width: 1px; border-style: solid; border-color: var(--accent-cyan); border-radius: var(--r-lg); }
+#dock-drop { position: absolute; pointer-events: none; background-color: rgba(110, 148, 204, 0.20); border-width: 0; border-radius: var(--r-lg); }
 #dock-avatar { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-md); box-shadow: var(--shadow-3); pointer-events: none; }
 #dock-avatar img { width: 22px; height: 22px; flex-shrink: 0; opacity: 0.72; }
 #dock-avatar label { align-self: stretch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; color: var(--text); font-size: 11px; font-weight: 600; }
@@ -679,8 +681,8 @@ input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cur
 #new-project-location { flex-grow: 1; min-width: 0; }
 #new-project-browse { width: auto; height: 28px; padding: 0 10px; gap: 6px; flex-shrink: 0; }
 .project-templates { display: flex; flex-direction: row; gap: 8px; }
-.project-template { position: relative; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; padding: 6px 10px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-subpanel); color: var(--text-2); }
-.project-template:hover { background-color: var(--bg-hover); color: var(--text); }
+.project-template { position: relative; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; padding: 6px 10px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-raised); color: var(--text-2); }
+.project-template:hover { background-color: var(--bg-raised-hover); color: var(--text); }
 .project-template.selected { background-color: rgba(110, 148, 204, 0.24); color: var(--text); box-shadow: none; }
 .template-size { visibility: hidden; padding: 3px 0; line-height: 1.32; white-space: nowrap; font-size: 12px; }
 .template-label { position: absolute; left: 10px; right: 10px; top: 9px; line-height: 1.32; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; font-weight: 500; }
