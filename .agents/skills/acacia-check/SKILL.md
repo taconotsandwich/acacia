@@ -134,6 +134,11 @@ For paths no workspace member holds, run `just check` with `--only` or
 cargo clippy -p <crate> --all-targets --locked -- -D warnings
 ```
 
+A crate whose `default` turns on every engine package (the composition
+roots, `acacia-acceptance`) is linted at the change's engine profile
+instead, with `--no-default-features` and the profile's feature list
+(`.agents/skills/acacia-packages/SKILL.md`, section 2).
+
 ## Repo checks
 
 | Command | Checks |

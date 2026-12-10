@@ -30,9 +30,12 @@ when omitted):
 Bundled profile files sit under
 `crates/acacia-engine-packages/profiles/editor/<id>.toml`.
 
-In inner-loop checks, always pick the narrowest profile or package list
-that covers your change (`core`, `editor-core`, `2d`, `3d`, or explicit
-`acacia-*` ids). Never default to `full` or loop over every bundled
+Every build you run of something a profile scopes goes through the
+narrowest profile or package list that covers your change (`core`,
+`editor-core`, `2d`, `3d`, or explicit `acacia-*` ids): the composition
+roots, `acacia-acceptance`, the managed assemblies and the bundles. Their
+`default` features turn on every package, so a build without the profile
+is a `full` build. Never default to `full` or loop over every bundled
 profile outside final integration or bundle verification.
 
 ## 2. `just packages plan` and narrow inner-loop builds
@@ -74,6 +77,19 @@ cargo check --locked -p acacia-editor-app --no-default-features --features "$car
 AcaciaEnginePackageDefines="$managed_defines" dotnet build dotnet/Acacia/Engine/Acacia.Engine.csproj -nologo
 AcaciaEditor=true AcaciaEnginePackageDefines="$managed_defines" dotnet build dotnet/Acacia/Editor/Acacia.Editor.csproj -nologo
 ```
+
+Each crate with a feature list above builds with `--no-default-features`
+and that list, for `check`, `clippy`, `test`, `bench` and `run` alike.
+`acacia-acceptance`'s package features are the package ids, and `harness`
+and `facade` are the rest of its `default`:
+
+```bash
+cargo clippy -p acacia-acceptance --all-targets --locked --no-default-features --features "harness,facade,$enabled" -- -D warnings
+cargo test -p acacia-acceptance --locked --no-default-features --features "harness,facade,$enabled" --test integration
+```
+
+`just check` steps, `just prove mutants`, `just bench` and `just coverage`
+take no profile: they build what their recipes say.
 
 Notice why `AcaciaEnginePackageDefines` is set in the environment: MSBuild
 splits unescaped `;` on `-p:Name=a;b`, so `-p:` without `%3B` escaping
