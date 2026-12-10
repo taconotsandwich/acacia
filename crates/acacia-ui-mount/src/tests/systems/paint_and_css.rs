@@ -243,7 +243,7 @@ fn box_size(
     resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
     let index = state.dom().query_selector("#box").expect("box");
     let style = &state.nodes[index as usize].computed_style;
-    (style.width.clone(), style.height.clone())
+    (style.width, style.height)
 }
 
 #[test]
