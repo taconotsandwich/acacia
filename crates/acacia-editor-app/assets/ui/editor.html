@@ -196,7 +196,6 @@
   </template>
   <template name="dock-tab">
     <div id="dock-tab" class="dock-tab" acacia-item-key="$key" acacia-bind-class="$item.class" command="--dock-select" tabindex="0" interestfor="dock-tab-tip">
-      <div id="dock-tab-accent" class="dock-tab-accent" acacia-bind-class="$item.tab-accent" acacia-bind-hidden="!$item.focused"></div>
       <label id="dock-tab-title" acacia-bind-class="$item.size" acacia-bind-text="$item.title"></label>
       <editor-bound-tooltip text="$item.tooltip" variant="inset-tip" id="dock-tab-tip"></editor-bound-tooltip>
     </div>
@@ -204,6 +203,7 @@
   <template name="dock-leaf">
     <div id="dock-leaf" class="dock-leaf" acacia-item-key="$key" acacia-bind-class="$item.class">
       <div class="dock-leaf-header"></div>
+      <div id="dock-leaf-focus" class="dock-leaf-focus" acacia-bind-class="$item.focus-accent" acacia-bind-hidden="!$item.focused"></div>
       <label id="dock-leaf-empty" class="dock-leaf-empty" acacia-bind-hidden="!$item.empty">Drop panels here</label>
     </div>
   </template>

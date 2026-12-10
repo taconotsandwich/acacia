@@ -135,6 +135,15 @@ fn horizontal_root(children: Vec<DockChild>) -> DockTree {
     }
 }
 
+pub const DEFAULT_LEFT_WIDTH: f32 = 296.0;
+pub const DEFAULT_RIGHT_WIDTH: f32 = 340.0;
+pub const DEFAULT_BOTTOM_HEIGHT: f32 = 236.0;
+pub const TALL_BOTTOM_HEIGHT: f32 = 360.0;
+
+pub fn is_tall_bottom_panel(panel: &str) -> bool {
+    matches!(panel, GRAPH | TIMELINE | PROFILER | DEBUGGER | INPUT_DEBUGGER)
+}
+
 /// The factory layout: the left-home panels stacked on the left, the center-home
 /// render panels over the bottom-home tool panels in the middle, and the
 /// right-home Inspector on the right.
@@ -151,7 +160,7 @@ pub fn default_tree_for_availability(availability: &PanelAvailability) -> DockTr
     let center = match (render, tools) {
         (Some(render), Some(tools)) => Some(DockNode::Split {
             orientation: Orientation::Vertical,
-            children: vec![child(0.68, render), child(0.32, tools)],
+            children: vec![child(0.64, render), child(0.36, tools)],
         }),
         (Some(render), None) => Some(render),
         (None, Some(tools)) => Some(tools),
@@ -160,13 +169,13 @@ pub fn default_tree_for_availability(availability: &PanelAvailability) -> DockTr
 
     let mut children = Vec::new();
     if let Some(left) = left {
-        children.push(child(0.18, left));
+        children.push(child(0.23, left));
     }
     if let Some(center) = center {
-        children.push(child(0.58, center));
+        children.push(child(0.50, center));
     }
     if let Some(right) = right {
-        children.push(child(0.24, right));
+        children.push(child(0.27, right));
     }
     horizontal_root(children)
 }

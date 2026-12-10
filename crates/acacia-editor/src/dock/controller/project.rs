@@ -32,6 +32,11 @@ impl DockState {
             if let Some(layout) = layout {
                 self.tree = layout.tree;
                 self.floating = layout.floating;
+                self.auto_horizontal = false;
+                self.auto_vertical = false;
+            } else {
+                self.auto_horizontal = true;
+                self.auto_vertical = true;
             }
         });
         self.select_default_panel();
@@ -42,6 +47,8 @@ impl DockState {
     pub fn set_panel_availability(&mut self, availability: PanelAvailability) {
         self.drag = None;
         self.splitter_drag = None;
+        self.auto_horizontal = true;
+        self.auto_vertical = true;
         self.available_builtin_panels = availability;
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
@@ -81,6 +88,8 @@ impl DockState {
     pub fn reset(&mut self) {
         self.drag = None;
         self.splitter_drag = None;
+        self.auto_horizontal = true;
+        self.auto_vertical = true;
         self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
         self.floating.clear();
         self.floating_origin.clear();

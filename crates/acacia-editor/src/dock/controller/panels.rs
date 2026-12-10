@@ -152,6 +152,10 @@ impl DockState {
             if !self.can_drop_panel_on_leaf(panel, &path, position) {
                 return;
             }
+            if position != DropPosition::Center {
+                self.auto_horizontal = false;
+                self.auto_vertical = false;
+            }
             self.tree.move_panel(panel, &path, position);
         }
     }
@@ -168,6 +172,10 @@ impl DockState {
             let path = leaf.path.clone();
             if !self.can_drop_panel_on_leaf(panel, &path, position) {
                 return;
+            }
+            if position != DropPosition::Center {
+                self.auto_horizontal = false;
+                self.auto_vertical = false;
             }
             self.tree.move_panel(panel, &path, position);
         }

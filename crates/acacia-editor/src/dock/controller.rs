@@ -43,6 +43,8 @@ pub struct DockState {
     floating_origin: HashMap<String, (Vec<usize>, usize)>,
     available_builtin_panels: PanelAvailability,
     managed_panels: Vec<ManagedPanelDescriptor>,
+    auto_horizontal: bool,
+    auto_vertical: bool,
     area: Size,
     /// The dock area's window-relative origin (logical px), reported by the dock
     /// region in the UI. Panel-tab drags arrive in window coordinates (from each
@@ -92,6 +94,8 @@ impl DockState {
             floating_origin: HashMap::new(),
             available_builtin_panels: PanelAvailability::all(),
             managed_panels: Vec::new(),
+            auto_horizontal: true,
+            auto_vertical: true,
             area: Size { w: 0.0, h: 0.0 },
             area_origin: (0.0, 0.0),
             layout: Layout::default(),
@@ -161,7 +165,100 @@ impl DockState {
     }
 
     pub fn resolve(&mut self) {
+        self.resolve_default_geometry();
         self.layout = super::solve::solve(&self.tree, self.area);
+    }
+
+    fn resolve_default_geometry(&mut self) {
+        use super::model::Orientation;
+        use super::solve::SPLITTER_THICKNESS;
+        const MIN_CENTER_PX: f32 = 160.0;
+
+        if self.area.w < 1.0 || self.area.h < 1.0 {
+            return;
+        }
+        if self.auto_horizontal
+            && let DockNode::Split {
+                orientation: Orientation::Horizontal,
+                children,
+            } = &mut self.tree.root
+            && children.len() >= 2
+        {
+            let available = (self.area.w - children.len().saturating_sub(1) as f32 * SPLITTER_THICKNESS).max(0.0);
+            let mut fixed_targets = vec![None; children.len()];
+            for (index, child) in children.iter().enumerate() {
+                if let DockNode::Leaf { tabs, .. } = &child.node {
+                    let is_left = tabs.iter().any(|id| {
+                        crate::panels::descriptor(id).is_some_and(|d| d.region == crate::panels::PanelRegion::Left)
+                    });
+                    let is_right = tabs.iter().any(|id| {
+                        crate::panels::descriptor(id).is_some_and(|d| d.region == crate::panels::PanelRegion::Right)
+                    });
+                    if index == 0 && is_left && !is_right {
+                        fixed_targets[index] = Some(registry::DEFAULT_LEFT_WIDTH);
+                    } else if index == children.len() - 1 && is_right && !is_left {
+                        fixed_targets[index] = Some(registry::DEFAULT_RIGHT_WIDTH);
+                    }
+                }
+            }
+            let flex_count = fixed_targets.iter().filter(|target| target.is_none()).count();
+            let raw_fixed: f32 = fixed_targets.iter().flatten().sum();
+            if flex_count > 0 && raw_fixed > 0.0 && available > 0.0 {
+                let min_center = (available * 0.25).max(MIN_CENTER_PX.min(available * 0.5));
+                let max_fixed = (available - min_center).max(1.0);
+                let scale = if raw_fixed > max_fixed {
+                    max_fixed / raw_fixed
+                } else {
+                    1.0
+                };
+                let used_fixed = raw_fixed * scale;
+                let flex_each = ((available - used_fixed) / flex_count as f32).max(1.0);
+                for (child, target) in children.iter_mut().zip(fixed_targets) {
+                    child.weight = match target {
+                        Some(px) => (px * scale).max(1.0),
+                        None => flex_each,
+                    };
+                }
+            }
+        }
+        if self.auto_vertical {
+            let vertical_target = match &mut self.tree.root {
+                DockNode::Split {
+                    orientation: Orientation::Vertical,
+                    children,
+                } => Some(children),
+                DockNode::Split {
+                    orientation: Orientation::Horizontal,
+                    children,
+                } => children.iter_mut().find_map(|child| match &mut child.node {
+                    DockNode::Split {
+                        orientation: Orientation::Vertical,
+                        children,
+                    } => Some(children),
+                    DockNode::Leaf { .. } | DockNode::Split { .. } => None,
+                }),
+                DockNode::Leaf { .. } => None,
+            };
+            if let Some(children) = vertical_target
+                && children.len() == 2
+                && let DockNode::Leaf { tabs, selected } = &children[1].node
+            {
+                let selected_panel = tabs.get(*selected).map(String::as_str).unwrap_or("");
+                let desired_bottom = if registry::is_tall_bottom_panel(selected_panel) {
+                    registry::TALL_BOTTOM_HEIGHT
+                } else {
+                    registry::DEFAULT_BOTTOM_HEIGHT
+                };
+                let available = (self.area.h - SPLITTER_THICKNESS).max(0.0);
+                if available > 1.0 {
+                    let min_top = (available * 0.25).max(MIN_CENTER_PX.min(available * 0.5));
+                    let bottom_h = desired_bottom.min((available - min_top).max(1.0)).max(1.0);
+                    let top_h = (available - bottom_h).max(1.0);
+                    children[0].weight = top_h;
+                    children[1].weight = bottom_h;
+                }
+            }
+        }
     }
 
     pub fn layout(&self) -> &Layout {

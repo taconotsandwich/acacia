@@ -65,6 +65,12 @@ impl DockState {
                 .unwrap_or((fallback_min, fallback_min));
             let split_path = sp.split_path.clone();
             let gutter = sp.gutter;
+            let vertical = sp.vertical;
+            if vertical {
+                self.auto_horizontal = false;
+            } else {
+                self.auto_vertical = false;
+            }
             self.tree
                 .set_split_boundary(&split_path, gutter, fraction, min_before, min_after);
         }
