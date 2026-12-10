@@ -97,6 +97,33 @@ fn sorted<const N: usize>(nodes: [&String; N]) -> Vec<String> {
 }
 
 #[test]
+fn releasing_another_button_does_not_finish_the_marquee() {
+    let (mut session, nodes) = session();
+    let (render, marquee) = render(&nodes, None);
+    let mut input = ViewportInput::default();
+    let mode = BoxSelectMode::Replace;
+    let at = [25.0, 25.0];
+
+    input.pointer_event(&mut session, &render, pointer(true, [0.0, 0.0], mode));
+    input.move_pointer(&mut session, &render, at, at);
+    let right_release = ViewportPointer {
+        button: "right",
+        ..pointer(false, at, mode)
+    };
+    assert!(input.pointer_event(&mut session, &render, right_release).is_none());
+    assert!(marquee.get().is_some());
+    assert!(session.snapshot().selected_node_ids.is_empty());
+
+    let result = input.pointer_event(&mut session, &render, pointer(false, at, mode));
+    assert!(result.expect("left release completes the marquee").is_success());
+    assert_eq!(
+        selection(&session),
+        (sorted([&nodes[0], &nodes[1]]), nodes[1].clone())
+    );
+    assert_eq!(marquee.get(), None);
+}
+
+#[test]
 fn a_marquee_selects_what_it_meets_shift_adds_and_command_removes() {
     let (mut session, [a, b, c]) = session();
     let (render, marquee) = render(&[a.clone(), b.clone(), c.clone()], None);

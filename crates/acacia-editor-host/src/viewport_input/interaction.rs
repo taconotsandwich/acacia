@@ -26,6 +26,9 @@ impl ViewportInput {
         if event.cancelled {
             return self.cancel_interaction(session, render);
         }
+        if self.box_press.is_some() && event.button != "left" {
+            return None;
+        }
         let [x, y] = event.position;
         let [bx, by] = event.buffer_position;
         if event.pressed {
