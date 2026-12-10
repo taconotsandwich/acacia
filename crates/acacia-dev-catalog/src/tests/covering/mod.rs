@@ -262,11 +262,11 @@ fn the_workspace_dependents_say_what_of_them_uses_the_member() {
     let metadata = acacia_dev_support::workspace_metadata(&root).unwrap();
     let dependents = dependents(&metadata);
     let catalog = &dependents["acacia-dev-catalog"];
-    // A normal dependency.
+    // Normal dependencies.
     assert_eq!(catalog.get("acacia-dev-formal"), Some(&Use::Code));
-    // Dev-dependencies: these crates' tests use the catalog, their code does not.
+    assert_eq!(catalog.get("acacia-dev-check"), Some(&Use::Code));
+    // A dev-dependency: this crate's tests use the catalog, its code does not.
     assert_eq!(catalog.get("acacia-dev-policy"), Some(&Use::Tests));
-    assert_eq!(catalog.get("acacia-dev-check"), Some(&Use::Tests));
     let members = members(&root, &metadata).unwrap();
     assert_eq!(
         owner(&members, Path::new("crates/acacia-dev-catalog/src/covering.rs")),
