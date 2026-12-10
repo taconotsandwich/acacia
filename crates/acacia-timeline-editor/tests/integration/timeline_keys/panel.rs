@@ -295,10 +295,16 @@ impl Panel {
     }
 
     /// The horizontal middle of `element` sits on `time` of the ruler, so a mark
-    /// is drawn where its key plays.
+    /// is drawn where its key plays. A mark is a 7 px square turned 45 degrees,
+    /// so its box is the square's diagonal wide.
     pub(super) fn assert_on_ruler(&self, element: UiElementId, time: f32) {
         let rect = self.rect(element);
-        assert_eq!(rect.width.get(), 9.0, "a mark keeps its own size");
+        let diagonal = 7.0 * std::f32::consts::SQRT_2;
+        assert!(
+            (rect.width.get() - diagonal).abs() < 0.01,
+            "a mark keeps its own size: {}",
+            rect.width.get()
+        );
         let middle = rect.x + rect.width.get() / 2.0;
         let expected = self.ruler_point(time)[0];
         assert!((middle - expected).abs() < 1.0, "{middle} {expected}");

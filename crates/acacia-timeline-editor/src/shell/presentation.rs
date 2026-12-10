@@ -1,4 +1,4 @@
-use super::{GUTTER, Timeline, clip_key};
+use super::{GUTTER, MARK_HALF, Timeline, clip_key};
 use acacia_editor::{
     presentation::timeline::{TimelinePoint, TimelinePointPreview},
     state::EditorPanelSnapshot,
@@ -264,7 +264,7 @@ impl Timeline {
                     geometry.insert(
                         format!("key:{row}"),
                         vec![
-                            ("left", GUTTER + (key_origin + at / key_rate) as f32 * scale - 4.5),
+                            ("left", GUTTER + (key_origin + at / key_rate) as f32 * scale - MARK_HALF),
                             // Along the clip's lower edge: a key at either end
                             // of the clip leaves the upper part of its trim grip.
                             ("top", key_lane.unwrap_or(0) as f32 * lane_height + 17.0),
@@ -304,7 +304,7 @@ impl Timeline {
                     };
                     geometry.insert(
                         format!("marker:{}", marker.id),
-                        vec![("left", GUTTER + at as f32 * scale - 4.5)],
+                        vec![("left", GUTTER + at as f32 * scale - MARK_HALF)],
                     );
                     UiCollectionRow::new(&marker.id)
                         .text("class", if selection.marker == marker.id { "selected" } else { "" })

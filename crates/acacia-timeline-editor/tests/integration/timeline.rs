@@ -408,8 +408,8 @@ fn timeline_toolbar_ruler_and_gutter_match_panel_layout() {
     let trash = element_rect(&app, entity, "timeline-remove-clip");
     assert_eq!(track.height.get(), 22.0);
     assert_eq!(trash.width.get(), 28.0);
-    assert_eq!(clip.x, track.x + track.width.get() + 6.0);
-    assert_eq!(trash.x, clip.x + clip.width.get() + 6.0);
+    assert_eq!(clip.x, track.x + track.width.get() + 4.0);
+    assert_eq!(trash.x, clip.x + clip.width.get() + 4.0);
     assert_eq!(trash.x + trash.width.get(), toolbar.x + toolbar.width.get() - 6.0);
     for (id, words) in [
         ("timeline-add-track", "Append a new track"),
