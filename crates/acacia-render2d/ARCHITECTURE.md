@@ -35,7 +35,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `parallax`, `visibility` | `SpriteRenderer`, sort markers and `sprite_sort_key`, parallax, `VisibilityBitset2D` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
 | `render_feature` | `collect_sprites`, `SpritesFeature`, `RenderDrawRegistry2D`, world-sprite motion and lighting |
-| `frame_prep`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
+| `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
 | `pipeline`, `render_resources` | Sprite shaders and pipelines (`src/shaders/`), `SpriteRenderResources` |
 | `camera_jobs` | `render2d_pipeline_system`, Camera2D jobs and output preparation |
 | `plugin`, `render_plugin` | `SpritePlugin`; `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `InterleavedCamera2DPlugin` |
@@ -74,8 +74,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
 2. `sprite_sort_key` orders by sort layer, order, `sort_depth`,
    translucency, then atlas; editor picking uses the same key, so the
    sprite drawn on top is the one picked.
-3. Atlas indices follow the sorted atlas ids, so an identical scene
-   sorts identically across runs.
+3. `SpriteAtlasIndex` assigns each atlas a UUID-ordered index across frames
+   and views, so an identical scene sorts identically across runs and
+   culling leaves atlas indices unchanged.
 4. The first camera on a target clears all of it, so pixels no camera
    covers hold its background rather than the last frame.
 5. Display colours go to the frame output and `ldr`; scene-referred

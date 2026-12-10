@@ -33,10 +33,17 @@ fn submit_sprite_batch(
     let Some(first) = prepared.sprites.get(batch.start) else {
         return;
     };
+    let atlas_index = crate::instance::unpack_atlas_index(first.instance.flags_atlas) as usize;
     let Some(prepared_atlas) = prepared
         .atlases
-        .iter()
-        .find(|atlas| atlas.asset_id == first.atlas_asset)
+        .get(atlas_index)
+        .filter(|atlas| atlas.asset_id == first.atlas_asset)
+        .or_else(|| {
+            prepared
+                .atlases
+                .iter()
+                .find(|atlas| atlas.asset_id == first.atlas_asset)
+        })
     else {
         return;
     };

@@ -35,6 +35,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use glam::Vec2;
 
+use crate::atlas_index::SpriteAtlasIndex;
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera_jobs::camera2d_clears_color;
 use crate::camera_selection::{Render2DView, active_render_camera2d, current_camera2d_job, render2d_view};
@@ -136,13 +137,14 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     let mut output = CollectedFrame::default();
     let mut scratch = SpriteCollectScratch::default();
     let view = active_render_camera2d(world).map(Render2DView::Camera2D);
-    collect_sprites_into(world, view.as_ref(), &mut output, &mut scratch);
+    collect_sprites_into(world, view.as_ref(), None, &mut output, &mut scratch);
     output
 }
 
 pub(crate) fn collect_sprites_into(
     world: &World,
     view: Option<&Render2DView>,
+    mut atlas_index: Option<&mut SpriteAtlasIndex>,
     output: &mut CollectedFrame,
     scratch: &mut SpriteCollectScratch,
 ) {
@@ -264,8 +266,15 @@ pub(crate) fn collect_sprites_into(
             }
         }
 
-        if scratch.atlas_seen.insert(sprite.atlas.id()) {
-            output.atlases.push(sprite.atlas.id());
+        let atlas_id = sprite.atlas.id();
+        if scratch.atlas_seen.insert(atlas_id) {
+            output.atlases.push(atlas_id);
+        }
+        if let Some(registry) = atlas_index.as_deref_mut() {
+            let atlas_texture = atlas
+                .gpu_texture
+                .or_else(|| atlas_textures.as_ref().and_then(|cache| cache.get(atlas_id)));
+            registry.register(atlas_id, atlas_texture, atlas.alpha_mode);
         }
         scratch.candidates.push(Candidate {
             renderer: renderer.clone(),
@@ -282,21 +291,48 @@ pub(crate) fn collect_sprites_into(
         let _ = atlas;
     });
 
-    // 3. Per-frame atlas index map. Sort by the underlying `Uuid` so the
-    // same scene produces the same `(asset → index)` mapping across runs
-    // — matches the determinism contract at the top of this module and in
-    // `sort_key.rs`. `AssetId` itself doesn't expose `Ord`, but the inner
-    // `Uuid` is `Ord` and is a stable total ordering of asset identities.
+    // 3. Stable UUID-ordered atlas index map. When a persistent
+    // `SpriteAtlasIndex` is supplied or present in the world, reuse its
+    // indices so atlases keep the same index as sprites cull in and out;
+    // otherwise merge any unseen atlases into UUID order.
     output.atlases.sort_by_key(|id| id.uuid());
-    scratch.atlas_index_by_id.reserve(
-        output
-            .atlases
-            .len()
-            .saturating_sub(scratch.atlas_index_by_id.capacity()),
-    );
-    for (i, id) in output.atlases.iter().enumerate() {
-        let idx = (i as u32).min(MAX_ATLAS_INDEX);
-        scratch.atlas_index_by_id.insert(*id, idx);
+    if let Some(registry) = atlas_index.as_deref() {
+        scratch.atlas_index_by_id.reserve(
+            output
+                .atlases
+                .len()
+                .saturating_sub(scratch.atlas_index_by_id.capacity()),
+        );
+        for &id in &output.atlases {
+            if let Some(idx) = registry.index_of(id) {
+                scratch.atlas_index_by_id.insert(id, idx);
+            }
+        }
+    } else if let Some(registry) = world.get_resource::<SpriteAtlasIndex>()
+        && output.atlases.iter().all(|id| registry.index_of(*id).is_some())
+    {
+        scratch.atlas_index_by_id.reserve(
+            output
+                .atlases
+                .len()
+                .saturating_sub(scratch.atlas_index_by_id.capacity()),
+        );
+        for &id in &output.atlases {
+            if let Some(idx) = registry.index_of(id) {
+                scratch.atlas_index_by_id.insert(id, idx);
+            }
+        }
+    } else {
+        scratch.atlas_index_by_id.reserve(
+            output
+                .atlases
+                .len()
+                .saturating_sub(scratch.atlas_index_by_id.capacity()),
+        );
+        for (i, id) in output.atlases.iter().enumerate() {
+            let idx = (i as u32).min(MAX_ATLAS_INDEX);
+            scratch.atlas_index_by_id.insert(*id, idx);
+        }
     }
 
     // 4. Build instances + sort keys. Track the source entity alongside each

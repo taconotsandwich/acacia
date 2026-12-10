@@ -177,6 +177,7 @@ fn collect_culls_against_the_camera_it_is_given() {
     collect_sprites_into(
         &world,
         Some(&Render2DView::Camera2D(camera)),
+        None,
         &mut frame,
         &mut SpriteCollectScratch::default(),
     );
@@ -217,6 +218,7 @@ fn collect_draws_only_the_layers_in_the_cameras_culling_mask() {
         collect_sprites_into(
             &world,
             Some(&Render2DView::Camera2D(camera)),
+            None,
             &mut frame,
             &mut SpriteCollectScratch::default(),
         );
@@ -258,6 +260,7 @@ fn collect_culls_against_the_cameras_target_texture() {
         collect_sprites_into(
             &world,
             Some(&Render2DView::Camera2D(camera)),
+            None,
             &mut frame,
             &mut SpriteCollectScratch::default(),
         );

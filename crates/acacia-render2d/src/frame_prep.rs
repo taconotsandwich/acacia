@@ -20,6 +20,7 @@ use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuTextureId};
 use bytemuck::cast_slice;
 
+use crate::atlas_index::SpriteAtlasIndex;
 use crate::camera_selection::{Render2DView, active_render_camera2d};
 use crate::instance::SpriteInstance;
 use crate::render_feature::{CollectedFrame, CollectedSprite, SpriteCollectScratch, collect_sprites_into};
@@ -164,7 +165,6 @@ struct SpriteFramePrepScratch {
     collect_scratch: SpriteCollectScratch,
     instances: Vec<SpriteInstance>,
     prepared_atlases: Vec<PreparedAtlas>,
-    atlas_metadata: HashMap<AssetId, PreparedAtlasMeta>,
 }
 
 impl Resource for SpriteFramePrepScratch {}
@@ -206,9 +206,16 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
     world.insert_resource(PreparedRender2DView(view.copied()));
 
     let mut scratch = world.remove_resource::<SpriteFramePrepScratch>().unwrap_or_default();
+    let mut atlas_index = world.remove_resource::<SpriteAtlasIndex>().unwrap_or_default();
 
     // Phase 1: collect sprites (CPU-side; reads world immutably).
-    collect_sprites_into(world, view, &mut scratch.collected, &mut scratch.collect_scratch);
+    collect_sprites_into(
+        world,
+        view,
+        Some(&mut atlas_index),
+        &mut scratch.collected,
+        &mut scratch.collect_scratch,
+    );
     let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
     resolve_sprite_normal_textures(&mut scratch.collected.sprites, normal_bindings.as_deref());
     drop(normal_bindings);
@@ -216,12 +223,8 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
     scratch
         .instances
         .extend(scratch.collected.sprites.iter().map(|s| s.instance));
-    build_prepared_atlases_into(
-        &scratch.collected.sprites,
-        &scratch.collected.atlases,
-        &mut scratch.prepared_atlases,
-        &mut scratch.atlas_metadata,
-    );
+    atlas_index.write_prepared_atlases(&mut scratch.prepared_atlases);
+    world.insert_resource(atlas_index);
 
     // Phase 2: ensure both resources exist.
     if world.get_resource::<SpriteInstanceBuffer>().is_none() {
@@ -358,6 +361,9 @@ fn resolve_sprite_normal_textures(sprites: &mut [CollectedSprite], normal_bindin
 
 /// Helper to register the prepare system.
 pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
+    if app.world.get_resource::<SpriteAtlasIndex>().is_none() {
+        app.add_resource(SpriteAtlasIndex::new());
+    }
     app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_sprite_frame_system);
 }
 

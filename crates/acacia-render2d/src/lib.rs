@@ -15,6 +15,8 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "render")]
+pub(crate) mod atlas_index;
 pub mod atlas_loader;
 #[cfg(feature = "render")]
 pub mod atlas_upload;
