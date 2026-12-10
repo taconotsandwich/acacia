@@ -138,6 +138,11 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&DECAL_CODEC),
         as_sets(&[&[], &["DECODE"], &["MULTISAMPLED"], &["DECODE", "MULTISAMPLED"]])
     );
+    // opaque_batches/compact.rs `CachedCompactPipeline::get_or_build`: plain compaction, Hi-Z phase 1 and phase 2.
+    assert_eq!(
+        define_sets_of(&OPAQUE_COMPACT),
+        as_sets(&[&[], &["HIZ_OCCLUSION", "HIZ_PHASE1"], &["HIZ_OCCLUSION", "HIZ_PHASE2"]])
+    );
     // Every other module is compiled exactly once, with no defines.
     for set in SHADER_VARIANT_SETS {
         if matches!(
@@ -150,6 +155,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
                 | "object_motion"
                 | "subsurface"
                 | "decal_codec"
+                | "opaque_compact"
         ) {
             continue;
         }
