@@ -635,7 +635,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/preview_markers.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/readback_presentation.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/render_tick_gpu.rs", &["gpu.host-viewport-model"]),
-    ("crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/selection_outline.rs", &["gpu.host-viewport-model"]),
+    (
+        "crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/selection_outline.rs",
+        &["gpu.host-viewport-model"],
+    ),
     ("crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/startup.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/texture_presentation.rs", &["gpu.host-viewport-model"]),
     ("crates/acacia-acceptance/tests/integration/world_view_rendering_rendering3d/tool_drawing.rs", &["gpu.host-viewport-model"]),
