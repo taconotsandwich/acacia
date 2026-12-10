@@ -295,6 +295,10 @@ fn a_step_lists_what_it_builds_under_the_variables_that_bear_on_it() {
                     "--message-format=json-render-diagnostics",
                 ])),
                 folders: vec![],
+                command: None,
+                lines: None,
+                env: None,
+                profile_reason: None,
             },
             StepGroup {
                 reads: Vec::new(),
@@ -302,6 +306,10 @@ fn a_step_lists_what_it_builds_under_the_variables_that_bear_on_it() {
                 group: group("other[]"),
                 list: None,
                 folders: vec![],
+                command: None,
+                lines: None,
+                env: None,
+                profile_reason: None,
             },
         ]
     );

@@ -10,8 +10,21 @@ use acacia_dev_support::process::{VERIFIER_HELPER_TIMEOUT, run_captured_command}
 use super::EnvValue;
 
 const METADATA_KEYS: &[&str] = &[
-    "needs", "id", "timeout", "host", "probe", "resource", "kind", "optional", "fixtures", "packages", "rows",
-    "groups", "covering",
+    "needs",
+    "id",
+    "timeout",
+    "host",
+    "probe",
+    "resource",
+    "kind",
+    "optional",
+    "fixtures",
+    "packages",
+    "profile",
+    "engine-profile",
+    "rows",
+    "groups",
+    "covering",
 ];
 
 #[derive(Deserialize)]

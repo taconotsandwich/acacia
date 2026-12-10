@@ -256,3 +256,41 @@ fn rows_reject_unknown_families() {
         assert_eq!(rows(args).unwrap_err(), USAGE);
     }
 }
+
+#[test]
+fn json_line_for_profile_rewrites_breadth_rows_and_leaves_feature_coverage_alone() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let inventory = CargoInventory::workspace(&root).unwrap();
+    let two_d = acacia_engine_packages::resolve_bundled_editor_build_profile("2d")
+        .unwrap()
+        .packages;
+    let (breadth, features) = workspace_rows();
+
+    let play_row = breadth
+        .iter()
+        .find(|row| row.id == "breadth.acacia-play-child")
+        .unwrap();
+    let play_json: serde_json::Value =
+        serde_json::from_str(&json_line_for_profile(&root, play_row, Some((&inventory, &two_d))).unwrap()).unwrap();
+    let play_cmd = play_json["command"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert!(play_cmd.contains(&"--no-default-features"), "{play_cmd:?}");
+    assert!(play_json.get("profile_reason").is_none(), "{play_json}");
+
+    let viewport_row = breadth
+        .iter()
+        .find(|row| row.id == "breadth.acacia-editor-app.viewport")
+        .unwrap();
+    let viewport_json: serde_json::Value =
+        serde_json::from_str(&json_line_for_profile(&root, viewport_row, Some((&inventory, &two_d))).unwrap()).unwrap();
+    assert_eq!(viewport_json["profile_reason"], "outside profile");
+
+    let feat = features.first().unwrap();
+    let plain = json_line(&root, feat).unwrap();
+    let scoped = json_line_for_profile(&root, feat, Some((&inventory, &two_d))).unwrap();
+    assert_eq!(plain, scoped);
+}

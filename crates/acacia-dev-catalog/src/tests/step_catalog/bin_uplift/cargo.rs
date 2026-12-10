@@ -318,6 +318,9 @@ impl Reader<'_> {
             resources: Vec::new(),
             kind: None,
             packages: Vec::new(),
+            profile_full: false,
+            rewritten: false,
+            left_out_reason: None,
             env: BTreeMap::new(),
             unset: Vec::new(),
             command: std::iter::once("cargo")

@@ -56,6 +56,13 @@ pub struct CatalogStep {
     /// The engine packages it tests beyond its crates' own: catalog ids, or
     /// `every`.
     pub packages: Vec<String>,
+    /// Whether `profile=full` restricts this step to the full engine profile.
+    pub profile_full: bool,
+    /// Whether an active engine profile rewrote `command` and `lines`.
+    pub rewritten: bool,
+    /// Why an active engine profile leaves this step out (`full only` or
+    /// `outside profile`).
+    pub left_out_reason: Option<String>,
     pub env: BTreeMap<String, EnvValue>,
     pub unset: Vec<String>,
     /// The program, then its arguments.
@@ -185,13 +192,21 @@ impl CatalogStep {
     }
 }
 
-static CATALOG: OnceLock<(PathBuf, Result<Vec<CatalogStep>, String>)> = OnceLock::new();
+type CachedCatalog = (PathBuf, Option<String>, Result<Vec<CatalogStep>, String>);
+
+static CATALOG: OnceLock<CachedCatalog> = OnceLock::new();
 
 /// The steps of the justfile at `root`, in recipe order with each rows recipe
 /// expanded in place.
 pub fn catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
-    let (cached_root, steps) = CATALOG.get_or_init(|| (root.to_path_buf(), load(root)));
-    if cached_root == root { steps.clone() } else { load(root) }
+    let profile_env = std::env::var(crate::engine_profile::ACACIA_ENGINE_PROFILE).ok();
+    let (cached_root, cached_profile, steps) =
+        CATALOG.get_or_init(|| (root.to_path_buf(), profile_env.clone(), load(root)));
+    if cached_root == root && *cached_profile == profile_env {
+        steps.clone()
+    } else {
+        load(root)
+    }
 }
 
 pub fn live_catalog_steps() -> Vec<CatalogStep> {
@@ -272,6 +287,16 @@ fn parse_steps(
         {
             return Err(format!("step `{}` waits for `{missing}`, which is not a step", step.id));
         }
+    }
+    if expand_rows
+        && let Some(profile) = crate::engine_profile::active_profile()?
+        && !crate::engine_profile::is_full_profile(&profile)
+    {
+        if inventory.is_none() {
+            inventory = Some(CargoInventory::workspace(root)?);
+        }
+        let inventory = inventory.as_ref().expect("the inventory was just loaded");
+        crate::engine_profile::apply_to_steps(&mut steps, inventory, &profile);
     }
     Ok(steps)
 }
@@ -354,6 +379,11 @@ fn recipe_step(
             return Err(format!("{what}: package `{id}` is named twice"));
         }
     }
+    let profile_full = match metadata.get("profile").map(String::as_str) {
+        None => false,
+        Some("full") => true,
+        Some(other) => return Err(format!("{what}: profile `{other}` must be `full`")),
+    };
     if recipe.dependencies.len() > recipe.priors {
         return Err(format!("{what}: dependencies after `&&` are not supported"));
     }
@@ -399,6 +429,9 @@ fn recipe_step(
         resources,
         kind,
         packages,
+        profile_full,
+        rewritten: false,
+        left_out_reason: None,
         env,
         unset: body.unset,
         command: body.command,
@@ -474,6 +507,9 @@ fn row_step(row: &Row) -> CatalogStep {
         resources: row.resources().iter().map(|name| (*name).to_owned()).collect(),
         kind: row.runner_kind().map(str::to_owned),
         packages: Vec::new(),
+        profile_full: false,
+        rewritten: false,
+        left_out_reason: None,
         env,
         unset: Vec::new(),
         command: body::unwrap_feature_check(&row.command())
