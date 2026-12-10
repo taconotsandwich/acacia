@@ -47,6 +47,7 @@ fn descriptor_from_ffi(ffi: &FfiWindowDescriptor, title: &str) -> Result<WindowD
         vsync,
         cursor_visible,
         cursor_grab,
+        theme: acacia_window::WindowTheme::System,
     })
 }
 

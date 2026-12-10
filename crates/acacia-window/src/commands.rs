@@ -4,7 +4,7 @@ use acacia_ecs::Resource;
 
 use crate::{
     CursorIcon, PRIMARY_WINDOW_ID, TextInputPurpose, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
-    WindowId,
+    WindowId, WindowTheme,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -103,6 +103,10 @@ pub enum WindowCommand {
     Focus {
         id: WindowId,
     },
+    SetTheme {
+        id: WindowId,
+        theme: WindowTheme,
+    },
 }
 
 /// Queue for window commands (written by gameplay, consumed by backend).
@@ -147,6 +151,14 @@ impl WindowCommands {
 
     pub fn set_document_edited_for(&mut self, id: WindowId, edited: bool) {
         self.queue.push(WindowCommand::SetDocumentEdited { id, edited });
+    }
+
+    pub fn set_theme(&mut self, theme: WindowTheme) {
+        self.set_theme_for(PRIMARY_WINDOW_ID, theme);
+    }
+
+    pub fn set_theme_for(&mut self, id: WindowId, theme: WindowTheme) {
+        self.queue.push(WindowCommand::SetTheme { id, theme });
     }
 
     pub fn set_fullscreen(&mut self, mode: WindowMode) {

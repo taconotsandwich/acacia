@@ -92,6 +92,7 @@ fn a_floating_panel_opens_at_its_own_size_below_and_right_of_the_main_window() {
         width: 520,
         height: 620,
         decorations: true,
+        theme: acacia_window::WindowTheme::Dark,
         ..Default::default()
     };
     assert_eq!(

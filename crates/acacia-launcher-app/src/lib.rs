@@ -15,7 +15,9 @@ use acacia_runtime::{
     AppBootInfo, NativeScriptHost,
     application::{APPLICATION_PLUGINS, ApplicationPlugin},
 };
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowMenus, Windows};
+use acacia_window::{
+    PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowMenus, WindowState, WindowTheme, Windows,
+};
 
 mod native_dialogs;
 
@@ -98,6 +100,14 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
         state.tell(notices::editor_problem(&error));
     }
     app.add_resource(state);
+    if let Some(window) = app.world.get_resource_mut::<WindowState>() {
+        window.theme = WindowTheme::Dark;
+    }
+    if let Some(windows) = app.world.get_resource_mut::<Windows>()
+        && let Some(primary) = windows.primary_mut()
+    {
+        primary.theme = WindowTheme::Dark;
+    }
     open_window(app.world.resource_mut::<WindowCommands>());
     native_dialogs::install(app);
     NativeScriptHost::expose_resource::<WindowInputFrames>(app)?;
@@ -110,6 +120,7 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
 /// Open the launcher filling the screen, and never smaller than the project
 /// list beside the inspector needs.
 fn open_window(window: &mut WindowCommands) {
+    window.set_theme(WindowTheme::Dark);
     window.set_title("Acacia Launcher");
     window.set_min_size_for(PRIMARY_WINDOW_ID, Some([960, 600]));
     window.set_maximized_for(PRIMARY_WINDOW_ID, true);

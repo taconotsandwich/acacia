@@ -43,6 +43,15 @@ fn frame_work_maps_to_independent_schedule_execution() {
 }
 
 #[test]
+fn window_theme_maps_to_and_from_winit_theme() {
+    assert_eq!(winit_theme(WindowTheme::System), None);
+    assert_eq!(winit_theme(WindowTheme::Light), Some(Theme::Light));
+    assert_eq!(winit_theme(WindowTheme::Dark), Some(Theme::Dark));
+    assert_eq!(from_winit_theme(Theme::Light), WindowTheme::Light);
+    assert_eq!(from_winit_theme(Theme::Dark), WindowTheme::Dark);
+}
+
+#[test]
 fn winit_input_provider_drains_composition_events_separately() {
     let queue = Arc::new(std::sync::Mutex::new(WinitInputQueue::default()));
     queue

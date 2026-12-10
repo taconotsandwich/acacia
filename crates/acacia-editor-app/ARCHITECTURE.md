@@ -24,7 +24,7 @@ Package: `acacia-editor`. Zone: tooling.
   each step from boot to the window, then Ready once the shell document
   shows, into the directory `ACACIA_EDITOR_STARTUP_DIR` names.
 - Provides the native side of the shell: floating panel windows,
-  dialogs through `rfd`, the window title and minimum size, surface
+  dialogs through `rfd`, dark window chrome, title and minimum size, surface
   frames from the World Views, asset thumbnails as UI images, and the
   return to the launcher (`PlatformRequest::ReturnToLauncher` quits through
   the document workflow, focuses a running launcher when one holds its
@@ -44,7 +44,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/native_windows.rs` | Floating panel windows; drag, actions and session sync in `src/native_windows/` |
 | `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs; the return to the launcher |
 | `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI |
-| `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window title, presentation endpoint, editor UI documents |
+| `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window chrome theme and title, presentation endpoint, editor UI documents |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
 | `assets/ui/`, `assets/worlds/main.acacia` | The shell's HTML and CSS, and the world holding `EditorShell` |
 | `assets/scripts/rust/` | The `acacia-editor-ui` crate |

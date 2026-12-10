@@ -1,4 +1,4 @@
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCommands};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowTheme};
 
 #[test]
 fn the_launcher_opens_maximized_with_room_for_both_panes() {
@@ -7,6 +7,10 @@ fn the_launcher_opens_maximized_with_room_for_both_panes() {
     assert_eq!(
         window.queue,
         [
+            WindowCommand::SetTheme {
+                id: PRIMARY_WINDOW_ID,
+                theme: WindowTheme::Dark,
+            },
             WindowCommand::SetTitle {
                 id: PRIMARY_WINDOW_ID,
                 title: "Acacia Launcher".into(),

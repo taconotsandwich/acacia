@@ -225,6 +225,7 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetTextInputEnabled { .. } => "SetTextInputEnabled",
             WindowCommand::SetTextInputPurpose { .. } => "SetTextInputPurpose",
             WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",
+            WindowCommand::SetTheme { .. } => "SetTheme",
             WindowCommand::RequestClose { .. } => "RequestClose",
             WindowCommand::Focus { .. } => "Focus",
         };

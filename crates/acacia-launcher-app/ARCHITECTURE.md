@@ -37,10 +37,10 @@ Package: `acacia-editor`. Zone: tooling.
 - `LAUNCHER`: the `ApplicationPlugin` whose `install` runs
   `LauncherStore::discover`, `load_config`,
   `current_editor_package_manifest` and `template_presets`, builds
-  `LauncherState` with the boot's `EngineBuildIdentity`, opens the window
-  maximized with its title and minimum size, and exposes `LauncherState`
-  and the window resources (`WindowInputFrames`, `WindowCommands`,
-  `WindowMenus`, `Windows`) to native scripts.
+  `LauncherState` with the boot's `EngineBuildIdentity`, opens the dark
+  window maximized with its title and minimum size, and exposes
+  `LauncherState` and the window resources (`WindowInputFrames`,
+  `WindowCommands`, `WindowMenus`, `Windows`) to native scripts.
 
 ## Invariants and decisions
 

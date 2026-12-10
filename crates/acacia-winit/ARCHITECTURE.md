@@ -12,7 +12,8 @@ Package: `acacia-window`. Zone: runtime.
   web, and shuts the app down exactly once when the loop ends.
 - Serves the `acacia-window` resources: applies `WindowCommands`, reports
   `WindowEvents`, answers clipboard, accessibility, menu and close
-  requests, and applies the cursor.
+  requests, applies window themes (`WindowTheme`, `ThemeChanged`, and
+  dark `NSApplication` appearance on macOS), and applies the cursor.
 - Is the one seam between window input frames and `acacia-input`: the
   primary window's frame is replayed into the input queue.
 - Keeps all platform vocabulary (winit, AccessKit, muda, copypasta,
@@ -92,8 +93,8 @@ event loop or window.
 - `acacia-window`, `acacia-app`, `acacia-ecs`, `acacia-core`,
   `acacia-gpu` (no default features), `acacia-rhi`, `acacia-render`,
   `acacia-input-core` (no default features), `winit`, `thiserror`,
-  `tracing`; AccessKit, muda, copypasta, objc2, windows-sys, x11-dl,
-  xkbcommon-dl, wayland and web-sys crates per platform.
+  `tracing`; AccessKit, muda, copypasta, objc2, objc2-app-kit, windows-sys,
+  x11-dl, xkbcommon-dl, wayland and web-sys crates per platform.
 - Must not depend on `acacia-runtime` or `acacia` (cycle).
   `dependency_contract`'s `editor_host_is_frontend_neutral` forbids
   `acacia-editor-host` from depending on this crate.

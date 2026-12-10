@@ -260,6 +260,19 @@ impl AcaciaApp {
                         window.focus_window();
                     }
                 }
+                WindowCommand::SetTheme { id, theme } => {
+                    #[cfg(target_os = "macos")]
+                    if theme == WindowTheme::Dark {
+                        self.apply_macos_dark_appearance();
+                    }
+                    let resolved = if let Some(window) = self.windows.get(&id) {
+                        window.set_theme(winit_theme(theme));
+                        resolved_window_theme(window, theme)
+                    } else {
+                        theme
+                    };
+                    self.update_window_state(id, |state| state.theme = resolved);
+                }
             }
         }
         self.window_command_scratch = drained;
