@@ -53,15 +53,18 @@ impl NewProjectDraft {
         *self = Self::default();
     }
 
-    /// The path the project would be created at: the trimmed name inside the
-    /// location, or the location alone while no name is entered.
+    /// The absolute path the project would be created at, or the parent
+    /// directory while no name is entered.
     pub fn target_path(&self) -> String {
         let location = self.location.trim();
-        let name = self.name.trim();
-        if location.is_empty() || name.is_empty() {
-            return location.to_string();
+        if location.is_empty() {
+            return String::new();
         }
-        Path::new(location).join(name).display().to_string()
+        let parent = Path::new(location);
+        let parent = std::path::absolute(parent).unwrap_or_else(|_| parent.to_path_buf());
+        let name = self.name.trim();
+        let target = if name.is_empty() { parent } else { parent.join(name) };
+        target.display().to_string()
     }
 }
 

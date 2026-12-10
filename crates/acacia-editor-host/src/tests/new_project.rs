@@ -23,7 +23,15 @@ fn target_path_joins_the_trimmed_name_onto_the_location() {
     draft.begin(None, PathBuf::from("/projects"));
     assert_eq!(draft.target_path(), "/projects", "no name yet");
     draft.edit("name", "  arena ");
-    assert_eq!(Path::new(&draft.target_path()), Path::new("/projects").join("arena"));
+    assert_eq!(
+        Path::new(&draft.target_path()),
+        Path::new("/projects").join("arena")
+    );
+    draft.edit("location", " relative ");
+    assert_eq!(
+        Path::new(&draft.target_path()),
+        std::env::current_dir().unwrap().join("relative").join("arena")
+    );
     draft.edit("location", "  ");
     assert_eq!(draft.target_path(), "", "no location");
 }

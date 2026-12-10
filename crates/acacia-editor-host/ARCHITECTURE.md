@@ -63,6 +63,8 @@ Package: `acacia-editor`. Zone: tooling.
   and their scheduling; clones share it.
 - `EditorServices`: the shared session plus the workers that operate on
   it, for one frontend.
+- `NewProjectDraft`: editor form state and the destination preview. A
+  relative parent is resolved against the process working directory.
 - `BuildService`: owns the exclusive build lease, worker channels,
   cancellation and joins.
 
