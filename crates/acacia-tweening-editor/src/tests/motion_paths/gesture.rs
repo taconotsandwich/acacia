@@ -1,70 +1,6 @@
 use super::*;
-use crate::motion_paths::{MotionKey, TweenMotionView};
-use acacia_editor::session::AssetCreation;
-use acacia_editor::state::{NewNodeParent, NodeDimension};
-use acacia_tween::{TweenClip, TweenTarget};
-
-struct Fixture {
-    session: EditorSession,
-    file: std::path::PathBuf,
-    asset_id: String,
-    _project: tempfile::TempDir,
-}
-
-/// A project whose tween moves a bound node's position to (1, 2, 3).
-fn fixture() -> Fixture {
-    crate::initialize_editor_registry();
-    let project = tempfile::tempdir().unwrap();
-    std::fs::create_dir(project.path().join("assets")).unwrap();
-    std::fs::write(
-        project.path().join("acacia.toml"),
-        "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
-    )
-    .unwrap();
-    let (mut session, _) = EditorSession::open_project(project.path(), None).unwrap();
-    assert!(session.new_world(None).is_success());
-    let (_, node) = session.create_node_with_options(Some("Hero"), NewNodeParent::TopLevel, None, NodeDimension::D3);
-    let node = node.unwrap();
-    assert!(session.create_and_select_asset(AssetCreation::Tween).is_success());
-    let snapshot = session.snapshot();
-    let asset_id = snapshot.selected_asset_id.clone();
-    let file = project
-        .path()
-        .join(&snapshot.assets.iter().find(|asset| asset.id == asset_id).unwrap().path);
-    let clip = TweenClip::to(
-        TweenTarget::<glam::Vec3>::named("position").unwrap(),
-        glam::Vec3::new(1.0, 2.0, 3.0),
-        1.0,
-        Default::default(),
-    )
-    .unwrap();
-    assert!(session.tween_insert_clip(&asset_id, 0, 0.0, &clip).is_success());
-    let key = session
-        .snapshot()
-        .inspector_fields
-        .iter()
-        .find(|field| field.name == "Preview position: Node")
-        .unwrap()
-        .field_key
-        .clone();
-    let result = session.set_asset_field(&asset_id, &key, &node);
-    assert!(result.is_success(), "{}", result.message);
-    Fixture {
-        session,
-        file,
-        asset_id,
-        _project: project,
-    }
-}
-
-fn motion(session: &EditorSession) -> TweenMotionView {
-    session
-        .snapshot()
-        .extensions
-        .get::<TweenMotionView>()
-        .expect("an open tween publishes its motion view")
-        .clone()
-}
+use crate::motion_paths::MotionKey;
+use crate::motion_paths::fixture::{fixture, motion};
 
 #[test]
 fn the_open_tween_publishes_its_keys_and_bindings_and_a_rebuilt_snapshot_keeps_them() {
@@ -77,6 +13,7 @@ fn the_open_tween_publishes_its_keys_and_bindings_and_a_rebuilt_snapshot_keeps_t
     );
     assert_eq!(view.bindings.len(), 1);
     assert_eq!(view.bindings[0].name, "position");
+    assert_eq!(view.bindings[0].node_id, fixture.node);
     assert_eq!(view.bindings[0].target.label(), "Local position 3D");
     let panel = fixture.session.snapshot().timeline_panel.unwrap();
     assert_eq!(

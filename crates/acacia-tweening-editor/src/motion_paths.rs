@@ -13,6 +13,10 @@ pub mod world_view;
 
 pub use view::{MotionKey, TweenMotionView};
 
+#[cfg(test)]
+#[path = "tests/motion_paths/fixture.rs"]
+mod fixture;
+
 pub(crate) const PACKAGE: &str = "acacia-tweening";
 
 const TWEEN_GESTURES: ViewportGestureProvider = ViewportGestureProvider {

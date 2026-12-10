@@ -125,10 +125,11 @@ Package: `acacia-tweening`. Zone: tooling.
   runtime validation of edits, inspector units and curves, lane widths,
   session-owned bindings, and frame samples restored after render or a
   render panic.
-- `src/tests/motion_paths/`: the snapshot view and its rebuild from
-  published files, selection and undoable key moves on a real session,
-  sample counts and frames, and the extension's colors, sizes, hits and
-  drags against a flat projection (`host`).
+- `src/tests/motion_paths/`: the snapshot view, selection and undoable key
+  moves on a real session, sample counts and frames, the extension's
+  colors, sizes, hits and drags against a flat projection, and (`editing`)
+  a session's tween drawn, selected and edited through the registered
+  extension and gesture provider (`host`).
 - `tests/integration/main.rs` (needs `host`): authored UI ids resolve to
   style bindings and restore.
 - Steps: `breadth.acacia-tweening-editor` (feature `host`, with the

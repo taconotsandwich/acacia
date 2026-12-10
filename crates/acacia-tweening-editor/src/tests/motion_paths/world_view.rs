@@ -8,6 +8,9 @@ use acacia_editor_host::world_view::extensions::{WorldViewInfo, WorldViewProject
 use acacia_tween::{TweenClip, TweenTarget};
 use glam::Mat4;
 
+#[path = "editing.rs"]
+mod editing;
+
 const SCALE: f64 = 2.0;
 const PIXELS_PER_UNIT: f32 = 10.0;
 const ORIGIN_PX: [f32; 2] = [100.0, 100.0];
