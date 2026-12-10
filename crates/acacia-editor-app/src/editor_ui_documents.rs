@@ -257,12 +257,7 @@ pub fn load_preview_document(
     String,
 > {
     if path.starts_with(acacia_editor_rs::PACKAGE_SCHEME) {
-        return load_package_document(services, path, previous).map(|loaded| {
-            loaded.map(|(id, doc)| {
-                let stylesheets = load_package_preview_stylesheets(services, path, &doc.document);
-                (id, doc, stylesheets)
-            })
-        });
+        return load_package_document(services, path, previous).map(|opt| opt.map(|(id, doc)| (id, doc, Vec::new())));
     }
     let Some((id, root)) = lookup_project_document(services, path)? else {
         return Ok(None);
@@ -289,23 +284,6 @@ fn lookup_project_document(
         .ok_or_else(|| format!("Editor UI document '{path}' is not in the asset registry"))?
         .id();
     Ok(Some((id, root)))
-}
-
-fn load_package_preview_stylesheets(
-    services: &acacia_editor_host::editor_services::EditorServices,
-    path: &str,
-    document: &CompiledUiDocument,
-) -> Vec<Option<acacia_ui_style::Stylesheet>> {
-    document
-        .stylesheet_links()
-        .iter()
-        .map(|link| {
-            let path = linked_path(path, document.string(link.href))?;
-            let bytes = services.package_asset(&path).ok()?;
-            let css = std::str::from_utf8(&bytes).ok()?;
-            Some(acacia_ui_style::parse_stylesheet_with_diagnostics(css).0)
-        })
-        .collect()
 }
 
 /// A `package://<package>/<path>` document one of the running package

@@ -79,24 +79,6 @@ fn a_package_document_loads_only_while_its_package_editor_runs() {
     services.shutdown_with_host();
 }
 
-#[test]
-fn a_package_preview_preserves_an_unregistered_stylesheet_slot() {
-    let project = tempfile::tempdir().unwrap();
-    let services = linked_services(project.path());
-    install_linked(&services, project.path(), &[FIXTURE_PLUGIN]);
-
-    let document = acacia_ui_compiler::compile_ui_document(
-        "panel.html",
-        r#"<html><head><link rel="stylesheet" href="missing.css"></head><body></body></html>"#,
-        &acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap(),
-    )
-    .unwrap();
-    let sheets = load_package_preview_stylesheets(&services, FIXTURE_DOCUMENT, &document);
-    assert!(matches!(sheets.as_slice(), [None]));
-
-    services.shutdown_with_host();
-}
-
 fn load_editor_ui_document(project: &Path, id: AssetId) -> Result<CompiledUiDocument, String> {
     EditorUiDocuments::default()
         .load(project, id)
