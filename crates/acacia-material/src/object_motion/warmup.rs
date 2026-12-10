@@ -1,7 +1,24 @@
 use super::*;
 
-pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> [bool; 3] {
-    let mut needed = [false; 3];
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(super) struct NeededMotionVariants {
+    pub deformed: [bool; 2],
+    pub rigid: [bool; 2],
+}
+
+impl NeededMotionVariants {
+    pub(super) fn entries(self) -> [(MotionDrawMode, bool, bool); 4] {
+        [
+            (MotionDrawMode::Deformed, false, self.deformed[0]),
+            (MotionDrawMode::Deformed, true, self.deformed[1]),
+            (MotionDrawMode::Rigid, false, self.rigid[0]),
+            (MotionDrawMode::Rigid, true, self.rigid[1]),
+        ]
+    }
+}
+
+pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> NeededMotionVariants {
+    let mut needed = NeededMotionVariants::default();
     for usage in crate::warmup::usages(world, store) {
         let Some(material) = store.material(usage.material) else {
             continue;
@@ -10,8 +27,23 @@ pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> [b
         if matches!(info.alpha_mode, crate::AlphaMode::Blend) {
             continue;
         }
-        needed[usize::from(material.double_sided())] = true;
+        let side = usize::from(material.double_sided());
+        needed.rigid[side] = true;
     }
+    world.query_each::<(
+        &acacia_render3d::MeshRenderer3D,
+        &acacia_render3d::SkinnedMeshRenderer3D,
+    ), acacia_ecs::IncludeInactive, ()>(|(_, (renderer, _))| {
+        let Some(material) = store.material(renderer.material) else {
+            return;
+        };
+        let info = material.pass_info();
+        if matches!(info.alpha_mode, crate::AlphaMode::Blend) {
+            return;
+        }
+        let side = usize::from(material.double_sided());
+        needed.deformed[side] = true;
+    });
     needed
 }
 
@@ -49,10 +81,12 @@ pub(super) fn warm(world: &World) -> Result<(), String> {
         requests = motion.create_pipelines(key).map_err(|error| error.to_string())?;
         &requests
     };
-    let needed = needed_variants(world, &store);
-    for (pipeline, needed) in pipelines.iter().zip(needed) {
+    for (mode, double_sided, needed) in needed_variants(world, &store).entries() {
         if needed {
-            pipeline.resolve(&gpu).map_err(|error| error.to_string())?;
+            pipelines
+                .request(mode, double_sided)
+                .resolve(&gpu)
+                .map_err(|error| error.to_string())?;
         }
     }
     Ok(())

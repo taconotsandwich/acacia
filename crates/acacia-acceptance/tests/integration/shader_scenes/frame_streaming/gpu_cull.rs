@@ -62,6 +62,7 @@ fn cull_world(gpu: &GpuDevice, frames: &mut Frames) -> World {
                 alpha: AlphaVariant::Opaque,
                 double_sided: false,
             },
+            deformed: false,
             material_bind_group: GpuBindGroupId::PLACEHOLDER,
             mesh_kind: 0,
             vertex_buffer: GpuBufferId::PLACEHOLDER,

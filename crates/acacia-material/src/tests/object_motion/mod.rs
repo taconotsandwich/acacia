@@ -100,7 +100,10 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
         world.add_component(entity, GlobalTransform3D::identity());
     }
 
-    assert_eq!(warmup::needed_variants(&world, &store), [false, false, false]);
+    assert_eq!(
+        warmup::needed_variants(&world, &store),
+        warmup::NeededMotionVariants::default()
+    );
 
     // Blend materials never write motion.
     add_mat(
@@ -111,9 +114,12 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
             ..Default::default()
         },
     );
-    assert_eq!(warmup::needed_variants(&world, &store), [false, false, false]);
+    assert_eq!(
+        warmup::needed_variants(&world, &store),
+        warmup::NeededMotionVariants::default()
+    );
 
-    // Double-sided opaque selects slot 1.
+    // Double-sided rigid opaque selects only rigid double-sided pipeline.
     add_mat(
         &mut world,
         &mut store,
@@ -122,18 +128,269 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
             ..Default::default()
         },
     );
-    assert_eq!(warmup::needed_variants(&world, &store), [false, true, false]);
+    assert_eq!(
+        warmup::needed_variants(&world, &store),
+        warmup::NeededMotionVariants {
+            deformed: [false, false],
+            rigid: [false, true],
+        }
+    );
 
-    // Single-sided opaque selects slot 0 and slot 1.
+    // Single-sided rigid opaque selects both rigid sides; deformed stays off without skinned meshes.
     add_mat(&mut world, &mut store, crate::UnlitMaterial::default());
-    assert_eq!(warmup::needed_variants(&world, &store), [true, true, false]);
+    assert_eq!(
+        warmup::needed_variants(&world, &store),
+        warmup::NeededMotionVariants {
+            deformed: [false, false],
+            rigid: [true, true],
+        }
+    );
 
-    // Lit materials select slot 0 without enabling GPU-driven slot 2.
+    // A skinned mesh with a double-sided material enables deformed[1].
+    world.register_component::<acacia_render3d::SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+    let skinned = world.spawn();
+    let skinned_renderer = MeshRenderer3D::default();
+    store.insert(
+        skinned_renderer.material,
+        crate::UnlitMaterial {
+            double_sided: true,
+            ..Default::default()
+        },
+    );
+    world.add_component(skinned, skinned_renderer);
+    world.add_component(skinned, acacia_render3d::SkinnedMeshRenderer3D::default());
+    assert_eq!(
+        warmup::needed_variants(&world, &store),
+        warmup::NeededMotionVariants {
+            deformed: [false, true],
+            rigid: [true, true],
+        }
+    );
+
+    // Lit materials select single-sided rigid pipeline.
     let lit_world = World::new();
     let mut lit_store = crate::MaterialStore::new();
     lit_store.insert(
         acacia_render3d::MaterialId(acacia_core::AssetId::new()),
         crate::LitMaterial::default(),
     );
-    assert_eq!(warmup::needed_variants(&lit_world, &lit_store), [true, false, false]);
+    let lit_needed = warmup::needed_variants(&lit_world, &lit_store);
+    assert_eq!(
+        lit_needed,
+        warmup::NeededMotionVariants {
+            deformed: [false, false],
+            rigid: [true, false],
+        }
+    );
+    assert_eq!(
+        lit_needed.entries(),
+        [
+            (MotionDrawMode::Deformed, false, false),
+            (MotionDrawMode::Deformed, true, false),
+            (MotionDrawMode::Rigid, false, true),
+            (MotionDrawMode::Rigid, true, false),
+        ]
+    );
+}
+
+#[test]
+fn object_motion_pass_reads_opaque_compaction_when_present() {
+    use crate::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_batch_plan};
+    use crate::opaque_batches::{AlphaVariant, BatchPipelineSpec, OpaqueBucket, OpaqueCompactionFeature};
+    use acacia_gpu::{GpuBindGroupId, GpuBufferId};
+
+    let mut world = world_with_motion(true);
+    let plan = build_opaque_batch_plan(
+        vec![OpaqueSourceEntry {
+            bucket: OpaqueBucket::Unlit,
+            pipeline: BatchPipelineSpec::Unlit {
+                alpha: AlphaVariant::Opaque,
+                double_sided: false,
+            },
+            deformed: false,
+            material_bind_group: GpuBindGroupId::PLACEHOLDER,
+            mesh_kind: 0,
+            vertex_buffer: GpuBufferId::PLACEHOLDER,
+            index_buffer: GpuBufferId::PLACEHOLDER,
+            first_index: 0,
+            base_vertex: 0,
+            index_count: 6,
+            table_slot: 0,
+            instance_count: 1,
+            visibility_index: 0,
+            gi_override: 0,
+        }],
+        vec![1],
+        true,
+        256,
+    );
+    world.insert_resource(plan);
+
+    let mut graph = RenderGraph::new(64, 64);
+    OpaqueCompactionFeature::new().build(&mut graph, &world);
+    GBufferFeature.build(&mut graph, &world);
+    ObjectMotionFeature.build(&mut graph, &world);
+    graph.add_pass("motion_probe", |b| {
+        b.read(MOTION);
+        b.write_color("swapchain", TextureFormat::Rgba8Unorm);
+    });
+    graph.set_output("swapchain");
+    let compiled = graph.compile().expect("graph with compaction compiles");
+    let names: Vec<String> = compiled_pass_names(&graph, &compiled)
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let compact_pos = names
+        .iter()
+        .position(|n| n == "opaque_compact")
+        .expect("opaque_compact");
+    let motion_pos = names.iter().position(|n| n == "object_motion").expect("object_motion");
+    assert!(compact_pos < motion_pos, "compaction precedes object motion: {names:?}");
+}
+
+#[test]
+fn drive_rigid_motion_buckets_skips_deformed_and_deduplicates_state() {
+    use crate::opaque_batches::builder::{OpaqueSourceEntry, build_opaque_batch_plan};
+    use crate::opaque_batches::draw::{RigidMotionTarget, drive_rigid_motion_buckets};
+    use crate::opaque_batches::{AlphaVariant, BatchPipelineSpec, DrawRun, OpaqueBatch, OpaqueBucket};
+    use acacia_gpu::{GpuBindGroupId, GpuBufferId};
+
+    let bg = |id: u32| GpuBindGroupId::from_parts(id, 1).unwrap();
+    let buf = |id: u32| GpuBufferId::from_parts(id, 1).unwrap();
+    let entry = |bucket, pipeline, deformed, mat, vb, ib, slot| OpaqueSourceEntry {
+        bucket,
+        pipeline,
+        deformed,
+        material_bind_group: bg(mat),
+        mesh_kind: 0,
+        vertex_buffer: buf(vb),
+        index_buffer: buf(ib),
+        first_index: 0,
+        base_vertex: 0,
+        index_count: 6,
+        table_slot: slot,
+        instance_count: 1,
+        visibility_index: slot,
+        gi_override: 0,
+    };
+
+    let sources = vec![
+        // Rigid GBuffer + Rigid Unlit sharing pooled buffers and single-sided state.
+        entry(
+            OpaqueBucket::GBuffer,
+            BatchPipelineSpec::Pbr {
+                crossfade: false,
+                double_sided: false,
+            },
+            false,
+            1,
+            10,
+            20,
+            0,
+        ),
+        entry(
+            OpaqueBucket::Unlit,
+            BatchPipelineSpec::Unlit {
+                alpha: AlphaVariant::Opaque,
+                double_sided: false,
+            },
+            false,
+            2,
+            10,
+            20,
+            1,
+        ),
+        // Double-sided unlit switches pipeline only.
+        entry(
+            OpaqueBucket::Unlit,
+            BatchPipelineSpec::Unlit {
+                alpha: AlphaVariant::Opaque,
+                double_sided: true,
+            },
+            false,
+            3,
+            10,
+            20,
+            2,
+        ),
+        // Deformed batches must be skipped by rigid motion.
+        entry(
+            OpaqueBucket::GBuffer,
+            BatchPipelineSpec::Pbr {
+                crossfade: false,
+                double_sided: false,
+            },
+            true,
+            5,
+            11,
+            20,
+            4,
+        ),
+        // Transmissive bucket is excluded from MOTION_BUCKETS.
+        entry(
+            OpaqueBucket::ForwardTransmissive,
+            BatchPipelineSpec::Pbr {
+                crossfade: false,
+                double_sided: false,
+            },
+            false,
+            6,
+            10,
+            20,
+            5,
+        ),
+    ];
+
+    #[derive(Default)]
+    struct MockMotion {
+        events: Vec<String>,
+    }
+    impl RigidMotionTarget for MockMotion {
+        fn bind_whole_instances(&mut self) -> bool {
+            self.events.push("whole".into());
+            true
+        }
+        fn set_pipeline(&mut self, double_sided: bool) -> bool {
+            self.events.push(format!("pipe:{double_sided}"));
+            true
+        }
+        fn set_vertex_buffer(&mut self, vb: GpuBufferId) -> bool {
+            self.events.push(format!("vb:{}", vb.to_bits()));
+            true
+        }
+        fn set_index_buffer(&mut self, ib: GpuBufferId) -> bool {
+            self.events.push(format!("ib:{}", ib.to_bits()));
+            true
+        }
+        fn draw_run_indirect(&mut self, run: &DrawRun) {
+            self.events.push(format!("run:{}:{}", run.first_batch, run.batch_count));
+        }
+        fn draw_batch_slice(&mut self, batch_idx: u32, batch: &OpaqueBatch) -> bool {
+            self.events.push(format!("slice:{batch_idx}:{}", batch.compact_offset));
+            true
+        }
+    }
+
+    let whole_plan = build_opaque_batch_plan(sources.clone(), vec![0xFF], true, 256);
+    let mut whole_mock = MockMotion::default();
+    assert!(drive_rigid_motion_buckets(&mut whole_mock, &whole_plan, MOTION_BUCKETS));
+    assert_eq!(whole_mock.events.iter().filter(|e| *e == "whole").count(), 1);
+    assert_eq!(whole_mock.events.iter().filter(|e| e.starts_with("vb:")).count(), 1);
+    assert_eq!(whole_mock.events.iter().filter(|e| e.starts_with("ib:")).count(), 1);
+    assert_eq!(
+        whole_mock.events.iter().filter(|e| e.starts_with("pipe:")).count(),
+        2,
+        "single-sided shared across GBuffer and Unlit, then double-sided"
+    );
+    assert_eq!(
+        whole_mock.events.iter().filter(|e| e.starts_with("run:")).count(),
+        3,
+        "only the 3 rigid runs in MOTION_BUCKETS draw"
+    );
+
+    let slice_plan = build_opaque_batch_plan(sources, vec![0xFF], false, 256);
+    let mut slice_mock = MockMotion::default();
+    assert!(drive_rigid_motion_buckets(&mut slice_mock, &slice_plan, MOTION_BUCKETS));
+    assert_eq!(slice_mock.events.iter().filter(|e| *e == "whole").count(), 0);
+    assert_eq!(slice_mock.events.iter().filter(|e| e.starts_with("slice:")).count(), 3);
 }

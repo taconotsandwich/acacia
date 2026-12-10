@@ -407,7 +407,7 @@ pub const OBJECT_MOTION: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/common/motion.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
     ],
-    define_sets: &[&[], &["GPU_DRIVEN_INSTANCING"]],
+    define_sets: &[&[], &["RIGID_INSTANCING"]],
 };
 
 /// Fullscreen shaders initialized by both the 2D-only and 3D render paths.

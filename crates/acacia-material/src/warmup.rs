@@ -174,6 +174,7 @@ pub fn warm_scene(world: &mut World) -> Result<(), String> {
         crate::skybox_load::load_skybox_cubemap(world);
         crate::retarget::retarget_material_pipelines(world);
         crate::project_material::prepare_authored_material_gpu(world);
+        crate::opaque_batches::compact::warm_opaque_compaction_pipeline(world)?;
         warm_loaded(world)
     })?;
     let after = world.resource::<GpuDevice>().pipeline_cache().statistics();

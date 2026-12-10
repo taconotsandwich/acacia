@@ -13,7 +13,8 @@ use acacia_gpu::api::{
     TexelCopyTextureInfo, VertexState,
 };
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
-use acacia_material::{Material, MaterialStore, PbrMaterial, UnlitMaterial};
+use acacia_light3d::DirectionalLight3D;
+use acacia_material::{LitMaterial, Material, MaterialStore, PbrMaterial, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::motion::MOTION;
 use acacia_render::{FrameTarget, RenderFeature, RenderGraph, RenderPipeline};
@@ -425,6 +426,96 @@ fn glowing_blue() -> PbrMaterial {
         emissive_strength: 1.0 / exposure.exposure_multiplier_at(exposure.ev100),
         ..Default::default()
     }
+}
+
+fn lit_blue() -> LitMaterial {
+    LitMaterial {
+        base_color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
+        ..Default::default()
+    }
+}
+
+fn spawn_front_directional_light(app: &mut App) {
+    app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+    let light = app.world.spawn();
+    app.world.add_component(light, DirectionalLight3D::default());
+    app.world.add_component(
+        light,
+        GlobalTransform3D {
+            rotation: Quat::from_rotation_y(std::f32::consts::PI),
+            ..GlobalTransform3D::identity()
+        },
+    );
+}
+
+#[test]
+fn moving_lit_and_unlit_meshes_write_object_motion() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera3d) =
+        composed_mixed_app(&gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, 1);
+    look_orthographically(&mut app, camera3d);
+    install_probe(&mut app, &gpu);
+    spawn_front_directional_light(&mut app);
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+
+    let unlit_min = Vec2::new(8.75, 8.25);
+    let lit_min = Vec2::new(8.75, 40.25);
+    let moving = [
+        (
+            spawn_cube(
+                &mut app,
+                UnlitMaterial {
+                    double_sided: true,
+                    ..unlit_blue()
+                },
+                unlit_min - MOVE,
+            ),
+            unlit_min,
+        ),
+        (spawn_cube(&mut app, lit_blue(), lit_min - MOVE), lit_min),
+    ];
+    spawn_cube(&mut app, unlit_blue(), Vec2::new(40.0, 8.0));
+    spawn_cube(&mut app, lit_blue(), Vec2::new(40.0, 40.0));
+
+    let (_, motion) = render_probed(&mut app, &target, &gpu);
+    check_rows(&motion, |_| None, "the first frame for lit and unlit");
+    assert!(
+        app.world
+            .resource::<acacia_material::OpaqueBatches>()
+            .has_bucket(acacia_material::OpaqueBucket::Lit)
+    );
+
+    for (cube, min) in moving {
+        *app.world.get_component_mut::<GlobalTransform3D>(cube).unwrap() = covering(min);
+    }
+    let (frame, motion) = render_probed(&mut app, &target, &gpu);
+    for row in ROWS {
+        let start = ((row * SIZE + 48) * 4) as usize;
+        let still = &frame[start..start + 4];
+        assert!(
+            still[2] > still[0],
+            "the still cube on row {row} is drawn: got {still:?}"
+        );
+    }
+    check_rows(
+        &motion,
+        |column| (9..=24).contains(&column).then_some(MOVE),
+        "the frame the lit and unlit cubes moved",
+    );
+
+    let (_, motion) = render_probed(&mut app, &target, &gpu);
+    check_rows(&motion, |_| None, "the frame after lit and unlit stopped");
+}
+
+#[test]
+fn rigid_motion_batches_work_without_indirect_first_instance() {
+    let Some(gpu) = super::render3d_bindings::render3d::fixture::gpu_without_first_instance(false) else {
+        return;
+    };
+    check_motion(&gpu, 1, 9..=24);
 }
 
 #[test]

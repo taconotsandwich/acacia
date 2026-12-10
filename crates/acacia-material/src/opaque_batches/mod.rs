@@ -78,6 +78,13 @@ pub enum BatchPipelineSpec {
 }
 
 impl BatchPipelineSpec {
+    pub fn double_sided(&self) -> bool {
+        match self {
+            Self::Pbr { double_sided, .. } | Self::Unlit { double_sided, .. } => *double_sided,
+            Self::Lit { .. } | Self::Stylized { .. } | Self::Authored { .. } => false,
+        }
+    }
+
     fn sort_tag(&self) -> (u8, u8, u8) {
         match self {
             Self::Pbr {
@@ -118,6 +125,7 @@ impl PartialOrd for BatchPipelineSpec {
 pub struct OpaqueBatch {
     pub bucket: OpaqueBucket,
     pub pipeline: BatchPipelineSpec,
+    pub deformed: bool,
     pub material_bind_group: GpuBindGroupId,
     pub vertex_buffer: GpuBufferId,
     pub index_buffer: GpuBufferId,
@@ -133,6 +141,7 @@ pub struct OpaqueBatch {
 pub struct DrawRun {
     pub bucket: OpaqueBucket,
     pub pipeline: BatchPipelineSpec,
+    pub deformed: bool,
     pub material_bind_group: GpuBindGroupId,
     pub vertex_buffer: GpuBufferId,
     pub index_buffer: GpuBufferId,

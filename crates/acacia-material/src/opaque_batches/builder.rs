@@ -22,6 +22,7 @@ const INSTANCE_STRIDE_BYTES: u32 = std::mem::size_of::<InstanceData>() as u32;
 pub struct OpaqueSourceEntry {
     pub bucket: OpaqueBucket,
     pub pipeline: BatchPipelineSpec,
+    pub deformed: bool,
     pub material_bind_group: GpuBindGroupId,
     pub mesh_kind: u8,
     pub vertex_buffer: GpuBufferId,
@@ -39,6 +40,7 @@ pub struct OpaqueSourceEntry {
 struct BatchKey {
     bucket: OpaqueBucket,
     pipeline: BatchPipelineSpec,
+    deformed: bool,
     material_bind_group: GpuBindGroupId,
     mesh_kind: u8,
     vertex_buffer: GpuBufferId,
@@ -53,6 +55,7 @@ impl Ord for BatchKey {
         self.bucket
             .cmp(&other.bucket)
             .then_with(|| self.pipeline.cmp(&other.pipeline))
+            .then_with(|| self.deformed.cmp(&other.deformed))
             .then_with(|| {
                 self.material_bind_group
                     .to_bits()
@@ -78,6 +81,7 @@ impl BatchKey {
         Self {
             bucket: entry.bucket,
             pipeline: entry.pipeline.clone(),
+            deformed: entry.deformed,
             material_bind_group: entry.material_bind_group,
             mesh_kind: entry.mesh_kind,
             vertex_buffer: entry.vertex_buffer,
@@ -326,6 +330,7 @@ fn build_batch_plan_with_mode(
         batches.push(OpaqueBatch {
             bucket: key.bucket,
             pipeline: key.pipeline,
+            deformed: key.deformed,
             material_bind_group: key.material_bind_group,
             vertex_buffer: key.vertex_buffer,
             index_buffer: key.index_buffer,
@@ -374,6 +379,7 @@ fn build_draw_runs(batches: &[OpaqueBatch]) -> (Vec<DrawRun>, [Range<usize>; Opa
         let can_merge = runs.last().is_some_and(|last| {
             last.bucket == batch.bucket
                 && last.pipeline == batch.pipeline
+                && last.deformed == batch.deformed
                 && last.material_bind_group == batch.material_bind_group
                 && last.vertex_buffer == batch.vertex_buffer
                 && last.index_buffer == batch.index_buffer
@@ -393,6 +399,7 @@ fn build_draw_runs(batches: &[OpaqueBatch]) -> (Vec<DrawRun>, [Range<usize>; Opa
             runs.push(DrawRun {
                 bucket: batch.bucket,
                 pipeline: batch.pipeline.clone(),
+                deformed: batch.deformed,
                 material_bind_group: batch.material_bind_group,
                 vertex_buffer: batch.vertex_buffer,
                 index_buffer: batch.index_buffer,
@@ -497,6 +504,7 @@ pub(crate) fn push_builtin_bucket(
             },
             OpaqueBucket::AuthoredOpaque => continue,
         };
+        let deformed = cmd.previous_vertex_buffer.is_some();
         let (table_slot, instance_count, visibility_index, gi_override) = match cmd.instances {
             Some(range) => (range.first, range.count, ALWAYS_VISIBLE_SENTINEL, KEEP_GI_SENTINEL),
             None => (
@@ -509,6 +517,7 @@ pub(crate) fn push_builtin_bucket(
         out.push(OpaqueSourceEntry {
             bucket,
             pipeline,
+            deformed,
             material_bind_group,
             mesh_kind: mesh.mesh_kind,
             vertex_buffer: mesh.vertex_buffer,
@@ -541,6 +550,7 @@ pub(crate) fn push_authored_bucket(
             pipeline: BatchPipelineSpec::Authored {
                 pipelines: std::sync::Arc::clone(&cmd.pipelines),
             },
+            deformed: false,
             material_bind_group: cmd.material_bind_group,
             mesh_kind: mesh.mesh_kind,
             vertex_buffer: mesh.vertex_buffer,

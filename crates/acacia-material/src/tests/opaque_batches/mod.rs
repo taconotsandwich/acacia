@@ -45,6 +45,7 @@ fn entry(
     OpaqueSourceEntry {
         bucket,
         pipeline,
+        deformed: false,
         material_bind_group: dummy_bg(mat),
         mesh_kind: mesh.2,
         vertex_buffer: dummy_buf(mesh.0),
@@ -367,6 +368,7 @@ fn slice_binding_range_and_drive_opaque_buckets_deduplicate_and_fallback() {
             alpha: AlphaVariant::Opaque,
             crossfade: false,
         },
+        deformed: false,
         material_bind_group: dummy_bg(1),
         vertex_buffer: dummy_buf(1),
         index_buffer: dummy_buf(2),

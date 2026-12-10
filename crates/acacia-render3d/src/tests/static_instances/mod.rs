@@ -312,6 +312,10 @@ fn upload_populates_unset_static_instance_bounds_and_preserves_existing() {
     let rec0 = table.record(0);
     assert_eq!(rec0.bounds_center, [4.0, 5.0, 6.0]);
     assert!((rec0.bounds_radius - Vec3::splat(1.0).length() * 3.0).abs() < 1e-5);
+    assert_eq!(
+        rec0.previous_model_matrix, rec0.model_matrix,
+        "static instances with zeroed previous_model_matrix settle to model_matrix"
+    );
 
     let rec1 = table.record(1);
     assert_eq!(rec1.bounds_center, [9.0, 8.0, 7.0]);

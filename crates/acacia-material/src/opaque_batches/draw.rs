@@ -392,3 +392,208 @@ impl<'a> TransparentIndirectTarget<'a> {
         pass.draw_indexed_indirect(self.indirect_buf, offset);
     }
 }
+
+/// Draw recording target for rigid object-motion passes consuming compacted [`OpaqueBatches`].
+pub(crate) trait RigidMotionTarget {
+    fn bind_whole_instances(&mut self) -> bool;
+    fn set_pipeline(&mut self, double_sided: bool) -> bool;
+    fn set_vertex_buffer(&mut self, vb: GpuBufferId) -> bool;
+    fn set_index_buffer(&mut self, ib: GpuBufferId) -> bool;
+    fn draw_run_indirect(&mut self, run: &DrawRun);
+    fn draw_batch_slice(&mut self, batch_idx: u32, batch: &OpaqueBatch) -> bool;
+}
+
+/// Drive rigid object-motion indirect draws across `buckets`, skipping static and deformed runs.
+pub(crate) fn drive_rigid_motion_buckets<T: RigidMotionTarget>(
+    target: &mut T,
+    batches: &OpaqueBatches,
+    buckets: &[OpaqueBucket],
+) -> bool {
+    let whole_model = batches.supports_indirect_first_instance();
+    let mut whole_bound = false;
+    let mut encoded = true;
+    let mut current_double_sided: Option<bool> = None;
+    let mut current_vb: Option<GpuBufferId> = None;
+    let mut current_ib: Option<GpuBufferId> = None;
+
+    for &bucket in buckets {
+        for run in batches.runs_for(bucket) {
+            if run.deformed {
+                continue;
+            }
+            if whole_model && !whole_bound {
+                if !target.bind_whole_instances() {
+                    return false;
+                }
+                whole_bound = true;
+            }
+            let double_sided = run.pipeline.double_sided();
+            if current_double_sided != Some(double_sided) {
+                if !target.set_pipeline(double_sided) {
+                    encoded = false;
+                    continue;
+                }
+                current_double_sided = Some(double_sided);
+            }
+            if current_vb != Some(run.vertex_buffer) {
+                if !target.set_vertex_buffer(run.vertex_buffer) {
+                    encoded = false;
+                    continue;
+                }
+                current_vb = Some(run.vertex_buffer);
+            }
+            if current_ib != Some(run.index_buffer) {
+                if !target.set_index_buffer(run.index_buffer) {
+                    encoded = false;
+                    continue;
+                }
+                current_ib = Some(run.index_buffer);
+            }
+            if whole_model {
+                target.draw_run_indirect(run);
+            } else {
+                let end = run.first_batch + run.batch_count;
+                for batch_idx in run.first_batch..end {
+                    encoded &= target.draw_batch_slice(batch_idx, &batches.batches()[batch_idx as usize]);
+                }
+            }
+        }
+    }
+
+    encoded
+}
+
+struct RenderPassRigidMotionTarget<'a, 'encoder, F> {
+    pass: &'a mut RenderPass<'encoder>,
+    res: &'a RenderResources<'a>,
+    indirect_buf: &'a Buffer,
+    compacted_buf: &'a Buffer,
+    model_layout: &'a BindGroupLayout,
+    multi_draw: bool,
+    resolve_pipeline: F,
+}
+
+impl<F> RigidMotionTarget for RenderPassRigidMotionTarget<'_, '_, F>
+where
+    F: FnMut(bool) -> Result<RenderPipeline, GpuError>,
+{
+    fn bind_whole_instances(&mut self) -> bool {
+        let Ok(bg) = self.res.gpu.create_bind_group(&BindGroupDescriptor {
+            label: Some("object_motion_compacted_instances_bg"),
+            layout: self.model_layout,
+            entries: &[BindGroupEntry {
+                binding: 1,
+                resource: self.compacted_buf.as_entire_binding(),
+            }],
+        }) else {
+            return false;
+        };
+        self.pass.set_bind_group(1, &bg, &[]);
+        true
+    }
+
+    fn set_pipeline(&mut self, double_sided: bool) -> bool {
+        match (self.resolve_pipeline)(double_sided) {
+            Ok(pipeline) => {
+                self.pass.set_pipeline(&pipeline);
+                true
+            }
+            Err(GpuError::PipelineNotReady) => false,
+            Err(error) => {
+                tracing::warn!(%error, "object motion pipeline unavailable");
+                false
+            }
+        }
+    }
+
+    fn set_vertex_buffer(&mut self, vb: GpuBufferId) -> bool {
+        let Ok(buf) = self.res.buffers.get(vb) else {
+            return false;
+        };
+        self.pass.set_vertex_buffer(0, buf.slice(..));
+        true
+    }
+
+    fn set_index_buffer(&mut self, ib: GpuBufferId) -> bool {
+        let Ok(buf) = self.res.buffers.get(ib) else {
+            return false;
+        };
+        self.pass
+            .set_index_buffer(buf.slice(..), acacia_rhi::IndexFormat::Uint32);
+        true
+    }
+
+    fn draw_run_indirect(&mut self, run: &DrawRun) {
+        let mut dispatcher = RenderPassDispatcher::new(self.pass, self.indirect_buf);
+        let offset = u64::from(run.first_batch) * INDIRECT_ARGS_STRIDE;
+        dispatch_indirect_draws(&mut dispatcher, self.multi_draw, offset, run.batch_count);
+    }
+
+    fn draw_batch_slice(&mut self, batch_idx: u32, batch: &OpaqueBatch) -> bool {
+        let (byte_offset, byte_size) = slice_binding_range(batch);
+        let Ok(slice_bg) = self.res.gpu.create_bind_group(&BindGroupDescriptor {
+            label: Some("object_motion_compacted_slice_bg"),
+            layout: self.model_layout,
+            entries: &[BindGroupEntry {
+                binding: 1,
+                resource: BindingResource::Buffer(BufferBinding {
+                    buffer: self.compacted_buf,
+                    offset: byte_offset,
+                    size: Some(byte_size),
+                }),
+            }],
+        }) else {
+            return false;
+        };
+        self.pass.set_bind_group(1, &slice_bg, &[]);
+        self.pass
+            .draw_indexed_indirect(self.indirect_buf, u64::from(batch_idx) * INDIRECT_ARGS_STRIDE);
+        true
+    }
+}
+
+/// Draw rigid object-motion batches from compacted [`OpaqueBatches`] when present
+/// in both world and render graph. Returns `None` when running without GPU compaction.
+pub(crate) fn try_draw_rigid_motion_batches<F>(
+    pass: &mut RenderPass<'_>,
+    world: &World,
+    res: &RenderResources<'_>,
+    buckets: &[OpaqueBucket],
+    resolve_pipeline: F,
+) -> Option<bool>
+where
+    F: FnMut(bool) -> Result<RenderPipeline, GpuError>,
+{
+    let batches = world.get_resource::<OpaqueBatches>()?;
+    if batches.is_empty() {
+        return None;
+    }
+    let indirect_buf = graph_buffer(res, OPAQUE_INDIRECT_ARGS_BUFFER)?;
+    let compacted_buf = graph_buffer(res, OPAQUE_COMPACTED_INSTANCES_BUFFER)?;
+
+    let owned_layout;
+    let model_layout = match world
+        .get_resource::<DefaultMaterialBindGroups>()
+        .and_then(|defaults| res.bind_groups.get_layout(defaults.model_layout).ok())
+    {
+        Some(layout) => layout,
+        None => {
+            owned_layout = match fallback_model_layout(res.gpu) {
+                Ok(layout) => layout,
+                Err(_) => return Some(false),
+            };
+            &owned_layout
+        }
+    };
+
+    let mut target = RenderPassRigidMotionTarget {
+        pass,
+        res,
+        indirect_buf,
+        compacted_buf,
+        model_layout,
+        multi_draw: res.gpu.supports_multi_draw_indirect(),
+        resolve_pipeline,
+    };
+    Some(drive_rigid_motion_buckets(&mut target, &batches, buckets))
+}

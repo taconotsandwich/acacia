@@ -260,6 +260,9 @@ impl StaticInstanceBatches {
             let mask = layer_mask(owner.entity);
             for record in &mut instances {
                 record.layer_mask = mask;
+                if record.previous_model_matrix == [[0.0; 4]; 4] {
+                    record.previous_model_matrix = record.model_matrix;
+                }
             }
             populate_static_instance_bounds(&mut instances, &entry.batches);
             table.write_range(range.first, &instances);

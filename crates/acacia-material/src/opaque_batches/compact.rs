@@ -7,7 +7,7 @@ use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayout, ComputePipeline, ComputePipelineDescriptor,
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
-use acacia_gpu::{GpuDeviceId, StreamedBuffer};
+use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render3d::{INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceData, InstanceTable};
@@ -76,11 +76,10 @@ struct CachedCompactPipeline {
 }
 
 impl CachedCompactPipeline {
-    fn get_or_build(world: &World, res: &acacia_render::RenderResources<'_>) -> Option<Self> {
+    fn get_or_build(world: &World, gpu: &GpuDevice) -> Option<Self> {
         let cache = world.get_resource::<ShaderVariantCache>()?;
         let package = crate::shader_package::fixed(cache.library(), "opaque_compact").ok()?;
-        let shader = res
-            .gpu
+        let shader = gpu
             .create_shader_module(&ShaderModuleDescriptor {
                 label: Some("opaque_compact"),
                 package: &package,
@@ -98,8 +97,7 @@ impl CachedCompactPipeline {
             has_dynamic_offset: false,
             min_binding_size: None,
         };
-        let bind_group_layout = res
-            .gpu
+        let bind_group_layout = gpu
             .create_bind_group_layout(
                 &BindGroupLayoutDescriptor::new(vec![
                     entry(
@@ -119,8 +117,7 @@ impl CachedCompactPipeline {
             )
             .ok()?;
 
-        let pipeline_layout = res
-            .gpu
+        let pipeline_layout = gpu
             .create_pipeline_layout(&PipelineLayoutDescriptor {
                 label: Some("opaque_compact_layout"),
                 bind_group_layouts: &[Some(&bind_group_layout)],
@@ -128,8 +125,7 @@ impl CachedCompactPipeline {
             })
             .ok()?;
 
-        let pipeline = res
-            .gpu
+        let pipeline = gpu
             .create_compute_pipeline(&ComputePipelineDescriptor {
                 label: Some("opaque_compact_pipeline"),
                 layout: Some(&pipeline_layout),
@@ -141,7 +137,7 @@ impl CachedCompactPipeline {
             .ok()?;
 
         Some(Self {
-            device: res.gpu.id(),
+            device: gpu.id(),
             bind_group_layout,
             pipeline,
         })
@@ -189,6 +185,23 @@ impl RenderFeature for OpaqueCompactionFeature {
             PipelineSlot::Buffer(OPAQUE_INDIRECT_ARGS_BUFFER.into()),
             PipelineSlot::Buffer(OPAQUE_COMPACTED_INSTANCES_BUFFER.into()),
         ]
+    }
+
+    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        if world.get_resource::<ShaderVariantCache>().is_none() {
+            return Ok(());
+        }
+        let mut guard = self.pipeline.lock().unwrap_or_else(PoisonError::into_inner);
+        if guard.as_ref().is_none_or(|c| c.device != gpu.id()) {
+            *guard = CachedCompactPipeline::get_or_build(world, &gpu).map(Arc::new);
+        }
+        if guard.is_none() {
+            return Err("opaque compaction pipeline preparation failed".to_owned());
+        }
+        Ok(())
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
@@ -260,7 +273,7 @@ impl RenderFeature for OpaqueCompactionFeature {
                 let cached = {
                     let mut guard = cached_pipeline.lock().unwrap_or_else(PoisonError::into_inner);
                     if guard.as_ref().is_none_or(|c| c.device != res.gpu.id()) {
-                        *guard = CachedCompactPipeline::get_or_build(world, res).map(Arc::new);
+                        *guard = CachedCompactPipeline::get_or_build(world, res.gpu).map(Arc::new);
                     }
                     let Some(c) = guard.as_ref() else {
                         return;
@@ -318,6 +331,19 @@ impl RenderFeature for OpaqueCompactionFeature {
             });
         });
     }
+}
+
+/// Warm the `opaque_compact` compute pipeline in the GPU pipeline cache ahead of the first frame.
+pub(crate) fn warm_opaque_compaction_pipeline(world: &World) -> Result<(), String> {
+    let Some(gpu) = world.get_resource::<GpuDevice>() else {
+        return Ok(());
+    };
+    if world.get_resource::<ShaderVariantCache>().is_none() {
+        return Ok(());
+    }
+    CachedCompactPipeline::get_or_build(world, &gpu)
+        .map(|_| ())
+        .ok_or_else(|| "opaque compaction pipeline preparation failed".to_owned())
 }
 
 /// Ensure GPU frustum/layer culling runs in `graph` for extra cameras and probe

@@ -84,7 +84,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
    in `MeshPool`; `OpaqueCompactionFeature` compacts visible `VisibilityBitset3D` rows on the main
    view and GPU-culls frustum planes and `culling_mask` on extra cameras and probe captures (opaque
    and transparent alike), drawing via `multi_draw_indexed_indirect` or aligned `draw_indexed_indirect`
-   slices.
+   slices. `ObjectMotionFeature` draws rigid opaque batches from the same compacted indirect buffers
+   with `RIGID_INSTANCING` and keeps deformed draws on the two-stream vertex path.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other

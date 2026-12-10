@@ -62,11 +62,12 @@ fn check_records(app: &App, gpu: &GpuDevice, cubes: &[(Entity, GlobalTransform3D
 }
 
 /// Check that the frame drew each cube once, through its own table slot: the
-/// PBR cubes in the G-buffer pass, and the unlit ones in the unlit pass
-/// unless a GPU batch drew them.
-fn check_draws(app: &App, unlit: &[Entity], pbr: &[Entity], live_batch: bool) {
+/// PBR cubes in the G-buffer pass and the unlit ones in the unlit pass,
+/// batched into `OpaqueBatches`.
+fn check_draws(app: &App, unlit: &[Entity], pbr: &[Entity]) {
     let table = app.world.resource::<InstanceTable>();
     let lists = app.world.resource::<acacia_material::DrawLists>();
+    let batches = app.world.resource::<acacia_material::OpaqueBatches>();
     let drawn = |draws: &[DrawCommand]| {
         let mut drawn: Vec<_> = draws.iter().map(|draw| (draw.entity_index, draw.slot)).collect();
         drawn.sort_unstable();
@@ -81,8 +82,9 @@ fn check_draws(app: &App, unlit: &[Entity], pbr: &[Entity], live_batch: bool) {
         expected
     };
     assert_eq!(drawn(&lists.gbuffer), expected(pbr), "G-buffer draws");
-    let unlit = if live_batch { Vec::new() } else { expected(unlit) };
-    assert_eq!(drawn(&lists.unlit), unlit, "unlit draws");
+    assert_eq!(drawn(&lists.unlit), expected(unlit), "unlit draws");
+    assert!(batches.has_bucket(acacia_material::OpaqueBucket::GBuffer));
+    assert!(batches.has_bucket(acacia_material::OpaqueBucket::Unlit));
 }
 
 #[test]
@@ -90,11 +92,6 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let required = acacia_rhi::GraphicsFeatures::MULTI_DRAW_INDIRECT
-        | acacia_rhi::GraphicsFeatures::TEXTURE_BINDING_ARRAY
-        | acacia_rhi::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-        | acacia_rhi::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-    let live_batch = gpu.features().contains(required);
     let (mut app, target, camera) = composed_mixed_app(&gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, 1);
     look_orthographically(&mut app, camera);
     install_probe(&mut app, &gpu);
@@ -129,7 +126,7 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     check_rows(&motion, |_| None, "the first frame");
     let first = still(&app);
     check_records(&app, &gpu, &first, "the first frame");
-    check_draws(&app, &[movers[0], jumpers[0]], &[movers[1], jumpers[1]], live_batch);
+    check_draws(&app, &[movers[0], jumpers[0]], &[movers[1], jumpers[1]]);
 
     // The movers move; the jumpers teleport 4 pixels left, to cover
     // columns 40 to 55.
@@ -161,7 +158,7 @@ fn cubes_that_stop_or_teleport_hold_still_after() {
     let (_, motion) = render_probed(&mut app, &target, &gpu);
     check_rows(&motion, |_| None, "the frame after the moves");
     check_records(&app, &gpu, &still(&app), "the frame after the moves");
-    check_draws(&app, &[movers[0], jumpers[0]], &[movers[1], jumpers[1]], live_batch);
+    check_draws(&app, &[movers[0], jumpers[0]], &[movers[1], jumpers[1]]);
 
     // A teleport suppresses only its own jump: the next move draws motion.
     for jumper in jumpers {
