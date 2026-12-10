@@ -1,6 +1,6 @@
 # Lint runtime, editor, dev or cli; fmt, caps, unsafe and taffy check source policies; --quick skips dependencies.
 [group("quality")]
-lint *args: (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
+lint *args: (local-ready "jq" "pkgconf" "ffmpeg" "libclang" "nasm")
     #!/bin/sh
     set -eu
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} lint "$0" "$@"; done
@@ -8,19 +8,43 @@ lint *args: (local-ready "pkgconf" "ffmpeg" "libclang" "nasm")
     acacia_local_env {{ quote(justfile_directory()) }}
     scope=all
     quick=false
+    engine_profile=
+    engine_profile_given=false
     case "${1-}" in runtime|editor|dev|cli|fmt|caps|unsafe|taffy) scope=$1; shift ;; esac
-    case "${1-}" in --quick) quick=true; shift ;; esac
-    [ "$#" -eq 0 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy] [--quick]' >&2; exit 2; }
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+        --quick) quick=true ;;
+        --engine-profile)
+            [ "$#" -ge 2 ] || { echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy] [--quick] [--engine-profile <selector>]' >&2; exit 2; }
+            engine_profile=$2
+            engine_profile_given=true
+            shift ;;
+        --engine-profile=*)
+            engine_profile=${1#--engine-profile=}
+            engine_profile_given=true ;;
+        *)
+            echo 'usage: just lint [runtime|editor|dev|cli|fmt|caps|unsafe|taffy] [--quick] [--engine-profile <selector>]' >&2
+            exit 2 ;;
+        esac
+        shift
+    done
+    case "$scope" in
+    fmt|caps|unsafe|taffy)
+        [ "$quick" = false ] || { echo '--quick applies to package scopes' >&2; exit 2; }
+        [ "$engine_profile_given" = false ] || { echo '--engine-profile applies to package scopes' >&2; exit 2; } ;;
+    esac
+    if [ "$engine_profile_given" = true ]; then
+        [ -n "$engine_profile" ] || { echo '--engine-profile must not be empty' >&2; exit 2; }
+        plan=$(cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- engine-profile "$engine_profile" '[]')
+        ACACIA_ENGINE_PROFILE=$(printf '%s\n' "$plan" | jq --binary -r '.enabled_csv')
+        export ACACIA_ENGINE_PROFILE
+    fi
     if [ "$quick" = true ]; then
         set -- --no-deps
         if [ "$scope" = editor ]; then
             exec cargo clippy --no-deps -p acacia-editor -p acacia-editor-host -p acacia-editor-runtime -p acacia-editor-mcp --all-targets --locked -- -D warnings
         fi
     fi
-    case "$scope" in
-    fmt|caps|unsafe|taffy)
-        [ "$quick" = false ] || { echo '--quick applies to package scopes' >&2; exit 2; } ;;
-    esac
     editor=false
     if [ "$scope" = all ]; then
         case "$(rustc -vV)" in *"host: aarch64-apple-darwin"*|*"host: x86_64-unknown-linux-gnu"*) editor=true ;; esac
@@ -461,7 +485,11 @@ _lint-dev *args:
 
 [private]
 _lint-cli *args:
-    @cargo clippy --locked "$@" -p acacia-cli --all-targets --features acacia-cli/acacia-rendering -- -D warnings
+    @cargo run --target host-tuple --locked --quiet -p acacia-dev-catalog -- with-benchmark-features cargo clippy "$@" \
+        -p acacia-cli \
+        --all-targets --locked \
+        --features acacia-cli/acacia-rendering \
+        -- -D warnings
 
 [private]
 _lint-unsafe:
