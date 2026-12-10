@@ -74,8 +74,7 @@ pub const FIELD_HEIGHT: f32 = 22.0;
 /// Inner horizontal text inset of flat text fields.
 pub const FIELD_PAD_H: f32 = 3.0;
 pub const ICON_BUTTON_SIZE: f32 = 24.0;
-pub const TAB_HEIGHT: f32 = 28.0;
-pub const TAB_WIDTH: f32 = 120.0;
+pub const TAB_HEIGHT: f32 = 24.0;
 pub const ICON_SIZE: f32 = 16.0;
 /// Compact glyph size for dense secondary icons: dropdown/disclosure chevrons,
 /// list-row status badges, search-field hints, and trailing field affordances.
@@ -193,7 +192,7 @@ pub const COLOR_TOKENS: [(&str, Rgba8); 28] = [
     ("drop-highlight", DROP_HIGHLIGHT),
 ];
 
-pub const LENGTH_TOKENS: [(&str, f32); 48] = [
+pub const LENGTH_TOKENS: [(&str, f32); 47] = [
     ("panel-radius", PANEL_RADIUS),
     ("control-radius", CONTROL_RADIUS),
     ("menu-height", MENU_HEIGHT),
@@ -206,7 +205,6 @@ pub const LENGTH_TOKENS: [(&str, f32); 48] = [
     ("field-pad-h", FIELD_PAD_H),
     ("icon-button-size", ICON_BUTTON_SIZE),
     ("tab-height", TAB_HEIGHT),
-    ("tab-width", TAB_WIDTH),
     ("icon-size", ICON_SIZE),
     ("icon-size-sm", ICON_SIZE_SM),
     ("splitter-hit-size", SPLITTER_HIT_SIZE),
@@ -248,16 +246,19 @@ pub const STRING_TOKENS: [(&str, &str); 1] = [("ui-font", UI_FONT)];
 
 macro_rules! theme_css_literal {
     () => {
-        "\
+        concat!(
+            "\
 html, body {
     --bg-window: #0d0e12;
     --bg-status: #0d0e12;
+    --bg-canvas: #111218;
     --bg-inset: #13141a;
     --bg-panel: #1a1b22;
     --bg-header: #21232b;
     --bg-overlay: #22242d;
     --bg-subpanel: #23252e;
     --bg-hover: #282a35;
+    --bg-active: rgba(236, 236, 242, 0.10);
     --bg-selected: #2b3344;
     --bg-selected-dim: #212736;
     --bg-raised: #2f323e;
@@ -265,7 +266,10 @@ html, body {
     --bg-raised-active: #444959;
     --border: #08080c;
     --border-subtle: #2a2c36;
+    --hairline: #2a2c36;
     --border-strong: #424554;
+    --border-loud: #424554;
+    --highlight: rgba(236, 236, 242, 0.07);
     --text: #ececf2;
     --text-2: #a8a5b2;
     --text-3: #6f6c7a;
@@ -284,9 +288,16 @@ html, body {
     --accent-gradient-h: linear-gradient(90deg, #82b0e8 0%, #7c92d8 52%, #a882e0 100%);
     --drop-highlight: #8ab8ec;
     --ok: #4cc38a;
+    --ok-subtle: rgba(76, 195, 138, 0.20);
     --warn: #ff8f40;
+    --warn-subtle: rgba(255, 143, 64, 0.20);
+    --warn-surface: rgba(255, 143, 64, 0.20);
     --danger: #ff6369;
+    --danger-subtle: rgba(255, 99, 105, 0.20);
+    --danger-surface: #2b1b20;
     --info: #5eb1ff;
+    --info-subtle: rgba(94, 177, 255, 0.20);
+    --scrim: rgba(6, 7, 10, 0.70);
     --axis-x: #ff6b6b;
     --axis-y: #7bd88f;
     --axis-z: #6cb6ff;
@@ -296,20 +307,43 @@ html, body {
     --r-lg: 8px;
     --r-xl: 10px;
     --r-pill: 999px;
-    --shadow-1: 0 2px 6px rgba(0, 0, 0, 0.34);
-    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.44);
-    --shadow-3: 0 10px 28px rgba(0, 0, 0, 0.56);
+    --s-1: 4px;
+    --s-2: 8px;
+    --s-3: 12px;
+    --s-4: 16px;
+    --s-5: 20px;
+    --s-6: 24px;
+    --s-8: 32px;
+    --h-sm: 20px;
+    --h-md: 22px;
+    --h-lg: 24px;
+    --h-xl: 28px;
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-2: 0 4px 10px rgba(0, 0, 0, 0.45);
+    --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --t-fast: 120ms;
+    --t-med: 180ms;
     --font-ui: \"JetBrains Mono\";
+    --font-mono: \"JetBrains Mono\";
     --fs-xs: 10px;
     --fs-sm: 11px;
     --fs-md: 12px;
     --fs-lg: 13px;
     --fs-xl: 16px;
+    --fs-caption: 11px;
+    --fs-body-sm: 12px;
+    --fs-body: 12px;
+    --fs-title: 13px;
+    --fs-page: 14px;
+    --fs-display: 18px;
     --scrollbar-thumb: rgba(236, 236, 242, 0.14);
-    --scrollbar-track-hover: rgba(255, 255, 255, 0.04);
-    --scrollbar-button: rgba(236, 236, 242, 0.08);
-    --scrollbar-button-hover: rgba(236, 236, 242, 0.45);
-}"
+    --scrollbar-thumb-hover: rgba(236, 236, 242, 0.26);
+}
+
+",
+            include_str!("widgets.css")
+        )
     };
 }
 
@@ -327,47 +361,6 @@ html, body {
     font-family: var(--font-ui);
     font-size: var(--fs-md);
     accent-color: var(--accent);
-}
-::-acacia-scrollbar {
-    width: 14px;
-    height: 14px;
-    border-radius: 7px;
-    background-color: transparent;
-}
-::-acacia-scrollbar:hover { background-color: var(--scrollbar-track-hover); }
-::-acacia-scrollbar-track {
-    padding: 16px;
-    border-radius: 7px;
-    -acacia-scrollbar-track-press: drag;
-}
-::-acacia-scrollbar-thumb {
-    width: 2px;
-    height: 2px;
-    min-width: 16px;
-    min-height: 16px;
-    margin: 4px;
-    border-radius: 7px;
-    background-color: var(--scrollbar-thumb);
-}
-::-acacia-scrollbar-thumb:hover { width: 6px; height: 6px; }
-::-acacia-scrollbar-button {
-    width: 8px;
-    height: 6px;
-    margin: 4px;
-    border-radius: 1px;
-    -acacia-scrollbar-glyph-radius: 1.474px;
-    -acacia-scrollbar-step: 10px;
-    color: var(--scrollbar-button);
-    opacity: 0;
-}
-:hover::-acacia-scrollbar-button,
-::-acacia-scrollbar-button:hover { opacity: 1; }
-::-acacia-scrollbar-button:hover { color: var(--scrollbar-button-hover); }
-::-acacia-scrollbar-button:active {
-    opacity: 1;
-    color: var(--scrollbar-thumb);
-    width: 6px;
-    height: 4.5px;
 }
 a[href] { color: var(--accent-cyan); }
 hr { border-width: 0; height: 1px; background-color: var(--border-subtle); }
@@ -434,25 +427,6 @@ summary { color: var(--text); font-weight: 600; cursor: pointer; }
 table { border-radius: var(--r-md); background-color: var(--bg-panel); }
 th { background-color: var(--bg-header); color: var(--text-2); font-weight: 600; padding: 4px 8px; }
 td { padding: 4px 8px; color: var(--text); }
-.subpanel {
-    background-color: var(--bg-subpanel);
-    border-width: 0;
-    border-radius: var(--r-md);
-    padding: 10px 12px;
-}
-.inset-box {
-    background-color: var(--bg-inset);
-    border-width: 0;
-    border-radius: var(--r-md);
-    padding: 8px 10px;
-}
-.chip {
-    background-color: var(--bg-raised);
-    color: var(--text-2);
-    border-width: 0;
-    border-radius: var(--r-pill);
-    padding: 2px 8px;
-}
 #audio-doc-panels {
     width: 160px;
     height: 22px;

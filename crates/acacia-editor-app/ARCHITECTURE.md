@@ -44,7 +44,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI |
 | `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window title, presentation endpoint, editor UI documents |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
-| `assets/ui/`, `assets/worlds/main.acacia` | The shell's HTML and CSS, and the world holding `EditorShell` |
+| `assets/ui/`, `assets/worlds/main.acacia` | The shell's HTML, CSS (`theme.css` and `fonts/` generated from `acacia-editor-theme`), and the world holding `EditorShell` |
 | `assets/scripts/rust/` | The `acacia-editor-ui` crate |
 | `imports/`, `settings/` | The project's import registry and settings |
 
