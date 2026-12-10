@@ -2,12 +2,12 @@ use std::f32::consts::FRAC_PI_2;
 
 use acacia_editor_protocol::viewport::ToolShape;
 use acacia_editor_rs::PropertyValue;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 use super::{at, double, fields, handle, near, ray_through};
 use crate::spatial::{
     fields::Fields,
-    geometry::{Pose, Ray},
+    geometry::{Pose, Pose2D, Ray},
     gizmo,
     handle::{FieldValue, pick},
     source::{self, LISTENER, SOURCE},
@@ -31,22 +31,31 @@ fn audio_source(cone: bool) -> Fields {
 }
 
 #[test]
-fn a_source_draws_its_distances_and_offers_them_as_handles() {
+fn a_source_offers_its_distances_as_handles_and_leaves_its_ranges_to_the_guide() {
     let center = Vec3::new(1.0, 2.0, 3.0);
-    let gizmo = source::source(&audio_source(false), at(center));
-    assert_eq!(gizmo.handles.len(), 2, "a closed cone offers no handles");
-    assert!(matches!(
-        gizmo.shapes.as_slice(),
-        [
-            ToolShape::WireSphere { center: c1, radius: r1, .. },
-            ToolShape::WireSphere { center: c2, radius: r2, .. },
-        ] if near(Vec3::from_array(*c1), center)
-            && (*r1 - 2.0).abs() < 1e-3
-            && near(Vec3::from_array(*c2), center)
-            && (*r2 - 10.0).abs() < 1e-3
-    ));
+    let gizmo = source::source(&audio_source(true), at(center));
+    assert_eq!(gizmo.handles.len(), 4);
+    assert!(gizmo.shapes.is_empty(), "the World View guide draws the ranges");
+    assert_eq!(
+        source::source(&audio_source(false), at(center)).handles.len(),
+        2,
+        "a closed cone offers no handles"
+    );
     assert!(near(handle(&gizmo, "MinDistance").at, center + Vec3::X * 2.0));
     assert!(near(handle(&gizmo, "MaxDistance").at, center + Vec3::X * 10.0));
+}
+
+#[test]
+fn a_2d_source_offers_its_distances_and_cone_as_handles_and_leaves_its_ranges_to_the_guide() {
+    let gizmo = source::source_2d(&audio_source(true), Pose2D::from_tr(Vec2::new(1.0, 2.0), 0.0));
+    assert!(gizmo.shapes.is_empty(), "the World View guide draws the ranges");
+    assert!(near(handle(&gizmo, "MaxDistance").at, Vec3::new(11.0, 2.0, 0.0)));
+    // The cone opens around the node's Y; its rim handle sits on the X side.
+    let half = 30f32.to_radians();
+    assert!(near(
+        handle(&gizmo, "ConeInnerAngle").at,
+        Vec3::new(1.0 + half.sin() * 10.0, 2.0 + half.cos() * 10.0, 0.0)
+    ));
 }
 
 #[test]
@@ -132,24 +141,6 @@ fn a_listener_draws_forward_and_up_and_offers_no_handle() {
         "up"
     );
     assert!(gizmo::of(SOURCE, &audio_source(true), pose).is_some());
-}
-
-#[test]
-fn a_source_draws_its_near_and_far_distances_in_the_theme_info_color() {
-    let gizmo = source::source(&audio_source(false), at(Vec3::ZERO));
-    let colors: Vec<[f32; 4]> = gizmo
-        .shapes
-        .iter()
-        .filter_map(|shape| match shape {
-            ToolShape::WireSphere { color, .. } => Some(*color),
-            _ => None,
-        })
-        .collect();
-    let info = [94.0 / 255.0, 177.0 / 255.0, 1.0];
-    assert_eq!(
-        colors,
-        [[info[0], info[1], info[2], 0.9], [info[0], info[1], info[2], 0.45]]
-    );
 }
 
 #[test]

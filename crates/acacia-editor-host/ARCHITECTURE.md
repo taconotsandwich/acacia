@@ -77,9 +77,8 @@ Package: `acacia-editor`. Zone: tooling.
 4. Control connections run side by side, each answered in order;
    connection count and line length are bounded, and a client that
    stops reading never pins shutdown.
-5. The World View is linked in by the composition root, or none; a
-   request that needs it answers accordingly. No lighting package
-   registered means lighting is not baked.
+5. The World View is linked in by the composition root, or none; a request
+   that needs it answers accordingly. No lighting package, no light bake.
 6. The play child opens no devices, so the editor reads the devices a
    package names and forwards them only while Play runs.
 7. A Rust editor hook keeps a token, not the editor, calls it only on
@@ -91,19 +90,20 @@ Package: `acacia-editor`. Zone: tooling.
    shapes with no color of their own, such as `Axes`, draw from the
    theme's `ViewportPalette`. 3D guides of a `GizmoKind` draw only while
    `WorldViewGuidePainter::shows` it.
-10. A World View mirrors the host's whole node selection
-    (`WorldView::set_selection`), built by `world_view::view_selection`:
-    the selected nodes in the host's order with the active node last.
+10. `WorldView::set_selection` mirrors the host's node selection in its
+    order, active node last (`world_view::view_selection`); the 3D guides
+    and extensions (`WorldViewContext::selection`) see the same selection.
 11. A left press goes, in order, to the orientation widget, the selected
-    light's handles (`world_view::light_handles`), the extensions
+    light's handles (`world_view::light_handles`), the move gizmo an
+    extension places (`gizmo_anchor`, `DragMode::Anchor`), the extensions
     (`WorldView::extension_pointer`), the gizmo and picking. A widget press
     (`WorldView::orientation_at`) orbits; a release within `CLICK_SLOP` of
     an axis disc turns the view down it (`WorldView::align_view`).
 12. A light drag previews in the view; a left release writes the field
-    once through `set_node_component_field`, and Escape puts it back. An
-    extension that takes a press (`DragMode::Extension`) gets the drag
-    and release and answers with a `WorldViewGesture` that its package's
-    `ViewportGestureProvider` applies. Other buttons do nothing meanwhile.
+    once through `set_node_component_field`. Drags of an extension's press
+    (`DragMode::Extension`) or placed gizmo (`gizmo_moved`) go to it, and
+    its package's `ViewportGestureProvider` applies its `WorldViewGesture`.
+    Escape puts a light or gizmo back; other buttons do nothing meanwhile.
 13. A left press on empty space, or with the Select tool, picks on
     release; dragged past `CLICK_SLOP` it shows a marquee and selects
     `WorldView::nodes_in_rect` through `select_nodes`: Shift adds, Command
@@ -135,8 +135,8 @@ Package: `acacia-editor`. Zone: tooling.
 - `src/tests/`: session thread, snapshot queries against the session
   route table, control, builds and declaration reload, managed editor,
   render ticks and capture, import watcher, play gates and presentation,
-  profiler metrics projection, world-view geometry, light handle,
-  extension and box selection drags, contribution-view selection.
+  profiler metrics projection, world-view geometry, light handle, placed
+  gizmo, extension and box selection drags, contribution-view selection.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
   `isolation.editor-host-ui-lint`, `formal.reachability.benchmark-workloads`.

@@ -1,4 +1,5 @@
 use super::*;
+mod anchor;
 mod box_select;
 mod extension;
 mod light_handles;

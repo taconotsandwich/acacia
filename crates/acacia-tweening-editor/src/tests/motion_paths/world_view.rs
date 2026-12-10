@@ -209,7 +209,6 @@ impl Scene {
             surface: WorldViewSurface::Editor,
             view_mode: ViewportViewMode::D3,
             navigation_overlay_visible: false,
-            selected: None,
             palette: self.palette,
         }
     }
@@ -218,6 +217,7 @@ impl Scene {
         let context = WorldViewContext {
             world: &self.world,
             info: self.info(),
+            selection: &[],
             entity_to_node: &self.nodes,
             projection: &Flat,
         };
@@ -230,10 +230,35 @@ impl Scene {
         let context = WorldViewContext {
             world: &self.world,
             info: self.info(),
+            selection: &[],
             entity_to_node: &self.nodes,
             projection: &Flat,
         };
         self.extension.pointer(&context, WorldViewPointer { phase, position })
+    }
+
+    /// Where the extension places the view's move gizmo on `surface`.
+    fn anchor(&self, surface: WorldViewSurface) -> Option<WorldViewGizmoAnchor> {
+        let context = WorldViewContext {
+            world: &self.world,
+            info: WorldViewInfo { surface, ..self.info() },
+            selection: &[],
+            entity_to_node: &self.nodes,
+            projection: &Flat,
+        };
+        self.extension.gizmo_anchor(&context)
+    }
+
+    /// Move the view's gizmo, as a drag of it does.
+    fn gizmo(&mut self, phase: WorldViewGizmoPhase, position: Vec3) -> WorldViewPointerOutcome {
+        let context = WorldViewContext {
+            world: &self.world,
+            info: self.info(),
+            selection: &[],
+            entity_to_node: &self.nodes,
+            projection: &Flat,
+        };
+        self.extension.gizmo_moved(&context, phase, position)
     }
 }
 
@@ -374,27 +399,37 @@ fn the_playhead_is_a_9_px_accent_disc_on_every_path() {
 }
 
 #[test]
-fn the_selected_key_carries_a_move_handle_in_the_axis_colors() {
+fn the_views_move_gizmo_sits_on_the_selected_key_and_the_paths_draw_no_handle_of_their_own() {
     let mut scene = Scene::two_tracks();
+    assert_eq!(scene.anchor(WorldViewSurface::Editor), None);
     scene.select("T1", "Vector3#1", 0.0);
-    let paint = scene.paint();
-    let handle: Vec<_> = lines(&paint)
-        .into_iter()
-        .filter(|line| line.width == 2.0 * SCALE as f32)
-        .collect();
-    let palette = scene.palette;
     assert_eq!(
-        handle.iter().map(|line| line.color).collect::<Vec<_>>(),
-        [rgba_u8(palette.axis_x), rgba_u8(palette.axis_y)]
+        scene.anchor(WorldViewSurface::Editor),
+        Some(WorldViewGizmoAnchor {
+            position: A_END,
+            locked: [false; 3],
+        })
     );
-    // The z axis points into the screen: it has no length to draw.
-    assert_eq!(handle[0].from, pixel(A_END));
-    scene.select("", "", 0.0);
+    assert_eq!(scene.anchor(WorldViewSurface::Runtime), None);
     assert!(
         lines(&scene.paint())
             .iter()
-            .all(|line| line.width != 2.0 * SCALE as f32)
+            .all(|line| line.width == 1.5 * SCALE as f32),
+        "only the paths draw lines"
     );
+    scene.select("", "", 0.0);
+    assert_eq!(scene.anchor(WorldViewSurface::Editor), None);
+}
+
+#[test]
+fn the_gizmo_keeps_a_2d_key_in_its_plane() {
+    let mut scene = Scene::two_tracks();
+    scene.select("T1", "Vector3#1", 0.0);
+    scene.extension.sampled.keys[0].dimension = Dimension::D2;
+    let anchor = scene
+        .anchor(WorldViewSurface::Editor)
+        .expect("the gizmo sits on the key");
+    assert_eq!(anchor.locked, [false, false, true]);
 }
 
 #[test]
@@ -405,6 +440,7 @@ fn nothing_draws_without_a_sampled_tween_or_off_the_editor_surface() {
     let context = WorldViewContext {
         world: &scene.world,
         info,
+        selection: &[],
         entity_to_node: &scene.nodes,
         projection: &Flat,
     };
@@ -470,44 +506,23 @@ fn pressing_a_key_selects_its_clip_and_a_press_elsewhere_is_left_alone() {
 }
 
 #[test]
-fn dragging_the_handle_moves_the_key_along_its_axis_and_releasing_edits_the_value() {
+fn dragging_the_gizmo_moves_the_key_and_releasing_it_edits_the_value() {
     let mut scene = Scene::two_tracks();
     scene.select("T1", "Vector3#1", 0.0);
-    let start = pixel(A_END);
-    // The x axis handle runs right from the key; grab it 30 px along.
-    let grab = [start[0] + 30.0, start[1]];
+    let moved = Vec3::new(12.0, 0.0, 0.0);
     assert_eq!(
-        scene.pointer(WorldViewPointerPhase::Press, grab),
+        scene.gizmo(WorldViewGizmoPhase::Drag, moved),
         WorldViewPointerOutcome::Captured
     );
-    assert_eq!(
-        scene.pointer(WorldViewPointerPhase::Drag, [grab[0] + 20.0, grab[1] + 7.0]),
-        WorldViewPointerOutcome::Captured
-    );
-    let paint = scene.paint();
     assert!(
-        discs(&paint)
+        discs(&scene.paint())
             .iter()
-            .any(|disc| disc.0 == pixel(Vec3::new(12.0, 0.0, 0.0)) && disc.1 == 14.0)
+            .any(|disc| disc.0 == pixel(moved) && disc.1 == 14.0),
+        "the key draws where the gizmo has it"
     );
-    // The dragged axis is the active part, in `--text` and a pixel wider; the
-    // other stays in its axis color.
-    let palette = scene.palette;
-    let handle: Vec<_> = lines(&paint)
-        .into_iter()
-        .filter(|line| line.from == pixel(Vec3::new(12.0, 0.0, 0.0)))
-        .map(|line| (line.color, line.width))
-        .collect();
+    assert_eq!(scene.anchor(WorldViewSurface::Editor).unwrap().position, moved);
     assert_eq!(
-        handle,
-        [
-            (rgba_u8(palette.text), 3.0 * SCALE as f32),
-            (rgba_u8(palette.axis_y), 2.0 * SCALE as f32),
-        ]
-    );
-    let released = scene.pointer(WorldViewPointerPhase::Release, [grab[0] + 20.0, grab[1] + 7.0]);
-    assert_eq!(
-        released,
+        scene.gizmo(WorldViewGizmoPhase::Release, moved),
         WorldViewPointerOutcome::Gesture(WorldViewGesture {
             package: "acacia-tweening",
             payload: MotionGesture::MoveKey {
@@ -519,30 +534,31 @@ fn dragging_the_handle_moves_the_key_along_its_axis_and_releasing_edits_the_valu
             .to_json(),
         })
     );
+    assert!(scene.extension.drag.is_none());
 }
 
 #[test]
-fn a_drag_that_moves_nothing_edits_nothing_and_a_cancelled_one_drops_the_handle() {
+fn a_gizmo_let_go_where_it_began_edits_nothing_and_a_cancelled_one_puts_the_key_back() {
     let mut scene = Scene::two_tracks();
     scene.select("T1", "Vector3#1", 0.0);
-    let start = pixel(A_END);
-    let grab = [start[0] + 30.0, start[1]];
-    scene.pointer(WorldViewPointerPhase::Press, grab);
     assert_eq!(
-        scene.pointer(WorldViewPointerPhase::Release, grab),
+        scene.gizmo(WorldViewGizmoPhase::Release, A_END),
         WorldViewPointerOutcome::Captured
     );
-    scene.pointer(WorldViewPointerPhase::Press, grab);
-    scene.pointer(WorldViewPointerPhase::Drag, [grab[0] + 40.0, grab[1]]);
+    scene.gizmo(WorldViewGizmoPhase::Drag, Vec3::new(14.0, 0.0, 0.0));
     assert_eq!(
-        scene.pointer(WorldViewPointerPhase::Cancel, grab),
+        scene.gizmo(WorldViewGizmoPhase::Cancel, A_END),
         WorldViewPointerOutcome::Ignored
     );
     assert!(scene.extension.drag.is_none());
+    assert_eq!(scene.anchor(WorldViewSurface::Editor).unwrap().position, A_END);
+    scene.select("", "", 0.0);
     assert_eq!(
-        scene.pointer(WorldViewPointerPhase::Release, grab),
-        WorldViewPointerOutcome::Ignored
+        scene.gizmo(WorldViewGizmoPhase::Drag, Vec3::new(14.0, 0.0, 0.0)),
+        WorldViewPointerOutcome::Ignored,
+        "without a selected key the gizmo moves nothing"
     );
+    assert!(scene.extension.drag.is_none());
 }
 
 #[test]
@@ -568,11 +584,9 @@ fn a_local_key_is_placed_and_edited_in_its_parents_frame() {
     assert_eq!(scene.extension.sampled.keys[0].world, Vec3::new(25.0, 0.0, 0.0));
     assert_eq!(scene.extension.sampled.paths[0].points[63], Vec3::new(25.0, 0.0, 0.0));
     scene.select("T1", "Vector3#1", 0.0);
-    let start = pixel(Vec3::new(25.0, 0.0, 0.0));
-    let grab = [start[0] + 30.0, start[1]];
-    scene.pointer(WorldViewPointerPhase::Press, grab);
-    scene.pointer(WorldViewPointerPhase::Drag, [grab[0] + 20.0, grab[1]]);
-    let released = scene.pointer(WorldViewPointerPhase::Release, [grab[0] + 20.0, grab[1]]);
+    let moved = Vec3::new(27.0, 0.0, 0.0);
+    scene.gizmo(WorldViewGizmoPhase::Drag, moved);
+    let released = scene.gizmo(WorldViewGizmoPhase::Release, moved);
     let WorldViewPointerOutcome::Gesture(gesture) = released else {
         panic!("the drag edits the key");
     };
@@ -611,9 +625,7 @@ fn the_playhead_lies_between_the_two_samples_around_its_time() {
 fn a_world_position_target_needs_no_parent_frame_and_a_changed_tween_drops_the_drag() {
     let mut scene = Scene::two_tracks();
     scene.select("T1", "Vector3#1", 0.0);
-    let start = pixel(A_END);
-    let grab = [start[0] + 30.0, start[1]];
-    scene.pointer(WorldViewPointerPhase::Press, grab);
+    scene.gizmo(WorldViewGizmoPhase::Drag, Vec3::new(12.0, 0.0, 0.0));
     assert!(scene.extension.drag.is_some());
     let mut view = scene.extension.source.as_ref().unwrap().view.clone();
     view.revision = "edited".into();

@@ -405,6 +405,18 @@ impl WorldView for UnavailableWorldView {
         None
     }
 
+    fn begin_anchor_drag(&mut self, _x: f64, _y: f64) -> bool {
+        false
+    }
+
+    fn anchor_drag_to(&mut self, _x: f64, _y: f64) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        crate::world_view::extensions::WorldViewPointerOutcome::Ignored
+    }
+
+    fn end_anchor_drag(&mut self, _keep: bool) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        crate::world_view::extensions::WorldViewPointerOutcome::Ignored
+    }
+
     fn nodes_in_rect(&self, _rect: Aabb2D) -> Vec<String> {
         Vec::new()
     }

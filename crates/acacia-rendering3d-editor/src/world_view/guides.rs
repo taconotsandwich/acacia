@@ -14,13 +14,32 @@ mod lighting;
 pub(super) mod lights;
 
 /// What the guides draw from: the world, the editor camera they skip, the
-/// selected entity, the view-projection and the palette they draw with.
+/// selected entities in selection order (the active one last), the
+/// view-projection and the palette they draw with.
 pub(super) struct GuideView<'a> {
     pub world: &'a World,
     pub editor_camera: Entity,
-    pub selected: Option<Entity>,
+    pub selection: &'a [Entity],
     pub view_proj: Mat4,
     pub palette: &'a ViewportPalette,
+}
+
+impl GuideView<'_> {
+    /// Whether `entity` is selected, which draws its guide in the accent.
+    fn selected(&self, entity: Entity) -> bool {
+        self.selection.contains(&entity)
+    }
+
+    /// The active entity: the last selected.
+    fn active(&self) -> Option<Entity> {
+        self.selection.last().copied()
+    }
+
+    /// The color of `entity`'s guide: the guide color, the accent when
+    /// selected.
+    fn color(&self, entity: Entity) -> [u8; 4] {
+        rgba_u8(self.palette.guide(self.selected(entity)))
+    }
 }
 
 pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
@@ -41,8 +60,7 @@ fn draw_camera_frustums(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePa
         let Some(transform) = view.world.get_component::<GlobalTransform3D>(entity) else {
             return;
         };
-        let color = rgba_u8(view.palette.guide(Some(entity) == view.selected));
-        draw_camera3d_frustum(painter, camera, &transform, view.view_proj, color);
+        draw_camera3d_frustum(painter, camera, &transform, view.view_proj, view.color(entity));
     });
 }
 

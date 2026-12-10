@@ -383,6 +383,7 @@ _lint-editor *args:
         -p acacia-launcher \
         -p acacia-launcher-app \
         -p acacia-launcher-ui \
+        -p acacia-lighting2d-editor \
         -p acacia-navigation-core-editor \
         -p acacia-navigation2d-editor \
         -p acacia-navigation3d-editor \

@@ -91,9 +91,10 @@ Package: `acacia-rendering3d`. Zone: tooling.
    bounds collapse to a unit box.
 8. The crate forbids `unsafe`.
 9. The 3D guides draw in the `ViewportPalette` the viewport passes to
-   `WorldView3d::draw_guides`: cameras, lights and probe volumes take
-   its guide color, the accent when selected; probe validity and texel
-   density take the status colors by meaning. Cameras and lights draw
+   `WorldView3d::draw_guides`: cameras, lights and probes take its guide
+   color, the accent for every selected entity; the lightmap texel density
+   shows on the active entity, the last selected. Probe validity and
+   texel density take the status colors by meaning. Cameras and lights draw
    only while the painter shows their `GizmoKind`; `guides::lights`
    draws each light's reach and hands out the point and spot light
    handles, and `register` marks lights and `Camera3D` with icons.

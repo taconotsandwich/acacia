@@ -241,7 +241,7 @@ impl WorldView3d for Editor3dView {
     fn draw_guides(
         &self,
         world: &World,
-        selected: Option<Entity>,
+        selection: &[Entity],
         view_projection: Mat4,
         palette: &ViewportPalette,
         painter: &mut dyn WorldViewGuidePainter,
@@ -250,7 +250,7 @@ impl WorldView3d for Editor3dView {
             &GuideView {
                 world,
                 editor_camera: self.camera,
-                selected,
+                selection,
                 view_proj: view_projection,
                 palette,
             },

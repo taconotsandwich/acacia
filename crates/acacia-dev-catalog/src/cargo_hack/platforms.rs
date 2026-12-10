@@ -77,6 +77,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-launcher"
         | "acacia-launcher-app"
         | "acacia-launcher-ui"
+        | "acacia-lighting2d-editor"
         | "acacia-lighting2d-shader-aot"
         | "acacia-ltc-table"
         | "acacia-model-import"

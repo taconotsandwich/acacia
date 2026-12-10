@@ -93,8 +93,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 - Dependents: `acacia-render2d` (`lighting-2d`), `acacia-runtime`,
   `acacia-lighting2d-ffi`, `acacia-lighting2d-shader-aot`,
   `acacia-rendering3d-shader-aot`, `acacia-terrain2d-shader-aot`,
-  `acacia-editor-manifest`, `acacia-build`, `acacia`,
-  `acacia-acceptance`.
+  `acacia-editor-manifest`, `acacia-lighting2d-editor`, `acacia-build`,
+  `acacia`, `acacia-acceptance`.
 
 ## Features
 

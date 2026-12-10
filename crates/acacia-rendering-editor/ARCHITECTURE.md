@@ -29,7 +29,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register`; feature gates |
-| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration, drawing and guides, gizmos, picking, selection, readback, presentation, surfaces, profiler |
+| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration, drawing and guides, gizmos and the one an extension places, picking, selection, readback, presentation, surfaces, profiler |
 | `src/viewport/world_view.rs` | The `WorldView` implementation |
 | `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` |
 | `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |
@@ -66,8 +66,8 @@ Package: `acacia-rendering`. Zone: tooling.
    `acacia-editor-theme` (`ViewportRenderer::palette`): the transform
    gizmo's `TransformGizmoPalette`, which equals its default, the CPU 2D
    gizmo fallback, the selection outline, the 2D camera guides, the 3D
-   guides, the 2D grid, the editor cameras' clear color (the canvas
-   color) and, through `WorldViewInfo::palette`, every extension.
+   guides, the 2D grid, the editor cameras' clear color (the canvas color)
+   and, through `WorldViewInfo::palette`, every extension.
 7. Overlay sizes are logical pixels. The gizmo camera carries the
    window's scale factor into `GizmoCameraView`, which scales the
    transform gizmo's lengths, line widths, markers and hit radii; the CPU
@@ -78,9 +78,11 @@ Package: `acacia-rendering`. Zone: tooling.
    draws through `GuidePainter`, in render-buffer pixels, are triangles, so
    a translucent mark blends each pixel once.
 9. The view mirrors the host's whole selection in selection order
-   (`ViewportRenderer::set_selection`). Every selected node is outlined;
-   the last is the active node, which the transform gizmo, framing and
-   guides follow.
+   (`ViewportRenderer::set_selection`). Every selected node is outlined and
+   its guides take the accent: the 3D view and the extensions get the whole
+   selection. The last is the active node, which framing, the light
+   handles and the transform gizmo follow, unless an extension places it
+   on a point of its own (`gizmo_anchor`), in Move, locked axes fixed.
 10. Each editor frame hands `acacia-render`'s `SelectionOutlineFeature`
     the mesh triangles and sprite quads to ring
     (`ViewportRenderer::selection_outline`): the active node in the
@@ -120,18 +122,16 @@ Package: `acacia-rendering`. Zone: tooling.
   crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-theme`,
   `acacia-editor-shaders`), `acacia-gizmos`, `acacia-window`; with
   `runtime` `acacia-editor-runtime` and `acacia-editor-play`.
-- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`, `acacia-rendering3d-editor`,
-  `acacia-environment3d-editor`, `acacia-acceptance`.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`,
+  `acacia-rendering3d-editor`, `acacia-environment3d-editor`,
+  `acacia-acceptance`; `acacia-lighting2d-editor` in its tests.
 
 ## Features
 
 - `host`: the World View for the editor process.
 - `runtime`: the Play presenter for the play child.
-- `test-support`, `test-control`: test devices and probe hooks;
-  `rendering2d-test-support`, `rendering3d-test-support`,
-  `ui-test-support` and the other package test-support features link
-  the packages the viewport tests draw.
+- `test-support`, `test-control`: test devices and probe hooks; each
+  `*-test-support` feature links a package the viewport tests draw.
 - `import-worker-fixtures`, `benchmarks`.
 
 ## Testing

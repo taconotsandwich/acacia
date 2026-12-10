@@ -30,14 +30,14 @@ $test_visibility const EDITOR_GIZMO_2D_TIP_PX: f32 = 6.0;
 $test_visibility const EDITOR_GIZMO_2D_RING_SEGMENTS: usize = 64;
 
 impl ViewportRenderer {
+    /// Draw the 2D view's gizmo at an extension's anchor or on the
+    /// selected node.
     #[doc(hidden)]
     $test_visibility fn draw_2d_gizmo(&self, marks: &mut OverlayMarks, rect: Aabb2D) {
-        if !self.gizmo_visible {
-            return;
-        }
-        let Some(origin) = self.selected_world_position() else {
+        let Some(target) = self.gizmo_target() else {
             return;
         };
+        let origin = target.pose.position;
         let Some((x, y)) = world_point_to_screen_2d(
             rect,
             glam::Vec2::new(origin.x, origin.y),
@@ -49,7 +49,7 @@ impl ViewportRenderer {
         // Sizes are logical pixels; the frame is in viewport pixels.
         let scale = self.scale_factor as f32;
         let origin_radius = (4.0 * scale).round() as i32;
-        if self.gizmo_tool == GizmoTool::Rotate {
+        if target.tool == GizmoTool::Rotate {
             // A flat view turns a node about the one axis it looks down, so
             // the rotate handle is the ring around it, grabbed anywhere.
             draw_ring(marks, (x, y), EDITOR_GIZMO_2D_ROTATE_RADIUS_PX * scale, EDITOR_GIZMO_2D_Z);

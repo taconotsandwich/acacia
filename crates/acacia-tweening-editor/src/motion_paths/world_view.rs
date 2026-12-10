@@ -1,6 +1,7 @@
 //! The World View extension that draws the open tween's motion paths: for
-//! each position track the path its node follows, the keys on it, the
-//! playhead and, on the selected key, a move handle.
+//! each position track the path its node follows, the keys on it and the
+//! playhead. It places the view's move gizmo on the selected key, whose
+//! drag edits the key.
 
 use std::collections::HashMap;
 
@@ -8,13 +9,13 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor::theme::viewport::{
-    GIZMO_2D_LENGTH_PX, GIZMO_3D_LENGTH_PX, GIZMO_ACTIVE_HOVER_WIDTH_DELTA_PX, GIZMO_LINE_WIDTH_PX,
     TWEEN_KEY_RING_SIZE_PX, TWEEN_KEY_RING_WIDTH_PX, TWEEN_KEY_SIZE_PX, TWEEN_PATH_WIDTH_PX, TWEEN_PLAYHEAD_SIZE_PX,
     rgba_u8,
 };
 use acacia_editor_host::world_view::extensions::{
-    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGesture, WorldViewGuidePainter,
-    WorldViewPointer, WorldViewPointerOutcome, WorldViewPointerPhase, WorldViewSurface,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGesture, WorldViewGizmoAnchor,
+    WorldViewGizmoPhase, WorldViewGuidePainter, WorldViewPointer, WorldViewPointerOutcome, WorldViewPointerPhase,
+    WorldViewSurface,
 };
 use acacia_tween::TweenBindings;
 use acacia_tween::target::TransformProperty;
@@ -25,12 +26,6 @@ use super::sampling::{Dimension, Frame, PositionProbe, sample_paths};
 use super::view::{MotionKey, TweenMotionView};
 use crate::tween_preview::bindings::resolve_bindings;
 use crate::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
-
-/// How far, in logical pixels, a pointer may be from a move handle's axis
-/// to take it.
-const HANDLE_GRAB_PX: f32 = 6.0;
-/// The size of the disc that tips each axis of the move handle.
-const HANDLE_TIP_PX: f32 = 8.0;
 
 /// One position track's path: the world positions the clip moves its node
 /// through, evenly spaced in time.
@@ -72,13 +67,9 @@ struct Selection {
     playhead: f64,
 }
 
+/// A key the view's move gizmo drags, and where it has it.
 struct Drag {
     key: usize,
-    axis: Vec3,
-    /// Pixels the pointer travels for one world unit along `axis`.
-    pixels_per_unit: Vec2,
-    pointer: Vec2,
-    start: Vec3,
     to: Vec3,
 }
 
@@ -160,49 +151,6 @@ impl TweenMotionPaths {
     }
 }
 
-/// The key's axes as the move handle draws them.
-struct HandleAxis {
-    axis: Vec3,
-    color: [u8; 4],
-    origin: Vec2,
-    tip: Vec2,
-    pixels_per_unit: Vec2,
-}
-
-fn handle_axes(context: &WorldViewContext<'_>, placed: &PlacedKey, at: Vec3) -> Vec<HandleAxis> {
-    let scale = context.info.scale_factor as f32;
-    let Some(origin) = context.projection.screen_point(at) else {
-        return Vec::new();
-    };
-    let origin = Vec2::from_array(origin);
-    let length = match context.projection.rect_2d() {
-        Some(_) => GIZMO_2D_LENGTH_PX,
-        None => GIZMO_3D_LENGTH_PX,
-    } * scale;
-    let colors = context.info.palette.axes();
-    [Vec3::X, Vec3::Y, Vec3::Z]
-        .into_iter()
-        .zip(colors)
-        .take(placed.dimension.components())
-        .filter_map(|(axis, color)| {
-            let unit = Vec2::from_array(context.projection.screen_point(at + axis)?) - origin;
-            (unit.length() > 1.0).then(|| HandleAxis {
-                axis,
-                color: rgba_u8(color),
-                origin,
-                tip: origin + unit.normalize() * length,
-                pixels_per_unit: unit,
-            })
-        })
-        .collect()
-}
-
-fn distance_to_segment(point: Vec2, from: Vec2, to: Vec2) -> f32 {
-    let span = to - from;
-    let along = ((point - from).dot(span) / span.length_squared().max(f32::EPSILON)).clamp(0.0, 1.0);
-    point.distance(from + span * along)
-}
-
 impl WorldViewExtension for TweenMotionPaths {
     fn sync_snapshot(
         &mut self,
@@ -266,42 +214,56 @@ impl WorldViewExtension for TweenMotionPaths {
                 painter.screen_disc(center, TWEEN_PLAYHEAD_SIZE_PX * scale, rgba_u8(palette.accent));
             }
         }
-        if let Some(index) = selected {
-            let placed = &self.sampled.keys[index];
-            let dragged = self.drag.as_ref().map(|drag| drag.axis);
-            for axis in handle_axes(context, placed, self.key_world(index)) {
-                // The dragged axis is the gizmo's active part: `--text`, and
-                // wider, as the transform gizmo draws it.
-                let (color, width) = if dragged == Some(axis.axis) {
-                    (
-                        rgba_u8(palette.text),
-                        GIZMO_LINE_WIDTH_PX + GIZMO_ACTIVE_HOVER_WIDTH_DELTA_PX,
-                    )
-                } else {
-                    (axis.color, GIZMO_LINE_WIDTH_PX)
-                };
-                painter.screen_line(axis.origin.to_array(), axis.tip.to_array(), width * scale, color);
-                painter.screen_disc(axis.tip.to_array(), HANDLE_TIP_PX * scale, color);
+    }
+
+    fn pointer(&mut self, context: &WorldViewContext<'_>, pointer: WorldViewPointer) -> WorldViewPointerOutcome {
+        match pointer.phase {
+            WorldViewPointerPhase::Press => self.press(context, Vec2::from_array(pointer.position)),
+            WorldViewPointerPhase::Drag => self.hold(),
+            WorldViewPointerPhase::Release => self.release(),
+            WorldViewPointerPhase::Cancel => {
+                self.holding = false;
+                WorldViewPointerOutcome::Ignored
             }
         }
     }
 
-    fn pointer(&mut self, context: &WorldViewContext<'_>, pointer: WorldViewPointer) -> WorldViewPointerOutcome {
-        let position = Vec2::from_array(pointer.position);
-        match pointer.phase {
-            WorldViewPointerPhase::Press => self.press(context, position),
-            WorldViewPointerPhase::Drag => {
-                if let Some(drag) = self.drag.as_mut() {
-                    let travelled =
-                        (position - drag.pointer).dot(drag.pixels_per_unit) / drag.pixels_per_unit.length_squared();
-                    drag.to = drag.start + drag.axis * travelled;
-                }
-                self.hold()
+    /// The move gizmo sits on the selected key and moves it in the key's
+    /// dimension: a 2D key keeps its Z.
+    fn gizmo_anchor(&self, context: &WorldViewContext<'_>) -> Option<WorldViewGizmoAnchor> {
+        if context.info.surface != WorldViewSurface::Editor {
+            return None;
+        }
+        let index = self.selected_key()?;
+        Some(WorldViewGizmoAnchor {
+            position: self.key_world(index),
+            locked: [false, false, self.sampled.keys[index].dimension == Dimension::D2],
+        })
+    }
+
+    /// A drag of the gizmo moves the selected key where it draws; the
+    /// release writes the key's new value through the tween's edit path.
+    fn gizmo_moved(
+        &mut self,
+        _context: &WorldViewContext<'_>,
+        phase: WorldViewGizmoPhase,
+        position: Vec3,
+    ) -> WorldViewPointerOutcome {
+        let Some(key) = self.selected_key() else {
+            self.drag = None;
+            return WorldViewPointerOutcome::Ignored;
+        };
+        match phase {
+            WorldViewGizmoPhase::Drag => {
+                self.drag = Some(Drag { key, to: position });
+                WorldViewPointerOutcome::Captured
             }
-            WorldViewPointerPhase::Release => self.release(),
-            WorldViewPointerPhase::Cancel => {
+            WorldViewGizmoPhase::Release => {
                 self.drag = None;
-                self.holding = false;
+                self.move_key(key, position)
+            }
+            WorldViewGizmoPhase::Cancel => {
+                self.drag = None;
                 WorldViewPointerOutcome::Ignored
             }
         }
@@ -323,26 +285,6 @@ impl TweenMotionPaths {
         };
         let revision = source.view.revision.clone();
         let scale = context.info.scale_factor as f32;
-        if let Some(index) = self.selected_key() {
-            let placed = &self.sampled.keys[index];
-            let at = self.key_world(index);
-            let hit = handle_axes(context, placed, at).into_iter().find(|axis| {
-                distance_to_segment(position, axis.origin, axis.tip) <= HANDLE_GRAB_PX * scale
-                    || position.distance(axis.tip) <= HANDLE_TIP_PX * scale * 0.5
-            });
-            if let Some(axis) = hit {
-                self.drag = Some(Drag {
-                    key: index,
-                    axis: axis.axis,
-                    pixels_per_unit: axis.pixels_per_unit,
-                    pointer: position,
-                    start: at,
-                    to: at,
-                });
-                self.holding = true;
-                return WorldViewPointerOutcome::Captured;
-            }
-        }
         let radius = TWEEN_KEY_RING_SIZE_PX * scale * 0.5;
         let hit = self
             .sampled
@@ -371,22 +313,25 @@ impl TweenMotionPaths {
         })
     }
 
+    /// The press this extension took ends with its release.
     fn release(&mut self) -> WorldViewPointerOutcome {
-        let holding = std::mem::take(&mut self.holding);
-        let Some(drag) = self.drag.take() else {
-            return if holding {
-                WorldViewPointerOutcome::Captured
-            } else {
-                WorldViewPointerOutcome::Ignored
-            };
-        };
-        let (Some(source), Some(placed)) = (self.source.as_ref(), self.sampled.keys.get(drag.key)) else {
+        if std::mem::take(&mut self.holding) {
+            WorldViewPointerOutcome::Captured
+        } else {
+            WorldViewPointerOutcome::Ignored
+        }
+    }
+
+    /// Write the key at `index` placed at world `to`, through the tween's
+    /// edit path; nothing when it stays where it was.
+    fn move_key(&self, index: usize, to: Vec3) -> WorldViewPointerOutcome {
+        let (Some(source), Some(placed)) = (self.source.as_ref(), self.sampled.keys.get(index)) else {
             return WorldViewPointerOutcome::Captured;
         };
-        if drag.to == drag.start {
+        if to == placed.world {
             return WorldViewPointerOutcome::Captured;
         }
-        let Some(local) = placed.frame.to_local(drag.to) else {
+        let Some(local) = placed.frame.to_local(to) else {
             return WorldViewPointerOutcome::Captured;
         };
         let value = local.to_array()[..placed.dimension.components()].to_vec();

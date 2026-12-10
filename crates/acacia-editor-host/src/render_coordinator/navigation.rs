@@ -122,6 +122,22 @@ impl RenderCoordinator {
         self.views_mut(|views| views.viewport.end_light_drag(keep))
     }
 
+    /// Grab the move gizmo an extension placed, when a part of it is under
+    /// buffer pixel `(x, y)`.
+    pub fn begin_anchor_drag(&self, x: f64, y: f64) -> bool {
+        self.views_mut(|views| views.viewport.begin_anchor_drag(x, y))
+    }
+
+    /// Drag the grabbed anchor gizmo to buffer pixel `(x, y)`.
+    pub fn anchor_drag_to(&self, x: f64, y: f64) -> WorldViewPointerOutcome {
+        self.views_mut(|views| views.viewport.anchor_drag_to(x, y))
+    }
+
+    /// Let go of the grabbed anchor gizmo, or cancel its drag.
+    pub fn end_anchor_drag(&self, keep: bool) -> WorldViewPointerOutcome {
+        self.views_mut(|views| views.viewport.end_anchor_drag(keep))
+    }
+
     pub fn end_gizmo_drag(&self) {
         self.views_mut(|views| views.viewport.end_gizmo_drag());
     }

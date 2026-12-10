@@ -3,13 +3,11 @@ use acacia_editor::theme::viewport::rgba_u8;
 use acacia_editor_host::world_view::extensions::{WorldViewContext, WorldViewGuidePainter};
 
 pub(super) fn draw_canvas_guides(context: &WorldViewContext<'_>, painter: &mut dyn WorldViewGuidePainter) {
-    let selected = context.info.selected;
     let palette = context.info.palette;
     context
         .world
         .for_each_instance::<acacia_ui_mount::UICanvas>(Active, |entity, canvas| {
-            let selected_canvas = Some(entity) == selected;
-            let color = rgba_u8(palette.guide(selected_canvas));
+            let color = rgba_u8(palette.guide(context.is_selected(entity)));
             match canvas.mode {
                 acacia_ui_mount::RenderMode::WorldSpace => {
                     #[cfg(feature = "rendering2d")]

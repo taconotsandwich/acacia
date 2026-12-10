@@ -132,3 +132,67 @@ fn the_guide_painter_draws_screen_lines_discs_and_rings_as_overlay_marks() {
     assert_eq!(pixel(8, 11), [70, 80, 90]);
     assert_eq!(pixel(8, 8), [0, 0, 0]);
 }
+
+/// The selection one extension call saw, and which of the probe's entities
+/// it took as selected.
+type Seen = (Vec<String>, Vec<bool>);
+
+/// An extension that keeps what each call sees of the selection.
+struct SelectionProbe {
+    entities: Vec<Entity>,
+    seen: Arc<Mutex<Vec<Seen>>>,
+}
+
+impl SelectionProbe {
+    fn see(&self, context: &WorldViewContext<'_>) {
+        let selected = self
+            .entities
+            .iter()
+            .map(|entity| context.is_selected(*entity))
+            .collect();
+        self.seen.lock().unwrap().push((context.selection.to_vec(), selected));
+    }
+}
+
+impl WorldViewExtension for SelectionProbe {
+    fn draw_guides(&self, context: &WorldViewContext<'_>, _painter: &mut dyn WorldViewGuidePainter) {
+        self.see(context);
+    }
+
+    fn pointer(&mut self, context: &WorldViewContext<'_>, _pointer: WorldViewPointer) -> WorldViewPointerOutcome {
+        self.see(context);
+        WorldViewPointerOutcome::Ignored
+    }
+}
+
+#[test]
+fn the_extensions_see_the_whole_selection_in_selection_order() {
+    let mut renderer = ViewportRenderer::new_without_gpu(32, 24);
+    let node = |renderer: &mut ViewportRenderer, id: &str| {
+        let entity = renderer.app.world.spawn();
+        renderer.entity_to_node.insert(entity, id.to_owned());
+        entity
+    };
+    let entities = vec![
+        node(&mut renderer, "first"),
+        node(&mut renderer, "active"),
+        node(&mut renderer, "other"),
+        renderer.app.world.spawn(),
+    ];
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    renderer.extensions.push(Box::new(SelectionProbe {
+        entities,
+        seen: Arc::clone(&seen),
+    }));
+    let selection = ["first".to_owned(), "active".to_owned()];
+    renderer.set_selection(&selection);
+
+    renderer.screen_guide_rectangles();
+    press(&mut renderer);
+    let expected = (selection.to_vec(), vec![true, true, false, false]);
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [expected.clone(), expected],
+        "guides and pointers see the selection, the active node last"
+    );
+}
