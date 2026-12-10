@@ -13,7 +13,7 @@ use ash::vk::native::StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN;
 use crate::barrier::PipelineBarrier2;
 use crate::session::{ACTIVE_REFERENCE_PICTURE_COUNT, DPB_SLOT_COUNT};
 
-pub(crate) use self::formats::{format_report, preferred_420_format};
+pub(crate) use self::formats::{format_report, preferred_420_format, preferred_nv12_format};
 pub(crate) use self::layout::DpbLayout;
 use self::queues::{queue_family_properties, queue_family_report, select_readback, validate_recorded_queue};
 
@@ -366,7 +366,7 @@ fn select_formats(
         let references = query_formats(interop, physical_device, vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR)?;
         reported.push(format!("output [{}]", format_report(&outputs)));
         reported.push(format!("reference [{}]", format_report(&references)));
-        if let (Some(output), Some(reference)) = (preferred_420_format(&outputs), preferred_420_format(&references)) {
+        if let (Some(output), Some(reference)) = (preferred_nv12_format(&outputs), preferred_420_format(&references)) {
             return Ok((OutputMode::Distinct, output, reference));
         }
     }
@@ -379,7 +379,7 @@ fn select_formats(
                 | vk::ImageUsageFlags::TRANSFER_SRC,
         )?;
         reported.push(format!("combined [{}]", format_report(&combined)));
-        if let Some(format) = preferred_420_format(&combined) {
+        if let Some(format) = preferred_nv12_format(&combined) {
             return Ok((OutputMode::Coincide, format, format));
         }
     }
@@ -389,7 +389,7 @@ fn select_formats(
         reported.join("; ")
     };
     Err(unsupported(format!(
-        "physical device accepted AV1 Main 8-bit 4:2:0 but reported no usable identity-mapped 8-bit 4:2:0 decode format with transfer-src support and directly constructible tiling; decode flags were {decode_flags:?}; available formats/tilings/supported create flags/component mappings: {}",
+        "physical device accepted AV1 Main 8-bit 4:2:0 but reported no usable identity-mapped 8-bit 2-plane 4:2:0 decode output format with transfer-src support and directly constructible tiling; decode flags were {decode_flags:?}; available formats/tilings/supported create flags/component mappings: {}",
         reported
     )))
 }

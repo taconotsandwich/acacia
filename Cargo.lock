@@ -6424,6 +6424,7 @@ dependencies = [
  "acacia-core",
  "acacia-ecs",
  "acacia-events",
+ "acacia-gpu",
  "acacia-loader",
  "acacia-process-supervisor",
  "acacia-project",

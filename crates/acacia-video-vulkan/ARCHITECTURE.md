@@ -11,7 +11,7 @@ Package: `acacia-video`. Zone: runtime.
 - Owns `VulkanBackend`, its only public item: the device probe, an AV1
   OBU parser that lowers headers into Vulkan standard-header structs
   (Vulkan Video takes parsed headers, not an elementary stream), the
-  video session with its DPB, and the readback into planar frames.
+  video session with its DPB, and GPU copies into an `Nv12` exchange ring.
 - Builds only on Linux and Windows (`#![cfg]` in `src/lib.rs`); elsewhere
   the crate is empty. On macOS `acacia-video-videotoolbox` decodes.
 - Creates no Vulkan device and no demuxer of its own: it borrows the
@@ -30,7 +30,7 @@ Package: `acacia-video`. Zone: runtime.
 | `decoder` | `VulkanDecoder`, the `VideoDecoder`: packets to `Parser` to `Session`, frame timing through `FrameTimeline`, seek, interrupt |
 | `av1` | `Parser` over OBUs (`obu`, `bitstream`): sequence and frame headers (`sequence`, `frame`, `frame_refs`, `frame_type`), coding parameters (`params`, `motion`), tile groups (`tiles`), `ReferenceSlots` (`reference`), `StdSequenceHeader` and `StdPictureInfo` (`std_video`) |
 | `probe` | `probe_vulkan` to `ProbeSupport`; format choice in `src/probe/formats.rs`, `DpbLayout` in `src/probe/layout.rs`, queue families and `Readback` in `src/probe/queues.rs` |
-| `session` | `Session`, one `VkVideoSessionKHR` and every object it owns: creation (`create`), DPB slots (`dpb`), command recording (`commands`), bounded submission (`submit`), cross-family copy (`handoff`), plane copies (`readback`), images and buffers (`resources`), `limits`, the profile chain (`profile`), `SessionError` |
+| `session` | `Session`, one `VkVideoSessionKHR` and every object it owns: creation (`create`), DPB slots (`dpb`), command recording (`commands`), bounded submission (`submit`), cross-family copy (`handoff`), NV12 exchange ring (`ring`), images and buffers (`resources`), `limits`, `profile`, `SessionError` |
 | `barrier` | `PipelineBarrier2`: the core or KHR entry point of `vkCmdPipelineBarrier2` |
 
 ## Key types
@@ -40,8 +40,8 @@ Package: `acacia-video`. Zone: runtime.
   output distinct or coincident), `DpbLayout`, picture and reference
   `ImageFormat`. Every `Session` is built from it.
 - `Session`: one video session per active sequence header. `decode`
-  takes a `DecodeSubmission` and returns owned `DecodedPlanes`;
-  `read_existing` serves `show_existing_frame`; `reset` follows a seek.
+  takes a `DecodeSubmission` and publishes to the `Nv12` ring;
+  `show_existing` republishes a showable slot; `reset` follows a seek.
 - `ReferenceSlots`: AV1's eight reference names mapped to DPB slots.
 
 ## Flow
@@ -59,9 +59,11 @@ Package: `acacia-video`. Zone: runtime.
    it (`activate_sequence`).
 4. Per packet `Parser::parse_packet` yields `ParsedFrame::Coded` or
    `ParsedFrame::ShowExisting`. `Session::decode` uploads the packet,
-   resolves the seven references, takes a free DPB slot, records decode
-   and copy, submits and waits on its fence. The decoder wraps the planes
-   in `FramePayload::Yuv420Planar` with `cicp_frame_color`.
+   resolves the references, takes a free DPB slot, acquires a spare
+   `Nv12` ring slot when shown, records decode and two-plane GPU copy
+   (queueing `queue_video_frame_sync` and QF release when needed), waits
+   on its fence, and wraps the published `ExchangeFrame` in
+   `FramePayload::GpuNv12` with `cicp_frame_color`.
 5. A seek moves the demuxer, resets the session and parser, and discards
    frames that end before the target.
 
@@ -77,19 +79,22 @@ Package: `acacia-video`. Zone: runtime.
    sequences are `ParseError::UnsupportedSequence`; `require_base_layer`
    refuses a scalable packet before any state changes; a picture that
    applies grain fails. All map to `VideoError::Unsupported`.
-4. Frames come back as CPU planes because `FramePayload` cannot carry a
-   GPU image. The copy runs on the decode queue when its family transfers;
-   otherwise `Handoff` releases the picture to the renderer's family,
-   copies there and acquires it back, so the decode family owns every DPB
-   picture before the next decode.
-5. Formats are identity-mapped `G8_B8_R8_3PLANE_420_UNORM` or
-   `G8_B8R8_2PLANE_420_UNORM`, requested with no image create flags.
-   `backing_image_extent` pads images to even sizes; the session and
-   picture resources keep the exact coded extent.
+4. Frames remain GPU-resident in a three-image `TextureFormat::Nv12`
+   exchange ring (`Nv12Ring`). The decode queue copies planes directly and
+   releases to the render queue when families differ (waited via
+   `VulkanInterop::queue_video_frame_sync`); if the decode family cannot
+   transfer, `Handoff` copies on the render queue and acquires the DPB
+   picture back before the next decode.
+5. Decoded output pictures use identity-mapped `G8_B8R8_2PLANE_420_UNORM`
+   (distinct DPB references also accept `G8_B8_R8_3PLANE_420_UNORM`),
+   requested with no image create flags. `backing_image_extent` pads images
+   to even sizes; the session and picture resources keep the exact coded
+   extent.
 6. `DPB_SLOT_COUNT` slots back the eight reference names and a setup
-   slot, as separate images or one layered image (`DpbLayout`). A picture
-   a later `show_existing_frame` may show is kept as planes, never read
-   again from its DPB image, and dropped once no name holds its slot.
+   slot, as separate images or one layered image (`DpbLayout`). A
+   `showable` picture stays on GPU (directly in DPB for `Coincide`, or
+   in a per-slot backup `ImageResource` for `Distinct`) for
+   `show_existing_frame`, until no reference name holds its slot.
 7. One submission is in flight at a time. The fence wait polls the
    interrupt flag every `FENCE_POLL` up to `FENCE_DEADLINE`; a `Session`
    dropped with its fence unsignaled leaks its objects and the device
@@ -125,8 +130,9 @@ Package: `acacia-video`. Zone: runtime.
   `BackendId::Vulkan`, then `BackendId::Av1Software` to prove fallback.
   A device without AV1 turns each fixture into a named decline.
 - Steps (no breadth step): `gpu.video-vulkan-decode` on linux-x86_64,
-  where `crates/acacia-dev-catalog/src/gpu_sources.rs` pins
-  `src/tests/backend.rs` and `src/tests/conformance.rs`;
+  with `src/tests/backend.rs`, `src/tests/conformance.rs`,
+  `src/tests/session/resources.rs` and `src/tests/session/ring.rs` pinned
+  in `crates/acacia-dev-catalog/src/gpu_sources.rs`;
   `gpu.video-vulkan-av1-hardware` runs the ignored tests
   (`decoding_is_complete_on_supported_hardware`,
   `the_declared_vulkan_tolerance_is_the_delta_this_hardware_measured`)

@@ -359,6 +359,7 @@ impl VulkanDevice {
                 drop(views);
                 drop(lock(&self.textures).remove(handle)?);
                 self.barrier_state.remove_texture(handle);
+                self.pending_video_syncs.remove(handle);
             }
             ObjectHandle::TextureView(handle) => {
                 drop(lock(&self.texture_views).remove(handle)?);

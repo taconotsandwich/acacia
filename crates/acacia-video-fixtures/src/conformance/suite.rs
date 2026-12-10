@@ -378,12 +378,18 @@ fn drain(decoder: &mut dyn VideoDecoder) -> Result<Vec<VideoFrame>, DrainError> 
     let mut frames = Vec::new();
     loop {
         match decoder.next_frame() {
-            Ok(Some(frame)) => {
+            Ok(Some(mut frame)) => {
                 if frames.len() == MAX_FIXTURE_FRAMES {
                     return Err(DrainError::Contract(format!(
                         "decoder produced more than {MAX_FIXTURE_FRAMES} frames without ending"
                     )));
                 }
+                // Materialize GPU frames per frame before the next decode can
+                // overwrite a ring slot.
+                let planes = frame
+                    .to_yuv420_planes()
+                    .map_err(|error| DrainError::Decode(format!("read back decoded frame: {error}")))?;
+                frame.payload = acacia_video::FramePayload::Yuv420Planar(planes);
                 frames.push(frame);
             }
             Ok(None) => break,

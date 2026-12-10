@@ -8,7 +8,8 @@
 use std::sync::{Arc, Mutex};
 
 use acacia_rhi::{
-    Extent3d, SubmissionId, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages, TextureViewDescriptor,
+    Extent3d, SubmissionId, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    TextureViewDescriptor,
 };
 
 use crate::api::{Texture, TextureView};
@@ -54,7 +55,7 @@ pub fn texture_exchange_over(gpu: &GpuDevice, textures: Vec<Texture>) -> (Textur
                 texture.usage().contains(TextureUsages::TEXTURE_BINDING),
                 "consumers sample every slot of a texture exchange"
             );
-            let view = texture.create_view(&TextureViewDescriptor::default());
+            let view = slot_views(&texture);
             Slot {
                 target: Some(SlotTarget { texture, view }),
                 ..Slot::default()
@@ -104,10 +105,66 @@ struct Slot {
     lent: bool,
 }
 
+/// The view or views of an exchange slot, derived from the texture's format.
+#[derive(Clone, Debug)]
+pub enum ExchangeView {
+    Whole(TextureView),
+    TwoPlane { luma: TextureView, chroma: TextureView },
+}
+
+impl ExchangeView {
+    /// Returns the single view when this slot holds a single-plane format,
+    /// returning `None` for two-plane slots.
+    #[must_use]
+    pub fn whole(&self) -> Option<&TextureView> {
+        match self {
+            Self::Whole(view) => Some(view),
+            Self::TwoPlane { .. } => None,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum SlotViewPlan {
+    Whole(TextureViewDescriptor),
+    TwoPlane {
+        luma: TextureViewDescriptor,
+        chroma: TextureViewDescriptor,
+    },
+}
+
+fn plan_slot_views(format: TextureFormat) -> SlotViewPlan {
+    match format {
+        TextureFormat::Nv12 => SlotViewPlan::TwoPlane {
+            luma: TextureViewDescriptor {
+                format: Some(TextureFormat::R8Unorm),
+                aspect: TextureAspect::Plane0,
+                ..TextureViewDescriptor::default()
+            },
+            chroma: TextureViewDescriptor {
+                format: Some(TextureFormat::Rg8Unorm),
+                aspect: TextureAspect::Plane1,
+                ..TextureViewDescriptor::default()
+            },
+        },
+        _ => SlotViewPlan::Whole(TextureViewDescriptor::default()),
+    }
+}
+
+fn slot_views(texture: &Texture) -> ExchangeView {
+    match plan_slot_views(texture.format()) {
+        SlotViewPlan::Whole(descriptor) => ExchangeView::Whole(texture.create_view(&descriptor)),
+        SlotViewPlan::TwoPlane { luma, chroma } => ExchangeView::TwoPlane {
+            luma: texture.create_view(&luma),
+            chroma: texture.create_view(&chroma),
+        },
+    }
+}
+
 #[derive(Clone)]
 struct SlotTarget {
     texture: Texture,
-    view: TextureView,
+    view: ExchangeView,
 }
 
 impl SlotTarget {
@@ -158,6 +215,20 @@ pub struct TextureProducer {
     tickets: u64,
 }
 
+impl SlotTarget {
+    fn to_frame(&self, generation: u64, device: GpuDeviceId) -> ExchangeFrame {
+        ExchangeFrame {
+            texture: self.texture.clone(),
+            view: self.view.clone(),
+            width: self.texture.width(),
+            height: self.texture.height(),
+            format: self.texture.format(),
+            generation,
+            device,
+        }
+    }
+}
+
 /// A slot acquired for writing one frame.
 pub struct ExchangeSlot {
     index: usize,
@@ -177,7 +248,7 @@ impl ExchangeSlot {
     }
 
     #[must_use]
-    pub fn view(&self) -> &TextureView {
+    pub fn view(&self) -> &ExchangeView {
         &self.target.view
     }
 }
@@ -266,9 +337,9 @@ impl TextureProducer {
         }
     }
 
-    /// Shows the frame rendered into `slot`. Call it once the render is
-    /// submitted.
-    pub fn publish(&mut self, slot: ExchangeSlot) {
+    /// Shows the frame rendered into `slot` and returns its descriptor without
+    /// yet marking it lent for sampling. Call it once the render is submitted.
+    pub fn publish(&mut self, slot: ExchangeSlot) -> ExchangeFrame {
         assert_eq!(
             self.writing.take(),
             Some((slot.ticket, slot.index)),
@@ -277,10 +348,12 @@ impl TextureProducer {
         let mut exchange = self.shared.lock().unwrap();
         exchange.generation += 1;
         let generation = exchange.generation;
+        let frame = slot.target.to_frame(generation, self.gpu.id());
         let published = &mut exchange.slots[slot.index];
         published.target = Some(slot.target);
         published.generation = generation;
         exchange.latest = Some(slot.index);
+        frame
     }
 
     /// Frees every texture except the one shown, for a producer that will not
@@ -317,7 +390,7 @@ impl TextureProducer {
             )
             .with_label(descriptor.label),
         )?;
-        let view = texture.create_view(&TextureViewDescriptor::default());
+        let view = slot_views(&texture);
         Ok(SlotTarget { texture, view })
     }
 }
@@ -330,11 +403,20 @@ pub struct TextureConsumer {
     shared: Arc<Mutex<Exchange>>,
 }
 
+impl std::fmt::Debug for TextureConsumer {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TextureConsumer")
+            .field("device", &self.gpu.id())
+            .finish_non_exhaustive()
+    }
+}
+
 /// The latest published frame of an exchange.
 #[derive(Clone, Debug)]
 pub struct ExchangeFrame {
     pub texture: Texture,
-    pub view: TextureView,
+    pub view: ExchangeView,
     pub width: u32,
     pub height: u32,
     pub format: TextureFormat,
@@ -346,6 +428,12 @@ pub struct ExchangeFrame {
 }
 
 impl TextureConsumer {
+    /// Returns the device that owns this exchange's textures.
+    #[must_use]
+    pub fn gpu(&self) -> &GpuDevice {
+        &self.gpu
+    }
+
     /// The latest published frame. Its slot is not written again until a
     /// later [`Self::mark_sampled`] reports the submission that samples it.
     #[must_use]
@@ -354,17 +442,21 @@ impl TextureConsumer {
         let latest = exchange.latest?;
         let slot = &mut exchange.slots[latest];
         let target = slot.target.as_ref()?;
-        let frame = ExchangeFrame {
-            texture: target.texture.clone(),
-            view: target.view.clone(),
-            width: target.texture.width(),
-            height: target.texture.height(),
-            format: target.texture.format(),
-            generation: slot.generation,
-            device: self.gpu.id(),
-        };
+        let frame = target.to_frame(slot.generation, self.gpu.id());
         slot.lent = true;
         Some(frame)
+    }
+
+    /// Marks the slot carrying `generation` as lent to a consumer that will
+    /// report its sampling submission through [`Self::mark_sampled`].
+    pub fn mark_lent(&self, generation: u64) {
+        let mut exchange = self.shared.lock().unwrap();
+        for slot in &mut exchange.slots {
+            if slot.generation == generation {
+                slot.lent = true;
+                break;
+            }
+        }
     }
 
     /// Reports that `submission` samples the frame of `generation`. Older

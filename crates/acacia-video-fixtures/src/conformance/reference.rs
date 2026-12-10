@@ -1,4 +1,4 @@
-use acacia_video::{CropRect, DisplayGeometry, FramePayload, Rotation, VideoFrame};
+use acacia_video::{CropRect, DisplayGeometry, Rotation, VideoFrame};
 
 const MAGIC: &[u8; 8] = b"ACVREF01";
 const MAX_REFERENCE_FRAMES: usize = 10_000;
@@ -56,9 +56,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Reference, String> {
 }
 
 pub(super) fn tight_planes(frame: &VideoFrame) -> Result<[Vec<u8>; 3], String> {
-    let FramePayload::Yuv420Planar(planes) = &frame.payload else {
-        return Err("frame payload is not planar YUV 4:2:0".to_owned());
-    };
+    let planes = frame.to_yuv420_planes().map_err(|error| error.to_string())?;
     let width = frame.width as usize;
     let height = frame.height as usize;
     let chroma_width = width.div_ceil(2);

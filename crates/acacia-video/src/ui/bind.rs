@@ -1,6 +1,8 @@
 use acacia_ecs::World;
 use acacia_ui_mount::UiDocumentStore;
-use acacia_ui_paint::{UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicPlanarFrame};
+use acacia_ui_paint::{
+    UiDynamicFrame, UiDynamicFramePayload, UiDynamicFrameSink, UiDynamicNv12Frame, UiDynamicPlanarFrame,
+};
 
 use super::VideoUiScratch;
 use super::scratch::UploadedFrame;
@@ -47,63 +49,58 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         let Ok(style) = instance.image_style(element.element) else {
             continue;
         };
-        let transform = compose(
+        let coded_transform = compose(
             frame.geometry.sample_transform(coded),
             state
                 .presentation(id)
                 .image_layout(style)
                 .sample_transform(display, box_size),
         );
-        let unchanged = uploads.frames.get(id).is_some_and(|last| {
-            last.generation == snapshot.generation
-                && last.source_revision == presented.revision
-                && last.transform == transform
-        });
-        if !unchanged {
-            let revision = match uploads
-                .frames
-                .get(id)
-                .filter(|last| last.generation == snapshot.generation && last.source_revision == presented.revision)
-            {
-                Some(last) => last.revision,
-                None => {
-                    uploads.next_revision = uploads.next_revision.wrapping_add(1);
-                    uploads.next_revision
-                }
-            };
-            uploads.frames.insert(
-                id.clone(),
-                UploadedFrame {
-                    generation: snapshot.generation,
-                    source_revision: presented.revision,
-                    transform,
-                    revision,
-                },
-            );
-        }
-        let revision = uploads.frames[id].revision;
+        let (upload_width, upload_height, transform) = match &frame.payload {
+            FramePayload::Yuv420Planar(_) => (frame.width, frame.height, coded_transform),
+            FramePayload::GpuNv12(gpu) => upload_extent_and_transform(
+                [frame.width, frame.height],
+                [gpu.frame.width, gpu.frame.height],
+                coded_transform,
+            ),
+        };
+        let (unchanged, revision) =
+            resolve_upload_revision(&mut uploads, id, snapshot.generation, presented.revision, transform);
         if unchanged && sink.uploaded_revision(source) == Some(revision) {
+            if let FramePayload::GpuNv12(gpu) = &frame.payload {
+                gpu.consumer.mark_lent(gpu.frame.generation);
+            }
             continue;
         }
-        let FramePayload::Yuv420Planar(planes) = &frame.payload;
+        let payload = match &frame.payload {
+            FramePayload::Yuv420Planar(planes) => UiDynamicFramePayload::Yuv420Planar(UiDynamicPlanarFrame {
+                y: &planes.y,
+                u: &planes.u,
+                v: &planes.v,
+                y_stride: planes.y_stride,
+                uv_stride: planes.uv_stride,
+                yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
+                gamut_conversion_matrix: frame.color.gamut_conversion_matrix(),
+                src_transfer_function: frame.color.src_transfer_function(),
+                sample_transform: transform,
+            }),
+            FramePayload::GpuNv12(gpu) => UiDynamicFramePayload::Nv12(UiDynamicNv12Frame {
+                frame: &gpu.frame,
+                consumer: &gpu.consumer,
+                yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
+                gamut_conversion_matrix: frame.color.gamut_conversion_matrix(),
+                src_transfer_function: frame.color.src_transfer_function(),
+                sample_transform: transform,
+            }),
+        };
         let outcome = sink
             .submit(
                 source,
                 UiDynamicFrame {
-                    width: frame.width,
-                    height: frame.height,
+                    width: upload_width,
+                    height: upload_height,
                     revision,
-                    payload: UiDynamicFramePayload::Yuv420Planar(UiDynamicPlanarFrame {
-                        y: &planes.y,
-                        u: &planes.u,
-                        v: &planes.v,
-                        y_stride: planes.y_stride,
-                        uv_stride: planes.uv_stride,
-                        yuv_conversion_matrix: frame.color.yuv_conversion_matrix(),
-                        gamut_conversion_matrix: frame.color.gamut_conversion_matrix(),
-                        src_transfer_function: frame.color.src_transfer_function(),
-                        sample_transform: transform,
-                    }),
+                    payload,
                 },
             )
             .map_err(|error| format!("the GPU refused a video frame: {error}"));
@@ -112,4 +109,63 @@ pub fn video_ui_bind_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
         }
         uploads.outcomes.push((id.clone(), snapshot.generation, outcome));
     }
+}
+
+pub(super) fn resolve_upload_revision(
+    uploads: &mut super::scratch::Uploads,
+    id: &crate::instance::VideoSurfaceId,
+    generation: u32,
+    source_revision: u64,
+    transform: [f32; 6],
+) -> (bool, u64) {
+    let unchanged = uploads.frames.get(id).is_some_and(|last| {
+        last.generation == generation && last.source_revision == source_revision && last.transform == transform
+    });
+    if !unchanged {
+        let revision = match uploads
+            .frames
+            .get(id)
+            .filter(|last| last.generation == generation && last.source_revision == source_revision)
+        {
+            Some(last) => last.revision,
+            None => {
+                uploads.next_revision = uploads.next_revision.wrapping_add(1);
+                uploads.next_revision
+            }
+        };
+        uploads.frames.insert(
+            id.clone(),
+            UploadedFrame {
+                generation,
+                source_revision,
+                transform,
+                revision,
+            },
+        );
+    }
+    (unchanged, uploads.frames[id].revision)
+}
+
+pub(super) fn upload_extent_and_transform(
+    frame_size: [u32; 2],
+    backing_size: [u32; 2],
+    coded_transform: [f32; 6],
+) -> (u32, u32, [f32; 6]) {
+    let backing = [backing_size[0].max(1) as f32, backing_size[1].max(1) as f32];
+    let transform = if backing_size[0] != frame_size[0] || backing_size[1] != frame_size[1] {
+        compose(
+            [
+                frame_size[0] as f32 / backing[0],
+                0.0,
+                0.0,
+                frame_size[1] as f32 / backing[1],
+                0.0,
+                0.0,
+            ],
+            coded_transform,
+        )
+    } else {
+        coded_transform
+    };
+    (backing_size[0], backing_size[1], transform)
 }

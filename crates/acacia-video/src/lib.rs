@@ -71,8 +71,8 @@ pub use decode::registry::{
 };
 pub use decode::{
     AudioTrack, ColorMatrix, ColorPrimaries, ColorRange, CropRect, DecodeInterrupt, Demuxer, DisplayGeometry,
-    FrameColor, FramePayload, FrameTimeline, InterruptFlag, Packet, Placed, PlaneError, Rotation, SeekLanding,
-    TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
+    FrameColor, FramePayload, FrameTimeline, GpuNv12Frame, InterruptFlag, Packet, Placed, PlaneError, Rotation,
+    SeekLanding, TransferFunction, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, VideoTrack, Yuv420Planes,
     default_registry, install_backends,
 };
 pub use error::{PlaybackError, VideoErrorCategory};

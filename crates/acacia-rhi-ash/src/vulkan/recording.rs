@@ -16,6 +16,7 @@ use super::{
     staging::PackedWrites,
     submission_lifetime::{OwnedCommandPool, RecordedSubmission, RecordingResources},
     transfer::TransferRecorder,
+    video_sync::{VideoFrameSync, queue_family_acquire_source, video_acquire_barrier, video_sample_stages},
 };
 
 struct PositionedCommand<'a> {
@@ -96,6 +97,7 @@ pub(super) fn record_submission(
     submission: &OrderedSubmission,
     schedule: &BarrierSchedule,
     direct: &[DirectWrite<'_>],
+    video_syncs: &[VideoFrameSync],
 ) -> RhiResult<RecordedSubmission> {
     let mut commands = positioned_commands(submission);
     // The host applies these writes itself, so they record nothing and take no staging.
@@ -116,6 +118,29 @@ pub(super) fn record_submission(
         .map_err(|error| backend_error("failed to begin Vulkan command buffer", error))?;
 
     let mut resources = RecordingResources::default();
+    for sync in video_syncs {
+        if let Some(owner) = &sync.semaphore_owner {
+            resources.retain_external(Arc::clone(owner));
+        }
+        let render_family = device.owner.queue_family_index();
+        if let Some(src_family) = queue_family_acquire_source(sync.src_queue_family, render_family) {
+            let image = resources.retain_texture(device, sync.texture)?;
+            let barrier = video_acquire_barrier(image.value, src_family, render_family);
+            // SAFETY: command_buffer is recording, image belongs to the retained
+            // NativeTexture, and src_family released the color range in TRANSFER_DST_OPTIMAL.
+            unsafe {
+                device.owner.raw().cmd_pipeline_barrier(
+                    command_buffer,
+                    vk::PipelineStageFlags::TOP_OF_PIPE,
+                    video_sample_stages(),
+                    vk::DependencyFlags::empty(),
+                    &[],
+                    &[],
+                    &[barrier],
+                );
+            }
+        }
+    }
     reset_written_queries(
         device,
         command_buffer,

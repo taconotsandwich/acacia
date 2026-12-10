@@ -22,7 +22,7 @@ Package: `acacia-video`. Zone: runtime.
 |---|---|
 | `plugin` | `VideoPlugin`: state, loader, settings, UI hooks, shutdown hook |
 | `clip`, `source`, `artifact`, `format` | `VideoClip` and `VideoClipLoader` (`VIDEO_LOADER_EXTENSIONS`); `VideoSource` with `MemorySource` and `FileSource`; the `AVTR` envelope the importer writes; `VideoCodec`, `VideoContainer`, `VideoAudioCodec` |
-| `decode` | `VideoDecoder`, `VideoFrame`, `Yuv420Planes`, `FrameColor`, `DisplayGeometry`; `default_registry`, `install_backends`; `registry`, `budget` (`DecodeBudget`), `limits`, `timing` (`FrameTimeline`), `seek` (`SeekLanding`), `convert`, `opus` |
+| `decode` | `VideoDecoder`, `VideoFrame`, `FramePayload`, `GpuNv12Frame`, `Yuv420Planes`, `FrameColor`, `DisplayGeometry`; `default_registry`, `install_backends`; `registry`, `budget` (`DecodeBudget`), `limits`, `timing` (`FrameTimeline`), `seek` (`SeekLanding`), `convert`, `opus` |
 | `decode::av1`, `decode::container` | `Av1Backend` over rav1d (`native` wraps its dav1d API); `Demuxer` over Symphonia, a bounded Matroska header reader, MP4 `av1C` recovery, OBU helpers |
 | `session`, `stream`, `worker` | `PlaybackSession` (transport, `PlaybackClock`, hot reload); `StreamState`, one decode worker thread per surface; reaping detached workers |
 | `audio_route`, `audio_stream`, `audio_settings` | The mixer voice and Opus soundtrack worker (`audio`); per-surface `VideoAudioSettings` |
@@ -52,10 +52,10 @@ Package: `acacia-video`. Zone: runtime.
 3. `StreamState::for_clip` reserves a `DecodeLease`, then
    `VideoClip::open_decoder` asks `default_registry`; the decoder runs on
    a worker thread behind bounded channels.
-4. `video_ui_bind_pump` (in `UiDynamicFramePumps`) hands changed planar
-   frames to acacia-ui-paint, which converts them in
-   `shaders/ui/ui_image.wgsl` (`PLANAR_YUV`). `flush_video_events` copies
-   events into `Events<VideoEvent>` and the `EngineEventQueue`.
+4. `video_ui_bind_pump` (in `UiDynamicFramePumps`) hands changed planar or
+   GPU NV12 frames to acacia-ui-paint, which converts them in
+   `shaders/ui/ui_image.wgsl` (`PLANAR_YUV` / `NV12_YUV`). `flush_video_events`
+   copies events into `Events<VideoEvent>` and the `EngineEventQueue`.
 
 Choosing a decoder: `default_registry` is built once per process from
 the backends passed to `install_backends`, in that order, then
@@ -81,10 +81,10 @@ only tests call `install_backends`, so playback decodes with rav1d.
 3. Forcing (`BackendPolicy::force`; `ACACIA_VIDEO_BACKEND` for
    `default_registry`) removes the fallback: a forced backend that fails
    is an error, never a quiet rav1d decode. Conformance runs force.
-4. Frames are 8-bit planar YUV 4:2:0 (`FramePayload::Yuv420Planar`);
-   `Av1Decoder` refuses any other bit depth or chroma layout. The GPU
-   converts colour; `VideoFrame::to_rgba8` serves CPU paths (editor
-   posters) from the same coefficients.
+4. Frames carry 8-bit 4:2:0 planar pixels (`FramePayload::Yuv420Planar`)
+   or GPU `Nv12` exchange handles (`FramePayload::GpuNv12`). The shader
+   converts colour; `VideoFrame::to_yuv420_planes` reads GPU frames back
+   for CPU paths, and `to_rgba8` routes them through it.
 5. Every backend runs its timestamps through `FrameTimeline`, and a seek
    drops the frames that end before its target (`SeekLanding`).
 6. At most `DecodeBudget::MAX_DECODERS` decoders per `VideoState`, each
@@ -103,8 +103,8 @@ only tests call `install_backends`, so playback decodes with rav1d.
 ## Dependencies
 
 - `acacia-core`, `acacia-ecs`, `acacia-app`, `acacia-events`,
-  `acacia-loader`, `acacia-binary` (baked settings); `ui` adds
-  `acacia-ui-mount`, `acacia-ui-paint`, `acacia-ui-layout`,
+  `acacia-gpu` (default features off), `acacia-loader`, `acacia-binary`;
+  `ui` adds `acacia-ui-mount`, `acacia-ui-paint`, `acacia-ui-layout`,
   `acacia-ui-style`, `acacia-ui-api`, `acacia-api-desc`, `acacia-window`;
   `audio` adds `acacia-audio`.
 - Never FFmpeg: `just deps copyleft` (`quality.engine-copyleft`) bans

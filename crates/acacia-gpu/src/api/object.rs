@@ -302,7 +302,8 @@ impl Texture {
         self.inner.destroy();
     }
 
-    pub(crate) fn raw(&self) -> acacia_rhi::TextureHandle {
+    /// Returns the underlying RHI handle for backend interop.
+    pub fn raw(&self) -> acacia_rhi::TextureHandle {
         self.inner.raw
     }
 }

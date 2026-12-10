@@ -62,10 +62,9 @@ Package: `acacia-video`. Zone: dev.
    absences and the on-demand `--large` profiles.
 4. Judging: `run_every_backend` walks `BackendId::ALL`; for each fixture
    `ConformanceSuite::run` forces the backend through
-   `BackendRegistry::with_policy`, drains the decoder, checks that the end
-   of stream stays ended, then checks the frame count, presentation order,
-   timestamps, geometry and every plane sample against the reference
-   within the backend's tolerance.
+   `BackendRegistry::with_policy`, drains the decoder via
+   `VideoFrame::to_yuv420_planes` per frame, checks end of stream, and
+   verifies count, order, timestamps, geometry and samples within tolerance.
 
 ## Invariants and decisions
 

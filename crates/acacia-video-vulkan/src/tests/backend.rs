@@ -319,6 +319,10 @@ fn assert_fixture_matches_software(
         .next_frame()
         .expect("decode after seek succeeds")
         .expect("the fixture has a frame covering the seek time");
+    assert!(
+        matches!(covering.payload, FramePayload::GpuNv12(_)),
+        "Vulkan backend must keep decoded frames on the GPU"
+    );
     software
         .seek(seek_time)
         .expect("rav1d reference seeks to the same time");
@@ -355,7 +359,9 @@ fn request_audio_metadata(bytes: &'static [u8]) -> Option<acacia_video::VideoAud
 
 fn decode_all(decoder: &mut dyn VideoDecoder) -> Vec<VideoFrame> {
     let mut frames = Vec::new();
-    while let Some(frame) = decoder.next_frame().expect("fixture frame decodes") {
+    while let Some(mut frame) = decoder.next_frame().expect("fixture frame decodes") {
+        let planes = frame.to_yuv420_planes().expect("decoded frame yields YUV420 planes");
+        frame.payload = FramePayload::Yuv420Planar(planes);
         frames.push(frame);
     }
     frames
@@ -370,10 +376,8 @@ fn assert_frames_equal(hardware: &VideoFrame, software: &VideoFrame) {
     assert!((hardware.duration - software.duration).abs() < 1e-6);
     let width = usize::try_from(hardware.width).expect("fixture width fits usize");
     let height = usize::try_from(hardware.height).expect("fixture height fits usize");
-    let (hardware, software) = match (&hardware.payload, &software.payload) {
-        (FramePayload::Yuv420Planar(hardware), FramePayload::Yuv420Planar(software)) => (hardware, software),
-        _ => panic!("both AV1 backends must return planar 4:2:0"),
-    };
+    let hardware = hardware.to_yuv420_planes().expect("hardware frame planes");
+    let software = software.to_yuv420_planes().expect("software frame planes");
     assert_plane_rows_equal(
         &hardware.y,
         hardware.y_stride,
@@ -432,8 +436,12 @@ fn supported_hardware_opens_vulkan_session_and_decodes_frame() {
     let mut decoder = backend
         .open(MemorySource::new(HARDWARE_WEBM), DecodeOptions::default())
         .expect("supported hardware device opens hardware fixture");
+    let frame = decoder
+        .next_frame()
+        .expect("first hardware frame decodes")
+        .expect("hardware fixture yields at least one frame");
     assert!(
-        decoder.next_frame().expect("first hardware frame decodes").is_some(),
-        "hardware fixture yields at least one frame"
+        matches!(frame.payload, FramePayload::GpuNv12(_)),
+        "Vulkan backend yields FramePayload::GpuNv12"
     );
 }

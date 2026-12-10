@@ -71,6 +71,8 @@ pub enum UiDynamicSourceFormat {
     Rgba8,
     /// Three eight-bit planes with 4:2:0 chroma subsampling.
     Yuv420Planar,
+    /// Two-plane NV12 texture on the device (R8 luma, Rg8 interleaved chroma).
+    Nv12,
     /// A texture its producer rendered on paint's device, sampled where it
     /// is. Its pixels are opaque or carry straight alpha, as an `Rgba8`
     /// frame's do: paint blends every image the same way.
@@ -88,7 +90,7 @@ impl UiDynamicSourceFormat {
                     .saturating_mul(height.div_ceil(2) as usize)
                     .saturating_mul(2),
             ),
-            Self::Texture => 0,
+            Self::Nv12 | Self::Texture => 0,
         }
     }
 }
@@ -110,7 +112,22 @@ pub struct UiDynamicFrame<'a> {
 pub enum UiDynamicFramePayload<'a> {
     Rgba8(&'a [u8]),
     Yuv420Planar(UiDynamicPlanarFrame<'a>),
+    Nv12(UiDynamicNv12Frame<'a>),
     Texture(UiDynamicTextureFrame<'a>),
+}
+
+/// An NV12 GPU frame published through a two-plane texture exchange, paired
+/// with the same color and sample transforms used for planar YUV frames.
+#[derive(Clone, Copy)]
+pub struct UiDynamicNv12Frame<'a> {
+    pub frame: &'a acacia_gpu::ExchangeFrame,
+    /// Told which submission sampled the frame, so the producer can write
+    /// its slot again.
+    pub consumer: &'a acacia_gpu::TextureConsumer,
+    pub yuv_conversion_matrix: [f32; 16],
+    pub gamut_conversion_matrix: [f32; 9],
+    pub src_transfer_function: [f32; 4],
+    pub sample_transform: [f32; 6],
 }
 
 /// A frame its producer published through a texture exchange.
@@ -312,27 +329,39 @@ impl UiDynamicImageSources {
                         return Err(UiDynamicSourceRefusal::InvalidPlane { plane });
                     }
                 }
-                if !planes
-                    .yuv_conversion_matrix
-                    .iter()
-                    .chain(planes.gamut_conversion_matrix.iter())
-                    .chain(planes.src_transfer_function.iter())
-                    .chain(planes.sample_transform.iter())
-                    .all(|value| value.is_finite())
-                {
+                if !transforms_are_finite(
+                    &planes.yuv_conversion_matrix,
+                    &planes.gamut_conversion_matrix,
+                    &planes.src_transfer_function,
+                    &planes.sample_transform,
+                ) {
                     return Err(UiDynamicSourceRefusal::NonFiniteTransform);
                 }
             }
+            (UiDynamicSourceFormat::Nv12, UiDynamicFramePayload::Nv12(nv12)) => {
+                let texture = &nv12.frame.texture;
+                admit_nv12_metadata(
+                    texture.format(),
+                    matches!(nv12.frame.view, acacia_gpu::ExchangeView::TwoPlane { .. }),
+                    [texture.width(), texture.height()],
+                    [frame.width, frame.height],
+                    &nv12.yuv_conversion_matrix,
+                    &nv12.gamut_conversion_matrix,
+                    &nv12.src_transfer_function,
+                    &nv12.sample_transform,
+                )?;
+            }
             (UiDynamicSourceFormat::Texture, UiDynamicFramePayload::Texture(texture)) => {
-                let texture = &texture.frame.texture;
-                let format = texture.format();
+                let frame_tex = &texture.frame.texture;
+                let format = frame_tex.format();
                 if !matches!(
                     format,
                     acacia_rhi::TextureFormat::Rgba8UnormSrgb | acacia_rhi::TextureFormat::Bgra8UnormSrgb
-                ) {
+                ) || texture.frame.view.whole().is_none()
+                {
                     return Err(UiDynamicSourceRefusal::UnsupportedFormat(format));
                 }
-                let found = [texture.width(), texture.height()];
+                let found = [frame_tex.width(), frame_tex.height()];
                 if found != [frame.width, frame.height] {
                     return Err(UiDynamicSourceRefusal::SizeMismatch {
                         declared: [frame.width, frame.height],
@@ -344,6 +373,37 @@ impl UiDynamicImageSources {
         }
         Ok(format)
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn admit_nv12_metadata(
+    format: acacia_rhi::TextureFormat,
+    is_two_plane: bool,
+    found: [u32; 2],
+    declared: [u32; 2],
+    yuv: &[f32; 16],
+    gamut: &[f32; 9],
+    transfer: &[f32; 4],
+    sample: &[f32; 6],
+) -> Result<(), UiDynamicSourceRefusal> {
+    if format != acacia_rhi::TextureFormat::Nv12 || !is_two_plane {
+        return Err(UiDynamicSourceRefusal::UnsupportedFormat(format));
+    }
+    if found != declared {
+        return Err(UiDynamicSourceRefusal::SizeMismatch { declared, found });
+    }
+    if !transforms_are_finite(yuv, gamut, transfer, sample) {
+        return Err(UiDynamicSourceRefusal::NonFiniteTransform);
+    }
+    Ok(())
+}
+
+fn transforms_are_finite(yuv: &[f32; 16], gamut: &[f32; 9], transfer: &[f32; 4], sample: &[f32; 6]) -> bool {
+    yuv.iter()
+        .chain(gamut.iter())
+        .chain(transfer.iter())
+        .chain(sample.iter())
+        .all(|value| value.is_finite())
 }
 
 #[cfg(test)]

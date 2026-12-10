@@ -134,7 +134,7 @@ struct FrameTiming {
 
 enum DecodeUpdate {
     Unchanged,
-    Replace(VideoFrame),
+    Replace(Box<VideoFrame>),
 }
 
 #[derive(Clone, Copy)]
@@ -384,7 +384,7 @@ impl StreamState {
         match response.update {
             Ok(DecodeUpdate::Unchanged) => self.settled = true,
             Ok(DecodeUpdate::Replace(frame)) => {
-                set_current(&mut self.current, &mut self.revision, frame);
+                set_current(&mut self.current, &mut self.revision, *frame);
                 self.settled = true;
             }
             Err(error) => return Err(error),
@@ -503,7 +503,7 @@ impl DecoderPosition {
             replacement = Some(frame);
         }
 
-        Ok(replacement.map_or(DecodeUpdate::Unchanged, DecodeUpdate::Replace))
+        Ok(replacement.map_or(DecodeUpdate::Unchanged, |frame| DecodeUpdate::Replace(Box::new(frame))))
     }
 
     /// Pull the next frame and record where it leaves the decoder.

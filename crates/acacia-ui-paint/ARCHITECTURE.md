@@ -88,10 +88,10 @@ Package: `acacia-ui`. Zone: runtime.
    graph is built, from the same draw list, so slots and buffer sizes
    come from one calculation. An effect states only how far outside
    its subtree it reads; the layer tree sizes the surface.
-5. `UiDynamicSourceId` is a window plus a mounted element, so a remount
-   is a different source and a frame for a retired one never lands on
-   its replacement. `UiDynamicImageSources::admit` settles every CPU
-   check before the device is reached.
+5. `UiDynamicSourceId` is a window plus a mounted element; `admit` settles
+   CPU checks first. Single-plane texture sources refuse two-plane views
+   with `UnsupportedFormat`, while `UiDynamicSourceFormat::Nv12` shares
+   `SampledTexture` (`mark_lent` + `mark_sampled`) via `NV12_YUV` variants.
 6. `UiGradient` in `acacia-ui-api` stays the only gradient description;
    paint stores only `NormalizedGradient`, with positions resolved.
 7. A change of target formats rebuilds `UiPipelines`, and every bind

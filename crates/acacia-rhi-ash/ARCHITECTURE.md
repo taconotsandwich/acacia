@@ -15,8 +15,8 @@ Package: none. Zone: runtime.
 - Owns the Vulkan shader ABI (`AshBackendAbi`): the `ASHA` encoding that
   `acacia-shader-aot` writes into each SPIR-V artifact and the device
   checks before it creates a module.
-- Lends its raw handles to Vulkan Video through `VulkanInterop`, and opens
-  an AV1 decode queue when the device has one.
+- Lends its raw handles to Vulkan Video through `VulkanInterop` (`texture_image`,
+  `queue_video_frame_sync`) and opens an AV1 decode queue when present.
 - Knows nothing of the engine's frame, render graph or ECS; `acacia-gpu`
   selects it and drives it through the RHI traits only.
 
@@ -37,7 +37,7 @@ Package: none. Zone: runtime.
 | `vulkan::submission`, `submission_lifetime` | Submit, poll and wait; fences, command pools and the resources each in-flight submission retains |
 | `vulkan::surface`, `surface_config`, `surface_mappings`, `surface_platform`, `surface_submission`, `surface_types` | Platform surfaces, swapchains, frame acquisition and present semaphores |
 | `vulkan::sharing` | Textures exported and imported as opaque file descriptors |
-| `vulkan::interop`, `video_decode_queue` | `VulkanInterop`; choosing and opening the AV1 decode queue |
+| `vulkan::interop`, `video_decode_queue`, `video_sync` | `VulkanInterop` (`texture_image`, `queue_video_frame_sync`); AV1 decode queue; pending video semaphore waits & QF acquires |
 
 ## Key types
 
@@ -61,12 +61,13 @@ A submission runs under `api_gate`. With `submit-validation` it is
 validated first; completed submissions are reaped; `collect_access_plan`
 builds the plan and render-pass hazards are rejected; host-visible
 buffers no submission still uses take their writes in place. The
-barrier state is lowered on a copy, `record_submission` records one
-primary command buffer, and `vkQueueSubmit` signals a fresh fence. Only
-then is the barrier state committed and the submission queued with every
-resource it touched. `poll` retires signalled fences in order and
-recycles their staging buffers; `PollMode::WaitFor` waits on the fence
-with no lock held, then saves the pipeline cache.
+barrier state is lowered (`lower_with_video` primes video-synced
+textures to `SHADER_READ_ONLY_OPTIMAL`), `record_submission` records any
+video queue-family acquire and one command buffer, and `vkQueueSubmit`
+waits on pending video semaphores before signaling a fresh fence. Only
+then are barrier state and consumed video syncs committed and the
+submission queued. `poll` retires signalled fences in order;
+`PollMode::WaitFor` waits with no lock held, then saves pipeline cache.
 
 ## Invariants and decisions
 

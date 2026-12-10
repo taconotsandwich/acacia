@@ -114,8 +114,13 @@ fn decode_four_surfaces(path: &Path) {
     assert_eq!(decode_budget.live_decoders(), 4);
     let frame_bytes: usize = streams
         .iter()
-        .map(|stream| match &stream.current().expect("full-HD frame").payload {
-            crate::decode::FramePayload::Yuv420Planar(planes) => planes.y.len() + planes.u.len() + planes.v.len(),
+        .map(|stream| {
+            let planes = stream
+                .current()
+                .expect("full-HD frame")
+                .to_yuv420_planes()
+                .expect("frame planes");
+            planes.y.len() + planes.u.len() + planes.v.len()
         })
         .sum();
     println!(

@@ -57,6 +57,7 @@ mod surface_types;
 mod transfer;
 mod transfer_layout;
 mod video_decode_queue;
+mod video_sync;
 
 pub use factory::AshBackendFactory;
 pub use interop::VulkanInterop;

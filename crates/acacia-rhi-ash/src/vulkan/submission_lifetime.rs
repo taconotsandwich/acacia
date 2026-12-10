@@ -95,6 +95,7 @@ pub(super) struct RecordingResources {
     render_pipelines: Vec<Arc<NativeRenderPipeline>>,
     textures: Vec<Arc<NativeTexture>>,
     texture_views: Vec<Arc<NativeTextureView>>,
+    external_guards: Vec<Arc<dyn std::any::Any + Send + Sync>>,
 }
 
 impl RecordingResources {
@@ -164,6 +165,10 @@ impl RecordingResources {
         self.staging.push(buffer);
     }
 
+    pub fn retain_external(&mut self, guard: Arc<dyn std::any::Any + Send + Sync>) {
+        self.external_guards.push(guard);
+    }
+
     /// Releases everything but the staging buffers, which go back to the pool.
     fn retire(self) -> Vec<StagingBuffer> {
         let Self {
@@ -175,6 +180,7 @@ impl RecordingResources {
             render_pipelines,
             textures,
             texture_views,
+            external_guards,
         } = self;
         drop(buffers);
         drop(query_sets);
@@ -183,6 +189,7 @@ impl RecordingResources {
         drop(render_pipelines);
         drop(textures);
         drop(texture_views);
+        drop(external_guards);
         staging
     }
 }
@@ -220,3 +227,7 @@ impl RecordedSubmission {
         resources.retire()
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/vulkan/submission_lifetime/mod.rs"]
+mod tests;

@@ -169,6 +169,10 @@ fn decode_to_end(source: Arc<BudgetSource>, dimensions: (u32, u32), decode_audio
                 duration: frame.duration,
                 bytes: match &frame.payload {
                     FramePayload::Yuv420Planar(planes) => planes.y.len() + planes.u.len() + planes.v.len(),
+                    FramePayload::GpuNv12(_) => {
+                        let planes = frame.to_yuv420_planes().expect("GPU frame planes");
+                        planes.y.len() + planes.u.len() + planes.v.len()
+                    }
                 },
             }),
             Ok(Some(_)) => panic!("hostile media produced more than {MAX_FRAMES} frames"),

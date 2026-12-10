@@ -132,9 +132,169 @@ impl TextureCopy {
     }
 }
 
+/// Reads both planes of an NV12 exchange frame into tightly packed `(y, uv)`
+/// byte vectors, then reports the readback submission as having sampled it.
+pub fn read_exchange_nv12(
+    consumer: &crate::texture_exchange::TextureConsumer,
+    frame: &crate::texture_exchange::ExchangeFrame,
+) -> Result<(Vec<u8>, Vec<u8>), GpuError> {
+    use std::task::{Context, Poll, Waker};
+    let gpu = consumer.gpu();
+    if frame.device != gpu.id() {
+        return Err(GpuError::Command(
+            "cannot read back an NV12 frame belonging to another GPU device".to_owned(),
+        ));
+    }
+    let Some(layout) = nv12_readback_layout(frame.width, frame.height) else {
+        return Err(GpuError::Command(format!(
+            "invalid NV12 readback dimensions {}x{}",
+            frame.width, frame.height
+        )));
+    };
+    let staging = gpu.create_buffer(&BufferDescriptor::labeled(
+        "read texture nv12",
+        layout.total_bytes,
+        BufferUsages::MAP_READ | BufferUsages::COPY_DST,
+    ))?;
+    let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+        label: Some("read texture nv12"),
+    });
+    encoder.copy_texture_to_buffer(
+        TexelCopyTextureInfo {
+            texture: &frame.texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::Plane0,
+        },
+        TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(layout.y_bytes_per_row),
+                rows_per_image: Some(layout.height),
+            },
+        },
+        Extent3d {
+            width: layout.width,
+            height: layout.height,
+            depth_or_array_layers: 1,
+        },
+    );
+    encoder.copy_texture_to_buffer(
+        TexelCopyTextureInfo {
+            texture: &frame.texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::Plane1,
+        },
+        TexelCopyBufferInfo {
+            buffer: &staging,
+            layout: BufferDataLayout {
+                offset: layout.chroma_offset,
+                bytes_per_row: Some(layout.chroma_bytes_per_row),
+                rows_per_image: Some(layout.chroma_height),
+            },
+        },
+        Extent3d {
+            width: layout.chroma_width,
+            height: layout.chroma_height,
+            depth_or_array_layers: 1,
+        },
+    );
+    consumer.mark_lent(frame.generation);
+    let submission = gpu.submit(encoder.finish())?;
+    consumer.mark_sampled(frame.generation, submission);
+    let mut planes = None;
+    let mapped = {
+        let mut map = std::pin::pin!(
+            gpu.map_buffer(&staging, 0..layout.total_bytes, Some(submission), |bytes| {
+                planes = Some(unpack_nv12_planes(layout, bytes));
+            })
+        );
+        let mut context = Context::from_waker(Waker::noop());
+        loop {
+            match map.as_mut().poll(&mut context) {
+                Poll::Ready(result) => break result,
+                Poll::Pending => std::thread::yield_now(),
+            }
+        }
+    };
+    mapped?;
+    Ok(planes.expect("NV12 readback callback populated planes"))
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Nv12ReadbackLayout {
+    width: u32,
+    height: u32,
+    chroma_width: u32,
+    chroma_height: u32,
+    y_bytes_per_row: u32,
+    chroma_bytes_per_row: u32,
+    chroma_offset: u64,
+    total_bytes: u64,
+}
+
+fn nv12_readback_layout(width: u32, height: u32) -> Option<Nv12ReadbackLayout> {
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let chroma_width = width.div_ceil(2);
+    let chroma_height = height.div_ceil(2);
+    let chroma_row_bytes = chroma_width.checked_mul(2)?;
+    let y_bytes_per_row = padded_plane_row_bytes(width)?;
+    let chroma_bytes_per_row = padded_plane_row_bytes(chroma_row_bytes)?;
+    let chroma_offset = u64::from(y_bytes_per_row).checked_mul(u64::from(height))?;
+    let chroma_bytes = u64::from(chroma_bytes_per_row).checked_mul(u64::from(chroma_height))?;
+    let total_bytes = chroma_offset.checked_add(chroma_bytes)?;
+    Some(Nv12ReadbackLayout {
+        width,
+        height,
+        chroma_width,
+        chroma_height,
+        y_bytes_per_row,
+        chroma_bytes_per_row,
+        chroma_offset,
+        total_bytes,
+    })
+}
+
+fn padded_plane_row_bytes(row_bytes: u32) -> Option<u32> {
+    row_bytes
+        .checked_add(COPY_BYTES_PER_ROW_ALIGNMENT - 1)
+        .map(|padded| (padded / COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT)
+}
+
+fn unpack_nv12_planes(layout: Nv12ReadbackLayout, bytes: &[u8]) -> (Vec<u8>, Vec<u8>) {
+    let y_width = layout.width as usize;
+    let y_stride = layout.y_bytes_per_row as usize;
+    let mut y = vec![0; y_width * layout.height as usize];
+    unpad_rows(
+        &bytes[..layout.chroma_offset as usize],
+        y_stride,
+        y_width,
+        &mut y,
+        y_width,
+        false,
+    );
+
+    let uv_width = (layout.chroma_width as usize) * 2;
+    let uv_stride = layout.chroma_bytes_per_row as usize;
+    let mut uv = vec![0; uv_width * layout.chroma_height as usize];
+    unpad_rows(
+        &bytes[layout.chroma_offset as usize..],
+        uv_stride,
+        uv_width,
+        &mut uv,
+        uv_width,
+        false,
+    );
+    (y, uv)
+}
+
 /// The bytes a copied row of `width` pixels takes in a staging buffer.
 fn padded_row_bytes(width: u32) -> u32 {
-    (width * BYTES_PER_PIXEL).div_ceil(COPY_BYTES_PER_ROW_ALIGNMENT) * COPY_BYTES_PER_ROW_ALIGNMENT
+    padded_plane_row_bytes(width * BYTES_PER_PIXEL).expect("RGBA8 row bytes fit u32")
 }
 
 /// Copy the first `row_bytes` of each `padded_row_bytes`-long row of `rows`

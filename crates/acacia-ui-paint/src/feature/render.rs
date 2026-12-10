@@ -193,10 +193,10 @@ pub(super) fn render_ui_batches(
                 let Some(bg1) = gpu_buffers.image_bind_group(image_source, batch.image_sampler) else {
                     continue;
                 };
-                pass.set_pipeline(if gpu_buffers.is_planar_source(image_source) {
-                    pipeline_res.planar.select(depth_test, depth_attachment, stencil)
-                } else {
-                    batch_pipeline(pipeline_res, BatchKind::Image, depth_test, depth_attachment, stencil)
+                // Use a YUV sampling pipeline for planar or NV12 video frames.
+                pass.set_pipeline(match gpu_buffers.yuv_source_kind(image_source) {
+                    Some(kind) => pipeline_res.yuv(kind).select(depth_test, depth_attachment, stencil),
+                    None => batch_pipeline(pipeline_res, BatchKind::Image, depth_test, depth_attachment, stencil),
                 });
                 pass.set_bind_group(0, bg0, &[view_offset]);
                 pass.set_bind_group(1, bg1, &[]);

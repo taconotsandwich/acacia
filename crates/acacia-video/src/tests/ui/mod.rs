@@ -545,3 +545,72 @@ fn without_an_authored_id_the_playback_follows_the_index() {
     assert_eq!(dom_index, 4, "the reload was supposed to move the element");
     assert!(!survived, "a positional surface is rebuilt when its index moves");
 }
+
+#[test]
+fn dynamic_source_action_and_backing_transform_handle_nv12_format_and_padding() {
+    use crate::ui::bind::upload_extent_and_transform;
+    use crate::ui::presentation::{DynamicSourceAction, dynamic_source_action};
+    use acacia_ui_api::UiElementId;
+    use acacia_ui_paint::{UiDynamicSourceFormat, UiDynamicSourceId};
+    use acacia_window::WindowId;
+
+    let id = UiDynamicSourceId::new(WindowId(1), UiElementId::new(1, 1));
+    assert_eq!(
+        dynamic_source_action(None, None, UiDynamicSourceFormat::Nv12),
+        DynamicSourceAction::Attach
+    );
+    assert_eq!(
+        dynamic_source_action(Some(id), Some(UiDynamicSourceFormat::Nv12), UiDynamicSourceFormat::Nv12),
+        DynamicSourceAction::Reuse(id)
+    );
+    assert_eq!(
+        dynamic_source_action(
+            Some(id),
+            Some(UiDynamicSourceFormat::Nv12),
+            UiDynamicSourceFormat::Yuv420Planar
+        ),
+        DynamicSourceAction::Reattach
+    );
+    assert_eq!(
+        dynamic_source_action(Some(id), None, UiDynamicSourceFormat::Nv12),
+        DynamicSourceAction::Reattach
+    );
+
+    let identity = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+    assert_eq!(
+        upload_extent_and_transform([64, 48], [64, 48], identity),
+        (64, 48, identity)
+    );
+    let (w, h, wide) = upload_extent_and_transform([63, 48], [64, 48], identity);
+    assert_eq!((w, h), (64, 48));
+    assert!((wide[0] - 63.0 / 64.0).abs() < 1e-6);
+    assert_eq!(wide[3], 1.0);
+    let (w2, h2, tall) = upload_extent_and_transform([64, 47], [64, 48], identity);
+    assert_eq!((w2, h2), (64, 48));
+    assert_eq!(tall[0], 1.0);
+    assert!((tall[3] - 47.0 / 48.0).abs() < 1e-6);
+
+    let mut uploads = crate::ui::scratch::Uploads::default();
+    let surface = VideoSurfaceId::authored(acacia_core::Entity::new(1, 1), "clip");
+    assert_eq!(
+        crate::ui::bind::resolve_upload_revision(&mut uploads, &surface, 1, 10, identity),
+        (false, 1)
+    );
+    assert_eq!(
+        crate::ui::bind::resolve_upload_revision(&mut uploads, &surface, 1, 10, identity),
+        (true, 1)
+    );
+    let moved = [0.5, 0.0, 0.0, 1.0, 0.0, 0.0];
+    assert_eq!(
+        crate::ui::bind::resolve_upload_revision(&mut uploads, &surface, 1, 10, moved),
+        (false, 1)
+    );
+    assert_eq!(
+        crate::ui::bind::resolve_upload_revision(&mut uploads, &surface, 1, 11, moved),
+        (false, 2)
+    );
+    assert_eq!(
+        crate::ui::bind::resolve_upload_revision(&mut uploads, &surface, 2, 11, moved),
+        (false, 3)
+    );
+}

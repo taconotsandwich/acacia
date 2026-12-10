@@ -163,8 +163,9 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
         && physical_profile_has_format(
             &interop,
             vk::ImageUsageFlags::VIDEO_DECODE_DST_KHR | vk::ImageUsageFlags::TRANSFER_SRC,
+            true,
         )
-        && physical_profile_has_format(&interop, vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR);
+        && physical_profile_has_format(&interop, vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR, false);
     let coincide = capabilities
         .decode_flags
         .contains(vk::VideoDecodeCapabilityFlagsKHR::DPB_AND_OUTPUT_COINCIDE)
@@ -173,6 +174,7 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
             vk::ImageUsageFlags::VIDEO_DECODE_DST_KHR
                 | vk::ImageUsageFlags::VIDEO_DECODE_DPB_KHR
                 | vk::ImageUsageFlags::TRANSFER_SRC,
+            true,
         );
     (distinct || coincide).then_some(PhysicalDeviceSupport {
         dpb_layout,
@@ -182,7 +184,7 @@ pub(super) fn physical_device_support(device: &GpuDevice) -> Option<PhysicalDevi
     })
 }
 
-fn physical_profile_has_format(interop: &VulkanInterop, usage: vk::ImageUsageFlags) -> bool {
+fn physical_profile_has_format(interop: &VulkanInterop, usage: vk::ImageUsageFlags, two_plane_only: bool) -> bool {
     let mut av1_profile = vk::VideoDecodeAV1ProfileInfoKHR::default()
         .std_profile(StdVideoAV1Profile_STD_VIDEO_AV1_PROFILE_MAIN)
         .film_grain_support(false);
@@ -229,7 +231,9 @@ fn physical_profile_has_format(interop: &VulkanInterop, usage: vk::ImageUsageFla
         };
         if result == vk::Result::SUCCESS {
             formats.truncate(count.min(capacity) as usize);
-            return formats.iter().any(|format| physical_format_is_usable(format, usage));
+            return formats
+                .iter()
+                .any(|format| physical_format_is_usable(format, usage, two_plane_only));
         }
         if result != vk::Result::INCOMPLETE {
             return false;
@@ -252,12 +256,22 @@ fn physical_profile_has_format(interop: &VulkanInterop, usage: vk::ImageUsageFla
     false
 }
 
-fn physical_format_is_usable(format: &vk::VideoFormatPropertiesKHR<'_>, usage: vk::ImageUsageFlags) -> bool {
+fn physical_format_is_usable(
+    format: &vk::VideoFormatPropertiesKHR<'_>,
+    usage: vk::ImageUsageFlags,
+    two_plane_only: bool,
+) -> bool {
     let mapping = format.component_mapping;
-    matches!(
-        format.format,
-        vk::Format::G8_B8_R8_3PLANE_420_UNORM | vk::Format::G8_B8R8_2PLANE_420_UNORM
-    ) && format.image_type == vk::ImageType::TYPE_2D
+    let format_matches = if two_plane_only {
+        format.format == vk::Format::G8_B8R8_2PLANE_420_UNORM
+    } else {
+        matches!(
+            format.format,
+            vk::Format::G8_B8_R8_3PLANE_420_UNORM | vk::Format::G8_B8R8_2PLANE_420_UNORM
+        )
+    };
+    format_matches
+        && format.image_type == vk::ImageType::TYPE_2D
         && matches!(format.image_tiling, vk::ImageTiling::OPTIMAL | vk::ImageTiling::LINEAR)
         && format.image_usage_flags.contains(usage)
         && mapping.r == vk::ComponentSwizzle::IDENTITY

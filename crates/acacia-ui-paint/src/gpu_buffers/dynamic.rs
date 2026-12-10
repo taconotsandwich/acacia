@@ -33,6 +33,9 @@ impl UiGpuBuffers {
                 .submit_planar_frame(gpu, pipeline_res, id, &frame, planes)
                 .map_err(UiDynamicSourceRefusal::Gpu);
         }
+        if let UiDynamicFramePayload::Nv12(nv12) = frame.payload {
+            return self.submit_nv12_frame(gpu, pipeline_res, id, frame.revision, nv12);
+        }
         if let UiDynamicFramePayload::Texture(texture) = frame.payload {
             return self.submit_texture_frame(gpu, pipeline_res, id, frame.revision, texture);
         }
@@ -43,20 +46,25 @@ impl UiGpuBuffers {
 
         let resident = self.sources.get(&key);
         if resident.is_some_and(|entry| {
-            entry.revision == Some(frame.revision)
-                && entry.planar.is_none()
-                && entry.sampled.is_none()
-                && entry.texture.width() == frame.width
-                && entry.texture.height() == frame.height
+            rgba8_entry_is_current(
+                entry.revision,
+                entry.yuv.is_some(),
+                entry.sampled.is_some(),
+                [entry.texture.width(), entry.texture.height()],
+                frame.revision,
+                [frame.width, frame.height],
+            )
         }) {
             return Ok(());
         }
         // A texture source's texture is its producer's, never written here.
         let needs_texture = resident.is_none_or(|entry| {
-            entry.texture.width() != frame.width
-                || entry.texture.height() != frame.height
-                || entry.planar.is_some()
-                || entry.sampled.is_some()
+            rgba8_entry_needs_recreate(
+                entry.yuv.is_some(),
+                entry.sampled.is_some(),
+                [entry.texture.width(), entry.texture.height()],
+                [frame.width, frame.height],
+            )
         });
         if needs_texture {
             let entry = self
@@ -108,24 +116,24 @@ impl UiGpuBuffers {
             return Err(UiDynamicSourceRefusal::ForeignDevice);
         }
         let key = UiImageSource::Dynamic(id);
-        if self
-            .sources
-            .get(&key)
-            .is_some_and(|entry| entry.revision == Some(revision) && entry.sampled.is_some())
-        {
+        if self.sources.get(&key).is_some_and(|entry| {
+            texture_entry_is_current(entry.revision, entry.yuv.is_some(), entry.sampled.is_some(), revision)
+        }) {
             return Ok(());
         }
-        let bind_groups =
-            super::images::image_source_bind_groups(gpu, pipeline_res, &frame.view, "ui_texture_source_bg")
-                .map_err(UiDynamicSourceRefusal::Gpu)?;
+        let Some(view) = frame.view.whole() else {
+            return Err(UiDynamicSourceRefusal::UnsupportedFormat(frame.format));
+        };
+        let bind_groups = super::images::image_source_bind_groups(gpu, pipeline_res, view, "ui_texture_source_bg")
+            .map_err(UiDynamicSourceRefusal::Gpu)?;
         self.sources.insert(
             key,
             ImageTextureEntry {
                 texture: frame.texture.clone(),
-                view: frame.view.clone(),
+                view: view.clone(),
                 bind_groups,
                 revision: Some(revision),
-                planar: None,
+                yuv: None,
                 sampled: Some(SampledTexture {
                     consumer: texture.consumer.clone(),
                     generation: frame.generation,
@@ -169,7 +177,7 @@ impl UiGpuBuffers {
     ) -> Result<ImageTextureEntry, acacia_gpu::GpuError> {
         let texture_format = match format {
             UiDynamicSourceFormat::Rgba8 => acacia_rhi::TextureFormat::Rgba8UnormSrgb,
-            UiDynamicSourceFormat::Yuv420Planar | UiDynamicSourceFormat::Texture => {
+            UiDynamicSourceFormat::Yuv420Planar | UiDynamicSourceFormat::Nv12 | UiDynamicSourceFormat::Texture => {
                 unreachable!("only packed frames are uploaded into a texture of their own")
             }
         };
@@ -196,7 +204,7 @@ impl UiGpuBuffers {
             view,
             bind_groups,
             revision: None,
-            planar: None,
+            yuv: None,
             sampled: None,
         })
     }
@@ -239,4 +247,33 @@ impl UiGpuBuffers {
         self.sources
             .retain(|source, _| matches!(source, UiImageSource::Asset(_)));
     }
+}
+
+pub(super) fn rgba8_entry_is_current(
+    revision: Option<u64>,
+    has_yuv: bool,
+    has_sampled: bool,
+    texture_size: [u32; 2],
+    frame_revision: u64,
+    frame_size: [u32; 2],
+) -> bool {
+    revision == Some(frame_revision) && !has_yuv && !has_sampled && texture_size == frame_size
+}
+
+pub(super) fn rgba8_entry_needs_recreate(
+    has_yuv: bool,
+    has_sampled: bool,
+    texture_size: [u32; 2],
+    frame_size: [u32; 2],
+) -> bool {
+    texture_size != frame_size || has_yuv || has_sampled
+}
+
+pub(super) fn texture_entry_is_current(
+    revision: Option<u64>,
+    has_yuv: bool,
+    has_sampled: bool,
+    target_revision: u64,
+) -> bool {
+    revision == Some(target_revision) && !has_yuv && has_sampled
 }

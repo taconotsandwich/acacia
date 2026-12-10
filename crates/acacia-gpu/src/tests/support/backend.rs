@@ -17,6 +17,16 @@ pub struct RecordedSubmission {
     pub writes: Vec<(QuerySetHandle, u32)>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextureCopyRecord {
+    pub aspect: TextureAspect,
+    pub width: u32,
+    pub height: u32,
+    pub offset: u64,
+    pub bytes_per_row: Option<u32>,
+    pub rows_per_image: Option<u32>,
+}
+
 pub struct State {
     pub retired: HashSet<ObjectHandle>,
     pub queries: Vec<(QuerySetHandle, QuerySetDescriptor)>,
@@ -25,6 +35,10 @@ pub struct State {
     pub reads: Vec<TimestampReadback>,
     pub polls: Vec<PollMode>,
     pub buffer_reads: usize,
+    pub buffer_usages: Vec<BufferUsages>,
+    pub texture_copies: Vec<TextureCopyRecord>,
+    pub map_bytes: Vec<u8>,
+    pub hold_completion: bool,
     /// What the device answers a video decode query with; none panics.
     pub video_decode: Option<Fact<bool>>,
     objects: u32,
@@ -102,6 +116,10 @@ impl Fixture {
                 reads: Vec::new(),
                 polls: Vec::new(),
                 buffer_reads: 0,
+                buffer_usages: Vec::new(),
+                texture_copies: Vec::new(),
+                map_bytes: Vec::new(),
+                hold_completion: false,
                 video_decode: None,
                 objects: 0,
                 responses: BTreeMap::new(),
@@ -260,16 +278,32 @@ impl RhiDevice for TestDevice {
                     panic!("unexpected non-timestamp pass")
                 };
                 for command in packet.commands {
-                    let TransferCommand::WriteTimestamp { query_set, query_index } = command else {
-                        panic!("unexpected transfer command")
-                    };
-                    assert!(
-                        !state.destroyed.contains(&query_set),
-                        "query set was destroyed before submission"
-                    );
-                    let descriptor = &state.queries.iter().find(|(handle, _)| *handle == query_set).unwrap().1;
-                    assert!(query_index < descriptor.count);
-                    writes.push((query_set, query_index));
+                    match command {
+                        TransferCommand::WriteTimestamp { query_set, query_index } => {
+                            assert!(
+                                !state.destroyed.contains(&query_set),
+                                "query set was destroyed before submission"
+                            );
+                            let descriptor = &state.queries.iter().find(|(handle, _)| *handle == query_set).unwrap().1;
+                            assert!(query_index < descriptor.count);
+                            writes.push((query_set, query_index));
+                        }
+                        TransferCommand::CopyTextureToBuffer {
+                            source,
+                            destination,
+                            size,
+                        } if self.resources => {
+                            state.texture_copies.push(TextureCopyRecord {
+                                aspect: source.aspect,
+                                width: size.width,
+                                height: size.height,
+                                offset: destination.layout.offset,
+                                bytes_per_row: destination.layout.bytes_per_row,
+                                rows_per_image: destination.layout.rows_per_image,
+                            });
+                        }
+                        _ => panic!("unexpected transfer command"),
+                    }
                 }
             }
         }
@@ -307,17 +341,34 @@ impl RhiDevice for TestDevice {
     fn poll(&self, mode: PollMode) -> RhiResult<SubmissionProgress> {
         let mut state = self.state();
         state.polls.push(mode);
+        let latest_submitted = state.submissions.last().map(|s| s.id);
+        if self.resources {
+            return Ok(SubmissionProgress {
+                latest_submitted,
+                latest_completed: (!state.hold_completion).then_some(latest_submitted).flatten(),
+            });
+        }
         assert!(
             matches!(mode, PollMode::Poll),
             "timestamp collection attempted a GPU wait"
         );
         Ok(SubmissionProgress {
-            latest_submitted: state.submissions.last().map(|s| s.id),
+            latest_submitted,
             latest_completed: None,
         })
     }
 
-    fn map_buffer<'a>(&'a self, _: BufferReadback, _: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>> {
+    fn map_buffer<'a>(&'a self, readback: BufferReadback, mut visit: BufferVisit<'a>) -> RhiFuture<'a, RhiResult<()>> {
+        if self.resources {
+            let bytes = {
+                let state = self.state();
+                let start = readback.range.start as usize;
+                let end = readback.range.end as usize;
+                state.map_bytes[start..end].to_vec()
+            };
+            visit(&bytes);
+            return Box::pin(async { Ok(()) });
+        }
         self.state().buffer_reads += 1;
         panic!("timestamp collection attempted general buffer readback")
     }
@@ -331,9 +382,11 @@ impl RhiDevice for TestDevice {
         Ok(true)
     }
 
-    fn create_buffer(&self, _: &BufferDescriptor) -> RhiResult<BufferHandle> {
+    fn create_buffer(&self, descriptor: &BufferDescriptor) -> RhiResult<BufferHandle> {
         assert!(self.resources, "unexpected buffer allocation");
-        Ok(BufferHandle::from_parts(self.state().next_object(), 1).unwrap())
+        let mut state = self.state();
+        state.buffer_usages.push(descriptor.usage);
+        Ok(BufferHandle::from_parts(state.next_object(), 1).unwrap())
     }
     fn create_texture(&self, _: &TextureDescriptor) -> RhiResult<TextureHandle> {
         assert!(self.resources, "unexpected texture allocation");
