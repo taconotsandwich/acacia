@@ -432,11 +432,6 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let required = acacia_rhi::GraphicsFeatures::MULTI_DRAW_INDIRECT
-        | acacia_rhi::GraphicsFeatures::TEXTURE_BINDING_ARRAY
-        | acacia_rhi::GraphicsFeatures::SAMPLED_TEXTURE_STORAGE_BUFFER_NON_UNIFORM_INDEX
-        | acacia_rhi::GraphicsFeatures::PARTIALLY_BOUND_BINDING_ARRAY;
-    let expected_live_batch = gpu.features().contains(required);
     for (samples, scale) in [(1, 1.0_f32), (4, 1.0), (1, 0.5), (4, 0.5)] {
         let (mut app, target, camera) =
             composed_mixed_app(&gpu, false, &[("motion-vectors-test", TEST_SHADERS)], true, samples);
@@ -477,12 +472,11 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
         let other_moving = spawn_cube(&mut app, unlit_blue(), Vec2::new(76.75, 10.25));
         spawn_cube(&mut app, unlit_blue(), Vec2::new(104.0, 40.0));
         render_probed(&mut app, &target, &gpu);
-        assert_eq!(
+        assert!(
             app.world
-                .get_resource::<acacia_material::gpu_driven_unlit::UnlitGpuDrivenState>()
-                .is_some(),
-            expected_live_batch,
-            "live batching must match the device's required features"
+                .resource::<acacia_material::OpaqueBatches>()
+                .has_bucket(acacia_material::OpaqueBucket::Unlit),
+            "opaque unlit draws must enter OpaqueBatches"
         );
         app.world
             .get_component_mut::<GlobalTransform3D>(moving)
@@ -503,29 +497,10 @@ fn gpu_driven_instances_keep_their_own_previous_transforms() {
             -4.0,
             "the instance table must retain the previous rendered transform"
         );
-        if expected_live_batch {
-            let instances = app.world.resource::<acacia_render3d::InstanceBuffer>();
-            assert!(
-                instances
-                    .data()
-                    .iter()
-                    .any(|instance| { instance.model_matrix[3][0] - instance.previous_model_matrix[3][0] == -4.0 }),
-                "the culled instance data must retain the previous rendered transform"
-            );
-            drop(instances);
-        }
-        let ordinary_draws_empty = app.world.resource::<acacia_material::DrawLists>().unlit.is_empty();
-        if expected_live_batch {
-            assert!(
-                ordinary_draws_empty,
-                "the moving object must be rendered by its GPU batch"
-            );
-        } else {
-            assert!(
-                !ordinary_draws_empty,
-                "unsupported live batching must retain ordinary draws"
-            );
-        }
+        assert!(
+            !app.world.resource::<acacia_material::OpaqueBatches>().is_empty(),
+            "the moving object must be batched in OpaqueBatches"
+        );
         let coordinate = (16.0 * scale) as u32;
         let start = ((coordinate * SIZE + coordinate) * 4) as usize;
         let texel = &motion[start..start + 4];

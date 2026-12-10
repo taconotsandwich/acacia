@@ -1,6 +1,5 @@
-use acacia_gpu::api::{BindGroup, Buffer, RenderPass};
+use acacia_gpu::api::{BindGroup, RenderPass};
 use acacia_render::RenderResources;
-use acacia_render3d::{RenderPassDispatcher, dispatch_indirect_draws};
 
 use crate::draw::AuthoredDrawCommand;
 
@@ -11,7 +10,6 @@ pub(crate) fn draw_authored_command(
     camera: &BindGroup,
     light: &BindGroup,
     instances: &BindGroup,
-    indirect: Option<&Buffer>,
 ) -> bool {
     let Ok(material) = resources.bind_groups.get_group(command.material_bind_group) else {
         return false;
@@ -36,12 +34,7 @@ pub(crate) fn draw_authored_command(
             continue;
         };
         pass.set_pipeline(&pipeline);
-        if let (Some(indirect), Some(offset)) = (indirect, command.indirect_args_offset) {
-            let mut dispatcher = RenderPassDispatcher::new(pass, indirect);
-            dispatch_indirect_draws(&mut dispatcher, resources.gpu.supports_multi_draw_indirect(), offset, 1);
-        } else {
-            pass.draw_indexed(0..command.gpu_mesh.index_count, 0, command.instance_range());
-        }
+        pass.draw_indexed(0..command.gpu_mesh.index_count, 0, command.instance_range());
     }
     encoded
 }

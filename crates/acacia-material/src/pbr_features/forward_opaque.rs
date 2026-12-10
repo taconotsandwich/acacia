@@ -60,6 +60,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
         );
         graph.add_pass("forward_opaque_pbr", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
+            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
             // Without the G-buffer, nothing else draws the plain PBR it holds.
             let draws_gbuffer_list = !b.has_resource("albedo");
             b.write_color(&scene, hdr_format);
@@ -88,7 +89,11 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                     return;
                 };
                 let gbuffer_list: &[_] = if draws_gbuffer_list { &draw_lists.gbuffer } else { &[] };
-                if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() {
+                let has_batches = world.get_resource::<crate::OpaqueBatches>().is_some_and(|batches| {
+                    batches.has_bucket(crate::OpaqueBucket::ForwardPbr)
+                        || (draws_gbuffer_list && batches.has_bucket(crate::OpaqueBucket::GBuffer))
+                });
+                if draw_lists.forward_pbr.is_empty() && gbuffer_list.is_empty() && !has_batches {
                     if let Some(attempt) = &ssr_attempt {
                         attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
                     }
@@ -109,20 +114,28 @@ impl RenderFeature for ForwardOpaquePbrFeature {
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &lighting_bg, &[]);
 
-                // Opaque draws render front-to-back order-independently, so no
-                // reversal (unlike the transparent pass).
-                let draws = draw_lists
-                    .forward_pbr
-                    .iter()
-                    .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR))
-                    .chain(gbuffer_list.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER)));
-                let encoded = draw_pbr(pass, world, res, draws, |cmd| {
-                    pipeline_res.lookup(PbrVariantKey {
-                        pass: PbrPass::ForwardOpaque,
-                        crossfade: cmd.crossfade && cmd.instances.is_none(),
-                        double_sided: cmd.double_sided,
-                    })
-                });
+                let buckets: &[crate::OpaqueBucket] = if draws_gbuffer_list {
+                    &[crate::OpaqueBucket::ForwardPbr, crate::OpaqueBucket::GBuffer]
+                } else {
+                    &[crate::OpaqueBucket::ForwardPbr]
+                };
+                let encoded =
+                    super::draw_pbr_opaque_buckets(pass, world, res, &pipeline_res, PbrPass::ForwardOpaque, buckets)
+                        .unwrap_or_else(|| {
+                            // Opaque draws render order-independently, unlike the transparent pass.
+                            let draws = draw_lists
+                                .forward_pbr
+                                .iter()
+                                .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR))
+                                .chain(gbuffer_list.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER)));
+                            draw_pbr(pass, world, res, draws, |cmd| {
+                                pipeline_res.lookup(PbrVariantKey {
+                                    pass: PbrPass::ForwardOpaque,
+                                    crossfade: cmd.crossfade && cmd.instances.is_none(),
+                                    double_sided: cmd.double_sided,
+                                })
+                            })
+                        });
                 if encoded && let Some(attempt) = &ssr_attempt {
                     attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::ForwardOpaquePbr);
                 }

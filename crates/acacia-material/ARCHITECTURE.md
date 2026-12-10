@@ -28,7 +28,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws) and `render3d_pipeline_system` with its frame plan and probe-face capture |
 | `features`, `pbr_features` | `OpaqueUnlitFeature` (unlit, lit, stylized and authored opaque draws), `TransparentFeature`; `GBufferFeature`, `DeferredLightingFeature`, depth-normal, forward opaque and transmissive PBR |
-| `gpu_driven_unlit`, `gpu_driven_lit`, `bindless` | GPU-culled multi-draw batches and the bindless texture array |
+| `opaque_batches`, `bindless` | `OpaqueBatches`, `OpaqueCompactionFeature`, indirect multi-draw helpers, and the bindless texture array |
 | `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters |
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects; the scene-color pyramid the transmissive pass samples; motion vectors |
@@ -39,9 +39,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `Material` and `MaterialStore`: type-erased materials by `MaterialId`;
   `MaterialPassInfo` and `MaterialPassMask` choose their passes.
-- `DrawLists` and `DrawCommand`: per-pass draws sorted by `SortKey`.
-- `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored material
-  assets and prepared GPU state.
+- `DrawLists`, `DrawCommand`: per-pass draws (only transparent lists sort on CPU).
+- `OpaqueBatches`, `OpaqueCompactionFeature`: main-view opaque batch plan over `MeshPool`, compacted by GPU visibility and GI overrides.
+- `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored material assets and prepared GPU state.
 
 ## Flow
 
@@ -50,9 +50,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
    (after `FrustumCull` and `PrepareZones`), `InvalidateMeshGpuCache`,
    `SyncMaterialAssets`, `SyncDiffusionProfiles`,
    `PrepareAuthoredMaterials`, `CollectDrawLists`, `UploadInstanceTable`,
-   `PrepareShadows` and `PrepareLights`. Exclusive systems build GPU-driven
-   batches, size the scene-color pyramid and prepare reflections, baked
-   indirect light and the sky.
+   `PrepareShadows`, `PrepareLights`, `PrepareBakedIndirect` and
+   `BuildOpaqueBatches`. Exclusive systems size the scene-color pyramid and
+   prepare reflections and the sky.
 2. Render: `render3d_pipeline_system` hands `acacia-render` a frame plan:
    one output per `Camera3D` job, the jobs `InterleavedCameraJobs` adds or
    one default output, plus the realtime reflection captures; the views go
@@ -64,8 +64,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 1. Plugin order is `UnlitPlugin`, `LitPlugin`, `PbrPlugin`. The first
    holds the stores, loaders and the feature list; `PbrPlugin` inserts
-   `ReflectionProbesFeature` before `acacia::light_clusters`, and the lit
-   batch producer runs after the unlit one.
+   `ReflectionProbesFeature` before `acacia::light_clusters`.
 2. `MaterialPassInfo::for_builtin_with_lobes` is the one routing table.
    Opaque PBR goes to the G-buffer unless it has lobes the slab cannot hold
    (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission goes to
@@ -80,10 +79,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `build.rs` mirrors out of `shaders/`, through one `compose` path.
 5. Without a complete GPU context `UnlitPlugin` inserts only `DrawLists`
    and the GPU systems return early, so the plugins run headless.
-6. GPU-driven batching (`GpuDrivenUnlitConfig`, `GpuDrivenLitConfig`, on
-   by default) publishes state only for an eligible frame; otherwise the
-   per-entity path draws. The lit producer yields when the unlit one
-   claimed the cull buffers, so both never build them.
+6. Main-view opaque passes (`GBuffer`, `DepthNormalPrepass`, `OpaqueUnlit`, `ForwardOpaquePbr`,
+   `ForwardTransmissive`, `AuthoredOpaque`) batch by `(pipeline, material, mesh)` with static geometry
+   in `MeshPool`; `OpaqueCompactionFeature` compacts visible `VisibilityBitset3D` rows on GPU and draws
+   via `multi_draw_indexed_indirect` (or aligned `draw_indexed_indirect` slices). Secondary cameras and
+   probe captures clear `OpaqueBatches` and draw direct from `InstanceTable`.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other
@@ -131,8 +131,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Steps: `breadth.acacia-material` (GPU), `breadth.acacia-material.advanced-graph`,
   `breadth.acacia-material.shader`, `gpu.material-texture-lifetime`,
   `gpu.material-camera-renderer`, `gpu.material-lod-mesh`,
-  `gpu.material-unlit-vertex-override`, `gpu.material-sky-cubemap`,
-  `gpu.material-light-upload`. Pixel tests run in `acacia-rendering3d-shader-aot`.
+  `gpu.material-sky-cubemap`, `gpu.material-light-upload`. Pixel tests
+  run in `acacia-rendering3d-shader-aot`.
 
 ## Entry points
 

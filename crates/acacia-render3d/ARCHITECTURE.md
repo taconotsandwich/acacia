@@ -35,7 +35,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
 | `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
-| `gpu_mesh` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore` |
+| `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
 | `gpu_cull`, `indirect` | `GpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `IndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
 | `skinned_mesh` | `SkinnedMeshRenderer3D`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
@@ -52,8 +52,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
   static-batch `InstanceData` records, rewriting only changed entities
   and entities settling after motion.
 - `MeshGpuStore`: GPU meshes by asset id, uploaded on first use.
-- `GpuCullFeature`: compute frustum and Hi-Z culling into compacted
-  indices and indirect arguments.
+- `MeshPool`: persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
+- `GpuCullFeature`: compute frustum and Hi-Z culling into compacted indices and indirect args.
 
 ## Flow
 

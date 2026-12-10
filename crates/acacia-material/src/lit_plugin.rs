@@ -6,18 +6,14 @@ use acacia_light3d::{
     AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight, PointLight3D, RectLight,
     ShadowState, SpotLight3D, luminous_intensity,
 };
-use acacia_render::RenderPipeline;
 use glam::{Vec2, Vec3};
 
-use crate::gpu_driven_lit::{GpuDrivenLitConfig, LitGpuCullFeature, build_gpu_driven_lit_batches};
 use crate::light_buffer::{
     GpuLight3D, LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE, LightBuffer3D, MAX_LIGHTS_3D,
 };
 
 /// Lit rendering plugin. Registers the `prepare_lights` system that uploads
-/// active scene lights to the GPU light buffer each frame, plus the GPU-driven
-/// LIT forward-pass wiring (slice 5): the `LitGpuCullFeature` and the
-/// `BuildGpuDrivenLitBatches` PreRender producer.
+/// active scene lights to the GPU light buffer each frame.
 pub struct LitPlugin;
 
 impl Plugin for LitPlugin {
@@ -30,37 +26,6 @@ impl Plugin for LitPlugin {
             .add_system_to_set(Phase::PreRender, "PrepareLights", prepare_lights);
         app.schedule
             .configure_set_order(Phase::PreRender, "PrepareShadows", "PrepareLights");
-
-        // GPU-driven lit toggle (default on). Standing in for a render-wide
-        // config flag, like `GpuDrivenUnlitConfig`. When enabled (and the unlit
-        // GPU-driven path did not claim the cull),
-        // the producer routes eligible visible lit opaque/cutoff draws through
-        // the GPU-driven batch path; otherwise the legacy lit loop runs
-        // byte-identically.
-        if app.world.get_resource::<GpuDrivenLitConfig>().is_none() {
-            app.add_resource(GpuDrivenLitConfig::default());
-        }
-
-        // Frustum-only multi-batch GPU cull for the lit forward pass. Like
-        // `UnlitGpuCullFeature`, it adds the `gpu_cull` passes only when the
-        // producer published a `LitGpuDrivenState` this frame (which it never
-        // does on a frame the unlit GPU-driven path claimed, so the two cull
-        // features never both build the identically-named cull buffers). The
-        // render graph topologically orders these compute passes before the
-        // `unlit_forward` draw pass (which reads their output buffers), so adding
-        // this feature after `OpaqueUnlitFeature` in registration order is fine.
-        if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            pipeline.add_feature(Box::new(LitGpuCullFeature::default()));
-        }
-
-        // Build the GPU-driven lit batch resources (or clear them). Exclusive so
-        // it observes the PreRender output (draw lists, instance buffer) and runs
-        // before the Render-phase graph build. Registered AFTER
-        // `UnlitPlugin`'s `build_gpu_driven_unlit_batches` (UnlitPlugin is always
-        // added before LitPlugin) so it observes whether the unlit GPU-driven
-        // path claimed the shared cull buffers this frame and yields if so.
-        app.schedule
-            .add_exclusive_system(Phase::PreRender, build_gpu_driven_lit_batches);
     }
 }
 

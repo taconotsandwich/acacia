@@ -39,7 +39,6 @@ fn command(entity_index: u32, slot: u32, passes: MaterialPassMask) -> DrawComman
         pipeline_kind: MaterialPipelineKind::Unlit,
         material_passes: passes,
         casts_shadows: true,
-        indirect_args_offset: None,
         sort_key: SortKey::encode(0, 0, 0, entity_index),
         crossfade: false,
         double_sided: false,
@@ -65,20 +64,30 @@ fn draw_command_prefers_vertex_buffer_override() {
 }
 
 #[test]
-fn indirect_draws_start_at_each_entity_slot() {
+fn sort_transparent_leaves_opaque_lists_unsorted() {
     let mut lists = DrawLists::new();
-    lists.unlit.push(command(7, 12, MaterialPassMask::FORWARD));
-    lists.gbuffer.push(DrawCommand {
-        pipeline_kind: MaterialPipelineKind::Pbr,
-        ..command(3, 5, MaterialPassMask::GBUFFER)
+    lists.unlit.push(DrawCommand {
+        sort_key: SortKey::encode(0, 10, 0, 1),
+        ..command(1, 0, MaterialPassMask::FORWARD)
+    });
+    lists.unlit.push(DrawCommand {
+        sort_key: SortKey::encode(0, 2, 0, 2),
+        ..command(2, 1, MaterialPassMask::FORWARD)
+    });
+    lists.transparent.push(DrawCommand {
+        sort_key: SortKey::encode(0, 10, 0, 1),
+        ..command(1, 2, MaterialPassMask::TRANSPARENT)
+    });
+    lists.transparent.push(DrawCommand {
+        sort_key: SortKey::encode(0, 2, 0, 2),
+        ..command(2, 3, MaterialPassMask::TRANSPARENT)
     });
 
-    let mut indirect = IndirectDrawBuffer::new();
-    lists.rebuild_indirect_draws(&mut indirect);
-    assert_eq!(indirect.args()[0].first_instance, 5, "the G-buffer draws first");
-    assert_eq!(indirect.args()[1].first_instance, 12);
-    assert_eq!(lists.gbuffer[0].instance_range(), 5..6);
-    assert_eq!(lists.unlit[0].instance_range(), 12..13);
+    lists.sort_transparent();
+    assert_eq!(lists.unlit[0].entity_index, 1);
+    assert_eq!(lists.unlit[1].entity_index, 2);
+    assert_eq!(lists.transparent[0].entity_index, 2);
+    assert_eq!(lists.transparent[1].entity_index, 1);
 }
 
 #[test]
@@ -121,7 +130,6 @@ fn authored_command(entity_index: u32, phase: MaterialPassPhase) -> AuthoredDraw
         slot: entity_index * 2,
         pipelines: Arc::from([GpuRenderPipelineId::PLACEHOLDER]),
         phase,
-        indirect_args_offset: None,
         sort_key: SortKey::encode(0, entity_index as u16, 0, entity_index),
         crossfade: false,
     }
@@ -159,20 +167,15 @@ fn crossfading_draws_read_their_own_rows_with_complementary_factors() {
     assert_eq!(lists.unlit[1].instance_range(), 9..11, "a static draw keeps its batch");
     assert_eq!(lists.lit[0].instance_range(), 5..6);
     assert_eq!(lists.lit[1].instance_range(), 6..7);
-
-    let mut indirect = IndirectDrawBuffer::new();
-    lists.rebuild_indirect_draws(&mut indirect);
-    let first_instances: Vec<u32> = indirect.args().iter().map(|args| args.first_instance).collect();
-    assert_eq!(first_instances, [0, 1, 5, 6, 10, 12, 14]);
 }
 
 #[test]
-fn authored_draws_route_sort_and_draw_their_slots() {
+fn authored_draws_route_and_sort_transparent() {
     let mut lists = DrawLists::new();
     lists.push_authored(authored_command(8, MaterialPassPhase::Opaque));
     lists.push_authored(authored_command(5, MaterialPassPhase::Transparent));
     lists.push_authored(authored_command(2, MaterialPassPhase::Transparent));
-    lists.sort();
+    lists.sort_transparent();
 
     assert_eq!(lists.authored_opaque[0].entity_index, 8);
     assert_eq!(
@@ -184,10 +187,6 @@ fn authored_draws_route_sort_and_draw_their_slots() {
         [2, 5]
     );
 
-    let mut indirect = IndirectDrawBuffer::new();
-    lists.rebuild_indirect_draws(&mut indirect);
-    let first_instances: Vec<_> = indirect.args().iter().map(|args| args.first_instance).collect();
-    assert_eq!(first_instances, [16, 4, 10]);
     assert_eq!(lists.authored_transparent[1].instance_range(), 10..11);
 
     lists.clear();
@@ -196,21 +195,13 @@ fn authored_draws_route_sort_and_draw_their_slots() {
 }
 
 #[test]
-fn static_commands_draw_their_range_without_indirect_arguments() {
+fn static_commands_expose_their_range_and_entity_draws_their_slot() {
     let mut lists = DrawLists::new();
     lists.unlit.push(DrawCommand {
-        indirect_args_offset: Some(99),
         instances: Some(InstanceRange { first: 4, count: 3 }),
         ..command(7, 0, MaterialPassMask::FORWARD)
     });
-    // The same entity can also own a conventional renderer; only it draws
-    // indirectly, from its own slot.
     lists.unlit.push(command(7, 9, MaterialPassMask::FORWARD));
-    let mut indirect = IndirectDrawBuffer::new();
-    lists.rebuild_indirect_draws(&mut indirect);
-    assert_eq!(indirect.args().len(), 1);
-    assert_eq!(lists.unlit[0].indirect_args_offset, None);
-    assert_eq!(lists.unlit[1].indirect_args_offset, Some(0));
     assert_eq!(lists.unlit[0].instance_range(), 4..7);
     assert_eq!(lists.unlit[1].instance_range(), 9..10);
 }

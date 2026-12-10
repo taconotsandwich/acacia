@@ -19,6 +19,7 @@ use crate::instance_buffer::InstanceBuffer;
 use crate::instance_table::{install_instance_table, sync_instance_table};
 use crate::lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_select_system};
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
+use crate::mesh_pool::MeshPool;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor, register_skinned_mesh_renderer_descriptor,
@@ -126,6 +127,9 @@ fn install_render3d_domain(app: &mut App) {
     }
     if app.world.get_resource::<MeshGpuEvictionTick>().is_none() {
         app.add_resource(MeshGpuEvictionTick::default());
+    }
+    if app.world.get_resource::<MeshPool>().is_none() {
+        app.add_resource(MeshPool::new());
     }
     if app.world.get_resource::<InstanceBuffer>().is_none() {
         app.add_resource(InstanceBuffer::new());

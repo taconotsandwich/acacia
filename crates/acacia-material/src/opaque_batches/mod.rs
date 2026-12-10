@@ -1,0 +1,241 @@
+//! Unified opaque GPU batch builder, visibility compaction, and indirect draw execution.
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use acacia_ecs::Resource;
+use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
+use acacia_render3d::DrawIndexedIndirectArgs;
+
+use crate::material::AlphaMode;
+
+pub mod builder;
+pub mod compact;
+pub mod draw;
+
+pub(crate) use builder::build_opaque_batches;
+pub use compact::OpaqueCompactionFeature;
+
+/// Transient graph buffer holding compacted [`DrawIndexedIndirectArgs`] records.
+pub(crate) const OPAQUE_INDIRECT_ARGS_BUFFER: &str = "opaque_indirect_args";
+
+/// Transient graph buffer holding compacted [`acacia_render3d::InstanceData`] rows.
+pub(crate) const OPAQUE_COMPACTED_INSTANCES_BUFFER: &str = "opaque_compacted_instances";
+
+/// Sentinel encoded in `visibility_index` for entries that bypass per-entity bitset lookup.
+pub const ALWAYS_VISIBLE_SENTINEL: u32 = u32::MAX;
+
+/// Sentinel encoded in `gi_override` to keep the table slot's baked GI row unchanged.
+pub const KEEP_GI_SENTINEL: u32 = u32::MAX;
+
+/// Alpha pipeline family shared by Lit, Unlit, and Stylized opaque batches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum AlphaVariant {
+    Opaque,
+    Cutoff,
+    Blend,
+}
+
+impl From<AlphaMode> for AlphaVariant {
+    fn from(mode: AlphaMode) -> Self {
+        match mode {
+            AlphaMode::Opaque => Self::Opaque,
+            AlphaMode::Cutoff(_) => Self::Cutoff,
+            AlphaMode::Blend => Self::Blend,
+        }
+    }
+}
+
+/// Render pass bucket partitioning the main view's opaque draw workload.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[repr(usize)]
+pub enum OpaqueBucket {
+    GBuffer = 0,
+    ForwardPbr = 1,
+    ForwardTransmissive = 2,
+    Unlit = 3,
+    Lit = 4,
+    Stylized = 5,
+    AuthoredOpaque = 6,
+}
+
+impl OpaqueBucket {
+    pub const COUNT: usize = 7;
+
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// Pipeline identity key carried by one batch or multi-draw run.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum BatchPipelineSpec {
+    Pbr { crossfade: bool, double_sided: bool },
+    Unlit { alpha: AlphaVariant, double_sided: bool },
+    Lit { alpha: AlphaVariant, crossfade: bool },
+    Stylized { alpha: AlphaVariant, crossfade: bool },
+    Authored { pipelines: Arc<[GpuRenderPipelineId]> },
+}
+
+impl BatchPipelineSpec {
+    fn sort_tag(&self) -> (u8, u8, u8) {
+        match self {
+            Self::Pbr {
+                crossfade,
+                double_sided,
+            } => (0, u8::from(*crossfade), u8::from(*double_sided)),
+            Self::Unlit { alpha, double_sided } => (1, *alpha as u8, u8::from(*double_sided)),
+            Self::Lit { alpha, crossfade } => (2, *alpha as u8, u8::from(*crossfade)),
+            Self::Stylized { alpha, crossfade } => (3, *alpha as u8, u8::from(*crossfade)),
+            Self::Authored { .. } => (4, 0, 0),
+        }
+    }
+}
+
+impl Ord for BatchPipelineSpec {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let ord = self.sort_tag().cmp(&other.sort_tag());
+        if ord != std::cmp::Ordering::Equal {
+            return ord;
+        }
+        match (self, other) {
+            (Self::Authored { pipelines: a }, Self::Authored { pipelines: b }) => {
+                a.iter().map(|h| h.to_bits()).cmp(b.iter().map(|h| h.to_bits()))
+            }
+            _ => std::cmp::Ordering::Equal,
+        }
+    }
+}
+
+impl PartialOrd for BatchPipelineSpec {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// Geometry batch sharing one pipeline state, material bind group, and mesh span.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpaqueBatch {
+    pub bucket: OpaqueBucket,
+    pub pipeline: BatchPipelineSpec,
+    pub material_bind_group: GpuBindGroupId,
+    pub vertex_buffer: GpuBufferId,
+    pub index_buffer: GpuBufferId,
+    pub first_index: u32,
+    pub base_vertex: i32,
+    pub index_count: u32,
+    pub compact_offset: u32,
+    pub max_instances: u32,
+}
+
+/// Contiguous sequence of batches sharing pipeline, material, and GPU buffer bindings.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrawRun {
+    pub bucket: OpaqueBucket,
+    pub pipeline: BatchPipelineSpec,
+    pub material_bind_group: GpuBindGroupId,
+    pub vertex_buffer: GpuBufferId,
+    pub index_buffer: GpuBufferId,
+    pub first_batch: u32,
+    pub batch_count: u32,
+}
+
+/// Planned main-view opaque batches and GPU compaction inputs for the active frame.
+pub struct OpaqueBatches {
+    batches: Vec<OpaqueBatch>,
+    runs: Vec<DrawRun>,
+    bucket_runs: [Range<usize>; OpaqueBucket::COUNT],
+    indirect_templates: Vec<DrawIndexedIndirectArgs>,
+    compact_input_words: Vec<u32>,
+    item_count: u32,
+    visibility_word_count: u32,
+    items_word_offset: u32,
+    total_compacted_slots: u32,
+    supports_indirect_first_instance: bool,
+}
+
+impl Resource for OpaqueBatches {}
+
+impl OpaqueBatches {
+    pub fn empty() -> Self {
+        Self {
+            batches: Vec::new(),
+            runs: Vec::new(),
+            bucket_runs: std::array::from_fn(|_| 0..0),
+            indirect_templates: Vec::new(),
+            compact_input_words: Vec::new(),
+            item_count: 0,
+            visibility_word_count: 0,
+            items_word_offset: 0,
+            total_compacted_slots: 0,
+            supports_indirect_first_instance: true,
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.batches.clear();
+        self.runs.clear();
+        self.bucket_runs = std::array::from_fn(|_| 0..0);
+        self.indirect_templates.clear();
+        self.compact_input_words.clear();
+        self.item_count = 0;
+        self.visibility_word_count = 0;
+        self.items_word_offset = 0;
+        self.total_compacted_slots = 0;
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.item_count == 0 || self.batches.is_empty()
+    }
+
+    pub fn batches(&self) -> &[OpaqueBatch] {
+        &self.batches
+    }
+
+    pub fn runs_for(&self, bucket: OpaqueBucket) -> &[DrawRun] {
+        let range = self.bucket_runs[bucket.index()].clone();
+        &self.runs[range]
+    }
+
+    pub fn has_bucket(&self, bucket: OpaqueBucket) -> bool {
+        !self.runs_for(bucket).is_empty()
+    }
+
+    pub fn indirect_templates(&self) -> &[DrawIndexedIndirectArgs] {
+        &self.indirect_templates
+    }
+
+    pub fn compact_input_words(&self) -> &[u32] {
+        &self.compact_input_words
+    }
+
+    pub fn item_count(&self) -> u32 {
+        self.item_count
+    }
+
+    pub fn visibility_word_count(&self) -> u32 {
+        self.visibility_word_count
+    }
+
+    pub fn items_word_offset(&self) -> u32 {
+        self.items_word_offset
+    }
+
+    pub fn total_compacted_slots(&self) -> u32 {
+        self.total_compacted_slots
+    }
+
+    pub fn supports_indirect_first_instance(&self) -> bool {
+        self.supports_indirect_first_instance
+    }
+}
+
+impl Default for OpaqueBatches {
+    fn default() -> Self {
+        Self::empty()
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/opaque_batches/mod.rs"]
+mod tests;

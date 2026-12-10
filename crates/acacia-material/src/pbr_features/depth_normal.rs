@@ -60,6 +60,7 @@ impl RenderFeature for DepthNormalPrepassFeature {
         );
         graph.add_pass("depth_normal_prepass", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
+            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
             b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
             b.write_color("metallic_roughness", acacia_rhi::TextureFormat::Rg16Uint);
             b.write_depth("depth", depth_format);
@@ -82,7 +83,11 @@ impl RenderFeature for DepthNormalPrepassFeature {
                     tracing::warn!("depth_normal_prepass: DrawLists missing");
                     return;
                 };
-                if draw_lists.gbuffer.is_empty() && draw_lists.forward_pbr.is_empty() {
+                let has_batches = world.get_resource::<crate::OpaqueBatches>().is_some_and(|batches| {
+                    batches.has_bucket(crate::OpaqueBucket::GBuffer)
+                        || batches.has_bucket(crate::OpaqueBucket::ForwardPbr)
+                });
+                if draw_lists.gbuffer.is_empty() && draw_lists.forward_pbr.is_empty() && !has_batches {
                     if let Some(attempt) = &ssr_attempt {
                         attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::DepthNormal);
                     }
@@ -96,22 +101,32 @@ impl RenderFeature for DepthNormalPrepassFeature {
                 let pass = ctx.pass();
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
-                // Every opaque PBR draw the forward-opaque pass draws.
-                let draws = draw_lists
-                    .gbuffer
-                    .iter()
-                    .map(|cmd| (cmd, MaterialPassMask::GBUFFER))
-                    .chain(
-                        draw_lists
-                            .forward_pbr
-                            .iter()
-                            .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR)),
-                    );
-                let encoded = draw_pbr(pass, world, res, draws, |cmd| {
-                    pipeline_res.lookup(PbrVariantKey {
-                        pass: PbrPass::DepthNormal,
-                        crossfade: cmd.crossfade && cmd.instances.is_none(),
-                        double_sided: cmd.double_sided,
+                let encoded = super::draw_pbr_opaque_buckets(
+                    pass,
+                    world,
+                    res,
+                    &pipeline_res,
+                    PbrPass::DepthNormal,
+                    &[crate::OpaqueBucket::GBuffer, crate::OpaqueBucket::ForwardPbr],
+                )
+                .unwrap_or_else(|| {
+                    // Every opaque PBR draw the forward-opaque pass draws.
+                    let draws = draw_lists
+                        .gbuffer
+                        .iter()
+                        .map(|cmd| (cmd, MaterialPassMask::GBUFFER))
+                        .chain(
+                            draw_lists
+                                .forward_pbr
+                                .iter()
+                                .map(|cmd| (cmd, MaterialPassMask::FORWARD_PBR)),
+                        );
+                    draw_pbr(pass, world, res, draws, |cmd| {
+                        pipeline_res.lookup(PbrVariantKey {
+                            pass: PbrPass::DepthNormal,
+                            crossfade: cmd.crossfade && cmd.instances.is_none(),
+                            double_sided: cmd.double_sided,
+                        })
                     })
                 });
                 if encoded && let Some(attempt) = &ssr_attempt {

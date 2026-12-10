@@ -3,7 +3,6 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-mod instances;
 mod warmup;
 
 use acacia_ecs::{Resource, World};
@@ -83,7 +82,6 @@ impl RenderFeature for ObjectMotionFeature {
 
         graph.add_pass("object_motion", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            let instanced = instances::reads(b, world);
             b.write_color_with_clear(MOTION, MOTION_FORMAT, Color::TRANSPARENT);
             // Joins the depth's writers, loading and storing it while writing
             // nothing, so that it follows every pass that draws into the depth,
@@ -118,25 +116,10 @@ impl RenderFeature for ObjectMotionFeature {
                     return;
                 };
 
-                if instanced && let Ok(pipeline) = pipelines[2].resolve(res.gpu) {
-                    instances::draw(ctx, world, res, &motion, &pipeline, camera_bg);
-                }
                 let pass = ctx.pass();
                 pass.set_bind_group(0, camera_bg, &[]);
                 let mut double_sided = None;
-                let unlit_batch_only = instanced
-                    && world
-                        .get_resource::<crate::draw::GpuDrivenDraw>()
-                        .is_some_and(|draw| draw.enabled)
-                    && world
-                        .get_resource::<crate::gpu_driven_unlit::UnlitGpuDrivenState>()
-                        .is_none();
                 for cmd in moving_draws(&draw_lists) {
-                    // Standalone GPU-driven draws use the command only as a
-                    // mesh/material template; its model is not another draw.
-                    if unlit_batch_only && cmd.pipeline_kind == acacia_core::MaterialPipelineKind::Unlit {
-                        continue;
-                    }
                     let Ok(vb) = res.buffers.get(cmd.vertex_buffer()) else {
                         continue;
                     };
@@ -212,7 +195,6 @@ impl PipelineKey {
 pub struct ObjectMotionGpu {
     modules: [api::ShaderModule; 2],
     layouts: [api::PipelineLayout; 2],
-    instance_layout: api::BindGroupLayout,
     pipelines: HashMap<PipelineKey, [acacia_gpu::pipeline_cache::RenderPipelineRequest; 3]>,
 }
 
@@ -282,7 +264,6 @@ impl ObjectMotionGpu {
         Ok(Self {
             modules: [module, instanced_module],
             layouts: [layout, instanced_layout],
-            instance_layout,
             pipelines: HashMap::new(),
         })
     }

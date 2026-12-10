@@ -21,7 +21,6 @@ pub(super) type CollectDrawSceneResources<'a> = (
     Option<Res<'a, AuthoredMaterialStore>>,
     Option<Res<'a, MeshVertexOverrideStore>>,
     Option<ResMut<'a, SkinnedMeshGpuStore>>,
-    Option<ResMut<'a, IndirectDrawBuffer>>,
     Option<Res<'a, acacia_render3d::StaticInstanceBatches>>,
 );
 
@@ -126,7 +125,6 @@ impl AuthoredDrawSource {
             slot: self.slot,
             pipelines,
             phase,
-            indirect_args_offset: None,
             sort_key,
             crossfade: self.crossfade,
         }

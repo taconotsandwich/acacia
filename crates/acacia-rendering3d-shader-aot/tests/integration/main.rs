@@ -9,6 +9,7 @@ mod pipeline_cache;
 mod readback;
 mod render3d_bindings;
 mod render3d_lights;
+mod render3d_opaque_batches;
 mod scene_fixture;
 mod static_instances;
 mod temporal_aa;

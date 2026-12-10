@@ -162,7 +162,6 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                     pipeline_kind: prepared.pipeline_kind,
                     material_passes: prepared.material_passes,
                     casts_shadows: emit.meta.casts_shadows,
-                    indirect_args_offset: None,
                     sort_key,
                     crossfade: emit.crossfade,
                     double_sided: prepared.double_sided,

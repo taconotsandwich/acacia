@@ -16,7 +16,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 |---|---|
 | `subsurface` | An independent diffusion kernel (`reference`), `check` for a filtered signal, a prepared fixture (`prepare`, `load`) |
 | `src/tests/` | Corpus bakes and emission, the light record layout, PBR shading, project shader layouts |
-| `tests/integration/` | GPU scenes of the 3D passes and the pipeline cache; `render3d_bindings/render3d/line_ribbons` runs `shaders/line/ribbon.wgsl` in a compute root and reads it back against a CPU ribbon generator, its `oracle` |
+| `tests/integration/` | GPU scenes of the 3D passes (including `render3d_opaque_batches` parity) and the pipeline cache; `render3d_bindings/render3d/line_ribbons` runs `shaders/line/ribbon.wgsl` in a compute root and reads it back against a CPU ribbon generator, its `oracle` |
 
 ## Key types
 

@@ -8,8 +8,8 @@ use acacia_loader::AssetServer;
 
 use crate::camera_selection3d::ExclusiveCamera3D;
 use crate::camera3d::Camera3D;
-use crate::components::MeshFilter3D;
-use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
+use crate::components::{BillboardRenderer, MeshFilter3D};
+use crate::visibility::{VisibilityBitset3D, billboard_bounding_radius, render_bounding_sphere};
 
 /// Resolves authored mesh asset IDs to the live `AssetServer` handles.
 ///
@@ -60,6 +60,17 @@ type CullRenderableQuery<'w> = Query<
     Active,
 >;
 
+type CullBillboardQuery<'w> = Query<
+    'w,
+    (
+        Entity,
+        &'static GlobalTransform3D,
+        &'static BillboardRenderer,
+        Option<&'static RenderLayers>,
+    ),
+    Active,
+>;
+
 /// Frustum culling system. Runs in PreRender after transform propagation.
 ///
 /// Finds the highest-priority enabled camera an [`ExclusiveCamera3D`] admits,
@@ -70,6 +81,7 @@ pub fn frustum_cull_system(
     cameras: Query<'_, (Entity, &Camera3D, &GlobalTransform3D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
     renderables: CullRenderableQuery<'_>,
+    billboards: CullBillboardQuery<'_>,
     mut visibility: ResMut<VisibilityBitset3D>,
 ) {
     visibility.clear();
@@ -93,6 +105,17 @@ pub fn frustum_cull_system(
         };
         let (center, radius) = render_bounding_sphere(&mesh.bounds, transform, skinned);
         visibility.set(entity.index(), frustum.contains_sphere(center, radius));
+    }
+
+    for (entity, transform, billboard, layers) in billboards.iter() {
+        let entity_layers = layers.copied().unwrap_or_default();
+        if !entity_layers.intersects(camera.culling_mask) {
+            continue;
+        }
+        let radius = billboard_bounding_radius(billboard.size, transform.scale);
+        if frustum.contains_sphere(transform.position, radius) {
+            visibility.set(entity.index(), true);
+        }
     }
 }
 

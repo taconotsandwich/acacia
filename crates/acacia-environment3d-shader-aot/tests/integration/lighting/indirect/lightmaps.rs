@@ -277,7 +277,6 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             {
                 let lists = scene.world_mut().resource::<acacia_material::DrawLists>();
                 assert_eq!(lists.transparent.len(), 2);
-                assert!(lists.transparent.iter().all(|draw| draw.indirect_args_offset.is_none()));
             }
             if let Some(indirect) = saved_indirect {
                 scene.world_mut().insert_resource(indirect);

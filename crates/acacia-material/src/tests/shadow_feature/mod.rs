@@ -168,7 +168,6 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
         pipeline_kind: MaterialPipelineKind::Lit,
         material_passes,
         casts_shadows,
-        indirect_args_offset: None,
         sort_key: SortKey::encode(0, 0, 0, 1),
         crossfade: false,
         double_sided: false,

@@ -1,7 +1,7 @@
 use acacia_core::Aabb3D;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Resource;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 /// One bit per entity index. Set by frustum culling, read by draw passes.
 pub struct VisibilityBitset3D {
@@ -51,6 +51,11 @@ impl VisibilityBitset3D {
     pub fn clear(&mut self) {
         self.bits.fill(0);
     }
+
+    /// Raw 64-bit visibility words, one bit per entity index.
+    pub fn as_raw_words(&self) -> &[u64] {
+        &self.bits
+    }
 }
 
 impl Default for VisibilityBitset3D {
@@ -87,6 +92,13 @@ pub fn render_bounding_sphere(
             .map(|bounds| bounding_sphere(&bounds, transform))
             .unwrap_or((transform.position, f32::INFINITY)),
     }
+}
+
+/// World-space bounding sphere radius for a camera-facing billboard.
+pub(crate) fn billboard_bounding_radius(size: Vec2, scale: Vec3) -> f32 {
+    let sx = if size.x.is_finite() { size.x.abs() } else { 1.0 }.max(0.001);
+    let sy = if size.y.is_finite() { size.y.abs() } else { 1.0 }.max(0.001);
+    sx.max(sy) * scale.length().max(1.0) * 0.5
 }
 
 #[cfg(test)]

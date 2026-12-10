@@ -58,6 +58,7 @@ impl RenderFeature for GBufferFeature {
         );
         graph.add_pass("gbuffer", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
+            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
             b.write_color("albedo", acacia_rhi::TextureFormat::Rgba16Uint);
             b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
             b.write_color("metallic_roughness", acacia_rhi::TextureFormat::Rg16Uint);
@@ -92,7 +93,10 @@ impl RenderFeature for GBufferFeature {
                     return;
                 };
 
-                if draw_lists.gbuffer.is_empty() {
+                let has_batches = world
+                    .get_resource::<crate::OpaqueBatches>()
+                    .is_some_and(|batches| batches.has_bucket(crate::OpaqueBucket::GBuffer));
+                if draw_lists.gbuffer.is_empty() && !has_batches {
                     if let Some(attempt) = &ssr_attempt {
                         attempt.producer_encoded(acacia_post::ssr_temporal::SsrProducer::GBuffer);
                     }
@@ -103,12 +107,22 @@ impl RenderFeature for GBufferFeature {
                 pass.set_bind_group(0, camera_bg, &[]);
                 pass.set_bind_group(1, &pipeline_res.empty_bg, &[]);
 
-                let draws = draw_lists.gbuffer.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER));
-                let encoded = draw_pbr(pass, world, res, draws, |cmd| {
-                    pipeline_res.lookup(PbrVariantKey {
-                        pass: PbrPass::GBuffer,
-                        crossfade: cmd.crossfade && cmd.instances.is_none(),
-                        double_sided: cmd.double_sided,
+                let encoded = super::draw_pbr_opaque_buckets(
+                    pass,
+                    world,
+                    res,
+                    &pipeline_res,
+                    PbrPass::GBuffer,
+                    &[crate::OpaqueBucket::GBuffer],
+                )
+                .unwrap_or_else(|| {
+                    let draws = draw_lists.gbuffer.iter().map(|cmd| (cmd, MaterialPassMask::GBUFFER));
+                    draw_pbr(pass, world, res, draws, |cmd| {
+                        pipeline_res.lookup(PbrVariantKey {
+                            pass: PbrPass::GBuffer,
+                            crossfade: cmd.crossfade && cmd.instances.is_none(),
+                            double_sided: cmd.double_sided,
+                        })
                     })
                 });
                 if encoded && let Some(attempt) = &ssr_attempt {

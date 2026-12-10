@@ -67,7 +67,6 @@ fn mapped_metal_participates_only_in_its_scheduled_output() {
         pipeline_kind: MaterialPipelineKind::Pbr,
         material_passes: MaterialPassMask::GBUFFER,
         casts_shadows: true,
-        indirect_args_offset: None,
         sort_key: crate::sort_key::SortKey::default(),
         crossfade: false,
         double_sided: false,

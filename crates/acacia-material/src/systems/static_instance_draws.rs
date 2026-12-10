@@ -115,7 +115,6 @@ pub(super) fn collect_static_instance_draws(
             pipeline_kind: prepared.pipeline_kind,
             material_passes: prepared.material_passes,
             casts_shadows: batch.casts_shadows,
-            indirect_args_offset: None,
             sort_key: SortKey::encode(0, 0, 0, draw.owner.entity.index()),
             crossfade: false,
             double_sided: prepared.double_sided,

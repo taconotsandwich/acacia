@@ -113,8 +113,7 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     );
     assert_eq!(warmup::needed_variants(&world, &store), [false, false, false]);
 
-    // Double-sided opaque selects slot 1, not GPU-driven slot 2.
-    world.insert_resource(crate::GpuDrivenUnlitConfig { enabled: true });
+    // Double-sided opaque selects slot 1.
     add_mat(
         &mut world,
         &mut store,
@@ -125,18 +124,16 @@ fn object_motion_warmup_selects_needed_pipeline_variants() {
     );
     assert_eq!(warmup::needed_variants(&world, &store), [false, true, false]);
 
-    // Single-sided GPU-driven unlit selects slot 0 and slot 2.
+    // Single-sided opaque selects slot 0 and slot 1.
     add_mat(&mut world, &mut store, crate::UnlitMaterial::default());
-    assert_eq!(warmup::needed_variants(&world, &store), [true, true, true]);
+    assert_eq!(warmup::needed_variants(&world, &store), [true, true, false]);
 
-    // Lit GPU-driven config alone also selects slot 2 for lit materials.
-    let mut lit_world = World::new();
+    // Lit materials select slot 0 without enabling GPU-driven slot 2.
+    let lit_world = World::new();
     let mut lit_store = crate::MaterialStore::new();
     lit_store.insert(
         acacia_render3d::MaterialId(acacia_core::AssetId::new()),
         crate::LitMaterial::default(),
     );
     assert_eq!(warmup::needed_variants(&lit_world, &lit_store), [true, false, false]);
-    lit_world.insert_resource(crate::GpuDrivenLitConfig { enabled: true });
-    assert_eq!(warmup::needed_variants(&lit_world, &lit_store), [true, false, true]);
 }

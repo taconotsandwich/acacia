@@ -98,7 +98,6 @@ pub fn collect_draw_lists(
         authored_assets,
         vertex_overrides,
         skinned_gpu_store,
-        indirect_draws,
         static_batches,
     ) = scene_resources;
     let (
@@ -257,17 +256,5 @@ pub fn collect_draw_lists(
         &mut bind_groups,
         &mut textures,
     );
-    draw_lists.sort();
-    // The indirect args buffer is allocated with INDIRECT usage, which requires
-    // the INDIRECT_EXECUTION downlevel flag. On devices that lack it (e.g. the
-    // iOS Simulator) skip building it; the draw features fall back to direct
-    // draws under the same capability check. Each draw starts at its table
-    // slot, which an indirect draw can only name with INDIRECT_FIRST_INSTANCE.
-    if let Some(mut indirect_draws) = indirect_draws
-        && gpu.supports_multi_draw_indirect()
-        && acacia_render3d::supports_indirect_first_instance(&gpu)
-    {
-        draw_lists.rebuild_indirect_draws(&mut indirect_draws);
-        let _ = indirect_draws.upload(&gpu, &mut buffers, &mut uploads);
-    }
+    draw_lists.sort_transparent();
 }

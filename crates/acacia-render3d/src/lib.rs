@@ -25,6 +25,7 @@ pub mod instance_buffer;
 pub mod instance_table;
 pub mod lod;
 pub mod mesh_filter_serde;
+pub mod mesh_pool;
 pub mod mesh_renderer_serde;
 pub mod node_descriptors;
 pub mod plugin;
@@ -74,6 +75,7 @@ pub use instance_table::{
 };
 pub use lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_screen_size, lod_select_system};
 pub use mesh_filter_serde::register_mesh_filter_descriptor;
+pub use mesh_pool::{FreeSpan, MeshPool, SpanAllocator, next_pool_capacity};
 pub use mesh_renderer_serde::register_mesh_renderer_descriptor;
 pub use node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor, register_skinned_mesh_renderer_descriptor,

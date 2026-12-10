@@ -60,14 +60,6 @@ impl RenderFeature for TransparentFeature {
                 let lit_pipeline = world.get_resource::<LitPipelineRes>();
                 let pbr_pipeline = world.get_resource::<PbrPipelineRes>();
                 let stylized_pipeline = world.get_resource::<StylizedPipelineRes>();
-                let indirect_args = if res.gpu.supports_multi_draw_indirect() {
-                    world
-                        .get_resource::<IndirectDrawBuffer>()
-                        .and_then(|indirect| indirect.gpu_buffer())
-                        .and_then(|handle| res.buffers.get(handle).ok())
-                } else {
-                    None
-                };
                 let Ok(media_bg) = camera_ub.media.bind(camera_ub.buffer, res) else {
                     tracing::warn!("transparent: camera bind group lookup failed");
                     return;
@@ -117,7 +109,6 @@ impl RenderFeature for TransparentFeature {
                                 authored_camera,
                                 light_bg,
                                 table_bg,
-                                indirect_args,
                             );
                         }
                         continue;
@@ -208,12 +199,7 @@ impl RenderFeature for TransparentFeature {
                     };
                     pass.set_index_buffer(ib.slice(..), acacia_rhi::IndexFormat::Uint32);
 
-                    if let (Some(indirect_buffer), Some(offset)) = (indirect_args, cmd.indirect_args_offset) {
-                        let mut dispatcher = RenderPassDispatcher::new(pass, indirect_buffer);
-                        dispatch_indirect_draws(&mut dispatcher, res.gpu.supports_multi_draw_indirect(), offset, 1);
-                    } else {
-                        pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
-                    }
+                    pass.draw_indexed(0..cmd.gpu_mesh.index_count, 0, cmd.instance_range());
                 }
             });
         });
