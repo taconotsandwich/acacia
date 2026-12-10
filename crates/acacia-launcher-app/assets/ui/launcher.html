@@ -8,9 +8,9 @@
       <div id="notices" class="notices" acacia-items="notices" acacia-item-template="notice" acacia-bind-hidden="!has-notices"></div>
       <div id="workspace" class="workspace">
         <launcher-project-list></launcher-project-list>
-        <div id="details" class="details">
-          <div id="inspector-pane" class="pane" acacia-bind-hidden="!inspecting"><launcher-inspector></launcher-inspector></div>
-          <div id="opening-pane" class="pane" acacia-bind-hidden="!opening"><launcher-startup-progress></launcher-startup-progress></div>
+        <div id="details" class="window details">
+          <div id="inspector-pane" class="detail-pane" acacia-bind-hidden="!inspecting"><launcher-inspector></launcher-inspector></div>
+          <div id="opening-pane" class="detail-pane" acacia-bind-hidden="!opening"><launcher-startup-progress></launcher-startup-progress></div>
         </div>
       </div>
     </div>

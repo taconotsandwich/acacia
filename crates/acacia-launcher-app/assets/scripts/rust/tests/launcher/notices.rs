@@ -130,7 +130,7 @@ fn a_crashed_editor_is_told_on_its_row_and_in_the_inspector_until_dismissed() {
     select(&mut fixture, &path);
     let key = path.to_string_lossy().into_owned();
     let subtitle = |fixture: &Fixture| fixture.label(fixture.item("projects", &key, "card-subtitle"));
-    let failed = |fixture: &Fixture| fixture.has_class(fixture.item("projects", &key, "status-dot"), "failed");
+    let failed = |fixture: &Fixture| fixture.has_class(fixture.item("projects", &key, "status-dot"), "is-failed");
     let before = subtitle(&fixture);
 
     fixture

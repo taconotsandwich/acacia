@@ -144,17 +144,21 @@ fn project_cards_show_selection_and_validity() {
     select(&mut fixture, &first);
     let key = |path: &Path| path.to_str().unwrap().to_owned();
     let card = |fixture: &Fixture, path: &Path, id: &str| fixture.item("projects", &key(path), id);
-    assert!(has_class(&fixture, card(&fixture, &first, "project-card"), "selected"));
+    assert!(has_class(
+        &fixture,
+        card(&fixture, &first, "project-card"),
+        "is-selected"
+    ));
     assert!(!has_class(
         &fixture,
         card(&fixture, &second, "project-card"),
-        "selected"
+        "is-selected"
     ));
-    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
+    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "is-invalid"));
     fs::rename(&second, fixture.directory.path().join("gone")).unwrap();
     fixture.refocus();
-    assert!(has_class(&fixture, card(&fixture, &second, "card-body"), "missing"));
-    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "invalid"));
+    assert!(has_class(&fixture, card(&fixture, &second, "card-body"), "is-missing"));
+    assert!(!has_class(&fixture, card(&fixture, &first, "card-body"), "is-invalid"));
 }
 
 #[test]
@@ -206,11 +210,18 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     assert_eq!(mounted.style(project_list).border_radius.top_left.resolve(0.0), 8.0);
     assert_eq!(mounted.style(details).border_radius.top_left.resolve(0.0), 8.0);
     assert!(mounted.is_visible_at(filter_kbd));
-    near_rgb(mounted.resolve(selected).unwrap(), [0x2b, 0x33, 0x44], "selected card");
-    near_rgb(
-        mounted.resolve(unselected).unwrap(),
-        [0x1a, 0x1b, 0x22],
-        "unselected card",
+    let selected_color = mounted.style(mounted.resolve(selected).unwrap()).background_color;
+    assert!(
+        (selected_color.r - 110.0 / 255.0).abs() < 0.002
+            && (selected_color.g - 148.0 / 255.0).abs() < 0.002
+            && (selected_color.b - 204.0 / 255.0).abs() < 0.002
+            && (selected_color.a - 0.20).abs() < 0.002,
+        "selected card: {selected_color:?}"
+    );
+    assert_eq!(
+        mounted.style(mounted.resolve(unselected).unwrap()).background_color.a,
+        0.0,
+        "unselected card"
     );
 
     for (selector, node) in [

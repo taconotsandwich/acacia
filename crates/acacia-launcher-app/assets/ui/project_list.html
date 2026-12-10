@@ -1,16 +1,15 @@
 <html><head><link rel="acacia-component" href="tooltip.html"></head><body>
 <template name="project-card">
   <div id="project-row" class="project-row" acacia-item-key="$key" style="contain-intrinsic-block-size: auto 48px">
-    <div id="section-header" class="section-header" acacia-contextmenu="none" acacia-bind-hidden="!$item.header"><label acacia-bind-text="$item.title"></label></div>
+    <div id="section-header" class="region-header list-region-header" acacia-contextmenu="none" acacia-bind-hidden="!$item.header"><label acacia-bind-text="$item.title"></label><label class="list-region-count" acacia-bind-text="$item.count"></label></div>
     <button id="project-card" class="project-card" acacia-bind-class="$item.class" command="--project-select" acacia-bind-hidden="!$item.project" acacia-focusable="false">
+      <div id="status-dot" class="status-dot" acacia-bind-class="$item.dot"></div>
       <div id="card-body" class="card-body" acacia-bind-class="$item.validity">
-        <div id="status-dot" class="status-dot" acacia-bind-class="$item.dot"></div>
-        <label class="card-name" acacia-bind-text="$item.name"></label>
-        <label id="card-subtitle" class="card-path" acacia-bind-text="$item.subtitle" interestfor="card-subtitle-tip"></label>
+        <div class="card-top"><label class="card-name truncate" acacia-bind-text="$item.name"></label><label id="card-status" class="card-status" acacia-bind-class="$item.status-tone" acacia-bind-text="$item.status"></label></div>
+        <label id="card-subtitle" class="card-path mono truncate" acacia-bind-text="$item.subtitle" interestfor="card-subtitle-tip"></label>
         <launcher-bound-tooltip text="$item.path" id="card-subtitle-tip"></launcher-bound-tooltip>
-        <label id="card-status" class="card-status" acacia-bind-text="$item.status"></label>
-        <progress id="card-progress" class="card-progress" min="0" max="1" acacia-bind-value="$item.progress" acacia-bind-hidden="!$item.opening"></progress>
       </div>
+      <progress id="card-progress" class="card-progress" min="0" max="1" acacia-bind-value="$item.progress" acacia-bind-hidden="!$item.opening"></progress>
     </button>
   </div>
 </template>
@@ -18,10 +17,10 @@
   <div id="project-toolbar" class="window toolbar toolbar-compact"><div class="field-search" command="--focus-filter" aria-keyshortcuts="/" acacia-focusable="false"><img class="icon icon-sm icon-dim" src="project://assets/ui/icons/magnifying-glass.png"><input id="project-filter" acacia-bind-value="project-filter" placeholder="Filter by name, path or pkg:id"><label id="filter-kbd" class="kbd" acacia-bind-hidden="!filter-kbd-shown">/</label></div><select id="project-sort" class="select sort-box" acacia-bind-selected-key="project-sort"><option id="sort-last-opened" value="last-opened">Last opened</option><option id="sort-name" value="name">Name</option></select><button id="import-project" class="btn" command="--import-project" acacia-bind-disabled="!can-browse"><img class="icon icon-sm" src="project://assets/ui/icons/folder-plus.png"><label>Import</label></button><button id="new-project" class="btn btn-primary" command="--new-project"><img class="icon icon-sm" src="project://assets/ui/icons/plus.png"><label>New Project</label></button></div>
 </acacia-component>
 <acacia-component name="launcher-project-list">
-  <div id="project-list" class="sidebar">
-    <acacia-list-view id="projects" class="cover" acacia-items="projects" acacia-item-template="project-card" acacia-overscan="3" acacia-bind-hidden="!has-projects" acacia-contextmenu="project-menu"></acacia-list-view>
-    <div id="empty-projects" class="empty-projects cover" acacia-bind-hidden="!no-projects"><label class="title">No projects yet</label><div class="empty-actions"><button class="flat-button primary" command="--new-project"><img src="project://assets/ui/icons/plus.png"><label>New Project</label></button><button class="flat-button" command="--import-project" acacia-bind-disabled="!can-browse"><img src="project://assets/ui/icons/folder-plus.png"><label>Import</label></button></div><div class="empty-actions"><label id="project-root" class="empty-caption" acacia-bind-text="project-root"></label><label class="empty-caption">·</label><button id="change-root" class="link-button" command="--tab-settings"><label>Change</label></button></div></div>
-    <div id="no-matches" class="empty-projects cover" acacia-bind-hidden="!no-matches"><label id="no-matches-text" class="dim" acacia-bind-text="no-matches-text"></label><button id="clear-filter" class="flat-button" command="--clear-filter"><label>Clear Filter</label></button></div>
+  <div id="project-list" class="window">
+    <acacia-list-view id="projects" class="project-scroll" acacia-items="projects" acacia-item-template="project-card" acacia-overscan="3" acacia-bind-hidden="!has-projects" acacia-contextmenu="project-menu"></acacia-list-view>
+    <div id="empty-projects" class="empty-state" acacia-bind-hidden="!no-projects"><label class="empty-title">No projects yet</label><div class="empty-actions-row"><button class="btn btn-primary" command="--new-project"><img class="icon icon-sm" src="project://assets/ui/icons/plus.png"><label>New Project</label></button><button class="btn" command="--import-project" acacia-bind-disabled="!can-browse"><img class="icon icon-sm" src="project://assets/ui/icons/folder-plus.png"><label>Import</label></button></div><div class="empty-root-row"><label id="project-root" class="mono" acacia-bind-text="project-root"></label><label>·</label><button id="change-root" class="btn btn-sm btn-ghost" command="--tab-settings"><label>Change</label></button></div></div>
+    <div id="no-matches" class="empty-state" acacia-bind-hidden="!no-matches"><label id="no-matches-text" class="text-caption" acacia-bind-text="no-matches-text"></label><button id="clear-filter" class="btn" command="--clear-filter"><label>Clear Filter</label></button></div>
   </div>
 </acacia-component>
 </body></html>

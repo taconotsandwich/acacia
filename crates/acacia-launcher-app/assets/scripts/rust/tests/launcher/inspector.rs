@@ -215,8 +215,8 @@ fn a_clean_project_passes_and_shows_its_packages_as_chips() {
     );
     let dependency = packages.iter().find(|package| *package != platform).unwrap();
     let chip = |package: &str| fixture.item("package-chips", package, "package-chip");
-    assert!(fixture.has_class(chip(platform), "requested"));
-    assert!(!fixture.has_class(chip(dependency), "requested"));
+    assert!(fixture.has_class(chip(platform), "chip-accent"));
+    assert!(!fixture.has_class(chip(dependency), "chip-accent"));
     // The chips wrap inside the inspector instead of running past it.
     let store = fixture.app.world.resource::<UiDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
@@ -281,7 +281,7 @@ fn many_packages_fold_into_a_chip_that_names_the_rest() {
     for package in shown {
         let chip = fixture.item("package-chips", package, "package-chip");
         assert_eq!(fixture.label(chip), *package);
-        assert!(fixture.has_class(chip, "requested"), "{package}");
+        assert!(fixture.has_class(chip, "chip-accent"), "{package}");
         assert_eq!(fixture.hint(chip), None, "{package}");
     }
 }
