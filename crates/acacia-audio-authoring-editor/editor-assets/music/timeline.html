@@ -152,12 +152,12 @@ html, body {
   stroke-linejoin: round;
   pointer-events: none;
 }
+/* The curve control places each handle's 10px box centred on its point. */
 .curve-handle {
   position: absolute;
   width: 10px;
   height: 10px;
-  margin-left: -5px;
-  margin-top: -5px;
+  margin: 0;
   padding: 0;
   border-width: 0;
   border-radius: 5px;
@@ -166,22 +166,27 @@ html, body {
 .curve-handle.selected {
   background-color: var(--accent-gold);
 }
+/* The smaller insert dot sits in the middle of that box. */
 .curve-handle.curve-insert {
   width: 8px;
   height: 8px;
-  margin-left: -4px;
-  margin-top: -4px;
+  margin-left: 1px;
+  margin-top: 1px;
   border-radius: 4px;
   background-color: var(--text-3);
 }
+/* A key element stays shown, or its shortcut would not answer, but takes no
+   room. */
 .curve-key {
-  display: none;
+  position: absolute;
+  width: 0;
+  height: 0;
 }
+/* The size the panel's curve control lays its points out on. */
 #markers-surface {
   position: relative;
-  width: 480px;
-  max-width: 100%;
-  height: 160px;
+  width: 400px;
+  height: 48px;
   flex-shrink: 0;
   overflow: hidden;
   border-radius: var(--r-md);
@@ -191,8 +196,8 @@ html, body {
   position: absolute;
   left: 0;
   top: 0;
-  width: 480px;
-  height: 160px;
+  width: 400px;
+  height: 48px;
   pointer-events: none;
 }
 #markers-line {
