@@ -210,14 +210,7 @@ fn launcher_surfaces_use_borderless_obsidian_tokens_without_legacy_grays() {
     assert_eq!(mounted.style(project_list).border_radius.top_left.resolve(0.0), 8.0);
     assert_eq!(mounted.style(details).border_radius.top_left.resolve(0.0), 8.0);
     assert!(mounted.is_visible_at(filter_kbd));
-    let selected_color = mounted.style(mounted.resolve(selected).unwrap()).background_color;
-    assert!(
-        (selected_color.r - 110.0 / 255.0).abs() < 0.002
-            && (selected_color.g - 148.0 / 255.0).abs() < 0.002
-            && (selected_color.b - 204.0 / 255.0).abs() < 0.002
-            && (selected_color.a - 0.20).abs() < 0.002,
-        "selected card: {selected_color:?}"
-    );
+    near_rgb(mounted.resolve(selected).unwrap(), [0x2b, 0x33, 0x44], "selected card");
     assert_eq!(
         mounted.style(mounted.resolve(unselected).unwrap()).background_color.a,
         0.0,

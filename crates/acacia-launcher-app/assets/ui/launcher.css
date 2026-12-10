@@ -6,6 +6,7 @@ body { width: 100%; height: 100%; margin: 0; overflow: hidden; background-color:
 .tooltip[popover="hint"] { background-color: transparent; box-shadow: none; padding: 0; }
 #launcher { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 4px; gap: 4px; background-color: var(--bg-window); overflow: hidden; }
 label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+button { padding: 0; border-width: 0; background-color: transparent; color: var(--text); }
 button > *, .tab-pill > *, .btn > *, .project-card > *, .choice-card > *, .menu-item > *, .git-toggle > *, .field-search > kbd, .field-search > .kbd { pointer-events: none; }
 .top-bar { display: flex; flex-direction: row; align-items: center; height: 30px; padding: 0 6px; gap: 8px; flex-shrink: 0; }
 .brand-lockup { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 7px; padding-right: 4px; }
@@ -96,8 +97,8 @@ button > *, .tab-pill > *, .btn > *, .project-card > *, .choice-card > *, .menu-
 .check-row.skipped .check-glyph { background-color: var(--bg-raised); color: var(--text-3); }
 .check-row.skipped .check-title { color: var(--text-3); }
 .check-copy { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-.check-title { font-size: var(--fs-body); font-weight: 600; color: var(--text); }
-.check-detail { font-size: var(--fs-caption); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.check-title { font-size: var(--fs-body); line-height: 16px; font-weight: 600; color: var(--text); }
+.check-detail { font-size: var(--fs-caption); line-height: 14px; color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .chip-wrap { display: flex; flex-wrap: wrap; gap: 4px; }
 .package-chip-slot { display: flex; flex-shrink: 0; }
 #package-chip { pointer-events: auto; }

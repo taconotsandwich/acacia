@@ -25,7 +25,7 @@
         <label id="failure-log" class="inset-box inset-log mono" acacia-bind-text="failure-log" acacia-bind-hidden="!failure-has-log"></label>
         <label id="retry-blocked" class="failure-at" acacia-bind-text="retry-blocked" acacia-bind-hidden="!retry-is-blocked"></label>
       </div>
-      <div class="step-list-box" acacia-bind-hidden="!opening-started">
+      <div id="startup-steps-box" class="step-list-box" acacia-bind-hidden="!opening-started">
         <div class="region-header">Startup steps</div>
         <div id="startup-steps" class="step-list-rows" acacia-items="startup-steps" acacia-item-template="startup-step"></div>
       </div>

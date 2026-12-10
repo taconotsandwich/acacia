@@ -72,7 +72,7 @@ fn running_projects_list_above_the_recent_ones_with_their_own_dot() {
     assert!(!visible(&fixture, fixture.item("projects", first, "section-header")));
     let dot = |key: &str| classes(&fixture, fixture.item("projects", key, "status-dot"));
     assert!(dot(second).iter().any(|class| class == "is-running"));
-    assert!(dot(first).is_empty());
+    assert_eq!(dot(first), ["status-dot"]);
     let store = fixture.app.world.resource::<UiDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(

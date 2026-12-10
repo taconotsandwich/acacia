@@ -193,7 +193,7 @@ fn native_app_menu_publishes_entries_tracks_text_focus_and_runs_settings_and_qui
     assert_eq!(fixture.state().tab, Tab::Settings);
 
     fixture.click(fixture.element("tab-projects"));
-    fixture.click(fixture.element("project-search"));
+    fixture.click(fixture.element("project-filter"));
     {
         let menus = fixture.app.world.resource::<WindowMenus>();
         let edit = &menus.get(PRIMARY_WINDOW_ID)[1];
@@ -235,7 +235,7 @@ fn native_edit_menu_routes_commands_to_focused_launcher_field() {
     fixture.app.world.resource_mut::<WindowMenus>().set_native(true);
     fixture.settle();
 
-    let search = fixture.element("project-search");
+    let search = fixture.element("project-filter");
     fixture.click(search);
     {
         let frames = fixture.app.world.resource_mut::<WindowInputFrames>();
@@ -246,7 +246,7 @@ fn native_edit_menu_routes_commands_to_focused_launcher_field() {
         });
     }
     fixture.settle();
-    assert_eq!(shown(&fixture, "project-search").1, "alpha");
+    assert_eq!(shown(&fixture, "project-filter").1, "alpha");
 
     fixture.app.world.resource_mut::<WindowCommands>().queue.clear();
     {
@@ -273,7 +273,7 @@ fn native_edit_menu_routes_commands_to_focused_launcher_field() {
             .activate(PRIMARY_WINDOW_ID, "cut", true)
     );
     fixture.settle();
-    assert_eq!(shown(&fixture, "project-search").1, "");
+    assert_eq!(shown(&fixture, "project-filter").1, "");
 
     assert!(
         fixture
@@ -283,7 +283,7 @@ fn native_edit_menu_routes_commands_to_focused_launcher_field() {
             .activate(PRIMARY_WINDOW_ID, "undo", true)
     );
     fixture.settle();
-    assert_eq!(shown(&fixture, "project-search").1, "alpha");
+    assert_eq!(shown(&fixture, "project-filter").1, "alpha");
 
     assert!(
         fixture
@@ -293,5 +293,5 @@ fn native_edit_menu_routes_commands_to_focused_launcher_field() {
             .activate(PRIMARY_WINDOW_ID, "redo", true)
     );
     fixture.settle();
-    assert_eq!(shown(&fixture, "project-search").1, "");
+    assert_eq!(shown(&fixture, "project-filter").1, "");
 }

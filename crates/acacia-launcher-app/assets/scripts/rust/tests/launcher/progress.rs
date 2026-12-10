@@ -168,7 +168,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     );
     assert_eq!(text(&fixture, "failure-at"), "Failed at step 4 of 9: Import assets");
     assert!(fixture.shows(fixture.element("opening-segments")));
-    assert!(fixture.shows(fixture.element("startup-steps")));
+    assert!(fixture.shows(fixture.element("startup-steps-box")));
     assert!(!fixture.shows(fixture.element("failure-log")));
     assert_eq!(text(&fixture, "status-detail"), "");
     assert!(!fixture.shows(fixture.element("opening-summary")));
@@ -225,7 +225,7 @@ fn an_editor_that_could_not_start_says_why_and_can_be_tried_again() {
     assert!(!fixture.shows(fixture.element("opening-summary")));
     // No step ran, so there is no bar, step list or time to show.
     assert!(!fixture.shows(fixture.element("opening-segments")));
-    assert!(!fixture.shows(fixture.element("startup-steps")));
+    assert!(!fixture.shows(fixture.element("startup-steps-box")));
     assert!(!fixture.shows(fixture.element("opening-elapsed")));
     assert_eq!(meta(&fixture), before);
     assert!(!fixture.shows(fixture.element("stop-editor")));
