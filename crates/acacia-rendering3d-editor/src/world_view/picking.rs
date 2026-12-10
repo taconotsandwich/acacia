@@ -53,13 +53,17 @@ pub(super) fn mesh_triangles(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[Ve
     let corner = |index: u32| positions.get(index as usize).copied().map(Vec3::from);
     if indices.is_empty() {
         return positions
-            .chunks_exact(3)
-            .map(|triangle| [triangle[0], triangle[1], triangle[2]].map(Vec3::from))
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|triangle| triangle.map(Vec3::from))
             .collect();
     }
     indices
-        .chunks_exact(3)
-        .filter_map(|triangle| Some([corner(triangle[0])?, corner(triangle[1])?, corner(triangle[2])?]))
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter_map(|&[a, b, c]| Some([corner(a)?, corner(b)?, corner(c)?]))
         .collect()
 }
 
