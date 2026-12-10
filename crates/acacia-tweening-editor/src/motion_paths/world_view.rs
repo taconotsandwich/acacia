@@ -8,8 +8,9 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor::state::EditorPanelSnapshot;
 use acacia_editor::theme::viewport::{
-    GIZMO_2D_LENGTH_PX, GIZMO_3D_LENGTH_PX, GIZMO_LINE_WIDTH_PX, TWEEN_KEY_RING_SIZE_PX, TWEEN_KEY_RING_WIDTH_PX,
-    TWEEN_KEY_SIZE_PX, TWEEN_PATH_WIDTH_PX, TWEEN_PLAYHEAD_SIZE_PX, rgba_u8,
+    GIZMO_2D_LENGTH_PX, GIZMO_3D_LENGTH_PX, GIZMO_ACTIVE_HOVER_WIDTH_DELTA_PX, GIZMO_LINE_WIDTH_PX,
+    TWEEN_KEY_RING_SIZE_PX, TWEEN_KEY_RING_WIDTH_PX, TWEEN_KEY_SIZE_PX, TWEEN_PATH_WIDTH_PX, TWEEN_PLAYHEAD_SIZE_PX,
+    rgba_u8,
 };
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGesture, WorldViewGuidePainter,
@@ -267,14 +268,20 @@ impl WorldViewExtension for TweenMotionPaths {
         }
         if let Some(index) = selected {
             let placed = &self.sampled.keys[index];
+            let dragged = self.drag.as_ref().map(|drag| drag.axis);
             for axis in handle_axes(context, placed, self.key_world(index)) {
-                painter.screen_line(
-                    axis.origin.to_array(),
-                    axis.tip.to_array(),
-                    GIZMO_LINE_WIDTH_PX * scale,
-                    axis.color,
-                );
-                painter.screen_disc(axis.tip.to_array(), HANDLE_TIP_PX * scale, axis.color);
+                // The dragged axis is the gizmo's active part: `--text`, and
+                // wider, as the transform gizmo draws it.
+                let (color, width) = if dragged == Some(axis.axis) {
+                    (
+                        rgba_u8(palette.text),
+                        GIZMO_LINE_WIDTH_PX + GIZMO_ACTIVE_HOVER_WIDTH_DELTA_PX,
+                    )
+                } else {
+                    (axis.color, GIZMO_LINE_WIDTH_PX)
+                };
+                painter.screen_line(axis.origin.to_array(), axis.tip.to_array(), width * scale, color);
+                painter.screen_disc(axis.tip.to_array(), HANDLE_TIP_PX * scale, color);
             }
         }
     }

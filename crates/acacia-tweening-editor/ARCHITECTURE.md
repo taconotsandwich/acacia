@@ -100,7 +100,8 @@ Package: `acacia-tweening`. Zone: tooling.
    revision that has since changed fails instead of editing.
 9. The extension draws only on the editor surface, in the palette and
    sizes of `acacia-editor-theme`'s `ViewportPalette` and tween path
-   constants, scaled by the view's scale factor.
+   constants, scaled by the view's scale factor. The handle's dragged axis
+   is the gizmo's active part: `--text`, one pixel wider.
 
 ## Dependencies
 

@@ -487,6 +487,21 @@ fn dragging_the_handle_moves_the_key_along_its_axis_and_releasing_edits_the_valu
             .iter()
             .any(|disc| disc.0 == pixel(Vec3::new(12.0, 0.0, 0.0)) && disc.1 == 14.0)
     );
+    // The dragged axis is the active part, in `--text` and a pixel wider; the
+    // other stays in its axis color.
+    let palette = scene.palette;
+    let handle: Vec<_> = lines(&paint)
+        .into_iter()
+        .filter(|line| line.from == pixel(Vec3::new(12.0, 0.0, 0.0)))
+        .map(|line| (line.color, line.width))
+        .collect();
+    assert_eq!(
+        handle,
+        [
+            (rgba_u8(palette.text), 3.0 * SCALE as f32),
+            (rgba_u8(palette.axis_y), 2.0 * SCALE as f32),
+        ]
+    );
     let released = scene.pointer(WorldViewPointerPhase::Release, [grab[0] + 20.0, grab[1] + 7.0]);
     assert_eq!(
         released,
