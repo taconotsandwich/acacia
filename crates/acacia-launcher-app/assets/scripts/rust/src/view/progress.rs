@@ -25,6 +25,14 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
             .filter(|panel| panel.failure.is_none())
             .map_or_else(String::new, |panel| panel.updated.clone()),
     );
+    view.text(
+        "status-tone",
+        match &panel {
+            Some(panel) if panel.failure.is_some() => "is-failed",
+            Some(_) => "is-opening",
+            None => "",
+        },
+    );
     let Some(panel) = panel else {
         return;
     };

@@ -15,7 +15,7 @@
       </div>
     </div>
     <launcher-settings></launcher-settings>
-    <div class="status"><label class="stretch" acacia-bind-text="status"></label><label id="status-detail" class="dim" acacia-bind-text="status-detail"></label></div><launcher-new-project></launcher-new-project>
+    <div class="status"><label class="status-text stretch" acacia-bind-class="status-tone" acacia-bind-text="status"></label><label id="status-detail" class="status-detail mono" acacia-bind-text="status-detail"></label></div><launcher-new-project></launcher-new-project>
   </div>
   <menu id="project-menu" class="menu" popover="auto"><button id="copy-path" class="menu-item" command="--copy-path" acacia-bind-disabled="!has-selection"><label>Copy Path</label></button><button id="locate-project" class="menu-item" command="--locate-project" acacia-bind-hidden="!folder-missing" acacia-bind-disabled="!can-browse"><label>Locate…</label></button><button id="remove-project" class="menu-item" command="--remove-project" acacia-bind-disabled="!can-remove"><label>Remove from List</label></button><button id="trash-project" class="menu-item destructive" command="--trash-project" acacia-bind-disabled="!can-trash"><label>Move to Trash</label></button></menu>
 </body>
