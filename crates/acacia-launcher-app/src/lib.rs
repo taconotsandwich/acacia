@@ -16,7 +16,8 @@ use acacia_runtime::{
     application::{APPLICATION_PLUGINS, ApplicationPlugin},
 };
 use acacia_window::{
-    PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowMenus, WindowState, WindowTheme, Windows,
+    PRIMARY_WINDOW_ID, TextInputClaims, WindowCommands, WindowInputFrames, WindowMenus, WindowState, WindowTheme,
+    Windows,
 };
 
 mod native_dialogs;
@@ -114,6 +115,7 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
     NativeScriptHost::expose_resource::<WindowCommands>(app)?;
     NativeScriptHost::expose_resource::<WindowMenus>(app)?;
     NativeScriptHost::expose_resource::<Windows>(app)?;
+    NativeScriptHost::expose_resource::<TextInputClaims>(app)?;
     NativeScriptHost::expose_ui_input_port(app)?;
     NativeScriptHost::expose_resource::<LauncherState>(app)
 }

@@ -28,8 +28,8 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that reads `UiActionEvent`, `UiPresentationSnapshot` and the window, and writes `UiPresentationCommands`, `UiInputPort`, `WindowCommands` and `WindowMenus` |
-| `app_menu` | Builds the native application, Edit, and Window menus and maps Edit commands |
+| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that reads `UiActionEvent`, `UiPresentationSnapshot`, the window and its `TextInputClaims`, and writes `UiPresentationCommands`, `UiInputPort`, `WindowCommands` and `WindowMenus` |
+| `app_menu` | Builds the native application, Edit, and Window menus, Edit enabled while the UI claims the window's text input, and maps Edit commands to `UiInputPort` text edits |
 | `state` | `LauncherState`, `Tab`, `FolderTarget`, `DeleteRequest`, and the state changes the commands make |
 | `commands` | `COMMANDS` and `dispatch`: each authored action and field edit applied to the state |
 | `keys` | `Keys`: project creation on the platform accelerator, delete or accelerator-Backspace on the selection, Escape in the filter, the list arrows and Enter, and focus that selects the row it lands on |
@@ -82,9 +82,9 @@ input.
 
 - `acacia-launcher`, `acacia-core`, `acacia-editor-protocol`
   (`unix_now_ms`), `acacia-engine-identity` (`EngineBuildIdentity`),
-  `acacia-window` (input frames, menus, clipboard), `acacia-script-rs`,
-  `acacia-ui-script`, `acacia-ui-core`, `acacia-ui-mount`,
-  `acacia-ui-api`.
+  `acacia-window` (input frames, menus, clipboard, text input claims),
+  `acacia-script-rs`, `acacia-ui-script`, `acacia-ui-core`,
+  `acacia-ui-mount`, `acacia-ui-api`.
 - Dependent: `acacia-launcher-app`, which loads it as the `launcher-ui`
   native plugin.
 

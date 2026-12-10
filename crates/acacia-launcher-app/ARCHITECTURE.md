@@ -40,8 +40,8 @@ Package: `acacia-editor`. Zone: tooling.
   `LauncherState` with the boot's `EngineBuildIdentity`, opens the dark
   dark window maximized with its title and minimum size, and exposes
   `LauncherState`, `UiInputPort` and the window resources
-  (`WindowInputFrames`, `WindowCommands`, `WindowMenus`, `Windows`) to
-  native scripts.
+  (`WindowInputFrames`, `WindowCommands`, `WindowMenus`, `Windows`,
+  `TextInputClaims`) to native scripts.
 
 ## Invariants and decisions
 

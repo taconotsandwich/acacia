@@ -229,23 +229,13 @@ fn native_app_menu_publishes_entries_tracks_text_focus_and_runs_settings_and_qui
 
 #[test]
 fn native_edit_menu_routes_commands_to_focused_launcher_field() {
-    use acacia_window::WindowTextEvent;
-
     let mut fixture = Fixture::new();
     fixture.app.world.resource_mut::<WindowMenus>().set_native(true);
     fixture.settle();
 
     let search = fixture.element("project-filter");
     fixture.click(search);
-    {
-        let frames = fixture.app.world.resource_mut::<WindowInputFrames>();
-        frames.begin_frame();
-        frames.ingest(&WindowEvent {
-            id: PRIMARY_WINDOW_ID,
-            kind: WindowEventKind::Text(WindowTextEvent::Committed("alpha".into())),
-        });
-    }
-    fixture.settle();
+    fixture.commit_text("alpha");
     assert_eq!(shown(&fixture, "project-filter").1, "alpha");
 
     fixture.app.world.resource_mut::<WindowCommands>().queue.clear();

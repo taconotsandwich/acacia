@@ -4,7 +4,9 @@ use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_api::input_port::UiInputPort;
 use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowMenus, Windows};
+use acacia_window::{
+    PRIMARY_WINDOW_ID, TextInputClaims, TextInputOwner, WindowCommands, WindowInputFrames, WindowMenus, Windows,
+};
 
 mod app_menu;
 mod commands;
@@ -16,7 +18,7 @@ use menu::PopupRequest;
 use state::LauncherState;
 
 #[script(access(
-    resource_read(UiPresentationSnapshot, Windows),
+    resource_read(UiPresentationSnapshot, Windows, TextInputClaims),
     resource_write(
         LauncherState,
         UiPresentationCommands,
@@ -43,12 +45,11 @@ pub struct LauncherShell {
 
 impl Update for LauncherShell {
     fn update(&mut self, cx: &mut ScriptCtx) {
-        let text_focused = cx.resource::<UiInputPort>().is_some_and(|port| {
-            port.reports
-                .iter()
-                .find(|report| report.window == PRIMARY_WINDOW_ID.0)
-                .is_some_and(|report| report.text_input_claimed)
-        });
+        // A launcher field has the keyboard while the UI claims the window's
+        // text input, which it does for as long as a text field has focus.
+        let text_focused = cx
+            .resource::<TextInputClaims>()
+            .is_some_and(|claims| claims.get(PRIMARY_WINDOW_ID, TextInputOwner::Ui).is_some());
         let (menu_actions, native_results) = cx
             .resource_mut::<WindowMenus>()
             .map(|mut menus| {
