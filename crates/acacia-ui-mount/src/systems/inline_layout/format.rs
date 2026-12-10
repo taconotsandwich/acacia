@@ -902,6 +902,7 @@ fn prepare_text_items(state: &MountedUiInstance, items: &mut [InlineItem], optio
                     text: text.source(),
                     white_space: style.white_space,
                     text_transform: style.text_transform,
+                    language: style.language.as_deref(),
                 })
             })
             .collect();

@@ -160,6 +160,7 @@ const STRUCTURE_ATTRIBUTES: &[&str] = &[
     "material",
     "hidden",
     "dir",
+    "lang",
     "title",
     "acacia-id",
 ];

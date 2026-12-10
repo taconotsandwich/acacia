@@ -467,6 +467,11 @@ pub struct ComputedStyle {
     /// it is a multiple of. Inherited whole, so an element resolves `rem`
     /// without walking up to the root.
     pub root_font_size: f32,
+    /// The language of this element's content: the nearest `lang` attribute
+    /// at or above it, as written, inherited whole like `root_font_size`.
+    /// `None` when no element above states one, or the nearest says
+    /// `lang=""`, which marks the language unknown. Text preparation reads it.
+    pub language: Option<Arc<str>>,
     /// The element-dependent units this element's own winning declarations
     /// were read with. A change to what one of them is worth restyles the
     /// elements whose values used it and nothing else.
@@ -662,6 +667,7 @@ impl Default for ComputedStyle {
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,
+            language: None,
             unit_dependencies: UnitDependencies::default(),
         }
     }

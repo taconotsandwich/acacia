@@ -78,6 +78,10 @@ Package: `acacia-ui`. Zone: runtime.
 8. The authoring fragment's property, shorthand and keyword entries are
    generated from the registry, so the two cannot disagree. Keywords are
    filed once for the engine and keyed by spelling.
+9. The content language (`ComputedStyle::language`) is no CSS property:
+   the cascade reads it from the element's own `lang` attribute, and an
+   element without one inherits it whole, like the root font size.
+   `lang=""` marks it unknown. A change to it damages layout and paint.
 
 ## Dependencies
 

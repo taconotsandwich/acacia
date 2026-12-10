@@ -179,6 +179,16 @@ const UA_TOOLTIP_CSS: &str = r#"
 static UA_TOOLTIP_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_TOOLTIP_CSS).expect("UA tooltip stylesheet must parse"));
 
+/// The attribute that states the language of an element's content.
+const LANG_ATTRIBUTE: &str = "lang";
+
+/// The language a `lang` attribute states, or `None` for `lang=""`, which
+/// says the language is unknown.
+fn content_language(lang: &str) -> Option<Arc<str>> {
+    let lang = lang.trim();
+    (!lang.is_empty()).then(|| Arc::from(lang))
+}
+
 pub(crate) fn ua_stylesheets() -> [&'static Stylesheet; 2] {
     [&*UA_STYLESHEET, &*UA_CONTROL_DEFAULTS_STYLESHEET]
 }
@@ -351,6 +361,9 @@ impl StyleResolver {
 
         let container = scope.containers.query_container(node_index, None);
         let (mut style, diagnostics) = cascade_with_container(matched, parent_style, scope, container);
+        if let Some(lang) = dom.attribute(node_index, LANG_ATTRIBUTE) {
+            style.language = content_language(lang);
+        }
         if let Some(parent) = parent_style
             && !stops_text_decoration_propagation(&style)
         {

@@ -258,11 +258,12 @@ impl MountedUiInstance {
         if name == crate::popup::authored::TITLE {
             self.sync_tooltip_node(idx);
         }
-        // These values are the ones selectors or selection-key comparisons read,
-        // so writing one restyles the element and everything under it.
+        // These values are the ones selectors, selection-key comparisons or the
+        // inherited content language read, so writing one restyles the element
+        // and everything under it.
         if matches!(
             name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
+            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected" | "lang"
         ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
@@ -291,7 +292,7 @@ impl MountedUiInstance {
         }
         if matches!(
             name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
+            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected" | "lang"
         ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }

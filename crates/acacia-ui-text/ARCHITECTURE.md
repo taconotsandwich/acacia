@@ -11,8 +11,9 @@ Package: `acacia-ui`. Zone: runtime.
 - Owns `FontSystem` (a `cosmic-text` font database plus `@font-face`
   registration, family fallback and slant selection) and the `Font`
   asset with its `FontLoader`.
-- Owns text preparation (`white-space` collapsing, `text-transform`)
-  with a byte mapping back to the authored source, and shaping through
+- Owns text preparation (`white-space` collapsing, `text-transform`
+  cased in each fragment's content language) with a byte mapping back
+  to the authored source, and shaping through
   `cosmic-text`: line breaking, bidi, spacing, alignment, indent,
   ellipsis, decorations and range classes.
 - Owns `GlyphAtlas`: one single-channel texture of rasterized glyph
@@ -96,6 +97,11 @@ Package: `acacia-ui`. Zone: runtime.
    glyph (`GlyphFallback`), and a failed key is remembered.
 8. Missing glyphs and styles are warned about once per key, with a cap,
    and not while fonts are still loading (`set_pending_fonts`).
+9. An `InlineFragment`'s language tailors only the case mapping where a
+   language changes Unicode's default: Turkish and Azerbaijani keep `i`
+   and its dot apart in both cases. It is read at preparation; the
+   `cosmic-text` buffer takes no per-run language, so it does not reach
+   OpenType language systems or font fallback.
 
 ## Dependencies
 

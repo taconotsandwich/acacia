@@ -44,6 +44,7 @@ pub fn text_measure_key(
         word_spacing_bits: style.word_spacing.resolve().to_bits(),
         white_space: style.white_space,
         text_transform: style.text_transform,
+        language: style.language.clone(),
         breaks: break_policy(style),
         direction,
         elide_bucket: elide_bucket(overflow),
@@ -337,6 +338,7 @@ fn shape_at(
             text,
             white_space: style.white_space,
             text_transform: style.text_transform,
+            language: style.language.as_deref(),
         }],
         InlinePreparation::default(),
     )

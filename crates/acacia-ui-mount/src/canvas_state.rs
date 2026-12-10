@@ -45,6 +45,9 @@ pub struct TextMeasureKey {
     /// The case the text was rendered in, which decides the glyphs shaped and
     /// so the width every line reports.
     pub text_transform: TextTransform,
+    /// The content language the text was prepared in, which tailors the case
+    /// `text-transform` maps it to.
+    pub language: Option<Arc<str>>,
     /// Where the line breaker was allowed to break, which `overflow-wrap` and
     /// `word-break` resolve into. Two declarations that resolve to the same
     /// policy shape identically and share this entry.

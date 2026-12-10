@@ -297,3 +297,25 @@ fn each_fragment_is_transformed_by_its_own_element() {
     );
     assert_eq!(texts(&prepared), ["FOO ", "bar"]);
 }
+
+#[test]
+fn each_fragment_is_cased_in_its_own_language() {
+    // The content language belongs to the element that holds the text, so the
+    // same letters are cased by the language of each box in turn.
+    let prepared = prepare_inline_fragments(
+        &[
+            InlineFragment {
+                text_transform: TextTransform::Uppercase,
+                language: Some("tr"),
+                ..InlineFragment::normal("iki ")
+            },
+            InlineFragment {
+                text_transform: TextTransform::Uppercase,
+                language: Some("en"),
+                ..InlineFragment::normal("ink")
+            },
+        ],
+        InlinePreparation::default(),
+    );
+    assert_eq!(texts(&prepared), ["\u{0130}K\u{0130} ", "INK"]);
+}

@@ -6,6 +6,10 @@ use unicode_segmentation::UnicodeSegmentation;
 const CAPITAL_SIGMA: char = '\u{03a3}';
 /// The form a capital sigma takes at the end of a word.
 const FINAL_SIGMA: char = '\u{03c2}';
+/// The capital I with a dot above, which Turkic languages upper case `i` to.
+const DOTTED_CAPITAL_I: char = '\u{0130}';
+/// The small i without a dot, which Turkic languages lower case `I` to.
+const DOTLESS_SMALL_I: char = '\u{0131}';
 
 /// The case mapping one fragment's `text-transform` applies, resolved against
 /// that fragment's own text.
@@ -17,6 +21,8 @@ const FINAL_SIGMA: char = '\u{03c2}';
 /// up by source offset while preparation walks it.
 pub(crate) struct TextCase {
     transform: TextTransform,
+    /// How the fragment's content language changes the default mapping.
+    tailoring: Tailoring,
     /// The source offsets this transform treats specially, ascending: the
     /// word-opening letters under `capitalize`, and the word-ending capital
     /// sigmas under `lowercase`. Empty for the transforms that read only the
@@ -25,13 +31,17 @@ pub(crate) struct TextCase {
 }
 
 impl TextCase {
-    pub(crate) fn resolve(text: &str, transform: TextTransform) -> Self {
+    pub(crate) fn resolve(text: &str, transform: TextTransform, language: Option<&str>) -> Self {
         let marked = match transform {
             TextTransform::Capitalize => word_opening_letters(text),
             TextTransform::Lowercase => word_ending_sigmas(text),
             TextTransform::None | TextTransform::Uppercase => Vec::new(),
         };
-        Self { transform, marked }
+        Self {
+            transform,
+            tailoring: Tailoring::of(language),
+            marked,
+        }
     }
 
     /// The transformed form of the source `character` at `offset`, or `None`
@@ -45,22 +55,59 @@ impl TextCase {
     pub(crate) fn character(&self, offset: usize, character: char) -> Option<String> {
         match self.transform {
             TextTransform::None => None,
-            TextTransform::Uppercase => changed(character, character.to_uppercase().collect()),
+            TextTransform::Uppercase => changed(character, self.tailoring.upper(character)),
             TextTransform::Lowercase => {
                 if character == CAPITAL_SIGMA && self.is_marked(offset) {
                     return Some(String::from(FINAL_SIGMA));
                 }
-                changed(character, character.to_lowercase().collect())
+                changed(character, self.tailoring.lower(character))
             }
             TextTransform::Capitalize => self
                 .is_marked(offset)
-                .then(|| changed(character, character.to_uppercase().collect()))
+                .then(|| changed(character, self.tailoring.upper(character)))
                 .flatten(),
         }
     }
 
     fn is_marked(&self, offset: usize) -> bool {
         self.marked.binary_search(&offset).is_ok()
+    }
+}
+
+/// How a content language changes the case mapping Unicode gives by default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Tailoring {
+    /// The default mapping, which no language changes.
+    Default,
+    /// Turkish and Azerbaijani, which keep i and its dot apart in both cases:
+    /// `i` upper cases to `\u{0130}`, `I` lower cases to the dotless
+    /// `\u{0131}`, and `\u{0130}` lower cases to a plain `i`.
+    Turkic,
+}
+
+impl Tailoring {
+    /// The tailoring a `lang` value asks for, read from its primary subtag.
+    fn of(language: Option<&str>) -> Self {
+        let primary = language.and_then(|language| language.split(['-', '_']).next());
+        match primary {
+            Some(primary) if primary.eq_ignore_ascii_case("tr") || primary.eq_ignore_ascii_case("az") => Self::Turkic,
+            _ => Self::Default,
+        }
+    }
+
+    fn upper(self, character: char) -> String {
+        match (self, character) {
+            (Self::Turkic, 'i') => String::from(DOTTED_CAPITAL_I),
+            _ => character.to_uppercase().collect(),
+        }
+    }
+
+    fn lower(self, character: char) -> String {
+        match (self, character) {
+            (Self::Turkic, 'I') => String::from(DOTLESS_SMALL_I),
+            (Self::Turkic, DOTTED_CAPITAL_I) => String::from('i'),
+            _ => character.to_lowercase().collect(),
+        }
     }
 }
 
