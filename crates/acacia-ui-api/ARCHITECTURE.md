@@ -37,7 +37,7 @@ Package: none. Zone: runtime.
 | `src/presentation.rs` | owned Rust-side presentation records |
 | `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
 | `src/authoring.rs`, `src/authoring/` | fragments, entries, manifest merge and digest |
-| `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input, motion and audio ports, schedule set names |
+| `src/input_port.rs`, `src/motion.rs`, `src/audio_cue.rs` | input, text-edit, motion and audio ports, schedule set names |
 
 ## Key types
 

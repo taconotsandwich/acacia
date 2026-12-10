@@ -38,3 +38,86 @@ fn copying_hands_the_selected_text_to_the_window() {
         "a copy leaves the selection where it found it"
     );
 }
+
+#[test]
+fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
+    use acacia_ui_api::input_port::{UiInputPort, UiInputTextEditCommand};
+    use acacia_window::{
+        PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowEvent,
+        WindowEventKind, WindowInputFrames,
+    };
+
+    let (mut world, entity) = input_canvas(FIELD_AND_BOX_DOC, 300, 100);
+    let input = node_index(&world, entity, "#f");
+    pointer_frame(&mut world, IN_FIELD, &["LeftButton"]);
+    pointer_frame(&mut world, IN_FIELD, &[]);
+    type_frame(&mut world, IN_FIELD, "hello");
+    key_frame(&mut world, IN_FIELD, &[]);
+    type_frame(&mut world, IN_FIELD, " there");
+    key_frame(&mut world, IN_FIELD, &[]);
+    assert_eq!(field_text(&world, entity, input), "hello there");
+
+    {
+        let port = world.resource_mut::<UiInputPort>();
+        port.pending_text_edits
+            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Undo));
+    }
+    ui_input_system(&mut world);
+    assert_eq!(field_text(&world, entity, input), "hello");
+
+    {
+        let port = world.resource_mut::<UiInputPort>();
+        port.pending_text_edits
+            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Redo));
+    }
+    ui_input_system(&mut world);
+    assert_eq!(field_text(&world, entity, input), "hello there");
+
+    world.resource_mut::<WindowCommands>().queue.clear();
+    {
+        let port = world.resource_mut::<UiInputPort>();
+        port.pending_text_edits
+            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::SelectAll));
+        port.pending_text_edits
+            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Copy));
+    }
+    ui_input_system(&mut world);
+    assert_eq!(canvas(&world, entity).selection().range(), 0..11);
+    assert_eq!(clipboard_writes(&world), vec!["hello there".to_owned()]);
+
+    world.resource_mut::<WindowCommands>().queue.clear();
+    {
+        let port = world.resource_mut::<UiInputPort>();
+        port.pending_text_edits
+            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Cut));
+    }
+    ui_input_system(&mut world);
+    assert_eq!(clipboard_writes(&world), vec!["hello there".to_owned()]);
+    assert_eq!(field_text(&world, entity, input), "");
+
+    world.resource_mut::<WindowCommands>().queue.clear();
+    {
+        let port = world.resource_mut::<UiInputPort>();
+        port.pending_text_edits
+            .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Paste));
+    }
+    ui_input_system(&mut world);
+    let request = world
+        .resource::<WindowCommands>()
+        .queue
+        .iter()
+        .find_map(|command| match command {
+            WindowCommand::ReadClipboardText { request, .. } => Some(*request),
+            _ => None,
+        })
+        .expect("paste queues clipboard read");
+    world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: WindowEventKind::Clipboard(WindowClipboardResult {
+            request,
+            outcome: WindowClipboardOutcome::Text("world".to_owned()),
+        }),
+    });
+    key_frame(&mut world, IN_FIELD, &[]);
+    assert_eq!(field_text(&world, entity, input), "world");
+}

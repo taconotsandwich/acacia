@@ -50,8 +50,9 @@ Package: `acacia-ui`. Zone: runtime.
 1. `ui_accessibility_action_system` applies what a platform client
    asked while the previous frame was shown.
 2. `ui_input_system` releases stale captures, settles focus, takes the
-   port's frames and routes each window in the order
-   `acacia-ui-mount` gives, then writes the window reports back.
+   port's frames and queued `pending_text_edits`, routes each window in
+   the order `acacia-ui-mount` gives and applies any pending text-edit
+   commands to the focused field, then writes the window reports back.
 3. `publish_ui_context_claims` refreshes context claims in
    `LateUpdate`, after scripts, popups and layout changed focus.
 

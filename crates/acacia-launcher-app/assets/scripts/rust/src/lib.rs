@@ -2,9 +2,11 @@
 
 use acacia_script_rs::{ScriptCtx, Update, script};
 use acacia_ui_api::UiDocumentInstanceId;
+use acacia_ui_api::input_port::UiInputPort;
 use acacia_ui_script::{UiActionEvent, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowMenus, Windows};
 
+mod app_menu;
 mod commands;
 mod keys;
 mod menu;
@@ -18,6 +20,7 @@ use state::LauncherState;
     resource_write(
         LauncherState,
         UiPresentationCommands,
+        UiInputPort,
         WindowInputFrames,
         WindowCommands,
         WindowMenus
@@ -34,10 +37,56 @@ pub struct LauncherShell {
     menu: menu::Menu,
     /// Whether the window had focus at the last update, once it has said.
     window_focused: Option<bool>,
+    /// Whether a text field had focus when the native menu was last set.
+    menu_text_focused: Option<bool>,
 }
 
 impl Update for LauncherShell {
     fn update(&mut self, cx: &mut ScriptCtx) {
+        let text_focused = cx.resource::<UiInputPort>().is_some_and(|port| {
+            port.reports
+                .iter()
+                .find(|report| report.window == PRIMARY_WINDOW_ID.0)
+                .is_some_and(|report| report.text_input_claimed)
+        });
+        let (menu_actions, native_results) = cx
+            .resource_mut::<WindowMenus>()
+            .map(|mut menus| {
+                if menus.native()
+                    && (self.menu_text_focused != Some(text_focused) || menus.get(PRIMARY_WINDOW_ID).is_empty())
+                {
+                    menus.set(PRIMARY_WINDOW_ID, app_menu::build(text_focused));
+                    self.menu_text_focused = Some(text_focused);
+                }
+                (
+                    menus.take_actions(PRIMARY_WINDOW_ID),
+                    menus.take_context_results(PRIMARY_WINDOW_ID),
+                )
+            })
+            .unwrap_or_default();
+        let mut quit_requested = false;
+        let mut pending_edits = Vec::new();
+        let mut open_settings = false;
+        for action in menu_actions {
+            if let Some(command) = app_menu::text_edit_command(&action) {
+                pending_edits.push((PRIMARY_WINDOW_ID.0, command));
+            } else if action == "settings" {
+                open_settings = true;
+            } else if action == "quit" {
+                quit_requested = true;
+            }
+        }
+        let text_edited = !pending_edits.is_empty();
+        if text_edited && let Some(mut port) = cx.resource_mut::<UiInputPort>() {
+            port.pending_text_edits.extend(pending_edits);
+        }
+        if quit_requested && let Some(mut window_commands) = cx.resource_mut::<WindowCommands>() {
+            window_commands.close();
+        }
+        if open_settings && let Some(mut state) = cx.resource_mut::<LauncherState>() {
+            commands::run(&mut state, "tab-settings", None);
+        }
+
         let canvas = cx.entity();
         let Some((document, focused)) = cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
             self.keys.poll(&snapshot);
@@ -53,6 +102,9 @@ impl Update for LauncherShell {
                     )
                 })
         }) else {
+            if text_edited && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+                commands.request_frame_after(std::time::Duration::ZERO);
+            }
             return;
         };
         let scale = cx
@@ -70,10 +122,6 @@ impl Update for LauncherShell {
                 Some((frame.key_presses().to_vec(), Some(frame.focused()), pointer))
             })
             .unwrap_or_else(|| (Vec::new(), None, [0.0, 0.0]));
-        let native_results = cx
-            .resource_mut::<WindowMenus>()
-            .map(|mut menus| menus.take_context_results(PRIMARY_WINDOW_ID))
-            .unwrap_or_default();
         let events: Vec<_> = cx
             .events::<UiActionEvent>()
             .iter()
@@ -117,7 +165,7 @@ impl Update for LauncherShell {
         if let Some(text) = clipboard {
             copy(cx, text);
         }
-        if view.is_none() && !self.keys.focusing() && !self.menu.changing() {
+        if view.is_none() && !self.keys.focusing() && !self.menu.changing() && !text_edited {
             return;
         }
         let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() else {
@@ -130,6 +178,9 @@ impl Update for LauncherShell {
         }
         if let Some(view) = view {
             view.publish(&mut commands, document.0, &mut self.collections);
+        }
+        if text_edited {
+            commands.request_frame_after(std::time::Duration::ZERO);
         }
         self.keys.focus(&mut commands);
         self.menu.apply(&mut commands);

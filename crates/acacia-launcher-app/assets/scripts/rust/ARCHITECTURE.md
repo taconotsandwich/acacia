@@ -28,7 +28,8 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that reads `UiActionEvent`, `UiPresentationSnapshot` and the window, and writes `UiPresentationCommands`, `WindowCommands` and `WindowMenus` |
+| crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that reads `UiActionEvent`, `UiPresentationSnapshot` and the window, and writes `UiPresentationCommands`, `UiInputPort`, `WindowCommands` and `WindowMenus` |
+| `app_menu` | Builds the native application, Edit, and Window menus and maps Edit commands |
 | `state` | `LauncherState`, `Tab`, `FolderTarget`, `DeleteRequest`, and the state changes the commands make |
 | `commands` | `COMMANDS` and `dispatch`: each authored action and field edit applied to the state |
 | `keys` | `Keys`: project creation on the platform accelerator, Escape in the filter, the list arrows and Enter, and focus that selects the row it lands on |

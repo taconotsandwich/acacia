@@ -472,11 +472,23 @@ pub struct UiWindowReport {
     pub screens: Vec<UiScreenContextClaim>,
 }
 
+/// A text editing command addressed to a window's focused text field.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiInputTextEditCommand {
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+}
+
 /// The shared ECS resource mediating `acacia-input` and `acacia-ui-input`.
 pub struct UiInputPort {
     pub frames: Vec<UiInputWindowFrame>,
     pub reports: Vec<UiWindowReport>,
     pub pending_forget_nodes: Vec<(u64, Vec<u32>)>,
+    pub pending_text_edits: Vec<(u64, UiInputTextEditCommand)>,
     pub backend_installed: bool,
     pub ui_installed: bool,
     gesture_port: Box<dyn UiGesturePort>,
@@ -492,6 +504,7 @@ impl Default for UiInputPort {
             frames: Vec::new(),
             reports: Vec::new(),
             pending_forget_nodes: Vec::new(),
+            pending_text_edits: Vec::new(),
             backend_installed: false,
             ui_installed: false,
             gesture_port: Box::new(NoopGesturePort),

@@ -90,6 +90,8 @@ pub enum WindowSystemMenuItem {
     Hide,
     HideOthers,
     ShowAll,
+    Minimize,
+    Zoom,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

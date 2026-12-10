@@ -218,6 +218,53 @@ fn clear(
     report_text(state, control, stream, canvas, window, modifiers, changed);
 }
 
+pub(super) fn menu_edit(
+    state: &mut MountedUiInstance,
+    focused: u32,
+    command: acacia_ui_api::input_port::UiInputTextEditCommand,
+    stream: Option<&mut UiActionSink<'_>>,
+    target: (acacia_core::Entity, WindowId),
+    frames: Option<&mut acacia_window::WindowInputFrames>,
+    commands: Option<&mut acacia_window::WindowCommands>,
+) {
+    use acacia_ui_api::input_port::UiInputTextEditCommand as Command;
+    let (canvas, window) = target;
+    let modifiers = acacia_ui_api::UiActionModifiers::EMPTY;
+    let changed = match command {
+        Command::Undo => field_edit::edit(state, focused, TextFieldOp::History(HistoryStep::Back)),
+        Command::Redo => field_edit::edit(state, focused, TextFieldOp::History(HistoryStep::Forward)),
+        Command::Cut => apply_clipboard_frame(
+            state,
+            focused,
+            window,
+            Some(UiInputClipboardIntent::Cut),
+            frames,
+            commands,
+        ),
+        Command::Copy => apply_clipboard_frame(
+            state,
+            focused,
+            window,
+            Some(UiInputClipboardIntent::Copy),
+            frames,
+            commands,
+        ),
+        Command::Paste => apply_clipboard_frame(
+            state,
+            focused,
+            window,
+            Some(UiInputClipboardIntent::Paste),
+            frames,
+            commands,
+        ),
+        Command::SelectAll => {
+            field_edit::apply_op(state, focused, TextFieldOp::SelectAll);
+            None
+        }
+    };
+    report_text(state, focused, stream, canvas, window, modifiers, changed);
+}
+
 pub(super) fn pointer_clear(
     state: &mut MountedUiInstance,
     target: u32,
