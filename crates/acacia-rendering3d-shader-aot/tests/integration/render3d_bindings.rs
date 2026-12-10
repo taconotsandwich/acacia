@@ -90,3 +90,19 @@ fn portable_culled_batches_draw_without_indirect_first_instance() {
     };
     render3d::culling::culled_instances_draw_through_the_compact_group(render3d::fixture::Fixture::new(&gpu));
 }
+
+#[test]
+fn hiz_pyramid_max_depth_reads_back_odd_dimensions() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::culling::hiz::hiz_pyramid_max_depth_reads_back_odd_dimensions(&gpu);
+}
+
+#[test]
+fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    render3d::culling::hiz::two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(&gpu);
+}

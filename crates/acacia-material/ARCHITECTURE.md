@@ -27,8 +27,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, GPU bind groups and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws) and `render3d_pipeline_system` with its frame plan and probe-face capture |
-| `features`, `pbr_features` | `OpaqueUnlitFeature` (unlit, lit, stylized and authored opaque draws), `TransparentFeature`; `GBufferFeature`, `DeferredLightingFeature`, depth-normal, forward opaque and transmissive PBR |
-| `opaque_batches`, `bindless` | `OpaqueBatches`, `OpaqueCompactionFeature`, indirect multi-draw helpers, and the bindless texture array |
+| `features`, `pbr_features` | `OpaqueUnlitFeature` (unlit, lit, stylized, authored opaque), `TransparentFeature`; `GBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `DeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
+| `opaque_batches`, `bindless` | `OpaqueBatches`, `OpaqueCompactionFeature`, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
 | `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters |
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects; the scene-color pyramid the transmissive pass samples; motion vectors |
@@ -82,13 +82,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
 6. Opaque passes (`GBuffer`, `DepthNormalPrepass`, `OpaqueUnlit`, `ForwardOpaquePbr`,
    `ForwardTransmissive`, `AuthoredOpaque`) and shadow depth passes (`ShadowFeature`
    atlas tiles, cascade arrays, spot and point shadow views) batch by `(pipeline, material, mesh)`
-   with static geometry in `MeshPool`; `opaque_compact.wgsl` compacts visible `VisibilityBitset3D`
-   rows on the main view, GPU-culls frustum planes and `culling_mask` on extra cameras and probe
-   captures (opaque and transparent alike), and union-culls shadow views (1..=8 frusta) with
-   caster LOD from `InstanceTable`, drawing via `multi_draw_indexed_indirect` or aligned
-   `draw_indexed_indirect` slices. `ObjectMotionFeature` draws rigid opaque batches from the same
-   compacted indirect buffers with `RIGID_INSTANCING` and keeps deformed draws on the two-stream
-   vertex path.
+   with static geometry in `MeshPool`. `opaque_compact.wgsl` compacts visible `VisibilityBitset3D`
+   rows on the main view (with single-sampled two-phase HiZ occlusion on Deferred around a
+   mid-frame `HiZBuildFeature` rebuild and forward HiZ history on Forward/ForwardPlus), GPU-culls
+   frustum planes and `culling_mask` on extra cameras and probe captures, and union-culls shadow
+   views (1..=8 frusta) with caster LOD from `InstanceTable`, drawing via indirect multi-draw or
+   aligned slices. `ObjectMotionFeature` draws rigid opaque batches from the compacted buffers.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other

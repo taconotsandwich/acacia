@@ -71,7 +71,11 @@ impl RenderFeature for ForwardOpaquePbrFeature {
             // edge still yields a writable depth attachment (LoadOp::Load +
             // StoreOp::Store), so the forward-opaque pipeline's depth_write draws
             // depth-test against the deferred geometry and record their own depth.
-            b.read_depth("depth");
+            if b.has_resource("albedo") {
+                b.read_depth("depth");
+            } else {
+                b.write_depth("depth", target_settings.depth_format);
+            }
             // The depth-normal prepass drew every surface of both lists, so
             // the occlusion it fed covers them; on the deferred path the
             // G-buffer holds none of the forward list.

@@ -151,3 +151,28 @@ fn full_depth_pipeline_pass_order() {
     let names = compiled_pass_names(&graph, &compiled);
     assert_eq!(names, vec!["gbuffer", "depth_copy", "hiz_build", "consumer", "blit"]);
 }
+
+#[test]
+fn hiz_uses_conservative_max_downsample() {
+    assert_eq!(hiz_down_entry_point(), "cs_down_max");
+}
+
+#[test]
+fn odd_dimension_pyramid_layout_matches_shifted_mips() {
+    // 5x3 -> mip 0: 5x3 (15), mip 1: 2x1 (2), mip 2: 1x1 (1) => 18 f32s = 72 bytes.
+    assert_eq!(mip_level_count(5, 3, 10), 3);
+    assert_eq!(pyramid_buffer_size(5, 3, 3), 72);
+    assert_eq!(mip_offset_elements(5, 3, 0), 0);
+    assert_eq!(mip_offset_elements(5, 3, 1), 15);
+    assert_eq!(mip_offset_elements(5, 3, 2), 17);
+}
+
+#[test]
+fn hiz_skips_pass_when_depth_linear_absent() {
+    let mut graph = RenderGraph::new(1920, 1080);
+    let world = World::new();
+
+    HiZBuildFeature::new().build(&mut graph, &world);
+
+    assert_eq!(graph.pass_count(), 0);
+}

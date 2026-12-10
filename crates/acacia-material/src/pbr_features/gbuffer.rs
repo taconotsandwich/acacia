@@ -60,12 +60,7 @@ impl RenderFeature for GBufferFeature {
         graph.add_pass("gbuffer", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
             crate::opaque_batches::draw::declare_opaque_batch_reads(b);
-            b.write_color("albedo", acacia_rhi::TextureFormat::Rgba16Uint);
-            b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
-            b.write_color("metallic_roughness", acacia_rhi::TextureFormat::Rg16Uint);
-            b.write_color("emissive", acacia_rhi::TextureFormat::Rgba16Float);
-            b.write_color("model", acacia_rhi::TextureFormat::Rgba8Uint);
-            b.write_depth("depth", depth_format);
+            declare_gbuffer_attachments(b, depth_format);
             b.set_packed_color("normal", "depth", acacia_render::resource::PackedColorKind::Normal);
             b.set_packed_color(
                 "metallic_roughness",
@@ -132,4 +127,16 @@ impl RenderFeature for GBufferFeature {
             });
         });
     }
+}
+
+pub(super) fn declare_gbuffer_attachments(
+    b: &mut acacia_render::builder::PassBuilder<'_>,
+    depth_format: acacia_rhi::TextureFormat,
+) {
+    b.write_color("albedo", acacia_rhi::TextureFormat::Rgba16Uint);
+    b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
+    b.write_color("metallic_roughness", acacia_rhi::TextureFormat::Rg16Uint);
+    b.write_color("emissive", acacia_rhi::TextureFormat::Rgba16Float);
+    b.write_color("model", acacia_rhi::TextureFormat::Rgba8Uint);
+    b.write_depth("depth", depth_format);
 }

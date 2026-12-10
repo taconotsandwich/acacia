@@ -417,8 +417,12 @@ pub const OPAQUE_COMPACT: ShaderVariantSet = ShaderVariantSet {
     name: "opaque_compact",
     root_path: "shaders/cull/opaque_compact.wgsl",
     root_source: embedded!("shaders/cull/opaque_compact.wgsl"),
-    includes: &[include_pair!("shaders/common/instance.wgsl")],
-    define_sets: &[&[]],
+    includes: &[
+        include_pair!("shaders/common/instance.wgsl"),
+        include_pair!("shaders/common/hiz.wgsl"),
+        include_pair!("shaders/cull/hiz_test.wgsl"),
+    ],
+    define_sets: &[&[], &["HIZ_OCCLUSION", "HIZ_PHASE1"], &["HIZ_OCCLUSION", "HIZ_PHASE2"]],
 };
 
 /// Material shaders initialized only when the 3D render package is present.

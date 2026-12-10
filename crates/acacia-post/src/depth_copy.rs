@@ -3,9 +3,10 @@
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindingResource, ComputePipelineDescriptor, PipelineCompilationOptions,
-    PipelineLayoutDescriptor, ShaderModuleDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, ComputePipeline, ComputePipelineDescriptor,
+    PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderArtifactPackage, ShaderModuleDescriptor,
 };
+use acacia_gpu::{GpuDevice, GpuError};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_rhi::{
@@ -13,6 +14,55 @@ use acacia_rhi::{
     TextureViewDescriptor, TextureViewDimension,
 };
 use acacia_rhi::{ShaderStages, StorageTextureAccess, TextureFormat};
+
+fn build_depth_copy_pipeline(
+    gpu: &GpuDevice,
+    shader_package: &ShaderArtifactPackage,
+) -> Result<(BindGroupLayout, ComputePipeline), GpuError> {
+    let bind_group_layout = gpu.create_bind_group_layout(
+        &BindGroupLayoutDescriptor::new(vec![
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Depth,
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::COMPUTE,
+                ty: BindingType::StorageTexture {
+                    access: StorageTextureAccess::WriteOnly,
+                    format: TextureFormat::R32Float,
+                    view_dimension: TextureViewDimension::D2,
+                },
+                count: None,
+            },
+        ])
+        .with_label("depth_copy_bgl"),
+    )?;
+    let pipeline_layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
+        label: Some("depth_copy_layout"),
+        bind_group_layouts: &[Some(&bind_group_layout)],
+        immediate_size: 0,
+    })?;
+    let shader_module = gpu.create_shader_module(&ShaderModuleDescriptor {
+        label: Some("depth_copy_shader"),
+        package: shader_package,
+    })?;
+    let pipeline = gpu.create_compute_pipeline(&ComputePipelineDescriptor {
+        label: Some("depth_copy_pipeline"),
+        layout: Some(&pipeline_layout),
+        module: &shader_module,
+        entry_point: Some("cs_main"),
+        compilation_options: PipelineCompilationOptions::default(),
+        cache: None,
+    })?;
+    Ok((bind_group_layout, pipeline))
+}
 
 /// Copies the depth buffer's NDC depth into a sampleable `R32Float` texture.
 ///
@@ -42,10 +92,19 @@ impl RenderFeature for DepthCopyFeature {
         vec![PipelineSlot::Color("depth_linear".into())]
     }
 
+    fn warm(&self, world: &World, _path: acacia_render::feature::RenderingPath) -> Result<(), String> {
+        let Some(gpu) = world.get_resource::<GpuDevice>() else {
+            return Ok(());
+        };
+        let Some(shader_package) = crate::shader_package::fixed(world, "depth_copy") else {
+            return Ok(());
+        };
+        build_depth_copy_pipeline(&gpu, &shader_package)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        if graph.has_resource("depth_linear") {
-            return;
-        }
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         let shader_package = crate::shader_package::fixed(world, "depth_copy");
@@ -90,31 +149,7 @@ impl RenderFeature for DepthCopyFeature {
                     tracing::warn!("depth_copy: baked shader package missing");
                     return;
                 };
-                let Ok(bind_group_layout) = res.gpu.create_bind_group_layout(
-                    &BindGroupLayoutDescriptor::new(vec![
-                        BindGroupLayoutEntry {
-                            binding: 0,
-                            visibility: ShaderStages::COMPUTE,
-                            ty: BindingType::Texture {
-                                sample_type: TextureSampleType::Depth,
-                                view_dimension: TextureViewDimension::D2,
-                                multisampled: false,
-                            },
-                            count: None,
-                        },
-                        BindGroupLayoutEntry {
-                            binding: 1,
-                            visibility: ShaderStages::COMPUTE,
-                            ty: BindingType::StorageTexture {
-                                access: StorageTextureAccess::WriteOnly,
-                                format: TextureFormat::R32Float,
-                                view_dimension: TextureViewDimension::D2,
-                            },
-                            count: None,
-                        },
-                    ])
-                    .with_label("depth_copy_bgl"),
-                ) else {
+                let Ok((bind_group_layout, pipeline)) = build_depth_copy_pipeline(res.gpu, shader_package) else {
                     return;
                 };
 
@@ -131,32 +166,6 @@ impl RenderFeature for DepthCopyFeature {
                             resource: BindingResource::TextureView(depth_view),
                         },
                     ],
-                }) else {
-                    return;
-                };
-
-                let Ok(pipeline_layout) = res.gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
-                    label: Some("depth_copy_layout"),
-                    bind_group_layouts: &[Some(&bind_group_layout)],
-                    immediate_size: 0,
-                }) else {
-                    return;
-                };
-
-                let Ok(shader_module) = res.gpu.create_shader_module(&ShaderModuleDescriptor {
-                    label: Some("depth_copy_shader"),
-                    package: shader_package,
-                }) else {
-                    return;
-                };
-
-                let Ok(pipeline) = res.gpu.create_compute_pipeline(&ComputePipelineDescriptor {
-                    label: Some("depth_copy_pipeline"),
-                    layout: Some(&pipeline_layout),
-                    module: &shader_module,
-                    entry_point: Some("cs_main"),
-                    compilation_options: PipelineCompilationOptions::default(),
-                    cache: None,
                 }) else {
                     return;
                 };

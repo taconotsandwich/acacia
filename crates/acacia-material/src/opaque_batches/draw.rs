@@ -11,8 +11,9 @@ use acacia_render3d::{INDIRECT_ARGS_STRIDE, InstanceData, RenderPassDispatcher, 
 
 use super::compact::fallback_model_layout;
 use super::{
-    BatchPipelineSpec, DrawRun, OPAQUE_COMPACTED_INSTANCES_BUFFER, OPAQUE_INDIRECT_ARGS_BUFFER, OpaqueBatch,
-    OpaqueBatches, OpaqueBucket, TransparentCullBatch,
+    BatchPipelineSpec, DrawRun, OPAQUE_COMPACTED_INSTANCES_BUFFER, OPAQUE_INDIRECT_ARGS_BUFFER,
+    OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER, OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER, OpaqueBatch, OpaqueBatches,
+    OpaqueBucket, TransparentCullBatch,
 };
 use crate::DefaultMaterialBindGroups;
 
@@ -23,6 +24,14 @@ pub(crate) fn declare_opaque_batch_reads(b: &mut PassBuilder<'_>) {
     if b.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) && b.has_resource(OPAQUE_COMPACTED_INSTANCES_BUFFER) {
         b.read_buffer(OPAQUE_INDIRECT_ARGS_BUFFER);
         b.read_buffer(OPAQUE_COMPACTED_INSTANCES_BUFFER);
+    }
+}
+
+/// Declare read dependencies on phase-2 compacted opaque buffers when present in the graph.
+pub(crate) fn declare_opaque_phase2_reads(b: &mut PassBuilder<'_>) {
+    if b.has_resource(OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER) && b.has_resource(OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER) {
+        b.read_buffer(OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER);
+        b.read_buffer(OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER);
     }
 }
 
@@ -264,12 +273,36 @@ pub(crate) fn try_draw_opaque_buckets<F>(
 where
     F: FnMut(&BatchPipelineSpec) -> Result<ResolvedPipelines, GpuError>,
 {
+    try_draw_opaque_buckets_from(
+        pass,
+        world,
+        res,
+        OPAQUE_INDIRECT_ARGS_BUFFER,
+        OPAQUE_COMPACTED_INSTANCES_BUFFER,
+        buckets,
+        resolve_pipeline,
+    )
+}
+
+/// Draw `buckets` from explicit compacted indirect/instance graph buffers.
+pub(crate) fn try_draw_opaque_buckets_from<F>(
+    pass: &mut RenderPass<'_>,
+    world: &World,
+    res: &RenderResources<'_>,
+    indirect_name: &str,
+    compacted_name: &str,
+    buckets: &[OpaqueBucket],
+    resolve_pipeline: F,
+) -> Option<bool>
+where
+    F: FnMut(&BatchPipelineSpec) -> Result<ResolvedPipelines, GpuError>,
+{
     let batches = world.get_resource::<OpaqueBatches>()?;
     if batches.is_empty() {
         return None;
     }
-    let indirect_buf = graph_buffer(res, OPAQUE_INDIRECT_ARGS_BUFFER)?;
-    let compacted_buf = graph_buffer(res, OPAQUE_COMPACTED_INSTANCES_BUFFER)?;
+    let indirect_buf = graph_buffer(res, indirect_name)?;
+    let compacted_buf = graph_buffer(res, compacted_name)?;
 
     let owned_layout;
     let model_layout = match world
@@ -564,12 +597,36 @@ pub(crate) fn try_draw_rigid_motion_batches<F>(
 where
     F: FnMut(bool) -> Result<RenderPipeline, GpuError>,
 {
+    try_draw_rigid_motion_batches_from(
+        pass,
+        world,
+        res,
+        OPAQUE_INDIRECT_ARGS_BUFFER,
+        OPAQUE_COMPACTED_INSTANCES_BUFFER,
+        buckets,
+        resolve_pipeline,
+    )
+}
+
+/// Draw rigid object-motion batches from explicit compacted indirect/instance graph buffers.
+pub(crate) fn try_draw_rigid_motion_batches_from<F>(
+    pass: &mut RenderPass<'_>,
+    world: &World,
+    res: &RenderResources<'_>,
+    indirect_name: &str,
+    compacted_name: &str,
+    buckets: &[OpaqueBucket],
+    resolve_pipeline: F,
+) -> Option<bool>
+where
+    F: FnMut(bool) -> Result<RenderPipeline, GpuError>,
+{
     let batches = world.get_resource::<OpaqueBatches>()?;
     if batches.is_empty() {
         return None;
     }
-    let indirect_buf = graph_buffer(res, OPAQUE_INDIRECT_ARGS_BUFFER)?;
-    let compacted_buf = graph_buffer(res, OPAQUE_COMPACTED_INSTANCES_BUFFER)?;
+    let indirect_buf = graph_buffer(res, indirect_name)?;
+    let compacted_buf = graph_buffer(res, compacted_name)?;
 
     let owned_layout;
     let model_layout = match world

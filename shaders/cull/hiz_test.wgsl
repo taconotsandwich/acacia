@@ -1,102 +1,85 @@
 // cull/hiz_test.wgsl - Hierarchical Z-buffer occlusion test
 //
-// Utility functions for testing bounding spheres against a HiZ min-depth
+// Utility functions for testing bounding spheres against a HiZ max-depth
 // pyramid. The test is conservative: it may fail to cull some occluded
 // objects (false negatives are safe), but will never cull visible objects
 // (false positives are bugs).
 
+fn clip_row(view_proj: mat4x4<f32>, row: u32) -> vec3<f32> {
+    return vec3<f32>(
+        view_proj[0][row],
+        view_proj[1][row],
+        view_proj[2][row],
+    );
+}
+
 /// Project a bounding sphere to a screen-space axis-aligned bounding rectangle.
 /// Returns vec4(min_uv, max_uv) in UV space [0,1].
-/// If the sphere is behind the camera, returns the full screen rect (conservative).
+/// If the sphere reaches or crosses the camera plane, returns the full screen rect.
 fn project_sphere_to_screen_rect(
     center: vec3<f32>,
     radius: f32,
     view_proj: mat4x4<f32>,
     viewport_size: vec2<f32>,
 ) -> vec4<f32> {
-    // Project sphere center to clip space.
+    let row0 = clip_row(view_proj, 0u);
+    let row1 = clip_row(view_proj, 1u);
+    let row3 = clip_row(view_proj, 3u);
+
     let clip = view_proj * vec4<f32>(center, 1.0);
-    if clip.w <= 0.0 {
-        // Behind camera -- return full screen (conservative, never cull).
+    let min_w = clip.w - radius * length(row3);
+    if min_w <= 0.0 {
         return vec4<f32>(0.0, 0.0, 1.0, 1.0);
     }
-    let ndc = clip.xyz / clip.w;
 
-    // Approximate projected radius in NDC space.
-    // angular_size ~= radius / distance, and clip.w ~= distance.
-    let distance = clip.w;
-    let proj_radius = radius / distance;
+    let ndc = clip.xyz / clip.w;
+    let half_ndc_x = radius * length(row0 - ndc.x * row3) / min_w;
+    let half_ndc_y = radius * length(row1 - ndc.y * row3) / min_w;
 
     // Convert from NDC [-1,1] to UV [0,1]. Y is flipped (NDC +Y is up, UV +Y is down).
     let center_uv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-    let extent = vec2<f32>(proj_radius, proj_radius);
+    let extent_uv = vec2<f32>(half_ndc_x * 0.5, half_ndc_y * 0.5);
 
-    let min_uv = clamp(center_uv - extent, vec2<f32>(0.0), vec2<f32>(1.0));
-    let max_uv = clamp(center_uv + extent, vec2<f32>(0.0), vec2<f32>(1.0));
+    let min_uv = clamp(center_uv - extent_uv, vec2<f32>(0.0), vec2<f32>(1.0));
+    let max_uv = clamp(center_uv + extent_uv, vec2<f32>(0.0), vec2<f32>(1.0));
 
     return vec4<f32>(min_uv, max_uv);
 }
 
 /// Select the appropriate HiZ mip level for a screen-space rectangle.
-/// The mip level is chosen so that the rectangle covers at most ~2x2 texels,
-/// allowing a small number of fetches to conservatively test the region.
+/// The mip level is chosen so that the rectangle spans at most one texel along
+/// its longest axis, keeping a 2x2 corner fetch conservative.
 fn select_hiz_mip(rect: vec4<f32>, viewport_size: vec2<f32>) -> u32 {
     let size_pixels = (rect.zw - rect.xy) * viewport_size;
     let max_dim = max(size_pixels.x, size_pixels.y);
-    if max_dim <= 0.0 {
+    if max_dim <= 1.0 {
         return 0u;
     }
-    // log2 of the size gives the mip level where the rect is ~1 texel.
-    return u32(ceil(log2(max_dim)));
+    return u32(max(ceil(log2(max_dim)), 0.0));
 }
 
-/// Compute the nearest NDC depth of a bounding sphere.
-/// This is the depth of the point on the sphere closest to the camera.
-/// Returns a value in [0,1] NDC depth range.
+/// Compute the nearest NDC depth of a bounding sphere in [0, 1].
 fn sphere_nearest_depth(
     center: vec3<f32>,
     radius: f32,
     view_proj: mat4x4<f32>,
 ) -> f32 {
-    // The nearest point on the sphere to the camera lies along the view
-    // direction. In clip space, moving the center forward by `radius` along
-    // the view-space Z axis gives us a conservative nearest depth.
-    //
-    // We compute the clip-space depth of the sphere center, then adjust by
-    // the projected radius contribution to the depth.
-    let clip_center = view_proj * vec4<f32>(center, 1.0);
-    if clip_center.w <= 0.0 {
-        return 0.0; // behind camera, nearest possible depth
+    let row2 = clip_row(view_proj, 2u);
+    let row3 = clip_row(view_proj, 3u);
+
+    let clip = view_proj * vec4<f32>(center, 1.0);
+    let min_w = clip.w - radius * length(row3);
+    if min_w <= 0.0 {
+        return 0.0;
     }
 
-    // Offset the center towards the camera by radius in world space.
-    // Use the third row of view_proj to get the view direction contribution
-    // to clip.z and clip.w.
-    let clip_near = view_proj * vec4<f32>(center, 1.0);
-    let dz = view_proj[2][2] * radius;
-    let dw = view_proj[3][2] * radius;
-
-    let near_z = clip_near.z - dz;
-    let near_w = clip_near.w - dw;
-
-    if near_w <= 0.0 {
-        return 0.0; // nearest point behind camera
-    }
-
-    // NDC depth [0,1]
-    return clamp(near_z / near_w, 0.0, 1.0);
+    let ndc_z = clip.z / clip.w;
+    let max_dz = radius * length(row2 - ndc_z * row3) / min_w;
+    return clamp(ndc_z - max_dz, 0.0, 1.0);
 }
 
-/// Test if a bounding sphere is occluded by the HiZ pyramid.
-/// Returns true if the sphere is definitely occluded (can be culled).
-/// Returns false if the sphere is potentially visible (conservative).
-///
-/// `nearest_depth` is the NDC depth [0,1] of the sphere's nearest point.
-/// `hiz_depth` is the min-depth stored in the HiZ mip cell covering the
-/// sphere's screen extent.
-///
-/// The sphere is occluded if its nearest depth is farther than the HiZ
-/// min-depth at that cell (meaning everything in the cell is closer).
+/// Test if a bounding sphere is occluded by the HiZ max-depth pyramid.
+/// Returns true if every covered depth texel is closer than `nearest_depth`.
 fn hiz_occlusion_test(nearest_depth: f32, hiz_depth: f32) -> bool {
     return nearest_depth > hiz_depth;
 }

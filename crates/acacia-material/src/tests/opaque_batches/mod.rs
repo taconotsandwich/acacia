@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+mod hiz;
+
 use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_ecs::World;
 use acacia_gpu::{BufferStore, GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};

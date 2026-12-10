@@ -133,7 +133,7 @@ fn still_frames_write_no_cull_parameters() {
             name: "opaque_compaction",
             feature: Box::new(OpaqueCompactionFeature::new()),
             outputs: ("opaque_indirect_args", "opaque_compacted_instances"),
-            want: (1, 20),
+            want: (0, 0),
         },
     ];
     let target = frames.target(&gpu, SIZE, TextureFormat::Rgba8Unorm);

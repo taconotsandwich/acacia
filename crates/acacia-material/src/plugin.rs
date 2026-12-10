@@ -28,8 +28,8 @@ use crate::material::MaterialStore;
 use crate::object_motion::{OBJECT_MOTION, ObjectMotionFeature, prepare_object_motion};
 use crate::opaque_batches::{OpaqueBatches, OpaqueCompactionFeature, build_opaque_batches};
 use crate::pbr_features::{
-    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardOpaquePbrFeature, ForwardTransmissiveFeature,
-    GBufferFeature,
+    DeferredLightingFeature, DepthNormalPrepassFeature, ForwardHiZFeature, ForwardOpaquePbrFeature,
+    ForwardTransmissiveFeature, GBufferFeature, GBufferPhase2Feature, Phase1DepthCopyFeature,
 };
 use crate::project_material::{
     AuthoredMaterialGpuStore, AuthoredMaterialOverrideStore, AuthoredMaterialStore, prepare_authored_material_gpu,
@@ -111,6 +111,12 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(LightClustersFeature::new()));
         pipeline.add_feature(Box::new(OpaqueCompactionFeature::new()));
         pipeline.add_feature(Box::new(GBufferFeature));
+        // Two-phase Deferred split: copy phase-1 depth into `depth_linear`,
+        // rebuild the conservative max-depth HiZ pyramid, then update HiZ
+        // history and recover disocclusions into loaded G-buffer attachments.
+        pipeline.add_feature(Box::new(Phase1DepthCopyFeature));
+        pipeline.add_feature(Box::new(acacia_post::HiZBuildFeature::new()));
+        pipeline.add_feature(Box::new(GBufferPhase2Feature::default()));
         // The forward paths' stand-in for the G-buffer the screen-space
         // features read, drawn only while one draws. It precedes the depth
         // copy and SSAO, which the advanced plugin inserts before deferred
@@ -125,6 +131,7 @@ impl Plugin for UnlitPlugin {
         // materials with more lobes than the G-buffer holds route here; with
         // none the pass runs empty and returns immediately.
         pipeline.add_feature(Box::new(ForwardOpaquePbrFeature));
+        pipeline.add_feature(Box::new(ForwardHiZFeature::default()));
         // The motion of the objects that moved, over the depth every opaque
         // pass above drew, for the outputs a feature samples it in.
         pipeline.add_feature(Box::new(ObjectMotionFeature));

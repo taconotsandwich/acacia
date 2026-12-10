@@ -12,6 +12,8 @@ use crate::material::AlphaMode;
 pub mod builder;
 pub mod compact;
 pub mod draw;
+pub(crate) mod hiz_cull;
+pub(crate) mod hiz_history;
 
 pub(crate) use builder::{build_gpu_culled_batches, build_opaque_batches};
 pub use compact::OpaqueCompactionFeature;
@@ -21,6 +23,21 @@ pub(crate) const OPAQUE_INDIRECT_ARGS_BUFFER: &str = "opaque_indirect_args";
 
 /// Transient graph buffer holding compacted [`acacia_render3d::InstanceData`] rows.
 pub(crate) const OPAQUE_COMPACTED_INSTANCES_BUFFER: &str = "opaque_compacted_instances";
+
+/// Transient graph buffer holding phase-1 HiZ-filtered compaction input words.
+pub(crate) const OPAQUE_HIZ_PHASE1_INPUT_BUFFER: &str = "opaque_hiz_phase1_input";
+
+/// Transient graph buffer holding `[rejected_count, batch_offsets..., rejected_items...]` for phase 2.
+pub(crate) const OPAQUE_HIZ_PHASE2_INPUT_BUFFER: &str = "opaque_hiz_phase2_input";
+
+/// Transient graph buffer holding phase-2 HiZ-filtered rejected items before compaction.
+pub(crate) const OPAQUE_HIZ_PHASE2_FILTERED_BUFFER: &str = "opaque_hiz_phase2_filtered";
+
+/// Transient graph buffer holding phase-2 recovered [`DrawIndexedIndirectArgs`] records.
+pub(crate) const OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER: &str = "opaque_phase2_indirect_args";
+
+/// Transient graph buffer holding phase-2 recovered [`acacia_render3d::InstanceData`] rows.
+pub(crate) const OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER: &str = "opaque_phase2_compacted_instances";
 
 /// Sentinel encoded in `visibility_index` for entries that bypass per-entity bitset lookup.
 pub const ALWAYS_VISIBLE_SENTINEL: u32 = u32::MAX;

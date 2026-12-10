@@ -1,11 +1,12 @@
 //! GPU visibility compaction compute pass for [`OpaqueBatches`].
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use acacia_core::Frustum;
 use acacia_ecs::World;
 use acacia_gpu::api::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, ComputePipeline, ComputePipelineDescriptor,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayout, Buffer, ComputePipeline, ComputePipelineDescriptor,
     PipelineCompilationOptions, PipelineLayoutDescriptor, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuDeviceId, StreamedBuffer};
@@ -16,12 +17,16 @@ use acacia_render3d::{INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceData, InstanceTable
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
 };
-use acacia_shader::ShaderVariantCache;
+use acacia_shader::{ShaderVariantCache, VariantKey};
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 
 use super::builder::frustum_planes_from_frustum;
-use super::{CompactCullMode, OPAQUE_COMPACTED_INSTANCES_BUFFER, OPAQUE_INDIRECT_ARGS_BUFFER, OpaqueBatches};
+use super::hiz_history::phase2_items_word_offset;
+use super::{
+    CompactCullMode, OPAQUE_COMPACTED_INSTANCES_BUFFER, OPAQUE_HIZ_PHASE1_INPUT_BUFFER, OPAQUE_INDIRECT_ARGS_BUFFER,
+    OpaqueBatches,
+};
 
 const INDIRECT_ARGS_BYTES: u64 = std::mem::size_of::<acacia_render3d::DrawIndexedIndirectArgs>() as u64;
 const INSTANCE_DATA_BYTES: u64 = std::mem::size_of::<InstanceData>() as u64;
@@ -31,6 +36,7 @@ pub(crate) const MAX_COMPACT_CULL_PLANES: usize = MAX_COMPACT_CULL_VIEWS * PLANE
 const CULL_MODE_VISIBILITY: u32 = 0;
 const CULL_MODE_FRUSTUM_LAYER: u32 = 1;
 const CULL_MODE_FRUSTUM_UNION: u32 = 2;
+pub(crate) const CULL_MODE_PHASE2_LIST: u32 = 3;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
@@ -104,6 +110,21 @@ pub(crate) fn compact_params_for_views(batches: &OpaqueBatches, views: &[Mat4]) 
     }
 }
 
+pub(crate) fn compact_params_for_phase2(batches: &OpaqueBatches) -> CompactParamsGpu {
+    let batch_count = batches.indirect_templates().len() as u32;
+    CompactParamsGpu {
+        frustum_planes: [[0.0; 4]; MAX_COMPACT_CULL_PLANES],
+        culling_mask: 0,
+        cull_mode: CULL_MODE_PHASE2_LIST,
+        item_count: batches.item_count(),
+        visibility_word_count: 1,
+        items_word_offset: phase2_items_word_offset(batch_count),
+        view_count: 0,
+        _pad1: 0,
+        _pad2: 0,
+    }
+}
+
 pub(crate) fn shadow_cull_buffer_names(key: &str) -> (String, String) {
     (
         format!("shadow_cull_indirect_{key}"),
@@ -116,15 +137,20 @@ pub(crate) fn compact_workgroup_count(item_count: u32) -> u32 {
 }
 
 pub(crate) struct CachedCompactPipeline {
-    device: GpuDeviceId,
+    pub(crate) device: GpuDeviceId,
     bind_group_layout: BindGroupLayout,
     pipeline: ComputePipeline,
+    pub(crate) hiz_phase1_bgl: BindGroupLayout,
+    pub(crate) hiz_phase1_pipeline: ComputePipeline,
+    pub(crate) hiz_phase2_bgl: BindGroupLayout,
+    pub(crate) hiz_phase2_pipeline: ComputePipeline,
 }
 
 impl CachedCompactPipeline {
     pub(crate) fn get_or_build(world: &World, gpu: &GpuDevice) -> Option<Self> {
         let cache = world.get_resource::<ShaderVariantCache>()?;
-        let package = crate::shader_package::fixed(cache.library(), "opaque_compact").ok()?;
+        let library = cache.library();
+        let package = crate::shader_package::fixed(library, "opaque_compact").ok()?;
         let shader = gpu
             .create_shader_module(&ShaderModuleDescriptor {
                 label: Some("opaque_compact"),
@@ -138,6 +164,11 @@ impl CachedCompactPipeline {
             ty,
             count: None,
         };
+        let uniform = BindingType::Buffer {
+            ty: BufferBindingType::Uniform,
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        };
         let storage = |read_only| BindingType::Buffer {
             ty: BufferBindingType::Storage { read_only },
             has_dynamic_offset: false,
@@ -146,14 +177,7 @@ impl CachedCompactPipeline {
         let bind_group_layout = gpu
             .create_bind_group_layout(
                 &BindGroupLayoutDescriptor::new(vec![
-                    entry(
-                        0,
-                        BindingType::Buffer {
-                            ty: BufferBindingType::Uniform,
-                            has_dynamic_offset: false,
-                            min_binding_size: None,
-                        },
-                    ),
+                    entry(0, uniform),
                     entry(1, storage(true)),
                     entry(2, storage(true)),
                     entry(3, storage(false)),
@@ -182,10 +206,93 @@ impl CachedCompactPipeline {
             })
             .ok()?;
 
+        let phase1_defines: BTreeSet<String> = ["HIZ_OCCLUSION", "HIZ_PHASE1"].into_iter().map(str::to_owned).collect();
+        let phase1_package = library
+            .package(&VariantKey::new("opaque_compact", phase1_defines))
+            .ok()?;
+        let phase1_shader = gpu
+            .create_shader_module(&ShaderModuleDescriptor {
+                label: Some("opaque_hiz_phase1"),
+                package: phase1_package,
+            })
+            .ok()?;
+        let hiz_phase1_bgl = gpu
+            .create_bind_group_layout(
+                &BindGroupLayoutDescriptor::new(vec![
+                    entry(0, uniform),
+                    entry(1, storage(true)),
+                    entry(2, storage(true)),
+                    entry(3, storage(false)),
+                    entry(4, storage(false)),
+                ])
+                .with_label("opaque_hiz_phase1_bgl"),
+            )
+            .ok()?;
+        let hiz_phase1_layout = gpu
+            .create_pipeline_layout(&PipelineLayoutDescriptor {
+                label: Some("opaque_hiz_phase1_layout"),
+                bind_group_layouts: &[Some(&hiz_phase1_bgl)],
+                immediate_size: 0,
+            })
+            .ok()?;
+        let hiz_phase1_pipeline = gpu
+            .create_compute_pipeline(&ComputePipelineDescriptor {
+                label: Some("opaque_hiz_phase1_pipeline"),
+                layout: Some(&hiz_phase1_layout),
+                module: &phase1_shader,
+                entry_point: Some("cs_hiz_phase1"),
+                compilation_options: PipelineCompilationOptions::default(),
+                cache: None,
+            })
+            .ok()?;
+
+        let phase2_defines: BTreeSet<String> = ["HIZ_OCCLUSION", "HIZ_PHASE2"].into_iter().map(str::to_owned).collect();
+        let phase2_package = library
+            .package(&VariantKey::new("opaque_compact", phase2_defines))
+            .ok()?;
+        let phase2_shader = gpu
+            .create_shader_module(&ShaderModuleDescriptor {
+                label: Some("opaque_hiz_phase2"),
+                package: phase2_package,
+            })
+            .ok()?;
+        let hiz_phase2_bgl = gpu
+            .create_bind_group_layout(
+                &BindGroupLayoutDescriptor::new(vec![
+                    entry(0, uniform),
+                    entry(1, storage(true)),
+                    entry(2, storage(true)),
+                    entry(3, storage(false)),
+                ])
+                .with_label("opaque_hiz_phase2_bgl"),
+            )
+            .ok()?;
+        let hiz_phase2_layout = gpu
+            .create_pipeline_layout(&PipelineLayoutDescriptor {
+                label: Some("opaque_hiz_phase2_layout"),
+                bind_group_layouts: &[Some(&hiz_phase2_bgl)],
+                immediate_size: 0,
+            })
+            .ok()?;
+        let hiz_phase2_pipeline = gpu
+            .create_compute_pipeline(&ComputePipelineDescriptor {
+                label: Some("opaque_hiz_phase2_pipeline"),
+                layout: Some(&hiz_phase2_layout),
+                module: &phase2_shader,
+                entry_point: Some("cs_hiz_phase2"),
+                compilation_options: PipelineCompilationOptions::default(),
+                cache: None,
+            })
+            .ok()?;
+
         Some(Self {
             device: gpu.id(),
             bind_group_layout,
             pipeline,
+            hiz_phase1_bgl,
+            hiz_phase1_pipeline,
+            hiz_phase2_bgl,
+            hiz_phase2_pipeline,
         })
     }
 }
@@ -194,6 +301,9 @@ impl CachedCompactPipeline {
 pub struct OpaqueCompactionFeature {
     params_stream: StreamedBuffer,
     input_stream: StreamedBuffer,
+    templates_stream: StreamedBuffer,
+    hiz_params_stream: StreamedBuffer,
+    phase2_header_stream: StreamedBuffer,
     pipeline: Arc<Mutex<Option<Arc<CachedCompactPipeline>>>>,
 }
 
@@ -207,7 +317,19 @@ impl OpaqueCompactionFeature {
     pub fn new() -> Self {
         Self {
             params_stream: StreamedBuffer::new("opaque_compact_params", BufferUsages::UNIFORM | BufferUsages::COPY_DST),
-            input_stream: StreamedBuffer::new("opaque_compact_input", BufferUsages::STORAGE | BufferUsages::COPY_DST),
+            input_stream: StreamedBuffer::new(
+                "opaque_compact_input",
+                BufferUsages::STORAGE | BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+            ),
+            templates_stream: StreamedBuffer::new(
+                "opaque_compact_templates",
+                BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+            ),
+            hiz_params_stream: StreamedBuffer::new("opaque_hiz_params", BufferUsages::UNIFORM | BufferUsages::COPY_DST),
+            phase2_header_stream: StreamedBuffer::new(
+                "opaque_hiz_phase2_header",
+                BufferUsages::COPY_DST | BufferUsages::COPY_SRC,
+            ),
             pipeline: Arc::new(Mutex::new(None)),
         }
     }
@@ -261,12 +383,26 @@ impl RenderFeature for OpaqueCompactionFeature {
             return;
         }
 
+        let used_hiz_phase1 = super::hiz_cull::maybe_add_hiz_phase1_pass(
+            graph,
+            world,
+            &batches,
+            &self.input_stream,
+            &self.hiz_params_stream,
+            &self.phase2_header_stream,
+            &self.pipeline,
+        );
+
         let (indirect_bytes, compacted_bytes) = compact_buffer_sizes(&batches);
         let params_stream = self.params_stream.clone();
         let input_stream = self.input_stream.clone();
+        let templates_stream = self.templates_stream.clone();
         let cached_pipeline = Arc::clone(&self.pipeline);
 
         graph.add_compute_pass("opaque_compact", move |b| {
+            if used_hiz_phase1 {
+                b.read_buffer(OPAQUE_HIZ_PHASE1_INPUT_BUFFER);
+            }
             b.write_buffer(
                 OPAQUE_INDIRECT_ARGS_BUFFER,
                 BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
@@ -282,6 +418,9 @@ impl RenderFeature for OpaqueCompactionFeature {
                     return;
                 };
                 let params = compact_params(&batches);
+                let input_override = used_hiz_phase1
+                    .then(|| super::draw::graph_buffer(res, OPAQUE_HIZ_PHASE1_INPUT_BUFFER))
+                    .flatten();
                 dispatch_compaction_pass(
                     ctx,
                     world,
@@ -291,8 +430,9 @@ impl RenderFeature for OpaqueCompactionFeature {
                     OPAQUE_INDIRECT_ARGS_BUFFER,
                     OPAQUE_COMPACTED_INSTANCES_BUFFER,
                     &params_stream,
-                    &input_stream,
-                    None,
+                    Some(&input_stream),
+                    input_override,
+                    Some(&templates_stream),
                     &cached_pipeline,
                 );
             });
@@ -346,7 +486,8 @@ pub(crate) fn dispatch_compaction_pass(
     indirect_name: &str,
     compacted_name: &str,
     params_stream: &StreamedBuffer,
-    input_stream: &StreamedBuffer,
+    input_stream: Option<&StreamedBuffer>,
+    input_override: Option<&Buffer>,
     templates_stream: Option<&StreamedBuffer>,
     cached_pipeline: &Arc<Mutex<Option<Arc<CachedCompactPipeline>>>>,
 ) {
@@ -394,10 +535,19 @@ pub(crate) fn dispatch_compaction_pass(
     }) else {
         return;
     };
-    let input_bytes = bytemuck::cast_slice(batches.compact_input_words());
-    let Ok(input_buf) = input_stream.write(res.gpu, input_bytes, |buf, bytes| {
-        ctx.write_buffer(buf, 0, bytes);
-    }) else {
+    let owned_input_buf;
+    let input_buf = if let Some(buf) = input_override {
+        buf
+    } else if let Some(stream) = input_stream {
+        let input_bytes = bytemuck::cast_slice(batches.compact_input_words());
+        let Ok(buf) = stream.write(res.gpu, input_bytes, |buf, bytes| {
+            ctx.write_buffer(buf, 0, bytes);
+        }) else {
+            return;
+        };
+        owned_input_buf = buf;
+        &owned_input_buf
+    } else {
         return;
     };
     let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
@@ -485,7 +635,8 @@ pub(crate) fn add_shadow_compaction_pass(
                 &indirect_out,
                 &compacted_out,
                 &params_stream,
-                &input_stream,
+                Some(&input_stream),
+                None,
                 Some(&templates_stream),
                 &shadow_pipeline.cull_pipeline,
             );
