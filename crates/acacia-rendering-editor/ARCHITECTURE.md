@@ -73,6 +73,13 @@ Package: `acacia-rendering`. Zone: tooling.
    (`ViewportRenderer::set_selection`). Every selected node is outlined;
    the last is the active node, which the transform gizmo, framing and
    guides follow.
+8. Each editor frame hands `acacia-render`'s `SelectionOutlineFeature`
+   the mesh triangles and sprite quads to ring
+   (`ViewportRenderer::selection_outline`): the active node in the
+   accent, the rest of the selection in the accent at 0.6, and the node
+   under the resting pointer, picked once a frame, in `--text-2` at 0.6.
+   The hover ring is left out on a selected node, during a gizmo drag and
+   while the camera moves; the runtime surface rings nothing.
 
 ## Dependencies
 

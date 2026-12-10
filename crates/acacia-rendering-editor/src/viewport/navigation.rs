@@ -31,6 +31,7 @@ impl ViewportRenderer {
     }
 
     pub fn orbit_view(&mut self, dx: f32, dy: f32) {
+        self.hover_point = None;
         if self.editor_2d_view_requested() {
             self.configure_editor_camera_2d();
             self.pan_editor_camera_2d(dx, dy);
@@ -40,6 +41,7 @@ impl ViewportRenderer {
     }
 
     pub fn pan_view(&mut self, dx: f32, dy: f32) {
+        self.hover_point = None;
         if self.editor_2d_view_requested() {
             self.configure_editor_camera_2d();
             self.pan_editor_camera_2d(dx, dy);
@@ -49,6 +51,7 @@ impl ViewportRenderer {
     }
 
     pub fn look_view(&mut self, dx: f32, dy: f32) {
+        self.hover_point = None;
         if self.editor_2d_view_requested() {
             self.configure_editor_camera_2d();
             self.pan_editor_camera_2d(dx, dy);
@@ -58,6 +61,7 @@ impl ViewportRenderer {
     }
 
     pub fn zoom_view(&mut self, delta: f32) {
+        self.hover_point = None;
         if self.editor_2d_view_requested() {
             self.configure_editor_camera_2d();
             self.zoom_editor_camera_2d(delta);
@@ -67,6 +71,7 @@ impl ViewportRenderer {
     }
 
     pub fn fly_view(&mut self, dir: Vec3, dt: f32) {
+        self.hover_point = None;
         if self.editor_2d_view_requested() {
             self.fly_editor_camera_2d(dir, dt);
         } else {

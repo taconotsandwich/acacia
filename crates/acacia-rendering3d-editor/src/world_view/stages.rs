@@ -8,7 +8,7 @@ use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_material::{SkyboxLoadState, UnlitPlugin, load_skybox_cubemap};
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::config::RenderFeatureConstructorRegistry;
-use acacia_render::{ImmediateOverlayFeature, RenderPipeline};
+use acacia_render::{ImmediateOverlayFeature, RenderPipeline, SelectionOutlineFeature};
 use acacia_render3d::RenderPlugin3D;
 use acacia_rendering_editor::viewport_world::pipeline::EditorViewportPipeline;
 
@@ -43,6 +43,7 @@ fn add_tonemap_feature(pipeline: &mut EditorViewportPipeline<'_>) {
 
 fn add_composite_feature(pipeline: &mut EditorViewportPipeline<'_>) {
     pipeline.add_feature(Box::new(CompositeFeature));
+    pipeline.add_feature(Box::new(SelectionOutlineFeature));
     pipeline.add_feature(Box::new(ImmediateOverlayFeature));
 }
 

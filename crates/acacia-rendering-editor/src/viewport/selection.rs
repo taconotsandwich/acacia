@@ -126,7 +126,7 @@ impl ViewportRenderer {
         true
     }
 
-    fn entity_of(&self, node_id: &str) -> Option<Entity> {
+    pub(super) fn entity_of(&self, node_id: &str) -> Option<Entity> {
         self.entity_to_node
             .iter()
             .find_map(|(entity, id)| (id == node_id).then_some(*entity))

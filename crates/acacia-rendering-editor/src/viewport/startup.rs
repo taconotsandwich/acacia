@@ -119,6 +119,7 @@ impl ViewportRenderer {
             gizmo_hovered: acacia_gizmos::TransformGizmoPart::None,
             gizmo_active: acacia_gizmos::TransformGizmoPart::None,
             selection: Vec::new(),
+            hover_point: None,
             gizmo_drag: None,
             view_mode: ViewportViewMode::D3,
             view_mode_locked: false,

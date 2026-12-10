@@ -112,6 +112,8 @@ pub trait WorldView {
     fn set_gizmo_visible(&mut self, visible: bool);
     fn set_snap_settings(&mut self, snap: SnapSettings);
     fn set_transform_space(&mut self, space: TransformSpace);
+    /// Rest the pointer at `(x, y)`: hover the gizmo part there, and outline
+    /// the node under it in the next frame. Returns whether a frame is due.
     fn hover_gizmo(&mut self, x: f64, y: f64) -> bool;
     fn set_navigation_overlay_visible(&mut self, visible: bool);
     fn set_profiling_enabled(&mut self, on: bool);

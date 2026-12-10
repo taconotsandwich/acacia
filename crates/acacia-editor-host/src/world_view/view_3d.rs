@@ -57,6 +57,9 @@ pub trait WorldView3d {
     fn pick_ray(&self, world: &World, origin: Vec3, direction: Vec3) -> Option<(f32, Entity)>;
     /// The local bounds of an entity's loaded mesh.
     fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)>;
+    /// The triangles of an entity's loaded mesh, in its local space; none
+    /// when it has no loaded mesh.
+    fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]>;
     /// Whether an entity has something the package draws in 3D.
     fn draws_entity(&self, world: &World, entity: Entity) -> bool;
     /// The runtime camera that draws the authored world, if one does.

@@ -224,6 +224,7 @@ impl ViewportRenderer {
                 if self.frame_override.is_none() {
                     self.update_gizmo();
                 }
+                self.publish_selection_outline(true);
                 self.queue_tool_shapes();
             }
             RenderSurface::Runtime => {
@@ -233,6 +234,7 @@ impl ViewportRenderer {
                 if let Some(view) = self.view_3d.as_ref() {
                     view.draw_runtime(&mut self.app.world);
                 }
+                self.publish_selection_outline(false);
             }
         }
 

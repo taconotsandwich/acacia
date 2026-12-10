@@ -94,9 +94,9 @@ pub(crate) mod screen_camera_preview;
 #[path = "viewport/selection.rs"]
 #[doc(hidden)]
 pub(crate) mod selection;
-#[path = "viewport/selection_overlay.rs"]
+#[path = "viewport/selection_outline.rs"]
 #[doc(hidden)]
-pub(crate) mod selection_overlay;
+pub(crate) mod selection_outline;
 #[path = "viewport/sizing.rs"]
 #[doc(hidden)]
 pub(crate) mod sizing;
@@ -252,6 +252,9 @@ pub struct ViewportRenderer {
     /// last is the active node, whose world transform the gizmo follows; an
     /// empty selection hides the gizmo.
     selection: Vec<String>,
+    /// Where the pointer rests over the view, in buffer pixels; `None` while
+    /// it is away or the camera moves. The node under it is outlined.
+    hover_point: Option<(f32, f32)>,
     /// The in-progress gizmo drag, if any.
     gizmo_drag: Option<GizmoDrag>,
     /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the

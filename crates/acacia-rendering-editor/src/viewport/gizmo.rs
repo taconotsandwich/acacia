@@ -100,7 +100,9 @@ impl ViewportRenderer {
         part_to_axis(self.gizmo_part_at(x, y))
     }
 
-    /// Update the hovered gizmo part for `(x, y)`, returning whether hover state changed.
+    /// Update the hovered gizmo part for `(x, y)` and rest the pointer
+    /// there, where the next frame outlines the node under it. Returns
+    /// whether the hovered part or the pointer changed, so a frame is due.
     #[doc(hidden)]
     pub fn hover_gizmo(&mut self, x: f64, y: f64) -> bool {
         let next = if self.gizmo_drag.is_some() {
@@ -110,7 +112,10 @@ impl ViewportRenderer {
         };
         let changed = self.gizmo_hovered != next;
         self.gizmo_hovered = next;
-        changed
+        let point = Some((x as f32, y as f32));
+        let moved = self.hover_point != point;
+        self.hover_point = point;
+        changed || moved
     }
 
     /// Hit-test the gizmo at `(x, y)` and, if any handle part is grabbed, begin a
