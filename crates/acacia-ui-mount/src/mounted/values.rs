@@ -247,7 +247,6 @@ impl MountedUiInstance {
         crate::systems::controls::split::value_changed(self, idx, name);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         if name == "indeterminate"
-            || name == "material"
             || (self.dom().nodes[idx as usize].tag == "path" && matches!(name, "d" | "stroke-width"))
             || (self.dom().nodes[idx as usize].tag == "img" && name == "src")
             || (self.dom().nodes[idx as usize].tag == "video" && matches!(name, "src" | "poster"))
