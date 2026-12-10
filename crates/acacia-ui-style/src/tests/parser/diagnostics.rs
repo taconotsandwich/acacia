@@ -213,3 +213,51 @@ fn parse_stylesheet_wrapper_matches_diagnostic_variant() {
     let (sheet2, _diags) = parse_stylesheet_with_diagnostics(css);
     assert_eq!(sheet, sheet2);
 }
+
+/// `-webkit-` is spelled only where the web has no other name: the four text
+/// paint names. A `-webkit-` alias of an unprefixed property names nothing,
+/// though the unprefixed name takes the same value.
+#[test]
+fn webkit_aliases_of_unprefixed_properties_are_unknown_properties() {
+    for (name, value) in [
+        ("user-select", "none"),
+        ("appearance", "none"),
+        ("transform", "rotate(10deg)"),
+        ("box-shadow", "0 0 2px red"),
+        ("border-radius", "4px"),
+    ] {
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(&format!(".x {{ {name}: {value}; }}"));
+        assert!(diags.is_empty(), "`{name}: {value}` parses: {diags:?}");
+        assert!(!sheet.rules[0].declarations.is_empty(), "`{name}: {value}` declares");
+
+        let alias = format!("-webkit-{name}");
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(&format!(".x {{ {alias}: {value}; }}"));
+        assert!(sheet.rules[0].declarations.is_empty(), "`{alias}` declares nothing");
+        assert_eq!(diags.len(), 1, "one diagnostic for `{alias}`");
+        assert_eq!(diags[0].reason, CssDropReason::UnknownProperty, "`{alias}`");
+        assert_eq!(diags[0].property.as_deref(), Some(alias.as_str()));
+    }
+}
+
+/// The web's own placeholder and the `-acacia-` scrollbar parts are the only
+/// spellings of those pseudo-elements; the `-webkit-` ones drop their rule.
+#[test]
+fn webkit_placeholder_and_scrollbar_pseudo_elements_are_unsupported_selectors() {
+    for css in [
+        "input::-webkit-input-placeholder { color: red; }",
+        ".x::-webkit-scrollbar { width: 8px; }",
+    ] {
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        assert!(sheet.rules.is_empty(), "the rule is dropped for {css:?}");
+        assert_eq!(diags.len(), 1, "one diagnostic for {css:?}");
+        assert_eq!(diags[0].reason, CssDropReason::UnsupportedSelector);
+    }
+    for css in [
+        "input::placeholder { color: red; }",
+        ".x::-acacia-scrollbar { width: 8px; }",
+    ] {
+        let (sheet, diags) = parse_stylesheet_with_diagnostics(css);
+        assert!(diags.is_empty(), "{css:?} parses: {diags:?}");
+        assert_eq!(sheet.rules.len(), 1);
+    }
+}
