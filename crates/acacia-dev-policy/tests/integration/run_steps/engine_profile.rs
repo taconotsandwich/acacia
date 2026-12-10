@@ -33,19 +33,26 @@ demo-outside:
 [group("demo")]
 [metadata("id=demo.plain", "timeout=30", "host=any")]
 demo-plain:
-    @printf '%s|%s|%s\n' "$ACACIA_ENGINE_PROFILE" "${AcaciaEnginePackageDefines-unset}" "${AcaciaDotnetOutputRoot-unset}" >"$RUN_STEPS_STATE/plain"
+    @printf '%s|%s|%s\n' \
+        "$ACACIA_ENGINE_PROFILE" \
+        "${AcaciaEnginePackageDefines-unset}" \
+        "${AcaciaDotnetOutputRoot-unset}" >"$RUN_STEPS_STATE/plain"
 
 [group("demo")]
 [metadata("id=demo.dotnet-test", "timeout=30", "host=any", "kind=dotnet")]
 demo-dotnet-test:
-    @printf '%s|%s\n' "${AcaciaEnginePackageDefines-unset}" "${AcaciaDotnetOutputRoot-unset}" >"$RUN_STEPS_STATE/dotnet-test"
+    @printf '%s|%s\n' \
+        "${AcaciaEnginePackageDefines-unset}" \
+        "${AcaciaDotnetOutputRoot-unset}" >"$RUN_STEPS_STATE/dotnet-test"
     @echo 'Total tests: 1'
     @echo '     Passed: 1'
 
 [group("demo")]
 [metadata("id=demo.dotnet-build", "timeout=30", "host=any")]
 demo-dotnet-build:
-    @printf '%s|%s\n' "${AcaciaEnginePackageDefines-unset}" "${AcaciaDotnetOutputRoot-unset}" >"$RUN_STEPS_STATE/dotnet-build"
+    @printf '%s|%s\n' \
+        "${AcaciaEnginePackageDefines-unset}" \
+        "${AcaciaDotnetOutputRoot-unset}" >"$RUN_STEPS_STATE/dotnet-build"
     @sh -c 'true'
     dotnet build --version >/dev/null 2>&1 || true
 
@@ -62,52 +69,103 @@ build-groups:
 "#,
     )
     .unwrap();
+    let full_json = json!({
+        "source": "given",
+        "label": "full",
+        "full": true,
+        "requested": ["acacia-editor"],
+        "enabled": ["acacia-core", "acacia-editor", "acacia-rendering3d"],
+        "enabled_csv": "acacia-core,acacia-editor,acacia-rendering3d",
+        "managed_defines": "",
+        "dotnet_output_root": "",
+    });
+    let two_d_json = json!({
+        "source": "given",
+        "label": "2d",
+        "full": false,
+        "requested": ["acacia-editor", "acacia-rendering2d"],
+        "enabled": ["acacia-core", "acacia-editor", "acacia-rendering2d"],
+        "enabled_csv": "acacia-core,acacia-editor,acacia-rendering2d",
+        "managed_defines": "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE",
+        "dotnet_output_root": "/tmp/acacia-dotnet-2d",
+    });
+    let derived_json = json!({
+        "source": "derived",
+        "label": "derived",
+        "full": false,
+        "requested": ["acacia-physics2d"],
+        "enabled": ["acacia-core", "acacia-physics", "acacia-physics2d"],
+        "enabled_csv": "acacia-core,acacia-physics,acacia-physics2d",
+        "managed_defines": "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D",
+        "dotnet_output_root": "/tmp/acacia-dotnet-derived",
+    });
     fs::write(
         root.join("resolve-profile.sh"),
-        r#"#!/bin/sh
-set -eu
-selector=$1
-covering=$2
-if [ "$selector" = full ]; then
-    printf '{"source":"given","label":"full","full":true,"requested":["acacia-editor"],"enabled":["acacia-core","acacia-editor","acacia-rendering3d"],"enabled_csv":"acacia-core,acacia-editor,acacia-rendering3d","managed_defines":"","dotnet_output_root":""}\n'
-elif [ "$selector" = 2d ]; then
-    printf '{"source":"given","label":"2d","full":false,"requested":["acacia-editor","acacia-rendering2d"],"enabled":["acacia-core","acacia-editor","acacia-rendering2d"],"enabled_csv":"acacia-core,acacia-editor,acacia-rendering2d","managed_defines":"ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE","dotnet_output_root":"/tmp/acacia-dotnet-2d"}\n'
-elif [ -z "$selector" ]; then
-    printf '{"source":"derived","label":"derived","full":false,"requested":["acacia-physics2d"],"enabled":["acacia-core","acacia-physics","acacia-physics2d"],"enabled_csv":"acacia-core,acacia-physics,acacia-physics2d","managed_defines":"ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D","dotnet_output_root":"/tmp/acacia-dotnet-derived"}\n'
-else
-    echo "unknown profile $selector" >&2
-    exit 1
-fi
-"#,
+        format!(
+            "#!/bin/sh\nset -eu\nselector=$1\n\
+             if [ \"$selector\" = full ]; then\n  printf '%s\\n' '{full_json}'\n\
+             elif [ \"$selector\" = 2d ]; then\n  printf '%s\\n' '{two_d_json}'\n\
+             elif [ -z \"$selector\" ]; then\n  printf '%s\\n' '{derived_json}'\n\
+             else\n  echo \"unknown profile $selector\" >&2\n  exit 1\nfi\n"
+        ),
     )
     .unwrap();
+    let row_full = json!({
+        "id": "breadth.row",
+        "name": "Breadth row",
+        "command": ["sh", "-c", "printf row-full > \"$RUN_STEPS_STATE/row\""],
+        "timeout": 30,
+        "tiers": ["demo"],
+        "host": ["any"],
+    });
+    let row_narrow = json!({
+        "id": "breadth.row",
+        "name": "Breadth row",
+        "command": ["sh", "-c", "printf row-narrow > \"$RUN_STEPS_STATE/row\""],
+        "timeout": 30,
+        "tiers": ["demo"],
+        "host": ["any"],
+        "profile_reason": "outside profile",
+    });
     fs::write(
         root.join("rows-profile.sh"),
-        r#"#!/bin/sh
-set -eu
-if [ "$ACACIA_ENGINE_PROFILE" = "acacia-core,acacia-editor,acacia-rendering3d" ]; then
-    cat <<'EOF'
-{"id":"breadth.row","name":"Breadth row","command":["sh","-c","printf row-full > \"$RUN_STEPS_STATE/row\""],"timeout":30,"tiers":["demo"],"host":["any"]}
-EOF
-else
-    cat <<'EOF'
-{"id":"breadth.row","name":"Breadth row","command":["sh","-c","printf row-narrow > \"$RUN_STEPS_STATE/row\""],"timeout":30,"tiers":["demo"],"host":["any"],"profile_reason":"outside profile"}
-EOF
-fi
-"#,
+        format!(
+            "#!/bin/sh\nset -eu\n\
+             if [ \"$ACACIA_ENGINE_PROFILE\" = \"acacia-core,acacia-editor,acacia-rendering3d\" ]; then\n\
+               cat <<'EOF'\n{row_full}\nEOF\n\
+             else\n\
+               cat <<'EOF'\n{row_narrow}\nEOF\n\
+             fi\n"
+        ),
     )
     .unwrap();
+    let rewritten_group = json!({
+        "id": "demo.rewritten",
+        "command": [
+            "sh",
+            "-c",
+            "printf '%s|%s' \"$STEP_ATTR\" \"$CALLER_VAR\" >> \"$RUN_STEPS_STATE/rewritten\""
+        ],
+        "lines": [
+            ["sh", "-c", "printf 'first|' > \"$RUN_STEPS_STATE/rewritten\""],
+            [
+                "sh",
+                "-c",
+                "printf '%s|%s|%s' \"$STEP_ATTR\" \"$CALLER_VAR\" \"$ACACIA_ENGINE_PROFILE\" \
+                 >> \"$RUN_STEPS_STATE/rewritten\""
+            ]
+        ],
+        "env": {"STEP_ATTR": "from-attr"},
+    });
+    let outside_group = json!({"id": "demo.outside", "profile_reason": "outside profile"});
     fs::write(
         root.join("groups-profile.sh"),
-        r#"#!/bin/sh
-set -eu
-if [ "$ACACIA_ENGINE_PROFILE" != "acacia-core,acacia-editor,acacia-rendering3d" ]; then
-    cat <<'EOF'
-{"id":"demo.rewritten","command":["sh","-c","printf '%s|%s' \"$STEP_ATTR\" \"$CALLER_VAR\" >> \"$RUN_STEPS_STATE/rewritten\""],"lines":[["sh","-c","printf 'first|' > \"$RUN_STEPS_STATE/rewritten\""],["sh","-c","printf '%s|%s|%s' \"$STEP_ATTR\" \"$CALLER_VAR\" \"$ACACIA_ENGINE_PROFILE\" >> \"$RUN_STEPS_STATE/rewritten\""]],"env":{"STEP_ATTR":"from-attr"}}
-{"id":"demo.outside","profile_reason":"outside profile"}
-EOF
-fi
-"#,
+        format!(
+            "#!/bin/sh\nset -eu\n\
+             if [ \"$ACACIA_ENGINE_PROFILE\" != \"acacia-core,acacia-editor,acacia-rendering3d\" ]; then\n\
+               cat <<'EOF'\n{rewritten_group}\n{outside_group}\nEOF\n\
+             fi\n"
+        ),
     )
     .unwrap();
     catalog
@@ -208,12 +266,11 @@ fn narrow_engine_profile_rewrites_steps_leaves_out_with_reasons_and_scopes_dotne
     assert_eq!(catalog.state("row"), None);
 
     let check_stdout = stdout(&check);
-    assert!(
-        check_stdout.contains(
-            "run-steps: engine profile 2d (given), 4 passed, 0 failed, 0 timed out, 0 unavailable, 0 not run, 4 left out (1 full only, 2 outside profile, 1 after producer)\n"
-        ),
-        "{check_stdout}"
+    let expected_summary = concat!(
+        "run-steps: engine profile 2d (given), 4 passed, 0 failed, 0 timed out, ",
+        "0 unavailable, 0 not run, 4 left out (1 full only, 2 outside profile, 1 after producer)\n"
     );
+    assert!(check_stdout.contains(expected_summary), "{check_stdout}");
     let steps_json: Value = serde_json::from_str(&fs::read_to_string(logs.join("steps.json")).unwrap()).unwrap();
     assert_eq!(steps_json["engine_profile"]["label"], "2d");
     assert_eq!(steps_json["engine_profile"]["source"], "given");
