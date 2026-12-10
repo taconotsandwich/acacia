@@ -64,6 +64,8 @@ pub enum CompiledUiDocumentError {
     InstanceOutOfRange { id: u32 },
     #[error("compiled ui document: component instance {id} does not nest inside an earlier one")]
     InstanceNotNested { id: u32 },
+    #[error("compiled ui document: stylesheet link {index} is not at a place among the inline styles")]
+    StylesheetLinkOutOfPlace { index: u32 },
     #[error("compiled ui document: {locations} source locations for {nodes} nodes")]
     SourceLocationCountMismatch { nodes: usize, locations: usize },
 }

@@ -577,20 +577,21 @@ fn canvas_state_document_matches(
 }
 
 fn resolve_document_css_keys(doc: &acacia_ui_core::CompiledUiDocument, document_key: Option<&str>) -> Vec<String> {
-    if doc.stylesheet_links().next().is_none() {
+    if doc.stylesheet_links().is_empty() {
         return Vec::new();
     }
     let Some(base) = document_key else {
         tracing::warn!(
             "UI document key could not be resolved; dropping {} external stylesheet href(s)",
-            doc.stylesheet_links().count()
+            doc.stylesheet_links().len()
         );
         return Vec::new();
     };
 
     let mut seen = HashSet::new();
     let mut keys = Vec::new();
-    for href in doc.stylesheet_links() {
+    for link in doc.stylesheet_links() {
+        let href = doc.string(link.href);
         let Some(key) = resolve_css_href(base, href) else {
             tracing::warn!(document = base, href, "UI stylesheet link escapes its asset root");
             continue;

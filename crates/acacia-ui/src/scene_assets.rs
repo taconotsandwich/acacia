@@ -37,7 +37,8 @@ pub(crate) fn collect(
         {
             uses_fonts = true;
             if let Some(key) = server.id_to_path(id) {
-                for href in document.stylesheet_links() {
+                for link in document.stylesheet_links() {
+                    let href = document.string(link.href);
                     let resolved = acacia_ui_mount::systems::canvas_sync::resolve_css_href(&key, href)
                         .unwrap_or_else(|| format!("invalid stylesheet link '{href}' from '{key}'"));
                     push_ref(&mut references, &resolved);

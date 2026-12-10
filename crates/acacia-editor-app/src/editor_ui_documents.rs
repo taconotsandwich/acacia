@@ -72,7 +72,8 @@ fn load_linked_stylesheets(
 fn linked_stylesheets(registry: &AssetRegistry, document_path: &str, document: &CompiledUiDocument) -> Vec<AssetId> {
     document
         .stylesheet_links()
-        .filter_map(|href| linked_path(document_path, href))
+        .iter()
+        .filter_map(|link| linked_path(document_path, document.string(link.href)))
         .filter_map(|path| registry.lookup_by_path(&path).map(|entry| entry.id()))
         .collect()
 }

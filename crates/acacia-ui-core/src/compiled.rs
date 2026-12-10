@@ -45,7 +45,10 @@ pub use node::{CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode
 pub use package::{CompiledPackageElement, CompiledPackageRequirement};
 pub use source::{CompiledSource, CompiledSourceLocation};
 pub use strings::{CompiledStringId, CompiledStrings, CompiledStringsBuilder};
-pub use style::{CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule};
+pub use style::{
+    CompiledDeclaration, CompiledFontFace, CompiledKeyframeBlock, CompiledKeyframes, CompiledStyleRule,
+    CompiledStylesheetLink,
+};
 pub use text::{CompiledTextSlot, writable_text_slot};
 
 /// The version of the compiled document schema. It stays at 0.
@@ -77,17 +80,19 @@ pub struct CompiledUiDocumentParts {
     pub instances: Vec<CompiledComponentInstance>,
     /// The document's root element.
     pub root: CompiledNodeId,
-    /// Every rule from the document's inline `<style>` blocks, in authored
-    /// order.
+    /// Every rule from the document's inline `<style>` blocks, in tree order:
+    /// an imported component's rules sit where its
+    /// `<link rel="acacia-component">` was written.
     pub rules: Vec<CompiledStyleRule>,
     /// Every `@keyframes` rule from the document's inline `<style>` blocks, in
-    /// authored order.
+    /// the same tree order as `rules`.
     pub keyframes: Vec<CompiledKeyframes>,
     /// Every `@font-face` rule from the document's inline `<style>` blocks, in
-    /// authored order.
+    /// the same tree order as `rules`.
     pub font_faces: Vec<CompiledFontFace>,
-    /// The `href` of every linked stylesheet, in authored order.
-    pub stylesheet_links: Vec<CompiledStringId>,
+    /// Every linked stylesheet, in tree order, each with its place among the
+    /// inline styles.
+    pub stylesheet_links: Vec<CompiledStylesheetLink>,
     /// Every authored `acacia-id`, in document order.
     pub local_ids: Vec<CompiledLocalId>,
     /// Every element whose text may be replaced.
@@ -260,7 +265,7 @@ impl CompiledUiDocument {
         }
     }
 
-    /// Every compiled style rule, in authored order.
+    /// Every compiled style rule, in tree order.
     pub fn rules(&self) -> &[CompiledStyleRule] {
         &self.parts.rules
     }
@@ -275,12 +280,10 @@ impl CompiledUiDocument {
         &self.parts.font_faces
     }
 
-    /// The `href` of every linked stylesheet.
-    pub fn stylesheet_links(&self) -> impl Iterator<Item = &str> {
-        self.parts
-            .stylesheet_links
-            .iter()
-            .filter_map(|id| self.parts.strings.get(*id))
+    /// Every linked stylesheet, in tree order, each with its place among the
+    /// inline styles.
+    pub fn stylesheet_links(&self) -> &[CompiledStylesheetLink] {
+        &self.parts.stylesheet_links
     }
 
     /// Every authored `acacia-id`.

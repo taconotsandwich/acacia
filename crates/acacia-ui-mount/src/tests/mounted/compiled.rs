@@ -24,8 +24,8 @@ use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
     CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement,
-    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
-    CompiledUiDocumentParts,
+    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink,
+    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
 };
 
 /// The one rule the fixture document carries, as its author wrote it.
@@ -142,7 +142,12 @@ fn fixture() -> Fixture {
         }],
         keyframes: Vec::new(),
         font_faces: Vec::new(),
-        stylesheet_links: vec![href],
+        stylesheet_links: vec![CompiledStylesheetLink {
+            href,
+            rules: 1,
+            keyframes: 0,
+            font_faces: 0,
+        }],
         local_ids: Vec::new(),
         text_slots: Vec::new(),
         binding_slots: Vec::new(),
@@ -275,10 +280,13 @@ fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
 
     let expected = parse_stylesheet(RULE).expect("the fixture parses");
     assert_eq!(projected.stylesheets, vec![expected]);
-    assert_eq!(
-        projected.document.stylesheet_links().collect::<Vec<_>>(),
-        vec!["ui/theme.css"]
-    );
+    let links: Vec<&str> = projected
+        .document
+        .stylesheet_links()
+        .iter()
+        .map(|link| projected.document.string(link.href))
+        .collect();
+    assert_eq!(links, vec!["ui/theme.css"]);
 }
 
 #[test]

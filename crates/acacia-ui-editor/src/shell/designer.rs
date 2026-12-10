@@ -337,7 +337,8 @@ fn load_session_stylesheets(
 ) -> Result<(Vec<String>, Vec<Stylesheet>), String> {
     let mut paths = Vec::new();
     let mut stylesheets = Vec::new();
-    for href in document.stylesheet_links() {
+    for link in document.stylesheet_links() {
+        let href = document.string(link.href);
         let Some(rel) = resolve_stylesheet_relative_path(doc_path, href) else {
             continue;
         };

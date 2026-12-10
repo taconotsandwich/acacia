@@ -70,3 +70,23 @@ pub struct CompiledFontFace {
     /// CSS font style (`normal`, `italic`, `oblique`), defaulting to `Normal`.
     pub style: acacia_ui_style::FontStyle,
 }
+
+/// One `<link rel="stylesheet">`, at its place in the cascade.
+///
+/// A linked sheet stays a separate asset, but it cascades where it was
+/// written, the way a browser applies a document's sheets in tree order. The
+/// counts say where that is: how many inline rules, `@keyframes` and
+/// `@font-face` rules precede the link in tree order, so the inline styles
+/// after the link outrank its rules at equal specificity and the ones before
+/// it do not.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CompiledStylesheetLink {
+    /// The linked sheet's `href`, rebased onto the entry document.
+    pub href: CompiledStringId,
+    /// How many of the document's rules precede the link.
+    pub rules: u32,
+    /// How many of the document's `@keyframes` rules precede the link.
+    pub keyframes: u32,
+    /// How many of the document's `@font-face` rules precede the link.
+    pub font_faces: u32,
+}

@@ -30,6 +30,10 @@ pub struct UiSourceDocument {
     root: u32,
     documents: Vec<String>,
     pub(crate) imports_resolved: bool,
+    /// Each `<link rel="acacia-component">` that loaded a file, as the link's
+    /// node and the loaded file's document index. A file imported twice is
+    /// loaded at its first import only, so only that link is here.
+    pub(crate) imports: Vec<(u32, u32)>,
 }
 
 impl UiSourceDocument {
@@ -277,6 +281,7 @@ pub fn parse_ui_source(markup: &str) -> UiSourceDocument {
         root,
         documents: vec![String::new()],
         imports_resolved: false,
+        imports: Vec::new(),
     }
 }
 

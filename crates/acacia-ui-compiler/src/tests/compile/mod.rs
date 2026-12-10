@@ -240,7 +240,7 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
     let orders: Vec<u32> = document.rules().iter().map(|rule| rule.order).collect();
     assert_eq!(orders, [0, 1, 2]);
     assert!(document.rules()[0].selector.specificity() > 0);
-    assert_eq!(document.stylesheet_links().collect::<Vec<_>>(), ["theme.css"]);
+    assert_eq!(links(&document), [("theme.css", 3, 0, 0)]);
 
     let div = body_children(&document)[0];
     let inline = &document.element(div).unwrap().inline_style;
@@ -249,6 +249,48 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
         inline[0].value.css(),
         "5px",
         "a compiled declaration keeps the component values the author wrote"
+    );
+}
+
+/// Every stylesheet link: its `href` and how many inline rules, `@keyframes`
+/// and `@font-face` rules precede it.
+fn links(document: &CompiledUiDocument) -> Vec<(&str, u32, u32, u32)> {
+    document
+        .stylesheet_links()
+        .iter()
+        .map(|link| (document.string(link.href), link.rules, link.keyframes, link.font_faces))
+        .collect()
+}
+
+#[test]
+fn style_blocks_and_stylesheet_links_cascade_in_tree_order() {
+    let markup = concat!(
+        "<html><head>",
+        "<link rel=\"stylesheet\" href=\"base.css\">",
+        "<style>.a { width: 1px; }</style>",
+        "<link rel=\"stylesheet\" href=\"theme.css\">",
+        "<style>.b { width: 2px; } @keyframes pulse { to { opacity: 0; } }",
+        "@font-face { font-family: Body; src: url(body.ttf); }</style>",
+        "<link rel=\"icon\" href=\"icon.png\">",
+        "<link rel=\"stylesheet\" href=\" \">",
+        "</head><body><style>.c { width: 3px; }</style>",
+        "<link rel=\"stylesheet\" href=\"late.css\"></body></html>"
+    );
+    let document = compile(markup).expect("the document compiles");
+
+    let rules: Vec<(String, u32)> = document
+        .rules()
+        .iter()
+        .map(|rule| (rule.selector.to_string(), rule.order))
+        .collect();
+    assert_eq!(
+        rules,
+        [(".a".to_owned(), 0), (".b".to_owned(), 1), (".c".to_owned(), 2)]
+    );
+    assert_eq!(
+        links(&document),
+        [("base.css", 0, 0, 0), ("theme.css", 1, 0, 0), ("late.css", 3, 1, 1)],
+        "each linked sheet sits after the inline styles written above it, and only a stylesheet link with an href is one"
     );
 }
 

@@ -6,6 +6,8 @@ use crate::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 
 /// Read an entry document and its `<link rel="acacia-component" href="…">` files.
 /// Imports contribute declarations and styles, never a second mounted body.
+/// An import's styles cascade where its link is written, the way HTML Imports
+/// apply an imported document's styles.
 pub fn load_ui_source(path: &Path) -> Result<UiSourceDocument, UiCompileErrors> {
     let markup =
         std::fs::read_to_string(path).map_err(|error| failure(path, UiSourceRange::default(), error.to_string()))?;
@@ -23,6 +25,7 @@ pub fn resolve_ui_source(path: &Path, markup: &str) -> Result<UiSourceDocument, 
             root: 0,
             documents: Vec::new(),
             imports_resolved: true,
+            imports: Vec::new(),
         },
         active: HashSet::new(),
         loaded: HashSet::new(),
@@ -58,6 +61,7 @@ impl Loader {
         if document != 0 {
             validate_library(path, &parsed)?;
         }
+        let mut imports = Vec::new();
         for index in parsed.elements_by_tag("link") {
             if !parsed
                 .attribute(index, "rel")
@@ -83,9 +87,15 @@ impl Loader {
             if self.active.contains(&imported) {
                 return Err(failure(path, range, format!("component import cycle through {href}")));
             }
+            if !self.loaded.contains(&imported) {
+                imports.push((index, self.source.documents.len() as u32));
+            }
             self.visit(&imported, None)?;
         }
         let offset = self.source.nodes.len() as u32;
+        self.source
+            .imports
+            .extend(imports.into_iter().map(|(link, imported)| (link + offset, imported)));
         if document == 0 {
             self.source.root = parsed.root + offset;
         }

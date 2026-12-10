@@ -459,8 +459,20 @@ impl Checker<'_> {
             self.string(face.family)?;
             self.string(face.src)?;
         }
-        for link in &self.parts.stylesheet_links {
-            self.string(*link)?;
+        let mut earlier = (0, 0, 0);
+        for (index, link) in self.parts.stylesheet_links.iter().enumerate() {
+            self.string(link.href)?;
+            let place = (link.rules, link.keyframes, link.font_faces);
+            if place.0 < earlier.0
+                || place.1 < earlier.1
+                || place.2 < earlier.2
+                || place.0 as usize > self.parts.rules.len()
+                || place.1 as usize > self.parts.keyframes.len()
+                || place.2 as usize > self.parts.font_faces.len()
+            {
+                return Err(CompiledUiDocumentError::StylesheetLinkOutOfPlace { index: index as u32 });
+            }
+            earlier = place;
         }
         Ok(())
     }
