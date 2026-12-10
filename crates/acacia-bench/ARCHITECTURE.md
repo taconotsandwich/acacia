@@ -25,7 +25,7 @@ Package: none. Zone: dev.
 | `registry` (library) | `BenchmarkRegistry`, `BenchmarkSelection`, `Runner`, `TimingSource`, `Output`; `validate_id`; `cargo` (`CargoWorkspace`), `Cases`, `Metric` and `MetricTable` |
 | `src/bench.rs` | `execute`: the `list`, `check`, `build`, `run` and `compare` commands and help |
 | `src/bench/registry.rs`, `src/bench/registry/source.rs`, `src/bench/registry/rust_discovery.rs`, `src/bench/registry/managed_discovery.rs` | Loading the registry for the binary and checking that every declared case exists in its source and every source case is declared |
-| `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; capability probes |
+| `src/bench/prepare.rs`, `src/bench/prepare/cache.rs`, `src/bench/prepare/profile.rs`, `src/bench/fixtures.rs`, `src/bench/capabilities.rs` | Building and caching programs, samples and fixtures; engine-profile scoping; capability probes |
 | `src/bench/runner.rs`, `src/bench/runner/` | Measured repeats, timing, samples, isolated workspaces and baseline programs run beside the candidate |
 | `src/bench/quiet.rs`, `src/bench/metrics.rs`, `src/bench/provenance.rs` | Host quiet qualification; metric parsing; the source digest and tool environment of a run |
 | `src/bench/storage.rs`, `src/bench/storage/` | Namespaces per worktree, latest runs, baselines and their promotion, retained programs, retention |
@@ -70,11 +70,17 @@ the latest current-source run against a named baseline and, with
 7. Instruction runners always build with the Callgrind shim of
    `acacia-benchmark-support`; without it every instruction measurement
    fails.
+8. Cargo targets in crates whose `CargoFeatureContext` generates a
+   `default` build with `--no-default-features` and `scoped_cargo_features`
+   (defaulting to the target's own `required-features` closure when no
+   `--engine-profile` is passed), and record their enabled package list in
+   the artifact fingerprint so `compare` rejects cross-profile baselines.
 
 ## Dependencies
 
-- `acacia-dev-support`; with `cli`, `acacia-fs`, `acacia-file-lock`,
-  `sha2`, `clap` and `syn`. `cargo_metadata`, `serde`, `toml`.
+- `acacia-dev-support`; with `cli`, `acacia-engine-packages`, `acacia-fs`,
+  `acacia-file-lock`, `sha2`, `clap` and `syn`. `cargo_metadata`, `serde`,
+  `toml`.
 - Dependents: `acacia-dev-catalog` (registry only, without `cli`).
 
 ## Features
@@ -86,7 +92,8 @@ the latest current-source run against a named baseline and, with
 - `src/tests/`: registry, cases and metrics, options, discovery,
   preparation and cache, runner, quiet, storage and baselines, command
   status.
-- `tests/integration/`: command help, separate processes sharing inputs
+- `tests/integration/`: command help, `--engine-profile` scoping and
+  cross-profile baseline refusal, separate processes sharing inputs
   without pruning an active namespace, and the `all` set against
   baselines with noisy timing limits, with
   `tests/fixtures/command-workload.py` as a command workload.

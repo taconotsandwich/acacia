@@ -14,9 +14,17 @@ required-features = ["cli"]
 
 [features]
 default = ["cli"]
-cli = ["dep:acacia-fs", "dep:acacia-file-lock", "dep:sha2", "dep:clap", "dep:syn"]
+cli = [
+    "dep:acacia-engine-packages",
+    "dep:acacia-fs",
+    "dep:acacia-file-lock",
+    "dep:sha2",
+    "dep:clap",
+    "dep:syn",
+]
 
 [dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-fs = { path = "../acacia-fs", optional = true }
 acacia-file-lock = { path = "../acacia-file-lock", optional = true }
 sha2 = { workspace = true, optional = true }

@@ -123,8 +123,8 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     };
     let temporary = tempfile::tempdir().unwrap();
     let home = crate::test_support::namespace(temporary.path());
-    build_at(root.path(), &selection, "fixture-set", &home).unwrap();
-    let artifact = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
+    build_at(root.path(), &selection, "fixture-set", None, &home).unwrap();
+    let artifact = build_at(root.path(), &selection, "fixture-set", None, &home).unwrap();
     let program = &artifact.programs[0];
     assert!(!program.environment.contains_key("ACACIA_BENCH_PREPARATION_FAILED"));
     assert_eq!(
@@ -151,7 +151,7 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     assert_eq!(batch.samples[0].id, target.cases[0]);
     assert_eq!(batch.samples[0].values, [17.0]);
     write(&root.path().join("workload/target/input"), "changed ignored input");
-    let refreshed = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
+    let refreshed = build_at(root.path(), &selection, "fixture-set", None, &home).unwrap();
     assert_eq!(refreshed.provenance, artifact.provenance);
     assert!(
         !refreshed.programs[0]
@@ -160,7 +160,7 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
             .exists()
     );
     write(&root.path().join("workload/inputs/value"), "18\n");
-    let changed = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
+    let changed = build_at(root.path(), &selection, "fixture-set", None, &home).unwrap();
     assert_ne!(changed.provenance, artifact.provenance);
     assert_eq!(
         collect(&target, &changed.programs[0], &home.join("raw/changed"))
@@ -189,7 +189,7 @@ fn command_output_protocol_is_enforced_when_the_program_runs() {
         };
         let temporary = tempfile::tempdir().unwrap();
         let home = crate::test_support::namespace(temporary.path());
-        let artifact = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
+        let artifact = build_at(root.path(), &selection, "fixture-set", None, &home).unwrap();
         let error = match collect(&target, &artifact.programs[0], &home.join("raw/protocol")) {
             Ok(_) => panic!("invalid command protocol was accepted"),
             Err(error) => error,
@@ -232,7 +232,7 @@ fn a_failed_preparation_keeps_successful_target_caches_for_the_retry() {
     };
     let temporary = tempfile::tempdir().unwrap();
     let home = crate::test_support::namespace(temporary.path());
-    let prepared = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
+    let prepared = build_at(root.path(), &selection, "fixture-set", None, &home).unwrap();
     let failure = prepared
         .programs
         .iter()
@@ -257,7 +257,7 @@ fn a_failed_preparation_keeps_successful_target_caches_for_the_retry() {
     assert_eq!(fs::read_to_string(&stamp).unwrap(), "prepared\n");
 
     selection.targets[0].build = None;
-    let retried = build_at(root.path(), &selection, "fixture-set", &home).unwrap();
+    let retried = build_at(root.path(), &selection, "fixture-set", None, &home).unwrap();
     let reused: cache::Prepared = storage::read(&cache_path).unwrap();
     assert_eq!(reused.artifact.id, cached.artifact.id);
     assert_eq!(fs::read_to_string(&stamp).unwrap(), "prepared\n");

@@ -1,4 +1,4 @@
-const BENCH_VALUE_OPTIONS: &[&str] = &["--repeat", "--baseline", "--reason"];
+const BENCH_VALUE_OPTIONS: &[&str] = &["--repeat", "--baseline", "--reason", "--engine-profile"];
 const DEFAULT_REPEAT: usize = 5;
 const MAX_REPEAT: usize = 30;
 
@@ -15,6 +15,8 @@ struct BenchArgs {
     baseline: Option<String>,
     #[arg(long)]
     reason: Option<String>,
+    #[arg(long, value_parser = parse_engine_profile)]
+    engine_profile: Option<String>,
     #[arg(long)]
     set_baseline: bool,
     #[arg(long)]
@@ -31,6 +33,7 @@ pub(super) struct BenchOptions {
     pub(super) repeat: usize,
     pub(super) baseline: Option<String>,
     pub(super) reason: Option<String>,
+    pub(super) engine_profile: Option<String>,
     pub(super) set_baseline: bool,
     pub(super) quiet: bool,
     pub(super) help: bool,
@@ -46,6 +49,9 @@ impl BenchOptions {
             }
             if !matches!(action, "run" | "compare") && parsed.baseline.is_some() {
                 return Err(format!("bench {action} does not use --baseline"));
+            }
+            if !matches!(action, "build" | "run") && parsed.engine_profile.is_some() {
+                return Err(format!("bench {action} does not use --engine-profile"));
             }
             if action == "check" && parsed.set.is_some() {
                 return Err("unexpected argument to bench check".into());
@@ -66,10 +72,20 @@ impl BenchOptions {
             repeat: parsed.repeat.unwrap_or(DEFAULT_REPEAT),
             baseline: parsed.baseline,
             reason,
+            engine_profile: parsed.engine_profile,
             set_baseline: parsed.set_baseline,
             quiet: parsed.quiet,
             help: parsed.help,
         })
+    }
+}
+
+fn parse_engine_profile(value: &str) -> Result<String, String> {
+    let value = value.trim();
+    if value.is_empty() {
+        Err("--engine-profile requires a non-empty value".to_owned())
+    } else {
+        Ok(value.to_owned())
     }
 }
 
