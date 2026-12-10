@@ -3,17 +3,20 @@
 //! selection, as a hierarchy multi-select does. Escape drops it and keeps
 //! the selection.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use acacia_core::Aabb2D;
+use acacia_editor::dock::controller::DockState;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
 use acacia_editor_protocol::viewport::ToolModifiers;
 
 use super::*;
+use crate::editor_services::{EditorServiceInputs, EditorServices};
 use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
 use crate::test_support::world_view::TestWorldView;
+use crate::world_view::WorldViews;
 
 /// A session holding the nodes A, B and C with nothing selected, and their
 /// ids.
@@ -31,8 +34,8 @@ fn session() -> (EditorSession, [String; 3]) {
 }
 
 /// A viewport that shows A at (10, 10), B at (20, 10) and C at (40, 40), and
-/// picks `picked` anywhere; and the marquee it shows.
-fn render(nodes: &[String; 3], picked: Option<&str>) -> (RenderCoordinator, Rc<Cell<Option<Aabb2D>>>) {
+/// picks `picked` anywhere.
+fn viewport(nodes: &[String; 3], picked: Option<&str>) -> TestWorldView {
     let mut viewport = TestWorldView::new(64, 64);
     viewport.node_points = vec![
         (nodes[0].clone(), [10.0, 10.0]),
@@ -40,6 +43,13 @@ fn render(nodes: &[String; 3], picked: Option<&str>) -> (RenderCoordinator, Rc<C
         (nodes[2].clone(), [40.0, 40.0]),
     ];
     viewport.picked = picked.map(str::to_owned);
+    viewport
+}
+
+/// The `viewport` of `nodes` behind a render coordinator, and the marquee it
+/// shows.
+fn render(nodes: &[String; 3], picked: Option<&str>) -> (RenderCoordinator, Rc<Cell<Option<Aabb2D>>>) {
+    let viewport = viewport(nodes, picked);
     let marquee = Rc::clone(&viewport.marquee);
     let render = RenderCoordinator::new(
         Some(VisibleRenderers {
@@ -50,6 +60,29 @@ fn render(nodes: &[String; 3], picked: Option<&str>) -> (RenderCoordinator, Rc<C
         0,
     );
     (render, marquee)
+}
+
+/// The live services around `session`, whose World View is the `viewport`
+/// of `nodes`, and the marquee it shows: the path the editor's World View
+/// pointer and its Escape key take.
+fn services(session: EditorSession, nodes: &[String; 3]) -> (Rc<EditorServices>, Rc<Cell<Option<Aabb2D>>>) {
+    let viewport = viewport(nodes, None);
+    let marquee = Rc::clone(&viewport.marquee);
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let services = EditorServices::new(EditorServiceInputs {
+        session: Rc::new(RefCell::new(session)),
+        managed_editor: Rc::default(),
+        dock: DockState::new(),
+        world_views: Some(WorldViews {
+            viewport: Box::new(viewport),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+            thumbnails: Box::new(TestWorldView::new(1, 1)),
+        }),
+        logs,
+    })
+    .unwrap();
+    (Rc::new(services), marquee)
 }
 
 fn pointer(pressed: bool, at: [f32; 2], box_select: BoxSelectMode) -> ViewportPointer<'static> {
@@ -185,6 +218,80 @@ fn a_marquee_selects_what_it_meets_shift_adds_and_command_removes() {
         )
         .is_none(),
         "a box that changes nothing selects nothing"
+    );
+}
+
+/// The marquee as the editor's World View drives it: pointer events with the
+/// keys held, through the services, and Escape. The selection changes only
+/// when the button is released; while the box is drawn, and after Escape
+/// drops it, the selection is the one the drag began with.
+#[test]
+fn a_marquee_from_the_world_pointer_takes_shift_to_add_command_to_remove_and_escape_to_drop() {
+    let remove = if cfg!(target_os = "macos") {
+        ToolModifiers {
+            meta: true,
+            ..ToolModifiers::default()
+        }
+    } else {
+        ToolModifiers {
+            control: true,
+            ..ToolModifiers::default()
+        }
+    };
+    let shift = ToolModifiers {
+        shift: true,
+        ..ToolModifiers::default()
+    };
+    let plain = ToolModifiers::default();
+    let (session, [a, b, c]) = session();
+    let (services, marquee) = services(session, &[a.clone(), b.clone(), c.clone()]);
+    let pointer = |phase, at: [f32; 2], modifiers| {
+        services.world_pointer(WorldPointer {
+            phase,
+            button: "left",
+            modifiers,
+            position: at,
+            buffer_position: at,
+        })
+    };
+    let selected = || selection(&services.session().borrow());
+    let drag = |[from, to]: [[f32; 2]; 2], modifiers| {
+        let before = selected();
+        assert!(pointer(WorldPointerPhase::Down, from, modifiers).is_none());
+        assert!(pointer(WorldPointerPhase::Move, to, modifiers).is_none());
+        assert_eq!(
+            marquee.get(),
+            Some(Aabb2D::new(glam::Vec2::from(from), glam::Vec2::from(to)))
+        );
+        assert_eq!(selected(), before, "the box selects nothing before its release");
+        let result = pointer(WorldPointerPhase::Up, to, modifiers).expect("a box selection");
+        assert!(result.is_success(), "{}", result.message);
+        assert_eq!(marquee.get(), None);
+    };
+
+    drag([[0.0, 0.0], [30.0, 30.0]], plain);
+    assert_eq!(
+        selected(),
+        (sorted([&a, &b]), b.clone()),
+        "the box meets A and B, not C"
+    );
+    drag([[35.0, 35.0], [50.0, 50.0]], shift);
+    assert_eq!(selected(), (sorted([&a, &b, &c]), b.clone()), "Shift adds C");
+    drag([[5.0, 5.0], [15.0, 15.0]], remove);
+    assert_eq!(selected(), (sorted([&b, &c]), b.clone()), "Command removes A");
+
+    assert!(pointer(WorldPointerPhase::Down, [0.0, 0.0], plain).is_none());
+    assert!(pointer(WorldPointerPhase::Move, [60.0, 60.0], plain).is_none());
+    assert!(marquee.get().is_some());
+    assert_eq!(selected(), (sorted([&b, &c]), b.clone()));
+    assert!(services.escape_world_view().is_none());
+    assert_eq!(marquee.get(), None, "Escape drops the box");
+    assert_eq!(services.viewport_input().borrow().drag_mode(), None);
+    assert!(pointer(WorldPointerPhase::Up, [60.0, 60.0], plain).is_none());
+    assert_eq!(
+        selected(),
+        (sorted([&b, &c]), b),
+        "the selection is the one the dropped box began with"
     );
 }
 
