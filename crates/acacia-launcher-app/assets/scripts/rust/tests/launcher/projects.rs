@@ -71,8 +71,8 @@ fn running_projects_list_above_the_recent_ones_with_their_own_dot() {
     }
     assert!(!visible(&fixture, fixture.item("projects", first, "section-header")));
     let dot = |key: &str| classes(&fixture, fixture.item("projects", key, "status-dot"));
-    assert!(dot(second).iter().any(|class| class == "running"));
-    assert!(dot(first).iter().any(|class| class == "idle"));
+    assert!(dot(second).iter().any(|class| class == "is-running"));
+    assert!(dot(first).is_empty());
     let store = fixture.app.world.resource::<UiDocumentStore>();
     assert_eq!(
         acacia_ui_mount::presentation_text(
@@ -105,7 +105,7 @@ fn rows_show_the_path_and_last_open_and_mark_a_missing_folder() {
         let mounted = store.get(fixture.canvas).unwrap();
         let header = fixture.item("projects", "header:Recent", "section-header");
         let node = mounted.resolve(header).unwrap();
-        assert_eq!(text(mounted.view(), node), "Recent · 1");
+        assert_eq!(text(mounted.view(), node), "Recent1");
     }
 
     std::fs::rename(&first, fixture.directory.path().join("gone")).unwrap();
@@ -117,8 +117,8 @@ fn rows_show_the_path_and_last_open_and_mark_a_missing_folder() {
     fixture.settle();
     assert_eq!(row_text(&fixture, key, "card-subtitle"), "Folder not found");
     let class = |id: &str| classes(&fixture, fixture.item("projects", key, id));
-    assert!(class("card-body").iter().any(|class| class == "missing"));
-    assert!(class("status-dot").iter().any(|class| class == "missing"));
+    assert!(class("card-body").iter().any(|class| class == "is-missing"));
+    assert!(class("status-dot").iter().any(|class| class == "is-missing"));
 }
 
 /// A row whose project fails a check says which under its name, with a warning
@@ -152,8 +152,9 @@ fn a_row_that_fails_a_check_names_it() {
         )
     );
     let class = |id: &str| classes(&fixture, fixture.item("projects", key, id));
-    assert!(class("status-dot").iter().any(|class| class == "warn"));
-    assert!(!class("card-body").iter().any(|class| class == "invalid"));
+    assert!(class("status-dot").iter().any(|class| class == "is-warn"));
+    assert!(class("card-body").iter().any(|class| class == "is-warn"));
+    assert!(!class("card-body").iter().any(|class| class == "is-invalid"));
 }
 
 /// The launcher opens on the project the list shows first.
@@ -292,6 +293,11 @@ fn right_clicking_a_project_card_opens_the_context_menu_and_ignores_headers() {
     fixture.secondary(fixture.item("projects", first.to_str().unwrap(), "project-card"));
     assert_eq!(fixture.state().controller.selection().unwrap().path, first);
     assert!(fixture.popup_open("project-menu"));
+    assert!(!fixture.disabled(fixture.element("menu-open-editor")));
+    assert!(!fixture.disabled(fixture.element("menu-reveal")));
+    assert!(!fixture.disabled(fixture.element("copy-path")));
+    assert!(fixture.disabled(fixture.element("remove-project")));
+    assert!(!fixture.disabled(fixture.element("trash-project")));
 
     // Copy Path puts the project path on the clipboard and closes the menu.
     fixture.app.world.resource_mut::<WindowCommands>().queue.clear();
@@ -328,7 +334,11 @@ fn native_context_menu_routes_copy_path_from_window_menus() {
         .pop()
         .unwrap();
     assert_eq!(request.menu.id, "project-menu");
+    assert_eq!(request.menu.item("open-editor").unwrap().label, "Open in Editor");
+    assert_eq!(request.menu.item("reveal").unwrap().label, "Reveal in Finder");
     assert!(request.menu.item("copy-path").unwrap().enabled);
+    assert_eq!(request.menu.item("remove-project").unwrap().label, "Remove from List…");
+    assert_eq!(request.menu.item("trash-project").unwrap().label, "Move to Trash…");
 
     fixture.app.world.resource_mut::<WindowCommands>().queue.clear();
     assert!(fixture.app.world.resource_mut::<WindowMenus>().finish_context(

@@ -25,6 +25,14 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
             .filter(|panel| panel.failure.is_none())
             .map_or_else(String::new, |panel| panel.updated.clone()),
     );
+    view.text(
+        "status-tone",
+        match &panel {
+            Some(panel) if panel.failure.is_some() => "is-failed",
+            Some(_) => "is-opening",
+            None => "",
+        },
+    );
     let Some(panel) = panel else {
         return;
     };
@@ -93,6 +101,8 @@ pub(super) fn show(view: &mut View, state: &LauncherState, now_ms: u64) {
                     .text("title", row.title)
                     .text("elapsed", row.elapsed)
                     .text("state", state_class(row.state))
+                    .text("glyph", step_glyph(row.state))
+                    .flag("running", row.state == StepState::Running)
             })
             .collect(),
     );
@@ -112,10 +122,19 @@ pub(super) fn panel(state: &LauncherState, project: &ProjectInfo, now_ms: u64) -
 
 fn state_class(state: StepState) -> &'static str {
     match state {
-        StepState::Pending => "pending",
-        StepState::Running => "running",
-        StepState::Done => "done",
-        StepState::Failed => "failed",
-        StepState::Cancelled => "cancelled",
+        StepState::Pending => "is-pending",
+        StepState::Running => "is-running",
+        StepState::Done => "is-done",
+        StepState::Failed => "is-failed",
+        StepState::Cancelled => "is-cancelled",
+    }
+}
+
+fn step_glyph(state: StepState) -> &'static str {
+    match state {
+        StepState::Pending => "○",
+        StepState::Running => "",
+        StepState::Done => "✓",
+        StepState::Failed | StepState::Cancelled => "✕",
     }
 }

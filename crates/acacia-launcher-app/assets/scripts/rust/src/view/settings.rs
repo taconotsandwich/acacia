@@ -16,7 +16,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
     let root = root_field(&state.project_root_input, state.controller.project_root());
     view.text("root-caption", root.caption);
     view.text("root-caption-tone", if root.usable { "" } else { "warn" });
-    view.text("root-box", if root.usable { "" } else { "invalid" });
+    view.text("root-box", if root.usable { "" } else { "is-invalid" });
     view.flag("can-apply-root", root.usable && root.changed);
     view.text(
         "graphics-native",
@@ -25,6 +25,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
     view.key("graphics-backend", state.controller.graphics_backend().name());
     view.text("about-version", engine.version());
     view.text("about-commit", engine.commit());
+    view.text("about-tree-class", if engine.is_dirty() { "chip-warn" } else { "" });
     view.text(
         "about-tree",
         if engine.is_dirty() {

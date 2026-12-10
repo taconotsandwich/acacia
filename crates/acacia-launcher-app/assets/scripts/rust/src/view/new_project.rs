@@ -32,13 +32,14 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
             ""
         },
     );
-    view.text("name-box", if problem.is_some() { "invalid" } else { "" });
+    view.text("name-box", if problem.is_some() { "is-invalid" } else { "" });
     view.flag("create-mode", controller.wizard().open);
     view.flag("can-create", problem.is_none());
     view.flag("create-git", !controller.wizard().skip_git_init);
-    let packages = controller
-        .wizard()
-        .rows()
+    let rows = controller.wizard().rows();
+    let selected_count = rows.iter().filter(|row| !row.is_header && row.enabled).count();
+    view.text("packages-selected", format!("{selected_count} selected"));
+    let packages = rows
         .into_iter()
         .map(|row| {
             let key = if row.is_header {
@@ -50,25 +51,20 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
                 .text(
                     "class",
                     if row.is_header {
-                        "header"
+                        "pkg-group"
                     } else if row.requested {
-                        "requested"
+                        "is-requested"
                     } else if row.enabled {
-                        "enabled"
+                        "is-enabled"
+                    } else if row.state == "Unsupported" {
+                        "is-unavailable"
                     } else {
                         ""
                     },
                 )
-                .text(
-                    "name",
-                    if row.is_header {
-                        row.name
-                    } else {
-                        format!("{}  {}", row.name, row.id)
-                    },
-                )
+                .text("name", if row.is_header { row.name } else { row.id })
                 .text("description", row.description)
-                .text("state", format!("{} | {}", row.domain, row.state))
+                .text("state", row.state)
                 .text("action", &row.action)
                 .text("tooltip", package_tooltip(&row.action))
                 .text("toggle", package_toggle(&row.action))
@@ -92,7 +88,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
                 .text(
                     "class",
                     if id == &controller.wizard().template_id {
-                        "selected"
+                        "is-selected"
                     } else {
                         ""
                     },

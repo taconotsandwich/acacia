@@ -38,7 +38,7 @@ fn a_file_set_aside_at_start_is_told_until_it_is_dismissed() {
         "Couldn't read launcher.toml (expected `=`). Set it aside as \
          launcher.toml.unreadable-20261128-021500 and started fresh."
     );
-    assert!(fixture.has_class(notice(&fixture, "notice:1", "notice"), "warn"));
+    assert!(fixture.has_class(notice(&fixture, "notice:1", "notice"), "banner-warn"));
     assert!(fixture.shows(notice(&fixture, "notice:1", "notice-action")));
     assert!(fixture.shows(notice(&fixture, "notice:1", "dismiss-notice")));
 
@@ -61,7 +61,7 @@ fn without_an_editor_no_project_opens_and_the_notice_stays() {
     );
     select(&mut fixture, &path);
 
-    assert!(fixture.has_class(notice(&fixture, "notice:1", "notice"), "error"));
+    assert!(fixture.has_class(notice(&fixture, "notice:1", "notice"), "banner-error"));
     assert!(!fixture.shows(notice(&fixture, "notice:1", "dismiss-notice")));
     assert!(!fixture.shows(notice(&fixture, "notice:1", "notice-action")));
     assert!(fixture.disabled(fixture.element("open-editor")));
@@ -130,7 +130,7 @@ fn a_crashed_editor_is_told_on_its_row_and_in_the_inspector_until_dismissed() {
     select(&mut fixture, &path);
     let key = path.to_string_lossy().into_owned();
     let subtitle = |fixture: &Fixture| fixture.label(fixture.item("projects", &key, "card-subtitle"));
-    let failed = |fixture: &Fixture| fixture.has_class(fixture.item("projects", &key, "status-dot"), "failed");
+    let failed = |fixture: &Fixture| fixture.has_class(fixture.item("projects", &key, "status-dot"), "is-failed");
     let before = subtitle(&fixture);
 
     fixture
@@ -145,7 +145,7 @@ fn a_crashed_editor_is_told_on_its_row_and_in_the_inspector_until_dismissed() {
     assert!(failed(&fixture));
     let inspector = |id: &str| fixture.item("project-notices", "project", id);
     assert_eq!(fixture.label(inspector("notice-text")), told);
-    assert!(fixture.has_class(inspector("notice"), "error"));
+    assert!(fixture.has_class(inspector("notice"), "banner-error"));
 
     fixture.click(inspector("dismiss-notice"));
 

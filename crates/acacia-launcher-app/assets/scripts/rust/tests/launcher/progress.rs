@@ -101,7 +101,13 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     assert!(text(&fixture, "opening-elapsed").starts_with("0:0"));
     // Without a last start there is no time left to tell.
     assert_eq!(text(&fixture, "opening-summary"), "Step 4 of 9");
-    for (index, state) in [(0, "done"), (2, "done"), (3, "running"), (4, "pending"), (8, "pending")] {
+    for (index, state) in [
+        (0, "is-done"),
+        (2, "is-done"),
+        (3, "is-running"),
+        (4, "is-pending"),
+        (8, "is-pending"),
+    ] {
         assert!(
             fixture.has_class(step_row(&fixture, index, "startup-step"), state),
             "step {index} is {state}"
@@ -140,7 +146,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
             .starts_with("0:0")
     );
     let dot = fixture.item("projects", &key, "status-dot");
-    assert!(fixture.has_class(dot, "opening"));
+    assert!(fixture.has_class(dot, "is-opening"));
     // The status bar says how fresh the editor's word is while it opens.
     assert!(
         text(&fixture, "status-detail").starts_with("last update "),
@@ -154,8 +160,8 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     follow_until(&mut fixture, &project, |progress| progress.outcome.is_some());
 
     assert_eq!(text(&fixture, "opening-heading"), "The project did not open");
-    assert!(fixture.has_class(step_row(&fixture, 3, "startup-step"), "failed"));
-    assert!(fixture.has_class(segment(&fixture, 3, "segment-fill"), "failed"));
+    assert!(fixture.has_class(step_row(&fixture, 3, "startup-step"), "is-failed"));
+    assert!(fixture.has_class(segment(&fixture, 3, "segment-fill"), "is-failed"));
     assert_eq!(
         text(&fixture, "failure-reason"),
         "the asset database could not be opened"
@@ -177,7 +183,7 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     assert!(fixture.shows(fixture.element("retry-opening")));
     assert!(!enabled(&fixture, fixture.element("retry-opening")));
     assert!(fixture.shows(fixture.element("dismiss-opening")));
-    assert!(fixture.has_class(dot, "failed"));
+    assert!(fixture.has_class(dot, "is-failed"));
     assert_eq!(
         fixture.label(fixture.item("projects", &key, "card-subtitle")),
         "The project did not open"
