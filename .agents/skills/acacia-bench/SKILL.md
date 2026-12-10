@@ -65,7 +65,9 @@ nothing else is needed to scope a run to the host.
 - `linux-instructions` needs Linux and Valgrind, so instruction counts are
   Linux only. On macOS most of `core` is unavailable; `list` shows which
   targets need it.
-- `gpu`, `audio-output-device` and `chrome-for-testing` are probed.
+- `gpu`, `audio-output-device` and `chrome-for-testing` are probed (`just bench`
+  sets `ACACIA_GPU_TEST_ADAPTER=hardware` so `gpu` targets probe a hardware
+  adapter).
 - `ios-simulator`, `android-emulator` and `ci-workers` need their variable
   set (`ACACIA_BENCH_IOS_SIMULATOR`, `ACACIA_BENCH_ANDROID_SERIAL`,
   `ACACIA_BENCH_CI_SOURCE`).
