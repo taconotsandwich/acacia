@@ -16,6 +16,9 @@
 #[path = "viewport/assets.rs"]
 #[doc(hidden)]
 pub(crate) mod assets;
+#[path = "viewport/box_select.rs"]
+#[doc(hidden)]
+pub(crate) mod box_select;
 #[path = "viewport/camera.rs"]
 #[doc(hidden)]
 pub mod camera;
@@ -48,6 +51,9 @@ pub mod gizmo_2d;
 #[path = "viewport/gizmo_drag.rs"]
 #[doc(hidden)]
 pub(crate) mod gizmo_drag;
+#[path = "viewport/gizmo_icons.rs"]
+#[doc(hidden)]
+pub(crate) mod gizmo_icons;
 #[path = "viewport/guides.rs"]
 #[doc(hidden)]
 pub(crate) mod guides;
@@ -64,6 +70,9 @@ pub mod inspection;
 #[path = "viewport/interaction.rs"]
 #[doc(hidden)]
 pub(crate) mod interaction;
+#[path = "viewport/light_handles.rs"]
+#[doc(hidden)]
+pub(crate) mod light_handles;
 #[path = "viewport/navigation.rs"]
 #[doc(hidden)]
 pub(crate) mod navigation;
@@ -263,6 +272,10 @@ pub struct ViewportRenderer {
     view_turn: Option<orientation::ViewTurn>,
     /// The in-progress gizmo drag, if any.
     gizmo_drag: Option<GizmoDrag>,
+    /// The grabbed handle of the active node's light, if any.
+    light_drag: Option<light_handles::LightHandleDrag>,
+    /// The box selection marquee, in buffer pixels, if one is dragged.
+    marquee: Option<acacia_core::Aabb2D>,
     /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the
     /// flat XY editor camera when the world has 2D-renderable content.
     view_mode: ViewportViewMode,

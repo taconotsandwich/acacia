@@ -1,4 +1,6 @@
 use super::*;
+mod box_select;
+mod light_handles;
 mod play;
 mod tools;
 

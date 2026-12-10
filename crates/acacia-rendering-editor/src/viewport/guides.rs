@@ -1,5 +1,6 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
+use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::rgba_u8;
 
 use super::ViewportRenderer;
@@ -7,17 +8,19 @@ use super::drawing::OverlayMarks;
 
 impl ViewportRenderer {
     /// Draw the camera guides of the active view, then the extensions'
-    /// guides. The 2D view draws its cameras' rectangles; the 3D view draws
-    /// its cameras, lights and baked lighting. Guides take the palette's
-    /// guide color, and the accent when selected.
+    /// guides. The 2D view draws its cameras' rectangles while cameras
+    /// show; the 3D view draws its cameras, lights and baked lighting.
+    /// Guides take the palette's guide color, and the accent when selected.
     #[doc(hidden)]
     $test_visibility fn draw_authoring_guides(&self, marks: &mut OverlayMarks) {
         let selected = self.selected_entity();
         let palette = self.palette();
         if let (Some(rect), Some(view)) = (self.editor_2d_view_rect(), &self.view_2d) {
-            for (entity, camera_rect) in view.camera_guides(&self.app.world, self.view_size()) {
-                let color = rgba_u8(palette.guide(Some(entity) == selected));
-                self.draw_world_rect_2d(marks, rect, camera_rect, color);
+            if self.shows_gizmo(GizmoKind::Camera) {
+                for (entity, camera_rect) in view.camera_guides(&self.app.world, self.view_size()) {
+                    let color = rgba_u8(palette.guide(Some(entity) == selected));
+                    self.draw_world_rect_2d(marks, rect, camera_rect, color);
+                }
             }
         } else if let Some(view) = &self.view_3d {
             let view_proj = self.editor_view_projection_3d();

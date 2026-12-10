@@ -224,9 +224,15 @@ fn ignored_pointer_falls_through_to_selection() {
     tools.select(&target);
     assert!(tools.activate("fixture.tool.ignore").is_success());
 
-    // Nothing is under the pointer, so the press the tool ignores clears
-    // the selection, as it does with Select.
-    let result = tools.pointer(WorldPointerPhase::Down);
+    // Nothing is under the pointer, so the click the tool ignores clears
+    // the selection on release, as it does with Select: a drag from the
+    // press would have been a box selection.
+    assert!(tools.pointer(WorldPointerPhase::Down).is_none());
+    assert_eq!(
+        tools.services.session().borrow().snapshot().selected_node_ids,
+        vec![target]
+    );
+    let result = tools.pointer(WorldPointerPhase::Up);
     assert!(result.is_some_and(|result| result.is_success()));
     assert!(
         tools
@@ -237,7 +243,6 @@ fn ignored_pointer_falls_through_to_selection() {
             .selected_node_ids
             .is_empty()
     );
-    tools.pointer(WorldPointerPhase::Up);
     assert_eq!(tools.drain(), "ignore:Down\nignore:Up\n");
     assert_eq!(tools.active_tool(), ToolId::new("fixture.tool.ignore"));
 }

@@ -6,7 +6,10 @@ use super::{AssetEntry, ConsoleEntry, EditorCommand, EditorState, Node, Selectio
 impl EditorState {
     pub(super) fn current_selection(&self) -> SelectionState {
         if !self.selected_node_id.is_empty() {
-            return SelectionState::node(self.selected_node_id.clone());
+            return SelectionState {
+                node_ids: self.selected_node_ids.clone(),
+                ..SelectionState::node(self.selected_node_id.clone())
+            };
         }
 
         if !self.selected_asset_id.is_empty() {
@@ -93,14 +96,12 @@ impl EditorState {
 
         self.selected_node_id = selection.node_id.clone();
         self.selected_asset_id = selection.asset_id.clone();
-        // Any selection change collapses the multi-selection set to the new
-        // active node (Unity-style: a plain click clears the extra selection).
-        // `select_nodes` re-widens the set immediately after this applies.
-        self.selected_node_ids = if selection.node_id.is_empty() {
-            Vec::new()
-        } else {
-            vec![selection.node_id.clone()]
-        };
+        self.selected_node_ids = selection
+            .node_ids
+            .iter()
+            .filter(|id| self.holds_node(id))
+            .cloned()
+            .collect();
         self.viewport_status = viewport_status.to_string();
     }
 
@@ -139,19 +140,23 @@ impl EditorState {
             return;
         };
 
-        let before = self.current_selection();
         let after = SelectionState::node(node.id.clone());
+        self.record_node_selection(after, node.name.clone());
+    }
+
+    fn record_node_selection(&mut self, after: SelectionState, name: String) {
+        let before = self.current_selection();
         if before == after && !self.project_settings_target {
             return;
         }
 
         self.execute_command(EditorCommand::Selection {
             transaction_id: crate::EditorTransactionId::new(),
-            label: format!("Select node {}", node.name),
+            label: format!("Select node {name}"),
             before,
             before_status: self.viewport_status.clone(),
             after,
-            after_status: format!("Selected node: {}", node.name),
+            after_status: format!("Selected node: {name}"),
         });
     }
 
@@ -160,20 +165,19 @@ impl EditorState {
     /// and hierarchy highlighting. Unknown ids are dropped; an empty result
     /// clears the selection.
     pub fn select_nodes(&mut self, ids: &[String]) {
-        let valid: Vec<String> = ids
+        let nodes: Vec<&Node> = ids
             .iter()
-            .filter(|id| self.expanded_nodes.iter().any(|node| &node.id == *id))
-            .cloned()
+            .filter_map(|id| self.expanded_nodes.iter().find(|node| &node.id == id))
             .collect();
-        if valid.is_empty() {
+        let Some(active) = nodes.first() else {
             self.clear_selection();
             return;
-        }
-        // Make the first the active node (records undo + applies, which resets
-        // the multi-set to just the active)...
-        self.select_node(&valid[0]);
-        // ...then widen the set to the full selection.
-        self.selected_node_ids = valid;
+        };
+        let after = SelectionState {
+            node_ids: nodes.iter().map(|node| node.id.clone()).collect(),
+            ..SelectionState::node(active.id.clone())
+        };
+        self.record_node_selection(after, active.name.clone());
     }
 
     /// Select `ids` when one of them is a node of `running`, the running

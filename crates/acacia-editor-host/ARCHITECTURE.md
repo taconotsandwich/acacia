@@ -101,6 +101,16 @@ Package: `acacia-editor`. Zone: tooling.
     (`WorldView::orientation_at`) is taken before the transform gizmo and
     picking. It starts an orbit drag; a release within `CLICK_SLOP` of an
     axis disc turns the view down that axis (`WorldView::align_view`).
+12. A left press takes the selected light's handles
+    (`world_view::light_handles`) after the orientation widget and before
+    the gizmo. The view previews the drag; only a left release writes the
+    field, once, through `set_node_component_field`; Escape puts it back.
+13. 3D guides of a `GizmoKind` draw only while
+    `WorldViewGuidePainter::shows` it.
+14. A left press on empty space, or with the Select tool, picks on
+    release; dragged past `CLICK_SLOP` it shows a marquee and selects
+    `WorldView::nodes_in_rect` through `select_nodes`: Shift adds, Command
+    (Control off macOS) removes. Escape drops the marquee.
 
 ## Dependencies
 
@@ -125,8 +135,8 @@ Package: `acacia-editor`. Zone: tooling.
 - `src/tests/`: session thread, snapshot queries against the session
   route table, control, builds and declaration reload, managed editor,
   render ticks and capture, import watcher, play gates and presentation,
-  profiler metrics projection, world-view geometry, contribution-view
-  selection.
+  profiler metrics projection, world-view geometry, light handle
+  drags and box selection, contribution-view selection.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
   `isolation.editor-host-ui-lint`,

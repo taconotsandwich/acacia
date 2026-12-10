@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -15,6 +15,7 @@ use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
+use acacia_editor_host::world_view::light_handles::LightEdit;
 use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 use acacia_gizmos::GizmoSnapSpec;
@@ -411,5 +412,25 @@ impl WorldView for ViewportRenderer {
 
     fn apply_device_loss(&mut self, device_lost: bool) -> bool {
         drive_world_view!(self, { ViewportRenderer::apply_device_loss(self, device_lost) })
+    }
+
+    fn begin_light_drag(&mut self, x: f64, y: f64) -> Option<LightEdit> {
+        drive_world_view!(self, { ViewportRenderer::begin_light_drag(self, x, y) })
+    }
+
+    fn light_drag_to(&mut self, x: f64, y: f64) -> Option<LightEdit> {
+        drive_world_view!(self, { ViewportRenderer::light_drag_to(self, x, y) })
+    }
+
+    fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit> {
+        drive_world_view!(self, { ViewportRenderer::end_light_drag(self, keep) })
+    }
+
+    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
+        ViewportRenderer::nodes_in_rect(self, rect)
+    }
+
+    fn set_marquee(&mut self, rect: Option<Aabb2D>) {
+        drive_world_view!(self, { ViewportRenderer::set_marquee(self, rect) })
     }
 }

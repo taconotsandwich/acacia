@@ -2,7 +2,7 @@
 //! spheres and its cone two rings around its forward axis, the node's Z, the
 //! same axis the runtime's cone reads.
 
-use acacia_editor_protocol::viewport::ToolShape;
+use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind, ToolShape};
 use glam::{Vec2, Vec3};
 
 use super::{
@@ -33,6 +33,17 @@ const AXIS_LENGTH: f32 = 1.0;
 const NEAREST: f32 = 0.01;
 /// The largest full angle a cone covers.
 const FULL_CIRCLE: f32 = 360.0;
+
+/// The scene view marks every 2D and 3D source with the audio icon, so a
+/// source without a mesh can be seen and clicked.
+pub(crate) fn register_icons(registry: &mut acacia_editor_protocol::EditorRegistry) {
+    for component in [SOURCE, SOURCE_2D] {
+        registry.add(GizmoIconComponent {
+            component,
+            kind: GizmoKind::Audio,
+        });
+    }
+}
 
 pub(crate) fn source(fields: &Fields, pose: Pose) -> Gizmo {
     let mut gizmo = Gizmo::default();

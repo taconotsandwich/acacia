@@ -14,9 +14,9 @@ Package: `acacia-rendering2d`. Zone: tooling.
   Play (`runtime`).
 - Adds to the World View (`world-view`): the sprite plugins and feature
   constructors, the world-sprite and `Camera2D` layer features, the
-  editor's 2D camera, sprite and world-space canvas picking, sprite
-  loading and counters, and the composition the project's player draws
-  with.
+  editor's 2D camera, the camera icon of `Camera2D` nodes, sprite and
+  world-space canvas picking, sprite loading and counters, and the
+  composition the project's player draws with.
 - Binds a 2D camera's projection for the tween preview (`tweening`).
 
 ## Layout
@@ -27,7 +27,7 @@ Package: `acacia-rendering2d`. Zone: tooling.
 | `world_transform`, `camera_status`, `tween_preview` | The transform, status line and tween providers |
 | `src/world_view/stages.rs` | App stages, pipeline features and the renderer stage |
 | `src/world_view/composition.rs` | Where the 2D layer draws, as the project's player draws it |
-| `src/world_view/view.rs` | The editor's 2D camera |
+| `src/world_view/view.rs` | The editor's 2D camera; the `GizmoIconComponent` marking `Camera2D` |
 | `src/world_view/picking.rs`, `src/world_view/geometry.rs` | Sprite and canvas picking; quad hit tests |
 | `src/world_view/assets.rs`, `src/world_view/stats.rs` | Sprite loading status; sprite counters |
 
@@ -35,7 +35,7 @@ Package: `acacia-rendering2d`. Zone: tooling.
 
 - None public: every item is a provider constant added through
   `register`, such as `WorldTransform2DProvider`, `CameraDescriber`,
-  `WorldView2dProvider`, `WorldViewAppStage` and
+  `WorldView2dProvider`, `GizmoIconComponent`, `WorldViewAppStage` and
   `WorldViewExtensionProvider` values.
 
 ## Invariants and decisions
@@ -74,7 +74,8 @@ Package: `acacia-rendering2d`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: world transforms, inspector sections and quad geometry.
+- `src/tests/`: world transforms, inspector sections, quad geometry and
+  the `Camera2D` icon entry.
   `tests/integration/` (`runtime`): `camera_status`.
 - Steps: `breadth.acacia-rendering2d-editor`, with `runtime`, `host`,
   `world-view` and `tweening`.

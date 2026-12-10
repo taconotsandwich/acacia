@@ -121,8 +121,10 @@ Package: `acacia-audio`. Zone: tooling.
 ## Entry points
 
 - `register`, called from `crates/acacia-editor-app/src/package_editors.rs`
-  with `editor-package-acacia-audio`, adds the two panels and the
-  reflection settings check to the `EditorRegistry`.
+  with `editor-package-acacia-audio`, adds the two panels, the
+  reflection settings check and the `GizmoIconComponent` entries that
+  mark 2D and 3D sources with the scene view's audio icon to the
+  `EditorRegistry`.
 - `#[editor_window]` on `SpatialWindow` and `#[editor_tool]` on
   `SpatialTool`, and each `package_asset!`, register through `linkme` in
   `acacia-script-rs` when the crate is linked.

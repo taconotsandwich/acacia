@@ -58,5 +58,21 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 #[cfg(all(test, feature = "host"))]
 fn initialize_editor_registry() {
-    acacia_editor_protocol::ensure_editor_registry_with(register);
+    acacia_editor_protocol::ensure_editor_registry_with(|registry| {
+        register(registry);
+        // The 3D package marks its lights and cameras with icons; the tests
+        // here link no package editor, so they mark the two they draw.
+        for (component, kind) in [
+            (
+                "acacia.render3d.PointLight3D",
+                acacia_editor_protocol::viewport::GizmoKind::Light,
+            ),
+            (
+                "acacia.render3d.Camera3D",
+                acacia_editor_protocol::viewport::GizmoKind::Camera,
+            ),
+        ] {
+            registry.add(acacia_editor_protocol::viewport::GizmoIconComponent { component, kind });
+        }
+    });
 }

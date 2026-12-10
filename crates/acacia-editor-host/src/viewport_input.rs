@@ -1,8 +1,10 @@
-use acacia_core::NodePose3D;
+use acacia_core::{Aabb2D, NodePose3D};
 use acacia_editor::state::BuiltinTool;
+use acacia_editor_protocol::viewport::ToolModifiers;
 use glam::{Quat, Vec3};
 use std::collections::HashSet;
 
+use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{OrientationHit, ViewAxis};
 mod actions;
 mod interaction;
@@ -24,6 +26,70 @@ pub enum DragMode {
     /// Dragging a transform-gizmo axis handle; viewport-moved drives the
     /// selected node's transform instead of the camera.
     Gizmo,
+    /// Dragging a handle of the selected light; viewport-moved drives the
+    /// light field the handle edits.
+    Light,
+    /// Dragging a box selection; viewport-moved grows the marquee.
+    Box,
+}
+
+/// How a box selection changes the selection, by the modifiers held when
+/// it is let go.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BoxSelectMode {
+    /// The nodes in the box become the selection.
+    #[default]
+    Replace,
+    /// The nodes in the box join the selection.
+    Add,
+    /// The nodes in the box leave the selection.
+    Remove,
+}
+
+impl BoxSelectMode {
+    /// The mode `modifiers` choose: Command on macOS, Control elsewhere,
+    /// removes, even with Shift; else Shift adds; else the box replaces the
+    /// selection.
+    pub fn from_modifiers(modifiers: ToolModifiers) -> Self {
+        let remove = if cfg!(target_os = "macos") {
+            modifiers.meta
+        } else {
+            modifiers.control
+        };
+        if remove {
+            Self::Remove
+        } else if modifiers.shift {
+            Self::Add
+        } else {
+            Self::Replace
+        }
+    }
+}
+
+/// A left press that becomes a box selection once the pointer leaves
+/// [`CLICK_SLOP`] of it, and a click on what it landed on otherwise.
+struct BoxPress {
+    /// Where the press landed, in logical and in buffer pixels.
+    point: (f32, f32),
+    buffer: [f32; 2],
+    /// The node under the press, which a click selects.
+    picked: Option<String>,
+    /// Whether the pointer has left the click slop.
+    dragging: bool,
+}
+
+/// How a box press ended.
+enum BoxPressEnd {
+    /// A click on the node the press landed on, or on empty space.
+    Click(Option<String>),
+    /// A box selection over this rectangle, in buffer pixels.
+    Box(Aabb2D),
+}
+
+/// The rectangle, in buffer pixels, with corners `a` and `b`.
+fn spanned(a: [f32; 2], b: [f32; 2]) -> Aabb2D {
+    let (a, b) = (glam::Vec2::from_array(a), glam::Vec2::from_array(b));
+    Aabb2D::new(a.min(b), a.max(b))
 }
 
 /// UI-thread input state for the viewport camera: the active mouse drag, whether
@@ -35,8 +101,12 @@ pub struct ViewportInput {
     right_down: bool,
     last: Option<(f32, f32)>,
     gizmo_start: Option<(String, NodePose3D)>,
+    /// The light field a handle drag edits, at its value when grabbed.
+    light_start: Option<LightEdit>,
     /// The orientation widget part a left press landed on, and where.
     orientation_press: Option<(OrientationHit, (f32, f32))>,
+    /// The left press a drag turns into a box selection.
+    box_press: Option<BoxPress>,
     held_keys: HashSet<String>,
     /// Mouse buttons currently held over the viewport while playing, forwarded to
     /// the running game each pointer event as `Mouse/<name>` control names.
@@ -108,6 +178,13 @@ impl ViewportInput {
         self.last = Some(point);
     }
 
+    /// Start dragging the light handle that grabbed `start`.
+    pub fn begin_light_drag(&mut self, start: LightEdit) {
+        self.active = Some(DragMode::Light);
+        self.light_start = Some(start);
+        self.last = None;
+    }
+
     /// Start a press on the orientation widget at `point`: a drag from it
     /// orbits the view, and a release close by clicks `hit`.
     pub fn begin_orientation_press(&mut self, hit: OrientationHit, point: (f32, f32)) {
@@ -126,6 +203,44 @@ impl ViewportInput {
         ((point.0 - x).hypot(point.1 - y) <= CLICK_SLOP).then_some(axis)
     }
 
+    /// Hold a left press at `point`, buffer pixel `buffer`, on `picked`: a
+    /// drag turns it into a box selection, a release in place clicks.
+    fn begin_box_press(&mut self, picked: Option<String>, point: (f32, f32), buffer: [f32; 2]) {
+        self.box_press = Some(BoxPress {
+            point,
+            buffer,
+            picked,
+            dragging: false,
+        });
+    }
+
+    /// Move the held press to `point`, buffer pixel `buffer`: the marquee,
+    /// in buffer pixels, once the pointer has left [`CLICK_SLOP`] of the
+    /// press.
+    fn box_drag_to(&mut self, point: (f32, f32), buffer: [f32; 2]) -> Option<Aabb2D> {
+        let press = self.box_press.as_mut()?;
+        if !press.dragging && (point.0 - press.point.0).hypot(point.1 - press.point.1) <= CLICK_SLOP {
+            return None;
+        }
+        press.dragging = true;
+        self.active = Some(DragMode::Box);
+        Some(spanned(press.buffer, buffer))
+    }
+
+    /// End the held press at `point`, buffer pixel `buffer`, and every drag
+    /// with it: a box selection when the pointer left [`CLICK_SLOP`] of the
+    /// press, else a click.
+    fn end_box_press(&mut self, point: (f32, f32), buffer: [f32; 2]) -> Option<BoxPressEnd> {
+        let press = self.box_press.take()?;
+        self.end_drag();
+        let moved = (point.0 - press.point.0).hypot(point.1 - press.point.1) > CLICK_SLOP;
+        Some(if press.dragging || moved {
+            BoxPressEnd::Box(spanned(press.buffer, buffer))
+        } else {
+            BoxPressEnd::Click(press.picked)
+        })
+    }
+
     pub fn end_drag(&mut self) -> Option<(String, NodePose3D)> {
         let transform = if self.active == Some(DragMode::Gizmo) {
             self.gizmo_start.take()
@@ -136,6 +251,8 @@ impl ViewportInput {
         self.right_down = false;
         self.last = None;
         self.orientation_press = None;
+        self.light_start = None;
+        self.box_press = None;
         transform
     }
 
@@ -146,7 +263,7 @@ impl ViewportInput {
 
     pub fn camera_motion(&mut self, x: f32, y: f32) -> Option<(DragMode, f32, f32)> {
         let mode = self.active?;
-        if mode == DragMode::Gizmo {
+        if matches!(mode, DragMode::Gizmo | DragMode::Light | DragMode::Box) {
             return None;
         }
         let delta = self.last.map(|(lx, ly)| (x - lx, y - ly));

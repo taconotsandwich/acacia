@@ -121,6 +121,8 @@ impl ViewportRenderer {
             selection: Vec::new(),
             hover_point: None,
             view_turn: None,
+            light_drag: None,
+            marquee: None,
             gizmo_drag: None,
             view_mode: ViewportViewMode::D3,
             view_mode_locked: false,

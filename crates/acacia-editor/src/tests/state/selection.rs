@@ -58,3 +58,19 @@ fn select_nodes_tracks_a_set_that_collapses_on_single_select() {
     state.clear_selection();
     assert!(state.selected_node_ids().is_empty());
 }
+
+#[test]
+fn selection_history_restores_membership_when_the_active_node_stays_the_same() {
+    let mut state = multi_selected_state();
+    let both = state.selected_node_ids().to_vec();
+    let active = &both[..1];
+    state.select_nodes(active);
+
+    assert!(state.undo().is_some());
+    assert_eq!(state.selected_node_ids(), both);
+    assert_eq!(state.snapshot().selected_node_id, both[0]);
+
+    assert!(state.redo().is_some());
+    assert_eq!(state.selected_node_ids(), active);
+    assert_eq!(state.snapshot().selected_node_id, both[0]);
+}
