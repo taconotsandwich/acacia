@@ -125,14 +125,7 @@ impl Projects {
                         .text("label", &template.label)
                         .text("description", &template.description)
                         .text("icon", &template.icon)
-                        .text(
-                            "class",
-                            if template.id == draft.template {
-                                "selected"
-                            } else {
-                                ""
-                            },
-                        )
+                        .text("class", if template.id == draft.template { "selected" } else { "" })
                 })
                 .collect(),
         );

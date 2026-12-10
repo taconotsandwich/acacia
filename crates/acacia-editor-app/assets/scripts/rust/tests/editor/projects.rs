@@ -208,3 +208,48 @@ fn the_footer_names_the_path_the_project_will_be_created_at() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// A card shows its template's editor icon at 12 px, 6 px before the label.
+/// The footer sits 4 px further below the cards than the dialog's row gap and
+/// holds the path level with the buttons. Layout snaps edges to whole pixels,
+/// so the path's line centres within half a pixel of the buttons'.
+#[test]
+fn template_cards_and_the_footer_keep_the_design_spacing() {
+    let (mut app, thread, entity) = fixture();
+    app.world.resource_mut::<EditorPlatform>().templates = vec![acacia_editor_host::new_project::NewProjectTemplate {
+        id: "core".into(),
+        label: "Core".into(),
+        description: "An empty world".into(),
+        icon: "wrench-screwdriver".into(),
+    }];
+    begin(&mut app, entity);
+    let card = |local: &str| {
+        let element = component_icons::item(&app, entity, "project-templates", "core", local);
+        let store = app.world.resource::<UiDocumentStore>();
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap()
+    };
+    let icon = component_icons::item(&app, entity, "project-templates", "core", "project-template-icon");
+    component_icons::assert_icon(&app, entity, icon, "wrench-screwdriver", 12.0);
+    let (icon, label) = (card("project-template-icon"), card("project-template-label"));
+    assert_eq!(label.x - icon.x, 18.0, "12 px icon and 6 px gap");
+    let rect = |id: &str| asset_browser::rect(&app, entity, id, None);
+    let (templates, target, confirm) = (
+        rect("project-templates"),
+        rect("new-project-target"),
+        rect("new-project-confirm"),
+    );
+    assert_eq!(
+        confirm.y - (templates.y + templates.height.get()),
+        16.0,
+        "12 px row gap and 4 px footer padding"
+    );
+    let middle = |rect: acacia_ui_api::UiElementRect| rect.y + rect.height.get() / 2.0;
+    assert!(
+        (middle(target) - middle(confirm)).abs() <= 0.5,
+        "the path is level with the buttons, within the half pixel edge snapping leaves: {} against {}",
+        middle(target),
+        middle(confirm)
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
