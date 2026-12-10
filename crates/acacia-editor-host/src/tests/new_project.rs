@@ -18,51 +18,35 @@ fn draft_cancel_and_reopen_discard_old_values_and_errors() {
 }
 
 #[test]
-fn target_path_joins_the_trimmed_name_onto_the_location() {
+fn target_path_joins_the_trimmed_name_onto_the_absolute_location() {
+    let parent = std::env::current_dir().unwrap();
     let mut draft = NewProjectDraft::default();
-    draft.begin(None, PathBuf::from("/projects"));
-    assert_eq!(draft.target_path(), "/projects", "no name yet");
+    draft.begin(None, parent.clone());
+    assert_eq!(Path::new(&draft.target_path()), parent, "no name yet");
     draft.edit("name", "  arena ");
-    assert_eq!(
-        Path::new(&draft.target_path()),
-        Path::new("/projects").join("arena")
-    );
+    assert_eq!(Path::new(&draft.target_path()), parent.join("arena"));
     draft.edit("location", " relative ");
-    assert_eq!(
-        Path::new(&draft.target_path()),
-        std::env::current_dir().unwrap().join("relative").join("arena")
-    );
+    assert_eq!(Path::new(&draft.target_path()), parent.join("relative").join("arena"));
     draft.edit("location", "  ");
     assert_eq!(draft.target_path(), "", "no location");
 }
 
 #[test]
-fn templates_carry_a_description_and_an_icon_in_catalog_order() {
-    let templates = acacia_project::scaffold::bundled_template_presets()
-        .unwrap()
-        .into_iter()
-        .map(NewProjectTemplate::from)
-        .collect::<Vec<_>>();
-    let ids = templates
-        .iter()
-        .map(|template| template.id.as_str())
-        .collect::<Vec<_>>();
+fn a_template_keeps_its_presets_label_description_and_icon() {
+    let template = NewProjectTemplate::from(acacia_project::scaffold::TemplatePreset {
+        id: "sample-2d-minimal".into(),
+        label: "2D Minimal".into(),
+        description: "A 2D world with a camera".into(),
+        icon: "squares-2x2".into(),
+    });
     assert_eq!(
-        ids,
-        [
-            "sample-3d-minimal",
-            "sample-2d-minimal",
-            "sample-core",
-            "sample-rust-minimal",
-            "sample-nostd-minimal"
-        ]
-    );
-    assert_eq!(templates[0].label, "3D Minimal");
-    assert_eq!(templates[0].icon, "cube");
-    assert!(
-        templates
-            .iter()
-            .all(|t| !t.description.is_empty() && !t.icon.is_empty())
+        template,
+        NewProjectTemplate {
+            id: "sample-2d-minimal".into(),
+            label: "2D Minimal".into(),
+            description: "A 2D world with a camera".into(),
+            icon: "squares-2x2".into(),
+        }
     );
 }
 

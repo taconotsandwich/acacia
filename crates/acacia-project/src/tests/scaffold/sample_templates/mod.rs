@@ -71,3 +71,64 @@ fn committed_sample_baselines_read_their_missing_outputs_as_stale() {
         }
     }
 }
+
+#[test]
+fn bundled_presets_carry_each_samples_label_description_and_icon() {
+    let presets = bundled_template_presets().unwrap();
+    assert_eq!(
+        presets[0],
+        TemplatePreset {
+            id: "sample-3d-minimal".into(),
+            label: "3D Minimal".into(),
+            description: "A 3D world with a camera and a directional light".into(),
+            icon: "cube".into(),
+        }
+    );
+    let icons = presets.iter().map(|preset| preset.icon.as_str()).collect::<Vec<_>>();
+    assert_eq!(
+        icons,
+        [
+            "cube",
+            "squares-2x2",
+            "wrench-screwdriver",
+            "code-bracket",
+            "document-text"
+        ]
+    );
+    assert!(presets.iter().all(|preset| !preset.description.trim().is_empty()));
+}
+
+#[test]
+fn a_sample_with_a_blank_label_description_or_icon_is_rejected() {
+    let root = tempfile::tempdir().unwrap();
+    for field in ["label", "description", "icon"] {
+        let mut samples = CANONICAL_SAMPLE_IDS
+            .iter()
+            .zip(0..)
+            .map(|(id, order)| CatalogSample {
+                id: (*id).into(),
+                label: "Label".into(),
+                description: "Sets up a world".into(),
+                icon: "cube".into(),
+                order,
+            })
+            .collect::<Vec<_>>();
+        *match field {
+            "label" => &mut samples[0].label,
+            "description" => &mut samples[0].description,
+            _ => &mut samples[0].icon,
+        } = " ".into();
+        let file = CatalogFile {
+            schema: CATALOG_SCHEMA_V1,
+            default: CANONICAL_SAMPLE_IDS[0].into(),
+            samples,
+        };
+        let Err(error) = validate_catalog(root.path().to_path_buf(), file) else {
+            panic!("a blank {field} is accepted");
+        };
+        assert_eq!(
+            error.to_string(),
+            format!("sample '{}' has an empty {field}", CANONICAL_SAMPLE_IDS[0])
+        );
+    }
+}
