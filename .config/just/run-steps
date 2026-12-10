@@ -728,14 +728,14 @@ if [ "$mode" = tiers ]; then
 fi
 
 # The steps the covering recipe prints for the --covering paths, or null.
-covered=null
+printf 'null\n' >"$tmp/covered.json"
 if [ "$covering_paths" != '[]' ]; then
     covering_recipe=$(jq --binary -r "$jq_defs"' [all_recipes | select(marked("covering")) | .namepath]
         | if length == 1 then .[0] else empty end' "$tmp/dump.json") || die "cannot read the recipes of $justfile"
     [ -n "$covering_recipe" ] || die "--covering needs exactly one recipe marked covering=steps in $justfile"
     just --justfile "$justfile" "$covering_recipe" "$covering_paths" >"$tmp/covered.txt" ||
         die "recipe \`$covering_recipe\` failed"
-    covered=$(jq --binary -R -s -c '[splits("\n") | select(. != "")]' "$tmp/covered.txt") ||
+    jq --binary -R -s -c '[splits("\n") | select(. != "")]' "$tmp/covered.txt" >"$tmp/covered.json" ||
         die "cannot read the output of recipe \`$covering_recipe\`"
 fi
 
@@ -744,9 +744,9 @@ for gate in $(jq --binary -nr "$jq_defs"' gates[]'); do
     gate_holds "$gate" && holds="$holds $gate"
 done
 jq --binary -n --slurpfile catalog "$tmp/catalog.json" --argjson tiers "$tiers" --argjson skip "$skip" --argjson only "$only" \
-    --argjson exact "$step_filters" --argjson covered "$covered" --argjson kinds "$kind_filters" \
+    --argjson exact "$step_filters" --slurpfile covered "$tmp/covered.json" --argjson kinds "$kind_filters" \
     --arg holds "$holds" --arg here "$host_os $host_arch" \
-    "$jq_defs"' selection($catalog[0].steps; $tiers; $skip; $only; $exact; $covered; $kinds; [$holds | splits(" ") | select(. != "")]; $here)' \
+    "$jq_defs"' selection($catalog[0].steps; $tiers; $skip; $only; $exact; $covered[0]; $kinds; [$holds | splits(" ") | select(. != "")]; $here)' \
     >"$tmp/selection.json" || die "cannot select steps"
 error=$(jq --binary -r '.error // empty' "$tmp/selection.json")
 [ -z "$error" ] || die "$error"
