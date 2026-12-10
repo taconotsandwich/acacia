@@ -199,3 +199,69 @@ fn a_subpath_that_returns_to_its_start_fills_like_one_that_closes_there() {
         );
     }
 }
+
+#[test]
+fn stroke_linecap_and_linejoin_follow_web_geometry() {
+    let line = parse_path("M 10 10 L 30 10").unwrap();
+    let butt = stroke_parsed_path(
+        &line,
+        4.0,
+        StrokeLinecap::Butt,
+        StrokeLinejoin::Miter,
+        [0.0; 2],
+        [1.0; 4],
+    )
+    .unwrap();
+    let butt_bounds = bounds(&butt).unwrap();
+    assert!((butt_bounds[0] - 10.0).abs() < 0.05 && (butt_bounds[2] - 20.0).abs() < 0.05);
+
+    let square = stroke_parsed_path(
+        &line,
+        4.0,
+        StrokeLinecap::Square,
+        StrokeLinejoin::Miter,
+        [0.0; 2],
+        [1.0; 4],
+    )
+    .unwrap();
+    let square_bounds = bounds(&square).unwrap();
+    assert!((square_bounds[0] - 8.0).abs() < 0.05 && (square_bounds[2] - 24.0).abs() < 0.05);
+
+    let round = stroke_parsed_path(
+        &line,
+        4.0,
+        StrokeLinecap::Round,
+        StrokeLinejoin::Round,
+        [0.0; 2],
+        [1.0; 4],
+    )
+    .unwrap();
+    assert!(round.iter().all(|v| (v.radius - 2.0).abs() < 1e-4));
+
+    let corner = parse_path("M 0 0 L 20 0 L 20 20").unwrap();
+    let miter = stroke_parsed_path(
+        &corner,
+        6.0,
+        StrokeLinecap::Butt,
+        StrokeLinejoin::Miter,
+        [0.0; 2],
+        [1.0; 4],
+    )
+    .unwrap();
+    let bevel = stroke_parsed_path(
+        &corner,
+        6.0,
+        StrokeLinecap::Butt,
+        StrokeLinejoin::Bevel,
+        [0.0; 2],
+        [1.0; 4],
+    )
+    .unwrap();
+    let miter_max_x = miter.iter().map(|v| v.position[0]).fold(f32::NEG_INFINITY, f32::max);
+    let bevel_max_x = bevel.iter().map(|v| v.position[0]).fold(f32::NEG_INFINITY, f32::max);
+    // Right-angle miter extends to 20 + 3 = 23 while bevel clips short along the diagonal.
+    assert!((miter_max_x - 23.0).abs() < 0.05, "miter {miter_max_x}");
+    assert!(bevel_max_x <= 23.01);
+    assert!(miter.iter().any(|v| v.position[0] > 22.8 && v.position[1] < -2.8));
+    assert!(!bevel.iter().any(|v| v.position[0] > 22.8 && v.position[1] < -2.8));
+}

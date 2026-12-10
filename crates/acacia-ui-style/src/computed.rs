@@ -17,10 +17,11 @@ use crate::property::{
     LengthPercentageAuto, LineHeight, ListStylePosition, ListStyleType, MaskClip, MaskMode, NavTarget, OutlineStyle,
     Overflow, OverflowAnchor, OverflowAxes, OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents,
     Position, PositionAnchor, PositionArea, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapType,
-    ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides, SvgPaint, TextAlign,
-    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
-    TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TrackBreadth, TrackComponent,
-    TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
+    ScrollbarColors, ScrollbarGutter, ScrollbarLength, ScrollbarTrackPress, ScrollbarWidth, Sides, StrokeLinecap,
+    StrokeLinejoin, SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle,
+    TextDecorationThickness, TextFit, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TrackBreadth, TrackComponent, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
+    ZIndex,
 };
 use crate::transform::{BackfaceVisibility, Perspective, Scale, TransformList, TransformOrigin, Translate};
 use crate::transition::TransitionTarget;
@@ -432,6 +433,10 @@ pub struct ComputedStyle {
     /// CSS `stroke`: the colour that paints the outline of a drawn path,
     /// `none` until one is given.
     pub stroke: SvgPaint,
+    /// CSS `stroke-linecap`: how open endpoints of a stroked path are capped.
+    pub stroke_linecap: StrokeLinecap,
+    /// CSS `stroke-linejoin`: how corners of a stroked path are joined.
+    pub stroke_linejoin: StrokeLinejoin,
 
     /// CSS `filter`: what this box's drawn subtree is passed through before it
     /// reaches the screen. Layout never reads it, so a blurred box takes
@@ -646,6 +651,8 @@ impl Default for ComputedStyle {
             fill: SvgPaint::Color(Color::BLACK),
             fill_rule: UiFillRule::default(),
             stroke: SvgPaint::None,
+            stroke_linecap: StrokeLinecap::default(),
+            stroke_linejoin: StrokeLinejoin::default(),
             filter: FilterList::NONE,
             backdrop_filter: FilterList::NONE,
             mix_blend_mode: UiBlendMode::Normal,

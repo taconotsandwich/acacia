@@ -11,3 +11,4 @@ include!("safe_area.rs");
 include!("generated_content.rs");
 include!("state_reach.rs");
 include!("text_layout_css.rs");
+include!("svg.rs");

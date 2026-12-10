@@ -70,11 +70,11 @@ pub use property::{
     OverflowWrap, Overscroll, PlayState, PlaybackDirection, PointerEvents, Position, PositionAlignment, PositionAnchor,
     PositionArea, PositionSide, PositionTryFallbacks, ScrollBehavior, ScrollSnapAlign, ScrollSnapAlignValue,
     ScrollSnapAxis, ScrollSnapStrictness, ScrollSnapType, ScrollbarColors, ScrollbarGutter, ScrollbarLength,
-    ScrollbarTrackPress, ScrollbarWidth, ShapeRadius, Sides, SvgPaint, TextAlign, TextAlignSpec, TextDecorationLine,
-    TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit, TextFitMethod, TextOverflow,
-    TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction, TouchActionPermissions, TrackBreadth,
-    TrackComponent, TrackRepeat, TrackSize, UnicodeBidi, UserSelect, VerticalAlign, Visibility, WhiteSpace, WordBreak,
-    ZIndex,
+    ScrollbarTrackPress, ScrollbarWidth, ShapeRadius, Sides, StrokeLinecap, StrokeLinejoin, SvgPaint, TextAlign,
+    TextAlignSpec, TextDecorationLine, TextDecorationSkipInk, TextDecorationStyle, TextDecorationThickness, TextFit,
+    TextFitMethod, TextOverflow, TextRendering, TextShadow, TextSpacing, TextTransform, TouchAction,
+    TouchActionPermissions, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, UnicodeBidi, UserSelect,
+    VerticalAlign, Visibility, WhiteSpace, WordBreak, ZIndex,
 };
 pub use pseudo::PseudoState;
 pub use range_class::{RangeClass, RangeClassError};

@@ -13,6 +13,16 @@ use crate::dom::DomTree;
 use crate::mounted::MountedNode;
 
 impl<'a> MountedDom<'a> {
+    /// The path data authored on `<path>` (`d`) or synthesized at mount for
+    /// `<circle>`, `<line>`, and `<rect>` inside `<svg>`.
+    pub fn svg_path(self, idx: u32) -> Option<&'a str> {
+        if self.dom.nodes[idx as usize].tag == "path" {
+            self.value(idx, "d")
+        } else {
+            self.nodes[idx as usize].svg_path.as_deref()
+        }
+    }
+
     /// One value of a mounted element: what was written at runtime, or the
     /// authored attribute it started from.
     ///

@@ -141,6 +141,8 @@ fn fmt_box_and_text_property(property: &CssProperty) -> Option<String> {
         CssProperty::AccentColor(value) => fmt_auto_color(*value),
         CssProperty::Color(value) | CssProperty::BackgroundColor(value) => fmt_color(*value),
         CssProperty::Fill(value) | CssProperty::Stroke(value) => fmt_svg_paint(*value),
+        CssProperty::StrokeLinecap(value) => compound::fmt_stroke_linecap(*value).to_string(),
+        CssProperty::StrokeLinejoin(value) => compound::fmt_stroke_linejoin(*value).to_string(),
         CssProperty::FontFamily(value) => fmt_font_family(value),
         CssProperty::FontSize(value) => fmt_len(*value),
         CssProperty::FontWeight(value) => value.to_string(),

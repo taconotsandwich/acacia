@@ -185,6 +185,8 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (412, "grid-row-end", "3"),
     (413, "grid-column-start", "2"),
     (414, "grid-column-end", "4"),
+    (420, "stroke-linecap", "round"),
+    (421, "stroke-linejoin", "round"),
     (440, "perspective", "400px"),
     (441, "perspective-origin", "left 30%"),
     (442, "backface-visibility", "hidden"),

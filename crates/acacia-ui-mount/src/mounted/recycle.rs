@@ -92,6 +92,7 @@ impl MountedUiInstance {
             self.wheel_boxes.remove(&node);
             self.compositor_opacity.remove(&node);
             self.parts.clear_node(node);
+            self.refresh_svg_shape_path(node);
         }
         item.bound.fill(None);
         item.generation = item

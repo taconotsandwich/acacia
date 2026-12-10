@@ -359,6 +359,8 @@ fn inheritance_matches_documented_css_behavior() {
             "-acacia-scrollbar-track-press",
             "-acacia-scrollbar-glyph-radius",
             "-webkit-text-fill-color",
+            "stroke-linecap",
+            "stroke-linejoin",
             "audio-cue-volume",
             "text-indent",
             "list-style-type",

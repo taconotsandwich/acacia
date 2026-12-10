@@ -345,7 +345,14 @@ impl MountedUiInstance {
             }
             self.dom.nodes[child as usize].parent = Some(element);
         }
-        self.dom.nodes[element as usize].children = children;
+        self.dom.nodes[element as usize].children = children.clone();
+        for child in children {
+            let mut stack = vec![child];
+            while let Some(node) = stack.pop() {
+                self.refresh_svg_shape_path(node);
+                stack.extend_from_slice(&self.dom.nodes[node as usize].children);
+            }
+        }
         true
     }
 

@@ -118,11 +118,31 @@ fn background_fitting_longhands_reach_computed_style() {
     assert_eq!(style.background_repeat, vec![repeat]);
 
     // Multi-layer background declarations cascade cleanly as complete lists.
-    let layered = cascade_rule(
+    let layered_sheet = crate::parser::parse_stylesheet(
         ".x { background-image: linear-gradient(red, blue), url(\"top.png\"); \
               background-clip: content-box, padding-box; background-origin: padding-box; } \
          .x { background-image: url(\"a.png\"), linear-gradient(green, yellow), none; }",
+    )
+    .expect("test css must parse");
+    let (layered, diags) = cascade(
+        layered_sheet
+            .rules
+            .iter()
+            .flat_map(|rule| rule.declarations.iter())
+            .enumerate()
+            .map(|(i, d)| MatchedDeclaration {
+                value: &d.value,
+                important: false,
+                specificity: 10,
+                source_order: i,
+                origin: CascadeOrigin::Author,
+                replaceable_ua_control: false,
+            })
+            .collect(),
+        None,
+        StyleContext::on(MediaEnvironment::default()),
     );
+    assert!(diags.is_empty(), "{diags:?}");
     assert_eq!(layered.background_image.len(), 3);
     assert_eq!(layered.background_image[0], BackgroundImage::Url("a.png".to_owned()));
     assert!(matches!(layered.background_image[1], BackgroundImage::Gradient(_)));

@@ -320,6 +320,10 @@ pub enum CssProperty {
     MixBlendMode(UiBlendMode),
     /// `material`: optional custom UI material asset reference.
     Material(MaterialSource),
+    /// `stroke-linecap`: how open endpoints of a stroked path are capped.
+    StrokeLinecap(StrokeLinecap),
+    /// `stroke-linejoin`: how corners of a stroked path are joined.
+    StrokeLinejoin(StrokeLinejoin),
 
     /// `-webkit-text-stroke-width`: how wide a stroke is drawn along each glyph's
     /// outline, in pixels. Zero draws none.

@@ -35,7 +35,7 @@ html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
 section, article, nav, aside, header, footer, main, figure, figcaption,
 blockquote, pre, form, fieldset, legend, hr, address, details, summary,
 optgroup, acacia-tabs, acacia-split-view, dialog,
-acacia-tab, acacia-tab-panel, path, option, menu { display: block; }
+acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: block; }
 [popover] { display: block; position-area: bottom span-right; }
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
 dialog { position-area: bottom span-right; position-try-fallbacks: flip-block; }
@@ -256,6 +256,7 @@ impl StyleResolver {
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
     ) -> (ComputedStyle, Vec<StyleDiagnostic>) {
+        let svg_pres_decls = svg_presentation_declarations(dom, node_index);
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
 
@@ -282,6 +283,21 @@ impl StyleResolver {
             &mut matched,
             &mut order,
         );
+
+        // SVG presentation attributes sit at author origin with zero
+        // specificity before any author stylesheet rule, so every CSS rule
+        // (including `*`) overrides them while they beat UA rules and inheritance.
+        for decl in &svg_pres_decls {
+            matched.push(MatchedDeclaration {
+                value: &decl.value,
+                important: false,
+                specificity: 0,
+                source_order: order,
+                origin: CascadeOrigin::Author,
+                replaceable_ua_control: false,
+            });
+            order += 1;
+        }
 
         // Then collect author stylesheet matches.
         for stylesheet in stylesheets {
@@ -450,6 +466,28 @@ impl StyleResolver {
             *order += 1;
         }
     }
+}
+
+fn svg_presentation_declarations(dom: &dyn DomAccess, node_index: u32) -> Vec<Declaration> {
+    if !matches!(dom.tag(node_index), "svg" | "path" | "circle" | "line" | "rect") {
+        return Vec::new();
+    }
+    let mut decls = Vec::new();
+    for attr in ["fill", "stroke", "stroke-linecap", "stroke-linejoin"] {
+        let Some(value) = dom.attribute(node_index, attr) else {
+            continue;
+        };
+        if value.contains(';') || value.contains('{') || value.contains('}') {
+            continue;
+        }
+        let css = format!("{attr}: {value};");
+        for decl in crate::parser::parse_inline_style(&css) {
+            if !decl.important {
+                decls.push(decl);
+            }
+        }
+    }
+    decls
 }
 
 /// Weigh every declaration that reached the cascade and read the winners into

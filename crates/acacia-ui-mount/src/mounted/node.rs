@@ -78,6 +78,9 @@ pub struct MountedNode {
     pub(crate) last_replaced_size: Option<[f32; 2]>,
     /// What a script drew into this `<canvas>` element, when it drew anything.
     pub draw_list: Option<Box<crate::presentation::DrawList>>,
+    /// Synthesized SVG path data (`d`) for `<circle>`, `<line>`, and `<rect>`
+    /// mounted inside an `<svg>`.
+    pub(crate) svg_path: Option<String>,
     /// The vector image this `<img>`'s `src` names, while it names one.
     pub vector_image: Option<Box<VectorImageSource>>,
     /// Whether the runtime shows this node. The presentation surface's own
@@ -222,6 +225,7 @@ impl MountedNode {
             image_placement: None,
             last_replaced_size: None,
             draw_list: None,
+            svg_path: None,
             vector_image: None,
             visible: true,
             styled: false,

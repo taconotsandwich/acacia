@@ -386,7 +386,7 @@ fn authored_vector_path_has_fractional_edge_coverage_and_round_caps() {
     };
     let css = "#image { display: none; } \
                svg { position: absolute; width: 64px; height: 64px; color: red; } \
-               path { fill: none; stroke: currentColor; }";
+               path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }";
     let mut world = authored(
         css,
         r#"<svg><path d="M 8 16.25 L 56 16.25" stroke-width="2"></path></svg>"#,
@@ -413,7 +413,7 @@ fn authored_vector_curve_keeps_opacity_inside_shaped_clips() {
     let css = "#image { display: none; } \
                svg { position: absolute; width: 64px; height: 64px; color: red; opacity: 0.5; \
                clip-path: circle(20px at 32px 32px); } \
-               path { fill: none; stroke: currentColor; }";
+               path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }";
     let mut world = authored(
         css,
         r#"<svg><path d="M 8 16 C 24 16 40 48 56 48" stroke-width="4"></path></svg>"#,
@@ -435,7 +435,7 @@ fn authored_vector_path_strokes_whole_edges_between_sharp_joins_after_a_clipped_
                .cut { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; \
                background-color: blue; clip-path: polygon(24px 0, 48px 48px, 0 48px); } \
                svg { position: absolute; left: 8px; top: 8px; width: 48px; height: 48px; color: red; } \
-               path { fill: none; stroke: currentColor; }";
+               path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }";
     let mut world = authored(
         css,
         r#"<div class="cut"></div><svg><path d="M 4 44 L 44 44 L 24 4 Z" stroke-width="2"></path></svg>"#,
@@ -479,7 +479,8 @@ fn authored_vector_fill_rule_cuts_a_hole_under_the_stroke() {
     };
     let css = "#image { display: none; } \
                svg { position: absolute; width: 64px; height: 64px; color: red; } \
-               path { fill: #00ff00; stroke: currentColor; fill-rule: evenodd; }";
+               path { fill: #00ff00; stroke: currentColor; \
+               stroke-linecap: round; stroke-linejoin: round; fill-rule: evenodd; }";
     let mut world = authored(
         css,
         r#"<svg><path d="M 8 8 H 56 V 56 H 8 Z M 24 24 H 40 V 40 H 24 Z" stroke-width="2"></path></svg>"#,

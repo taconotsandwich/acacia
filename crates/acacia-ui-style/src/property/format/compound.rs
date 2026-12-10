@@ -556,3 +556,19 @@ pub(super) fn fmt_interest_delay(delay: InterestDelay) -> String {
         InterestDelay::Seconds(seconds) => format!("{}s", fmt_num(seconds)),
     }
 }
+
+pub(super) fn fmt_stroke_linecap(cap: crate::property::StrokeLinecap) -> &'static str {
+    match cap {
+        crate::property::StrokeLinecap::Butt => "butt",
+        crate::property::StrokeLinecap::Round => "round",
+        crate::property::StrokeLinecap::Square => "square",
+    }
+}
+
+pub(super) fn fmt_stroke_linejoin(join: crate::property::StrokeLinejoin) -> &'static str {
+    match join {
+        crate::property::StrokeLinejoin::Miter => "miter",
+        crate::property::StrokeLinejoin::Round => "round",
+        crate::property::StrokeLinejoin::Bevel => "bevel",
+    }
+}
