@@ -405,7 +405,10 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
     assert_close(style.opacity, 0.5);
     assert_close(style.text_stroke_width, 2.0);
     assert_eq!(style.translate.x, acacia_ui_style::LengthPercentage::Px(20.0));
-    assert_close(style.fill.r, 0.735357);
+    let acacia_ui_style::SvgPaint::Color(fill) = style.fill else {
+        panic!("fill is {:?}, not an explicit colour", style.fill);
+    };
+    assert_close(fill.r, 0.735357);
     assert_close(style.text_stroke_color.resolve(style.color).g, 0.735357);
 
     // Higher Timeline layer overrides both Script & CSS layers until cleared.
