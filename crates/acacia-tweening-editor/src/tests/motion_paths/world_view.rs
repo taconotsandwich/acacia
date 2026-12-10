@@ -568,3 +568,39 @@ fn a_local_key_is_placed_and_edited_in_its_parents_frame() {
         })
     );
 }
+
+#[test]
+fn the_playhead_lies_between_the_two_samples_around_its_time() {
+    let mut scene = Scene::two_tracks();
+    scene.select("", "", 0.5);
+    let path = &scene.extension.sampled.paths[0];
+    assert_eq!(
+        scene.extension.playhead(path),
+        Some(path.points[31].lerp(path.points[32], 0.5))
+    );
+    scene.select("", "", 0.25);
+    let path = &scene.extension.sampled.paths[0];
+    assert_eq!(
+        scene.extension.playhead(path),
+        Some(path.points[15].lerp(path.points[16], 0.75))
+    );
+    scene.select("", "", 5.0);
+    let path = &scene.extension.sampled.paths[0];
+    assert_eq!(scene.extension.playhead(path), path.points.last().copied());
+}
+
+#[test]
+fn a_world_position_target_needs_no_parent_frame_and_a_changed_tween_drops_the_drag() {
+    let mut scene = Scene::two_tracks();
+    scene.select("T1", "Vector3#1", 0.0);
+    let start = pixel(A_END);
+    let grab = [start[0] + 30.0, start[1]];
+    scene.pointer(WorldViewPointerPhase::Press, grab);
+    assert!(scene.extension.drag.is_some());
+    let mut view = scene.extension.source.as_ref().unwrap().view.clone();
+    view.revision = "edited".into();
+    let mut snapshot = EditorState::default().snapshot();
+    snapshot.extensions.insert(view);
+    scene.extension.sync_snapshot(&mut scene.world, &scene.nodes, &snapshot);
+    assert!(scene.extension.drag.is_none());
+}

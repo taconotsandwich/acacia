@@ -145,7 +145,8 @@ impl TweenMotionPaths {
         }
     }
 
-    /// The position of the first path of `binding` at `seconds`.
+    /// Where `path` stands at the Timeline playhead, between the two
+    /// samples around it.
     fn playhead(&self, path: &MotionPath) -> Option<Vec3> {
         let last = path.points.len().checked_sub(1)?;
         if self.sampled.duration <= 0.0 || last == 0 {
