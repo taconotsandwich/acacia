@@ -577,7 +577,7 @@
         </div>
       </div>
       <div id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" acacia-bind-hidden="!command-palette-open" command="--command-palette-cancel" acacia-focusable="false">
-        <div id="command-palette-dialog" class="command-palette-dialog" command="--modal-panel" acacia-focusable="false">
+        <div id="command-palette-dialog" class="command-palette" command="--modal-panel" acacia-focusable="false">
           <div class="command-palette-header">
             <div class="command-palette-search"></div>
             <input id="command-palette-input" placeholder="Type a command, panel, node, or asset…" acacia-bind-value="command-palette-query">
@@ -585,6 +585,7 @@
           </div>
           <acacia-list-view id="command-palette-results" acacia-items="command-palette-results" acacia-item-template="command-palette-row" acacia-overscan="4" acacia-bind-hidden="!command-palette-has-results"></acacia-list-view>
           <div id="command-palette-empty" class="command-palette-empty" acacia-bind-hidden="!command-palette-empty"><label>No matching commands, panels, nodes, or assets</label></div>
+          <div class="palette-footer"><label>↑↓ navigate · ⏎ run · esc close</label><label acacia-bind-text="command-palette-count"></label></div>
         </div>
       </div>
     </div>
