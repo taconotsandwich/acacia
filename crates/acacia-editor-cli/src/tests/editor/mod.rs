@@ -28,11 +28,14 @@ pub(crate) fn sample_project_copy(sample: &str) -> (tempfile::TempDir, PathBuf) 
     (temp, project)
 }
 
-fn scaffold_project_copy() -> (tempfile::TempDir, PathBuf) {
-    sample_project_copy("sample-3d-minimal")
-}
-
-fn enable_new_subsystem_packages(project: &Path) {
+#[cfg(all(
+    feature = "editor-package-acacia-rendering3d",
+    feature = "editor-package-acacia-terrain3d",
+    feature = "editor-package-acacia-navigation3d",
+    feature = "editor-package-acacia-particles3d",
+))]
+fn sample_3d_subsystem_project_copy() -> (tempfile::TempDir, PathBuf) {
+    let (temp, project) = sample_project_copy("sample-3d-minimal");
     let manifest_path = project.join("acacia.toml");
     let manifest = fs::read_to_string(&manifest_path).unwrap();
     let render3d_entry = "  \"acacia-rendering3d\",\n";
@@ -43,6 +46,7 @@ fn enable_new_subsystem_packages(project: &Path) {
     let enabled =
         format!("{render3d_entry}  \"acacia-terrain3d\",\n  \"acacia-navigation3d\",\n  \"acacia-particles3d\",\n");
     fs::write(manifest_path, manifest.replacen(render3d_entry, &enabled, 1)).unwrap();
+    (temp, project)
 }
 
 /// The session every test here drives: built on its own thread, exactly as the
@@ -78,7 +82,7 @@ fn run_lines(driver: &SessionDriver, requests: &[&str]) -> Vec<Value> {
 
 #[test]
 fn session_persists_state_across_requests_and_saves_to_disk() {
-    let (_temp, project) = scaffold_project_copy();
+    let (_temp, project) = sample_project_copy("sample-core");
     let world_file = project.join("assets/worlds/main.acacia");
     assert!(!fs::read_to_string(&world_file).unwrap().contains("SessionTestNode"));
 
@@ -228,10 +232,15 @@ fn a_logged_session_replays_clean_against_a_fresh_session_thread() {
 /// the session exactly as `cmd_editor` does, against a real project, create an
 /// entity, and confirm terrain / navigation / particle components are
 /// attachable. Without the project's component manifest, this list is empty.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering3d",
+    feature = "editor-package-acacia-terrain3d",
+    feature = "editor-package-acacia-navigation3d",
+    feature = "editor-package-acacia-particles3d",
+))]
 #[test]
 fn agent_session_lists_new_subsystem_components_as_attachable() {
-    let (_temp, project) = scaffold_project_copy();
-    enable_new_subsystem_packages(&project);
+    let (_temp, project) = sample_3d_subsystem_project_copy();
     // `start` resolves the manifest for the project and opens it, so the
     // session is already where `acacia editor --project ... session` leaves it.
     let driver = session_driver(Some(&project));
