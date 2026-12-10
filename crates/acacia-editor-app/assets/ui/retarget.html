@@ -20,7 +20,7 @@
 }
 .retarget-new { flex-basis: 0; flex-grow: 1; min-width: 0; }
 .retarget-row label { flex-shrink: 0; font-size: var(--fs-caption); color: var(--text-2); }
-.retarget-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.retarget-row .field { min-width: 40px; flex-basis: 0; flex-grow: 1; }
 .retarget-row .btn { min-width: 24px; min-height: 22px; padding: 0 6px; }
 .retarget-asset { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .retarget-status { flex-shrink: 0; white-space: pre-wrap; color: var(--text-2); font-size: var(--fs-caption); }
@@ -57,7 +57,7 @@
       <button id="retarget-chain-translation" class="btn btn-sm btn-ghost" command="--retarget-chain-translation" acacia-bind-text="$item.translation" acacia-focusable="false"></button>
       <button id="retarget-chain-relative-scale" class="btn btn-sm btn-ghost" command="--retarget-chain-relative-scale" acacia-bind-text="$item.scale" acacia-focusable="false"></button>
       <button id="retarget-chain-goal" class="btn btn-sm btn-ghost" command="--retarget-chain-goal" acacia-bind-text="$item.goal" acacia-focusable="false"></button>
-      <input id="retarget-goal-weight" class="field field-sm" acacia-bind-hidden="!$item.has-goal" acacia-bind-value="$item.weight">
+      <div class="field field-sm"><input id="retarget-goal-weight" acacia-bind-hidden="!$item.has-goal" acacia-bind-value="$item.weight"></div>
       <button id="retarget-chain-remove" class="btn btn-sm btn-danger" command="--retarget-chain-remove" acacia-focusable="false">Remove</button>
     </div>
   </div>
@@ -66,7 +66,7 @@
   <label id="retarget-diagnostic" class="retarget-status" acacia-item-key="$key" acacia-bind-text="$item.message"></label>
 </template>
 <acacia-component name="editor-retarget-new">
-  <div class="retarget-row retarget-new" acacia-bind-hidden="!retarget-closed"><input id="retarget-create-name" class="field field-sm" placeholder="Retarget map name" acacia-bind-value="retarget-create-name"><button id="retarget-create" class="btn btn-sm btn-primary" command="--retarget-create" acacia-focusable="false">Create retarget map</button><button id="retarget-open" class="btn btn-sm" command="--retarget-open" acacia-bind-hidden="!retarget-selected" acacia-focusable="false">Open selected map</button></div>
+  <div class="retarget-row retarget-new" acacia-bind-hidden="!retarget-closed"><div class="field field-sm"><input id="retarget-create-name" placeholder="Retarget map name" acacia-bind-value="retarget-create-name"></div><button id="retarget-create" class="btn btn-sm btn-primary" command="--retarget-create" acacia-focusable="false">Create retarget map</button><button id="retarget-open" class="btn btn-sm" command="--retarget-open" acacia-bind-hidden="!retarget-selected" acacia-focusable="false">Open selected map</button></div>
 </acacia-component>
 <acacia-component name="editor-retarget-panel">
   <div id="retarget-panel" class="retarget-panel" acacia-bind-hidden="!retarget-open">
@@ -84,12 +84,12 @@
       <div id="retarget-diagnostics" acacia-items="retarget-diagnostics" acacia-item-template="retarget-diagnostic"></div>
       <div class="retarget-row"><label>Source skeleton</label><button id="retarget-source" class="btn btn-sm retarget-asset" command="--retarget-source" acacia-bind-text="retarget-source" acacia-focusable="false"></button></div>
       <div class="retarget-row"><label>Target skeleton</label><button id="retarget-target" class="btn btn-sm retarget-asset" command="--retarget-target" acacia-bind-text="retarget-target" acacia-focusable="false"></button></div>
-      <div class="retarget-row"><label>Translation scale</label><input id="retarget-scale" class="field field-sm" acacia-bind-value="retarget-scale"><button id="retarget-unmapped" class="btn btn-sm" command="--retarget-unmapped" acacia-bind-text="retarget-unmapped" acacia-focusable="false"></button></div>
-      <div class="retarget-row"><label>Rest alignment XYZ (degrees)</label><input id="retarget-alignment-x" class="field field-sm" acacia-bind-value="retarget-alignment-x"><input id="retarget-alignment-y" class="field field-sm" acacia-bind-value="retarget-alignment-y"><input id="retarget-alignment-z" class="field field-sm" acacia-bind-value="retarget-alignment-z"></div>
+      <div class="retarget-row"><label>Translation scale</label><div class="field field-sm"><input id="retarget-scale" acacia-bind-value="retarget-scale"></div><button id="retarget-unmapped" class="btn btn-sm" command="--retarget-unmapped" acacia-bind-text="retarget-unmapped" acacia-focusable="false"></button></div>
+      <div class="retarget-row"><label>Rest alignment XYZ (degrees)</label><div class="field field-sm"><input id="retarget-alignment-x" acacia-bind-value="retarget-alignment-x"></div><div class="field field-sm"><input id="retarget-alignment-y" acacia-bind-value="retarget-alignment-y"></div><div class="field field-sm"><input id="retarget-alignment-z" acacia-bind-value="retarget-alignment-z"></div></div>
       <div class="retarget-row"><button id="retarget-match" class="btn btn-sm" command="--retarget-match" acacia-focusable="false">Match exact paths</button><button id="retarget-add" class="btn btn-sm btn-primary" command="--retarget-add" acacia-focusable="false">Add mapping</button><button id="retarget-add-chain" class="btn btn-sm" command="--retarget-add-chain" acacia-focusable="false">Add chain</button></div>
       <div id="retarget-mappings" acacia-items="retarget-mappings" acacia-item-template="retarget-mapping"></div>
       <div id="retarget-chains" acacia-items="retarget-chains" acacia-item-template="retarget-chain"></div>
-      <div class="retarget-row"><button id="retarget-clip" class="btn btn-sm retarget-asset" command="--retarget-clip" acacia-bind-text="retarget-clip" acacia-focusable="false"></button><label>Time (seconds)</label><input id="retarget-time" class="field field-sm" acacia-bind-value="retarget-time"></div>
+      <div class="retarget-row"><button id="retarget-clip" class="btn btn-sm retarget-asset" command="--retarget-clip" acacia-bind-text="retarget-clip" acacia-focusable="false"></button><label>Time (seconds)</label><div class="field field-sm"><input id="retarget-time" acacia-bind-value="retarget-time"></div></div>
       <label id="retarget-preview-status" class="retarget-status" acacia-bind-text="retarget-preview-status"></label>
     </div>
   </div>

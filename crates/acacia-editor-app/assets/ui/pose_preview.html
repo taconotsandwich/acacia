@@ -40,7 +40,7 @@
   color: var(--text-2);
   font-size: var(--fs-caption);
 }
-.pose-preview-row input {
+.pose-preview-row .field {
   min-width: 40px;
   flex-basis: 0;
   flex-grow: 1;
@@ -79,7 +79,7 @@
 <template name="pose-preview-parameter">
   <div class="pose-preview-row" acacia-item-key="$key">
     <label class="pose-preview-state" acacia-bind-text="$item.label"></label>
-    <input id="pose-preview-parameter" class="field field-sm" acacia-bind-value="$item.value">
+    <div class="field field-sm"><input id="pose-preview-parameter" acacia-bind-value="$item.value"></div>
   </div>
 </template>
 <template name="pose-layer">
@@ -94,7 +94,7 @@
 <template name="pose-mask-bone">
   <div class="pose-preview-row" acacia-item-key="$key">
     <button id="pose-mask-bone" class="btn btn-sm pose-mask-bone" command="--pose-mask-bone" acacia-bind-class="$item.class" acacia-focusable="false"><label acacia-bind-text="$item.label"></label></button>
-    <input id="pose-mask-weight" class="field field-sm" acacia-bind-value="$item.weight">
+    <div class="field field-sm"><input id="pose-mask-weight" acacia-bind-value="$item.weight"></div>
     <button id="pose-mask-spread" class="btn btn-sm btn-ghost" command="--pose-mask-spread" acacia-bind-disabled="!$item.has-children" acacia-focusable="false">Apply Below</button>
   </div>
 </template>

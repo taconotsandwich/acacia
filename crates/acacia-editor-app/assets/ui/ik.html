@@ -19,7 +19,7 @@
   min-height: 24px;
 }
 .ik-row label { flex-shrink: 0; font-size: var(--fs-caption); color: var(--text-2); }
-.ik-row input { min-width: 40px; flex-basis: 0; flex-grow: 1; }
+.ik-row .field { min-width: 40px; flex-basis: 0; flex-grow: 1; }
 .ik-row .btn { min-width: 24px; min-height: 22px; padding: 0 6px; }
 .ik-nested { padding-left: 12px; }
 .ik-value { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -28,7 +28,7 @@
 <template name="ik-row">
   <div class="ik-row" acacia-item-key="$key" acacia-bind-class="$item.class">
     <label acacia-bind-text="$item.label"></label>
-    <input id="ik-text" class="field field-sm" acacia-bind-hidden="!$item.is-text" acacia-bind-value="$item.value">
+    <div class="field field-sm"><input id="ik-text" acacia-bind-hidden="!$item.is-text" acacia-bind-value="$item.value"></div>
     <button id="ik-pick" class="btn btn-sm ik-value" command="--ik-pick" acacia-bind-hidden="!$item.is-pick" acacia-bind-text="$item.value" acacia-focusable="false"></button>
     <button id="ik-toggle" class="btn btn-sm" command="--ik-toggle" acacia-bind-hidden="!$item.is-toggle" acacia-bind-text="$item.value" acacia-focusable="false"></button>
     <button id="ik-new-variable" class="btn btn-sm" command="--ik-new-variable" acacia-bind-hidden="!$item.can-bind" acacia-focusable="false">New</button>
