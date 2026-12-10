@@ -37,11 +37,17 @@ const DOOR: Vec3 = [20.0, 8.0, 0.0];
 /// The door's point nearest the line between the rooms.
 const CROSSING: Vec3 = [20.0, 7.0, 0.0];
 
+/// The sRGB channels of a theme token's bytes, as the tool draws them.
+const fn token(red: u8, green: u8, blue: u8) -> [f32; 4] {
+    [red as f32 / 255.0, green as f32 / 255.0, blue as f32 / 255.0, 1.0]
+}
+
 /// The tool's colors for the ways sound takes: its whole statement to a person.
-const DIRECT: [f32; 4] = [0.9, 0.9, 0.9, 1.0];
-const DIFFRACTED: [f32; 4] = [1.0, 0.8, 0.2, 1.0];
-const TRANSMITTED: [f32; 4] = [0.3, 0.7, 1.0, 1.0];
-const BLOCKED: [f32; 4] = [0.7, 0.15, 0.15, 1.0];
+/// They are the theme's dim text, warn text, info text and error text.
+const DIRECT: [f32; 4] = token(0xa8, 0xa5, 0xb2);
+const DIFFRACTED: [f32; 4] = token(0xff, 0x8f, 0x40);
+const TRANSMITTED: [f32; 4] = token(0x5e, 0xb1, 0xff);
+const BLOCKED: [f32; 4] = token(0xff, 0x63, 0x69);
 
 const WALL_PATH: &str = "assets/audio/wall.acaciadata";
 const WALL: &str = "type = \"acacia.audio.audiosurfacematerial\"\nname = \"wall\"\n\n[transmission]\nocclusion = 0.5\n";
