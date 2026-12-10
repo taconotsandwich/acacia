@@ -244,18 +244,20 @@ pub fn load_window_document(
     documents.load(&root, id).map(|document| Some((id, document)))
 }
 
+/// A document a preview shows and, for each of its stylesheet links in tree
+/// order, the linked sheet, or `None` where the link names no sheet or its
+/// sheet has no import.
+type PreviewDocument = (
+    acacia_core::AssetId,
+    EditorUiDocument,
+    Vec<Option<acacia_ui_style::Stylesheet>>,
+);
+
 pub fn load_preview_document(
     services: &acacia_editor_host::editor_services::EditorServices,
     path: &str,
     previous: Option<(acacia_core::AssetId, u64)>,
-) -> Result<
-    Option<(
-        acacia_core::AssetId,
-        EditorUiDocument,
-        Vec<Option<acacia_ui_style::Stylesheet>>,
-    )>,
-    String,
-> {
+) -> Result<Option<PreviewDocument>, String> {
     if path.starts_with(acacia_editor_rs::PACKAGE_SCHEME) {
         return load_package_document(services, path, previous).map(|opt| opt.map(|(id, doc)| (id, doc, Vec::new())));
     }
