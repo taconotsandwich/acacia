@@ -224,7 +224,7 @@ pub fn collect_draw_lists(
             .collect();
         collect_static_instance_draws(
             &batches,
-            frustum.as_ref(),
+            static_instance_draws::StaticCullMode::Frustum(frustum.as_ref()),
             &owners,
             &mut draw_lists,
             StaticDrawResources {

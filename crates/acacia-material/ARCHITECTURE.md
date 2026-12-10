@@ -40,7 +40,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - `Material` and `MaterialStore`: type-erased materials by `MaterialId`;
   `MaterialPassInfo` and `MaterialPassMask` choose their passes.
 - `DrawLists`, `DrawCommand`: per-pass draws (only transparent lists sort on CPU).
-- `OpaqueBatches`, `OpaqueCompactionFeature`: main-view opaque batch plan over `MeshPool`, compacted by GPU visibility and GI overrides.
+- `OpaqueBatches`, `OpaqueCompactionFeature`: per-view batch plan over `MeshPool`, compacted by `VisibilityBitset3D` on the main view or GPU frustum/layer culling on extra cameras and probe captures.
 - `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored material assets and prepared GPU state.
 
 ## Flow
@@ -79,11 +79,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `build.rs` mirrors out of `shaders/`, through one `compose` path.
 5. Without a complete GPU context `UnlitPlugin` inserts only `DrawLists`
    and the GPU systems return early, so the plugins run headless.
-6. Main-view opaque passes (`GBuffer`, `DepthNormalPrepass`, `OpaqueUnlit`, `ForwardOpaquePbr`,
+6. Opaque passes (`GBuffer`, `DepthNormalPrepass`, `OpaqueUnlit`, `ForwardOpaquePbr`,
    `ForwardTransmissive`, `AuthoredOpaque`) batch by `(pipeline, material, mesh)` with static geometry
-   in `MeshPool`; `OpaqueCompactionFeature` compacts visible `VisibilityBitset3D` rows on GPU and draws
-   via `multi_draw_indexed_indirect` (or aligned `draw_indexed_indirect` slices). Secondary cameras and
-   probe captures clear `OpaqueBatches` and draw direct from `InstanceTable`.
+   in `MeshPool`; `OpaqueCompactionFeature` compacts visible `VisibilityBitset3D` rows on the main
+   view and GPU-culls frustum planes and `culling_mask` on extra cameras and probe captures (opaque
+   and transparent alike), drawing via `multi_draw_indexed_indirect` or aligned `draw_indexed_indirect`
+   slices.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other

@@ -10,13 +10,15 @@ use acacia_ecs::{
     RenderLayers, Resource, TransformMotionResets, World,
 };
 use acacia_gpu::{BindGroupStore, BufferStore, FrameUploadBatch, GpuDevice};
-use glam::Mat4;
+use glam::{Mat4, Vec2, Vec3};
 
 use super::InstanceTable;
-use crate::components::{BillboardRenderer, MeshRenderer3D};
+use crate::components::{BillboardRenderer, MeshFilter3D, MeshRenderer3D};
 use crate::instance_buffer::hash_material_id;
 use crate::lod::{LodCrossfade, LodIndex};
+use crate::skinned_mesh::SkinnedMeshRenderer3D;
 use crate::static_instances::StaticInstanceBatches;
+use crate::visibility::{billboard_bounding_radius, bounding_sphere, render_bounding_sphere};
 
 /// Entities that lost a component their record reads, gathered by removal
 /// hooks for the next sync.
@@ -28,10 +30,12 @@ pub struct InstanceTableRemovals {
 impl Resource for InstanceTableRemovals {}
 
 /// The components a record is built from.
-fn tracked_components() -> [ComponentTypeId; 6] {
+fn tracked_components() -> [ComponentTypeId; 8] {
     [
         ComponentTypeId::of::<GlobalTransform3D>(),
+        ComponentTypeId::of::<MeshFilter3D>(),
         ComponentTypeId::of::<MeshRenderer3D>(),
+        ComponentTypeId::of::<SkinnedMeshRenderer3D>(),
         ComponentTypeId::of::<BillboardRenderer>(),
         ComponentTypeId::of::<RenderLayers>(),
         ComponentTypeId::of::<LodIndex>(),
@@ -78,6 +82,7 @@ pub fn sync_instance_table(world: &mut World) {
     let read = world.change_read(&table.reader);
     renderer_flips::<MeshRenderer3D>(world, table.reader, &mut changed);
     renderer_flips::<BillboardRenderer>(world, table.reader, &mut changed);
+    renderer_flips::<SkinnedMeshRenderer3D>(world, table.reader, &mut changed);
     for type_id in tracked_components() {
         changed.extend(
             world
@@ -162,6 +167,37 @@ pub(crate) fn layer_mask(world: &World, entity: Entity) -> u32 {
         .0
 }
 
+fn entity_bounding_sphere(
+    world: &World,
+    entity: Entity,
+    transform: &GlobalTransform3D,
+    lod_level: u8,
+    billboard_size: Option<Vec2>,
+) -> (Vec3, f32) {
+    if let Some(size) = billboard_size {
+        return (transform.position, billboard_bounding_radius(size, transform.scale));
+    }
+    let Some(mesh_filter) = world.get_component::<MeshFilter3D>(entity) else {
+        return (transform.position, 0.0);
+    };
+    let skinned = world
+        .query_one::<&SkinnedMeshRenderer3D, Active, ()>(entity)
+        .map(|row| row.get().clone());
+    if let Some(skinned) = skinned.as_ref() {
+        return mesh_filter
+            .mesh
+            .get()
+            .map(|mesh| render_bounding_sphere(&mesh.bounds, transform, Some(skinned)))
+            .unwrap_or((transform.position, 0.0));
+    }
+    let selected = mesh_filter.lod_mesh(lod_level);
+    selected
+        .get()
+        .or_else(|| mesh_filter.mesh.get())
+        .map(|mesh| bounding_sphere(&mesh.bounds, transform))
+        .unwrap_or((transform.position, 0.0))
+}
+
 /// Rewrite `entity`'s record from its components, or free its slot when it
 /// no longer renders. An inactive entity or a disabled renderer draws
 /// nothing, so it holds no slot.
@@ -169,10 +205,11 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     let transform = world
         .query_one::<&GlobalTransform3D, Active, ()>(entity)
         .map(|row| *row.get());
-    let billboard = world
-        .query_one::<&BillboardRenderer, Active, ()>(entity)
-        .map(|row| row.get().material);
-    let material = billboard.or_else(|| {
+    let billboard = world.query_one::<&BillboardRenderer, Active, ()>(entity).map(|row| {
+        let renderer = row.get();
+        (renderer.material, renderer.size)
+    });
+    let material = billboard.map(|(material, _)| material).or_else(|| {
         world
             .query_one::<&MeshRenderer3D, Active, ()>(entity)
             .map(|row| row.get().material)
@@ -187,9 +224,12 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     record.entity_index = entity.index();
     record.material_id = hash_material_id(&material);
     record.layer_mask = layer_mask(world, entity);
-    record.lod_level = world
-        .get_component::<LodIndex>(entity)
-        .map_or(0, |lod| u32::from(lod.0));
+    let lod_level = world.get_component::<LodIndex>(entity).map_or(0, |lod| lod.0);
+    record.lod_level = u32::from(lod_level);
+    let (bounds_center, bounds_radius) =
+        entity_bounding_sphere(world, entity, &transform, lod_level, billboard.map(|(_, size)| size));
+    record.bounds_center = bounds_center.to_array();
+    record.bounds_radius = bounds_radius;
     if billboard.is_none() {
         let model = Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
             .to_cols_array_2d();

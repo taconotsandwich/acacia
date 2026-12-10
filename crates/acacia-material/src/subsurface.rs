@@ -43,6 +43,29 @@ pub(crate) struct ProfileUsage {
     pub(crate) diffuse: bool,
 }
 
+fn draw_survives_gpu_cull(
+    draw: &crate::DrawCommand,
+    table: &acacia_render3d::InstanceTable,
+    frustum: &acacia_core::Frustum,
+    culling_mask: u32,
+) -> bool {
+    let (first, count) = match draw.instances {
+        Some(range) => (range.first as usize, range.count as usize),
+        None => (draw.slot as usize, 1usize),
+    };
+    let Some(end) = first.checked_add(count) else {
+        return false;
+    };
+    let Some(records) = table.records().get(first..end) else {
+        return false;
+    };
+    records.iter().any(|inst| {
+        (inst.layer_mask & culling_mask) != 0
+            && (inst.bounds_radius <= 0.0
+                || frustum.contains_sphere(glam::Vec3::from_array(inst.bounds_center), inst.bounds_radius))
+    })
+}
+
 pub(crate) fn profile_usage(world: &World) -> ProfileUsage {
     let (Some(draws), Some(materials), Some(profiles)) = (
         world.get_resource::<DrawLists>(),
@@ -51,12 +74,30 @@ pub(crate) fn profile_usage(world: &World) -> ProfileUsage {
     ) else {
         return ProfileUsage::default();
     };
+    let gpu_cull = world
+        .get_resource::<crate::opaque_batches::OpaqueBatches>()
+        .and_then(|batches| match batches.cull_mode() {
+            crate::opaque_batches::CompactCullMode::VisibilityBitset => None,
+            crate::opaque_batches::CompactCullMode::FrustumAndLayer {
+                frustum_planes,
+                culling_mask,
+            } => Some((
+                crate::opaque_batches::builder::frustum_from_planes(&frustum_planes),
+                culling_mask,
+            )),
+        });
+    let table = gpu_cull.and_then(|_| world.get_resource::<acacia_render3d::InstanceTable>());
     let mut usage = ProfileUsage::default();
     for draw in &draws.gbuffer {
         let Some(material) = materials.get::<PbrMaterial>(draw.material_id) else {
             continue;
         };
         if material.diffusion_profile_slot(Some(&profiles)) == 0 {
+            continue;
+        }
+        if let (Some((frustum, culling_mask)), Some(table)) = (&gpu_cull, table.as_deref())
+            && !draw_survives_gpu_cull(draw, table, frustum, *culling_mask)
+        {
             continue;
         }
         // The producer packs a valid profile even when its mask, metal or

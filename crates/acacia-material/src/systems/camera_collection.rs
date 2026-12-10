@@ -26,6 +26,10 @@ pub(super) fn active_entities<F: QueryFilter<Active>>(world: &World) -> Vec<Enti
 }
 
 pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRenderJob) -> bool {
+    let gpu_cull_view = !camera_preparation::is_main_opaque_view(
+        job.is_main,
+        world.get_resource::<acacia_render3d::CaptureCamera3D>().is_some(),
+    );
     if world.get_resource::<GpuDevice>().is_none()
         || world.get_resource::<BufferStore>().is_none()
         || world.get_resource::<InstanceTable>().is_none()
@@ -39,7 +43,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         || world.get_resource::<DefaultMaterialBindGroups>().is_none()
         || world.get_resource::<MaterialStore>().is_none()
         || world.get_resource::<AuthoredMaterialGpuStore>().is_none()
-        || world.get_resource::<VisibilityBitset3D>().is_none()
+        || (!gpu_cull_view && world.get_resource::<VisibilityBitset3D>().is_none())
     {
         return false;
     }
@@ -63,12 +67,12 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
     let mut live_materials = HashSet::new();
     let mut live_skinned_entities: HashSet<Entity> = HashSet::new();
     {
-        let visibility = world.resource::<VisibilityBitset3D>();
+        let visibility = (!gpu_cull_view).then(|| world.resource::<VisibilityBitset3D>());
         let default_materials = world.resource::<DefaultMaterialBindGroups>();
         let material_store = world.resource::<MaterialStore>();
         let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
         let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
-        let frustum = job.camera.frustum(&job.transform);
+        let frustum = (!gpu_cull_view).then(|| job.camera.frustum(&job.transform));
         let mut res = CollectionResources {
             gpu: &gpu,
             buffers: &mut buffers,
@@ -98,7 +102,9 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {
                 continue;
             };
-            if !visibility.test(entity.index()) {
+            if let Some(vis) = visibility.as_deref()
+                && !vis.test(entity.index())
+            {
                 continue;
             }
             let lod = MeshLod {
@@ -137,7 +143,9 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer3D>(entity) else {
                     continue;
                 };
-                if !visibility.test(entity.index()) {
+                if let Some(vis) = visibility.as_deref()
+                    && !vis.test(entity.index())
+                {
                     continue;
                 }
                 let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
@@ -170,17 +178,19 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             let Some(renderer) = world.get_component::<BillboardRenderer>(entity) else {
                 continue;
             };
-            let entity_layers = world
-                .get_component::<RenderLayers>(entity)
-                .map(|layers| *layers)
-                .unwrap_or_default();
-            if !entity_layers.intersects(job.camera.culling_mask) {
-                continue;
-            }
-            let size = sanitized_size(renderer.size);
-            let radius = size.x.max(size.y) * transform.scale.length().max(1.0) * 0.5;
-            if !frustum.contains_sphere(transform.position, radius) {
-                continue;
+            if let Some(frustum) = frustum.as_ref() {
+                let entity_layers = world
+                    .get_component::<RenderLayers>(entity)
+                    .map(|layers| *layers)
+                    .unwrap_or_default();
+                if !entity_layers.intersects(job.camera.culling_mask) {
+                    continue;
+                }
+                let size = sanitized_size(renderer.size);
+                let radius = size.x.max(size.y) * transform.scale.length().max(1.0) * 0.5;
+                if !frustum.contains_sphere(transform.position, radius) {
+                    continue;
+                }
             }
             let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
             let camera_distance = transform.position.distance(job.transform.position);
@@ -203,16 +213,21 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             let owners = active_entities::<()>(world)
                 .into_iter()
                 .filter(|entity| {
-                    world
-                        .get_component::<RenderLayers>(*entity)
-                        .map(|layers| *layers)
-                        .unwrap_or_default()
-                        .intersects(job.camera.culling_mask)
+                    gpu_cull_view
+                        || world
+                            .get_component::<RenderLayers>(*entity)
+                            .map(|layers| *layers)
+                            .unwrap_or_default()
+                            .intersects(job.camera.culling_mask)
                 })
                 .collect();
+            let cull = match frustum.as_ref() {
+                Some(frustum) => static_instance_draws::StaticCullMode::Frustum(Some(frustum)),
+                None => static_instance_draws::StaticCullMode::Unculled,
+            };
             collect_static_instance_draws(
                 &batches,
-                Some(&frustum),
+                cull,
                 &owners,
                 res.draw_lists,
                 StaticDrawResources {

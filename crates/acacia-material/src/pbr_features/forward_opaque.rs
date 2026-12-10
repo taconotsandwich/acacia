@@ -46,6 +46,7 @@ impl RenderFeature for ForwardOpaquePbrFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

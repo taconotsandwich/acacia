@@ -13,6 +13,7 @@ fn resolve_alpha(variant: AlphaVariant) -> AlphaMode {
 
 impl OpaqueUnlitFeature {
     pub(super) fn build_unlit_forward(graph: &mut RenderGraph, world: &World) {
+        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let target_settings = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)
@@ -161,7 +162,13 @@ impl OpaqueUnlitFeature {
                         } else if let Some(instances) = table_bg {
                             for command in &draw_lists.authored_opaque {
                                 all_draws_encoded &= super::project_material::draw_authored_command(
-                                    pass, command, res, camera_bg, light_bg, instances,
+                                    pass,
+                                    command,
+                                    res,
+                                    camera_bg,
+                                    light_bg,
+                                    Some(instances),
+                                    None,
                                 );
                             }
                         }

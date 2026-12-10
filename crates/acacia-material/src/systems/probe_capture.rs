@@ -24,6 +24,7 @@ pub(crate) fn with_probe_capture_state<R>(world: &mut World, capture: impl FnOnc
     let snapshot = world.remove_resource::<CaptureCamera3D>();
     let draws = world.remove_resource::<DrawLists>();
     let visibility = world.remove_resource::<VisibilityBitset3D>();
+    let opaque_batches = world.remove_resource::<crate::OpaqueBatches>();
     let uniforms = world
         .get_resource::<CameraUniformBuffer>()
         .and_then(|buffer| buffer.snapshot());
@@ -32,6 +33,7 @@ pub(crate) fn with_probe_capture_state<R>(world: &mut World, capture: impl FnOnc
         .map(|state| state.cascades.clone());
     world.insert_resource(DrawLists::default());
     world.insert_resource(VisibilityBitset3D::default());
+    world.insert_resource(crate::OpaqueBatches::empty());
 
     let result = capture(world);
 
@@ -44,6 +46,7 @@ pub(crate) fn with_probe_capture_state<R>(world: &mut World, capture: impl FnOnc
     restore(world, cloud_shadow);
     restore(world, draws);
     restore(world, visibility);
+    restore(world, opaque_batches);
     if let Some(uniforms) = uniforms {
         queue_camera_uniforms(world, &uniforms);
     }

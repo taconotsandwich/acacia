@@ -63,7 +63,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    camera.
 2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect`
    writes `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` updates
-   changed records in `InstanceTable`.
+   changed `InstanceTable` bounds spheres, layer masks and transforms.
 3. `UploadStaticInstances` writes static batches into `InstanceTable` and
    queues uploads, `EvictMeshGpu` runs in the same phase, and
    `acacia-material` draw passes read the table.

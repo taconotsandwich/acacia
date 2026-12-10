@@ -1,6 +1,6 @@
 //! GPU visibility compaction compute pass for [`OpaqueBatches`].
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::api::{
@@ -17,32 +17,51 @@ use acacia_rhi::{
 use acacia_shader::ShaderVariantCache;
 use bytemuck::{Pod, Zeroable};
 
-use super::{OPAQUE_COMPACTED_INSTANCES_BUFFER, OPAQUE_INDIRECT_ARGS_BUFFER, OpaqueBatches};
+use super::{CompactCullMode, OPAQUE_COMPACTED_INSTANCES_BUFFER, OPAQUE_INDIRECT_ARGS_BUFFER, OpaqueBatches};
 
 const INDIRECT_ARGS_BYTES: u64 = std::mem::size_of::<acacia_render3d::DrawIndexedIndirectArgs>() as u64;
 const INSTANCE_DATA_BYTES: u64 = std::mem::size_of::<InstanceData>() as u64;
 
 #[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Pod, Zeroable)]
+#[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct CompactParamsGpu {
+    pub frustum_planes: [[f32; 4]; 6],
+    pub culling_mask: u32,
+    pub cull_mode: u32,
     pub item_count: u32,
     pub visibility_word_count: u32,
     pub items_word_offset: u32,
-    pub _pad: u32,
+    pub _pad0: u32,
+    pub _pad1: u32,
+    pub _pad2: u32,
 }
 
+const _: () = assert!(std::mem::size_of::<CompactParamsGpu>() == 128);
+
 pub(crate) fn compact_buffer_sizes(batches: &OpaqueBatches) -> (u64, u64) {
-    let indirect_bytes = (batches.batches().len() as u64).max(1) * INDIRECT_ARGS_BYTES;
+    let indirect_bytes = (batches.indirect_templates().len() as u64).max(1) * INDIRECT_ARGS_BYTES;
     let compacted_bytes = u64::from(batches.total_compacted_slots()).max(1) * INSTANCE_DATA_BYTES;
     (indirect_bytes, compacted_bytes)
 }
 
 pub(crate) fn compact_params(batches: &OpaqueBatches) -> CompactParamsGpu {
+    let (frustum_planes, culling_mask, cull_mode) = match batches.cull_mode() {
+        CompactCullMode::VisibilityBitset => ([[0.0; 4]; 6], 0, 0),
+        CompactCullMode::FrustumAndLayer {
+            frustum_planes,
+            culling_mask,
+        } => (frustum_planes, culling_mask, 1),
+    };
     CompactParamsGpu {
+        frustum_planes,
+        culling_mask,
+        cull_mode,
         item_count: batches.item_count(),
         visibility_word_count: batches.visibility_word_count(),
         items_word_offset: batches.items_word_offset(),
-        _pad: 0,
+        _pad0: 0,
+        _pad1: 0,
+        _pad2: 0,
     }
 }
 
@@ -173,6 +192,9 @@ impl RenderFeature for OpaqueCompactionFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        if graph.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) {
+            return;
+        }
         let Some(batches) = world.get_resource::<OpaqueBatches>() else {
             return;
         };
@@ -296,6 +318,24 @@ impl RenderFeature for OpaqueCompactionFeature {
             });
         });
     }
+}
+
+/// Ensure GPU frustum/layer culling runs in `graph` for extra cameras and probe
+/// captures even when a custom authored renderer omitted [`OpaqueCompactionFeature`].
+pub(crate) fn ensure_gpu_cull_pass(graph: &mut RenderGraph, world: &World) {
+    if graph.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) {
+        return;
+    }
+    if !world
+        .get_resource::<OpaqueBatches>()
+        .is_some_and(|batches| batches.is_frustum_culled() && !batches.is_empty())
+    {
+        return;
+    }
+    static SHARED_CULL: OnceLock<OpaqueCompactionFeature> = OnceLock::new();
+    SHARED_CULL
+        .get_or_init(OpaqueCompactionFeature::new)
+        .build(graph, world);
 }
 
 /// Shared instance-table group layout descriptor helper for fallback bind groups.

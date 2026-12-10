@@ -44,6 +44,7 @@ impl RenderFeature for GBufferFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
+        crate::opaque_batches::compact::ensure_gpu_cull_pass(graph, world);
         let depth_format = world
             .get_resource::<RenderTargetSettings>()
             .map(|settings| *settings)

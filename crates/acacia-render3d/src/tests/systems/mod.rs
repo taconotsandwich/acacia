@@ -363,3 +363,46 @@ fn cull_marks_billboards_inside_main_view_visible_and_culls_outside_or_masked() 
         "inactive billboard should be culled"
     );
 }
+
+#[test]
+fn cull_selects_main_base_camera_over_higher_priority_overlay() {
+    use acacia_render::camera::CameraRenderType;
+
+    let (mut world, _, renderable) = cull_world();
+    let overlay = world.spawn();
+    world.add_component(
+        overlay,
+        Camera3D {
+            priority: 100,
+            render_type: CameraRenderType::Overlay,
+            culling_mask: 2,
+            ..make_camera()
+        },
+    );
+    world.add_component(
+        overlay,
+        GlobalTransform3D {
+            position: Vec3::new(0.0, 0.0, 200.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::ONE,
+        },
+    );
+    run_cull(&mut world);
+    assert!(
+        world.resource::<VisibilityBitset3D>().test(renderable.index()),
+        "overlay cameras must not steal main-view CPU frustum culling"
+    );
+}
+
+#[test]
+fn cull_falls_back_to_overlay_camera_when_no_base_camera_exists() {
+    use acacia_render::camera::CameraRenderType;
+
+    let (mut world, camera, renderable) = cull_world();
+    world.get_component_mut::<Camera3D>(camera).unwrap().render_type = CameraRenderType::Overlay;
+    run_cull(&mut world);
+    assert!(
+        world.resource::<VisibilityBitset3D>().test(renderable.index()),
+        "retained-default overlay-only worlds must keep CPU frustum culling"
+    );
+}

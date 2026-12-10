@@ -1,19 +1,26 @@
-// cull/opaque_compact.wgsl - Compact visible opaque instances into batch slices
+// cull/opaque_compact.wgsl - Compact visible instances into batch slices
 //
-// Reads InstanceData from InstanceTable, checks main-view VisibilityBitset3D
-// bits packed into the header of `compact_input`, increments each batch's
-// `DrawIndexedIndirectArgs.instance_count`, and writes surviving InstanceData
-// (with baked GI overrides applied) into `compacted_instances`.
+// Reads InstanceData from InstanceTable, filters either by main-view
+// VisibilityBitset3D bits packed into the header of `compact_input`
+// (cull_mode == 0) or by view frustum planes and culling_mask (cull_mode == 1),
+// increments each batch's `DrawIndexedIndirectArgs.instance_count`, and writes
+// surviving InstanceData (with baked GI overrides applied) into
+// `compacted_instances`.
 //
 // Bindings stay at 4 storage buffers + 1 uniform to fit downlevel_defaults.
 
 #import "../common/instance.wgsl"
 
 struct CompactParams {
+    frustum_planes: array<vec4<f32>, 6>,
+    culling_mask: u32,
+    cull_mode: u32,
     item_count: u32,
     visibility_word_count: u32,
     items_word_offset: u32,
-    _pad: u32,
+    _pad0: u32,
+    _pad1: u32,
+    _pad2: u32,
 };
 
 struct DrawIndexedIndirectArgs {
@@ -32,6 +39,7 @@ struct DrawIndexedIndirectArgs {
 
 const ALWAYS_VISIBLE: u32 = 0xFFFFFFFFu;
 const KEEP_GI: u32 = 0xFFFFFFFFu;
+const CULL_MODE_FRUSTUM_LAYER: u32 = 1u;
 
 fn is_visible(visibility_index: u32) -> bool {
     if visibility_index == ALWAYS_VISIBLE {
@@ -43,6 +51,19 @@ fn is_visible(visibility_index: u32) -> bool {
     }
     let bit = visibility_index & 31u;
     return ((compact_input[word] >> bit) & 1u) != 0u;
+}
+
+fn sphere_outside_plane(center: vec3<f32>, radius: f32, plane: vec4<f32>) -> bool {
+    return dot(plane.xyz, center) + plane.w < -radius;
+}
+
+fn frustum_cull(center: vec3<f32>, radius: f32) -> bool {
+    for (var i = 0u; i < 6u; i = i + 1u) {
+        if sphere_outside_plane(center, radius, params.frustum_planes[i]) {
+            return true;
+        }
+    }
+    return false;
 }
 
 @compute @workgroup_size(64)
@@ -57,13 +78,20 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let visibility_index = compact_input[base + 2u];
     let gi_override = compact_input[base + 3u];
 
-    if !is_visible(visibility_index) {
+    var inst = instance_table[table_slot];
+    if params.cull_mode == CULL_MODE_FRUSTUM_LAYER {
+        if (inst.layer_mask & params.culling_mask) == 0u {
+            return;
+        }
+        if inst.bounds_radius > 0.0 && frustum_cull(inst.bounds_center, inst.bounds_radius) {
+            return;
+        }
+    } else if !is_visible(visibility_index) {
         return;
     }
 
     let local_idx = atomicAdd(&indirect_args[batch_index].instance_count, 1u);
     let batch_compact_offset = compact_input[params.visibility_word_count + batch_index];
-    var inst = instance_table[table_slot];
     if gi_override != KEEP_GI {
         inst.gi_index = gi_override;
     }

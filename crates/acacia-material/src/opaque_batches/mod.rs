@@ -13,7 +13,7 @@ pub mod builder;
 pub mod compact;
 pub mod draw;
 
-pub(crate) use builder::build_opaque_batches;
+pub(crate) use builder::{build_gpu_culled_batches, build_opaque_batches};
 pub use compact::OpaqueCompactionFeature;
 
 /// Transient graph buffer holding compacted [`DrawIndexedIndirectArgs`] records.
@@ -140,13 +140,36 @@ pub struct DrawRun {
     pub batch_count: u32,
 }
 
-/// Planned main-view opaque batches and GPU compaction inputs for the active frame.
+/// How GPU compaction filters candidate instances for the active view.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CompactCullMode {
+    /// Main view: filter by `VisibilityBitset3D` words packed at the head of `compact_input`.
+    VisibilityBitset,
+    /// Extra cameras and probe captures: filter by frustum planes and `culling_mask`.
+    FrustumAndLayer {
+        frustum_planes: [[f32; 4]; 6],
+        culling_mask: u32,
+    },
+}
+
+/// Indirect batch location for one GPU-culled transparent draw command.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TransparentCullBatch {
+    pub batch_index: u32,
+    pub compact_offset: u32,
+    pub max_instances: u32,
+}
+
+/// Planned view batches and GPU compaction/culling inputs for the active frame.
 pub struct OpaqueBatches {
     batches: Vec<OpaqueBatch>,
     runs: Vec<DrawRun>,
     bucket_runs: [Range<usize>; OpaqueBucket::COUNT],
+    transparent_batches: Vec<Option<TransparentCullBatch>>,
+    authored_transparent_batches: Vec<Option<TransparentCullBatch>>,
     indirect_templates: Vec<DrawIndexedIndirectArgs>,
     compact_input_words: Vec<u32>,
+    cull_mode: CompactCullMode,
     item_count: u32,
     visibility_word_count: u32,
     items_word_offset: u32,
@@ -162,8 +185,11 @@ impl OpaqueBatches {
             batches: Vec::new(),
             runs: Vec::new(),
             bucket_runs: std::array::from_fn(|_| 0..0),
+            transparent_batches: Vec::new(),
+            authored_transparent_batches: Vec::new(),
             indirect_templates: Vec::new(),
             compact_input_words: Vec::new(),
+            cull_mode: CompactCullMode::VisibilityBitset,
             item_count: 0,
             visibility_word_count: 0,
             items_word_offset: 0,
@@ -176,8 +202,11 @@ impl OpaqueBatches {
         self.batches.clear();
         self.runs.clear();
         self.bucket_runs = std::array::from_fn(|_| 0..0);
+        self.transparent_batches.clear();
+        self.authored_transparent_batches.clear();
         self.indirect_templates.clear();
         self.compact_input_words.clear();
+        self.cull_mode = CompactCullMode::VisibilityBitset;
         self.item_count = 0;
         self.visibility_word_count = 0;
         self.items_word_offset = 0;
@@ -185,11 +214,27 @@ impl OpaqueBatches {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.item_count == 0 || self.batches.is_empty()
+        self.item_count == 0 || self.indirect_templates.is_empty()
+    }
+
+    pub fn cull_mode(&self) -> CompactCullMode {
+        self.cull_mode
+    }
+
+    pub fn is_frustum_culled(&self) -> bool {
+        matches!(self.cull_mode, CompactCullMode::FrustumAndLayer { .. })
     }
 
     pub fn batches(&self) -> &[OpaqueBatch] {
         &self.batches
+    }
+
+    pub fn transparent_batch(&self, index: usize) -> Option<TransparentCullBatch> {
+        self.transparent_batches.get(index).copied().flatten()
+    }
+
+    pub fn authored_transparent_batch(&self, index: usize) -> Option<TransparentCullBatch> {
+        self.authored_transparent_batches.get(index).copied().flatten()
     }
 
     pub fn runs_for(&self, bucket: OpaqueBucket) -> &[DrawRun] {

@@ -6,7 +6,7 @@ use acacia_ecs::RenderLayers;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_loader::AssetServer;
 
-use crate::camera_selection3d::ExclusiveCamera3D;
+use crate::camera_selection3d::{ExclusiveCamera3D, select_main_camera3d};
 use crate::camera3d::Camera3D;
 use crate::components::{BillboardRenderer, MeshFilter3D};
 use crate::visibility::{VisibilityBitset3D, billboard_bounding_radius, render_bounding_sphere};
@@ -85,15 +85,25 @@ pub fn frustum_cull_system(
     mut visibility: ResMut<VisibilityBitset3D>,
 ) {
     visibility.clear();
-    let Some((_, camera, cam_transform)) = cameras
+    let admitted: Vec<_> = cameras
         .iter()
         .filter(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), *entity))
-        .max_by_key(|(_, c, _)| c.priority)
-    else {
+        .collect();
+    let Some((_, camera, cam_transform)) = select_main_camera3d(
+        admitted
+            .iter()
+            .map(|(entity, camera, transform)| (*entity, (*camera).clone(), **transform)),
+    )
+    .or_else(|| {
+        admitted
+            .into_iter()
+            .max_by_key(|(_, c, _)| c.priority)
+            .map(|(entity, camera, transform)| (entity, camera.clone(), *transform))
+    }) else {
         return;
     };
 
-    let frustum = camera.frustum(cam_transform);
+    let frustum = camera.frustum(&cam_transform);
 
     for (entity, transform, mesh_filter, layers, skinned) in renderables.iter() {
         let entity_layers = layers.copied().unwrap_or_default();

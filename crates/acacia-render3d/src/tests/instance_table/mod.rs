@@ -498,3 +498,138 @@ fn gpu_init_and_upload_planning_compute_growth_offsets_and_counts() {
         }
     );
 }
+
+#[test]
+fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
+    use crate::components::MeshFilter3D;
+    use crate::skinned_mesh::SkinnedMeshRenderer3D;
+    use acacia_core::{Aabb3D, SkinInfluence};
+    use acacia_loader::Handle;
+    use acacia_mesh::{Mesh, MeshVertexAttributes};
+    use glam::Vec2;
+
+    let mesh_with_bounds = |min: Vec3, max: Vec3| -> Handle<Mesh> {
+        let handle = Handle::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(Mesh {
+            positions: vec![min.to_array(), max.to_array()],
+            normals: vec![],
+            uvs: vec![],
+            uv_sets: Vec::new(),
+            colors: Vec::new(),
+            tangents: Vec::new(),
+            indices: vec![],
+            vertex_format: MeshVertexAttributes::Position,
+            bounds: Aabb3D::new(min, max),
+            lods: Vec::new(),
+        });
+        handle
+    };
+
+    let mut world = world();
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    world.register_component::<SkinnedMeshRenderer3D>("SkinnedMeshRenderer3D");
+
+    let base_mesh = mesh_with_bounds(Vec3::splat(-1.0), Vec3::splat(1.0));
+    let lod1_mesh = mesh_with_bounds(Vec3::ZERO, Vec3::splat(4.0));
+
+    let mesh_entity = world.spawn();
+    world.insert(
+        mesh_entity,
+        GlobalTransform3D {
+            position: Vec3::new(10.0, 0.0, 0.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::splat(2.0),
+        },
+    );
+    world.insert(
+        mesh_entity,
+        MeshFilter3D {
+            mesh: base_mesh.clone(),
+            lod_meshes: vec![base_mesh.clone(), lod1_mesh],
+        },
+    );
+    world.insert(mesh_entity, MeshRenderer3D::default());
+
+    let skinned_entity = world.spawn();
+    world.insert(skinned_entity, at(Vec3::new(0.0, 5.0, 0.0)));
+    world.insert(
+        skinned_entity,
+        MeshFilter3D {
+            mesh: base_mesh.clone(),
+            lod_meshes: Vec::new(),
+        },
+    );
+    world.insert(skinned_entity, MeshRenderer3D::default());
+    let mut skin = SkinnedMeshRenderer3D::default();
+    skin.set_skinning(
+        vec![Mat4::from_translation(Vec3::new(20.0, 0.0, 0.0))],
+        vec![SkinInfluence::from_arrays([0; 4], [1.0, 0.0, 0.0, 0.0])],
+    );
+    world.insert(skinned_entity, skin);
+
+    let billboard = world.spawn();
+    world.insert(
+        billboard,
+        GlobalTransform3D {
+            position: Vec3::new(-3.0, 2.0, 1.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(2.0, 0.0, 0.0),
+        },
+    );
+    world.insert(
+        billboard,
+        BillboardRenderer {
+            size: Vec2::new(4.0, 2.0),
+            ..BillboardRenderer::default()
+        },
+    );
+
+    frame(&mut world);
+    {
+        let t = table(&world);
+        let mesh_rec = t.record(t.slot_of(mesh_entity).unwrap());
+        assert_eq!(mesh_rec.bounds_center, [10.0, 0.0, 0.0]);
+        assert!((mesh_rec.bounds_radius - Vec3::splat(1.0).length() * 2.0).abs() < 1e-5);
+
+        let skin_rec = t.record(t.slot_of(skinned_entity).unwrap());
+        assert_eq!(skin_rec.bounds_center, [10.0, 5.0, 0.0]);
+        assert!((skin_rec.bounds_radius - Vec3::new(11.0, 1.0, 1.0).length()).abs() < 1e-5);
+
+        let bb_rec = t.record(t.slot_of(billboard).unwrap());
+        assert_eq!(bb_rec.bounds_center, [-3.0, 2.0, 1.0]);
+        assert!((bb_rec.bounds_radius - 4.0).abs() < 1e-5);
+    }
+
+    // Switching LOD updates bounds to the selected LOD mesh.
+    world.insert(mesh_entity, LodIndex(1));
+    frame(&mut world);
+    {
+        let t = table(&world);
+        let mesh_rec = t.record(t.slot_of(mesh_entity).unwrap());
+        assert_eq!(mesh_rec.bounds_center, [14.0, 4.0, 4.0]);
+        assert!((mesh_rec.bounds_radius - Vec3::splat(2.0).length() * 2.0).abs() < 1e-5);
+    }
+
+    // Disabling SkinnedMeshRenderer3D falls back to the unskinned mesh bounds.
+    assert!(world.set_component_enabled::<SkinnedMeshRenderer3D>(skinned_entity, false));
+    frame(&mut world);
+    {
+        let t = table(&world);
+        let skin_rec = t.record(t.slot_of(skinned_entity).unwrap());
+        assert_eq!(skin_rec.bounds_center, [0.0, 5.0, 0.0]);
+    }
+
+    // Non-finite billboard sizes sanitize to 1.0 before computing radius.
+    world.get_component_mut::<BillboardRenderer>(billboard).unwrap().size = Vec2::new(f32::NAN, f32::INFINITY);
+    assert!((crate::visibility::billboard_bounding_radius(Vec2::new(f32::NAN, 0.0), Vec3::X) - 0.5).abs() < 1e-5);
+    assert!(
+        (crate::visibility::billboard_bounding_radius(Vec2::new(4.0, 2.0), Vec3::ONE) - 4.0 * 3.0_f32.sqrt() * 0.5)
+            .abs()
+            < 1e-5
+    );
+    frame(&mut world);
+    let t = table(&world);
+    let bb_rec = t.record(t.slot_of(billboard).unwrap());
+    assert!((bb_rec.bounds_radius - 1.0).abs() < 1e-5);
+}

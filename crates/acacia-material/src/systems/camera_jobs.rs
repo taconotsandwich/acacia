@@ -194,7 +194,9 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     });
 
     base_cameras.sort_by_key(|job| job.camera.priority);
-    let main_base = base_cameras.last().map(|job| job.entity);
+    let main_base =
+        acacia_render3d::select_main_camera3d(base_cameras.iter().map(|job| (job.entity, job.camera.clone(), ())))
+            .map(|(entity, _, _)| entity);
 
     let overlay_stack = world.get_resource::<CameraOverlayStack>();
     let mut jobs = Vec::new();
@@ -287,31 +289,6 @@ pub(super) fn flush_camera_uploads_for_job(world: &mut acacia_ecs::World) -> boo
         world.insert_resource(camera);
     }
     result.expect("validated camera buffer uploads")
-}
-
-pub(super) fn rebuild_visibility_for_camera(world: &mut acacia_ecs::World, job: &CameraRenderJob) {
-    let frustum = job.camera.frustum(&job.transform);
-    let mut visibility = world.remove_resource::<VisibilityBitset3D>().unwrap_or_default();
-    visibility.clear();
-
-    world.query_each::<(
-        Entity,
-        &GlobalTransform3D,
-        &MeshFilter3D,
-        Option<&RenderLayers>,
-        Option<&SkinnedMeshRenderer3D>,
-    ), Active, ()>(|(entity, transform, mesh_filter, layers, skinned)| {
-        if !layers.copied().unwrap_or_default().intersects(job.camera.culling_mask) {
-            return;
-        }
-        let Some(mesh) = mesh_filter.mesh.get() else {
-            return;
-        };
-        let (center, radius) = render_bounding_sphere(&mesh.bounds, transform, skinned);
-        visibility.set(entity.index(), frustum.contains_sphere(center, radius));
-    });
-
-    world.insert_resource(visibility);
 }
 
 impl CameraRenderJob {
