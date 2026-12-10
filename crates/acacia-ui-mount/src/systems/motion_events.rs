@@ -36,5 +36,5 @@ pub(crate) fn wanted_for_node(
     event: UiEventId,
     phase: UiEventPhase,
 ) -> bool {
-    heard(dom, idx, event, phase) || node_audio_cue(dom, node, idx, event, phase).is_some()
+    heard(dom, idx, event, phase) || node_audio_cue(node, event, phase).is_some()
 }

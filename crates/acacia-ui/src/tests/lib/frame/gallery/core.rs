@@ -100,14 +100,17 @@ pub(super) fn audio_cues() {
     use acacia_ui_api::{UiEventId, UiEventPhase};
     use acacia_ui_style::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY};
 
-    let mut attrs = String::from(r#"audio-cue-volume="0.5" "#);
+    let mut decls = format!("{AUDIO_CUE_VOLUME_PROPERTY}: 0.5; ");
     for meta in AUDIO_CUE_SLOTS {
-        attrs.push_str(&format!(r#"{}="sfx/{}.wav" "#, meta.css_name, meta.css_name));
-        if let Some(shorthand) = meta.shorthand {
-            attrs.push_str(&format!(r#"{}="sfx/{shorthand}.wav" "#, shorthand));
-        }
+        decls.push_str(&format!(r#"{}: url("sfx/{}.wav"); "#, meta.css_name, meta.css_name));
     }
-    let markup = format!(r#"<html><body><button id="cue-btn" {attrs}>Cue</button></body></html>"#);
+    let markup = format!(
+        concat!(
+            r#"<html><head><style>#cue-btn {{ {decls} }}</style></head>"#,
+            r#"<body><button id="cue-btn">Cue</button></body></html>"#,
+        ),
+        decls = decls
+    );
     let (world, entity) = input_canvas(&markup, 200, 100);
     let node = node_index(&world, entity, "#cue-btn");
     let mounted = canvas(&world, entity);
@@ -119,13 +122,14 @@ pub(super) fn audio_cues() {
         assert!((vol - 0.5).abs() < 1e-6);
     }
 
-    // Verify shorthand-only attribute fallback & runtime UiAudioCuePlayer integration.
-    let shorthand_markup = r#"<html><head><style>
-        button { width: 80px; height: 32px; audio-cue-volume: 0.75; }
+    // Verify inline style cues & runtime UiAudioCuePlayer integration.
+    let inline_markup = r#"<html><head><style>
+        button { width: 80px; height: 32px; -acacia-audio-cue-volume: 0.75; }
     </style></head><body>
-        <button id="sh" audio-cue-hover="sfx/sh_hover.wav" audio-cue-click="sfx/sh_click.wav 0.4">Play</button>
+        <button id="sh" style='-acacia-audio-cue-pointerenter: url("sfx/sh_hover.wav");
+            -acacia-audio-cue-click: url("sfx/sh_click.wav") 0.4'>Play</button>
     </body></html>"#;
-    let (mut sworld, sentity) = input_canvas(shorthand_markup, 200, 100);
+    let (mut sworld, sentity) = input_canvas(inline_markup, 200, 100);
     let snode = node_index(&sworld, sentity, "#sh");
     {
         let smounted = canvas(&sworld, sentity);
@@ -137,7 +141,7 @@ pub(super) fn audio_cues() {
         assert_eq!(csrc, AudioCueSource::Url("sfx/sh_click.wav".into()));
         assert!((cvol - 0.3).abs() < 1e-6);
     }
-    assert_eq!(AUDIO_CUE_VOLUME_PROPERTY, "audio-cue-volume");
+    assert_eq!(AUDIO_CUE_VOLUME_PROPERTY, "-acacia-audio-cue-volume");
     crate::ui_audio_cue_system(&mut sworld);
 }
 

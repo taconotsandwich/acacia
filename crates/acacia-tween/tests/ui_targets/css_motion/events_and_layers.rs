@@ -623,16 +623,16 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
             height: 10px;
             opacity: 1;
             transition: opacity 1s linear;
-            audio-cue-transition-start: url("sfx/t_start.wav");
-            audio-cue-transition-end: url("sfx/t_end.wav");
+            -acacia-audio-cue-transitionstart: url("sfx/t_start.wav");
+            -acacia-audio-cue-transitionend: url("sfx/t_end.wav");
         }
         #box.dim { opacity: 0; }
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #spin { width: 10px; height: 10px; }
         #spin.on {
             animation: fade 1s linear;
-            audio-cue-animation-start: url("sfx/a_start.wav");
-            audio-cue-animation-end: url("sfx/a_end.wav");
+            -acacia-audio-cue-animationstart: url("sfx/a_start.wav");
+            -acacia-audio-cue-animationend: url("sfx/a_end.wav");
         }
         #plain { width: 10px; height: 10px; opacity: 1; transition: opacity 1s linear; }
         #plain.dim { opacity: 0; }

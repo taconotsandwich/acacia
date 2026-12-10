@@ -250,7 +250,7 @@ pub(crate) fn parse_audio_cue<'i>(input: &mut Parser<'i>) -> Result<crate::prope
     }
 }
 
-/// Finite non-negative linear gain multiplier for `audio-cue-volume` and cue gain.
+/// Finite non-negative linear gain multiplier for `-acacia-audio-cue-volume` and cue gain.
 pub(crate) fn parse_audio_cue_volume<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     let value = super::values::parse_number(input)?;
     if value.is_finite() && value >= 0.0 {

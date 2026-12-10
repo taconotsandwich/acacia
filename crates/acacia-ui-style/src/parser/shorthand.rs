@@ -309,49 +309,7 @@ pub(crate) const SHORTHANDS: &[Shorthand] = &[
         expand: super::text_paint::expand_text_stroke,
         longhands: &["-webkit-text-stroke-width", "-webkit-text-stroke-color"],
     },
-    Shorthand {
-        name: "audio-cue-hover",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueHoverStart),
-        longhands: &["audio-cue-hover-start"],
-    },
-    Shorthand {
-        name: "audio-cue-press",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCuePressStart),
-        longhands: &["audio-cue-press-start"],
-    },
-    Shorthand {
-        name: "audio-cue-focus",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueFocusStart),
-        longhands: &["audio-cue-focus-start"],
-    },
-    Shorthand {
-        name: "audio-cue-popup",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCuePopupStart),
-        longhands: &["audio-cue-popup-start"],
-    },
-    Shorthand {
-        name: "audio-cue-drag",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueDragStart),
-        longhands: &["audio-cue-drag-start"],
-    },
-    Shorthand {
-        name: "audio-cue-drag-over",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueDragOverStart),
-        longhands: &["audio-cue-drag-over-start"],
-    },
-    Shorthand {
-        name: "audio-cue-mount",
-        expand: |i| expand_audio_cue_shorthand(i, CssProperty::AudioCueMountStart),
-        longhands: &["audio-cue-mount-start"],
-    },
 ];
-
-fn expand_audio_cue_shorthand<'i>(
-    input: &mut Parser<'i>,
-    wrap: fn(AudioCue) -> CssProperty,
-) -> Result<Vec<CssProperty>, ()> {
-    Ok(vec![wrap(parse_audio_cue(input)?)])
-}
 
 /// The expansion for `name`, when `name` is a shorthand.
 pub(crate) fn shorthand_expander(name: &str) -> Option<ShorthandExpander> {

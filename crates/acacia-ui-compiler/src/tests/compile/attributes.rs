@@ -215,3 +215,32 @@ fn a_component_body_compiles_its_event_sets_at_every_use() {
         UiEventSet::of(UiEventId::Click, UiEventPhase::End)
     );
 }
+
+#[test]
+fn audio_cue_attributes_are_refused() {
+    // Audio cues are CSS properties, so their HTML attribute spellings are unknown attributes.
+    let errors = compile(&document(
+        "",
+        concat!(
+            r#"<button audio-cue-click="sfx/click.wav" "#,
+            r#"-acacia-audio-cue-click="sfx/click.wav" "#,
+            r#"audio-cue-volume="0.5"></button>"#,
+        ),
+    ))
+    .expect_err("audio cue HTML attributes must be rejected");
+
+    assert_eq!(
+        kinds(&errors),
+        [
+            UiCompileErrorKind::UnknownAttribute {
+                name: "audio-cue-click".into()
+            },
+            UiCompileErrorKind::UnknownAttribute {
+                name: "-acacia-audio-cue-click".into()
+            },
+            UiCompileErrorKind::UnknownAttribute {
+                name: "audio-cue-volume".into()
+            },
+        ]
+    );
+}

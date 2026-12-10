@@ -360,17 +360,22 @@ fn core_entries_are_engine_owned() {
 }
 
 #[test]
-fn every_audio_cue_attribute_is_authorable() {
+fn audio_cues_are_not_html_attributes() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
     assert!(
-        attributes
+        !attributes
             .iter()
             .any(|name| name == acacia_ui_style::AUDIO_CUE_VOLUME_PROPERTY)
     );
     for slot in acacia_ui_style::AUDIO_CUE_SLOTS {
-        assert!(attributes.iter().any(|name| name == slot.css_name), "{}", slot.css_name);
-        if let Some(shorthand) = slot.shorthand {
-            assert!(attributes.iter().any(|name| name == shorthand), "{shorthand}");
-        }
+        assert!(
+            !attributes.iter().any(|name| name == slot.css_name),
+            "{}",
+            slot.css_name
+        );
+    }
+    // Unprefixed cue names are not attributes either.
+    for legacy in ["audio-cue-click", "audio-cue-hover", "audio-cue-volume"] {
+        assert!(!attributes.iter().any(|name| name == legacy), "{legacy}");
     }
 }

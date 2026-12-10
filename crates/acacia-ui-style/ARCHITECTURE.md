@@ -107,8 +107,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Entry points
 
-- `parse_stylesheet_with_diagnostics`, called from `acacia-ui-core`'s
-  CSS loader and `acacia-ui-compiler`.
+- `parse_stylesheet_with_diagnostics`, `parse_inline_style_with_diagnostics`
+  and `rebase_css_urls`, called from `acacia-ui-core`'s CSS loader and
+  `acacia-ui-compiler`.
 - `StyleResolver::resolve_with_diagnostics`, called from
   `crates/acacia-ui-mount/src/systems/style.rs`.
 - `style_authoring_fragment`, merged by `assemble_authoring_manifest`

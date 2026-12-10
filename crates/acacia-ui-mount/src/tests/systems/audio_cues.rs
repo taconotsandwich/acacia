@@ -72,10 +72,10 @@ fn push_event(world: &mut World, entity: acacia_core::Entity, node: u32, event: 
 #[test]
 fn dispatches_css_hover_click_and_inherited_volume_through_port() {
     let html = r#"<html><head><style>
-        #group { audio-cue-volume: 0.5; }
-        #btn { audio-cue-click: url("sfx/click.wav") 0.4; }
-        #btn:hover { audio-cue-hover: url("sfx/hover.wav") 0.8; }
-        #muted { audio-cue-volume: 0; audio-cue-click: url("sfx/silent.wav"); }
+        #group { -acacia-audio-cue-volume: 0.5; }
+        #btn { -acacia-audio-cue-click: url("sfx/click.wav") 0.4; }
+        #btn:hover { -acacia-audio-cue-pointerenter: url("sfx/hover.wav") 0.8; }
+        #muted { -acacia-audio-cue-volume: 0; -acacia-audio-cue-click: url("sfx/silent.wav"); }
     </style></head><body>
         <div id="group">
             <button id="btn"><span>Label</span></button>
@@ -137,11 +137,11 @@ fn dispatches_css_hover_click_and_inherited_volume_through_port() {
 }
 
 #[test]
-fn html_attribute_fallback_shorthand_and_no_port_noop() {
+fn inline_style_cues_and_no_port_noop() {
     let html = r#"<html><body>
         <div id="wrap" acacia-on="click">
-            <button id="btn" audio-cue-hover="sfx/h.wav"
-                audio-cue-click="sfx/c.wav 0.6" audio-cue-volume="0.5">OK</button>
+            <button id="btn" style='-acacia-audio-cue-pointerenter: url("sfx/h.wav");
+                -acacia-audio-cue-click: url("sfx/c.wav") 0.6; -acacia-audio-cue-volume: 0.5;'>OK</button>
         </div>
     </body></html>"#;
     let (mut world, entity) = input_canvas(html, 200, 200);
@@ -194,20 +194,20 @@ fn transition_and_animation_cues_fire_without_data_on() {
             height: 10px;
             opacity: 1;
             transition: opacity 1s linear;
-            audio-cue-transition-start: url("sfx/t_start.wav");
-            audio-cue-transition-end: url("sfx/t_end.wav");
+            -acacia-audio-cue-transitionstart: url("sfx/t_start.wav");
+            -acacia-audio-cue-transitionend: url("sfx/t_end.wav");
         }
         #box.dim { opacity: 0; }
         @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
         #spin.on {
             animation: fade 1s linear;
-            audio-cue-animation-start: url("sfx/a_start.wav");
-            audio-cue-animation-end: url("sfx/a_end.wav");
+            -acacia-audio-cue-animationstart: url("sfx/a_start.wav");
+            -acacia-audio-cue-animationend: url("sfx/a_end.wav");
         }
     </style></head><body>
         <div id="box"></div>
         <div id="spin"></div>
-        <div id="attr" audio-cue-animation-cancel="sfx/a_cancel.wav"></div>
+        <div id="inline" style='-acacia-audio-cue-animationcancel: url("sfx/a_cancel.wav")'></div>
         <div id="plain"></div>
     </body></html>"#;
     let (mut world, entity) = input_canvas(html, 200, 200);
@@ -217,7 +217,7 @@ fn transition_and_animation_cues_fire_without_data_on() {
 
     let boxed = node_index(&world, entity, "#box");
     let spin = node_index(&world, entity, "#spin");
-    let attr = node_index(&world, entity, "#attr");
+    let attr = node_index(&world, entity, "#inline");
     let plain = node_index(&world, entity, "#plain");
     let box_el = state_mut(&mut world, entity).identify(boxed);
     let spin_el = state_mut(&mut world, entity).identify(spin);
