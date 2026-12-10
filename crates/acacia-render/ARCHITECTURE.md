@@ -11,18 +11,16 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - Owns `RenderGraph`: passes declared by the resources they read and
   write, compiled, allocated from the `acacia-gpu` pools and submitted.
-- Owns `RenderFeature`, `RenderPipeline` and `CameraRenderers`, and the
-  authored renderer configuration (`PipelineConfig`) with the registry
-  through which packages construct their features.
+- Owns `RenderFeature`, `RenderPipeline`, `CameraRenderers`, authored
+  `PipelineConfig` and the constructor registry packages build through.
 - Owns the frame driver (`drive_render_pipeline`): frame passes, one graph
   per camera output, view history, screen captures and render failures.
 - Owns shared GPU work every renderer needs: the multisampled depth
   resolve, the blur, colour-matrix and shadow filters, and, with
   `immediate`, the gizmo draw features and the editor's selection
   outline (`SelectionOutlineFeature`).
-- Implements no scene feature: sprites, meshes, lighting, post and UI
-  plug in through `RenderFeature`, `RenderOutputPreparers` and
-  `InterleavedCameraJobs`.
+- No scene features: sprites, meshes, lighting, post and UI plug in
+  via `RenderFeature`, `RenderOutputPreparers`, `InterleavedCameraJobs`.
 
 ## Layout
 
@@ -47,9 +45,8 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `RenderGraph`: rebuilt for every output. A frame graph
   (`RenderGraph::frame_scoped`) has no output and keeps every pass.
-- `RenderFeature`: adds passes in `build` and frame passes in
-  `build_frame`, declares `requires` and `produces` slots, and says
-  whether it jitters, reads motion or draws once per frame or on demand.
+- `RenderFeature`: adds passes (`build`, `build_frame`), `requires` and
+  `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
 - `RenderPipeline`: the ordered features of the live renderer.
   `CameraRenderers` holds the pipelines of other baked renderers and of
   camera kinds; an output draws with its renderer's, else its kind's,
