@@ -1,7 +1,14 @@
 mod auto_exposure;
+#[cfg(feature = "acacia-cloth")]
+mod cloth_output;
+#[cfg(any(feature = "acacia-animation3d", feature = "acacia-cloth"))]
+#[path = "mesh_deform/harness.rs"]
+mod deform_harness;
 mod emission;
 #[path = "../../../acacia-shader-test-support/src/fixtures/lighting.rs"]
 mod lighting;
+#[cfg(feature = "acacia-animation3d")]
+mod mesh_deform;
 mod motion_blur;
 mod motion_vectors;
 mod pipeline_cache;

@@ -1,10 +1,8 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
-use acacia_render3d::MeshVertexOverrideStore;
+use acacia_render3d::{MeshVertexOverrideStore, SkinnedMeshGpuStore};
 
-use crate::mesh_output::{
-    ClothMeshGpuStore, ClothMeshOutput, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system,
-};
+use crate::mesh_output::{ClothMeshOutput, cloth_mesh_output_sync_system, cloth_mesh_output_upload_system};
 use crate::mesh_source::{ClothGeometryCache, cloth_geometry_system};
 use crate::simulation_plugin::ClothSimulationPlugin;
 
@@ -21,8 +19,8 @@ impl Plugin for ClothPlugin {
         // EarlyUpdate, so a cloth whose mesh has just arrived is populated
         // before the FixedUpdate solver reads it in the same frame.
         app.add_system(Phase::EarlyUpdate, cloth_geometry_system);
-        if app.world.get_resource::<ClothMeshGpuStore>().is_none() {
-            app.add_resource(ClothMeshGpuStore::new());
+        if app.world.get_resource::<SkinnedMeshGpuStore>().is_none() {
+            app.add_resource(SkinnedMeshGpuStore::new());
         }
         if app.world.get_resource::<MeshVertexOverrideStore>().is_none() {
             app.add_resource(MeshVertexOverrideStore::new());

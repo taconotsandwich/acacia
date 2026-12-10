@@ -80,8 +80,9 @@ pub use node_descriptors::{
 };
 pub use plugin::RenderPlugin3D;
 pub use skinned_mesh::{
-    SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore,
-    SkinnedMeshRenderer3D, depend_on_skinned_deformation,
+    MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SKINNED_DEFORMATION_READY,
+    SkinnedMeshDeformFeature, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, SkinnedMeshRenderer3D,
+    depend_on_skinned_deformation,
 };
 pub use skybox::{AuthoredSkyCubemap, SkyCubemapSource, Skybox};
 pub use static_instances::{

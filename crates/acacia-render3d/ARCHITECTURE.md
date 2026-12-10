@@ -1,27 +1,28 @@
 # acacia-render3d
 
-The 3D render domain above the dimension-neutral `acacia-render` core: the
-authored 3D components and their node descriptors, camera selection and
-exposure, CPU culling and LOD selection, the persistent GPU instance table,
-GPU mesh upload, GPU culling and indirect draws, and GPU skinning.
+The 3D render domain above `acacia-render`: authored 3D components and
+descriptors, camera selection and exposure, CPU culling and LOD, the
+persistent GPU instance table, mesh upload, GPU culling and indirect
+draws, and GPU deformation (skinning, morph targets, surface frames).
 
 Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Responsibilities
 
 - Owns `Camera3D`, `MeshFilter3D`, `MeshRenderer3D`, `SkinnedMeshRenderer3D`,
-  `BillboardRenderer`, `Decal`, `Skybox`, the LOD components, and their
+  `BillboardRenderer`, `Decal`, `Skybox`, LOD components, and
   `acacia.render3d.*` node descriptors.
 - Picks the camera a frame draws, culls renderers against its frustum,
   selects LOD levels and syncs instance records for the draw passes.
 - Uploads meshes as `acacia-mesh`'s `SurfaceVertex` stream and evicts
-  those nothing references.
-- Provides the GPU cull and indirect-draw features, resident static
-  instance batches, and the compute skinning and morph deformer.
-- Holds camera exposure: authored `ExposureSettings`, the resolved mode,
-  automatic EV100 adaptation and its zone override.
-- Draws no materials, lights or post effects: `acacia-material` builds
-  the passes, `acacia-light3d` the lights, `acacia-post` the post chain.
+  unreferenced ones; holds camera exposure (`ExposureSettings`,
+  `CameraExposure`, `AutomaticExposure` and its zone override).
+- Provides GPU cull and indirect-draw features, resident static instance
+  batches, and the compute deformer (morphs and skinning for skinned
+  renderers, morphs of static meshes, position streams such as cloth, and
+  rebuilt normals and tangents).
+- Draws no materials, lights or post effects (`acacia-material`,
+  `acacia-light3d`, `acacia-post`).
 
 ## Layout
 
@@ -37,81 +38,83 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
 | `gpu_mesh` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore` |
 | `gpu_cull`, `indirect` | `GpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `IndirectDrawFeature`, `CulledDraws`, `dispatch_indirect_draws` |
-| `skinned_mesh` | `SkinnedMeshRenderer3D`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore` |
+| `skinned_mesh` | `SkinnedMeshRenderer3D`, `SkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`; `morph` (`MorphTargetSet`), `inputs`, `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
-| `shader_registry` | `VARIANT_SETS`: `gpu_cull` and `skinned_deform` (with `shader-authoring`) |
+| `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
 
 ## Key types
 
 - `Camera3D`: projection, viewport, target, priority, lens, shutter, ISO,
-  exposure and the `CameraEffects` it opts into.
-- `MeshFilter3D` and `MeshRenderer3D`: the mesh handle with its LOD
-  meshes; the material, sort layer and order, shadow casting, and
-  whether it is lit by probe volumes or a lightmap (`GlobalIllumination`).
-- `InstanceTable`: resident storage table of per-entity, crossfade and
-  static-batch `InstanceData` records, rewriting only changed entities
-  and entities settling after motion.
-- `MeshGpuStore`: GPU meshes by asset id, uploaded on first use.
+  exposure and `CameraEffects`.
+- `MeshFilter3D` and `MeshRenderer3D`: mesh handle with LOD meshes;
+  material, sort layer and order, shadow casting, `GlobalIllumination`.
+- `InstanceTable`: resident `InstanceData` records (per-entity, crossfade,
+  static batch), rewriting only changed entities and those settling after
+  motion. `MeshGpuStore`: GPU meshes uploaded on first use.
 - `GpuCullFeature`: compute frustum and Hi-Z culling into compacted
   indices and indirect arguments.
+- `MorphTargetSet`: morph targets behind `MorphTargetSource`, with per-target
+  delta extents; a renderer names only its active `MorphWeight`s.
+- `SkinnedMeshGpuStore`: persistent GPU vertex output for skinned renderers
+  (`prepare`), static morphs (`prepare_static_morph`) and position streams
+  (`prepare_position_stream`), sharing per-asset morph deltas, mesh
+  adjacency and static bind-pose vertices.
 
 ## Flow
 
 1. PreRender: `SyncMeshAssets` swaps node-loaded mesh ids for loaded
    handles. After it, `UpdateCameraAspect`, `PropagateTransforms` and
-   `PrepareZones`, `FrustumCull` fills `VisibilityBitset3D` for the main
-   camera.
+   `PrepareZones`, `FrustumCull` fills `VisibilityBitset3D` (main camera).
 2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect`
    writes `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` updates
    changed records in `InstanceTable`.
 3. `UploadStaticInstances` writes static batches into `InstanceTable` and
-   queues uploads, `EvictMeshGpu` runs in the same phase, and
-   `acacia-material` draw passes read the table.
+   queues uploads beside `EvictMeshGpu`; `acacia-material` reads the table.
+4. Render: `SkinnedMeshDeformFeature` takes queued dispatches.
+   `skinned_mesh_deform` morphs and skins; `mesh_surface_frame` then
+   rebuilds normals and tangents, writing `SKINNED_DEFORMATION_READY`.
 
 ## Invariants and decisions
 
-1. `RenderPlugin3D` builds once: a second add returns early, so systems
-   never run twice a frame.
-2. Every mesh uploads as one interleaved `SurfaceVertex` stream, lightmap
-   UVs included, so all 3D pipelines share one vertex layout. Asset
-   events invalidate uploads; every 30 frames meshes no renderer, LOD or
-   static batch references are freed.
-3. CPU culling, LOD and draws share
-   `render_bounding_sphere`; a deformed mesh with non-finite bounds is
-   never culled rather than culled by another pose's bounds.
-4. The boundary from LOD level `L` to `L + 1` is the primary mesh's
-   `lods[L].screen_threshold` times the viewport height in pixels, the
-   level `MeshFilter3D::lod_mesh(L)` draws. A boundary the mesh's LOD
-   table does not cover is geometric (`LOD0_SCREEN_THRESHOLD` halved by
-   `LOD_CROSSOVER_RATIO` per level). A `LodConfig` hysteresis band around
-   each boundary holds the level, and inside it `LodCrossfade` blends
-   toward the next level. Without a frame target, selection is skipped.
-5. The main camera is the highest-priority enabled base camera an
-   `ExclusiveCamera3D` admits; ties go to the lower entity index.
-6. GPU culling is single-phase against the previous frame's Hi-Z unless
-   `TwoPhaseCull` is set; multi-batch and two-phase are opt-in and leave
-   the default shader unchanged. `CullParams` matches
-   `shaders/cull/gpu_cull.wgsl`.
-7. Indirect draws use multi-draw when supported and fall back to one
-   `draw_indexed_indirect` per batch, reading the same arguments.
-8. Static instance batches allocate ranges in `InstanceTable`; every 3D
-   material pipeline binds the table at group 2, binding 1.
-9. Passes that read skinned vertices depend on
-   `SKINNED_DEFORMATION_READY` (`depend_on_skinned_deformation`).
-10. `dependency_contract` keeps the crate out of `acacia-zone` and
-    `acacia-zone-editor`, and away from `acacia-editor`,
-    `acacia-editor-host` and `acacia-editor-app`. `shader-authoring` is
-    never turned on by a game-linked edge (`edge-feature-purity`). The
-    crate forbids `unsafe`.
+1. `RenderPlugin3D` builds once: a second add returns early. Every mesh
+   uploads as one interleaved `SurfaceVertex` stream (lightmap UVs
+   included); asset events invalidate uploads, and every 30 frames
+   unreferenced meshes are freed.
+2. CPU culling, LOD and draws share `render_bounding_sphere`; deformed
+   meshes with non-finite bounds are never culled. The boundary from LOD
+   level `L` to `L + 1` is the primary mesh's `lods[L].screen_threshold`
+   times the viewport height (drawn by `MeshFilter3D::lod_mesh(L)`),
+   falling back to geometric `LOD0_SCREEN_THRESHOLD` halved by
+   `LOD_CROSSOVER_RATIO` per level, with `LodConfig` hysteresis and
+   `LodCrossfade`. Without a frame target, selection is skipped.
+3. The main camera is the highest-priority enabled base camera
+   `ExclusiveCamera3D` admits (ties to lower entity index). GPU culling is
+   single-phase against prior-frame Hi-Z unless `TwoPhaseCull` is set;
+   `CullParams` matches `shaders/cull/gpu_cull.wgsl`. Indirect draws use
+   multi-draw when supported and fall back to per-batch
+   `draw_indexed_indirect`. Static batches allocate `InstanceTable` ranges;
+   every 3D material pipeline binds the table at group 2, binding 1.
+4. Passes reading skinned vertices depend on `SKINNED_DEFORMATION_READY`
+   (`depend_on_skinned_deformation`). Deformation outputs persist across
+   frames and dispatch only on input changes. Morph deltas sum from zero
+   in active-weight order, then skin; morph bounds add per-target weighted
+   extents to the base box (exact for one target at non-negative weight,
+   never smaller otherwise). Static morphs keep one output buffer in
+   `MeshVertexOverrideStore`; the surface-frame kernel rebuilds normals for
+   position-only meshes and position streams, and tangents past authored
+   ones like `acacia-mesh`.
+5. `dependency_contract` keeps the crate out of `acacia-zone`,
+   `acacia-zone-editor`, `acacia-editor`, `acacia-editor-host` and
+   `acacia-editor-app`. `shader-authoring` stays off on game-linked edges
+   (`edge-feature-purity`). Forbids `unsafe`.
 
 ## Dependencies
 
-- `acacia-render` and `acacia-node` and `acacia-zone` (with
-  `dimension-3d`), `acacia-light3d`, `acacia-mesh`, `acacia-gpu`,
-  `acacia-rhi`, `acacia-shader`, `acacia-loader`, `acacia-ecs`,
-  `acacia-app`, `acacia-core`, `acacia-binary`, `acacia-api-desc`,
-  `acacia-derive`; `glam`, `bytemuck`, `serde`, `tracing`;
-  `acacia-wgsl-minify` to build.
+- `acacia-render`, `acacia-node`, `acacia-zone` (`dimension-3d`),
+  `acacia-light3d`, `acacia-mesh`, `acacia-gpu`, `acacia-rhi`,
+  `acacia-shader`, `acacia-loader`, `acacia-ecs`, `acacia-app`,
+  `acacia-core`, `acacia-binary`, `acacia-api-desc`, `acacia-derive`,
+  `glam`, `bytemuck`, `serde`, `tracing`; `acacia-wgsl-minify` to build.
 - Dependents: `acacia-material`, `acacia-post` (`post3d`),
   `acacia-runtime`, `acacia`, `acacia-world-hydrate`, `acacia-lightbake`,
   `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,
@@ -122,26 +125,23 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Features
 
-- `authoring`: dimensioned display names in the node descriptors, and
-  the `authoring` features of the crates it forwards to; on through the
-  build, bake, runtime, editor-manifest and acceptance crates.
-- `shader-authoring`: compiles `shader_registry`; on in the `-shader-aot`
-  crates and `acacia-acceptance`.
-- `server`: forwards the `server` feature to `acacia-render` and
-  `acacia-light3d`; on through `acacia-runtime/server`.
+- `authoring`: dimensioned display names in node descriptors (on in
+  build, bake, runtime, editor-manifest, acceptance).
+- `shader-authoring`: compiles `shader_registry` (`-shader-aot`,
+  `acacia-acceptance`). `server`: forwards `server` to `acacia-render` and
+  `acacia-light3d` (`acacia-runtime/server`).
 
 ## Testing
 
-- `src/tests/` mirrors the modules; GPU tests take a linked device from
-  `acacia-gpu-test-support`.
-- `tests/integration/`: LOD thresholds and hysteresis, a `proptest` of
-  `lod_screen_size` monotonicity, CPU parity of the cull, zero-instance
-  culling, indirect fallback equivalence, `shader_registry`
-  (`shader-authoring`).
-- `benches/frame_preparation.rs`: skinning and `InstanceTable` sync.
+- `src/tests/` mirrors modules (`acacia-gpu-test-support` for GPU tests);
+  `acacia-rendering3d-shader-aot` (`mesh_deform`, `cloth_output`) tests
+  deformation kernels against CPU maths.
+- `tests/integration/`: LOD thresholds and hysteresis, `lod_screen_size`
+  proptest, cull parity, zero-instance culling, indirect fallback,
+  `shader_registry` (`shader-authoring`).
+- `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync.
 - Steps: `breadth.acacia-render3d`, `breadth.acacia-render3d.shader`,
-  `gpu.render3d-mesh-lightmap-uv`; `isolation.runtime-render3d-build`
-  builds `acacia-runtime` with only this package.
+  `gpu.render3d-mesh-lightmap-uv`, `isolation.runtime-render3d-build`.
 
 ## Entry points
 

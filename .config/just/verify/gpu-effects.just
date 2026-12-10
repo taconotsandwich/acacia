@@ -34,14 +34,14 @@ gpu-vfx-depth-collision:
 gpu-vfx-buffer-pool:
     cargo test -p acacia-vfx --lib gpu::buffers::tests:: --locked --
 
-# cloth GPU mesh-output tests
+# cloth GPU mesh-output tests: buffer lifetimes and the rebuilt vertices
 [private, group("gpu")]
-[metadata("id=gpu.cloth-mesh-output", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[metadata("id=gpu.cloth-mesh-output", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-cloth")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-cloth-mesh-output:
-    cargo test -p acacia-cloth --features runtime-render --lib mesh_output::tests::gpu_ --locked --
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --features acacia-cloth --test integration --locked -- cloth_output::
 
 # shader GPU variant-cache tests
 [private, group("gpu")]

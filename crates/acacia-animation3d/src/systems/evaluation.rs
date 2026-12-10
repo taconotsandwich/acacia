@@ -82,7 +82,12 @@ impl acacia_core::Resource for AnimationControllerOutputCache {}
 #[derive(Default)]
 pub struct SkinnedMorphSyncCache {
     entries: HashMap<Entity, SkinnedMorphSyncState>,
+    /// Each morph asset's target set by the asset's address. A live set holds
+    /// its asset, so the address cannot name another asset meanwhile.
+    sets: HashMap<usize, Weak<MorphTargetSet>>,
     seen: HashSet<Entity>,
+    /// Entities whose static morph output was published this frame.
+    static_seen: HashSet<Entity>,
 }
 
 #[cfg(feature = "runtime-render")]
@@ -93,8 +98,20 @@ struct SkinnedMorphSyncState {
     morph_identity: usize,
     weights: Vec<(String, f32)>,
     scripted_weights: Vec<(String, f32)>,
+    targets: Arc<MorphTargetSet>,
+    /// The targets that render, in target order; empty draws the base mesh.
+    active: Vec<MorphWeight>,
     output_revision: u64,
 }
+
+#[cfg(feature = "runtime-render")]
+type MorphRenderResources<'a> = (
+    Option<Res<'a, GpuDevice>>,
+    Option<ResMut<'a, BufferStore>>,
+    Option<ResMut<'a, FrameUploadBatch>>,
+    Option<ResMut<'a, MeshVertexOverrideStore>>,
+    Option<ResMut<'a, SkinnedMeshGpuStore>>,
+);
 
 #[derive(Default)]
 pub struct AnimationGraphSkeletonMismatchReports {

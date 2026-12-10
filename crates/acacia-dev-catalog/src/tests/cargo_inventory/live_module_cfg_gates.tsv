@@ -159,6 +159,9 @@ acacia-render2d	integration	pipeline_registration	+render
 acacia-render2d	integration	shader_parse	+shader-authoring
 acacia-render3d	integration	shader_registry	+shader-authoring
 acacia-rendering3d-editor	integration	tween_preview	+tweening
+acacia-rendering3d-shader-aot	integration	cloth_output	+acacia-cloth
+acacia-rendering3d-shader-aot	integration	deform_harness	any(+acacia-animation3d,+acacia-cloth)
+acacia-rendering3d-shader-aot	integration	mesh_deform	+acacia-animation3d
 acacia-script-cs	integration	nativeaot_hosting	+dotnet
 acacia-script-cs	script_lifecycle	audio_processors	all(+acacia-audio,+test-support)
 acacia-script-cs	script_lifecycle	behavior_lifecycle	all(+acacia-behavior,+test-support)

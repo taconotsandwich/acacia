@@ -58,6 +58,26 @@ impl MorphTargetData {
     }
 }
 
+/// The renderer uploads each loaded asset's deltas once and shares them.
+#[cfg(feature = "runtime-render")]
+impl acacia_render3d::MorphTargetSource for MorphTargetData {
+    fn vertex_count(&self) -> u32 {
+        self.vertex_count
+    }
+
+    fn target_count(&self) -> usize {
+        self.targets.len()
+    }
+
+    fn target(&self, index: usize) -> acacia_render3d::MorphTargetDeltas<'_> {
+        let target = &self.targets[index];
+        acacia_render3d::MorphTargetDeltas {
+            positions: &target.position_deltas,
+            normals: &target.normal_deltas,
+        }
+    }
+}
+
 impl acacia_core::Resource for MorphTargetData {}
 impl acacia_core::Asset for MorphTargetData {
     const TYPE_NAME: &'static str = "acacia.animation3d.morphtargetdata";

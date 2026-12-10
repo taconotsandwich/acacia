@@ -35,7 +35,6 @@ runtime = [
 runtime-render = [
     "runtime",
     "dep:acacia-gpu",
-    "dep:acacia-rhi",
     "dep:acacia-mesh",
     "dep:acacia-render3d",
 ]
@@ -52,7 +51,6 @@ acacia-ecs = { path = "../acacia-ecs", optional = true }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"], optional = true }
 acacia-app = { path = "../acacia-app", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
-acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-graph = { path = "../acacia-graph", optional = true }
 acacia-inspection = { path = "../acacia-inspection", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }

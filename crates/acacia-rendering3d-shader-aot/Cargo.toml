@@ -14,8 +14,12 @@ acacia-lighting2d = [
     "dep:acacia-rendering2d-shader-aot",
 ]
 acacia-water = ["dep:acacia-water", "dep:acacia-water-shader-aot"]
+acacia-animation3d = ["dep:acacia-animation3d"]
+acacia-cloth = ["dep:acacia-cloth"]
 
 [dependencies]
+acacia-animation3d = { path = "../acacia-animation3d", default-features = false, features = ["runtime-render"], optional = true }
+acacia-cloth = { path = "../acacia-cloth", default-features = false, features = ["runtime-render"], optional = true }
 acacia-core = { path = "../acacia-core" }
 acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"], optional = true }
 acacia-light3d = { path = "../acacia-light3d", features = ["shader-authoring"] }

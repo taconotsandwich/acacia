@@ -1,7 +1,30 @@
 use super::*;
 use acacia_core::SkinInfluence;
-use acacia_render3d::SkinnedMeshRenderer3D;
+use acacia_render3d::{MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SkinnedMeshRenderer3D};
 use glam::Mat4;
+use std::sync::Arc;
+
+/// One morph target lifting every vertex by `0.125` along Y.
+struct LiftTarget {
+    positions: Vec<[f32; 3]>,
+}
+
+impl MorphTargetSource for LiftTarget {
+    fn vertex_count(&self) -> u32 {
+        self.positions.len() as u32
+    }
+
+    fn target_count(&self) -> usize {
+        1
+    }
+
+    fn target(&self, _index: usize) -> MorphTargetDeltas<'_> {
+        MorphTargetDeltas {
+            positions: &self.positions,
+            normals: &[],
+        }
+    }
+}
 
 fn skin_cube(app: &mut App, entity: Entity) {
     let count = app
@@ -74,7 +97,10 @@ fn skinned_motion_preserves_previous_deformation_for_each_output() {
             let skin = app.world.get_component_mut::<SkinnedMeshRenderer3D>(moving).unwrap();
             let count = skin.influences().len();
             skin.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(0.25, 0.0, 0.0))]);
-            skin.set_morph_deltas(vec![[0.0, 0.125, 0.0]; count], Vec::new());
+            let lift = MorphTargetSet::new(Arc::new(LiftTarget {
+                positions: vec![[0.0, 0.125, 0.0]; count],
+            }));
+            skin.set_morphs(Arc::new(lift), vec![MorphWeight { target: 0, weight: 1.0 }]);
         }
         app.world
             .get_component_mut::<GlobalTransform3D>(other)

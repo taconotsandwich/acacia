@@ -104,8 +104,8 @@ and `benches/`.
   the package editors, `acacia-script-rs`, `acacia-script-cs`,
   `acacia-acceptance-native-script-probe`; with `harness`, `acacia-build`
   and `acacia-import-cli`; with `facade`, `acacia`; the engine package
-  crates behind their package features; `cucumber`, `futures`,
-  `wasmparser`, `acacia-native-libs`, `goblin` in tests.
+  crates behind their package features; `cucumber`, `futures`, `wasmparser`,
+  `acacia-native-libs`, `goblin` in tests.
 - Dependents: none.
 
 ## Features

@@ -4,6 +4,7 @@
 
 use std::f32::consts::{FRAC_PI_3, FRAC_PI_4, PI};
 use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
 
 use acacia_app::{App, DefaultPlugins, FrameExecution};
 use acacia_core::ShaderBackend;
@@ -32,6 +33,15 @@ use acacia_shader_aot::build_shader_library;
 use acacia_shader_groups::CrateRegistry;
 use acacia_tilemap::{Projection as TileProjection, TileCell, TileDef, Tilemap2D, TilemapRenderPlugin, Tileset};
 use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
+
+// The integration test loads this file by path, which would look for a plain
+// `mod deform;` beside it; a path resolves the same from both.
+#[cfg(all(
+    feature = "acacia-rendering3d",
+    any(feature = "acacia-animation3d", feature = "acacia-cloth")
+))]
+#[path = "render_pass_scenes/deform.rs"]
+pub(crate) mod deform;
 
 pub(crate) const WIDTH: u32 = 1920;
 pub(crate) const HEIGHT: u32 = 1080;
@@ -109,7 +119,7 @@ fn add_material(app: &mut App, material: PbrMaterial) -> MaterialId {
     id
 }
 
-fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform: GlobalTransform3D) {
+fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform: GlobalTransform3D) -> Entity {
     let entity = app.world.spawn();
     app.world.add_component(
         entity,
@@ -126,6 +136,7 @@ fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform
         },
     );
     app.world.add_component(entity, transform);
+    entity
 }
 
 fn spawn_box(app: &mut App, material: PbrMaterial, transform: GlobalTransform3D) {
@@ -609,19 +620,30 @@ pub(crate) fn line_scene(gpu: &GpuDevice, count: usize) -> App {
 pub(crate) fn start_timing(app: &mut App, gpu: &GpuDevice) {
     app.world
         .insert_resource(GpuProfiler::new(gpu).expect("GPU timestamps required for timing"));
+    app.world.insert_resource(acacia_app::PendingGpuPassTimings(Vec::new()));
+}
+
+/// Render one frame. Returns the CPU time its update and recording took, and
+/// its passes with the microseconds each took the GPU.
+pub(crate) fn timed_frame(app: &mut App, gpu: &GpuDevice) -> (Duration, Vec<(String, f64)>) {
+    let start = Instant::now();
+    app.run_frame(FrameExecution::UpdateAndRender);
+    let cpu = start.elapsed();
+    gpu.poll_wait().expect("frame submission completes");
+    let mut frames = std::mem::take(&mut app.world.resource_mut::<acacia_app::PendingGpuPassTimings>().0);
+    frames.extend(app.world.resource_mut::<GpuProfiler>().resolve(gpu).unwrap());
+    assert!(!frames.is_empty(), "the output must produce GPU timestamp results");
+    let passes = frames
+        .into_iter()
+        .flat_map(|frame| frame.passes)
+        .map(|pass| (pass.name, pass.duration_us))
+        .collect();
+    (cpu, passes)
 }
 
 /// Render one frame. Returns its passes and the microseconds each took the GPU.
 pub(crate) fn frame_passes(app: &mut App, gpu: &GpuDevice) -> Vec<(String, f64)> {
-    app.run_frame(FrameExecution::UpdateAndRender);
-    gpu.poll_wait().expect("frame submission completes");
-    let frames = app.world.resource_mut::<GpuProfiler>().resolve(gpu).unwrap();
-    assert!(!frames.is_empty(), "the output must produce GPU timestamp results");
-    frames
-        .into_iter()
-        .flat_map(|frame| frame.passes)
-        .map(|pass| (pass.name, pass.duration_us))
-        .collect()
+    timed_frame(app, gpu).1
 }
 
 /// The microseconds of `passes` that `selects` names.

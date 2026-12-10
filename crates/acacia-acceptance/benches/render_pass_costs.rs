@@ -1,4 +1,5 @@
-//! What the GPU spends on each render pass, read from its timestamps.
+//! What the GPU spends on each render pass, read from its timestamps, and
+//! what the CPU spends on each frame of the mesh deformation scenes.
 
 use std::hint::black_box;
 use std::time::Duration;
@@ -40,6 +41,41 @@ fn time_passes(bencher: &mut Bencher<'_>, app: &mut App, gpu: &GpuDevice, select
         assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
         Duration::from_secs_f64(micros / 1e6)
     });
+}
+
+/// Report the CPU time each frame takes to update and record.
+#[cfg(any(feature = "acacia-animation3d", feature = "acacia-cloth"))]
+fn time_cpu_frames(bencher: &mut Bencher<'_>, app: &mut App, gpu: &GpuDevice) {
+    bencher.iter_custom(|frames| {
+        let mut total = Duration::ZERO;
+        for _ in 0..frames {
+            let (cpu, _) = scenes::timed_frame(app, gpu);
+            record_measurement("nanoseconds", cpu.as_nanos() as f64);
+            total += cpu;
+        }
+        total
+    });
+}
+
+/// The scene `build` makes, built on the first case that runs it: a process
+/// the runner filters to another case never pays for it.
+#[cfg(any(feature = "acacia-animation3d", feature = "acacia-cloth"))]
+fn started<'a>(scene: &'a mut Option<App>, gpu: &GpuDevice, build: impl FnOnce() -> App) -> &'a mut App {
+    scene.get_or_insert_with(|| {
+        let mut app = build();
+        scenes::start_timing(&mut app, gpu);
+        app
+    })
+}
+
+#[cfg(feature = "acacia-animation3d")]
+fn is_deformation(name: &str) -> bool {
+    name == "skinned_mesh_deform"
+}
+
+#[cfg(feature = "acacia-cloth")]
+fn is_surface_frame(name: &str) -> bool {
+    name == "mesh_surface_frame"
 }
 
 fn is_cascade_map(name: &str) -> bool {
@@ -213,6 +249,76 @@ fn benchmark_suite(c: &mut Criterion) {
         scenes::start_timing(&mut app, &gpu);
         criterion_case!(group, "render-pass.opaque.gbuffer.20000", |b| {
             time_passes(b, &mut app, &gpu, |name| name == "gbuffer");
+        });
+    }
+    // Morphed static meshes, vertices by meshes: 4,096 by 4 for indie, 16,384
+    // by 16 for AA and 65,536 by 32 for AAA.
+    #[cfg(feature = "acacia-animation3d")]
+    {
+        let mut scene = None;
+        let build = || scenes::deform::static_morph_scene(&gpu, 64, 4);
+        criterion_case!(group, "render-pass.static-morph.indie.deform", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_deformation);
+        });
+        criterion_case!(group, "render-pass.static-morph.indie.cpu-frame", |b| {
+            time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
+        });
+    }
+    #[cfg(feature = "acacia-animation3d")]
+    {
+        let mut scene = None;
+        let build = || scenes::deform::static_morph_scene(&gpu, 128, 16);
+        criterion_case!(group, "render-pass.static-morph.aa.deform", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_deformation);
+        });
+        criterion_case!(group, "render-pass.static-morph.aa.cpu-frame", |b| {
+            time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
+        });
+    }
+    #[cfg(feature = "acacia-animation3d")]
+    {
+        let mut scene = None;
+        let build = || scenes::deform::static_morph_scene(&gpu, 256, 32);
+        criterion_case!(group, "render-pass.static-morph.aaa.deform", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_deformation);
+        });
+        criterion_case!(group, "render-pass.static-morph.aaa.cpu-frame", |b| {
+            time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
+        });
+    }
+    // Cloth, particles by cloths: 1,024 by 4 for indie, 4,096 by 8 for AA and
+    // 16,384 by 16 for AAA.
+    #[cfg(feature = "acacia-cloth")]
+    {
+        let mut scene = None;
+        let build = || scenes::deform::cloth_scene(&gpu, 32, 4);
+        criterion_case!(group, "render-pass.cloth.indie.surface-frame", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_surface_frame);
+        });
+        criterion_case!(group, "render-pass.cloth.indie.cpu-frame", |b| {
+            time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
+        });
+    }
+    #[cfg(feature = "acacia-cloth")]
+    {
+        let mut scene = None;
+        let build = || scenes::deform::cloth_scene(&gpu, 64, 8);
+        criterion_case!(group, "render-pass.cloth.aa.surface-frame", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_surface_frame);
+        });
+        criterion_case!(group, "render-pass.cloth.aa.cpu-frame", |b| {
+            time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
+        });
+    }
+    #[cfg(feature = "acacia-cloth")]
+    {
+        let mut scene = None;
+        let build = || scenes::deform::cloth_scene(&gpu, 128, 16);
+        criterion_case!(group, "render-pass.cloth.aaa.surface-frame", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_surface_frame);
+        });
+        criterion_case!(group, "render-pass.cloth.aaa.cpu-frame", |b| {
+            time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
         });
     }
     group.finish();

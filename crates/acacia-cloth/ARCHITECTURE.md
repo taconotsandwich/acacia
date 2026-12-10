@@ -18,9 +18,9 @@ Package: `acacia-cloth`. Zone: runtime.
   dynamics.
 - Places script-referenced capsule and sphere colliders in world space
   each tick from the transform of the entity that carries them.
-- With `runtime-render`: resolves the authored `Mesh` asset, rebuilds the
-  normals and tangents of the deformed surface, and uploads it as a
-  vertex buffer drawn in place of the entity's mesh vertices.
+- With `runtime-render`: resolves the authored `Mesh` asset and hands
+  simulated positions to `SkinnedMeshGpuStore`, so the GPU rebuilds
+  normals and tangents into the override vertex buffer the renderer draws.
 - `acacia-cloth-ffi` exports it to C#.
 
 ## Layout
@@ -37,7 +37,7 @@ Package: `acacia-cloth`. Zone: runtime.
 | `node_descriptor` | `register_cloth_descriptor` |
 | `simulation_plugin` | `ClothSimulationPlugin`, `cloth_fixed_update_system` |
 | `mesh_source` | `resolve_cloth_geometry`, `ClothGeometryCache`, `cloth_geometry_system`; built with `runtime-render` |
-| `mesh_output` | `ClothMeshOutput`, `ClothMeshGpuStore`, the sync and upload systems; built with `runtime-render` |
+| `mesh_output` | `ClothMeshOutput`, `cloth_mesh_output_sync_system`, `cloth_mesh_output_upload_system`; built with `runtime-render` |
 | `plugin` | `ClothPlugin`; built with `runtime-render` |
 
 ## Key types
@@ -69,11 +69,10 @@ Package: `acacia-cloth`. Zone: runtime.
    constraints, then self contacts, then capsules and spheres, and
    derives velocity from the position change.
 4. With `runtime-render`, `cloth_mesh_output_sync_system` (`PreRender`)
-   copies the particles into `ClothMeshOutput` with `SurfaceVertex` bytes
-   built against the entity's `MeshFilter3D` mesh, and
-   `cloth_mesh_output_upload_system` (before `CollectDrawLists`) uploads
-   them and records the buffer in `MeshVertexOverrideStore`, which
-   `acacia-material` draws from.
+   copies particle positions into `ClothMeshOutput`, and
+   `cloth_mesh_output_upload_system` (before `CollectDrawLists`) streams
+   changed positions via `SkinnedMeshGpuStore::prepare_position_stream`
+   into `MeshVertexOverrideStore`, which `acacia-material` draws from.
 
 ## Invariants and decisions
 
@@ -107,8 +106,8 @@ Package: `acacia-cloth`. Zone: runtime.
 
 - Always `glam`, `hashbrown`, `serde`. `runtime`: `acacia-core`,
   `acacia-ecs` (`dimension-3d`), `acacia-app`, `acacia-node`,
-  `acacia-api-desc`. `runtime-render`: `acacia-gpu`, `acacia-rhi`,
-  `acacia-loader`, `acacia-mesh`, `acacia-render3d`.
+  `acacia-api-desc`. `runtime-render`: `acacia-gpu`, `acacia-loader`,
+  `acacia-mesh`, `acacia-render3d`.
 - Links no physics; its colliders are its own. The package still requires
   `acacia-rendering3d` and `acacia-physics3d` in `packages.toml`.
 - Dependents: `acacia` (re-exported as `cloth`) and `acacia-runtime`,
@@ -137,7 +136,8 @@ Package: `acacia-cloth`. Zone: runtime.
 - `src/tests/authored_ledger/mod.rs`: every authored field carries
   exactly one claim naming the code that reads it.
 - Steps: `breadth.acacia-cloth` (`runtime` only), `gpu.cloth-mesh-output`
-  (GPU upload tests), `isolation.cloth-runtime-build`, and
+  (GPU output tests in `acacia-rendering3d-shader-aot` `cloth_output`),
+  `isolation.cloth-runtime-build`, and
   `isolation.runtime-server-product-check` with `internal-server-cloth`.
 
 ## Entry points

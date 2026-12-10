@@ -9,6 +9,11 @@ use acacia_line::LineGpuResources;
 use acacia_material::DiffusionProfileTable;
 use acacia_material::light_buffer::LightBuffer3D;
 use acacia_render::{FrameTarget, GpuProfiler};
+#[cfg(all(
+    feature = "acacia-rendering3d",
+    any(feature = "acacia-animation3d", feature = "acacia-cloth")
+))]
+use acacia_render3d::MeshVertexOverrideStore;
 use acacia_tilemap::TilemapGpuPreparedFrame;
 
 mod coverage;
@@ -132,6 +137,35 @@ fn eight_rect_lights_light_every_pixel_on_the_deferred_and_forward_paths() {
                 "eight actual lights must illuminate every receiver pixel: {plain:?} to {lit:?}"
             );
         }
+    }
+}
+
+#[cfg(all(
+    feature = "acacia-rendering3d",
+    any(feature = "acacia-animation3d", feature = "acacia-cloth")
+))]
+#[test]
+fn the_deformation_scenes_deform_every_mesh_in_every_frame() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut cases = Vec::new();
+    #[cfg(feature = "acacia-animation3d")]
+    cases.push((scenes::deform::static_morph_scene(&gpu, 8, 2), "skinned_mesh_deform"));
+    #[cfg(feature = "acacia-cloth")]
+    cases.push((scenes::deform::cloth_scene(&gpu, 8, 2), "mesh_surface_frame"));
+    for (mut app, pass) in cases {
+        scenes::start_timing(&mut app, &gpu);
+        for _ in 0..FRAMES {
+            let passes = frame_passes(&mut app, &gpu);
+            // A pass is only recorded on a frame whose inputs changed.
+            assert!(
+                pass_time(&passes, |name| name == pass) > 0.0,
+                "{pass} must run in every frame"
+            );
+        }
+        assert_eq!(app.world.resource::<MeshVertexOverrideStore>().len(), 2);
+        assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
     }
 }
 

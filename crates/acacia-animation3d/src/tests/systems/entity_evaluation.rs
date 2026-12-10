@@ -214,8 +214,8 @@ fn sampled_zero_morph_weight_is_retained_as_an_override() {
 }
 
 #[test]
-fn test_accumulate_morph_deltas_uses_named_weights() {
-    let morphs = MorphTargetData {
+fn test_active_morph_targets_use_named_weights() {
+    let morphs = Arc::new(MorphTargetData {
         vertex_count: 2,
         targets: vec![
             MorphTarget {
@@ -231,12 +231,31 @@ fn test_accumulate_morph_deltas_uses_named_weights() {
                 normal_deltas: vec![[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
             },
         ],
-    };
+    });
     let mut weights = MorphWeights::new();
     weights.set_weight("Smile", 0.25);
     weights.set_weight("Blink", 0.5);
 
-    let (positions, normals) = accumulate_morph_deltas(&morphs, &weights, &[], 2).unwrap();
+    let targets = MorphTargetSet::new(Arc::<MorphTargetData>::clone(&morphs));
+    let resolved = resolve_target_weights(&morphs, &weights, &[]);
+    let active = active_target_weights(&targets, &resolved);
+    assert_eq!(active, [
+        MorphWeight {
+            target: 0,
+            weight: 0.25,
+        },
+        MorphWeight {
+            target: 1,
+            weight: 0.5,
+        },
+    ]);
+    let mut positions = vec![[0.0; 3]; 2];
+    let mut normals = vec![[0.0; 3]; 2];
+    for weight in &active {
+        let deltas = targets.target(weight.target as usize);
+        add_weighted_deltas(&mut positions, deltas.positions, weight.weight);
+        add_weighted_deltas(&mut normals, deltas.normals, weight.weight);
+    }
 
     assert_eq!(positions[0], [0.25, 0.0, 2.0]);
     assert_eq!(positions[1], [0.0, 0.5, 4.0]);

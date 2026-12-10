@@ -2,31 +2,18 @@ use super::SkinnedMeshRenderer3D;
 use acacia_core::Aabb3D;
 use glam::{Mat4, Vec3};
 
-pub(super) fn morph_bounds(deltas: &[[f32; 3]]) -> Option<Aabb3D> {
-    let mut min = Vec3::ZERO;
-    let mut max = Vec3::ZERO;
-    for &delta in deltas {
-        let delta = Vec3::from_array(delta);
-        if !delta.is_finite() {
-            return None;
-        }
-        min = min.min(delta);
-        max = max.max(delta);
-    }
-    Some(Aabb3D::new(min, max))
-}
-
 impl SkinnedMeshRenderer3D {
     /// Conservative local bounds for the current GPU deformation inputs.
     /// Positive normalized skin weights form a convex combination of transformed
     /// points. The union over used joints therefore bounds every skinned vertex.
-    /// Morph extrema are refreshed only when the accumulated deltas change.
+    /// The morph box comes from per-target extents and is refreshed only when
+    /// the active weights change.
     /// None means the inputs cannot provide finite bounds; callers must not cull.
     pub fn local_bounds(&self, base: &Aabb3D) -> Option<Aabb3D> {
         let mut min = base.min;
         let mut max = base.max;
-        if !self.morph_position_deltas.is_empty() {
-            let morph = self.morph_position_bounds.as_ref()?;
+        if let Some(morphs) = &self.morphs {
+            let morph = morphs.bounds.as_ref()?;
             min += morph.min;
             max += morph.max;
         }
