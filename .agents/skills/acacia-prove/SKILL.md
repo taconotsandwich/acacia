@@ -6,8 +6,8 @@ description: Runs Acacia's proof tools with just prove - Kani and Miri as their 
 # Proof tools
 
 ```bash
-just prove kani
-just prove miri
+just prove kani [--engine-profile <selector>]
+just prove miri [--engine-profile <selector>]
 just prove mutants [diff|package|render|sweep] [OPTIONS]
 just prove mutants --help
 ```
@@ -20,8 +20,9 @@ just prove mutants --help
 
 Each runs its verifier step through `just check`, with the justfile's
 `host-tiers` and every cross tier skipped, so the step's host gate,
-timeout and log apply (`.agents/skills/acacia-check/SKILL.md`). Both take
-no arguments; anything else prints the usage and exits 2.
+timeout, engine profile and log apply (`.agents/skills/acacia-check/SKILL.md`).
+Both accept `--engine-profile <selector>`, defaulting to run-steps'
+minimum-scope derived profile; any other argument prints the usage and exits 2.
 
 | Command | Step | Host tier | Timeout |
 |---|---|---|---|
@@ -70,10 +71,10 @@ step log is in the log dir run-steps names.
 
 ```bash
 just prove mutants                           # diff against main
-just prove mutants diff --base <rev>
-just prove mutants package <name> [--test-package <name>]... [--shard k/N]
-just prove mutants render
-just prove mutants sweep
+just prove mutants diff [--base <rev>] [--engine-profile <selector>]
+just prove mutants package <name> [--test-package <name>]... [--shard k/N] [--engine-profile <selector>]
+just prove mutants render [--engine-profile <selector>]
+just prove mutants sweep [--engine-profile <selector>]
 ```
 
 | Scope | Mutates | Output |
@@ -104,23 +105,49 @@ never their dependents', on purpose: a crate's own tests judge its code.
 
 ### What a run does
 
-1. **Package gate.** One `just plan <host-tiers> --skip-tier <each cross
-   tier> --json`. A package's breadth steps are `breadth.<name>` and its
-   variant and explicit rows, `breadth.<name>.<label>`; a package with
-   variant rows has no plain step. A package with no breadth step, here
-   or for another host (the named-step packages), is tested through its
-   own steps instead: every `libtest` step whose plan `group` is exactly
-   `<name>[<features>]`, or that followed by ` target-dir=...` or
-   ` CARGO_INCREMENTAL=0`. Nextest, recipe, release, cross-target and
-   other-variable steps are other builds. It is in when one of its steps
-   is planned on this host, and a named-step package prints
+1. **Engine profile and package gate.** Before planning, the run resolves
+   one engine profile and prints `==> Engine profile <label> (<source>, <n>
+   packages); every just plan and just check gets --engine-profile
+   <selector>` (leaving `<source>` out when it equals `<label>`). With
+   `--engine-profile <selector>`, it uses that bundled profile, comma list
+   of `acacia-*` package ids, or profile `.toml` path. Without it, the run
+   derives the minimum scope from what it mutates, using the same derivation
+   as `just check`:
+   - `diff`: paths changed since the merge base with `--base` (default
+     `main`), uncommitted and untracked files included (`full` on an empty
+     change);
+   - `package <name>`: every git-visible file owned by `<name>` (outside
+     nested members), as if all of them had changed;
+   - `render`: its two configuration files;
+   - `sweep`: `full`.
+
+   The gate runs one `just plan <host-tiers> --skip-tier <each cross tier>
+   --engine-profile <selector> --json`, and every later `just plan` and
+   `just check` of the run receives the same `--engine-profile <selector>`.
+   A package's breadth steps are `breadth.<name>` and its variant and
+   explicit rows, `breadth.<name>.<label>`; a package with variant rows has
+   no plain step. A package with no breadth step, here or for another host
+   (the named-step packages), is tested through its own steps instead: every
+   `libtest` step whose plan `group` is exactly `<name>[<features>]`, or
+   that followed by ` target-dir=...` or ` CARGO_INCREMENTAL=0`. Nextest,
+   recipe, release, cross-target and other-variable steps are other builds.
+   A step left out by the engine profile (`outside profile`, `full only`, or
+   `after <producer>` for a profile-excluded producer) never runs in a
+   baseline and contributes no features to mutation builds, so no mutant is
+   judged by a step that did not run. A package is in when at least one of
+   its steps is planned on this host under the profile, printing
    `==> No breadth verifier step, tested through its own steps: <name>
-   (<step ids>)`. Otherwise:
-   - `==> Not run on this host, left out: <name> (needs hosts: ...)`, or
+   (<step ids>)` for a named-step package and
+   `==> Left out by the engine profile, not run as tests of <name>: <id>
+   (<reason>), ...` when the profile leaves some of its steps out.
+   Otherwise:
+   - `==> Not run on this host, left out: <name> (needs hosts: ...)`,
+   - `==> Outside the engine profile, left out: <name> (<reasons>)`, or
    - `==> No breadth or single-package test step, left out: <name>`.
 
    `diff` and `sweep` drop those packages. `package` and `render` stop
-   instead, naming the hosts, and so does a left-out test package.
+   instead, naming the hosts or engine profile, and so does a left-out test
+   package.
 2. **Ledger**, every scope. `.config/mutants-uncounted.tsv` holds the
    mutants the score leaves uncounted, one per line: package, the exact
    name `cargo mutants --list` prints, a category and why. The category
@@ -155,9 +182,9 @@ never their dependents', on purpose: a crate's own tests judge its code.
    need no probe, producer or build folder add their features too.
 5. **Host files**, every scope but `render`, which mutates its two fixed
    files. A `cargo check --locked --all-targets` in the snapshot of the
-   packages whose tests run, with those features, lists every source file
-   of the mutated packages this host compiles. Each other `.rs` file
-   under them is excluded and printed:
+   packages whose tests run, with those profile-scoped features, lists every
+   source file of the mutated packages this host and profile compile. Each
+   other `.rs` file under them is excluded and printed:
    `==> Not compiled on this host, left out: <path>`. Paths from
    `cargo mutants --list --json` are also compared by canonical file identity
    and excluded using their original spelling, including `..` from `#[path]`
@@ -176,7 +203,8 @@ never their dependents', on purpose: a crate's own tests judge its code.
    entry of a mutated package that cargo-mutants lists, or whose file is
    gone, fails the run as stale. Adding an entry is the user's decision.
 6. **Baseline**, `package` and `diff`. `just check <host-tiers>
-   --skip-tier ... --step <step>... --log-dir <output>/baseline` runs
+   --skip-tier ... --engine-profile <selector> --step <step>... --log-dir
+   <output>/baseline` runs
    every step from the gate of the package and of each test package
    planned on this host, with their producers, timed; `diff` runs it for
    each package it mutates, into that package's output folder. A red
@@ -258,7 +286,7 @@ and three `workload.rs` modules it names), or `tests/` directories, nor
 Every scope ends with:
 
 ```
-==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> not compiled, <n> uncounted (<n> equivalent, <n> production, <n> device), score <x>%; <output>/mutants.out/missed.txt
+==> Mutation outcomes: <n> caught, <n> missed, <n> timeout, <n> unviable, <n> not compiled, <n> uncounted (<n> equivalent, <n> production, <n> device), score <x>%; engine profile <label> ([<source>, ]<n> packages); <output>/mutants.out/missed.txt
 ```
 
 - The score is caught plus timeout over caught plus missed plus timeout:

@@ -6,7 +6,7 @@ description: Measures Acacia's Rust and C# test coverage with just coverage - se
 # Coverage
 
 ```bash
-just coverage [rust|dotnet|check|html|open] [<tier>...] [--only <text>]... [--step <id>]...
+just coverage [rust|dotnet|check|html|open] [<tier>...] [--only <text>]... [--step <id>]... [--engine-profile <selector>]
 ```
 
 The action defaults to `rust`. `--profile` records the run's CPU, memory
@@ -22,6 +22,10 @@ same way (`.agents/skills/acacia-check/SKILL.md`):
   skipped.
 - Host gates leave out the steps this machine can't run.
 - `--only` and `--step` filter as in `just check`.
+- `--engine-profile <selector>` forwards the engine profile to every `just
+  plan` and `just check` call. Without it, coverage uses run-steps'
+  minimum-scope default derived from the branch's changed paths against
+  `main` (`full` when the checkout has no changes).
 - `rust` and the report actions keep the `libtest` and `nextest` steps;
   `dotnet` keeps the `dotnet` steps. Their producers still run first.
 - The run always uses `--keep-going`: a failed step doesn't stop the rest.
@@ -60,8 +64,12 @@ way, as MSBuild environment properties: `VSTestCollect`, `VSTestSetting`
 assemblies or generated code) and `VSTestResultsDirectory`. It has no floor
 and no summary.
 
-`check` applies the floor to whatever was selected. Its verdict is the
-floor's only on the default selection; for a scoped run use `rust`.
+`check` applies the 66% line floor to the engine profile and selection that
+ran, printing `coverage: line floor 66% met for engine profile <label>
+([<source>, ]<n> packages)` on pass or `coverage: line floor 66% failed for
+engine profile ...` on failure. The full-repository floor verdict comes from
+the default selection at `full`; for an ad-hoc scoped check without a floor
+gate use `rust`.
 
 ## What a report leaves out
 
@@ -82,7 +90,7 @@ floor's only on the default selection; for a scoped run use `rust`.
 | `target/coverage` | the instrumented build and its profile data |
 | `target/coverage/logs/rust`, `target/coverage/logs/dotnet` | one log per step, as for `just check` |
 | `coverage/rust/lcov.info` | the lcov report |
-| `coverage/rust/summary.txt` | `cargo llvm-cov report --summary-only`: one row per file, then the total |
+| `coverage/rust/summary.txt` | `cargo llvm-cov report --summary-only`: one row per file, the total, and `coverage: engine profile <label> ([<source>, ]<n> packages)` |
 | `coverage/rust/html` | the HTML report (`html`, `open`) |
 | `coverage/dotnet` | the collector's Cobertura files |
 
