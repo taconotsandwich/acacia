@@ -51,10 +51,9 @@ fn the_scrim_cancels_the_panel_keeps_and_enter_creates() {
     thread.stop().unwrap();
 }
 
-/// Slint's error row exists only while there is an error and grows the
-/// dialog by its 12 px gap and one 14.52 px line (`new_project_dialog.slint`
-/// 131-140); typing clears it. Layout snaps edges to whole pixels, so the
-/// growth lands within a pixel of that.
+/// The error row exists only while there is an error and grows the dialog by
+/// the design's 14 px row gap and one 14.52 px line; typing clears it. Layout
+/// snaps edges to whole pixels, so the growth lands within a pixel of that.
 #[test]
 fn the_error_row_shows_only_with_an_error() {
     let (mut app, thread, entity) = fixture();
@@ -75,8 +74,8 @@ fn the_error_row_shows_only_with_an_error() {
     run_until_idle(&mut app);
     assert!(error(&app));
     assert!(
-        (height(&app) - fresh - 26.52).abs() <= 1.0,
-        "one line and a 12 px gap: {} against {fresh}",
+        (height(&app) - fresh - 28.52).abs() <= 1.0,
+        "one line and a 14 px gap: {} against {fresh}",
         height(&app)
     );
     type_name(&mut app, entity, "a");
@@ -241,8 +240,8 @@ fn template_cards_and_the_footer_keep_the_design_spacing() {
     );
     assert_eq!(
         confirm.y - (templates.y + templates.height.get()),
-        16.0,
-        "12 px row gap and 4 px footer padding"
+        18.0,
+        "14 px row gap and 4 px footer padding"
     );
     let middle = |rect: acacia_ui_api::UiElementRect| rect.y + rect.height.get() / 2.0;
     assert_eq!(middle(target), middle(confirm), "the path is level with the buttons");
