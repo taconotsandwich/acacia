@@ -359,20 +359,17 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .field-value.ranged, .field-value.ranged-readonly { flex-grow: 0; flex-shrink: 0; width: 56px; }
 .field-end { width: 8px; flex-shrink: 0; }
 .field-channels { gap: 2px; align-items: center; border-radius: var(--r-sm); overflow: hidden; }
-.field-channel { position: relative; flex-grow: 1; width: 0; min-width: 0; height: 20px; }
-.field-channel label { position: absolute; left: 0; top: 0; width: 14px; height: 20px; align-content: center; text-align: center; font-size: 10px; font-weight: 700; color: var(--text-2); z-index: 1; cursor: ew-resize; }
+.field-channel { flex-grow: 1; width: 0; min-width: 0; }
+.field-channel .num-axis { width: 10px; cursor: ew-resize; }
 .inspector-row.scrub .field-name { cursor: ew-resize; }
-#field-axis-0 { color: var(--axis-x); }
-#field-axis-1 { color: var(--axis-y); }
-#field-axis-2 { color: var(--axis-z); }
 #field-axis-3 { color: var(--text-2); }
-.inspector-field input.field-value, .inspector-field .field-channel input { height: 20px; padding: 0 6px; overflow: hidden; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); }
-.inspector-field .field-channel input { width: 100%; min-width: 0; padding: 0 3px 0 14px; border-radius: var(--r-xs); }
-.inspector-field .field-channel:first-child input { border-radius: 4px 3px 3px 4px; }
-.inspector-field .field-channel:last-child input { border-radius: 3px 4px 4px 3px; }
-.inspector-field input.field-value:hover, .inspector-field .field-channel input:hover { background-color: #181a22; }
-.inspector-field input.field-value:focus, .inspector-field .field-channel input:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
-.inspector-field.invalid input.field-value, .inspector-field.invalid .field-channel input { background-color: #291f18; border-width: 1px; border-style: solid; border-color: var(--danger); }
+.inspector-field input.field-value { height: 20px; padding: 0 6px; overflow: hidden; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); }
+.inspector-field .field-channel input { flex-grow: 1; width: 0; min-width: 0; height: 20px; }
+.inspector-field input.field-value:hover { background-color: #181a22; }
+.inspector-field .field-channel:focus-within { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
+.inspector-field input.field-value:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
+.inspector-field.invalid .field-channel { background-color: #291f18; border-width: 1px; border-style: solid; border-color: var(--danger); }
+.inspector-field.invalid input.field-value { background-color: #291f18; border-width: 1px; border-style: solid; border-color: var(--danger); }
 .inspector-field input.readonly, .inspector-field input.ranged-readonly { background-color: var(--bg-panel); color: var(--text-2); }
 .field-fixed { height: 20px; padding: 0 6px; align-content: center; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .field-swatch { width: 14px; height: 14px; margin-right: 4px; align-self: center; flex-shrink: 0; border-width: 0; border-radius: var(--r-xs); box-shadow: var(--shadow-1); }
