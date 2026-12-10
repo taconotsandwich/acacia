@@ -217,7 +217,7 @@ fn an_element_offers_every_binding_the_compiler_says_it_can_carry() {
         names.iter().any(|i: &String| i == "Bindings"),
         "an element that can carry a binding has a binding section: {names:?}"
     );
-    for expected in ["Text (text)", "Visible (boolean)", "Enabled (boolean)"] {
+    for expected in ["Text (text)", "Hidden (boolean)", "Disabled (boolean)"] {
         assert!(
             names.iter().any(|i: &String| i == expected),
             "`{expected}` is one of the bindings a label carries: {names:?}"
@@ -257,27 +257,27 @@ fn a_selection_binding_reads_as_the_collection_keys_it_drives() {
 #[test]
 fn a_binding_row_edits_the_elements_own_binding_attribute() {
     let rows = authoring_rows(COMPONENT_DOCUMENT, "foot");
-    let visible = rows
+    let hidden = rows
         .iter()
         .find(|row| row.name.as_str() == "Hidden (boolean)")
-        .expect("a label may bind its visibility");
+        .expect("a label may bind whether it is hidden");
 
-    assert_eq!(visible.editor_kind.as_str(), "ui-element-field");
-    assert_eq!(visible.field_key.as_str(), "attr:acacia-bind-hidden");
-    assert_eq!(visible.component.as_str(), "foot");
-    assert_eq!(visible.raw_value.as_str(), "ui-asset");
-    assert!(visible.editable);
+    assert_eq!(hidden.editor_kind.as_str(), "ui-element-field");
+    assert_eq!(hidden.field_key.as_str(), "attr:acacia-bind-hidden");
+    assert_eq!(hidden.component.as_str(), "foot");
+    assert_eq!(hidden.raw_value.as_str(), "ui-asset");
+    assert!(hidden.editable);
 
     let edited = crate::ui_document::edit_ui_element_field(
         None,
         COMPONENT_DOCUMENT,
-        visible.component.as_str(),
-        visible.field_key.as_str(),
+        hidden.component.as_str(),
+        hidden.field_key.as_str(),
         "hud.ready",
     )
     .expect("the generated field is one the editor applies");
     assert!(
-        edited.contains("acacia-bind-hidden=\"!hud.ready\""),
+        edited.contains("acacia-bind-hidden=\"hud.ready\""),
         "the edit writes the name the binding reads: {edited}"
     );
 }
