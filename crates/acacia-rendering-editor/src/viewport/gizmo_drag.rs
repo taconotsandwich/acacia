@@ -9,7 +9,8 @@ use acacia_gizmos::{
 use glam::{Mat4, Quat, Vec2, Vec3};
 
 /// The camera the scene view draws the gizmo with, which is the camera its
-/// handles are grabbed and dragged through.
+/// handles are grabbed and dragged through. `scale_factor` is the window's
+/// viewport pixels per logical pixel, which the gizmo's sizes are in.
 pub(super) enum GizmoCamera {
     /// The 3D editor camera: eye, look-at target and vertical FOV, the same
     /// no-roll view the renderer draws with.
@@ -19,37 +20,51 @@ pub(super) enum GizmoCamera {
         fov: f64,
         width: u32,
         height: u32,
+        scale_factor: f32,
     },
     /// The 2D editor camera: the world rect the view shows, Y up, looking
     /// down -Z.
-    Flat { rect: Aabb2D, width: u32, height: u32 },
+    Flat {
+        rect: Aabb2D,
+        width: u32,
+        height: u32,
+        scale_factor: f32,
+    },
 }
 
 impl GizmoCamera {
     /// Convert into [`GizmoCameraView`] matching the viewport's exact projection when provided.
     pub(super) fn to_camera_view(&self, view_proj_3d: Option<Mat4>) -> GizmoCameraView {
         match *self {
-            Self::Flat { rect, width, height } => GizmoCameraView::orthographic_2d(
+            Self::Flat {
+                rect,
+                width,
+                height,
+                scale_factor,
+            } => GizmoCameraView::orthographic_2d(
                 (rect.min + rect.max) * 0.5,
                 rect.height(),
                 Vec2::new(width.max(1) as f32, height.max(1) as f32),
-            ),
+            )
+            .with_scale_factor(scale_factor),
             Self::Perspective {
                 eye,
                 target,
                 fov,
                 width,
                 height,
+                scale_factor,
             } => {
                 let pos = Vec3::from_array(eye.map(|v| v as f32));
                 let tgt = Vec3::from_array(target.map(|v| v as f32));
                 let size = Vec2::new(width.max(1) as f32, height.max(1) as f32);
-                if let Some(vp) = view_proj_3d {
+                let view = if let Some(vp) = view_proj_3d {
                     let fwd = (tgt - pos).try_normalize().unwrap_or(Vec3::Z);
                     GizmoCameraView::from_view_proj(pos, fwd, Vec3::Y, vp, size, fov as f32)
                 } else {
                     GizmoCameraView::perspective(pos, tgt, Vec3::Y, fov as f32, size, 0.05, 1000.0)
-                }
+                };
+                view.with_scale_factor(scale_factor)
             }
         }
     }
@@ -85,8 +100,11 @@ impl GizmoCamera {
                 fov,
                 width,
                 height,
+                ..
             } => project_mouse_onto_axis(x, y, width, height, eye, target, fov, origin, axis),
-            Self::Flat { rect, width, height } => {
+            Self::Flat {
+                rect, width, height, ..
+            } => {
                 let point = flat_point(rect, width, height, x, y, origin.z);
                 origin + axis * (point - origin).dot(axis)
             }
@@ -102,8 +120,11 @@ impl GizmoCamera {
                 fov,
                 width,
                 height,
+                ..
             } => project_mouse_onto_plane(x, y, width, height, eye, target, fov, origin, normal),
-            Self::Flat { rect, width, height } => {
+            Self::Flat {
+                rect, width, height, ..
+            } => {
                 if normal.z.abs() < 1e-6 {
                     return None;
                 }
@@ -117,9 +138,12 @@ impl GizmoCamera {
     fn screen_scale(&self, origin: Vec3) -> f32 {
         match *self {
             Self::Perspective { eye, .. } => gizmo_screen_scale(origin, Vec3::from_array(eye.map(|v| v as f32))),
-            Self::Flat { rect, height, .. } => {
-                super::gizmo_2d::EDITOR_GIZMO_2D_LENGTH_PX * rect.height() / height.max(1) as f32
-            }
+            Self::Flat {
+                rect,
+                height,
+                scale_factor,
+                ..
+            } => super::gizmo_2d::EDITOR_GIZMO_2D_LENGTH_PX * scale_factor * rect.height() / height.max(1) as f32,
         }
     }
 

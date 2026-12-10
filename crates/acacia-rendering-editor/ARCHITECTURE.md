@@ -69,6 +69,11 @@ Package: `acacia-rendering`. Zone: tooling.
    gizmo's `TransformGizmoPalette`, the selection outline, the 2D camera
    guides, the 3D guides and, through `WorldViewInfo::palette`, every
    World View extension.
+7. Overlay sizes are logical pixels. The gizmo camera carries the
+   window's scale factor into `GizmoCameraView`, which scales the
+   transform gizmo's lengths, line widths, markers and hit radii; the CPU
+   overlay scales the 2D gizmo fallback and paints every line
+   `round(scale factor)` pixels thick.
 
 ## Dependencies
 

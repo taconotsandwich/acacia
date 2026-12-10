@@ -81,6 +81,9 @@ Package: `acacia-rendering`. Zone: runtime.
    only restore what they pushed.
 4. `GizmosPlugin` is idempotent and, with `server`, installs nothing.
 5. The crate forbids `unsafe` code.
+6. The transform gizmo and the handles take their pixel sizes (lengths,
+   line widths, markers and hit radii) in logical pixels and draw them
+   at `GizmoCameraView::scale_factor` viewport pixels each.
 
 ## Dependencies
 

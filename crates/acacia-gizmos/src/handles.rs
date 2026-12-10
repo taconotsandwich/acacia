@@ -143,7 +143,7 @@ impl Handles3D {
         let draw_color = handle_color(color, is_active, input.state.hovered == Some(id));
         let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
         let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
-        gizmos.marker(next, 10.0, GizmoMarkerShape::Diamond, draw_color);
+        gizmos.marker(next, input.camera.px(10.0), GizmoMarkerShape::Diamond, draw_color);
         HandleChange {
             value: next,
             changed,
@@ -179,7 +179,12 @@ impl Handles3D {
         let draw_color = handle_color(color, is_active, input.state.hovered == Some(id));
         let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
         gizmos.wire_sphere(center, next, color);
-        gizmos.marker(center + dir * next, 9.0, GizmoMarkerShape::Square, draw_color);
+        gizmos.marker(
+            center + dir * next,
+            input.camera.px(9.0),
+            GizmoMarkerShape::Square,
+            draw_color,
+        );
         HandleChange {
             value: next,
             changed,
@@ -265,7 +270,7 @@ impl Handles3D {
             started |= s;
             finished |= fin;
             let dc = handle_color(color, act, input.state.hovered == Some(sub_id));
-            gizmos.marker(pt, 8.0, GizmoMarkerShape::Square, dc);
+            gizmos.marker(pt, input.camera.px(8.0), GizmoMarkerShape::Square, dc);
             if act {
                 let proj = input.camera.project_onto_axis(input.state.cursor_px, center, normal);
                 let val = (proj - center).dot(normal.abs());
@@ -303,7 +308,7 @@ impl Handles3D {
         let draw_color = handle_color(color, is_active, input.state.hovered == Some(id));
         let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
         let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
-        gizmos.marker(pos, size_px, shape, draw_color);
+        gizmos.marker(pos, input.camera.px(size_px), shape, draw_color);
         finished && hovered
     }
 }
@@ -337,7 +342,7 @@ impl Handles2D {
         }
         let draw_color = handle_color(color, is_active, input.state.hovered == Some(id));
         let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-        gizmos.marker(next, 10.0, GizmoMarkerShape::Diamond, draw_color);
+        gizmos.marker(next, input.camera.px(10.0), GizmoMarkerShape::Diamond, draw_color);
         HandleChange {
             value: next,
             changed,
@@ -374,7 +379,12 @@ impl Handles2D {
         let draw_color = handle_color(color, is_active, input.state.hovered == Some(id));
         let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
         gizmos.circle(center, next, color);
-        gizmos.marker(center + Vec2::X * next, 9.0, GizmoMarkerShape::Square, draw_color);
+        gizmos.marker(
+            center + Vec2::X * next,
+            input.camera.px(9.0),
+            GizmoMarkerShape::Square,
+            draw_color,
+        );
         HandleChange {
             value: next,
             changed,
@@ -412,7 +422,7 @@ impl Handles2D {
             started |= s;
             finished |= fin;
             let dc = handle_color(color, act, input.state.hovered == Some(sub_id));
-            gizmos.marker(pt, 8.0, GizmoMarkerShape::Square, dc);
+            gizmos.marker(pt, input.camera.px(8.0), GizmoMarkerShape::Square, dc);
             if act
                 && let Some(hit) = input
                     .camera
@@ -454,7 +464,7 @@ impl Handles2D {
         let (_, is_active, finished) = update_handle_lifecycle(id, input.state, hovered);
         let draw_color = handle_color(color, is_active, input.state.hovered == Some(id));
         let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
-        gizmos.marker(pos, size_px, shape, draw_color);
+        gizmos.marker(pos, input.camera.px(size_px), shape, draw_color);
         finished && hovered
     }
 }
@@ -462,7 +472,7 @@ impl Handles2D {
 fn near_world_point(camera: &GizmoCameraView, cursor_px: Vec2, pos: Vec3, threshold_px: f32) -> bool {
     camera
         .world_to_screen(pos)
-        .is_some_and(|sp| sp.distance(cursor_px) <= threshold_px)
+        .is_some_and(|sp| sp.distance(cursor_px) <= camera.px(threshold_px))
 }
 
 fn near_ring_world(

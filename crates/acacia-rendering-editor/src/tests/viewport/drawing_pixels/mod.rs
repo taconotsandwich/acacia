@@ -45,3 +45,52 @@ fn triangles_sharing_an_edge_fill_each_pixel_along_it_once() {
         }
     }
 }
+
+/// The alpha of every pixel of an 8 by 8 frame a line from `a` to `b`,
+/// `thickness` pixels thick, paints over a transparent frame, row by row.
+fn line_alpha(a: (i32, i32), b: (i32, i32), thickness: u32) -> Vec<Vec<u8>> {
+    let mut frame = [0; 8 * 8 * 4];
+    draw_line(&mut frame, 8, 8, a, b, [200, 100, 50, 128], thickness);
+    (0..8)
+        .map(|y| (0..8).map(|x| frame[(y * 8 + x) * 4 + 3]).collect())
+        .collect()
+}
+
+#[test]
+fn thick_lines_paint_each_pixel_across_their_minor_axis_once() {
+    let horizontal = line_alpha((1, 4), (6, 4), 2);
+    for (y, row) in horizontal.iter().enumerate() {
+        for (x, alpha) in row.iter().enumerate() {
+            let painted = (1..=6).contains(&x) && (4..=5).contains(&y);
+            assert_eq!(*alpha, if painted { 128 } else { 0 }, "pixel {x}, {y}");
+        }
+    }
+
+    let vertical = line_alpha((4, 1), (4, 6), 3);
+    for (y, row) in vertical.iter().enumerate() {
+        for (x, alpha) in row.iter().enumerate() {
+            let painted = (3..=5).contains(&x) && (1..=6).contains(&y);
+            assert_eq!(*alpha, if painted { 128 } else { 0 }, "pixel {x}, {y}");
+        }
+    }
+
+    assert_eq!(line_alpha((1, 4), (6, 4), 0), line_alpha((1, 4), (6, 4), 1));
+    assert_eq!(line_alpha((1, 4), (6, 4), 1)[4][1..=6], [128_u8; 6]);
+    assert_eq!(line_alpha((1, 4), (6, 4), 1)[5], [0_u8; 8]);
+}
+
+#[test]
+fn overlay_lines_are_as_thick_as_the_rounded_scale_factor() {
+    let painted_rows = |scale_factor: f64| {
+        let mut marks = crate::viewport::drawing::OverlayMarks::new(8, 8).with_scale_factor(scale_factor);
+        marks.line((1, 4), (6, 4), [200, 100, 50, 128]);
+        let mut frame = [0; 8 * 8 * 4];
+        marks.paint(&mut frame, None);
+        (0..8_usize).filter(|&y| frame[(y * 8 + 3) * 4 + 3] != 0).count()
+    };
+    assert_eq!(painted_rows(1.0), 1);
+    assert_eq!(painted_rows(2.0), 2);
+    assert_eq!(painted_rows(2.6), 3);
+    assert_eq!(painted_rows(1.4), 1);
+    assert_eq!(painted_rows(0.5), 1);
+}

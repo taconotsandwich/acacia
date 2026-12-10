@@ -43,23 +43,26 @@ impl ViewportRenderer {
         ) else {
             return;
         };
+        // Sizes are logical pixels; the frame is in viewport pixels.
+        let scale = self.scale_factor as f32;
+        let origin_radius = (4.0 * scale).round() as i32;
         if self.gizmo_tool == GizmoTool::Rotate {
             // A flat view turns a node about the one axis it looks down, so
             // the rotate handle is the ring around it, grabbed anywhere.
-            draw_ring(marks, (x, y), EDITOR_GIZMO_2D_ROTATE_RADIUS_PX, EDITOR_GIZMO_2D_Z);
-            marks.cross(x, y, 4, EDITOR_GIZMO_2D_ORIGIN);
+            draw_ring(marks, (x, y), EDITOR_GIZMO_2D_ROTATE_RADIUS_PX * scale, EDITOR_GIZMO_2D_Z);
+            marks.cross(x, y, origin_radius, EDITOR_GIZMO_2D_ORIGIN);
             return;
         }
-        let x_end = (x as f32 + EDITOR_GIZMO_2D_LENGTH_PX).round() as i32;
-        let y_end = (y as f32 - EDITOR_GIZMO_2D_LENGTH_PX).round() as i32;
-        let tip = EDITOR_GIZMO_2D_TIP_PX.round() as i32;
+        let x_end = (x as f32 + EDITOR_GIZMO_2D_LENGTH_PX * scale).round() as i32;
+        let y_end = (y as f32 - EDITOR_GIZMO_2D_LENGTH_PX * scale).round() as i32;
+        let tip = (EDITOR_GIZMO_2D_TIP_PX * scale).round() as i32;
         marks.line((x, y), (x_end, y), EDITOR_GIZMO_2D_X);
         marks.line((x_end, y), (x_end - tip, y - tip), EDITOR_GIZMO_2D_X);
         marks.line((x_end, y), (x_end - tip, y + tip), EDITOR_GIZMO_2D_X);
         marks.line((x, y), (x, y_end), EDITOR_GIZMO_2D_Y);
         marks.line((x, y_end), (x - tip, y_end + tip), EDITOR_GIZMO_2D_Y);
         marks.line((x, y_end), (x + tip, y_end + tip), EDITOR_GIZMO_2D_Y);
-        marks.cross(x, y, 4, EDITOR_GIZMO_2D_ORIGIN);
+        marks.cross(x, y, origin_radius, EDITOR_GIZMO_2D_ORIGIN);
     }
 }
 

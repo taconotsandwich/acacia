@@ -62,6 +62,7 @@ impl ViewportRenderer {
                 rect,
                 width: self.width,
                 height: self.height,
+                scale_factor: self.scale_factor as f32,
             };
         }
         let eye = self.editor_camera.eye();
@@ -77,6 +78,7 @@ impl ViewportRenderer {
             fov,
             width: self.width,
             height: self.height,
+            scale_factor: self.scale_factor as f32,
         }
     }
 

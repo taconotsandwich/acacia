@@ -23,6 +23,7 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         rect: Aabb2D::new(Vec2::splat(-20.0), Vec2::splat(20.0)),
         width: 100,
         height: 100,
+        scale_factor: 1.0,
     };
     let flat_miss = crate::viewport::gizmo_drag::GizmoDrag::begin(
         GizmoTool::Rotate,
@@ -82,6 +83,7 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         fov: std::f64::consts::FRAC_PI_4,
         width: 100,
         height: 100,
+        scale_factor: 1.0,
     };
     let rotate_y = crate::viewport::gizmo_drag::GizmoDrag::begin(
         GizmoTool::Rotate,
