@@ -574,7 +574,7 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 .dialog-label { line-height: 1.32; color: var(--text-2); font-size: 11px; font-weight: 600; }
 .dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 6px; }
 .dialog-actions .flat-button { height: 24px; padding: 0 12px; }
-.dialog-actions .flat-button.prominent { padding: 0 14px; }
+.dialog-actions .flat-button.prominent { padding: 0 14px; font-weight: 600; }
 #new-project-dialog input { height: 24px; padding: 0 8px; overflow: hidden; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text); font-size: 12px; }
 #new-project-dialog input:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
 #new-project-cancel { background-color: transparent; color: var(--text-2); }

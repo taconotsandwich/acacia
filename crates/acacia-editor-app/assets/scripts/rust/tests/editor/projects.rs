@@ -296,3 +296,19 @@ fn the_dialog_fields_and_buttons_are_24_px_tall() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Create is the design's primary button, drawn at weight 600.
+#[test]
+fn the_create_button_is_semibold() {
+    let (mut app, thread, entity) = fixture();
+    begin(&mut app, entity);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let confirm = document
+        .resolve(document.element_handle("new-project-confirm").unwrap())
+        .unwrap();
+    assert_eq!(document.style(confirm).font_weight, 600);
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
