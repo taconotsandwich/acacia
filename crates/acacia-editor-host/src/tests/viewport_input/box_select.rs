@@ -116,10 +116,7 @@ fn releasing_another_button_does_not_finish_the_marquee() {
 
     let result = input.pointer_event(&mut session, &render, pointer(false, at, mode));
     assert!(result.expect("left release completes the marquee").is_success());
-    assert_eq!(
-        selection(&session),
-        (sorted([&nodes[0], &nodes[1]]), nodes[1].clone())
-    );
+    assert_eq!(selection(&session), (sorted([&nodes[0], &nodes[1]]), nodes[1].clone()));
     assert_eq!(marquee.get(), None);
 }
 

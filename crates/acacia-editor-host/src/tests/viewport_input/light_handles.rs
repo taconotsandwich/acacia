@@ -91,6 +91,16 @@ fn a_light_handle_drag_writes_its_field_once_on_release_as_one_undo_step() {
     assert_eq!(range(&session, &lamp), before, "a drag only previews in the World View");
     assert_eq!(input.camera_motion(9.0, 0.0), None, "a handle drag moves no camera");
 
+    for pressed in [true, false] {
+        let secondary = ViewportPointer {
+            button: "right",
+            ..press(pressed)
+        };
+        assert!(input.pointer_event(&mut session, &render, secondary).is_none());
+        assert_eq!(input.drag_mode(), Some(DragMode::Light));
+        assert_eq!(range(&session, &lamp), before);
+    }
+
     let result = input
         .pointer_event(&mut session, &render, press(false))
         .expect("an edit");
