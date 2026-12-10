@@ -107,7 +107,7 @@ fn theme_stylesheet_carries_widget_classes_and_scrollbar_parts() {
     for selector in [
         ".btn {",
         ".segmented {",
-        ".field {",
+        ".field,\n.field-search {",
         ".select {",
         ".checkbox {",
         ".switch {",
