@@ -33,9 +33,10 @@ Package: none. Zone: tooling.
   with its kebab-case style name (`panel-bg`, `tab-height`, `ui-font`).
 - `THEME_CSS`: the custom properties (`--bg-panel`, `--accent`, `--r-md`
   and more) on `html, body`. `PACKAGE_BASE_CSS` is `THEME_CSS` followed
-  by borderless defaults for buttons, fields, selects, tables and the
-  `.subpanel`, `.inset-box` and `.chip` classes; `acacia-editor-build`
-  puts it ahead of every package editor document.
+  by borderless defaults for buttons, fields, selects, tables, the
+  `.subpanel`, `.inset-box` and `.chip` classes, and the domain sub-widget
+  classes (`.channel-strip`, `.midi-keys`, `.tile-grid`, `.ui-stage`);
+  `acacia-editor-build` puts it ahead of every package editor document.
 
 ## Invariants and decisions
 
