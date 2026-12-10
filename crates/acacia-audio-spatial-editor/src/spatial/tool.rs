@@ -1,7 +1,9 @@
-//! The scene view's tool for spatial audio. It draws whatever the active node
-//! holds and turns a drag on a handle into one write of one field: the value
-//! follows the pointer as a preview and is written on release, because an
-//! undo group cannot span pointer events.
+//! The scene view's tool for spatial audio. It draws the active node's
+//! handles, listener axes, rooms, portals, emitters and acoustic paths, and
+//! turns a drag on a handle into one write of one field: the handle follows
+//! the pointer as a preview and the value is written on release, because an
+//! undo group cannot span pointer events. A source's ranges are the World
+//! View guide's (`super::world_view`), drawn whatever tool is active.
 
 use acacia_editor_protocol::viewport::ToolShape;
 use acacia_editor_rs::{EditorTool, ToolDrawContext, ToolPointerEvent, ToolPointerPhase, ToolResponse, editor_tool};

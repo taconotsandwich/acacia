@@ -1,10 +1,22 @@
-//! A source's and a listener's gizmos against their Inspector rows.
+//! A source's handles and a listener's gizmos against their Inspector rows.
 
 use super::*;
 
 const SOURCE: &str = "AudioSource3D";
 const LISTENER: &str = "AudioListener3D";
 const CENTER: Vec3 = [2.0, 0.0, 0.0];
+
+/// Whether the lines include a handle's cross around `at`.
+fn draws_handle(lines: &[Line], at: Vec3) -> bool {
+    lines
+        .iter()
+        .filter(|line| {
+            let middle = [0, 1, 2].map(|axis| (line.from[axis] + line.to[axis]) * 0.5);
+            distance(middle, at) < 1e-3
+        })
+        .count()
+        >= 3
+}
 
 /// Two sources alike at the same place, and a listener under a parent. The
 /// gizmo works on the first source and the Inspector on the second.
@@ -45,8 +57,12 @@ fn a_source_gizmo_and_its_rows_give_the_same_values() {
     let gizmo = editor.node("gizmo");
     let typed = editor.node("typed");
     editor.select(&gizmo);
-    assert!(draws_sphere(&editor.drawn(), CENTER, 10.0));
-    assert!(draws_sphere(&editor.drawn(), CENTER, 1.0));
+    // The tool draws the distance handles along the source's X; the World
+    // View guide draws the ranges themselves.
+    let lines = editor.drawn();
+    assert!(draws_handle(&lines, [12.0, 0.0, 0.0]));
+    assert!(draws_handle(&lines, [3.0, 0.0, 0.0]));
+    assert!(!draws_sphere(&lines, CENTER, 10.0), "the guide draws the range");
 
     // The cone reaches as far as the source does, once its gesture has run.
     let ring_at = |full_angle: f32| {
@@ -75,15 +91,15 @@ fn a_source_gizmo_and_its_rows_give_the_same_values() {
         assert!((parsed - expected).abs() < 1e-3, "{field}: {}", row.value);
     }
 
-    // What the row holds, the gizmo draws.
+    // What the row holds, the handles sit at.
     editor.select(&typed);
     let lines = editor.drawn();
-    assert!(draws_sphere(&lines, CENTER, 15.0));
-    assert!(draws_sphere(&lines, CENTER, 4.0));
+    assert!(draws_handle(&lines, [17.0, 0.0, 0.0]));
+    assert!(draws_handle(&lines, [6.0, 0.0, 0.0]));
     editor.type_value(SOURCE, "MaxDistance", "21");
-    assert!(draws_sphere(&editor.drawn(), CENTER, 21.0));
+    assert!(draws_handle(&editor.drawn(), [23.0, 0.0, 0.0]));
     editor.undo();
-    assert!(draws_sphere(&editor.drawn(), CENTER, 15.0));
+    assert!(draws_handle(&editor.drawn(), [17.0, 0.0, 0.0]));
     editor.stop();
 }
 

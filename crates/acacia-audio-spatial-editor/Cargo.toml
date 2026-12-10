@@ -8,9 +8,9 @@ publish = false
 ignored = ["acacia-script-rs"]
 
 [features]
-default = ["shell", "dimension-2d", "dimension-3d"]
-dimension-2d = ["acacia-audio?/dimension-2d"]
-dimension-3d = ["acacia-audio?/dimension-3d"]
+default = ["shell", "world-view", "dimension-2d", "dimension-3d"]
+dimension-2d = ["acacia-audio?/dimension-2d", "acacia-ecs?/dimension-2d"]
+dimension-3d = ["acacia-audio?/dimension-3d", "acacia-ecs?/dimension-3d"]
 shell = [
     "dep:acacia-audio",
     "dep:acacia-audio-session-editor",
@@ -26,13 +26,28 @@ shell = [
     "dep:serde",
     "dep:serde_json",
 ]
+# The selected sources' ranges in the editor host's World View, and the
+# source components the World View loads for them.
+world-view = [
+    "shell",
+    "dep:acacia-app",
+    "dep:acacia-ecs",
+    "dep:acacia-editor-host",
+    "dep:acacia-editor-theme",
+    "dep:acacia-node",
+]
 
 [dependencies]
+acacia-app = { path = "../acacia-app", optional = true }
 acacia-audio = { path = "../acacia-audio", optional = true }
 acacia-audio-session-editor = { path = "../acacia-audio-session-editor", default-features = false, optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"], optional = true }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std"], optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-zone = { path = "../acacia-zone", optional = true }
 acacia-zone-editor = { path = "../acacia-zone-editor", default-features = false, optional = true }
@@ -41,6 +56,7 @@ serde = { workspace = true, optional = true }
 serde_json = { workspace = true, features = ["float_roundtrip"], optional = true }
 
 [dev-dependencies]
+acacia-binary = { path = "../acacia-binary" }
 tempfile.workspace = true
 toml = { workspace = true, features = ["parse"] }
 

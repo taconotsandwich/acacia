@@ -1295,12 +1295,18 @@ dependencies = [
 name = "acacia-audio-spatial-editor"
 version = "0.1.0"
 dependencies = [
+ "acacia-app",
  "acacia-audio",
  "acacia-audio-session-editor",
+ "acacia-binary",
  "acacia-core",
+ "acacia-ecs",
  "acacia-editor-build",
+ "acacia-editor-host",
  "acacia-editor-protocol",
  "acacia-editor-rs",
+ "acacia-editor-theme",
+ "acacia-node",
  "acacia-script-rs",
  "acacia-zone",
  "acacia-zone-editor",
