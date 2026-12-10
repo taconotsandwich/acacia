@@ -4,6 +4,10 @@
 use std::collections::HashSet;
 
 use acacia_core::Aabb2D;
+use acacia_editor::session::EditorSession;
+use acacia_editor::state::NodeDimension;
+use acacia_editor_host::render_coordinator::{RenderCoordinator, VisibleRenderers};
+use acacia_editor_host::viewport_input::{BoxSelectMode, ViewportInput, ViewportPointer};
 use acacia_editor_host::world_view::WorldView;
 use acacia_editor_host::world_view::light_handles::LightEdit;
 use acacia_editor_protocol::viewport::GizmoKind;
@@ -108,6 +112,61 @@ fn a_light_shows_an_icon_that_a_click_selects_it_by() {
         None,
         "a light has no mesh to pick beside its icon"
     );
+}
+
+/// A left click on a light's icon goes the way every World View click goes,
+/// from the viewport input through the render coordinator's pick, and
+/// selects the light; a click beside the icon meets nothing and selects
+/// nothing.
+#[test]
+fn a_click_on_a_light_icon_selects_the_light_through_the_viewport_input() {
+    let mut session = EditorSession::new();
+    assert!(session.new_world(None).is_success());
+    let (result, node) = session.create_node_with_preset("Lamp", &[], NodeDimension::D3);
+    assert!(result.is_success(), "{}", result.message);
+    let node = node.expect("a node");
+    assert!(session.select_nodes(&[]).is_success());
+
+    let mut renderer = view();
+    lamp(&mut renderer, &node, Vec3::ZERO, 2.0);
+    let centre = screen(&renderer, Vec3::ZERO);
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(renderer),
+            asset_preview: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+            game_view: Box::new(ViewportRenderer::new_without_gpu(1, 1)),
+        }),
+        0,
+    );
+    let mut input = ViewportInput::default();
+    let mut click = |session: &mut EditorSession, at: Vec2| {
+        for pressed in [true, false] {
+            let pointer = ViewportPointer {
+                button: "left",
+                pressed,
+                cancelled: false,
+                alt: false,
+                additive: false,
+                box_select: BoxSelectMode::Replace,
+                position: at.to_array(),
+                buffer_position: at.to_array(),
+            };
+            if let Some(result) = input.pointer_event(session, &render, pointer) {
+                assert!(result.is_success(), "{}", result.message);
+            }
+        }
+        assert_eq!(input.drag_mode(), None, "a click leaves no drag behind");
+        session.snapshot().selected_node_ids
+    };
+
+    let edge = ICON_PX * 0.5;
+    assert!(click(&mut session, centre + Vec2::new(edge + 1.0, 0.0)).is_empty());
+    let inside = edge - 0.5;
+    assert_eq!(
+        click(&mut session, centre + Vec2::new(inside, -inside)),
+        std::slice::from_ref(&node)
+    );
+    assert_eq!(session.snapshot().selected_node_id, node);
 }
 
 #[test]
