@@ -215,7 +215,7 @@ pub(super) fn poll_native_results(world: &World) {
             {
                 changed(
                     state,
-                    stream.as_deref_mut(),
+                    stream.as_mut(),
                     entity,
                     select,
                     acacia_ui_api::UiActionModifiers::EMPTY,
