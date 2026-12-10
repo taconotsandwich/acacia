@@ -220,6 +220,11 @@ impl CommandPalette {
             0
         };
         presentation::flag(commands, document, "command-palette-has-results", has_results);
+        let count = match filtered.len() {
+            1 => String::from("1 match"),
+            count => format!("{count} matches"),
+        };
+        presentation::text(commands, document, "command-palette-count", &count);
         presentation::flag(commands, document, "command-palette-empty", !has_results);
         let rows: Vec<_> = filtered
             .iter()
@@ -416,15 +421,17 @@ fn build_catalog(
             });
         }
     }
-    for row in acacia_editor::presentation::hierarchy::world_hierarchy_rows(snapshot) {
+    let nodes = snapshot.play_nodes.as_deref().unwrap_or(&snapshot.nodes);
+    for index in acacia_editor::presentation::hierarchy::preorder_indices(nodes) {
+        let node = &nodes[index];
         items.push(PaletteItem {
-            key: format!("node:{}", row.id),
-            label_lower: row.name.to_ascii_lowercase(),
-            label: row.name,
+            key: format!("node:{}", node.id),
+            label_lower: node.name.to_ascii_lowercase(),
+            label: node.name.clone(),
             category: "World Node",
             icon: "node",
             shortcut: String::new(),
-            target: PaletteTarget::Node(row.id),
+            target: PaletteTarget::Node(node.id.clone()),
         });
     }
     for asset in &snapshot.assets {

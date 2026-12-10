@@ -6,9 +6,21 @@ use acacia_ui_script::{UiActionEvent, UiCollectionRow, UiCollectionRows, UiPrese
 pub struct Notifications {
     queue: NotificationQueue,
     deadlines: Vec<(i32, f64)>,
+    unread: usize,
+    dirty: bool,
 }
 
 impl Notifications {
+    pub fn clear_unread(&mut self) {
+        if self.unread > 0 {
+            self.unread = 0;
+            self.dirty = true;
+        }
+    }
+
+    pub fn take_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.dirty)
+    }
     pub fn report(&mut self, now: f64, result: Result<(), String>) {
         if let Err(message) = result {
             self.update(
@@ -26,6 +38,7 @@ impl Notifications {
         for notification in incoming {
             let id = self.queue.push(notification.kind, notification.message);
             self.deadlines.push((id, now + AUTO_DISMISS.as_secs_f64()));
+            self.unread += 1;
             changed = true;
         }
         self.deadlines.retain(|(id, deadline)| {
@@ -68,6 +81,13 @@ impl Notifications {
         document: UiDocumentInstanceId,
         rows: &mut UiCollectionRows,
     ) {
+        crate::presentation::flag(commands, document, "has-unread-notifications", self.unread > 0);
+        crate::presentation::text(
+            commands,
+            document,
+            "unread-notification-count",
+            &self.unread.to_string(),
+        );
         rows.publish(
             commands,
             document,

@@ -38,6 +38,12 @@ pub fn publish(commands: &mut UiPresentationCommands, document: UiDocumentInstan
     } else {
         ("EDIT", "edit")
     };
+    let (warnings, errors) = acacia_editor::presentation::activity::log_problem_counts(snapshot);
+    let warning_count = warnings.to_string();
+    let error_count = errors.to_string();
+    for (name, value) in [("status-has-warnings", warnings > 0), ("status-has-errors", errors > 0)] {
+        flag(commands, document, name, value);
+    }
     let shortcut = if cfg!(target_os = "macos") { "⌘K" } else { "Ctrl+K" };
     for (name, value) in [
         ("selected-node", snapshot.selected_node_name.as_str()),
@@ -47,6 +53,8 @@ pub fn publish(commands: &mut UiPresentationCommands, document: UiDocumentInstan
         ("status-mode-class", mode_class),
         ("status-context", context.as_str()),
         ("status-play", if play.playing { play.label } else { "" }),
+        ("status-warning-count", warning_count.as_str()),
+        ("status-error-count", error_count.as_str()),
     ] {
         let value = commands.text_value(value);
         commands.set_binding(document, UiBindingId::from_name(name), value);

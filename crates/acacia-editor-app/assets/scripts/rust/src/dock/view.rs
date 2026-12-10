@@ -261,6 +261,14 @@ impl DockView {
                 (false, _) => "",
             },
         );
+        let active_focus = focused_panel.or_else(|| {
+            frame
+                .leaves
+                .iter()
+                .find(|leaf| leaf.selected_panel == "viewport")
+                .map(|leaf| leaf.selected_panel.as_str())
+        });
+        let accent_class = if playing { "playing" } else { "edit" };
         let mut positions = BTreeMap::new();
         let leaves = frame
             .leaves
@@ -268,8 +276,11 @@ impl DockView {
             .enumerate()
             .map(|(index, leaf)| {
                 positions.insert(format!("leaf:{index}"), [leaf.x, leaf.y, leaf.w, leaf.h]);
+                let leaf_focused = floating || active_focus == Some(leaf.selected_panel.as_str());
                 UiCollectionRow::new(index.to_string())
                     .text("class", if floating { "floating" } else { "" })
+                    .text("focus-accent", accent_class)
+                    .flag("focused", leaf_focused)
                     .flag("empty", leaf.empty)
             })
             .collect();
@@ -281,14 +292,6 @@ impl DockView {
                     .request(commands, view, key, &index.to_string(), "dock-leaf", changed);
             }
         }
-        let active_focus = focused_panel.or_else(|| {
-            frame
-                .leaves
-                .iter()
-                .find(|leaf| leaf.selected_panel == "viewport")
-                .map(|leaf| leaf.selected_panel.as_str())
-        });
-        let accent_class = if playing { "playing" } else { "edit" };
         let mut tabs = Vec::new();
         for leaf in &frame.leaves {
             if floating {
@@ -298,9 +301,7 @@ impl DockView {
                             .text("title", &tab.title)
                             .text("tooltip", tab_tooltip(&frame.owner, tab))
                             .text("class", "floating")
-                            .text("size", "")
-                            .text("tab-accent", accent_class)
-                            .flag("focused", tab.active),
+                            .text("size", ""),
                     );
                     positions.insert(
                         format!("tab:{}", tab.panel_id),
@@ -337,7 +338,6 @@ impl DockView {
                 1.0
             };
             let mut cursor_x = leaf.x + TAB_STRIP_INSET;
-            let leaf_focused = active_focus == Some(leaf.selected_panel.as_str());
             for (tab, ideal) in leaf.tabs.iter().zip(ideals) {
                 let width = if scale < 1.0 { (ideal * scale).max(24.0) } else { ideal };
                 let class = if tab.active { "active" } else { "" };
@@ -346,9 +346,7 @@ impl DockView {
                         .text("title", if compact { &tab.short_title } else { &tab.title })
                         .text("tooltip", tab_tooltip(&frame.owner, tab))
                         .text("class", class)
-                        .text("size", if compact { "compact" } else { "" })
-                        .text("tab-accent", accent_class)
-                        .flag("focused", tab.active && leaf_focused),
+                        .text("size", if compact { "compact" } else { "" }),
                 );
                 positions.insert(
                     format!("tab:{}", tab.panel_id),

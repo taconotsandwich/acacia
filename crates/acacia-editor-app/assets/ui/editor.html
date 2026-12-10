@@ -5,7 +5,7 @@
     <button id="declared-tool" command="--viewport-declared-tool" acacia-item-key="$key" acacia-bind-class="$item.state" acacia-bind-disabled="!$item.enabled" acacia-focusable="false" interestfor="declared-tool-tip"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" acacia-bind-hidden="!$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" acacia-bind-class="$item.builtin-icon" acacia-bind-hidden="!$item.builtin"></div><editor-bound-tooltip text="$item.label" id="declared-tool-tip"></editor-bound-tooltip></button>
   </template>
   <template name="notification">
-    <button id="notification" class="notification" acacia-bind-class="$item.severity" acacia-item-key="$key" command="--dismiss-notification" acacia-focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" acacia-bind-text="$item.message"></label><div class="notification-slack"></div></button>
+    <button id="notification" class="toast notification" acacia-bind-class="$item.severity" acacia-item-key="$key" command="--dismiss-notification" acacia-focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" acacia-bind-text="$item.message"></label><div class="notification-slack"></div><div id="notification-bar" class="toast-bar notification-bar"></div></button>
   </template>
   <template name="timeline-track">
     <div id="timeline-track-row" class="timeline-track-row" acacia-item-key="$key" acacia-bind-class="$item.class">
@@ -196,7 +196,6 @@
   </template>
   <template name="dock-tab">
     <div id="dock-tab" class="dock-tab" acacia-item-key="$key" acacia-bind-class="$item.class" command="--dock-select" tabindex="0" interestfor="dock-tab-tip">
-      <div id="dock-tab-accent" class="dock-tab-accent" acacia-bind-class="$item.tab-accent" acacia-bind-hidden="!$item.focused"></div>
       <label id="dock-tab-title" acacia-bind-class="$item.size" acacia-bind-text="$item.title"></label>
       <editor-bound-tooltip text="$item.tooltip" variant="inset-tip" id="dock-tab-tip"></editor-bound-tooltip>
     </div>
@@ -204,6 +203,7 @@
   <template name="dock-leaf">
     <div id="dock-leaf" class="dock-leaf" acacia-item-key="$key" acacia-bind-class="$item.class">
       <div class="dock-leaf-header"></div>
+      <div id="dock-leaf-focus" class="dock-leaf-focus" acacia-bind-class="$item.focus-accent" acacia-bind-hidden="!$item.focused"></div>
       <label id="dock-leaf-empty" class="dock-leaf-empty" acacia-bind-hidden="!$item.empty">Drop panels here</label>
     </div>
   </template>
@@ -271,8 +271,9 @@
         <editor-transport-pill id="world-transport"></editor-transport-pill>
       </div>
       <div class="top-bar-right">
-        <button id="command-palette-trigger" class="command-trigger" command="--command-palette" acacia-focusable="false"><img src="project://assets/ui/icons/magnifying-glass.png"><label class="command-trigger-label">Search or run…</label><label class="kbd-hint" acacia-bind-text="command-palette-shortcut"></label></button>
+        <button id="command-palette-trigger" class="command-trigger field-search" command="--command-palette" acacia-focusable="false"><img src="project://assets/ui/icons/magnifying-glass.png"><label class="command-trigger-label">Search or run…</label><label class="kbd kbd-hint" acacia-bind-text="command-palette-shortcut"></label></button>
         <button id="top-build" class="flat-button icon-button" command="--open-build" acacia-focusable="false" interestfor="top-build-tip"><img src="project://assets/ui/icons/rocket-launch.png"><editor-tooltip text="Build" id="top-build-tip"></editor-tooltip></button>
+        <button id="top-notifications" class="flat-button icon-button notif-btn" command="--open-notifications" acacia-focusable="false" interestfor="top-notifications-tip"><img src="project://assets/ui/icons/information-circle.png"><label id="top-notifications-badge" class="badge notif-badge" acacia-bind-hidden="!has-unread-notifications" acacia-bind-text="unread-notification-count"></label><editor-tooltip text="Notifications" id="top-notifications-tip"></editor-tooltip></button>
         <button id="top-layout-reset" class="flat-button icon-button" command="--dock-reset" acacia-focusable="false" interestfor="top-layout-reset-tip"><img src="project://assets/ui/icons/squares-2x2.png"><editor-tooltip text="Reset Layout" id="top-layout-reset-tip"></editor-tooltip></button>
       </div>
     </div>
@@ -562,6 +563,8 @@
         <label id="status-selection" acacia-bind-text="inspector-name"></label>
         <label id="status-play" acacia-bind-text="status-play"></label>
         <label id="status-context" acacia-bind-text="status-context"></label>
+        <div id="status-warnings" class="status-count" acacia-bind-hidden="!status-has-warnings"><img src="project://assets/ui/icons/exclamation-triangle.png"><label acacia-bind-text="status-warning-count"></label></div>
+        <div id="status-errors" class="status-count error" acacia-bind-hidden="!status-has-errors"><img src="project://assets/ui/icons/x-circle.png"><label acacia-bind-text="status-error-count"></label></div>
       </div>
       <div id="new-project-backdrop" class="modal-backdrop" acacia-bind-hidden="!new-project-open" command="--new-project-cancel" acacia-focusable="false">
         <div id="new-project-dialog" class="dialog new-project-dialog" command="--modal-panel" acacia-focusable="false">
@@ -574,7 +577,7 @@
         </div>
       </div>
       <div id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" acacia-bind-hidden="!command-palette-open" command="--command-palette-cancel" acacia-focusable="false">
-        <div id="command-palette-dialog" class="command-palette-dialog" command="--modal-panel" acacia-focusable="false">
+        <div id="command-palette-dialog" class="command-palette" command="--modal-panel" acacia-focusable="false">
           <div class="command-palette-header">
             <div class="command-palette-search"></div>
             <input id="command-palette-input" placeholder="Type a command, panel, node, or asset…" acacia-bind-value="command-palette-query">
@@ -582,6 +585,7 @@
           </div>
           <acacia-list-view id="command-palette-results" acacia-items="command-palette-results" acacia-item-template="command-palette-row" acacia-overscan="4" acacia-bind-hidden="!command-palette-has-results"></acacia-list-view>
           <div id="command-palette-empty" class="command-palette-empty" acacia-bind-hidden="!command-palette-empty"><label>No matching commands, panels, nodes, or assets</label></div>
+          <div class="palette-footer"><label>↑↓ navigate · ⏎ run · esc close</label><label acacia-bind-text="command-palette-count"></label></div>
         </div>
       </div>
     </div>

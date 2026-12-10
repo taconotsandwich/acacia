@@ -156,6 +156,23 @@ fn published_log_selection_survives_new_entries_and_resolves_filtered_rows() {
 }
 
 #[test]
+fn problem_counts_ignore_the_log_level_filters() {
+    let mut session = crate::session::EditorSession::new();
+    session.push_console_entry(ConsoleEntry::info("First", "test"));
+    session.push_console_entry(ConsoleEntry::warn("Second", "test"));
+    session.push_console_entry(ConsoleEntry::warn("Second", "test"));
+    session.push_console_entry(ConsoleEntry::error("Third", "test"));
+    session.log_view_mut().set_options(LogOptions {
+        show_info: false,
+        show_warn: false,
+        show_error: false,
+        collapse_duplicates: true,
+    });
+    let snapshot = session.snapshot_handle().read().snapshot;
+    assert_eq!(log_problem_counts(&snapshot), (2, 1));
+}
+
+#[test]
 fn task_projection_preserves_large_job_identities() {
     let mut session = crate::session::EditorSession::new();
     session.enqueue_job(crate::session::EditorJobKind::BuildScripts, "Build Scripts");

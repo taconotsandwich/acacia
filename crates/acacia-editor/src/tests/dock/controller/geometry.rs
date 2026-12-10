@@ -1,4 +1,6 @@
 use super::*;
+use crate::dock::registry;
+use crate::panels::{DEBUGGER, INPUT_DEBUGGER, PROFILER, VIEWPORT, WORLD_HIERARCHY};
 
 #[test]
 fn set_area_ignores_zero_size_startup_callbacks() {
@@ -284,4 +286,46 @@ fn window_to_area_subtracts_the_recorded_origin() {
     state.set_area_origin(10.0, 30.0);
     assert_eq!(state.window_to_area(110.0, 130.0), (100.0, 100.0));
     assert_eq!(state.area_origin(), (10.0, 30.0));
+}
+
+#[test]
+fn default_geometry_uses_296_1fr_340_and_grows_bottom_for_tall_panels() {
+    let mut state = solved(Size { w: 1272.0, h: 654.0 });
+    let leaf_width = |state: &DockState, panel: &str| {
+        state
+            .layout
+            .leaves
+            .iter()
+            .find(|leaf| leaf.tabs.iter().any(|tab| tab == panel))
+            .unwrap()
+            .rect
+            .width
+    };
+    let leaf_height = |state: &DockState, panel: &str| {
+        state
+            .layout
+            .leaves
+            .iter()
+            .find(|leaf| leaf.tabs.iter().any(|tab| tab == panel))
+            .unwrap()
+            .rect
+            .height
+    };
+    assert!((leaf_width(&state, WORLD_HIERARCHY) - registry::DEFAULT_LEFT_WIDTH).abs() < 0.5);
+    assert!((leaf_width(&state, INSPECTOR) - registry::DEFAULT_RIGHT_WIDTH).abs() < 0.5);
+    assert!((leaf_width(&state, VIEWPORT) - (1272.0 - 8.0 - 296.0 - 340.0)).abs() < 0.5);
+    assert!((leaf_height(&state, ASSETS) - registry::DEFAULT_BOTTOM_HEIGHT).abs() < 0.5);
+
+    for tall in [TIMELINE, PROFILER, DEBUGGER, INPUT_DEBUGGER] {
+        assert!(state.select_panel(tall));
+        state.resolve();
+        assert!(
+            (leaf_height(&state, tall) - registry::TALL_BOTTOM_HEIGHT).abs() < 0.5,
+            "{tall} should grow bottom leaf to 360px"
+        );
+    }
+
+    assert!(state.select_panel(ASSETS));
+    state.resolve();
+    assert!((leaf_height(&state, ASSETS) - registry::DEFAULT_BOTTOM_HEIGHT).abs() < 0.5);
 }
