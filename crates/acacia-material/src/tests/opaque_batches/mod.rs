@@ -28,6 +28,8 @@ use crate::opaque_batches::{
 };
 use crate::sort_key::SortKey;
 
+mod transparent;
+
 fn dummy_bg(id: u32) -> GpuBindGroupId {
     Handle::from_parts(id, 1).unwrap()
 }
@@ -695,11 +697,9 @@ fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {
 }
 
 #[test]
-fn gpu_culled_batch_plan_packs_frustum_planes_layers_and_transparent_batches() {
+fn gpu_culled_batch_plan_packs_frustum_planes_and_layers() {
     use crate::opaque_batches::CompactCullMode;
-    use crate::opaque_batches::builder::{
-        TransparentSourceEntry, build_gpu_culled_batch_plan, frustum_planes_from_frustum,
-    };
+    use crate::opaque_batches::builder::{build_gpu_culled_batch_plan, frustum_planes_from_frustum};
     use crate::opaque_batches::compact::{compact_buffer_sizes, compact_params, ensure_gpu_cull_pass};
 
     let frustum = acacia_render3d::Camera3D::default().frustum(&acacia_ecs::GlobalTransform3D::identity());
@@ -715,25 +715,8 @@ fn gpu_culled_batch_plan_packs_frustum_planes_layers_and_transparent_batches() {
         alpha: AlphaVariant::Opaque,
         double_sided: false,
     };
-    let transparent = vec![
-        None,
-        Some(TransparentSourceEntry {
-            index_count: 18,
-            table_slot: 7,
-            instance_count: 1,
-            gi_override: 0,
-        }),
-    ];
-    let authored_transparent = vec![Some(TransparentSourceEntry {
-        index_count: 24,
-        table_slot: 9,
-        instance_count: 1,
-        gi_override: 0,
-    })];
     let plan = build_gpu_culled_batch_plan(
         vec![entry(OpaqueBucket::Unlit, unlit, 1, MeshRef(1, 2, 0, 0, 0), 3, 10)],
-        &transparent,
-        &authored_transparent,
         planes,
         0b1010,
         false,
@@ -748,47 +731,30 @@ fn gpu_culled_batch_plan_packs_frustum_planes_layers_and_transparent_batches() {
         }
     );
     assert_eq!(plan.batches().len(), 1);
-    assert_eq!(plan.indirect_templates().len(), 3);
-    assert_eq!(plan.item_count(), 3);
-    assert_eq!(plan.transparent_batch(0), None);
-    let t_batch = plan.transparent_batch(1).expect("transparent batch");
-    assert_eq!(t_batch.batch_index, 1);
-    assert_eq!(t_batch.compact_offset, 16);
-    assert_eq!(t_batch.max_instances, 16);
-    let a_batch = plan.authored_transparent_batch(0).expect("authored transparent batch");
-    assert_eq!(a_batch.batch_index, 2);
-    assert_eq!(a_batch.compact_offset, 32);
-    assert_eq!(a_batch.max_instances, 16);
-    assert_eq!(plan.indirect_templates()[1].index_count, 18);
-    assert_eq!(plan.indirect_templates()[2].index_count, 24);
-    assert_eq!(plan.indirect_templates()[1].first_instance, 0);
+    assert_eq!(plan.indirect_templates().len(), 1);
+    assert_eq!(plan.item_count(), 1);
 
     let params = compact_params(&plan);
     assert_eq!(params.cull_mode, 1);
     assert_eq!(params.view_count, 1);
     assert_eq!(params.culling_mask, 0b1010);
     assert_eq!(&params.frustum_planes[..6], &planes);
-    assert_eq!(params.item_count, 3);
+    assert_eq!(params.item_count, 1);
     assert_eq!(params.visibility_word_count, 0);
-    assert_eq!(params.items_word_offset, 3);
+    assert_eq!(params.items_word_offset, 1);
 
     let (indirect_bytes, compacted_bytes) = compact_buffer_sizes(&plan);
     assert_eq!(
         indirect_bytes,
-        3 * std::mem::size_of::<acacia_render3d::DrawIndexedIndirectArgs>() as u64
+        std::mem::size_of::<acacia_render3d::DrawIndexedIndirectArgs>() as u64
     );
     assert_eq!(
         compacted_bytes,
-        48 * std::mem::size_of::<acacia_render3d::InstanceData>() as u64
+        16 * std::mem::size_of::<acacia_render3d::InstanceData>() as u64
     );
 
-    // Transparent-only frustum-culled views must not be considered empty and must auto-insert compaction.
-    let trans_only = build_gpu_culled_batch_plan(Vec::new(), &transparent, &[], planes, 1, true, 256);
-    assert!(!trans_only.is_empty());
-    assert!(trans_only.batches().is_empty());
-    assert_eq!(trans_only.indirect_templates().len(), 1);
     let mut world = World::new();
-    world.insert_resource(trans_only);
+    world.insert_resource(plan);
     let mut graph = acacia_render::graph::RenderGraph::new(64, 64);
     ensure_gpu_cull_pass(&mut graph, &world);
     assert!(graph.has_resource(crate::opaque_batches::OPAQUE_INDIRECT_ARGS_BUFFER));
@@ -807,7 +773,14 @@ fn probe_capture_preserves_main_view_opaque_batches_and_visibility() {
         double_sided: false,
     };
     let main_plan = build_opaque_batch_plan(
-        vec![entry(OpaqueBucket::GBuffer, pbr, 1, MeshRef(1, 2, 0, 0, 0), 0, 5)],
+        vec![entry(
+            OpaqueBucket::GBuffer,
+            pbr.clone(),
+            1,
+            MeshRef(1, 2, 0, 0, 0),
+            0,
+            5,
+        )],
         vec![1 << 5],
         true,
         256,
@@ -823,14 +796,7 @@ fn probe_capture_preserves_main_view_opaque_batches_and_visibility() {
         assert!(world.resource::<OpaqueBatches>().is_empty());
         assert!(!world.resource::<VisibilityBitset3D>().test(5));
         let capture_plan = crate::opaque_batches::builder::build_gpu_culled_batch_plan(
-            Vec::new(),
-            &[Some(crate::opaque_batches::builder::TransparentSourceEntry {
-                index_count: 6,
-                table_slot: 0,
-                instance_count: 1,
-                gi_override: 0,
-            })],
-            &[],
+            vec![entry(OpaqueBucket::GBuffer, pbr, 1, MeshRef(1, 2, 0, 0, 0), 0, 1)],
             [[0.0; 4]; 6],
             2,
             true,

@@ -74,7 +74,6 @@ pub(super) struct PreparedMaterialDraw {
     pub(super) pipeline_kind: MaterialPipelineKind,
     pub(super) material_passes: MaterialPassMask,
     pub(super) list: DrawListKind,
-    pub(super) is_transparent: bool,
     pub(super) double_sided: bool,
 }
 
@@ -101,7 +100,6 @@ pub(super) struct AuthoredDrawSource {
     pub(super) slot: u32,
     pub(super) sort_layer: u8,
     pub(super) sort_order: u16,
-    pub(super) camera_distance: f32,
     pub(super) crossfade: bool,
 }
 
@@ -149,12 +147,7 @@ pub(super) fn push_authored_draws(
             &prepared,
             prepared.pipelines.transparent.clone(),
             acacia_render::material::MaterialPassPhase::Transparent,
-            SortKey::encode_transparent(
-                source.sort_layer,
-                source.sort_order,
-                source.camera_distance,
-                source.entity_index,
-            ),
+            SortKey::encode(source.sort_layer, source.sort_order, 0, source.entity_index),
         ));
     }
 }
@@ -225,7 +218,6 @@ pub(super) fn prepare_material_draw(
         pipeline_kind: material_info.pipeline,
         material_passes: material_info.passes,
         list,
-        is_transparent,
         double_sided: material.double_sided(),
     }))
 }

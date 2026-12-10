@@ -138,6 +138,11 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&DECAL_CODEC),
         as_sets(&[&[], &["DECODE"], &["MULTISAMPLED"], &["DECODE", "MULTISAMPLED"]])
     );
+    // transparent_cull_sort.wgsl: write pass vs COMPACT_READ pass.
+    assert_eq!(
+        define_sets_of(&TRANSPARENT_CULL_SORT),
+        as_sets(&[&[], &["COMPACT_READ"]])
+    );
     // Every other module is compiled exactly once, with no defines.
     for set in SHADER_VARIANT_SETS {
         if matches!(
@@ -150,6 +155,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
                 | "object_motion"
                 | "subsurface"
                 | "decal_codec"
+                | "transparent_cull_sort"
         ) {
             continue;
         }

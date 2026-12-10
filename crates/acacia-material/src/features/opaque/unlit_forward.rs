@@ -162,13 +162,7 @@ impl OpaqueUnlitFeature {
                         } else if let Some(instances) = table_bg {
                             for command in &draw_lists.authored_opaque {
                                 all_draws_encoded &= super::project_material::draw_authored_command(
-                                    pass,
-                                    command,
-                                    res,
-                                    camera_bg,
-                                    light_bg,
-                                    Some(instances),
-                                    None,
+                                    pass, command, res, camera_bg, light_bg, instances,
                                 );
                             }
                         }

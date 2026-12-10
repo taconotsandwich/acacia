@@ -13,7 +13,7 @@ use super::compact::fallback_model_layout;
 use super::{
     BatchPipelineSpec, DrawRun, OPAQUE_COMPACTED_INSTANCES_BUFFER, OPAQUE_INDIRECT_ARGS_BUFFER,
     OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER, OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER, OpaqueBatch, OpaqueBatches,
-    OpaqueBucket, TransparentCullBatch,
+    OpaqueBucket,
 };
 use crate::DefaultMaterialBindGroups;
 
@@ -329,101 +329,6 @@ where
         resolve_pipeline,
     };
     Some(drive_opaque_buckets(&mut target, &batches, buckets))
-}
-
-enum ModelLayout<'a> {
-    Borrowed(&'a BindGroupLayout),
-    Owned(BindGroupLayout),
-}
-
-impl ModelLayout<'_> {
-    fn as_ref(&self) -> &BindGroupLayout {
-        match self {
-            Self::Borrowed(layout) => layout,
-            Self::Owned(layout) => layout,
-        }
-    }
-}
-
-/// Indirect draw target for ordered transparent commands in GPU-culled views.
-pub(crate) struct TransparentIndirectTarget<'a> {
-    indirect_buf: &'a Buffer,
-    compacted_buf: &'a Buffer,
-    model_layout: ModelLayout<'a>,
-    whole_model_bg: Option<acacia_gpu::api::BindGroup>,
-    multi_draw: bool,
-}
-
-impl<'a> TransparentIndirectTarget<'a> {
-    /// Resolve GPU-culled transparent indirect buffers when the active view uses
-    /// frustum/layer culling and the compaction pass ran in this render graph.
-    pub(crate) fn resolve(world: &World, res: &'a RenderResources<'a>) -> Option<Self> {
-        let batches = world.get_resource::<OpaqueBatches>()?;
-        if !batches.is_frustum_culled() || batches.is_empty() {
-            return None;
-        }
-        let indirect_buf = graph_buffer(res, OPAQUE_INDIRECT_ARGS_BUFFER)?;
-        let compacted_buf = graph_buffer(res, OPAQUE_COMPACTED_INSTANCES_BUFFER)?;
-        let model_layout = match world
-            .get_resource::<DefaultMaterialBindGroups>()
-            .and_then(|defaults| res.bind_groups.get_layout(defaults.model_layout).ok())
-        {
-            Some(layout) => ModelLayout::Borrowed(layout),
-            None => ModelLayout::Owned(fallback_model_layout(res.gpu).ok()?),
-        };
-        let whole_model_bg = if batches.supports_indirect_first_instance() {
-            let bg = res
-                .gpu
-                .create_bind_group(&BindGroupDescriptor {
-                    label: Some("transparent_compacted_instances_bg"),
-                    layout: model_layout.as_ref(),
-                    entries: &[BindGroupEntry {
-                        binding: 1,
-                        resource: compacted_buf.as_entire_binding(),
-                    }],
-                })
-                .ok()?;
-            Some(bg)
-        } else {
-            None
-        };
-        Some(Self {
-            indirect_buf,
-            compacted_buf,
-            model_layout,
-            whole_model_bg,
-            multi_draw: res.gpu.supports_multi_draw_indirect(),
-        })
-    }
-
-    /// Bind group 2 for `batch` and issue one indirect draw into `pass`.
-    pub(crate) fn draw(&self, pass: &mut RenderPass<'_>, res: &RenderResources<'_>, batch: TransparentCullBatch) {
-        let offset = u64::from(batch.batch_index) * INDIRECT_ARGS_STRIDE;
-        if let Some(whole_bg) = &self.whole_model_bg {
-            pass.set_bind_group(2, whole_bg, &[]);
-            let mut dispatcher = RenderPassDispatcher::new(pass, self.indirect_buf);
-            dispatch_indirect_draws(&mut dispatcher, self.multi_draw, offset, 1);
-            return;
-        }
-        let byte_offset = u64::from(batch.compact_offset) * INSTANCE_DATA_BYTES;
-        let byte_size = u64::from(batch.max_instances).max(1) * INSTANCE_DATA_BYTES;
-        let Ok(slice_bg) = res.gpu.create_bind_group(&BindGroupDescriptor {
-            label: Some("transparent_compacted_slice_bg"),
-            layout: self.model_layout.as_ref(),
-            entries: &[BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::Buffer(BufferBinding {
-                    buffer: self.compacted_buf,
-                    offset: byte_offset,
-                    size: Some(byte_size),
-                }),
-            }],
-        }) else {
-            return;
-        };
-        pass.set_bind_group(2, &slice_bg, &[]);
-        pass.draw_indexed_indirect(self.indirect_buf, offset);
-    }
 }
 
 /// Draw recording target for rigid object-motion passes consuming compacted [`OpaqueBatches`].

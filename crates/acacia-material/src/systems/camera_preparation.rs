@@ -35,13 +35,14 @@ fn finalize_camera_draws_for_view(world: &mut acacia_ecs::World, job: Option<&Ca
     }
     let gi_indices = crate::baked_indirect::gi_indices(world);
     crate::baked_indirect::set_static_gi(world, &gi_indices);
-    let mut draw_lists = world.remove_resource::<DrawLists>().unwrap();
-    draw_lists.sort_transparent();
-    if let Some(mut table) = world.remove_resource::<InstanceTable>() {
+    if let (Some(draw_lists), Some(mut table)) = (
+        world.remove_resource::<DrawLists>(),
+        world.remove_resource::<InstanceTable>(),
+    ) {
         draw_lists.apply_gi_indices(&mut table, &gi_indices);
         world.insert_resource(table);
+        world.insert_resource(draw_lists);
     }
-    world.insert_resource(draw_lists);
 
     // Writes the static batches' lightmap rows and uploads any changed
     // table records.
@@ -50,7 +51,12 @@ fn finalize_camera_draws_for_view(world: &mut acacia_ecs::World, job: Option<&Ca
         crate::opaque_batches::build_opaque_batches(world);
     } else if let Some(job) = job {
         let frustum = job.camera.frustum(&job.transform);
-        crate::opaque_batches::build_gpu_culled_batches(world, &frustum, job.camera.culling_mask);
+        crate::opaque_batches::build_gpu_culled_batches(
+            world,
+            &frustum,
+            job.camera.culling_mask,
+            job.transform.position,
+        );
     } else if let Some(batches) = world.get_resource_mut::<crate::opaque_batches::OpaqueBatches>() {
         batches.clear();
     }

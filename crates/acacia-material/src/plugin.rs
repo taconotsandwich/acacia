@@ -19,7 +19,7 @@ use acacia_shader::ShaderVariantCache;
 
 use crate::diffusion_profile::{DiffusionProfileLoader, DiffusionProfileTable};
 use crate::draw::{DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore};
-use crate::features::{OpaqueUnlitFeature, TransparentFeature};
+use crate::features::{OpaqueUnlitFeature, TransparentFeature, TransparentSortState};
 use crate::light_clusters::LightClustersFeature;
 use acacia_render::material::{MaterialInstanceLoader, MaterialShaderLoader};
 
@@ -64,6 +64,7 @@ impl Plugin for UnlitPlugin {
         app.add_resource(InstanceBuffer::new());
         app.add_resource(IndirectDrawBuffer::new());
         app.add_resource(OpaqueBatches::empty());
+        app.add_resource(TransparentSortState::default());
 
         let mut preparers = app
             .world

@@ -223,8 +223,6 @@ fn gpu_culled_view_excludes_subsurface_draws_outside_layer_mask_or_frustum() {
 
     world.insert_resource(crate::opaque_batches::builder::build_gpu_culled_batch_plan(
         Vec::new(),
-        &[],
-        &[],
         open_planes,
         0b10,
         true,
@@ -236,8 +234,6 @@ fn gpu_culled_view_excludes_subsurface_draws_outside_layer_mask_or_frustum() {
 
     world.insert_resource(crate::opaque_batches::builder::build_gpu_culled_batch_plan(
         Vec::new(),
-        &[],
-        &[],
         cull_planes,
         0b01,
         true,
@@ -249,8 +245,6 @@ fn gpu_culled_view_excludes_subsurface_draws_outside_layer_mask_or_frustum() {
 
     world.insert_resource(crate::opaque_batches::builder::build_gpu_culled_batch_plan(
         Vec::new(),
-        &[],
-        &[],
         open_planes,
         0b01,
         true,

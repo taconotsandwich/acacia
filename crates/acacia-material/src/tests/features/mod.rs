@@ -1,4 +1,6 @@
 use super::*;
+use crate::material::AlphaMode;
+use acacia_core::MaterialPipelineKind;
 use acacia_gpu::GpuTextureId;
 use acacia_post::{CompositeFeature, TonemapFeature};
 use acacia_render::debug::compiled_pass_names;

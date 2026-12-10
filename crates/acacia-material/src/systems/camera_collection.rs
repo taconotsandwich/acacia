@@ -122,7 +122,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                     renderer: &renderer,
                     crossfade: lod.crossfade != 0.0,
                     visible: true,
-                    camera_pos: Some(job.transform.position),
                     shadow_casters: None,
                 },
                 lod,
@@ -163,7 +162,6 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                         renderer: &renderer,
                         crossfade,
                         visible: true,
-                        camera_pos: Some(job.transform.position),
                         shadow_casters: None,
                     },
                 );
@@ -191,16 +189,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                     continue;
                 }
             }
-            let camera_distance = transform.position.distance(job.transform.position);
-            collect_billboard_entity(
-                &mut res,
-                &table,
-                &mut billboard_quad,
-                entity,
-                &transform,
-                &renderer,
-                camera_distance,
-            );
+            collect_billboard_entity(&mut res, &table, &mut billboard_quad, entity, &transform, &renderer);
         }
         if let Some(batches) = world
             .get_resource::<acacia_render3d::StaticInstanceBatches>()
