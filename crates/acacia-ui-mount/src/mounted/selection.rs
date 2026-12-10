@@ -43,8 +43,16 @@ impl MountedUiInstance {
         crate::systems::controls::panels::selection_changed(self, idx);
         if select {
             self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY);
+            // An option draws its checkmark from the selection, so it repaints
+            // even when no rule restyles it.
             for option in crate::systems::controls::select::options(self.view(), idx) {
-                self.mark_dirty(option, DirtyFlags::STYLE_DIRTY);
+                self.mark_dirty(option, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+            }
+            if let Some(content) = crate::systems::controls::select::selected_content(self.view(), idx) {
+                let label = crate::systems::controls::select::selected_label(self.view(), idx);
+                // A `selectedcontent` the author filled with elements has no
+                // text to write and keeps what it holds.
+                let _ = self.write_text_at(content, &label);
             }
         } else {
             self.sync_selection_aria(idx);

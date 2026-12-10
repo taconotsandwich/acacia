@@ -86,3 +86,64 @@ fn custom_states_serialize_names_and_pseudo_targets_keep_specificity() {
     assert_eq!(stateful.pseudo_states().len(), 2);
     assert_eq!(stateful.specificity(), (2 << 10) + 2);
 }
+
+#[test]
+fn form_state_pseudo_classes_match_on_dom_tree() {
+    let mut tree = DomTree::new();
+    let fieldset = tree.add_node(tree.root, "fieldset");
+    tree.node_mut(fieldset)
+        .attributes
+        .push(("disabled".into(), String::new()));
+    let btn_disabled = tree.add_node(fieldset, "button");
+    let text_input = tree.add_node(tree.root, "input");
+    tree.node_mut(text_input)
+        .attributes
+        .push(("type".into(), "text".into()));
+    let num_input = tree.add_node(tree.root, "input");
+    tree.node_mut(num_input).attributes.extend([
+        ("type".into(), "number".into()),
+        ("min".into(), "0".into()),
+        ("max".into(), "10".into()),
+        ("value".into(), "15".into()),
+    ]);
+    let checkbox = tree.add_node(tree.root, "input");
+    tree.node_mut(checkbox)
+        .attributes
+        .extend([("type".into(), "checkbox".into()), ("checked".into(), String::new())]);
+
+    assert!(decoded("button:disabled").matches(&tree, btn_disabled));
+    assert!(!decoded("button:enabled").matches(&tree, btn_disabled));
+    assert!(decoded("input:read-write").matches(&tree, text_input));
+    assert!(decoded("fieldset:read-only").matches(&tree, fieldset));
+    assert!(decoded("input:out-of-range").matches(&tree, num_input));
+    assert!(!decoded("input:in-range").matches(&tree, num_input));
+    assert!(decoded("input:enabled:default").matches(&tree, checkbox));
+
+    let details_open = tree.add_node(tree.root, "details");
+    tree.node_mut(details_open)
+        .attributes
+        .push(("open".into(), String::new()));
+    let popover_div = tree.add_node(tree.root, "div");
+    tree.node_mut(popover_div)
+        .attributes
+        .extend([("popover".into(), "auto".into()), ("open".into(), "true".into())]);
+    assert!(decoded("details:open").matches(&tree, details_open));
+    assert!(!decoded("div:popover-open").matches(&tree, popover_div));
+    assert!(!decoded("dialog:modal").matches(&tree, details_open));
+}
+
+#[test]
+fn a_select_picker_answers_to_its_select() {
+    let mut tree = DomTree::new();
+    let select = tree.add_node(tree.root, "select");
+    let picker = tree.add_node(select, "menu");
+    tree.node_mut(picker).is_select_picker = true;
+    let menu = tree.add_node(tree.root, "menu");
+    assert_eq!(tree.select_picker_owner(picker), Some(select));
+    assert_eq!(tree.select_picker_owner(menu), None);
+    assert_eq!(tree.select_picker_owner(select), None);
+    assert_eq!(
+        decoded("select::picker(select)").pseudo_element(),
+        Some(PseudoElement::Picker)
+    );
+}

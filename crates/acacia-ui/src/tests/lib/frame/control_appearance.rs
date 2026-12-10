@@ -19,7 +19,7 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
     assert!(node_rect_count(&world, entity, mark) > 0);
     assert_eq!(
         canvas(&world, entity).style(mark).appearance,
-        acacia_ui_style::Appearance::Auto
+        acacia_ui_style::Appearance::None
     );
     assert_eq!(canvas(&world, entity).focused_node, Some(custom));
     key_frame(&mut world, [10.0, 10.0], &["Space"]);

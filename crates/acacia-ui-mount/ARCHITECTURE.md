@@ -31,7 +31,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | mounting canvases, canvases mounted at a host element |
 | `src/systems/style.rs`, `src/containers.rs` | CSS load, restyle, style resolution, container settling |
 | `src/systems/layout.rs`, `src/systems/inline_layout.rs`, `src/systems/text.rs` | box layout, inline flow, shaping and glyph UVs |
-| `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, `::-acacia-scrollbar*` part styles, native control behaviour |
+| `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, `::-acacia-scrollbar*` part styles, native control behaviour, the `summary` marker, `::details-content` fill, select `::picker-icon`, option `::checkmark` and slider and progress `::slider-*` parts |
 | `src/systems/hit_test.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box hits, shared box geometry |
 | `src/popup.rs`, `src/systems/popup.rs` | `UiPopupLayer`, popup state and placement |
 | `src/mounted/tooltip.rs` | the internal hint popover an element's `title` shows |
@@ -104,6 +104,19 @@ Package: `acacia-ui`. Zone: runtime.
     element's `::-acacia-tooltip` and inherits from the element, it is
     anchored to the element, no selector counts it among the root's
     children, and it raises no `toggle`.
+12. A part is resolved into `PartStyles` and drawn by the code that
+    owns its element, never laid out: `summary::marker` is drawn in
+    the start padding the UA sheet gives a `summary`, and
+    `details::details-content` paints over the open body below the
+    summary, so neither moves a box. A select draws `::picker-icon` as
+    its arrow, and an option of a `base-select` select draws
+    `::checkmark` in its start padding while selected. A range input
+    and a progress bar draw `::slider-track` and `::slider-fill` over
+    their own box, and a range input its `::slider-thumb` at the value.
+13. A select written with a leading `button` shows that button and
+    draws no label of its own; the button is no control, and a
+    `selectedcontent` inside it is rewritten with the selected labels
+    whenever the selection changes.
 
 ## Dependencies
 

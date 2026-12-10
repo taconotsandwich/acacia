@@ -139,8 +139,10 @@ impl DocumentBuilder<'_> {
         let is_virtual_table = element.tag == "table"
             && (element.attribute(ITEMS_ATTRIBUTE).is_some() || element.attribute(ITEM_TEMPLATE_ATTRIBUTE).is_some());
         let mut compiled = self.compile_attributes(element, index, id, range);
-        let options = (element.tag == "select").then(|| self.compile_select(source, index, id, range, &mut compiled));
-        let children = options.map_or_else(|| self.compile_children(source, index, id), |popup| vec![popup]);
+        let select_children =
+            (element.tag == "select").then(|| self.compile_select(source, index, id, range, &mut compiled));
+        let picker = select_children.as_ref().and_then(|children| children.first().copied());
+        let children = select_children.unwrap_or_else(|| self.compile_children(source, index, id));
         let slot = text_slot(&children, &self.nodes);
         if let CompiledNodeKind::Element(node) = &mut self.nodes[id.index() as usize].kind {
             node.dom_id = compiled.dom_id;
@@ -157,7 +159,7 @@ impl DocumentBuilder<'_> {
         }
         self.validate_panel(id, range);
         self.record_bindings(element, id, slot.is_some(), range);
-        self.record_collection_view(element, options.unwrap_or(id), range);
+        self.record_collection_view(element, picker.unwrap_or(id), range);
         if is_virtual_table {
             self.record_table(id, range);
         }

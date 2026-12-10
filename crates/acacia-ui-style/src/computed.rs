@@ -568,7 +568,7 @@ impl Default for ComputedStyle {
             container_type: ContainerType::Normal,
             container_name: None,
             pointer_events: PointerEvents::Auto,
-            appearance: Appearance::Auto,
+            appearance: Appearance::None,
             user_select: UserSelect::Auto,
             visibility: Visibility::Visible,
             cursor: Cursor::Auto,

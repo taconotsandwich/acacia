@@ -40,6 +40,7 @@ acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: 
 [popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
 dialog { position-area: bottom span-right; position-try-fallbacks: flip-block; }
 li { display: list-item; }
+summary { padding-left: 1.25em; }
 img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
 kbd[acacia-input-action] { display: inline-block; }
@@ -90,6 +91,7 @@ th, td { display: table-cell; vertical-align: middle; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }
+input, button, select, textarea, progress, meter, acacia-split-view { appearance: auto; }
 acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
 table[acacia-items] > thead { display: block; }
 table[acacia-items] tr { display: flex; flex-direction: row; }
@@ -331,7 +333,10 @@ impl StyleResolver {
             order += 1;
         }
 
-        // Then collect author stylesheet matches.
+        // Then collect author stylesheet matches. A select's picker is also
+        // reached by the `::picker(select)` rules its select matches, with the
+        // picker's own state after the pseudo-element.
+        let picker_owner = dom.select_picker_owner(node_index);
         for stylesheet in stylesheets {
             Self::collect_matches(
                 stylesheet,
@@ -344,6 +349,19 @@ impl StyleResolver {
                 &mut matched,
                 &mut order,
             );
+            if let Some(select) = picker_owner {
+                Self::collect_matches(
+                    stylesheet,
+                    CascadeOrigin::Author,
+                    false,
+                    dom,
+                    select,
+                    Some((PseudoElement::Picker, dom.pseudo_state(node_index))),
+                    scope,
+                    &mut matched,
+                    &mut order,
+                );
+            }
         }
 
         Self::collect_declarations(

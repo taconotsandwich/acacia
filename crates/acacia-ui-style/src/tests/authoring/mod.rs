@@ -56,6 +56,15 @@ fn every_matched_pseudo_class_is_authorable() {
         PseudoClass::Checked,
         PseudoClass::Indeterminate,
         PseudoClass::Disabled,
+        PseudoClass::Enabled,
+        PseudoClass::ReadOnly,
+        PseudoClass::ReadWrite,
+        PseudoClass::InRange,
+        PseudoClass::OutOfRange,
+        PseudoClass::Default,
+        PseudoClass::Open,
+        PseudoClass::PopoverOpen,
+        PseudoClass::Modal,
         PseudoClass::PlaceholderShown,
         PseudoClass::State(crate::custom_state::intern_custom_state("authorable")),
     ];
@@ -86,6 +95,14 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
             "-acacia-scrollbar-track",
             "-acacia-scrollbar-button",
             "-acacia-scrollbar-corner",
+            "marker",
+            "details-content",
+            "picker(select)",
+            "picker-icon",
+            "checkmark",
+            "slider-track",
+            "slider-fill",
+            "slider-thumb",
         ]
     );
     // Declaring a name here promises an author a rule can be written against

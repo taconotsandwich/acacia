@@ -71,6 +71,9 @@ Package: `acacia-ui`. Zone: runtime.
    rules over user-agent tooltip defaults); a slot no rule names has no
    style at all. State pseudo-classes after a pseudo-element match against
    the part's own interaction state rather than the owner element's state.
+   `::picker(select)` is the one pseudo-element that styles a real
+   box: the cascade adds the rules a select matches with it to the
+   picker node `DomAccess::select_picker_owner` names.
 6. Pseudo-classes and pseudo-elements are closed sets: an unknown name
    is refused at the parse with a diagnostic, never left unmatched.
 7. A `@container` query reads only sizes, and a query no container
@@ -82,6 +85,12 @@ Package: `acacia-ui`. Zone: runtime.
    the cascade reads it from the element's own `lang` attribute, and an
    element without one inherits it whole, like the root font size.
    `lang=""` marks it unknown. A change to it damages layout and paint.
+10. `appearance` is `none` initially, as on the web; the UA sheet sets
+    `auto` on the form controls and `acacia-split-view`. A winning
+    `none` drops the replaceable UA control defaults from the cascade,
+    so an author restyling a control starts from a bare box.
+    `base-select` keeps everything `auto` keeps and lets a select's
+    options show `::checkmark`.
 
 ## Dependencies
 

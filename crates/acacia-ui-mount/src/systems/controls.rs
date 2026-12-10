@@ -46,7 +46,7 @@ use acacia_core::Color;
 use acacia_core::Rect;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{Appearance, ComputedStyle, TextAlign};
+use acacia_ui_style::{Appearance, ComputedStyle, Display, LengthPercentageAuto, PseudoElement, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 
@@ -133,6 +133,9 @@ pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
     match view.node(idx).tag.as_str() {
         "acacia-tab" if panels::tabs_owner(view, idx).is_some() => Some(ControlKind::Tab),
         "summary" if panels::details_owner(view, idx).is_some() => Some(ControlKind::Disclosure),
+        // The button a select was written with is the select's face, not a
+        // control of its own: pressing it reaches the select.
+        "button" if view.parent(idx).and_then(|parent| select::button(view, parent)) == Some(idx) => None,
         "button" => Some(ControlKind::Button),
         "input" => Some(input_control_kind(view.value(idx, "type"))),
         "textarea" => Some(ControlKind::TextInput),
@@ -288,6 +291,35 @@ fn fill_rect(x: f32, y: f32, width: f32, height: f32, color: [f32; 4]) -> UiRect
     UiRectInstance::solid([x, y], [width, height], color)
 }
 
+/// The rect one part of a slider or progress bar paints over `rect`
+/// (`[x, y, width, height]`). A rule for the part paints it in the part's
+/// `background-color` and corners, and `display: none` hides it; a part whose
+/// rule declares no background, or that no rule names, takes `fallback`,
+/// and paints nothing without one.
+fn part_rect(
+    view: MountedDom<'_>,
+    idx: u32,
+    slot: PseudoElement,
+    rect: [f32; 4],
+    fallback: Option<[f32; 4]>,
+    opacity: f32,
+) -> Option<UiRectInstance> {
+    let part = view.parts.get(idx, slot);
+    if part.is_some_and(|part| part.display == Display::None) {
+        return None;
+    }
+    let declared = part
+        .map(|part| part.background_color)
+        .filter(|color| color.a > 0.0)
+        .map(|color| [color.r, color.g, color.b, color.a]);
+    let color = declared.or(fallback)?;
+    let mut painted = fill_rect(rect[0], rect[1], rect[2], rect[3], paint_color(color, opacity));
+    if let Some(part) = part {
+        painted.corner_radii = super::scroll::bar::corner_radii(Some(&part.border_radius), [rect[2], rect[3]]);
+    }
+    Some(painted)
+}
+
 fn shaped_line_width(line: &ShapedLine) -> f32 {
     line.glyphs
         .iter()
@@ -306,9 +338,12 @@ fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> 
 
 /// Append a control's state-dependent decoration to its cached node geometry:
 /// the accent fill a checked toggle or radio shows, the played fill and knob
-/// for a slider, the caret for a focused text input, and the track a progress
-/// bar reports with. `opacity` multiplies the appended alpha so the decoration
-/// inherits the node's opacity exactly as the base geometry does.
+/// for a slider, the caret for a focused text input, the track a progress bar
+/// reports with, the marker of a `summary` and the checkmark of an option. A
+/// slider's and a progress bar's `::slider-track`, `::slider-fill` and
+/// `::slider-thumb` repaint those pieces.
+/// `opacity` multiplies the appended alpha so the decoration inherits the
+/// node's opacity exactly as the base geometry does.
 pub fn append_control_parts(
     geo: &mut NodeGeometry,
     view: MountedDom<'_>,
@@ -320,10 +355,13 @@ pub fn append_control_parts(
 ) {
     let style = view.style(idx);
     let kind = control_kind(view, idx);
-    // Authored controls supply their own artwork. Text editing still paints
-    // the selection, composition and caret that make its input state visible.
-    if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {
-        return;
+    // A disclosure marker, an option's checkmark, a sort indicator and a tree
+    // row's expander are no control artwork: `appearance` leaves them alone,
+    // as it leaves a list marker.
+    match kind {
+        Some(ControlKind::Disclosure) => panels::append_marker(geo, view, idx, text_layout, opacity),
+        Some(ControlKind::Option) => select::append_checkmark(geo, view, idx, text_layout, opacity),
+        _ => {}
     }
     if let Some(ascending) = view.nodes[idx as usize].table_sort {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
@@ -364,6 +402,11 @@ pub fn append_control_parts(
             ));
         }
     }
+    // Authored controls supply their own artwork. Text editing still paints
+    // the selection, composition and caret that make its input state visible.
+    if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {
+        return;
+    }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         let size = clear.width * 0.4;
@@ -400,22 +443,40 @@ pub fn append_control_parts(
             let layout = text_layout;
             let fraction = slider_fraction(view, idx);
             let fill_width = layout.width * fraction;
+            let track = [layout.x, layout.y, layout.width, layout.height];
+            geo.control_rects
+                .extend(part_rect(view, idx, PseudoElement::SliderTrack, track, None, opacity));
             if fill_width > 0.0 && layout.height > 0.0 {
-                geo.control_rects.push(fill_rect(
-                    layout.x,
-                    layout.y,
-                    fill_width,
-                    layout.height,
-                    paint_color(control_accent(style), opacity),
+                let fill = [layout.x, layout.y, fill_width, layout.height];
+                geo.control_rects.extend(part_rect(
+                    view,
+                    idx,
+                    PseudoElement::SliderFill,
+                    fill,
+                    Some(control_accent(style)),
+                    opacity,
                 ));
             }
             let knob = (layout.height * 2.0).max(12.0);
-            geo.control_rects.push(fill_rect(
-                layout.x + fill_width - knob * 0.5,
-                layout.y + layout.height * 0.5 - knob * 0.5,
-                knob,
-                knob,
-                paint_color(CONTROL_KNOB, opacity),
+            let thumb = view.parts.get(idx, PseudoElement::SliderThumb);
+            let side = |length: Option<LengthPercentageAuto>| match length {
+                Some(LengthPercentageAuto::Px(px)) => px.max(0.0),
+                _ => knob,
+            };
+            let (width, height) = (side(thumb.map(|t| t.width)), side(thumb.map(|t| t.height)));
+            let thumb = [
+                layout.x + fill_width - width * 0.5,
+                layout.y + layout.height * 0.5 - height * 0.5,
+                width,
+                height,
+            ];
+            geo.control_rects.extend(part_rect(
+                view,
+                idx,
+                PseudoElement::SliderThumb,
+                thumb,
+                Some(CONTROL_KNOB),
+                opacity,
             ));
         }
         Some(ControlKind::TextInput) if text_input.focused => {

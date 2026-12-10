@@ -11,10 +11,17 @@ use serde::{Deserialize, Serialize};
 
 /// Whether a control paints its built-in decoration. `None` leaves its box
 /// and authored children visible, and preserves input, focus and semantics.
+///
+/// `None` is the initial value, as on the web: the UA sheet gives `Auto` to
+/// the form controls and the split view, the elements that have decoration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Appearance {
     Auto,
     None,
+    /// A `select` drawn from parts an author can style: its picker is the
+    /// authored one, its options show `::checkmark`, and everything else
+    /// keeps what `Auto` draws. On any other element it is `Auto`.
+    BaseSelect,
 }
 
 /// Whether the pointer may hit this element's own box.

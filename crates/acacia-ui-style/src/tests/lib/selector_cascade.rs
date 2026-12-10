@@ -91,6 +91,9 @@ impl TestDomBuilder {
             pseudo_state: PseudoState::empty(),
             checked: false,
             disabled: false,
+            open: false,
+            popover_open: false,
+            modal: false,
             parent,
             children: Vec::new(),
         });

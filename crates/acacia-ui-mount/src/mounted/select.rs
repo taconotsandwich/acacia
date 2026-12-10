@@ -166,7 +166,63 @@ impl DomAccess for MountedDom<'_> {
     }
 
     fn is_disabled(&self, idx: u32) -> bool {
-        MountedDom::is_disabled(*self, idx)
+        acacia_ui_style::selector::is_control_disabled(self, idx, |dom, node| MountedDom::is_disabled(*dom, node))
+    }
+
+    fn is_enabled(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_control_enabled(self, idx)
+    }
+
+    fn is_read_write(&self, idx: u32) -> bool {
+        let has_slot = self.dom.element_children(idx).next().is_none() && self.dom.direct_text_nodes(idx).count() <= 1;
+        acacia_ui_style::selector::is_control_read_write(self, idx, has_slot)
+    }
+
+    fn is_in_range(&self, idx: u32) -> bool {
+        let raw = self.direct_text_content(idx);
+        acacia_ui_style::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            raw.as_deref(),
+        ) == Some(true)
+    }
+
+    fn is_out_of_range(&self, idx: u32) -> bool {
+        let raw = self.direct_text_content(idx);
+        acacia_ui_style::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            raw.as_deref(),
+        ) == Some(false)
+    }
+
+    fn is_default(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::is_default_control(self, idx)
+    }
+
+    fn is_open(&self, idx: u32) -> bool {
+        match self.tag(idx) {
+            "details" => acacia_ui_style::selector::has_open_attribute(self, idx),
+            "dialog" => self.is_open_popup(idx) || acacia_ui_style::selector::has_open_attribute(self, idx),
+            "select" => crate::systems::controls::select::is_open(*self, idx),
+            _ => false,
+        }
+    }
+
+    fn is_popover_open(&self, idx: u32) -> bool {
+        self.value(idx, "popover").is_some() && self.is_open_popup(idx)
+    }
+
+    fn is_modal(&self, idx: u32) -> bool {
+        self.tag(idx) == "dialog" && self.popups.entry(idx).is_some_and(|open| open.behavior.modal)
+    }
+
+    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
+        crate::systems::controls::select::popup_owner(*self, idx)
     }
 
     fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {

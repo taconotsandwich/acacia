@@ -263,7 +263,18 @@ impl MountedUiInstance {
         // and everything under it.
         if matches!(
             name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected" | "lang"
+            "checked"
+                | "indeterminate"
+                | "disabled"
+                | "readonly"
+                | "open"
+                | "popover"
+                | "placeholder"
+                | "value"
+                | "min"
+                | "max"
+                | "aria-selected"
+                | "lang"
         ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
@@ -292,7 +303,18 @@ impl MountedUiInstance {
         }
         if matches!(
             name,
-            "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected" | "lang"
+            "checked"
+                | "indeterminate"
+                | "disabled"
+                | "readonly"
+                | "open"
+                | "popover"
+                | "placeholder"
+                | "value"
+                | "min"
+                | "max"
+                | "aria-selected"
+                | "lang"
         ) {
             self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
         }
@@ -347,7 +369,7 @@ impl MountedUiInstance {
         // A field that stopped being empty stopped showing its placeholder, and
         // that is something rules select on. Only the crossing costs a restyle:
         // text replaced by other text displays the same way.
-        if was_empty != value.is_empty() {
+        if was_empty != value.is_empty() || crate::systems::controls::field_variant::is_numeric(self.view(), element) {
             self.structural_readers.children_changed(element);
             self.structural_readers.input_changed(element);
             self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);

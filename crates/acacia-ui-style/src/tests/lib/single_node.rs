@@ -50,6 +50,9 @@ struct TestDomNode {
     pseudo_state: PseudoState,
     checked: bool,
     disabled: bool,
+    open: bool,
+    popover_open: bool,
+    modal: bool,
     parent: Option<u32>,
     children: Vec<u32>,
 }
@@ -67,6 +70,9 @@ impl TestDom {
                 pseudo_state: PseudoState::empty(),
                 checked: false,
                 disabled: false,
+                open: false,
+                popover_open: false,
+                modal: false,
                 parent: None,
                 children: Vec::new(),
             }],
@@ -110,6 +116,21 @@ impl TestDom {
 
     fn with_disabled(mut self, disabled: bool) -> Self {
         self.nodes[0].disabled = disabled;
+        self
+    }
+
+    fn with_open(mut self, open: bool) -> Self {
+        self.nodes[0].open = open;
+        self
+    }
+
+    fn with_popover_open(mut self, popover_open: bool) -> Self {
+        self.nodes[0].popover_open = popover_open;
+        self
+    }
+
+    fn with_modal(mut self, modal: bool) -> Self {
+        self.nodes[0].modal = modal;
         self
     }
 }
@@ -158,7 +179,52 @@ impl DomAccess for TestDom {
         self.nodes[idx as usize].checked
     }
     fn is_disabled(&self, idx: u32) -> bool {
-        self.nodes[idx as usize].disabled
+        crate::selector::is_control_disabled(self, idx, |dom, node| {
+            dom.nodes[node as usize].disabled
+                || matches!(dom.attribute(node, "disabled"), Some(v) if v != "false")
+        })
+    }
+    fn is_enabled(&self, idx: u32) -> bool {
+        crate::selector::is_control_enabled(self, idx)
+    }
+    fn is_read_write(&self, idx: u32) -> bool {
+        crate::selector::is_control_read_write(self, idx, self.child_count(idx) == 0)
+    }
+    fn is_in_range(&self, idx: u32) -> bool {
+        crate::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            self.attribute(idx, "value"),
+        ) == Some(true)
+    }
+    fn is_out_of_range(&self, idx: u32) -> bool {
+        crate::selector::control_range_status(
+            self.tag(idx),
+            self.attribute(idx, "type"),
+            self.attribute(idx, "min"),
+            self.attribute(idx, "max"),
+            self.attribute(idx, "value"),
+        ) == Some(false)
+    }
+    fn is_default(&self, idx: u32) -> bool {
+        crate::selector::is_default_control(self, idx)
+    }
+    fn is_open(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].open || crate::selector::has_open_attribute(self, idx)
+    }
+    fn is_popover_open(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].popover_open && self.attribute(idx, "popover").is_some()
+    }
+    fn is_modal(&self, idx: u32) -> bool {
+        self.nodes[idx as usize].modal && self.tag(idx) == "dialog"
+    }
+    /// A `menu` directly inside a `select` stands for the picker the compiler
+    /// builds there.
+    fn select_picker_owner(&self, idx: u32) -> Option<u32> {
+        let parent = self.nodes[idx as usize].parent?;
+        (self.tag(parent) == "select" && self.tag(idx) == "menu").then_some(parent)
     }
 }
 

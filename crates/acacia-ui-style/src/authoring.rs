@@ -44,6 +44,15 @@ const PSEUDO_CLASSES: &[&str] = &[
     "checked",
     "indeterminate",
     "disabled",
+    "enabled",
+    "read-only",
+    "read-write",
+    "in-range",
+    "out-of-range",
+    "default",
+    "open",
+    "popover-open",
+    "modal",
     "placeholder-shown",
     "state",
 ];
@@ -64,6 +73,14 @@ const PSEUDO_ELEMENTS: &[&str] = &[
     "-acacia-scrollbar-button",
     "-acacia-scrollbar-corner",
     "-acacia-tooltip",
+    "marker",
+    "details-content",
+    "picker(select)",
+    "picker-icon",
+    "checkmark",
+    "slider-track",
+    "slider-fill",
+    "slider-thumb",
 ];
 
 /// Every style surface an author may write.

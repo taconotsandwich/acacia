@@ -278,3 +278,133 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(deep).opacity, 0.25);
 }
+
+#[test]
+fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_default() {
+    let mut state = resolved(
+        r#"<html><head><style>
+            button:enabled { opacity: 1; }
+            button:disabled { opacity: 0.4; }
+            #num:read-write { opacity: 0.9; }
+            #num:read-only { opacity: 0.5; }
+            #num:in-range { z-index: 1; }
+            #num:out-of-range { z-index: 9; }
+            #chk:checked { opacity: 0.6; }
+            #chk:default { z-index: 3; }
+        </style></head><body>
+            <fieldset id="fs"><button id="btn">Go</button></fieldset>
+            <input id="num" type="number" min="0" max="10" value="5">
+            <input id="chk" type="checkbox" checked>
+        </body></html>"#,
+    );
+    let fs = state.dom().query_selector("#fs").unwrap();
+    let btn = state.dom().query_selector("#btn").unwrap();
+    let num = state.dom().query_selector("#num").unwrap();
+    let chk = state.dom().query_selector("#chk").unwrap();
+
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(btn).opacity, 1.0);
+    assert_eq!(state.style(num).opacity, 0.9);
+    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(chk).opacity, 0.6);
+    assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
+
+    // Enabling `disabled` on <fieldset> dirties its descendant <button>.
+    state.set_value_at(fs, "disabled", "true");
+    assert!(state.nodes[btn as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(btn).opacity, 0.4);
+
+    // Toggling `readonly` and `max` dirties #num.
+    state.set_value_at(num, "readonly", "true");
+    state.set_value_at(num, "max", "3");
+    assert!(state.nodes[num as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(num).opacity, 0.5);
+    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(9));
+
+    // Typing an in-range number back into #num restyles it to :in-range.
+    assert_eq!(state.write_text_at(num, "2"), Ok(true));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(1));
+
+    // Unchecking #chk removes :checked while :default continues to match.
+    state.set_value_at(chk, "checked", "false");
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(chk).opacity, 1.0);
+    assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
+}
+
+#[test]
+fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
+    use crate::{UiPopupAnchor, UiPopupBehavior};
+    use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+
+    let placement = UiPopupPlacement {
+        side: UiPopupSide::Bottom,
+        alignment: UiPopupAlignment::Start,
+        offset: UiLengthPercentage::ZERO,
+    };
+
+    let mut state = resolved(
+        r#"<html><head><style>
+            details, dialog, div, select { z-index: 1; opacity: 1; }
+            details:open { z-index: 2; }
+            dialog:open { z-index: 3; }
+            dialog:modal { opacity: 0.5; }
+            [popover]:popover-open { z-index: 4; }
+            select:open { z-index: 5; }
+            select:open option { opacity: 0.3; }
+        </style></head><body>
+            <details id="det"><summary>S</summary><div>Body</div></details>
+            <dialog id="dlg">Modal</dialog>
+            <div id="pop" popover="auto" open="true">Pop</div>
+            <select id="sel"><option id="opt" selected>One</option></select>
+        </body></html>"#,
+    );
+    let det = state.dom().query_selector("#det").unwrap();
+    let dlg = state.dom().query_selector("#dlg").unwrap();
+    let pop = state.dom().query_selector("#pop").unwrap();
+    let sel = state.dom().query_selector("#sel").unwrap();
+    let opt = state.dom().query_selector("#opt").unwrap();
+    let picker = crate::systems::controls::select::popup(state.view(), sel).unwrap();
+
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(det).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
+
+    state.set_value_at(det, "open", "true");
+    state.open_popup(dlg, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::menu());
+    state.open_popup(pop, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::menu());
+    state.open_popup_owned(
+        picker,
+        UiPopupAnchor::Element(sel),
+        placement,
+        UiPopupBehavior::menu(),
+        Some(sel),
+    );
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(det).z_index, acacia_ui_style::ZIndex::Integer(2));
+    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(3));
+    assert_eq!(state.style(dlg).opacity, 1.0);
+    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(4));
+    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(5));
+    assert_eq!(state.style(opt).opacity, 0.3);
+
+    // Promoting #dlg to modal restyles `:modal` even though `:open` stays true.
+    state.open_popup(dlg, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::modal());
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(dlg).opacity, 0.5);
+
+    state.close_popup(dlg);
+    state.close_popup(pop);
+    state.close_popup(picker);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(dlg).opacity, 1.0);
+    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(opt).opacity, 1.0);
+}
