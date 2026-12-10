@@ -88,7 +88,10 @@ Package: `acacia-ui`. Zone: runtime.
    inside itself, and how focus arrived (`UiFocusModality`) is kept
    apart from where it is.
 6. Every scroll offset comes from `src/systems/scroll.rs` and stays
-   within the box's content extent minus its viewport.
+   within the box's content extent minus its viewport. A virtual list's
+   block extent is the reach of all its rows plus its block-end inset,
+   never the rows it has laid out, so the list's own clamp and the
+   scroll area agree on where it ends.
 7. The pointer and the presentation surface share one hit test: a box
    is hit where it is drawn, inside every clip above it.
 8. Container queries settle by repeated layout passes; a document whose

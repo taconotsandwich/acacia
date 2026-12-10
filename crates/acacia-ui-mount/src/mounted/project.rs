@@ -190,6 +190,7 @@ impl MountedUiInstance {
                 .map(|header| self.layout_tree.layout(header).height + gap)
                 .unwrap_or(0.0);
             let geometry = geometry.unwrap_or(ProjectionGeometry { viewport, gap, origin });
+            projection.rows.block_end = node.taffy_node.map_or(0.0, |id| self.layout_tree.trailing_inset(id).1);
             let offset = projection
                 .rows
                 .sync(&records, source, layout, node.scroll_offset[1], geometry);
