@@ -218,33 +218,35 @@ fn a_section_renders_as_a_card_and_a_vector_field_as_a_scrubber() {
         .expect("section header")
         .clone();
     let position = position_row(&thread);
-    let store = app.world.resource::<UiDocumentStore>();
-    let document = store.get(entity).unwrap();
-    let classes = |row: &InspectorRow, local: &str| {
-        let handle = fields::element(&app, entity, row, local);
-        document.classes_at(document.resolve(handle).unwrap()).to_vec()
-    };
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let classes = |row: &InspectorRow, local: &str| {
+            let handle = fields::element(&app, entity, row, local);
+            document.classes_at(document.resolve(handle).unwrap()).to_vec()
+        };
 
-    let card = fields::element(&app, entity, &section, "inspector-card-bg");
-    let card_style = document.style(document.resolve(card).unwrap());
-    assert!(card_style.background_color.a > 0.0, "the card slice is filled");
-    assert!(
-        classes(&section, "inspector-card-bg")
-            .iter()
-            .any(|class| class == "card-header")
-    );
+        let card = fields::element(&app, entity, &section, "inspector-card-bg");
+        let card_style = document.style(document.resolve(card).unwrap());
+        assert!(card_style.background_color.a > 0.0, "the card slice is filled");
+        assert!(
+            classes(&section, "inspector-card-bg")
+                .iter()
+                .any(|class| class == "card-header")
+        );
 
-    assert!(
-        classes(&position, "field-axis-0")
-            .iter()
-            .any(|class| class == "num-axis")
-    );
-    assert!(classes(&position, "field-axis-0").iter().any(|class| class == "x"));
-    assert!(
-        classes(&position, "field-channel-0")
-            .iter()
-            .any(|class| class == "num-val")
-    );
+        assert!(
+            classes(&position, "field-axis-0")
+                .iter()
+                .any(|class| class == "num-axis")
+        );
+        assert!(classes(&position, "field-axis-0").iter().any(|class| class == "x"));
+        assert!(
+            classes(&position, "field-channel-0")
+                .iter()
+                .any(|class| class == "num-val")
+        );
+    }
 
     app.shutdown().unwrap();
     thread.stop().unwrap();
