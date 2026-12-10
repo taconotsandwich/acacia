@@ -24,8 +24,17 @@ use {
 use crate::authoring::EditorAuthoring;
 
 pub type WindowDocumentLoad = Result<Option<(AssetId, CompiledUiDocument, u64)>, String>;
-pub type PreviewDocumentLoad =
-    Result<Option<(AssetId, CompiledUiDocument, Vec<acacia_ui_style::Stylesheet>, u64)>, String>;
+/// A preview document and, for each of its stylesheet links in tree order, the
+/// linked sheet or `None` when it could not be read.
+pub type PreviewDocumentLoad = Result<
+    Option<(
+        AssetId,
+        CompiledUiDocument,
+        Vec<Option<acacia_ui_style::Stylesheet>>,
+        u64,
+    )>,
+    String,
+>;
 
 pub struct WindowFrontend {
     pub install: fn(&mut App),

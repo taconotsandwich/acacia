@@ -82,6 +82,9 @@ Package: `acacia-ui`. Zone: tooling.
 9. Canvas guides and the selection outline take their colors from
    `WorldViewInfo::palette`: the guide color, the accent when selected,
    and the accent for the outline.
+10. The style rows and style edits weigh a document's `<style>` blocks
+    and linked stylesheets in tree order (`in_cascade_order`), as the
+    runtime cascades them, so an edit lands in the source that wins.
 
 ## Dependencies
 

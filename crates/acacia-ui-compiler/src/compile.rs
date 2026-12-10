@@ -16,8 +16,8 @@ use acacia_ui_core::compiled::{
     CompiledBinding, CompiledBindingSlot, CompiledCollectionField, CompiledCollectionView, CompiledComponentInstance,
     CompiledFontFace, CompiledInstanceId, CompiledItemBinding, CompiledItemTemplate, CompiledKeyframes,
     CompiledLocalId, CompiledNode, CompiledNodeId, CompiledPackageElement, CompiledPackageRequirement, CompiledSource,
-    CompiledSourceLocation, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot,
-    CompiledUiDocument, CompiledUiDocumentParts,
+    CompiledSourceLocation, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink,
+    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
 };
 
 use crate::compile::component::{ComponentDefinitions, collect_definitions};
@@ -136,7 +136,7 @@ pub(crate) struct DocumentBuilder<'a> {
     pub(crate) rules: Vec<CompiledStyleRule>,
     pub(crate) keyframes: Vec<CompiledKeyframes>,
     pub(crate) font_faces: Vec<CompiledFontFace>,
-    pub(crate) links: Vec<CompiledStringId>,
+    pub(crate) links: Vec<CompiledStylesheetLink>,
     pub(crate) errors: Vec<UiCompileError>,
     /// Problems found before compiling, waiting to be reported in order.
     pub(crate) pending: Vec<(UiSourceRange, UiCompileErrorKind)>,

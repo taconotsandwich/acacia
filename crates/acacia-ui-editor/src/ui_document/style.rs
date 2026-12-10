@@ -89,6 +89,39 @@ pub fn embedded_style_blocks(markup: &str) -> Vec<UiEmbeddedStyleBlock> {
     blocks
 }
 
+/// The document's own style sources in the order the runtime cascades them:
+/// `embedded`, one per `<style>` block as [`embedded_style_blocks`] counts
+/// them, and `linked`, one per [`UiSourceDocument::stylesheet_links`] href,
+/// merged in tree order. A source the tree does not place keeps its list's
+/// order after the placed ones.
+#[cfg(feature = "host")]
+pub(crate) fn in_cascade_order<T>(source: &UiSourceDocument, embedded: Vec<T>, linked: Vec<T>) -> Vec<T> {
+    let mut ordered = Vec::with_capacity(embedded.len() + linked.len());
+    let mut embedded = embedded.into_iter();
+    let mut linked = linked.into_iter();
+    for node in source.nodes() {
+        let Some(element) = node.element() else {
+            continue;
+        };
+        let next = match element.tag.as_str() {
+            "style" => embedded.next(),
+            "link"
+                if element
+                    .attribute("rel")
+                    .is_some_and(|rel| rel.eq_ignore_ascii_case("stylesheet"))
+                    && element.attribute("href").is_some_and(|href| !href.trim().is_empty()) =>
+            {
+                linked.next()
+            }
+            _ => None,
+        };
+        ordered.extend(next);
+    }
+    ordered.extend(embedded);
+    ordered.extend(linked);
+    ordered
+}
+
 /// Add a `<style>` block carrying `css` to the document, creating the `<head>`
 /// when the markup has none. The insertion is a splice: everything the author
 /// wrote around it survives byte-for-byte.

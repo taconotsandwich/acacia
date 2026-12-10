@@ -18,6 +18,16 @@ fn compile(root: &Path) -> Result<acacia_ui_core::CompiledUiDocument, crate::UiC
     )
 }
 
+/// Every stylesheet link: its `href` and how many inline rules, `@keyframes`
+/// and `@font-face` rules precede it.
+fn links(document: &acacia_ui_core::CompiledUiDocument) -> Vec<(&str, u32, u32, u32)> {
+    document
+        .stylesheet_links()
+        .iter()
+        .map(|link| (document.string(link.href), link.rules, link.keyframes, link.font_faces))
+        .collect()
+}
+
 #[test]
 fn shared_imports_expand_once_and_keep_definition_and_slot_origins() {
     let dir = tempfile::tempdir().unwrap();
@@ -97,7 +107,7 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
         ),
     );
     let document = compile(root).unwrap();
-    assert_eq!(document.stylesheet_links().collect::<Vec<_>>(), ["controls/card.css"]);
+    assert_eq!(links(&document), [("controls/card.css", 0, 0, 0)]);
     assert_eq!(document.rules().len(), 2);
     assert_eq!(document.rules()[0].declarations[0].value.css(), "10px");
     assert_eq!(document.rules()[1].declarations[0].value.css(), "20px");
@@ -123,6 +133,63 @@ fn dependency_styles_precede_entry_styles_and_stylesheet_links_use_their_own_fil
         .find(|attribute| document.string(attribute.name) == "src")
         .unwrap();
     assert_eq!(document.string(src.value), "project://assets/art/icon.png");
+}
+
+#[test]
+fn an_import_cascades_where_its_link_is_written() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    write(
+        root,
+        "main.html",
+        concat!(
+            "<style>.main { width: 1px; }</style>\n",
+            "<link rel=acacia-component href=controls/card.html>\n",
+            "<link rel=stylesheet href=theme.css>\n",
+            "<link rel=acacia-component href=controls/badge.html>\n",
+            "<style>.main { width: 4px; }</style>\n",
+            "<x-card></x-card>"
+        ),
+    );
+    write(
+        root,
+        "controls/card.html",
+        concat!(
+            "<link rel=stylesheet href=card.css>\n",
+            "<link rel=acacia-component href=badge.html>\n",
+            "<style>.card { width: 3px; }</style>\n",
+            "<acacia-component name=x-card><div class=card><x-badge></x-badge></div></acacia-component>"
+        ),
+    );
+    write(
+        root,
+        "controls/badge.html",
+        concat!(
+            "<style>.badge { width: 2px; } @keyframes pulse { to { opacity: 0; } }</style>\n",
+            "<acacia-component name=x-badge><span class=badge></span></acacia-component>"
+        ),
+    );
+    let document = compile(root).unwrap();
+
+    let rules: Vec<(String, String)> = document
+        .rules()
+        .iter()
+        .map(|rule| (rule.selector.to_string(), rule.declarations[0].value.css().to_string()))
+        .collect();
+    assert_eq!(
+        rules,
+        [
+            (".main".to_owned(), "1px".to_owned()),
+            (".badge".to_owned(), "2px".to_owned()),
+            (".card".to_owned(), "3px".to_owned()),
+            (".main".to_owned(), "4px".to_owned()),
+        ],
+        "an import's styles sit at its first link, its own imports inside it, and nowhere else"
+    );
+    assert_eq!(
+        links(&document),
+        [("controls/card.css", 1, 0, 0), ("theme.css", 3, 1, 0)]
+    );
 }
 
 #[test]

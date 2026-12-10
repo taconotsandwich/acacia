@@ -116,15 +116,13 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
 
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert_eq!(state.stylesheets.len(), state.inline_stylesheet_count + 1);
+    let inline = state.inline_stylesheets().count();
+    assert_eq!(state.stylesheets.len(), inline + 1);
     assert_eq!(
         state.external_stylesheets[mounted_order],
         Some(replacement.clone())
     );
-    assert_eq!(
-        state.stylesheets[state.inline_stylesheet_count],
-        replacement
-    );
+    assert_eq!(state.stylesheets[inline], replacement);
     assert!(
         state.nodes[state.root() as usize]
             .dirty
@@ -174,7 +172,7 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
 
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert_eq!(state.stylesheets.len(), state.inline_stylesheet_count);
+    assert_eq!(state.stylesheets.len(), state.inline_stylesheets().count());
     assert!(state.external_stylesheets.iter().all(Option::is_none));
     assert!(state.css_handles.is_empty());
     assert!(
@@ -188,4 +186,152 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
 #[test]
 pub(super) fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {
     crate::test_support::systems::external_stylesheets_mount_in_authored_order_when_second_loads_first();
+}
+
+/// A document whose `theme.css` link sits between two style blocks.
+const LINK_BETWEEN_STYLES: &str = concat!(
+    "<html><head>",
+    "<style>.box { width: 10px; } @keyframes pulse { to { opacity: 0; } }</style>",
+    "<link rel=\"stylesheet\" href=\"theme.css\">",
+    "<style>.box { height: 30px; }</style>",
+    "</head><body><div id=\"box\" class=\"box\"></div></body></html>"
+);
+
+/// A world with one canvas mounting `markup` as `ui/menu.html`, with `css`
+/// loaded as its `ui/theme.css` and placed in the cascade.
+fn linked_canvas(
+    markup: &str,
+    css: &[u8],
+) -> (
+    World,
+    acacia_core::Entity,
+    acacia_loader::Handle<CascadingStyleSheets>,
+) {
+    let mut server = AssetServer::new();
+    server.register_loader(crate::css_loader::CssLoader);
+    let handle = server.load_from_bytes::<CascadingStyleSheets>(acacia_core::AssetId::new(), css);
+    let mut state = build_test_state(&crate::test_support::document(markup), Some("ui/menu.html"));
+    assert_eq!(state.pending_css_keys, ["ui/theme.css"]);
+    state.pending_css_keys.clear();
+    state.css_asset_orders.insert(handle.id(), 0);
+    state.css_handles.push(handle.clone());
+
+    let mut world = World::new();
+    world.register_event::<acacia_loader::AssetEvent>();
+    world.insert_resource(server);
+    world.insert_resource(UiDocumentStore::new());
+    let entity = world.spawn();
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(entity, state);
+    ui_css_restyle_system(&mut world);
+    (world, entity, handle)
+}
+
+/// The width and height `#box` resolves to.
+fn box_size(
+    world: &mut World,
+    entity: acacia_core::Entity,
+) -> (
+    acacia_ui_style::LengthPercentageAuto,
+    acacia_ui_style::LengthPercentageAuto,
+) {
+    let state = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap();
+    resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
+    let index = state.dom().query_selector("#box").expect("box");
+    let style = &state.nodes[index as usize].computed_style;
+    (style.width, style.height)
+}
+
+#[test]
+fn a_linked_sheet_cascades_at_its_link_among_the_inline_styles() {
+    use acacia_ui_style::LengthPercentageAuto::Px;
+    let (mut world, entity, _) = linked_canvas(
+        LINK_BETWEEN_STYLES,
+        b".box { width: 20px; height: 20px; } @keyframes pulse { to { opacity: 1; } }",
+    );
+
+    assert_eq!(
+        box_size(&mut world, entity),
+        (Px(20.0), Px(30.0)),
+        "the linked sheet outranks the style above its link and yields to the one below it"
+    );
+    let store = world.resource::<UiDocumentStore>();
+    let keyframes: Vec<usize> = store
+        .get(entity)
+        .unwrap()
+        .stylesheets
+        .iter()
+        .map(|sheet| sheet.keyframes.len())
+        .collect();
+    assert_eq!(
+        keyframes,
+        [1, 1, 0],
+        "the linked @keyframes follows the inline one of the same name, so it is the one an animation runs"
+    );
+}
+
+#[test]
+fn a_reloaded_linked_sheet_keeps_its_place_in_the_cascade() {
+    use acacia_ui_style::LengthPercentageAuto::Px;
+    let (mut world, entity, handle) = linked_canvas(LINK_BETWEEN_STYLES, b".box { width: 20px; height: 20px; }");
+    assert_eq!(box_size(&mut world, entity), (Px(20.0), Px(30.0)));
+
+    let replacement = acacia_ui_style::parse_stylesheet(".box { width: 25px; height: 25px; }").unwrap();
+    assert!(handle.reload_with(CascadingStyleSheets {
+        stylesheet: replacement.clone(),
+    }));
+    world.send_event(acacia_loader::AssetEvent::Reloaded { id: handle.id() });
+    world.swap_events();
+    ui_css_restyle_system(&mut world);
+
+    assert_eq!(
+        box_size(&mut world, entity),
+        (Px(25.0), Px(30.0)),
+        "the reloaded sheet still sits between the two style blocks"
+    );
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    assert_eq!(state.stylesheets.len(), 3);
+    assert_eq!(state.stylesheets[1], replacement);
+}
+
+#[test]
+fn a_sheet_linked_twice_cascades_at_both_links() {
+    use acacia_ui_style::LengthPercentageAuto::Px;
+    let (mut world, entity, _) = linked_canvas(
+        concat!(
+            "<html><head>",
+            "<link rel=\"stylesheet\" href=\"theme.css\">",
+            "<style>.box { width: 10px; height: 10px; }</style>",
+            "<link rel=\"stylesheet\" href=\"theme.css\">",
+            "</head><body><div id=\"box\" class=\"box\"></div></body></html>"
+        ),
+        b".box { width: 20px; }",
+    );
+
+    assert_eq!(
+        box_size(&mut world, entity),
+        (Px(20.0), Px(10.0)),
+        "the second link puts the sheet after the style block again"
+    );
+    let store = world.resource::<UiDocumentStore>();
+    assert_eq!(store.get(entity).unwrap().stylesheet_link_slots, [Some(0), Some(0)]);
+}
+
+#[test]
+fn a_restored_snapshot_keeps_each_linked_sheet_at_its_link() {
+    let (mut world, entity, _) = linked_canvas(LINK_BETWEEN_STYLES, b".box { width: 20px; }");
+    let state = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap();
+    let placed = state.stylesheets.clone();
+    let bytes = crate::snapshot::capture(state).unwrap();
+    crate::snapshot::restore(state, &bytes).unwrap();
+
+    assert_eq!(state.stylesheets, placed);
 }

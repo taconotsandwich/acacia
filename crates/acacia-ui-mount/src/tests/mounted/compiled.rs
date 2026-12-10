@@ -24,8 +24,8 @@ use acacia_ui_core::authoring::core_authoring_fragment;
 use acacia_ui_core::compiled::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledAttribute, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
     CompiledDeclaration, CompiledElement, CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageRequirement,
-    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledTextSlot, CompiledUiDocument,
-    CompiledUiDocumentParts,
+    CompiledSource, CompiledStringId, CompiledStringsBuilder, CompiledStyleRule, CompiledStylesheetLink,
+    CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentParts,
 };
 
 /// The one rule the fixture document carries, as its author wrote it.
@@ -142,7 +142,12 @@ fn fixture() -> Fixture {
         }],
         keyframes: Vec::new(),
         font_faces: Vec::new(),
-        stylesheet_links: vec![href],
+        stylesheet_links: vec![CompiledStylesheetLink {
+            href,
+            rules: 1,
+            keyframes: 0,
+            font_faces: 0,
+        }],
         local_ids: Vec::new(),
         text_slots: Vec::new(),
         binding_slots: Vec::new(),
@@ -274,11 +279,45 @@ fn compiled_rules_rebuild_the_stylesheet_the_author_wrote() {
     let projected = mount(&compiled);
 
     let expected = parse_stylesheet(RULE).expect("the fixture parses");
-    assert_eq!(projected.stylesheets, vec![expected]);
+    let empty = parse_stylesheet("").expect("nothing parses");
     assert_eq!(
-        projected.document.stylesheet_links().collect::<Vec<_>>(),
-        vec!["ui/theme.css"]
+        projected.stylesheets,
+        vec![expected, empty.clone(), empty],
+        "the rule above the fixture's link, the link's place, and the empty run after it"
     );
+    let links: Vec<&str> = projected
+        .document
+        .stylesheet_links()
+        .iter()
+        .map(|link| projected.document.string(link.href))
+        .collect();
+    assert_eq!(links, vec!["ui/theme.css"]);
+}
+
+#[test]
+fn inline_styles_split_into_runs_at_each_stylesheet_link() {
+    let compiled = crate::test_support::compile(concat!(
+        "<html><head>",
+        "<style>.a { width: 1px; } @keyframes one { to { opacity: 0; } }</style>",
+        "<link rel=\"stylesheet\" href=\"theme.css\">",
+        "<style>.b { width: 2px; } .c { width: 3px; } @font-face { font-family: Body; src: url(body.ttf); }</style>",
+        "<link rel=\"stylesheet\" href=\"late.css\">",
+        "</head><body></body></html>"
+    ));
+    let projected = mount(&compiled);
+
+    let runs: Vec<(usize, usize, usize)> = projected
+        .stylesheets
+        .iter()
+        .map(|sheet| (sheet.rules.len(), sheet.keyframes.len(), sheet.font_faces.len()))
+        .collect();
+    assert_eq!(
+        runs,
+        [(1, 1, 0), (0, 0, 0), (2, 0, 1), (0, 0, 0), (0, 0, 0)],
+        "each run holds the inline styles between two links, with each link's place empty until its sheet loads"
+    );
+    assert_eq!(projected.stylesheet_link_slots, [None, None]);
+    assert_eq!(projected.inline_stylesheets().count(), 3);
 }
 
 #[test]

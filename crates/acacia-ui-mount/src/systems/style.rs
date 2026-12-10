@@ -64,8 +64,8 @@ fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
 // tags, then restyle the canvas once they arrive.
 //
 // Scene activation preloads authored references. Authoring views and documents
-// mounted explicitly at runtime still load progressively here. External sheets
-// are appended after all inline sheets so they take precedence in the cascade.
+// mounted explicitly at runtime still load progressively here. A linked sheet
+// cascades at its `<link>`'s place among the inline styles, as in a browser.
 // ---------------------------------------------------------------------------
 
 /// Request `CascadingStyleSheets` loads for any pending css keys on each canvas.
@@ -117,11 +117,11 @@ pub fn ui_css_load_system(world: &mut World) {
     }
 }
 
-/// Poll requested external stylesheet handles; append loaded sheets to the
-/// canvas (after inline sheets) and mark the tree STYLE_DIRTY so styles
-/// re-resolve. Loaded handles remain bound so reload events can replace their
-/// mounted clone; failed or missing handles are dropped and any mounted clone
-/// is removed from the cascade.
+/// Poll requested external stylesheet handles; place loaded sheets in the
+/// canvas cascade, each at its link's place, and mark the tree STYLE_DIRTY so
+/// styles re-resolve. Loaded handles remain bound so reload events can replace
+/// their mounted clone in place; failed or missing handles are dropped and any
+/// mounted clone is removed from the cascade.
 pub fn ui_css_restyle_system(world: &mut World) {
     let reloaded_assets = super::canvas_sync::reloaded_asset_ids(world);
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
@@ -175,13 +175,7 @@ pub fn ui_css_restyle_system(world: &mut World) {
         }
 
         if restyled {
-            state.stylesheets.truncate(state.inline_stylesheet_count);
-            state.stylesheets.extend(
-                state
-                    .external_stylesheets
-                    .iter()
-                    .filter_map(|sheet| sheet.as_ref().cloned()),
-            );
+            state.place_external_stylesheets();
             let root = state.root();
             state.mark_dirty(root, DirtyFlags::STYLE_DIRTY);
         }

@@ -137,7 +137,7 @@ fields = [{ name = "enabled", overrides = true, value = true }]
         &bytes,
     );
 
-    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let err = step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap_err();
     assert!(err.to_string().contains("zones/bloom.zoneprofile"), "{err}");
     assert!(err.to_string().contains("acacia.post.Bloom"), "{err}");
@@ -175,7 +175,7 @@ fields = [{ name = "enabled", overrides = true, value = true }]
         &bytes,
     );
 
-    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
 }
 
@@ -277,7 +277,7 @@ fields = [
         &valid_bytes,
     );
 
-    let mut ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let mut ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     ctx.native_zone_schemas = vec![native_schema.clone()];
     ctx.managed_zone_schema_manifest = Some(managed_manifest.clone());
     step_pack_content_groups(&ctx, &shader_validation::ProjectShaders::default()).unwrap();
@@ -388,7 +388,7 @@ fields = [
         );
     };
 
-    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
+    let ctx = BuildContext::new(project_root, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
 
     // Empty audio.bus is rejected at pack time.
     publish_reverb("");

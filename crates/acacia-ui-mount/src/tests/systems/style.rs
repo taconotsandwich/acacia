@@ -59,6 +59,19 @@ fn build_canvas_state_dedups_css_hrefs() {
         vec!["ui/theme.css".to_string(), "ui/other.css".to_string()],
         "duplicate hrefs should resolve to a single pending key"
     );
+    assert_eq!(
+        state.stylesheet_link_slots,
+        [Some(0), Some(0), Some(1)],
+        "each link still names the slot of its sheet"
+    );
+}
+
+#[test]
+fn build_canvas_state_leaves_a_link_that_escapes_its_root_without_a_slot() {
+    let doc = empty_doc(vec!["../../outside.css".to_string(), "theme.css".to_string()]);
+    let state = build_test_state(&doc, Some("project://assets/ui/main.html"));
+    assert_eq!(state.external_css_keys, ["project://assets/ui/theme.css"]);
+    assert_eq!(state.stylesheet_link_slots, [None, Some(0)]);
 }
 
 #[test]
@@ -69,6 +82,7 @@ fn build_canvas_state_drops_css_hrefs_without_document_key() {
         state.pending_css_keys.is_empty(),
         "unresolvable document key should drop external stylesheet hrefs"
     );
+    assert_eq!(state.stylesheet_link_slots, [None]);
 }
 
 #[test]

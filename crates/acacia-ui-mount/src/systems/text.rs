@@ -41,7 +41,7 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
 
         if let Some(store) = resources.borrow::<UiDocumentStore>() {
             for (_entity, state) in store.iter() {
-                for inline in state.stylesheets.iter().take(state.inline_stylesheet_count) {
+                for inline in state.inline_stylesheets() {
                     queue_font_faces(&server, font_assets, &inline.font_faces, None);
                 }
                 for (idx, sheet) in state.external_stylesheets.iter().enumerate() {

@@ -488,7 +488,7 @@ pub fn build_canvas_state_from_shared(
     // Resolve external `<link>` hrefs into catalog keys relative to the
     // document's own key. Drop them (with a warning) when the document key
     // cannot be resolved, and dedup so each href is requested only once.
-    let external_css_keys = resolve_document_css_keys(&document, document_key);
+    let (external_css_keys, stylesheet_link_slots) = resolve_document_css_keys(&document, document_key);
     let pending_css_keys = external_css_keys.clone();
     let external_stylesheets = vec![None; external_css_keys.len()];
 
@@ -523,6 +523,7 @@ pub fn build_canvas_state_from_shared(
     );
 
     state.external_css_keys = external_css_keys;
+    state.stylesheet_link_slots = stylesheet_link_slots;
     state.pending_css_keys = pending_css_keys;
     state.external_stylesheets = external_stylesheets;
     state.render_mode = mode;
@@ -553,7 +554,7 @@ pub(super) fn replace_canvas_state_document_with_key(
     doc: &acacia_ui_core::CompiledUiDocument,
     document_key: Option<&str>,
 ) -> bool {
-    let external_css_keys = resolve_document_css_keys(doc, document_key);
+    let (external_css_keys, _) = resolve_document_css_keys(doc, document_key);
     if canvas_state_document_matches(state, doc, &external_css_keys) {
         return false;
     }
@@ -576,30 +577,42 @@ fn canvas_state_document_matches(
     state.document.as_ref() == doc && state.external_css_keys == external_css_keys
 }
 
-fn resolve_document_css_keys(doc: &acacia_ui_core::CompiledUiDocument, document_key: Option<&str>) -> Vec<String> {
-    if doc.stylesheet_links().next().is_none() {
-        return Vec::new();
+/// The catalog key of every stylesheet `doc` links, each once, and for each
+/// link in tree order the slot of its key among them, or `None` for a link
+/// whose href resolves to no key.
+fn resolve_document_css_keys(
+    doc: &acacia_ui_core::CompiledUiDocument,
+    document_key: Option<&str>,
+) -> (Vec<String>, Vec<Option<usize>>) {
+    let links = doc.stylesheet_links();
+    let mut keys: Vec<String> = Vec::new();
+    let mut slots = vec![None; links.len()];
+    if links.is_empty() {
+        return (keys, slots);
     }
     let Some(base) = document_key else {
         tracing::warn!(
             "UI document key could not be resolved; dropping {} external stylesheet href(s)",
-            doc.stylesheet_links().count()
+            links.len()
         );
-        return Vec::new();
+        return (keys, slots);
     };
 
-    let mut seen = HashSet::new();
-    let mut keys = Vec::new();
-    for href in doc.stylesheet_links() {
+    for (link, slot) in links.iter().zip(&mut slots) {
+        let href = doc.string(link.href);
         let Some(key) = resolve_css_href(base, href) else {
             tracing::warn!(document = base, href, "UI stylesheet link escapes its asset root");
             continue;
         };
-        if seen.insert(key.clone()) {
-            keys.push(key);
-        }
+        *slot = Some(match keys.iter().position(|known| *known == key) {
+            Some(known) => known,
+            None => {
+                keys.push(key);
+                keys.len() - 1
+            }
+        });
     }
-    keys
+    (keys, slots)
 }
 
 /// Resolve an external stylesheet `href` against the document's own catalog

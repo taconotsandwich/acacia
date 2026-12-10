@@ -1,5 +1,4 @@
 use acacia_loader::ContentImage;
-use std::ffi::OsString;
 
 use super::*;
 
@@ -137,6 +136,7 @@ fn image_keys_reject_non_utf8() {
 #[cfg(all(unix, not(target_vendor = "apple")))]
 #[test]
 fn content_image_rejects_non_utf8_keys_before_replacing_output() {
+    use std::ffi::OsString;
     use std::os::unix::ffi::OsStringExt;
 
     for (root, suffix) in [("worlds", ".bin"), ("settings/project", ".acaciadata")] {
@@ -160,6 +160,7 @@ fn content_image_rejects_non_utf8_keys_before_replacing_output() {
 #[cfg(all(unix, not(target_vendor = "apple")))]
 #[test]
 fn content_image_keeps_native_input_and_output_paths() {
+    use std::ffi::OsString;
     use std::os::unix::ffi::OsStringExt;
 
     let temp = tempfile::tempdir().unwrap();

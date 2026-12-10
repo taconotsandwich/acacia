@@ -28,7 +28,9 @@ struct UiDesignerMount {
     path: String,
     loaded: Option<(AssetId, u64)>,
     reference_resolution: [f32; 2],
-    external_stylesheets: Vec<Stylesheet>,
+    /// The sheet of each stylesheet link of the previewed document, in tree
+    /// order, or `None` for one that could not be read.
+    external_stylesheets: Vec<Option<Stylesheet>>,
     watched_css: Vec<String>,
     stylesheets_applied: bool,
     last_error: Option<String>,
@@ -287,12 +289,18 @@ fn present_preview_document(
     canvas
 }
 
-fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUiInstance, stylesheets: &[Stylesheet]) {
+/// Give the canvas the sheet of each of its document's stylesheet links, so
+/// each cascades at its link's place.
+fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUiInstance, stylesheets: &[Option<Stylesheet>]) {
     state.pending_css_keys.clear();
     state.css_handles.clear();
     state.css_asset_orders.clear();
     state.external_stylesheets = vec![None; stylesheets.len()];
+    state.stylesheet_link_slots = (0..stylesheets.len()).map(Some).collect();
     for (order, stylesheet) in stylesheets.iter().enumerate() {
+        let Some(stylesheet) = stylesheet else {
+            continue;
+        };
         let handle = Handle::new(AssetId::new());
         assert!(handle.set_loading());
         assert!(handle.set_loaded(CascadingStyleSheets {
@@ -303,7 +311,7 @@ fn attach_external_stylesheets(state: &mut acacia_ui_mount::MountedUiInstance, s
     }
 }
 
-type LoadedPreview = Option<(AssetId, CompiledUiDocument, Vec<Stylesheet>, u64, Vec<String>)>;
+type LoadedPreview = Option<(AssetId, CompiledUiDocument, Vec<Option<Stylesheet>>, u64, Vec<String>)>;
 
 fn load_preview_from_session(
     project_path: &str,
@@ -334,11 +342,13 @@ fn load_session_stylesheets(
     project_root: &std::path::Path,
     doc_path: &str,
     document: &CompiledUiDocument,
-) -> Result<(Vec<String>, Vec<Stylesheet>), String> {
+) -> Result<(Vec<String>, Vec<Option<Stylesheet>>), String> {
     let mut paths = Vec::new();
     let mut stylesheets = Vec::new();
-    for href in document.stylesheet_links() {
+    for link in document.stylesheet_links() {
+        let href = document.string(link.href);
         let Some(rel) = resolve_stylesheet_relative_path(doc_path, href) else {
+            stylesheets.push(None);
             continue;
         };
         let css_file = project_root.join(&rel);
@@ -346,7 +356,7 @@ fn load_session_stylesheets(
             .map_err(|error| format!("cannot read linked stylesheet '{rel}': {error}"))?;
         let (stylesheet, _) = acacia_ui_style::parse_stylesheet_with_diagnostics(&css);
         paths.push(rel);
-        stylesheets.push(stylesheet);
+        stylesheets.push(Some(stylesheet));
     }
     Ok((paths, stylesheets))
 }
