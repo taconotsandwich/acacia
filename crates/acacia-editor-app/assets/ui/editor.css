@@ -623,6 +623,9 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 .status label { min-width: 0; white-space: nowrap; overflow: hidden; }
 #status-play { color: var(--accent-gold); font-weight: 600; }
 #status-context { flex-grow: 1; text-align: right; }
+.status-count { display: flex; flex-direction: row; align-items: center; flex-shrink: 0; gap: 4px; height: 18px; padding: 0 5px; border-radius: var(--r-xs); color: var(--text-2); }
+.status-count img { width: 12px; height: 12px; }
+.status-count.error { color: var(--danger); }
 .error { color: var(--danger); padding: 4px 8px; font-size: 11px; }
 .top-bar { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: space-between; height: 36px; flex-shrink: 0; padding: 0 8px; gap: 8px; background-color: var(--bg-header); }
 .top-bar-left { display: flex; flex-direction: row; align-items: center; flex-grow: 1; flex-basis: 0; min-width: 0; height: 100%; gap: 6px; }

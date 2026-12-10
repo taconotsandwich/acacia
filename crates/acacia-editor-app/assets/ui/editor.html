@@ -563,6 +563,8 @@
         <label id="status-selection" acacia-bind-text="inspector-name"></label>
         <label id="status-play" acacia-bind-text="status-play"></label>
         <label id="status-context" acacia-bind-text="status-context"></label>
+        <div id="status-warnings" class="status-count" acacia-bind-hidden="!status-has-warnings"><img src="project://assets/ui/icons/exclamation-triangle.png"><label acacia-bind-text="status-warning-count"></label></div>
+        <div id="status-errors" class="status-count error" acacia-bind-hidden="!status-has-errors"><img src="project://assets/ui/icons/x-circle.png"><label acacia-bind-text="status-error-count"></label></div>
       </div>
       <div id="new-project-backdrop" class="modal-backdrop" acacia-bind-hidden="!new-project-open" command="--new-project-cancel" acacia-focusable="false">
         <div id="new-project-dialog" class="dialog new-project-dialog" command="--modal-panel" acacia-focusable="false">
