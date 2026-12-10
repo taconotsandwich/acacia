@@ -279,3 +279,31 @@ fn return_to_launcher_starts_launcher_only_after_save_or_discard_or_clean_quit()
     );
     thread.stop().unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn return_to_launcher_focuses_running_launcher_without_spawning() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let temp = tempfile::tempdir().unwrap();
+    let socket = temp.path().join(acacia_editor_protocol::launcher::LAUNCHER_SOCKET_FILE);
+
+    let mut spawns = 0usize;
+    assert!(try_spawn_or_focus_launcher(&socket, || spawns += 1));
+    assert_eq!(spawns, 1);
+
+    let focused = Arc::new(AtomicUsize::new(0));
+    let focused_cb = Arc::clone(&focused);
+    let _guard = acacia_editor_protocol::launcher::LauncherControlGuard::bind(
+        socket.clone(),
+        Arc::new(move || {
+            focused_cb.fetch_add(1, Ordering::Relaxed);
+        }),
+    )
+    .unwrap();
+
+    assert!(!try_spawn_or_focus_launcher(&socket, || spawns += 1));
+    assert_eq!(spawns, 1);
+    assert_eq!(focused.load(Ordering::Relaxed), 1);
+}

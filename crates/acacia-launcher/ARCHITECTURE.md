@@ -10,7 +10,12 @@ Package: none. Zone: tooling.
 
 - Owns the launcher's files under `AcaciaPaths`: settings (project root,
   graphics backend), state (known and recent projects, active editor
-  sessions), launch logs and cache, through `LauncherStore`.
+  sessions, single-instance `launcher.lock`), launch logs and cache,
+  through `LauncherStore`.
+- Enforces one desktop launcher instance at a time through `instance`:
+  takes `launcher.lock` and binds the Unix control socket `launcher.sock`
+  so another launcher or editor asks the running launcher to focus and
+  exits without opening a second window.
 - Lists projects under the project root and those registered from
   elsewhere, with their engine packages, whether the installed editor
   build supports them, and the checks the inspector shows
@@ -32,6 +37,7 @@ Package: none. Zone: tooling.
 | crate root | `LauncherError` |
 | `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
 | `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash` |
+| `instance` | `LauncherInstancePaths`, `LauncherInstance`, `StartLauncherOutcome`, `focus_running` |
 | `project` | `ProjectInfo`, `ProjectPackageInfo`, project root, scanning, creation, registration, reveal, package and template options; `project::checks` holds `ProjectCheck` |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
 | `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`) |

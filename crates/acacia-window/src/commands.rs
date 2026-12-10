@@ -100,6 +100,9 @@ pub enum WindowCommand {
     RequestClose {
         id: WindowId,
     },
+    Focus {
+        id: WindowId,
+    },
 }
 
 /// Queue for window commands (written by gameplay, consumed by backend).
@@ -224,5 +227,15 @@ impl WindowCommands {
 
     pub fn request_close_for(&mut self, id: WindowId) {
         self.queue.push(WindowCommand::RequestClose { id });
+    }
+
+    /// Bring `PRIMARY_WINDOW_ID` forward and give it focus.
+    pub fn focus(&mut self) {
+        self.focus_for(PRIMARY_WINDOW_ID);
+    }
+
+    /// Bring window `id` forward and give it focus.
+    pub fn focus_for(&mut self, id: WindowId) {
+        self.queue.push(WindowCommand::Focus { id });
     }
 }

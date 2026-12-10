@@ -97,6 +97,10 @@ impl AcaciaApp {
 
 impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        if requested_exit_code(&self.app).is_some() {
+            event_loop.exit();
+            return;
+        }
         // winit reports aggregate UIApplication notifications on iOS. Only the
         // scene delegate owns that platform's window/surface lifecycle.
         #[cfg(target_os = "ios")]

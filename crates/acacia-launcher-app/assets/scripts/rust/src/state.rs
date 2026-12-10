@@ -258,7 +258,7 @@ impl LauncherState {
 
     /// Rescan the projects on disk, keeping the selection on a row the list
     /// shows. What the projects folder field holds stays as typed.
-    pub(crate) fn rescan(&mut self) {
+    pub fn rescan(&mut self) {
         self.controller.refresh();
         keep_selection_shown(&mut self.controller);
         self.revision += 1;

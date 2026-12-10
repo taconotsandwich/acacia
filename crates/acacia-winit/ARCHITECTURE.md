@@ -59,7 +59,10 @@ the primary window's frame into the input queue, routes menu shortcuts,
 then runs the `FrameSteps`: update, draw (acquire each window's surface
 frame, primary first; the first frame runs the render schedule, each
 other window draws its own render graph), publish accessibility,
-present, and apply window work (window commands, native menus, cursor).
+present, and apply window work (window commands including focus, native
+menus, cursor). When `AppExit` is already requested before `run` starts
+the loop, `run` runs shutdown hooks and returns without creating an
+event loop or window.
 
 ## Invariants and decisions
 

@@ -251,6 +251,15 @@ impl AcaciaApp {
                         self.remove_native_window(id);
                     }
                 }
+                WindowCommand::Focus { id } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        if window.is_minimized().unwrap_or(false) {
+                            window.set_minimized(false);
+                        }
+                        window.set_visible(true);
+                        window.focus_window();
+                    }
+                }
             }
         }
         self.window_command_scratch = drained;

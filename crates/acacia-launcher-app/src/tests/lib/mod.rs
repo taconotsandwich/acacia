@@ -22,3 +22,38 @@ fn the_launcher_opens_maximized_with_room_for_both_panes() {
         ]
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn second_launcher_requests_exit_and_focuses_the_first() {
+    use acacia_app::{App, AppExit, FrameDemand};
+    use acacia_launcher::instance::LauncherInstancePaths;
+    use acacia_launcher::store::LauncherStore;
+
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("home"));
+    let paths = LauncherInstancePaths::in_dirs(store.paths(), &temp.path().join("runtime"));
+
+    let mut first = App::new();
+    first.add_resource(FrameDemand::default());
+    first.add_resource(AppExit::default());
+    first.add_resource(WindowCommands::default());
+    assert!(super::claim_instance(&mut first, &paths).unwrap());
+    assert!(!first.world.resource::<AppExit>().is_requested());
+
+    let mut second = App::new();
+    second.add_resource(FrameDemand::default());
+    second.add_resource(AppExit::default());
+    second.add_resource(WindowCommands::default());
+    assert!(!super::claim_instance(&mut second, &paths).unwrap());
+    assert!(second.world.resource::<AppExit>().is_requested());
+
+    first.update();
+    assert!(
+        first
+            .world
+            .resource::<WindowCommands>()
+            .queue
+            .contains(&WindowCommand::Focus { id: PRIMARY_WINDOW_ID })
+    );
+}

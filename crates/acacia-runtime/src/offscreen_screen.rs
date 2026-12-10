@@ -226,6 +226,7 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetTextInputPurpose { .. } => "SetTextInputPurpose",
             WindowCommand::SetImeCandidateArea { .. } => "SetImeCandidateArea",
             WindowCommand::RequestClose { .. } => "RequestClose",
+            WindowCommand::Focus { .. } => "Focus",
         };
         let Some(ignored) = world.get_resource_mut::<IgnoredWindowCommands>() else {
             continue;

@@ -225,7 +225,8 @@ pub(crate) fn apply_commands(world: &mut World) {
             // These are native chrome requests, outside the controlled host's presentation.
             WindowCommand::SetMinSize { .. }
             | WindowCommand::SetMaximized { .. }
-            | WindowCommand::SetDocumentEdited { .. } => {}
+            | WindowCommand::SetDocumentEdited { .. }
+            | WindowCommand::Focus { .. } => {}
         }
     }
     sync_primary(world);

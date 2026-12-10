@@ -44,8 +44,8 @@ Package: `acacia-window`. Zone: runtime.
   `WindowId::PRIMARY` is 0. `WindowState` is also kept as its own
   resource for the primary window; `sync_primary_state` copies it in.
 - `WindowCommands`: what the game asks of a window (create, title, size,
-  fullscreen, vsync, cursor, text input, clipboard, close); the backend
-  drains and applies it.
+  fullscreen, vsync, cursor, text input, clipboard, focus, close); the
+  backend drains and applies it.
 - `WindowEvents`: what the backend reports; drained at the frame
   boundary into `WindowInputFrames`.
 - `WindowInputFrames`: one retained `WindowInputFrame` per window that

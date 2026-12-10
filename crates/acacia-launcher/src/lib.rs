@@ -83,6 +83,7 @@ pub enum LauncherError {
 }
 
 pub mod config;
+pub mod instance;
 pub mod launch;
 pub mod presentation;
 pub mod project;

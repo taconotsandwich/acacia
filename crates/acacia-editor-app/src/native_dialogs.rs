@@ -287,23 +287,38 @@ fn open_url_error(url: &str, error: impl std::fmt::Display) -> acacia_editor::st
 }
 
 fn spawn_launcher() {
-    let Ok(exe) = std::env::current_exe() else {
-        tracing::warn!("could not resolve editor executable to launch the launcher");
-        return;
-    };
-    let Some(layout) = acacia_paths::install::InstallLayout::of_executable(&exe) else {
-        tracing::warn!("no install layout around {} to launch the launcher", exe.display());
-        return;
-    };
-    let launcher = layout.tool(acacia_paths::install::Tool::Launcher);
-    let mut command = std::process::Command::new(&launcher);
-    command
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-    if let Err(error) = command.spawn() {
-        tracing::warn!(%error, path = %launcher.display(), "failed to launch launcher");
+    let socket = acacia_paths::runtime::runtime_dir().join(acacia_editor_protocol::launcher::LAUNCHER_SOCKET_FILE);
+    try_spawn_or_focus_launcher(&socket, || {
+        let Ok(exe) = std::env::current_exe() else {
+            tracing::warn!("could not resolve editor executable to launch the launcher");
+            return;
+        };
+        let Some(layout) = acacia_paths::install::InstallLayout::of_executable(&exe) else {
+            tracing::warn!("no install layout around {} to launch the launcher", exe.display());
+            return;
+        };
+        let launcher = layout.tool(acacia_paths::install::Tool::Launcher);
+        let mut command = std::process::Command::new(&launcher);
+        command
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        if let Err(error) = command.spawn() {
+            tracing::warn!(%error, path = %launcher.display(), "failed to launch launcher");
+        }
+    });
+}
+
+fn try_spawn_or_focus_launcher(socket: &std::path::Path, spawn: impl FnOnce()) -> bool {
+    match acacia_editor_protocol::launcher::send_focus(socket) {
+        Ok(true) => return false,
+        Ok(false) => {}
+        Err(error) => {
+            tracing::warn!(%error, socket = %socket.display(), "could not reach running launcher");
+        }
     }
+    spawn();
+    true
 }
 
 fn transition(

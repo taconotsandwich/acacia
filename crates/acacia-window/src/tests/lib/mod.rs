@@ -170,6 +170,8 @@ fn targeted_window_commands_preserve_id() {
 
     cmds.set_title_for(id, "Inspector");
     cmds.set_size_for(id, 320, 240);
+    cmds.focus_for(id);
+    cmds.focus();
     cmds.request_close_for(id);
 
     assert!(matches!(
@@ -187,8 +189,13 @@ fn targeted_window_commands_preserve_id() {
             height: 240
         } if command_id == id
     ));
+    assert!(matches!(cmds.queue[2], WindowCommand::Focus { id: command_id } if command_id == id));
     assert!(matches!(
-        cmds.queue[2],
+        cmds.queue[3],
+        WindowCommand::Focus { id: command_id } if command_id == PRIMARY_WINDOW_ID
+    ));
+    assert!(matches!(
+        cmds.queue[4],
         WindowCommand::RequestClose { id: command_id } if command_id == id
     ));
 }
