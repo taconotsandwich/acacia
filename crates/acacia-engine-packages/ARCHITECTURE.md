@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `catalog` | Parses the embedded catalog once into `EnginePackageSpec`s, rejects a malformed one, `catalog_hash`; `src/catalog/editor_crates.rs` checks editor crate lists |
 | `resolution` | `resolve_engine_packages` and `resolve_editor_engine_packages`: the `requires` closure, `EnginePackageError` |
-| `features` | `CargoFeatureContext`, base and package features, generated defaults, and host dependency forwards |
+| `features` | `CargoFeatureContext`, `cargo_feature_context_for_crate`, base and package features, generated defaults, and host dependency forwards |
 | `compiled` | `emit_compiled_packages` for build scripts and `first_uncompiled_package` for hosts that refuse a package they lack |
 | `profiles`, `editor_build_plan`, `manifest` | Editor build profiles and `*` expansion; `resolve_editor_build_plan`; `EditorPackageBuildManifest` (`editor-package-build.json`) |
 | `managed`, `managed_sources` | C# defines per package and the editor engine assembly sniff; `ManagedSourceCatalog` and the generated props; `src/managed_sources/props_check.rs` |
