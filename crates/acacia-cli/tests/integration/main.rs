@@ -5,7 +5,7 @@ mod command_output;
 mod editor_sessions;
 mod net_impairment_readiness;
 mod network_manifest;
-#[cfg(all(unix, feature = "test"))]
+#[cfg(all(unix, feature = "test", feature = "scripting-rs"))]
 mod project_test_process;
 
 mod server_images;

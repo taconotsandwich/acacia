@@ -120,7 +120,8 @@ Package: none. Zone: tooling.
   `Cargo.toml`.
 - `tests/integration/` is one binary: `command_output` runs the built
   binary (help, version, check, doctor, trace, watch), `editor_sessions`
-  and `project_test_process` (Unix), `network_manifest`,
+  (`editor`, Unix) and `project_test_process` (`test` and `scripting-rs`,
+  Unix), `network_manifest`,
   `net_impairment_readiness`, and the ignored `server_images` builds.
 - `tests/backend_conformance.rs` and `tests/net_impairment.rs` (Linux
   x86_64, `acacia-rendering`, ignored) build and launch client and
