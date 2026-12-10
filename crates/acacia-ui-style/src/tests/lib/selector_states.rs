@@ -165,3 +165,33 @@ fn marker_and_details_content_resolve_as_parts_of_their_owner() {
     assert_eq!(PseudoElement::Marker.css_name(), "::marker");
     assert_eq!(PseudoElement::DetailsContent.css_name(), "::details-content");
 }
+
+#[test]
+fn appearance_is_none_initially_and_auto_on_the_controls_the_ua_sheet_names() {
+    for tag in [
+        "input",
+        "button",
+        "select",
+        "textarea",
+        "progress",
+        "meter",
+        "acacia-split-view",
+    ] {
+        let style = resolve_style(&TestDom::single(tag), 0, None, &[]);
+        assert_eq!(style.appearance, crate::Appearance::Auto, "<{tag}>");
+    }
+    for tag in ["div", "summary", "details", "option", "th", "acacia-tab"] {
+        let style = resolve_style(&TestDom::single(tag), 0, None, &[]);
+        assert_eq!(style.appearance, crate::Appearance::None, "<{tag}>");
+    }
+    assert_eq!(ComputedStyle::default().appearance, crate::Appearance::None);
+
+    // An author's `auto` on any element and `none` on a control both win.
+    let sheet = parse_stylesheet("div { appearance: auto; } button { appearance: none; }").unwrap();
+    let sheets = std::slice::from_ref(&sheet);
+    let div = resolve_style(&TestDom::single("div"), 0, None, sheets);
+    assert_eq!(div.appearance, crate::Appearance::Auto);
+    let button = resolve_style(&TestDom::single("button"), 0, None, sheets);
+    assert_eq!(button.appearance, crate::Appearance::None);
+    assert_eq!(button.border_width, Sides::all(LengthPercentage::Px(0.0)));
+}

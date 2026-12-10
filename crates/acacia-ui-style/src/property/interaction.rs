@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 
 /// Whether a control paints its built-in decoration. `None` leaves its box
 /// and authored children visible, and preserves input, focus and semantics.
+///
+/// `None` is the initial value, as on the web: the UA sheet gives `Auto` to
+/// the form controls and the split view, the elements that have decoration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Appearance {
     Auto,

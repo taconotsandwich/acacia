@@ -24,7 +24,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (13, "user-select", "none"),
     (14, "overscroll-behavior-x", "contain"),
     (15, "overscroll-behavior-y", "none"),
-    (17, "appearance", "none"),
+    (17, "appearance", "auto"),
     (18, "float", "left"),
     (19, "clear", "both"),
     (20, "flex-direction", "column"),

@@ -4,7 +4,7 @@ pub(super) const PROPERTIES: &[(&str, &str)] = &[
     ("position", "absolute"),
     ("visibility", "hidden"),
     ("pointer-events", "none"),
-    ("appearance", "none"),
+    ("appearance", "auto"),
     ("cursor", "pointer"),
     ("cursor", "url(\"cursor.png\") 4 4, pointer"),
     ("z-index", "3"),

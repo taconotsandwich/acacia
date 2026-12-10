@@ -77,6 +77,10 @@ Package: `acacia-ui`. Zone: runtime.
 8. The authoring fragment's property, shorthand and keyword entries are
    generated from the registry, so the two cannot disagree. Keywords are
    filed once for the engine and keyed by spelling.
+9. `appearance` is `none` initially, as on the web; the UA sheet sets
+   `auto` on the form controls and `acacia-split-view`. A winning
+   `none` drops the replaceable UA control defaults from the cascade,
+   so an author restyling a control starts from a bare box.
 
 ## Dependencies
 

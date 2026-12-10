@@ -320,15 +320,11 @@ pub fn append_control_parts(
 ) {
     let style = view.style(idx);
     let kind = control_kind(view, idx);
-    // A disclosure marker is no control artwork: `appearance` leaves it alone,
-    // as it leaves a list marker.
+    // A disclosure marker, a sort indicator and a tree row's expander are no
+    // control artwork: `appearance` leaves them alone, as it leaves a list
+    // marker.
     if kind == Some(ControlKind::Disclosure) {
         panels::append_marker(geo, view, idx, text_layout, opacity);
-    }
-    // Authored controls supply their own artwork. Text editing still paints
-    // the selection, composition and caret that make its input state visible.
-    if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {
-        return;
     }
     if let Some(ascending) = view.nodes[idx as usize].table_sort {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
@@ -368,6 +364,11 @@ pub fn append_control_parts(
                 color,
             ));
         }
+    }
+    // Authored controls supply their own artwork. Text editing still paints
+    // the selection, composition and caret that make its input state visible.
+    if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {
+        return;
     }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);

@@ -91,6 +91,7 @@ th, td { display: table-cell; vertical-align: middle; }
 th { font-weight: 700; text-align: center; }
 
 input { touch-action: none; }
+input, button, select, textarea, progress, meter, acacia-split-view { appearance: auto; }
 acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
 table[acacia-items] > thead { display: block; }
 table[acacia-items] tr { display: flex; flex-direction: row; }

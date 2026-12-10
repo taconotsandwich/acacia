@@ -184,7 +184,7 @@ macro_rules! rows_box_and_stacking {
                 "auto" => Appearance::Auto,
                 "none" => Appearance::None,
             }),
-            initial "auto",
+            initial "none",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;
 
         18, "float", Float -> float,
