@@ -186,6 +186,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
     let cli_cargo_features = cargo_features_for_packages(CargoFeatureContext::Cli, &plan.packages);
     let import_cargo_features = cargo_features_for_packages(CargoFeatureContext::Import, &plan.packages);
     let runtime_cargo_features = cargo_features_for_packages(CargoFeatureContext::Runtime, &plan.packages);
+    let acceptance_cargo_features = cargo_features_for_packages(CargoFeatureContext::Acceptance, &plan.packages);
     if let Some(path) = &options.manifest_out {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(|err| format!("create {}: {err}", parent.display()))?;
@@ -214,6 +215,7 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
                     "cliCargoFeatures": cli_cargo_features,
                     "importCargoFeatures": import_cargo_features,
                     "runtimeCargoFeatures": runtime_cargo_features,
+                    "acceptanceCargoFeatures": acceptance_cargo_features,
                     "manifest": plan.manifest,
                 })
             );
@@ -269,6 +271,10 @@ pub(crate) fn editor_build_plan(args: Vec<String>) -> Result<(), String> {
             println!(
                 "runtime_cargo_features={}",
                 shell_quote(&runtime_cargo_features.join(","))
+            );
+            println!(
+                "acceptance_cargo_features={}",
+                shell_quote(&acceptance_cargo_features.join(","))
             );
         }
     }
