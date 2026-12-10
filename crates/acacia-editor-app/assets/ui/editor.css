@@ -187,17 +187,18 @@ input[type="range"].flat-slider:disabled { cursor: default; }
 .hierarchy-drop.before { top: 0; }
 .hierarchy-drop.after { bottom: 0; }
 #notifications { position: absolute; right: 8px; bottom: 28px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
-.notification { position: relative; display: flex; flex-direction: row; height: 32px; max-width: 360px; padding: 0 6px 0 28px; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); pointer-events: auto; }
+#notifications .notification { align-items: stretch; gap: 0; width: auto; height: 32px; max-width: 360px; padding: 0 6px 0 28px; }
+#notifications .notification:hover { background-color: var(--bg-hover); }
 .notification > * { pointer-events: none; }
-.notification.warn { box-shadow: inset 3px 0 0 var(--warn), var(--shadow-3); }
-.notification.error { box-shadow: inset 3px 0 0 var(--danger), var(--shadow-3); }
-.notification:hover { background-color: var(--bg-hover); }
+.notification.warn .toast-bar { background-color: var(--warn); }
+.notification.error .toast-bar { background-color: var(--danger); }
+.notification-bar { width: 100%; animation: notification-countdown 4s linear forwards; }
+@keyframes notification-countdown { from { width: 100%; } to { width: 0%; } }
 .notification-icon { position: absolute; left: 6px; top: -1px; width: 16px; height: 16px; background-image: url(project://assets/ui/icons/information-circle.png); background-size: 16px 16px; }
 .notification.warn .notification-icon { background-image: url(project://assets/ui/icons/exclamation-triangle.png); }
 .notification.error .notification-icon { background-image: url(project://assets/ui/icons/x-circle.png); }
 .notification-message { align-self: center; min-width: 0; flex-grow: 1; flex-shrink: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: 11px; }
 .notification-slack { width: 18px; flex-shrink: 1000; }
-
 
 .viewport { position: relative; flex-grow: 1; min-height: 0; }
 #world-surface, #world-overlay, #game-surface, #asset-preview-surface, #asset-preview-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }

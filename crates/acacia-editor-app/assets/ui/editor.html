@@ -5,7 +5,7 @@
     <button id="declared-tool" command="--viewport-declared-tool" acacia-item-key="$key" acacia-bind-class="$item.state" acacia-bind-disabled="!$item.enabled" acacia-focusable="false" interestfor="declared-tool-tip"><img id="declared-tool-icon" src="project://assets/ui/icons/wrench-screwdriver.png" acacia-bind-hidden="!$item.asset"><div id="declared-tool-builtin-icon" class="asset-icon tool-builtin-icon" acacia-bind-class="$item.builtin-icon" acacia-bind-hidden="!$item.builtin"></div><editor-bound-tooltip text="$item.label" id="declared-tool-tip"></editor-bound-tooltip></button>
   </template>
   <template name="notification">
-    <button id="notification" class="notification" acacia-bind-class="$item.severity" acacia-item-key="$key" command="--dismiss-notification" acacia-focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" acacia-bind-text="$item.message"></label><div class="notification-slack"></div></button>
+    <button id="notification" class="toast notification" acacia-bind-class="$item.severity" acacia-item-key="$key" command="--dismiss-notification" acacia-focusable="false"><div class="notification-icon"></div><label id="notification-message" class="notification-message" acacia-bind-text="$item.message"></label><div class="notification-slack"></div><div id="notification-bar" class="toast-bar notification-bar"></div></button>
   </template>
   <template name="timeline-track">
     <div id="timeline-track-row" class="timeline-track-row" acacia-item-key="$key" acacia-bind-class="$item.class">

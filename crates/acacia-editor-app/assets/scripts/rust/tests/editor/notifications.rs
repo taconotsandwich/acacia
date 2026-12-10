@@ -153,6 +153,36 @@ fn notifications_mount_once_and_dismiss_by_their_stable_key() {
     thread.stop().unwrap();
 }
 
+/// The countdown bar runs for exactly as long as the toast stays up.
+#[test]
+fn a_toast_countdown_bar_runs_for_the_auto_dismiss_time() {
+    let (mut app, thread, entity) = fixture();
+    app.world
+        .resource_mut::<acacia_editor_ui::platform::EditorPlatform>()
+        .notifications
+        .push(EditorNotification {
+            kind: NotificationKind::Info,
+            message: "World saved".into(),
+        });
+    run_until_idle(&mut app);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let view = document.element_handle("notifications").unwrap();
+        let bar = document
+            .collection_item_handle(
+                view,
+                &acacia_ui_mount::UiSelectionKey::Text("0".into()),
+                "notification-bar",
+            )
+            .unwrap();
+        let style = document.style(document.resolve(bar).unwrap());
+        assert_eq!(style.animation_duration, vec![AUTO_DISMISS.as_secs_f32()]);
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 /// Nothing but time dismisses a toast, so a host that draws only on change is
 /// asked ahead for the frame it goes away on.
 #[test]
