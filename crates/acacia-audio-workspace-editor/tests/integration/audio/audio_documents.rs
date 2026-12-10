@@ -29,6 +29,7 @@ mod paired;
 mod panels;
 #[path = "audio_documents/picker.rs"]
 mod picker;
+#[cfg(feature = "graph")]
 #[path = "audio_documents/workflow.rs"]
 mod workflow;
 
