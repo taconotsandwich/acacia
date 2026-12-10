@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 | crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that reads `UiActionEvent`, `UiPresentationSnapshot` and the window, and writes `UiPresentationCommands`, `WindowCommands` and `WindowMenus` |
 | `state` | `LauncherState`, `Tab`, `FolderTarget`, `DeleteRequest`, and the state changes the commands make |
 | `commands` | `COMMANDS` and `dispatch`: each authored action and field edit applied to the state |
-| `keys` | `Keys`: project creation on the platform accelerator, Escape in the filter, the list arrows and Enter, and focus that selects the row it lands on |
+| `keys` | `Keys`: project creation on the platform accelerator, delete or accelerator-Backspace on the selection, Escape in the filter, the list arrows and Enter, and focus that selects the row it lands on |
 | `menu` | `Menu`: the More and context menus, native or authored |
 | `view` | `View::from_state`, built one region at a time (`top_bar`, `notices`, `projects`, `inspector`, `progress`, `new_project`, `settings`), and `publish` |
 

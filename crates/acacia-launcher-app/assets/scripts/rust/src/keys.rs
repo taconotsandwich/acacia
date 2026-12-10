@@ -117,6 +117,16 @@ impl Keys {
                 Some("Escape") if plain && focused.is_some() && focused == self.filter => {
                     commands::run(state, "clear-filter", None);
                 }
+                Some("Delete") if list && (focused.is_none() || focused == self.row) => {
+                    commands::run(state, "delete-project", None);
+                }
+                Some("Backspace")
+                    if state.tab == Tab::Projects
+                        && press.modifiers == accelerator
+                        && (focused.is_none() || focused == self.row) =>
+                {
+                    commands::run(state, "delete-project", None);
+                }
                 _ => {}
             }
         }

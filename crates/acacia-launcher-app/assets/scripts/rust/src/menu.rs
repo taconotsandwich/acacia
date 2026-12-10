@@ -112,7 +112,13 @@ impl Menu {
         if named("more-actions") {
             self.change = Some(Change::Open(event.source()));
             self.button_opened = true;
-        } else if named("copy-path") || named("locate-project") || named("remove-project") || named("trash-project") {
+        } else if named("open-editor")
+            || named("reveal")
+            || named("copy-path")
+            || named("locate-project")
+            || named("remove-project")
+            || named("trash-project")
+        {
             self.change = Some(Change::Close);
         }
     }
@@ -198,7 +204,7 @@ fn build_project_menu(state: &LauncherState, project: &acacia_launcher::project:
     let can_remove = !busy && removable_from_list(project.external, project.missing);
     let can_trash = !busy && movable_to_trash(project.missing);
     let mut entries = vec![
-        WindowMenuEntry::Item(WindowMenuItem::new("open-editor", "Open Editor", can_open)),
+        WindowMenuEntry::Item(WindowMenuItem::new("open-editor", "Open in Editor", can_open)),
         WindowMenuEntry::Item(WindowMenuItem::new("reveal", "Reveal in Finder", present)),
         WindowMenuEntry::Item(WindowMenuItem::new("copy-path", "Copy Path", true)),
         WindowMenuEntry::Separator,
@@ -212,12 +218,12 @@ fn build_project_menu(state: &LauncherState, project: &acacia_launcher::project:
     }
     entries.push(WindowMenuEntry::Item(WindowMenuItem::new(
         "remove-project",
-        "Remove from List",
+        "Remove from List…",
         can_remove,
     )));
     entries.push(WindowMenuEntry::Item(WindowMenuItem::new(
         "trash-project",
-        "Move to Trash",
+        "Move to Trash…",
         can_trash,
     )));
     WindowMenu::new("project-menu", "Project", entries)

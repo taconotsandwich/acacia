@@ -59,9 +59,10 @@ fn focus_within(fixture: &Fixture, container: acacia_ui_api::UiElementId) -> boo
 fn ring(fixture: &Fixture) -> bool {
     let store = fixture.app.world.resource::<UiDocumentStore>();
     let document = store.get(fixture.canvas).unwrap();
-    document
-        .focused_node
-        .is_some_and(|node| document.view().style(node).outline_width > 0.0)
+    document.focused_node.is_some_and(|node| {
+        let style = document.view().style(node);
+        style.outline_width > 0.0 || !style.box_shadow.is_empty()
+    })
 }
 
 /// Tab walks the controls in reading order: the tabs, the list's filter and
@@ -70,9 +71,10 @@ fn ring(fixture: &Fixture) -> bool {
 #[test]
 fn tab_walks_the_launcher_in_reading_order() {
     let (mut fixture, keys) = listed();
-    let fields = ["project-filter", "project-sort"].map(|id| fixture.element(id));
+    let fields = [fixture.element("project-filter")];
     let mut order: Vec<_> = ["tab-projects", "tab-settings"].map(|id| fixture.element(id)).into();
     order.extend(fields);
+    order.push(fixture.element("project-sort"));
     order.extend(["import-project", "new-project"].map(|id| fixture.element(id)));
     order.push(row(&fixture, "header:Recent"));
     order.extend(keys.iter().map(|key| row(&fixture, key)));
@@ -234,4 +236,62 @@ fn escape_clears_the_project_filter() {
     assert_eq!(fixture.label(fixture.element("project-filter")), "");
     assert!(fixture.focused(fixture.element("project-filter")));
     assert!(fixture.shows(row(&fixture, &keys[0])));
+}
+
+/// Delete and accelerator-Backspace ask to remove or trash the selected
+/// project with its legal removals, while leaving filter typing alone.
+#[test]
+fn delete_and_accelerator_backspace_request_legal_removals() {
+    let (mut fixture, keys) = listed();
+    let take_request = |fixture: &mut Fixture| {
+        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let request = state.delete_request.take();
+        state.delete_open = false;
+        request
+    };
+
+    // Typing in the filter does not trigger project deletion.
+    fixture.press(&[], "Slash");
+    fixture.press(&[], "Delete");
+    fixture.press(&[ACCELERATOR], "Backspace");
+    assert!(take_request(&mut fixture).is_none());
+
+    // Tabbing back to the project row enables Delete and accelerator-Backspace.
+    for _ in 0..5 {
+        fixture.press(&[], "Tab");
+    }
+    assert!(fixture.focused(row(&fixture, &keys[0])));
+    fixture.press(&[], "Delete");
+    let request = take_request(&mut fixture).unwrap();
+    assert_eq!(request.path, std::path::PathBuf::from(&keys[0]));
+    assert!((request.remove, request.trash) == (false, true));
+
+    fixture.press(&[ACCELERATOR], "Backspace");
+    let request = take_request(&mut fixture).unwrap();
+    assert_eq!(request.path, std::path::PathBuf::from(&keys[0]));
+    assert!((request.remove, request.trash) == (false, true));
+
+    // A missing project only offers Remove from List.
+    std::fs::remove_dir_all(&keys[0]).unwrap();
+    fixture.refocus();
+    fixture.press(&[], "Delete");
+    let request = take_request(&mut fixture).unwrap();
+    assert_eq!(request.path, std::path::PathBuf::from(&keys[0]));
+    assert!((request.remove, request.trash) == (true, false));
+
+    // An external present project offers both Remove from List and Move to Trash.
+    let outside = fixture.directory.path().join("outside");
+    {
+        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let root = state.controller.project_root().to_owned();
+        state.controller.change_project_root(outside).unwrap();
+        let external = state.controller.create("external").unwrap().path;
+        state.controller.change_project_root(root).unwrap();
+        state.controller.register(external.clone()).unwrap();
+        state.revision += 1;
+    }
+    fixture.settle();
+    fixture.press(&[ACCELERATOR], "Backspace");
+    let request = take_request(&mut fixture).unwrap();
+    assert!((request.remove, request.trash) == (true, true));
 }
