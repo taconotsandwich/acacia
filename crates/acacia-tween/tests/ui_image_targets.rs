@@ -27,7 +27,8 @@ fn value(world: &World, canvas: Entity, element: UiElementId, background: bool) 
     let state = store.get(canvas).unwrap();
     let style = state.style(state.resolve(element).unwrap());
     let position = if background {
-        style.background_position
+        // The tween drives the first layer, the only one the scene declares.
+        style.background_position[0]
     } else {
         style.object_position
     };
