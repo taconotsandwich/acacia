@@ -153,7 +153,6 @@ html, body {
   color: var(--accent-cyan);
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
   pointer-events: none;
 }
 .curve-handle {
@@ -205,7 +204,6 @@ html, body {
   color: var(--accent-cyan);
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
   pointer-events: none;
 }
     </style>
@@ -236,7 +234,7 @@ html, body {
                 <label id="markers-readout" class="chip mono" acacia-bind-text="markers-readout"></label>
               </div>
               <div id="markers-surface">
-                <svg><path id="markers-line" acacia-bind-d="markers-line"></path></svg>
+                <svg><path id="markers-line" stroke-width="2" acacia-bind-d="markers-line"></path></svg>
           <button id="markers-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
           <button id="markers-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
           <button id="markers-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>

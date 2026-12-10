@@ -153,7 +153,6 @@ html, body {
   color: var(--accent-cyan);
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
   pointer-events: none;
 }
 .curve-handle {
@@ -205,7 +204,6 @@ html, body {
   color: var(--accent-cyan);
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
   pointer-events: none;
 }
     </style>
@@ -251,7 +249,7 @@ html, body {
           <label id="blend-values" class="audio-note mono"></label>
           <label id="blend-readout" class="audio-note mono" acacia-bind-text="blend-readout"></label>
           <div id="blend-surface">
-            <svg><path id="blend-line" acacia-bind-d="blend-line"></path></svg>
+            <svg><path id="blend-line" stroke-width="2" acacia-bind-d="blend-line"></path></svg>
           <button id="blend-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
           <button id="blend-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
           <button id="blend-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
