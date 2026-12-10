@@ -182,6 +182,139 @@ const UI_EVENT_ROWS: [UiEventRow; UI_ROW_COUNT] = {
 /// [`acacia_events::ENGINE_EVENT_TABLE`]'s UI (`0x0500`) domain block.
 pub const UI_EVENT_TABLE: &[UiEventRow] = &UI_EVENT_ROWS;
 
+/// One web event name and the `(event, phase)` pair it matches in `acacia-on`
+/// and `acacia-on-stop`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UiEventNameRow {
+    /// Authored web event name.
+    pub name: &'static str,
+    /// Event identifier the name matches.
+    pub id: UiEventId,
+    /// Event phase the name matches.
+    pub phase: UiEventPhase,
+}
+
+const fn name_row(name: &'static str, id: UiEventId, phase: UiEventPhase) -> UiEventNameRow {
+    UiEventNameRow { name, id, phase }
+}
+
+/// Explicit mapping from authored web event names to published `(event, phase)`
+/// pairs, covering every row of [`UI_EVENT_TABLE`].
+pub const UI_EVENT_NAMES: &[UiEventNameRow] = &[
+    name_row("mount", UiEventId::Mount, UiEventPhase::Start),
+    name_row("mount", UiEventId::Mount, UiEventPhase::End),
+    name_row("pointerenter", UiEventId::Hover, UiEventPhase::Start),
+    name_row("pointermove", UiEventId::Hover, UiEventPhase::Update),
+    name_row("pointerleave", UiEventId::Hover, UiEventPhase::End),
+    name_row("pointerdown", UiEventId::Press, UiEventPhase::Start),
+    name_row("pointerup", UiEventId::Press, UiEventPhase::End),
+    name_row("pointercancel", UiEventId::Press, UiEventPhase::Cancel),
+    name_row("click", UiEventId::Click, UiEventPhase::End),
+    name_row("scroll", UiEventId::Scroll, UiEventPhase::Update),
+    name_row("scrollend", UiEventId::Scroll, UiEventPhase::End),
+    name_row("pan", UiEventId::Pan, UiEventPhase::Start),
+    name_row("pan", UiEventId::Pan, UiEventPhase::Update),
+    name_row("pan", UiEventId::Pan, UiEventPhase::End),
+    name_row("pan", UiEventId::Pan, UiEventPhase::Cancel),
+    name_row("pinch", UiEventId::Pinch, UiEventPhase::Start),
+    name_row("pinch", UiEventId::Pinch, UiEventPhase::Update),
+    name_row("pinch", UiEventId::Pinch, UiEventPhase::End),
+    name_row("pinch", UiEventId::Pinch, UiEventPhase::Cancel),
+    name_row("focus", UiEventId::Focus, UiEventPhase::Start),
+    name_row("blur", UiEventId::Focus, UiEventPhase::End),
+    name_row("change", UiEventId::Change, UiEventPhase::End),
+    name_row("command", UiEventId::Command, UiEventPhase::End),
+    name_row("submit", UiEventId::Submit, UiEventPhase::End),
+    name_row("cancel", UiEventId::Submit, UiEventPhase::Cancel),
+    name_row("dragstart", UiEventId::Drag, UiEventPhase::Start),
+    name_row("drag", UiEventId::Drag, UiEventPhase::Update),
+    name_row("dragend", UiEventId::Drag, UiEventPhase::End),
+    name_row("dragend", UiEventId::Drag, UiEventPhase::Cancel),
+    name_row("dragenter", UiEventId::DragOver, UiEventPhase::Start),
+    name_row("drop", UiEventId::DragOver, UiEventPhase::End),
+    name_row("dragleave", UiEventId::DragOver, UiEventPhase::Cancel),
+    name_row("toggle", UiEventId::Popup, UiEventPhase::Start),
+    name_row("toggle", UiEventId::Popup, UiEventPhase::End),
+    name_row("keydown", UiEventId::Key, UiEventPhase::Start),
+    name_row("keyup", UiEventId::Key, UiEventPhase::End),
+    name_row("keyup", UiEventId::Key, UiEventPhase::Cancel),
+    name_row("transitionstart", UiEventId::Transition, UiEventPhase::Start),
+    name_row("transitionend", UiEventId::Transition, UiEventPhase::End),
+    name_row("transitioncancel", UiEventId::Transition, UiEventPhase::Cancel),
+    name_row("animationstart", UiEventId::Animation, UiEventPhase::Start),
+    name_row("animationiteration", UiEventId::Animation, UiEventPhase::Update),
+    name_row("animationend", UiEventId::Animation, UiEventPhase::End),
+    name_row("animationcancel", UiEventId::Animation, UiEventPhase::Cancel),
+    name_row("layout", UiEventId::Layout, UiEventPhase::End),
+];
+
+/// A set of `(UiEventId, UiEventPhase)` pairs, with bit `id * 4 + phase`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct UiEventSet(u128);
+
+impl UiEventSet {
+    /// An empty set matching no event or phase.
+    pub const EMPTY: Self = Self(0);
+
+    /// The single bit for `(id, phase)` at `id as u32 * 4 + phase as u32`.
+    pub const fn of(id: UiEventId, phase: UiEventPhase) -> Self {
+        Self(1u128 << Self::bit_index(id, phase))
+    }
+
+    /// Construct a set from raw bit storage.
+    pub const fn from_bits(bits: u128) -> Self {
+        Self(bits)
+    }
+
+    /// Raw bit storage.
+    pub const fn bits(self) -> u128 {
+        self.0
+    }
+
+    /// Whether the set matches no `(event, phase)` pair.
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// Whether `(id, phase)` is in the set.
+    pub const fn contains(self, id: UiEventId, phase: UiEventPhase) -> bool {
+        (self.0 & (1u128 << Self::bit_index(id, phase))) != 0
+    }
+
+    /// Union of two event sets.
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    /// Whether any pair in `other` is also in `self`.
+    pub const fn intersects(self, other: Self) -> bool {
+        (self.0 & other.0) != 0
+    }
+
+    const fn bit_index(id: UiEventId, phase: UiEventPhase) -> u32 {
+        (id as u32) * 4 + (phase as u32)
+    }
+}
+
+impl core::ops::BitOr for UiEventSet {
+    type Output = Self;
+
+    fn bitor(self, rhs: Self) -> Self::Output {
+        self.union(rhs)
+    }
+}
+
+impl core::ops::BitOrAssign for UiEventSet {
+    fn bitor_assign(&mut self, rhs: Self) {
+        self.0 |= rhs.0;
+    }
+}
+
+const _: () = {
+    assert!((UiEventId::Load as u32) * 4 + (UiEventPhase::Cancel as u32) < 128);
+};
+
 /// What one action reports: an event, the stage of it, and what it names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UiEventKey {
@@ -236,12 +369,6 @@ impl UiEventKey {
 }
 
 impl UiEventId {
-    /// This event's bit in a set of events, such as the set an element asks
-    /// to hear from the elements below it.
-    pub const fn bit(self) -> u32 {
-        1 << self as u32
-    }
-
     /// This event at `phase`, naming nothing.
     pub const fn at(self, phase: UiEventPhase) -> UiEventKey {
         UiEventKey {

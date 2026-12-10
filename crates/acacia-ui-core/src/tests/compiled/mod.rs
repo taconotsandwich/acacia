@@ -102,8 +102,8 @@ fn element(tag: CompiledStringId, children: Vec<CompiledNodeId>) -> CompiledElem
         local_id: None,
         attributes: Vec::new(),
         inline_style: Vec::new(),
-        on_events: 0,
-        stop_events: 0,
+        on_events: acacia_ui_api::UiEventSet::EMPTY,
+        stop_events: acacia_ui_api::UiEventSet::EMPTY,
         is_select_picker: false,
         children,
     }

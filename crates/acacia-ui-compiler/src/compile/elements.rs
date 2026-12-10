@@ -1,6 +1,6 @@
 //! Compiling authored elements: identity, attributes, slots, and bindings.
 
-use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation, UiEventSet};
 use acacia_ui_core::authoring::{
     EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
 };
@@ -126,8 +126,8 @@ impl DocumentBuilder<'_> {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: 0,
-                    stop_events: 0,
+                    on_events: UiEventSet::EMPTY,
+                    stop_events: UiEventSet::EMPTY,
                     is_select_picker: false,
                     children: Vec::new(),
                 }),
@@ -268,17 +268,17 @@ impl DocumentBuilder<'_> {
         compiled
     }
 
-    /// The set of events `value` names on `attribute`, one bit per event.
+    /// The set of `(event, phase)` pairs `value` names on `attribute`.
     ///
-    /// The value is a space-separated list of event names. A name no published
-    /// event spells is refused rather than dropped, because an ancestor that
-    /// asked for it would wait for a record that never comes; so is an empty
-    /// list, which says nothing.
-    fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> u32 {
-        let mut events = 0;
+    /// The value is a space-separated list of web event names. A name no
+    /// published event spells is refused rather than dropped, because an
+    /// ancestor that asked for it would wait for a record that never comes; so
+    /// is an empty list, which says nothing.
+    fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> UiEventSet {
+        let mut events = UiEventSet::EMPTY;
         for name in value.split_whitespace() {
             match authored_event(name) {
-                Some(event) => events |= event.bit(),
+                Some(set) => events |= set,
                 None => self.error(
                     range,
                     UiCompileErrorKind::UnknownEvent {
@@ -419,8 +419,8 @@ struct CompiledAttributes {
     local_id: Option<CompiledStringId>,
     attributes: Vec<CompiledAttribute>,
     inline_style: Vec<acacia_ui_core::compiled::CompiledDeclaration>,
-    on_events: u32,
-    stop_events: u32,
+    on_events: UiEventSet,
+    stop_events: UiEventSet,
 }
 
 /// The writable text slot `children` form, or `None` when replacing the

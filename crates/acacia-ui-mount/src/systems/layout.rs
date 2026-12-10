@@ -189,9 +189,8 @@ fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActio
     if stream.is_none() {
         return;
     }
-    let bit = UiEventId::Layout.bit();
     for (node, authored) in state.dom.nodes.iter().enumerate() {
-        if authored.on_events & bit == 0 {
+        if !authored.on_events.contains(UiEventId::Layout, UiEventPhase::End) {
             continue;
         }
         super::push_ui_event(

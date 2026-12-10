@@ -374,7 +374,7 @@ impl UiActionSource {
         let mut ancestor = nodes[node as usize].parent;
         while let Some(index) = ancestor {
             let authored = &nodes[index as usize];
-            if authored.on_events != 0 || authored.stop_events != 0 {
+            if !authored.on_events.is_empty() || !authored.stop_events.is_empty() {
                 source.listeners.push(UiActionListener {
                     hears: authored.on_events,
                     source: Self::addressed(instance, index),

@@ -139,7 +139,7 @@ fn dispatches_css_hover_click_and_inherited_volume_through_port() {
 #[test]
 fn html_attribute_fallback_shorthand_and_no_port_noop() {
     let html = r#"<html><body>
-        <div id="wrap" data-on="click">
+        <div id="wrap" acacia-on="click">
             <button id="btn" audio-cue-hover="sfx/h.wav"
                 audio-cue-click="sfx/c.wav 0.6" audio-cue-volume="0.5">OK</button>
         </div>

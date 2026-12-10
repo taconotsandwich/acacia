@@ -9,9 +9,9 @@ use crate::option::{UiOptionActionReadError, UiOptionElementId, UiOptionValue};
 use crate::value::UiValue;
 
 use crate::action::{
-    UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent, UiActionMount,
-    UiActionPayload, UiActionPayloadData, UiActionPayloadKind, UiActionPinch, UiActionPopup, UiActionReadError,
-    UiActionReadErrorData, UiActionScroll, UiEventId, UiEventKey, UiEventPhase,
+    UI_EVENT_NAMES, UI_EVENT_TABLE, UiActionBatch, UiActionCommand, UiActionCursorOverrun, UiActionDrag, UiActionEvent,
+    UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind, UiActionPinch, UiActionPopup,
+    UiActionReadError, UiActionReadErrorData, UiActionScroll, UiEventId, UiEventKey, UiEventPhase, UiEventSet,
 };
 
 fn facts(delta_x: f32, delta_y: f32) -> UiPointerFacts {
@@ -274,4 +274,78 @@ fn a_failed_read_carries_no_events() {
         ..batch
     };
     assert!(UiActionBatch::abi_read(&encoded(&served)).is_ok());
+}
+
+#[test]
+fn every_published_event_pair_has_a_web_name_in_the_explicit_table() {
+    for row in UI_EVENT_TABLE {
+        assert!(
+            UI_EVENT_NAMES
+                .iter()
+                .any(|named| (named.id, named.phase) == (row.id, row.phase)),
+            "missing web name for ({:?}, {:?})",
+            row.id,
+            row.phase
+        );
+    }
+    for (index, named) in UI_EVENT_NAMES.iter().enumerate() {
+        assert!(
+            !named.name.is_empty() && named.name.bytes().all(|b| b.is_ascii_lowercase()),
+            "web event name `{}` must be lowercase ASCII",
+            named.name
+        );
+        assert!(
+            UI_EVENT_TABLE
+                .iter()
+                .any(|row| (row.id, row.phase) == (named.id, named.phase)),
+            "name `{}` targets unpublished ({:?}, {:?})",
+            named.name,
+            named.id,
+            named.phase
+        );
+        assert!(
+            !UI_EVENT_NAMES[..index]
+                .iter()
+                .any(|earlier| (earlier.id, earlier.phase) == (named.id, named.phase)),
+            "duplicate web name entry for ({:?}, {:?})",
+            named.id,
+            named.phase
+        );
+    }
+}
+
+#[test]
+fn event_set_addresses_each_id_and_phase_at_bit_id_times_four_plus_phase() {
+    assert!(UiEventSet::EMPTY.is_empty());
+    assert_eq!(UiEventSet::EMPTY.bits(), 0);
+    assert_eq!(UiEventSet::from_bits(0), UiEventSet::EMPTY);
+
+    let bit = |id: u32, phase: u32| 1u128 << (id * 4 + phase);
+
+    let enter = UiEventSet::of(UiEventId::Hover, UiEventPhase::Start);
+    assert!(!enter.is_empty());
+    assert_eq!(enter.bits(), bit(1, 0));
+    assert!(enter.contains(UiEventId::Hover, UiEventPhase::Start));
+    assert!(!enter.contains(UiEventId::Hover, UiEventPhase::Update));
+    assert!(!enter.contains(UiEventId::Hover, UiEventPhase::End));
+    assert!(!enter.contains(UiEventId::Mount, UiEventPhase::Start));
+
+    let leave = UiEventSet::of(UiEventId::Hover, UiEventPhase::End);
+    assert_eq!(leave.bits(), bit(1, 2));
+
+    let mut both = enter | leave;
+    assert!(both.contains(UiEventId::Hover, UiEventPhase::Start));
+    assert!(!both.contains(UiEventId::Hover, UiEventPhase::Update));
+    assert!(both.contains(UiEventId::Hover, UiEventPhase::End));
+    assert!(both.intersects(enter));
+    assert!(!both.intersects(UiEventSet::of(UiEventId::Hover, UiEventPhase::Update)));
+
+    let keyup =
+        UiEventSet::of(UiEventId::Key, UiEventPhase::End) | UiEventSet::of(UiEventId::Key, UiEventPhase::Cancel);
+    assert_eq!(keyup.bits(), bit(14, 2) | bit(14, 3));
+    both |= keyup;
+    assert!(both.contains(UiEventId::Key, UiEventPhase::End));
+    assert!(both.contains(UiEventId::Key, UiEventPhase::Cancel));
+    assert!(!both.contains(UiEventId::Key, UiEventPhase::Start));
+    assert_eq!(UiEventSet::from_bits(both.bits()), both);
 }

@@ -51,7 +51,7 @@ html, body { margin: 0; padding: 0; width: 400px; height: 400px; }
 <div id="plain"></div>
 <div id="rows" acacia-items="rows" acacia-item-template="row"></div>
 <div id="shown-cmd" command="show-popover"></div>
-<div id="shown-ev" data-on="click"></div>
+<div id="shown-ev" acacia-on="click"></div>
 <div id="no-ptr" command="show-popover"></div>
 <div id="hidden-box"></div>
 </body></html>"##;

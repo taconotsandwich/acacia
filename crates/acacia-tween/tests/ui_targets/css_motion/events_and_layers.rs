@@ -16,10 +16,17 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         #spin, #blocked { width: 10px; height: 10px; }
         #spin.on, #blocked.on { animation: fade 1s linear 0.5s; }
         </style></head><body>
-        <div id="outer" data-on="transition animation">
-            <div id="box" data-on="transition" data-on-stop="transition"></div>
+        <div id="outer"
+             acacia-on="transitionstart transitionend transitioncancel
+                        animationstart animationiteration animationend animationcancel">
+            <div id="box"
+                 acacia-on="transitionstart transitionend transitioncancel"
+                 acacia-on-stop="transitionstart transitionend transitioncancel"></div>
             <div id="spin"></div>
-            <div id="muted" data-on-stop="animation"><div id="blocked"></div></div>
+            <div id="muted"
+                 acacia-on-stop="animationstart animationiteration animationend animationcancel">
+                <div id="blocked"></div>
+            </div>
         </div>
         </body></html>"#,
     );
@@ -60,7 +67,7 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
     );
 
     // 3. Animation held by immediate style past its delay suppresses Start until released (bubbling to #outer);
-    //    #blocked is stopped by #muted's data-on-stop="animation" and publishes nothing.
+    //    #blocked is stopped by #muted's acacia-on-stop="animationstart ..." and publishes nothing.
     h.set_class("#blocked", "on", true);
     h.set_class("#spin", "on", true);
     assert_eq!(h.step(0.1), []);
@@ -444,11 +451,11 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
         #single.on { animation: pulse 1s linear 1; }
         #neg.on { animation: pulse 1s linear -1.5s 3; }
         </style></head><body>
-        <div id="tr" data-on="transition"></div>
-        <div id="multi" data-on="animation"></div>
-        <div id="frac" data-on="animation"></div>
-        <div id="single" data-on="animation"></div>
-        <div id="neg" data-on="animation"></div>
+        <div id="tr" acacia-on="transitionstart transitionend transitioncancel"></div>
+        <div id="multi" acacia-on="animationstart animationiteration animationend animationcancel"></div>
+        <div id="frac" acacia-on="animationstart animationiteration animationend animationcancel"></div>
+        <div id="single" acacia-on="animationstart animationiteration animationend animationcancel"></div>
+        <div id="neg" acacia-on="animationstart animationiteration animationend animationcancel"></div>
         </body></html>"#,
     );
 

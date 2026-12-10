@@ -68,7 +68,7 @@ pub fn publish_motion(world: &mut World, entity: Entity, node: u32, key: UiEvent
 
 pub fn listener_delivery_and_suppression() {
     let opacity_id = acacia_ui_style::longhand_id("opacity").expect("a canonical longhand");
-    let (mut world, entity, [_, boxed, spin]) = moving("", r#"data-on="transition""#);
+    let (mut world, entity, [_, boxed, spin]) = moving("", r#"acacia-on="transitionstart""#);
     assert_eq!(
         publish_motion(
             &mut world,
@@ -82,15 +82,26 @@ pub fn listener_delivery_and_suppression() {
         publish_motion(
             &mut world,
             entity,
+            boxed,
+            UiEventKey::transition(opacity_id, UiEventPhase::End),
+        ),
+        [],
+        "listening to transitionstart does not receive transitionend"
+    );
+    assert_eq!(
+        publish_motion(
+            &mut world,
+            entity,
             spin,
             UiEventKey::animation("fade", UiEventPhase::Start)
         ),
         [],
-        "listening to transition does not receive animation events"
+        "listening to transitionstart does not receive animation events"
     );
 
-    // Stop propagation blocks ancestor listeners.
-    let (mut world, entity, [outer, boxed, _]) = moving(r#"data-on="animation""#, r#"data-on-stop="animation""#);
+    // Stop propagation blocks ancestor listeners for the stopped phase only.
+    let (mut world, entity, [outer, boxed, _]) =
+        moving(r#"acacia-on="animationstart""#, r#"acacia-on-stop="animationstart""#);
     assert_eq!(
         publish_motion(
             &mut world,

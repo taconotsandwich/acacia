@@ -1,3 +1,4 @@
+use acacia_ui_api::UiEventSet;
 use acacia_ui_style::Declaration;
 mod select;
 
@@ -43,11 +44,11 @@ pub struct DomNode {
     /// compiled.
     pub inline_style: Vec<Declaration>,
     /// The events this element asked to hear from its descendants, one bit
-    /// per event id.
-    pub on_events: u32,
-    /// The events that go no further up than this element, one bit per event
-    /// id.
-    pub stop_events: u32,
+    /// per `(event, phase)` pair.
+    pub on_events: UiEventSet,
+    /// The events that go no further up than this element, one bit per
+    /// `(event, phase)` pair.
+    pub stop_events: UiEventSet,
     /// Whether this element is the compiler-synthesized picker node inside a `<select>`.
     pub is_select_picker: bool,
     pub parent: Option<u32>,
@@ -65,8 +66,8 @@ impl DomNode {
             local_id: None,
             attributes: Vec::new(),
             inline_style: Vec::new(),
-            on_events: 0,
-            stop_events: 0,
+            on_events: UiEventSet::EMPTY,
+            stop_events: UiEventSet::EMPTY,
             is_select_picker: false,
             parent: None,
             children: Vec::new(),

@@ -31,7 +31,7 @@ fn a_frame_that_lays_nothing_out_says_nothing() {
 
 #[test]
 fn a_canvas_no_element_listens_on_publishes_no_layout_events() {
-    let page = PAGE.replace(r#" data-on="layout""#, "");
+    let page = PAGE.replace(r#" acacia-on="layout""#, "");
     let (mut world, entity) = input_canvas(&page, 200, 200);
     assert_eq!(layout_records(&world), Vec::<u32>::new());
     widen(&mut world, entity);
