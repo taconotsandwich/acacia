@@ -99,8 +99,11 @@ unused at narrower profiles, so `--all-targets` and `--test integration`
 fail there. Run the integration tests through the `just check` steps that
 cover them.
 
-`just check` steps, `just prove mutants`, `just bench` and `just coverage`
-take no profile: they build what their recipes say.
+`just check` and `just plan` take `--engine-profile <selector>` (defaulting
+to the minimum profile derived from the change, or `full` with no change;
+see `.agents/skills/acacia-check/SKILL.md`). `just prove mutants`,
+`just bench` and `just coverage` take no profile: they build what their
+recipes say.
 
 Notice why `AcaciaEnginePackageDefines` is set in the environment: MSBuild
 splits unescaped `;` on `-p:Name=a;b`, so `-p:` without `%3B` escaping

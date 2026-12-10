@@ -23,6 +23,15 @@ defaults build every package.
 
 When the change is ready, run the covering script once.
 
+`just check` and `just plan` default to the minimum engine profile derived
+from the change (`--covering` paths when given, or else the branch's diff
+against `main`); with no changed paths, or when asked explicitly with
+`--engine-profile full`, the profile is `full`. Pass
+`--engine-profile <selector>` to override the derived profile. Steps that
+require packages outside the profile or carry `profile=full` are reported
+as left out (`outside profile` or `full only`) in `plan`, `plan --json` and
+the summary alongside host and producer reasons.
+
 Choose the steps of a change outside the crates (recipes, containers,
 scripts, root files) by hand. For example, a change
 under `.config/just/ci/` needs the CI's own test steps. Ask the integrator
