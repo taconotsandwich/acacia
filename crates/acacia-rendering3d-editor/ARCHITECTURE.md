@@ -9,8 +9,10 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Responsibilities
 
 - Provides the World View: the 3D plugins and render features of its
-  app, the editor camera, the ground grid, mesh picking, runtime camera
-  status, camera effect following, import hydration and the 3D guides.
+  app (the selection outline among them), the editor camera, the ground
+  grid, mesh picking, the mesh triangles the selection outline rings,
+  runtime camera status, camera effect following, import hydration and
+  the 3D guides.
 - Runs the lighting bakes in the background: scene lighting traced by
   `acacia-lightbake` on a worker thread, reflection probes captured by
   the Viewport's renderer, and their publication as the saved world's

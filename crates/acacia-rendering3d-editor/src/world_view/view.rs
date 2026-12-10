@@ -145,6 +145,16 @@ impl WorldView3d for Editor3dView {
         Some((mesh.bounds.min, mesh.bounds.max))
     }
 
+    fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]> {
+        let Some(mesh) = world
+            .get_component::<MeshFilter3D>(entity)
+            .and_then(|filter| filter.mesh.get())
+        else {
+            return Vec::new();
+        };
+        picking::mesh_triangles(&mesh.positions, &mesh.indices)
+    }
+
     fn draws_entity(&self, world: &World, entity: Entity) -> bool {
         world.get_component::<MeshFilter3D>(entity).is_some() || world.get_component::<Camera3D>(entity).is_some()
     }

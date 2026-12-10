@@ -17,7 +17,7 @@ use glam::Vec3;
 use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use crate::world_view::{FrameOverride, WorldView};
+use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
 pub struct UnavailableWorldView {
@@ -27,7 +27,7 @@ pub struct UnavailableWorldView {
     frame: Vec<u8>,
     view_mode: ViewportViewMode,
     follow_game_camera_effects: bool,
-    selected_node: Option<String>,
+    selection: Vec<String>,
     extension_gizmos: Vec<GizmoLine>,
 }
 
@@ -42,7 +42,7 @@ impl UnavailableWorldView {
             frame: opaque_black(width, height),
             view_mode: ViewportViewMode::D3,
             follow_game_camera_effects: false,
-            selected_node: None,
+            selection: Vec::new(),
             extension_gizmos: Vec::new(),
         }
     }
@@ -179,8 +179,8 @@ impl WorldView for UnavailableWorldView {
         self.view_mode
     }
 
-    fn set_selection(&mut self, node_id: Option<String>) {
-        self.selected_node = node_id;
+    fn set_selection(&mut self, nodes: &[String]) {
+        nodes.clone_into(&mut self.selection);
     }
 
     fn set_ui_selection_highlight(&mut self, _acacia_id: Option<String>) {}
@@ -205,8 +205,8 @@ impl WorldView for UnavailableWorldView {
         None
     }
 
-    fn selected_node_id(&self) -> Option<&str> {
-        self.selected_node.as_deref()
+    fn selection(&self) -> &[String] {
+        &self.selection
     }
 
     fn frame_selected(&mut self) -> bool {
@@ -370,6 +370,12 @@ impl WorldView for UnavailableWorldView {
 
     fn debug_stats(&self) -> ViewportDebugStats {
         ViewportDebugStats::default()
+    }
+
+    fn align_view(&mut self, _axis: ViewAxis) {}
+
+    fn orientation_at(&self, _x: f64, _y: f64) -> Option<OrientationHit> {
+        None
     }
 
     /// This view keeps no device to lose.

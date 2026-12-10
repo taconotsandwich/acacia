@@ -11,7 +11,7 @@ use glam::Vec3;
 use crate::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use crate::world_view::{FrameOverride, WorldView, WorldViewConfiguration};
+use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewConfiguration};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
@@ -36,7 +36,7 @@ pub struct TestWorldView {
     height: u32,
     scale: f64,
     mode: ViewportViewMode,
-    selected: Option<String>,
+    selection: Vec<String>,
     navigation: bool,
     follow: bool,
     profiling: bool,
@@ -56,7 +56,7 @@ impl TestWorldView {
             height: height.max(1),
             scale: 1.0,
             mode: ViewportViewMode::D3,
-            selected: None,
+            selection: Vec::new(),
             navigation: false,
             follow: false,
             profiling: acacia_profiler::ProfilerConfig::default().enabled,
@@ -302,8 +302,8 @@ impl WorldView for TestWorldView {
         None
     }
 
-    fn selected_node_id(&self) -> Option<&str> {
-        self.selected.as_deref()
+    fn selection(&self) -> &[String] {
+        &self.selection
     }
 
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, _points: Vec<GizmoPoint>) {
@@ -344,8 +344,8 @@ impl WorldView for TestWorldView {
         false
     }
 
-    fn set_selection(&mut self, node_id: Option<String>) {
-        self.selected = node_id;
+    fn set_selection(&mut self, nodes: &[String]) {
+        nodes.clone_into(&mut self.selection);
     }
 
     fn set_tool_shapes(&mut self, _shapes: Vec<ToolShape>) {}
@@ -422,6 +422,12 @@ impl WorldView for TestWorldView {
     fn debug_stats(&self) -> ViewportDebugStats {
         DEBUG_STATS_CALLS.with(|calls| calls.set(calls.get() + 1));
         ViewportDebugStats::default()
+    }
+
+    fn align_view(&mut self, _axis: ViewAxis) {}
+
+    fn orientation_at(&self, _x: f64, _y: f64) -> Option<OrientationHit> {
+        None
     }
 
     fn apply_device_loss(&mut self, device_lost: bool) -> bool {

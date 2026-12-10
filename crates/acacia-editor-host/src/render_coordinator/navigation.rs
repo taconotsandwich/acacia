@@ -3,6 +3,7 @@ use acacia_editor_protocol::viewport::SnapSettings;
 
 use super::RenderCoordinator;
 use crate::viewport_contract::ViewportViewMode;
+use crate::world_view::{OrientationHit, ViewAxis};
 
 /// How the world viewport and the asset preview move, frame and pick.
 impl RenderCoordinator {
@@ -10,8 +11,14 @@ impl RenderCoordinator {
         self.views_mut(|views| views.viewport.frame_selected())
     }
 
+    /// The viewport's active node: the last of its selection.
     pub fn selected_viewport_node_id(&self) -> Option<String> {
-        self.views(|views| views.viewport.selected_node_id().map(str::to_string))
+        self.views(|views| views.viewport.selection().last().cloned())
+    }
+
+    /// The nodes the viewport shows selected, the active node last.
+    pub fn viewport_selection(&self) -> Vec<String> {
+        self.views(|views| views.viewport.selection().to_vec())
     }
 
     pub fn frame_viewport_node(&self, node_id: &str) -> bool {
@@ -62,6 +69,18 @@ impl RenderCoordinator {
         self.views(|views| views.viewport.pick_node_at(x, y))
     }
 
+    /// The part of the viewport's orientation widget at buffer pixel
+    /// `(x, y)`.
+    pub fn viewport_orientation_at(&self, x: f64, y: f64) -> Option<OrientationHit> {
+        self.views(|views| views.viewport.orientation_at(x, y))
+    }
+
+    /// Turn the viewport to look down `axis`, and draw the turn.
+    pub fn align_viewport(&self, axis: ViewAxis) {
+        self.views_mut(|views| views.viewport.align_view(axis));
+        self.request_viewport(super::VIEWPORT_SINGLE_FRAME_REQUEST);
+    }
+
     pub fn end_gizmo_drag(&self) {
         self.views_mut(|views| views.viewport.end_gizmo_drag());
     }
@@ -86,7 +105,7 @@ impl RenderCoordinator {
         self.views(|views| {
             (
                 views.viewport.gizmo_drag_to(x, y),
-                views.viewport.selected_node_id().map(str::to_string),
+                views.viewport.selection().last().cloned(),
             )
         })
     }

@@ -48,6 +48,8 @@ pub mod import_catalog;
 pub mod navigation_and_guides;
 #[cfg(feature = "navigation3d-test-support")]
 pub mod navigation_overlay_tests;
+#[cfg(test)]
+mod orientation;
 pub mod preview_markers;
 #[cfg(test)]
 pub mod runtime_transforms;
@@ -58,6 +60,8 @@ pub mod scene_sky;
 #[cfg(feature = "rendering2d-test-support")]
 pub mod scene_view_2d;
 pub mod scene_view_picking;
+#[cfg(test)]
+mod selection_outline;
 #[cfg(feature = "rendering2d-test-support")]
 pub mod sprite_picking;
 #[cfg(feature = "terrain2d-test-support")]
@@ -129,6 +133,29 @@ pub(super) fn install_test_view_3d(
         }
         fn mesh_bounds(&self, _world: &acacia_ecs::World, _entity: Entity) -> Option<(Vec3, Vec3)> {
             self.mesh_bounds
+        }
+        fn mesh_triangles(&self, _world: &acacia_ecs::World, _entity: Entity) -> Vec<[Vec3; 3]> {
+            let Some((min, max)) = self.mesh_bounds else {
+                return Vec::new();
+            };
+            let corner = |index: usize| {
+                Vec3::new(
+                    if index & 1 == 0 { min.x } else { max.x },
+                    if index & 2 == 0 { min.y } else { max.y },
+                    if index & 4 == 0 { min.z } else { max.z },
+                )
+            };
+            [
+                [0, 1, 3, 2],
+                [4, 6, 7, 5],
+                [0, 4, 5, 1],
+                [2, 3, 7, 6],
+                [0, 2, 6, 4],
+                [1, 5, 7, 3],
+            ]
+            .into_iter()
+            .flat_map(|[a, b, c, d]| [[corner(a), corner(b), corner(c)], [corner(a), corner(c), corner(d)]])
+            .collect()
         }
         fn draws_entity(&self, _world: &acacia_ecs::World, _entity: Entity) -> bool {
             self.mesh_bounds.is_some()

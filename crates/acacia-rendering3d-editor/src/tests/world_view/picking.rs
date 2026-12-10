@@ -3,7 +3,7 @@ use acacia_rendering_editor::viewport::camera::perspective_pose;
 use acacia_rendering_editor::viewport::picking3d::camera_ray_through_pixel;
 use glam::{Quat, Vec3};
 
-use super::{ray_aabb, ray_aabb_world};
+use super::{mesh_triangles, ray_aabb, ray_aabb_world};
 use crate::world_view::camera::{camera_of, view_projection};
 
 fn at(position: Vec3) -> GlobalTransform3D {
@@ -56,4 +56,18 @@ fn camera_ray_top_pixel_tilts_upward() {
     let view_proj = view_projection(&eye, projection);
     let (_, dir) = camera_ray_through_pixel(view_proj, 256.0, 256.0, 128.0, 10.0);
     assert!(dir.y > 0.0, "top-of-screen ray should tilt upward, got {dir:?}");
+}
+
+#[test]
+fn mesh_triangles_follow_indices_and_skip_missing_corners() {
+    let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    let triangles = mesh_triangles(&positions, &[0, 1, 2, 3, 2, 1, 0, 9, 1]);
+    assert_eq!(
+        triangles,
+        vec![[Vec3::ZERO, Vec3::X, Vec3::Y], [Vec3::Z, Vec3::Y, Vec3::X]]
+    );
+    assert_eq!(
+        mesh_triangles(&positions[..3], &[]),
+        vec![[Vec3::ZERO, Vec3::X, Vec3::Y]]
+    );
 }

@@ -40,8 +40,8 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Key types
 
 - `ViewportRenderer`: one World View: its app, editor camera
-  (`EditorCamera`), spawned entities and their authoring ids, gizmo
-  state, and the last completed capture.
+  (`EditorCamera`), spawned entities and their authoring ids, the
+  selection, gizmo state, and the last completed capture.
 - `PublishedFrames`: the exchange holding the frame the UI samples; it
   follows a play session's own textures while one is shown.
 - `EditorViewportPipeline`: how packages add and remove viewport
@@ -79,6 +79,24 @@ Package: `acacia-rendering`. Zone: tooling.
 8. A gizmo drawer's point is a filled square `SCRIPT_GIZMO_POINT_SIZE_PX`
    logical pixels wide, drawn as two triangles so a translucent point
    blends each pixel once.
+9. The view mirrors the host's whole selection in selection order
+   (`ViewportRenderer::set_selection`). Every selected node is outlined;
+   the last is the active node, which the transform gizmo, framing and
+   guides follow.
+10. Each editor frame hands `acacia-render`'s `SelectionOutlineFeature`
+    the mesh triangles and sprite quads to ring
+    (`ViewportRenderer::selection_outline`): the active node in the
+    accent, the rest of the selection in the accent at 0.6, and the node
+    under the resting pointer, picked once a frame, in `--text-2` at 0.6.
+    The hover ring is left out on a selected node, during a gizmo drag and
+    while the camera moves; the runtime surface rings nothing.
+11. The orientation widget (`viewport/orientation.rs`) sits in the 3D
+    view's top-right corner, below the view's toolbar, and hides in the 2D
+    view and in views shorter than 240 logical pixels. It is painted on the
+    authoring overlay, back to front, and takes the pointer before the
+    gizmo and the hover ring. `align_view` turns only the camera's yaw and
+    pitch, eased over 180 ms; any navigation stops the turn, and a turning
+    view asks for frames through `pipelines_need_frame`.
 
 ## Dependencies
 

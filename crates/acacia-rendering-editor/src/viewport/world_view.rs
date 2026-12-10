@@ -15,7 +15,7 @@ use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
-use acacia_editor_host::world_view::{FrameOverride, WorldView};
+use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 use acacia_gizmos::GizmoSnapSpec;
 
@@ -247,8 +247,8 @@ impl WorldView for ViewportRenderer {
         ViewportRenderer::screen_point(self, world)
     }
 
-    fn selected_node_id(&self) -> Option<&str> {
-        ViewportRenderer::selected_node_id(self)
+    fn selection(&self) -> &[String] {
+        ViewportRenderer::selection(self)
     }
 
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>) {
@@ -317,8 +317,8 @@ impl WorldView for ViewportRenderer {
         })
     }
 
-    fn set_selection(&mut self, node_id: Option<String>) {
-        drive_world_view!(self, { ViewportRenderer::set_selection(self, node_id) })
+    fn set_selection(&mut self, nodes: &[String]) {
+        drive_world_view!(self, { ViewportRenderer::set_selection(self, nodes) })
     }
 
     fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>) {
@@ -399,6 +399,14 @@ impl WorldView for ViewportRenderer {
 
     fn debug_stats(&self) -> ViewportDebugStats {
         ViewportRenderer::debug_stats(self)
+    }
+
+    fn align_view(&mut self, axis: ViewAxis) {
+        drive_world_view!(self, { ViewportRenderer::align_view(self, axis) })
+    }
+
+    fn orientation_at(&self, x: f64, y: f64) -> Option<OrientationHit> {
+        ViewportRenderer::orientation_at(self, x, y)
     }
 
     fn apply_device_loss(&mut self, device_lost: bool) -> bool {

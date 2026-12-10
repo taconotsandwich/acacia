@@ -464,8 +464,10 @@ impl RenderCoordinator {
         self.views_mut(|views| crate::viewport_input::apply_active_tool(&mut *views.viewport, tool))
     }
 
-    pub fn set_viewport_selection(&self, selection: Option<String>) {
-        self.views_mut(|views| views.viewport.set_selection(selection));
+    /// Mirror `nodes` into the viewport, in selection order with the active
+    /// node last.
+    pub fn set_viewport_selection(&self, nodes: &[String]) {
+        self.views_mut(|views| views.viewport.set_selection(nodes));
     }
 
     /// Apply a stepped frame to the scene view. It shows what it can, and the

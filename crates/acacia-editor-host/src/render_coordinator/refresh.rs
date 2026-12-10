@@ -22,7 +22,7 @@ impl RenderCoordinator {
         }
         let snapshot = session.snapshot();
         self.set_viewport_tool(&snapshot.active_tool);
-        self.set_viewport_selection((!snapshot.selected_node_id.is_empty()).then_some(snapshot.selected_node_id));
+        self.set_viewport_selection(&crate::world_view::view_selection(&snapshot));
         let world_changed = hints.contains(&EditorRefreshHint::World);
         if world_changed || hints.contains(&EditorRefreshHint::Inspector) || hints.contains(&EditorRefreshHint::Assets)
         {

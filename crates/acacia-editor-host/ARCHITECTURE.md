@@ -92,6 +92,13 @@ Package: `acacia-editor`. Zone: tooling.
    `WorldViewInfo::palette`, the 3D guides take the same palette, and
    script gizmo shapes without a color of their own, such as `Axes`,
    draw from the theme's `ViewportPalette`.
+10. A World View mirrors the host's whole node selection
+    (`WorldView::set_selection`), built by `world_view::view_selection`:
+    the selected nodes in the host's order with the active node last.
+11. A left press on the viewport's orientation widget
+    (`WorldView::orientation_at`) is taken before the transform gizmo and
+    picking. It starts an orbit drag; a release within `CLICK_SLOP` of an
+    axis disc turns the view down that axis (`WorldView::align_view`).
 
 ## Dependencies
 

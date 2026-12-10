@@ -67,6 +67,9 @@ pub(crate) mod interaction;
 #[path = "viewport/navigation.rs"]
 #[doc(hidden)]
 pub(crate) mod navigation;
+#[path = "viewport/orientation.rs"]
+#[doc(hidden)]
+pub(crate) mod orientation;
 #[path = "viewport/picking2d.rs"]
 #[doc(hidden)]
 pub(crate) mod picking2d;
@@ -94,9 +97,9 @@ pub(crate) mod screen_camera_preview;
 #[path = "viewport/selection.rs"]
 #[doc(hidden)]
 pub(crate) mod selection;
-#[path = "viewport/selection_overlay.rs"]
+#[path = "viewport/selection_outline.rs"]
 #[doc(hidden)]
-pub(crate) mod selection_overlay;
+pub(crate) mod selection_outline;
 #[path = "viewport/sizing.rs"]
 #[doc(hidden)]
 pub(crate) mod sizing;
@@ -248,9 +251,16 @@ pub struct ViewportRenderer {
     gizmo_hovered: TransformGizmoPart,
     /// Gizmo handle part currently pressed/dragged.
     gizmo_active: TransformGizmoPart,
-    /// The selected node id (mirrored from the host each frame) whose world
-    /// transform the gizmo follows; `None` hides the gizmo.
-    selected_node: Option<String>,
+    /// The selected node ids, mirrored from the host in selection order. The
+    /// last is the active node, whose world transform the gizmo follows; an
+    /// empty selection hides the gizmo.
+    selection: Vec<String>,
+    /// Where the pointer rests over the view, in buffer pixels; `None` while
+    /// it is away or the camera moves. The node under it is outlined.
+    hover_point: Option<(f32, f32)>,
+    /// The turn toward an axis that a click on the orientation widget
+    /// started, while it runs.
+    view_turn: Option<orientation::ViewTurn>,
     /// The in-progress gizmo drag, if any.
     gizmo_drag: Option<GizmoDrag>,
     /// Explicit authoring camera mode. 3D keeps Z/perspective/orbit; 2D uses the

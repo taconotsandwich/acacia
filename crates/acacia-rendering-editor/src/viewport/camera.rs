@@ -89,6 +89,19 @@ impl EditorCamera {
 
     /// World-space eye position. `Camera3D` renders along local +Z, so the eye
     /// sits behind the pivot along -forward and looks back toward it.
+    /// The yaw about Y and the pitch about X the camera looks along.
+    #[doc(hidden)]
+    $test_visibility fn angles(&self) -> (f32, f32) {
+        (self.yaw, self.pitch)
+    }
+
+    /// Look along `yaw` and `pitch` at the same pivot and distance.
+    #[doc(hidden)]
+    $test_visibility fn set_angles(&mut self, yaw: f32, pitch: f32) {
+        self.yaw = yaw;
+        self.pitch = pitch;
+    }
+
     #[doc(hidden)]
     pub fn eye(&self) -> Vec3 {
         self.pivot - self.rotation() * (Vec3::Z * self.distance)

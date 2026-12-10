@@ -91,7 +91,7 @@ fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     let mut r = ViewportRenderer::new(256, 256);
     let renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
-    r.set_selection(Some("sprite".to_string()));
+    r.set_selection(&["sprite".to_string()]);
     r.configure_editor_camera_2d();
     r.update_gizmo();
     assert!(
@@ -102,7 +102,7 @@ fn editor_2d_gizmo_draws_for_selected_transform2d_node() {
     let mut headless = ViewportRenderer::new_without_gpu(256, 256);
     let h_renderer = acacia_render2d::SpriteRenderer::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
     spawn_sprite_node(&mut headless, "sprite", Vec2::ZERO, h_renderer);
-    headless.set_selection(Some("sprite".to_string()));
+    headless.set_selection(&["sprite".to_string()]);
     headless.configure_editor_camera_2d();
 
     let frame = headless.presentable_frame();
@@ -221,7 +221,7 @@ fn frame_selected_uses_2d_transform_when_no_3d_transform_exists() {
         },
     );
     renderer.entity_to_node.insert(entity, "selected-2d-node".to_string());
-    renderer.set_selection(Some("selected-2d-node".to_string()));
+    renderer.set_selection(&["selected-2d-node".to_string()]);
 
     assert!(renderer.frame_selected());
     assert!((renderer.camera().target() - Vec3::new(12.0, -8.0, 0.0)).length() < 1e-4);

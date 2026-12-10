@@ -1,7 +1,7 @@
 //! The scene view picks, outlines and frames 2D and 3D nodes in either
 //! mode, through the camera it draws from.
 
-use super::super::drawing::OverlayMarks;
+use super::super::drawing::project_world_point;
 #[cfg(feature = "rendering2d-test-support")]
 use super::canvas_picking::world_to_pixel;
 use super::*;
@@ -44,20 +44,23 @@ pub fn pick_at_world(r: &ViewportRenderer, world: Vec2) -> Option<String> {
     r.pick_node_at(pixel.x, pixel.y)
 }
 
-/// The bounds, as (x0, y0, x1, y1), of what the selection outline paints.
+/// The screen bounds, as (x0, y0, x1, y1), of the shapes the selection
+/// outline rings, through the camera the scene view draws its 3D world
+/// from.
 pub fn selection_outline(r: &ViewportRenderer) -> Option<(i32, i32, i32, i32)> {
-    let mut marks = OverlayMarks::new(r.width, r.height);
-    r.draw_selection_overlay(&mut marks);
-    let mut pixels = vec![0; (r.width * r.height * 4) as usize];
-    marks.paint(&mut pixels, None);
-    let width = r.width as usize;
-    pixels
-        .as_chunks::<4>()
-        .0
+    let view_proj = r.editor_view_projection_3d();
+    r.selection_outline()
+        .shapes
         .iter()
-        .enumerate()
-        .filter(|(_, pixel)| pixel[3] != 0)
-        .map(|(index, _)| ((index % width) as i32, (index / width) as i32))
+        .flat_map(|shape| shape.triangles.iter().flatten())
+        .filter_map(|&corner| {
+            project_world_point(
+                Vec3::from_array(corner),
+                view_proj,
+                r.width.max(1) as f32,
+                r.height.max(1) as f32,
+            )
+        })
         .fold(None, |bounds, (x, y)| {
             let (x0, y0, x1, y1) = bounds.unwrap_or((x, y, x, y));
             Some((x0.min(x), y0.min(y), x1.max(x), y1.max(y)))

@@ -13,7 +13,7 @@ fn selecting_a_guided_node_paints_the_overlay_again() {
     let (mut r, _) = lit_renderer();
     let first = painted(&mut r);
 
-    r.set_selection(Some("light".to_string()));
+    r.set_selection(&["light".to_string()]);
     let selected = painted(&mut r);
 
     assert_ne!(selected.revision, first.revision);

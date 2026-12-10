@@ -118,6 +118,7 @@ enabled = ["acacia-rendering2d"]
             "gizmo_marker",
             "gizmo_solid",
             "packed_color_resolve",
+            "selection_outline",
             "separable_blur",
             "shadow",
             "sprite",

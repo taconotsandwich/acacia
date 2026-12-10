@@ -41,7 +41,7 @@ impl WorldViewProbe {
             action(view);
             observed.set(true);
         }));
-        render.set_viewport_selection(render.selected_viewport_node_id());
+        render.set_viewport_selection(&render.viewport_selection());
         assert!(completed.get(), "the probe must control this coordinator's viewport");
     }
 }
