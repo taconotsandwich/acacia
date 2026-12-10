@@ -160,15 +160,12 @@ fn probe(gpu: &GpuDevice, app: &App, shaders: &ShaderLibrary, sample_count: u32)
     });
     graph.import_texture("output", output);
     graph.add_pass("probe", |builder| {
-        builder.read("depth");
-        builder.read("coverage");
+        let depth = builder.read("depth");
+        let coverage = builder.read("coverage");
         builder.write_to("output");
         builder.set_execute(move |context, resources| {
-            let view = |name: &str| {
-                let handle = resources
-                    .allocations
-                    .texture_handle(resources.resource_names[name])
-                    .unwrap();
+            let view = |id| {
+                let handle = resources.allocations.texture_handle(id).unwrap();
                 resources.textures.view(handle).unwrap()
             };
             let bind_group = resources
@@ -179,11 +176,11 @@ fn probe(gpu: &GpuDevice, app: &App, shaders: &ShaderLibrary, sample_count: u32)
                     entries: &[
                         BindGroupEntry {
                             binding: 0,
-                            resource: BindingResource::TextureView(view("depth")),
+                            resource: BindingResource::TextureView(view(depth)),
                         },
                         BindGroupEntry {
                             binding: 1,
-                            resource: BindingResource::TextureView(view("coverage")),
+                            resource: BindingResource::TextureView(view(coverage)),
                         },
                     ],
                 })

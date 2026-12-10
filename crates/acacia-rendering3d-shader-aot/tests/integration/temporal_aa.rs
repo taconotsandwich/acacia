@@ -524,10 +524,9 @@ fn temporal_aa_keeps_render_resolution_when_the_output_is_larger() {
         fn build(&self, graph: &mut RenderGraph, _world: &acacia_ecs::World) {
             let sizes = Arc::clone(&self.0);
             graph.add_compute_pass("temporal_size_probe", |builder| {
-                builder.read(acacia_post::temporal_aa::TEMPORAL_HDR);
+                let id = builder.read(acacia_post::temporal_aa::TEMPORAL_HDR);
                 builder.keep();
                 builder.set_compute_execute(move |_, resources| {
-                    let id = resources.resource_names[acacia_post::temporal_aa::TEMPORAL_HDR];
                     let handle = resources.allocations.texture_handle(id).unwrap();
                     let texture = resources.textures.texture(handle).unwrap();
                     sizes.lock().unwrap().push((texture.width(), texture.height()));

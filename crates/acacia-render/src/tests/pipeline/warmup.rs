@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     CurrentPipelineWarmTarget, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, PassKind, RenderTargetSettings,
+    ResourceSizing,
 };
 use acacia_gpu::GpuTextureId;
 use acacia_rhi::TextureFormat;
@@ -86,7 +87,14 @@ fn geometry(graph: &mut RenderGraph) {
 fn post(graph: &mut RenderGraph) {
     graph.add_pass("post", |builder| {
         let scene = builder.read_scene_color();
-        builder.write_color_matching("post_hdr", POST, &scene);
+        builder.write_color_sized(
+            "post_hdr",
+            POST,
+            ResourceSizing::Matching {
+                resource: scene,
+                scale: 1.0,
+            },
+        );
         builder.publish_scene_color("post_hdr");
     });
 }

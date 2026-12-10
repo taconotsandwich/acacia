@@ -297,14 +297,14 @@ impl RenderFeature for ReceiverObserver {
         }
         let frames = self.0.clone();
         graph.add_compute_pass("observe_receiver", |builder| {
-            builder.read("depth");
-            builder.read("albedo");
+            let depth_id = builder.read("depth");
+            let albedo_id = builder.read("albedo");
             builder.set_side_effect();
             builder.set_compute_execute_with_world(move |_, world, resources| {
-                let handle = |name: &str| {
+                let handle = |id| {
                     resources
                         .allocations
-                        .texture_handle(resources.resource_names[name])
+                        .texture_handle(id)
                         .expect("the real scene attachment")
                 };
                 let submitted_entities = world
@@ -314,8 +314,8 @@ impl RenderFeature for ReceiverObserver {
                     .map(|command| command.entity_index)
                     .collect();
                 frames.lock().unwrap().push(ReceiverFrame {
-                    depth: handle("depth"),
-                    albedo: handle("albedo"),
+                    depth: handle(depth_id),
+                    albedo: handle(albedo_id),
                     submitted_entities,
                     clears_depth: world
                         .resource::<acacia_render::camera::CurrentRenderCameraOutput>()

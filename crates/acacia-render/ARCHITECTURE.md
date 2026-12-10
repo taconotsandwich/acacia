@@ -11,17 +11,15 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - Owns `RenderGraph`: passes declared by the resources they read and
   write, compiled, allocated from the `acacia-gpu` pools and submitted.
-- Owns `RenderFeature`, `RenderPipeline` and `CameraRenderers`, and the
-  authored renderer configuration (`PipelineConfig`) with the registry
-  through which packages construct their features.
+- Owns `RenderFeature`, `RenderPipeline`, `CameraRenderers`, authored
+  `PipelineConfig` and the constructor registry packages build through.
 - Owns the frame driver (`drive_render_pipeline`): frame passes, one graph
   per camera output, view history, screen captures and render failures.
-- Owns shared GPU work every renderer needs: the multisampled depth
-  resolve, the blur, colour-matrix and shadow filters, the keyed sort of
-  draws ordered on the device and, with `immediate`, the gizmo features.
-- Implements no scene feature: sprites, meshes, lighting, post and UI
-  plug in through `RenderFeature`, `RenderOutputPreparers` and
-  `InterleavedCameraJobs`.
+- Owns shared GPU work: multisampled depth resolve, blur, colour-matrix
+  and shadow filters, the device-ordered `KeyedSort`, and (`immediate`)
+  gizmo draw features.
+- No scene features: sprites, meshes, lighting, post and UI plug in
+  via `RenderFeature`, `RenderOutputPreparers`, `InterleavedCameraJobs`.
 
 ## Layout
 
@@ -37,7 +35,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
-| `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu`; `KeyedSort`, a bitonic sort of 1 to 4 key words and an index per entry (`KeyedSortLayout`, `KeyedSortPass`), ties broken by the index so the order is the same every frame; `ImmediateDepthFeature` and `ImmediateOverlayFeature` |
+| `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu` and pass helpers; `KeyedSort`, deterministic 1–4-word bitonic sort (`KeyedSortLayout`, `KeyedSortPass`); `ImmediateDepthFeature`, `ImmediateOverlayFeature` |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records and loaders; `RenderTextureAsset`; mip-chain uploads |
 | `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `RenderPipelineSettings`, `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
@@ -46,13 +44,10 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - `RenderGraph`: rebuilt for every output. A frame graph
   (`RenderGraph::frame_scoped`) has no output and keeps every pass.
-- `RenderFeature`: adds passes in `build` and frame passes in
-  `build_frame`, declares `requires` and `produces` slots, and says
-  whether it jitters, reads motion or draws once per frame or on demand.
-- `RenderPipeline`: the ordered features of the live renderer.
-  `CameraRenderers` holds the pipelines of other baked renderers and of
-  camera kinds; an output draws with its renderer's, else its kind's,
-  else the live pipeline.
+- `RenderFeature`: adds passes (`build`, `build_frame`), `requires` and
+  `produces` slots, jitter, `reads_motion`, per-frame and on-demand flags.
+- `RenderPipeline`: live ordered features; `CameraRenderers` holds baked
+  and camera-kind pipelines; outputs pick renderer, else kind, else live.
 - `RenderPipelineFrame`: one frame of a render system; `render_output`
   draws one camera output.
 - `FrameTarget`: the texture a frame draws into (`FrameTargetKind`) and
@@ -68,42 +63,44 @@ Package: `acacia-rendering`. Zone: runtime.
    frame target and prepares zones after `PropagateTransforms`.
 2. A render system (`render_pipeline_system`, `render2d_pipeline_system`
    in `acacia-render2d`, `render3d_pipeline_system` in `acacia-material`)
-   calls `drive_render_pipeline`. Without a `FrameTarget` it does
-   nothing; without `GpuDevice`, `RenderGraph` or `RenderPipeline` it
-   records a failure. It runs the caller's prepare step, then
-   `RenderPipelineFrame::begin` runs every pipeline's frame passes once.
+   calls `drive_render_pipeline` (skips without `FrameTarget`; records if
+   missing device/graph/pipeline), runs the prepare step, then calls
+   `RenderPipelineFrame::begin` to run every pipeline's frame passes once.
 3. Per output, `render_output` validates the pipeline against the target,
    sets extents, sample count and clears, begins the view history (with
    jitter), installs the zones, runs the `RenderOutputPreparers` of the
    features drawn, builds the graph, warms pipelines and executes it.
-4. Execution compiles (or reuses) the plan, allocates from `TexturePool`
-   and `BufferPool`, records every live pass, inserting depth resolves,
-   and submits the packets in topological order. Kept textures return to
-   the view history; the rest go back to the pools.
+4. Execution compiles (or reuses) the plan, allocates via `TexturePool`
+   and `BufferPool` alias scopes, records every live pass with depth
+   resolves, and submits packets in topological order. Kept textures
+   pass to view history; other owned handles return to the pools.
 5. `ScreenCaptureRequests` are fulfilled from a target that shows the
    screen. At frame end, views no output rendered are dropped.
 
 ## Invariants and decisions
 
-1. A pass is live only if it writes the output, reads it, is kept
-   (`PassBuilder::keep`, `RenderGraph::keep_texture`) or has side effects
-   (`set_side_effect`), or feeds a live pass. A pruned pass whose write
-   nothing reads fails compilation with `OrphanWriter`, so an unconsumed
-   feature is a reported error, not silently dropped work.
+1. A pass is live if it writes or reads the output, is kept
+   (`PassBuilder::keep`, `RenderGraph::keep_texture`), has side effects
+   (`set_side_effect`) or feeds a live pass; an unread write in a pruned
+   pass fails with `OrphanWriter` instead of silently dropping work.
 2. A later writer of a resource waits for every reader since the previous
    writer. Passes may record in parallel (`parallel`), but they submit in
    one topological order, the same as serial recording.
-3. A pass sampling a multisampled depth gets a nearest-sample resolve
-   inserted before it; without `DepthResolveGpu` that is
-   `DepthResolveUnavailable`, never a wrong read.
-4. Concrete features live downstream, so the crate never names one:
-   packages register constructors, and every player applies a baked
-   renderer through `apply_authored_pipeline`.
+3. Sampling multisampled depth inserts a nearest-sample resolve before
+   it; missing `DepthResolveGpu` fails with `DepthResolveUnavailable`.
+4. Features live downstream: packages register constructors and players
+   apply baked renderers with `apply_authored_pipeline`.
 5. A failed output records its error on the `FrameTarget` and a lost
    device skips the work; neither panics.
 6. Captures render at full scale and never jitter.
 7. `dependency_contract` (`runtime_facing_crates_exclude_the_editor`)
    keeps `acacia-editor`, `acacia-editor-host` and `acacia-editor-app` out.
+8. The compiled-plan cache keeps up to 8 graph shapes, evicting LRU.
+9. `PassBuilder` declaring methods return `VirtualResourceId` handles
+   captured at build time; `RenderResources` offers no lookup by name.
+10. Transient textures and buffers with disjoint pass lifetimes share
+    pooled handles within a frame (extended past `depth_resolves`); kept
+    textures never retire for reuse, and imported resources never alias.
 
 ## Dependencies
 
@@ -132,12 +129,14 @@ Package: `acacia-rendering`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; GPU tests use
-  `acacia-gpu-test-support`. The timestamp, texture-upload, capture and
-  keyed-sort tests open a `GpuDevice` on `acacia-gpu`'s mock backend, which
-  `lib.rs` includes as `timestamp_test_support`. `tests/integration/`:
-  `advanced_dag_acyclic`, `render_graph_phase_gate` (an `insta`
-  snapshot of the pass order), `shader_registry` (`shader-authoring`).
+- `src/tests/` mirrors modules; GPU tests use `acacia-gpu-test-support`
+  (`src/tests/allocator/reuse.rs`: alias reuse, kept/`take_texture`,
+  resolve lifetimes). Mock-device tests (`lib.rs` `timestamp_test_support`)
+  cover timestamps, uploads, captures, `keyed_sort`, depth resolves,
+  execute and `src/tests/allocator/usage_and_memory.rs` (MSAA usage,
+  `MemoryIntent`, buffer `COPY_SRC`).
+- `tests/integration/`: `advanced_dag_acyclic`, `render_graph_phase_gate`
+  (`insta` snapshot), `shader_registry` (`shader-authoring`).
 - Steps: `breadth.acacia-render` (needs a GPU adapter),
   `breadth.acacia-render.shader`, `gpu.render-allocator`,
   `gpu.render-execute`, `gpu.render-phase-gate`,

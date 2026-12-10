@@ -112,17 +112,9 @@ impl RenderFeature for DepthCopyFeature {
         let ssr_attempt =
             crate::SsrTemporalState::producer_attempt(world, graph, crate::ssr_temporal::SsrProducer::DepthCopy);
         graph.add_compute_pass("depth_copy", |b| {
-            b.read("depth");
-            b.write_color("depth_linear", TextureFormat::R32Float);
+            let source_id = b.read("depth");
+            let depth_id = b.write_color("depth_linear", TextureFormat::R32Float);
             b.set_compute_execute(move |ctx, res| {
-                let Some(&source_id) = res.resource_names.get("depth") else {
-                    tracing::warn!("depth_copy: depth resource not found");
-                    return;
-                };
-                let Some(&depth_id) = res.resource_names.get("depth_linear") else {
-                    tracing::warn!("depth_copy: depth_linear resource not found");
-                    return;
-                };
                 let Some(source_handle) = res.allocations.texture_handle(source_id) else {
                     tracing::warn!("depth_copy: depth texture handle missing");
                     return;

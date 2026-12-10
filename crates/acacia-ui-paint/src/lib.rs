@@ -40,7 +40,7 @@ pub use dynamic_source::{
     UiDynamicSourceRefusal, UiDynamicTextureFrame,
 };
 pub use feature::{
-    PreparedWorldUi, UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
+    PreparedWorldUi, UiLayerHandles, UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
     UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiScreenCameraTargetFeature, UiWorldSpaceFeature,
     draw_world_ui_entry, prepare_world_ui_passes,
 };

@@ -10,8 +10,8 @@ fn add_volumetric_integrate_pass(
     params_stream: StreamedBuffer,
 ) {
     graph.add_compute_pass("volumetric_integrate", |builder| {
-        builder.read_buffer("froxel_grid");
-        builder.write_volume(
+        let froxel_id = builder.read_buffer("froxel_grid");
+        let volume_id = builder.write_volume(
             "volumetric_volume",
             acacia_rhi::TextureFormat::Rgba16Float,
             ResourceSizing::Fixed {
@@ -21,14 +21,6 @@ fn add_volumetric_integrate_pass(
             grid_size[2],
         );
         builder.set_compute_execute_with_world(move |context, world, resources| {
-            let Some(&froxel_id) = resources.resource_names.get("froxel_grid") else {
-                tracing::warn!("volumetric_integrate: froxel_grid resource not found");
-                return;
-            };
-            let Some(&volume_id) = resources.resource_names.get("volumetric_volume") else {
-                tracing::warn!("volumetric_integrate: volumetric_volume resource not found");
-                return;
-            };
             let Some(froxel_handle) = resources.allocations.buffer_handle(froxel_id) else {
                 tracing::warn!("volumetric_integrate: froxel_grid handle missing");
                 return;

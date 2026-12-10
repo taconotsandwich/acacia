@@ -291,13 +291,12 @@ fn run_hdr_readback(
     graph.import_texture("post_filter_out", out_handle);
     let deps: Vec<&'static str> = extra_reads.to_vec();
     graph.add_pass("post_filter_readback", move |b| {
-        b.read(read_slot);
+        let id = b.read(read_slot);
         for dep in deps {
             b.read(dep);
         }
         b.write_to("post_filter_out");
         b.set_execute(move |ctx, res| {
-            let id = *res.resource_names.get(read_slot).expect("readback slot missing");
             let handle = res.allocations.texture_handle(id).expect("readback handle missing");
             let view = res.textures.view(handle).expect("readback view failed");
             let bg = res

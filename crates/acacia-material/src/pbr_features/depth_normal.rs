@@ -61,7 +61,7 @@ impl RenderFeature for DepthNormalPrepassFeature {
         );
         graph.add_pass("depth_normal_prepass", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
+            let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
             b.write_color("normal", acacia_rhi::TextureFormat::Rgba16Uint);
             b.write_color("metallic_roughness", acacia_rhi::TextureFormat::Rg16Uint);
             b.write_depth("depth", depth_format);
@@ -108,6 +108,7 @@ impl RenderFeature for DepthNormalPrepassFeature {
                     res,
                     &pipeline_res,
                     PbrPass::DepthNormal,
+                    batch_buffers,
                     &[crate::OpaqueBucket::GBuffer, crate::OpaqueBucket::ForwardPbr],
                 )
                 .unwrap_or_else(|| {

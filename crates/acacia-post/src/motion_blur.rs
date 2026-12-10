@@ -266,17 +266,18 @@ fn add_pass(
     );
     graph.add_pass(kind.output(), move |builder| {
         let scene = builder.read_scene_color();
-        if kind != Pass::Neighbour {
-            builder.read(DEPTH);
-            if params.has_motion != 0 {
-                builder.read(MOTION);
-            }
-            if params.has_reactive != 0 {
-                builder.read(REACTIVE);
-            }
-        }
-        match kind {
-            Pass::Tile => {
+        let (depth, motion, reactive) = if kind != Pass::Neighbour {
+            (
+                Some(builder.read(DEPTH)),
+                (params.has_motion != 0).then(|| builder.read(MOTION)),
+                (params.has_reactive != 0).then(|| builder.read(REACTIVE)),
+            )
+        } else {
+            (None, None, None)
+        };
+        let (velocity, target_id) = match kind {
+            Pass::Tile => (
+                None,
                 builder.write_color_sized(
                     TILES,
                     target_format,
@@ -284,28 +285,39 @@ fn add_pass(
                         width: tiles.0,
                         height: tiles.1,
                     },
-                );
-            }
-            Pass::Neighbour => {
-                builder.read(TILES);
-                builder.write_color_matching(NEIGHBOURS, target_format, TILES);
-            }
+                ),
+            ),
+            Pass::Neighbour => (
+                Some(builder.read(TILES)),
+                builder.write_color_matching(NEIGHBOURS, target_format, TILES),
+            ),
             Pass::Reconstruct => {
-                builder.read(NEIGHBOURS);
-                builder.write_color_matching(COLOR, target_format, &scene);
+                let vel = builder.read(NEIGHBOURS);
+                let out = builder.write_color_sized(
+                    COLOR,
+                    target_format,
+                    ResourceSizing::Matching {
+                        resource: scene,
+                        scale: 1.0,
+                    },
+                );
                 builder.publish_scene_color(COLOR);
+                (Some(vel), out)
             }
-        }
+        };
+        let inputs = gpu::BindInputs {
+            scene,
+            depth,
+            motion,
+            reactive,
+            velocity,
+        };
         builder.set_execute(move |context, resources| {
             let Some(package) = package.as_deref() else {
                 tracing::warn!("motion blur: baked shader package is missing");
                 return;
             };
-            let Some(target) = resources
-                .resource_names
-                .get(kind.output())
-                .and_then(|&id| resources.allocations.attachment_handle(id))
-            else {
+            let Some(target) = resources.allocations.attachment_handle(target_id) else {
                 return;
             };
             let (Ok(target_format), Ok(sample_count)) = (
@@ -318,7 +330,7 @@ fn add_pass(
             else {
                 return;
             };
-            let Some(group) = gpu::bind_group(resources, &pipeline.layout, kind, &scene, &params) else {
+            let Some(group) = gpu::bind_group(resources, &pipeline.layout, kind, inputs, &params) else {
                 return;
             };
             let pass = context.pass();

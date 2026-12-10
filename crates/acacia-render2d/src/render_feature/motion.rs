@@ -94,9 +94,9 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, depth: Option<Textur
             builder.read_buffer(super::WORLD_SPRITE_CULL_READY);
         }
         builder.read_depth("depth");
-        builder.write_color(MOTION, MOTION_FORMAT);
+        let motion_id = builder.write_color(MOTION, MOTION_FORMAT);
         builder.set_execute_with_world(move |context, world, resources| {
-            if let Err(error) = draw(context.pass(), world, resources, depth) {
+            if let Err(error) = draw(context.pass(), world, resources, depth, motion_id) {
                 tracing::warn!("world sprite motion unavailable: {error}");
             }
         });
@@ -108,6 +108,7 @@ fn draw(
     world: &World,
     resources: &RenderResources<'_>,
     depth: TextureFormat,
+    motion_id: acacia_render::VirtualResourceId,
 ) -> Result<(), ShaderError> {
     let (Some(history), Some(view), Some(sprites), Some(shaders), Some(sprite_view), Some(culler_res)) = (
         world.get_resource::<CurrentViewHistory>(),
@@ -119,10 +120,7 @@ fn draw(
     ) else {
         return Ok(());
     };
-    let Some(id) = resources.resource_names.get(MOTION) else {
-        return Ok(());
-    };
-    let Some(handle) = resources.allocations.attachment_handle(*id) else {
+    let Some(handle) = resources.allocations.attachment_handle(motion_id) else {
         return Ok(());
     };
     let Ok(texture) = resources.textures.texture(handle) else {

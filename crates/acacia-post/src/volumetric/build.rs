@@ -57,8 +57,8 @@ macro_rules! volumetric_build {
             let cluster_shaders = Arc::clone(&shader_packages);
             let cluster_params = Arc::clone(&self.cluster_params);
             graph.add_compute_pass("volumetric_cluster_params", |b| {
-                b.read_buffer("light_cluster_params");
-                b.write_buffer(
+                let src_id = b.read_buffer("light_cluster_params");
+                let dst_id = b.write_buffer(
                     "volumetric_cluster_params",
                     acacia_rhi::BufferUsages::STORAGE
                         | acacia_rhi::BufferUsages::UNIFORM
@@ -66,18 +66,13 @@ macro_rules! volumetric_build {
                     LIGHT_CLUSTER_PARAMS_BYTES,
                 );
                 b.set_compute_execute(move |ctx, res| {
-                    let Some(src) = res
-                        .resource_names
-                        .get("light_cluster_params")
-                        .and_then(|&id| res.allocations.buffer(id, res.buffers))
-                    else {
+                    let Some(src) = res.allocations.buffer(src_id, res.buffers) else {
                         tracing::warn!("volumetric_cluster_params: source params unavailable");
                         return;
                     };
                     let Some(dst) = res
-                        .resource_names
-                        .get("volumetric_cluster_params")
-                        .and_then(|&id| res.allocations.buffer_handle(id))
+                        .allocations
+                        .buffer_handle(dst_id)
                         .and_then(|h| res.buffers.get(h).ok())
                     else {
                         tracing::warn!("volumetric_cluster_params: dest params unavailable");
@@ -126,21 +121,25 @@ macro_rules! volumetric_build {
         graph.add_compute_pass("volumetric_scatter", |b| {
             // Read the maps imported for this output, including the local
             // arrays rendered once in the frame graph.
-            let shadow_names = ["shadow_atlas", "shadow_cascades", "shadow_point_cubes", "shadow_spot_array"];
-            for name in shadow_names {
-                if b.has_resource(name) { b.read(name); }
-            }
-            if clustered {
-                b.read_buffer("volumetric_cluster_params");
-                b.read_buffer("light_clusters");
-                b.read_buffer("light_cluster_indices");
-            }
-            b.write_buffer("froxel_grid", acacia_rhi::BufferUsages::STORAGE, buffer_size);
+            const SHADOW_NAMES: [&str; 4] = [
+                "shadow_atlas",
+                "shadow_cascades",
+                "shadow_point_cubes",
+                "shadow_spot_array",
+            ];
+            let shadows: [Option<acacia_render::VirtualResourceId>; 4] =
+                SHADOW_NAMES.map(|n| b.has_resource(n).then(|| b.read(n)));
+            let cluster_ids = if clustered {
+                Some((
+                    b.read_buffer("volumetric_cluster_params"),
+                    b.read_buffer("light_clusters"),
+                    b.read_buffer("light_cluster_indices"),
+                ))
+            } else {
+                None
+            };
+            let fg_id = b.write_buffer("froxel_grid", acacia_rhi::BufferUsages::STORAGE, buffer_size);
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                let Some(&fg_id) = res.resource_names.get("froxel_grid") else {
-                    tracing::warn!("volumetric_scatter: froxel_grid resource not found");
-                    return;
-                };
                 let Some(fg_handle) = res.allocations.buffer_handle(fg_id) else {
                     tracing::warn!("volumetric_scatter: froxel_grid handle missing");
                     return;
@@ -162,21 +161,18 @@ macro_rules! volumetric_build {
                 // `volumetric_cluster_params` prepass (bound as a uniform);
                 // `clusters` and `indices` are the light clusters' storage buffers.
                 let cluster_buffers: Option<(&Buffer, &Buffer, &Buffer)> =
-                    if clustered {
+                    if let Some((params_id, clusters_id, indices_id)) = cluster_ids {
                         let fp_params = res
-                            .resource_names
-                            .get("volumetric_cluster_params")
-                            .and_then(|&id| res.allocations.buffer_handle(id))
+                            .allocations
+                            .buffer_handle(params_id)
                             .and_then(|h| res.buffers.get(h).ok());
                         let fp_clusters = res
-                            .resource_names
-                            .get("light_clusters")
-                            .and_then(|&id| res.allocations.buffer_handle(id))
+                            .allocations
+                            .buffer_handle(clusters_id)
                             .and_then(|h| res.buffers.get(h).ok());
                         let fp_indices = res
-                            .resource_names
-                            .get("light_cluster_indices")
-                            .and_then(|&id| res.allocations.buffer_handle(id))
+                            .allocations
+                            .buffer_handle(indices_id)
                             .and_then(|h| res.buffers.get(h).ok());
                         match (fp_params, fp_clusters, fp_indices) {
                             (Some(p), Some(c), Some(i)) => Some((p, c, i)),
@@ -199,9 +195,8 @@ macro_rules! volumetric_build {
                 let view = active_camera_view(world);
                 let inv_view = view.inverse();
 
-                let shadow_view = |name: &str, dimension| {
-                    let id = *res.resource_names.get(name)?;
-                    let handle = res.allocations.texture_handle(id)?;
+                let shadow_view = |id: Option<acacia_render::VirtualResourceId>, dimension| {
+                    let handle = res.allocations.texture_handle(id?)?;
                     let texture = res.textures.texture(handle).ok()?;
                     Some(texture.create_view(&TextureViewDescriptor {
                         label: Some("volumetric_shadow_view".into()),
@@ -209,10 +204,11 @@ macro_rules! volumetric_build {
                         ..Default::default()
                     }))
                 };
-                let shadow_atlas_view = shadow_view("shadow_atlas", TextureViewDimension::D2);
-                let cascade_view = shadow_view("shadow_cascades", TextureViewDimension::D2Array);
-                let point_view = shadow_view("shadow_point_cubes", TextureViewDimension::CubeArray);
-                let spot_view = shadow_view("shadow_spot_array", TextureViewDimension::D2Array);
+                let [atlas_id, cascade_id, point_id, spot_id] = shadows;
+                let shadow_atlas_view = shadow_view(atlas_id, TextureViewDimension::D2);
+                let cascade_view = shadow_view(cascade_id, TextureViewDimension::D2Array);
+                let point_view = shadow_view(point_id, TextureViewDimension::CubeArray);
+                let spot_view = shadow_view(spot_id, TextureViewDimension::D2Array);
                 let shadow_uniform_handle = world
                     .get_resource::<ShadowUniformBuffer>()
                     .map(|res| res.buffer);

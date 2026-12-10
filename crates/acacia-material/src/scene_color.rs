@@ -417,11 +417,7 @@ impl RenderFeature for SceneColorCopyFeature {
                     tracing::warn!("scene_color_copy: SceneColorTarget missing");
                     return;
                 };
-                let Some(&hdr_id) = res.resource_names.get(scene.as_str()) else {
-                    tracing::warn!("scene_color_copy: hdr resource not found");
-                    return;
-                };
-                let Some(hdr_handle) = res.allocations.texture_handle(hdr_id) else {
+                let Some(hdr_handle) = res.allocations.texture_handle(scene) else {
                     tracing::warn!("scene_color_copy: hdr texture handle missing");
                     return;
                 };

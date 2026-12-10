@@ -8,6 +8,7 @@
 use crate::builder::PassBuilder;
 use crate::capture::SCENE_COLOR_GRAPH_TEXTURE;
 use crate::graph::RenderGraph;
+use crate::resource::VirtualResourceId;
 
 impl RenderGraph {
     /// Name of the latest scene colour: the texture a pass last published
@@ -21,12 +22,11 @@ impl RenderGraph {
 }
 
 impl PassBuilder<'_> {
-    /// Read the latest scene colour, and return its name for the execute
-    /// callback to look the texture up by.
-    pub fn read_scene_color(&mut self) -> String {
+    /// Read the latest scene colour, and return its resource handle for the
+    /// execute callback to look the texture up by.
+    pub fn read_scene_color(&mut self) -> VirtualResourceId {
         let name = self.graph.scene_color().to_owned();
-        self.read(&name);
-        name
+        self.read(&name)
     }
 
     /// Publish `name`, a colour texture this pass writes, as the latest

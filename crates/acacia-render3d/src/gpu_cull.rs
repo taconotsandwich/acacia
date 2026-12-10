@@ -312,7 +312,7 @@ impl RenderFeature for GpuCullFeature {
 
         // Pass 2: GPU culling -- read instances, write compacted results.
         graph.add_compute_pass("gpu_cull", |b| {
-            b.read_buffer("instance_data");
+            let instance_id = b.read_buffer("instance_data");
             // COPY_SRC is included so the `indirect_args.instance_count`
             // field can be read back from the GPU for parity tests against
             // the CPU reference culling implementation.
@@ -320,7 +320,7 @@ impl RenderFeature for GpuCullFeature {
             // to zero via `queue.write_buffer` before the atomicAdd compaction;
             // without it, running this pass through the render graph (as the
             // GPU-driven draw path does) trips a wgpu usage-validation error.
-            b.write_buffer(
+            let indirect_id = b.write_buffer(
                 "indirect_args",
                 acacia_rhi::BufferUsages::INDIRECT
                     | acacia_rhi::BufferUsages::STORAGE
@@ -328,7 +328,7 @@ impl RenderFeature for GpuCullFeature {
                     | acacia_rhi::BufferUsages::COPY_DST,
                 indirect_args_size,
             );
-            b.write_buffer(
+            let visible_id = b.write_buffer(
                 "visible_instances",
                 acacia_rhi::BufferUsages::STORAGE,
                 visible_instances_size,
@@ -357,32 +357,26 @@ impl RenderFeature for GpuCullFeature {
             // hold, the culling shader is compiled with the HAS_HIZ define,
             // enabling the HiZ occlusion test against the previous frame's
             // depth pyramid.
-            let has_hiz = hiz_enabled && b.has_resource("hiz_pyramid");
-            if has_hiz {
-                b.read_buffer("hiz_pyramid");
-            }
+            let hiz_id = (hiz_enabled && b.has_resource("hiz_pyramid")).then(|| b.read_buffer("hiz_pyramid"));
 
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 // Resolve the graph-allocated buffers. A missing resource means
                 // the graph was built without this pass's outputs, in which case
                 // there is nothing to dispatch.
-                let resolve = |name: &str| {
-                    res.resource_names
-                        .get(name)
-                        .and_then(|&id| res.allocations.buffer_handle(id))
+                let resolve = |id| {
+                    res.allocations
+                        .buffer_handle(id)
                         .and_then(|handle| res.buffers.get(handle).ok())
                 };
-                let (Some(instance_buffer), Some(indirect_buffer), Some(visible_buffer)) = (
-                    resolve("instance_data"),
-                    resolve("indirect_args"),
-                    resolve("visible_instances"),
-                ) else {
+                let (Some(instance_buffer), Some(indirect_buffer), Some(visible_buffer)) =
+                    (resolve(instance_id), resolve(indirect_id), resolve(visible_id))
+                else {
                     return;
                 };
 
                 // The HiZ occlusion path is active only when the dependency was
                 // declared at build time AND the pyramid buffer is resolvable.
-                let hiz_buffer = if has_hiz { resolve("hiz_pyramid") } else { None };
+                let hiz_buffer = hiz_id.and_then(resolve);
                 let use_hiz = hiz_buffer.is_some();
 
                 // Upload the CPU instance records and reset the indirect args so

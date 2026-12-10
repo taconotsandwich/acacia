@@ -21,6 +21,23 @@ struct PoolKey {
     view_formats: Vec<TextureFormat>,
 }
 
+impl PoolKey {
+    fn from_descriptor(desc: &TextureDescriptor) -> Self {
+        Self {
+            format: desc.format,
+            width: desc.size.width,
+            height: desc.size.height,
+            depth_or_array_layers: desc.size.depth_or_array_layers,
+            mip_level_count: desc.mip_level_count,
+            sample_count: desc.sample_count,
+            dimension: desc.dimension,
+            usage_bits: desc.usage.bits(),
+            memory: desc.memory,
+            view_formats: desc.view_formats.clone(),
+        }
+    }
+}
+
 struct PoolEntry {
     handle: GpuTextureId,
     idle_frames: u32,
@@ -29,6 +46,44 @@ struct PoolEntry {
 pub struct TexturePool {
     available: HashMap<PoolKey, Vec<PoolEntry>>,
     in_use: HashMap<GpuTextureId, PoolKey>,
+}
+
+/// Intra-frame alias scope that reuses retired handles with matching
+/// descriptors while keeping every physical handle checked out of
+/// [`TexturePool`] until the scope is released.
+pub struct TextureAliasScope<'a> {
+    pool: &'a mut TexturePool,
+    reusable: HashMap<PoolKey, Vec<GpuTextureId>>,
+    owned: Vec<GpuTextureId>,
+}
+
+impl<'a> TextureAliasScope<'a> {
+    pub fn acquire(&mut self, textures: &mut TextureStore, gpu: &GpuDevice, desc: &TextureDescriptor) -> GpuTextureId {
+        let key = PoolKey::from_descriptor(desc);
+        if let Some(handles) = self.reusable.get_mut(&key)
+            && let Some(handle) = handles.pop()
+        {
+            return handle;
+        }
+        let handle = self.pool.acquire_with_key(textures, gpu, desc, key);
+        self.owned.push(handle);
+        handle
+    }
+
+    pub fn retire(&mut self, handle: GpuTextureId) {
+        if let Some(key) = self.pool.in_use.get(&handle).cloned() {
+            let handles = self.reusable.entry(key).or_default();
+            debug_assert!(
+                !handles.contains(&handle),
+                "texture handle {handle:?} retired twice in alias scope"
+            );
+            handles.push(handle);
+        }
+    }
+
+    pub fn finish(self) -> Vec<GpuTextureId> {
+        self.owned
+    }
 }
 
 impl Resource for TexturePool {}
@@ -41,20 +96,25 @@ impl TexturePool {
         }
     }
 
-    pub fn acquire(&mut self, textures: &mut TextureStore, gpu: &GpuDevice, desc: &TextureDescriptor) -> GpuTextureId {
-        let key = PoolKey {
-            format: desc.format,
-            width: desc.size.width,
-            height: desc.size.height,
-            depth_or_array_layers: desc.size.depth_or_array_layers,
-            mip_level_count: desc.mip_level_count,
-            sample_count: desc.sample_count,
-            dimension: desc.dimension,
-            usage_bits: desc.usage.bits(),
-            memory: desc.memory,
-            view_formats: desc.view_formats.clone(),
-        };
+    pub fn alias_scope(&mut self) -> TextureAliasScope<'_> {
+        TextureAliasScope {
+            pool: self,
+            reusable: HashMap::new(),
+            owned: Vec::new(),
+        }
+    }
 
+    pub fn acquire(&mut self, textures: &mut TextureStore, gpu: &GpuDevice, desc: &TextureDescriptor) -> GpuTextureId {
+        self.acquire_with_key(textures, gpu, desc, PoolKey::from_descriptor(desc))
+    }
+
+    fn acquire_with_key(
+        &mut self,
+        textures: &mut TextureStore,
+        gpu: &GpuDevice,
+        desc: &TextureDescriptor,
+        key: PoolKey,
+    ) -> GpuTextureId {
         if let Some(entries) = self.available.get_mut(&key)
             && let Some(entry) = entries.pop()
         {

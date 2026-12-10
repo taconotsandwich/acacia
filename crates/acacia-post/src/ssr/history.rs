@@ -37,9 +37,9 @@ impl RenderFeature for SsrSceneHistoryFeature {
         let width = graph.viewport_width();
         let height = graph.viewport_height();
         graph.add_compute_pass("ssr_scene_history", |builder| {
-            builder.read(&scene);
+            let scene_id = builder.read(&scene);
             builder.read("ssr_result");
-            builder.write_color("ssr_scene_color", TextureFormat::Rgba16Float);
+            let output_id = builder.write_color("ssr_scene_color", TextureFormat::Rgba16Float);
             builder.set_compute_execute(move |context, resources| {
                 if !attempt.source_ready() {
                     return;
@@ -47,11 +47,10 @@ impl RenderFeature for SsrSceneHistoryFeature {
                 let Some(package) = shaders.history_copy.as_ref() else {
                     return;
                 };
-                let lookup = |name: &str| {
-                    let id = *resources.resource_names.get(name)?;
-                    resources.allocations.texture_handle(id)
-                };
-                let (Some(input), Some(output)) = (lookup(&scene), lookup("ssr_scene_color")) else {
+                let (Some(input), Some(output)) = (
+                    resources.allocations.texture_handle(scene_id),
+                    resources.allocations.texture_handle(output_id),
+                ) else {
                     return;
                 };
                 let (Ok(input), Ok(output_view)) = (resources.textures.view(input), resources.textures.view(output))

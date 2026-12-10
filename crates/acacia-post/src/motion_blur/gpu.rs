@@ -5,14 +5,14 @@ use acacia_gpu::api::{
     RenderPipeline, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError, api::ShaderArtifactPackage};
-use acacia_render::RenderResources;
+use acacia_render::{RenderResources, VirtualResourceId};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, SamplerBindingType,
     SamplerDescriptor, TextureSampleType, TextureViewDimension,
 };
 use acacia_rhi::{BufferUsages, ShaderStages};
 
-use super::{DEPTH, MOTION, NEIGHBOURS, Pass, REACTIVE, TILES};
+use super::Pass;
 use crate::pipeline_cache::PostPipelineKey;
 use crate::temporal_aa::gpu::{depth_view, texture_view};
 use crate::uniforms::MotionBlurParamsGpu;
@@ -93,15 +93,24 @@ fn layout(gpu: &GpuDevice, kind: Pass) -> Result<BindGroupLayout, GpuError> {
     gpu.create_bind_group_layout(&BindGroupLayoutDescriptor::new(entries.to_vec()).with_label(kind.output()))
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct BindInputs {
+    pub(super) scene: VirtualResourceId,
+    pub(super) depth: Option<VirtualResourceId>,
+    pub(super) motion: Option<VirtualResourceId>,
+    pub(super) reactive: Option<VirtualResourceId>,
+    pub(super) velocity: Option<VirtualResourceId>,
+}
+
 pub(super) fn bind_group(
     resources: &RenderResources<'_>,
     layout: &BindGroupLayout,
     kind: Pass,
-    scene: &str,
+    inputs: BindInputs,
     params: &MotionBlurParamsGpu,
 ) -> Option<BindGroup> {
     let gpu = resources.gpu;
-    let (scene, _) = texture_view(resources, scene)?;
+    let (scene, _) = texture_view(resources, inputs.scene)?;
     let buffer = gpu
         .create_buffer_init(&BufferInitDescriptor {
             label: Some(kind.output()),
@@ -109,10 +118,9 @@ pub(super) fn bind_group(
             usage: BufferUsages::UNIFORM,
         })
         .ok()?;
-    let depth = if kind == Pass::Neighbour {
-        None
-    } else {
-        Some(depth_view(resources, DEPTH)?)
+    let depth = match inputs.depth {
+        Some(id) => Some(depth_view(resources, id)?),
+        None => None,
     };
     let sampler = if kind == Pass::Reconstruct {
         Some(
@@ -132,15 +140,13 @@ pub(super) fn bind_group(
         resource: buffer.as_entire_binding(),
     }];
     if let Some(depth) = depth.as_ref() {
-        let motion = if params.has_motion != 0 {
-            texture_view(resources, MOTION)?.0
-        } else {
-            scene
+        let motion = match inputs.motion {
+            Some(id) => texture_view(resources, id)?.0,
+            None => scene,
         };
-        let reactive = if params.has_reactive != 0 {
-            texture_view(resources, REACTIVE)?.0
-        } else {
-            scene
+        let reactive = match inputs.reactive {
+            Some(id) => texture_view(resources, id)?.0,
+            None => scene,
         };
         entries.extend([
             BindGroupEntry {
@@ -157,8 +163,8 @@ pub(super) fn bind_group(
             },
         ]);
     }
-    if kind != Pass::Tile {
-        let velocity = texture_view(resources, if kind == Pass::Neighbour { TILES } else { NEIGHBOURS })?.0;
+    if let Some(velocity_id) = inputs.velocity {
+        let velocity = texture_view(resources, velocity_id)?.0;
         entries.push(BindGroupEntry {
             binding: 4,
             resource: BindingResource::TextureView(velocity),

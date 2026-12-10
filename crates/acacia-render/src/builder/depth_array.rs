@@ -1,7 +1,7 @@
 use acacia_rhi::{TextureDimension, TextureFormat};
 
 use super::PassBuilder;
-use crate::resource::ResourceSizing;
+use crate::resource::{ResourceSizing, VirtualResourceId};
 
 impl PassBuilder<'_> {
     /// Declare a square, multi-layer depth array attachment output.
@@ -11,7 +11,13 @@ impl PassBuilder<'_> {
     /// output. The physical texture is `D2` with `depth_or_array_layers =
     /// layer_count`; its default view is `D2Array`, which a multiview pass
     /// renders to across all layers at once. Pair with `set_multiview(layer_count)`.
-    pub fn write_depth_array(&mut self, name: &str, format: TextureFormat, layer_resolution: u32, layer_count: u32) {
+    pub fn write_depth_array(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        layer_resolution: u32,
+        layer_count: u32,
+    ) -> VirtualResourceId {
         let res_id = self.get_or_create_texture(
             name,
             format,
@@ -23,6 +29,7 @@ impl PassBuilder<'_> {
             layer_count,
         );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
+        res_id
     }
 
     /// Declare a window into a (possibly shared) multi-layer depth array.
@@ -52,7 +59,7 @@ impl PassBuilder<'_> {
         total_layers: u32,
         base_layer: u32,
         view_count: u32,
-    ) {
+    ) -> VirtualResourceId {
         debug_assert!(
             base_layer + view_count <= total_layers,
             "multiview window [{base_layer}, {}) exceeds array layer count {total_layers}",
@@ -71,6 +78,7 @@ impl PassBuilder<'_> {
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
         self.graph.passes[self.pass_id.0 as usize].clear_depth = true;
         self.set_multiview_window(base_layer, view_count);
+        res_id
     }
 
     /// Declare one layer of a shared depth array as this pass's output.
@@ -88,7 +96,7 @@ impl PassBuilder<'_> {
         layer_resolution: u32,
         total_layers: u32,
         layer: u32,
-    ) {
+    ) -> VirtualResourceId {
         assert!(layer < total_layers, "depth array layer exceeds its layer count");
         let res_id = self.claim_texture(
             name,
@@ -104,5 +112,6 @@ impl PassBuilder<'_> {
         pass.depth_output = Some(res_id);
         pass.depth_layer = Some(layer);
         pass.clear_depth |= !pass.reads.contains(&res_id);
+        res_id
     }
 }

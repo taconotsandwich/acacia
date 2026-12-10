@@ -216,13 +216,13 @@ impl RenderFeature for LightClustersFeature {
         graph.import_buffer("light_cluster_params", parameters.buffer(params));
         let pipeline_cache = Arc::clone(&self.pipeline);
         graph.add_compute_pass("light_clusters", |b| {
-            b.read_buffer("light_cluster_params");
-            b.write_buffer(
+            let params_id = b.read_buffer("light_cluster_params");
+            let clusters_id = b.write_buffer(
                 "light_clusters",
                 acacia_rhi::BufferUsages::STORAGE,
                 clusters_size.max(std::mem::size_of::<LightClusterGpu>() as u64),
             );
-            b.write_buffer(
+            let indices_id = b.write_buffer(
                 "light_cluster_indices",
                 acacia_rhi::BufferUsages::STORAGE,
                 indices_size.max(std::mem::size_of::<u32>() as u64),
@@ -237,15 +237,6 @@ impl RenderFeature for LightClustersFeature {
                     return;
                 };
 
-                let Some(&params_id) = res.resource_names.get("light_cluster_params") else {
-                    return;
-                };
-                let Some(&clusters_id) = res.resource_names.get("light_clusters") else {
-                    return;
-                };
-                let Some(&indices_id) = res.resource_names.get("light_cluster_indices") else {
-                    return;
-                };
                 let Some(params_buffer) = res.allocations.buffer(params_id, res.buffers) else {
                     return;
                 };

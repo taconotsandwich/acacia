@@ -608,3 +608,6 @@ fn mixed_render_and_compute_writers_union_usage_flags() {
     assert!(usage.contains(acacia_rhi::TextureUsages::TEXTURE_BINDING));
     assert!(usage.contains(acacia_rhi::TextureUsages::COPY_SRC));
 }
+
+mod reuse;
+mod usage_and_memory;

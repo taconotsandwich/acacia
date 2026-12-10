@@ -14,6 +14,16 @@ struct PoolKey {
     memory: MemoryIntent,
 }
 
+impl PoolKey {
+    fn from_descriptor(desc: &BufferDescriptor) -> Self {
+        Self {
+            size: desc.size,
+            usage: desc.usage,
+            memory: desc.memory,
+        }
+    }
+}
+
 struct PoolEntry {
     handle: GpuBufferId,
     idle_frames: u32,
@@ -22,6 +32,44 @@ struct PoolEntry {
 pub struct BufferPool {
     available: HashMap<PoolKey, Vec<PoolEntry>>,
     in_use: HashMap<GpuBufferId, PoolKey>,
+}
+
+/// Intra-frame alias scope that reuses retired handles with matching
+/// descriptors while keeping every physical handle checked out of
+/// [`BufferPool`] until the scope is released.
+pub struct BufferAliasScope<'a> {
+    pool: &'a mut BufferPool,
+    reusable: HashMap<PoolKey, Vec<GpuBufferId>>,
+    owned: Vec<GpuBufferId>,
+}
+
+impl<'a> BufferAliasScope<'a> {
+    pub fn acquire(&mut self, buffers: &mut BufferStore, gpu: &GpuDevice, desc: &BufferDescriptor) -> GpuBufferId {
+        let key = PoolKey::from_descriptor(desc);
+        if let Some(handles) = self.reusable.get_mut(&key)
+            && let Some(handle) = handles.pop()
+        {
+            return handle;
+        }
+        let handle = self.pool.acquire_with_key(buffers, gpu, desc, key);
+        self.owned.push(handle);
+        handle
+    }
+
+    pub fn retire(&mut self, handle: GpuBufferId) {
+        if let Some(key) = self.pool.in_use.get(&handle).cloned() {
+            let handles = self.reusable.entry(key).or_default();
+            debug_assert!(
+                !handles.contains(&handle),
+                "buffer handle {handle:?} retired twice in alias scope"
+            );
+            handles.push(handle);
+        }
+    }
+
+    pub fn finish(self) -> Vec<GpuBufferId> {
+        self.owned
+    }
 }
 
 impl Resource for BufferPool {}
@@ -34,13 +82,25 @@ impl BufferPool {
         }
     }
 
-    pub fn acquire(&mut self, buffers: &mut BufferStore, gpu: &GpuDevice, desc: &BufferDescriptor) -> GpuBufferId {
-        let key = PoolKey {
-            size: desc.size,
-            usage: desc.usage,
-            memory: desc.memory,
-        };
+    pub fn alias_scope(&mut self) -> BufferAliasScope<'_> {
+        BufferAliasScope {
+            pool: self,
+            reusable: HashMap::new(),
+            owned: Vec::new(),
+        }
+    }
 
+    pub fn acquire(&mut self, buffers: &mut BufferStore, gpu: &GpuDevice, desc: &BufferDescriptor) -> GpuBufferId {
+        self.acquire_with_key(buffers, gpu, desc, PoolKey::from_descriptor(desc))
+    }
+
+    fn acquire_with_key(
+        &mut self,
+        buffers: &mut BufferStore,
+        gpu: &GpuDevice,
+        desc: &BufferDescriptor,
+        key: PoolKey,
+    ) -> GpuBufferId {
         if let Some(entries) = self.available.get_mut(&key)
             && let Some(entry) = entries.pop()
         {

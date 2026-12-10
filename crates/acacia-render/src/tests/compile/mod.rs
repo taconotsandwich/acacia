@@ -645,4 +645,5 @@ mod strict;
 
 mod frame_scoped;
 
+mod cache;
 mod kept;

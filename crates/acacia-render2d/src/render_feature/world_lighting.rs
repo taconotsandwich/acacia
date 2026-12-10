@@ -35,11 +35,15 @@ pub(crate) fn layout(gpu: &GpuDevice) -> Result<BindGroupLayout, GpuError> {
     )
 }
 
-pub(crate) fn bind(world: &World, resources: &RenderResources<'_>, layout: &BindGroupLayout) -> Option<BindGroup> {
+pub(crate) fn bind(
+    world: &World,
+    resources: &RenderResources<'_>,
+    layout: &BindGroupLayout,
+    shadow_id: acacia_render::VirtualResourceId,
+) -> Option<BindGroup> {
     let lights = world.get_resource::<acacia_light2d::LightBuffer2D>()?;
     let buffer = lights.buffer()?;
-    let id = resources.resource_names.get(acacia_light2d::SHADOW_MAP_2D_NAME)?;
-    let shadow = resources.allocations.texture_handle(*id)?;
+    let shadow = resources.allocations.texture_handle(shadow_id)?;
     let shadow = resources.textures.view(shadow).ok()?;
     resources
         .gpu

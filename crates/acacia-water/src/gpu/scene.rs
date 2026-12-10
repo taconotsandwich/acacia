@@ -9,7 +9,7 @@ use acacia_gpu::api::{
     ComputePipelineDescriptor, PipelineCompilationOptions, PipelineLayoutDescriptor, Sampler, ShaderModuleDescriptor,
 };
 use acacia_gpu::{GpuDevice, GpuError, GpuTextureId};
-use acacia_render::RenderResources;
+use acacia_render::{RenderResources, VirtualResourceId};
 use acacia_rhi::{
     AddressMode, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, SamplerBindingType, SamplerDescriptor,
     ShaderStages, StorageTextureAccess, TextureFormat, TextureSampleType, TextureViewDimension,
@@ -32,6 +32,20 @@ pub(crate) struct ScenePipelines {
     /// The layout of the copies in the water shader, as its group 3.
     pub(crate) layout: BindGroupLayout,
     sampler: Sampler,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct CopyIds {
+    pub(crate) scene: VirtualResourceId,
+    pub(crate) depth: VirtualResourceId,
+    pub(crate) color_copy: VirtualResourceId,
+    pub(crate) depth_copy: VirtualResourceId,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct SceneIds {
+    pub(crate) color: VirtualResourceId,
+    pub(crate) depth: VirtualResourceId,
 }
 
 impl ScenePipelines {
@@ -114,25 +128,23 @@ impl ScenePipelines {
         })
     }
 
-    /// Copy the colour named `scene` and the depth named `depth` into the
-    /// water's copies.
+    /// Copy the scene colour and depth into the water's copies.
     pub(crate) fn copy(
         &self,
         pass: &mut ComputePass<'_>,
         resources: &RenderResources<'_>,
-        scene: &str,
-        depth: &str,
+        ids: CopyIds,
     ) -> Result<(), GpuError> {
-        let color_copy = texture(resources, SCENE_COLOR)?;
+        let color_copy = texture(resources, ids.color_copy, SCENE_COLOR)?;
         let size = resources.textures.size(color_copy)?;
         let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("water scene copy"),
             layout: &self.copy_layout,
             entries: &[
-                view_entry(0, resources, texture(resources, scene)?)?,
-                view_entry(1, resources, texture(resources, depth)?)?,
+                view_entry(0, resources, texture(resources, ids.scene, "scene_color")?)?,
+                view_entry(1, resources, texture(resources, ids.depth, "depth")?)?,
                 view_entry(2, resources, color_copy)?,
-                view_entry(3, resources, texture(resources, SCENE_DEPTH)?)?,
+                view_entry(3, resources, texture(resources, ids.depth_copy, SCENE_DEPTH)?)?,
             ],
         })?;
         pass.set_pipeline(&self.copy);
@@ -142,29 +154,28 @@ impl ScenePipelines {
     }
 
     /// The copies bound for the water shader.
-    pub(crate) fn bind(&self, resources: &RenderResources<'_>) -> Result<BindGroup, GpuError> {
+    pub(crate) fn bind(&self, resources: &RenderResources<'_>, ids: SceneIds) -> Result<BindGroup, GpuError> {
         resources.gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("water scene"),
             layout: &self.layout,
             entries: &[
-                view_entry(0, resources, texture(resources, SCENE_COLOR)?)?,
+                view_entry(0, resources, texture(resources, ids.color, SCENE_COLOR)?)?,
                 BindGroupEntry {
                     binding: 1,
                     resource: BindingResource::Sampler(&self.sampler),
                 },
-                view_entry(2, resources, texture(resources, SCENE_DEPTH)?)?,
+                view_entry(2, resources, texture(resources, ids.depth, SCENE_DEPTH)?)?,
             ],
         })
     }
 }
 
-/// The texture the frame holds as `name`.
-fn texture(resources: &RenderResources<'_>, name: &str) -> Result<GpuTextureId, GpuError> {
+/// The texture the frame holds for `id`.
+fn texture(resources: &RenderResources<'_>, id: VirtualResourceId, label: &str) -> Result<GpuTextureId, GpuError> {
     resources
-        .resource_names
-        .get(name)
-        .and_then(|&id| resources.allocations.texture_handle(id))
-        .ok_or_else(|| GpuError::Command(format!("the frame holds no {name} for the water")))
+        .allocations
+        .texture_handle(id)
+        .ok_or_else(|| GpuError::Command(format!("the frame holds no {label} for the water")))
 }
 
 fn view_entry<'a>(

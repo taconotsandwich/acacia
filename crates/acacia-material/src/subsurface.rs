@@ -211,22 +211,32 @@ impl RenderFeature for SubsurfaceFeature {
         let package = shader_package(world, samples).ok();
         let cell = Arc::clone(&self.pipeline);
         graph.add_pass("subsurface", move |builder| {
-            if samples > 1 {
-                builder.read_multisampled(&source);
-                builder.read_multisampled("sss_irradiance");
+            let sharp = if samples > 1 {
+                builder.read_multisampled(&source)
             } else {
-                builder.read(&source);
+                builder.read(&source)
+            };
+            if samples > 1 {
+                builder.read_multisampled("sss_irradiance");
             }
-            builder.read("sss_irradiance");
-            builder.read("albedo");
-            builder.read("normal");
-            builder.read("model");
-            builder.read("depth");
+            let irradiance = builder.read("sss_irradiance");
+            let albedo = builder.read("albedo");
+            let normal = builder.read("normal");
+            let model = builder.read("model");
+            let depth = builder.read("depth");
             if samples > 1 {
                 builder.read_depth("depth");
             }
             builder.write_color_matching("sss_hdr", format, &source);
             builder.publish_scene_color("sss_hdr");
+            let inputs = gpu::Inputs {
+                sharp,
+                irradiance,
+                albedo,
+                normal,
+                model,
+                depth,
+            };
             builder.set_execute_with_world(move |ctx, world, resources| {
                 let Some(package) = package.as_ref() else {
                     return;
@@ -245,7 +255,7 @@ impl RenderFeature for SubsurfaceFeature {
                 let Ok(pipeline) = subsurface_pipeline(&cell, resources.gpu, camera_layout, package, target) else {
                     return;
                 };
-                let Some(group) = gpu::bind(resources, world, &pipeline.layout, &source, samples) else {
+                let Some(group) = gpu::bind(resources, world, &pipeline.layout, inputs, samples) else {
                     return;
                 };
                 let Some(camera) = world.get_resource::<crate::CameraUniformBuffer>() else {

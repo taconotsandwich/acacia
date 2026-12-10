@@ -6,7 +6,7 @@ use acacia_gpu::api::{
     RenderPipeline,
 };
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuError};
-use acacia_render::{PassBuilder, RenderResources};
+use acacia_render::{PassBuilder, RenderResources, VirtualResourceId};
 use acacia_render3d::{INDIRECT_ARGS_STRIDE, InstanceData, RenderPassDispatcher, dispatch_indirect_draws};
 
 use super::compact::fallback_model_layout;
@@ -19,25 +19,39 @@ use crate::DefaultMaterialBindGroups;
 
 const INSTANCE_DATA_BYTES: u64 = std::mem::size_of::<InstanceData>() as u64;
 
+/// Graph buffer handles captured at pass-build time for a compacted batch set.
+#[derive(Clone, Copy)]
+pub(crate) struct CompactBufferIds {
+    pub(crate) indirect: VirtualResourceId,
+    pub(crate) compacted: VirtualResourceId,
+}
+
 /// Declare read dependencies on compacted opaque buffers when compaction is in the graph.
-pub(crate) fn declare_opaque_batch_reads(b: &mut PassBuilder<'_>) {
+pub(crate) fn declare_opaque_batch_reads(b: &mut PassBuilder<'_>) -> Option<CompactBufferIds> {
     if b.has_resource(OPAQUE_INDIRECT_ARGS_BUFFER) && b.has_resource(OPAQUE_COMPACTED_INSTANCES_BUFFER) {
-        b.read_buffer(OPAQUE_INDIRECT_ARGS_BUFFER);
-        b.read_buffer(OPAQUE_COMPACTED_INSTANCES_BUFFER);
+        Some(CompactBufferIds {
+            indirect: b.read_buffer(OPAQUE_INDIRECT_ARGS_BUFFER),
+            compacted: b.read_buffer(OPAQUE_COMPACTED_INSTANCES_BUFFER),
+        })
+    } else {
+        None
     }
 }
 
 /// Declare read dependencies on phase-2 compacted opaque buffers when present in the graph.
-pub(crate) fn declare_opaque_phase2_reads(b: &mut PassBuilder<'_>) {
+pub(crate) fn declare_opaque_phase2_reads(b: &mut PassBuilder<'_>) -> Option<CompactBufferIds> {
     if b.has_resource(OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER) && b.has_resource(OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER) {
-        b.read_buffer(OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER);
-        b.read_buffer(OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER);
+        Some(CompactBufferIds {
+            indirect: b.read_buffer(OPAQUE_PHASE2_INDIRECT_ARGS_BUFFER),
+            compacted: b.read_buffer(OPAQUE_PHASE2_COMPACTED_INSTANCES_BUFFER),
+        })
+    } else {
+        None
     }
 }
 
 /// Resolve a buffer produced earlier in the current render graph execution.
-pub(crate) fn graph_buffer<'a>(res: &'a RenderResources<'_>, name: &str) -> Option<&'a Buffer> {
-    let id = *res.resource_names.get(name)?;
+pub(crate) fn graph_buffer<'a>(res: &'a RenderResources<'_>, id: VirtualResourceId) -> Option<&'a Buffer> {
     let handle = res.allocations.buffer_handle(id)?;
     res.buffers.get(handle).ok()
 }
@@ -267,42 +281,20 @@ pub(crate) fn try_draw_opaque_buckets<F>(
     pass: &mut RenderPass<'_>,
     world: &World,
     res: &RenderResources<'_>,
+    buffers: Option<CompactBufferIds>,
     buckets: &[OpaqueBucket],
     resolve_pipeline: F,
 ) -> Option<bool>
 where
     F: FnMut(&BatchPipelineSpec) -> Result<ResolvedPipelines, GpuError>,
 {
-    try_draw_opaque_buckets_from(
-        pass,
-        world,
-        res,
-        OPAQUE_INDIRECT_ARGS_BUFFER,
-        OPAQUE_COMPACTED_INSTANCES_BUFFER,
-        buckets,
-        resolve_pipeline,
-    )
-}
-
-/// Draw `buckets` from explicit compacted indirect/instance graph buffers.
-pub(crate) fn try_draw_opaque_buckets_from<F>(
-    pass: &mut RenderPass<'_>,
-    world: &World,
-    res: &RenderResources<'_>,
-    indirect_name: &str,
-    compacted_name: &str,
-    buckets: &[OpaqueBucket],
-    resolve_pipeline: F,
-) -> Option<bool>
-where
-    F: FnMut(&BatchPipelineSpec) -> Result<ResolvedPipelines, GpuError>,
-{
+    let buffers = buffers?;
     let batches = world.get_resource::<OpaqueBatches>()?;
     if batches.is_empty() {
         return None;
     }
-    let indirect_buf = graph_buffer(res, indirect_name)?;
-    let compacted_buf = graph_buffer(res, compacted_name)?;
+    let indirect_buf = graph_buffer(res, buffers.indirect)?;
+    let compacted_buf = graph_buffer(res, buffers.compacted)?;
 
     let owned_layout;
     let model_layout = match world
@@ -496,42 +488,20 @@ pub(crate) fn try_draw_rigid_motion_batches<F>(
     pass: &mut RenderPass<'_>,
     world: &World,
     res: &RenderResources<'_>,
+    buffers: Option<CompactBufferIds>,
     buckets: &[OpaqueBucket],
     resolve_pipeline: F,
 ) -> Option<bool>
 where
     F: FnMut(bool) -> Result<RenderPipeline, GpuError>,
 {
-    try_draw_rigid_motion_batches_from(
-        pass,
-        world,
-        res,
-        OPAQUE_INDIRECT_ARGS_BUFFER,
-        OPAQUE_COMPACTED_INSTANCES_BUFFER,
-        buckets,
-        resolve_pipeline,
-    )
-}
-
-/// Draw rigid object-motion batches from explicit compacted indirect/instance graph buffers.
-pub(crate) fn try_draw_rigid_motion_batches_from<F>(
-    pass: &mut RenderPass<'_>,
-    world: &World,
-    res: &RenderResources<'_>,
-    indirect_name: &str,
-    compacted_name: &str,
-    buckets: &[OpaqueBucket],
-    resolve_pipeline: F,
-) -> Option<bool>
-where
-    F: FnMut(bool) -> Result<RenderPipeline, GpuError>,
-{
+    let buffers = buffers?;
     let batches = world.get_resource::<OpaqueBatches>()?;
     if batches.is_empty() {
         return None;
     }
-    let indirect_buf = graph_buffer(res, indirect_name)?;
-    let compacted_buf = graph_buffer(res, compacted_name)?;
+    let indirect_buf = graph_buffer(res, buffers.indirect)?;
+    let compacted_buf = graph_buffer(res, buffers.compacted)?;
 
     let owned_layout;
     let model_layout = match world
@@ -562,19 +532,18 @@ where
 
 /// Draw GPU-culled shadow caster batches from `OpaqueBucket::Shadow` using `pipeline`
 /// and binding compacted instance data at group 1.
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn draw_shadow_batches(
     pass: &mut RenderPass<'_>,
     res: &RenderResources<'_>,
     pipeline: &RenderPipeline,
     model_layout: &BindGroupLayout,
     batches: &OpaqueBatches,
-    indirect_name: &str,
-    compacted_name: &str,
+    buffers: CompactBufferIds,
 ) {
-    let (Some(indirect_buf), Some(compacted_buf)) =
-        (graph_buffer(res, indirect_name), graph_buffer(res, compacted_name))
-    else {
+    let (Some(indirect_buf), Some(compacted_buf)) = (
+        graph_buffer(res, buffers.indirect),
+        graph_buffer(res, buffers.compacted),
+    ) else {
         return;
     };
     let mut target = RenderPassRigidMotionTarget {

@@ -72,10 +72,10 @@ impl RenderFeature for ForwardHiZFeature {
         let vp_width = graph.viewport_width();
         let vp_height = graph.viewport_height();
         graph.add_compute_pass("forward_hiz_history", move |b| {
-            b.read_buffer("hiz_pyramid");
+            let hiz_id = b.read_buffer("hiz_pyramid");
             b.set_side_effect();
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                record_hiz_history_copy(ctx, world, res, "hiz_pyramid", vp_width, vp_height);
+                record_hiz_history_copy(ctx, world, res, hiz_id, vp_width, vp_height);
             });
         });
     }

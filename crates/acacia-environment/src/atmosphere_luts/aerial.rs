@@ -120,7 +120,7 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, slices: u32) -> bool
                 builder.read(table);
             }
         }
-        for name in [LUMINANCE, TRANSMITTANCE] {
+        let write_volume = |builder: &mut acacia_render::PassBuilder<'_>, name| {
             builder.write_volume(
                 name,
                 LUT_FORMAT,
@@ -129,19 +129,20 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, slices: u32) -> bool
                     height: SIDE,
                 },
                 slices,
-            );
-        }
+            )
+        };
+        let luminance_id = write_volume(builder, LUMINANCE);
+        let transmittance_id = write_volume(builder, TRANSMITTANCE);
         builder.set_compute_execute(move |context, resources| {
             let mut execute = || -> Result<(), GpuError> {
-                let volume = |name| {
+                let volume = |id, name| {
                     resources
-                        .resource_names
-                        .get(name)
-                        .and_then(|id| resources.allocations.texture_handle(*id))
+                        .allocations
+                        .texture_handle(id)
                         .ok_or_else(|| GpuError::Command(format!("missing aerial volume {name}")))
                 };
-                let luminance = volume(LUMINANCE)?;
-                let transmittance = volume(TRANSMITTANCE)?;
+                let luminance = volume(luminance_id, LUMINANCE)?;
+                let transmittance = volume(transmittance_id, TRANSMITTANCE)?;
                 let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
                     label: Some("atmosphere aerial"),
                     layout: &lut.aerial.layout,

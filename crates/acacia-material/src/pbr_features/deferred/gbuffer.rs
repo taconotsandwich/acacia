@@ -1,21 +1,29 @@
 use acacia_core::FilterMode;
 use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource};
-use acacia_render::RenderResources;
+use acacia_render::{RenderResources, VirtualResourceId};
 use acacia_rhi::SamplerDescriptor;
 
-pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout) -> Option<BindGroup> {
-    let texture = |name: &str| {
-        let id = resources.resource_names.get(name)?;
-        let handle = resources.allocations.texture_handle(*id)?;
+#[derive(Clone, Copy)]
+pub(super) struct GBufferIds {
+    pub(super) albedo: VirtualResourceId,
+    pub(super) normal: VirtualResourceId,
+    pub(super) metallic_roughness: VirtualResourceId,
+    pub(super) emissive: VirtualResourceId,
+    pub(super) model: VirtualResourceId,
+    pub(super) depth: VirtualResourceId,
+}
+
+pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout, ids: GBufferIds) -> Option<BindGroup> {
+    let texture = |id: VirtualResourceId| {
+        let handle = resources.allocations.texture_handle(id)?;
         resources.textures.view(handle).ok()
     };
-    let albedo = texture("albedo")?;
-    let normal = texture("normal")?;
-    let metallic_roughness = texture("metallic_roughness")?;
-    let emissive = texture("emissive")?;
-    let model = texture("model")?;
-    let depth_id = resources.resource_names.get("depth")?;
-    let depth_handle = resources.allocations.texture_handle(*depth_id)?;
+    let albedo = texture(ids.albedo)?;
+    let normal = texture(ids.normal)?;
+    let metallic_roughness = texture(ids.metallic_roughness)?;
+    let emissive = texture(ids.emissive)?;
+    let model = texture(ids.model)?;
+    let depth_handle = resources.allocations.texture_handle(ids.depth)?;
     let depth_texture = resources.textures.texture(depth_handle).ok()?;
     let depth = depth_texture.create_view(&acacia_rhi::TextureViewDescriptor {
         aspect: acacia_rhi::TextureAspect::DepthOnly,

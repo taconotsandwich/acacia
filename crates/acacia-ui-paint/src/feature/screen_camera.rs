@@ -106,19 +106,18 @@ impl RenderFeature for UiScreenCameraTargetFeature {
             let plans = Arc::clone(&plans);
             add_ui_layer_passes("camera", target, format, graph, &plans, &draw_list.layers, &entry);
             graph.add_pass("ui_screen_camera", |b| {
-                for plan in plans
-                    .iter()
-                    .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas)
-                {
-                    for surface in layer::ui_layer_reads("camera", plan) {
-                        b.read(&surface);
-                    }
-                }
+                let layer_handles = declare_layer_reads(
+                    b,
+                    "camera",
+                    plans
+                        .iter()
+                        .filter(|plan| plan.parent == UiLayerId::ROOT && plan.canvas == canvas),
+                );
                 b.read(target);
                 if depth_attachment {
                     b.read_depth("depth");
                 }
-                b.write_color(target, format);
+                let target_id = b.write_color(target, format);
                 b.set_execute_with_world(move |ctx, world, res| {
                     let Some(pipelines) = world.get_resource::<UiPipelines>() else {
                         return;
@@ -140,7 +139,7 @@ impl RenderFeature for UiScreenCameraTargetFeature {
                     }
                     let current_camera = world.get_resource::<CurrentRenderCamera>();
                     let render_window = current_render_window(world);
-                    let Some(target_size) = render_target_size(res, target) else {
+                    let Some(target_size) = render_target_size(res, target_id) else {
                         return;
                     };
                     let current_view = world.get_resource::<CurrentRenderView>();
@@ -179,7 +178,7 @@ impl RenderFeature for UiScreenCameraTargetFeature {
                                     pipeline_res,
                                     gpu_buffers: &gpu_buffers,
                                     clips: &draw_list.clips,
-                                    target: "camera",
+                                    layer_handles: &layer_handles,
                                     plans: &plans,
                                     base,
                                     attachment: CompositeTarget::Depth {

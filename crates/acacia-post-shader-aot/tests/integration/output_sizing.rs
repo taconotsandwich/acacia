@@ -88,17 +88,15 @@ impl RenderFeature for NativeFeature {
             builder.write_depth("depth", TextureFormat::Depth32Float);
         });
         graph.add_pass("native_scene", |builder| {
-            builder.read("scene");
-            builder.read("depth");
-            builder.write_color_sized("hdr", TextureFormat::Rgba16Float, ResourceSizing::OutputRelative(1.0));
+            let scene_id = builder.read("scene");
+            let depth_id = builder.read("depth");
+            let hdr_id =
+                builder.write_color_sized("hdr", TextureFormat::Rgba16Float, ResourceSizing::OutputRelative(1.0));
             builder.set_execute(move |context, resources| {
-                assert_size(resources, "scene", (render_width, render_height));
-                assert_size(resources, "depth", (render_width, render_height));
-                assert_size(resources, "hdr", (native_width, native_height));
-                let scene = resources
-                    .allocations
-                    .texture_handle(resources.resource_names["scene"])
-                    .unwrap();
+                assert_size(resources, scene_id, "scene", (render_width, render_height));
+                assert_size(resources, depth_id, "depth", (render_width, render_height));
+                assert_size(resources, hdr_id, "hdr", (native_width, native_height));
+                let scene = resources.allocations.texture_handle(scene_id).unwrap();
                 let group = resources
                     .gpu
                     .create_bind_group(&BindGroupDescriptor {
@@ -118,9 +116,11 @@ impl RenderFeature for NativeFeature {
         });
         graph.import_texture("reference", world.resource::<NativePipeline>().reference);
         graph.add_compute_pass("matching_import", |builder| {
-            builder.write_color_matching("matched_import", TextureFormat::Rgba8Unorm, "reference");
+            let matched_id = builder.write_color_matching("matched_import", TextureFormat::Rgba8Unorm, "reference");
             builder.keep();
-            builder.set_compute_execute(|_, resources| assert_size(resources, "matched_import", (9, 7)));
+            builder.set_compute_execute(move |_, resources| {
+                assert_size(resources, matched_id, "matched_import", (9, 7));
+            });
         });
     }
 }
@@ -137,33 +137,29 @@ impl RenderFeature for CheckPost {
         let (_, _, width, height) = graph.native_output_rect();
         graph.add_compute_pass("check_post_sizes", |builder| {
             builder.keep();
-            for name in [
+            let ids = [
                 "bloom_prefilter",
                 "bloom_result",
                 "bloomed_hdr",
                 "color_graded_hdr",
                 "ldr",
                 "anti_aliased_ldr",
-            ] {
-                builder.read(name);
-            }
+            ]
+            .map(|name| (name, builder.read(name)));
             builder.set_compute_execute(move |_, resources| {
-                for name in ["bloomed_hdr", "color_graded_hdr", "ldr", "anti_aliased_ldr"] {
-                    assert_size(resources, name, (width, height));
+                for &(name, id) in &ids[2..] {
+                    assert_size(resources, id, name, (width, height));
                 }
-                for name in ["bloom_prefilter", "bloom_result"] {
-                    assert_size(resources, name, ((width / 2).max(1), (height / 2).max(1)));
+                for &(name, id) in &ids[..2] {
+                    assert_size(resources, id, name, ((width / 2).max(1), (height / 2).max(1)));
                 }
             });
         });
     }
 }
 
-fn assert_size(resources: &RenderResources, name: &str, expected: (u32, u32)) {
-    let handle = resources
-        .allocations
-        .texture_handle(resources.resource_names[name])
-        .unwrap();
+fn assert_size(resources: &RenderResources, id: acacia_render::VirtualResourceId, name: &str, expected: (u32, u32)) {
+    let handle = resources.allocations.texture_handle(id).unwrap();
     let texture = resources.textures.texture(handle).unwrap();
     assert_eq!(
         (texture.width(), texture.height()),

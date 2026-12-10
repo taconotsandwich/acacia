@@ -247,20 +247,18 @@ pub(super) fn readback_transparent_graph(
     TransparentFeature.build(&mut graph, world);
     graph.set_output("hdr");
     graph.add_compute_pass("test_transparent_readback", |b| {
-        b.read_buffer("transparent_indirect_args");
-        b.read_buffer("transparent_compacted_instances");
+        let args_id = b.read_buffer("transparent_indirect_args");
+        let inst_id = b.read_buffer("transparent_compacted_instances");
         b.keep();
         b.set_compute_execute_with_world(move |ctx, _world, res| {
             let args_buf = res
-                .resource_names
-                .get("transparent_indirect_args")
-                .and_then(|id| res.allocations.buffer_handle(*id))
+                .allocations
+                .buffer_handle(args_id)
                 .and_then(|h| res.buffers.get(h).ok())
                 .expect("transparent_indirect_args present");
             let inst_buf = res
-                .resource_names
-                .get("transparent_compacted_instances")
-                .and_then(|id| res.allocations.buffer_handle(*id))
+                .allocations
+                .buffer_handle(inst_id)
                 .and_then(|h| res.buffers.get(h).ok())
                 .expect("transparent_compacted_instances present");
             ctx.copy_buffer(args_buf, 0, &staging_args_pass, 0, args_bytes.min(args_buf.size()));

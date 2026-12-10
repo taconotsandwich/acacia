@@ -182,35 +182,44 @@ pub(crate) fn build_march(graph: &mut RenderGraph, world: &World, quality: Cloud
     let inputs = prepared.inputs.clone();
     let camera = camera.0;
     graph.add_compute_pass("cloud_march", |builder| {
-        builder.read("depth");
+        let depth = builder.read("depth");
         // Forward opaque draws can update an existing depth attachment.
         // Their HDR writer chain orders this depth sample after those draws.
         if builder.has_resource("hdr") {
             builder.read("hdr");
         }
-        if temporal.previous.is_some() {
-            for name in temporal::PREVIOUS {
-                builder.read(name);
-            }
-        }
-        for name in [TRANSPORT, BACKGROUND] {
+        let previous = temporal
+            .previous
+            .map(|_| temporal::PREVIOUS.map(|name| builder.read(name)));
+        let raw = [
             builder.write_color_scaled_matching(
-                name,
+                TRANSPORT,
                 acacia_rhi::TextureFormat::Rgba16Float,
                 "depth",
                 resolution_scale,
-            );
-        }
-        for name in [DEPTH, METADATA] {
+            ),
             builder.write_color_scaled_matching(
-                name,
+                BACKGROUND,
+                acacia_rhi::TextureFormat::Rgba16Float,
+                "depth",
+                resolution_scale,
+            ),
+            builder.write_color_scaled_matching(
+                DEPTH,
                 acacia_rhi::TextureFormat::Rgba32Float,
                 "depth",
                 resolution_scale,
-            );
-        }
+            ),
+            builder.write_color_scaled_matching(
+                METADATA,
+                acacia_rhi::TextureFormat::Rgba32Float,
+                "depth",
+                resolution_scale,
+            ),
+        ];
+        let march_ids = gpu::MarchIds { raw, depth, previous };
         builder.set_compute_execute(move |context, resources| {
-            let result = gpu.march(context.pass(), resources, camera, &inputs, &temporal);
+            let result = gpu.march(context.pass(), resources, camera, &inputs, &temporal, march_ids);
             temporal.attempt.finish(history::CloudStage::March, &result);
             if let Err(error) = result {
                 tracing::error!("Cloud march failed: {error}");
@@ -241,9 +250,8 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
     };
     let needs_resolve = fields == history::FIELDS;
     graph.add_pass("cloud_composite", |builder| {
-        for name in fields.into_iter().chain(["depth"]) {
-            builder.read(name);
-        }
+        let field_ids = fields.map(|name| builder.read(name));
+        let depth = builder.read("depth");
         if gpu.target.sample_count > 1 {
             builder.read_depth("depth");
         }
@@ -252,7 +260,13 @@ pub(crate) fn build_composite(graph: &mut RenderGraph, world: &World) {
             if !attempt.ready(needs_resolve) {
                 return;
             }
-            let result = gpu.composite(context.pass(), resources, camera, fields);
+            let result = gpu.composite(
+                context.pass(),
+                resources,
+                camera,
+                [field_ids[0], field_ids[1], field_ids[2]],
+                depth,
+            );
             attempt.finish(history::CloudStage::Composite, &result);
             if let Err(error) = result {
                 tracing::error!("Cloud composite failed: {error}");

@@ -28,13 +28,13 @@ fn output_sizing_uses_the_native_viewport_without_changing_render_sizing() {
 fn matching_sizing_follows_scaled_virtual_chains() {
     let mut graph = RenderGraph::new(32, 16);
     graph.add_pass("source", |builder| {
-        builder.write_color_fixed("source", TextureFormat::Rgba8Unorm, 90, 70)
+        builder.write_color_fixed("source", TextureFormat::Rgba8Unorm, 90, 70);
     });
     graph.add_pass("half", |builder| {
-        builder.write_color_scaled_matching("half", TextureFormat::Rgba8Unorm, "source", 0.5)
+        builder.write_color_scaled_matching("half", TextureFormat::Rgba8Unorm, "source", 0.5);
     });
     graph.add_pass("full", |builder| {
-        builder.write_color_matching("full", TextureFormat::Rgba8Unorm, "half")
+        builder.write_color_matching("full", TextureFormat::Rgba8Unorm, "half");
     });
     let VirtualResourceDesc::Texture { sizing, .. } = graph.resources[2].desc else {
         panic!("texture")
@@ -49,7 +49,7 @@ fn matching_sizing_follows_scaled_virtual_chains() {
 fn matching_sizing_rejects_cycles_and_non_texture_sources() {
     let mut graph = RenderGraph::new(8, 8);
     graph.add_pass("cycle", |builder| {
-        builder.write_color("cycle", TextureFormat::Rgba8Unorm)
+        builder.write_color("cycle", TextureFormat::Rgba8Unorm);
     });
     graph.resources[0].desc = VirtualResourceDesc::Texture {
         format: TextureFormat::Rgba8Unorm,

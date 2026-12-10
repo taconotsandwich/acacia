@@ -116,14 +116,11 @@ impl RenderFeature for MotionProbeFeature {
             .unwrap_or(probe.output);
         graph.import_texture(PROBED, output);
         graph.add_pass("motion_probe", |builder| {
-            builder.read(MOTION);
+            let motion_id = builder.read(MOTION);
             builder.write_to(PROBED);
             builder.set_side_effect();
             builder.set_execute_with_world(move |context, world, resources| {
-                let motion = resources
-                    .allocations
-                    .texture_handle(resources.resource_names[MOTION])
-                    .unwrap();
+                let motion = resources.allocations.texture_handle(motion_id).unwrap();
                 let bind_group = resources
                     .gpu
                     .create_bind_group(&BindGroupDescriptor {

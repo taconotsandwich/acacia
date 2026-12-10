@@ -68,7 +68,7 @@ impl RenderFeature for TransparentFeature {
                 b.write_color(&scene, hdr_format);
                 b.read_depth("depth");
                 let _lighting = LightingInputs::read(b);
-                crate::vertex_media::VertexMedia::read(b);
+                let _media_inputs = crate::vertex_media::VertexMedia::read(b);
                 b.set_execute_with_world(|_ctx, _world, _res| {});
             });
             return;
@@ -81,18 +81,20 @@ impl RenderFeature for TransparentFeature {
         let plan_pass1 = Arc::clone(&plan);
         let shared_pass1 = shared.clone();
         graph.add_compute_pass("transparent_cull_sort", move |b| {
-            b.write_buffer(
-                TRANSPARENT_SORT_ENTRIES_BUFFER,
-                BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-                sort_bytes,
-            );
-            b.write_buffer(
-                TRANSPARENT_SORT_META_BUFFER,
-                BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-                SORT_META_BYTES,
-            );
+            let sort_buffers = gpu::CullSortBuffers {
+                sort_entries: b.write_buffer(
+                    TRANSPARENT_SORT_ENTRIES_BUFFER,
+                    BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+                    sort_bytes,
+                ),
+                sort_meta: b.write_buffer(
+                    TRANSPARENT_SORT_META_BUFFER,
+                    BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+                    SORT_META_BYTES,
+                ),
+            };
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                record_cull_sort_pass(ctx, world, res, &sort_state, &plan_pass1, &shared_pass1);
+                record_cull_sort_pass(ctx, world, res, &sort_state, &plan_pass1, &shared_pass1, sort_buffers);
             });
         });
 
@@ -101,20 +103,22 @@ impl RenderFeature for TransparentFeature {
         let plan_pass2 = Arc::clone(&plan);
         let shared_pass2 = shared.clone();
         graph.add_compute_pass("transparent_compact", move |b| {
-            b.read_buffer(TRANSPARENT_SORT_ENTRIES_BUFFER);
-            b.read_buffer(TRANSPARENT_SORT_META_BUFFER);
-            b.write_buffer(
-                TRANSPARENT_INDIRECT_ARGS_BUFFER,
-                BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-                indirect_bytes,
-            );
-            b.write_buffer(
-                TRANSPARENT_COMPACTED_INSTANCES_BUFFER,
-                BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
-                compacted_bytes,
-            );
+            let compact_buffers = gpu::CompactBuffers {
+                sort_entries: b.read_buffer(TRANSPARENT_SORT_ENTRIES_BUFFER),
+                sort_meta: b.read_buffer(TRANSPARENT_SORT_META_BUFFER),
+                indirect_args: b.write_buffer(
+                    TRANSPARENT_INDIRECT_ARGS_BUFFER,
+                    BufferUsages::INDIRECT | BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+                    indirect_bytes,
+                ),
+                compacted_instances: b.write_buffer(
+                    TRANSPARENT_COMPACTED_INSTANCES_BUFFER,
+                    BufferUsages::STORAGE | BufferUsages::COPY_SRC | BufferUsages::COPY_DST,
+                    compacted_bytes,
+                ),
+            };
             b.set_compute_execute_with_world(move |ctx, world, res| {
-                record_compact_pass(ctx, world, res, &plan_pass2, &shared_pass2);
+                record_compact_pass(ctx, world, res, &plan_pass2, &shared_pass2, compact_buffers);
             });
         });
 
@@ -124,11 +128,13 @@ impl RenderFeature for TransparentFeature {
             b.write_color(&scene, hdr_format);
             b.read_depth("depth");
             let lighting = LightingInputs::read(b);
-            crate::vertex_media::VertexMedia::read(b);
-            b.read_buffer(TRANSPARENT_INDIRECT_ARGS_BUFFER);
-            b.read_buffer(TRANSPARENT_COMPACTED_INSTANCES_BUFFER);
+            let media_inputs = crate::vertex_media::VertexMedia::read(b);
+            let draw_buffers = crate::opaque_batches::draw::CompactBufferIds {
+                indirect: b.read_buffer(TRANSPARENT_INDIRECT_ARGS_BUFFER),
+                compacted: b.read_buffer(TRANSPARENT_COMPACTED_INSTANCES_BUFFER),
+            };
             b.set_execute_with_world(move |ctx, world, res| {
-                draw_transparent_plan(ctx, world, res, &lighting, &plan_draw);
+                draw_transparent_plan(ctx, world, res, &lighting, &media_inputs, draw_buffers, &plan_draw);
             });
         });
     }

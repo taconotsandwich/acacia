@@ -568,15 +568,12 @@ impl RenderFeature for DepthProbe {
         let hdr_format = world.resource::<RenderTargetSettings>().hdr_format;
         let (pipeline, layout) = (Arc::clone(&self.pipeline), Arc::clone(&self.layout));
         graph.add_pass("water_depth_probe", move |builder| {
-            builder.read("depth");
+            let depth_id = builder.read("depth");
             builder.write_color("hdr", hdr_format);
             builder.set_execute_with_world(move |context, world, resources| {
                 let camera = world.resource::<CameraUniformBuffer>();
                 let camera = resources.bind_groups.get_group(camera.bind_group).unwrap();
-                let depth = resources
-                    .allocations
-                    .texture_handle(resources.resource_names["depth"])
-                    .unwrap();
+                let depth = resources.allocations.texture_handle(depth_id).unwrap();
                 let depth = resources
                     .gpu
                     .create_bind_group(&BindGroupDescriptor {

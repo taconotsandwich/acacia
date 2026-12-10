@@ -10,7 +10,7 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuBufferId, GpuDevice, GpuError, GpuTextureId};
 use acacia_material::PipelineTarget;
-use acacia_render::{RenderResources, RenderTargetSettings};
+use acacia_render::{RenderResources, RenderTargetSettings, VirtualResourceId};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent, BlendFactor, BlendOperation,
     BlendState, ColorTargetState, ColorWrites, DepthStencilState, MultisampleState, PrimitiveState, SamplerDescriptor,
@@ -20,7 +20,15 @@ use acacia_rhi::{
 use acacia_shader::{ShaderError, ShaderLibrary, VariantKey};
 
 use super::inputs::{CloudInputs, sampler, uniform};
-use super::{BACKGROUND, DEPTH, METADATA, TRANSPORT};
+
+#[derive(Clone, Copy)]
+pub(super) struct MarchIds {
+    pub raw: [VirtualResourceId; 4],
+    pub depth: VirtualResourceId,
+    pub previous: Option<[VirtualResourceId; 4]>,
+}
+
+pub(in crate::cloud_render) use temporal::ResolveIds;
 
 pub(super) struct CloudGpu {
     pub target: PipelineTarget,
@@ -140,18 +148,26 @@ impl CloudGpu {
         camera: GpuBufferId,
         inputs: &BindGroup,
         temporal: &super::temporal::TemporalPass,
+        ids: MarchIds,
     ) -> Result<(), GpuError> {
-        let size = resources.textures.texture(resource(resources, TRANSPORT)?)?.size();
-        let depth_size = resources.textures.texture(resource(resources, "depth")?)?.size();
+        let [transport, background, cloud_depth, metadata] = ids.raw;
+        let size = resources.textures.texture(resource(resources, transport)?)?.size();
+        let depth_size = resources.textures.texture(resource(resources, ids.depth)?)?.size();
         temporal.populate_march_params(
             resources,
             (size.width, size.height),
             (depth_size.width, depth_size.height),
         )?;
-        let views = [(1, TRANSPORT), (2, "depth"), (3, BACKGROUND), (4, DEPTH), (5, METADATA)]
-            .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
-            .into_iter()
-            .collect::<Result<Vec<_>, _>>()?;
+        let views = [
+            (1, transport, false),
+            (2, ids.depth, true),
+            (3, background, false),
+            (4, cloud_depth, false),
+            (5, metadata, false),
+        ]
+        .map(|(binding, id, is_depth)| resource_view(resources, id, is_depth).map(|view| (binding, view)))
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
         let mut entries = vec![BindGroupEntry {
             binding: 0,
             resource: resources.buffers.get(camera)?.as_entire_binding(),
@@ -160,7 +176,7 @@ impl CloudGpu {
             binding: *binding,
             resource: BindingResource::TextureView(view),
         }));
-        let previous = self.temporal.previous_views(resources, temporal)?;
+        let previous = self.temporal.previous_views(resources, ids.previous)?;
         entries.push(BindGroupEntry {
             binding: 6,
             resource: temporal.buffer.as_entire_binding(),
@@ -186,12 +202,18 @@ impl CloudGpu {
         pass: &mut RenderPass<'_>,
         resources: &RenderResources<'_>,
         camera: GpuBufferId,
-        fields: [&str; 4],
+        fields: [VirtualResourceId; 3],
+        depth: VirtualResourceId,
     ) -> Result<(), GpuError> {
-        let views = [(1, fields[0]), (2, fields[1]), (3, fields[2]), (4, "depth")]
-            .map(|(binding, name)| resource_view(resources, name).map(|view| (binding, view)))
-            .into_iter()
-            .collect::<Result<Vec<_>, _>>()?;
+        let views = [
+            (1, fields[0], false),
+            (2, fields[1], false),
+            (3, fields[2], false),
+            (4, depth, true),
+        ]
+        .map(|(binding, id, is_depth)| resource_view(resources, id, is_depth).map(|view| (binding, view)))
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
         let mut entries = vec![
             BindGroupEntry {
                 binding: 0,
@@ -304,20 +326,23 @@ fn composite_pipeline(
     })
 }
 
-fn resource(resources: &RenderResources<'_>, name: &str) -> Result<GpuTextureId, GpuError> {
+fn resource(resources: &RenderResources<'_>, id: VirtualResourceId) -> Result<GpuTextureId, GpuError> {
     resources
-        .resource_names
-        .get(name)
-        .and_then(|id| resources.allocations.texture_handle(*id))
-        .ok_or_else(|| GpuError::Command(format!("missing cloud input {name}")))
+        .allocations
+        .texture_handle(id)
+        .ok_or_else(|| GpuError::Command("missing cloud input".into()))
 }
 
-fn resource_view(resources: &RenderResources<'_>, name: &str) -> Result<TextureView, GpuError> {
+fn resource_view(
+    resources: &RenderResources<'_>,
+    id: VirtualResourceId,
+    is_depth: bool,
+) -> Result<TextureView, GpuError> {
     Ok(resources
         .textures
-        .texture(resource(resources, name)?)?
+        .texture(resource(resources, id)?)?
         .create_view(&TextureViewDescriptor {
-            aspect: if name == "depth" {
+            aspect: if is_depth {
                 TextureAspect::DepthOnly
             } else {
                 TextureAspect::All

@@ -43,6 +43,8 @@ pub struct ResourceLifetime {
     pub last_use: usize,
 }
 
+const COMPILED_GRAPH_CACHE_CAPACITY: usize = 8;
+
 impl RenderGraph {
     /// Compile the graph with strict orphan-writer validation.
     pub fn compile(&self) -> Result<CompiledGraph, RenderGraphError> {
@@ -51,16 +53,24 @@ impl RenderGraph {
 
     pub(crate) fn compile_cached(&mut self) -> Result<Arc<CompiledGraph>, RenderGraphError> {
         let signature = self.compile_signature();
-        if let Some(cache) = &self.compiled_cache
-            && cache.signature == signature
+        if let Some(index) = self
+            .compiled_cache
+            .iter()
+            .position(|entry| entry.signature == signature)
         {
-            return Ok(cache.compiled.clone());
+            let entry = self.compiled_cache.remove(index);
+            let compiled = Arc::clone(&entry.compiled);
+            self.compiled_cache.push(entry);
+            return Ok(compiled);
         }
 
         let compiled = Arc::new(self.compile()?);
-        self.compiled_cache = Some(crate::graph::CompiledGraphCache {
+        if self.compiled_cache.len() == COMPILED_GRAPH_CACHE_CAPACITY {
+            self.compiled_cache.remove(0);
+        }
+        self.compiled_cache.push(crate::graph::CompiledGraphCache {
             signature,
-            compiled: compiled.clone(),
+            compiled: Arc::clone(&compiled),
         });
         Ok(compiled)
     }
@@ -232,7 +242,7 @@ impl RenderGraph {
                     depth_or_array_layers,
                 } => {
                     0u8.hash(&mut hasher);
-                    format!("{format:?}").hash(&mut hasher);
+                    format.hash(&mut hasher);
                     match sizing {
                         crate::resource::ResourceSizing::ViewportRelative(scale) => {
                             0u8.hash(&mut hasher);

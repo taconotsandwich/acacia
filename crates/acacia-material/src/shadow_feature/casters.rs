@@ -142,26 +142,16 @@ impl ShadowCasters {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn draw_culled_shadow_casters(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     res: &RenderResources<'_>,
     pipeline: &acacia_gpu::api::RenderPipeline,
     shadow_pipeline: &ShadowDepthPipelineRes,
     plan: &OpaqueBatches,
-    indirect_name: &str,
-    compacted_name: &str,
+    buffers: crate::opaque_batches::draw::CompactBufferIds,
 ) {
     let Ok(model_layout) = res.bind_groups.get_layout(shadow_pipeline.model_bg_layout) else {
         return;
     };
-    crate::opaque_batches::draw::draw_shadow_batches(
-        pass,
-        res,
-        pipeline,
-        model_layout,
-        plan,
-        indirect_name,
-        compacted_name,
-    );
+    crate::opaque_batches::draw::draw_shadow_batches(pass, res, pipeline, model_layout, plan, buffers);
 }

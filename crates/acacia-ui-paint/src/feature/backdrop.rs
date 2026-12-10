@@ -30,14 +30,14 @@ pub(super) fn capture_root(
     res: &acacia_render::context::RenderResources<'_>,
     pipeline: &UiPipelineRes,
     buffers: &UiGpuBuffers,
-    target: &str,
+    target_id: acacia_render::VirtualResourceId,
     entry: &UiCanvasDrawEntry,
     plan: &UiLayerPlan,
 ) {
-    let Some(source) = super::layer::graph_texture_view(res, target) else {
+    let Some(source) = super::layer::graph_texture_view(res, target_id) else {
         return;
     };
-    let Some(target_size) = render_target_size(res, target) else {
+    let Some(target_size) = render_target_size(res, target_id) else {
         return;
     };
     let base = super::render::entry_base_view_matrix(entry, Some(target_size));

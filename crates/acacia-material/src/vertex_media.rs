@@ -5,7 +5,7 @@ use acacia_gpu::api::{
     TexelCopyTextureInfo, Texture, TextureView,
 };
 use acacia_gpu::{BindGroupStore, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuError};
-use acacia_render::{PassBuilder, RenderResources};
+use acacia_render::{PassBuilder, RenderResources, VirtualResourceId};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferDataLayout, Extent3d,
     Origin3d, SamplerBindingType, SamplerDescriptor, ShaderStages, TextureAspect, TextureDescriptor, TextureDimension,
@@ -17,6 +17,9 @@ const VOLUMES: [&str; 3] = [
     "atmosphere_aerial_transmittance",
     "volumetric_volume",
 ];
+
+#[derive(Clone, Copy)]
+pub(crate) struct VertexMediaInputs([Option<VirtualResourceId>; 3]);
 
 pub(crate) struct VertexMedia {
     pub(crate) layout: GpuBindGroupLayoutId,
@@ -110,21 +113,17 @@ impl VertexMedia {
         })
     }
 
-    pub(crate) fn read(builder: &mut PassBuilder<'_>) {
-        for name in VOLUMES {
-            if builder.has_resource(name) {
-                builder.read(name);
-            }
-        }
+    pub(crate) fn read(builder: &mut PassBuilder<'_>) -> VertexMediaInputs {
+        VertexMediaInputs(VOLUMES.map(|name| builder.has_resource(name).then(|| builder.read(name))))
     }
 
-    pub(crate) fn views(&self, res: &RenderResources<'_>) -> Result<[TextureView; 3], GpuError> {
-        let view = |index| {
-            let texture = match res
-                .resource_names
-                .get(VOLUMES[index])
-                .and_then(|id| res.allocations.texture_handle(*id))
-            {
+    pub(crate) fn views(
+        &self,
+        inputs: &VertexMediaInputs,
+        res: &RenderResources<'_>,
+    ) -> Result<[TextureView; 3], GpuError> {
+        let view = |index: usize| {
+            let texture = match inputs.0[index].and_then(|id| res.allocations.texture_handle(id)) {
                 Some(handle) => res.textures.texture(handle)?,
                 None => &self.fallback[index],
             };
@@ -133,8 +132,13 @@ impl VertexMedia {
         Ok([view(0)?, view(1)?, view(2)?])
     }
 
-    pub(crate) fn bind(&self, camera: GpuBufferId, res: &RenderResources<'_>) -> Result<BindGroup, GpuError> {
-        let views = self.views(res)?;
+    pub(crate) fn bind(
+        &self,
+        camera: GpuBufferId,
+        inputs: &VertexMediaInputs,
+        res: &RenderResources<'_>,
+    ) -> Result<BindGroup, GpuError> {
+        let views = self.views(inputs, res)?;
         self.bind_views(
             res.gpu,
             res.buffers.get(camera)?,

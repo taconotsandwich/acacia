@@ -38,7 +38,8 @@ fn try_add_pass_returns_error_and_rolls_back_existing_resource_edges() {
     let err = graph
         .try_add_pass("bad", |builder| {
             builder.try_write_to("swapchain")?;
-            builder.try_read("missing")
+            builder.try_read("missing")?;
+            Ok(())
         })
         .expect_err("setup error should be returned");
 
@@ -65,7 +66,8 @@ fn try_add_compute_pass_returns_error_and_rolls_back_new_resources() {
     let err = graph
         .try_add_compute_pass("bad", |builder| {
             builder.try_write_buffer("data", BufferUsages::STORAGE, 1024)?;
-            builder.try_write_buffer("data", BufferUsages::STORAGE, 2048)
+            builder.try_write_buffer("data", BufferUsages::STORAGE, 2048)?;
+            Ok(())
         })
         .expect_err("duplicate resource should fail setup");
 
@@ -83,7 +85,8 @@ fn a_failed_pass_setup_forgets_only_the_names_it_declared() {
     graph
         .try_add_compute_pass("bad", |builder| {
             builder.try_write_buffer("data", BufferUsages::STORAGE, 1024)?;
-            builder.try_read("missing")
+            builder.try_read("missing")?;
+            Ok(())
         })
         .expect_err("setup reading a missing resource fails");
 

@@ -173,14 +173,13 @@ impl RenderFeature for ProbeFeature {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let pipelines = world.resource::<FogPipelines>().clone();
         graph.add_compute_pass("fog_probe", |builder| {
-            builder.read("hdr");
+            let hdr_id = builder.read("hdr");
             // The pixels leave the graph for the CPU.
             builder.keep();
             builder.set_compute_execute(move |context, resources| {
                 let hdr = resources
-                    .resource_names
-                    .get("hdr")
-                    .and_then(|&id| resources.allocations.texture_handle(id))
+                    .allocations
+                    .texture_handle(hdr_id)
                     .and_then(|handle| resources.textures.view(handle).ok())
                     .expect("the resolved hdr");
                 let bind_group = resources

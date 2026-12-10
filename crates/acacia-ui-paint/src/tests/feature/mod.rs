@@ -6,6 +6,8 @@ use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "dimension-2d")]
 use acacia_render::ScreenSize;
 
+mod world;
+
 fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
     UiCanvasDrawEntry {
         entity: acacia_core::Entity::new(0, 1),
@@ -297,4 +299,142 @@ fn world_text_raster_density_tracks_dpi_and_camera_extent_without_changing_world
     world.insert_resource(providers);
     assert_eq!(crate::world_ui_raster_scale(&world, &entry), Some(1.0));
     assert_eq!(entry.world_size, [2.0; 2]);
+}
+
+fn plain_batch() -> UiBatch {
+    UiBatch {
+        kind: BatchKind::Rect,
+        instance_start: 0,
+        instance_count: 1,
+        clip: crate::ClipId::ROOT,
+        image_source: None,
+        image_sampler: acacia_ui_api::UiImageSampler::default(),
+        transform: None,
+        view_slot: 0,
+    }
+}
+
+fn two_canvas_layered_draw_list() -> (UiDrawList, UiCanvasDrawEntry, UiCanvasDrawEntry, [UiLayerId; 3]) {
+    two_canvas_layered_draw_list_for(acacia_core::Entity::new(1, 1), acacia_core::Entity::new(2, 1))
+}
+
+fn two_canvas_layered_draw_list_for(
+    entity_a: acacia_core::Entity,
+    entity_b: acacia_core::Entity,
+) -> (UiDrawList, UiCanvasDrawEntry, UiCanvasDrawEntry, [UiLayerId; 3]) {
+    let mut entry_a = UiCanvasDrawEntry {
+        entity: entity_a,
+        ..entry(PRIMARY_WINDOW_ID)
+    };
+    entry_a.batch_start = 0;
+    entry_a.batch_count = 3;
+    let mut entry_b = UiCanvasDrawEntry {
+        entity: entity_b,
+        ..entry(PRIMARY_WINDOW_ID)
+    };
+    entry_b.batch_start = 3;
+    entry_b.batch_count = 2;
+
+    let mut list = UiDrawList::new();
+    list.batches = vec![plain_batch(); 5];
+    let outer_a = list.layers.open(UiLayerId::ROOT, 0, 0.0);
+    list.layers.set_canvas(outer_a, entry_a.id());
+    let inner_a = list.layers.open(outer_a, 1, 0.0);
+    list.layers.grow(inner_a, [2.0, 2.0, 12.0, 12.0]);
+    list.layers.close(inner_a, 2);
+    list.layers.grow(outer_a, [0.0, 0.0, 24.0, 24.0]);
+    list.layers.close(outer_a, 3);
+
+    let root_b = list.layers.open(UiLayerId::ROOT, 3, 0.0);
+    list.layers.set_canvas(root_b, entry_b.id());
+    list.layers.grow(root_b, [0.0, 0.0, 16.0, 16.0]);
+    list.layers.close(root_b, 5);
+
+    (list, entry_a, entry_b, [outer_a, inner_a, root_b])
+}
+
+#[test]
+fn overlay_pass_reads_only_its_own_canvass_root_layers() {
+    let (list, entry_a, entry_b, _) = two_canvas_layered_draw_list();
+    let mut world = World::new();
+    world.insert_resource(list);
+    world.insert_resource(UiOverlayDrawList {
+        entries: vec![entry_a, entry_b],
+    });
+
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("tonemap", |b| {
+        b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
+    });
+    UiOverlayFeature.build(&mut graph, &world);
+
+    assert_eq!(
+        acacia_render::debug::pass_names(&graph),
+        [
+            "tonemap",
+            "ui_layer_ldr_2",
+            "ui_layer_ldr_1",
+            "ui_overlay",
+            "ui_layer_ldr_3",
+            "ui_overlay",
+        ]
+    );
+    let dot = acacia_render::debug::to_dot(&graph);
+    assert!(dot.contains("p1 -> p2 [label=\"ui_layer_ldr_2\"];"), "{dot}");
+    assert!(dot.contains("p2 -> p3 [label=\"ui_layer_ldr_1\"];"), "{dot}");
+    assert!(dot.contains("p4 -> p5 [label=\"ui_layer_ldr_3\"];"), "{dot}");
+    assert!(!dot.contains("-> p3 [label=\"ui_layer_ldr_2\"];"), "{dot}");
+    assert!(!dot.contains("-> p3 [label=\"ui_layer_ldr_3\"];"), "{dot}");
+    assert!(!dot.contains("-> p5 [label=\"ui_layer_ldr_1\"];"), "{dot}");
+
+    graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
+    graph.add_pass("present", |b| {
+        b.read("ldr");
+        b.write_to("swapchain");
+    });
+    graph.set_output("swapchain");
+    graph.compile().expect("overlay graph should compile");
+}
+
+#[test]
+fn screen_camera_pass_reads_only_its_own_canvass_root_layers() {
+    let (list, entry_a, entry_b, _) = two_canvas_layered_draw_list();
+    let mut world = World::new();
+    world.insert_resource(list);
+    world.insert_resource(UiScreenCameraDrawList {
+        entries: vec![entry_a, entry_b],
+    });
+
+    let mut graph = RenderGraph::new(64, 64);
+    graph.add_pass("scene", |b| {
+        b.write_color("ldr", acacia_rhi::TextureFormat::Rgba8UnormSrgb);
+    });
+    UiScreenCameraTargetFeature::new("ldr", false).build(&mut graph, &world);
+
+    assert_eq!(
+        acacia_render::debug::pass_names(&graph),
+        [
+            "scene",
+            "ui_layer_camera_2",
+            "ui_layer_camera_1",
+            "ui_screen_camera",
+            "ui_layer_camera_3",
+            "ui_screen_camera",
+        ]
+    );
+    let dot = acacia_render::debug::to_dot(&graph);
+    assert!(dot.contains("p1 -> p2 [label=\"ui_layer_camera_2\"];"), "{dot}");
+    assert!(dot.contains("p2 -> p3 [label=\"ui_layer_camera_1\"];"), "{dot}");
+    assert!(dot.contains("p4 -> p5 [label=\"ui_layer_camera_3\"];"), "{dot}");
+    assert!(!dot.contains("-> p3 [label=\"ui_layer_camera_2\"];"), "{dot}");
+    assert!(!dot.contains("-> p3 [label=\"ui_layer_camera_3\"];"), "{dot}");
+    assert!(!dot.contains("-> p5 [label=\"ui_layer_camera_1\"];"), "{dot}");
+
+    graph.import_texture("swapchain", acacia_gpu::GpuTextureId::PLACEHOLDER);
+    graph.add_pass("present", |b| {
+        b.read("ldr");
+        b.write_to("swapchain");
+    });
+    graph.set_output("swapchain");
+    graph.compile().expect("screen camera graph should compile");
 }

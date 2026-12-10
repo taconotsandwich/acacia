@@ -62,16 +62,18 @@ impl RenderFeature for DeferredLightingFeature {
             acacia_post::ssr_temporal::SsrProducer::DeferredLighting,
         );
         graph.add_pass("deferred_lighting", |b| {
-            b.read("albedo");
-            b.read("normal");
-            b.read("metallic_roughness");
-            b.read("emissive");
-            b.read("model");
-            // Positions come from the depth (its resolve when multisampled).
-            // Only the pixels the gbuffer pass drew are shaded; the rest keep
-            // the camera's clear. Single-sampled the shader discards the far
-            // plane; multisampled the pass depth tests each sample as well.
-            b.read("depth");
+            let gbuffer_ids = gbuffer::GBufferIds {
+                albedo: b.read("albedo"),
+                normal: b.read("normal"),
+                metallic_roughness: b.read("metallic_roughness"),
+                emissive: b.read("emissive"),
+                model: b.read("model"),
+                // Positions come from the depth (its resolve when multisampled).
+                // Only the pixels the gbuffer pass drew are shaded; the rest keep
+                // the camera's clear. Single-sampled the shader discards the far
+                // plane; multisampled the pass depth tests each sample as well.
+                depth: b.read("depth"),
+            };
             if multisampled {
                 b.read_depth("depth");
             }
@@ -100,7 +102,7 @@ impl RenderFeature for DeferredLightingFeature {
                     return;
                 };
 
-                let Some(gbuffer_bg) = gbuffer::bind(res, &pipeline_res.gbuffer_bg_layout) else {
+                let Some(gbuffer_bg) = gbuffer::bind(res, &pipeline_res.gbuffer_bg_layout, gbuffer_ids) else {
                     tracing::warn!("deferred_lighting: G-buffer binding failed");
                     return;
                 };

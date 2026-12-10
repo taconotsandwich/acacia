@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_ecs::World;
 use acacia_gpu::{api, api::BindingResource};
-use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderResources};
+use acacia_render::{PipelineSlot, RenderFeature, RenderGraph, RenderResources, VirtualResourceId};
 
 use crate::camera_uniforms::CameraUniformBuffer;
 use crate::light_buffer::LightBuffer3D;
@@ -86,17 +86,16 @@ impl RenderFeature for ContactShadowFeature {
         let pipeline = Arc::clone(&self.pipeline);
         let scale = if config.half_resolution { 0.5 } else { 1.0 };
         graph.add_compute_pass("contact_shadows", move |b| {
-            b.read("depth_linear");
-            b.read("normal");
-            b.write_color_scaled(CONTACT_SHADOW_MASK, acacia_rhi::TextureFormat::Rg32Uint, scale);
+            let depth_id = b.read("depth_linear");
+            let normal_id = b.read("normal");
+            let output_id = b.write_color_scaled(CONTACT_SHADOW_MASK, acacia_rhi::TextureFormat::Rg32Uint, scale);
             b.set_compute_execute_with_world(move |ctx, world, res| {
                 let result = (|| {
                     let camera = world.get_resource::<CameraUniformBuffer>()?;
                     let lights = world.get_resource::<LightBuffer3D>()?;
-                    let depth = graph_view(res, "depth_linear")?;
-                    let normal = graph_view(res, "normal")?;
-                    let output = graph_view(res, CONTACT_SHADOW_MASK)?;
-                    let output_id = *res.resource_names.get(CONTACT_SHADOW_MASK)?;
+                    let depth = graph_view(res, depth_id)?;
+                    let normal = graph_view(res, normal_id)?;
+                    let output = graph_view(res, output_id)?;
                     let output_handle = res.allocations.texture_handle(output_id)?;
                     let size = res.textures.size(output_handle).ok()?;
                     let key = PipelineKey {
@@ -172,8 +171,7 @@ impl RenderFeature for ContactShadowFeature {
     }
 }
 
-fn graph_view<'a>(res: &'a RenderResources<'_>, name: &str) -> Option<&'a api::TextureView> {
-    let id = *res.resource_names.get(name)?;
+fn graph_view<'a>(res: &'a RenderResources<'_>, id: VirtualResourceId) -> Option<&'a api::TextureView> {
     let handle = res.allocations.texture_handle(id)?;
     res.textures.view(handle).ok()
 }

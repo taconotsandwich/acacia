@@ -29,28 +29,35 @@ impl<'g> PassBuilder<'g> {
     }
 
     /// Declare a color attachment output at viewport resolution.
-    pub fn write_color(&mut self, name: &str, format: TextureFormat) {
-        self.write_color_sized(name, format, ResourceSizing::ViewportRelative(1.0));
+    pub fn write_color(&mut self, name: &str, format: TextureFormat) -> VirtualResourceId {
+        self.write_color_sized(name, format, ResourceSizing::ViewportRelative(1.0))
     }
 
     /// Declare a color attachment output at viewport resolution that clears to
     /// `clear` instead of the graph's clear color. A pass that also reads the
     /// output still loads it.
-    pub fn write_color_with_clear(&mut self, name: &str, format: TextureFormat, clear: Color) {
+    pub fn write_color_with_clear(&mut self, name: &str, format: TextureFormat, clear: Color) -> VirtualResourceId {
         let res_id = self.write_color_impl(name, format, ResourceSizing::ViewportRelative(1.0));
         self.graph.passes[self.pass_id.0 as usize]
             .color_clears
             .push((res_id, clear));
+        res_id
     }
 
     /// Declare a color attachment output scaled relative to the viewport.
-    pub fn write_color_scaled(&mut self, name: &str, format: TextureFormat, scale: f32) {
-        self.write_color_sized(name, format, ResourceSizing::ViewportRelative(scale));
+    pub fn write_color_scaled(&mut self, name: &str, format: TextureFormat, scale: f32) -> VirtualResourceId {
+        self.write_color_sized(name, format, ResourceSizing::ViewportRelative(scale))
     }
 
     /// Declare a color attachment output with fixed pixel dimensions.
-    pub fn write_color_fixed(&mut self, name: &str, format: TextureFormat, width: u32, height: u32) {
-        self.write_color_sized(name, format, ResourceSizing::Fixed { width, height });
+    pub fn write_color_fixed(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        width: u32,
+        height: u32,
+    ) -> VirtualResourceId {
+        self.write_color_sized(name, format, ResourceSizing::Fixed { width, height })
     }
 
     /// Declare a fixed-dimension color output clearing to `clear` on load.
@@ -61,15 +68,22 @@ impl<'g> PassBuilder<'g> {
         width: u32,
         height: u32,
         clear: Color,
-    ) {
+    ) -> VirtualResourceId {
         let res_id = self.write_color_impl(name, format, ResourceSizing::Fixed { width, height });
         self.graph.passes[self.pass_id.0 as usize]
             .color_clears
             .push((res_id, clear));
+        res_id
     }
 
     /// Declare a volume texture written by a compute pass.
-    pub fn write_volume(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing, depth: u32) {
+    pub fn write_volume(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        sizing: ResourceSizing,
+        depth: u32,
+    ) -> VirtualResourceId {
         assert!(
             matches!(self.graph.passes[self.pass_id.0 as usize].kind, PassKind::Compute),
             "volume textures are compute outputs"
@@ -77,20 +91,32 @@ impl<'g> PassBuilder<'g> {
         assert!(depth > 0, "volume depth must be positive");
         let resource = self.get_or_create_texture(name, format, sizing, TextureDimension::D3, depth);
         self.graph.passes[self.pass_id.0 as usize].color_outputs.push(resource);
+        resource
     }
 
     /// Declare a color output with explicit sizing.
-    pub fn write_color_sized(&mut self, name: &str, format: TextureFormat, sizing: ResourceSizing) {
-        self.write_color_impl(name, format, sizing);
+    pub fn write_color_sized(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        sizing: ResourceSizing,
+    ) -> VirtualResourceId {
+        self.write_color_impl(name, format, sizing)
     }
 
     /// Declare a color output with the input texture's width and height.
-    pub fn write_color_matching(&mut self, name: &str, format: TextureFormat, reference: &str) {
-        self.write_color_scaled_matching(name, format, reference, 1.0);
+    pub fn write_color_matching(&mut self, name: &str, format: TextureFormat, reference: &str) -> VirtualResourceId {
+        self.write_color_scaled_matching(name, format, reference, 1.0)
     }
 
     /// Declare a color output scaled from the input texture's dimensions.
-    pub fn write_color_scaled_matching(&mut self, name: &str, format: TextureFormat, reference: &str, scale: f32) {
+    pub fn write_color_scaled_matching(
+        &mut self,
+        name: &str,
+        format: TextureFormat,
+        reference: &str,
+        scale: f32,
+    ) -> VirtualResourceId {
         let resource = self.lookup_resource(reference);
         assert!(
             matches!(
@@ -99,11 +125,11 @@ impl<'g> PassBuilder<'g> {
             ),
             "matching color sizing requires a texture"
         );
-        self.write_color_sized(name, format, ResourceSizing::Matching { resource, scale });
+        self.write_color_sized(name, format, ResourceSizing::Matching { resource, scale })
     }
 
     /// Declare a depth attachment output at viewport resolution.
-    pub fn write_depth(&mut self, name: &str, format: TextureFormat) {
+    pub fn write_depth(&mut self, name: &str, format: TextureFormat) -> VirtualResourceId {
         let res_id = self.get_or_create_texture(
             name,
             format,
@@ -112,12 +138,13 @@ impl<'g> PassBuilder<'g> {
             1,
         );
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
+        res_id
     }
 
     /// Declare a depth attachment output with fixed dimensions from a region extent.
     /// Used for shadow atlas sub-regions where the texture dimensions are known
     /// at pass declaration time.
-    pub fn write_depth_region(&mut self, name: &str, format: TextureFormat, region: Extent3d) {
+    pub fn write_depth_region(&mut self, name: &str, format: TextureFormat, region: Extent3d) -> VirtualResourceId {
         let res_id = self.get_or_create_texture(
             name,
             format,
@@ -131,6 +158,7 @@ impl<'g> PassBuilder<'g> {
         let pass = &mut self.graph.passes[self.pass_id.0 as usize];
         pass.depth_output = Some(res_id);
         pass.depth_region = Some(region);
+        res_id
     }
 
     /// Clear this pass's depth attachment independently of the camera policy.
@@ -145,20 +173,21 @@ impl<'g> PassBuilder<'g> {
     /// testing) but only registers the pass as a *reader* of the resource.
     /// At execution time the depth attachment uses `LoadOp::Load` to preserve
     /// the contents written by an earlier pass.
-    pub fn read_depth(&mut self, name: &str) {
+    pub fn read_depth(&mut self, name: &str) -> VirtualResourceId {
         let res_id = self.lookup_resource(name);
         self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
         self.graph.passes[self.pass_id.0 as usize].reads.push(res_id);
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
+        res_id
     }
 
     /// Fallible variant of `read_depth`.
-    pub fn try_read_depth(&mut self, name: &str) -> Result<(), RenderGraphError> {
+    pub fn try_read_depth(&mut self, name: &str) -> Result<VirtualResourceId, RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
         self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
         self.graph.passes[self.pass_id.0 as usize].reads.push(res_id);
         self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
-        Ok(())
+        Ok(res_id)
     }
 
     /// Check whether a named resource already exists in the graph.
@@ -167,24 +196,26 @@ impl<'g> PassBuilder<'g> {
     }
 
     /// Read a previously written texture resource, which the pass samples.
-    pub fn read(&mut self, name: &str) {
+    pub fn read(&mut self, name: &str) -> VirtualResourceId {
         let res_id = self.lookup_resource(name);
         self.sample(res_id);
+        res_id
     }
 
     /// Sample an existing multisampled attachment instead of its resolve.
     /// The attachment stays sampleable and resident through this pass.
-    pub fn read_multisampled(&mut self, name: &str) {
+    pub fn read_multisampled(&mut self, name: &str) -> VirtualResourceId {
         assert!(self.graph.sample_count() > 1, "multisampled reads need multisampling");
         let resource = self.lookup_resource(name);
         self.sample_attachment(resource);
+        resource
     }
 
     /// Fallible variant of `read`.
-    pub fn try_read(&mut self, name: &str) -> Result<(), RenderGraphError> {
+    pub fn try_read(&mut self, name: &str) -> Result<VirtualResourceId, RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
         self.sample(res_id);
-        Ok(())
+        Ok(res_id)
     }
 
     fn sample(&mut self, res_id: VirtualResourceId) {
@@ -220,33 +251,39 @@ impl<'g> PassBuilder<'g> {
     }
 
     /// Read a previously written buffer resource.
-    pub fn read_buffer(&mut self, name: &str) {
+    pub fn read_buffer(&mut self, name: &str) -> VirtualResourceId {
         let res_id = self.lookup_resource(name);
         self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
         self.graph.passes[self.pass_id.0 as usize].buffer_reads.push(res_id);
+        res_id
     }
 
     /// Fallible variant of `read_buffer`.
-    pub fn try_read_buffer(&mut self, name: &str) -> Result<(), RenderGraphError> {
+    pub fn try_read_buffer(&mut self, name: &str) -> Result<VirtualResourceId, RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
         self.graph.resources[res_id.0 as usize].readers.push(self.pass_id);
         self.graph.passes[self.pass_id.0 as usize].buffer_reads.push(res_id);
-        Ok(())
+        Ok(res_id)
     }
 
     /// Write a storage buffer resource.
-    pub fn write_buffer(&mut self, name: &str, usage: BufferUsages, size: u64) {
+    pub fn write_buffer(&mut self, name: &str, usage: BufferUsages, size: u64) -> VirtualResourceId {
         self.try_write_buffer(name, usage, size)
-            .unwrap_or_else(|_| panic!("duplicate resource name: \"{name}\""));
+            .unwrap_or_else(|_| panic!("duplicate resource name: \"{name}\""))
     }
 
     /// Fallible variant of `write_buffer`.
-    pub fn try_write_buffer(&mut self, name: &str, usage: BufferUsages, size: u64) -> Result<(), RenderGraphError> {
+    pub fn try_write_buffer(
+        &mut self,
+        name: &str,
+        usage: BufferUsages,
+        size: u64,
+    ) -> Result<VirtualResourceId, RenderGraphError> {
         let res_id = self.try_create_resource(name, VirtualResourceDesc::Buffer { usage, size })?;
         self.graph.resources[res_id.0 as usize].writer = Some(self.pass_id);
         self.graph.resources[res_id.0 as usize].writers.push(self.pass_id);
         self.graph.passes[self.pass_id.0 as usize].buffer_writes.push(res_id);
-        Ok(())
+        Ok(res_id)
     }
 
     /// Configure stencil operations on the depth-stencil attachment.
@@ -296,16 +333,17 @@ impl<'g> PassBuilder<'g> {
     /// Unlike `write_color`, this does not create a new resource. The resource
     /// must already exist (typically via `import_texture`). If the resource
     /// already has a writer, this pass depends on that writer for ordering.
-    pub fn write_to(&mut self, name: &str) {
+    pub fn write_to(&mut self, name: &str) -> VirtualResourceId {
         let res_id = self.lookup_resource(name);
         self.write_to_resource(res_id);
+        res_id
     }
 
     /// Fallible variant of `write_to`.
-    pub fn try_write_to(&mut self, name: &str) -> Result<(), RenderGraphError> {
+    pub fn try_write_to(&mut self, name: &str) -> Result<VirtualResourceId, RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
         self.write_to_resource(res_id);
-        Ok(())
+        Ok(res_id)
     }
 
     /// Write to an existing resource and clear it instead of loading the previous
@@ -313,16 +351,17 @@ impl<'g> PassBuilder<'g> {
     ///
     /// This still joins the resource's writer chain, so execution order remains
     /// deterministic, but it intentionally does not register an implicit read.
-    pub fn write_to_cleared(&mut self, name: &str) {
+    pub fn write_to_cleared(&mut self, name: &str) -> VirtualResourceId {
         let res_id = self.lookup_resource(name);
         self.write_to_resource_without_read(res_id);
+        res_id
     }
 
     /// Fallible variant of `write_to_cleared`.
-    pub fn try_write_to_cleared(&mut self, name: &str) -> Result<(), RenderGraphError> {
+    pub fn try_write_to_cleared(&mut self, name: &str) -> Result<VirtualResourceId, RenderGraphError> {
         let res_id = self.try_lookup_resource(name)?;
         self.write_to_resource_without_read(res_id);
-        Ok(())
+        Ok(res_id)
     }
 
     fn write_to_resource(&mut self, res_id: VirtualResourceId) {

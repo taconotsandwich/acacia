@@ -3,7 +3,7 @@
 use acacia_ecs::World;
 use acacia_gpu::api::{BindGroup, Texture};
 use acacia_light3d::EnvironmentLighting;
-use acacia_render::{PassBuilder, RenderResources};
+use acacia_render::{PassBuilder, RenderResources, VirtualResourceId};
 use acacia_rhi::TextureViewDimension;
 
 use super::{CLUSTER_BUFFERS, Environment, LightingGroup, LightingSources, LightingVariant, ShadowMaps};
@@ -18,14 +18,14 @@ const OCCLUSION: &str = "ao_blurred";
 /// each shadow map the frame renders and the screen-space ambient occlusion.
 #[derive(Clone, Debug, Default)]
 pub struct LightingInputs {
-    clusters: bool,
-    atlas: bool,
-    cascades: bool,
-    point_cubes: bool,
-    spots: bool,
-    occlusion: bool,
-    contact_mask: bool,
-    screen_reflections: bool,
+    clusters: Option<[VirtualResourceId; 3]>,
+    atlas: Option<VirtualResourceId>,
+    cascades: Option<VirtualResourceId>,
+    point_cubes: Option<VirtualResourceId>,
+    spots: Option<VirtualResourceId>,
+    occlusion: Option<VirtualResourceId>,
+    contact_mask: Option<VirtualResourceId>,
+    screen_reflections: Option<VirtualResourceId>,
     ssr_attempt: Option<std::sync::Arc<acacia_post::ssr_temporal::SsrAttempt>>,
 }
 
@@ -33,28 +33,20 @@ impl LightingInputs {
     /// Read every lighting input the graph holds, which orders the pass
     /// after the passes that write them.
     pub fn read(b: &mut PassBuilder<'_>) -> Self {
-        let clusters = CLUSTER_BUFFERS.iter().all(|name| b.has_resource(name));
-        if clusters {
-            for name in CLUSTER_BUFFERS {
-                b.read_buffer(name);
-            }
-        }
-        let mut read = |name: &str| {
-            let present = b.has_resource(name);
-            if present {
-                b.read(name);
-            }
-            present
-        };
+        let clusters = CLUSTER_BUFFERS
+            .iter()
+            .all(|name| b.has_resource(name))
+            .then(|| CLUSTER_BUFFERS.map(|name| b.read_buffer(name)));
+        let mut read = |name: &str| b.has_resource(name).then(|| b.read(name));
         Self {
             clusters,
             atlas: read("shadow_atlas"),
             cascades: read("shadow_cascades"),
             point_cubes: read("shadow_point_cubes"),
             spots: read("shadow_spot_array"),
-            occlusion: false,
-            contact_mask: false,
-            screen_reflections: false,
+            occlusion: None,
+            contact_mask: None,
+            screen_reflections: None,
             ssr_attempt: None,
         }
     }
@@ -64,14 +56,8 @@ impl LightingInputs {
     /// every pixel of it, so the occlusion was computed from its surfaces.
     pub fn read_occluded(b: &mut PassBuilder<'_>) -> Self {
         let mut inputs = Self::read(b);
-        inputs.occlusion = b.has_resource(OCCLUSION);
-        if inputs.occlusion {
-            b.read(OCCLUSION);
-        }
-        inputs.contact_mask = b.has_resource(CONTACT_SHADOW_MASK);
-        if inputs.contact_mask {
-            b.read(CONTACT_SHADOW_MASK);
-        }
+        inputs.occlusion = b.has_resource(OCCLUSION).then(|| b.read(OCCLUSION));
+        inputs.contact_mask = b.has_resource(CONTACT_SHADOW_MASK).then(|| b.read(CONTACT_SHADOW_MASK));
         inputs
     }
 
@@ -87,9 +73,8 @@ impl LightingInputs {
         } else {
             Self::read(b)
         };
-        inputs.screen_reflections = owns_depth && b.has_resource("ssr_result");
-        if inputs.screen_reflections {
-            b.read("ssr_result");
+        if owns_depth && b.has_resource("ssr_result") {
+            inputs.screen_reflections = Some(b.read("ssr_result"));
             inputs.ssr_attempt = attempt;
         }
         inputs
@@ -107,12 +92,8 @@ impl LightingInputs {
             return None;
         };
         let lights = res.buffers.get(light_buffer.buffer).ok()?;
-        let graph_buffer = |name: &str| {
-            let id = *res.resource_names.get(name)?;
-            res.allocations.buffer(id, res.buffers)
-        };
-        let clusters = if self.clusters {
-            match CLUSTER_BUFFERS.map(graph_buffer) {
+        let clusters = if let Some(cluster_ids) = self.clusters {
+            match cluster_ids.map(|id| res.allocations.buffer(id, res.buffers)) {
                 [Some(params), Some(clusters), Some(indices)] => Some([params, clusters, indices]),
                 _ => {
                     tracing::warn!("lighting: cluster buffers missing; binding empty clusters");
@@ -124,15 +105,11 @@ impl LightingInputs {
         };
 
         let shadow_pipeline = world.get_resource::<ShadowDepthPipelineRes>();
-        let graph_texture = |present: bool, name: &str| {
-            if !present {
-                return None;
-            }
-            let id = *res.resource_names.get(name)?;
-            let handle = res.allocations.texture_handle(id)?;
+        let graph_texture = |id: Option<VirtualResourceId>| {
+            let handle = res.allocations.texture_handle(id?)?;
             res.textures.texture(handle).ok()
         };
-        let shadow_map = |present: bool, name: &str| graph_texture(present && variant.shadowed(), name);
+        let shadow_map = |id: Option<VirtualResourceId>| graph_texture(id.filter(|_| variant.shadowed()));
         let array_view = |texture: &Texture, dimension| {
             texture.create_view(&acacia_rhi::TextureViewDescriptor {
                 label: Some("lighting_shadow_view".into()),
@@ -140,36 +117,34 @@ impl LightingInputs {
                 ..Default::default()
             })
         };
-        let atlas = shadow_map(self.atlas, "shadow_atlas").map(|texture| array_view(texture, TextureViewDimension::D2));
-        let cascades = shadow_map(self.cascades, "shadow_cascades")
-            .map(|texture| array_view(texture, TextureViewDimension::D2Array));
-        let point_cubes = shadow_map(self.point_cubes, "shadow_point_cubes")
-            .map(|texture| array_view(texture, TextureViewDimension::CubeArray));
-        let spots = shadow_map(self.spots, "shadow_spot_array")
-            .map(|texture| array_view(texture, TextureViewDimension::D2Array));
-        let occlusion = graph_texture(self.occlusion && variant.lit_by_environment(), OCCLUSION).map(|texture| {
+        let atlas = shadow_map(self.atlas).map(|texture| array_view(texture, TextureViewDimension::D2));
+        let cascades = shadow_map(self.cascades).map(|texture| array_view(texture, TextureViewDimension::D2Array));
+        let point_cubes =
+            shadow_map(self.point_cubes).map(|texture| array_view(texture, TextureViewDimension::CubeArray));
+        let spots = shadow_map(self.spots).map(|texture| array_view(texture, TextureViewDimension::D2Array));
+        let occlusion = graph_texture(self.occlusion.filter(|_| variant.lit_by_environment())).map(|texture| {
             texture.create_view(&acacia_rhi::TextureViewDescriptor {
                 label: Some("lighting_occlusion_view".into()),
                 ..Default::default()
             })
         });
-        let contact_mask = graph_texture(self.contact_mask && variant.lit_by_environment(), CONTACT_SHADOW_MASK)
+        let contact_mask = graph_texture(self.contact_mask.filter(|_| variant.lit_by_environment()))
             .map(|texture| array_view(texture, TextureViewDimension::D2));
         let uniforms = shadow_pipeline
             .as_deref()
             .filter(|_| atlas.is_some())
             .and_then(|pipeline| res.buffers.get(pipeline.shadow_uniform_buffer).ok());
 
-        let screen_reflections = (self.screen_reflections && variant.reflections())
-            .then(|| {
-                let id = *res.resource_names.get("ssr_result")?;
+        let screen_reflections = self
+            .screen_reflections
+            .filter(|_| variant.reflections())
+            .and_then(|id| {
                 let handle = res.allocations.texture_handle(id)?;
                 if !self.ssr_attempt.as_ref()?.result_ready(handle) {
                     return None;
                 }
                 Some(array_view(res.textures.texture(handle).ok()?, TextureViewDimension::D2))
-            })
-            .flatten();
+            });
         let sky = world.get_resource::<EnvironmentLighting>();
         let capture = world
             .get_resource::<acacia_render::camera::CurrentRenderCameraOutput>()

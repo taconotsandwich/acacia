@@ -218,7 +218,7 @@ fn automatic_exposure_requests_frames_while_waiting_for_its_first_measurement() 
     world.insert_resource(history);
     let mut graph = RenderGraph::new(64, 64);
     graph.add_pass("scene", |builder| {
-        builder.write_color("hdr", TextureFormat::Rgba16Float)
+        builder.write_color("hdr", TextureFormat::Rgba16Float);
     });
     ExposureMeterFeature.build(&mut graph, &world);
     assert!(

@@ -4,7 +4,7 @@ use acacia_gpu::api::{
     BindGroupDescriptor, BindGroupEntry, BindingResource, FragmentState, PipelineLayoutDescriptor,
     RenderPipelineDescriptor, ShaderArtifactPackage, ShaderModuleDescriptor, VertexState,
 };
-use acacia_render::{RenderPassContext, RenderResources};
+use acacia_render::{RenderPassContext, RenderResources, VirtualResourceId};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, DepthStencilState,
     MultisampleState, ShaderStages, TextureFormat, TextureSampleType, TextureViewDimension,
@@ -42,13 +42,16 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, decode: bool) {
         .and_then(|cache| crate::shader_package::variant(cache.library(), "decal_codec", defines).ok());
     graph.add_pass(if decode { "decal_decode" } else { "decal_encode" }, |b| {
         let inputs = if decode { &PACKED[..] } else { &SCRATCH[..] };
-        for &(name, _) in inputs {
-            if multisampled {
-                b.read_multisampled(name);
-            } else {
-                b.read(name);
-            }
-        }
+        let input_ids: Vec<VirtualResourceId> = inputs
+            .iter()
+            .map(|&(name, _)| {
+                if multisampled {
+                    b.read_multisampled(name)
+                } else {
+                    b.read(name)
+                }
+            })
+            .collect();
         let outputs = if decode { &SCRATCH[..] } else { &PACKED[..] };
         for &(name, format) in outputs {
             b.write_color(name, format);
@@ -63,7 +66,7 @@ pub(super) fn build(graph: &mut RenderGraph, world: &World, decode: bool) {
                 tracing::warn!("decal codec package missing");
                 return;
             };
-            if let Err(error) = draw(ctx, resources, package, settings, decode) {
+            if let Err(error) = draw(ctx, resources, package, settings, decode, &input_ids) {
                 tracing::warn!("decal codec failed: {error}");
             }
         });
@@ -76,6 +79,7 @@ fn draw(
     package: &ShaderArtifactPackage,
     settings: RenderTargetSettings,
     decode: bool,
+    input_ids: &[VirtualResourceId],
 ) -> Result<(), acacia_gpu::GpuError> {
     let inputs = if decode { &PACKED[..] } else { &SCRATCH[..] };
     let outputs = if decode { &SCRATCH[..] } else { &PACKED[..] };
@@ -150,15 +154,11 @@ fn draw(
         cache: None,
     })?;
     let mut views = Vec::new();
-    for &(name, _) in inputs {
-        let id = resources
-            .resource_names
-            .get(name)
-            .ok_or_else(|| acacia_gpu::GpuError::Command(format!("missing decal input {name}")))?;
+    for (&id, &(name, _)) in input_ids.iter().zip(inputs.iter()) {
         let handle = if settings.sample_count > 1 {
-            resources.allocations.attachment_handle(*id)
+            resources.allocations.attachment_handle(id)
         } else {
-            resources.allocations.texture_handle(*id)
+            resources.allocations.texture_handle(id)
         }
         .ok_or_else(|| acacia_gpu::GpuError::Command(format!("missing decal allocation {name}")))?;
         views.push(resources.textures.view(handle)?);

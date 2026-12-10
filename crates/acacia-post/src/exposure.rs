@@ -305,12 +305,11 @@ impl RenderFeature for ExposureMeterFeature {
             builder.keep();
             builder.set_compute_execute(move |context, resources| {
                 let Some(hdr) = resources
-                    .resource_names
-                    .get(input.as_str())
-                    .and_then(|&id| resources.allocations.texture_handle(id))
+                    .allocations
+                    .texture_handle(input)
                     .and_then(|handle| resources.textures.view(handle).ok())
                 else {
-                    tracing::warn!("exposure: {input} texture missing");
+                    tracing::warn!("exposure: scene colour texture missing");
                     return;
                 };
                 let Ok(params_buffer) = resources.gpu.create_buffer_init(&BufferInitDescriptor {

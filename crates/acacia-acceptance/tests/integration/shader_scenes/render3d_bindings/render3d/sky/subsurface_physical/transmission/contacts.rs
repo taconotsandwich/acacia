@@ -29,17 +29,10 @@ impl RenderFeature for Witness {
     fn build(&self, graph: &mut RenderGraph, _world: &World) {
         let target = Arc::clone(&self.0);
         graph.add_compute_pass("thin_contact_witness", |b| {
-            for name in ["contact_shadow_mask", "depth_linear", "normal"] {
-                b.read(name);
-            }
+            let ids = ["contact_shadow_mask", "depth_linear", "normal"].map(|name| b.read(name));
             b.set_side_effect();
             b.set_compute_execute(move |_, resources| {
-                *target.lock().unwrap() = Some(["contact_shadow_mask", "depth_linear", "normal"].map(|name| {
-                    resources
-                        .allocations
-                        .texture_handle(resources.resource_names[name])
-                        .unwrap()
-                }));
+                *target.lock().unwrap() = Some(ids.map(|id| resources.allocations.texture_handle(id).unwrap()));
             });
         });
     }

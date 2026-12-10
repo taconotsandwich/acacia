@@ -30,7 +30,7 @@ use acacia_render::camera::{CurrentRenderCameraOutput, CurrentRenderView};
 use acacia_render::feature::{PipelineSlot, RenderFeature, RenderingPath};
 use acacia_render::motion::MOTION;
 use acacia_render::reactive::REACTIVE;
-use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings};
+use acacia_render::{CurrentViewHistory, RenderGraph, RenderTargetSettings, ResourceSizing};
 use acacia_rhi::TextureFormat;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 
@@ -375,28 +375,27 @@ fn add_resolve_pass(
     let has_reactive = params.has_reactive != 0;
     graph.add_pass("temporal_resolve", move |builder| {
         let scene = builder.read_scene_color();
-        builder.read(DEPTH);
-        if has_motion {
-            builder.read(MOTION);
-        }
-        if has_reactive {
-            builder.read(REACTIVE);
-        }
+        let depth_id = builder.read(DEPTH);
+        let motion_id = has_motion.then(|| builder.read(MOTION));
+        let reactive_id = has_reactive.then(|| builder.read(REACTIVE));
         if previous.is_some() {
             builder.read(HISTORY);
         }
-        builder.write_color_matching(TEMPORAL_HDR, hdr_format, &scene);
+        let target_id = builder.write_color_sized(
+            TEMPORAL_HDR,
+            hdr_format,
+            ResourceSizing::Matching {
+                resource: scene,
+                scale: 1.0,
+            },
+        );
         builder.publish_scene_color(TEMPORAL_HDR);
         builder.set_execute(move |context, resources| {
             let Some(package) = package.as_deref() else {
                 tracing::warn!("temporal_resolve: baked shader package is missing");
                 return;
             };
-            let Some(target) = resources
-                .resource_names
-                .get(TEMPORAL_HDR)
-                .and_then(|&id| resources.allocations.attachment_handle(id))
-            else {
+            let Some(target) = resources.allocations.attachment_handle(target_id) else {
                 tracing::warn!("temporal_resolve: {TEMPORAL_HDR} attachment missing");
                 return;
             };
@@ -410,23 +409,21 @@ fn add_resolve_pass(
             let Ok(pipeline) = resolve_pipeline(&cell, gpu, package, format, sample_count) else {
                 return;
             };
-            let Some((scene_view, (width, height))) = texture_view(resources, &scene) else {
-                tracing::warn!("temporal_resolve: {scene} texture missing");
+            let Some((scene_view, (width, height))) = texture_view(resources, scene) else {
+                tracing::warn!("temporal_resolve: scene colour texture missing");
                 return;
             };
-            let Some(depth) = depth_view(resources, DEPTH) else {
+            let Some(depth) = depth_view(resources, depth_id) else {
                 tracing::warn!("temporal_resolve: {DEPTH} texture missing");
                 return;
             };
             // What is not there binds the scene colour, which the shader
             // then does not read.
-            let motion = has_motion
-                .then(|| texture_view(resources, MOTION))
-                .flatten()
+            let motion = motion_id
+                .and_then(|id| texture_view(resources, id))
                 .map_or(scene_view, |(view, _)| view);
-            let reactive = has_reactive
-                .then(|| texture_view(resources, REACTIVE))
-                .flatten()
+            let reactive = reactive_id
+                .and_then(|id| texture_view(resources, id))
                 .map_or(scene_view, |(view, _)| view);
             let history = previous
                 .and_then(|previous| resources.textures.view(previous).ok())

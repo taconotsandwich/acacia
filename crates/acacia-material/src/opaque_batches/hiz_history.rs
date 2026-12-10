@@ -222,14 +222,14 @@ pub(crate) fn record_hiz_history_copy(
     ctx: &mut acacia_render::ComputePassContext<'_>,
     world: &World,
     res: &acacia_render::RenderResources<'_>,
-    pyramid_name: &str,
+    pyramid_id: acacia_render::VirtualResourceId,
     width: u32,
     height: u32,
 ) {
     let Some(view_history) = world.get_resource::<CurrentViewHistory>() else {
         return;
     };
-    let Some(src_buf) = super::draw::graph_buffer(res, pyramid_name) else {
+    let Some(src_buf) = super::draw::graph_buffer(res, pyramid_id) else {
         return;
     };
     let layout = HiZPyramidLayout::new(width, height, DEFAULT_HIZ_MAX_MIPS);

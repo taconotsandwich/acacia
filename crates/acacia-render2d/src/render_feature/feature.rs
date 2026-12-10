@@ -326,10 +326,12 @@ impl RenderFeature for SpritesFeature {
             && world
                 .get_resource::<SpriteGpuTable>()
                 .is_some_and(|table| table.gpu_buffer().is_some() && table.live_count_for_mask(culling_mask) > 0);
+        let output_import = graph.imported_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
         let (cull_pass_name, cull_ready_name, pass_name) = match self.layer {
             Render2DLayer::World3D => ("sprite_world_cull", WORLD_SPRITE_CULL_READY, "world_sprites"),
             Render2DLayer::All | Render2DLayer::Camera2D => ("sprite_cull", SPRITE_CULL_READY, "sprites"),
         };
+        let writes_output = target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
 
         if has_gpu_sprites
             && let Some(active_view) = view
@@ -416,29 +418,25 @@ impl RenderFeature for SpritesFeature {
 
         graph.add_pass(pass_name, move |builder| {
             #[cfg(feature = "ui-integration")]
-            if let Some(world_ui) = &world_ui {
-                for surface in &world_ui.read_surfaces {
-                    builder.read(surface);
-                }
-            }
+            let world_ui_handles = world_ui.as_ref().map(|world_ui| world_ui.declare_reads(builder));
             #[cfg(feature = "lighting-2d")]
-            if forward_lit {
-                builder.read(acacia_light2d::SHADOW_MAP_2D_NAME);
-            }
+            let shadow_id = forward_lit.then(|| builder.read(acacia_light2d::SHADOW_MAP_2D_NAME));
             if has_gpu_sprites {
                 builder.read_buffer(cull_ready_name);
             }
-            if lit {
+            let target_id = if lit {
+                // The lighting pass lays these over the camera's output, so
+                // they stay transparent where nothing draws.
                 let clear = acacia_rhi::Color::TRANSPARENT;
-                builder.write_color_with_clear(target, format, clear);
+                let target_id = builder.write_color_with_clear(target, format, clear);
                 builder.write_color_with_clear(SPRITE_NORMAL_TARGET, crate::pipeline::SPRITE_NORMAL_FORMAT, clear);
+                target_id
             } else {
-                builder.write_color(target, format);
-            }
+                builder.write_color(target, format)
+            };
             if depth_format.is_some() {
                 builder.read_depth("depth");
             }
-            let target_name = target.to_owned();
             builder.set_execute_with_world(move |context, world, resources| {
                 use crate::render_resources::SpriteRenderResources;
                 use acacia_shader::ShaderVariantCache;
@@ -446,23 +444,21 @@ impl RenderFeature for SpritesFeature {
                 let Some(view) = view else {
                     return;
                 };
-                let attachment = |name: &str| {
-                    let id = resources.resource_names.get(name)?;
-                    let handle = resources.allocations.attachment_handle(*id)?;
-                    resources.textures.texture(handle).ok()
+                let Some(target_handle) = resources.allocations.attachment_handle(target_id) else {
+                    return;
                 };
-                let Some(target_texture) = attachment(&target_name) else {
+                let Ok(target_texture) = resources.textures.texture(target_handle) else {
                     return;
                 };
                 let (width, height) = (target_texture.width(), target_texture.height());
                 let sample_count = target_texture.sample_count();
-                let writes_output = target_name == acacia_render::FRAME_TARGET_GRAPH_OUTPUT;
                 let viewport = match (view, job_native) {
                     (Render2DView::Camera2D(camera), Some(native)) => {
                         let output = if writes_output {
                             Some((width, height))
                         } else {
-                            attachment(acacia_render::FRAME_TARGET_GRAPH_OUTPUT)
+                            output_import
+                                .and_then(|handle| resources.textures.texture(handle).ok())
                                 .map(|output| (output.width(), output.height()))
                         };
                         let Some((output_width, output_height)) = output else {
@@ -528,11 +524,11 @@ impl RenderFeature for SpritesFeature {
                 }
 
                 #[cfg(feature = "lighting-2d")]
-                let lighting = if forward_lit {
+                let lighting = if let Some(shadow_id) = shadow_id {
                     let Some(sprites) = sprites.as_ref() else {
                         return;
                     };
-                    let Some(group) = world_lighting::bind(world, resources, &sprites.lighting_bgl) else {
+                    let Some(group) = world_lighting::bind(world, resources, &sprites.lighting_bgl, shadow_id) else {
                         return;
                     };
                     Some(group)
@@ -607,6 +603,7 @@ impl RenderFeature for SpritesFeature {
                     #[cfg(feature = "ui-integration")]
                     NonSpriteDrawKind::WorldUi(ui_index) => {
                         if let Some(world_ui) = &world_ui
+                            && let Some(layer_handles) = &world_ui_handles
                             && let Some(entry) = world_ui.entries.get(ui_index)
                         {
                             acacia_ui_paint::draw_world_ui_entry(
@@ -615,6 +612,7 @@ impl RenderFeature for SpritesFeature {
                                 resources,
                                 &world_ui.plans,
                                 entry,
+                                layer_handles,
                                 format,
                                 viewport,
                                 false,

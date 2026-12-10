@@ -335,10 +335,7 @@ impl RenderFeature for PixelProbe {
             // The pixels leave the graph for the CPU.
             builder.keep();
             builder.set_compute_execute(move |context, resources| {
-                let handle = resources
-                    .allocations
-                    .texture_handle(resources.resource_names[input.as_str()])
-                    .unwrap();
+                let handle = resources.allocations.texture_handle(input).unwrap();
                 let hdr = resources.textures.view(handle).unwrap();
                 let bind_group = resources
                     .gpu
@@ -389,19 +386,13 @@ impl RenderFeature for ClusterProbe {
     fn build(&self, graph: &mut RenderGraph, world: &World) {
         let readback = world.resource::<Probe>().clusters.clone();
         graph.add_compute_pass("lighting_direct_cluster_probe", |builder| {
-            builder.read_buffer("light_cluster_params");
-            builder.read_buffer("light_clusters");
+            let params_id = builder.read_buffer("light_cluster_params");
+            let clusters_id = builder.read_buffer("light_clusters");
             // The counts leave the graph for the CPU.
             builder.keep();
             builder.set_compute_execute(move |context, resources| {
-                let params = resources
-                    .allocations
-                    .buffer(resources.resource_names["light_cluster_params"], resources.buffers)
-                    .unwrap();
-                let clusters = resources
-                    .allocations
-                    .buffer_handle(resources.resource_names["light_clusters"])
-                    .unwrap();
+                let params = resources.allocations.buffer(params_id, resources.buffers).unwrap();
+                let clusters = resources.allocations.buffer_handle(clusters_id).unwrap();
                 let clusters = resources.buffers.get(clusters).unwrap();
                 let bind_group = resources
                     .gpu

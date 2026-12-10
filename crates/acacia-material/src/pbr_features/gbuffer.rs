@@ -59,7 +59,7 @@ impl RenderFeature for GBufferFeature {
         );
         graph.add_pass("gbuffer", |b| {
             acacia_render3d::depend_on_skinned_deformation(b);
-            crate::opaque_batches::draw::declare_opaque_batch_reads(b);
+            let batch_buffers = crate::opaque_batches::draw::declare_opaque_batch_reads(b);
             declare_gbuffer_attachments(b, depth_format);
             b.set_packed_color("normal", "depth", acacia_render::resource::PackedColorKind::Normal);
             b.set_packed_color(
@@ -109,6 +109,7 @@ impl RenderFeature for GBufferFeature {
                     res,
                     &pipeline_res,
                     PbrPass::GBuffer,
+                    batch_buffers,
                     &[crate::OpaqueBucket::GBuffer],
                 )
                 .unwrap_or_else(|| {

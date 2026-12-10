@@ -832,22 +832,18 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         let captured_ref = Arc::clone(&captured);
         let keys_clone = keys_and_views.clone();
         graph.add_compute_pass("readback_shadow_cull", move |b| {
-            for (key, _) in &keys_clone {
-                b.read_buffer(&format!("shadow_cull_indirect_{key}"));
-                b.read_buffer(&format!("shadow_cull_instances_{key}"));
-            }
+            let key_ids: Vec<_> = keys_clone
+                .iter()
+                .map(|(key, views)| {
+                    let ind_id = b.read_buffer(&format!("shadow_cull_indirect_{key}"));
+                    let inst_id = b.read_buffer(&format!("shadow_cull_instances_{key}"));
+                    (key.clone(), views.clone(), ind_id, inst_id)
+                })
+                .collect();
             b.keep();
             b.set_compute_execute_with_world(move |_ctx, _world, res| {
                 let mut out = captured_ref.lock().unwrap();
-                for (key, views) in &keys_clone {
-                    let ind_id = *res
-                        .resource_names
-                        .get(&format!("shadow_cull_indirect_{key}"))
-                        .expect("indirect buffer in graph");
-                    let inst_id = *res
-                        .resource_names
-                        .get(&format!("shadow_cull_instances_{key}"))
-                        .expect("compacted instances buffer in graph");
+                for (key, views, ind_id, inst_id) in key_ids {
                     let ind_buf = res
                         .buffers
                         .get(res.allocations.buffer_handle(ind_id).unwrap())
@@ -858,7 +854,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
                         .get(res.allocations.buffer_handle(inst_id).unwrap())
                         .unwrap()
                         .clone();
-                    out.push((key.clone(), views.clone(), ind_buf, inst_buf));
+                    out.push((key, views, ind_buf, inst_buf));
                 }
             });
         });

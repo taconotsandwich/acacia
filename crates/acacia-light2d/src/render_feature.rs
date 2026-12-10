@@ -127,9 +127,9 @@ impl RenderFeature for LightRenderFeature2D {
 
         let resources = std::sync::Arc::clone(&self.resources);
         graph.add_pass("light2d", move |b| {
-            b.read("sprite_color");
-            b.read("sprite_normal");
-            b.read(SHADOW_MAP_2D_NAME);
+            let sprite_color_id = b.read("sprite_color");
+            let sprite_normal_id = b.read("sprite_normal");
+            let shadow_map_id = b.read(SHADOW_MAP_2D_NAME);
             if let Some(clear) = target_clear {
                 b.write_color_with_clear(target, format, clear);
             } else {
@@ -152,25 +152,12 @@ impl RenderFeature for LightRenderFeature2D {
                     return;
                 };
 
-                // Resolve both color and normal source textures from the graph.
-                let Some(&sprite_color_id) = res.resource_names.get("sprite_color") else {
-                    tracing::warn!("light2d: sprite_color resource not found in graph");
-                    return;
-                };
-                let Some(&sprite_normal_id) = res.resource_names.get("sprite_normal") else {
-                    tracing::warn!("light2d: sprite_normal resource not found in graph");
-                    return;
-                };
                 let Some(sprite_color_handle) = res.allocations.texture_handle(sprite_color_id) else {
                     tracing::warn!("light2d: sprite_color texture handle missing");
                     return;
                 };
                 let Some(sprite_normal_handle) = res.allocations.texture_handle(sprite_normal_id) else {
                     tracing::warn!("light2d: sprite_normal texture handle missing");
-                    return;
-                };
-                let Some(&shadow_map_id) = res.resource_names.get(SHADOW_MAP_2D_NAME) else {
-                    tracing::warn!("light2d: shadow_map_2d resource not found in graph");
                     return;
                 };
                 let Some(shadow_map_handle) = res.allocations.texture_handle(shadow_map_id) else {
