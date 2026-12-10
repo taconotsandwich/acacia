@@ -72,6 +72,7 @@ acacia-script-rs = { path = "../acacia-script-rs", default-features = false, fea
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 
 [dev-dependencies]
+acacia-editor-theme = { path = "../acacia-editor-theme" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-app = { path = "../acacia-app", features = ["authoring"] }
 acacia-audio-mixer = { path = "../acacia-audio-mixer" }

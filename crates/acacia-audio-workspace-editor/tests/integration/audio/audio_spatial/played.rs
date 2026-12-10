@@ -13,6 +13,7 @@ use acacia_audio_session_editor::document::parse_valid;
 use acacia_core::AssetId;
 use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_editor::state::ComponentArrayOp;
+use acacia_editor_theme::{DIM_TEXT, ERROR_TEXT, INFO_TEXT, Rgba8, WARN_TEXT};
 use acacia_loader::Handle;
 use acacia_node::NodeComponent;
 
@@ -38,16 +39,21 @@ const DOOR: Vec3 = [20.0, 8.0, 0.0];
 const CROSSING: Vec3 = [20.0, 7.0, 0.0];
 
 /// The sRGB channels of a theme token's bytes, as the tool draws them.
-const fn token(red: u8, green: u8, blue: u8) -> [f32; 4] {
-    [red as f32 / 255.0, green as f32 / 255.0, blue as f32 / 255.0, 1.0]
+const fn token(color: Rgba8) -> [f32; 4] {
+    [
+        color.red as f32 / 255.0,
+        color.green as f32 / 255.0,
+        color.blue as f32 / 255.0,
+        color.alpha as f32 / 255.0,
+    ]
 }
 
 /// The tool's colors for the ways sound takes: its whole statement to a person.
 /// They are the theme's dim text, warn text, info text and error text.
-const DIRECT: [f32; 4] = token(0xa8, 0xa5, 0xb2);
-const DIFFRACTED: [f32; 4] = token(0xff, 0x8f, 0x40);
-const TRANSMITTED: [f32; 4] = token(0x5e, 0xb1, 0xff);
-const BLOCKED: [f32; 4] = token(0xff, 0x63, 0x69);
+const DIRECT: [f32; 4] = token(DIM_TEXT);
+const DIFFRACTED: [f32; 4] = token(WARN_TEXT);
+const TRANSMITTED: [f32; 4] = token(INFO_TEXT);
+const BLOCKED: [f32; 4] = token(ERROR_TEXT);
 
 const WALL_PATH: &str = "assets/audio/wall.acaciadata";
 const WALL: &str = "type = \"acacia.audio.audiosurfacematerial\"\nname = \"wall\"\n\n[transmission]\nocclusion = 0.5\n";

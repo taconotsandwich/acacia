@@ -132,7 +132,8 @@ Package: `acacia-audio`. Zone: tooling.
   `breadth.acacia-audio-workspace-editor.audio-tools`,
   `editor.audio-qualification`, `formal.reachability.benchmark-workloads`.
   The integration rows need the import worker and managed editor fixture
-  and a .NET toolchain.
+  and a .NET toolchain. Spatial gizmo assertions use the palette from
+  `acacia-editor-theme`.
 - The `audio-live` example measures the hub's live line and frame and
   Stop latency on a quiet host; it is the editor-audio-live entry of
   `benchmarks.toml`. `audio_live` compiles the example as a module and
