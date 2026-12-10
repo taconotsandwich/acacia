@@ -24,12 +24,14 @@ use super::{
     submission::SubmissionState,
     surface_types::{NativeSurface, SurfaceFrameTable},
     video_decode_queue::{VideoDecodeQueue, video_decode_setup},
+    video_sync::PendingVideoSyncs,
 };
 
 pub(crate) struct VulkanDevice {
     api_gate: Mutex<()>,
     pub(super) submissions: Mutex<SubmissionState>,
     pub(super) barrier_state: BarrierStateStore,
+    pub(super) pending_video_syncs: PendingVideoSyncs,
     pub(super) render_pipelines: Mutex<Table<Arc<NativeRenderPipeline>>>,
     pub(super) compute_pipelines: Mutex<Table<Arc<NativeComputePipeline>>>,
     pub(super) bind_groups: Mutex<Table<Arc<NativeBindGroup>>>,
@@ -299,6 +301,7 @@ impl VulkanDevice {
             api_gate: Mutex::new(()),
             submissions: Mutex::new(SubmissionState::default()),
             barrier_state: BarrierStateStore::default(),
+            pending_video_syncs: PendingVideoSyncs::default(),
             render_pipelines: Mutex::new(Table::new(ObjectKind::RenderPipeline, 6)),
             compute_pipelines: Mutex::new(Table::new(ObjectKind::ComputePipeline, 7)),
             bind_groups: Mutex::new(Table::new(ObjectKind::BindGroup, 8)),

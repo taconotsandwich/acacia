@@ -247,3 +247,168 @@ fn a_texture_from_another_device_is_refused() {
     );
     assert!(!world.resource::<UiGpuBuffers>().has_dynamic_source(source));
 }
+
+#[test]
+fn an_nv12_exchange_source_matches_the_planar_yuv_reference() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let Some(caps) = gpu.texture_format_capabilities(TextureFormat::Nv12) else {
+        return;
+    };
+    if !caps
+        .allowed_usages
+        .contains(acacia_rhi::TextureUsages::TEXTURE_BINDING | acacia_rhi::TextureUsages::COPY_DST)
+    {
+        return;
+    }
+
+    const Y_PLANE: [u8; 8] = [200, 150, 100, 50, 80, 120, 160, 220];
+    const U_PLANE: [u8; 2] = [40, 210];
+    const V_PLANE: [u8; 2] = [220, 50];
+    const UV_INTERLEAVED: [u8; 4] = [U_PLANE[0], V_PLANE[0], U_PLANE[1], V_PLANE[1]];
+    // Column-major BT.709 limited-range YCbCr -> R'G'B' matrix.
+    const YUV_MATRIX: [f32; 16] = [
+        1.164_383, 1.164_383, 1.164_383, 0.0, 0.0, -0.213_249, 2.112_402, 0.0, 1.792_741, -0.532_909, 0.0, 0.0,
+        -0.972_945, 0.301_483, -1.133_402, 1.0,
+    ];
+    const IDENTITY_GAMUT: [f32; 9] = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0];
+    const SRGB_TRANSFER: [f32; 4] = [1.055, 0.04045, 2.4, 12.92];
+    const SAMPLE_TRANSFORM: [f32; 6] = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+    fn planar_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+        for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+            sink.submit(
+                source,
+                UiDynamicFrame {
+                    width: 4,
+                    height: 2,
+                    revision: 1,
+                    payload: UiDynamicFramePayload::Yuv420Planar(UiDynamicPlanarFrame {
+                        y: &Y_PLANE,
+                        u: &U_PLANE,
+                        v: &V_PLANE,
+                        y_stride: 4,
+                        uv_stride: 2,
+                        yuv_conversion_matrix: YUV_MATRIX,
+                        gamut_conversion_matrix: IDENTITY_GAMUT,
+                        src_transfer_function: SRGB_TRANSFER,
+                        sample_transform: SAMPLE_TRANSFORM,
+                    }),
+                },
+            )
+            .unwrap();
+        }
+    }
+
+    struct PinnedNv12 {
+        frame: acacia_gpu::ExchangeFrame,
+        consumer: acacia_gpu::TextureConsumer,
+        refusals: Mutex<Vec<UiDynamicSourceRefusal>>,
+    }
+    impl acacia_ecs::Resource for PinnedNv12 {}
+
+    fn nv12_pump(world: &World, sink: &mut UiDynamicFrameSink<'_>) {
+        let pinned = world.resource::<PinnedNv12>();
+        let frame = &pinned.frame;
+        for (source, _) in world.resource::<UiDynamicImageSources>().iter() {
+            let offered = UiDynamicFrame {
+                width: frame.width,
+                height: frame.height,
+                revision: frame.generation,
+                payload: UiDynamicFramePayload::Nv12(UiDynamicNv12Frame {
+                    frame,
+                    consumer: &pinned.consumer,
+                    yuv_conversion_matrix: YUV_MATRIX,
+                    gamut_conversion_matrix: IDENTITY_GAMUT,
+                    src_transfer_function: SRGB_TRANSFER,
+                    sample_transform: SAMPLE_TRANSFORM,
+                }),
+            };
+            if let Err(refusal) = sink.submit(source, offered) {
+                pinned.refusals.lock().unwrap().push(refusal);
+            }
+        }
+    }
+
+    let (planar_world, planar_feature, _) = world_with(&gpu, UiDynamicSourceFormat::Yuv420Planar, planar_pump, |_| {});
+    let planar_pixels = draw(&gpu, &planar_world, planar_feature.as_ref());
+
+    let (mut producer, consumer) = exchange(&gpu, TextureFormat::Nv12);
+    let slot = producer.acquire(4, 2).unwrap().expect("spare Nv12 slot");
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
+            texture: slot.texture(),
+            mip_level: 0,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::Plane0,
+        },
+        &Y_PLANE,
+        acacia_rhi::BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(2),
+        },
+        acacia_rhi::Extent3d {
+            width: 4,
+            height: 2,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+    gpu.write_texture(
+        acacia_gpu::api::TexelCopyTextureInfo {
+            texture: slot.texture(),
+            mip_level: 0,
+            origin: acacia_rhi::Origin3d::default(),
+            aspect: acacia_rhi::TextureAspect::Plane1,
+        },
+        &UV_INTERLEAVED,
+        acacia_rhi::BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(4),
+            rows_per_image: Some(1),
+        },
+        acacia_rhi::Extent3d {
+            width: 2,
+            height: 1,
+            depth_or_array_layers: 1,
+        },
+    )
+    .unwrap();
+    let published = producer.publish(slot);
+
+    let (mut nv12_world, nv12_feature, _) = world_with(&gpu, UiDynamicSourceFormat::Nv12, nv12_pump, |world| {
+        world.insert_resource(PinnedNv12 {
+            frame: published,
+            consumer,
+            refusals: Mutex::new(Vec::new()),
+        });
+    });
+    assert!(nv12_world.resource::<PinnedNv12>().refusals.lock().unwrap().is_empty());
+    let nv12_pixels = draw(&gpu, &nv12_world, nv12_feature.as_ref());
+
+    assert_eq!(nv12_pixels.len(), planar_pixels.len());
+    for (index, (actual, expected)) in nv12_pixels.iter().zip(planar_pixels.iter()).enumerate() {
+        assert!(
+            actual.abs_diff(*expected) <= 1,
+            "byte {index} mismatch: nv12={actual}, planar={expected}"
+        );
+    }
+    // Verify chromatic rendering landed rather than a blank canvas.
+    assert_ne!(
+        &nv12_pixels[(20 * SIZE as usize + 12) * 4..(20 * SIZE as usize + 12) * 4 + 3],
+        &[0, 0, 0]
+    );
+
+    // Once the producer publishes a newer slot, re-submitting the unchanged
+    // resident NV12 frame on a subsequent UI upload must keep its slot lent.
+    let next_slot = producer.acquire(4, 2).unwrap().expect("second spare Nv12 slot");
+    producer.publish(next_slot);
+    ui_gpu_upload_system(&mut nv12_world);
+    gpu.poll_wait().unwrap();
+    assert!(
+        !producer.is_spare(0).unwrap(),
+        "an unchanged resident NV12 frame stays lent across subsequent UI uploads"
+    );
+}

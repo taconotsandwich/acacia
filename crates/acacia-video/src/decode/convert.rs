@@ -35,6 +35,8 @@ pub enum PlaneError {
     },
     #[error("video frame needs more memory than is available")]
     Allocation,
+    #[error("GPU video frame readback failed: {0}")]
+    Readback(String),
 }
 
 /// `R = y_scale * (Y - y_offset) + r_v * (V - 128)`, and likewise for G and B
@@ -310,6 +312,69 @@ fn check_plane(
 
 fn to_u8(value: f32) -> u8 {
     value.clamp(0.0, 255.0).round() as u8
+}
+
+pub(super) fn yuv420_from_nv12_bytes(
+    y: Vec<u8>,
+    uv: &[u8],
+    width: u32,
+    height: u32,
+    y_stride: usize,
+    uv_stride_samples: usize,
+) -> Result<Yuv420Planes, PlaneError> {
+    let columns = width as usize;
+    let rows = height as usize;
+    if columns == 0 || rows == 0 {
+        return Err(PlaneError::Dimensions { width, height });
+    }
+    check_plane("luma", &y, y_stride, columns, rows)?;
+    let chroma_columns = columns.div_ceil(2);
+    let chroma_rows = rows.div_ceil(2);
+    if uv_stride_samples < chroma_columns {
+        return Err(PlaneError::Stride {
+            plane: "chroma",
+            stride: uv_stride_samples * 2,
+            needed: chroma_columns * 2,
+        });
+    }
+    let uv_row_stride = uv_stride_samples
+        .checked_mul(2)
+        .ok_or(PlaneError::Dimensions { width, height })?;
+    check_plane("chroma", uv, uv_row_stride, chroma_columns * 2, chroma_rows)?;
+
+    let tight_y = if y_stride == columns && y.len() == columns * rows {
+        y
+    } else {
+        let mut tight = Vec::new();
+        tight
+            .try_reserve_exact(columns * rows)
+            .map_err(|_| PlaneError::Allocation)?;
+        for row in 0..rows {
+            tight.extend_from_slice(&y[row * y_stride..][..columns]);
+        }
+        tight
+    };
+    let sample_count = chroma_columns
+        .checked_mul(chroma_rows)
+        .ok_or(PlaneError::Dimensions { width, height })?;
+    let mut u = Vec::new();
+    let mut v = Vec::new();
+    u.try_reserve_exact(sample_count).map_err(|_| PlaneError::Allocation)?;
+    v.try_reserve_exact(sample_count).map_err(|_| PlaneError::Allocation)?;
+    for row in 0..chroma_rows {
+        let start = row * uv_row_stride;
+        for pair in uv[start..][..chroma_columns * 2].as_chunks::<2>().0 {
+            u.push(pair[0]);
+            v.push(pair[1]);
+        }
+    }
+    Ok(Yuv420Planes {
+        y: tight_y,
+        u,
+        v,
+        y_stride: columns,
+        uv_stride: chroma_columns,
+    })
 }
 
 #[cfg(test)]

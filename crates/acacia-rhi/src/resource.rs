@@ -116,6 +116,12 @@ pub enum TextureAspect {
     All,
     StencilOnly,
     DepthOnly,
+    /// The first plane of a multi-planar format: the luma of
+    /// [`TextureFormat::Nv12`].
+    Plane0,
+    /// The second plane of a multi-planar format: the interleaved, subsampled
+    /// chroma of [`TextureFormat::Nv12`].
+    Plane1,
 }
 
 /// Which side of a buffer-texture copy the texture is on.

@@ -102,3 +102,19 @@ fn data_discovery_prefers_an_override_only_when_it_exists() {
     let missing = existing.path().join("missing");
     assert_ne!(crate::asset_data::discover_data_dir(Some(&missing)), Some(missing));
 }
+
+/// The standard plugin pipeline installs core runtime services when no
+/// rendering package is configured.
+#[test]
+fn standard_platform_plugins_install_core_services_without_rendering() {
+    let config = runtime_config_with_packages(&["acacia-core"]);
+    let mut app = App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    crate::plugins::add_platform_plugins_for_config(&mut app, &config, PlayerGraphics::default());
+    if let Some(failure) = app.world.get_resource::<StartupFailure>() {
+        panic!("core project failed to start: {}", failure.summary());
+    }
+    assert!(app.world.get_resource::<acacia_loader::AssetServer>().is_some());
+    assert!(app.world.get_resource::<acacia_node::NodeComponentRegistry>().is_some());
+    app.shutdown().expect("core project shutdown");
+}

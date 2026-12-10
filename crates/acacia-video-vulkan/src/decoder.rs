@@ -3,19 +3,21 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
+use acacia_gpu::{ExchangeFrame, GpuDevice};
 use acacia_rhi_ash::VulkanInterop;
 use acacia_video::decode::{
-    DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline, InterruptFlag, OpenedAv1Track,
-    VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, Yuv420Planes, cicp_frame_color,
+    DecodeInterrupt, Demuxer, DisplayGeometry, FrameColor, FramePayload, FrameTimeline, GpuNv12Frame, InterruptFlag,
+    OpenedAv1Track, VideoAudioMetadata, VideoDecoder, VideoError, VideoFrame, cicp_frame_color,
 };
 use acacia_video::{VideoCodec, VideoContainer, VideoSource};
 use ash::vk;
 
 use crate::av1::{ParseError, ParsedFrame, Parser, Picture, SequenceHeader, ShowExisting, StdPictureInfo};
 use crate::probe::ProbeSupport;
-use crate::session::{DecodeSubmission, DecodedPlanes, Session, SessionError};
+use crate::session::{DecodeSubmission, Session, SessionError};
 
 pub(crate) struct VulkanDecoder {
+    gpu: GpuDevice,
     interop: VulkanInterop,
     support: ProbeSupport,
     demuxer: Demuxer,
@@ -38,6 +40,7 @@ pub(crate) struct VulkanDecoder {
 
 impl VulkanDecoder {
     pub(crate) fn open(
+        gpu: GpuDevice,
         interop: VulkanInterop,
         support: ProbeSupport,
         source: Arc<dyn VideoSource>,
@@ -51,7 +54,7 @@ impl VulkanDecoder {
         let active_sequence = parser.sequence().cloned();
         let session = active_sequence
             .as_ref()
-            .map(|sequence| create_session(&interop, &support, sequence))
+            .map(|sequence| create_session(&gpu, &interop, &support, sequence))
             .transpose()?;
         let width = nonzero_or(
             opened.track.width,
@@ -63,6 +66,7 @@ impl VulkanDecoder {
         );
 
         Ok(Self {
+            gpu,
             interop,
             support,
             demuxer: opened.demuxer,
@@ -94,7 +98,7 @@ impl VulkanDecoder {
         if self.active_sequence.as_ref() == Some(sequence) && self.session.is_some() {
             return Ok(());
         }
-        let replacement = create_session(&self.interop, &self.support, sequence)?;
+        let replacement = create_session(&self.gpu, &self.interop, &self.support, sequence)?;
         self.session = Some(replacement);
         self.active_sequence = Some(sequence.clone());
         self.width = nonzero_or(self.width, sequence.max_frame_width);
@@ -140,7 +144,7 @@ impl VulkanDecoder {
             height: picture.size.frame_height,
         };
         let std_picture = picture.std_picture_info();
-        let planes = {
+        let frame = {
             let session = self
                 .session
                 .as_mut()
@@ -152,8 +156,8 @@ impl VulkanDecoder {
                 )
                 .map_err(session_error)?
         };
-        if picture.show_frame {
-            self.queue_frame(planes, extent, pts, duration)?;
+        if let Some(frame) = frame {
+            self.queue_frame(frame, extent, pts, duration)?;
         }
         Ok(())
     }
@@ -164,38 +168,37 @@ impl VulkanDecoder {
         pts: Option<f64>,
         duration: Option<f64>,
     ) -> Result<(), VideoError> {
-        let (planes, extent) = self
+        let interrupt = Arc::clone(&self.interrupt);
+        let (frame, extent) = self
             .session
             .as_mut()
             .ok_or_else(|| VideoError::Decode("AV1 show_existing_frame has no Vulkan session".to_owned()))?
-            .read_existing(existing.slot, existing.refresh_frame_flags)
+            .show_existing(existing.slot, existing.refresh_frame_flags, &interrupt)
             .map_err(session_error)?;
-        self.queue_frame(planes, extent, pts, duration)
+        self.queue_frame(frame, extent, pts, duration)
     }
 
     fn queue_frame(
         &mut self,
-        planes: DecodedPlanes,
+        exchange_frame: ExchangeFrame,
         extent: vk::Extent2D,
         pts: Option<f64>,
         duration: Option<f64>,
     ) -> Result<(), VideoError> {
+        let consumer = self
+            .session
+            .as_ref()
+            .ok_or_else(|| VideoError::Decode("decoded AV1 frame has no Vulkan session".to_owned()))?
+            .consumer();
         let sequence = self
             .active_sequence
             .as_ref()
             .ok_or_else(|| VideoError::Decode("decoded AV1 frame has no active sequence header".to_owned()))?;
         let placed = self.timeline.place(pts, duration);
-        let y_stride = usize::try_from(extent.width)
-            .map_err(|_| VideoError::Decode("AV1 luma stride exceeds usize".to_owned()))?;
-        let uv_stride = usize::try_from(extent.width.div_ceil(2))
-            .map_err(|_| VideoError::Decode("AV1 chroma stride exceeds usize".to_owned()))?;
         let mut frame = VideoFrame::new(
-            FramePayload::Yuv420Planar(Yuv420Planes {
-                y: planes.y,
-                u: planes.u,
-                v: planes.v,
-                y_stride,
-                uv_stride,
+            FramePayload::GpuNv12(GpuNv12Frame {
+                frame: exchange_frame,
+                consumer,
             }),
             extent.width,
             extent.height,
@@ -297,12 +300,14 @@ impl VideoDecoder for VulkanDecoder {
 }
 
 fn create_session(
+    gpu: &GpuDevice,
     interop: &VulkanInterop,
     support: &ProbeSupport,
     sequence: &SequenceHeader,
 ) -> Result<Session, VideoError> {
     let standard = sequence.std_header().map_err(parser_error)?;
     Session::new(
+        gpu,
         interop.clone(),
         support.clone(),
         standard.header(),
@@ -330,6 +335,7 @@ fn decode_submission<'a>(
         tile_sizes: standard.tile_sizes(),
         reference_frame_indices: picture.reference_frame_indices,
         coded_extent: extent,
+        show: picture.show_frame,
         showable: picture.showable_frame,
     }
 }

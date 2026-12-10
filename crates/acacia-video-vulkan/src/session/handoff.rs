@@ -1,16 +1,16 @@
-//! Readback on the renderer's queue for a decode family that cannot transfer.
+//! GPU image handoff onto the renderer's queue when the decode family cannot
+//! transfer.
 //!
 //! The decode queue releases each picture to the renderer's queue family,
-//! which acquires it, copies it into the readback buffer and releases it
-//! back. A last decode-queue batch acquires it again, so every picture
-//! belongs to the decode family before the next decode references it, as on
-//! the one-queue path. A semaphore orders each pair of batches, and the
-//! session's fence on the last batch tells the host all three finished.
+//! which acquires it, copies its planes into the destination NV12 ring image,
+//! and releases the decode picture back. A last decode-queue batch acquires it
+//! again, so every picture belongs to the decode family before the next decode
+//! references it, as on the one-queue path.
 
 use ash::vk;
 
 use super::Session;
-use super::commands::{QueueHandoff, ReadbackRecord};
+use super::commands::{CopySource, QueueHandoff};
 use super::error::{SessionError, vk_error};
 
 pub(super) struct Handoff {
@@ -93,17 +93,40 @@ impl Handoff {
 }
 
 impl Session {
-    /// Records the copy and the acquire back for a picture the decode
-    /// command buffer released; without a handoff the decode command buffer
-    /// copied it already.
-    pub(super) fn record_handoff(&self, readback: ReadbackRecord<'_>) -> Result<(), SessionError> {
+    /// Records the copy and optional acquire-back for a picture released from
+    /// the decode queue.
+    pub(super) fn record_handoff(&self, source: CopySource) -> Result<(), SessionError> {
         let Some(handoff) = &self.handoff else {
             return Ok(());
         };
+        let Some(copy) = source.copy else {
+            return Ok(());
+        };
+        self.recorder_for(handoff.copy).record_handoff_copy(
+            source.resource,
+            source.video_layout,
+            copy,
+            handoff.families,
+        )?;
+        self.recorder_for(handoff.give_back).record_handoff_return(
+            source.resource,
+            source.video_layout,
+            handoff.families,
+        )
+    }
+
+    /// Records a direct render-queue copy from an image already owned by the
+    /// render queue family into the NV12 ring destination.
+    pub(super) fn record_render_direct_copy(&self, source: CopySource) -> Result<(), SessionError> {
+        let handoff = self
+            .handoff
+            .as_ref()
+            .ok_or_else(|| SessionError::Unsupported("direct render copy requires a handoff".to_owned()))?;
+        let copy = source
+            .copy
+            .ok_or_else(|| SessionError::Unsupported("direct render copy requires a destination".to_owned()))?;
         self.recorder_for(handoff.copy)
-            .record_handoff_copy(readback, handoff.families)?;
-        self.recorder_for(handoff.give_back)
-            .record_handoff_return(readback, handoff.families)
+            .record_direct_copy(source.resource, copy, handoff.families.transfer_family)
     }
 }
 

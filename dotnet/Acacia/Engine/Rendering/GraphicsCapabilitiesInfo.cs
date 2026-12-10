@@ -137,6 +137,7 @@ public enum GraphicsTextureFormat : ushort
     EacR11Snorm = 69,
     EacRg11Unorm = 70,
     EacRg11Snorm = 71,
+    Nv12 = 72,
     Astc4x4Unorm = 0x100,
     Astc4x4UnormSrgb = 0x101,
     Astc4x4Hdr = 0x102,

@@ -12,7 +12,7 @@ fn usage_flags_compose_without_backend_values() {
 
 #[test]
 fn stable_format_codes_round_trip_without_gaps() {
-    for code in 0..=71 {
+    for code in 0..=72 {
         let format = TextureFormat::from_stable_code(code).unwrap();
         assert_eq!(format.stable_code(), code);
     }
@@ -20,7 +20,7 @@ fn stable_format_codes_round_trip_without_gaps() {
         let format = TextureFormat::from_stable_code(code).unwrap();
         assert_eq!(format.stable_code(), code);
     }
-    assert!(TextureFormat::from_stable_code(72).is_none());
+    assert!(TextureFormat::from_stable_code(73).is_none());
     assert!(TextureFormat::from_stable_code(0xff).is_none());
     assert!(TextureFormat::from_stable_code(0x100 + 14 * 3).is_none());
 }

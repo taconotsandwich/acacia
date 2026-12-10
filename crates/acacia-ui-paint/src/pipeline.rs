@@ -23,7 +23,8 @@ pub struct UiPipelineRes {
     pub rect_pipeline: acacia_gpu::api::RenderPipeline,
     pub text_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
-    pub planar: planar::UiPlanarPipelines,
+    pub planar: planar::UiYuvPipelines,
+    pub nv12: planar::UiYuvPipelines,
     pub path: path::UiPathPipelines,
     pub image_pipeline: acacia_gpu::api::RenderPipeline,
     /// The analytic gradient pipeline reading instances and colour stops directly.
@@ -195,6 +196,7 @@ struct UiSharedBindings {
     composite_bg_layout: acacia_gpu::api::BindGroupLayout,
     clip_mask_bg_layout: acacia_gpu::api::BindGroupLayout,
     planar_layout: acacia_gpu::api::BindGroupLayout,
+    nv12_layout: acacia_gpu::api::BindGroupLayout,
     sampler: acacia_gpu::api::Sampler,
     sampler_pixelated: acacia_gpu::api::Sampler,
 }
@@ -212,7 +214,8 @@ impl UiPipelineRes {
             gradient_stops_bg_layout: layouts::gradient_stops_bg_layout(gpu)?,
             composite_bg_layout: layouts::composite_bg_layout(gpu)?,
             clip_mask_bg_layout: layouts::clip_mask_bg_layout(gpu)?,
-            planar_layout: planar::source_layout(gpu)?,
+            planar_layout: planar::source_layout(gpu, "ui_planar_source", 3)?,
+            nv12_layout: planar::source_layout(gpu, "ui_nv12_source", 2)?,
             sampler: gpu.create_sampler(&acacia_rhi::SamplerDescriptor {
                 label: Some("ui_atlas_sampler".into()),
                 mag_filter: acacia_core::FilterMode::Linear,
@@ -244,6 +247,7 @@ impl UiPipelineRes {
             composite_bg_layout: self.composite_bg_layout.clone(),
             clip_mask_bg_layout: self.clip_mask_bg_layout.clone(),
             planar_layout: self.planar.layout.clone(),
+            nv12_layout: self.nv12.layout.clone(),
             sampler: self.sampler.clone(),
             sampler_pixelated: self.sampler_pixelated.clone(),
         };
@@ -264,6 +268,7 @@ impl UiPipelineRes {
             composite_bg_layout,
             clip_mask_bg_layout,
             planar_layout,
+            nv12_layout,
             sampler,
             sampler_pixelated,
         } = shared;
@@ -481,13 +486,39 @@ impl UiPipelineRes {
             },
         )?;
 
-        let planar = planar::UiPlanarPipelines::new(
+        let planar = planar::UiYuvPipelines::new(
             gpu,
             shaders,
             &view_bg_layout,
-            planar_layout,
             target_format,
             depth_format,
+            planar::UiYuvPipelineInputs {
+                layout: planar_layout,
+                variant_define: "PLANAR_YUV",
+                labels: [
+                    "ui_planar_image",
+                    "ui_planar_image_depth",
+                    "ui_planar_image_depth_always",
+                    "ui_planar_image_stencil",
+                ],
+            },
+        )?;
+        let nv12 = planar::UiYuvPipelines::new(
+            gpu,
+            shaders,
+            &view_bg_layout,
+            target_format,
+            depth_format,
+            planar::UiYuvPipelineInputs {
+                layout: nv12_layout,
+                variant_define: "NV12_YUV",
+                labels: [
+                    "ui_nv12_image",
+                    "ui_nv12_image_depth",
+                    "ui_nv12_image_depth_always",
+                    "ui_nv12_image_stencil",
+                ],
+            },
         )?;
 
         let path = path::UiPathPipelines::new(gpu, shaders, &view_bg_layout, target_format, depth_format)?;
@@ -501,6 +532,7 @@ impl UiPipelineRes {
             shadow_pipeline,
             image_pipeline,
             planar,
+            nv12,
             gradient_pipeline,
             rect_depth_pipeline,
             text_depth_pipeline,
@@ -530,6 +562,13 @@ impl UiPipelineRes {
             sampler,
             sampler_pixelated,
         })
+    }
+
+    pub(crate) fn yuv(&self, kind: crate::gpu_buffers::YuvSourceKind) -> &planar::UiYuvPipelines {
+        match kind {
+            crate::gpu_buffers::YuvSourceKind::Planar => &self.planar,
+            crate::gpu_buffers::YuvSourceKind::Nv12 => &self.nv12,
+        }
     }
 }
 

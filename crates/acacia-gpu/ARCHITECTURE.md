@@ -30,8 +30,8 @@ Package: `acacia-rendering`. Zone: runtime.
 | `pipeline_cache` | `PipelineCache`: shared bind group layouts, pipelines keyed by descriptor, the background compiler |
 | `frame_upload_batch`, `upload_snapshot`, `frame_slots`, `streamed_buffer` | CPU writes: one transfer packet per frame, uploads skipped when bytes match, per-frame copies of rewritten buffers |
 | `surface` | `Surface` and `SurfaceFrame`; the swapchain format for a `ColorSpace`; presentation inside a submission |
-| `texture_exchange`, `shared_texture` | `TextureProducer` and `TextureConsumer` slots on one device; texture memory another process imports |
-| `readback`, `timestamp_query` | `ReadbackRegistry` and `read_texture_rgba8`; `TimestampQueryPool` |
+| `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; exported texture memory |
+| `readback`, `timestamp_query` | `ReadbackRegistry`, `read_texture_rgba8` and `read_exchange_nv12`; `TimestampQueryPool` |
 | `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `Tex2DRegistry`, `RenderTextureRegistry` and `GraphicsRuntimeInfo` |
 | `compute_shader`, `compute_buffer` | With `compute`: `ComputeShaderRegistry`, `ComputeBufferRegistry`, `ComputeDispatchQueue`, `execute_compute_dispatches` |
 | `plugin` | `GpuPlugin` and `GpuComputePlugin` |
@@ -89,10 +89,10 @@ Package: `acacia-rendering`. Zone: runtime.
    busy, so slots grow to their limit.
 6. `FrameUploadBatch` keeps each destination buffer alive until it
    submits, and consumes its writes even when validation fails.
-7. Texture exchange: both sides submit to the device's one queue, so a
-   published frame is complete for any later sampling submission. A slot
-   is written again only once the frames sampled from it are done; an
-   exchange holds two or three slots (`MAX_TEXTURE_EXCHANGE_SLOTS`).
+7. Texture exchange: `texture_exchange_over` builds `ExchangeView::TwoPlane`
+   (`Plane0`/`R8Unorm`, `Plane1`/`Rg8Unorm`) for `Nv12` and `Whole`
+   otherwise. `mark_lent` protects published frames outside `latest`; a
+   slot waits for sampling submissions to finish before reuse (2–3 slots).
 8. `ReadbackRegistry::attach_texture` submits its copy before returning,
    so the texture can be presented right after; only the wait runs on an
    `acacia-gpu-readback` thread. Without threads the request fails.

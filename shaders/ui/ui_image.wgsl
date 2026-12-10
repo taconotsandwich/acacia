@@ -19,6 +19,12 @@ struct UiImageInstance {
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
 @group(0) @binding(1) var<storage, read> instances: array<UiImageInstance>;
 #ifdef PLANAR_YUV
+#define YUV_SAMPLING
+#endif
+#ifdef NV12_YUV
+#define YUV_SAMPLING
+#endif
+#ifdef YUV_SAMPLING
 struct UiPlanarColor {
     yuv_conversion_matrix: mat4x4<f32>,
     // Linear RGB in the source's primaries to linear RGB in the output space.
@@ -40,11 +46,18 @@ struct UiPlanarColor {
     sample_transform: mat3x2<f32>,
 }
 
+#ifdef PLANAR_YUV
 @group(1) @binding(0) var y_plane: texture_2d<f32>;
 @group(1) @binding(1) var cb_plane: texture_2d<f32>;
 @group(1) @binding(2) var cr_plane: texture_2d<f32>;
 @group(1) @binding(3) var plane_sampler: sampler;
 @group(1) @binding(4) var<uniform> video: UiPlanarColor;
+#else
+@group(1) @binding(0) var y_plane: texture_2d<f32>;
+@group(1) @binding(1) var uv_plane: texture_2d<f32>;
+@group(1) @binding(2) var plane_sampler: sampler;
+@group(1) @binding(3) var<uniform> video: UiPlanarColor;
+#endif
 fn transfer_to_linear(c: vec3<f32>, tf: vec4<f32>) -> vec3<f32> {
     let a = tf.x;
     let b = tf.y;
@@ -62,9 +75,22 @@ fn sample_image(coordinate: vec2<f32>, coordinate_dx: vec2<f32>, coordinate_dy: 
     let to_plane = mat2x2<f32>(video.sample_transform[0], video.sample_transform[1]);
     let uv_dx = to_plane * coordinate_dx;
     let uv_dy = to_plane * coordinate_dy;
-    let yuv = vec4<f32>(textureSampleGrad(y_plane, plane_sampler, uv, uv_dx, uv_dy).r,
+#ifdef PLANAR_YUV
+    let yuv = vec4<f32>(
+        textureSampleGrad(y_plane, plane_sampler, uv, uv_dx, uv_dy).r,
         textureSampleGrad(cb_plane, plane_sampler, uv, uv_dx, uv_dy).r,
-        textureSampleGrad(cr_plane, plane_sampler, uv, uv_dx, uv_dy).r, 1.0);
+        textureSampleGrad(cr_plane, plane_sampler, uv, uv_dx, uv_dy).r,
+        1.0,
+    );
+#else
+    let chroma = textureSampleGrad(uv_plane, plane_sampler, uv, uv_dx, uv_dy).rg;
+    let yuv = vec4<f32>(
+        textureSampleGrad(y_plane, plane_sampler, uv, uv_dx, uv_dy).r,
+        chroma.x,
+        chroma.y,
+        1.0,
+    );
+#endif
     let encoded = clamp((video.yuv_conversion_matrix * yuv).rgb, vec3<f32>(0.0), vec3<f32>(1.0));
     let linear = clamp(video.gamut_conversion_matrix * transfer_to_linear(encoded, video.src_transfer_function),
         vec3<f32>(0.0), vec3<f32>(1.0));

@@ -1,4 +1,4 @@
-//! Submitting one decode or readback and waiting for it with a bound.
+//! Submitting one decode or GPU copy and waiting for it with a bound.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -12,63 +12,101 @@ use super::{FENCE_DEADLINE, FENCE_POLL, Session, SessionError, error};
 enum Queue {
     /// The decode queue the renderer opened for video.
     Video,
-    /// The renderer's own queue, which reads pictures back for a decode family
-    /// that cannot transfer.
+    /// The renderer's own queue, which copies pictures for a decode family that
+    /// cannot transfer.
     Render,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum SubmitMode {
+    VideoOnly {
+        wait_semaphore: Option<vk::Semaphore>,
+        signal_semaphore: Option<vk::Semaphore>,
+    },
+    Handoff,
+    RenderDirect,
 }
 
 impl Session {
     /// Submits the recorded command buffers and waits for the session's fence.
-    pub(super) fn submit_and_wait(&mut self, interrupt: &Arc<InterruptFlag>) -> Result<(), SessionError> {
+    pub(super) fn submit_and_wait(
+        &mut self,
+        mode: SubmitMode,
+        interrupt: &Arc<InterruptFlag>,
+    ) -> Result<(), SessionError> {
         let decode = [self.command_buffer];
-        let handoff = self
-            .handoff
-            .as_ref()
-            .map(|handoff| (handoff.copy, handoff.give_back, handoff.released, handoff.returned));
-        let Some((copy, give_back, released, returned)) = handoff else {
-            self.submit(
-                Queue::Video,
-                vk::SubmitInfo::default().command_buffers(&decode),
-                self.fence,
-            )?;
-            self.in_flight = true;
-            return self.wait_for_fence(interrupt);
-        };
-        let (copy, give_back) = ([copy], [give_back]);
-        let (released, returned) = ([released], [returned]);
-        self.submit(
-            Queue::Video,
-            vk::SubmitInfo::default()
-                .command_buffers(&decode)
-                .signal_semaphores(&released),
-            vk::Fence::null(),
-        )?;
-        // From here only the fence says when the device is done with this
-        // session's objects. A failed submit below leaves it unsignaled, so
-        // the session refuses further work and Drop quarantines its objects.
-        self.in_flight = true;
-        // The copy's acquire waits at the transfer stage, where its layout
-        // transition starts.
-        let copy_waits = [vk::PipelineStageFlags::TRANSFER];
-        self.submit(
-            Queue::Render,
-            vk::SubmitInfo::default()
-                .wait_semaphores(&released)
-                .wait_dst_stage_mask(&copy_waits)
-                .command_buffers(&copy)
-                .signal_semaphores(&returned),
-            vk::Fence::null(),
-        )?;
-        let give_back_waits = [vk::PipelineStageFlags::ALL_COMMANDS];
-        self.submit(
-            Queue::Video,
-            vk::SubmitInfo::default()
-                .wait_semaphores(&returned)
-                .wait_dst_stage_mask(&give_back_waits)
-                .command_buffers(&give_back),
-            self.fence,
-        )?;
-        self.wait_for_fence(interrupt)
+        match mode {
+            SubmitMode::VideoOnly {
+                wait_semaphore,
+                signal_semaphore,
+            } => {
+                let waits: [vk::Semaphore; 1];
+                let wait_stages = [vk::PipelineStageFlags::ALL_COMMANDS];
+                let signals: [vk::Semaphore; 1];
+                let mut submit = vk::SubmitInfo::default().command_buffers(&decode);
+                if let Some(wait) = wait_semaphore {
+                    waits = [wait];
+                    submit = submit.wait_semaphores(&waits).wait_dst_stage_mask(&wait_stages);
+                }
+                if let Some(signal) = signal_semaphore {
+                    signals = [signal];
+                    submit = submit.signal_semaphores(&signals);
+                }
+                self.submit(Queue::Video, submit, self.fence)?;
+                self.in_flight = true;
+                self.wait_for_fence(interrupt)
+            }
+            SubmitMode::RenderDirect => {
+                let copy = self
+                    .handoff
+                    .as_ref()
+                    .map(|handoff| [handoff.copy])
+                    .ok_or_else(|| SessionError::Unsupported("render copy missing handoff".to_owned()))?;
+                self.submit(
+                    Queue::Render,
+                    vk::SubmitInfo::default().command_buffers(&copy),
+                    self.fence,
+                )?;
+                self.in_flight = true;
+                self.wait_for_fence(interrupt)
+            }
+            SubmitMode::Handoff => {
+                let handoff = self
+                    .handoff
+                    .as_ref()
+                    .ok_or_else(|| SessionError::Unsupported("handoff requested without handoff".to_owned()))?;
+                let (copy, give_back) = ([handoff.copy], [handoff.give_back]);
+                let (released, returned) = ([handoff.released], [handoff.returned]);
+                self.submit(
+                    Queue::Video,
+                    vk::SubmitInfo::default()
+                        .command_buffers(&decode)
+                        .signal_semaphores(&released),
+                    vk::Fence::null(),
+                )?;
+                self.in_flight = true;
+                let copy_waits = [vk::PipelineStageFlags::TRANSFER];
+                self.submit(
+                    Queue::Render,
+                    vk::SubmitInfo::default()
+                        .wait_semaphores(&released)
+                        .wait_dst_stage_mask(&copy_waits)
+                        .command_buffers(&copy)
+                        .signal_semaphores(&returned),
+                    vk::Fence::null(),
+                )?;
+                let give_back_waits = [vk::PipelineStageFlags::ALL_COMMANDS];
+                self.submit(
+                    Queue::Video,
+                    vk::SubmitInfo::default()
+                        .wait_semaphores(&returned)
+                        .wait_dst_stage_mask(&give_back_waits)
+                        .command_buffers(&give_back),
+                    self.fence,
+                )?;
+                self.wait_for_fence(interrupt)
+            }
+        }
     }
 
     fn submit(&self, queue: Queue, submit: vk::SubmitInfo<'_>, fence: vk::Fence) -> Result<(), SessionError> {

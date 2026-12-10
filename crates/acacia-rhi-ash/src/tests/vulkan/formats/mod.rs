@@ -178,6 +178,34 @@ fn storage_image_support_advertises_every_storage_access_and_atomics_separately(
 }
 
 #[test]
+fn a_two_plane_format_is_sampled_and_copied_but_never_attached_or_stored() {
+    let capability = format_capability(
+        TextureFormat::Nv12,
+        optimal(
+            SAMPLED
+                | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR
+                | vk::FormatFeatureFlags::TRANSFER_SRC
+                | vk::FormatFeatureFlags::TRANSFER_DST
+                | vk::FormatFeatureFlags::COLOR_ATTACHMENT
+                | vk::FormatFeatureFlags::COLOR_ATTACHMENT_BLEND
+                | vk::FormatFeatureFlags::STORAGE_IMAGE,
+        ),
+        &sample_count_limits(vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4),
+        EVERY_COMPRESSION,
+    );
+
+    assert_eq!(
+        vulkan_format_candidates(TextureFormat::Nv12),
+        [vk::Format::G8_B8R8_2PLANE_420_UNORM]
+    );
+    assert_eq!(
+        capability.allowed_usages,
+        TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC | TextureUsages::COPY_DST
+    );
+    assert_eq!(capability.features, TextureFormatFeatures::FILTERABLE);
+}
+
+#[test]
 fn a_multisampled_color_attachment_can_also_resolve() {
     let capability = format_capability(
         TextureFormat::Rgba8Unorm,

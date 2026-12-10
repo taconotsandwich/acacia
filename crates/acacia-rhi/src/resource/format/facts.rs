@@ -26,6 +26,36 @@ impl TextureFormat {
             TextureAspect::All => true,
             TextureAspect::StencilOnly => self.has_stencil_aspect(),
             TextureAspect::DepthOnly => self.has_depth_aspect(),
+            TextureAspect::Plane0 | TextureAspect::Plane1 => self.is_multi_planar(),
+        }
+    }
+
+    /// Whether the texels live in more than one plane, each viewed and copied
+    /// on its own.
+    #[must_use]
+    pub const fn is_multi_planar(self) -> bool {
+        matches!(self, Self::Nv12)
+    }
+
+    /// The single-plane format one plane of a multi-planar format reads as,
+    /// which is the format of every view of that plane.
+    #[must_use]
+    pub const fn plane_format(self, aspect: TextureAspect) -> Option<Self> {
+        match (self, aspect) {
+            (Self::Nv12, TextureAspect::Plane0) => Some(Self::R8Unorm),
+            (Self::Nv12, TextureAspect::Plane1) => Some(Self::Rg8Unorm),
+            _ => None,
+        }
+    }
+
+    /// How many texels of the texture's extent one texel of the selected
+    /// plane covers, across and down. A 4:2:0 chroma plane has half the luma
+    /// plane's width and height, and copies address it in its own texels.
+    #[must_use]
+    pub const fn plane_subsampling(self, aspect: TextureAspect) -> (u32, u32) {
+        match (self, aspect) {
+            (Self::Nv12, TextureAspect::Plane1) => (2, 2),
+            _ => (1, 1),
         }
     }
 
@@ -79,6 +109,7 @@ impl TextureFormat {
             TextureAspect::All => true,
             TextureAspect::DepthOnly => self.has_depth_aspect() && !self.has_stencil_aspect(),
             TextureAspect::StencilOnly => self.has_stencil_aspect() && !self.has_depth_aspect(),
+            TextureAspect::Plane0 | TextureAspect::Plane1 => false,
         }
     }
 
@@ -126,6 +157,7 @@ impl TextureFormat {
         match aspect {
             TextureAspect::DepthOnly => Some(TextureSampleClass::Depth),
             TextureAspect::StencilOnly => Some(TextureSampleClass::Uint),
+            TextureAspect::Plane0 | TextureAspect::Plane1 => Some(TextureSampleClass::Float),
             TextureAspect::All if self.has_depth_aspect() => Some(TextureSampleClass::Depth),
             TextureAspect::All => Some(match self {
                 Self::R8Uint
@@ -161,6 +193,13 @@ impl TextureFormat {
         match (self, aspect) {
             (Self::Depth24PlusStencil8 | Self::Depth32FloatStencil8, TextureAspect::All) => None,
             (_, TextureAspect::StencilOnly) => Some(1),
+            // A plane copies as the single-plane format it reads as. The whole
+            // multi-planar texel has no footprint, so `All` falls through to
+            // `texel_bytes` and finds none.
+            (_, TextureAspect::Plane0 | TextureAspect::Plane1) => match self.plane_format(aspect) {
+                Some(plane) => plane.texel_bytes(),
+                None => None,
+            },
             (_, TextureAspect::All | TextureAspect::DepthOnly) => match self {
                 Self::Stencil8 => Some(1),
                 Self::Depth16Unorm => Some(2),

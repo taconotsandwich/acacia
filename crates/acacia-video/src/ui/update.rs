@@ -11,7 +11,7 @@ use crate::session::{PlaybackSession, PlaybackState, Readiness};
 
 use super::VideoUiScratch;
 use super::markup::{authored_surface, surface_id};
-use super::presentation::{Showing, show};
+use super::presentation::{Showing, dynamic_format, show};
 use super::resolve::{FailedSource, load_clip};
 use super::session_lifecycle::remove_session;
 
@@ -253,7 +253,9 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
             // readings the ready arm writes out come off it now too.
             let failure = session.last_error().cloned();
             let transport = session.state();
-            let has_picture = session.presented().is_some();
+            let picture_format = session
+                .presented()
+                .map(|presented| dynamic_format(&presented.frame.payload));
 
             // A hot reload replaced the clip under this surface. The session
             // has already torn its decoder and its voice down; moving the
@@ -283,12 +285,14 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
                 Readiness::Ready => {
                     // A stopped surface still holds a picture; whether it shows
                     // one is the only thing this asks.
-                    let showing = if has_picture
-                        && !(transport == PlaybackState::Stopped && state.presentation(&id).poster_when_stopped())
-                    {
-                        Showing::Picture
-                    } else {
-                        Showing::Nothing
+                    let showing = match picture_format {
+                        Some(format)
+                            if !(transport == PlaybackState::Stopped
+                                && state.presentation(&id).poster_when_stopped()) =>
+                        {
+                            Showing::Picture(format)
+                        }
+                        _ => Showing::Nothing,
                     };
                     show(elements, element, &id, showing, visible, state, &mut scratch);
                 }
@@ -330,6 +334,9 @@ pub(super) fn update(frame: &mut UiExtensionFrame<'_>) {
             .surface_keys
             .retain(|id, _| scratch.seen_surfaces.contains(id) || state.sessions.contains_key(id));
         scratch.elements.retain(|id, _| scratch.seen_surfaces.contains(id));
+        scratch
+            .attached_formats
+            .retain(|id, _| scratch.seen_surfaces.contains(id));
         scratch.failures.retain(|id, _| scratch.seen_surfaces.contains(id));
         scratch.last_authored.retain(|id, _| scratch.seen_surfaces.contains(id));
         scratch

@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use acacia_core::AssetId;
 use acacia_ecs::Resource;
 use acacia_ui_mount::UiExtensionElement;
-use acacia_ui_paint::UiDynamicSourceId;
+use acacia_ui_paint::{UiDynamicSourceFormat, UiDynamicSourceId};
 
 use super::resolve::{FailedSource, WatchedSource};
 use crate::instance::{VideoState, VideoSurfaceId};
@@ -13,6 +13,7 @@ use crate::instance::{VideoState, VideoSurfaceId};
 pub(crate) struct VideoUiScratch {
     pub(super) seen_surfaces: HashSet<VideoSurfaceId>,
     pub(super) showing_picture: HashMap<VideoSurfaceId, UiDynamicSourceId>,
+    pub(super) attached_formats: HashMap<VideoSurfaceId, UiDynamicSourceFormat>,
     pub(super) elements: HashMap<VideoSurfaceId, UiExtensionElement>,
     pub(super) surface_keys: HashMap<VideoSurfaceId, u32>,
     pub(super) failures: HashMap<VideoSurfaceId, FailedSource>,

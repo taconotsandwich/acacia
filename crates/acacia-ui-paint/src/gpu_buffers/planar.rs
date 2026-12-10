@@ -1,25 +1,35 @@
-use super::{ImageTextureEntry, UiGpuBuffers};
-use crate::dynamic_source::{UiDynamicFrame, UiDynamicPlanarFrame, UiDynamicSourceId};
+use super::{ImageTextureEntry, SampledTexture, UiGpuBuffers};
+use crate::dynamic_source::{
+    UiDynamicFrame, UiDynamicNv12Frame, UiDynamicPlanarFrame, UiDynamicSourceId, UiDynamicSourceRefusal,
+};
 use crate::instance::UiImageSource;
 use crate::pipeline::UiPipelineRes;
 use acacia_gpu::{GpuDevice, GpuError, api};
 
-pub(crate) struct PlanarImage {
-    chroma: [api::Texture; 2],
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum YuvSourceKind {
+    Planar,
+    Nv12,
+}
+
+pub(crate) struct YuvImage {
+    pub(crate) kind: YuvSourceKind,
+    chroma: Option<[api::Texture; 2]>,
     color: api::Buffer,
     uniform: Option<[f32; 40]>,
 }
 
 impl UiGpuBuffers {
-    pub fn is_planar_source(&self, source: &UiImageSource) -> bool {
-        self.sources.get(source).is_some_and(|entry| entry.planar.is_some())
+    pub(crate) fn yuv_source_kind(&self, source: &UiImageSource) -> Option<YuvSourceKind> {
+        self.sources
+            .get(source)
+            .and_then(|entry| entry.yuv.as_ref().map(|yuv| yuv.kind))
     }
 
     /// The transform from quad coordinate to plane coordinate that `source`'s
-    /// last admitted planar frame is drawn through.
+    /// last admitted YUV frame is drawn through.
     pub(crate) fn planar_sample_transform(&self, source: &UiImageSource) -> Option<[f32; 6]> {
-        let uniform = self.sources.get(source)?.planar.as_ref()?.uniform?;
-        uniform[32..38].try_into().ok()
+        extract_sample_transform(self.sources.get(source)?.yuv.as_ref()?.uniform)
     }
 
     pub(super) fn submit_planar_frame(
@@ -34,19 +44,25 @@ impl UiGpuBuffers {
         let width = frame.width;
         let height = frame.height;
         let needs_texture = self.sources.get(&key).is_none_or(|entry| {
-            entry.planar.is_none() || entry.texture.width() != width || entry.texture.height() != height
+            planar_entry_needs_recreate(
+                entry.yuv.as_ref().map(|yuv| yuv.kind),
+                [entry.texture.width(), entry.texture.height()],
+                width,
+                height,
+            )
         });
         if needs_texture {
             self.sources
                 .insert(key.clone(), create_entry(gpu, pipeline, width, height)?);
         }
         let entry = self.sources.get_mut(&key).expect("a planar entry was allocated");
-        let planar = entry.planar.as_mut().expect("the entry holds planes");
+        let yuv = entry.yuv.as_mut().expect("the entry holds planes");
+        let chroma = yuv.chroma.as_ref().expect("planar YUV holds chroma textures");
         if entry.revision != Some(frame.revision) {
             for (texture, bytes, stride) in [
                 (&entry.texture, planes.y, planes.y_stride),
-                (&planar.chroma[0], planes.u, planes.uv_stride),
-                (&planar.chroma[1], planes.v, planes.uv_stride),
+                (&chroma[0], planes.u, planes.uv_stride),
+                (&chroma[1], planes.v, planes.uv_stride),
             ] {
                 gpu.write_texture(
                     api::TexelCopyTextureInfo {
@@ -70,13 +86,162 @@ impl UiGpuBuffers {
             }
         }
         let uniform = color_uniform(planes);
-        if planar.uniform.as_ref() != Some(&uniform) {
-            gpu.write_buffer(&planar.color, 0, bytemuck::cast_slice(&uniform))?;
-            planar.uniform = Some(uniform);
+        if yuv.uniform.as_ref() != Some(&uniform) {
+            gpu.write_buffer(&yuv.color, 0, bytemuck::cast_slice(&uniform))?;
+            yuv.uniform = Some(uniform);
         }
         entry.revision = Some(frame.revision);
         Ok(())
     }
+
+    pub(super) fn submit_nv12_frame(
+        &mut self,
+        gpu: &GpuDevice,
+        pipeline: &UiPipelineRes,
+        id: UiDynamicSourceId,
+        revision: u64,
+        nv12: UiDynamicNv12Frame<'_>,
+    ) -> Result<(), UiDynamicSourceRefusal> {
+        let frame = nv12.frame;
+        if frame.device != gpu.id() {
+            return Err(UiDynamicSourceRefusal::ForeignDevice);
+        }
+        let acacia_gpu::ExchangeView::TwoPlane { luma, chroma } = &frame.view else {
+            return Err(UiDynamicSourceRefusal::UnsupportedFormat(frame.format));
+        };
+        let uniform = color_uniform_parts(
+            nv12.yuv_conversion_matrix,
+            nv12.gamut_conversion_matrix,
+            nv12.src_transfer_function,
+            nv12.sample_transform,
+        );
+        let key = UiImageSource::Dynamic(id);
+        let can_keep_entry = self.sources.get(&key).is_some_and(|entry| {
+            nv12_entry_is_reusable(entry.yuv.as_ref().map(|yuv| yuv.kind), entry.sampled.is_some())
+        });
+        if can_keep_entry {
+            nv12.consumer.mark_lent(frame.generation);
+            let entry = self.sources.get_mut(&key).expect("checked Nv12 entry");
+            let yuv = entry.yuv.as_mut().expect("checked Nv12 YUV state");
+            let (write_uniform, rebind) =
+                nv12_update_action(entry.revision == Some(revision), yuv.uniform.as_ref() == Some(&uniform));
+            if !write_uniform && !rebind {
+                return Ok(());
+            }
+            if write_uniform {
+                gpu.write_buffer(&yuv.color, 0, bytemuck::cast_slice(&uniform))
+                    .map_err(UiDynamicSourceRefusal::Gpu)?;
+                yuv.uniform = Some(uniform);
+            }
+            if rebind {
+                entry.bind_groups =
+                    nv12_bind_groups(gpu, pipeline, luma, chroma, &yuv.color).map_err(UiDynamicSourceRefusal::Gpu)?;
+                entry.texture = frame.texture.clone();
+                entry.view = luma.clone();
+                entry.revision = Some(revision);
+                entry.sampled = Some(SampledTexture {
+                    consumer: nv12.consumer.clone(),
+                    generation: frame.generation,
+                });
+            }
+            return Ok(());
+        }
+
+        let color = create_color_uniform_buffer(gpu, "ui_nv12_color").map_err(UiDynamicSourceRefusal::Gpu)?;
+        gpu.write_buffer(&color, 0, bytemuck::cast_slice(&uniform))
+            .map_err(UiDynamicSourceRefusal::Gpu)?;
+        let bind_groups = nv12_bind_groups(gpu, pipeline, luma, chroma, &color).map_err(UiDynamicSourceRefusal::Gpu)?;
+        nv12.consumer.mark_lent(frame.generation);
+        self.sources.insert(
+            key,
+            ImageTextureEntry {
+                texture: frame.texture.clone(),
+                view: luma.clone(),
+                bind_groups,
+                revision: Some(revision),
+                yuv: Some(YuvImage {
+                    kind: YuvSourceKind::Nv12,
+                    chroma: None,
+                    color,
+                    uniform: Some(uniform),
+                }),
+                sampled: Some(SampledTexture {
+                    consumer: nv12.consumer.clone(),
+                    generation: frame.generation,
+                }),
+            },
+        );
+        Ok(())
+    }
+}
+
+pub(super) fn extract_sample_transform(uniform: Option<[f32; 40]>) -> Option<[f32; 6]> {
+    let uniform = uniform?;
+    uniform[32..38].try_into().ok()
+}
+
+pub(super) fn planar_entry_needs_recreate(
+    kind: Option<YuvSourceKind>,
+    texture_size: [u32; 2],
+    width: u32,
+    height: u32,
+) -> bool {
+    kind != Some(YuvSourceKind::Planar) || texture_size != [width, height]
+}
+
+pub(super) fn nv12_entry_is_reusable(kind: Option<YuvSourceKind>, has_sampled: bool) -> bool {
+    kind == Some(YuvSourceKind::Nv12) && has_sampled
+}
+
+pub(super) fn nv12_update_action(same_revision: bool, same_uniform: bool) -> (bool, bool) {
+    (!same_uniform, !same_revision)
+}
+
+pub(super) fn color_uniform_buffer_descriptor(label: &'static str) -> acacia_rhi::BufferDescriptor {
+    acacia_rhi::BufferDescriptor::labeled(
+        label,
+        160,
+        acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+    )
+    .with_memory(acacia_rhi::MemoryIntent::CpuWriteOften)
+}
+
+fn create_color_uniform_buffer(gpu: &GpuDevice, label: &'static str) -> Result<api::Buffer, GpuError> {
+    gpu.create_buffer(&color_uniform_buffer_descriptor(label))
+}
+
+fn nv12_bind_groups(
+    gpu: &GpuDevice,
+    pipeline: &UiPipelineRes,
+    luma: &api::TextureView,
+    chroma: &api::TextureView,
+    color: &api::Buffer,
+) -> Result<[api::BindGroup; 2], GpuError> {
+    let group = |sampler| {
+        gpu.create_bind_group(&api::BindGroupDescriptor {
+            label: Some("ui_nv12_image"),
+            layout: &pipeline.nv12.layout,
+            entries: &[
+                api::BindGroupEntry {
+                    binding: 0,
+                    resource: api::BindingResource::TextureView(luma),
+                },
+                api::BindGroupEntry {
+                    binding: 1,
+                    resource: api::BindingResource::TextureView(chroma),
+                },
+                api::BindGroupEntry {
+                    binding: 2,
+                    resource: api::BindingResource::Sampler(sampler),
+                },
+                api::BindGroupEntry {
+                    binding: 3,
+                    resource: color.as_entire_binding(),
+                },
+            ],
+        })
+    };
+    Ok([group(&pipeline.sampler)?, group(&pipeline.sampler_pixelated)?])
 }
 
 fn create_entry(
@@ -93,16 +258,7 @@ fn create_entry(
     let view = texture.create_view(&acacia_rhi::TextureViewDescriptor::default());
     let cb = chroma[0].create_view(&acacia_rhi::TextureViewDescriptor::default());
     let cr = chroma[1].create_view(&acacia_rhi::TextureViewDescriptor::default());
-    // Rewritten whenever a frame arrives with another conversion, so it lives
-    // where the CPU writes it in place.
-    let color = gpu.create_buffer(
-        &acacia_rhi::BufferDescriptor::labeled(
-            "ui_planar_color",
-            160,
-            acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
-        )
-        .with_memory(acacia_rhi::MemoryIntent::CpuWriteOften),
-    )?;
+    let color = create_color_uniform_buffer(gpu, "ui_planar_color")?;
     let group = |sampler| {
         gpu.create_bind_group(&api::BindGroupDescriptor {
             label: Some("ui_planar_image"),
@@ -137,8 +293,9 @@ fn create_entry(
         view,
         bind_groups,
         revision: None,
-        planar: Some(PlanarImage {
-            chroma,
+        yuv: Some(YuvImage {
+            kind: YuvSourceKind::Planar,
+            chroma: Some(chroma),
             color,
             uniform: None,
         }),
@@ -163,13 +320,26 @@ fn plane_texture(gpu: &GpuDevice, width: u32, height: u32) -> Result<api::Textur
 }
 
 pub(super) fn color_uniform(planes: UiDynamicPlanarFrame<'_>) -> [f32; 40] {
+    color_uniform_parts(
+        planes.yuv_conversion_matrix,
+        planes.gamut_conversion_matrix,
+        planes.src_transfer_function,
+        planes.sample_transform,
+    )
+}
+
+pub(super) fn color_uniform_parts(
+    yuv_conversion_matrix: [f32; 16],
+    gamut_conversion_matrix: [f32; 9],
+    src_transfer_function: [f32; 4],
+    sample_transform: [f32; 6],
+) -> [f32; 40] {
     let mut uniform = [0.0; 40];
-    uniform[..16].copy_from_slice(&planes.yuv_conversion_matrix);
+    uniform[..16].copy_from_slice(&yuv_conversion_matrix);
     for column in 0..3 {
-        uniform[16 + 4 * column..19 + 4 * column]
-            .copy_from_slice(&planes.gamut_conversion_matrix[3 * column..3 + 3 * column]);
+        uniform[16 + 4 * column..19 + 4 * column].copy_from_slice(&gamut_conversion_matrix[3 * column..3 + 3 * column]);
     }
-    uniform[28..32].copy_from_slice(&planes.src_transfer_function);
-    uniform[32..38].copy_from_slice(&planes.sample_transform);
+    uniform[28..32].copy_from_slice(&src_transfer_function);
+    uniform[32..38].copy_from_slice(&sample_transform);
     uniform
 }

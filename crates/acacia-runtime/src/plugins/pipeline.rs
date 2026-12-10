@@ -20,6 +20,7 @@ fn add_2d_only_platform_plugins(app: &mut App, config: &RuntimeConfig, graphics:
     if !add_gpu_plugin(app, config, graphics) {
         return;
     }
+    base::install_video_backends(app, config);
     render::add_post_plugins(app, config);
     super::packages::apply_runtime_config(app, config);
     super::tail::add_2d_tail_plugins(app, config);
@@ -30,6 +31,7 @@ fn add_standard_platform_plugins(app: &mut App, config: &RuntimeConfig, graphics
     if !add_gpu_plugin(app, config, graphics) {
         return;
     }
+    base::install_video_backends(app, config);
     render::add_platform_plugins_after_gpu(app, config);
 }
 

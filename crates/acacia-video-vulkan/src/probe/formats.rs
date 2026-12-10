@@ -2,12 +2,20 @@ use ash::vk;
 
 use super::ImageFormat;
 
+pub(crate) fn preferred_nv12_format(formats: &[ImageFormat]) -> Option<ImageFormat> {
+    select_420_format(formats, &[vk::Format::G8_B8R8_2PLANE_420_UNORM])
+}
+
 pub(crate) fn preferred_420_format(formats: &[ImageFormat]) -> Option<ImageFormat> {
     const PREFERRED: [vk::Format; 2] = [
-        vk::Format::G8_B8_R8_3PLANE_420_UNORM,
         vk::Format::G8_B8R8_2PLANE_420_UNORM,
+        vk::Format::G8_B8_R8_3PLANE_420_UNORM,
     ];
-    PREFERRED.iter().find_map(|format| {
+    select_420_format(formats, &PREFERRED)
+}
+
+fn select_420_format(formats: &[ImageFormat], allowed: &[vk::Format]) -> Option<ImageFormat> {
+    allowed.iter().find_map(|format| {
         formats.iter().copied().find(|candidate| {
             candidate.format == *format
                 && candidate.image_type == vk::ImageType::TYPE_2D

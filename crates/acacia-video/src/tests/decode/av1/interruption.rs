@@ -50,8 +50,12 @@ fn interruption_between_hidden_frames_preserves_seek_and_visible_output() {
         };
         assert_eq!(actual.pts, expected.pts);
         assert_eq!(actual.duration, expected.duration);
-        let FramePayload::Yuv420Planar(actual) = &actual.payload;
-        let FramePayload::Yuv420Planar(expected) = &expected.payload;
+        let FramePayload::Yuv420Planar(actual) = &actual.payload else {
+            panic!("rav1d returns planar YUV 4:2:0");
+        };
+        let FramePayload::Yuv420Planar(expected) = &expected.payload else {
+            panic!("rav1d returns planar YUV 4:2:0");
+        };
         assert_eq!(actual.y, expected.y);
         assert_eq!(actual.u, expected.u);
         assert_eq!(actual.v, expected.v);

@@ -59,8 +59,29 @@ impl BarrierStateStore {
     // The submission recorder calls this while holding VulkanDevice::api_gate and keeps that gate
     // through queue submission. The returned state is committed only after vkQueueSubmit succeeds,
     // so api_gate makes the state-update order the same total order observed by the single queue.
+    #[cfg(test)]
     pub fn lower(&self, plan: &AccessPlan, resources: &dyn BarrierResourceCatalog) -> RhiResult<BarrierLowering> {
+        self.lower_with_video(plan, resources, &[])
+    }
+
+    pub fn lower_with_video(
+        &self,
+        plan: &AccessPlan,
+        resources: &dyn BarrierResourceCatalog,
+        video_ready: &[TextureHandle],
+    ) -> RhiResult<BarrierLowering> {
         let mut next_state = lock(&self.state).clone();
+        for &texture in video_ready {
+            next_state.set_image(
+                ImageSubresource {
+                    texture,
+                    aspect: ImageAspect::Color,
+                    mip_level: 0,
+                    array_layer: 0,
+                },
+                video_ready_image_state(),
+            );
+        }
         let schedule = lower_access_plan(plan, resources, &mut next_state)?;
         Ok(BarrierLowering { schedule, next_state })
     }
@@ -349,7 +370,9 @@ fn add_image_request(
 
 fn selected_aspects(aspect: TextureAspect, available: vk::ImageAspectFlags) -> vk::ImageAspectFlags {
     match aspect {
-        TextureAspect::All => available,
+        // The planes of a non-disjoint image share one layout, and Vulkan
+        // takes only the colour aspect in its barriers.
+        TextureAspect::All | TextureAspect::Plane0 | TextureAspect::Plane1 => available,
         TextureAspect::DepthOnly => available & vk::ImageAspectFlags::DEPTH,
         TextureAspect::StencilOnly => available & vk::ImageAspectFlags::STENCIL,
     }
@@ -508,3 +531,15 @@ fn site_key(site: CommandSite) -> (u8, usize) {
 #[cfg(test)]
 #[path = "../../tests/vulkan/barriers/mod.rs"]
 mod tests;
+
+fn video_ready_image_state() -> ImageState {
+    ImageState {
+        layout: vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+        access: AccessMapping {
+            stages: super::video_sync::video_sample_stages(),
+            access: super::video_sync::video_sample_access(),
+            reads: true,
+            writes: false,
+        },
+    }
+}

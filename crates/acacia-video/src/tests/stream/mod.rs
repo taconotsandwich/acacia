@@ -373,7 +373,7 @@ fn stale_seek_generation_cannot_replace_current_frame() {
         .send(DecodeResponse {
             sequence: sequence.saturating_sub(1),
             generation: stream.generation.saturating_sub(1),
-            update: Ok(DecodeUpdate::Replace(frame(0.0))),
+            update: Ok(DecodeUpdate::Replace(Box::new(frame(0.0)))),
         })
         .expect("stale response");
     stream.drain_responses().expect("drain stale response");
@@ -383,7 +383,7 @@ fn stale_seek_generation_cannot_replace_current_frame() {
         .send(DecodeResponse {
             sequence,
             generation: stream.generation,
-            update: Ok(DecodeUpdate::Replace(frame(0.2))),
+            update: Ok(DecodeUpdate::Replace(Box::new(frame(0.2)))),
         })
         .expect("current response");
     stream.drain_responses().expect("drain current response");
@@ -475,7 +475,7 @@ fn a_seek_holds_the_previous_picture_until_its_own_frame_lands() {
         .send(DecodeResponse {
             sequence,
             generation: stream.generation,
-            update: Ok(DecodeUpdate::Replace(frame(0.0))),
+            update: Ok(DecodeUpdate::Replace(Box::new(frame(0.0)))),
         })
         .expect("first frame");
     stream.drain_responses().expect("drain");
@@ -489,7 +489,7 @@ fn a_seek_holds_the_previous_picture_until_its_own_frame_lands() {
         .send(DecodeResponse {
             sequence,
             generation: stream.generation,
-            update: Ok(DecodeUpdate::Replace(frame(0.2))),
+            update: Ok(DecodeUpdate::Replace(Box::new(frame(0.2)))),
         })
         .expect("frame at the target");
     stream.drain_responses().expect("drain");

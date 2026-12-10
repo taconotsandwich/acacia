@@ -409,3 +409,85 @@ fn video_frame_to_rgba8_converts_yuv420_planes() {
         [255, 255, 255, 255].repeat(4)
     );
 }
+
+#[test]
+fn yuv420_from_nv12_bytes_deinterleaves_and_validates_bounds() {
+    let tight_y = vec![10, 20, 30, 40, 50, 60];
+    let tight_ptr = tight_y.as_ptr();
+    let planes = super::yuv420_from_nv12_bytes(tight_y, &[1, 2, 3, 4], 3, 2, 3, 2).expect("odd width unpacks cleanly");
+    assert_eq!(planes.y.as_ptr(), tight_ptr, "tight luma reuses input allocation");
+    assert_eq!(planes.y, vec![10, 20, 30, 40, 50, 60]);
+    assert_eq!(planes.u, vec![1, 3]);
+    assert_eq!(planes.v, vec![2, 4]);
+    assert_eq!(planes.y_stride, 3);
+    assert_eq!(planes.uv_stride, 2);
+
+    let odd_five = super::yuv420_from_nv12_bytes(vec![1; 10], &[10, 11, 12, 13, 14, 15], 5, 2, 5, 3)
+        .expect("5x2 unpacks 3 chroma pairs");
+    assert_eq!(odd_five.u, vec![10, 12, 14]);
+    assert_eq!(odd_five.v, vec![11, 13, 15]);
+
+    let trailing = super::yuv420_from_nv12_bytes(vec![1, 2, 3, 4, 5, 6, 99, 99], &[1, 2, 3, 4], 3, 2, 3, 2)
+        .expect("trailing luma bytes trim when length exceeds width * height");
+    assert_eq!(trailing.y, vec![1, 2, 3, 4, 5, 6]);
+
+    let padded = super::yuv420_from_nv12_bytes(
+        vec![
+            1, 2, 3, 99, // row 0 + padding
+            4, 5, 6, 99, // row 1 + padding
+            7, 8, 9, 99, // row 2 + padding
+            99, 99, 99, 99,
+        ],
+        &[10, 11, 12, 13, 20, 21, 22, 23],
+        3,
+        3,
+        4,
+        2,
+    )
+    .expect("even-padded Nv12 texture trims cleanly to odd coded dims");
+    assert_eq!(padded.y, vec![1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    assert_eq!(padded.y.capacity(), 9);
+    assert_eq!(padded.u, vec![10, 12, 20, 22]);
+    assert_eq!(padded.v, vec![11, 13, 21, 23]);
+    assert_eq!(padded.y_stride, 3);
+    assert_eq!(padded.uv_stride, 2);
+
+    assert_eq!(
+        crate::decode::validate_nv12_dimensions(0, 2).err(),
+        Some(PlaneError::Dimensions { width: 0, height: 2 })
+    );
+    assert_eq!(
+        crate::decode::validate_nv12_dimensions(2, 0).err(),
+        Some(PlaneError::Dimensions { width: 2, height: 0 })
+    );
+    assert!(crate::decode::validate_nv12_dimensions(2, 2).is_ok());
+
+    assert_eq!(
+        super::yuv420_from_nv12_bytes(vec![], &[], 0, 2, 0, 0).err(),
+        Some(PlaneError::Dimensions { width: 0, height: 2 })
+    );
+    assert_eq!(
+        super::yuv420_from_nv12_bytes(vec![1; 6], &[1, 2], 3, 2, 3, 1).err(),
+        Some(PlaneError::Stride {
+            plane: "chroma",
+            stride: 2,
+            needed: 4,
+        })
+    );
+    assert_eq!(
+        super::yuv420_from_nv12_bytes(vec![1, 2, 3], &[1, 2, 3, 4], 3, 2, 3, 2).err(),
+        Some(PlaneError::Truncated {
+            plane: "luma",
+            len: 3,
+            needed: 6,
+        })
+    );
+    assert_eq!(
+        super::yuv420_from_nv12_bytes(vec![1; 10], &[1, 2, 3, 4, 5], 5, 2, 5, 3).err(),
+        Some(PlaneError::Truncated {
+            plane: "chroma",
+            len: 5,
+            needed: 6,
+        })
+    );
+}

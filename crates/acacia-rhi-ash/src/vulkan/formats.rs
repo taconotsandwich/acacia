@@ -95,6 +95,7 @@ pub(crate) fn vulkan_format_candidates(format: TextureFormat) -> &'static [vk::F
         F::EacRg11Unorm => &[vk::Format::EAC_R11G11_UNORM_BLOCK],
         F::EacRg11Snorm => &[vk::Format::EAC_R11G11_SNORM_BLOCK],
         F::Astc { block, channel } => astc_format_candidate(block, channel),
+        F::Nv12 => &[vk::Format::G8_B8R8_2PLANE_420_UNORM],
     }
 }
 
@@ -271,6 +272,23 @@ fn format_capability(
     if format.is_compressed() {
         features |= TextureFormatFeatures::COMPRESSED;
     }
+    if format.is_multi_planar() {
+        // A multi-planar image is written by a decoder or a plane copy and
+        // read through plane views; acacia-rhi has no planar attachment or
+        // storage binding to offer whatever else the driver reports.
+        for usage in [TextureUsages::RENDER_ATTACHMENT, TextureUsages::STORAGE_BINDING] {
+            allowed_usages.remove(usage);
+        }
+        for feature in [
+            TextureFormatFeatures::STORAGE_READ_ONLY,
+            TextureFormatFeatures::STORAGE_WRITE_ONLY,
+            TextureFormatFeatures::STORAGE_READ_WRITE,
+            TextureFormatFeatures::STORAGE_ATOMIC,
+            TextureFormatFeatures::BLENDABLE,
+        ] {
+            features.remove(feature);
+        }
+    }
 
     if allowed_usages.contains(TextureUsages::RENDER_ATTACHMENT) {
         let sample_counts = attachment_sample_counts(format, limits);
@@ -435,7 +453,7 @@ const ASTC_BLOCKS: [AstcBlock; 14] = [
 
 const ASTC_CHANNELS: [AstcChannel; 3] = [AstcChannel::Unorm, AstcChannel::UnormSrgb, AstcChannel::Hdr];
 
-const NAMED_TEXTURE_FORMATS: [TextureFormat; 72] = [
+const NAMED_TEXTURE_FORMATS: [TextureFormat; 73] = [
     TextureFormat::R8Unorm,
     TextureFormat::R8Snorm,
     TextureFormat::R8Uint,
@@ -508,6 +526,7 @@ const NAMED_TEXTURE_FORMATS: [TextureFormat; 72] = [
     TextureFormat::EacR11Snorm,
     TextureFormat::EacRg11Unorm,
     TextureFormat::EacRg11Snorm,
+    TextureFormat::Nv12,
 ];
 
 #[cfg(test)]

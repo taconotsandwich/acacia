@@ -36,8 +36,8 @@ pub use clip::{ClipId, ClipShape, ClipTree};
 pub use color::{linear_to_srgb, srgb_to_linear};
 pub use dynamic_source::{
     UiDynamicFrame, UiDynamicFramePayload, UiDynamicFramePump, UiDynamicFramePumps, UiDynamicFrameSink,
-    UiDynamicImageSources, UiDynamicPlanarFrame, UiDynamicSourceFormat, UiDynamicSourceId, UiDynamicSourceRefusal,
-    UiDynamicTextureFrame,
+    UiDynamicImageSources, UiDynamicNv12Frame, UiDynamicPlanarFrame, UiDynamicSourceFormat, UiDynamicSourceId,
+    UiDynamicSourceRefusal, UiDynamicTextureFrame,
 };
 pub use feature::{
     PreparedWorldUi, UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,

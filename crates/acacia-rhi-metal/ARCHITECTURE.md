@@ -103,7 +103,8 @@ no lock held.
    removed from the adapter's capabilities. Counter writes are ordered
    after earlier passes by a shared event signalled and waited inside
    the same command buffer, not by a CPU wait.
-10. `video_decode_profile_support` answers `Fact::unavailable`.
+10. `video_decode_profile_support` answers `Fact::unavailable`, and
+    `all_formats` leaves out `TextureFormat::Nv12`, so none is created.
 11. A shared texture travels as a Mach send right plus an `AMT1` layout
     record; the importer refuses one exported by a device with another
     registry ID. No ownership transfer is needed between processes.
@@ -136,10 +137,9 @@ no lock held.
 - Unit tests under `src/tests/`, one module per source module.
   `src/tests/abi/codec` and `src/tests/acquisition` run on every host;
   the device tests under `src/tests/macos/` open the first Metal device
-  and expect one. The
-  timestamp tests skip native sampling on a device without counter
-  support unless `ACACIA_REQUIRE_GPU=1`; `src/tests/macos/commands` runs
-  only without `submit-validation`.
+  and expect one. The timestamp tests skip native sampling on a device
+  without counter support unless `ACACIA_REQUIRE_GPU=1`;
+  `src/tests/macos/commands` runs only without `submit-validation`.
 - Steps: `breadth.acacia-rhi-metal`.
 
 ## Entry points

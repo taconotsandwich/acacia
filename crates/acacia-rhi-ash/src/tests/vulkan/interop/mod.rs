@@ -130,3 +130,45 @@ fn every_adapter_that_decodes_av1_reports_its_decode_capabilities() {
         );
     }
 }
+
+#[test]
+fn interop_exposes_texture_image_and_queues_video_frame_sync() {
+    use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureHandle, TextureUsages};
+    use ash::vk::Handle as _;
+
+    let Some(device) = gpu_or_skip()
+        .into_iter()
+        .next()
+        .and_then(|live| live.open(GraphicsFeatures::empty()))
+    else {
+        return;
+    };
+    let texture = device
+        .create_texture(&TextureDescriptor::new(
+            Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8Unorm,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        ))
+        .expect("create vulkan texture");
+    let owner: Arc<dyn RhiDevice> = Arc::new(device);
+    let interop = VulkanInterop::from_rhi(Arc::clone(&owner)).expect("an ash device");
+
+    let image = interop.texture_image(texture).expect("owned texture exposes vk::Image");
+    assert_ne!(image, vk::Image::null());
+    let missing = TextureHandle::from_parts(999_999, 1).expect("invalid handle");
+    assert_eq!(interop.texture_image(missing), None);
+
+    let sem1 = vk::Semaphore::from_raw(11);
+    let sem2 = vk::Semaphore::from_raw(22);
+    assert_eq!(interop.queue_video_frame_sync(texture, Some(sem1), Some(0), None), None);
+    assert_eq!(
+        interop.queue_video_frame_sync(texture, Some(sem2), Some(0), None),
+        Some(sem1)
+    );
+    owner.destroy(acacia_rhi::ObjectHandle::Texture(texture)).ok();
+}

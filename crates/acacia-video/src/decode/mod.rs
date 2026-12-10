@@ -114,10 +114,26 @@ impl std::fmt::Debug for Yuv420Planes {
 ///
 /// `#[non_exhaustive]` so semiplanar NV12 and a decoder-owned GPU image can
 /// join the enum without breaking the contract.
+/// A decoded 8-bit 4:2:0 frame resident on the GPU in an NV12 texture
+/// exchange slot.
+pub(crate) fn validate_nv12_dimensions(width: u32, height: u32) -> Result<(), PlaneError> {
+    if width == 0 || height == 0 {
+        return Err(PlaneError::Dimensions { width, height });
+    }
+    Ok(())
+}
+
+#[derive(Clone, Debug)]
+pub struct GpuNv12Frame {
+    pub frame: acacia_gpu::ExchangeFrame,
+    pub consumer: acacia_gpu::TextureConsumer,
+}
+
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum FramePayload {
     Yuv420Planar(Yuv420Planes),
+    GpuNv12(GpuNv12Frame),
 }
 
 /// How luma and chroma map back to R, G, and B.
@@ -348,9 +364,35 @@ impl VideoFrame {
     /// runs once per frame per surface. That the two share the description
     /// rather than each deriving one is what keeps a thumbnail and the picture
     /// it is a thumbnail of the same colour.
+    /// Materialize tightly packed CPU 8-bit 4:2:0 planar pixels, performing a
+    /// blocking GPU readback when the frame lives on the device.
+    pub fn to_yuv420_planes(&self) -> Result<Yuv420Planes, PlaneError> {
+        match &self.payload {
+            FramePayload::Yuv420Planar(planes) => Ok(planes.clone()),
+            FramePayload::GpuNv12(gpu) => {
+                validate_nv12_dimensions(self.width, self.height)?;
+                let (y, uv) = acacia_gpu::read_exchange_nv12(&gpu.consumer, &gpu.frame)
+                    .map_err(|error| PlaneError::Readback(error.to_string()))?;
+                convert::yuv420_from_nv12_bytes(
+                    y,
+                    &uv,
+                    self.width,
+                    self.height,
+                    gpu.frame.width as usize,
+                    gpu.frame.width.div_ceil(2) as usize,
+                )
+            }
+        }
+    }
+
     pub fn to_rgba8(&self) -> Result<Vec<u8>, PlaneError> {
-        let FramePayload::Yuv420Planar(planes) = &self.payload;
-        convert::yuv420_to_rgba8(planes, self.width, self.height, self.color)
+        match &self.payload {
+            FramePayload::Yuv420Planar(planes) => convert::yuv420_to_rgba8(planes, self.width, self.height, self.color),
+            FramePayload::GpuNv12(_) => {
+                let planes = self.to_yuv420_planes()?;
+                convert::yuv420_to_rgba8(&planes, self.width, self.height, self.color)
+            }
+        }
     }
 }
 

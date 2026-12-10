@@ -36,7 +36,9 @@ fn drain(decoder: &mut Av1Decoder) -> Vec<VideoFrame> {
 
 /// Every row of every plane has to be reachable at its own stride.
 fn assert_planes_cover(frame: &VideoFrame) {
-    let FramePayload::Yuv420Planar(planes) = &frame.payload;
+    let FramePayload::Yuv420Planar(planes) = &frame.payload else {
+        panic!("rav1d software decoder returns planar YUV 4:2:0");
+    };
     let width = frame.width as usize;
     let height = frame.height as usize;
     let chroma_width = width.div_ceil(2);

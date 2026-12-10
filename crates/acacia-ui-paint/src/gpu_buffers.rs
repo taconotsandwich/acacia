@@ -22,6 +22,7 @@ mod planar;
 mod uploads;
 
 pub use frame::UiFrameBuffers;
+pub(crate) use planar::YuvSourceKind;
 
 const TEXT_INSTANCE_SIZE: usize = std::mem::size_of::<UiTextGpuInstance>();
 const SHADOW_INSTANCE_SIZE: usize = std::mem::size_of::<UiShadowGpuInstance>();
@@ -131,8 +132,8 @@ pub struct ImageTextureEntry {
     pub view: acacia_gpu::api::TextureView,
     pub bind_groups: [acacia_gpu::api::BindGroup; 2],
     pub revision: Option<u64>,
-    pub(crate) planar: Option<planar::PlanarImage>,
-    /// For a texture source: the frame its texture was lent as.
+    pub(crate) yuv: Option<planar::YuvImage>,
+    /// For a texture or NV12 source: the frame its texture was lent as.
     pub(crate) sampled: Option<SampledTexture>,
 }
 

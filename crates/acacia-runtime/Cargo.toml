@@ -467,6 +467,7 @@ acacia-video = [
     "acacia-ui",
     "acacia-audio",
     "dep:acacia-video",
+    "dep:acacia-video-vulkan",
     "acacia-script-cs?/acacia-video",
 ]
 acacia-behavior = [
@@ -686,11 +687,9 @@ acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, optional = true }
 acacia-particles2d = { path = "../acacia-particles2d", default-features = false, optional = true }
 acacia-particles3d = { path = "../acacia-particles3d", default-features = false, optional = true }
-# Video UI and audio playback (default features = ui + audio). Decoding is the
-# crate's own AV1 backend -- a player links nothing copyleft, which
-# `just deps copyleft` checks. All engine transitive dependencies
-# (acacia-ui-paint/-layout, acacia-gpu, acacia-audio) are already in the runtime
-# graph.
+# Video UI and audio playback (default features = ui + audio). Vulkan Video,
+# where the target has it, runs ahead of the crate's software AV1 decoder.
+# The player links nothing copyleft, which `just deps copyleft` checks.
 acacia-video = { path = "../acacia-video", optional = true }
 acacia-water = { path = "../acacia-water", default-features = false, optional = true }
 acacia-window = { path = "../acacia-window", optional = true }
@@ -699,6 +698,10 @@ acacia-zone = { path = "../acacia-zone", default-features = false, optional = tr
 
 [target.'cfg(target_os = "android")'.dependencies]
 android-activity = { version = "=0.6.1", default-features = false, features = ["native-activity"] }
+
+# The Vulkan Video AV1 decoder behind the `acacia-video` package feature.
+[target.'cfg(target_os = "linux")'.dependencies]
+acacia-video-vulkan = { path = "../acacia-video-vulkan", optional = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # default-features = false keeps the hot-reload (notify watcher) choice with

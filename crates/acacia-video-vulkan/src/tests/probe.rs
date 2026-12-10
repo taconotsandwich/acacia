@@ -1,6 +1,23 @@
 use ash::vk;
 
-use crate::probe::{ImageFormat, format_report, preferred_420_format};
+use crate::probe::{ImageFormat, format_report, preferred_420_format, preferred_nv12_format};
+
+#[test]
+fn output_format_selection_requires_two_plane_nv12_while_references_accept_three_plane() {
+    let mut three_plane = video_format(mapping(vk::ComponentSwizzle::IDENTITY, vk::ComponentSwizzle::IDENTITY));
+    three_plane.format = vk::Format::G8_B8_R8_3PLANE_420_UNORM;
+    let two_plane = video_format(mapping(vk::ComponentSwizzle::IDENTITY, vk::ComponentSwizzle::IDENTITY));
+
+    assert!(preferred_nv12_format(&[three_plane]).is_none());
+    assert_eq!(
+        preferred_420_format(&[three_plane]).map(|selected| selected.format),
+        Some(vk::Format::G8_B8_R8_3PLANE_420_UNORM)
+    );
+    assert_eq!(
+        preferred_nv12_format(&[three_plane, two_plane]).map(|selected| selected.format),
+        Some(vk::Format::G8_B8R8_2PLANE_420_UNORM)
+    );
+}
 
 #[test]
 fn format_selection_rejects_a_mapping_that_would_swap_the_cpu_chroma_planes() {

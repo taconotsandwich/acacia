@@ -40,19 +40,38 @@ pub fn validate_texture_view(
             "mip or array-layer range is out of bounds",
         ));
     }
-    let format = view.format.unwrap_or(texture.format);
-    if format != texture.format && !texture.view_formats.contains(&format) {
-        return Err(invalid_descriptor(
-            "texture view",
-            "format is not declared by the texture",
-        ));
-    }
-    if !format.supports_aspect(view.aspect) {
-        return Err(invalid_descriptor(
-            "texture view",
-            "aspect is invalid for the view format",
-        ));
-    }
+    let format = if texture.format.is_multi_planar() {
+        // A multi-planar texture is viewed one plane at a time, as the
+        // single-plane format that plane's texels have.
+        let Some(plane) = texture.format.plane_format(view.aspect) else {
+            return Err(invalid_descriptor(
+                "texture view",
+                "a multi-planar texture is viewed through one plane aspect",
+            ));
+        };
+        if view.format.is_some_and(|format| format != plane) {
+            return Err(invalid_descriptor(
+                "texture view",
+                "format is not the selected plane's format",
+            ));
+        }
+        plane
+    } else {
+        let format = view.format.unwrap_or(texture.format);
+        if format != texture.format && !texture.view_formats.contains(&format) {
+            return Err(invalid_descriptor(
+                "texture view",
+                "format is not declared by the texture",
+            ));
+        }
+        if !format.supports_aspect(view.aspect) {
+            return Err(invalid_descriptor(
+                "texture view",
+                "aspect is invalid for the view format",
+            ));
+        }
+        format
+    };
     let dimension = view.dimension.unwrap_or(match texture.dimension {
         TextureDimension::D1 => TextureViewDimension::D1,
         TextureDimension::D2 if texture.size.depth_or_array_layers == 1 => TextureViewDimension::D2,

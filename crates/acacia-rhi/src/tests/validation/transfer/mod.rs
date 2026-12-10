@@ -472,6 +472,107 @@ fn buffer_copy_ranges_may_be_adjacent_but_not_overlap() {
 }
 
 #[test]
+fn a_two_plane_texture_copies_each_plane_at_its_own_extent() {
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(TextureDescriptor {
+        format: TextureFormat::Nv12,
+        ..copyable_texture(8, 8, 1)
+    });
+    let write = |aspect, width, height| TransferCommand::WriteTexture {
+        destination: TextureCopyView {
+            texture,
+            mip_level: 0,
+            origin: Origin3d::default(),
+            aspect,
+        },
+        layout: BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(16),
+            rows_per_image: None,
+        },
+        size: Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        data: vec![0; 128].into(),
+    };
+
+    // The luma plane is the texture's size and the chroma plane, two bytes a
+    // texel, half of it each way.
+    assert!(
+        transfer(vec![
+            write(TextureAspect::Plane0, 8, 8),
+            write(TextureAspect::Plane1, 4, 4),
+        ])
+        .validate(&capabilities(), &resolver)
+        .is_ok()
+    );
+    let error = reject(&resolver, vec![write(TextureAspect::Plane1, 8, 8)]);
+    assert!(error.contains("out of bounds"));
+    let error = reject(&resolver, vec![write(TextureAspect::All, 8, 8)]);
+    assert!(error.contains("not copyable"));
+
+    let copy = TextureCopyView {
+        texture,
+        mip_level: 0,
+        origin: Origin3d::default(),
+        aspect: TextureAspect::Plane0,
+    };
+    let other = resolver.add_texture(TextureDescriptor {
+        format: TextureFormat::Nv12,
+        ..copyable_texture(8, 8, 1)
+    });
+    let error = reject(
+        &resolver,
+        vec![TransferCommand::CopyTextureToTexture {
+            source: copy,
+            destination: TextureCopyView { texture: other, ..copy },
+            size: Extent3d {
+                width: 8,
+                height: 8,
+                depth_or_array_layers: 1,
+            },
+        }],
+    );
+    assert!(error.contains("one plane at a time"));
+}
+
+#[test]
+fn a_texture_copy_is_bounded_by_its_mip_level_extent() {
+    let mut resolver = TestResolver::new();
+    let texture = resolver.add_texture(TextureDescriptor {
+        mip_level_count: 2,
+        ..copyable_texture(8, 8, 1)
+    });
+    let write = |width, height| TransferCommand::WriteTexture {
+        destination: TextureCopyView {
+            texture,
+            mip_level: 1,
+            origin: Origin3d::default(),
+            aspect: TextureAspect::All,
+        },
+        layout: BufferDataLayout {
+            offset: 0,
+            bytes_per_row: Some(32),
+            rows_per_image: None,
+        },
+        size: Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        data: vec![0; 256].into(),
+    };
+
+    // Mip 1 of an 8x8 texture is 4x4, so a full-width row or a full-height
+    // column of mip 0 runs past it.
+    assert!(transfer(vec![write(4, 4)]).validate(&capabilities(), &resolver).is_ok());
+    assert!(reject(&resolver, vec![write(8, 1)]).contains("out of bounds"));
+    assert!(reject(&resolver, vec![write(1, 8)]).contains("out of bounds"));
+}
+
+#[test]
 fn d3_copy_regions_may_be_adjacent_but_not_overlap() {
     use crate::{TextureDimension, validation::texture_copy_regions_overlap};
 

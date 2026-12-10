@@ -219,3 +219,95 @@ fn a_texture_source_holds_no_bytes_and_refuses_packed_pixels() {
     .to_string();
     assert!(text.contains("4x2") && text.contains("8x6"), "{text}");
 }
+
+#[test]
+fn an_nv12_source_holds_no_bytes_and_refuses_packed_pixels() {
+    assert_eq!(UiDynamicSourceFormat::Nv12.frame_bytes(4, 4), 0);
+    let mut sources = UiDynamicImageSources::new();
+    sources.register(id(1, 0, 1), UiDynamicSourceFormat::Nv12);
+    assert!(matches!(
+        sources.admit(id(1, 0, 1), &frame(2, 2, &[0; 16])),
+        Err(UiDynamicSourceRefusal::FormatMismatch)
+    ));
+}
+
+#[test]
+fn nv12_metadata_admission_checks_format_plane_count_size_and_transforms() {
+    use acacia_rhi::TextureFormat;
+
+    let yuv = [1.0; 16];
+    let gamut = [1.0; 9];
+    let transfer = [1.0; 4];
+    let sample = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+
+    assert!(
+        admit_nv12_metadata(
+            TextureFormat::Nv12,
+            true,
+            [4, 2],
+            [4, 2],
+            &yuv,
+            &gamut,
+            &transfer,
+            &sample
+        )
+        .is_ok()
+    );
+    assert!(matches!(
+        admit_nv12_metadata(
+            TextureFormat::Rgba8Unorm,
+            true,
+            [4, 2],
+            [4, 2],
+            &yuv,
+            &gamut,
+            &transfer,
+            &sample
+        ),
+        Err(UiDynamicSourceRefusal::UnsupportedFormat(TextureFormat::Rgba8Unorm))
+    ));
+    assert!(matches!(
+        admit_nv12_metadata(
+            TextureFormat::Nv12,
+            false,
+            [4, 2],
+            [4, 2],
+            &yuv,
+            &gamut,
+            &transfer,
+            &sample
+        ),
+        Err(UiDynamicSourceRefusal::UnsupportedFormat(TextureFormat::Nv12))
+    ));
+    assert!(matches!(
+        admit_nv12_metadata(
+            TextureFormat::Nv12,
+            true,
+            [8, 2],
+            [4, 2],
+            &yuv,
+            &gamut,
+            &transfer,
+            &sample
+        ),
+        Err(UiDynamicSourceRefusal::SizeMismatch {
+            declared: [4, 2],
+            found: [8, 2]
+        })
+    ));
+    let mut non_finite = sample;
+    non_finite[0] = f32::NAN;
+    assert!(matches!(
+        admit_nv12_metadata(
+            TextureFormat::Nv12,
+            true,
+            [4, 2],
+            [4, 2],
+            &yuv,
+            &gamut,
+            &transfer,
+            &non_finite
+        ),
+        Err(UiDynamicSourceRefusal::NonFiniteTransform)
+    ));
+}

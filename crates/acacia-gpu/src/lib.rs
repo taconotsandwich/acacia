@@ -63,7 +63,8 @@ pub use pipeline_cache::{
 pub use plugin::GpuComputePlugin;
 pub use plugin::GpuPlugin;
 pub use readback::{
-    ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus, read_texture_rgba8, read_texture_rgba8_into,
+    ReadbackHandle, ReadbackRegistry, ReadbackRequest, ReadbackStatus, read_exchange_nv12, read_texture_rgba8,
+    read_texture_rgba8_into,
 };
 pub use render_texture::{RenderTexture, RenderTextureFormat, RenderTextureRegistry, RenderTextureTarget};
 pub use runtime_info::GraphicsRuntimeInfo;
@@ -77,7 +78,7 @@ pub use shader_module_store::ShaderModuleStore;
 pub use streamed_buffer::{StreamedBuffer, StreamedBuffers};
 pub use surface::{Surface, SurfaceAlpha, SurfaceFrame};
 pub use texture_exchange::{
-    ExchangeFrame, ExchangeSlot, MAX_TEXTURE_EXCHANGE_SLOTS, TextureConsumer, TextureExchangeDescriptor,
+    ExchangeFrame, ExchangeSlot, ExchangeView, MAX_TEXTURE_EXCHANGE_SLOTS, TextureConsumer, TextureExchangeDescriptor,
     TextureProducer, texture_exchange, texture_exchange_over,
 };
 pub use texture_pool::TexturePool;

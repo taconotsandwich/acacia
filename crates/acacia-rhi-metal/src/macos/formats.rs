@@ -79,6 +79,9 @@ pub(crate) fn metal_pixel_format(format: TextureFormat) -> MTLPixelFormat {
         TextureFormat::EacRg11Unorm => MTLPixelFormat::EAC_RG11Unorm,
         TextureFormat::EacRg11Snorm => MTLPixelFormat::EAC_RG11Snorm,
         TextureFormat::Astc { block, channel } => astc_format(block, channel),
+        // Metal has no two-plane pixel format. `all_formats` leaves it out, so
+        // validation refuses an Nv12 texture before it gets here.
+        TextureFormat::Nv12 => MTLPixelFormat::Invalid,
     }
 }
 

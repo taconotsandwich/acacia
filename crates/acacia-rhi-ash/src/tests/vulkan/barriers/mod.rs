@@ -508,4 +508,51 @@ fn merge_buffer_barrier_checks_dst_access_mask() {
     assert_eq!(barriers[0].size, 128);
 }
 
+#[test]
+fn lower_with_video_primes_shader_read_only_state() {
+    let video_tex = texture(12);
+    let store = BarrierStateStore::default();
+    let sample_plan = AccessPlan {
+        buffers: Vec::new(),
+        textures: vec![texture_access(
+            command(0, 0),
+            video_tex,
+            texture_range(0, 1, 0, 1),
+            TextureAspect::Plane0,
+            TextureUse::SampledRead,
+        )],
+    };
+    let sampled = store
+        .lower_with_video(&sample_plan, &FakeResources, &[video_tex])
+        .expect("lowering succeeds");
+    // Already in SHADER_READ_ONLY_OPTIMAL from external video sync, so sampling emits no UNDEFINED transition.
+    assert!(sampled.schedule.batches.is_empty());
+
+    let copy_plan = AccessPlan {
+        buffers: Vec::new(),
+        textures: vec![texture_access(
+            command(0, 0),
+            video_tex,
+            texture_range(0, 1, 0, 1),
+            TextureAspect::Plane0,
+            TextureUse::TransferSource,
+        )],
+    };
+    let copied = store
+        .lower_with_video(&copy_plan, &FakeResources, &[video_tex])
+        .expect("lowering succeeds");
+    assert_eq!(copied.schedule.batches.len(), 1);
+    assert_eq!(
+        copied.schedule.batches[0].source_stages,
+        crate::vulkan::video_sync::video_sample_stages()
+    );
+    let barrier = &copied.schedule.batches[0].images[0];
+    assert_eq!(barrier.old_layout, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
+    assert_eq!(barrier.new_layout, vk::ImageLayout::TRANSFER_SRC_OPTIMAL);
+    assert_eq!(
+        barrier.src_access_mask,
+        crate::vulkan::video_sync::video_sample_access()
+    );
+}
+
 mod presentation;

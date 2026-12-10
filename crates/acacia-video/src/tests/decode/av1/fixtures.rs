@@ -231,8 +231,12 @@ fn seeking_inside_a_long_gop_returns_the_frame_covering_the_target() {
         actual.pts,
         expected.pts
     );
-    let FramePayload::Yuv420Planar(actual_planes) = &actual.payload;
-    let FramePayload::Yuv420Planar(expected_planes) = &expected.payload;
+    let FramePayload::Yuv420Planar(actual_planes) = &actual.payload else {
+        panic!("rav1d returns planar YUV 4:2:0");
+    };
+    let FramePayload::Yuv420Planar(expected_planes) = &expected.payload else {
+        panic!("rav1d returns planar YUV 4:2:0");
+    };
     assert_eq!(
         actual_planes.y, expected_planes.y,
         "the timestamp was right but the decoded picture was not"

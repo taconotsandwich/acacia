@@ -16,9 +16,10 @@ fn every_registered_variant_validates() {
         assert_eq!(composed.len(), set.define_sets.len());
         total += composed.len();
     }
-    // Images have 4 variants; all other color primitives + composites have 2,
+    // Images have 6 variants (plain, PLANAR_YUV, NV12_YUV, each with or without
+    // TARGET_NEEDS_SRGB_ENCODE); other color primitives and composites have 2,
     // and clip masks have 1.
-    assert_eq!(total, 17);
+    assert_eq!(total, 19);
 }
 
 #[test]

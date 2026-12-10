@@ -48,10 +48,10 @@ Package: `acacia-ui`. Zone: tooling.
   uploaded layout; package selection picks only the UI sets.
 - `tests/integration/ui_pixels/`: renders `UiDrawList` scenes and whole
   mounted documents through `acacia-ui-paint` with the baked library and
-  reads pixels back: text, gradients, shadows, clips, images, backdrop,
-  blending, custom materials, render textures, world-space canvases,
-  multiple windows and atlas growth. Each test returns early when
-  `try_init_gpu` finds no adapter; `gpu.ui-pixels` sets
+  reads pixels back: text, gradients, shadows, clips, images, `Nv12` and
+  planar YUV sources, backdrop, blending, custom materials, render textures,
+  world-space canvases, multiple windows and atlas growth. Each test returns
+  early when `try_init_gpu` finds no adapter; `gpu.ui-pixels` sets
   `ACACIA_REQUIRE_GPU` so a missing adapter fails instead.
 - Steps: `breadth.acacia-ui-shader-aot`, `gpu.ui-pixels`.
 

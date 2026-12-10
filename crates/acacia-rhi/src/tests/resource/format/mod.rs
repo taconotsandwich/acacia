@@ -5,6 +5,7 @@ struct ExpectedFormatFacts {
     compressed: bool,
     depth: bool,
     stencil: bool,
+    planar: bool,
     sample_class: TextureSampleClass,
     copy_size: Option<u32>,
     attachment_size: Option<u32>,
@@ -18,6 +19,7 @@ const fn color(sample_class: TextureSampleClass, block_size: u32, alignment: u32
         compressed: false,
         depth: false,
         stencil: false,
+        planar: false,
         sample_class,
         copy_size: Some(block_size),
         attachment_size: Some(block_size),
@@ -39,6 +41,7 @@ const fn compressed(block_size: u32) -> ExpectedFormatFacts {
         compressed: true,
         depth: false,
         stencil: false,
+        planar: false,
         sample_class: TextureSampleClass::Float,
         copy_size: Some(block_size),
         attachment_size: None,
@@ -53,6 +56,7 @@ const fn depth(copy_size: Option<u32>, stencil: bool) -> ExpectedFormatFacts {
         compressed: false,
         depth: true,
         stencil,
+        planar: false,
         sample_class: TextureSampleClass::Depth,
         copy_size,
         attachment_size: None,
@@ -65,8 +69,24 @@ const fn stencil() -> ExpectedFormatFacts {
         compressed: false,
         depth: false,
         stencil: true,
+        planar: false,
         sample_class: TextureSampleClass::Uint,
         copy_size: Some(1),
+        attachment_size: None,
+        attachment_alignment: None,
+    }
+}
+
+/// A two-plane video format: never an attachment, and no footprint for the
+/// whole texel because it copies one plane at a time.
+const fn two_plane() -> ExpectedFormatFacts {
+    ExpectedFormatFacts {
+        compressed: false,
+        depth: false,
+        stencil: false,
+        planar: true,
+        sample_class: TextureSampleClass::Float,
+        copy_size: None,
         attachment_size: None,
         attachment_alignment: None,
     }
@@ -129,6 +149,7 @@ fn expected_facts(format: TextureFormat) -> ExpectedFormatFacts {
         | EacRg11Unorm
         | EacRg11Snorm
         | Astc { .. } => compressed(16),
+        Nv12 => two_plane(),
     }
 }
 
@@ -215,14 +236,15 @@ fn expected_view_family(format: TextureFormat) -> TextureFormatFamily {
         | Astc {
             channel: AstcChannel::Hdr,
             ..
-        } => (format, None),
+        }
+        | Nv12 => (format, None),
     };
     TextureFormatFamily { linear, srgb }
 }
 
 fn all_formats() -> Vec<TextureFormat> {
     let mut formats = Vec::new();
-    for code in 0..=71 {
+    for code in 0..=72 {
         formats.push(TextureFormat::from_stable_code(code).unwrap());
     }
     for code in 0x100..(0x100 + 14 * 3) {
@@ -233,7 +255,13 @@ fn all_formats() -> Vec<TextureFormat> {
 
 #[test]
 fn format_properties_cover_every_variant_and_aspect() {
-    let aspects = [TextureAspect::All, TextureAspect::StencilOnly, TextureAspect::DepthOnly];
+    let aspects = [
+        TextureAspect::All,
+        TextureAspect::StencilOnly,
+        TextureAspect::DepthOnly,
+        TextureAspect::Plane0,
+        TextureAspect::Plane1,
+    ];
 
     for format in all_formats() {
         let expected = expected_facts(format);
@@ -256,23 +284,28 @@ fn format_properties_cover_every_variant_and_aspect() {
                 TextureAspect::All => true,
                 TextureAspect::StencilOnly => expected.stencil,
                 TextureAspect::DepthOnly => expected.depth,
+                TextureAspect::Plane0 | TextureAspect::Plane1 => expected.planar,
             };
             let sample_class = match aspect {
                 TextureAspect::All => Some(expected.sample_class),
                 TextureAspect::StencilOnly => expected.stencil.then_some(TextureSampleClass::Uint),
                 TextureAspect::DepthOnly => expected.depth.then_some(TextureSampleClass::Depth),
+                TextureAspect::Plane0 | TextureAspect::Plane1 => expected.planar.then_some(TextureSampleClass::Float),
             };
             let copy_size = match aspect {
                 TextureAspect::All if expected.depth && expected.stencil => None,
                 TextureAspect::All => expected.copy_size,
                 TextureAspect::StencilOnly => expected.stencil.then_some(1),
                 TextureAspect::DepthOnly => expected.depth.then_some(expected.copy_size).flatten(),
+                TextureAspect::Plane0 => expected.planar.then_some(1),
+                TextureAspect::Plane1 => expected.planar.then_some(2),
             };
 
             let whole_format = match aspect {
                 TextureAspect::All => true,
                 TextureAspect::StencilOnly => expected.stencil && !expected.depth,
                 TextureAspect::DepthOnly => expected.depth && !expected.stencil,
+                TextureAspect::Plane0 | TextureAspect::Plane1 => false,
             };
 
             assert_eq!(format.supports_aspect(aspect), supported, "{format:?}");
@@ -285,18 +318,41 @@ fn format_properties_cover_every_variant_and_aspect() {
             assert_eq!(format.sample_class(aspect).is_none(), !supported, "{format:?}");
             assert_eq!(format.block_copy_size(aspect), copy_size, "{format:?}");
 
-            // A supported aspect always has a copy footprint, with exactly two
+            // A supported aspect always has a copy footprint, with exactly three
             // exceptions: a format whose depth layout the platform leaves
-            // implementation-defined, and the combined depth-stencil view,
-            // which has no single block size.
-            let layout_is_undefined = expected.copy_size.is_none() && !matches!(aspect, TextureAspect::StencilOnly);
+            // implementation-defined, the combined depth-stencil view, which
+            // has no single block size, and the whole of a two-plane format,
+            // which copies one plane at a time.
+            let layout_is_undefined =
+                expected.depth && expected.copy_size.is_none() && !matches!(aspect, TextureAspect::StencilOnly);
             let combined_aspect = expected.depth && expected.stencil && matches!(aspect, TextureAspect::All);
+            let whole_planes = expected.planar && matches!(aspect, TextureAspect::All);
             assert_eq!(
                 format.block_copy_size(aspect).is_none(),
-                !supported || layout_is_undefined || combined_aspect,
+                !supported || layout_is_undefined || combined_aspect || whole_planes,
                 "{format:?}"
             );
         }
+    }
+}
+
+#[test]
+fn a_two_plane_format_reads_each_plane_as_its_own_format() {
+    let nv12 = TextureFormat::Nv12;
+
+    assert!(nv12.is_multi_planar());
+    assert_eq!(nv12.plane_format(TextureAspect::Plane0), Some(TextureFormat::R8Unorm));
+    assert_eq!(nv12.plane_format(TextureAspect::Plane1), Some(TextureFormat::Rg8Unorm));
+    assert_eq!(nv12.plane_format(TextureAspect::All), None);
+    assert_eq!(nv12.plane_subsampling(TextureAspect::Plane0), (1, 1));
+    assert_eq!(nv12.plane_subsampling(TextureAspect::Plane1), (2, 2));
+    for format in all_formats() {
+        if format == nv12 {
+            continue;
+        }
+        assert!(!format.is_multi_planar(), "{format:?}");
+        assert_eq!(format.plane_format(TextureAspect::Plane0), None, "{format:?}");
+        assert_eq!(format.plane_subsampling(TextureAspect::Plane1), (1, 1), "{format:?}");
     }
 }
 

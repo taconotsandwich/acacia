@@ -67,6 +67,8 @@ pub const VARIANT_SETS: &[ShaderVariantSet] = &[
             &["TARGET_NEEDS_SRGB_ENCODE"],
             &["PLANAR_YUV"],
             &["PLANAR_YUV", "TARGET_NEEDS_SRGB_ENCODE"],
+            &["NV12_YUV"],
+            &["NV12_YUV", "TARGET_NEEDS_SRGB_ENCODE"],
         ],
     },
     ShaderVariantSet {

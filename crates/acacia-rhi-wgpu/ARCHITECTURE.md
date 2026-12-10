@@ -80,6 +80,9 @@ Package: none. Zone: runtime.
 7. No external textures: `fast.external-texture` forbids
    `ExternalTexture` and its WGSL spellings in every crate, because wgpu
    leaves them unimplemented on Vulkan and GLES.
+8. No multi-planar texture: `all_texture_formats` leaves out
+   `TextureFormat::Nv12`, so validation refuses one. No video decoder
+   writes this backend's images, so video reaches it as CPU planes.
 
 ## Dependencies
 

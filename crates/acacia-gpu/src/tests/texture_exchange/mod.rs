@@ -20,6 +20,10 @@ fn submission(value: u64) -> Option<SubmissionId> {
 }
 
 fn clear(gpu: &GpuDevice, slot: &ExchangeSlot, color: Color) -> SubmissionId {
+    let view = slot
+        .view()
+        .whole()
+        .expect("RGBA texture exchange slots provide a whole view");
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("texture exchange clear"),
     });
@@ -27,7 +31,7 @@ fn clear(gpu: &GpuDevice, slot: &ExchangeSlot, color: Color) -> SubmissionId {
         let _pass = encoder.begin_render_pass(&RenderPassDescriptor {
             label: Some("texture exchange clear"),
             color_attachments: &[Some(RenderPassColorAttachment {
-                view: slot.view(),
+                view,
                 depth_slice: None,
                 resolve_target: None,
                 ops: AttachmentOps {
@@ -421,4 +425,155 @@ fn sampled_slots_complete_without_foreground_gpu_polling() {
         std::thread::yield_now();
     }
     assert_eq!(crate::device::poll_calls_on_this_thread(), before);
+}
+
+#[test]
+fn plan_slot_views_selects_plane_views_for_nv12_and_whole_view_otherwise() {
+    match super::plan_slot_views(TextureFormat::Nv12) {
+        super::SlotViewPlan::TwoPlane { luma, chroma } => {
+            assert_eq!(luma.format, Some(TextureFormat::R8Unorm));
+            assert_eq!(luma.aspect, TextureAspect::Plane0);
+            assert_eq!(chroma.format, Some(TextureFormat::Rg8Unorm));
+            assert_eq!(chroma.aspect, TextureAspect::Plane1);
+        }
+        super::SlotViewPlan::Whole(_) => panic!("Nv12 exchange must create per-plane views"),
+    }
+    for format in [
+        TextureFormat::Rgba8Unorm,
+        TextureFormat::Rgba8UnormSrgb,
+        TextureFormat::Bgra8UnormSrgb,
+    ] {
+        assert!(matches!(super::plan_slot_views(format), super::SlotViewPlan::Whole(_)));
+    }
+}
+
+#[test]
+fn nv12_exchange_creates_per_plane_views_and_refuses_whole_view() {
+    let Some(_probe) = try_init_gpu() else { return };
+    let config = crate::test_helpers::gpu_test_graphics_config();
+    let gpu = GpuDevice::new_with_config(&config).expect("a device for this Nv12 exchange test");
+    let usage = TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST;
+    let Some(capabilities) = gpu.texture_format_capabilities(TextureFormat::Nv12) else {
+        return;
+    };
+    if !capabilities.allowed_usages.contains(usage) {
+        return;
+    }
+
+    let textures: Vec<_> = (0..2)
+        .map(|slot| {
+            gpu.create_texture(
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 8,
+                        height: 8,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Nv12,
+                    usage,
+                )
+                .with_label(format!("nv12 exchange slot {slot}")),
+            )
+            .expect("Nv12 texture creation succeeds")
+        })
+        .collect();
+    let (mut producer, consumer) = texture_exchange_over(&gpu, textures);
+
+    let slot = producer
+        .acquire_slot(0)
+        .expect("acquire succeeds")
+        .expect("slot 0 is spare");
+    assert!(
+        slot.view().whole().is_none(),
+        "Nv12 slot refuses whole-texture view access"
+    );
+    assert!(matches!(slot.view(), ExchangeView::TwoPlane { .. }));
+    producer.publish(slot);
+
+    let frame = consumer.latest().expect("published Nv12 frame is visible");
+    assert_eq!(frame.format, TextureFormat::Nv12);
+    assert!(
+        frame.view.whole().is_none(),
+        "Nv12 frame refuses whole-texture view access"
+    );
+    let ExchangeView::TwoPlane { luma, chroma } = &frame.view else {
+        panic!("Nv12 ExchangeFrame must carry TwoPlane views");
+    };
+
+    let layout = gpu
+        .create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(vec![
+            acacia_rhi::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Texture {
+                    sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                    view_dimension: acacia_rhi::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            acacia_rhi::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Texture {
+                    sample_type: acacia_rhi::TextureSampleType::Float { filterable: true },
+                    view_dimension: acacia_rhi::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+        ]))
+        .expect("bind group layout succeeds");
+    let _group = gpu
+        .create_bind_group(&crate::api::BindGroupDescriptor {
+            label: Some("nv12 exchange bind test"),
+            layout: &layout,
+            entries: &[
+                crate::api::BindGroupEntry {
+                    binding: 0,
+                    resource: crate::api::BindingResource::TextureView(luma),
+                },
+                crate::api::BindGroupEntry {
+                    binding: 1,
+                    resource: crate::api::BindingResource::TextureView(chroma),
+                },
+            ],
+        })
+        .expect("Nv12 per-plane views bind as sampled textures");
+
+    let submitted = gpu
+        .submit(
+            gpu.create_command_encoder(&CommandEncoderDescriptor {
+                label: Some("nv12 exchange mark sampled"),
+            })
+            .finish(),
+        )
+        .unwrap();
+    consumer.mark_sampled(frame.generation, submitted);
+}
+
+#[test]
+fn mark_lent_protects_published_slot_until_mark_sampled_completes() {
+    let Some(gpu) = try_init_gpu() else { return };
+    let (mut producer, consumer) = texture_exchange(&gpu, descriptor(2));
+    let slot = producer.acquire_at(4, 4, None).unwrap().unwrap();
+    let frame = producer.publish(slot);
+    // Publishing alone does not mark the slot lent until a consumer claims it.
+    let second = producer.acquire_at(4, 4, None).unwrap().unwrap();
+    let second_frame = producer.publish(second);
+    assert!(producer.is_spare_at(0, None));
+
+    let slot = producer.acquire_slot_at(0, None).unwrap();
+    let frame3 = producer.publish(slot);
+    consumer.mark_lent(frame3.generation);
+    // Replace latest with slot 1; slot 0 stays non-spare because it is marked lent.
+    let slot = producer.acquire_slot_at(1, None).unwrap();
+    let _ = producer.publish(slot);
+    assert!(!producer.is_spare_at(0, None));
+    assert!(second_frame.generation > frame.generation);
+
+    consumer.mark_sampled(frame3.generation, submission(5).unwrap());
+    assert!(!producer.is_spare_at(0, submission(4)));
+    assert!(producer.is_spare_at(0, submission(5)));
 }

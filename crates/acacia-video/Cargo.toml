@@ -31,6 +31,7 @@ server = []
 acacia-ui-compiler = { path = "../acacia-ui-compiler", optional = true }
 acacia-benchmark-support = { path = "../acacia-benchmark-support", optional = true }
 acacia-core   = { path = "../acacia-core" }
+acacia-gpu    = { path = "../acacia-gpu", default-features = false }
 acacia-ecs    = { path = "../acacia-ecs" }
 acacia-events = { path = "../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-app    = { path = "../acacia-app" }

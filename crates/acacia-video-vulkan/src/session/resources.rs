@@ -218,39 +218,6 @@ impl BufferResource {
         flush_result
     }
 
-    pub(super) fn read(&self, device: &ash::Device, byte_len: usize) -> Result<Vec<u8>, SessionError> {
-        if byte_len as u64 > self.capacity {
-            return Err(SessionError::InvalidSubmission(format!(
-                "readback length {byte_len} exceeds {}-byte buffer",
-                self.capacity
-            )));
-        }
-        // SAFETY: the allocation is HOST_VISIBLE, the decode fence is signaled,
-        // and the requested range is inside the allocation.
-        let mapped = unsafe { device.map_memory(self.memory, 0, self.allocation_size, vk::MemoryMapFlags::empty()) }
-            .map_err(|result| vk_error("vkMapMemory(readback)", result))?;
-        let invalidate_result = if self.coherent {
-            Ok(())
-        } else {
-            let range = vk::MappedMemoryRange::default()
-                .memory(self.memory)
-                .offset(0)
-                .size(vk::WHOLE_SIZE);
-            // SAFETY: the mapped whole-allocation range is valid and the fence
-            // made the transfer write available before this invalidation.
-            unsafe { device.invalidate_mapped_memory_ranges(&[range]) }
-                .map_err(|result| vk_error("vkInvalidateMappedMemoryRanges(readback)", result))
-        };
-        let bytes = invalidate_result.map(|()| {
-            // SAFETY: the mapped allocation contains `byte_len` initialized
-            // bytes written by the copy command, and the Vec takes an owned copy.
-            unsafe { std::slice::from_raw_parts(mapped.cast::<u8>(), byte_len) }.to_vec()
-        });
-        // SAFETY: this call balances the successful map above.
-        unsafe { device.unmap_memory(self.memory) };
-        bytes
-    }
-
     pub(super) fn destroy(&mut self, device: &ash::Device) {
         // SAFETY: the session ensures no submitted command is using this
         // resource; handles are device-owned and cleared after one destruction.

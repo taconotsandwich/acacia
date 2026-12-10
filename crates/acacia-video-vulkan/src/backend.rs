@@ -20,6 +20,7 @@ use crate::probe::{ProbeSupport, probe_vulkan};
 /// source reuses the recorded device result before creating a demuxer or any
 /// Vulkan object.
 pub struct VulkanBackend {
+    gpu: GpuDevice,
     interop: Option<VulkanInterop>,
     support: Result<ProbeSupport, Unsupported>,
 }
@@ -32,7 +33,11 @@ impl VulkanBackend {
     pub fn new(device: &GpuDevice) -> Self {
         let interop = device.vulkan_interop();
         let support = probe_vulkan(interop.as_ref());
-        Self { interop, support }
+        Self {
+            gpu: device.clone(),
+            interop,
+            support,
+        }
     }
 
     fn device_support(&self) -> Result<&ProbeSupport, Unsupported> {
@@ -100,7 +105,8 @@ impl DecodeBackend for VulkanBackend {
         let interop = self.interop.clone().ok_or_else(|| {
             VideoError::Unsupported("the renderer does not expose a Vulkan device to video decode".to_owned())
         })?;
-        VulkanDecoder::open(interop, support, source).map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
+        VulkanDecoder::open(self.gpu.clone(), interop, support, source)
+            .map(|decoder| Box::new(decoder) as Box<dyn VideoDecoder>)
     }
 }
 

@@ -96,17 +96,25 @@ impl VulkanDevice {
         // both lowering and vkQueueSubmit serializes concurrent callers, so barrier state updates
         // are committed in exactly the total order observed by the single Vulkan queue.
         let surfaces = SurfaceSubmission::for_access_plan(self, &plan, surface_frames)?;
-        let mut lowering = self.barrier_state.lower(&plan, self)?;
+        let video_syncs = self.pending_video_syncs.peek_for_accesses(&plan.textures);
+        let video_ready: Vec<_> = video_syncs.iter().map(|sync| sync.texture).collect();
+        let mut lowering = self.barrier_state.lower_with_video(&plan, self, &video_ready)?;
         for synchronization in &surfaces.presentations {
             lowering.finish_surface(*synchronization, self)?;
         }
-        let recording = record_submission(self, &submission, &lowering.schedule, &direct)?;
+        let recording = record_submission(self, &submission, &lowering.schedule, &direct, &video_syncs)?;
         let fence = OwnedFence::new(Arc::clone(&self.owner))?;
         let command_buffers = [recording.command_buffer()];
-        let wait_stages = vec![vk::PipelineStageFlags::ALL_COMMANDS; surfaces.waits.len()];
+        let mut waits = surfaces.waits.clone();
+        for sync in &video_syncs {
+            if let Some(semaphore) = sync.wait_semaphore {
+                waits.push(semaphore);
+            }
+        }
+        let wait_stages = vec![vk::PipelineStageFlags::ALL_COMMANDS; waits.len()];
         let submit_info = vk::SubmitInfo::default()
             .command_buffers(&command_buffers)
-            .wait_semaphores(&surfaces.waits)
+            .wait_semaphores(&waits)
             .wait_dst_stage_mask(&wait_stages)
             .signal_semaphores(&surfaces.signals);
         let submit_infos = [submit_info];
@@ -122,6 +130,7 @@ impl VulkanDevice {
         }
         .map_err(|error| backend_error("failed to submit Vulkan command buffer", error))?;
         drop(self.barrier_state.commit(lowering));
+        self.pending_video_syncs.take_committed(&video_syncs);
         surfaces.commit(&self.surface_frames, id);
         mark_buffers_used(self, &plan, id);
         submissions.ids.advance();

@@ -108,3 +108,21 @@ fn attachment_limits_are_checked_beyond_image_format_limits() {
     };
     assert!(validate_format_properties(&descriptor, &create_info, properties(), &framebuffer_samples).is_err());
 }
+
+#[test]
+fn two_plane_resource_size_sums_both_planes_at_their_extents() {
+    let descriptor = TextureDescriptor {
+        size: Extent3d {
+            width: 4,
+            height: 4,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        format: TextureFormat::Nv12,
+        usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        ..descriptor()
+    };
+    let size = minimum_resource_size(&descriptor, vk::Format::G8_B8R8_2PLANE_420_UNORM).unwrap();
+    // 4x4 luma (16 B) + 2x2 chroma * 2 bytes/texel (8 B) = 24 bytes.
+    assert_eq!(size, 24);
+}

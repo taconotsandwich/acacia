@@ -1,12 +1,16 @@
 //! Narrow access to the Vulkan handles an ash RHI device owns.
 
-use std::{ffi::CStr, sync::Arc};
+use std::{any::Any, ffi::CStr, sync::Arc};
 
-use acacia_rhi::RhiDevice;
+use acacia_rhi::{RhiDevice, TextureHandle};
 use acacia_vulkan_host::{Av1DecodeCapabilities, query_av1_video_capabilities};
 use ash::vk;
 
-use super::{device::VulkanDevice, video_decode_queue::VideoDecodeQueue};
+use super::{
+    device::{VulkanDevice, lock},
+    video_decode_queue::VideoDecodeQueue,
+    video_sync::VideoFrameSync,
+};
 
 /// Borrowed Vulkan handles backed by an owned reference to an ash RHI device.
 ///
@@ -124,6 +128,31 @@ impl VulkanInterop {
         let native = self.owner.as_any().downcast_ref::<VulkanDevice>()?;
         let (_, queue) = self.render_queue;
         Some(native.serialized(|| operation(queue)))
+    }
+
+    /// Returns the Vulkan image backing `texture`, when owned by this device.
+    pub fn texture_image(&self, texture: TextureHandle) -> Option<vk::Image> {
+        let native = self.owner.as_any().downcast_ref::<VulkanDevice>()?;
+        native.serialized(|| lock(&native.textures).get(texture).ok().map(|image| image.value))
+    }
+
+    /// Queues external video-decode synchronization for the next RHI submission
+    /// that reads `texture`, returning any unconsumed binary semaphore that was
+    /// still pending for the same texture.
+    pub fn queue_video_frame_sync(
+        &self,
+        texture: TextureHandle,
+        wait_semaphore: Option<vk::Semaphore>,
+        src_queue_family: Option<u32>,
+        semaphore_owner: Option<Arc<dyn Any + Send + Sync>>,
+    ) -> Option<vk::Semaphore> {
+        let native = self.owner.as_any().downcast_ref::<VulkanDevice>()?;
+        native.pending_video_syncs.queue(VideoFrameSync {
+            texture,
+            wait_semaphore,
+            src_queue_family,
+            semaphore_owner,
+        })
     }
 }
 

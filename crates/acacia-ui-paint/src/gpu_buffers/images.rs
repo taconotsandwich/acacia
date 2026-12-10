@@ -27,7 +27,7 @@ impl UiGpuBuffers {
                 view,
                 bind_groups,
                 revision: None,
-                planar: None,
+                yuv: None,
                 sampled: None,
             },
         );
@@ -63,7 +63,7 @@ impl UiGpuBuffers {
         pipeline_res: &UiPipelineRes,
     ) -> Result<(), acacia_gpu::GpuError> {
         for entry in self.sources.values_mut() {
-            if entry.planar.is_some() {
+            if entry.yuv.is_some() {
                 continue;
             }
             entry.bind_groups = image_source_bind_groups(gpu, pipeline_res, &entry.view, "ui_image_texture_bg")?;

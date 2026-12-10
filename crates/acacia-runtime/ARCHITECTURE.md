@@ -47,13 +47,14 @@ Package: `acacia-core`. Zone: runtime.
 
 `build_app` adds `DefaultPlugins` (or `ServerPlugins`), `load_project`
 loads `RuntimeConfig`, and `add_platform_plugins_for_config` adds the
-plugins before the GPU, the device, then render, package and tail
-plugins. `boot_project` runs: plugin product check, persistence, asset
-mount, settings, fixed timestep, color space, audio output, application
-services, native plugins, C# scripts, Rust scripts, data pre-cache,
-renderer merge, startup node, `prepare`, script routing and the attach
-pass. `prepare_app_for_execution` then shuts down an app that recorded a
-`StartupFailure` and returns the error.
+plugins before the GPU, the device (on Linux `install_video_backends`
+puts `acacia-video-vulkan` on it ahead of rav1d, once per process), then
+render, package and tail plugins. `boot_project` runs: plugin product
+check, persistence, asset mount, settings, fixed timestep, color space,
+audio output, application services, native plugins, C# scripts, Rust
+scripts, data pre-cache, renderer merge, startup node, `prepare`, script
+routing and the attach pass. `prepare_app_for_execution` then shuts down
+an app that recorded a `StartupFailure` and returns the error.
 
 ## Invariants and decisions
 
@@ -89,8 +90,9 @@ pass. `prepare_app_for_execution` then shuts down an app that recorded a
 
 - The core tier (`acacia-app`, `acacia-ecs`, `acacia-node`,
   `acacia-loader`, ...); per package feature, the crates whose plugins it
-  adds; `acacia-script-cs`, `acacia-script-rs`, `acacia-dylib`;
-  `acacia-window` and `acacia-winit` under `internal-window`.
+  adds (and `acacia-video-vulkan` on Linux); `acacia-script-cs`,
+  `acacia-script-rs`, `acacia-dylib`; `acacia-window` and `acacia-winit`
+  under `internal-window`.
 - Dependents: `acacia-runtime-cdylib`, `acacia-play-child`, `acacia-test-host`,
   `acacia-editor-runtime`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-launcher-app`, `acacia-acceptance`; editor crates, most in tests.

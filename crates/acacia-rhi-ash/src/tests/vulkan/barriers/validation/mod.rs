@@ -1,7 +1,7 @@
 use acacia_rhi::{
     AccessPlan, BindGroupHandle, BufferAccess, BufferHandle, BufferRange, BufferUse, CommandPacket, CommandPosition,
     CommandSite, FrameOperation, OrderedSubmission, RenderCommand, RenderPassDescriptor, RenderPassPacket,
-    RenderPipelineHandle, RhiError,
+    RenderPipelineHandle, RhiError, TextureAccess, TextureAspect, TextureHandle, TextureSubresourceRange, TextureUse,
 };
 
 use super::validate_render_pass_hazards;
@@ -98,4 +98,77 @@ fn rejects_storage_hazard_between_draws_with_resource_and_command_indices() {
         }
         other => panic!("expected InvalidCommand, got {other:?}"),
     }
+}
+
+#[test]
+fn texture_aspect_hazards_collide_for_planes_and_separate_only_depth_from_stencil() {
+    let submission = OrderedSubmission {
+        label: None,
+        packets: vec![CommandPacket {
+            label: None,
+            operations: vec![FrameOperation::Render(RenderPassPacket {
+                descriptor: RenderPassDescriptor {
+                    label: None,
+                    color_attachments: Vec::new(),
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                },
+                commands: vec![
+                    RenderCommand::SetStencilReference(0),
+                    RenderCommand::Draw {
+                        vertices: 0..3,
+                        instances: 0..1,
+                    },
+                    RenderCommand::SetStencilReference(0),
+                    RenderCommand::Draw {
+                        vertices: 0..3,
+                        instances: 0..1,
+                    },
+                ],
+            })],
+        }],
+    };
+    let texture = TextureHandle::from_parts(7, 1).unwrap();
+    let range = TextureSubresourceRange {
+        base_mip_level: 0,
+        mip_level_count: 1,
+        base_array_layer: 0,
+        array_layer_count: 1,
+    };
+    let check_pair = |previous_aspect, current_aspect| {
+        let plan = AccessPlan {
+            buffers: Vec::new(),
+            textures: vec![
+                TextureAccess {
+                    position: CommandPosition {
+                        operation: 0,
+                        site: CommandSite::Command(1),
+                    },
+                    texture,
+                    range,
+                    aspect: previous_aspect,
+                    usage: TextureUse::StorageReadWrite,
+                },
+                TextureAccess {
+                    position: CommandPosition {
+                        operation: 0,
+                        site: CommandSite::Command(3),
+                    },
+                    texture,
+                    range,
+                    aspect: current_aspect,
+                    usage: TextureUse::SampledRead,
+                },
+            ],
+        };
+        validate_render_pass_hazards(&submission, &plan)
+    };
+
+    assert!(check_pair(TextureAspect::Plane0, TextureAspect::Plane1).is_err());
+    assert!(check_pair(TextureAspect::All, TextureAspect::DepthOnly).is_err());
+    assert!(check_pair(TextureAspect::DepthOnly, TextureAspect::All).is_err());
+    assert!(check_pair(TextureAspect::DepthOnly, TextureAspect::DepthOnly).is_err());
+    assert!(check_pair(TextureAspect::DepthOnly, TextureAspect::StencilOnly).is_ok());
 }

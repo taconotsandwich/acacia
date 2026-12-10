@@ -80,6 +80,25 @@ pub(super) fn validate_format_properties(
 }
 
 fn minimum_resource_size(descriptor: &TextureDescriptor, native_format: vk::Format) -> RhiResult<vk::DeviceSize> {
+    if descriptor.format.is_multi_planar() {
+        // Validation keeps a multi-planar texture to one level and one layer,
+        // so it holds each plane's texels at that plane's own extent.
+        return [TextureAspect::Plane0, TextureAspect::Plane1]
+            .into_iter()
+            .try_fold(0_u64, |total, aspect| {
+                let bytes = descriptor
+                    .format
+                    .block_copy_size(aspect)
+                    .ok_or_else(|| invalid("texture plane has no Vulkan resource-size footprint"))?;
+                let (across, down) = descriptor.format.plane_subsampling(aspect);
+                let texels = u64::from(descriptor.size.width.div_ceil(across))
+                    * u64::from(descriptor.size.height.div_ceil(down));
+                texels
+                    .checked_mul(u64::from(bytes))
+                    .and_then(|plane| total.checked_add(plane))
+                    .ok_or_else(|| invalid("texture resource size overflowed"))
+            });
+    }
     let bytes_per_block = match descriptor.format {
         TextureFormat::Depth24Plus => 4,
         TextureFormat::Depth24PlusStencil8 => {

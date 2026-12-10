@@ -48,6 +48,60 @@ fn planar_color_bytes_match_the_shader_uniform_layout() {
 /// forgets what an upload put in the slot: a canvas given the slot next, such
 /// as one in a window opened since, has its view written rather than skipped.
 #[test]
+fn dynamic_and_yuv_buffer_decisions_hold_without_a_device() {
+    use super::dynamic::{rgba8_entry_is_current, rgba8_entry_needs_recreate, texture_entry_is_current};
+    use super::planar::{
+        YuvSourceKind, color_uniform_buffer_descriptor, extract_sample_transform, nv12_entry_is_reusable,
+        nv12_update_action, planar_entry_needs_recreate,
+    };
+
+    assert!(rgba8_entry_is_current(Some(4), false, false, [8, 6], 4, [8, 6]));
+    assert!(!rgba8_entry_is_current(Some(3), false, false, [8, 6], 4, [8, 6]));
+    assert!(!rgba8_entry_is_current(Some(4), true, false, [8, 6], 4, [8, 6]));
+    assert!(!rgba8_entry_is_current(Some(4), false, true, [8, 6], 4, [8, 6]));
+    assert!(!rgba8_entry_is_current(Some(4), false, false, [8, 4], 4, [8, 6]));
+
+    assert!(!rgba8_entry_needs_recreate(false, false, [8, 6], [8, 6]));
+    assert!(rgba8_entry_needs_recreate(true, false, [8, 6], [8, 6]));
+    assert!(rgba8_entry_needs_recreate(false, true, [8, 6], [8, 6]));
+    assert!(rgba8_entry_needs_recreate(false, false, [4, 6], [8, 6]));
+
+    assert!(texture_entry_is_current(Some(5), false, true, 5));
+    assert!(!texture_entry_is_current(Some(4), false, true, 5));
+    assert!(!texture_entry_is_current(Some(5), true, true, 5));
+    assert!(!texture_entry_is_current(Some(5), false, false, 5));
+
+    assert!(!planar_entry_needs_recreate(Some(YuvSourceKind::Planar), [4, 4], 4, 4));
+    assert!(planar_entry_needs_recreate(Some(YuvSourceKind::Nv12), [4, 4], 4, 4));
+    assert!(planar_entry_needs_recreate(None, [4, 4], 4, 4));
+    assert!(planar_entry_needs_recreate(Some(YuvSourceKind::Planar), [8, 4], 4, 4));
+
+    assert!(nv12_entry_is_reusable(Some(YuvSourceKind::Nv12), true));
+    assert!(!nv12_entry_is_reusable(Some(YuvSourceKind::Planar), true));
+    assert!(!nv12_entry_is_reusable(Some(YuvSourceKind::Nv12), false));
+
+    assert_eq!(nv12_update_action(true, true), (false, false));
+    assert_eq!(nv12_update_action(true, false), (true, false));
+    assert_eq!(nv12_update_action(false, true), (false, true));
+    assert_eq!(nv12_update_action(false, false), (true, true));
+
+    let mut uniform = [0.0_f32; 40];
+    uniform[32..38].copy_from_slice(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+    assert_eq!(extract_sample_transform(None), None);
+    assert_eq!(
+        extract_sample_transform(Some(uniform)),
+        Some([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    );
+
+    let desc = color_uniform_buffer_descriptor("ui_nv12_color");
+    assert_eq!(desc.size, 160);
+    assert_eq!(
+        desc.usage,
+        acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST
+    );
+}
+
+#[test]
 fn a_view_slot_a_pass_wrote_is_uploaded_again() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
         return;
@@ -156,5 +210,146 @@ fn a_texture_frame_is_admitted_only_as_srgb_color_at_its_declared_size() {
     assert!(matches!(
         admit(packed, acacia_rhi::TextureFormat::Rgba8UnormSrgb, [4, 2]),
         Err(UiDynamicSourceRefusal::FormatMismatch)
+    ));
+}
+
+#[test]
+fn nv12_admission_accepts_two_plane_frames_and_texture_refuses_them() {
+    use crate::{
+        UiDynamicFrame, UiDynamicFramePayload, UiDynamicImageSources, UiDynamicNv12Frame, UiDynamicSourceFormat,
+        UiDynamicSourceRefusal, UiDynamicTextureFrame,
+    };
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let Some(caps) = gpu.texture_format_capabilities(acacia_rhi::TextureFormat::Nv12) else {
+        return;
+    };
+    if !caps.allowed_usages.contains(acacia_rhi::TextureUsages::TEXTURE_BINDING) {
+        return;
+    }
+
+    let nv12_source = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(2, 1));
+    let texture_source = UiDynamicSourceId::new(acacia_window::WindowId(1), acacia_ui_api::UiElementId::new(3, 1));
+    let mut sources = UiDynamicImageSources::new();
+    sources.register(nv12_source, UiDynamicSourceFormat::Nv12);
+    sources.register(texture_source, UiDynamicSourceFormat::Texture);
+
+    let (mut nv12_producer, nv12_consumer) = acacia_gpu::texture_exchange(
+        &gpu,
+        acacia_gpu::TextureExchangeDescriptor {
+            label: "ui nv12 admission",
+            format: acacia_rhi::TextureFormat::Nv12,
+            usage: acacia_rhi::TextureUsages::COPY_DST,
+            slots: 2,
+        },
+    );
+    let slot = nv12_producer.acquire(4, 2).unwrap().expect("a spare Nv12 slot");
+    nv12_producer.publish(slot);
+    let nv12_frame = nv12_consumer.latest().expect("published Nv12 frame");
+
+    assert!(matches!(
+        sources.admit(
+            texture_source,
+            &UiDynamicFrame {
+                width: 4,
+                height: 2,
+                revision: 1,
+                payload: UiDynamicFramePayload::Texture(UiDynamicTextureFrame {
+                    frame: &nv12_frame,
+                    consumer: &nv12_consumer,
+                }),
+            },
+        ),
+        Err(UiDynamicSourceRefusal::UnsupportedFormat(
+            acacia_rhi::TextureFormat::Nv12
+        ))
+    ));
+
+    let payload = |sample_transform| {
+        UiDynamicFramePayload::Nv12(UiDynamicNv12Frame {
+            frame: &nv12_frame,
+            consumer: &nv12_consumer,
+            yuv_conversion_matrix: [1.0; 16],
+            gamut_conversion_matrix: [1.0; 9],
+            src_transfer_function: [1.0; 4],
+            sample_transform,
+        })
+    };
+    assert_eq!(
+        sources
+            .admit(
+                nv12_source,
+                &UiDynamicFrame {
+                    width: 4,
+                    height: 2,
+                    revision: 1,
+                    payload: payload([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
+                },
+            )
+            .ok(),
+        Some(UiDynamicSourceFormat::Nv12)
+    );
+    assert!(matches!(
+        sources.admit(
+            nv12_source,
+            &UiDynamicFrame {
+                width: 8,
+                height: 2,
+                revision: 1,
+                payload: payload([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
+            },
+        ),
+        Err(UiDynamicSourceRefusal::SizeMismatch {
+            declared: [8, 2],
+            found: [4, 2],
+        })
+    ));
+    assert!(matches!(
+        sources.admit(
+            nv12_source,
+            &UiDynamicFrame {
+                width: 4,
+                height: 2,
+                revision: 1,
+                payload: payload([f32::NAN, 0.0, 0.0, 1.0, 0.0, 0.0]),
+            },
+        ),
+        Err(UiDynamicSourceRefusal::NonFiniteTransform)
+    ));
+
+    let (mut rgba_producer, rgba_consumer) = acacia_gpu::texture_exchange(
+        &gpu,
+        acacia_gpu::TextureExchangeDescriptor {
+            label: "ui rgba admission for nv12 check",
+            format: acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+            usage: acacia_rhi::TextureUsages::RENDER_ATTACHMENT,
+            slots: 2,
+        },
+    );
+    let slot = rgba_producer.acquire(4, 2).unwrap().expect("a spare RGBA slot");
+    rgba_producer.publish(slot);
+    let rgba_frame = rgba_consumer.latest().expect("published RGBA frame");
+    assert!(matches!(
+        sources.admit(
+            nv12_source,
+            &UiDynamicFrame {
+                width: 4,
+                height: 2,
+                revision: 2,
+                payload: UiDynamicFramePayload::Nv12(UiDynamicNv12Frame {
+                    frame: &rgba_frame,
+                    consumer: &rgba_consumer,
+                    yuv_conversion_matrix: [1.0; 16],
+                    gamut_conversion_matrix: [1.0; 9],
+                    src_transfer_function: [1.0; 4],
+                    sample_transform: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+                }),
+            },
+        ),
+        Err(UiDynamicSourceRefusal::UnsupportedFormat(
+            acacia_rhi::TextureFormat::Rgba8UnormSrgb
+        ))
     ));
 }
