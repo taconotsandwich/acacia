@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_core::{Aabb3D, SkinInfluence};
 use acacia_ecs::Component;
 use glam::Mat4;
@@ -5,10 +7,16 @@ use glam::Mat4;
 mod bounds;
 mod feature;
 mod gpu;
+mod inputs;
+mod morph;
 mod pipeline;
+mod shared;
+mod static_morph;
+mod topology;
 
 pub use feature::{SKINNED_DEFORMATION_READY, SkinnedMeshDeformFeature, depend_on_skinned_deformation};
 pub use gpu::SkinnedMeshGpuStore;
+pub use morph::{MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight};
 pub use pipeline::SkinnedMeshDeformerGpu;
 
 /// Marks an entity as a skinned mesh and carries deformation inputs.
@@ -34,11 +42,7 @@ pub struct SkinnedMeshRenderer3D {
     #[node_component(skip)]
     used_joints: Vec<u16>,
     #[node_component(skip)]
-    morph_position_deltas: Vec<[f32; 3]>,
-    #[node_component(skip)]
-    morph_position_bounds: Option<Aabb3D>,
-    #[node_component(skip)]
-    morph_normal_deltas: Vec<[f32; 3]>,
+    morphs: Option<RendererMorphs>,
     #[node_component(skip)]
     geometry_revision: u64,
     #[node_component(skip)]
@@ -58,12 +62,14 @@ impl SkinnedMeshRenderer3D {
         &self.influences
     }
 
-    pub fn morph_position_deltas(&self) -> &[[f32; 3]] {
-        &self.morph_position_deltas
+    /// The morph asset the GPU sums active targets from.
+    pub fn morph_targets(&self) -> Option<&Arc<MorphTargetSet>> {
+        self.morphs.as_ref().map(|morphs| &morphs.targets)
     }
 
-    pub fn morph_normal_deltas(&self) -> &[[f32; 3]] {
-        &self.morph_normal_deltas
+    /// Active targets in target order, each with its weight.
+    pub fn morph_weights(&self) -> &[MorphWeight] {
+        self.morphs.as_ref().map_or(&[], |morphs| morphs.weights.as_slice())
     }
 
     pub fn geometry_revision(&self) -> u64 {
@@ -78,7 +84,7 @@ impl SkinnedMeshRenderer3D {
         self.influences_revision
     }
 
-    /// Revision of the accumulated morph-delta input published to GPU deformation.
+    /// Revision of the morph targets and weights published to GPU deformation.
     pub fn morph_revision(&self) -> u64 {
         self.morph_revision
     }
@@ -140,24 +146,33 @@ impl SkinnedMeshRenderer3D {
         self.advance_geometry_revision();
     }
 
-    pub fn set_morph_deltas(&mut self, position_deltas: Vec<[f32; 3]>, normal_deltas: Vec<[f32; 3]>) {
-        if self.morph_position_deltas == position_deltas && self.morph_normal_deltas == normal_deltas {
+    /// Renders `weights` of `targets`; an empty list clears the morphs.
+    pub fn set_morphs(&mut self, targets: Arc<MorphTargetSet>, weights: Vec<MorphWeight>) {
+        if weights.is_empty() {
+            self.clear_morphs();
             return;
         }
-        self.morph_position_bounds = bounds::morph_bounds(&position_deltas);
-        self.morph_position_deltas = position_deltas;
-        self.morph_normal_deltas = normal_deltas;
+        if self
+            .morphs
+            .as_ref()
+            .is_some_and(|morphs| Arc::ptr_eq(&morphs.targets, &targets) && morphs.weights == weights)
+        {
+            return;
+        }
+        let bounds = targets.delta_bounds(&weights);
+        self.morphs = Some(RendererMorphs {
+            targets,
+            weights,
+            bounds,
+        });
         advance_revision(&mut self.morph_revision);
         self.advance_geometry_revision();
     }
 
-    pub fn clear_morph_deltas(&mut self) {
-        if self.morph_position_deltas.is_empty() && self.morph_normal_deltas.is_empty() {
+    pub fn clear_morphs(&mut self) {
+        if self.morphs.take().is_none() {
             return;
         }
-        self.morph_position_deltas.clear();
-        self.morph_position_bounds = None;
-        self.morph_normal_deltas.clear();
         advance_revision(&mut self.morph_revision);
         self.advance_geometry_revision();
     }
@@ -165,6 +180,14 @@ impl SkinnedMeshRenderer3D {
     fn advance_geometry_revision(&mut self) {
         self.geometry_revision = self.geometry_revision.wrapping_add(1);
     }
+}
+
+/// Active morph targets and the delta box their weighted sum stays in.
+#[derive(Debug, Clone)]
+struct RendererMorphs {
+    targets: Arc<MorphTargetSet>,
+    weights: Vec<MorphWeight>,
+    bounds: Option<Aabb3D>,
 }
 
 fn advance_revision(revision: &mut u64) {

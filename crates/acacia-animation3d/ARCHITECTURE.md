@@ -1,9 +1,9 @@
 # acacia-animation3d
 
-Skeletal 3D animation: the baked skeleton, clip, skin, morph, montage,
-retarget and motion-database assets, the compiled Animation Graph and its
-evaluator, and the systems that drive `Animator3D` entities on the frame or
-fixed clock and hand their poses to skinning, sockets and physics.
+Skeletal 3D animation: baked skeleton, clip, skin, morph, montage, retarget
+and motion-database assets, the compiled Animation Graph and evaluator, and
+the systems driving `Animator3D` entities and handing poses to skinning,
+sockets and physics.
 
 Package: `acacia-animation3d`. Zone: runtime.
 
@@ -24,7 +24,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `asset_codec`, `math` | Built without `runtime`: encode and decode of every baked asset; `slerp_shortest` |
-| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton` and its LOD layouts; `Skin`, `SkinningData`; morph targets and `MorphWeights`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
+| `skeleton`, `skinning`, `morph`, `pose`, `blend` | `Skeleton` and its LOD layouts; `Skin`, `SkinningData`; morph targets and `MorphWeights`, with `MorphTargetData` as `acacia-render3d`'s `MorphTargetSource`; `PoseBuffer`, `PoseArena`, `BoneMask`; lerp, additive and masked blends |
 | `clip`, `clip_source` | `AnimationClip3D` with ACL-compressed curves (`src/clip/acl_curve.rs`) and segmented streaming; `ClipSource` resolution through an optional retarget map, `ClipStreamCache`, `ClipStreamingBudget` |
 | `graph` | `descriptor` (`AnimationGraphDescriptor`, `AnimationGraphLoader`), `node` (`GraphNode`, `AnimationGraph`), `eval` (`GraphInstance`, playback channels), `hot_reload`, `lod`, `parameter`; `authoring` with `graph-authoring` |
 | `components`, `update_mode`, `lod_mode` | `Animator3D`, `SkeletonRef`, `SkinRef`, `PoseOutput`, `TransformAnimationTarget3D`, `SocketAttachment`; play requests, `AnimatorState`; `AnimationUpdateMode`, `AnimationLodMode` |
@@ -94,15 +94,20 @@ Package: `acacia-animation3d`. Zone: runtime.
 10. Only frame-clock animators without ragdoll or root motion skip
     evaluations (`AnimationEvaluationCadence`); fixed-clock animators
     evaluate every tick.
+11. Morph sync never blends vertices on the CPU. Scripted weights override
+    animated ones by name; active targets go to the renderer in target order
+    with one shared `MorphTargetSet` per morph asset. Skinned meshes pass
+    them to `SkinnedMeshRenderer3D`; static meshes morph through
+    `SkinnedMeshGpuStore::prepare_static_morph` into one persistent buffer,
+    published as a vertex override until weights clear.
 
 ## Dependencies
 
-- `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve` and
-  `acacia-acl` always; `runtime` adds `acacia-ecs`, `acacia-app`,
-  `acacia-loader`, `acacia-node`, `acacia-api-desc`, `acacia-derive`,
-  `acacia-reflect`, `acacia-events`, `acacia-inspection`;
-  `runtime-render` adds `acacia-gpu`, `acacia-rhi`, `acacia-mesh`,
-  `acacia-render3d`; `physics` adds `acacia-physics3d`;
+- `acacia-core`, `acacia-binary`, `acacia-value`, `acacia-curve`, `acacia-acl`
+  always; `runtime` adds `acacia-ecs`, `acacia-app`, `acacia-loader`,
+  `acacia-node`, `acacia-api-desc`, `acacia-derive`, `acacia-reflect`,
+  `acacia-events`, `acacia-inspection`; `runtime-render` adds `acacia-gpu`,
+  `acacia-mesh`, `acacia-render3d`; `physics` adds `acacia-physics3d`;
   `graph-authoring` adds `acacia-graph`.
 - Dependents: `acacia`, `acacia-runtime`, `acacia-animation3d-ffi`,
   `acacia-animation3d-editor`, `acacia-animation3d-import`,
@@ -112,17 +117,14 @@ Package: `acacia-animation3d`. Zone: runtime.
 
 ## Features
 
-- `runtime`: everything beyond `asset_codec` and `math`; turned on by the
-  `acacia-animation3d` feature of `acacia` and `acacia-runtime`.
-- `runtime-render`: `AnimationPlugin3D`, render sync and view LOD; turned
-  on with `acacia-rendering3d` in `acacia` and `acacia-runtime`.
-- `physics`: ragdoll coupling, foot placement and `PhysicsWorld3D`; turned
-  on with `acacia-physics3d`.
-- `authoring`: asset encoding, clip compression and the motion database
-  builder, for importers and `acacia-runtime`'s editor host.
-- `graph-authoring`: `graph::authoring` (`AnimationGraphCompiler`,
-  `AnimationGraphSchema`), for graph tooling.
-- `benchmarks`: the `systems::benchmarks` workloads for the benches.
+- `runtime`: everything beyond `asset_codec` and `math` (`acacia`/`acacia-runtime`
+  `acacia-animation3d`). `runtime-render`: `AnimationPlugin3D`, render sync and
+  view LOD (with `acacia-rendering3d`). `physics`: ragdoll coupling, foot
+  placement and `PhysicsWorld3D` (with `acacia-physics3d`).
+- `authoring`: asset encoding, clip compression and motion-database builder
+  (importers, editor host). `graph-authoring`: `graph::authoring`
+  (`AnimationGraphCompiler`, `AnimationGraphSchema`). `benchmarks`:
+  `systems::benchmarks` workloads.
 
 ## Testing
 
@@ -130,13 +132,11 @@ Package: `acacia-animation3d`. Zone: runtime.
   so `graph::eval::tests` also judges blend spaces; `systems::timing_tests`
   and `systems::lod_tests` need `runtime`. `tests/fixtures/` holds golden
   descriptor encodings; `benches/` holds its criterion benches.
-- Steps: `breadth.acacia-animation3d` (with `authoring`); the
-  `animation.playback.*`, `animation.scheduling.*`, `animation.identity.*`
-  and `animation.preview.*` steps in `.config/just/verify/animation.just`
-  and the `animation.layers.*` and `animation.inspection.*` steps in
-  `.config/just/verify/animation-inspection.just` run its tests by exact
-  name; `gpu.animation-morph-target`;
-  `formal.reachability.benchmark-workloads`.
+- Steps: `breadth.acacia-animation3d` (`authoring`), `formal.reachability.benchmark-workloads`,
+  `gpu.animation-morph-target` (`acacia-rendering3d-shader-aot` `mesh_deform`),
+  and exact-name steps in `.config/just/verify/animation.just`
+  (`animation.playback.*`, `scheduling.*`, `identity.*`, `preview.*`) and
+  `animation-inspection.just` (`layers.*`, `inspection.*`).
 
 ## Entry points
 

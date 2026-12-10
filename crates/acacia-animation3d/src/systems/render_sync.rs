@@ -71,209 +71,183 @@ pub fn sync_skinned_mesh_renderers(
     }
 }
 
-/// Resolve morph target weights into render-visible vertex data.
+/// Resolve morph target weights into the active targets the renderer draws.
 ///
-/// Skinned meshes keep the accumulated morph deltas on `SkinnedMeshRenderer3D`
-/// so skinning can apply them before bone matrices. Static meshes publish a
-/// per-entity vertex-buffer override for the render collector.
+/// Each morph asset becomes one shared `MorphTargetSet` whose deltas upload
+/// once; a frame hands over only the active (target, weight) list. Skinned
+/// meshes keep it on `SkinnedMeshRenderer3D`, which morphs before skinning.
+/// Static meshes deform into a persistent vertex buffer, published once as
+/// the entity's vertex override.
 pub fn sync_morph_targets_to_render(
     mut query: Query<MorphTargetSyncItem<'_>, Active>,
     server: Res<AssetServer>,
     mut sync_cache: ResMut<SkinnedMorphSyncCache>,
-    gpu: Option<Res<GpuDevice>>,
-    mut buffers: Option<ResMut<BufferStore>>,
-    mut vertex_overrides: Option<ResMut<MeshVertexOverrideStore>>,
     controllers: Option<Res<AnimationControllerOutputCache>>,
+    render: MorphRenderResources<'_>,
 ) {
-    sync_cache.seen.clear();
-    for (entity, morph_ref, weights, scripted, mesh_filter, mut skinned_renderer) in
-        query.iter_mut()
-    {
+    let (gpu, mut buffers, mut uploads, mut overrides, mut deformed) = render;
+    let cache = &mut *sync_cache;
+    cache.seen.clear();
+    cache.static_seen.clear();
+    for (entity, morph_ref, weights, scripted, mesh_filter, skinned_renderer) in query.iter_mut() {
         let weights = controllers
             .as_deref()
             .and_then(|cache| cache.controllers.get(&entity))
             .and_then(|controller| controller.morph_weights.as_ref())
             .unwrap_or(weights);
-        if skinned_renderer.is_some() {
-            sync_cache.seen.insert(entity);
-        } else {
-            sync_cache.entries.remove(&entity);
-        }
+        cache.seen.insert(entity);
         let scripted_weights = scripted.map_or(&[][..], |scripted| scripted.weights.as_slice());
         let morph_id = morph_ref.morphs.id();
         if morph_id == AssetId::NIL || (weights.is_empty() && scripted_weights.is_empty()) {
-            clear_morph_output(
-                entity,
-                skinned_renderer,
-                vertex_overrides.as_deref_mut(),
-                buffers.as_deref_mut(),
-            );
-            sync_cache.entries.remove(&entity);
+            if let Some(renderer) = skinned_renderer {
+                renderer.clear_morphs();
+            }
+            cache.entries.remove(&entity);
             continue;
         }
 
         if morph_ref.morphs.get().is_none() {
-            match server.get_handle::<MorphTargetData>(morph_id) { Some(handle) => {
-                morph_ref.morphs = handle;
-            } _ => if morph_ref.morphs.state() == AssetState::NotLoaded
-                && server.has_catalog_entry(morph_id)
-            {
-                morph_ref.morphs = server.load::<MorphTargetData>(morph_id);
-            }}
+            match server.get_handle::<MorphTargetData>(morph_id) {
+                Some(handle) => {
+                    morph_ref.morphs = handle;
+                }
+                _ => {
+                    if morph_ref.morphs.state() == AssetState::NotLoaded && server.has_catalog_entry(morph_id) {
+                        morph_ref.morphs = server.load::<MorphTargetData>(morph_id);
+                    }
+                }
+            }
         }
         let Some(morphs) = morph_ref.morphs.get() else {
-            clear_morph_output(
-                entity,
-                skinned_renderer,
-                vertex_overrides.as_deref_mut(),
-                buffers.as_deref_mut(),
-            );
-            sync_cache.entries.remove(&entity);
+            if let Some(renderer) = skinned_renderer {
+                renderer.clear_morphs();
+            }
+            cache.entries.remove(&entity);
             continue;
         };
 
-        let vertex_count = morphs.vertex_count as usize;
-        if let Some(renderer) = skinned_renderer.as_deref_mut() {
-            let morph_identity = Arc::as_ptr(&morphs) as usize;
-            let cached = sync_cache.entries.get(&entity);
-            let unchanged = cached.is_some_and(|state| {
-                state.morph_identity == morph_identity
-                    && state.weights.as_slice() == weights.weights.as_slice()
-                    && state.scripted_weights.as_slice() == scripted_weights
-                    && state.output_revision == renderer.morph_revision()
-            });
-            if unchanged {
-                continue;
-            }
+        let morph_identity = Arc::as_ptr(&morphs) as usize;
+        let cached = cache.entries.get(&entity);
+        let unchanged = cached.is_some_and(|state| {
+            state.morph_identity == morph_identity
+                && state.weights.as_slice() == weights.weights.as_slice()
+                && state.scripted_weights.as_slice() == scripted_weights
+        });
+        if !unchanged {
             // Only the frames where the scripted set actually moved are worth a
             // diagnostic; the cache is what tells them apart from the steady
             // state this system otherwise runs in every frame.
-            let scripted_changed =
-                cached.is_none_or(|state| state.scripted_weights.as_slice() != scripted_weights);
+            let scripted_changed = cached.is_none_or(|state| state.scripted_weights.as_slice() != scripted_weights);
             if scripted_changed {
                 warn_unknown_scripted_targets(&morphs, scripted_weights);
             }
-
-            let deltas = accumulate_morph_deltas(&morphs, weights, scripted_weights, vertex_count);
-            destroy_morph_vertex_override(
-                entity,
-                vertex_overrides.as_deref_mut(),
-                buffers.as_deref_mut(),
-            );
-            if let Some((position_deltas, normal_deltas)) = deltas {
-                renderer.set_morph_deltas(position_deltas, normal_deltas);
-            } else {
-                renderer.clear_morph_deltas();
-            }
-            sync_cache.entries.insert(
+            let targets = shared_target_set(&mut cache.sets, &morphs);
+            let resolved = resolve_target_weights(&morphs, weights, scripted_weights);
+            let active = active_target_weights(&targets, &resolved);
+            cache.entries.insert(
                 entity,
                 SkinnedMorphSyncState {
                     morph_identity,
                     weights: weights.weights.clone(),
                     scripted_weights: scripted_weights.to_vec(),
-                    output_revision: renderer.morph_revision(),
+                    targets,
+                    active,
+                    output_revision: 0,
                 },
             );
+        }
+        let state = cache
+            .entries
+            .get_mut(&entity)
+            .expect("morph sync state was just cached");
+
+        if let Some(renderer) = skinned_renderer {
+            if !unchanged || state.output_revision != renderer.morph_revision() {
+                renderer.set_morphs(Arc::clone(&state.targets), state.active.clone());
+                state.output_revision = renderer.morph_revision();
+            }
             continue;
         }
-
-        let Some((position_deltas, normal_deltas)) =
-            accumulate_morph_deltas(&morphs, weights, scripted_weights, vertex_count)
-        else {
-            clear_morph_output(
-                entity,
-                skinned_renderer,
-                vertex_overrides.as_deref_mut(),
-                buffers.as_deref_mut(),
-            );
+        if state.active.is_empty() {
             continue;
-        };
+        }
 
         if mesh_filter.mesh.get().is_none() {
             let mesh_id = mesh_filter.mesh.id();
-            match server.get_handle::<Mesh>(mesh_id) { Some(handle) => {
-                mesh_filter.mesh = handle;
-            } _ => if mesh_filter.mesh.state() == AssetState::NotLoaded
-                && server.has_catalog_entry(mesh_id)
-            {
-                mesh_filter.mesh = server.load::<Mesh>(mesh_id);
-            }}
+            match server.get_handle::<Mesh>(mesh_id) {
+                Some(handle) => {
+                    mesh_filter.mesh = handle;
+                }
+                _ => {
+                    if mesh_filter.mesh.state() == AssetState::NotLoaded && server.has_catalog_entry(mesh_id) {
+                        mesh_filter.mesh = server.load::<Mesh>(mesh_id);
+                    }
+                }
+            }
         }
         let Some(mesh) = mesh_filter.mesh.get() else {
-            destroy_morph_vertex_override(
-                entity,
-                vertex_overrides.as_deref_mut(),
-                buffers.as_deref_mut(),
-            );
             continue;
         };
-        let Some(vertex_bytes) =
-            build_morphed_vertex_bytes(&mesh, &position_deltas, &normal_deltas)
-        else {
-            destroy_morph_vertex_override(
-                entity,
-                vertex_overrides.as_deref_mut(),
-                buffers.as_deref_mut(),
-            );
+        let (Some(gpu), Some(buffers), Some(uploads), Some(overrides), Some(deformed)) = (
+            gpu.as_deref(),
+            buffers.as_deref_mut(),
+            uploads.as_deref_mut(),
+            overrides.as_deref_mut(),
+            deformed.as_deref_mut(),
+        ) else {
             continue;
         };
-        if gpu.is_none() || buffers.is_none() || vertex_overrides.is_none() {
-            destroy_morph_vertex_override(
-                entity,
-                vertex_overrides.as_deref_mut(),
-                buffers.as_deref_mut(),
-            );
-            continue;
+        let previous = deformed.static_morph(entity);
+        let output = deformed.prepare_static_morph(entity, mesh, &state.targets, &state.active, gpu, buffers, uploads);
+        match output {
+            Some(output) => {
+                cache.static_seen.insert(entity);
+                if overrides.get(entity) != Some(output) {
+                    overrides.insert(entity, output);
+                }
+            }
+            None => {
+                if previous.is_some() && overrides.get(entity) == previous {
+                    overrides.remove(entity);
+                }
+            }
         }
-        let gpu = gpu.as_deref().expect("GPU checked above");
-        let buffers = buffers.as_deref_mut().expect("buffer store checked above");
-        let overrides = vertex_overrides
-            .as_deref_mut()
-            .expect("vertex overrides checked above");
-        if let Some(previous) = overrides.remove(entity) {
-            let _ = buffers.destroy(previous);
-        }
-        let handle = buffers.create_init(
-            gpu,
-            "morphed_mesh_vertices",
-            &vertex_bytes,
-            BufferUsages::VERTEX,
-        );
-        overrides.insert(entity, handle);
     }
-    let seen = std::mem::take(&mut sync_cache.seen);
-    sync_cache
-        .entries
-        .retain(|entity, _| seen.contains(entity));
-    sync_cache.seen = seen;
-}
 
-fn clear_morph_output(
-    entity: Entity,
-    renderer: Option<&mut SkinnedMeshRenderer3D>,
-    overrides: Option<&mut MeshVertexOverrideStore>,
-    buffers: Option<&mut BufferStore>,
-) {
-    if let Some(renderer) = renderer {
-        renderer.clear_morph_deltas();
-    }
-    destroy_morph_vertex_override(entity, overrides, buffers);
-}
-
-fn destroy_morph_vertex_override(
-    entity: Entity,
-    overrides: Option<&mut MeshVertexOverrideStore>,
-    buffers: Option<&mut BufferStore>,
-) {
-    let Some(handle) = overrides.and_then(|overrides| overrides.remove(entity)) else {
-        return;
-    };
-    if let Some(buffers) = buffers {
-        let _ = buffers.destroy(handle);
+    let seen = &cache.seen;
+    cache.entries.retain(|entity, _| seen.contains(entity));
+    cache.sets.retain(|_, set| set.strong_count() > 0);
+    // Static outputs not published this frame are released, and unpublished
+    // where they are still the entity's override.
+    if let (Some(buffers), Some(deformed)) = (buffers.as_deref_mut(), deformed.as_deref_mut()) {
+        let mut overrides = overrides.as_deref_mut();
+        deformed.retain_static_morphs(buffers, |entity, output| {
+            let keep = cache.static_seen.contains(&entity);
+            if !keep
+                && let Some(overrides) = overrides.as_deref_mut()
+                && overrides.get(entity) == Some(output)
+            {
+                overrides.remove(entity);
+            }
+            keep
+        });
     }
 }
 
-type MorphDeltas = (Vec<[f32; 3]>, Vec<[f32; 3]>);
+/// The shared target set of `morphs`, built for its first entity.
+fn shared_target_set(
+    sets: &mut HashMap<usize, Weak<MorphTargetSet>>,
+    morphs: &Arc<MorphTargetData>,
+) -> Arc<MorphTargetSet> {
+    let key = Arc::as_ptr(morphs) as usize;
+    if let Some(set) = sets.get(&key).and_then(Weak::upgrade) {
+        return set;
+    }
+    let source: Arc<dyn MorphTargetSource> = Arc::<MorphTargetData>::clone(morphs);
+    let set = Arc::new(MorphTargetSet::new(source));
+    sets.insert(key, Arc::downgrade(&set));
+    set
+}
 
 /// Resolve the weight each target ends up rendering with.
 ///
@@ -301,41 +275,27 @@ fn resolve_target_weights(
     resolved
 }
 
-fn accumulate_morph_deltas(
-    morphs: &MorphTargetData,
-    weights: &MorphWeights,
-    scripted_weights: &[(String, f32)],
-    vertex_count: usize,
-) -> Option<MorphDeltas> {
-    let resolved = resolve_target_weights(morphs, weights, scripted_weights);
-    let mut position_deltas = vec![[0.0, 0.0, 0.0]; vertex_count];
-    let mut normal_deltas = vec![[0.0, 0.0, 0.0]; vertex_count];
-    let mut any_weight = false;
-    for (target, weight) in morphs.targets.iter().zip(resolved) {
-        let Some(weight) = weight else {
+/// The targets that render, in target order: every finite resolved weight
+/// above `f32::EPSILON`. Empty, so the base mesh draws, when none is or when
+/// an active target lacks a delta for some vertex.
+fn active_target_weights(targets: &MorphTargetSet, resolved: &[Option<f32>]) -> Vec<MorphWeight> {
+    let mut active = Vec::new();
+    for (index, weight) in resolved.iter().enumerate() {
+        let Some(weight) = *weight else {
             continue;
         };
         if !weight.is_finite() || weight.abs() <= f32::EPSILON {
             continue;
         }
-        if target.position_deltas.len() != vertex_count
-            || (!target.normal_deltas.is_empty() && target.normal_deltas.len() != vertex_count)
-        {
-            return None;
+        if !targets.is_complete(index) {
+            return Vec::new();
         }
-        any_weight = true;
-        for index in 0..vertex_count {
-            add_weighted_delta(
-                &mut position_deltas[index],
-                target.position_deltas[index],
-                weight,
-            );
-            if let Some(delta) = target.normal_deltas.get(index) {
-                add_weighted_delta(&mut normal_deltas[index], *delta, weight);
-            }
-        }
+        active.push(MorphWeight {
+            target: index as u32,
+            weight,
+        });
     }
-    any_weight.then_some((position_deltas, normal_deltas))
+    active
 }
 
 /// Report scripted weights the mesh has no target for.
@@ -346,21 +306,11 @@ fn accumulate_morph_deltas(
 /// renders as nothing, which is worth saying once per change.
 fn warn_unknown_scripted_targets(morphs: &MorphTargetData, scripted_weights: &[(String, f32)]) {
     for (target_name, _) in scripted_weights {
-        if !morphs
-            .targets
-            .iter()
-            .any(|target| target.name == *target_name)
-        {
+        if !morphs.targets.iter().any(|target| target.name == *target_name) {
             tracing::warn!(
                 target_name = target_name.as_str(),
                 "scripted morph weight names no target on this mesh; it will not render"
             );
         }
     }
-}
-
-fn add_weighted_delta(out: &mut [f32; 3], delta: [f32; 3], weight: f32) {
-    out[0] += delta[0] * weight;
-    out[1] += delta[1] * weight;
-    out[2] += delta[2] * weight;
 }

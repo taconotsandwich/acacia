@@ -127,21 +127,31 @@ fn eight_rect_lights_light_every_pixel_on_the_deferred_and_forward_paths() {
     any(feature = "acacia-animation3d", feature = "acacia-cloth")
 ))]
 #[test]
-fn the_deformation_scenes_draw_every_mesh_from_deformed_vertices() {
+fn the_deformation_scenes_deform_every_mesh_in_every_frame() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let mut scenes = Vec::new();
+    let mut cases = Vec::new();
     #[cfg(feature = "acacia-animation3d")]
-    scenes.push(scenes::deform::static_morph_scene(&gpu, 8, 2));
+    cases.push((
+        scenes::deform::static_morph_scene(&gpu, 8, 2),
+        Some("skinned_mesh_deform"),
+    ));
     #[cfg(feature = "acacia-cloth")]
-    scenes.push(scenes::deform::cloth_scene(&gpu, 8, 2));
-    for mut app in scenes {
+    cases.push((scenes::deform::cloth_scene(&gpu, 8, 2), None));
+    for (mut app, pass) in cases {
         scenes::start_timing(&mut app, &gpu);
         for _ in 0..FRAMES {
-            frame_passes(&mut app, &gpu);
-            assert_eq!(app.world.resource::<MeshVertexOverrideStore>().len(), 2);
+            let passes = frame_passes(&mut app, &gpu);
+            // A pass is only recorded on a frame whose inputs changed.
+            if let Some(pass) = pass {
+                assert!(
+                    pass_time(&passes, |name| name == pass) > 0.0,
+                    "{pass} must run in every frame"
+                );
+            }
         }
+        assert_eq!(app.world.resource::<MeshVertexOverrideStore>().len(), 2);
         assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
     }
 }

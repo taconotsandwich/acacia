@@ -1,7 +1,8 @@
 # acacia-rendering3d-shader-aot
 
 The `acacia-rendering3d` package's shader groups for player bakes, GPU
-tests of its 3D passes, and a CPU oracle for the subsurface kernel.
+tests of its 3D passes and mesh deformation kernels, and a CPU oracle for
+the subsurface kernel.
 
 Package: `acacia-rendering3d`. Zone: tooling.
 
@@ -16,7 +17,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 |---|---|
 | `subsurface` | An independent diffusion kernel (`reference`), `check` for a filtered signal, a prepared fixture (`prepare`, `load`) |
 | `src/tests/` | Corpus bakes and emission, the light record layout, PBR shading, project shader layouts |
-| `tests/integration/` | GPU scenes of the 3D passes and the pipeline cache |
+| `tests/integration/` | GPU scenes of the 3D passes and the pipeline cache; the deformation and surface-frame kernels against the CPU maths, with static morph lifetimes (`mesh_deform`) |
 
 ## Key types
 
@@ -37,6 +38,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Dependencies
 
 - The four 3D crates (`shader-authoring`) and `acacia-shader-groups`.
+- With `acacia-animation3d`: `acacia-animation3d` (`runtime-render`), the
+  morph sync system that drives the deformation kernels.
 - Dependents: `acacia-build` and `acacia-editor-shaders` (their
   `acacia-rendering3d` feature), `acacia-acceptance`,
   `acacia-vfx-shader-aot`; `acacia-water-shader-aot` in its tests.
@@ -44,7 +47,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 ## Features
 
 - `gpu-timings`: the pipeline warm-up bench and example. `acacia-water`,
-  `acacia-lighting2d`: the water and sprite scenes of the GPU tests.
+  `acacia-lighting2d`, `acacia-animation3d`: optional package dependencies
+  gating the water, sprite and morph-deform GPU tests.
 
 ## Testing
 
@@ -52,7 +56,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
   `gpu.motion-vectors-sprites`, `gpu.temporal-aa`, `gpu.temporal-views`,
   `gpu.auto-exposure`, `gpu.volumetric-fog`, `gpu.volumetric-fog-builds`,
   `gpu.motion-blur`, `gpu.static-instances`, `gpu.render3d-lights`,
-  `gpu.pipeline-cache`, `formal.reachability.benchmark-workloads`.
+  `gpu.pipeline-cache`, `gpu.animation-morph-target` (`mesh_deform`),
+  `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 

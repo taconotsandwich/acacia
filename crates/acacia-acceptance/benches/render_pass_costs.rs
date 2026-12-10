@@ -68,6 +68,11 @@ fn started<'a>(scene: &'a mut Option<App>, gpu: &GpuDevice, build: impl FnOnce()
     })
 }
 
+#[cfg(feature = "acacia-animation3d")]
+fn is_deformation(name: &str) -> bool {
+    name == "skinned_mesh_deform"
+}
+
 fn is_cascade_map(name: &str) -> bool {
     name.starts_with("shadow_")
 }
@@ -206,6 +211,9 @@ fn benchmark_suite(c: &mut Criterion) {
     {
         let mut scene = None;
         let build = || scenes::deform::static_morph_scene(&gpu, 64, 4);
+        criterion_case!(group, "render-pass.static-morph.indie.deform", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_deformation);
+        });
         criterion_case!(group, "render-pass.static-morph.indie.cpu-frame", |b| {
             time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
         });
@@ -214,6 +222,9 @@ fn benchmark_suite(c: &mut Criterion) {
     {
         let mut scene = None;
         let build = || scenes::deform::static_morph_scene(&gpu, 128, 16);
+        criterion_case!(group, "render-pass.static-morph.aa.deform", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_deformation);
+        });
         criterion_case!(group, "render-pass.static-morph.aa.cpu-frame", |b| {
             time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
         });
@@ -222,6 +233,9 @@ fn benchmark_suite(c: &mut Criterion) {
     {
         let mut scene = None;
         let build = || scenes::deform::static_morph_scene(&gpu, 256, 32);
+        criterion_case!(group, "render-pass.static-morph.aaa.deform", |b| {
+            time_passes(b, started(&mut scene, &gpu, build), &gpu, is_deformation);
+        });
         criterion_case!(group, "render-pass.static-morph.aaa.cpu-frame", |b| {
             time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
         });

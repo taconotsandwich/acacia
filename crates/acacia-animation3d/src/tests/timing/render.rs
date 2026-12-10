@@ -39,7 +39,14 @@ fn mesh_on_animator_consumes_interpolated_skinning_and_morphs() {
     tick(&mut app, 0.25, FrameExecution::UpdateAndRender);
     let renderer = app.world.get::<SkinnedMeshRenderer3D>(entity).unwrap();
     close(renderer.skin_matrices()[0].w_axis.x, 0.15);
-    close(renderer.morph_position_deltas()[0][0], 0.15);
+    let targets = renderer.morph_targets().expect("morph targets synced");
+    let [weight] = renderer.morph_weights() else {
+        panic!("one active morph target expected");
+    };
+    close(
+        weight.weight * targets.target(weight.target as usize).positions[0][0],
+        0.15,
+    );
     close(app.world.get::<SkinningData>(entity).unwrap().matrices[0].w_axis.x, 0.2);
     close(app.world.get::<MorphWeights>(entity).unwrap().weights[0].1, 0.2);
     close(cursor(&app, entity), 0.2);

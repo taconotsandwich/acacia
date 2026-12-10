@@ -178,14 +178,15 @@ gpu-pipeline-cache:
 gpu-render3d-lights:
     cargo test -p acacia-rendering3d-shader-aot --no-default-features --features acacia-water --test integration --locked -- render3d
 
-# animation morph-target GPU ownership contract
+# mesh deformation GPU tests: morph targets, skinning and surface frames
+# against the CPU maths, and the static morph override's lifetime
 [private, group("gpu")]
-[metadata("id=gpu.animation-morph-target", "timeout=300", "host=per-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-rendering3d")]
+[metadata("id=gpu.animation-morph-target", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest", "packages=acacia-animation3d")]
 [env("ACACIA_REQUIRE_GPU", "1")]
 [env("ACACIA_GPU_TEST_ADAPTER", "any")]
 [env("LP_NUM_THREADS", "0")]
 gpu-animation-morph-target:
-    cargo test -p acacia-animation3d --features runtime-render,acacia-loader/authoring --lib systems::tests::static_morph_override_replaces_and_destroys_previous_gpu_buffer --locked -- --exact
+    cargo test -p acacia-rendering3d-shader-aot --no-default-features --features acacia-animation3d --test integration --locked -- mesh_deform::
 
 # mesh lightmap UV stream upload contract
 [private, group("gpu")]

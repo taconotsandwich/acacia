@@ -374,7 +374,6 @@ dependencies = [
  "acacia-physics3d",
  "acacia-reflect",
  "acacia-render3d",
- "acacia-rhi",
  "acacia-value",
  "criterion",
  "glam 0.34.2",
@@ -4737,6 +4736,7 @@ dependencies = [
 name = "acacia-rendering3d-shader-aot"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation3d",
  "acacia-app",
  "acacia-asset",
  "acacia-benchmark-support",

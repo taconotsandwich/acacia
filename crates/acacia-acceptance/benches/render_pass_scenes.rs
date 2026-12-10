@@ -560,6 +560,7 @@ pub(crate) fn tilemap_scene(gpu: &GpuDevice, side: u32, layers: u32, iso: bool) 
 pub(crate) fn start_timing(app: &mut App, gpu: &GpuDevice) {
     app.world
         .insert_resource(GpuProfiler::new(gpu).expect("GPU timestamps required for timing"));
+    app.world.insert_resource(acacia_app::PendingGpuPassTimings(Vec::new()));
 }
 
 /// Render one frame. Returns the CPU time its update and recording took, and
@@ -569,7 +570,8 @@ pub(crate) fn timed_frame(app: &mut App, gpu: &GpuDevice) -> (Duration, Vec<(Str
     app.run_frame(FrameExecution::UpdateAndRender);
     let cpu = start.elapsed();
     gpu.poll_wait().expect("frame submission completes");
-    let frames = app.world.resource_mut::<GpuProfiler>().resolve(gpu).unwrap();
+    let mut frames = std::mem::take(&mut app.world.resource_mut::<acacia_app::PendingGpuPassTimings>().0);
+    frames.extend(app.world.resource_mut::<GpuProfiler>().resolve(gpu).unwrap());
     assert!(!frames.is_empty(), "the output must produce GPU timestamp results");
     let passes = frames
         .into_iter()

@@ -12,8 +12,9 @@
 //!   combinations the runtime resolver can produce (`cull_shader_source_with`
 //!   over both booleans, plus the two-phase entry points, which force
 //!   `HAS_HIZ` on).
-//! * `skinned_mesh/pipeline.rs` — one fixed compute variant that deforms the
-//!   canonical bind-pose vertex stream from packed skin and morph inputs.
+//! * `skinned_mesh/pipeline.rs` — two fixed compute variants: one deforms the
+//!   canonical bind-pose vertex stream by active morph targets and packed skin
+//!   inputs, the other rebuilds normals and tangents from deformed positions.
 //!
 //! Sources are the minified `OUT_DIR` copies used by the AOT compiler, and
 //! canonical paths follow the workspace `shaders/` layout used by the shader
@@ -26,6 +27,7 @@ const COMMON_HIZ: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/
 const COMMON_INSTANCE: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/common/instance.wgsl"));
 const CULL_HIZ_TEST: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/cull/hiz_test.wgsl"));
 const SKINNED_DEFORM: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/skinning/deform.wgsl"));
+const SKINNED_SURFACE_FRAME: &str = include_str!(concat!(env!("OUT_DIR"), "/shaders/skinning/surface_frame.wgsl"));
 
 pub const GPU_CULL_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     name: "gpu_cull",
@@ -54,5 +56,17 @@ pub const SKINNED_DEFORM_VARIANTS: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[]],
 };
 
+pub const SKINNED_SURFACE_FRAME_VARIANTS: ShaderVariantSet = ShaderVariantSet {
+    name: "skinned_surface_frame",
+    root_path: "shaders/skinning/surface_frame.wgsl",
+    root_source: SKINNED_SURFACE_FRAME,
+    includes: &[],
+    define_sets: &[&[]],
+};
+
 /// Every shader variant set acacia-render3d can feed to the GPU.
-pub const VARIANT_SETS: &[ShaderVariantSet] = &[GPU_CULL_VARIANTS, SKINNED_DEFORM_VARIANTS];
+pub const VARIANT_SETS: &[ShaderVariantSet] = &[
+    GPU_CULL_VARIANTS,
+    SKINNED_DEFORM_VARIANTS,
+    SKINNED_SURFACE_FRAME_VARIANTS,
+];

@@ -1,12 +1,36 @@
 use acacia_benchmark_support::criterion_case;
 use acacia_core::SkinInfluence;
-use acacia_render3d::SkinnedMeshRenderer3D;
+use acacia_render3d::{MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight, SkinnedMeshRenderer3D};
 use criterion::{Criterion, criterion_main};
 use glam::Mat4;
 use std::hint::black_box;
+use std::sync::Arc;
 
 const VERTEX_COUNT: usize = 16_384;
 const JOINT_COUNT: usize = 64;
+
+/// One target moving every vertex along x, with normals along y.
+struct SyntheticTarget {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+}
+
+impl MorphTargetSource for SyntheticTarget {
+    fn vertex_count(&self) -> u32 {
+        VERTEX_COUNT as u32
+    }
+
+    fn target_count(&self) -> usize {
+        1
+    }
+
+    fn target(&self, _index: usize) -> MorphTargetDeltas<'_> {
+        MorphTargetDeltas {
+            positions: &self.positions,
+            normals: &self.normals,
+        }
+    }
+}
 
 fn synthetic_skinning() -> (Vec<Mat4>, Vec<SkinInfluence>) {
     let matrices = vec![Mat4::IDENTITY; JOINT_COUNT];
@@ -42,14 +66,21 @@ fn benchmark_suite(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
             black_box(renderer.geometry_revision());
         });
     },);
+    let targets = Arc::new(MorphTargetSet::new(Arc::new(SyntheticTarget {
+        positions: vec![[1.0, 0.0, 0.0]; VERTEX_COUNT],
+        normals: vec![[0.0, 1.0, 0.0]; VERTEX_COUNT],
+    })));
     criterion_case!(group, "render3d.morph.aggregate-update.16384", |bencher| {
         let mut frame = 0_u32;
         bencher.iter(|| {
             frame = frame.wrapping_add(1);
             let amount = (frame as f32 * 0.0001).sin() * 0.01;
-            renderer.set_morph_deltas(
-                vec![[amount, 0.0, 0.0]; VERTEX_COUNT],
-                vec![[0.0, amount, 0.0]; VERTEX_COUNT],
+            renderer.set_morphs(
+                Arc::clone(&targets),
+                vec![MorphWeight {
+                    target: 0,
+                    weight: amount,
+                }],
             );
             black_box(renderer.geometry_revision());
         });

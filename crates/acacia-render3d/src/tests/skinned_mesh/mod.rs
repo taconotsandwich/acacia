@@ -5,6 +5,37 @@ use glam::{Mat4, Vec3};
 
 mod bounds;
 
+type TargetDeltas = (Vec<[f32; 3]>, Vec<[f32; 3]>);
+
+/// Morph targets as plain position and normal delta lists.
+struct TestTargets {
+    vertex_count: u32,
+    targets: Vec<TargetDeltas>,
+}
+
+impl MorphTargetSource for TestTargets {
+    fn vertex_count(&self) -> u32 {
+        self.vertex_count
+    }
+
+    fn target_count(&self) -> usize {
+        self.targets.len()
+    }
+
+    fn target(&self, index: usize) -> MorphTargetDeltas<'_> {
+        let (positions, normals) = &self.targets[index];
+        MorphTargetDeltas { positions, normals }
+    }
+}
+
+pub(super) fn morph_set(vertex_count: u32, targets: Vec<TargetDeltas>) -> Arc<MorphTargetSet> {
+    Arc::new(MorphTargetSet::new(Arc::new(TestTargets { vertex_count, targets })))
+}
+
+pub(super) fn weight(target: u32, weight: f32) -> MorphWeight {
+    MorphWeight { target, weight }
+}
+
 fn read_f32(bytes: &[u8], offset: usize) -> f32 {
     f32::from_le_bytes(bytes[offset..offset + 4].try_into().unwrap())
 }
@@ -23,7 +54,7 @@ fn component_name_matches_public_api() {
     assert_eq!(SkinnedMeshRenderer3D::name(), "SkinnedMeshRenderer3D");
 }
 
-fn triangle_mesh(vertex_format: MeshVertexAttributes) -> Mesh {
+pub(super) fn triangle_mesh(vertex_format: MeshVertexAttributes) -> Mesh {
     let has_normals = !matches!(vertex_format, MeshVertexAttributes::Position);
     let has_uvs = matches!(vertex_format, MeshVertexAttributes::PositionNormalUv);
     let uvs = if has_uvs {
@@ -77,7 +108,7 @@ fn every_vertex_format_builds_canonical_surface_vertex_bytes() {
             mesh.positions.len() * stride,
             "{vertex_format:?} skinned bytes must match the canonical stride"
         );
-        assert!(gpu::valid_deformation_inputs(&mesh, &renderer));
+        assert!(inputs::valid_deformation_inputs(&mesh, &renderer));
         assert_eq!(read_f32(&bytes, 0), 0.0);
         assert_eq!(read_f32(&bytes, stride), 1.0);
         assert_eq!(read_f32(&bytes, 2 * stride), 0.0);
@@ -125,9 +156,22 @@ fn geometry_revision_changes_only_when_render_inputs_change() {
     renderer.set_influences(influences);
     assert_eq!(renderer.geometry_revision(), after_skinning);
 
-    renderer.set_morph_deltas(vec![[0.1, 0.0, 0.0]; 2], Vec::new());
-    assert_ne!(renderer.geometry_revision(), after_skinning);
-    assert_ne!(renderer.morph_revision(), initial_morph_input);
+    let targets = morph_set(2, vec![(vec![[0.1, 0.0, 0.0]; 2], Vec::new())]);
+    renderer.set_morphs(Arc::clone(&targets), vec![weight(0, 1.0)]);
+    let after_morph = renderer.geometry_revision();
+    let morph_input = renderer.morph_revision();
+    assert_ne!(after_morph, after_skinning);
+    assert_ne!(morph_input, initial_morph_input);
+
+    renderer.set_morphs(Arc::clone(&targets), vec![weight(0, 1.0)]);
+    assert_eq!(renderer.geometry_revision(), after_morph);
+    assert_eq!(renderer.morph_revision(), morph_input);
+
+    renderer.set_morphs(targets, Vec::new());
+    assert!(renderer.morph_targets().is_none());
+    assert!(renderer.morph_weights().is_empty());
+    assert_ne!(renderer.geometry_revision(), after_morph);
+    assert_ne!(renderer.morph_revision(), morph_input);
 }
 
 #[test]
@@ -149,4 +193,30 @@ fn geometry_revision_ignores_matrices_unused_by_the_mesh() {
         renderer.skin_matrices()[1],
     ]);
     assert_ne!(renderer.geometry_revision(), initial);
+}
+
+#[test]
+fn set_morphs_updates_revision_when_either_targets_or_weights_change() {
+    let mut renderer = SkinnedMeshRenderer3D::default();
+    let targets_a = morph_set(3, vec![(vec![[0.5, 0.0, 0.0]; 3], Vec::new())]);
+    let targets_b = morph_set(3, vec![(vec![[0.5, 0.0, 0.0]; 3], Vec::new())]);
+    let weights_a = vec![weight(0, 0.5)];
+    let weights_b = vec![weight(0, 0.75)];
+
+    renderer.set_morphs(Arc::clone(&targets_a), weights_a.clone());
+    let rev1 = renderer.geometry_revision();
+
+    renderer.set_morphs(Arc::clone(&targets_a), weights_a.clone());
+    assert_eq!(renderer.geometry_revision(), rev1);
+
+    // Same weights, different target set must still update and advance revisions.
+    renderer.set_morphs(Arc::clone(&targets_b), weights_a);
+    let rev2 = renderer.geometry_revision();
+    assert_ne!(rev2, rev1);
+    assert!(Arc::ptr_eq(renderer.morph_targets().unwrap(), &targets_b));
+
+    // Same target set, different weights must still update and advance revisions.
+    renderer.set_morphs(targets_b, weights_b.clone());
+    assert_ne!(renderer.geometry_revision(), rev2);
+    assert_eq!(renderer.morph_weights(), weights_b.as_slice());
 }

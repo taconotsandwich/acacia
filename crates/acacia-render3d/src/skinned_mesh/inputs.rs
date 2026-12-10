@@ -1,0 +1,164 @@
+use acacia_core::SkinInfluence;
+use acacia_gpu::{BufferStore, FrameUploadBatch, GpuBufferId, GpuError};
+use acacia_mesh::{Mesh, SURFACE_VERTEX_STRIDE};
+use acacia_rhi::BufferUsages;
+
+use super::{MorphWeight, SkinnedMeshRenderer3D};
+
+const INFLUENCE_WORDS_PER_VERTEX: usize = 6;
+const WEIGHT_WORDS: usize = 2;
+const MATRIX_WORDS: usize = 16;
+
+/// The kernel copies the output to the previous buffer before deforming.
+pub(super) const FLAG_HISTORY: u32 = 1;
+/// The kernel blends the morphed vertex through the skin matrices.
+pub(super) const FLAG_SKINNED: u32 = 2;
+
+pub(super) const VERTEX_WORDS: u32 = (SURFACE_VERTEX_STRIDE / size_of::<u32>() as u64) as u32;
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, bytemuck::Pod, bytemuck::Zeroable)]
+pub(super) struct DeformationParams {
+    pub(super) vertex_count: u32,
+    pub(super) matrix_count: u32,
+    pub(super) matrix_offset: u32,
+    pub(super) vertex_words: u32,
+    pub(super) morph_offset: u32,
+    pub(super) morph_count: u32,
+    pub(super) morph_vertex_count: u32,
+    pub(super) flags: u32,
+}
+
+/// Word offsets of the per-entity input buffer: skin influences, then the
+/// active (target, weight) pairs, then the skin matrices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct DeformationInputLayout {
+    pub(super) influence_words: usize,
+    pub(super) morph_words: usize,
+    pub(super) matrix_words: usize,
+    pub(super) total_words: usize,
+}
+
+impl DeformationInputLayout {
+    pub(super) fn new(influence_vertices: usize, morph_capacity: usize, matrix_count: usize) -> Self {
+        let influence_words = 0;
+        let morph_words = influence_vertices * INFLUENCE_WORDS_PER_VERTEX;
+        let matrix_words = morph_words + morph_capacity * WEIGHT_WORDS;
+        // A binding is never empty, so an input-free entry keeps one word.
+        let total_words = (matrix_words + matrix_count * MATRIX_WORDS).max(1);
+        Self {
+            influence_words,
+            morph_words,
+            matrix_words,
+            total_words,
+        }
+    }
+
+    pub(super) fn total_bytes(self) -> usize {
+        self.total_words * size_of::<u32>()
+    }
+}
+
+/// Skinned and unskinned deformation both run the same kernel; skinning is on
+/// unless the renderer has neither matrices nor influences.
+pub(super) fn is_skinned(renderer: &SkinnedMeshRenderer3D) -> bool {
+    !renderer.skin_matrices().is_empty() || !renderer.influences().is_empty()
+}
+
+pub(super) fn valid_deformation_inputs(mesh: &Mesh, renderer: &SkinnedMeshRenderer3D) -> bool {
+    // Morph extents are finite exactly when every delta and weighted sum is,
+    // and the input buffer holds at most one weight per target.
+    if mesh.positions.is_empty()
+        || renderer
+            .morphs
+            .as_ref()
+            .is_some_and(|morphs| morphs.bounds.is_none() || morphs.weights.len() > morphs.targets.target_count())
+    {
+        return false;
+    }
+    if !is_skinned(renderer) {
+        return true;
+    }
+    let matrix_count = renderer.skin_matrices().len();
+    renderer
+        .skin_matrices()
+        .iter()
+        .all(|matrix| matrix.to_cols_array().iter().all(|value| value.is_finite()))
+        && renderer.influences().len() == mesh.positions.len()
+        && renderer.influences().iter().all(|influence| {
+            let mut total = 0.0;
+            for (joint, weight) in influence.joints().into_iter().zip(influence.weights()) {
+                if !weight.is_finite() {
+                    return false;
+                }
+                if weight > 0.0 {
+                    if joint as usize >= matrix_count {
+                        return false;
+                    }
+                    total += weight;
+                }
+            }
+            total.is_finite() && total > f32::EPSILON
+        })
+}
+
+pub(super) fn pack_influences(influences: &[SkinInfluence]) -> Vec<u32> {
+    let mut words = Vec::with_capacity(influences.len() * INFLUENCE_WORDS_PER_VERTEX);
+    for influence in influences {
+        words.push(u32::from(influence.joint0) + (u32::from(influence.joint1) << 16));
+        words.push(u32::from(influence.joint2) + (u32::from(influence.joint3) << 16));
+        words.extend(influence.weights().map(f32::to_bits));
+    }
+    words
+}
+
+pub(super) fn pack_weights(weights: &[MorphWeight]) -> Vec<u32> {
+    weights
+        .iter()
+        .flat_map(|weight| [weight.target, weight.weight.to_bits()])
+        .collect()
+}
+
+pub(super) fn pack_matrices(matrices: &[glam::Mat4]) -> Vec<u32> {
+    let mut words = Vec::with_capacity(matrices.len() * MATRIX_WORDS);
+    for matrix in matrices {
+        words.extend(matrix.to_cols_array().map(f32::to_bits));
+    }
+    words
+}
+
+pub(super) fn deform_output_usages() -> BufferUsages {
+    BufferUsages::VERTEX
+        .union(BufferUsages::STORAGE)
+        .union(BufferUsages::COPY_SRC)
+}
+
+pub(super) fn deform_input_usages() -> BufferUsages {
+    BufferUsages::STORAGE.union(BufferUsages::COPY_DST)
+}
+
+pub(super) fn deform_params_usages() -> BufferUsages {
+    BufferUsages::UNIFORM.union(BufferUsages::COPY_DST)
+}
+
+pub(super) fn word_byte_offset(word_offset: usize) -> u64 {
+    (word_offset * size_of::<u32>()) as u64
+}
+
+pub(super) fn queue_words(
+    uploads: &mut FrameUploadBatch,
+    buffers: &BufferStore,
+    handle: GpuBufferId,
+    word_offset: usize,
+    words: &[u32],
+) -> Result<(), GpuError> {
+    if words.is_empty() {
+        return Ok(());
+    }
+    uploads.write(
+        buffers,
+        handle,
+        word_byte_offset(word_offset),
+        bytemuck::cast_slice(words),
+    )
+}

@@ -74,3 +74,35 @@ fn test_morph_target_data_signs_its_own_target_names() {
 
     assert_eq!(data.binding_signature(), 0x477596a439d6e1d2);
 }
+
+#[cfg(feature = "runtime-render")]
+#[test]
+fn test_morph_target_data_implements_morph_target_source() {
+    use acacia_render3d::MorphTargetSource;
+
+    let data = MorphTargetData {
+        vertex_count: 3,
+        targets: vec![
+            MorphTarget {
+                name: "smile".to_string(),
+                default_weight: 0.5,
+                position_deltas: vec![[0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.7, 0.8, 0.9]],
+                normal_deltas: vec![[0.0, 1.0, 0.0]; 3],
+            },
+            MorphTarget {
+                name: "blink".to_string(),
+                default_weight: 0.0,
+                position_deltas: vec![[0.0, -0.1, 0.0]; 3],
+                normal_deltas: vec![[1.0, 0.0, 0.0]; 3],
+            },
+        ],
+    };
+    let source: &dyn MorphTargetSource = &data;
+    assert_eq!(source.vertex_count(), 3);
+    assert_eq!(source.target_count(), 2);
+    for index in 0..data.targets.len() {
+        let deltas = source.target(index);
+        assert_eq!(deltas.positions, data.targets[index].position_deltas.as_slice());
+        assert_eq!(deltas.normals, data.targets[index].normal_deltas.as_slice());
+    }
+}

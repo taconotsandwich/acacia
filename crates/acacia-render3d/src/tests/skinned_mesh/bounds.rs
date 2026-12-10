@@ -24,7 +24,7 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
     let deltas: Vec<_> = (0..64)
         .map(|index| [0.5 * (index as f32).sin(), 0.8 * (index as f32).cos(), -0.3])
         .collect();
-    renderer.set_morph_deltas(deltas.clone(), Vec::new());
+    renderer.set_morphs(morph_set(64, vec![(deltas.clone(), Vec::new())]), vec![weight(0, 1.0)]);
     let bounds = renderer.local_bounds(&base).unwrap();
     for (index, delta) in deltas.into_iter().enumerate() {
         let position =
@@ -33,7 +33,7 @@ fn deformed_bounds_cover_weighted_skinning_morphs_and_negative_scale() {
         assert!(deformed.cmpge(bounds.min - Vec3::splat(1e-5)).all());
         assert!(deformed.cmple(bounds.max + Vec3::splat(1e-5)).all());
     }
-    renderer.clear_morph_deltas();
+    renderer.clear_morphs();
     renderer.clear_skinning();
     let bounds = renderer.local_bounds(&base).unwrap();
     assert_eq!(bounds.min, base.min);
@@ -48,7 +48,10 @@ fn unused_joints_do_not_inflate_bounds_and_invalid_inputs_are_uncullable() {
     let bounds = renderer.local_bounds(&base).unwrap();
     assert_eq!(bounds.min, base.min);
     assert_eq!(bounds.max, base.max);
-    renderer.set_morph_deltas(vec![[f32::NAN, 0.0, 0.0]], Vec::new());
+    renderer.set_morphs(
+        morph_set(1, vec![(vec![[f32::NAN, 0.0, 0.0]], Vec::new())]),
+        vec![weight(0, 1.0)],
+    );
     assert!(renderer.local_bounds(&base).is_none());
     let (_, radius) = crate::render_bounding_sphere(&base, &acacia_ecs::GlobalTransform3D::identity(), Some(&renderer));
     assert_eq!(radius, f32::INFINITY);

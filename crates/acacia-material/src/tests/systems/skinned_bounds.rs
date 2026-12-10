@@ -1,5 +1,25 @@
 use super::*;
 
+/// One morph target moving its vertex 100 units along -X.
+struct ShiftTarget;
+
+impl acacia_render3d::MorphTargetSource for ShiftTarget {
+    fn vertex_count(&self) -> u32 {
+        1
+    }
+
+    fn target_count(&self) -> usize {
+        1
+    }
+
+    fn target(&self, _index: usize) -> acacia_render3d::MorphTargetDeltas<'_> {
+        acacia_render3d::MorphTargetDeltas {
+            positions: &[[-100.0, 0.0, 0.0]],
+            normals: &[],
+        }
+    }
+}
+
 #[test]
 fn per_camera_visibility_uses_current_skin_and_morph_bounds() {
     let mut world = World::new();
@@ -45,7 +65,11 @@ fn per_camera_visibility_uses_current_skin_and_morph_bounds() {
     {
         let renderer = world.get_component_mut::<SkinnedMeshRenderer3D>(entity).unwrap();
         renderer.set_skin_matrices(vec![Mat4::IDENTITY]);
-        renderer.set_morph_deltas(vec![[-100.0, 0.0, 0.0]], Vec::new());
+        let shift = acacia_render3d::MorphTargetSet::new(std::sync::Arc::new(ShiftTarget));
+        renderer.set_morphs(
+            std::sync::Arc::new(shift),
+            vec![acacia_render3d::MorphWeight { target: 0, weight: 1.0 }],
+        );
     }
     rebuild_visibility_for_camera(&mut world, &job);
     assert!(world.resource::<VisibilityBitset3D>().test(entity.index()));

@@ -30,6 +30,11 @@ fn compose_all() -> Vec<ComposedVariant> {
 fn every_registered_variant_validates() {
     let variants = compose_all();
     assert!(variants.iter().any(|variant| variant.set_name == "skinned_deform"));
+    assert!(
+        variants
+            .iter()
+            .any(|variant| variant.set_name == "skinned_surface_frame")
+    );
 }
 
 #[test]
