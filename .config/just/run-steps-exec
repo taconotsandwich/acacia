@@ -798,7 +798,7 @@ for ((i = 0; i < count; i++)); do
     done
 done
 mkdir -p "$log_dir/build-groups" || die "cannot create $log_dir/build-groups"
-printf 'run-steps: %s, %s %s, logs in %s\n' "$tier_label" "$count" "$steps" "$log_dir"
+printf 'run-steps: %s%s, %s %s, logs in %s\n' "$engine_profile_prefix" "$tier_label" "$count" "$steps" "$log_dir"
 # A read that times out part-way through a line keeps what it read in bash 5,
 # and the rest of the line, which a later read returns, completes it. bash 3.2
 # drops it: the rest may then name another step, which collect leaves alone
@@ -861,6 +861,7 @@ write_steps_json() {
     tmp_json=$(mktemp "$log_dir/.steps.json.XXXXXX") || return 1
     if jq --binary -n \
         --slurpfile selection "$tmp/selection.json" \
+        --slurpfile engine_profile "$tmp/engine-profile.json" \
         --rawfile step_rows "$tmp/step-outcomes.tsv" \
         --rawfile group_rows "$tmp/group-outcomes.tsv" \
         --argjson run_tiers "$tiers" \
@@ -880,7 +881,7 @@ write_steps_json() {
         ($step_rows | split("\n") | map(select(. != "") | split("\t"))) as $srows
         | ($group_rows | split("\n") | map(select(. != "") | split("\t"))) as $grows
         | ($selection[0].steps // []) as $steps
-        | {
+        | ({
             schema: 1,
             tiers: $run_tiers,
             only: $only,
@@ -926,7 +927,15 @@ write_steps_json() {
                 freed_executables: (.[1] | tonumber),
                 freed_bytes: (.[2] | tonumber)
             }]
-        }
+        } + (if $engine_profile[0] != null then {
+            engine_profile: {
+                source: $engine_profile[0].source,
+                label: $engine_profile[0].label,
+                full: $engine_profile[0].full,
+                requested: ($engine_profile[0].requested // []),
+                enabled: $engine_profile[0].enabled
+            }
+        } else {} end))
         ' >"$tmp_json"; then
         mv -f "$tmp_json" "$log_dir/steps.json"
     else
@@ -935,8 +944,8 @@ write_steps_json() {
     fi
 }
 
-printf 'run-steps: %s passed, %s failed, %s timed out, %s unavailable, %s not run, %s left out for other hosts\n' \
-    "$passed" "$failed" "$timed_out" "$unavailable" "$((count - begun))" "$left_out"
+printf 'run-steps: %s%s passed, %s failed, %s timed out, %s unavailable, %s not run, %s\n' \
+    "$engine_profile_prefix" "$passed" "$failed" "$timed_out" "$unavailable" "$((count - begun))" "$left_out_suffix"
 write_steps_json || printf 'run-steps: warning: failed to write %s/steps.json\n' "$log_dir" >&2
 [ -z "$interrupted" ] || exit "$interrupted"
 exit "$failing"
