@@ -295,3 +295,7 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
         registry.add(icon);
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/world_view/view.rs"]
+mod tests;

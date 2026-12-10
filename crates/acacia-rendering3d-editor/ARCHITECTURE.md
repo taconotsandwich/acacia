@@ -132,9 +132,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 - `src/tests/`: placeholder geometry, primitive mesh creation, thumbnail
   framing, model mesh reading, transform composition, picking, the
-  ground grid's colors and fade, light shapes and handles, and the bake
-  workflow on a real worker (progress, cancellation, a changed saved
-  world, a failed publication, profile defaults).
+  ground grid's colors and fade, light shapes, handles and icon entries,
+  and the bake workflow on a real worker (progress, cancellation, a
+  changed saved world, a failed publication, profile defaults).
 - `tests/integration/` (`runtime`): camera status and, with `tweening`,
   tween preview.
 - Steps: `breadth.acacia-rendering3d-editor` (with `runtime`,
