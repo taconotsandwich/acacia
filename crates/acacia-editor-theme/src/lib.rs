@@ -74,8 +74,7 @@ pub const FIELD_HEIGHT: f32 = 22.0;
 /// Inner horizontal text inset of flat text fields.
 pub const FIELD_PAD_H: f32 = 3.0;
 pub const ICON_BUTTON_SIZE: f32 = 24.0;
-pub const TAB_HEIGHT: f32 = 28.0;
-pub const TAB_WIDTH: f32 = 120.0;
+pub const TAB_HEIGHT: f32 = 24.0;
 pub const ICON_SIZE: f32 = 16.0;
 /// Compact glyph size for dense secondary icons: dropdown/disclosure chevrons,
 /// list-row status badges, search-field hints, and trailing field affordances.
@@ -193,7 +192,7 @@ pub const COLOR_TOKENS: [(&str, Rgba8); 28] = [
     ("drop-highlight", DROP_HIGHLIGHT),
 ];
 
-pub const LENGTH_TOKENS: [(&str, f32); 48] = [
+pub const LENGTH_TOKENS: [(&str, f32); 47] = [
     ("panel-radius", PANEL_RADIUS),
     ("control-radius", CONTROL_RADIUS),
     ("menu-height", MENU_HEIGHT),
@@ -206,7 +205,6 @@ pub const LENGTH_TOKENS: [(&str, f32); 48] = [
     ("field-pad-h", FIELD_PAD_H),
     ("icon-button-size", ICON_BUTTON_SIZE),
     ("tab-height", TAB_HEIGHT),
-    ("tab-width", TAB_WIDTH),
     ("icon-size", ICON_SIZE),
     ("icon-size-sm", ICON_SIZE_SM),
     ("splitter-hit-size", SPLITTER_HIT_SIZE),
