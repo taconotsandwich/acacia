@@ -5,9 +5,6 @@ use std::{
     process::Command,
 };
 
-use acacia_engine_packages::{CargoFeatureContext, ResolvedEnginePackages, scoped_cargo_features};
-
-use crate::fixtures::{active_engine_profile, is_full_profile};
 use crate::test_artifacts::{CargoArtifactSelector, capture_cargo_artifacts, publish_executable};
 
 #[cfg(windows)]
@@ -65,10 +62,9 @@ pub fn provision_coreclr_import_fixture(args: Vec<String>) -> Result<(), String>
     require_staged_source("coreclr-import-fixture", &args)?;
     let root = acacia_dev_support::workspace_root()?;
     let step_env = step_environment()?;
-    let profile = active_engine_profile()?;
     let mut directories = BTreeSet::new();
     for &(package, hosts) in CORECLR_LIBTEST_HOSTS {
-        let mut command = locate_coreclr_libtest_hosts_for_profile(&root, &step_env, package, hosts, profile.as_ref());
+        let mut command = locate_coreclr_libtest_hosts(&root, &step_env, package, hosts);
         directories.extend(libtest_host_directories(
             &coreclr_libtest_host_artifacts(hosts),
             &mut command,
@@ -144,34 +140,14 @@ fn host_cargo_test(root: &Path, step_env: &BTreeMap<String, String>) -> Command 
     command
 }
 
-#[cfg(test)]
 fn locate_coreclr_libtest_hosts(
     root: &Path,
     step_env: &BTreeMap<String, String>,
     package: &str,
     hosts: &[&str],
 ) -> Command {
-    locate_coreclr_libtest_hosts_for_profile(root, step_env, package, hosts, None)
-}
-
-fn locate_coreclr_libtest_hosts_for_profile(
-    root: &Path,
-    step_env: &BTreeMap<String, String>,
-    package: &str,
-    hosts: &[&str],
-    profile: Option<&ResolvedEnginePackages>,
-) -> Command {
     let mut command = host_cargo_test(root, step_env);
     command.args(["-p", package]);
-    if package == "acacia-play-child"
-        && let Some(packages) = profile.filter(|packages| !is_full_profile(packages))
-    {
-        let features = scoped_cargo_features(CargoFeatureContext::PlayChild, packages);
-        command.arg("--no-default-features");
-        if !features.is_empty() {
-            command.args(["--features", &features.join(",")]);
-        }
-    }
     for &host in hosts {
         command.args(["--test", host]);
     }
