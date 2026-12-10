@@ -11,8 +11,8 @@ Package: `acacia-ui`. Zone: runtime.
 - Declares the `UICanvas` and `TextRenderer` components and mounts each
   canvas's compiled document into a `MountedUiInstance` held in the
   `UiDocumentStore`.
-- Resolves styles, settles container queries, lays out boxes through
-  `taffy`, shapes text and fills the glyph atlas.
+- Resolves styles against each window's theme, settles container queries,
+  lays out boxes through `taffy`, shapes text and fills the glyph atlas.
 - Keeps focus, scroll offsets, popups, screens, selection and control
   state, and stages semantic actions into the engine event queue.
 - Answers hit tests and canvas coordinates for the pointer and for the
