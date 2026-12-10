@@ -101,9 +101,8 @@ Package: `acacia-editor`. Zone: tooling.
     axis disc turns the view down that axis (`WorldView::align_view`).
 12. A left press takes the selected light's handles
     (`world_view::light_handles`) after the orientation widget and before
-    the gizmo. The view previews the drag; the release writes the field
-    once through `set_node_component_field`; Escape puts it back.
-    Only the left mouse button can finish the drag.
+    the gizmo. The view previews the drag; only a left release writes the
+    field, once, through `set_node_component_field`; Escape puts it back.
 13. 3D guides of a `GizmoKind` draw only while
     `WorldViewGuidePainter::shows` it.
 14. A left press on empty space, or with the Select tool, picks on
