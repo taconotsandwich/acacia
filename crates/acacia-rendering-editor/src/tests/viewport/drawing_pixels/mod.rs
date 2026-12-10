@@ -123,3 +123,71 @@ fn the_2d_grid_spaces_theme_lines_in_logical_pixels() {
     assert_eq!(columns(1.0), [(0, minor), (50, minor), (100, axis), (150, minor)]);
     assert_eq!(columns(2.0), [(0, minor), (100, axis)]);
 }
+
+/// The alpha of every pixel of a 16 by 16 frame `paint` draws on, row by row.
+fn marks_alpha(paint: impl FnOnce(&mut crate::viewport::drawing::OverlayMarks)) -> Vec<Vec<u8>> {
+    let mut marks = crate::viewport::drawing::OverlayMarks::new(16, 16);
+    paint(&mut marks);
+    let mut frame = [0; 16 * 16 * 4];
+    marks.paint(&mut frame, None);
+    (0..16)
+        .map(|y| (0..16).map(|x| frame[(y * 16 + x) * 4 + 3]).collect())
+        .collect()
+}
+
+#[test]
+fn a_disc_fills_its_diameter_and_blends_each_pixel_once() {
+    let alpha = marks_alpha(|marks| marks.disc([8.0, 8.0], 8.0, [200, 100, 50, 128]));
+    assert!(alpha.iter().flatten().all(|alpha| *alpha == 0 || *alpha == 128));
+    for (x, y) in [(8, 8), (6, 8), (10, 8), (8, 6), (8, 10), (7, 7)] {
+        assert_eq!(alpha[y][x], 128, "pixel {x}, {y}");
+    }
+    for (x, y) in [(2, 8), (14, 8), (8, 2), (8, 14), (3, 3), (12, 12)] {
+        assert_eq!(alpha[y][x], 0, "pixel {x}, {y}");
+    }
+}
+
+#[test]
+fn a_ring_leaves_its_middle_open_and_blends_each_pixel_once() {
+    let alpha = marks_alpha(|marks| marks.ring([8.0, 8.0], 12.0, 2.0, [200, 100, 50, 128]));
+    assert!(alpha.iter().flatten().all(|alpha| *alpha == 0 || *alpha == 128));
+    for (x, y) in [(8, 3), (3, 8), (13, 8), (8, 13)] {
+        assert_eq!(alpha[y][x], 128, "pixel {x}, {y}");
+    }
+    for (x, y) in [(8, 8), (8, 6), (6, 8), (9, 9), (1, 1), (8, 1)] {
+        assert_eq!(alpha[y][x], 0, "pixel {x}, {y}");
+    }
+}
+
+#[test]
+fn a_thick_line_covers_its_width_along_its_length_and_blends_each_pixel_once() {
+    let alpha = marks_alpha(|marks| marks.thick_line([2.0, 8.0], [14.0, 8.0], 3.0, [200, 100, 50, 128]));
+    assert!(alpha.iter().flatten().all(|alpha| *alpha == 0 || *alpha == 128));
+    for (y, covered) in [(7, 128), (8, 128), (4, 0), (5, 0), (11, 0), (12, 0)] {
+        assert_eq!(alpha[y][3..13], [covered; 10], "row {y}");
+    }
+    assert_eq!(alpha[8][0], 0);
+    assert_eq!(alpha[8][15], 0);
+}
+
+#[test]
+fn degenerate_discs_rings_and_lines_paint_nothing() {
+    let blank = vec![vec![0_u8; 16]; 16];
+    assert_eq!(marks_alpha(|marks| marks.disc([8.0, 8.0], 0.0, [1, 2, 3, 255])), blank);
+    assert_eq!(
+        marks_alpha(|marks| marks.ring([8.0, 8.0], 0.0, 2.0, [1, 2, 3, 255])),
+        blank
+    );
+    assert_eq!(
+        marks_alpha(|marks| marks.ring([8.0, 8.0], 8.0, 0.0, [1, 2, 3, 255])),
+        blank
+    );
+    assert_eq!(
+        marks_alpha(|marks| marks.thick_line([4.0, 4.0], [4.0, 4.0], 3.0, [1, 2, 3, 255])),
+        blank
+    );
+    assert_eq!(
+        marks_alpha(|marks| marks.thick_line([2.0, 4.0], [9.0, 4.0], 0.0, [1, 2, 3, 255])),
+        blank
+    );
+}

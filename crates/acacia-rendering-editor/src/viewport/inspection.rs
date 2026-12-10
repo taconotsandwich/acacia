@@ -26,6 +26,12 @@ impl WorldViewGuidePainter for ScreenGuideRectangles {
     fn screen_rectangle(&mut self, rect: [u32; 4], _: [u8; 4]) {
         self.0.push(rect);
     }
+
+    fn screen_line(&mut self, _: [f32; 2], _: [f32; 2], _: f32, _: [u8; 4]) {}
+
+    fn screen_disc(&mut self, _: [f32; 2], _: f32, _: [u8; 4]) {}
+
+    fn screen_ring(&mut self, _: [f32; 2], _: f32, _: f32, _: [u8; 4]) {}
 }
 
 #[derive(Default)]

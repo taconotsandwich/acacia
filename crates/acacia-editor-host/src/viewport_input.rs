@@ -31,6 +31,8 @@ pub enum DragMode {
     Light,
     /// Dragging a box selection; viewport-moved grows the marquee.
     Box,
+    /// A World View extension holds the pointer, as a package's handle drag.
+    Extension,
 }
 
 /// How a box selection changes the selection, by the modifiers held when
@@ -185,6 +187,12 @@ impl ViewportInput {
         self.last = None;
     }
 
+    /// Start a drag an extension of the World View holds.
+    pub fn begin_extension_drag(&mut self, point: (f32, f32)) {
+        self.active = Some(DragMode::Extension);
+        self.last = Some(point);
+    }
+
     /// Start a press on the orientation widget at `point`: a drag from it
     /// orbits the view, and a release close by clicks `hit`.
     pub fn begin_orientation_press(&mut self, hit: OrientationHit, point: (f32, f32)) {
@@ -263,7 +271,10 @@ impl ViewportInput {
 
     pub fn camera_motion(&mut self, x: f32, y: f32) -> Option<(DragMode, f32, f32)> {
         let mode = self.active?;
-        if matches!(mode, DragMode::Gizmo | DragMode::Light | DragMode::Box) {
+        if matches!(
+            mode,
+            DragMode::Gizmo | DragMode::Light | DragMode::Box | DragMode::Extension
+        ) {
             return None;
         }
         let delta = self.last.map(|(lx, ly)| (x - lx, y - ly));

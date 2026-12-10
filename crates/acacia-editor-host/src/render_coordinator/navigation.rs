@@ -3,6 +3,7 @@ use acacia_editor_protocol::viewport::SnapSettings;
 
 use super::RenderCoordinator;
 use crate::viewport_contract::ViewportViewMode;
+use crate::world_view::extensions::{WorldViewPointer, WorldViewPointerOutcome, WorldViewPointerPhase};
 use crate::world_view::light_handles::LightEdit;
 use crate::world_view::{OrientationHit, ViewAxis};
 
@@ -64,6 +65,16 @@ impl RenderCoordinator {
 
     pub fn begin_gizmo_drag(&self, x: f64, y: f64, start: NodePose3D) -> bool {
         self.views_mut(|views| views.viewport.try_begin_gizmo_drag(x, y, start))
+    }
+
+    /// Offer a primary-button pointer event at buffer pixel `position` to the
+    /// viewport's extensions.
+    pub fn viewport_extension_pointer(
+        &self,
+        phase: WorldViewPointerPhase,
+        position: [f32; 2],
+    ) -> WorldViewPointerOutcome {
+        self.views_mut(|views| views.viewport.extension_pointer(WorldViewPointer { phase, position }))
     }
 
     pub fn pick_viewport_node(&self, x: f32, y: f32) -> Option<String> {

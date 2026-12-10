@@ -44,6 +44,8 @@ mod box_select;
 pub mod canvas_picking;
 pub mod capture;
 pub mod display_and_camera;
+#[cfg(test)]
+mod extension_context;
 pub mod first_frame;
 pub mod gizmo;
 #[cfg(all(test, feature = "rendering3d-test-support"))]

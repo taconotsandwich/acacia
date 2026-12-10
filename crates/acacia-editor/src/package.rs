@@ -178,6 +178,14 @@ pub struct ViewportPreviewProvider {
     pub preview: for<'a> fn(&'a AssetPreviewSelection, &'a EditorPanelSnapshot) -> Option<PackageViewportPreview<'a>>,
 }
 
+/// The session code behind the pointer gestures a package's World View
+/// extension finishes: its selections and edits.
+pub struct ViewportGestureProvider {
+    pub package: &'static str,
+    /// Apply the gesture `payload` the extension described.
+    pub apply: fn(&mut EditorSession, &serde_json::Value) -> EditorCommandResult,
+}
+
 /// A package's asset browser preview of the assets it owns, decoded from
 /// their source file.
 pub struct ThumbnailDecoder {
@@ -318,6 +326,14 @@ pub fn viewport_previews<'a>(
     )
     .into_iter()
     .filter_map(move |provider| (provider.preview)(selection, snapshot))
+}
+
+/// `package`'s viewport gesture code, when this build links one.
+pub fn viewport_gesture(package: &str) -> Option<&'static ViewportGestureProvider> {
+    acacia_editor_protocol::editor_registry()
+        .entries::<ViewportGestureProvider>()
+        .iter()
+        .find(|provider| provider.package == package)
 }
 
 /// The decoder that previews the asset of `kind` at `path`, when this build

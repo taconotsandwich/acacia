@@ -113,6 +113,56 @@ impl OverlayMarks {
         self.marks.push(Mark::Triangle { points, color });
     }
 
+    /// A line `width` pixels thick, as two triangles so a translucent line
+    /// blends each pixel once.
+    #[doc(hidden)]
+    $test_visibility fn thick_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]) {
+        let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+        let length = dx.hypot(dy);
+        if length <= f32::EPSILON || width <= 0.0 {
+            return;
+        }
+        let (nx, ny) = (-dy / length * width * 0.5, dx / length * width * 0.5);
+        let a = [from[0] + nx, from[1] + ny];
+        let b = [from[0] - nx, from[1] - ny];
+        let c = [to[0] - nx, to[1] - ny];
+        let d = [to[0] + nx, to[1] + ny];
+        self.triangle([a, b, c], color);
+        self.triangle([a, c, d], color);
+    }
+
+    /// A filled disc of `diameter` pixels, a fan of triangles around its
+    /// center.
+    #[doc(hidden)]
+    $test_visibility fn disc(&mut self, center: [f32; 2], diameter: f32, color: [u8; 4]) {
+        let radius = diameter * 0.5;
+        if radius <= 0.0 {
+            return;
+        }
+        let rim = disc_rim(center, radius);
+        for index in 0..DISC_SEGMENTS {
+            self.triangle([center, rim[index], rim[(index + 1) % DISC_SEGMENTS]], color);
+        }
+    }
+
+    /// A ring of outer `diameter` and `thickness` pixels, a strip of quads
+    /// between its outer and inner rim.
+    #[doc(hidden)]
+    $test_visibility fn ring(&mut self, center: [f32; 2], diameter: f32, thickness: f32, color: [u8; 4]) {
+        let outer_radius = diameter * 0.5;
+        let inner_radius = (outer_radius - thickness).max(0.0);
+        if outer_radius <= 0.0 || thickness <= 0.0 {
+            return;
+        }
+        let outer = disc_rim(center, outer_radius);
+        let inner = disc_rim(center, inner_radius);
+        for index in 0..DISC_SEGMENTS {
+            let next = (index + 1) % DISC_SEGMENTS;
+            self.triangle([outer[index], outer[next], inner[next]], color);
+            self.triangle([outer[index], inner[next], inner[index]], color);
+        }
+    }
+
     #[doc(hidden)]
     $test_visibility fn grid_2d(&mut self, rect: Aabb2D) {
         self.marks.push(Mark::Grid2d(rect));
@@ -164,6 +214,17 @@ impl OverlayMarks {
             }
         }
     }
+}
+
+/// How many corners a disc or ring rim has.
+const DISC_SEGMENTS: usize = 24;
+
+/// The corners of the circle of `radius` around `center`.
+fn disc_rim(center: [f32; 2], radius: f32) -> [[f32; 2]; DISC_SEGMENTS] {
+    std::array::from_fn(|index| {
+        let angle = index as f32 / DISC_SEGMENTS as f32 * std::f32::consts::TAU;
+        [center[0] + radius * angle.cos(), center[1] + radius * angle.sin()]
+    })
 }
     };
 }
