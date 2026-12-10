@@ -187,6 +187,18 @@ impl DomAccess for StyleMatchTree<'_> {
     fn is_default(&self, idx: u32) -> bool {
         acacia_ui_style::selector::is_default_control(self, idx)
     }
+
+    fn is_open(&self, idx: u32) -> bool {
+        acacia_ui_style::selector::has_open_attribute(self, idx)
+    }
+
+    fn is_popover_open(&self, _: u32) -> bool {
+        false
+    }
+
+    fn is_modal(&self, _: u32) -> bool {
+        false
+    }
 }
 
 pub(super) fn escape_css_identifier(value: &str) -> String {

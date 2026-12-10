@@ -648,6 +648,30 @@ impl DomAccess for TemplateRootDom<'_> {
         acacia_ui_style::selector::is_default_control(self, idx)
     }
 
+    fn is_open(&self, idx: u32) -> bool {
+        if idx == self.probe_idx {
+            acacia_ui_style::selector::has_open_attribute(self, idx)
+        } else {
+            DomAccess::is_open(&self.mounted, idx)
+        }
+    }
+
+    fn is_popover_open(&self, idx: u32) -> bool {
+        if idx == self.probe_idx {
+            false
+        } else {
+            DomAccess::is_popover_open(&self.mounted, idx)
+        }
+    }
+
+    fn is_modal(&self, idx: u32) -> bool {
+        if idx == self.probe_idx {
+            false
+        } else {
+            DomAccess::is_modal(&self.mounted, idx)
+        }
+    }
+
     fn is_indeterminate(&self, idx: u32) -> bool {
         if idx == self.probe_idx {
             matches!(self.root.attribute("checked"), Some("mixed"))

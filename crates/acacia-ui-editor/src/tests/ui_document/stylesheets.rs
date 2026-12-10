@@ -202,6 +202,37 @@ fn resolves_form_state_pseudo_classes_against_source_tree() {
     assert_eq!(chk.iter().find(|p| p.property == "z-index").unwrap().value, "4");
 }
 
+#[test]
+fn resolves_open_pseudo_class_against_source_tree() {
+    let source = ui_source(
+        r#"<html><body>
+              <details id="d1" acacia-id="d1" open=""><summary>Open</summary></details>
+              <details id="d2" acacia-id="d2"><summary>Closed</summary></details>
+              <dialog id="dlg" acacia-id="dlg" open="true">Hi</dialog>
+              <div id="pop" acacia-id="pop" popover="auto" open="true">Pop</div>
+            </body></html>"#,
+    );
+    let stylesheet = UiStylesheetSource {
+        kind: UiStyleSourceKind::EmbeddedStyle,
+        key: "style:0",
+        css: r#"
+            details, dialog, div { z-index: 1; }
+            :open { z-index: 5; }
+            :popover-open { z-index: 6; }
+            :modal { z-index: 7; }
+        "#,
+    };
+    let sheets = [stylesheet];
+    let d1 = resolve_element_style_properties(&source, "d1", &sheets).unwrap();
+    assert_eq!(d1.iter().find(|p| p.property == "z-index").unwrap().value, "5");
+    let d2 = resolve_element_style_properties(&source, "d2", &sheets).unwrap();
+    assert_eq!(d2.iter().find(|p| p.property == "z-index").unwrap().value, "1");
+    let dlg = resolve_element_style_properties(&source, "dlg", &sheets).unwrap();
+    assert_eq!(dlg.iter().find(|p| p.property == "z-index").unwrap().value, "5");
+    let pop = resolve_element_style_properties(&source, "pop", &sheets).unwrap();
+    assert_eq!(pop.iter().find(|p| p.property == "z-index").unwrap().value, "1");
+}
+
 /// The inline `style` attribute the cascade reads is the one the author wrote,
 /// and setting a property rewrites that attribute in place.
 #[test]

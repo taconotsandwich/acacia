@@ -295,6 +295,7 @@ impl MountedUiInstance {
         let owner = owner.filter(|&owner| owner != node && !self.popups.owned_by(node).contains(&owner));
         if let Some(popup) = self.popups.open.iter_mut().find(|open| open.node == node) {
             let moved = popup.anchor != anchor || popup.placement != placement;
+            let modal_changed = popup.behavior.modal != behavior.modal;
             let changed = moved || popup.behavior != behavior || popup.owner != owner;
             popup.anchor = anchor;
             popup.placement = placement;
@@ -302,6 +303,10 @@ impl MountedUiInstance {
             popup.owner = owner;
             if moved {
                 popup.origin = None;
+            }
+            if modal_changed {
+                self.structural_readers.input_changed(node);
+                self.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
             }
             return changed;
         }
@@ -314,6 +319,8 @@ impl MountedUiInstance {
                 .or_else(|| options.first().copied());
             crate::systems::controls::select::set_active(self, select, active);
             self.nodes[select as usize].select.prefix.clear();
+            self.structural_readers.input_changed(select);
+            self.mark_dirty(select, DirtyFlags::STYLE_DIRTY);
         }
         self.popups.open.push(OpenPopup {
             node,
@@ -326,6 +333,7 @@ impl MountedUiInstance {
             arrow: None,
         });
         self.set_value_at(node, authored::OPEN, "true");
+        self.structural_readers.input_changed(node);
         // Being projected is a used-value change -- the box leaves its
         // author's flow -- so the style pass has to say it again, and what it
         // says lays the document out and paints it once more.
@@ -340,8 +348,13 @@ impl MountedUiInstance {
         };
         self.popups.open.remove(index);
         self.set_value_at(node, authored::OPEN, "false");
+        self.structural_readers.input_changed(node);
         if let Some(hover) = self.tooltip_hover.as_mut().filter(|hover| hover.tooltip == node) {
             hover.dismissed = true;
+        }
+        if let Some(select) = crate::systems::controls::select::popup_owner(self.view(), node) {
+            self.structural_readers.input_changed(select);
+            self.mark_dirty(select, DirtyFlags::STYLE_DIRTY);
         }
         self.mark_dirty(node, DirtyFlags::all());
         mark_subtree_repaint(self, node);

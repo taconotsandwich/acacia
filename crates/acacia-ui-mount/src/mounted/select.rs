@@ -193,6 +193,23 @@ impl DomAccess for MountedDom<'_> {
         acacia_ui_style::selector::is_default_control(self, idx)
     }
 
+    fn is_open(&self, idx: u32) -> bool {
+        match self.tag(idx) {
+            "details" => acacia_ui_style::selector::has_open_attribute(self, idx),
+            "dialog" => self.is_open_popup(idx) || acacia_ui_style::selector::has_open_attribute(self, idx),
+            "select" => crate::systems::controls::select::is_open(*self, idx),
+            _ => false,
+        }
+    }
+
+    fn is_popover_open(&self, idx: u32) -> bool {
+        self.value(idx, "popover").is_some() && self.is_open_popup(idx)
+    }
+
+    fn is_modal(&self, idx: u32) -> bool {
+        self.tag(idx) == "dialog" && self.popups.entry(idx).is_some_and(|open| open.behavior.modal)
+    }
+
     fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {
         MountedDom::has_custom_state(*self, idx, state)
     }

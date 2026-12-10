@@ -118,4 +118,16 @@ fn form_state_pseudo_classes_match_on_dom_tree() {
     assert!(decoded("input:out-of-range").matches(&tree, num_input));
     assert!(!decoded("input:in-range").matches(&tree, num_input));
     assert!(decoded("input:enabled:default").matches(&tree, checkbox));
+
+    let details_open = tree.add_node(tree.root, "details");
+    tree.node_mut(details_open)
+        .attributes
+        .push(("open".into(), String::new()));
+    let popover_div = tree.add_node(tree.root, "div");
+    tree.node_mut(popover_div)
+        .attributes
+        .extend([("popover".into(), "auto".into()), ("open".into(), "true".into())]);
+    assert!(decoded("details:open").matches(&tree, details_open));
+    assert!(!decoded("div:popover-open").matches(&tree, popover_div));
+    assert!(!decoded("dialog:modal").matches(&tree, details_open));
 }

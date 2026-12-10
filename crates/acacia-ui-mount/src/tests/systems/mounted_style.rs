@@ -334,3 +334,77 @@ fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_defau
     assert_eq!(state.style(chk).opacity, 1.0);
     assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
 }
+
+#[test]
+fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
+    use crate::{UiPopupAnchor, UiPopupBehavior};
+    use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+
+    let placement = UiPopupPlacement {
+        side: UiPopupSide::Bottom,
+        alignment: UiPopupAlignment::Start,
+        offset: UiLengthPercentage::ZERO,
+    };
+
+    let mut state = resolved(
+        r#"<html><head><style>
+            details, dialog, div, select { z-index: 1; opacity: 1; }
+            details:open { z-index: 2; }
+            dialog:open { z-index: 3; }
+            dialog:modal { opacity: 0.5; }
+            [popover]:popover-open { z-index: 4; }
+            select:open { z-index: 5; }
+            select:open option { opacity: 0.3; }
+        </style></head><body>
+            <details id="det"><summary>S</summary><div>Body</div></details>
+            <dialog id="dlg">Modal</dialog>
+            <div id="pop" popover="auto" open="true">Pop</div>
+            <select id="sel"><option id="opt" selected>One</option></select>
+        </body></html>"#,
+    );
+    let det = state.dom().query_selector("#det").unwrap();
+    let dlg = state.dom().query_selector("#dlg").unwrap();
+    let pop = state.dom().query_selector("#pop").unwrap();
+    let sel = state.dom().query_selector("#sel").unwrap();
+    let opt = state.dom().query_selector("#opt").unwrap();
+    let picker = crate::systems::controls::select::popup(state.view(), sel).unwrap();
+
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(det).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
+
+    state.set_value_at(det, "open", "true");
+    state.open_popup(dlg, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::menu());
+    state.open_popup(pop, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::menu());
+    state.open_popup_owned(
+        picker,
+        UiPopupAnchor::Element(sel),
+        placement,
+        UiPopupBehavior::menu(),
+        Some(sel),
+    );
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(det).z_index, acacia_ui_style::ZIndex::Integer(2));
+    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(3));
+    assert_eq!(state.style(dlg).opacity, 1.0);
+    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(4));
+    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(5));
+    assert_eq!(state.style(opt).opacity, 0.3);
+
+    // Promoting #dlg to modal restyles `:modal` even though `:open` stays true.
+    state.open_popup(dlg, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::modal());
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(dlg).opacity, 0.5);
+
+    state.close_popup(dlg);
+    state.close_popup(pop);
+    state.close_popup(picker);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(dlg).opacity, 1.0);
+    assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
+    assert_eq!(state.style(opt).opacity, 1.0);
+}

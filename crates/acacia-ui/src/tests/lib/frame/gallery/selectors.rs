@@ -33,6 +33,9 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (PseudoClass, "in-range"),
             (PseudoClass, "out-of-range"),
             (PseudoClass, "default"),
+            (PseudoClass, "open"),
+            (PseudoClass, "popover-open"),
+            (PseudoClass, "modal"),
             (PseudoClass, "selected"),
             (PseudoClass, "placeholder-shown"),
             (PseudoClass, "state"),
@@ -158,6 +161,58 @@ fn states() {
         state.style(state.dom().query_selector("#def").unwrap()).z_index,
         acacia_ui_style::ZIndex::Integer(6)
     );
+    let open_state = resolved(
+        r#"<html><head><style>
+            details:open { opacity: 0.7; }
+        </style></head><body>
+            <details id="det" open><summary>One</summary><div>Body</div></details>
+        </body></html>"#,
+    );
+    assert_eq!(
+        open_state
+            .style(open_state.dom().query_selector("#det").unwrap())
+            .opacity,
+        0.7
+    );
+    let popover_markup = r#"<html><head><style>
+        html, body { margin: 0; }
+        #pop { width: 40px; height: 20px; }
+        #pop:popover-open { z-index: 8; }
+        #dlg:modal { z-index: 9; }
+    </style></head><body>
+        <div id="pop" popover="auto">Pop</div>
+        <dialog id="dlg">Modal</dialog>
+    </body></html>"#;
+    let (mut pop_world, pop_entity) = input_canvas(popover_markup, 200, 100);
+    let pop = node_index(&pop_world, pop_entity, "#pop");
+    let dlg = node_index(&pop_world, pop_entity, "#dlg");
+    {
+        use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+        use acacia_ui_mount::{UiPopupAnchor, UiPopupBehavior};
+        let placement = UiPopupPlacement {
+            side: UiPopupSide::Bottom,
+            alignment: UiPopupAlignment::Start,
+            offset: UiLengthPercentage::ZERO,
+        };
+        let mut store = pop_world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(pop_entity).unwrap();
+        state.open_popup(
+            pop,
+            UiPopupAnchor::Point([0.0, 0.0]),
+            placement,
+            UiPopupBehavior::menu(),
+        );
+        state.open_popup(
+            dlg,
+            UiPopupAnchor::Point([0.0, 0.0]),
+            placement,
+            UiPopupBehavior::modal(),
+        );
+    }
+    ui_style_resolution_system(&mut pop_world);
+    let pop_canvas = canvas(&pop_world, pop_entity);
+    assert_eq!(pop_canvas.style(pop).z_index, acacia_ui_style::ZIndex::Integer(8));
+    assert_eq!(pop_canvas.style(dlg).z_index, acacia_ui_style::ZIndex::Integer(9));
 }
 
 fn generated() {

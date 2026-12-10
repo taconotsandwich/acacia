@@ -46,6 +46,12 @@ pub enum PseudoClass {
     OutOfRange,
     /// A control that is the default among a set of similar controls.
     Default,
+    /// A `details`, `dialog`, or `select` currently in its open state.
+    Open,
+    /// An open `[popover]` element in the top layer.
+    PopoverOpen,
+    /// A `dialog` currently shown as a modal dialog.
+    Modal,
     /// A field displaying its placeholder instead of text it holds.
     PlaceholderShown,
     /// `:state(name)`, carrying the identifier the name was interned under
@@ -73,6 +79,9 @@ impl ToCss for PseudoClass {
             PseudoClass::InRange => dest.write_str(":in-range"),
             PseudoClass::OutOfRange => dest.write_str(":out-of-range"),
             PseudoClass::Default => dest.write_str(":default"),
+            PseudoClass::Open => dest.write_str(":open"),
+            PseudoClass::PopoverOpen => dest.write_str(":popover-open"),
+            PseudoClass::Modal => dest.write_str(":modal"),
             PseudoClass::PlaceholderShown => dest.write_str(":placeholder-shown"),
             PseudoClass::State(state) => {
                 // The identifier came from interning the name, so the store
@@ -271,6 +280,9 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "in-range" => Ok(PseudoClass::InRange),
             "out-of-range" => Ok(PseudoClass::OutOfRange),
             "default" => Ok(PseudoClass::Default),
+            "open" => Ok(PseudoClass::Open),
+            "popover-open" => Ok(PseudoClass::PopoverOpen),
+            "modal" => Ok(PseudoClass::Modal),
             "placeholder-shown" => Ok(PseudoClass::PlaceholderShown),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,

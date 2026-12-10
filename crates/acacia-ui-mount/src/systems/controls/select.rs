@@ -211,10 +211,13 @@ pub fn choose(state: &mut MountedUiInstance, select: u32, option: u32) -> bool {
     )
 }
 
+pub fn is_open(view: MountedDom<'_>, select: u32) -> bool {
+    popup(view, select).is_some_and(|popup| view.is_open_popup(popup))
+}
+
 pub fn is_active(view: MountedDom<'_>, option: u32) -> bool {
     option_owner(view, option).is_some_and(|select| {
-        popup(view, select).is_some_and(|popup| view.is_open_popup(popup))
-            && view.nodes[select as usize].select.active.as_ref() == Some(&key(view, option))
+        is_open(view, select) && view.nodes[select as usize].select.active.as_ref() == Some(&key(view, option))
     })
 }
 

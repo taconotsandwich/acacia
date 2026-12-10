@@ -50,6 +50,9 @@ const PSEUDO_CLASSES: &[&str] = &[
     "in-range",
     "out-of-range",
     "default",
+    "open",
+    "popover-open",
+    "modal",
     "placeholder-shown",
     "state",
 ];

@@ -122,6 +122,24 @@ pub trait DomAccess {
         false
     }
 
+    /// Whether `details`, `dialog`, or `select` is in its open state, answering
+    /// `:open`. Defaults to `false`.
+    fn is_open(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether a `[popover]` element is open in the top layer, answering
+    /// `:popover-open`. Defaults to `false`.
+    fn is_popover_open(&self, _idx: u32) -> bool {
+        false
+    }
+
+    /// Whether a `dialog` is currently shown modally, answering `:modal`.
+    /// Defaults to `false`.
+    fn is_modal(&self, _idx: u32) -> bool {
+        false
+    }
+
     /// Whether one custom presentation state is set on the node, answering the
     /// `:state()` selector. The state is the identifier
     /// [`crate::custom_state::intern_custom_state`] handed out for the name the
@@ -290,6 +308,11 @@ pub fn is_default_control<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
         "option" => attribute_is_enabled_flag(dom.authored_attribute(idx, "selected")),
         _ => false,
     }
+}
+
+/// Shared static `:open` check for `details` and `dialog` from the `open` attribute.
+pub fn has_open_attribute<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
+    matches!(dom.tag(idx), "details" | "dialog") && attribute_is_enabled_flag(dom.attribute(idx, "open"))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

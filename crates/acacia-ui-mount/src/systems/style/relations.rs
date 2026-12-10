@@ -167,6 +167,18 @@ impl DomAccess for TrackedDom<'_> {
     fn is_default(&self, idx: u32) -> bool {
         DomAccess::is_default(&self.view, idx)
     }
+    fn is_open(&self, idx: u32) -> bool {
+        self.note(Read::Input(idx));
+        DomAccess::is_open(&self.view, idx)
+    }
+    fn is_popover_open(&self, idx: u32) -> bool {
+        self.note(Read::Input(idx));
+        DomAccess::is_popover_open(&self.view, idx)
+    }
+    fn is_modal(&self, idx: u32) -> bool {
+        self.note(Read::Input(idx));
+        DomAccess::is_modal(&self.view, idx)
+    }
     fn has_custom_state(&self, idx: u32, state: UiStateId) -> bool {
         self.note(Read::Input(idx));
         self.view.has_custom_state(idx, state)

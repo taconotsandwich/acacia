@@ -98,3 +98,35 @@ fn read_only_read_write_in_range_out_of_range_and_default_selectors_match() {
         property::ZIndex::Integer(7)
     );
 }
+
+#[test]
+fn open_popover_open_and_modal_match_their_elements() {
+    let css = r#"
+        :open { opacity: 0.8; }
+        :popover-open { z-index: 4; }
+        :modal { z-index: 9; }
+    "#;
+    let sheet = parse_stylesheet(css).expect("stylesheet should parse");
+
+    let details_open = TestDom::single("details").with_attribute("open", "");
+    assert_eq!(resolve_style(&details_open, 0, None, std::slice::from_ref(&sheet)).opacity, 0.8);
+    let details_closed = TestDom::single("details");
+    assert_eq!(resolve_style(&details_closed, 0, None, std::slice::from_ref(&sheet)).opacity, 1.0);
+
+    let modal_dialog = TestDom::single("dialog")
+        .with_attribute("open", "true")
+        .with_modal(true);
+    let modal_style = resolve_style(&modal_dialog, 0, None, std::slice::from_ref(&sheet));
+    assert_eq!(modal_style.opacity, 0.8);
+    assert_eq!(modal_style.z_index, property::ZIndex::Integer(9));
+
+    let pop_open = TestDom::single("div")
+        .with_attribute("popover", "auto")
+        .with_popover_open(true);
+    let pop_style = resolve_style(&pop_open, 0, None, std::slice::from_ref(&sheet));
+    assert_eq!(pop_style.opacity, 1.0);
+    assert_eq!(pop_style.z_index, property::ZIndex::Integer(4));
+
+    let select_open = TestDom::single("select").with_open(true);
+    assert_eq!(resolve_style(&select_open, 0, None, std::slice::from_ref(&sheet)).opacity, 0.8);
+}

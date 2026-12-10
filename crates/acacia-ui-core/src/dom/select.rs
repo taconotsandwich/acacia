@@ -73,4 +73,13 @@ impl DomAccess for DomTree {
     fn is_default(&self, node: u32) -> bool {
         acacia_ui_style::selector::is_default_control(self, node)
     }
+    fn is_open(&self, node: u32) -> bool {
+        acacia_ui_style::selector::has_open_attribute(self, node)
+    }
+    fn is_popover_open(&self, _: u32) -> bool {
+        false
+    }
+    fn is_modal(&self, _: u32) -> bool {
+        false
+    }
 }
