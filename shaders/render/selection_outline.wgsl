@@ -43,9 +43,9 @@ fn fs_mask_hidden(in: MaskVertex) -> @location(0) vec4<f32> {
 // within its width, active first, then selected, then hovered.
 
 struct Outline {
-    active: vec4<f32>,
-    selected: vec4<f32>,
-    hovered: vec4<f32>,
+    active_color: vec4<f32>,
+    selected_color: vec4<f32>,
+    hovered_color: vec4<f32>,
     // x: opacity where the shape is hidden; y: selection width and z: hover
     // width, in target pixels.
     params: vec4<f32>,
@@ -82,9 +82,9 @@ fn fs_outline(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> 
     let selection_width = outline.params.y;
     let hover_width = outline.params.z;
     let reach = i32(ceil(max(selection_width, hover_width)));
-    var active = 0.0;
-    var selected = 0.0;
-    var hovered = 0.0;
+    var active_near = 0.0;
+    var selected_near = 0.0;
+    var hovered_near = 0.0;
     var selection_shown = 0.0;
     var hover_shown = 0.0;
     for (var dy = -reach; dy <= reach; dy = dy + 1) {
@@ -93,14 +93,14 @@ fn fs_outline(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> 
             let reach_px = length(offset);
             let around = mask_at(position.xy + offset);
             if (reach_px <= selection_width) {
-                active = max(active, around.r);
-                selected = max(selected, around.g);
+                active_near = max(active_near, around.r);
+                selected_near = max(selected_near, around.g);
                 if (max(around.r, around.g) >= 0.5) {
                     selection_shown = max(selection_shown, around.a);
                 }
             }
             if (reach_px <= hover_width) {
-                hovered = max(hovered, around.b);
+                hovered_near = max(hovered_near, around.b);
                 if (around.b >= 0.5) {
                     hover_shown = max(hover_shown, around.a);
                 }
@@ -109,14 +109,14 @@ fn fs_outline(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> 
     }
     var color = vec4<f32>(0.0);
     var shown = 0.0;
-    if (active >= 0.5) {
-        color = outline.active;
+    if (active_near >= 0.5) {
+        color = outline.active_color;
         shown = selection_shown;
-    } else if (selected >= 0.5) {
-        color = outline.selected;
+    } else if (selected_near >= 0.5) {
+        color = outline.selected_color;
         shown = selection_shown;
-    } else if (hovered >= 0.5) {
-        color = outline.hovered;
+    } else if (hovered_near >= 0.5) {
+        color = outline.hovered_color;
         shown = hover_shown;
     } else {
         discard;
