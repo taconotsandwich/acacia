@@ -4470,6 +4470,7 @@ dependencies = [
  "acacia-editor-runtime",
  "acacia-editor-shaders",
  "acacia-editor-test-support",
+ "acacia-editor-theme",
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-gpu-test-support",
