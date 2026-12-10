@@ -143,43 +143,47 @@ input[type="range"].flat-slider:disabled { cursor: default; }
 .panel { position: absolute; display: flex; flex-direction: column; background-color: var(--bg-panel); }
 .panel-title { height: 24px; padding: 5px 8px; background-color: var(--bg-header); color: var(--text); font-weight: 700; }
 
-.panel-scope.hierarchy-scope { height: 20px; background-color: var(--bg-panel); gap: 6px; }
-.hierarchy-scope label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.hierarchy-scope label:last-child { flex-grow: 1; text-align: right; }
-.hierarchy-cue { height: 20px; flex-shrink: 0; padding: 0 8px; align-content: center; color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
+.panel-footer { display: flex; align-items: center; justify-content: space-between; height: 22px; padding: 0 8px; background-color: var(--bg-header); color: var(--text-3); font-size: var(--fs-caption); flex-shrink: 0; }
+.panel-footer label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); font-size: var(--fs-caption); }
+.hierarchy-cue { height: 20px; flex-shrink: 0; padding: 0 8px; align-content: center; background-color: var(--bg-header); color: var(--text-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-caption); }
 .hierarchy-filter-strip { display: flex; flex-direction: row; align-items: center; height: 26px; flex-shrink: 0; padding: 2px 8px; gap: 6px; background-color: var(--bg-header); }
-.hierarchy-search { width: 14px; height: 22px; flex-shrink: 0; background-image: url(project://assets/ui/icons/magnifying-glass.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 4px; }
-#hierarchy-filter, #asset-filter, #structure-filter, #settings-search { flex-grow: 1; min-width: 0; padding: 0 4px; background-color: var(--bg-inset); border-color: transparent; border-radius: var(--r-sm); }
-#hierarchy-filter:focus, #asset-filter:focus, #structure-filter:focus, #settings-search:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus-ring); }
-#asset-filter { padding-left: 4px; }
+.hierarchy-search { width: 12px; height: 12px; flex-shrink: 0; background-image: url(project://assets/ui/icons/magnifying-glass.png); background-size: 12px 12px; background-repeat: no-repeat; background-position: center; opacity: 0.72; }
+#hierarchy-filter, #asset-filter, #structure-filter, #settings-search { flex-grow: 1; min-width: 0; height: 22px; padding: 0 4px; border-width: 0; background-color: transparent; color: var(--text); }
+#asset-filter { background-color: var(--bg-inset); border-radius: var(--r-sm); }
+#settings-search { background-color: var(--bg-inset); border-radius: var(--r-sm); }
+#hierarchy-filter:focus, #structure-filter:focus { box-shadow: none; }
+#asset-filter:focus, #settings-search:focus { box-shadow: 0 0 0 2px var(--focus-ring); }
 #hierarchy { flex: 0 1 auto; min-height: 0; }
 #hierarchy-blank { flex-grow: 1; }
-.hierarchy-row { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 4px; cursor: grab; }
+.hierarchy-row { position: relative; display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 8px; gap: 4px; border-radius: var(--r-xs); color: var(--text-2); cursor: grab; }
 #hierarchy.filtered .hierarchy-row, #asset-structure.filtered .hierarchy-row { cursor: default; }
 #hierarchy.dragging .hierarchy-row, #asset-structure.dragging .hierarchy-row { cursor: grabbing; }
-.hierarchy-row.hoverable:hover, .hierarchy-row.grabbed { background-color: var(--bg-hover); }
-.hierarchy-row.selected { background-color: var(--bg-selected); box-shadow: inset 2px 0 0 var(--accent); }
+.hierarchy-row.hoverable:hover, .hierarchy-row.grabbed { background-color: var(--bg-hover); color: var(--text); }
+.hierarchy-row.selected { background-color: var(--bg-selected); color: var(--text); font-weight: 500; box-shadow: inset 2px 0 0 var(--accent); }
 #hierarchy .hierarchy-row.drop-inside, #hierarchy .hierarchy-row.asset-drop-hover, #asset-structure .hierarchy-row.drop-inside { background-color: var(--drop-highlight); color: var(--text-on-accent); outline-style: none; }
+.hierarchy-guides { position: absolute; left: 8px; top: 0; bottom: 0; width: 0; background-image: linear-gradient(90deg, transparent 5px, var(--border-subtle) 5px, var(--border-subtle) 6px, transparent 6px); background-size: 12px 100%; background-repeat: repeat-x; pointer-events: none; }
+.hierarchy-guides.depth-1 { width: 12px; } .hierarchy-guides.depth-2 { width: 24px; } .hierarchy-guides.depth-3 { width: 36px; } .hierarchy-guides.depth-4 { width: 48px; } .hierarchy-guides.depth-5 { width: 60px; } .hierarchy-guides.depth-6 { width: 72px; } .hierarchy-guides.depth-7 { width: 84px; } .hierarchy-guides.depth-8 { width: 96px; }
+.hierarchy-guides.depth-9 { width: 108px; } .hierarchy-guides.depth-10 { width: 120px; } .hierarchy-guides.depth-11 { width: 132px; } .hierarchy-guides.depth-12 { width: 144px; } .hierarchy-guides.depth-13 { width: 156px; } .hierarchy-guides.depth-14 { width: 168px; } .hierarchy-guides.depth-15 { width: 180px; } .hierarchy-guides.depth-16 { width: 192px; }
 .hierarchy-disclosure-cell { width: 14px; height: 20px; flex-shrink: 0; }
-.depth-1 { margin-left: 12px; } .depth-2 { margin-left: 24px; } .depth-3 { margin-left: 36px; } .depth-4 { margin-left: 48px; } .depth-5 { margin-left: 60px; } .depth-6 { margin-left: 72px; } .depth-7 { margin-left: 84px; } .depth-8 { margin-left: 96px; }
-.depth-9 { margin-left: 108px; } .depth-10 { margin-left: 120px; } .depth-11 { margin-left: 132px; } .depth-12 { margin-left: 144px; } .depth-13 { margin-left: 156px; } .depth-14 { margin-left: 168px; } .depth-15 { margin-left: 180px; } .depth-16 { margin-left: 192px; }
+.hierarchy-disclosure-cell.depth-1, .folder-name.depth-1 { margin-left: 12px; } .hierarchy-disclosure-cell.depth-2, .folder-name.depth-2 { margin-left: 24px; } .hierarchy-disclosure-cell.depth-3, .folder-name.depth-3 { margin-left: 36px; } .hierarchy-disclosure-cell.depth-4, .folder-name.depth-4 { margin-left: 48px; } .hierarchy-disclosure-cell.depth-5, .folder-name.depth-5 { margin-left: 60px; } .hierarchy-disclosure-cell.depth-6, .folder-name.depth-6 { margin-left: 72px; } .hierarchy-disclosure-cell.depth-7, .folder-name.depth-7 { margin-left: 84px; } .hierarchy-disclosure-cell.depth-8, .folder-name.depth-8 { margin-left: 96px; }
+.hierarchy-disclosure-cell.depth-9, .folder-name.depth-9 { margin-left: 108px; } .hierarchy-disclosure-cell.depth-10, .folder-name.depth-10 { margin-left: 120px; } .hierarchy-disclosure-cell.depth-11, .folder-name.depth-11 { margin-left: 132px; } .hierarchy-disclosure-cell.depth-12, .folder-name.depth-12 { margin-left: 144px; } .hierarchy-disclosure-cell.depth-13, .folder-name.depth-13 { margin-left: 156px; } .hierarchy-disclosure-cell.depth-14, .folder-name.depth-14 { margin-left: 168px; } .hierarchy-disclosure-cell.depth-15, .folder-name.depth-15 { margin-left: 180px; } .hierarchy-disclosure-cell.depth-16, .folder-name.depth-16 { margin-left: 192px; }
 .tooltip.row-tip { padding-left: 10px; }
 .depth-1 ~ .row-tip { padding-left: 22px; } .depth-2 ~ .row-tip { padding-left: 34px; } .depth-3 ~ .row-tip { padding-left: 46px; } .depth-4 ~ .row-tip { padding-left: 58px; } .depth-5 ~ .row-tip { padding-left: 70px; } .depth-6 ~ .row-tip { padding-left: 82px; } .depth-7 ~ .row-tip { padding-left: 94px; } .depth-8 ~ .row-tip { padding-left: 106px; }
 .depth-9 ~ .row-tip { padding-left: 118px; } .depth-10 ~ .row-tip { padding-left: 130px; } .depth-11 ~ .row-tip { padding-left: 142px; } .depth-12 ~ .row-tip { padding-left: 154px; } .depth-13 ~ .row-tip { padding-left: 166px; } .depth-14 ~ .row-tip { padding-left: 178px; } .depth-15 ~ .row-tip { padding-left: 190px; } .depth-16 ~ .row-tip { padding-left: 202px; }
-.hierarchy-disclosure { width: 14px; height: 20px; border-radius: var(--r-xs); cursor: pointer; background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; }
-.hierarchy-disclosure:hover { background-color: var(--bg-hover); }
+.hierarchy-disclosure { width: 14px; height: 20px; border-radius: var(--r-xs); cursor: pointer; background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; opacity: 0.72; }
+.hierarchy-disclosure:hover { background-color: var(--bg-hover); opacity: 1; }
 .hierarchy-disclosure.expanded { background-image: url(project://assets/ui/icons/chevron-down.png); }
 .hierarchy-disclosure.collapsed { background-image: url(project://assets/ui/icons/chevron-right.png); }
 .hierarchy-label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.hierarchy-label.inactive { color: var(--text-2); }
+.hierarchy-label.inactive { color: var(--text-3); }
 .hierarchy-icon { position: relative; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
 .hierarchy-icon .asset-icon, .hierarchy-icon img { position: absolute; left: 0; top: 0; width: 12px; height: 12px; background-size: 12px 12px; object-fit: contain; }
 .hierarchy-icon.inactive { opacity: 0.5; }
 #hierarchy-icon-image { visibility: hidden; }
 .hierarchy-icon.has-thumbnail #hierarchy-icon-image { visibility: visible; }
 .hierarchy-icon.has-thumbnail #hierarchy-icon-default { visibility: hidden; }
-.hierarchy-rename { flex-grow: 1; min-width: 0; height: 20px; padding: 0 4px; background-color: var(--bg-inset); border-color: transparent; border-radius: var(--r-sm); }
-.hierarchy-rename:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--focus-ring); }
+.hierarchy-rename { flex-grow: 1; min-width: 0; height: 20px; padding: 0 4px; border-width: 0; background-color: var(--bg-inset); border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35); }
+.hierarchy-rename:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .35), 0 0 0 2px var(--focus-ring); }
 .hierarchy-badge { width: 12px; height: 12px; flex-shrink: 0; align-self: flex-start; background-size: 12px 12px; background-repeat: no-repeat; pointer-events: none; }
 .hierarchy-badge.flag { background-image: url(project://assets/ui/icons/flag.png); }
 .hierarchy-badge.warn { background-image: url(project://assets/ui/icons/exclamation-triangle.png); }

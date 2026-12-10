@@ -49,6 +49,7 @@
   </template>
   <template name="node-row">
     <div id="hierarchy-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" acacia-drop="asset" interestfor="hierarchy-row-tip" style="height: 20px">
+      <div class="hierarchy-guides" acacia-bind-class="$item.indent"></div>
       <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="hierarchy-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="hierarchy-disclosure-tip"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" variant="row-tip" id="hierarchy-row-tip"></editor-bound-tooltip>
       <div id="hierarchy-icon" class="hierarchy-icon" acacia-bind-class="$item.tone"><div id="hierarchy-icon-default" class="asset-icon" acacia-bind-class="$item.icon"></div><img id="hierarchy-icon-image"></div>
@@ -65,6 +66,7 @@
   </template>
   <template name="structure-row">
     <div id="structure-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" interestfor="structure-row-tip" style="height: 20px">
+      <div class="hierarchy-guides" acacia-bind-class="$item.indent"></div>
       <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="structure-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="structure-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="structure-disclosure-tip"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" variant="row-tip" id="structure-row-tip"></editor-bound-tooltip>
       <label class="hierarchy-label" acacia-bind-class="$item.tone" acacia-bind-hidden="!$item.label-visible" acacia-bind-text="$item.name"></label>
@@ -281,9 +283,13 @@
       <div id="dock-area" class="workspace">
         <div id="dock-leaves" class="dock-layer" acacia-items="dock-leaves" acacia-item-template="dock-leaf"></div>
         <div id="hierarchy-panel" class="panel" tabindex="-1">
-          <div class="panel-scope hierarchy-scope"><label>World</label><label>Live nodes</label></div>
+          <div class="toolbar toolbar-compact">
+            <div class="field-search">
+              <div class="hierarchy-search"></div>
+              <input id="hierarchy-filter" tabindex="1" placeholder="Filter nodes (name, s:script)" acacia-bind-value="hierarchy-filter">
+            </div>
+          </div>
           <label id="hierarchy-cue" class="hierarchy-cue" acacia-bind-hidden="!hierarchy-has-mark" acacia-bind-text="hierarchy-mark"></label>
-          <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="hierarchy-filter" tabindex="1" placeholder="Filter  (name, s:script)" acacia-bind-value="hierarchy-filter"></div>
           <acacia-list-view id="hierarchy" acacia-items="nodes" acacia-item-template="node-row" acacia-overscan="3" acacia-bind-class="hierarchy-drag" acacia-contextmenu="hierarchy-menu"></acacia-list-view>
           <div id="hierarchy-blank"></div>
         </div>
@@ -326,9 +332,16 @@
             </div>
           </div>
         <div id="structure-panel" class="panel" tabindex="-1">
-          <div class="panel-scope hierarchy-scope"><label>Asset Structure</label><label acacia-bind-text="structure-detail"></label></div>
-          <div class="hierarchy-filter-strip"><div class="hierarchy-search"></div><input id="structure-filter" placeholder="Filter Asset Structure" acacia-bind-value="structure-filter"></div>
+          <div class="toolbar toolbar-compact">
+            <div class="field-search">
+              <div class="hierarchy-search"></div>
+              <input id="structure-filter" placeholder="Filter Asset Structure" acacia-bind-value="structure-filter">
+            </div>
+          </div>
           <acacia-list-view id="asset-structure" acacia-items="structure-rows" acacia-item-template="structure-row" acacia-overscan="3" acacia-bind-class="structure-drag" acacia-contextmenu="structure-menu"></acacia-list-view>
+          <div class="panel-footer">
+            <label acacia-bind-text="structure-detail"></label>
+          </div>
         </div>
         <div id="preview-panel" class="panel" tabindex="-1">
           <div class="panel-scope preview-scope"><label>Asset Preview</label><label id="preview-label" acacia-bind-text="preview-label"></label></div>
