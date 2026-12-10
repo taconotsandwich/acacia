@@ -15,29 +15,26 @@ prove +args: vendor-ready (local-ready "dotnet" "chrome-for-testing" "node" "jq"
     shift
     case "$action" in
     kani|miri)
+        # No case inside this arm: the step catalog's shell reader follows
+        # recipes and reads no case nested in a case arm.
         profile_given=0
         profile_selector=
         while [ "$#" -gt 0 ]; do
-            case "$1" in
-            --engine-profile)
+            if [ "$1" = --engine-profile ]; then
                 [ "$#" -ge 2 ] || usage
-                profile_given=1
                 profile_selector=$2
                 shift 2
-                ;;
-            --engine-profile=*)
-                profile_given=1
+            elif [ "${1#--engine-profile=}" != "$1" ]; then
                 profile_selector=${1#--engine-profile=}
                 shift
-                ;;
-            *) usage ;;
-            esac
+            else
+                usage
+            fi
+            profile_given=1
         done
-        if [ "$profile_given" -eq 1 ]; then
-            case "$profile_selector" in
-            *[![:space:]]*) ;;
-            *) echo 'prove: --engine-profile must not be empty' >&2; exit 2 ;;
-            esac
+        if [ "$profile_given" -eq 1 ] && [ -z "$(printf '%s' "$profile_selector" | tr -d '[:space:]')" ]; then
+            echo 'prove: --engine-profile must not be empty' >&2
+            exit 2
         fi
         step=kani.classification
         [ "$action" = kani ] || step=soundness.miri
