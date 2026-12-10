@@ -43,7 +43,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `project` | Project files: asset documents, lifecycle, registry, import settings, builds, scripts, settings tables, the edit journal |
 | `presentation`, `panels`, `viewport` | View state, panel descriptors and availability, viewport surface types |
 | `dock` | Layout model, solver, minimum sizes, panel registry, persistence and controller |
-| `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, lifecycle hooks |
+| `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log |
 | `recent` | `RecentProjectEntry`, `LauncherService` |
 | `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings and preferences |

@@ -35,6 +35,9 @@ pub trait WorldViewProjection {
     fn screen_camera_preview_rect(&self) -> Option<(Entity, [u32; 4])>;
     fn screen_camera_rect(&self, entity: Entity) -> Option<[u32; 4]>;
     fn viewport_frame_rect(&self) -> Option<[u32; 4]>;
+    /// The render-buffer pixel a world point draws at, in 2D or 3D alike,
+    /// while it is in front of the camera.
+    fn screen_point(&self, world: Vec3) -> Option<[f32; 2]>;
 }
 
 pub struct WorldViewContext<'a> {
@@ -52,6 +55,52 @@ pub trait WorldViewGuidePainter {
     fn rectangle_3d(&mut self, transform: &GlobalTransform3D, size: Vec2, view_projection: Mat4, color: [u8; 4]);
     fn segment_3d(&mut self, from: Vec3, to: Vec3, view_projection: Mat4, color: [u8; 4]);
     fn screen_rectangle(&mut self, rect: [u32; 4], color: [u8; 4]);
+    /// A line `width` render-buffer pixels thick between two buffer pixels.
+    fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]);
+    /// A filled disc of `diameter` buffer pixels around a buffer pixel.
+    fn screen_disc(&mut self, center: [f32; 2], diameter: f32, color: [u8; 4]);
+    /// A ring of outer `diameter` and `thickness` buffer pixels around a
+    /// buffer pixel.
+    fn screen_ring(&mut self, center: [f32; 2], diameter: f32, thickness: f32, color: [u8; 4]);
+}
+
+/// How a pointer press, drag or release reaches a World View extension.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldViewPointerPhase {
+    Press,
+    Drag,
+    Release,
+    /// The gesture ended without a release: the extension drops what it
+    /// held.
+    Cancel,
+}
+
+/// A primary-button pointer event at a render-buffer pixel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WorldViewPointer {
+    pub phase: WorldViewPointerPhase,
+    pub position: [f32; 2],
+}
+
+/// What a package's editor session applies for a pointer gesture an
+/// extension finished: the package names the session code that reads it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WorldViewGesture {
+    pub package: &'static str,
+    pub payload: serde_json::Value,
+}
+
+/// What an extension did with a pointer event.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum WorldViewPointerOutcome {
+    /// Not the extension's: the view goes on to its gizmo and picking.
+    #[default]
+    Ignored,
+    /// The extension holds the pointer until the release.
+    Captured,
+    /// The extension holds the pointer and asks its package's session to
+    /// apply a gesture.
+    Gesture(WorldViewGesture),
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -153,6 +202,21 @@ pub trait WorldViewExtension {
         None
     }
     fn before_update(&mut self, _world: &mut World, _info: WorldViewInfo) {}
+    /// Read what the editor shows into the extension, from the snapshot the
+    /// host published: the world the view draws, and which node each entity
+    /// was loaded from.
+    fn sync_snapshot(
+        &mut self,
+        _world: &mut World,
+        _entity_to_node: &HashMap<Entity, String>,
+        _snapshot: &acacia_editor::state::EditorPanelSnapshot,
+    ) {
+    }
+    /// A primary-button pointer event over the view. An extension that
+    /// takes a press gets the drag and release that follow.
+    fn pointer(&mut self, _context: &WorldViewContext<'_>, _pointer: WorldViewPointer) -> WorldViewPointerOutcome {
+        WorldViewPointerOutcome::Ignored
+    }
     fn navigation_changed(&mut self, _world: &mut World, _info: WorldViewInfo) {}
     fn draw_guides(&self, _context: &WorldViewContext<'_>, _painter: &mut dyn WorldViewGuidePainter) {}
     fn set_screen_preview(&self, _world: &mut World, _preview: Option<WorldViewScreenPreview>) {}

@@ -15,6 +15,7 @@ use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{
     GizmoLine, GizmoPoint, ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode,
 };
+use acacia_editor_host::world_view::extensions::{WorldViewPointer, WorldViewPointerOutcome};
 use acacia_editor_host::world_view::light_handles::LightEdit;
 use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
 use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
@@ -250,6 +251,14 @@ impl WorldView for ViewportRenderer {
 
     fn selection(&self) -> &[String] {
         ViewportRenderer::selection(self)
+    }
+
+    fn sync_snapshot(&mut self, snapshot: &acacia_editor::state::EditorPanelSnapshot) {
+        drive_world_view!(self, { self.sync_extension_snapshot(snapshot) })
+    }
+
+    fn extension_pointer(&mut self, pointer: WorldViewPointer) -> WorldViewPointerOutcome {
+        drive_world_view!(self, { ViewportRenderer::extension_pointer(self, pointer) })
     }
 
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>) {

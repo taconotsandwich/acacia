@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod motion_paths;
 pub mod project;
 pub mod session;
 pub mod tween_preview;
@@ -12,6 +13,7 @@ pub mod tween_preview;
 pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     project::registration::register(_registry);
     session::registration::register(_registry);
+    motion_paths::register(_registry);
 }
 
 #[cfg(test)]

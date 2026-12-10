@@ -2,7 +2,8 @@ use acacia_core::Aabb2D;
 use acacia_core::Entity;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
 use acacia_editor_host::world_view::extensions::{
-    WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewProjection, WorldViewSurface,
+    WorldViewContext, WorldViewGuidePainter, WorldViewInfo, WorldViewPointer, WorldViewPointerOutcome,
+    WorldViewProjection, WorldViewSurface,
 };
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::ViewportPalette;
@@ -10,7 +11,7 @@ use glam::{Mat4, Vec2, Vec3};
 
 use super::ViewportRenderer;
 use super::camera::RenderSurface;
-use super::drawing::OverlayMarks;
+use super::drawing::{OverlayMarks, project_world_point_exact, world_point_to_screen_2d};
 
 impl ViewportRenderer {
     /// The colors the viewport's gizmos, outlines, guides and extensions
@@ -49,6 +50,28 @@ impl ViewportRenderer {
         for extension in &self.extensions {
             extension.draw_guides(&context, painter);
         }
+    }
+
+    /// Show the extensions what the host published: the snapshot's package
+    /// views, read against this view's world.
+    pub fn sync_extension_snapshot(&mut self, snapshot: &acacia_editor::state::EditorPanelSnapshot) {
+        for extension in &mut self.extensions {
+            extension.sync_snapshot(&mut self.app.world, &self.entity_to_node, snapshot);
+        }
+    }
+
+    /// Offer a primary-button pointer event to the extensions, in order;
+    /// the first that takes it keeps the pointer.
+    pub fn extension_pointer(&mut self, pointer: WorldViewPointer) -> WorldViewPointerOutcome {
+        let mut extensions = std::mem::take(&mut self.extensions);
+        let context = self.extension_context();
+        let outcome = extensions
+            .iter_mut()
+            .map(|extension| extension.pointer(&context, pointer))
+            .find(|outcome| *outcome != WorldViewPointerOutcome::Ignored)
+            .unwrap_or(WorldViewPointerOutcome::Ignored);
+        self.extensions = extensions;
+        outcome
     }
 
     pub fn set_navigation_overlay_visible(&mut self, visible: bool) {
@@ -106,6 +129,18 @@ impl WorldViewProjection for ViewportRenderer {
     fn viewport_frame_rect(&self) -> Option<[u32; 4]> {
         self.viewport_authoring_frame_rect()
     }
+    fn screen_point(&self, world: Vec3) -> Option<[f32; 2]> {
+        match self.editor_2d_view_rect() {
+            Some(rect) => world_point_to_screen_2d(rect, Vec2::new(world.x, world.y), self.width, self.height)
+                .map(|(x, y)| [x as f32, y as f32]),
+            None => project_world_point_exact(
+                world,
+                self.editor_view_projection_3d(),
+                self.width.max(1) as f32,
+                self.height.max(1) as f32,
+            ),
+        }
+    }
 }
 
 pub(super) struct GuidePainter<'a> {
@@ -150,5 +185,17 @@ impl WorldViewGuidePainter for GuidePainter<'_> {
 
     fn screen_rectangle(&mut self, rect: [u32; 4], color: [u8; 4]) {
         self.marks.screen_rect(rect, color);
+    }
+
+    fn screen_line(&mut self, from: [f32; 2], to: [f32; 2], width: f32, color: [u8; 4]) {
+        self.marks.thick_line(from, to, width, color);
+    }
+
+    fn screen_disc(&mut self, center: [f32; 2], diameter: f32, color: [u8; 4]) {
+        self.marks.disc(center, diameter, color);
+    }
+
+    fn screen_ring(&mut self, center: [f32; 2], diameter: f32, thickness: f32, color: [u8; 4]) {
+        self.marks.ring(center, diameter, thickness, color);
     }
 }

@@ -1,5 +1,6 @@
 use super::{BoxPressEnd, BoxSelectMode, DragMode, ViewportInput, selected_transform};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SINGLE_FRAME_REQUEST};
+use crate::world_view::extensions::{WorldViewPointerOutcome, WorldViewPointerPhase};
 use crate::world_view::light_handles::LightEdit;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use acacia_editor::state::{BuiltinTool, ConsoleEntry};
@@ -26,7 +27,9 @@ impl ViewportInput {
         if event.cancelled {
             return self.cancel_interaction(session, render);
         }
-        if (self.box_press.is_some() || self.light_start.is_some()) && event.button != "left" {
+        let left_held =
+            self.box_press.is_some() || self.light_start.is_some() || self.drag_mode() == Some(DragMode::Extension);
+        if left_held && event.button != "left" {
             return None;
         }
         let [x, y] = event.position;
@@ -49,6 +52,14 @@ impl ViewportInput {
                     render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
                     return None;
                 }
+                match render.viewport_extension_pointer(WorldViewPointerPhase::Press, [bx, by]) {
+                    WorldViewPointerOutcome::Ignored => {}
+                    outcome => {
+                        self.begin_extension_drag((x, y));
+                        render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                        return apply_gesture(session, outcome);
+                    }
+                }
                 let start = selected_transform(&session.snapshot());
                 let grabbed = start
                     .as_ref()
@@ -68,6 +79,12 @@ impl ViewportInput {
             self.begin_camera_drag(event.button, event.alt);
             result
         } else {
+            if self.drag_mode() == Some(DragMode::Extension) {
+                let outcome = render.viewport_extension_pointer(WorldViewPointerPhase::Release, [bx, by]);
+                self.end_drag();
+                render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                return apply_gesture(session, outcome);
+            }
             if let Some(axis) = self.orientation_click((x, y)) {
                 render.align_viewport(axis);
             }
@@ -110,6 +127,9 @@ impl ViewportInput {
         if self.drag_mode() == Some(DragMode::Box) {
             render.set_viewport_marquee(None);
         }
+        if self.drag_mode() == Some(DragMode::Extension) {
+            render.viewport_extension_pointer(WorldViewPointerPhase::Cancel, [0.0, 0.0]);
+        }
         let start = self.cancel_drag();
         render.end_gizmo_drag();
         render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
@@ -141,6 +161,11 @@ impl ViewportInput {
             }
             return None;
         }
+        if self.drag_mode() == Some(DragMode::Extension) {
+            let outcome = render.viewport_extension_pointer(WorldViewPointerPhase::Drag, [bx, by]);
+            render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+            return apply_gesture(session, outcome);
+        }
         if self.drag_mode() == Some(DragMode::Gizmo) {
             let (transform, id) = render.update_gizmo_drag(bx as f64, by as f64);
             return transform.zip(id).map(|(transform, id)| {
@@ -163,7 +188,7 @@ impl ViewportInput {
                 DragMode::Orbit => render.orbit_viewport(dx, dy),
                 DragMode::Pan => render.pan_viewport(dx, dy),
                 DragMode::Look => render.look_viewport(dx, dy),
-                DragMode::Gizmo | DragMode::Light | DragMode::Box => {}
+                DragMode::Gizmo | DragMode::Light | DragMode::Box | DragMode::Extension => {}
             }
             render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
@@ -242,4 +267,14 @@ fn frame_by_component_editor(session: &mut EditorSession, render: &RenderCoordin
     session
         .component_editor_frame_bounds(&node_id)
         .is_some_and(|bounds| render.frame_viewport_node_bounds(&node_id, bounds))
+}
+
+/// Apply the gesture an extension finished, through its package's session
+/// code; nothing for an extension that only holds the pointer.
+fn apply_gesture(session: &mut EditorSession, outcome: WorldViewPointerOutcome) -> Option<EditorCommandResult> {
+    let WorldViewPointerOutcome::Gesture(gesture) = outcome else {
+        return None;
+    };
+    let provider = acacia_editor::package::viewport_gesture(gesture.package)?;
+    Some((provider.apply)(session, &gesture.payload))
 }

@@ -151,6 +151,9 @@ impl WorldViewProjection for ContributionView {
     fn viewport_frame_rect(&self) -> Option<[u32; 4]> {
         None
     }
+    fn screen_point(&self, _: glam::Vec3) -> Option<[f32; 2]> {
+        None
+    }
 }
 
 #[cfg(test)]

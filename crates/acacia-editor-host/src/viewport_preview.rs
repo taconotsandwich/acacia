@@ -38,11 +38,13 @@ pub fn sync_authoring_viewport_preview(
     };
     renderer.set_selection(&preview.selection);
     if preview_content_matches(active_key.as_ref(), &preview.key) {
+        renderer.sync_snapshot(&snapshot);
         return Ok(false);
     }
 
     renderer.reload_world(&preview.world)?;
     renderer.set_selection(&preview.selection);
+    renderer.sync_snapshot(&snapshot);
     *active_key = Some(preview.key);
     Ok(true)
 }

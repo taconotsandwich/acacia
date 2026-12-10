@@ -34,6 +34,12 @@ impl WorldViewGuidePainter for Recorder {
     }
 
     fn screen_rectangle(&mut self, _: [u32; 4], _: [u8; 4]) {}
+
+    fn screen_line(&mut self, _: [f32; 2], _: [f32; 2], _: f32, _: [u8; 4]) {}
+
+    fn screen_disc(&mut self, _: [f32; 2], _: f32, _: [u8; 4]) {}
+
+    fn screen_ring(&mut self, _: [f32; 2], _: f32, _: f32, _: [u8; 4]) {}
 }
 
 /// A view from `eye` toward the origin, with +Y up.

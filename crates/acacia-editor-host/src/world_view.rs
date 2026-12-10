@@ -106,6 +106,12 @@ pub trait WorldView {
     fn screen_point(&self, world: [f32; 3]) -> Option<[i32; 2]>;
     /// The selected node ids in selection order, the active node last.
     fn selection(&self) -> &[String];
+    /// Show the view's extensions the snapshot the host published, which
+    /// carries the package views they draw from.
+    fn sync_snapshot(&mut self, snapshot: &acacia_editor::state::EditorPanelSnapshot);
+    /// Offer a primary-button pointer event at a render-buffer pixel to the
+    /// view's extensions, before the gizmo and picking.
+    fn extension_pointer(&mut self, pointer: extensions::WorldViewPointer) -> extensions::WorldViewPointerOutcome;
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, points: Vec<GizmoPoint>);
     fn set_follow_game_camera_effects(&mut self, enabled: bool);
     /// Draw every frame through `frame` in place of a plain update, until

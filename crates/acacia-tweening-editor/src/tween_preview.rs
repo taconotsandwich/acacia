@@ -10,14 +10,14 @@ pub mod bindings;
 pub mod frame;
 
 /// Session-owned binding for an editor preview. This is not serialized into a clip.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct TweenPreviewBinding {
     pub name: String,
     pub node_id: String,
     pub target: TweenPreviewTarget,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum TweenPreviewTarget {
     Transform(TransformProperty),
     Component {

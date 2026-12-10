@@ -210,6 +210,15 @@ impl WorldView for UnavailableWorldView {
         &self.selection
     }
 
+    fn sync_snapshot(&mut self, _snapshot: &acacia_editor::state::EditorPanelSnapshot) {}
+
+    fn extension_pointer(
+        &mut self,
+        _pointer: crate::world_view::extensions::WorldViewPointer,
+    ) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        crate::world_view::extensions::WorldViewPointerOutcome::Ignored
+    }
+
     fn frame_selected(&mut self) -> bool {
         false
     }

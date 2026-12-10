@@ -19,6 +19,14 @@ use acacia_editor_protocol::viewport::{SnapSettings, ToolShape, ToolView};
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
 
+/// What an extension of a test view answers a pointer, in order, and the
+/// pointer events it was offered.
+#[derive(Default)]
+pub(crate) struct PointerScript {
+    pub outcomes: std::collections::VecDeque<crate::world_view::extensions::WorldViewPointerOutcome>,
+    pub seen: Vec<crate::world_view::extensions::WorldViewPointer>,
+}
+
 /// The app a test World View keeps its world in: the node plugin.
 pub fn authoring_app() -> acacia_app::App {
     let mut app = acacia_app::App::new();
@@ -59,6 +67,8 @@ pub struct TestWorldView {
     pub(crate) node_points: Vec<(String, [f32; 2])>,
     /// The box selection marquee the view shows, shared with the test.
     pub(crate) marquee: Rc<Cell<Option<Aabb2D>>>,
+    /// What the view's extensions answer a pointer, shared with the test.
+    pub(crate) pointer_script: Option<Rc<std::cell::RefCell<PointerScript>>>,
 }
 
 impl TestWorldView {
@@ -84,6 +94,7 @@ impl TestWorldView {
             picked: None,
             node_points: Vec::new(),
             marquee: Rc::default(),
+            pointer_script: None,
         }
     }
 
@@ -326,6 +337,20 @@ impl WorldView for TestWorldView {
         &self.selection
     }
 
+    fn sync_snapshot(&mut self, _snapshot: &acacia_editor::state::EditorPanelSnapshot) {}
+
+    fn extension_pointer(
+        &mut self,
+        pointer: crate::world_view::extensions::WorldViewPointer,
+    ) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        let Some(script) = &self.pointer_script else {
+            return Default::default();
+        };
+        let mut script = script.borrow_mut();
+        script.seen.push(pointer);
+        script.outcomes.pop_front().unwrap_or_default()
+    }
+
     fn set_extension_gizmos(&mut self, lines: Vec<GizmoLine>, _points: Vec<GizmoPoint>) {
         self.gizmos = lines;
     }
@@ -500,4 +525,18 @@ const TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory = crate::wor
 #[cfg(test)]
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(TEST_WORLD_VIEW);
+    registry.add(TEST_VIEWPORT_GESTURES);
 }
+
+/// The package whose viewport gestures answer with the payload's `n`.
+#[cfg(test)]
+pub(crate) const GESTURE_PACKAGE: &str = "test-gestures";
+
+#[cfg(test)]
+const TEST_VIEWPORT_GESTURES: acacia_editor::package::ViewportGestureProvider =
+    acacia_editor::package::ViewportGestureProvider {
+        package: GESTURE_PACKAGE,
+        apply: |_, payload| {
+            acacia_editor::session::EditorCommandResult::no_op(format!("applied {}", payload["n"]), "test", Vec::new())
+        },
+    };

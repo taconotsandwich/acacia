@@ -10,6 +10,7 @@ use acacia_editor::state::{InspectorField, TimelinePanelView};
 use acacia_tween::TweenClip;
 use acacia_value::ValueShape;
 
+use crate::motion_paths::TweenMotionView;
 use crate::project::{self, TweenPreviewAsset};
 use crate::tween_preview::{TweenPreviewBinding, TweenPreviewTarget};
 
@@ -66,6 +67,24 @@ pub(super) fn read_tween_preview(session: &EditorSession, view: &mut TimelinePan
         view.status_label = "Set preview bindings in Inspector; lanes use parent-local seconds".into();
     }
     preview_fields(session, &asset)
+}
+
+/// The selected tween as the viewport draws its motion paths, with each
+/// target's binding as the session holds it.
+pub(super) fn read_tween_motion(session: &EditorSession) -> Option<TweenMotionView> {
+    let asset = project::selected_tween_preview_asset(session.editor_state()).ok()?;
+    let bindings = asset
+        .targets
+        .iter()
+        .map(|(name, kind)| preview_binding(session, &asset.asset_id, name, *kind))
+        .collect();
+    Some(TweenMotionView {
+        clip: asset.clip.serialize().ok()?,
+        asset_id: asset.asset_id,
+        revision: asset.revision,
+        bindings,
+        keys: asset.keys,
+    })
 }
 
 /// Set one preview row of the tween `asset_id`.
