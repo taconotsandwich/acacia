@@ -278,3 +278,21 @@ fn the_dialog_keeps_the_design_label_gaps() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// The fields and buttons are the design's 24 px large controls.
+#[test]
+fn the_dialog_fields_and_buttons_are_24_px_tall() {
+    let (mut app, thread, entity) = fixture();
+    begin(&mut app, entity);
+    let heights = [
+        "new-project-name",
+        "new-project-location",
+        "new-project-browse",
+        "new-project-cancel",
+        "new-project-confirm",
+    ]
+    .map(|id| asset_browser::rect(&app, entity, id, None).height.get());
+    assert_eq!(heights, [24.0; 5]);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
