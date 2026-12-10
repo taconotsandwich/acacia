@@ -92,6 +92,17 @@ impl MountedUiInstance {
     }
 }
 
+impl<'a> MountedDom<'a> {
+    /// `idx`'s element children as selectors count them: every one but the
+    /// internal hint popovers `title` adds, which no author wrote.
+    fn authored_element_children(self, idx: u32) -> impl Iterator<Item = u32> + 'a {
+        let nodes = self.nodes;
+        self.dom
+            .element_children(idx)
+            .filter(move |&child| nodes[child as usize].tooltip_owner.is_none())
+    }
+}
+
 impl DomAccess for MountedDom<'_> {
     fn tag(&self, idx: u32) -> &str {
         &self.dom.nodes[idx as usize].tag
@@ -114,11 +125,11 @@ impl DomAccess for MountedDom<'_> {
     }
 
     fn child_count(&self, idx: u32) -> usize {
-        self.dom.element_children(idx).count()
+        self.authored_element_children(idx).count()
     }
 
     fn child_at(&self, idx: u32, position: usize) -> Option<u32> {
-        self.dom.element_children(idx).nth(position)
+        self.authored_element_children(idx).nth(position)
     }
 
     fn has_content(&self, idx: u32) -> bool {
@@ -129,7 +140,7 @@ impl DomAccess for MountedDom<'_> {
                 .is_some_and(|text| !text.is_empty());
         has_own_runtime_text
             || self.dom.nodes[idx as usize].children.iter().any(|child| {
-                self.dom.nodes[*child as usize].is_element()
+                (self.dom.nodes[*child as usize].is_element() && self.nodes[*child as usize].tooltip_owner.is_none())
                     || MountedDom::text(*self, *child).is_some_and(|text| !text.is_empty())
             })
     }

@@ -108,6 +108,10 @@ pub struct MountedNode {
     /// move them: the script that put them there puts them again, and until it
     /// does they are clamped to the value the field holds.
     pub text_ranges: Vec<acacia_ui_text::ClassedRange>,
+    /// Internal `popover="hint"` node created for this element's `title` attribute.
+    pub(crate) tooltip_node: Option<u32>,
+    /// Owning element when this node is an internal `title` hint popover.
+    pub(crate) tooltip_owner: Option<u32>,
 }
 
 /// How the selected run of one element's text is drawn.
@@ -234,6 +238,8 @@ impl MountedNode {
             selection_style: None,
             placeholder_color: None,
             text_ranges: Vec::new(),
+            tooltip_node: None,
+            tooltip_owner: None,
         }
     }
 }

@@ -171,3 +171,45 @@ fn raising_a_menu_puts_the_tooltip_away() {
     rest(&mut world, [290.0, 30.0]);
     assert!(open(&world, canvas, "#lid-tip"), "back after resting elsewhere");
 }
+
+/// A control with nothing but a `title`, which the runtime shows in a hint of
+/// its own.
+const TITLE_PAGE: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#save { position: absolute; left: 100px; top: 80px; width: 40px; height: 20px; interest-delay-start: 0s; }
+</style></head><body><button id="save" title="Save the scene"></button></body></html>"#;
+
+/// An element's `title` is shown in a hint above it once the pointer has
+/// rested on it, sized by its words, and the hint goes when the pointer
+/// leaves.
+#[test]
+fn a_title_opens_a_hint_above_the_element_it_is_written_on() {
+    let (mut world, canvas) = world_with_page(TITLE_PAGE);
+    let owner = node_index(&world, canvas, "#save");
+    let hint = world
+        .resource::<UiDocumentStore>()
+        .get(canvas)
+        .and_then(|state| state.tooltip_node(owner))
+        .expect("a title owns a hint");
+    assert!(!up(&world, canvas, hint), "closed until the pointer rests");
+    rest(&mut world, [120.0, 90.0]);
+    assert!(up(&world, canvas, hint), "open once the pointer rests on the element");
+    {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let bubble = acacia_ui_mount::systems::coordinates::absolute_layout_rect(
+            state.view(),
+            &state.layout_tree,
+            &state.inline_layout,
+            hint,
+        )
+        .expect("an open hint is laid out");
+        assert!(bubble.y + bubble.height <= 80.0, "above the element: {bubble:?}");
+        assert!(
+            bubble.width > 0.0 && bubble.height > 0.0,
+            "sized by its words: {bubble:?}"
+        );
+    }
+    rest(&mut world, [300.0, 150.0]);
+    assert!(!up(&world, canvas, hint), "gone once the pointer leaves");
+}

@@ -34,7 +34,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
-| `src/popup.rs` | which popup owns the pointer and what closes one |
+| `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title` |
 | `src/window.rs`, `src/cancel.rs` | cursor requests; what a window losing focus lets go of |
 | `src/platform.rs` | `ui_accessibility_action_system` |
 | `src/osk.rs`, `build.rs` | `UiOnScreenKeyboard` and its compiled layouts |

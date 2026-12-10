@@ -26,12 +26,18 @@ impl MountedUiInstance {
             }
         }
         if flags.intersects(DirtyFlags::STYLE_DIRTY) {
+            if let Some(hint) = nodes[index as usize].tooltip_node {
+                nodes[hint as usize].mark(DirtyFlags::STYLE_DIRTY);
+            }
             let stack = &mut self.style_dirty_stack;
             stack.clear();
             stack.extend_from_slice(&dom.nodes[index as usize].children);
             while let Some(child_idx) = stack.pop() {
                 stack.extend_from_slice(&dom.nodes[child_idx as usize].children);
                 nodes[child_idx as usize].mark(DirtyFlags::STYLE_DIRTY);
+                if let Some(hint) = nodes[child_idx as usize].tooltip_node {
+                    nodes[hint as usize].mark(DirtyFlags::STYLE_DIRTY);
+                }
             }
         }
     }

@@ -33,6 +33,7 @@ pub use style_storage::{UiMaterialReservation, UiMaterialSnapshot, UiStyleReserv
 pub(crate) mod svg_shape;
 pub use svg_shape::parse_svg_view_box;
 mod table;
+mod tooltip;
 pub mod tree;
 mod values;
 pub(crate) use values::node_has_audio_cue_for_event;
@@ -465,6 +466,7 @@ impl MountedUiInstance {
         crate::systems::controls::panels::initialize(&mut instance);
         for idx in 0..instance.node_count() as u32 {
             instance.refresh_svg_shape_path(idx);
+            instance.sync_tooltip_node(idx);
         }
         instance
     }

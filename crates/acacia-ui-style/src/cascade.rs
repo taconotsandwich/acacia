@@ -157,6 +157,28 @@ static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
     crate::parser::parse_stylesheet(UA_CONTROL_DEFAULTS_CSS).expect("UA control defaults stylesheet must parse")
 });
 
+const UA_TOOLTIP_CSS: &str = r#"
+*::-acacia-tooltip {
+    display: block;
+    position-area: top;
+    position-try-fallbacks: flip-block;
+    margin: 6px 0;
+    padding: 4px 8px;
+    max-width: 260px;
+    font-size: 12px;
+    color: #f0f0f5;
+    background-color: #1c1d24;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #3a3d4a;
+    border-radius: 4px;
+    pointer-events: none;
+}
+"#;
+
+static UA_TOOLTIP_STYLESHEET: LazyLock<Stylesheet> =
+    LazyLock::new(|| crate::parser::parse_stylesheet(UA_TOOLTIP_CSS).expect("UA tooltip stylesheet must parse"));
+
 pub(crate) fn ua_stylesheets() -> [&'static Stylesheet; 2] {
     [&*UA_STYLESHEET, &*UA_CONTROL_DEFAULTS_STYLESHEET]
 }
@@ -399,6 +421,46 @@ impl StyleResolver {
             .content
             .resolve_attr(|name| dom.authored_attribute(node_index, name).map(str::to_owned));
         Some(style)
+    }
+
+    /// Resolve an element's `::-acacia-tooltip` hint box, layering any matching
+    /// author rules over user-agent defaults and inheriting from `element_style`.
+    pub fn resolve_tooltip(
+        dom: &dyn DomAccess,
+        node_index: u32,
+        element_style: &ComputedStyle,
+        stylesheets: &[Stylesheet],
+        scope: StyleContext<'_>,
+    ) -> ComputedStyle {
+        let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
+        let mut order = 0usize;
+
+        Self::collect_matches(
+            &UA_TOOLTIP_STYLESHEET,
+            CascadeOrigin::UserAgent,
+            false,
+            dom,
+            node_index,
+            Some((PseudoElement::Tooltip, PseudoState::empty())),
+            scope,
+            &mut matched,
+            &mut order,
+        );
+        for stylesheet in stylesheets {
+            Self::collect_matches(
+                stylesheet,
+                CascadeOrigin::Author,
+                false,
+                dom,
+                node_index,
+                Some((PseudoElement::Tooltip, PseudoState::empty())),
+                scope,
+                &mut matched,
+                &mut order,
+            );
+        }
+        let container = scope.containers.query_container(node_index, None);
+        cascade_with_container(matched, Some(element_style), scope, container).0
     }
 
     /// Collect every declaration in one stylesheet that reaches what is being

@@ -329,6 +329,13 @@ impl MountedUiInstance {
         for (_, item) in &projection.mounted {
             children.push(projection.items[*item].root);
         }
+        children.extend(
+            self.dom.nodes[element as usize]
+                .children
+                .iter()
+                .copied()
+                .filter(|&child| self.nodes[child as usize].tooltip_owner.is_some()),
+        );
         if self.dom.nodes[element as usize].children == children {
             return false;
         }
@@ -350,6 +357,7 @@ impl MountedUiInstance {
             let mut stack = vec![child];
             while let Some(node) = stack.pop() {
                 self.refresh_svg_shape_path(node);
+                self.sync_tooltip_node(node);
                 stack.extend_from_slice(&self.dom.nodes[node as usize].children);
             }
         }

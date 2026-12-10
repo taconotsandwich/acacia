@@ -80,9 +80,14 @@ impl MountedUiInstance {
 
     /// Identity of one mounted node.
     pub fn identify(&self, node: u32) -> UiElementId {
-        let generation = if (node as usize) < self.authored_children.len() {
+        let owner_or_node = self
+            .nodes
+            .get(node as usize)
+            .and_then(|entry| entry.tooltip_owner)
+            .unwrap_or(node);
+        let generation = if (owner_or_node as usize) < self.authored_children.len() {
             self.generation
-        } else if let Some((view, item)) = self.projected_item(node) {
+        } else if let Some((view, item)) = self.projected_item(owner_or_node) {
             self.collections.projection(view).expect("projected view").items[item].generation
         } else {
             return UiElementId::NONE;

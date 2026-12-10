@@ -255,6 +255,9 @@ impl MountedUiInstance {
             self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
         }
         self.apply_svg_attribute_invalidation(idx, name);
+        if name == crate::popup::authored::TITLE {
+            self.sync_tooltip_node(idx);
+        }
         // These values are the ones selectors or selection-key comparisons read,
         // so writing one restyles the element and everything under it.
         if matches!(
@@ -283,6 +286,9 @@ impl MountedUiInstance {
         self.structural_readers.input_changed(idx);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         self.apply_svg_attribute_invalidation(idx, name);
+        if name == crate::popup::authored::TITLE {
+            self.sync_tooltip_node(idx);
+        }
         if matches!(
             name,
             "checked" | "indeterminate" | "disabled" | "placeholder" | "value" | "aria-selected"
