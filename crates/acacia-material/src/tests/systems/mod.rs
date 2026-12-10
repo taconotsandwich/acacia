@@ -853,12 +853,14 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
         Vec::new(),
     )
     .unwrap();
-    shaders
-        .insert(
-            acacia_shader::VariantKey::new("skinned_deform", std::collections::BTreeSet::new()),
-            package,
-        )
-        .unwrap();
+    for kernel in ["skinned_deform", "skinned_surface_frame"] {
+        shaders
+            .insert(
+                acacia_shader::VariantKey::new(kernel, std::collections::BTreeSet::new()),
+                package.clone(),
+            )
+            .unwrap();
+    }
     let mut skinned_store = acacia_render3d::SkinnedMeshGpuStore::new();
     skinned_store.install_deformer(acacia_render3d::SkinnedMeshDeformerGpu::from_library(&gpu, &shaders).unwrap());
 
