@@ -123,3 +123,72 @@ fn data_exposes_staged_instances() {
 
     assert_eq!(buf.data()[0].entity_index, 42);
 }
+
+#[test]
+fn billboard_sizing_bounds_and_base_matrix_sanitize_inputs() {
+    use glam::{Mat4, Vec2, Vec3, Vec4};
+
+    assert_eq!(INSTANCE_FLAG_BILLBOARD, 1);
+
+    // Positive, negative, zero, tiny, and non-finite authored sizes.
+    assert_eq!(sanitize_billboard_size(Vec2::new(2.5, -3.5)), Vec2::new(2.5, 3.5));
+    assert_eq!(sanitize_billboard_size(Vec2::ZERO), Vec2::splat(0.001));
+    assert_eq!(
+        sanitize_billboard_size(Vec2::new(0.0002, 0.001)),
+        Vec2::new(0.001, 0.001)
+    );
+    assert_eq!(sanitize_billboard_size(Vec2::new(f32::NAN, 4.0)), Vec2::new(1.0, 4.0));
+    assert_eq!(
+        sanitize_billboard_size(Vec2::new(2.0, f32::INFINITY)),
+        Vec2::new(2.0, 1.0)
+    );
+    assert_eq!(
+        sanitize_billboard_size(Vec2::new(f32::NEG_INFINITY, -0.5)),
+        Vec2::new(1.0, 0.5)
+    );
+
+    // Extents multiply sanitized size by clamped |scale.xy| and guard non-finite scale.
+    assert_eq!(
+        billboard_extents(Vec2::new(2.0, 3.0), Vec3::new(4.0, -5.0, 9.0)),
+        Vec2::new(8.0, 15.0)
+    );
+    assert_eq!(
+        billboard_extents(Vec2::new(2.0, 3.0), Vec3::ZERO),
+        Vec2::new(0.002, 0.003)
+    );
+    assert_eq!(
+        billboard_extents(Vec2::new(2.0, 3.0), Vec3::new(f32::NAN, 2.0, 1.0)),
+        Vec2::new(2.0, 6.0)
+    );
+    assert_eq!(
+        billboard_extents(Vec2::new(2.0, 3.0), Vec3::new(4.0, f32::INFINITY, 1.0)),
+        Vec2::new(8.0, 3.0)
+    );
+
+    // Bounding radius picks max(size.x, size.y) * max(scale.length(), 1.0) * 0.5.
+    assert_eq!(billboard_bounding_radius(Vec2::new(4.0, 2.0), Vec3::splat(0.2)), 2.0);
+    assert_eq!(
+        billboard_bounding_radius(Vec2::new(2.0, 6.0), Vec3::new(3.0, 4.0, 0.0)),
+        15.0
+    );
+    assert_eq!(
+        billboard_bounding_radius(Vec2::new(4.0, 2.0), Vec3::new(f32::NAN, 1.0, 0.0)),
+        2.0
+    );
+    assert_eq!(
+        billboard_bounding_radius(Vec2::new(4.0, 2.0), Vec3::new(f32::INFINITY, 1.0, 0.0)),
+        2.0
+    );
+
+    // Base matrix stores extents in m[0].x / m[1].y, +Z in m[2], and center in m[3].
+    let matrix = billboard_instance_matrix(Vec3::new(1.5, -2.5, 3.5), Vec2::new(4.0, 5.0));
+    assert_eq!(
+        matrix,
+        Mat4::from_cols(
+            Vec4::new(4.0, 0.0, 0.0, 0.0),
+            Vec4::new(0.0, 5.0, 0.0, 0.0),
+            Vec4::Z,
+            Vec4::new(1.5, -2.5, 3.5, 1.0),
+        )
+    );
+}

@@ -231,53 +231,150 @@ fn inactive_entities_and_disabled_renderers_hold_no_slot() {
 }
 
 #[test]
-fn billboards_keep_one_previous_matrix_per_frame() {
+fn billboards_sync_base_extents_settle_motion_and_support_teleports() {
+    use crate::instance_buffer::{
+        INSTANCE_FLAG_BILLBOARD, billboard_bounding_radius, billboard_extents, billboard_instance_matrix,
+    };
+    use glam::Vec2;
+
     let mut world = world();
     let entity = world.spawn();
-    world.insert(entity, at(Vec3::ZERO));
+    world.insert(
+        entity,
+        GlobalTransform3D {
+            position: Vec3::new(1.0, 2.0, 3.0),
+            rotation: Quat::from_rotation_y(0.7),
+            scale: Vec3::new(2.0, 3.0, 4.0),
+        },
+    );
+    let material = MaterialId(AssetId::new());
     world.insert(
         entity,
         BillboardRenderer {
-            material: MaterialId(AssetId::new()),
+            material,
+            size: Vec2::new(5.0, 7.0),
             ..BillboardRenderer::default()
         },
     );
     frame(&mut world);
+
     let slot = table(&world).slot_of(entity).unwrap();
-    let face = |angle: f32| Mat4::from_rotation_y(angle);
+    let expected_first = billboard_instance_matrix(Vec3::new(1.0, 2.0, 3.0), Vec2::new(10.0, 21.0)).to_cols_array_2d();
+    {
+        let record = *table(&world).record(slot);
+        assert_eq!(record.flags, INSTANCE_FLAG_BILLBOARD);
+        assert_eq!(record.bounds_center, [1.0, 2.0, 3.0]);
+        assert_eq!(
+            record.bounds_radius,
+            billboard_bounding_radius(Vec2::new(5.0, 7.0), Vec3::new(2.0, 3.0, 4.0))
+        );
+        assert_eq!(record.model_matrix, expected_first);
+        assert_eq!(record.previous_model_matrix, expected_first);
+        assert!(!table(&world).is_moving(slot));
+    }
 
-    let table_mut = world.resource_mut::<InstanceTable>();
-    table_mut.write_billboard(slot, face(0.1));
-    assert_eq!(
-        table_mut.record(slot).previous_model_matrix,
-        face(0.1).to_cols_array_2d(),
-        "a first draw has no history"
-    );
-    table_mut.write_billboard(slot, face(0.2));
-    assert_eq!(
-        table_mut.record(slot).previous_model_matrix,
-        face(0.1).to_cols_array_2d(),
-        "a second view in the same frame keeps the frame's previous matrix"
-    );
+    // Steady frames with no component change queue zero uploads.
+    assert_eq!(frame(&mut world), 0);
 
-    frame(&mut world);
-    let table_mut = world.resource_mut::<InstanceTable>();
-    table_mut.write_billboard(slot, face(0.3));
-    assert_eq!(
-        table_mut.record(slot).previous_model_matrix,
-        face(0.2).to_cols_array_2d(),
-        "the next frame moves from the last matrix drawn"
+    // Moving the billboard updates model_matrix, retains previous_model_matrix, and settles next frame.
+    world.insert(
+        entity,
+        GlobalTransform3D {
+            position: Vec3::new(4.0, 5.0, 6.0),
+            rotation: Quat::IDENTITY,
+            scale: Vec3::new(2.0, 3.0, 4.0),
+        },
     );
+    assert_eq!(frame(&mut world), 1);
+    let expected_second = billboard_instance_matrix(Vec3::new(4.0, 5.0, 6.0), Vec2::new(10.0, 21.0)).to_cols_array_2d();
+    {
+        let t = table(&world);
+        assert!(t.is_moving(slot));
+        assert_eq!(t.record(slot).model_matrix, expected_second);
+        assert_eq!(t.record(slot).previous_model_matrix, expected_first);
+    }
+    assert_eq!(frame(&mut world), 1, "settling frame rewrites previous_model_matrix");
+    assert_eq!(frame(&mut world), 0);
+    assert!(!table(&world).is_moving(slot));
+    assert_eq!(table(&world).record(slot).previous_model_matrix, expected_second);
 
-    frame(&mut world);
-    frame(&mut world);
-    let table_mut = world.resource_mut::<InstanceTable>();
-    table_mut.write_billboard(slot, face(0.4));
-    assert_eq!(
-        table_mut.record(slot).previous_model_matrix,
-        face(0.4).to_cols_array_2d(),
-        "a skipped frame drops the history"
+    // Resizing the billboard updates stored size so a subsequent teleport uses the updated size.
+    world.insert(
+        entity,
+        BillboardRenderer {
+            material,
+            size: Vec2::new(8.0, 9.0),
+            ..BillboardRenderer::default()
+        },
     );
+    assert_eq!(frame(&mut world), 1);
+
+    let teleport_pose = GlobalTransform3D {
+        position: Vec3::new(10.0, 20.0, 30.0),
+        rotation: Quat::from_rotation_z(0.5),
+        scale: Vec3::new(3.0, 2.0, 1.0),
+    };
+    let teleport_mat =
+        Mat4::from_scale_rotation_translation(teleport_pose.scale, teleport_pose.rotation, teleport_pose.position);
+    // Teleport followed by a post-teleport move in the same frame preserves motion from destination.
+    world.insert(
+        entity,
+        GlobalTransform3D {
+            position: Vec3::new(12.0, 20.0, 30.0),
+            ..teleport_pose
+        },
+    );
+    sync_instance_table(&mut world);
+    world
+        .resource_mut::<InstanceTable>()
+        .apply_teleports(std::iter::once((entity, teleport_mat)));
+    let expected_teleport_prev = billboard_instance_matrix(
+        Vec3::new(10.0, 20.0, 30.0),
+        billboard_extents(Vec2::new(8.0, 9.0), Vec3::new(3.0, 2.0, 1.0)),
+    )
+    .to_cols_array_2d();
+    assert_eq!(table(&world).record(slot).previous_model_matrix, expected_teleport_prev);
+    assert!(table(&world).is_moving(slot));
+    frame(&mut world);
+    assert!(!table(&world).is_moving(slot));
+
+    // Replacing a crossfading mesh renderer with a billboard clears crossfade and resets flags,
+    // and switching back to a mesh clears INSTANCE_FLAG_BILLBOARD.
+    let switched = spawn_mesh(&mut world, at(Vec3::X));
+    frame(&mut world);
+    let switched_slot = table(&world).slot_of(switched).unwrap();
+    assert_eq!(table(&world).record(switched_slot).flags, 0);
+    assert!(
+        world
+            .resource_mut::<InstanceTable>()
+            .set_crossfade(switched, 0.35)
+            .is_some()
+    );
+    world.remove::<MeshRenderer3D>(switched);
+    world.insert(
+        switched,
+        BillboardRenderer {
+            material,
+            size: Vec2::splat(2.0),
+            ..BillboardRenderer::default()
+        },
+    );
+    frame(&mut world);
+    assert_eq!(table(&world).crossfade_slot_of(switched), None);
+    assert_eq!(table(&world).record(switched_slot).flags, INSTANCE_FLAG_BILLBOARD);
+    assert!(!table(&world).is_moving(switched_slot));
+
+    world.remove::<BillboardRenderer>(switched);
+    world.insert(
+        switched,
+        MeshRenderer3D {
+            material,
+            ..MeshRenderer3D::default()
+        },
+    );
+    frame(&mut world);
+    assert_eq!(table(&world).record(switched_slot).flags, 0);
+    assert!(!table(&world).is_moving(switched_slot));
 }
 
 #[test]

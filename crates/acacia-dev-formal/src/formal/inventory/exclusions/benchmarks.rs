@@ -450,6 +450,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-rendering3d-shader-aot benchmark `subsurface_oracle` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-rendering3d-shader-aot",
+        target: "transparent_billboard_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-rendering3d-shader-aot benchmark `transparent_billboard_prep` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-terrain",
         target: "terrain_hot_paths",
         target_kind: "bench",

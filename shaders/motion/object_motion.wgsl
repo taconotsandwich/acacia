@@ -31,19 +31,31 @@ fn vs_main(
     var out: MotionOutput;
 #ifdef GPU_DRIVEN_INSTANCING
     let instance = instances[visible_indices[index]];
-    let m = instance.model_matrix;
-    let previous = instance.previous_model_matrix;
+    let raw_m = instance.model_matrix;
+    let raw_previous = instance.previous_model_matrix;
     let previous_position = position;
-    out.moving = select(0u, 1u, any(m[0] != previous[0]) || any(m[1] != previous[1])
-        || any(m[2] != previous[2]) || any(m[3] != previous[3]));
+    out.moving = select(0u, 1u, any(raw_m[0] != raw_previous[0]) || any(raw_m[1] != raw_previous[1])
+        || any(raw_m[2] != raw_previous[2]) || any(raw_m[3] != raw_previous[3]));
 #else
     let instance = instances[index];
-    let m = instance.model_matrix;
-    let previous = instance.previous_model_matrix;
+    let raw_m = instance.model_matrix;
+    let raw_previous = instance.previous_model_matrix;
     // CPU collection selects moving draws; every covered primitive participates,
     // including triangles whose provoking vertex did not deform.
     out.moving = 1u;
 #endif
+    let m = resolve_instance_model_matrix(
+        instance.flags,
+        raw_m,
+        camera.view,
+        camera.camera_position,
+    );
+    let previous = resolve_instance_model_matrix(
+        instance.flags,
+        raw_previous,
+        camera.view,
+        camera.camera_position,
+    );
     let world_pos = m * vec4<f32>(position, 1.0);
     out.clip_position = camera.view_proj * world_pos;
     out.current_clip = camera.unjittered_view_proj * world_pos;

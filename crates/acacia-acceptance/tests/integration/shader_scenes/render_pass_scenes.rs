@@ -192,6 +192,32 @@ fn the_opaque_scene_draws_each_cube_once_in_the_gbuffer_pass() {
 }
 
 #[test]
+fn the_transparent_and_billboard_scenes_draw_every_entity_in_the_transparent_pass() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (label, mut app) in [
+        ("transparent", scenes::transparent_scene(&gpu, 256)),
+        ("billboard", scenes::billboard_scene(&gpu, 256)),
+    ] {
+        scenes::start_timing(&mut app, &gpu);
+        for _ in 0..FRAMES {
+            let passes = frame_passes(&mut app, &gpu);
+            assert!(
+                pass_time(&passes, |name| name == "transparent") > 0.0,
+                "{label}: the transparent pass must be timed"
+            );
+            assert_eq!(
+                app.world.resource::<acacia_material::DrawLists>().transparent.len(),
+                256,
+                "{label}: every entity is in view"
+            );
+        }
+        assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+    }
+}
+
+#[test]
 fn the_subsurface_scene_covers_thirty_percent_and_gathers_only_while_it_is_on() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;

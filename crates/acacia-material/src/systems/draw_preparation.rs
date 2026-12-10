@@ -253,56 +253,6 @@ pub(super) fn resolve_lod_gpu_mesh(
     mesh_gpu_store.get_or_upload(&mesh_filter.mesh, gpu, buffers).cloned()
 }
 
-pub(super) fn safe_normalize(value: Vec3, fallback: Vec3) -> Vec3 {
-    let len = value.length();
-    if len.is_finite() && len > f32::EPSILON {
-        value / len
-    } else {
-        fallback
-    }
-}
-
-pub(super) fn billboard_basis(camera_transform: &GlobalTransform3D, center: Vec3) -> (Vec3, Vec3, Vec3) {
-    let camera_forward = camera_transform.rotation * Vec3::Z;
-    let normal = safe_normalize(
-        camera_transform.position - center,
-        safe_normalize(-camera_forward, Vec3::Z),
-    );
-    let up_hint = camera_transform.rotation * Vec3::Y;
-    let fallback_up = if normal.y.abs() < 0.95 { Vec3::Y } else { Vec3::X };
-    let fallback_right = safe_normalize(fallback_up.cross(normal), Vec3::X);
-    let right = safe_normalize(up_hint.cross(normal), fallback_right);
-    let up = safe_normalize(normal.cross(right), Vec3::Y);
-    (right, up, normal)
-}
-
-pub(super) fn sanitized_size(size: Vec2) -> Vec2 {
-    Vec2::new(
-        if size.x.is_finite() { size.x.abs() } else { 1.0 },
-        if size.y.is_finite() { size.y.abs() } else { 1.0 },
-    )
-    .max(Vec2::splat(0.001))
-}
-
-pub(super) fn billboard_model_matrix(
-    center: Vec3,
-    size: Vec2,
-    transform_scale: Vec3,
-    camera_transform: &GlobalTransform3D,
-) -> Mat4 {
-    let (right, up, normal) = billboard_basis(camera_transform, center);
-    let size = sanitized_size(size);
-    let scale_x = size.x * transform_scale.x.abs().max(0.001);
-    let scale_y = size.y * transform_scale.y.abs().max(0.001);
-
-    Mat4::from_cols(
-        (right * scale_x).extend(0.0),
-        (up * scale_y).extend(0.0),
-        normal.extend(0.0),
-        center.extend(1.0),
-    )
-}
-
 pub(super) fn push_draw_command(draw_lists: &mut DrawLists, command: DrawCommand, list: DrawListKind) {
     if command.material_passes.contains(MaterialPassMask::TRANSPARENT) {
         draw_lists.transparent.push(command);

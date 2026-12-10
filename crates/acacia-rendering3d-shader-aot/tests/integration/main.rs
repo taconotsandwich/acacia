@@ -14,6 +14,7 @@ mod motion_vectors;
 mod pipeline_cache;
 #[path = "../../../acacia-shader-test-support/src/fixtures/readback.rs"]
 mod readback;
+mod render3d_billboards;
 mod render3d_bindings;
 mod render3d_lights;
 mod scene_fixture;

@@ -1,0 +1,230 @@
+use std::f32::consts::FRAC_PI_3;
+use std::hint::black_box;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+use std::{env, fs};
+
+use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_benchmark_support::Instructions;
+use acacia_core::{Asset, AssetId, Color};
+use acacia_ecs::{Entity, GlobalTransform3D};
+use acacia_gpu::{GpuDevice, TextureStore};
+use acacia_loader::Handle;
+use acacia_material::{AlphaMode, DrawLists, LitPlugin, MaterialStore, PbrPlugin, UnlitMaterial, UnlitPlugin};
+use acacia_mesh::primitives::cube_mesh;
+use acacia_render::{CameraClearMode, FrameTargetDescriptor, RenderPipeline, RenderTargetSettings};
+use acacia_render3d::{
+    BillboardRenderer, Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection, RenderPlugin3D,
+};
+use acacia_shader::{ShaderLibrary, ShaderVariantCache};
+use criterion::{Criterion, measurement::Measurement};
+use glam::{Quat, Vec2, Vec3};
+
+#[path = "support/pipeline_warmup_setup.rs"]
+mod setup;
+
+const WIDTH: u32 = 64;
+const HEIGHT: u32 = 64;
+
+fn loaded<T: Asset>(value: T) -> Handle<T> {
+    let handle = Handle::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(value);
+    handle
+}
+
+fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, billboards: bool, count: usize) -> (App, Entity) {
+    let mut app = App::new();
+    app.add_plugins(DefaultPlugins);
+    app.add_resource(ShaderVariantCache::new(shaders));
+    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(RenderPlugin3D);
+    app.add_resource(RenderTargetSettings {
+        sample_count: 1,
+        ..Default::default()
+    });
+    acacia_post::install_fullscreen_pipelines(&mut app.world);
+    app.add_plugin(UnlitPlugin);
+    app.add_plugin(LitPlugin);
+    app.add_plugin(PbrPlugin);
+    assert!(
+        app.world
+            .resource_mut::<RenderPipeline>()
+            .remove_feature("acacia::temporal_aa")
+    );
+    app.world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    app.world.register_component::<MeshFilter3D>("MeshFilter3D");
+    app.world.register_component::<MeshRenderer3D>("MeshRenderer3D");
+
+    let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT).create(gpu, app.world.resource_mut::<TextureStore>());
+    app.add_resource(target);
+
+    let camera = app.world.spawn();
+    app.world.add_component(
+        camera,
+        Camera3D {
+            clear_mode: CameraClearMode::SolidColor,
+            clear_color: [0.0, 0.0, 0.0, 1.0],
+            projection: Projection::Perspective {
+                fov_y: FRAC_PI_3,
+                aspect: 1.0,
+                near: 0.1,
+                far: 1000.0,
+            },
+            ..Default::default()
+        },
+    );
+    app.world.add_component(camera, GlobalTransform3D::default());
+
+    let material = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(
+        material,
+        UnlitMaterial {
+            base_color: Color::new(0.4, 0.7, 0.9, 0.5),
+            alpha_mode: AlphaMode::Blend,
+            ..Default::default()
+        },
+    );
+    let mesh = loaded(cube_mesh());
+    let mut side = count.isqrt();
+    if side * side < count {
+        side += 1;
+    }
+    let spacing = 50.0 / side as f32;
+    for index in 0..count {
+        let cell = Vec2::new((index % side) as f32, (index / side) as f32);
+        let centre = (cell + 0.5) * spacing - 25.0;
+        let depth = 50.0 + (index % 16) as f32 * 0.25;
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            GlobalTransform3D {
+                position: centre.extend(depth),
+                rotation: Quat::IDENTITY,
+                scale: if billboards {
+                    Vec3::ONE
+                } else {
+                    Vec3::splat(spacing * 0.8)
+                },
+            },
+        );
+        if billboards {
+            app.world.add_component(
+                entity,
+                BillboardRenderer {
+                    material,
+                    size: Vec2::splat(spacing * 0.8),
+                    ..Default::default()
+                },
+            );
+        } else {
+            app.world.add_component(
+                entity,
+                MeshFilter3D {
+                    mesh: mesh.clone(),
+                    lod_meshes: Vec::new(),
+                },
+            );
+            app.world.add_component(
+                entity,
+                MeshRenderer3D {
+                    material,
+                    ..Default::default()
+                },
+            );
+        }
+    }
+
+    app.run_frame(FrameExecution::UpdateAndRender);
+    gpu.poll_wait().expect("warmup frame completes");
+    (app, camera)
+}
+
+fn measure_orbit(
+    b: &mut criterion::Bencher<'_, Instructions>,
+    gpu: &GpuDevice,
+    shaders: &Arc<ShaderLibrary>,
+    billboards: bool,
+    count: usize,
+) {
+    let (mut app, camera) = setup_app(gpu, Arc::clone(shaders), billboards, count);
+    let mut frame = 0_u32;
+    b.iter_custom(|iterations| {
+        for _ in 0..iterations {
+            frame = frame.wrapping_add(1);
+            let angle = (frame as f32 * 0.01).sin() * 0.05;
+            let elevation = (frame as f32 * 0.017).sin() * 0.5;
+            let roll = (frame as f32 * 0.013).sin() * 0.05;
+            let cam_transform = app
+                .world
+                .get_component_mut::<GlobalTransform3D>(camera)
+                .expect("bench camera");
+            cam_transform.position = Vec3::new(-52.0 * angle.sin(), elevation, 52.0 * (1.0 - angle.cos()));
+            cam_transform.rotation = Quat::from_rotation_y(angle) * Quat::from_rotation_z(roll);
+            Instructions.start();
+            app.run_frame(FrameExecution::UpdateAndRender);
+            Instructions.end(());
+            gpu.poll_wait().expect("frame submission completes");
+            black_box(app.world.resource::<DrawLists>().transparent.len());
+        }
+        Duration::ZERO
+    });
+}
+
+fn run(c: &mut Criterion<Instructions>) {
+    let samples = acacia_benchmark_support::BenchmarkSamples::require(&["sample-3d-minimal"])
+        .expect("sample-3d-minimal sample must be valid before material benchmarks run");
+    black_box(samples.workload_seed("sample-3d-minimal").unwrap());
+    let directory = PathBuf::from(
+        env::var_os("ACACIA_BENCH_FIXTURE").expect("the registry must prepare the pipeline shader library"),
+    );
+    let gpu = GpuDevice::new_with_config(&acacia_gpu_test_support::gpu_test_graphics_config())
+        .expect("initialize benchmark GPU");
+    let shaders = setup::load(&directory, &gpu).expect("load prepared shader library");
+    acacia_benchmark_support::record_context("gpu-adapter", &format!("{:?}", gpu.adapter_info()));
+
+    let mut group = c.benchmark_group("material-transparent-billboard-prep");
+    group.sample_size(10);
+    acacia_benchmark_support::criterion_case!(group, "material.transparent.orbit.256", |b| {
+        measure_orbit(b, &gpu, &shaders, false, 256);
+    });
+    acacia_benchmark_support::criterion_case!(group, "material.transparent.orbit.2000", |b| {
+        measure_orbit(b, &gpu, &shaders, false, 2_000);
+    });
+    acacia_benchmark_support::criterion_case!(group, "material.transparent.orbit.20000", |b| {
+        measure_orbit(b, &gpu, &shaders, false, 20_000);
+    });
+    acacia_benchmark_support::criterion_case!(group, "material.billboards.orbit.256", |b| {
+        measure_orbit(b, &gpu, &shaders, true, 256);
+    });
+    acacia_benchmark_support::criterion_case!(group, "material.billboards.orbit.2000", |b| {
+        measure_orbit(b, &gpu, &shaders, true, 2_000);
+    });
+    acacia_benchmark_support::criterion_case!(group, "material.billboards.orbit.20000", |b| {
+        measure_orbit(b, &gpu, &shaders, true, 20_000);
+    });
+    group.finish();
+    gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");
+}
+
+fn main() -> Result<(), String> {
+    let mut arguments = env::args_os().skip(1);
+    if arguments.next().is_some_and(|argument| argument == "prepare") {
+        let root = PathBuf::from(arguments.next().ok_or("missing engine root")?);
+        let destination = PathBuf::from(arguments.next().ok_or("missing fixture directory")?);
+        if !root.is_dir() || arguments.next().is_some() {
+            return Err("prepare requires the engine root and fixture directory".into());
+        }
+        if destination.exists() {
+            fs::remove_dir_all(&destination).map_err(|error| error.to_string())?;
+        }
+        return setup::prepare(&destination);
+    }
+    let mut criterion = Criterion::default()
+        .with_measurement(Instructions)
+        .configure_from_args();
+    run(&mut criterion);
+    criterion.final_summary();
+    Ok(())
+}

@@ -3,6 +3,11 @@ use bytemuck::{Pod, Zeroable};
 
 const DEFAULT_CAPACITY: u32 = 4096;
 
+/// Flag bit in [`InstanceData::flags`] marking a camera-facing billboard quad
+/// whose `model_matrix` stores world center in column 3 and `(scale_x, scale_y)`
+/// in `(m[0].x, m[1].y)` for vertex-shader orientation.
+pub const INSTANCE_FLAG_BILLBOARD: u32 = 1;
+
 /// GPU instance data for a single renderable entity.
 /// This struct is uploaded to a storage buffer and indexed by `instance_index` in shaders.
 #[repr(C)]
@@ -30,8 +35,8 @@ pub struct InstanceData {
     pub gi_index: u32,
     /// Render layers the instance draws on (`RenderLayers` bits).
     pub layer_mask: u32,
-    /// Padding to align to 16 bytes.
-    pub _padding: f32,
+    /// Instance behavior flags ([`INSTANCE_FLAG_BILLBOARD`]).
+    pub flags: u32,
     /// Model matrix from the previous rendered frame.
     pub previous_model_matrix: [[f32; 4]; 4],
 }
@@ -153,6 +158,52 @@ pub fn hash_material_id(material: &crate::components::MaterialId) -> u32 {
     let uuid = material.0.uuid();
     let bytes = uuid.as_bytes();
     u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])
+}
+
+/// Sanitize an authored billboard quad size so non-finite values fall back to
+/// `1.0` and neither axis collapses below `0.001`.
+pub fn sanitize_billboard_size(size: glam::Vec2) -> glam::Vec2 {
+    glam::Vec2::new(
+        if size.x.is_finite() { size.x.abs() } else { 1.0 },
+        if size.y.is_finite() { size.y.abs() } else { 1.0 },
+    )
+    .max(glam::Vec2::splat(0.001))
+}
+
+/// World-space billboard quad extents from authored `size` and entity `scale`.
+pub fn billboard_extents(size: glam::Vec2, transform_scale: glam::Vec3) -> glam::Vec2 {
+    let size = sanitize_billboard_size(size);
+    let sx = if transform_scale.x.is_finite() {
+        transform_scale.x.abs().max(0.001)
+    } else {
+        1.0
+    };
+    let sy = if transform_scale.y.is_finite() {
+        transform_scale.y.abs().max(0.001)
+    } else {
+        1.0
+    };
+    glam::Vec2::new(size.x * sx, size.y * sy)
+}
+
+/// World-space bounding-sphere radius enclosing a billboard at any view angle.
+pub fn billboard_bounding_radius(size: glam::Vec2, transform_scale: glam::Vec3) -> f32 {
+    let size = sanitize_billboard_size(size);
+    let scale_len = transform_scale.length();
+    let scale_factor = if scale_len.is_finite() { scale_len.max(1.0) } else { 1.0 };
+    size.x.max(size.y) * scale_factor * 0.5
+}
+
+/// Base matrix stored in `InstanceTable` for a billboard: world center in
+/// column 3 and `(scale_x, scale_y)` in `(m[0].x, m[1].y)` for the vertex
+/// shader to orient against each view.
+pub fn billboard_instance_matrix(center: glam::Vec3, extents: glam::Vec2) -> glam::Mat4 {
+    glam::Mat4::from_cols(
+        glam::Vec4::new(extents.x, 0.0, 0.0, 0.0),
+        glam::Vec4::new(0.0, extents.y, 0.0, 0.0),
+        glam::Vec4::Z,
+        center.extend(1.0),
+    )
 }
 
 #[cfg(test)]

@@ -14,7 +14,10 @@ use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
 use acacia_line::LineRendererData;
 use acacia_loader::{AssetServer, Handle};
-use acacia_material::{AdvancedRenderingConfig, AdvancedRenderingPlugin, DiffusionProfile, MaterialStore, PbrMaterial};
+use acacia_material::{
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, DiffusionProfile, MaterialStore, PbrMaterial,
+    UnlitMaterial,
+};
 use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
 use acacia_particles3d::{CpuParticleSystem3D, ParticlePlugin3D, ParticleRenderPlugin3D};
@@ -27,7 +30,7 @@ use acacia_render2d::{
     Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
     TextureAtlas, YSort,
 };
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
+use acacia_render3d::{BillboardRenderer, Camera3D, MaterialId, MeshFilter3D, MeshRenderer3D, Projection};
 use acacia_rhi::{
     BufferDataLayout, Extent3d, Origin3d, TextureAspect, TextureDescriptor, TextureDimension, TextureFormat,
     TextureUsages,
@@ -120,6 +123,12 @@ fn loaded<T: Asset>(value: T) -> Handle<T> {
 }
 
 fn add_material(app: &mut App, material: PbrMaterial) -> MaterialId {
+    let id = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(id, material);
+    id
+}
+
+fn add_unlit_material(app: &mut App, material: UnlitMaterial) -> MaterialId {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     id
@@ -474,6 +483,84 @@ pub(crate) fn opaque_scene(gpu: &GpuDevice, count: usize) -> App {
                 position: centre.extend(50.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::splat(spacing * 0.8),
+            },
+        );
+    }
+    app
+}
+
+/// `count` alpha-blended unlit cubes in a square grid across the view, at
+/// staggered depths so the transparent pass sorts them back to front.
+pub(crate) fn transparent_scene(gpu: &GpuDevice, count: usize) -> App {
+    let (mut app, _) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
+    let material = add_unlit_material(
+        &mut app,
+        UnlitMaterial {
+            base_color: acacia_core::Color::new(0.2, 0.6, 0.9, 0.5),
+            alpha_mode: AlphaMode::Blend,
+            ..Default::default()
+        },
+    );
+    let mesh = loaded(cube_mesh());
+    let mut side = count.isqrt();
+    if side * side < count {
+        side += 1;
+    }
+    let spacing = 50.0 / side as f32;
+    for index in 0..count {
+        let cell = Vec2::new((index % side) as f32, (index / side) as f32);
+        let centre = (cell + 0.5) * spacing - 25.0;
+        let depth = 50.0 + (index % 16) as f32 * 0.25;
+        spawn_mesh(
+            &mut app,
+            mesh.clone(),
+            material,
+            GlobalTransform3D {
+                position: centre.extend(depth),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::splat(spacing * 0.8),
+            },
+        );
+    }
+    app
+}
+
+/// `count` alpha-blended billboards in a square grid across the view, at
+/// staggered depths so each billboard faces the camera and sorts back to front.
+pub(crate) fn billboard_scene(gpu: &GpuDevice, count: usize) -> App {
+    let (mut app, _) = base_app(gpu, FrameTargetDescriptor::game_view(WIDTH, HEIGHT));
+    let material = add_unlit_material(
+        &mut app,
+        UnlitMaterial {
+            base_color: acacia_core::Color::new(0.9, 0.6, 0.2, 0.5),
+            alpha_mode: AlphaMode::Blend,
+            ..Default::default()
+        },
+    );
+    let mut side = count.isqrt();
+    if side * side < count {
+        side += 1;
+    }
+    let spacing = 50.0 / side as f32;
+    for index in 0..count {
+        let cell = Vec2::new((index % side) as f32, (index / side) as f32);
+        let centre = (cell + 0.5) * spacing - 25.0;
+        let depth = 50.0 + (index % 16) as f32 * 0.25;
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            BillboardRenderer {
+                material,
+                size: Vec2::splat(spacing * 0.8),
+                ..Default::default()
+            },
+        );
+        app.world.add_component(
+            entity,
+            GlobalTransform3D {
+                position: centre.extend(depth),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
             },
         );
     }

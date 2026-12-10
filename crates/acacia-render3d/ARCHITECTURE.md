@@ -17,10 +17,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Uploads meshes as `acacia-mesh`'s `SurfaceVertex` stream and evicts
   unreferenced ones; holds camera exposure (`ExposureSettings`,
   `CameraExposure`, `AutomaticExposure` and its zone override).
-- Provides GPU cull and indirect-draw features, resident static instance
-  batches, and the compute deformer (morphs and skinning for skinned
-  renderers, morphs of static meshes, position streams such as cloth, and
-  rebuilt normals and tangents).
+- Provides GPU cull and indirect-draw features, resident static batches,
+  and the compute deformer (morphs and skinning for skinned renderers,
+  static-mesh morphs, position streams such as cloth, rebuilt frames).
 - Draws no materials, lights or post effects (`acacia-material`,
   `acacia-light3d`, `acacia-post`).
 
@@ -92,8 +91,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    single-phase against prior-frame Hi-Z unless `TwoPhaseCull` is set;
    `CullParams` matches `shaders/cull/gpu_cull.wgsl`. Indirect draws use
    multi-draw when supported and fall back to per-batch
-   `draw_indexed_indirect`. Static batches allocate `InstanceTable` ranges;
-   every 3D material pipeline binds the table at group 2, binding 1.
+   `draw_indexed_indirect`. Static batches allocate `InstanceTable` ranges,
+   billboards store world center, quad extents and `INSTANCE_FLAG_BILLBOARD`
+   for per-view vertex orientation, and every 3D material pipeline binds
+   the table at group 2, binding 1.
 4. Passes reading skinned vertices depend on `SKINNED_DEFORMATION_READY`
    (`depend_on_skinned_deformation`). Deformation outputs persist across
    frames and dispatch only on input changes. Morph deltas sum from zero
@@ -120,8 +121,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `acacia-rendering3d-ffi`, `acacia-rendering3d-editor`,
   `acacia-rendering-editor`, `acacia-editor-manifest`, the animation,
   cloth, particle, line, terrain, tilemap, environment and tween crates,
-  `acacia-build`, `acacia-acceptance`, and the rendering3d, tilemap and
-  vfx `-shader-aot` crates.
+  `acacia-build`, `acacia-acceptance`, and the 3D `-shader-aot` crates.
 
 ## Features
 
@@ -145,6 +145,5 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Entry points
 
-- `RenderPlugin3D`, added by `acacia-runtime` when the
-  `acacia-rendering3d` package is on, and by `acacia-editor-manifest`.
-- `VARIANT_SETS`, registered by `acacia-rendering3d-shader-aot`.
+- `RenderPlugin3D` (added by `acacia-runtime` for `acacia-rendering3d` and
+  by `acacia-editor-manifest`); `VARIANT_SETS` (`acacia-rendering3d-shader-aot`).

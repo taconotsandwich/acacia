@@ -90,12 +90,13 @@ Package: `acacia-rendering3d`. Zone: runtime.
    formats or sample counts before anything binds them this frame.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`). The crate forbids `unsafe`.
-10. A crossfading mesh (`LodCrossfade` non-zero) with a lit, stylized or
-    PBR material draws its current level from its primary `InstanceTable`
-    slot with `+factor` and, once loaded, its next coarser level from a
-    secondary slot with `-factor`; `lod_dither_discard` keeps complementary
-    pixels. Only the current level casts shadows. Unlit, authored,
-    deformed, skinned, billboard and static draws draw one level.
+10. Crossfading meshes (`LodCrossfade` non-zero) on lit, stylized or PBR
+    materials draw their current level from their primary `InstanceTable`
+    slot (`+factor`) and the next coarser level from a secondary slot
+    (`-factor`) via complementary `lod_dither_discard`; only the current
+    level casts shadows. Unlit, authored, deformed, skinned, billboard and
+    static draws draw one level. Billboards read `INSTANCE_FLAG_BILLBOARD`
+    and extents from `InstanceTable` and orient per view in vertex shaders.
 
 ## Dependencies
 
@@ -124,10 +125,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `src/tests/` mirrors the modules; GPU tests take a device from
   `acacia-gpu-test-support`.
-- `tests/integration/`: advanced graph compilation, failure modes (decals,
-  SSAO without lighting, zero froxel grid), pass-order and LOD-dither
-  snapshots, complementary crossfade dither, `SortKey`, and
-  `lighting_ibl_variant` (`shader-authoring`).
+- `tests/integration/`: advanced graph compilation, failure modes,
+  pass-order and LOD-dither snapshots, complementary crossfade dither,
+  `SortKey` and `lighting_ibl_variant` (`shader-authoring`).
 - Steps: `breadth.acacia-material` (GPU), `breadth.acacia-material.advanced-graph`,
   `breadth.acacia-material.shader`, `gpu.material-texture-lifetime`,
   `gpu.material-camera-renderer`, `gpu.material-lod-mesh`,

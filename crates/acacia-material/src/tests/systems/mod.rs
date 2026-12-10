@@ -476,24 +476,6 @@ fn visibility_filter_skips_invisible_entities() {
     assert!(vis.test(2));
 }
 
-#[test]
-fn billboard_model_matrix_faces_camera() {
-    let camera_transform = GlobalTransform3D {
-        position: Vec3::new(0.0, 0.0, 5.0),
-        rotation: Quat::IDENTITY,
-        scale: Vec3::ONE,
-    };
-
-    let model = billboard_model_matrix(Vec3::ZERO, Vec2::splat(2.0), Vec3::ONE, &camera_transform);
-
-    let right = model.transform_vector3(Vec3::X);
-    let up = model.transform_vector3(Vec3::Y);
-    let normal = model.transform_vector3(Vec3::Z);
-    assert!((right - Vec3::X * 2.0).length() < 1e-5);
-    assert!((up - Vec3::Y * 2.0).length() < 1e-5);
-    assert!((normal.normalize() - Vec3::Z).length() < 1e-5);
-}
-
 /// A loaded mesh handle whose `index_count` equals `index_count`, so the
 /// resolved `GpuMesh` is identifiable by its index count.
 #[cfg(test)]
@@ -711,18 +693,49 @@ fn prepare_instance_table_billboard_collection_and_finalize_draws_work_on_gpu() 
         is_main: true,
     };
     assert!(camera_collection::collect_draw_lists_for_camera(&mut world, &job));
-    assert!(
-        world
-            .resource::<DrawLists>()
+    let (cmd_crossfade, cmd_moving, cmd_radius, cmd_matrix) = {
+        let lists = world.resource::<DrawLists>();
+        let cmd = lists
             .unlit
             .iter()
-            .any(|cmd| cmd.entity_index == billboard.index())
-    );
+            .find(|cmd| cmd.entity_index == billboard.index())
+            .expect("billboard command collected");
+        (cmd.crossfade, cmd.moving, cmd.bounds_radius, cmd.model_matrix)
+    };
+    assert!(!cmd_crossfade);
+    assert!(!cmd_moving);
 
     let slot = world
         .resource::<InstanceTable>()
         .slot_of(billboard)
         .expect("billboard slot");
+    let record = *world.resource::<InstanceTable>().record(slot);
+    assert_eq!(record.flags, acacia_render3d::INSTANCE_FLAG_BILLBOARD);
+    assert_eq!(cmd_radius, record.bounds_radius);
+    assert_eq!(cmd_matrix, Mat4::from_cols_array_2d(&record.model_matrix));
+
+    // Initial upload flushes the table; subsequent camera orbits queue zero billboard writes.
+    camera_preparation::finalize_camera_draws(&mut world);
+    assert_eq!(world.resource::<InstanceTable>().pending_upload_count(), 0);
+
+    let orbited_job = CameraRenderJob {
+        transform: GlobalTransform3D {
+            position: Vec3::new(1.5, -0.5, -1.0),
+            rotation: Quat::from_rotation_y(-0.25),
+            scale: Vec3::ONE,
+        },
+        ..job.clone()
+    };
+    assert!(camera_collection::collect_draw_lists_for_camera(
+        &mut world,
+        &orbited_job
+    ));
+    assert_eq!(
+        world.resource::<InstanceTable>().pending_upload_count(),
+        0,
+        "camera motion must not rewrite billboard records in the instance table"
+    );
+
     world.resource_mut::<InstanceTable>().set_gi(slot, 3);
     assert!(world.resource::<InstanceTable>().pending_upload_count() > 0);
     camera_preparation::finalize_camera_draws(&mut world);

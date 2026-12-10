@@ -236,7 +236,7 @@ pub(crate) fn build_batch_resources(
             crossfade_factor: 0.0,
             gi_index: 0,
             layer_mask: 0,
-            _padding: 0.0,
+            flags: 0,
         });
     }
 

@@ -67,7 +67,10 @@ pub use indirect::{
     dispatch_indirect_draws, indirect_draw_config_from_settings, should_use_multi_draw,
     supports_indirect_first_instance,
 };
-pub use instance_buffer::{InstanceBuffer, InstanceData, hash_material_id};
+pub use instance_buffer::{
+    INSTANCE_FLAG_BILLBOARD, InstanceBuffer, InstanceData, billboard_bounding_radius, billboard_extents,
+    billboard_instance_matrix, hash_material_id, sanitize_billboard_size,
+};
 pub use instance_table::{
     INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceTable, InstanceTableRemovals, create_instance_records_binding,
     create_instance_table_layout, install_instance_table, sync_instance_table, upload_instance_table,
