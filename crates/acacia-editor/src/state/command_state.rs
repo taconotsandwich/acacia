@@ -124,6 +124,7 @@ impl CommandHistory {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub(super) struct SelectionState {
     pub(super) node_id: String,
+    pub(super) node_ids: Vec<String>,
     pub(super) asset_id: String,
 }
 
@@ -134,6 +135,7 @@ impl SelectionState {
 
     pub(super) fn node(node_id: String) -> Self {
         Self {
+            node_ids: vec![node_id.clone()],
             node_id,
             asset_id: String::new(),
         }
@@ -142,6 +144,7 @@ impl SelectionState {
     pub(super) fn asset(asset_id: String) -> Self {
         Self {
             node_id: String::new(),
+            node_ids: Vec::new(),
             asset_id,
         }
     }
