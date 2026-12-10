@@ -373,7 +373,9 @@ impl Documents {
         self.press(canvas, element, id);
     }
 
-    fn press(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, what: &str) {
+    /// Scroll the element into view, clear of the scrollbars along the edges
+    /// of the page it is on, and let the layout settle.
+    fn reveal(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId) {
         {
             let store = self.app.world.resource_mut::<UiDocumentStore>();
             let document = store.get_mut(canvas).unwrap();
@@ -388,6 +390,22 @@ impl Documents {
             .unwrap();
         }
         run_until_idle(&mut self.app);
+    }
+
+    /// The middle of the element `id` once it is scrolled into view, where a
+    /// pointer can press it.
+    pub(super) fn revealed_center(&mut self, id: &str) -> [f32; 2] {
+        let canvas = self.canvas(id).unwrap();
+        let element = {
+            let store = self.app.world.resource::<UiDocumentStore>();
+            store.get(canvas).unwrap().element_handle(id).unwrap()
+        };
+        self.reveal(canvas, element);
+        self.center_of(canvas, element, id)
+    }
+
+    fn press(&mut self, canvas: acacia_core::Entity, element: acacia_ui_api::UiElementId, what: &str) {
+        self.reveal(canvas, element);
         let center = self.center_of(canvas, element, what);
         pointer_frame(&mut self.app, center, true);
         pointer_frame(&mut self.app, center, false);
