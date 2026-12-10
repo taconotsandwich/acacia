@@ -207,7 +207,7 @@ impl ViewportRenderer {
         if !self.orientation_visible() {
             return;
         }
-        let palette = ViewportPalette::from_theme();
+        let palette = self.palette();
         let scale = self.scale_factor as f32;
         let centre = self.orientation_centre();
         let hovered = self
@@ -320,7 +320,7 @@ fn stroke(marks: &mut OverlayMarks, from: Vec2, to: Vec2, width: f32, color: [u8
         return;
     }
     let side = along.perp().normalize() * (width * 0.5);
-    let [a, b, c, d] = [from + side, to + side, to - side, from - side].map(Vec2::to_array);
+    let [a, b, c, d] = [from + side, to + side, to - side, from - side].map(|corner| corner.to_array());
     marks.triangle([a, b, c], color);
     marks.triangle([a, c, d], color);
 }
