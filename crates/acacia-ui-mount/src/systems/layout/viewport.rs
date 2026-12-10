@@ -9,8 +9,8 @@ use std::collections::HashMap;
 
 use acacia_ecs::World;
 use acacia_ui_paint::{UiCameraViewport, UiScreenCameraAuthoringPreview, UiScreenCameraAuthoringTarget};
-use acacia_ui_style::SafeArea;
-use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, Windows};
+use acacia_ui_style::{ColorScheme, SafeArea};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowId, WindowState, WindowTheme, Windows};
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode};
 use crate::mounted::MountedUiInstance;
@@ -67,6 +67,33 @@ pub fn window_safe_areas_into(world: &World, insets: &mut HashMap<WindowId, Safe
     }
     if let Some(ws) = world.get_resource::<WindowState>() {
         insets.insert(PRIMARY_WINDOW_ID, logical_safe_area_from_window_state(&ws));
+    }
+}
+
+fn color_scheme_from_window_state(ws: &WindowState) -> Option<ColorScheme> {
+    match ws.theme {
+        WindowTheme::Light => Some(ColorScheme::Light),
+        WindowTheme::Dark => Some(ColorScheme::Dark),
+        WindowTheme::System => None,
+    }
+}
+
+/// The preferred color scheme reported by every window that specifies one.
+pub(crate) fn window_color_schemes_into(world: &World, schemes: &mut HashMap<WindowId, ColorScheme>) {
+    schemes.clear();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id)
+                && let Some(scheme) = color_scheme_from_window_state(state)
+            {
+                schemes.insert(id, scheme);
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>()
+        && let Some(scheme) = color_scheme_from_window_state(&ws)
+    {
+        schemes.insert(PRIMARY_WINDOW_ID, scheme);
     }
 }
 

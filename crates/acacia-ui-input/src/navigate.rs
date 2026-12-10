@@ -164,7 +164,7 @@ pub(super) fn apply(
     );
     super::collection::select(state, stream.as_deref_mut(), canvas, modifiers, target, true);
     if radio || tab {
-        super::publish::invoke(state, stream, canvas, window, modifiers, target);
+        super::publish::invoke(state, stream, canvas, window, modifiers, target, None);
     }
     true
 }

@@ -35,7 +35,7 @@ use acacia_window::{
     CurrentRenderWindow, CursorIcon as AcaciaCursorIcon, PRIMARY_WINDOW_ID, PointerId, PointerKind,
     WindowAccessibility, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands,
     WindowDescriptor, WindowEvent as AcaciaWindowEvent, WindowEventKind, WindowEvents, WindowId as AcaciaWindowId,
-    WindowInputFrames, WindowPreparation, WindowState, WindowTextEvent, Windows,
+    WindowInputFrames, WindowPreparation, WindowState, WindowTextEvent, WindowTheme, Windows,
 };
 #[cfg(feature = "accessibility")]
 use accesskit_winit::{Event as AccessKitEvent, WindowEvent as AccessKitWindowEvent};
@@ -52,7 +52,7 @@ use winit::keyboard::PhysicalKey;
 use winit::platform::android::{EventLoopBuilderExtAndroid, activity::AndroidApp};
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
-use winit::window::{CursorGrabMode, CursorIcon, Fullscreen, Window, WindowId as WinitWindowId, WindowLevel};
+use winit::window::{CursorGrabMode, CursorIcon, Fullscreen, Theme, Window, WindowId as WinitWindowId, WindowLevel};
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {
@@ -234,6 +234,8 @@ struct AcaciaApp {
     scene_key_window: Option<AcaciaWindowId>,
     #[cfg(target_os = "macos")]
     native_menu: menu::NativeMenu,
+    #[cfg(target_os = "macos")]
+    macos_dark_app_appearance: bool,
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     clipboard: Option<clipboard::DesktopClipboard>,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,

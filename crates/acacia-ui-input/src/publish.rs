@@ -90,6 +90,7 @@ pub(super) fn invoke_pointer(
     target: u32,
     position: Option<[f32; 2]>,
     pressed_disclosure: bool,
+    select_host: Option<&mut super::select::SelectMenuHost<'_>>,
 ) -> bool {
     if controls::split::is_split(state.view(), target) {
         return false;
@@ -117,7 +118,7 @@ pub(super) fn invoke_pointer(
         );
         return true;
     }
-    invoke(state, stream, canvas, window, modifiers, target);
+    invoke(state, stream, canvas, window, modifiers, target, select_host);
     true
 }
 
@@ -129,6 +130,7 @@ pub(super) fn invoke(
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     target: u32,
+    select_host: Option<&mut super::select::SelectMenuHost<'_>>,
 ) {
     if control_kind(state.view(), target) == Some(ControlKind::TextInput) {
         invoke_text_input(
@@ -184,7 +186,7 @@ pub(super) fn invoke(
     let Some(control) = nearest_interactive_control(state.view(), target) else {
         return;
     };
-    if super::select::invoke(state, stream.as_deref_mut(), canvas, modifiers, control) {
+    if super::select::invoke(state, stream.as_deref_mut(), canvas, modifiers, control, select_host) {
         return;
     }
     match control_kind(state.view(), control) {

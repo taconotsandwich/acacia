@@ -11,6 +11,9 @@ pub struct SelectInteraction {
     pub active: Option<UiSelectionKey>,
     pub prefix: String,
     pub typed_at: f64,
+    /// The OS picker this select has up, as the window and the context
+    /// request it was opened with, until its answer is applied.
+    pub native_menu: Option<(acacia_window::WindowId, acacia_window::WindowContextMenuId)>,
 }
 
 pub fn is_select(view: MountedDom<'_>, node: u32) -> bool {

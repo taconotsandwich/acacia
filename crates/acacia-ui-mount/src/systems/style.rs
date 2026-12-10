@@ -333,7 +333,9 @@ pub(crate) fn media_for_canvas(
         pointer: preferences.pointer,
         hover: preferences.hover,
         reduced_motion: preferences.reduced_motion,
-        color_scheme: preferences.color_scheme,
+        color_scheme: frame_context
+            .window_color_scheme(state.target_window)
+            .unwrap_or(preferences.color_scheme),
     }
 }
 

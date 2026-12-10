@@ -153,6 +153,8 @@ mod macos {
                     WindowSystemMenuItem::Hide => PredefinedMenuItem::hide(None),
                     WindowSystemMenuItem::HideOthers => PredefinedMenuItem::hide_others(None),
                     WindowSystemMenuItem::ShowAll => PredefinedMenuItem::show_all(None),
+                    WindowSystemMenuItem::Minimize => PredefinedMenuItem::minimize(None),
+                    WindowSystemMenuItem::Zoom => PredefinedMenuItem::zoom(None),
                 }),
                 WindowMenuEntry::Item(item) => {
                     let enabled = item.enabled_for(text_focused);

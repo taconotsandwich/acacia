@@ -636,6 +636,13 @@ impl NativeScriptHost {
         Ok(())
     }
 
+    /// Expose `UiInputPort` to scripts in tool applications that route native
+    /// Edit menu commands to focused text inputs.
+    #[cfg(feature = "acacia-ui")]
+    pub fn expose_ui_input_port(app: &mut acacia_app::App) -> Result<(), String> {
+        Self::expose_resource::<acacia_ui_api::input_port::UiInputPort>(app)
+    }
+
     /// Wire this binary's linked-in Rust scripts and data types into `app`.
     pub fn wire(app: &mut acacia_app::App) -> Result<(), String> {
         wire_native_rust_scripts(app)

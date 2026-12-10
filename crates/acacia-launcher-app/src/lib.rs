@@ -2,8 +2,10 @@
 
 extern crate acacia_launcher_ui;
 
-use acacia_app::{App, FrameDemand};
+use acacia_app::{App, AppExit, FrameDemand};
+use acacia_ecs::{Phase, Resource, World};
 use acacia_launcher::LauncherError;
+use acacia_launcher::instance::{LauncherInstance, LauncherInstancePaths, StartLauncherOutcome};
 use acacia_launcher::launch::current_editor_package_manifest;
 use acacia_launcher::presentation::{LauncherController, notices};
 use acacia_launcher::project::template_presets;
@@ -13,7 +15,9 @@ use acacia_runtime::{
     AppBootInfo, NativeScriptHost,
     application::{APPLICATION_PLUGINS, ApplicationPlugin},
 };
-use acacia_window::{PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowMenus, Windows};
+use acacia_window::{
+    PRIMARY_WINDOW_ID, WindowCommands, WindowInputFrames, WindowMenus, WindowState, WindowTheme, Windows,
+};
 
 mod native_dialogs;
 
@@ -24,8 +28,53 @@ static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
     install,
 };
 
+struct ActiveLauncherInstance(LauncherInstance);
+impl Resource for ActiveLauncherInstance {}
+
+fn claim_instance(app: &mut App, paths: &LauncherInstancePaths) -> std::io::Result<bool> {
+    let waker = app.world.resource::<FrameDemand>().waker();
+    match LauncherInstance::start(paths, Some(waker))? {
+        StartLauncherOutcome::Primary(instance) => {
+            app.add_resource(ActiveLauncherInstance(instance));
+            app.add_shutdown_hook("release launcher instance", |world| {
+                world.remove_resource::<ActiveLauncherInstance>();
+                Ok(())
+            });
+            app.add_exclusive_system(Phase::EarlyUpdate, handle_focus_requests);
+            Ok(true)
+        }
+        StartLauncherOutcome::FocusedExisting => {
+            app.world.resource::<AppExit>().request();
+            Ok(false)
+        }
+    }
+}
+
+fn handle_focus_requests(world: &mut World) {
+    let requested = world
+        .get_resource::<ActiveLauncherInstance>()
+        .is_some_and(|instance| instance.0.take_focus_requested());
+    if !requested {
+        return;
+    }
+    if let Some(state) = world.get_resource_mut::<LauncherState>() {
+        state.rescan();
+    }
+    if let Some(window) = world.get_resource_mut::<WindowCommands>() {
+        window.focus();
+    }
+}
+
 fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
     let store = LauncherStore::discover().map_err(|error| error.to_string())?;
+    match LauncherInstancePaths::discover(store.paths()) {
+        Ok(paths) => match claim_instance(app, &paths) {
+            Ok(true) => {}
+            Ok(false) => return Ok(()),
+            Err(error) => tracing::warn!(%error, "could not start launcher control instance"),
+        },
+        Err(error) => tracing::warn!(%error, "could not resolve launcher control paths"),
+    }
     let loaded = store.load_config().map_err(|error| error.to_string())?;
     // Without the editor, or its package list, the launcher still lists and
     // manages projects; the notice says what cannot be done.
@@ -51,18 +100,28 @@ fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), String> {
         state.tell(notices::editor_problem(&error));
     }
     app.add_resource(state);
+    if let Some(window) = app.world.get_resource_mut::<WindowState>() {
+        window.theme = WindowTheme::Dark;
+    }
+    if let Some(windows) = app.world.get_resource_mut::<Windows>()
+        && let Some(primary) = windows.primary_mut()
+    {
+        primary.theme = WindowTheme::Dark;
+    }
     open_window(app.world.resource_mut::<WindowCommands>());
     native_dialogs::install(app);
     NativeScriptHost::expose_resource::<WindowInputFrames>(app)?;
     NativeScriptHost::expose_resource::<WindowCommands>(app)?;
     NativeScriptHost::expose_resource::<WindowMenus>(app)?;
     NativeScriptHost::expose_resource::<Windows>(app)?;
+    NativeScriptHost::expose_ui_input_port(app)?;
     NativeScriptHost::expose_resource::<LauncherState>(app)
 }
 
 /// Open the launcher filling the screen, and never smaller than the project
 /// list beside the inspector needs.
 fn open_window(window: &mut WindowCommands) {
+    window.set_theme(WindowTheme::Dark);
     window.set_title("Acacia Launcher");
     window.set_min_size_for(PRIMARY_WINDOW_ID, Some([960, 600]));
     window.set_maximized_for(PRIMARY_WINDOW_ID, true);

@@ -260,6 +260,7 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
         width: FLOATING_SIZE[0],
         height: FLOATING_SIZE[1],
         decorations: true,
+        theme: acacia_window::WindowTheme::Dark,
         ..Default::default()
     };
     let windows = world.resource_mut::<Windows>();

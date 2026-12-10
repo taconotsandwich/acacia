@@ -103,6 +103,7 @@ impl Fixture {
         NativeScriptHost::expose_resource::<WindowCommands>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<WindowMenus>(&mut app).unwrap();
         NativeScriptHost::expose_resource::<Windows>(&mut app).unwrap();
+        NativeScriptHost::expose_ui_input_port(&mut app).unwrap();
         NativeScriptHost::expose_resource::<LauncherState>(&mut app).unwrap();
         NativeScriptHost::wire(&mut app).unwrap();
         PendingScriptFields::register(&mut app.world);

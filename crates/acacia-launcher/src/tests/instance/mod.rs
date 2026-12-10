@@ -1,0 +1,54 @@
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::task::{Wake, Waker};
+
+use super::*;
+
+struct FlagWake(AtomicBool);
+
+impl Wake for FlagWake {
+    fn wake(self: Arc<Self>) {
+        self.0.store(true, Ordering::Release);
+    }
+
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_second_launcher_start_focuses_the_first() {
+    let temp = tempfile::tempdir().unwrap();
+    let acacia_paths = AcaciaPaths::from_root(temp.path().join("home"));
+    let paths = LauncherInstancePaths::in_dirs(&acacia_paths, &temp.path().join("runtime"));
+
+    let woken = Arc::new(FlagWake(AtomicBool::new(false)));
+    let waker = Waker::from(Arc::clone(&woken));
+
+    let primary = match LauncherInstance::start(&paths, Some(waker)).unwrap() {
+        StartLauncherOutcome::Primary(instance) => instance,
+        StartLauncherOutcome::FocusedExisting => panic!("first launcher start must own the lock"),
+    };
+    assert!(!primary.take_focus_requested());
+    assert!(!woken.0.load(Ordering::Acquire));
+
+    assert!(matches!(
+        LauncherInstance::start(&paths, None).unwrap(),
+        StartLauncherOutcome::FocusedExisting
+    ));
+    assert!(primary.take_focus_requested());
+    assert!(woken.0.load(Ordering::Acquire));
+    assert!(!primary.take_focus_requested());
+
+    assert!(focus_running(&paths.socket).unwrap());
+    assert!(primary.take_focus_requested());
+
+    drop(primary);
+    assert!(!focus_running(&paths.socket).unwrap());
+
+    assert!(matches!(
+        LauncherInstance::start(&paths, None).unwrap(),
+        StartLauncherOutcome::Primary(_)
+    ));
+}

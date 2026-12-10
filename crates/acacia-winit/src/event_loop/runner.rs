@@ -19,6 +19,9 @@ fn finish_event_loop_run(
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(app: App) -> Result<(), WinitError> {
     let mut app = AppOwner::new(app);
+    if requested_exit_code(&app).is_some() {
+        return finish_event_loop_run(&mut app, Ok(()));
+    }
     let event_loop = match EventLoop::<AcaciaEvent>::with_user_event().build() {
         Ok(event_loop) => event_loop,
         Err(event_loop) => return finish_event_loop_run(&mut app, Err(event_loop)),

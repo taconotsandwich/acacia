@@ -102,3 +102,208 @@ fn the_rebuild_prompt_asks_under_its_reason() {
         "A Rust script changed.\n\nRebuild before entering Play?"
     );
 }
+
+fn dialog_world(
+    dirty: bool,
+    saveable_root: Option<&std::path::Path>,
+) -> (
+    World,
+    acacia_editor_host::session_thread::SessionThread,
+    tempfile::TempDir,
+) {
+    use acacia_editor::dock::controller::DockState;
+    use acacia_editor::recent::LauncherService;
+    use acacia_editor::session::EditorSession;
+    use acacia_editor::state::EditorState;
+    use acacia_editor_host::editor_services::EditorServiceInputs;
+    use acacia_editor_host::session_thread::SessionThread;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    let recents = temp.path().join("recent-projects.toml");
+    let root = saveable_root.map(std::path::Path::to_path_buf);
+    let thread = SessionThread::spawn_services(move || {
+        let mut state = EditorState::default();
+        if let Some(root) = root {
+            std::fs::create_dir_all(root.join("assets/worlds")).unwrap();
+            state.set_project("test", root.display().to_string(), "");
+            state.new_world("assets/worlds/main.acacia");
+        } else if dirty {
+            state.new_world("assets/worlds/main.acacia");
+        }
+        let mut session = EditorSession::from_state(state);
+        if dirty {
+            session.create_node();
+        }
+        let session = session.with_launcher(LauncherService::with_recents_path(recents));
+        let (_, logs) = acacia_console::LogCollector::channel();
+        EditorServices::new(EditorServiceInputs {
+            session: Rc::new(RefCell::new(session)),
+            managed_editor: Default::default(),
+            dock: DockState::new(),
+            world_views: None,
+            logs,
+        })
+    })
+    .unwrap();
+    let mut world = World::new();
+    world.insert_resource(thread.handle());
+    world.insert_resource(FrameDemand::default());
+    world.insert_resource(EditorPlatform::default());
+    world.insert_resource(NativeDialogs::default());
+    world.insert_resource(ReturnToLauncher::default());
+    world.insert_resource(WindowCloseRequests::default());
+    world.insert_resource(WindowCommands::default());
+    (world, thread, temp)
+}
+
+#[test]
+fn cancel_on_the_save_prompt_starts_no_launcher() {
+    let (mut world, thread, _temp) = dialog_world(true, None);
+    let session = world.resource::<SessionHandle>().clone();
+    let mut launches = 0usize;
+
+    world
+        .resource_mut::<EditorPlatform>()
+        .requests
+        .push(PlatformRequest::ReturnToLauncher);
+    update_with(&mut world, || launches += 1);
+    assert_eq!(launches, 0);
+    assert!(world.resource::<EditorPlatform>().dialog_open);
+    assert!(world.resource::<WindowCommands>().queue.is_empty());
+    assert!(matches!(
+        world
+            .resource_mut::<NativeDialogs>()
+            .get_mut()
+            .as_ref()
+            .map(|dialog| &dialog.kind),
+        Some(DialogKind::SaveChanges)
+    ));
+
+    let pending = answer_save_changes(&mut world, &session, SaveDecision::Cancel, || launches += 1);
+    assert!(pending.is_none());
+    assert_eq!(launches, 0);
+    assert!(!world.resource::<ReturnToLauncher>().0);
+    assert!(world.resource::<WindowCommands>().queue.is_empty());
+
+    // A later plain Quit must not inherit the cancelled return-to-launcher intent.
+    world.resource_mut::<NativeDialogs>().set(None);
+    world
+        .resource_mut::<EditorPlatform>()
+        .requests
+        .push(PlatformRequest::Document(DocumentIntent::Quit));
+    update_with(&mut world, || launches += 1);
+    assert_eq!(launches, 0);
+    assert!(matches!(
+        world
+            .resource_mut::<NativeDialogs>()
+            .get_mut()
+            .as_ref()
+            .map(|dialog| &dialog.kind),
+        Some(DialogKind::SaveChanges)
+    ));
+    let _ = answer_save_changes(&mut world, &session, SaveDecision::Discard, || launches += 1);
+    assert_eq!(launches, 0);
+    assert!(
+        world
+            .resource::<WindowCommands>()
+            .queue
+            .contains(&acacia_window::WindowCommand::RequestClose { id: PRIMARY_WINDOW_ID })
+    );
+
+    thread.stop().unwrap();
+}
+
+#[test]
+fn return_to_launcher_starts_launcher_only_after_save_or_discard_or_clean_quit() {
+    // Discard after SaveChanges prompt.
+    let (mut world, thread, _temp) = dialog_world(true, None);
+    let session = world.resource::<SessionHandle>().clone();
+    let mut launches = 0usize;
+    world
+        .resource_mut::<EditorPlatform>()
+        .requests
+        .push(PlatformRequest::ReturnToLauncher);
+    update_with(&mut world, || launches += 1);
+    assert_eq!(launches, 0);
+    let pending = answer_save_changes(&mut world, &session, SaveDecision::Discard, || launches += 1);
+    assert!(pending.is_none());
+    assert_eq!(launches, 1);
+    assert!(
+        world
+            .resource::<WindowCommands>()
+            .queue
+            .contains(&acacia_window::WindowCommand::RequestClose { id: PRIMARY_WINDOW_ID })
+    );
+    thread.stop().unwrap();
+
+    // Save after SaveChanges prompt.
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("save-project");
+    let (mut world, thread, _recents_temp) = dialog_world(true, Some(&project_dir));
+    let session = world.resource::<SessionHandle>().clone();
+    let mut launches = 0usize;
+    world
+        .resource_mut::<EditorPlatform>()
+        .requests
+        .push(PlatformRequest::ReturnToLauncher);
+    update_with(&mut world, || launches += 1);
+    assert_eq!(launches, 0);
+    let pending = answer_save_changes(&mut world, &session, SaveDecision::Save, || launches += 1);
+    assert!(pending.is_none());
+    assert_eq!(launches, 1);
+    assert!(
+        world
+            .resource::<WindowCommands>()
+            .queue
+            .contains(&acacia_window::WindowCommand::RequestClose { id: PRIMARY_WINDOW_ID })
+    );
+    thread.stop().unwrap();
+
+    // Clean quit starts immediately.
+    let (mut world, thread, _clean_temp) = dialog_world(false, None);
+    let mut launches = 0usize;
+    world
+        .resource_mut::<EditorPlatform>()
+        .requests
+        .push(PlatformRequest::ReturnToLauncher);
+    update_with(&mut world, || launches += 1);
+    assert_eq!(launches, 1);
+    assert!(
+        world
+            .resource::<WindowCommands>()
+            .queue
+            .contains(&acacia_window::WindowCommand::RequestClose { id: PRIMARY_WINDOW_ID })
+    );
+    thread.stop().unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn return_to_launcher_focuses_running_launcher_without_spawning() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    let temp = tempfile::tempdir().unwrap();
+    let socket = temp.path().join(acacia_editor_protocol::launcher::LAUNCHER_SOCKET_FILE);
+
+    let mut spawns = 0usize;
+    assert!(try_spawn_or_focus_launcher(&socket, || spawns += 1));
+    assert_eq!(spawns, 1);
+
+    let focused = Arc::new(AtomicUsize::new(0));
+    let focused_cb = Arc::clone(&focused);
+    let _guard = acacia_editor_protocol::launcher::LauncherControlGuard::bind(
+        socket.clone(),
+        Arc::new(move || {
+            focused_cb.fetch_add(1, Ordering::Relaxed);
+        }),
+    )
+    .unwrap();
+
+    assert!(!try_spawn_or_focus_launcher(&socket, || spawns += 1));
+    assert_eq!(spawns, 1);
+    assert_eq!(focused.load(Ordering::Relaxed), 1);
+}

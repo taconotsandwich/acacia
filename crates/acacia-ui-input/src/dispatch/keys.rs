@@ -39,18 +39,22 @@ pub(super) struct Typed {
     pub(super) open_osk: Option<(u32, acacia_ui_api::input_port::UiTextInputPurpose)>,
 }
 
+pub(super) struct PlatformKeyHost<'a> {
+    pub(super) input_frames: Option<&'a mut acacia_window::WindowInputFrames>,
+    pub(super) window_commands: Option<&'a mut acacia_window::WindowCommands>,
+    pub(super) select_host: Option<super::super::select::SelectMenuHost<'a>>,
+}
+
 /// Route the keys through this canvas's focused element: semantic Key events,
 /// text editing, panel and split stepping, slider stepping, select keys,
 /// scrolling by key, focus navigation, and commands.
-#[allow(clippy::too_many_arguments)]
 pub(super) fn route(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
     scrolling: &mut Scrolling<'_>,
-    input_frames: Option<&mut acacia_window::WindowInputFrames>,
-    window_commands: Option<&mut acacia_window::WindowCommands>,
+    mut host: PlatformKeyHost<'_>,
 ) -> Typed {
     let (entity, window, modifiers) = (routed.canvas, routed.window, routed.modifiers);
     let keyboard = keys.keyboard;
@@ -61,7 +65,7 @@ pub(super) fn route(
     }
 
     if keys.claimed {
-        command(state, stream, routed, keys);
+        command(state, stream, routed, keys, host.select_host.as_mut());
         typed.escape_consumed = true;
         return typed;
     }
@@ -93,8 +97,8 @@ pub(super) fn route(
                 stream.as_deref_mut(),
                 entity,
                 window,
-                input_frames,
-                window_commands,
+                host.input_frames,
+                host.window_commands,
             );
         }
     }
@@ -127,7 +131,14 @@ pub(super) fn route(
     }
 
     let now = acacia_ui_mount::systems::clock_time_secs(keys.time, state.clock);
-    select::keyboard(state, stream.as_deref_mut(), entity, keyboard, now);
+    select::keyboard(
+        state,
+        stream.as_deref_mut(),
+        entity,
+        keyboard,
+        now,
+        host.select_host.as_mut(),
+    );
 
     let jumped = collection::jump(state, stream.as_deref_mut(), entity, modifiers, step);
     if !jumped {
@@ -139,7 +150,7 @@ pub(super) fn route(
     }
 
     let previous_focus = state.focused_node;
-    if let Some(target) = command(state, stream, routed, keys) {
+    if let Some(target) = command(state, stream, routed, keys, host.select_host.as_mut()) {
         if state.focused_node != previous_focus {
             typed.navigated = true;
         }
@@ -191,16 +202,17 @@ fn command(
     stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
+    select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
     let (entity, window) = (routed.canvas, routed.window);
     if let Some((_, target, command_modifiers)) = keys.commanding.filter(|&(canvas, _, _)| canvas == entity) {
-        invoke(state, stream, entity, window, command_modifiers, target);
+        invoke(state, stream, entity, window, command_modifiers, target, select_host);
         return Some(target);
     } else if keys.commanding.is_none()
         && !keys.claimed
         && let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard)
     {
-        invoke(state, stream, entity, window, key_modifiers, target);
+        invoke(state, stream, entity, window, key_modifiers, target, select_host);
         return Some(target);
     }
     None

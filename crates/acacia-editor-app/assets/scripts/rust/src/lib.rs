@@ -122,6 +122,7 @@ pub struct EditorShell {
     native_context: Option<native_context::NativeContext>,
     native_menus: bool,
     pending_native_context: Option<UiActionEvent>,
+    switcher_pressed: bool,
     menu_text_focused: bool,
     projects: projects::Projects,
     authoring: EditorAuthoring,

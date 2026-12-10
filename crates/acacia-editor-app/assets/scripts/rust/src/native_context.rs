@@ -1,7 +1,7 @@
 use acacia_editor_host::session_thread::SessionHandle;
 use acacia_script_rs::ScriptCtx;
 use acacia_ui_api::{UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowContextMenuId, WindowId, WindowInputFrames, WindowMenus, Windows};
 
 #[derive(Clone)]
@@ -13,6 +13,27 @@ pub(super) struct NativeContext {
 
 impl crate::EditorShell {
     pub(super) fn native_context_event(&mut self, event: &UiActionEvent, cx: &mut ScriptCtx) -> bool {
+        let native_menus = cx.resource::<WindowMenus>().is_some_and(|menus| menus.native());
+        if event.what() == (UiEventId::Press, UiEventPhase::Start) {
+            self.switcher_pressed = false;
+        }
+        if native_menus && event.authored_id() == "project-switcher" {
+            match event.what() {
+                (UiEventId::Press, UiEventPhase::Start) => {
+                    self.switcher_pressed = true;
+                    self.pending_native_context = Some(event.clone());
+                    return true;
+                }
+                (UiEventId::Command, UiEventPhase::End) => {
+                    let show = !std::mem::take(&mut self.switcher_pressed);
+                    if show {
+                        self.pending_native_context = Some(event.clone());
+                    }
+                    return true;
+                }
+                _ => {}
+            }
+        }
         if event.what() == (UiEventId::Popup, UiEventPhase::End)
             && self
                 .pending_native_context
@@ -31,9 +52,7 @@ impl crate::EditorShell {
             // preserve the captured command target until its result arrives.
             return true;
         }
-        if event.what() != (UiEventId::Popup, UiEventPhase::Start)
-            || !cx.resource::<WindowMenus>().is_some_and(|menus| menus.native())
-        {
+        if event.what() != (UiEventId::Popup, UiEventPhase::Start) || !native_menus {
             return false;
         }
         let known_popup = matches!(
@@ -68,6 +87,7 @@ impl crate::EditorShell {
             "inspector-component-menu" => "inspector-component-menu",
             "inspector-overrides-menu" => "inspector-overrides-menu",
             "inspector-more-menu" => "inspector-more-menu",
+            "project-switcher" => "project-switcher-menu",
             authored => {
                 let Some(popup) = self
                     .panels
@@ -87,6 +107,7 @@ impl crate::EditorShell {
             "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
                 self.inspector.menus.menu(&snapshot, popup)
             }
+            "project-switcher-menu" => Some(crate::menus::model::switcher(&snapshot)),
             _ => {
                 let Some(panel) = self
                     .panels
@@ -112,10 +133,16 @@ impl crate::EditorShell {
             .and_then(|frames| frames.get(window).and_then(|frame| frame.cursor_position()))
             .map(|point| [point[0] as f64 / scale, point[1] as f64 / scale])
             .unwrap_or([0.0, 0.0]);
-        let position = self
-            .panels
-            .iter()
-            .find_map(|panel| panel.context_menu_position(popup))
+        let switcher_position = (popup == "project-switcher-menu")
+            .then(|| {
+                cx.resource::<UiPresentationSnapshot>().and_then(|snapshot| {
+                    let rect = snapshot.element(self.elements.get("project-switcher")?)?.rect.get()?;
+                    Some([rect.x as f64, (rect.y + rect.height.get()) as f64])
+                })
+            })
+            .flatten();
+        let position = switcher_position
+            .or_else(|| self.panels.iter().find_map(|panel| panel.context_menu_position(popup)))
             .unwrap_or(position);
         let id = cx
             .resource_mut::<WindowMenus>()
@@ -124,7 +151,9 @@ impl crate::EditorShell {
             return false;
         };
         self.native_context = Some(NativeContext { id, window, popup });
-        if let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>() {
+        if popup != "project-switcher-menu"
+            && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>()
+        {
             commands.declare_access(event.source());
             commands.close_popup(event.source());
         }
@@ -151,7 +180,8 @@ impl crate::EditorShell {
                 continue;
             }
             let active = self.native_context.take().unwrap();
-            let blocked = session.read().snapshot.play_session_state.is_active()
+            let blocked = (active.popup != "project-switcher-menu"
+                && session.read().snapshot.play_session_state.is_active())
                 || self.inspector.picker_open()
                 || cx
                     .resource::<crate::platform::EditorPlatform>()
@@ -162,6 +192,13 @@ impl crate::EditorShell {
                 result.result
             };
             let outcome = match result {
+                Ok(Some(command)) if active.popup == "project-switcher-menu" => {
+                    if self.run_menu_command(&command, cx, session, Some(window), None) {
+                        Ok(())
+                    } else {
+                        Err("Unknown project switcher command.".into())
+                    }
+                }
                 Ok(Some(command)) => self.choose_context(cx, session, active.popup, &command),
                 result => {
                     match active.popup {
@@ -171,6 +208,7 @@ impl crate::EditorShell {
                         "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
                             self.inspector.menus.cancel();
                         }
+                        "project-switcher-menu" => {}
                         popup => {
                             for panel in self.panels.iter_mut() {
                                 panel.cancel_context(popup, session);

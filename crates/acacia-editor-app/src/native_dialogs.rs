@@ -45,12 +45,26 @@ enum DialogResponse {
 
 type NativeDialogs = ActiveNativeDialog<PendingDialog>;
 
+#[derive(Default)]
+struct ReturnToLauncher(bool);
+
+impl acacia_core::Resource for ReturnToLauncher {}
+
+fn set_return_to_launcher(world: &mut World, returning: bool) {
+    world.resource_mut::<ReturnToLauncher>().0 = returning;
+}
+
+fn take_return_to_launcher(world: &mut World) -> bool {
+    std::mem::take(&mut world.resource_mut::<ReturnToLauncher>().0)
+}
+
 pub fn install(app: &mut App) {
     app.add_resource(EditorPlatform {
         templates: projects::templates(),
         ..EditorPlatform::default()
     });
     app.add_resource(NativeDialogs::default());
+    app.add_resource(ReturnToLauncher::default());
     if app.world.get_resource::<WindowCloseRequests>().is_none() {
         app.add_resource(WindowCloseRequests::default());
     }
@@ -59,6 +73,10 @@ pub fn install(app: &mut App) {
 }
 
 fn update(world: &mut World) {
+    update_with(world, spawn_launcher);
+}
+
+fn update_with(world: &mut World, mut start_launcher: impl FnMut()) {
     if world.resource_mut::<WindowCloseRequests>().take(PRIMARY_WINDOW_ID)
         && !world.resource::<EditorPlatform>().dialog_open
     {
@@ -111,13 +129,7 @@ fn update(world: &mut World) {
                     DialogResponse::File(None),
                 ) => {}
                 (DialogKind::SaveChanges, DialogResponse::SaveChanges(decision)) => {
-                    let update = transition(&session, move |services| {
-                        services
-                            .documents()
-                            .borrow_mut()
-                            .decide(&mut services.session().borrow_mut(), decision)
-                    });
-                    pending = present_document_update(world, &session, update);
+                    pending = answer_save_changes(world, &session, decision, &mut start_launcher);
                 }
                 (DialogKind::WindowClose(prompt), DialogResponse::SaveChanges(decision)) => {
                     window_close::decide(world, &session, prompt, decision);
@@ -129,7 +141,7 @@ fn update(world: &mut World) {
                             .borrow_mut()
                             .choose_world(&mut services.session().borrow_mut(), path.as_deref())
                     });
-                    pending = present_document_update(world, &session, update);
+                    pending = present_document_update(world, &session, update, &mut start_launcher);
                 }
                 (DialogKind::Rebuild, DialogResponse::Rebuild(decision)) => {
                     rebuild::decide(world, &session, decision);
@@ -153,14 +165,14 @@ fn update(world: &mut World) {
             PlatformRequest::CreateProject(draft) => projects::create(world, &session, draft),
             PlatformRequest::OpenRecentProject(path) => projects::recent(world, &session, path),
             PlatformRequest::ReturnToLauncher => {
-                spawn_launcher();
+                set_return_to_launcher(world, true);
                 let update = transition(&session, |services| {
                     services
                         .documents()
                         .borrow_mut()
                         .begin(&mut services.session().borrow_mut(), DocumentIntent::Quit)
                 });
-                present_document_update(world, &session, update)
+                present_document_update(world, &session, update, &mut start_launcher)
             }
             PlatformRequest::MoveAsset(selection) => {
                 let dialog = rfd::AsyncFileDialog::new()
@@ -223,13 +235,14 @@ fn update(world: &mut World) {
                 None
             }
             PlatformRequest::Document(intent) => {
+                set_return_to_launcher(world, false);
                 let update = transition(&session, move |services| {
                     services
                         .documents()
                         .borrow_mut()
                         .begin(&mut services.session().borrow_mut(), intent)
                 });
-                present_document_update(world, &session, update)
+                present_document_update(world, &session, update, &mut start_launcher)
             }
             PlatformRequest::ExportTrace => {
                 session
@@ -274,23 +287,38 @@ fn open_url_error(url: &str, error: impl std::fmt::Display) -> acacia_editor::st
 }
 
 fn spawn_launcher() {
-    let Ok(exe) = std::env::current_exe() else {
-        tracing::warn!("could not resolve editor executable to launch the launcher");
-        return;
-    };
-    let Some(layout) = acacia_paths::install::InstallLayout::of_executable(&exe) else {
-        tracing::warn!("no install layout around {} to launch the launcher", exe.display());
-        return;
-    };
-    let launcher = layout.tool(acacia_paths::install::Tool::Launcher);
-    let mut command = std::process::Command::new(&launcher);
-    command
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-    if let Err(error) = command.spawn() {
-        tracing::warn!(%error, path = %launcher.display(), "failed to launch launcher");
+    let socket = acacia_paths::runtime::runtime_dir().join(acacia_editor_protocol::launcher::LAUNCHER_SOCKET_FILE);
+    try_spawn_or_focus_launcher(&socket, || {
+        let Ok(exe) = std::env::current_exe() else {
+            tracing::warn!("could not resolve editor executable to launch the launcher");
+            return;
+        };
+        let Some(layout) = acacia_paths::install::InstallLayout::of_executable(&exe) else {
+            tracing::warn!("no install layout around {} to launch the launcher", exe.display());
+            return;
+        };
+        let launcher = layout.tool(acacia_paths::install::Tool::Launcher);
+        let mut command = std::process::Command::new(&launcher);
+        command
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        if let Err(error) = command.spawn() {
+            tracing::warn!(%error, path = %launcher.display(), "failed to launch launcher");
+        }
+    });
+}
+
+fn try_spawn_or_focus_launcher(socket: &std::path::Path, spawn: impl FnOnce()) -> bool {
+    match acacia_editor_protocol::launcher::send_focus(socket) {
+        Ok(true) => return false,
+        Ok(false) => {}
+        Err(error) => {
+            tracing::warn!(%error, socket = %socket.display(), "could not reach running launcher");
+        }
     }
+    spawn();
+    true
 }
 
 fn transition(
@@ -323,18 +351,40 @@ fn save_decision(response: rfd::MessageDialogResult) -> DialogResponse {
     })
 }
 
+fn answer_save_changes(
+    world: &mut World,
+    session: &SessionHandle,
+    decision: SaveDecision,
+    start_launcher: impl FnOnce(),
+) -> Option<PendingDialog> {
+    let update = transition(session, move |services| {
+        services
+            .documents()
+            .borrow_mut()
+            .decide(&mut services.session().borrow_mut(), decision)
+    });
+    present_document_update(world, session, update, start_launcher)
+}
+
 fn present_document_update(
     world: &mut World,
     session: &SessionHandle,
     update: DocumentUpdate,
+    start_launcher: impl FnOnce(),
 ) -> Option<PendingDialog> {
     world
         .resource_mut::<EditorPlatform>()
         .notifications
         .extend(update.notifications);
     match update.request {
-        DocumentRequest::None => None,
+        DocumentRequest::None => {
+            set_return_to_launcher(world, false);
+            None
+        }
         DocumentRequest::Quit => {
+            if take_return_to_launcher(world) {
+                start_launcher();
+            }
             world
                 .resource_mut::<WindowCommands>()
                 .request_close_for(PRIMARY_WINDOW_ID);

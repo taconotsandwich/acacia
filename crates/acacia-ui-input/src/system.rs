@@ -17,6 +17,7 @@ pub fn ui_input_system(world: &mut World) {
     }
     capture::release_stale(world);
     focus::settle::settle(world);
+    select::poll_native_results(world);
 
     let mut port = world.remove_resource::<UiInputPort>().unwrap_or_default();
     if let Some(store) = world.get_resource_mut::<UiDocumentStore>() {
@@ -29,6 +30,7 @@ pub fn ui_input_system(world: &mut World) {
     }
     port.flush_forgotten_nodes();
     let frames = std::mem::take(&mut port.frames);
+    let pending_text_edits = std::mem::take(&mut port.pending_text_edits);
 
     let frame_context = ui_frame_context(world);
     let order = acacia_ui_mount::systems::mount::routing_order(world);
@@ -91,6 +93,9 @@ pub fn ui_input_system(world: &mut World) {
     } else {
         order
     };
+    if !pending_text_edits.is_empty() {
+        apply_pending_text_edits(world, &order, &pending_text_edits);
+    }
 
     let still_held: Vec<(WindowId, &[UiPointerId])> = answers
         .iter()
@@ -206,6 +211,50 @@ impl StoreCanvasesExt for UiDocumentStore {
         canvases: &'a [acacia_core::Entity],
     ) -> impl Iterator<Item = &'a MountedUiInstance> {
         canvases.iter().filter_map(|&entity| self.get(entity))
+    }
+}
+
+fn apply_pending_text_edits(
+    world: &World,
+    order: &[(WindowId, Vec<acacia_core::Entity>)],
+    edits: &[(u64, acacia_ui_api::input_port::UiInputTextEditCommand)],
+) {
+    let resources = world.resources();
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
+        return;
+    };
+    let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
+    let mut stream = stream_queue
+        .as_deref_mut()
+        .map(acacia_ui_mount::action_events::UiActionSink::new);
+    let mut input_frames = resources.borrow_mut::<acacia_window::WindowInputFrames>();
+    let mut window_commands = resources.borrow_mut::<acacia_window::WindowCommands>();
+
+    for &(window_id, command) in edits {
+        let Some((window, canvases)) = order.iter().find(|(window, _)| window.0 == window_id) else {
+            continue;
+        };
+        let target = canvases.iter().copied().find_map(|canvas| {
+            let state = store.get(canvas)?;
+            let focused = state.focused_node?;
+            (control_kind(state.view(), focused) == Some(ControlKind::TextInput) && !state.is_disabled(focused))
+                .then_some((canvas, focused))
+        });
+        let Some((canvas, focused)) = target else {
+            continue;
+        };
+        let Some(state) = store.get_mut(canvas) else {
+            continue;
+        };
+        field_input::menu_edit(
+            state,
+            focused,
+            command,
+            stream.as_mut(),
+            (canvas, *window),
+            input_frames.as_deref_mut(),
+            window_commands.as_deref_mut(),
+        );
     }
 }
 

@@ -142,3 +142,89 @@ fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
         LengthPercentageAuto::Px(50.0)
     );
 }
+
+#[test]
+fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
+    let markup = r#"<html><head><style>
+        #panel { width: 10px; }
+        @media (prefers-color-scheme: dark) { #panel { width: 50px; } }
+        </style></head><body><div id="panel"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 400);
+    let panel = node_index(&world, entity, "#panel");
+
+    world.resource_mut::<acacia_window::WindowState>().theme = acacia_window::WindowTheme::Dark;
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    assert_eq!(
+        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        LengthPercentageAuto::Px(50.0)
+    );
+
+    world.resource_mut::<acacia_window::WindowState>().theme = acacia_window::WindowTheme::Light;
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    assert_eq!(
+        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        LengthPercentageAuto::Px(10.0)
+    );
+
+    world.remove_resource::<acacia_window::WindowState>();
+    world.remove_resource::<acacia_window::Windows>();
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    assert_eq!(
+        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        LengthPercentageAuto::Px(10.0)
+    );
+}
+
+#[test]
+fn each_window_answers_prefers_color_scheme_from_its_own_theme() {
+    let markup = r#"<html><head><style>
+        #panel { width: 10px; }
+        @media (prefers-color-scheme: dark) { #panel { width: 50px; } }
+        </style></head><body><div id="panel"></div></body></html>"#;
+    let (mut world, primary_entity) = input_canvas(markup, 400, 400);
+    let second_window = acacia_window::WindowId(7);
+    let doc = crate::test_support::document(markup);
+    let mut config = UICanvasBuildConfig::from_state(world.resource::<UiDocumentStore>().get(primary_entity).unwrap());
+    config.target_window = second_window;
+    let second_state = build_canvas_state_from_doc(&doc, None, config);
+    let second_entity = world.spawn();
+    world
+        .resource_mut::<UiDocumentStore>()
+        .insert(second_entity, second_state);
+
+    let mut windows = acacia_window::Windows::default();
+    windows.primary_mut().unwrap().theme = acacia_window::WindowTheme::Dark;
+    windows.states.insert(
+        second_window,
+        acacia_window::WindowState {
+            id: second_window,
+            width: 400,
+            height: 400,
+            theme: acacia_window::WindowTheme::Light,
+            ..Default::default()
+        },
+    );
+    world.insert_resource(windows);
+    world.resource_mut::<acacia_window::WindowState>().theme = acacia_window::WindowTheme::Dark;
+
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+
+    let primary_panel = node_index(&world, primary_entity, "#panel");
+    let second_panel = node_index(&world, second_entity, "#panel");
+    assert_eq!(
+        canvas(&world, primary_entity).nodes[primary_panel as usize]
+            .computed_style
+            .width,
+        LengthPercentageAuto::Px(50.0)
+    );
+    assert_eq!(
+        canvas(&world, second_entity).nodes[second_panel as usize]
+            .computed_style
+            .width,
+        LengthPercentageAuto::Px(10.0)
+    );
+}

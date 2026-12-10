@@ -71,6 +71,7 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
         vsync: false,
         cursor_visible: false,
         cursor_grab: CursorLockMode::Locked,
+        theme: WindowTheme::Dark,
     };
 
     let state = WindowState::from_descriptor(&desc);
@@ -89,6 +90,29 @@ fn window_state_from_descriptor_copies_runtime_defaults() {
     assert!(!state.vsync);
     assert!(!state.cursor_visible);
     assert_eq!(state.cursor_grab, CursorLockMode::None);
+    assert_eq!(state.theme, WindowTheme::Dark);
+    assert_eq!(WindowDescriptor::default().theme, WindowTheme::System);
+    assert_eq!(WindowState::default().theme, WindowTheme::System);
+}
+
+#[test]
+fn set_theme_commands_target_primary_and_specified_window() {
+    let mut commands = WindowCommands::default();
+    commands.set_theme(WindowTheme::Dark);
+    commands.set_theme_for(WindowId(7), WindowTheme::Light);
+    assert_eq!(
+        commands.queue,
+        vec![
+            WindowCommand::SetTheme {
+                id: PRIMARY_WINDOW_ID,
+                theme: WindowTheme::Dark,
+            },
+            WindowCommand::SetTheme {
+                id: WindowId(7),
+                theme: WindowTheme::Light,
+            },
+        ]
+    );
 }
 
 #[test]
@@ -170,6 +194,8 @@ fn targeted_window_commands_preserve_id() {
 
     cmds.set_title_for(id, "Inspector");
     cmds.set_size_for(id, 320, 240);
+    cmds.focus_for(id);
+    cmds.focus();
     cmds.request_close_for(id);
 
     assert!(matches!(
@@ -187,8 +213,13 @@ fn targeted_window_commands_preserve_id() {
             height: 240
         } if command_id == id
     ));
+    assert!(matches!(cmds.queue[2], WindowCommand::Focus { id: command_id } if command_id == id));
     assert!(matches!(
-        cmds.queue[2],
+        cmds.queue[3],
+        WindowCommand::Focus { id: command_id } if command_id == PRIMARY_WINDOW_ID
+    ));
+    assert!(matches!(
+        cmds.queue[4],
         WindowCommand::RequestClose { id: command_id } if command_id == id
     ));
 }
