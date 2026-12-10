@@ -435,6 +435,18 @@ impl WorldView for ViewportRenderer {
         drive_world_view!(self, { ViewportRenderer::end_light_drag(self, keep) })
     }
 
+    fn begin_anchor_drag(&mut self, x: f64, y: f64) -> bool {
+        drive_world_view!(self, { ViewportRenderer::begin_anchor_drag(self, x, y) })
+    }
+
+    fn anchor_drag_to(&mut self, x: f64, y: f64) -> WorldViewPointerOutcome {
+        drive_world_view!(self, { ViewportRenderer::anchor_drag_to(self, x, y) })
+    }
+
+    fn end_anchor_drag(&mut self, keep: bool) -> WorldViewPointerOutcome {
+        drive_world_view!(self, { ViewportRenderer::end_anchor_drag(self, keep) })
+    }
+
     fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
         ViewportRenderer::nodes_in_rect(self, rect)
     }

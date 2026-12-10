@@ -16,9 +16,9 @@ Package: `acacia-tweening`. Zone: tooling.
 - Keeps the preview bindings (which node and property each target drives)
   in the session, and with `host` draws a tween sampled at a time in the
   World View.
-- With `host`, draws the open tween's motion paths in the World View and
-  turns a click on a key or a drag of its move handle into a Timeline
-  selection or a clip edit.
+- With `host`, draws the open tween's motion paths in the World View,
+  turns a click on a key into a Timeline selection, and places the view's
+  move gizmo on the selected key, whose drag is a clip edit.
 - Holds no Timeline panel UI: `acacia-timeline-editor` draws the panel and
   calls `TweenControls`, `TweenPreviewing` and `tween_preview::frame::preview`.
 
@@ -52,8 +52,8 @@ Package: `acacia-tweening`. Zone: tooling.
 - `MotionGesture`: what a click or a drag finished, as the JSON the World
   View extension hands the session (`SelectKey`, `MoveKey`).
 - `TweenMotionPaths`: the World View extension; it samples the view when
-  the view or its bound nodes change and draws, hit-tests and drags from
-  that sample.
+  the view or its bound nodes change, draws and hit-tests from that
+  sample, and anchors the view's move gizmo on the selected key.
 
 ## Flow
 
@@ -71,9 +71,9 @@ Package: `acacia-tweening`. Zone: tooling.
    extension, which samples the clip through `TweenPreview` at
    `sample_count` times and reads each position target's node, and places
    each key through the node's parent `Frame`. A press on a key returns a
-   `SelectKey` gesture; a drag of the selected key's handle moves it along
-   one axis in the viewport and returns one `MoveKey` on release, which
-   `apply` writes through `tween_set_field`.
+   `SelectKey` gesture. `gizmo_anchor` puts the view's move gizmo on the
+   selected key; each drag moves the drawn key, and the release returns
+   one `MoveKey`, which `apply` writes through `tween_set_field`.
 
 ## Invariants and decisions
 
@@ -100,8 +100,8 @@ Package: `acacia-tweening`. Zone: tooling.
    revision that has since changed fails instead of editing.
 9. The extension draws only on the editor surface, in the palette and
    sizes of `acacia-editor-theme`'s `ViewportPalette` and tween path
-   constants, scaled by the view's scale factor. The handle's dragged axis
-   is the gizmo's active part: `--text`, one pixel wider.
+   constants, scaled by the view's scale factor. It draws no handle: the
+   host's move gizmo moves a key, and a 2D key's gizmo locks Z.
 
 ## Dependencies
 
@@ -127,9 +127,9 @@ Package: `acacia-tweening`. Zone: tooling.
   render panic.
 - `src/tests/motion_paths/`: the snapshot view, selection and undoable key
   moves on a real session, sample counts and frames, the extension's
-  colors, sizes, hits and drags against a flat projection, and (`editing`)
-  a session's tween drawn, selected and edited through the registered
-  extension and gesture provider (`host`).
+  colors, sizes, hits and gizmo moves against a flat projection, and
+  (`editing`) a session's tween drawn, selected and edited through the
+  registered extension's gizmo hook and gesture provider (`host`).
 - `tests/integration/main.rs` (needs `host`): authored UI ids resolve to
   style bindings and restore.
 - Steps: `breadth.acacia-tweening-editor` (feature `host`, with the

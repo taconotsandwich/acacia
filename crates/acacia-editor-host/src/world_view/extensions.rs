@@ -114,6 +114,27 @@ pub enum WorldViewPointerOutcome {
     Gesture(WorldViewGesture),
 }
 
+/// Where an extension places the World View's move gizmo, in place of the
+/// selected node's gizmo: a world point, and the world axes the gizmo may not
+/// move it along.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WorldViewGizmoAnchor {
+    pub position: Vec3,
+    pub locked: [bool; 3],
+}
+
+/// How a drag of the gizmo at an extension's anchor reaches the extension.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WorldViewGizmoPhase {
+    /// The pointer drags the gizmo to a point.
+    Drag,
+    /// The pointer lets the gizmo go at a point.
+    Release,
+    /// The drag ended without a release, as Escape ends it: the point is
+    /// where the drag began.
+    Cancel,
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct WorldViewAssetStatus {
     pub sprites: usize,
@@ -226,6 +247,22 @@ pub trait WorldViewExtension {
     /// A primary-button pointer event over the view. An extension that
     /// takes a press gets the drag and release that follow.
     fn pointer(&mut self, _context: &WorldViewContext<'_>, _pointer: WorldViewPointer) -> WorldViewPointerOutcome {
+        WorldViewPointerOutcome::Ignored
+    }
+    /// Where the extension places the view's move gizmo. The view draws the
+    /// gizmo there instead of on the selected node, takes its hover and its
+    /// drags, and reports each move to [`Self::gizmo_moved`]; `None` leaves
+    /// the gizmo to the node.
+    fn gizmo_anchor(&self, _context: &WorldViewContext<'_>) -> Option<WorldViewGizmoAnchor> {
+        None
+    }
+    /// The gizmo at the extension's anchor moved its point to `position`.
+    fn gizmo_moved(
+        &mut self,
+        _context: &WorldViewContext<'_>,
+        _phase: WorldViewGizmoPhase,
+        _position: Vec3,
+    ) -> WorldViewPointerOutcome {
         WorldViewPointerOutcome::Ignored
     }
     fn navigation_changed(&mut self, _world: &mut World, _info: WorldViewInfo) {}

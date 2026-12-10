@@ -48,6 +48,9 @@ pub(crate) mod gizmo;
 #[path = "viewport/gizmo_2d.rs"]
 #[doc(hidden)]
 pub mod gizmo_2d;
+#[path = "viewport/gizmo_anchor.rs"]
+#[doc(hidden)]
+pub(crate) mod gizmo_anchor;
 #[path = "viewport/gizmo_drag.rs"]
 #[doc(hidden)]
 pub(crate) mod gizmo_drag;
@@ -272,6 +275,8 @@ pub struct ViewportRenderer {
     view_turn: Option<orientation::ViewTurn>,
     /// The in-progress gizmo drag, if any.
     gizmo_drag: Option<GizmoDrag>,
+    /// The drag of the gizmo at an extension's anchor, while one runs.
+    anchor_drag: Option<gizmo_anchor::AnchorDrag>,
     /// The grabbed handle of the active node's light, if any.
     light_drag: Option<light_handles::LightHandleDrag>,
     /// The box selection marquee, in buffer pixels, if one is dragged.

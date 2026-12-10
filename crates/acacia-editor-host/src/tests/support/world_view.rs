@@ -27,6 +27,28 @@ pub(crate) struct PointerScript {
     pub seen: Vec<crate::world_view::extensions::WorldViewPointer>,
 }
 
+/// What the view does with the move gizmo an extension placed, as a test
+/// scripts it: whether a press grabs it and what its moves answer, in
+/// order; and the gizmo calls the view was given.
+#[derive(Default)]
+pub(crate) struct AnchorScript {
+    pub grabs: bool,
+    pub outcomes: std::collections::VecDeque<crate::world_view::extensions::WorldViewPointerOutcome>,
+    pub seen: Vec<AnchorCall>,
+}
+
+/// A gizmo call a test view was given, at buffer pixels.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum AnchorCall {
+    Hover([f64; 2]),
+    Grab([f64; 2]),
+    DragTo([f64; 2]),
+    /// The grabbed gizmo was let go, kept where it is or cancelled.
+    End {
+        keep: bool,
+    },
+}
+
 /// The app a test World View keeps its world in: the node plugin.
 pub fn authoring_app() -> acacia_app::App {
     let mut app = acacia_app::App::new();
@@ -69,6 +91,8 @@ pub struct TestWorldView {
     pub(crate) marquee: Rc<Cell<Option<Aabb2D>>>,
     /// What the view's extensions answer a pointer, shared with the test.
     pub(crate) pointer_script: Option<Rc<std::cell::RefCell<PointerScript>>>,
+    /// The move gizmo an extension placed, shared with the test.
+    pub(crate) anchor_script: Option<Rc<std::cell::RefCell<AnchorScript>>>,
 }
 
 impl TestWorldView {
@@ -95,6 +119,21 @@ impl TestWorldView {
             node_points: Vec::new(),
             marquee: Rc::default(),
             pointer_script: None,
+            anchor_script: None,
+        }
+    }
+
+    /// Record `call` in the anchor script, when there is one: what it
+    /// answers next.
+    fn anchor_call(&mut self, call: AnchorCall) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        let Some(script) = &self.anchor_script else {
+            return Default::default();
+        };
+        let mut script = script.borrow_mut();
+        script.seen.push(call);
+        match call {
+            AnchorCall::DragTo(_) | AnchorCall::End { .. } => script.outcomes.pop_front().unwrap_or_default(),
+            AnchorCall::Hover(_) | AnchorCall::Grab(_) => Default::default(),
         }
     }
 
@@ -373,7 +412,8 @@ impl WorldView for TestWorldView {
 
     fn set_transform_space(&mut self, _space: TransformSpace) {}
 
-    fn hover_gizmo(&mut self, _x: f64, _y: f64) -> bool {
+    fn hover_gizmo(&mut self, x: f64, y: f64) -> bool {
+        self.anchor_call(AnchorCall::Hover([x, y]));
         false
     }
 
@@ -500,6 +540,19 @@ impl WorldView for TestWorldView {
         Some(if keep { current } else { start })
     }
 
+    fn begin_anchor_drag(&mut self, x: f64, y: f64) -> bool {
+        self.anchor_call(AnchorCall::Grab([x, y]));
+        self.anchor_script.as_ref().is_some_and(|script| script.borrow().grabs)
+    }
+
+    fn anchor_drag_to(&mut self, x: f64, y: f64) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        self.anchor_call(AnchorCall::DragTo([x, y]))
+    }
+
+    fn end_anchor_drag(&mut self, keep: bool) -> crate::world_view::extensions::WorldViewPointerOutcome {
+        self.anchor_call(AnchorCall::End { keep })
+    }
+
     fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
         self.node_points
             .iter()
@@ -526,6 +579,7 @@ const TEST_WORLD_VIEW: crate::world_view::factory::WorldViewFactory = crate::wor
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(TEST_WORLD_VIEW);
     registry.add(TEST_VIEWPORT_GESTURES);
+    registry.add(TEST_NODE_MOVES);
 }
 
 /// The package whose viewport gestures answer with the payload's `n`.
@@ -538,5 +592,25 @@ const TEST_VIEWPORT_GESTURES: acacia_editor::package::ViewportGestureProvider =
         package: GESTURE_PACKAGE,
         apply: |_, payload| {
             acacia_editor::session::EditorCommandResult::no_op(format!("applied {}", payload["n"]), "test", Vec::new())
+        },
+    };
+
+/// The package whose viewport gestures move the payload's `node` to its
+/// `position`, as one undoable transform edit.
+#[cfg(test)]
+pub(crate) const NODE_MOVES_PACKAGE: &str = "test-node-moves";
+
+#[cfg(test)]
+const TEST_NODE_MOVES: acacia_editor::package::ViewportGestureProvider =
+    acacia_editor::package::ViewportGestureProvider {
+        package: NODE_MOVES_PACKAGE,
+        apply: |session, payload| {
+            let position: [f32; 3] = serde_json::from_value(payload["position"].clone()).unwrap_or_default();
+            session.set_node_transform_3d(
+                payload["node"].as_str().unwrap_or_default(),
+                position,
+                [0.0, 0.0, 0.0, 1.0],
+                [1.0, 1.0, 1.0],
+            )
         },
     };

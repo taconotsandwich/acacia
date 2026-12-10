@@ -86,6 +86,31 @@ impl Viewport {
         let outcome = self
             .extension
             .pointer(&context(&self.world, &self.nodes, self.palette), pointer);
+        self.apply(session, outcome)
+    }
+
+    /// Where the extension places the view's move gizmo.
+    fn anchor(&self) -> Option<Vec3> {
+        self.extension
+            .gizmo_anchor(&self.context())
+            .map(|anchor| anchor.position)
+    }
+
+    /// Move the view's move gizmo to `position`, as the host reports a drag
+    /// of it, and apply the gesture the extension hands back.
+    fn gizmo(
+        &mut self,
+        session: &mut EditorSession,
+        phase: WorldViewGizmoPhase,
+        position: Vec3,
+    ) -> Option<EditorCommandStatus> {
+        let outcome = self
+            .extension
+            .gizmo_moved(&context(&self.world, &self.nodes, self.palette), phase, position);
+        self.apply(session, outcome)
+    }
+
+    fn apply(&mut self, session: &mut EditorSession, outcome: WorldViewPointerOutcome) -> Option<EditorCommandStatus> {
         let WorldViewPointerOutcome::Gesture(gesture) = outcome else {
             return None;
         };
@@ -179,7 +204,8 @@ fn tween_path_samples_equal_the_tweens_evaluation_and_a_gizmo_drag_on_a_key_edit
     assert_eq!(viewport.key(TO), Some((rgba_u8(viewport.palette.text), false)));
 
     // A click on the key selects its clip in the Timeline, and the key turns
-    // accent with a ring.
+    // accent with a ring and takes the view's move gizmo.
+    assert_eq!(viewport.anchor(), None);
     let session = &mut fixture.session;
     // Selecting changes no document: the session reports it as a no-op.
     let selected = viewport.pointer(session, WorldViewPointerPhase::Press, pixel(TO));
@@ -191,18 +217,17 @@ fn tween_path_samples_equal_the_tweens_evaluation_and_a_gizmo_drag_on_a_key_edit
     let selection = fixture.session.snapshot().timeline_selection;
     assert_eq!((selection.track, selection.clip), (key.track, key.clip));
     assert_eq!(viewport.key(TO), Some((accent, true)));
+    assert_eq!(viewport.anchor(), Some(TO));
 
-    // A drag along the key's x handle moves the key there, through the tween
+    // A drag of the gizmo along x moves the key there, through the tween
     // edit path.
     let before = std::fs::read(&fixture.file).unwrap();
-    let grab = [pixel(TO)[0] + 30.0, pixel(TO)[1]];
-    let dropped = [grab[0] + 20.0, grab[1] + 5.0];
-    let session = &mut fixture.session;
-    assert_eq!(viewport.pointer(session, WorldViewPointerPhase::Press, grab), None);
-    assert_eq!(viewport.pointer(session, WorldViewPointerPhase::Drag, dropped), None);
-    let edited = viewport.pointer(session, WorldViewPointerPhase::Release, dropped);
-    assert_eq!(edited, Some(EditorCommandStatus::Succeeded));
     let moved = TO + Vec3::new(2.0, 0.0, 0.0);
+    let session = &mut fixture.session;
+    assert_eq!(viewport.gizmo(session, WorldViewGizmoPhase::Drag, moved), None);
+    assert_eq!(viewport.anchor(), Some(moved));
+    let edited = viewport.gizmo(session, WorldViewGizmoPhase::Release, moved);
+    assert_eq!(edited, Some(EditorCommandStatus::Succeeded));
     assert_eq!(motion(&fixture.session).keys[0].value, moved.to_array());
     assert_ne!(std::fs::read(&fixture.file).unwrap(), before);
     let path = viewport.path();

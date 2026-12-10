@@ -27,8 +27,9 @@ impl ViewportInput {
         if event.cancelled {
             return self.cancel_interaction(session, render);
         }
-        let left_held =
-            self.box_press.is_some() || self.light_start.is_some() || self.drag_mode() == Some(DragMode::Extension);
+        let left_held = self.box_press.is_some()
+            || self.light_start.is_some()
+            || matches!(self.drag_mode(), Some(DragMode::Extension | DragMode::Anchor));
         if left_held && event.button != "left" {
             return None;
         }
@@ -49,6 +50,11 @@ impl ViewportInput {
                 }
                 if let Some(start) = render.begin_light_drag(bx as f64, by as f64) {
                     self.begin_light_drag(start);
+                    render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                    return None;
+                }
+                if render.begin_anchor_drag(bx as f64, by as f64) {
+                    self.begin_anchor_drag((x, y));
                     render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
                     return None;
                 }
@@ -81,6 +87,12 @@ impl ViewportInput {
         } else {
             if self.drag_mode() == Some(DragMode::Extension) {
                 let outcome = render.viewport_extension_pointer(WorldViewPointerPhase::Release, [bx, by]);
+                self.end_drag();
+                render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                return apply_gesture(session, outcome);
+            }
+            if self.drag_mode() == Some(DragMode::Anchor) {
+                let outcome = render.end_anchor_drag(true);
                 self.end_drag();
                 render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
                 return apply_gesture(session, outcome);
@@ -130,6 +142,10 @@ impl ViewportInput {
         if self.drag_mode() == Some(DragMode::Extension) {
             render.viewport_extension_pointer(WorldViewPointerPhase::Cancel, [0.0, 0.0]);
         }
+        // A cancelled anchor drag applies nothing its extension makes of it.
+        if self.drag_mode() == Some(DragMode::Anchor) {
+            render.end_anchor_drag(false);
+        }
         let start = self.cancel_drag();
         render.end_gizmo_drag();
         render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
@@ -166,6 +182,11 @@ impl ViewportInput {
             render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
             return apply_gesture(session, outcome);
         }
+        if self.drag_mode() == Some(DragMode::Anchor) {
+            let outcome = render.anchor_drag_to(bx as f64, by as f64);
+            render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+            return apply_gesture(session, outcome);
+        }
         if self.drag_mode() == Some(DragMode::Gizmo) {
             let (transform, id) = render.update_gizmo_drag(bx as f64, by as f64);
             return transform.zip(id).map(|(transform, id)| {
@@ -188,7 +209,7 @@ impl ViewportInput {
                 DragMode::Orbit => render.orbit_viewport(dx, dy),
                 DragMode::Pan => render.pan_viewport(dx, dy),
                 DragMode::Look => render.look_viewport(dx, dy),
-                DragMode::Gizmo | DragMode::Light | DragMode::Box | DragMode::Extension => {}
+                DragMode::Gizmo | DragMode::Light | DragMode::Box | DragMode::Extension | DragMode::Anchor => {}
             }
             render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         }

@@ -33,6 +33,9 @@ pub enum DragMode {
     Box,
     /// A World View extension holds the pointer, as a package's handle drag.
     Extension,
+    /// Dragging the move gizmo a World View extension placed; each move
+    /// reaches the extension.
+    Anchor,
 }
 
 /// How a box selection changes the selection, by the modifiers held when
@@ -193,6 +196,12 @@ impl ViewportInput {
         self.last = Some(point);
     }
 
+    /// Start dragging the move gizmo an extension placed.
+    pub fn begin_anchor_drag(&mut self, point: (f32, f32)) {
+        self.active = Some(DragMode::Anchor);
+        self.last = Some(point);
+    }
+
     /// Start a press on the orientation widget at `point`: a drag from it
     /// orbits the view, and a release close by clicks `hit`.
     pub fn begin_orientation_press(&mut self, hit: OrientationHit, point: (f32, f32)) {
@@ -273,7 +282,7 @@ impl ViewportInput {
         let mode = self.active?;
         if matches!(
             mode,
-            DragMode::Gizmo | DragMode::Light | DragMode::Box | DragMode::Extension
+            DragMode::Gizmo | DragMode::Light | DragMode::Box | DragMode::Extension | DragMode::Anchor
         ) {
             return None;
         }

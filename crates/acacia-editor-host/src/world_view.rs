@@ -180,6 +180,17 @@ pub trait WorldView {
     /// Let go of the grabbed light handle, keeping the previewed value or,
     /// unless `keep`, putting the field back: the field as it is left.
     fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit>;
+    /// Grab the move gizmo an extension placed at its anchor, when a part of
+    /// it is under buffer pixel `(x, y)`: whether it took the press. The
+    /// placed gizmo takes the pointer after the light handles and before the
+    /// extensions' own pointer and the selected node's gizmo.
+    fn begin_anchor_drag(&mut self, x: f64, y: f64) -> bool;
+    /// Drag the grabbed anchor gizmo to buffer pixel `(x, y)`: what its
+    /// extension made of the move.
+    fn anchor_drag_to(&mut self, x: f64, y: f64) -> extensions::WorldViewPointerOutcome;
+    /// Let go of the grabbed anchor gizmo where it is or, unless `keep`,
+    /// cancel its drag: what its extension made of it.
+    fn end_anchor_drag(&mut self, keep: bool) -> extensions::WorldViewPointerOutcome;
     /// The loaded nodes the rectangle `rect`, in buffer pixels, meets: by
     /// their projected framing bounds or their icons. Inactive nodes are
     /// left out.

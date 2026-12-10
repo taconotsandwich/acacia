@@ -29,7 +29,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register`; feature gates |
-| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration, drawing and guides, gizmos, picking, selection, readback, presentation, surfaces, profiler |
+| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration, drawing and guides, gizmos and the one an extension places, picking, selection, readback, presentation, surfaces, profiler |
 | `src/viewport/world_view.rs` | The `WorldView` implementation |
 | `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` |
 | `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |
@@ -80,8 +80,9 @@ Package: `acacia-rendering`. Zone: tooling.
 9. The view mirrors the host's whole selection in selection order
    (`ViewportRenderer::set_selection`). Every selected node is outlined and
    its guides take the accent: the 3D view and the extensions get the whole
-   selection. The last is the active node, which the transform gizmo, the
-   light handles and framing follow.
+   selection. The last is the active node, which framing, the light
+   handles and the transform gizmo follow, unless an extension places it
+   on a point of its own (`gizmo_anchor`), in Move, locked axes fixed.
 10. Each editor frame hands `acacia-render`'s `SelectionOutlineFeature`
     the mesh triangles and sprite quads to ring
     (`ViewportRenderer::selection_outline`): the active node in the
@@ -121,10 +122,9 @@ Package: `acacia-rendering`. Zone: tooling.
   crates (`acacia-editor`, `acacia-editor-host`, `acacia-editor-theme`,
   `acacia-editor-shaders`), `acacia-gizmos`, `acacia-window`; with
   `runtime` `acacia-editor-runtime` and `acacia-editor-play`.
-- Dependents: `acacia-editor-app`, `acacia-editor-cli`,
-  `acacia-play-child`, `acacia-rendering3d-editor`,
-  `acacia-environment3d-editor`, `acacia-acceptance`;
-  `acacia-lighting2d-editor` in its tests.
+- Dependents: `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`,
+  `acacia-rendering3d-editor`, `acacia-environment3d-editor`,
+  `acacia-acceptance`; `acacia-lighting2d-editor` in its tests.
 
 ## Features
 
