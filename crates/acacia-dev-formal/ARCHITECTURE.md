@@ -42,16 +42,13 @@ Package: none. Zone: dev.
 
 ## Flow
 
-1. `formal.acceptance-summary` runs `acacia-acceptance` to write the
-   acceptance summary (`ACCEPTANCE_SUMMARY_ARTIFACT`).
-2. `formal-materialize` reads it, loads `catalog_steps` and
-   `CargoInventory`, builds the catalog (the summary's digests join the
-   `testing.verifier.acceptance` requirement), the projection and the
-   completeness inventory, and writes `validation-catalog.json`
-   (`FORMAL_CATALOG_ARTIFACT`) and `completeness-inventory.json`
-   (`FORMAL_INVENTORY_ARTIFACT`) under target/acacia-dev/formal.
-3. `acacia-validation`'s `check-structure` gates that pair.
-4. `kani` checks the pinned verifier, hashes the source tree, runs each
+1. `formal-materialize` loads `catalog_steps` and `CargoInventory`, builds
+   the catalog, the projection and the completeness inventory, and writes
+   `validation-catalog.json` (`FORMAL_CATALOG_ARTIFACT`) and
+   `completeness-inventory.json` (`FORMAL_INVENTORY_ARTIFACT`) under
+   target/acacia-dev/formal.
+2. `acacia-validation`'s `check-structure` gates that pair.
+3. `kani` checks the pinned verifier, hashes the source tree, runs each
    `Group` with exact harness names, qualifies every export and writes
    the classification report (`kani::ARTIFACT`) under
    target/verification/kani.
@@ -86,10 +83,10 @@ Package: none. Zone: dev.
 ## Dependencies
 
 - `acacia-dev-catalog` (`step_catalog`, `cargo_inventory`),
-  `acacia-validation` (catalog, projection and inventory types,
-  `acceptance_summary`), `acacia-dev-fixtures` (`Fixture::named` build
-  arguments for reachability), `acacia-dev-support` (workspace paths,
-  `dev_tools` pins, `kani_setup`, process helpers).
+  `acacia-validation` (catalog, projection and inventory types),
+  `acacia-dev-fixtures` (`Fixture::named` build arguments for
+  reachability), `acacia-dev-support` (workspace paths, `dev_tools` pins,
+  `kani_setup`, process helpers).
 - Listed in `TOOLS`, so `ci_tools_do_not_link_engine_crates`
   (`dependency_contract`) keeps engine crates out of its closure.
 - Dependents: none; the justfile and the verify recipes run its binary.

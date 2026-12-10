@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::{
     CatalogCompleteness, Oracle, OracleClass, OracleId, OracleIndependence, OracleStrength, RequiredEvidence,
     Requirement, RequirementCriticality, RequirementId, RequirementInventory, SourceAuthority, SourceDisposition,
-    SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary, acceptance_summary::AcceptanceSummary,
+    SourceProvenance, SourceUse, ValidationCatalog, VerificationBoundary,
 };
 
 use super::bindings::{CatalogEvidenceRecord, formal_evidence_domain};
@@ -122,55 +122,7 @@ const DOMAINS: &[DomainDefinition] = &[
 pub(crate) fn live_catalog() -> Result<ValidationCatalog, String> {
     let root = acacia_dev_support::workspace_root()?;
     let steps = acacia_dev_catalog::step_catalog::catalog_steps(&root)?;
-    live_catalog_with_summary(
-        super::bindings::catalog_evidence_records(&steps)?,
-        &test_acceptance_summary(),
-    )
-}
-
-/// A fixed acceptance summary for tests, which then need not review the
-/// feature corpus.
-#[cfg(test)]
-pub(crate) fn test_acceptance_summary() -> AcceptanceSummary {
-    AcceptanceSummary {
-        acceptance_digest: acacia_validation::EvidenceDigest::from_bytes(b"acceptance catalog"),
-        feature_corpus_digest: acacia_validation::EvidenceDigest::from_bytes(b"feature corpus"),
-        definitions: 57,
-        executions: 85,
-    }
-}
-
-/// The formal catalog of these evidence records, with the exported summary
-/// of the reviewed acceptance corpus folded into its acceptance requirement.
-pub(super) fn live_catalog_with_summary(
-    records: Vec<CatalogEvidenceRecord>,
-    acceptance: &AcceptanceSummary,
-) -> Result<ValidationCatalog, String> {
-    let mut verifier = catalog_from_records(records)?;
-    let acceptance_requirement = verifier
-        .requirements
-        .iter_mut()
-        .find(|requirement| requirement.id.as_str() == "testing.verifier.acceptance")
-        .ok_or_else(|| "live formal catalog has no acceptance verifier requirement".to_owned())?;
-    acceptance_requirement.sources.push(SourceProvenance {
-        origin: "acacia reviewed feature corpus".to_owned(),
-        revision: acceptance.acceptance_digest.to_string(),
-        document: "crates/acacia-acceptance/tests/features".to_owned(),
-        locator: format!(
-            "approved definitions={}; expanded executions={}; feature-corpus={}",
-            acceptance.definitions, acceptance.executions, acceptance.feature_corpus_digest
-        ),
-        authority: SourceAuthority::RepositoryContract,
-        source_use: SourceUse::Normative,
-        disposition: SourceDisposition::Accepted,
-    });
-    if let CatalogCompleteness::Complete { inventory } = &mut verifier.completeness {
-        inventory.provenance.revision = format!("{CATALOG_REVISION}+acceptance={}", acceptance.acceptance_digest);
-    }
-    verifier
-        .validate()
-        .map_err(|error| format!("live release formal catalog is invalid: {error}"))?;
-    Ok(verifier)
+    catalog_from_records(super::bindings::catalog_evidence_records(&steps)?)
 }
 
 #[cfg(test)]
