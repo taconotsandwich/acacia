@@ -88,7 +88,7 @@
   </template>
   <template name="inspector-row">
     <div class="inspector-row" acacia-item-key="$key" acacia-bind-class="$item.kind" acacia-focusable="false" style="contain-intrinsic-block-size: auto 26px">
-      <div class="inspector-card-bg" acacia-bind-class="$item.card-slice"></div>
+      <div id="inspector-card-bg" class="inspector-card-bg" acacia-bind-class="$item.card-slice"></div>
       <div id="field-header" class="inspector-section" acacia-bind-hidden="!$item.section" acacia-bind-class="$item.header">
         <div class="field-accent" acacia-bind-hidden="!$item.accent"></div>
         <div id="field-fold" class="field-fold" command="--inspector-section" acacia-bind-class="$item.fold-class">
@@ -159,11 +159,11 @@
           <img class="field-picker-chevron" src="project://assets/ui/icons/chevron-down.png">
           <editor-bound-tooltip text="$item.tooltip" id="field-picker-tip"></editor-bound-tooltip>
         </button>
-        <div class="field-channels" acacia-bind-hidden="!$item.vector">
-          <div class="field-channel"><label id="field-axis-0" acacia-bind-text="$item.axis-x"></label><input id="field-channel-0" acacia-bind-readonly="$item.readonly" acacia-bind-value="$item.x"></div>
-          <div class="field-channel"><label id="field-axis-1" acacia-bind-text="$item.axis-y"></label><input id="field-channel-1" acacia-bind-readonly="$item.readonly" acacia-bind-value="$item.y"></div>
-          <div class="field-channel" acacia-bind-hidden="!$item.z-visible"><label id="field-axis-2" acacia-bind-text="$item.axis-z"></label><input id="field-channel-2" acacia-bind-readonly="$item.readonly" acacia-bind-value="$item.z"></div>
-          <div class="field-channel" acacia-bind-hidden="!$item.w-visible"><label id="field-axis-3" acacia-bind-text="$item.axis-w"></label><input id="field-channel-3" acacia-bind-readonly="$item.readonly" acacia-bind-value="$item.w"></div>
+        <div class="field-channels num-group" acacia-bind-hidden="!$item.vector">
+          <div class="field-channel num-field"><label id="field-axis-0" class="num-axis x" acacia-bind-text="$item.axis-x"></label><input id="field-channel-0" class="num-val" acacia-bind-readonly="$item.readonly" acacia-bind-value="$item.x"></div>
+          <div class="field-channel num-field"><label id="field-axis-1" class="num-axis y" acacia-bind-text="$item.axis-y"></label><input id="field-channel-1" class="num-val" acacia-bind-readonly="$item.readonly" acacia-bind-value="$item.y"></div>
+          <div class="field-channel num-field" acacia-bind-hidden="!$item.z-visible"><label id="field-axis-2" class="num-axis z" acacia-bind-text="$item.axis-z"></label><input id="field-channel-2" class="num-val" acacia-bind-readonly="$item.readonly" acacia-bind-value="$item.z"></div>
+          <div class="field-channel num-field" acacia-bind-hidden="!$item.w-visible"><label id="field-axis-3" class="num-axis" acacia-bind-text="$item.axis-w"></label><input id="field-channel-3" class="num-val" acacia-bind-readonly="$item.readonly" acacia-bind-value="$item.w"></div>
         </div>
         <label class="field-array-count" acacia-bind-hidden="!$item.array-add" acacia-bind-text="$item.array-count"></label>
         <button id="field-array-add" class="flat-button prominent" command="--inspector-array-add" acacia-bind-hidden="!$item.array-add" acacia-bind-disabled="!$item.editable" acacia-focusable="false" interestfor="field-array-add-tip"><img src="project://assets/ui/icons/plus.png"><editor-bound-tooltip text="$item.array-add-tooltip" id="field-array-add-tip"></editor-bound-tooltip></button>
