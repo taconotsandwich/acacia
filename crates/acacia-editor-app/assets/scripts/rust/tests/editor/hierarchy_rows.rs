@@ -289,7 +289,8 @@ fn tab_after_a_row_click_focuses_the_filter() {
 
 /// The panel stacks Slint's scope header, filter strip and rows: 20px header,
 /// 26px strip with a 22px field, and 20px rows with a 12px icon before the
-/// label. Icons start at 26px and indent 12px per level; panel titles are bold.
+/// label. Icons start at 26px and indent 12px per level; the New Project
+/// title is semibold, as the design draws it.
 #[test]
 fn hierarchy_panel_lays_out_like_the_slint_panel() {
     let (mut app, thread, entity) = fixture();
@@ -339,7 +340,7 @@ fn hierarchy_panel_lays_out_like_the_slint_panel() {
         (style.font_size, style.font_weight)
     };
     assert_eq!(document.style(document.resolve(parent_label).unwrap()).font_size, 12.0);
-    assert_eq!(style(".new-project-dialog > .panel-title").1, 700);
+    assert_eq!(style(".new-project-dialog > .panel-title").1, 600);
     assert_eq!(style("#structure-panel > .panel-footer > label").0, 11.0);
     drop(store);
     app.shutdown().unwrap();

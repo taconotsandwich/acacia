@@ -24,12 +24,18 @@ const CANONICAL_SAMPLE_IDS: [&str; 5] = [
 pub struct TemplatePreset {
     pub id: String,
     pub label: String,
+    /// One line saying what the template sets up.
+    pub description: String,
+    /// The name of the editor icon that stands for the template.
+    pub icon: String,
 }
 
 #[derive(Debug, Clone)]
 pub(super) struct SampleTemplate {
     pub id: String,
     pub label: String,
+    pub description: String,
+    pub icon: String,
     pub source_dir: PathBuf,
 }
 
@@ -46,6 +52,8 @@ struct CatalogFile {
 struct CatalogSample {
     id: String,
     label: String,
+    description: String,
+    icon: String,
     order: u32,
 }
 
@@ -68,6 +76,8 @@ pub fn bundled_template_presets() -> Result<Vec<TemplatePreset>, ProjectError> {
         .map(|template| TemplatePreset {
             id: template.id,
             label: template.label,
+            description: template.description,
+            icon: template.icon,
         })
         .collect())
 }
@@ -155,11 +165,17 @@ fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog,
     let mut orders = HashMap::new();
     let mut templates = Vec::with_capacity(file.samples.len());
     for sample in file.samples {
-        if sample.label.trim().is_empty() {
-            return Err(ProjectError::Other(format!(
-                "sample '{}' has an empty label",
-                sample.id
-            )));
+        for (field, value) in [
+            ("label", &sample.label),
+            ("description", &sample.description),
+            ("icon", &sample.icon),
+        ] {
+            if value.trim().is_empty() {
+                return Err(ProjectError::Other(format!(
+                    "sample '{}' has an empty {field}",
+                    sample.id
+                )));
+            }
         }
         if let Some(previous) = orders.insert(sample.order, sample.id.clone()) {
             return Err(ProjectError::Other(format!(
@@ -175,6 +191,8 @@ fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog,
             SampleTemplate {
                 id: sample.id,
                 label: sample.label,
+                description: sample.description,
+                icon: sample.icon,
                 source_dir,
             },
         ));

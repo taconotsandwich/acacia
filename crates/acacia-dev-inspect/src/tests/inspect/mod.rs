@@ -25,6 +25,8 @@ fn presets() -> Vec<TemplatePreset> {
     .map(|id| TemplatePreset {
         id: id.to_string(),
         label: id.to_string(),
+        description: String::new(),
+        icon: String::new(),
     })
     .collect()
 }

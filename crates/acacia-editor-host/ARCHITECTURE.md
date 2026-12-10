@@ -39,7 +39,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `startup`, `project_init`, `project_packages`, `new_project` | Startup preparation, dock setup, project creation and package changes |
+| `startup`, `project_init`, `project_packages`, `new_project` | Startup preparation, dock setup, project creation (`NewProjectDraft`, `NewProjectTemplate`) and package changes |
 | `editor_services`, `background_work`, `notifications` | `EditorServices`, `ImportObserver`, `BackgroundWorkCoordinator`, `NotificationQueue` |
 | `session_thread`, `snapshot_queries` | `SessionThread`, `SessionHandle`, `SessionReply`, `SnapshotQueryRouter` |
 | `control`, `live_routes`, `live_response` | Unix socket server with `ControlLimits` and `ControlGuard`; `ControlRoute` |
@@ -63,6 +63,8 @@ Package: `acacia-editor`. Zone: tooling.
   and their scheduling; clones share it.
 - `EditorServices`: the shared session plus the workers that operate on
   it, for one frontend.
+- `NewProjectDraft`: editor form state and the destination preview. A
+  relative parent is resolved against the process working directory.
 - `BuildService`: owns the exclusive build lease, worker channels,
   cancellation and joins.
 

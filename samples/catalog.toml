@@ -4,24 +4,34 @@ default = "sample-3d-minimal"
 [[samples]]
 id = "sample-3d-minimal"
 label = "3D Minimal"
+description = "A 3D world with a camera and a directional light"
+icon = "cube"
 order = 0
 
 [[samples]]
 id = "sample-2d-minimal"
 label = "2D Minimal"
+description = "A 2D world with a camera"
+icon = "squares-2x2"
 order = 1
 
 [[samples]]
 id = "sample-core"
 label = "Core"
+description = "An empty world with no packages enabled"
+icon = "wrench-screwdriver"
 order = 2
 
 [[samples]]
 id = "sample-rust-minimal"
 label = "Rust Minimal"
+description = "A minimal world with Rust scripting"
+icon = "code-bracket"
 order = 3
 
 [[samples]]
 id = "sample-nostd-minimal"
 label = "No-Std Minimal"
+description = "A Rust-scripted world for a no-std handheld host"
+icon = "document-text"
 order = 4

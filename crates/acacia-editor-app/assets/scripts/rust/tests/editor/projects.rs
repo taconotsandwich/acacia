@@ -51,10 +51,9 @@ fn the_scrim_cancels_the_panel_keeps_and_enter_creates() {
     thread.stop().unwrap();
 }
 
-/// Slint's error row exists only while there is an error and grows the
-/// dialog by its 12 px gap and one 14.52 px line (`new_project_dialog.slint`
-/// 131-140); typing clears it. Layout snaps edges to whole pixels, so the
-/// growth lands within a pixel of that.
+/// The error row exists only while there is an error and grows the dialog by
+/// the design's 14 px row gap and one 14.52 px line; typing clears it. Layout
+/// snaps edges to whole pixels, so the growth lands within a pixel of that.
 #[test]
 fn the_error_row_shows_only_with_an_error() {
     let (mut app, thread, entity) = fixture();
@@ -75,8 +74,8 @@ fn the_error_row_shows_only_with_an_error() {
     run_until_idle(&mut app);
     assert!(error(&app));
     assert!(
-        (height(&app) - fresh - 26.52).abs() <= 1.0,
-        "one line and a 12 px gap: {} against {fresh}",
+        (height(&app) - fresh - 28.52).abs() <= 1.0,
+        "one line and a 14 px gap: {} against {fresh}",
         height(&app)
     );
     type_name(&mut app, entity, "a");
@@ -133,6 +132,183 @@ fn project_confirm_submits_one_draft_and_locks_the_form_until_completion() {
         matches!(platform.requests.as_slice(), [PlatformRequest::CreateProject(draft)] if draft.name == "new-game")
     );
     drop(platform);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+fn row_text(row: &acacia_ui_mount::UiCollectionRecord, field: &str) -> String {
+    row.field(acacia_ui_api::UiCollectionFieldId::from_name(field))
+        .and_then(acacia_ui_mount::UiBindingValue::as_text)
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Each template card carries its label, its description and the name of its
+/// icon, and only the draft's template is marked selected.
+#[test]
+fn template_cards_publish_their_label_description_and_icon() {
+    use acacia_editor_host::new_project::NewProjectTemplate;
+    let (mut app, thread, entity) = fixture();
+    let template = |id: &str, label: &str, description: &str, icon: &str| NewProjectTemplate {
+        id: id.into(),
+        label: label.into(),
+        description: description.into(),
+        icon: icon.into(),
+    };
+    app.world.resource_mut::<EditorPlatform>().templates = vec![
+        template("first", "First", "Does the first thing", "cube"),
+        template("second", "Second", "Does the second thing", "squares-2x2"),
+    ];
+    begin(&mut app, entity);
+    app.world.resource_mut::<EditorPlatform>().new_project.template = "second".into();
+    type_name(&mut app, entity, "a");
+    let rows = activity::rows(&app, entity, "project-templates");
+    let cards = rows
+        .iter()
+        .map(|row| {
+            [
+                row_text(row, "label"),
+                row_text(row, "description"),
+                row_text(row, "icon"),
+                row_text(row, "class"),
+            ]
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        cards,
+        [
+            ["First", "Does the first thing", "cube", ""],
+            ["Second", "Does the second thing", "squares-2x2", "selected"],
+        ]
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// The footer shows the path the project will be created at and follows the
+/// name field.
+#[test]
+fn the_footer_names_the_path_the_project_will_be_created_at() {
+    let (mut app, thread, entity) = fixture();
+    begin(&mut app, entity);
+    let target = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let element = document.element_handle("new-project-target").unwrap();
+        acacia_ui_mount::presentation_text(document, element).unwrap()
+    };
+    let location = app.world.resource::<EditorPlatform>().new_project.location.clone();
+    assert_eq!(target(&app), location, "no name yet");
+    type_name(&mut app, entity, "arena");
+    assert_eq!(
+        std::path::Path::new(&target(&app)),
+        std::path::Path::new(&location).join("arena")
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// A card shows its template's editor icon at 12 px, 6 px before the label.
+/// The footer sits 4 px further below the cards than the dialog's row gap and
+/// holds the path level with the buttons. Layout snaps edges to whole pixels,
+/// so the path's line is as tall as the buttons: a line of odd height would
+/// centre half a pixel off them.
+#[test]
+fn template_cards_and_the_footer_keep_the_design_spacing() {
+    let (mut app, thread, entity) = fixture();
+    app.world.resource_mut::<EditorPlatform>().templates = vec![acacia_editor_host::new_project::NewProjectTemplate {
+        id: "core".into(),
+        label: "Core".into(),
+        description: "An empty world".into(),
+        icon: "wrench-screwdriver".into(),
+    }];
+    begin(&mut app, entity);
+    let card = |local: &str| {
+        let element = component_icons::item(&app, entity, "project-templates", "core", local);
+        let store = app.world.resource::<UiDocumentStore>();
+        acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap()
+    };
+    let icon = component_icons::item(&app, entity, "project-templates", "core", "project-template-icon");
+    component_icons::assert_icon(&app, entity, icon, "wrench-screwdriver", 12.0);
+    let (icon, label) = (card("project-template-icon"), card("project-template-label"));
+    assert_eq!(label.x - icon.x, 18.0, "12 px icon and 6 px gap");
+    let rect = |id: &str| asset_browser::rect(&app, entity, id, None);
+    let (templates, target, confirm) = (
+        rect("project-templates"),
+        rect("new-project-target"),
+        rect("new-project-confirm"),
+    );
+    assert_eq!(
+        confirm.y - (templates.y + templates.height.get()),
+        18.0,
+        "14 px row gap and 4 px footer padding"
+    );
+    let middle = |rect: acacia_ui_api::UiElementRect| rect.y + rect.height.get() / 2.0;
+    assert_eq!(middle(target), middle(confirm), "the path is level with the buttons");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Each field's label sits 4 px above it, and the Template label 6 px above
+/// the cards, as the design spaces them.
+#[test]
+fn the_dialog_keeps_the_design_label_gaps() {
+    let (mut app, thread, entity) = fixture();
+    begin(&mut app, entity);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let view = document.view();
+    let rect =
+        |node: u32| acacia_ui_mount::presentation_element_rect(&app.world, document, document.identify(node)).unwrap();
+    let node = |id: &str| document.resolve(document.element_handle(id).unwrap()).unwrap();
+    let below_label = |control: u32| {
+        let label = rect(view.children(view.parent(control).unwrap())[0]);
+        rect(control).y - (label.y + label.height.get())
+    };
+    let location_row = view.parent(node("new-project-location")).unwrap();
+    assert_eq!(
+        [
+            below_label(node("new-project-name")),
+            below_label(location_row),
+            below_label(node("project-templates")),
+        ],
+        [4.0, 4.0, 6.0]
+    );
+    drop(store);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// The fields and buttons are the design's 24 px large controls.
+#[test]
+fn the_dialog_fields_and_buttons_are_24_px_tall() {
+    let (mut app, thread, entity) = fixture();
+    begin(&mut app, entity);
+    let heights = [
+        "new-project-name",
+        "new-project-location",
+        "new-project-browse",
+        "new-project-cancel",
+        "new-project-confirm",
+    ]
+    .map(|id| asset_browser::rect(&app, entity, id, None).height.get());
+    assert_eq!(heights, [24.0; 5]);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// Create is the design's primary button, drawn at weight 600.
+#[test]
+fn the_create_button_is_semibold() {
+    let (mut app, thread, entity) = fixture();
+    begin(&mut app, entity);
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let confirm = document
+        .resolve(document.element_handle("new-project-confirm").unwrap())
+        .unwrap();
+    assert_eq!(document.style(confirm).font_weight, 600);
+    drop(store);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
