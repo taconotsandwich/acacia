@@ -143,6 +143,11 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
         define_sets_of(&OPAQUE_COMPACT),
         as_sets(&[&[], &["HIZ_OCCLUSION", "HIZ_PHASE1"], &["HIZ_OCCLUSION", "HIZ_PHASE2"]])
     );
+    // transparent_cull_sort.wgsl: write pass vs COMPACT_READ pass.
+    assert_eq!(
+        define_sets_of(&TRANSPARENT_CULL_SORT),
+        as_sets(&[&[], &["COMPACT_READ"]])
+    );
     // Every other module is compiled exactly once, with no defines.
     for set in SHADER_VARIANT_SETS {
         if matches!(
@@ -156,6 +161,7 @@ fn registered_define_sets_mirror_pipeline_call_sites() {
                 | "subsurface"
                 | "decal_codec"
                 | "opaque_compact"
+                | "transparent_cull_sort"
         ) {
             continue;
         }

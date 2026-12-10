@@ -55,13 +55,6 @@ impl DrawLists {
         self.authored_transparent.clear();
     }
 
-    /// Sort each draw list bucket by sort key.
-    /// Sort transparent draw lists for painter's-algorithm compositing.
-    pub fn sort_transparent(&mut self) {
-        self.transparent.sort_by_key(|cmd| cmd.sort_key);
-        self.authored_transparent.sort_by_key(|cmd| cmd.sort_key);
-    }
-
     /// Give the slot of each entity drawn with lightmap UVs its published
     /// baked-lighting row, and every other drawn slot none. The selected mesh
     /// decides, so an LOD without UV1 loses the row.

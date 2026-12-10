@@ -31,7 +31,6 @@ fn builtin(pipeline_kind: MaterialPipelineKind) -> PreparedRendererMaterial {
         pipeline_kind,
         material_passes: MaterialPassMask::FORWARD,
         list: DrawListKind::Lit,
-        is_transparent: false,
         double_sided: false,
     })
 }
@@ -55,7 +54,6 @@ fn emit(prepared: PreparedRendererMaterial, draw_lists: &mut DrawLists, visible:
         bounds_radius: 1.0,
         slot: 0,
         crossfade: true,
-        camera_distance: 0.0,
         visible,
         draw_lists,
         shadow_casters: None,

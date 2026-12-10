@@ -177,7 +177,6 @@ pub fn collect_draw_lists(
                 renderer,
                 crossfade: crossfade.is_some_and(|value| value.0 != 0.0),
                 visible,
-                camera_pos: None,
                 shadow_casters: Some(&mut shadow_casters),
             },
             MeshLod {
@@ -207,7 +206,6 @@ pub fn collect_draw_lists(
                     renderer,
                     crossfade: crossfade.is_some_and(|value| value.0 != 0.0),
                     visible,
-                    camera_pos: None,
                     shadow_casters: Some(&mut shadow_casters),
                 },
             );
@@ -264,5 +262,4 @@ pub fn collect_draw_lists(
         &mut bind_groups,
         &mut textures,
     );
-    draw_lists.sort_transparent();
 }

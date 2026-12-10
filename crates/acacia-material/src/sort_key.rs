@@ -8,9 +8,9 @@
 ///
 /// Natural `u64` ordering produces the desired sort: higher sort_layer values
 /// sort after lower ones, then by sort_order, then a pass-specific value, and
-/// finally entity_index as a stable tiebreaker. Opaque paths use the pass value
-/// as an atlas/batching id; transparent paths use it as a quantized camera
-/// distance and draw in reverse order for back-to-front composition.
+/// finally entity_index as a stable tiebreaker. Transparent draws carry
+/// `sort_layer` and `sort_order` here and sort back to front by camera
+/// distance on the GPU.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct SortKey(pub u64);
 
@@ -36,21 +36,6 @@ impl SortKey {
             | ((pass_value as u64) << PASS_VALUE_SHIFT)
             | ((entity_index as u64) & ENTITY_INDEX_MASK);
         Self(key)
-    }
-
-    /// Encode a transparent sort key with quantized camera distance.
-    ///
-    /// The returned key sorts near-to-far with normal ordering. Transparent
-    /// passes iterate the sorted list in reverse so farther draws are submitted
-    /// first.
-    pub fn encode_transparent(sort_layer: u8, sort_order: u16, camera_distance: f32, entity_index: u32) -> Self {
-        let distance = if camera_distance.is_finite() {
-            camera_distance.max(0.0)
-        } else {
-            0.0
-        };
-        let quantized = distance.min(u16::MAX as f32).round() as u16;
-        Self::encode(sort_layer, sort_order, quantized, entity_index)
     }
 
     /// Decode the sort key back into its constituent fields.

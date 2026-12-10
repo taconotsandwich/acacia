@@ -27,8 +27,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `project_material` | Authored materials over `MaterialShader` and `MaterialInstance`: stores, runtime overrides, GPU bind groups and pipelines |
 | `draw`, `sort_key` | `DrawCommand`, `DrawLists`, `MaterialBindGroupStore`; the 64-bit `SortKey` |
 | `systems` | PreRender systems (material sync, camera uniforms, draw collection, static instance draws) and `render3d_pipeline_system` with its frame plan and probe-face capture |
-| `features`, `pbr_features` | `OpaqueUnlitFeature` (unlit, lit, stylized, authored opaque), `TransparentFeature`; `GBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `DeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
-| `opaque_batches`, `bindless` | `OpaqueBatches`, `OpaqueCompactionFeature`, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
+| `features`, `pbr_features` | `OpaqueUnlitFeature` (unlit, lit, stylized, authored opaque), `TransparentFeature` (GPU cull, `KeyedSort` back-to-front sort, compaction); `GBufferFeature`, phase-1 depth copy, phase-2 G-buffer, `DeferredLightingFeature`, depth-normal, forward opaque, forward HiZ, transmissive PBR |
+| `opaque_batches`, `bindless` | `OpaqueBatches`, `OpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
 | `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters |
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects; the scene-color pyramid the transmissive pass samples; motion vectors |
@@ -39,9 +39,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `Material` and `MaterialStore`: type-erased materials by `MaterialId`;
   `MaterialPassInfo` and `MaterialPassMask` choose their passes.
-- `DrawLists`, `DrawCommand`: per-pass draws (only transparent lists sort on CPU).
-- `OpaqueBatches`, `OpaqueCompactionFeature`: per-view batch plan over `MeshPool`, compacted by `VisibilityBitset3D` on the main view or GPU frustum/layer culling on extra cameras and probe captures.
-- `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored material assets and prepared GPU state.
+- `DrawLists`, `DrawCommand`: per-pass draw commands in entity order.
+- `OpaqueBatches`, `OpaqueCompactionFeature`: per-view opaque, shadow and
+  transparent batch plans over `MeshPool`, compacted on the GPU.
+- `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored assets and
+  prepared GPU state.
 
 ## Flow
 
@@ -79,15 +81,15 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `build.rs` mirrors out of `shaders/`, through one `compose` path.
 5. Without a complete GPU context `UnlitPlugin` inserts only `DrawLists`
    and the GPU systems return early, so the plugins run headless.
-6. Opaque passes (`GBuffer`, `DepthNormalPrepass`, `OpaqueUnlit`, `ForwardOpaquePbr`,
-   `ForwardTransmissive`, `AuthoredOpaque`) and shadow depth passes (`ShadowFeature`
-   atlas tiles, cascade arrays, spot and point shadow views) batch by `(pipeline, material, mesh)`
-   with static geometry in `MeshPool`. `opaque_compact.wgsl` compacts visible `VisibilityBitset3D`
-   rows on the main view (with single-sampled two-phase HiZ occlusion on Deferred around a
-   mid-frame `HiZBuildFeature` rebuild and forward HiZ history on Forward/ForwardPlus), GPU-culls
-   frustum planes and `culling_mask` on extra cameras and probe captures, and union-culls shadow
-   views (1..=8 frusta) with caster LOD from `InstanceTable`, drawing via indirect multi-draw or
-   aligned slices. `ObjectMotionFeature` draws rigid opaque batches from the compacted buffers.
+6. Opaque (`GBuffer`, `DepthNormalPrepass`, `OpaqueUnlit`,
+   `ForwardOpaquePbr`, `ForwardTransmissive`, `AuthoredOpaque`) and shadow
+   passes batch by `(pipeline, material, mesh)` over `MeshPool`:
+   `opaque_compact.wgsl` compacts `VisibilityBitset3D` on the main view
+   (two-phase or forward HiZ), GPU-culls extra cameras/probes, and
+   union-culls shadow views (1..=8 frusta) with table LOD
+   (`ObjectMotionFeature` reuses rigid batches). `TransparentFeature`
+   GPU-culls per view (`transparent_cull_sort.wgsl`), sorts back to front
+   via `KeyedSort`, and compacts indirect draws.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other
@@ -95,12 +97,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`). The crate forbids `unsafe`.
 10. Crossfading meshes (`LodCrossfade` non-zero) on lit, stylized or PBR
-    materials draw their current level from their primary `InstanceTable`
-    slot (`+factor`) and the next coarser level from a secondary slot
-    (`-factor`) via complementary `lod_dither_discard`; only the current
-    level casts shadows. Unlit, authored, deformed, skinned, billboard and
-    static draws draw one level. Billboards read `INSTANCE_FLAG_BILLBOARD`
-    and extents from `InstanceTable` and orient per view in vertex shaders.
+    materials draw their current level from a primary `InstanceTable` slot
+    (`+factor`) and the next coarser level from a secondary slot (`-factor`)
+    via `lod_dither_discard`; only the current level casts shadows. Unlit,
+    authored, deformed, skinned, billboard and static draws draw one level.
+    Billboards orient per view in vertex shaders from `InstanceTable` flags.
 
 ## Dependencies
 

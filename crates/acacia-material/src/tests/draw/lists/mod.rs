@@ -64,7 +64,7 @@ fn draw_command_prefers_vertex_buffer_override() {
 }
 
 #[test]
-fn sort_transparent_leaves_opaque_lists_unsorted() {
+fn transparent_lists_keep_collection_order_for_gpu_sort() {
     let mut lists = DrawLists::new();
     lists.unlit.push(DrawCommand {
         sort_key: SortKey::encode(0, 10, 0, 1),
@@ -83,11 +83,10 @@ fn sort_transparent_leaves_opaque_lists_unsorted() {
         ..command(2, 3, MaterialPassMask::TRANSPARENT)
     });
 
-    lists.sort_transparent();
     assert_eq!(lists.unlit[0].entity_index, 1);
     assert_eq!(lists.unlit[1].entity_index, 2);
-    assert_eq!(lists.transparent[0].entity_index, 2);
-    assert_eq!(lists.transparent[1].entity_index, 1);
+    assert_eq!(lists.transparent[0].entity_index, 1);
+    assert_eq!(lists.transparent[1].entity_index, 2);
 }
 
 #[test]
@@ -170,12 +169,11 @@ fn crossfading_draws_read_their_own_rows_with_complementary_factors() {
 }
 
 #[test]
-fn authored_draws_route_and_sort_transparent() {
+fn authored_draws_route_to_opaque_and_transparent_in_collection_order() {
     let mut lists = DrawLists::new();
     lists.push_authored(authored_command(8, MaterialPassPhase::Opaque));
     lists.push_authored(authored_command(5, MaterialPassPhase::Transparent));
     lists.push_authored(authored_command(2, MaterialPassPhase::Transparent));
-    lists.sort_transparent();
 
     assert_eq!(lists.authored_opaque[0].entity_index, 8);
     assert_eq!(
@@ -184,10 +182,11 @@ fn authored_draws_route_and_sort_transparent() {
             .iter()
             .map(|command| command.entity_index)
             .collect::<Vec<_>>(),
-        [2, 5]
+        [5, 2],
+        "transparent draws keep collection order because sorting runs on the GPU"
     );
 
-    assert_eq!(lists.authored_transparent[1].instance_range(), 10..11);
+    assert_eq!(lists.authored_transparent[1].instance_range(), 4..5);
 
     lists.clear();
     assert!(lists.authored_opaque.is_empty());

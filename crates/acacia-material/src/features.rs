@@ -1,4 +1,3 @@
-use acacia_core::MaterialPipelineKind;
 use acacia_ecs::World;
 use acacia_render::RenderTargetSettings;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -9,7 +8,6 @@ use crate::draw::DrawLists;
 use crate::lighting_group::{LightingInputs, LightingVariant};
 use crate::lit::LitPipelineRes;
 use crate::material::{AlphaMode, MaterialPassMask};
-use crate::pbr::PbrPipelineRes;
 use crate::stylized::StylizedPipelineRes;
 use crate::unlit::UnlitPipelineRes;
 
@@ -19,6 +17,7 @@ mod transparent;
 
 pub use opaque::OpaqueUnlitFeature;
 pub use transparent::TransparentFeature;
+pub(crate) use transparent::TransparentSortState;
 
 #[cfg(test)]
 #[path = "tests/features/mod.rs"]

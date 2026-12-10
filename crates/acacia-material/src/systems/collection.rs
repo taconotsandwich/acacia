@@ -27,7 +27,6 @@ pub(super) struct MeshCollectInput<'a> {
     pub renderer: &'a MeshRenderer3D,
     pub crossfade: bool,
     pub visible: bool,
-    pub camera_pos: Option<Vec3>,
     pub shadow_casters: Option<&'a mut crate::shadow_feature::ShadowCasters>,
 }
 
@@ -69,18 +68,8 @@ impl From<&MeshRenderer3D> for DrawMeta {
     }
 }
 
-pub(super) fn encode_sort_key(
-    is_transparent: bool,
-    sort_layer: u8,
-    sort_order: u16,
-    camera_distance: f32,
-    entity_index: u32,
-) -> SortKey {
-    if is_transparent {
-        SortKey::encode_transparent(sort_layer, sort_order, camera_distance, entity_index)
-    } else {
-        SortKey::encode(sort_layer, sort_order, 0, entity_index)
-    }
+pub(super) fn encode_sort_key(sort_layer: u8, sort_order: u16, entity_index: u32) -> SortKey {
+    SortKey::encode(sort_layer, sort_order, 0, entity_index)
 }
 
 pub(super) struct PreparedDrawEmit<'a> {
@@ -96,7 +85,6 @@ pub(super) struct PreparedDrawEmit<'a> {
     pub bounds_radius: f32,
     pub slot: u32,
     pub crossfade: bool,
-    pub camera_distance: f32,
     pub visible: bool,
     pub draw_lists: &'a mut DrawLists,
     pub shadow_casters: Option<&'a mut crate::shadow_feature::ShadowCasters>,
@@ -132,17 +120,7 @@ pub(super) fn emit_lod_draws(emit: PreparedDrawEmit<'_>, incoming: Option<Incomi
 
 pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Option<(IncomingLod, u32)>) {
     let incoming = incoming.filter(|_| dithers_lod(&emit.prepared));
-    let is_transparent = matches!(
-        &emit.prepared,
-        PreparedRendererMaterial::Builtin(prepared) if prepared.is_transparent
-    );
-    let sort_key = encode_sort_key(
-        is_transparent,
-        emit.meta.sort_layer,
-        emit.meta.sort_order,
-        emit.camera_distance,
-        emit.entity_index,
-    );
+    let sort_key = encode_sort_key(emit.meta.sort_layer, emit.meta.sort_order, emit.entity_index);
     match emit.prepared {
         PreparedRendererMaterial::Builtin(prepared) => {
             let draw =
@@ -212,7 +190,6 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                     slot: emit.slot,
                     sort_layer: emit.meta.sort_layer,
                     sort_order: emit.meta.sort_order,
-                    camera_distance: emit.camera_distance,
                     crossfade: emit.crossfade,
                 },
             );
@@ -311,9 +288,6 @@ pub(super) fn collect_mesh_entity(
         table.clear_crossfade(input.entity);
     }
 
-    let camera_distance = input
-        .camera_pos
-        .map_or(0.0, |pos| input.transform.position.distance(pos));
     emit_lod_draws_with_slot(
         PreparedDrawEmit {
             entity_index: input.entity.index(),
@@ -328,7 +302,6 @@ pub(super) fn collect_mesh_entity(
             bounds_radius,
             slot,
             crossfade: input.crossfade,
-            camera_distance,
             visible: input.visible,
             draw_lists: res.draw_lists,
             shadow_casters: input.shadow_casters,
@@ -406,9 +379,6 @@ pub(super) fn collect_skinned_entity(
     let moving = skinned_moving(table.is_moving(slot), previous_vertex_buffer.is_some());
     res.live_materials.insert(input.renderer.material);
 
-    let camera_distance = input
-        .camera_pos
-        .map_or(0.0, |pos| input.transform.position.distance(pos));
     emit_prepared_draw(PreparedDrawEmit {
         entity_index: input.entity.index(),
         meta: input.renderer.into(),
@@ -422,7 +392,6 @@ pub(super) fn collect_skinned_entity(
         bounds_radius,
         slot,
         crossfade: input.crossfade,
-        camera_distance,
         visible: input.visible,
         draw_lists: res.draw_lists,
         shadow_casters: input.shadow_casters,
@@ -440,7 +409,6 @@ pub(super) fn collect_billboard_entity(
     entity: Entity,
     transform: &GlobalTransform3D,
     renderer: &BillboardRenderer,
-    camera_distance: f32,
 ) {
     let Some(slot) = table.slot_of(entity) else {
         return;
@@ -490,7 +458,6 @@ pub(super) fn collect_billboard_entity(
         bounds_radius: radius,
         slot,
         crossfade: false,
-        camera_distance,
         visible: true,
         draw_lists: res.draw_lists,
         shadow_casters: None,

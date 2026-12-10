@@ -1,4 +1,5 @@
-//! Unified opaque GPU batch builder, visibility compaction, and indirect draw execution.
+//! Unified GPU batch builder, visibility compaction, transparent cull/sort
+//! planning, and indirect draw execution.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -6,6 +7,7 @@ use std::sync::Arc;
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuRenderPipelineId};
 use acacia_render3d::DrawIndexedIndirectArgs;
+use glam::Vec3;
 
 use crate::material::AlphaMode;
 
@@ -14,6 +16,7 @@ pub mod compact;
 pub mod draw;
 pub(crate) mod hiz_cull;
 pub(crate) mod hiz_history;
+pub(crate) mod transparent;
 
 pub(crate) use builder::{build_gpu_culled_batches, build_opaque_batches};
 pub use compact::OpaqueCompactionFeature;
@@ -178,21 +181,14 @@ pub enum CompactCullMode {
     },
 }
 
-/// Indirect batch location for one GPU-culled transparent draw command.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TransparentCullBatch {
-    pub batch_index: u32,
-    pub compact_offset: u32,
-    pub max_instances: u32,
-}
-
 /// Planned view batches and GPU compaction/culling inputs for the active frame.
 pub struct OpaqueBatches {
     batches: Vec<OpaqueBatch>,
     runs: Vec<DrawRun>,
     bucket_runs: [Range<usize>; OpaqueBucket::COUNT],
-    transparent_batches: Vec<Option<TransparentCullBatch>>,
-    authored_transparent_batches: Vec<Option<TransparentCullBatch>>,
+    transparent: Option<Arc<transparent::TransparentPlan>>,
+    view_camera_position: Option<Vec3>,
+    planned_for_view: bool,
     indirect_templates: Vec<DrawIndexedIndirectArgs>,
     compact_input_words: Vec<u32>,
     cull_mode: CompactCullMode,
@@ -211,8 +207,9 @@ impl OpaqueBatches {
             batches: Vec::new(),
             runs: Vec::new(),
             bucket_runs: std::array::from_fn(|_| 0..0),
-            transparent_batches: Vec::new(),
-            authored_transparent_batches: Vec::new(),
+            transparent: None,
+            view_camera_position: None,
+            planned_for_view: false,
             indirect_templates: Vec::new(),
             compact_input_words: Vec::new(),
             cull_mode: CompactCullMode::VisibilityBitset,
@@ -228,8 +225,9 @@ impl OpaqueBatches {
         self.batches.clear();
         self.runs.clear();
         self.bucket_runs = std::array::from_fn(|_| 0..0);
-        self.transparent_batches.clear();
-        self.authored_transparent_batches.clear();
+        self.transparent = None;
+        self.view_camera_position = None;
+        self.planned_for_view = false;
         self.indirect_templates.clear();
         self.compact_input_words.clear();
         self.cull_mode = CompactCullMode::VisibilityBitset;
@@ -255,12 +253,27 @@ impl OpaqueBatches {
         &self.batches
     }
 
-    pub fn transparent_batch(&self, index: usize) -> Option<TransparentCullBatch> {
-        self.transparent_batches.get(index).copied().flatten()
+    pub(crate) fn transparent_plan(&self) -> Option<&Arc<transparent::TransparentPlan>> {
+        self.transparent.as_ref()
     }
 
-    pub fn authored_transparent_batch(&self, index: usize) -> Option<TransparentCullBatch> {
-        self.authored_transparent_batches.get(index).copied().flatten()
+    pub(crate) fn view_camera_position(&self) -> Option<Vec3> {
+        self.view_camera_position
+    }
+
+    pub(crate) fn is_planned(&self) -> bool {
+        self.planned_for_view
+    }
+
+    pub(crate) fn with_view_transparent(
+        mut self,
+        transparent: Option<transparent::TransparentPlan>,
+        view_camera_position: Option<Vec3>,
+    ) -> Self {
+        self.transparent = transparent.map(Arc::new);
+        self.view_camera_position = view_camera_position;
+        self.planned_for_view = true;
+        self
     }
 
     pub fn runs_for(&self, bucket: OpaqueBucket) -> &[DrawRun] {

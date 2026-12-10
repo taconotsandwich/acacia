@@ -61,7 +61,6 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
             slot: 0,
             sort_layer: 2,
             sort_order: 3,
-            camera_distance: 4.0,
             crossfade: false,
         },
     );
@@ -72,7 +71,7 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
     assert!(Arc::ptr_eq(&draw_lists.authored_transparent[0].pipelines, &transparent));
     assert_eq!(
         draw_lists.authored_transparent[0].sort_key,
-        SortKey::encode_transparent(2, 3, 4.0, 17)
+        SortKey::encode(2, 3, 0, 17)
     );
 }
 

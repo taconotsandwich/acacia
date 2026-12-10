@@ -410,6 +410,17 @@ pub const OBJECT_MOTION: ShaderVariantSet = ShaderVariantSet {
     define_sets: &[&[], &["RIGID_INSTANCING"]],
 };
 
+pub const TRANSPARENT_CULL_SORT: ShaderVariantSet = ShaderVariantSet {
+    name: "transparent_cull_sort",
+    root_path: "shaders/cull/transparent_cull_sort.wgsl",
+    root_source: embedded!("shaders/cull/transparent_cull_sort.wgsl"),
+    includes: &[
+        include_pair!("shaders/common/instance.wgsl"),
+        include_pair!("shaders/render/sort_key.wgsl"),
+    ],
+    define_sets: &[&[], &["COMPACT_READ"]],
+};
+
 /// Fullscreen shaders initialized by both the 2D-only and 3D render paths.
 pub const SHARED_VARIANT_SETS: &[ShaderVariantSet] = &[];
 
@@ -446,6 +457,7 @@ pub const RENDER3D_VARIANT_SETS: &[ShaderVariantSet] = &[
     DECAL,
     DECAL_CODEC,
     OBJECT_MOTION,
+    TRANSPARENT_CULL_SORT,
 ];
 
 /// Every shader variant set this crate can ask the GPU to compile.
@@ -469,6 +481,7 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     DECAL,
     DECAL_CODEC,
     OBJECT_MOTION,
+    TRANSPARENT_CULL_SORT,
 ];
 
 /// Compose one variant of `set`: resolve its registered `#import` closure and
