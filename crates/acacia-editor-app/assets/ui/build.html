@@ -1,41 +1,46 @@
 <html><head><link rel="acacia-component" href="tooltip.html"><style>
-.build-body { position: relative; flex-grow: 1; min-height: 0; overflow: hidden; }
-.build-label { position: absolute; left: 8px; color: var(--text-2); font-size: 12px; white-space: nowrap; }
-.build-platform-label { top: 8px; }
-.build-profile-label { top: 60px; }
-.build-combo { position: absolute; left: 8px; right: 8px; top: 30px; display: flex; flex-direction: row; align-items: center; height: 22px; padding: 0 5px 0 4px; gap: 6px; border-width: 1px; border-style: solid; border-color: transparent; border-radius: var(--r-sm); background-color: var(--bg-inset); color: var(--text); font-size: 12px; text-align: left; cursor: pointer; pointer-events: auto; }
+.build-toolbar { display: flex; flex-direction: row; align-items: center; height: 30px; min-height: 30px; flex-shrink: 0; padding: 0 8px; gap: 8px; background-color: var(--bg-header); }
+.build-toolbar-title { font-weight: 600; color: var(--text); }
+.build-toolbar-detail { color: var(--text-3); font-size: 11px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.build-body { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-grow: 1; min-height: 0; padding: 12px; gap: 10px; overflow-y: auto; }
+.build-card { width: 100%; max-width: 720px; padding: 12px; gap: 10px; border-radius: var(--r-md); background-color: var(--bg-subpanel); display: flex; flex-direction: column; }
+.build-prop-row { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 22px; }
+.build-prop-row.top { align-items: flex-start; }
+.build-label { width: 96px; flex-shrink: 0; color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.build-prop-row.top .build-label { padding-top: 6px; }
+.build-combo { flex-grow: 1; min-width: 0; display: flex; flex-direction: row; align-items: center; height: 22px; padding: 0 7px; gap: 6px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); color: var(--text); font-size: 12px; text-align: left; cursor: pointer; pointer-events: auto; }
 .build-combo > * { pointer-events: none; }
 .build-combo label { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
-.build-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
-.build-combo:hover { border-color: var(--accent); background-color: var(--bg-hover); }
+.build-combo img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; opacity: 0.72; pointer-events: none; }
+.build-combo:hover { background-color: var(--bg-raised-hover); }
 .build-combo:active { background-color: var(--bg-raised-active); }
-.build-combo:disabled { background-color: var(--bg-subpanel); color: var(--text-3); cursor: default; }
-.build-combo.picker-open { border-color: var(--accent); }
+.build-combo:disabled { background-color: var(--bg-inset); color: var(--text-3); cursor: default; }
+.build-combo.picker-open { background-color: var(--bg-raised-hover); box-shadow: 0 0 0 2px var(--focus-ring); }
 .build-combo.picker-open .tooltip { visibility: hidden; }
-.build-chips { position: absolute; left: 8px; right: 8px; top: 82px; display: flex; flex-direction: row; height: 40px; gap: 6px; }
-.build-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; height: 40px; padding: 3px 9px; gap: 1px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-subpanel); color: var(--text); cursor: pointer; }
-.build-chip label { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; font-weight: 500; pointer-events: none; }
-.build-chip .build-chip-detail { color: var(--text-2); font-size: 10px; font-weight: 400; }
+.build-chips { flex-grow: 1; min-width: 0; display: flex; flex-direction: row; gap: 8px; }
+.build-chip { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; min-height: 44px; padding: 8px 10px; gap: 2px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-inset); color: var(--text); text-align: left; cursor: pointer; }
+.build-chip label { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 600; pointer-events: none; }
+.build-chip .build-chip-detail { color: var(--text-2); font-size: 11px; font-weight: 400; }
 .build-chip:hover { background-color: var(--bg-hover); }
-.build-chip.active { background-color: var(--bg-selected); box-shadow: inset 0 0 0 1px var(--accent); }
-.build-chip.active label { font-weight: 700; }
-.build-chip.active .build-chip-detail { font-weight: 400; }
-.build-chip:disabled { background-color: var(--bg-subpanel); cursor: default; }
+.build-chip.active { background-color: rgba(110, 148, 204, 0.24); box-shadow: none; }
+.build-chip.active label { color: var(--accent); font-weight: 600; }
+.build-chip.active .build-chip-detail { color: var(--text-2); font-weight: 400; }
+.build-chip:disabled { background-color: var(--bg-inset); cursor: default; }
 .build-chip:disabled label { color: var(--text-3); }
-.build-error { position: absolute; left: 8px; right: 8px; top: 152px; padding: 8px; border-width: 0; border-radius: var(--r-md); background-color: #291f18; box-shadow: inset 3px 0 0 var(--danger); color: var(--danger); font-size: 11px; white-space: pre-wrap; }
-.build-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: flex-start; height: 26px; flex-shrink: 0; padding: 0 7px; gap: 6px; border-top-width: 1px; border-style: solid; border-color: var(--hairline); background-color: var(--bg-header); }
-.build-status { min-width: 0; align-self: stretch; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-size: 11px; }
-.build-footer .flat-button { position: relative; top: -1px; flex-shrink: 0; cursor: pointer; }
-.build-footer .flat-button.prominent { padding: 0 8px; }
+.build-error { width: 100%; max-width: 720px; padding: 8px 10px; border-width: 0; border-radius: var(--r-md); background-color: #291f18; box-shadow: inset 3px 0 0 var(--danger); color: var(--danger); font-size: 11px; white-space: pre-wrap; }
+.build-footer { display: flex; flex-direction: row; justify-content: flex-end; align-items: center; height: 32px; flex-shrink: 0; padding: 0 10px; gap: 6px; border-width: 0; background-color: var(--bg-header); }
+.build-status { flex-grow: 1; min-width: 0; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); font-size: 11px; }
+.build-footer .flat-button { flex-shrink: 0; cursor: pointer; }
+.build-footer .flat-button.prominent { padding: 0 10px; }
 .build-footer .flat-button:active { background-color: var(--bg-raised-active); }
 .build-footer .flat-button:disabled { color: var(--text-3); cursor: default; }
 .build-footer .flat-button img { position: relative; top: -1px; }
 .build-target-popup { position: relative; padding: 1px 0; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
-#build-target-options { position: absolute; left: 0; top: 1px; right: 0; bottom: 1px; display: flex; flex-direction: column; }
-.build-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 6px; background-color: transparent; color: var(--text); font-size: 12px; text-align: left; cursor: pointer; pointer-events: auto; }
+#build-target-options { position: absolute; left: 2px; top: 1px; right: 2px; bottom: 1px; display: flex; flex-direction: column; }
+.build-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 6px; border-radius: var(--r-sm); background-color: transparent; color: var(--text); font-size: 12px; text-align: left; cursor: pointer; pointer-events: auto; }
 .build-option > * { pointer-events: none; }
 .build-option label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; }
-.build-option.current { background-color: var(--bg-selected); font-weight: 700; }
+.build-option.current { background-color: var(--bg-selected); font-weight: 600; }
 .build-option:hover { background-color: var(--bg-hover); }
 .build-option:active { background-color: var(--bg-raised-active); }
 </style></head><body>
@@ -46,14 +51,20 @@
      error, and the footer that starts a build. -->
 <acacia-component name="editor-build-panel">
   <div id="build-panel" class="panel" tabindex="-1">
-    <div class="panel-scope preview-scope"><label>Build</label><label acacia-bind-text="build-detail"></label></div>
+    <div class="build-toolbar"><label class="build-toolbar-title">Build</label><label class="build-toolbar-detail" acacia-bind-text="build-detail"></label></div>
     <div class="build-body">
-      <label class="build-label build-platform-label">Platform</label>
-      <button id="build-target" class="build-combo" command="--build-target" acacia-bind-disabled="!build-enabled" acacia-focusable="false" interestfor="build-target-tip"><label id="build-target-value" acacia-bind-text="build-target-label"></label><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Choose the platform to build for" id="build-target-tip"></editor-tooltip></button>
-      <label class="build-label build-profile-label">Profile</label>
-      <div class="build-chips">
-        <button id="build-dev" class="build-chip" command="--build-dev" acacia-bind-class="build-dev" acacia-bind-disabled="!build-configure" acacia-focusable="false"><label>Dev</label><label class="build-chip-detail">Debug, fast iteration</label></button>
-        <button id="build-release" class="build-chip" command="--build-release" acacia-bind-class="build-release" acacia-bind-disabled="!build-configure" acacia-focusable="false"><label>Release</label><label class="build-chip-detail">Optimized shipping build</label></button>
+      <div class="build-card">
+        <div class="build-prop-row">
+          <label class="build-label">Platform</label>
+          <button id="build-target" class="build-combo" command="--build-target" acacia-bind-disabled="!build-enabled" acacia-focusable="false" interestfor="build-target-tip"><label id="build-target-value" acacia-bind-text="build-target-label"></label><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Choose the platform to build for" id="build-target-tip"></editor-tooltip></button>
+        </div>
+        <div class="build-prop-row top">
+          <label class="build-label">Profile</label>
+          <div class="build-chips">
+            <button id="build-dev" class="build-chip" command="--build-dev" acacia-bind-class="build-dev" acacia-bind-disabled="!build-configure" acacia-focusable="false"><label>Dev</label><label class="build-chip-detail">Debug, fast iteration</label></button>
+            <button id="build-release" class="build-chip" command="--build-release" acacia-bind-class="build-release" acacia-bind-disabled="!build-configure" acacia-focusable="false"><label>Release</label><label class="build-chip-detail">Optimized shipping build</label></button>
+          </div>
+        </div>
       </div>
       <label id="build-error" class="build-error" acacia-bind-text="build-error" acacia-bind-hidden="!build-error-visible"></label>
     </div>
