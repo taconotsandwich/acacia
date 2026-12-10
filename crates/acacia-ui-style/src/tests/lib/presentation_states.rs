@@ -184,17 +184,18 @@ fn the_control_states_are_read_from_the_tree_rather_than_from_a_flag() {
 }
 
 #[test]
-fn the_engine_names_three_fragments_and_no_others() {
+fn the_engine_names_its_fragments_and_no_others() {
     let dom = PresentationDom::one("p");
 
-    for selector in ["p::selection", "p::before", "p::after"] {
+    for pseudo in PseudoElement::ALL {
+        let selector = format!("p{}", pseudo.css_name());
         assert_eq!(
-            match_selector_text(&dom, 0, selector),
+            match_selector_text(&dom, 0, &selector),
             Ok(None),
-            "a fragment selector parses, and asks nothing about the element"
+            "{selector} parses, and asks nothing about the element"
         );
     }
-    for selector in ["p::first-line", "p::marker", "p::unknown"] {
+    for selector in ["p::first-line", "p::spelling-error", "p::unknown"] {
         assert!(
             match_selector_text(&dom, 0, selector).is_err(),
             "{selector} names a fragment the engine does not have"

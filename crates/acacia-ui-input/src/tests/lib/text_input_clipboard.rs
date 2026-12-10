@@ -63,7 +63,9 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
             .push((PRIMARY_WINDOW_ID.0, UiInputTextEditCommand::Undo));
     }
     ui_input_system(&mut world);
-    assert_eq!(field_text(&world, entity, input), "hello");
+    // Typing that carries on from where the last character left the caret is
+    // one run, so one step back takes back both chunks.
+    assert_eq!(field_text(&world, entity, input), "");
 
     {
         let port = world.resource_mut::<UiInputPort>();
@@ -111,6 +113,9 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
             _ => None,
         })
         .expect("paste queues clipboard read");
+    // The answer arrives inside the frame that reads it: starting a frame drops
+    // the answers the one before it was handed.
+    drive_window_pointer(&mut world, IN_FIELD, &[]);
     world.resource_mut::<WindowInputFrames>().ingest(&WindowEvent {
         id: PRIMARY_WINDOW_ID,
         kind: WindowEventKind::Clipboard(WindowClipboardResult {
@@ -118,6 +123,6 @@ fn pending_text_edits_drive_clipboard_selection_and_history_on_focused_field() {
             outcome: WindowClipboardOutcome::Text("world".to_owned()),
         }),
     });
-    key_frame(&mut world, IN_FIELD, &[]);
+    interaction_frame(&mut world);
     assert_eq!(field_text(&world, entity, input), "world");
 }

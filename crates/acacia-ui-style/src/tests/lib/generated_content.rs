@@ -145,13 +145,8 @@ fn an_element_carries_no_content_however_a_rule_declares_it() {
 
 #[test]
 fn only_the_supported_pseudo_elements_are_parsed() {
-    for selector in [
-        "div::before",
-        "div::after",
-        "div::selection",
-        "div::placeholder",
-        "div::backdrop",
-    ] {
+    for pseudo in PseudoElement::ALL {
+        let selector = format!("div{}", pseudo.css_name());
         let sheet = parse_stylesheet(&format!("{selector} {{ color: red; }}"))
             .expect("test css must parse");
         assert_eq!(sheet.rules.len(), 1, "{selector} is one the engine has");
@@ -160,7 +155,7 @@ fn only_the_supported_pseudo_elements_are_parsed() {
     for selector in [
         "div::first-line",
         "div::first-letter",
-        "div::marker",
+        "div::file-selector-button",
     ] {
         let (sheet, diagnostics) =
             parse_stylesheet_with_diagnostics(&format!("{selector} {{ color: red; }}"));

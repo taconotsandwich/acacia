@@ -95,6 +95,7 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
             "-acacia-scrollbar-track",
             "-acacia-scrollbar-button",
             "-acacia-scrollbar-corner",
+            "-acacia-tooltip",
             "marker",
             "details-content",
             "picker(select)",

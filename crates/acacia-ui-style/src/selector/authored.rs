@@ -142,6 +142,7 @@ impl NonTSPseudoClass for PseudoClass {
 /// `::placeholder` styles derived placeholder text, `::backdrop` styles
 /// the backdrop behind top-layer dialogs and popovers, and the
 /// `::-acacia-scrollbar*` pseudo-elements style a scroll container's bars.
+/// `::-acacia-tooltip` styles the hint an element's `title` attribute shows.
 /// `::marker` styles the disclosure marker the engine draws for a `summary`,
 /// and `::details-content` the body a `details` shows below its summary.
 /// `::picker(select)` styles a select's picker, `::picker-icon` the arrow its

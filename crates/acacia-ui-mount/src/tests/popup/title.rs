@@ -29,12 +29,16 @@ fn a_title_owns_one_hint_popover_styled_as_its_tooltip_pseudo_element() {
     assert!((style.color.r - 1.0).abs() < 1e-4, "the owner's ::-acacia-tooltip rule");
     assert_eq!(style.pointer_events, acacia_ui_style::PointerEvents::None);
 
+    // The root is `html`: `body` is the last child it was written with, and
+    // the hint hangs after it.
     let root = state.root();
     let last = state.find_authored_node("last").expect("last");
+    let body = state.view().parent(last).expect("body");
+    assert_eq!(state.view().parent(body), Some(root));
     let selector = format!("{} > :last-child", state.view().node(root).tag);
     assert_eq!(
         state.find_all_selector(&selector),
-        Some(vec![last]),
+        Some(vec![body]),
         "no selector counts the hint among the root's children"
     );
 
