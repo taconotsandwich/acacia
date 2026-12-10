@@ -22,7 +22,7 @@ impl EditorGizmos {
         add(GizmoShape::Line {
             from,
             to,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     pub fn draw_wire_cube(center: [f32; 3], size: [f32; 3], color: Option<[f32; 4]>) -> Result<(), String> {
@@ -31,7 +31,7 @@ impl EditorGizmos {
         add(GizmoShape::WireCube {
             center,
             size,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     pub fn draw_wire_sphere(center: [f32; 3], radius: f32, color: Option<[f32; 4]>) -> Result<(), String> {
@@ -40,7 +40,7 @@ impl EditorGizmos {
         add(GizmoShape::WireSphere {
             center,
             radius,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A `size` box around `center` turned by `rotation`, a quaternion as
@@ -58,7 +58,7 @@ impl EditorGizmos {
             center,
             rotation,
             size,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A circle of `radius` around `center` in the plane facing `normal`.
@@ -75,7 +75,7 @@ impl EditorGizmos {
             center,
             normal,
             radius,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A `size` rectangle around `center` in the local XY plane of
@@ -93,7 +93,7 @@ impl EditorGizmos {
             center,
             rotation,
             size,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A marker of fixed screen size at `position`.
@@ -101,7 +101,7 @@ impl EditorGizmos {
         finite(position)?;
         add(GizmoShape::Point {
             position,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// An oriented box around `center` turned by `rotation` (x, y, z, w).
@@ -118,7 +118,7 @@ impl EditorGizmos {
             center,
             rotation,
             size,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A sphere outline of `radius` around `center`.
@@ -128,7 +128,7 @@ impl EditorGizmos {
         add(GizmoShape::Sphere {
             center,
             radius,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A directional arrow from `from` to `to` with arrowhead size `head_size`.
@@ -140,7 +140,7 @@ impl EditorGizmos {
             from,
             to,
             head_size,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A planar arc around `center` sweeping `angle` radians from `from_dir` around `normal`.
@@ -162,7 +162,7 @@ impl EditorGizmos {
             from_dir,
             radius,
             angle,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A capsule wireframe around `center` turned by `rotation`.
@@ -181,7 +181,7 @@ impl EditorGizmos {
             rotation,
             radius,
             height,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A cylinder wireframe around `center` turned by `rotation`.
@@ -200,7 +200,7 @@ impl EditorGizmos {
             rotation,
             radius,
             height,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A cone wireframe from `tip` along `direction` with base `radius` and `height`.
@@ -219,7 +219,7 @@ impl EditorGizmos {
             direction,
             radius,
             height,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A connected sequence of world-space points, optionally closed into a loop.
@@ -230,7 +230,7 @@ impl EditorGizmos {
         add(GizmoShape::Polyline {
             points: points.to_vec(),
             closed,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A 3D crosshair at `center` with arm length `size`.
@@ -240,7 +240,7 @@ impl EditorGizmos {
         add(GizmoShape::Cross {
             center,
             length: size,
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// An RGB coordinate triad at `origin`, oriented by `rotation`, with arm `length`.
@@ -262,7 +262,7 @@ impl EditorGizmos {
             position,
             size_px,
             shape: shape.to_owned(),
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
     /// A world-anchored editor label at `position`.
@@ -271,7 +271,7 @@ impl EditorGizmos {
         add(GizmoShape::Label {
             position,
             text: text.to_owned(),
-            color: color_or_white(color)?,
+            color: color_or_default(color)?,
         })
     }
 }
@@ -293,8 +293,12 @@ fn non_zero<const N: usize>(values: [f32; N], name: &str) -> Result<(), String> 
     }
 }
 
-fn color_or_white(color: Option<[f32; 4]>) -> Result<[f32; 4], String> {
-    let color = color.unwrap_or([1.0; 4]);
+/// The color a shape takes when it names none: the editor theme's text
+/// color, the same a dragged handle takes.
+pub(crate) const DEFAULT_COLOR: [f32; 4] = crate::handles::ACTIVE_COLOR;
+
+fn color_or_default(color: Option<[f32; 4]>) -> Result<[f32; 4], String> {
+    let color = color.unwrap_or(DEFAULT_COLOR);
     finite(color)?;
     Ok(color)
 }

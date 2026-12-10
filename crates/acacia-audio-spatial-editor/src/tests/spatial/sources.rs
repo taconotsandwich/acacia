@@ -133,3 +133,21 @@ fn a_listener_draws_forward_and_up_and_offers_no_handle() {
     );
     assert!(gizmo::of(SOURCE, &audio_source(true), pose).is_some());
 }
+
+#[test]
+fn a_source_draws_its_near_and_far_distances_in_the_theme_info_color() {
+    let gizmo = source::source(&audio_source(false), at(Vec3::ZERO));
+    let colors: Vec<[f32; 4]> = gizmo
+        .shapes
+        .iter()
+        .filter_map(|shape| match shape {
+            ToolShape::WireSphere { color, .. } => Some(*color),
+            _ => None,
+        })
+        .collect();
+    let info = [94.0 / 255.0, 177.0 / 255.0, 1.0];
+    assert_eq!(
+        colors,
+        [[info[0], info[1], info[2], 0.9], [info[0], info[1], info[2], 0.45]]
+    );
+}

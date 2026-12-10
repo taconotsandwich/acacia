@@ -19,7 +19,8 @@ use super::{
 
 acacia_editor_rs::package_asset!("spatial/gizmo.png");
 
-const HANDLE_COLOR: Color = [1.0, 1.0, 1.0, 1.0];
+/// The theme's text color.
+const HANDLE_COLOR: Color = super::geometry::srgb(0xec, 0xec, 0xf2, 1.0);
 
 /// The handle being dragged and the value it has reached.
 struct Grab {

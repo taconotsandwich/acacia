@@ -75,6 +75,9 @@ Package: `acacia-rendering`. Zone: tooling.
    transform gizmo's lengths, line widths, markers and hit radii; the CPU
    overlay scales the 2D gizmo fallback and paints every line
    `round(scale factor)` pixels thick.
+8. A gizmo drawer's point is a filled square `SCRIPT_GIZMO_POINT_SIZE_PX`
+   logical pixels wide, drawn as two triangles so a translucent point
+   blends each pixel once.
 
 ## Dependencies
 

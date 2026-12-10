@@ -12,7 +12,8 @@ use super::{
 pub(crate) const EMITTER: &str = "acacia.audio.MultiPositionEmitter";
 
 const POSITIONS: &str = "Positions";
-const LINE_COLOR: Color = [0.4, 0.8, 1.0, 1.0];
+/// The theme's info color at the opacity of a source's near shapes.
+const LINE_COLOR: Color = super::geometry::srgb(0x5e, 0xb1, 0xff, 0.9);
 
 /// A line from the node to each position and a handle on it. An emitter with
 /// no list sounds from its node, and has nothing to drag until a row adds one.
