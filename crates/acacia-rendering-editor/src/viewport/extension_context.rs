@@ -31,7 +31,6 @@ impl ViewportRenderer {
             },
             view_mode: self.effective_view_mode(),
             navigation_overlay_visible: self.navigation_overlay_visible,
-            selected: self.selected_entity(),
             palette: self.palette(),
         }
     }
@@ -40,6 +39,7 @@ impl ViewportRenderer {
         WorldViewContext {
             world: &self.app.world,
             info: self.extension_info(self.current_surface),
+            selection: &self.selection,
             entity_to_node: &self.entity_to_node,
             projection: self,
         }

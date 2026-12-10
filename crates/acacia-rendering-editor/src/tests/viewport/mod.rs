@@ -121,21 +121,25 @@ fn point_light_range_handle(
     })
 }
 
+/// Draw the 3D world through a test view whose meshes have `mesh_bounds`.
+/// Returns the selection the view last drew its guides with.
 #[cfg(test)]
 pub(super) fn install_test_view_3d(
     renderer: &mut ViewportRenderer,
     mesh_bounds: Option<(Vec3, Vec3)>,
     removed_meshes: usize,
-) {
+) -> std::rc::Rc<std::cell::RefCell<Vec<Entity>>> {
     use acacia_editor_host::world_view::extensions::{WorldViewGuidePainter, WorldViewImportStore};
     use acacia_editor_host::world_view::view_3d::{EditorFrame3d, ViewPose, WorldView3d};
     use glam::Mat4;
     use std::cell::RefCell;
     use std::collections::HashSet;
+    use std::rc::Rc;
 
     struct TestView3d {
         mesh_bounds: Option<(Vec3, Vec3)>,
         removed_meshes: usize,
+        guided: Rc<RefCell<Vec<Entity>>>,
     }
 
     impl WorldView3d for TestView3d {
@@ -255,11 +259,12 @@ pub(super) fn install_test_view_3d(
         fn draw_guides(
             &self,
             _world: &acacia_ecs::World,
-            _selected: Option<Entity>,
+            selection: &[Entity],
             _view_projection: Mat4,
             _palette: &acacia_editor_theme::viewport::ViewportPalette,
             _painter: &mut dyn WorldViewGuidePainter,
         ) {
+            selection.clone_into(&mut self.guided.borrow_mut());
         }
         fn light_handles(
             &self,
@@ -274,8 +279,11 @@ pub(super) fn install_test_view_3d(
         }
     }
 
+    let guided = Rc::default();
     renderer.view_3d = Some(Box::new(TestView3d {
         mesh_bounds,
         removed_meshes,
+        guided: Rc::clone(&guided),
     }));
+    guided
 }

@@ -91,9 +91,9 @@ Package: `acacia-editor`. Zone: tooling.
    shapes with no color of their own, such as `Axes`, draw from the
    theme's `ViewportPalette`. 3D guides of a `GizmoKind` draw only while
    `WorldViewGuidePainter::shows` it.
-10. A World View mirrors the host's whole node selection
-    (`WorldView::set_selection`), built by `world_view::view_selection`:
-    the selected nodes in the host's order with the active node last.
+10. `WorldView::set_selection` mirrors the host's node selection in its
+    order, active node last (`world_view::view_selection`); the 3D guides
+    and extensions (`WorldViewContext::selection`) see the same selection.
 11. A left press goes, in order, to the orientation widget, the selected
     light's handles (`world_view::light_handles`), the extensions
     (`WorldView::extension_pointer`), the gizmo and picking. A widget press

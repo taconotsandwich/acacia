@@ -56,7 +56,6 @@ impl ContributionView {
                 surface: WorldViewSurface::Editor,
                 view_mode: ViewportViewMode::D3,
                 navigation_overlay_visible: false,
-                selected: None,
                 palette: ViewportPalette::from_theme(),
             },
             extensions,
@@ -68,6 +67,7 @@ impl ContributionView {
         WorldViewContext {
             world: &self.app.world,
             info: self.info,
+            selection: &[],
             entity_to_node: &self.entity_to_node,
             projection: self,
         }

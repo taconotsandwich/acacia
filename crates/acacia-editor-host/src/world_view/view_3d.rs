@@ -97,14 +97,17 @@ pub trait WorldView3d {
     ) -> usize;
     fn remove_meshes(&self, world: &mut World, removed: &HashSet<AssetId>) -> usize;
     /// Draw the 3D authoring guides in the colors of `palette`: camera
-    /// frustums, then lights and baked lighting. Cameras and lights draw only
-    /// while the painter shows their [`GizmoKind`].
+    /// frustums, then lights and baked lighting. `selection` holds the
+    /// selected entities in selection order, the active one last: every
+    /// selected guide takes the accent, and the lightmap texel density shows
+    /// on the active one. Cameras and lights draw only while the painter
+    /// shows their [`GizmoKind`].
     ///
     /// [`GizmoKind`]: acacia_editor_protocol::viewport::GizmoKind
     fn draw_guides(
         &self,
         world: &World,
-        selected: Option<Entity>,
+        selection: &[Entity],
         view_projection: Mat4,
         palette: &ViewportPalette,
         painter: &mut dyn WorldViewGuidePainter,

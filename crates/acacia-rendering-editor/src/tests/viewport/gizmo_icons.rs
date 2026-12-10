@@ -273,3 +273,33 @@ fn light_handles_show_as_accent_squares_only_for_the_active_light_in_3d() {
     assert!(handles(&renderer).is_empty(), "hidden lights have no handles");
     assert!(!grab(&mut renderer, 0.0));
 }
+
+#[test]
+fn the_guides_see_every_selected_light_and_only_the_active_light_shows_handles() {
+    let mut renderer = view();
+    let guided = install_test_view_3d(&mut renderer, None, 0);
+    let first = lamp(&mut renderer, "first", Vec3::new(-1.0, 0.0, 0.0), 0.5);
+    let active = lamp(&mut renderer, "active", Vec3::new(1.0, 0.0, 0.0), 0.5);
+    lamp(&mut renderer, "other", Vec3::new(0.0, 1.0, 0.0), 0.5);
+    renderer.set_selection(&["first".to_owned(), "active".to_owned()]);
+
+    renderer.draw_authoring_guides(&mut OverlayMarks::new(WIDTH, HEIGHT));
+    assert_eq!(
+        *guided.borrow(),
+        [first, active],
+        "the 3D guides take the whole selection, the active node last"
+    );
+
+    let handles: Vec<Vec2> = renderer.light_handles().into_iter().map(|(_, centre)| centre).collect();
+    assert_eq!(
+        handles,
+        [screen(&renderer, Vec3::new(1.5, 0.0, 0.0))],
+        "only the active light has handles"
+    );
+    let first_handle = screen(&renderer, Vec3::new(-0.5, 0.0, 0.0));
+    assert_eq!(
+        renderer.begin_light_drag(f64::from(first_handle.x), f64::from(first_handle.y)),
+        None,
+        "a light selected but not active has no handle to grab"
+    );
+}

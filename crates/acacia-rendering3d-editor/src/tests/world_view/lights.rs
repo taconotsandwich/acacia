@@ -72,9 +72,9 @@ fn placed(world: &mut World, position: Vec3, rotation: Quat) -> Entity {
     entity
 }
 
-/// The segments the guides draw for `world`, seen from `eye`, with `entity`
-/// selected and the `hidden` kinds hidden.
-fn guides(world: &World, eye: Vec3, selected: Option<Entity>, hidden: Vec<GizmoKind>) -> Vec<(Vec3, Vec3, [u8; 4])> {
+/// The segments the guides draw for `world`, seen from `eye`, with the
+/// entities of `selection` selected and the `hidden` kinds hidden.
+fn guides(world: &World, eye: Vec3, selection: &[Entity], hidden: Vec<GizmoKind>) -> Vec<(Vec3, Vec3, [u8; 4])> {
     let palette = ViewportPalette::from_theme();
     let mut recorder = Recorder {
         hidden,
@@ -85,7 +85,7 @@ fn guides(world: &World, eye: Vec3, selected: Option<Entity>, hidden: Vec<GizmoK
         &GuideView {
             world,
             editor_camera,
-            selected,
+            selection,
             view_proj: view_from(eye),
             palette: &palette,
         },
@@ -111,7 +111,7 @@ fn a_point_light_draws_its_range_sphere_and_the_circle_facing_the_view() {
         },
     );
     let eye = Vec3::new(1.0, 2.0, 30.0);
-    let segments = guides(&world, eye, Some(light), Vec::new());
+    let segments = guides(&world, eye, &[light], Vec::new());
 
     assert_eq!(
         segments.len(),
@@ -135,6 +135,41 @@ fn a_point_light_draws_its_range_sphere_and_the_circle_facing_the_view() {
 }
 
 #[test]
+fn every_selected_light_takes_the_accent_and_the_rest_the_guide_color() {
+    let mut world = world();
+    let lamp = |world: &mut World, x: f32| {
+        let light = placed(world, Vec3::new(x, 0.0, 0.0), Quat::IDENTITY);
+        world.add_component(
+            light,
+            PointLight3D {
+                range: 1.0,
+                ..PointLight3D::default()
+            },
+        );
+        light
+    };
+    let first = lamp(&mut world, -4.0);
+    let second = lamp(&mut world, 0.0);
+    let unselected = lamp(&mut world, 4.0);
+    let segments = guides(&world, Vec3::new(0.0, 0.0, 30.0), &[first, second], Vec::new());
+
+    assert_eq!(segments.len(), 3 * 4 * CIRCLE_SEGMENTS);
+    for (center, light) in [(-4.0, first), (0.0, second), (4.0, unselected)] {
+        let colors: std::collections::HashSet<[u8; 4]> = segments
+            .iter()
+            .filter(|(from, _, _)| (from.distance(Vec3::new(center, 0.0, 0.0)) - 1.0).abs() < EPSILON)
+            .map(|(_, _, color)| *color)
+            .collect();
+        let selected = light != unselected;
+        assert_eq!(
+            colors,
+            [guide(selected)].into(),
+            "the light at x = {center} is drawn as selected: {selected}"
+        );
+    }
+}
+
+#[test]
 fn a_spot_light_draws_its_cone_to_the_outer_circle_and_a_dim_dashed_inner_circle() {
     let mut world = world();
     let position = Vec3::new(0.0, 1.0, 0.0);
@@ -148,7 +183,7 @@ fn a_spot_light_draws_its_cone_to_the_outer_circle_and_a_dim_dashed_inner_circle
             ..SpotLight3D::default()
         },
     );
-    let segments = guides(&world, Vec3::new(20.0, 10.0, 20.0), None, Vec::new());
+    let segments = guides(&world, Vec3::new(20.0, 10.0, 20.0), &[], Vec::new());
     let (outer, inner): (Vec<_>, Vec<_>) = segments.iter().partition(|(_, _, color)| *color == guide(false));
     assert_eq!(outer.len(), CIRCLE_SEGMENTS + 4, "the outer circle and four side lines");
     assert_eq!(
@@ -184,7 +219,7 @@ fn a_directional_light_draws_a_disc_facing_its_light_with_parallel_rays() {
     let rotation = Quat::from_rotation_x(-0.7);
     let light = placed(&mut world, Vec3::ZERO, rotation);
     world.add_component(light, DirectionalLight3D::default());
-    let segments = guides(&world, Vec3::new(10.0, 10.0, 10.0), None, Vec::new());
+    let segments = guides(&world, Vec3::new(10.0, 10.0, 10.0), &[], Vec::new());
     assert_eq!(segments.len(), CIRCLE_SEGMENTS + DIRECTIONAL_RAYS);
 
     let forward = rotation * Vec3::Z;
@@ -217,13 +252,13 @@ fn hiding_a_gizmo_kind_hides_its_guides() {
     world.add_component(camera, Camera3D::default());
     let eye = Vec3::new(10.0, 10.0, 10.0);
 
-    let all = guides(&world, eye, None, Vec::new()).len();
+    let all = guides(&world, eye, &[], Vec::new()).len();
     let lights = CIRCLE_SEGMENTS + DIRECTIONAL_RAYS;
     let frustum = acacia_render::WIRE_BOX_EDGES.len();
     assert_eq!(all, lights + frustum);
-    assert_eq!(guides(&world, eye, None, vec![GizmoKind::Light]).len(), frustum);
-    assert_eq!(guides(&world, eye, None, vec![GizmoKind::Camera]).len(), lights);
-    assert_eq!(guides(&world, eye, None, vec![GizmoKind::Audio]).len(), all);
+    assert_eq!(guides(&world, eye, &[], vec![GizmoKind::Light]).len(), frustum);
+    assert_eq!(guides(&world, eye, &[], vec![GizmoKind::Camera]).len(), lights);
+    assert_eq!(guides(&world, eye, &[], vec![GizmoKind::Audio]).len(), all);
 }
 
 #[test]

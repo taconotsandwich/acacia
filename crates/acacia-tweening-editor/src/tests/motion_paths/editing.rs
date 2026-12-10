@@ -107,9 +107,9 @@ fn context<'a>(world: &'a World, nodes: &'a HashMap<Entity, String>, palette: Vi
             surface: WorldViewSurface::Editor,
             view_mode: ViewportViewMode::D3,
             navigation_overlay_visible: false,
-            selected: None,
             palette,
         },
+        selection: &[],
         entity_to_node: nodes,
         projection: &Flat,
     }

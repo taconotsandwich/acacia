@@ -1,5 +1,5 @@
 //! The baked lighting guides: reflection probe influence, probe volume
-//! grids with their baked samples, and the selected mesh's lightmap texel
+//! grids with their baked samples, and the active mesh's lightmap texel
 //! density.
 
 use acacia_ecs::{Active, Entity, GlobalTransform3D};
@@ -14,17 +14,16 @@ use super::GuideView;
 
 pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
     let world = guide.world;
-    let selected = guide.selected;
     let view = guide.view_proj;
     world.query_each::<(&ReflectionProbe, &GlobalTransform3D, Entity), Active, ()>(|(probe, transform, entity)| {
-        let color = rgba_u8(guide.palette.guide(selected == Some(entity)));
+        let color = guide.color(entity);
         let center = transform.position + transform.rotation * probe.center;
         let mut segment = |from, to| painter.segment_3d(from, to, view, color);
         match probe.influence {
             ReflectionProbeInfluence::Box => geometry::wire_box(center, transform.rotation, probe.size, &mut segment),
             ReflectionProbeInfluence::Sphere => geometry::wire_sphere(center, probe.radius, &mut segment),
         }
-        if selected == Some(entity) {
+        if guide.selected(entity) {
             let blend = probe.blend_distance.max(0.0);
             match probe.influence {
                 ReflectionProbeInfluence::Box => geometry::wire_box(
@@ -43,11 +42,11 @@ pub(super) fn draw_baked_lighting_guides(guide: &GuideView<'_>, painter: &mut dy
         if !volume.is_valid() {
             return;
         }
-        let color = rgba_u8(guide.palette.guide(selected == Some(entity)));
+        let color = guide.color(entity);
         geometry::wire_box(transform.position, transform.rotation, volume.size, &mut |from, to| {
             painter.segment_3d(from, to, view, color)
         });
-        if selected != Some(entity) {
+        if !guide.selected(entity) {
             return;
         }
         let counts = volume.probe_counts();
@@ -115,7 +114,7 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     else {
         return;
     };
-    let Some(entity) = guide.selected else {
+    let Some(entity) = guide.active() else {
         return;
     };
     let Some(renderer) = world.get_component::<MeshRenderer3D>(entity) else {

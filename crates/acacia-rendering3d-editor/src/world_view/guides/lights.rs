@@ -67,7 +67,7 @@ fn cone_radius(range: f32, angle: f32) -> f32 {
 pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter) {
     let world = view.world;
     let view_proj = view.view_proj;
-    let color = |entity| rgba_u8(view.palette.guide(Some(entity) == view.selected));
+    let color = |entity| view.color(entity);
     let frame_of = |entity| {
         world
             .get_component::<GlobalTransform3D>(entity)
@@ -93,10 +93,7 @@ pub(super) fn draw(view: &GuideView<'_>, painter: &mut dyn WorldViewGuidePainter
             return;
         };
         let color = color(entity);
-        let inner = rgba_u8(with_alpha(
-            view.palette.guide(Some(entity) == view.selected),
-            SPOT_INNER_ALPHA,
-        ));
+        let inner = rgba_u8(with_alpha(view.palette.guide(view.selected(entity)), SPOT_INNER_ALPHA));
         let frame = Frame::of(&transform);
         spot_cone(frame, light.range, light.outer_angle, &mut |from, to| {
             painter.segment_3d(from, to, view_proj, color)

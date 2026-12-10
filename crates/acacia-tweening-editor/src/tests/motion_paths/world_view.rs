@@ -209,7 +209,6 @@ impl Scene {
             surface: WorldViewSurface::Editor,
             view_mode: ViewportViewMode::D3,
             navigation_overlay_visible: false,
-            selected: None,
             palette: self.palette,
         }
     }
@@ -218,6 +217,7 @@ impl Scene {
         let context = WorldViewContext {
             world: &self.world,
             info: self.info(),
+            selection: &[],
             entity_to_node: &self.nodes,
             projection: &Flat,
         };
@@ -230,6 +230,7 @@ impl Scene {
         let context = WorldViewContext {
             world: &self.world,
             info: self.info(),
+            selection: &[],
             entity_to_node: &self.nodes,
             projection: &Flat,
         };
@@ -405,6 +406,7 @@ fn nothing_draws_without_a_sampled_tween_or_off_the_editor_surface() {
     let context = WorldViewContext {
         world: &scene.world,
         info,
+        selection: &[],
         entity_to_node: &scene.nodes,
         projection: &Flat,
     };

@@ -80,8 +80,9 @@ Package: `acacia-ui`. Zone: tooling.
 8. The Live Debugger and Play inspection speak only through the generic
    Play inspection routes.
 9. Canvas guides and the selection outline take their colors from
-   `WorldViewInfo::palette`: the guide color, the accent when selected,
-   and the accent for the outline.
+   `WorldViewInfo::palette`: the guide color, the accent for every canvas
+   of the selection (`WorldViewContext::is_selected`), and the accent for
+   the outline.
 10. The style rows and style edits weigh a document's `<style>` blocks
     and linked stylesheets in tree order (`in_cascade_order`), as the
     runtime cascades them, so an edit lands in the source that wins.

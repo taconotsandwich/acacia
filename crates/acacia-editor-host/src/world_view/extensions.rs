@@ -24,7 +24,6 @@ pub struct WorldViewInfo {
     pub surface: WorldViewSurface,
     pub view_mode: ViewportViewMode,
     pub navigation_overlay_visible: bool,
-    pub selected: Option<Entity>,
     /// The colors the view's guides, overlays and gizmos draw with.
     pub palette: ViewportPalette,
 }
@@ -43,8 +42,20 @@ pub trait WorldViewProjection {
 pub struct WorldViewContext<'a> {
     pub world: &'a World,
     pub info: WorldViewInfo,
+    /// The selected nodes, in the host's selection order: the last is the
+    /// active node. Every selected node's guide draws in the accent.
+    pub selection: &'a [String],
     pub entity_to_node: &'a HashMap<Entity, String>,
     pub projection: &'a dyn WorldViewProjection,
+}
+
+impl WorldViewContext<'_> {
+    /// Whether `entity` was loaded from a selected node.
+    pub fn is_selected(&self, entity: Entity) -> bool {
+        self.entity_to_node
+            .get(&entity)
+            .is_some_and(|node| self.selection.contains(node))
+    }
 }
 
 pub trait WorldViewGuidePainter {
