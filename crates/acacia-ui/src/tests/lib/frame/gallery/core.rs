@@ -184,6 +184,47 @@ pub(super) fn document_text() {
     );
 }
 
+/// `lang` states the language of an element's content: the elements under it
+/// inherit it, `lang=""` marks it unknown, and `text-transform` cases the text
+/// by it, so Turkish `i` upper cases to the dotted capital and English `i` does
+/// not.
+pub(super) fn content_language() {
+    let (world, entity) = input_canvas(
+        concat!(
+            "<html><head><style>",
+            "html, body { display: flex; width: 100%; height: 100%; margin: 0; }",
+            "body { flex-direction: column; }",
+            "div { display: flex; width: 320px; font-size: 16px; line-height: 20px; text-transform: uppercase; }",
+            "</style></head><body>",
+            "<div id=\"tr\" lang=\"tr\"><div id=\"inherited\">i</div><div id=\"unknown\" lang=\"\">i</div></div>",
+            "<div id=\"en\" lang=\"en\">i</div><div id=\"dotted\">\u{0130}</div>",
+            "</body></html>",
+        ),
+        640,
+        320,
+    );
+    let state = canvas(&world, entity);
+    let language = |selector| state.style(node_index(&world, entity, selector)).language.clone();
+    assert_eq!(language("#tr").as_deref(), Some("tr"));
+    assert_eq!(language("#inherited").as_deref(), Some("tr"));
+    assert_eq!(language("#unknown"), None, "lang=\"\" marks the language unknown");
+    assert_eq!(language("#en").as_deref(), Some("en"));
+    let first_glyph = |selector| {
+        let text = state.dom().node(node_index(&world, entity, selector)).children[0];
+        state.shaped_text.get(&text).expect("shaped text").lines[0].glyphs[0].glyph_id
+    };
+    assert_eq!(
+        first_glyph("#inherited"),
+        first_glyph("#dotted"),
+        "Turkish i upper cases to the dotted capital"
+    );
+    assert_ne!(
+        first_glyph("#inherited"),
+        first_glyph("#en"),
+        "English i upper cases to a plain I"
+    );
+}
+
 pub(super) fn document_images() {
     an_img_paints_the_image_its_src_names();
     object_fit_and_position_reach_paint_as_the_replaced_placement();
@@ -203,6 +244,80 @@ pub(super) fn vector_paths() {
     vector_path::authored_path_repaints_after_attribute_changes_and_keeps_canvas_state();
     vector_path::a_filled_path_paints_its_inside_under_its_stroke();
     vector_path::a_default_svg_path_fills_black_with_no_stroke();
+}
+
+/// `circle`, `line` and `rect` become paths built from their geometry
+/// attributes, the `svg`'s `viewBox` maps that user space onto the element's
+/// box, and the presentation attributes give each shape its paint, cap and
+/// join.
+pub(super) fn svg_shapes() {
+    let (mut world, entity) = input_canvas(
+        r##"<html><head><style>
+html, body { margin: 0; }
+svg { display: block; width: 48px; height: 48px; }
+</style></head><body><svg viewBox="0 0 24 24">
+<circle id="circle" cx="12" cy="12" r="5" fill="#ff0000"></circle>
+<line id="butt" x1="2" y1="2" x2="22" y2="2" stroke="#00ff00" stroke-width="2"></line>
+<line id="square" x1="2" y1="4" x2="22" y2="4" stroke="#ffff00" stroke-width="2"
+    stroke-linecap="square" stroke-linejoin="bevel"></line>
+<rect id="rect" x="2" y="14" width="20" height="8" rx="2" fill="#0000ff"></rect>
+</svg></body></html>"##,
+        100,
+        100,
+    );
+    ui_paint_system(&mut world);
+    let [circle, butt, square, rect] =
+        ["#circle", "#butt", "#square", "#rect"].map(|selector| node_index(&world, entity, selector));
+    let state = canvas(&world, entity);
+    let view = state.view();
+    assert_eq!(
+        view.svg_path(circle),
+        Some("M 7 12 A 5 5 0 1 0 17 12 A 5 5 0 1 0 7 12 Z")
+    );
+    assert_eq!(view.svg_path(butt), Some("M 2 2 L 22 2"));
+    assert_eq!(
+        view.svg_path(rect),
+        Some("M 4 14 H 20 A 2 2 0 0 1 22 16 V 20 A 2 2 0 0 1 20 22 H 4 A 2 2 0 0 1 2 20 V 16 A 2 2 0 0 1 4 14 Z")
+    );
+    assert_eq!(state.style(butt).stroke_linecap, acacia_ui_style::StrokeLinecap::Butt);
+    assert_eq!(
+        state.style(square).stroke_linecap,
+        acacia_ui_style::StrokeLinecap::Square
+    );
+    assert_eq!(
+        state.style(square).stroke_linejoin,
+        acacia_ui_style::StrokeLinejoin::Bevel
+    );
+
+    let list = world.resource::<UiDrawList>();
+    let horizontal = |rgb: [f32; 3]| {
+        let xs: Vec<f32> = list
+            .path_vertices
+            .iter()
+            .filter(|vertex| (0..3).all(|channel| (vertex.color[channel] - rgb[channel]).abs() < 1e-4))
+            .map(|vertex| vertex.position[0])
+            .collect();
+        assert!(!xs.is_empty(), "a shape paints in {rgb:?}");
+        let min = xs.iter().copied().fold(f32::INFINITY, f32::min);
+        let max = xs.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        (min, max)
+    };
+    let (left, right) = horizontal([1.0, 0.0, 0.0]);
+    assert!(
+        ((left + right) * 0.5 - 24.0).abs() < 0.05,
+        "the viewBox centre lands on the box centre: {left}..{right}"
+    );
+    assert!(
+        (20.0..=23.0).contains(&(right - left)),
+        "the viewBox scales the r=5 circle by two: {left}..{right}"
+    );
+    let (butt_left, butt_right) = horizontal([0.0, 1.0, 0.0]);
+    let (square_left, square_right) = horizontal([1.0, 1.0, 0.0]);
+    assert!(
+        (square_right - square_left) - (butt_right - butt_left) > 1.5,
+        "a square cap reaches past the ends a butt cap stops at"
+    );
+    horizontal([0.0, 0.0, 1.0]);
 }
 
 pub(super) fn draw_lists() {

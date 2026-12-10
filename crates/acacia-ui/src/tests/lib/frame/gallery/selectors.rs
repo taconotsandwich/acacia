@@ -1,5 +1,5 @@
 use super::*;
-use acacia_ui_api::UiAuthoringEntryKind::{Element, PseudoClass, PseudoElement, Selector};
+use acacia_ui_api::UiAuthoringEntryKind::{Attribute, Element, PseudoClass, PseudoElement, Selector};
 
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
@@ -74,6 +74,10 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (PseudoElement, "slider-fill"),
             (PseudoElement, "slider-thumb"),
         ],
+    },
+    Scenario {
+        assert: a_title_shows_its_text_in_a_hint_styled_as_its_tooltip,
+        entries: &[(Attribute, "title"), (PseudoElement, "-acacia-tooltip")],
     },
 ];
 
@@ -437,4 +441,32 @@ fn a_slider_and_a_progress_bar_draw_their_parts() {
     }
     assert_eq!(colored(slider, [0.0, 0.0, 1.0, 1.0]), vec![[6.0, 6.0]]);
     assert!(colored(progress, [0.0, 0.0, 1.0, 1.0]).is_empty());
+}
+
+/// A `title` shows its text in an internal hint that takes the style of its
+/// owner's `::-acacia-tooltip`, and a runtime write to the `title` rewrites
+/// the hint.
+fn a_title_shows_its_text_in_a_hint_styled_as_its_tooltip() {
+    let (mut world, entity) = input_canvas(
+        r##"<html><head><style>
+#save::-acacia-tooltip { color: #ff0000; }
+</style></head><body><button id="save" title="Save the scene">Save</button><button id="plain">Plain</button></body></html>"##,
+        400,
+        200,
+    );
+    let save = node_index(&world, entity, "#save");
+    let plain = node_index(&world, entity, "#plain");
+    let store = world.resource_mut::<UiDocumentStore>();
+    let state = store.get_mut(entity).unwrap();
+    let hint = state.tooltip_node(save).expect("a title owns a hint");
+    assert_eq!(state.tooltip_node(plain), None, "no title, no hint");
+    assert_eq!(state.view().text(hint), Some("Save the scene"));
+    let color = state.view().style(hint).color;
+    assert_eq!(
+        [color.r, color.g, color.b],
+        [1.0, 0.0, 0.0],
+        "the owner's ::-acacia-tooltip rule"
+    );
+    assert!(state.set_value_at(save, "title", "Store the scene"));
+    assert_eq!(state.view().text(hint), Some("Store the scene"));
 }
