@@ -47,7 +47,7 @@ impl ViewportRenderer {
     }
 
     /// Half the side of an icon's square, in buffer pixels.
-    fn icon_half_px(&self) -> f32 {
+    pub(super) fn icon_half_px(&self) -> f32 {
         ICON_PX * 0.5 * self.scale_factor as f32
     }
 

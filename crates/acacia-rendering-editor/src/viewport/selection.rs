@@ -168,7 +168,7 @@ impl ViewportRenderer {
     }
 
     /// The world centre and radius of `entity`'s mesh bounds or sprite quad.
-    fn framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
+    pub(super) fn framing_bounds(&self, entity: Entity) -> Option<(Vec3, f32)> {
         self.mesh_framing_bounds(entity)
             .or_else(|| self.sprite_framing_bounds(entity))
     }

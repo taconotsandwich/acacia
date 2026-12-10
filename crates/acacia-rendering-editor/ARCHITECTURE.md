@@ -106,6 +106,10 @@ Package: `acacia-rendering`. Zone: tooling.
 14. The active light's handles (`viewport/light_handles.rs`) are 8
     logical pixel accent squares, 3D only; a drag previews in the shown
     world until `end_light_drag` keeps or reverts it.
+15. `nodes_in_rect` meets an active loaded node by the screen rectangle
+    around its framing sphere or by its icon. The box selection marquee
+    (`viewport/box_select.rs`) is drawn last on the authoring overlay: the
+    accent at 0.12 over its rectangle, ringed in the accent.
 
 ## Dependencies
 

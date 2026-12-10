@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, GizmoPivotMode, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, Aabb3D, GizmoPivotMode, NodePose3D, TransformSpace};
 use acacia_editor_protocol::viewport::SnapSettings;
 
 use super::RenderCoordinator;
@@ -68,6 +68,18 @@ impl RenderCoordinator {
 
     pub fn pick_viewport_node(&self, x: f32, y: f32) -> Option<String> {
         self.views(|views| views.viewport.pick_node_at(x, y))
+    }
+
+    /// The viewport's nodes the rectangle `rect`, in buffer pixels, meets.
+    pub fn viewport_nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
+        self.views(|views| views.viewport.nodes_in_rect(rect))
+    }
+
+    /// Show the viewport's box selection marquee over `rect`, in buffer
+    /// pixels, or hide it, and draw the change.
+    pub fn set_viewport_marquee(&self, rect: Option<Aabb2D>) {
+        self.views_mut(|views| views.viewport.set_marquee(rect));
+        self.request_viewport(super::VIEWPORT_SINGLE_FRAME_REQUEST);
     }
 
     /// The part of the viewport's orientation widget at buffer pixel

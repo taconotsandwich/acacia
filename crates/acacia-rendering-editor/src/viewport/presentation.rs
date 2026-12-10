@@ -124,6 +124,7 @@ impl ViewportRenderer {
         self.draw_tool_shapes(&mut marks);
         self.draw_light_handles(&mut marks);
         self.draw_orientation_widget(&mut marks);
+        self.draw_marquee(&mut marks);
         marks
     }
 

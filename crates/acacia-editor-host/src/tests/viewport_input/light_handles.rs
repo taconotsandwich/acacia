@@ -57,6 +57,7 @@ fn press(pressed: bool) -> ViewportPointer<'static> {
         cancelled: false,
         alt: false,
         additive: false,
+        box_select: BoxSelectMode::Replace,
         position: [0.0, 0.0],
         buffer_position: [0.0, 0.0],
     }

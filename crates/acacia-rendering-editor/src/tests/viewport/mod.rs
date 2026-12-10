@@ -38,6 +38,8 @@ pub fn draws_mesh(r: &ViewportRenderer, entity: Entity) -> bool {
 pub mod asset_hydration;
 #[cfg(feature = "rendering3d-test-support")]
 pub mod authoring_overlay;
+#[cfg(test)]
+mod box_select;
 #[cfg(feature = "rendering2d-test-support")]
 pub mod canvas_picking;
 pub mod capture;

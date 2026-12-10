@@ -1,8 +1,8 @@
-use super::{DragMode, ViewportInput, selected_transform};
+use super::{BoxPressEnd, BoxSelectMode, DragMode, ViewportInput, selected_transform};
 use crate::render_coordinator::{RenderCoordinator, VIEWPORT_SINGLE_FRAME_REQUEST};
 use crate::world_view::light_handles::LightEdit;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
-use acacia_editor::state::ConsoleEntry;
+use acacia_editor::state::{BuiltinTool, ConsoleEntry};
 
 pub struct ViewportPointer<'a> {
     pub button: &'a str,
@@ -10,6 +10,8 @@ pub struct ViewportPointer<'a> {
     pub cancelled: bool,
     pub alt: bool,
     pub additive: bool,
+    /// How a box selection this release ends changes the selection.
+    pub box_select: BoxSelectMode,
     pub position: [f32; 2],
     pub buffer_position: [f32; 2],
 }
@@ -54,7 +56,11 @@ impl ViewportInput {
                     return None;
                 }
                 let picked = render.pick_viewport_node(bx, by);
-                result = Some(session.select_viewport_pick(picked.as_deref(), event.additive));
+                if picked.is_none() || session.active_tool().builtin() == Some(BuiltinTool::Select) {
+                    self.begin_box_press(picked, (x, y), [bx, by]);
+                } else {
+                    result = Some(session.select_viewport_pick(picked.as_deref(), event.additive));
+                }
             }
             self.begin_camera_drag(event.button, event.alt);
             result
@@ -66,6 +72,15 @@ impl ViewportInput {
                 self.end_drag();
                 render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
                 return commit_light_edit(session, &start, render.end_light_drag(true)?);
+            }
+            if let Some(end) = self.end_box_press((x, y), [bx, by]) {
+                return match end {
+                    BoxPressEnd::Click(picked) => Some(session.select_viewport_pick(picked.as_deref(), event.additive)),
+                    BoxPressEnd::Box(rect) => {
+                        render.set_viewport_marquee(None);
+                        select_box(session, &render.viewport_nodes_in_rect(rect), event.box_select)
+                    }
+                };
             }
             let start = self.end_drag();
             render.end_gizmo_drag();
@@ -89,6 +104,9 @@ impl ViewportInput {
         if self.light_start.is_some() {
             render.end_light_drag(false);
         }
+        if self.drag_mode() == Some(DragMode::Box) {
+            render.set_viewport_marquee(None);
+        }
         let start = self.cancel_drag();
         render.end_gizmo_drag();
         render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
@@ -110,6 +128,10 @@ impl ViewportInput {
         buffer_position: [f32; 2],
     ) -> Option<EditorCommandResult> {
         let [bx, by] = buffer_position;
+        if let Some(rect) = self.box_drag_to((position[0], position[1]), buffer_position) {
+            render.set_viewport_marquee(Some(rect));
+            return None;
+        }
         if self.drag_mode() == Some(DragMode::Light) {
             if render.light_drag_to(bx as f64, by as f64).is_some() {
                 render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
@@ -138,7 +160,7 @@ impl ViewportInput {
                 DragMode::Orbit => render.orbit_viewport(dx, dy),
                 DragMode::Pan => render.pan_viewport(dx, dy),
                 DragMode::Look => render.look_viewport(dx, dy),
-                DragMode::Gizmo | DragMode::Light => {}
+                DragMode::Gizmo | DragMode::Light | DragMode::Box => {}
             }
             render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
         }
@@ -152,6 +174,40 @@ impl ViewportInput {
 fn commit_light_edit(session: &mut EditorSession, start: &LightEdit, end: LightEdit) -> Option<EditorCommandResult> {
     (end.value != start.value)
         .then(|| session.set_node_component_field(&end.node, end.component, end.field, &end.value.to_string()))
+}
+
+/// Change the selection by the box selection of `hits` in `mode`, through
+/// the host selection as a hierarchy multi-select does. The active node
+/// stays active while it stays selected; otherwise the last node of the new
+/// selection is. Nothing when the selection would stay as it is.
+fn select_box(session: &mut EditorSession, hits: &[String], mode: BoxSelectMode) -> Option<EditorCommandResult> {
+    let snapshot = session.snapshot();
+    let current = snapshot.selected_node_ids;
+    let next: Vec<String> = match mode {
+        BoxSelectMode::Replace => hits.to_vec(),
+        BoxSelectMode::Add => current
+            .iter()
+            .chain(hits.iter().filter(|hit| !current.contains(hit)))
+            .cloned()
+            .collect(),
+        BoxSelectMode::Remove => current.iter().filter(|node| !hits.contains(node)).cloned().collect(),
+    };
+    let current_active = snapshot.selected_node_id;
+    let active = Some(current_active.clone())
+        .filter(|active| next.contains(active))
+        .or_else(|| next.last().cloned());
+    let unchanged = next.len() == current.len()
+        && next.iter().all(|node| current.contains(node))
+        && active.as_deref().unwrap_or_default() == current_active;
+    if unchanged {
+        return None;
+    }
+    let ordered: Vec<String> = active
+        .iter()
+        .cloned()
+        .chain(next.into_iter().filter(|node| Some(node) != active.as_ref()))
+        .collect();
+    Some(session.select_nodes(&ordered))
 }
 
 /// Frame the selected node: by the bounds one of its component editors

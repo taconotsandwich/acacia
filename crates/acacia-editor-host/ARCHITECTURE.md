@@ -105,6 +105,10 @@ Package: `acacia-editor`. Zone: tooling.
     once through `set_node_component_field`; Escape puts it back.
 13. 3D guides of a `GizmoKind` draw only while
     `WorldViewGuidePainter::shows` it.
+14. A left press on empty space, or with the Select tool, picks on
+    release; dragged past `CLICK_SLOP` it shows a marquee and selects
+    `WorldView::nodes_in_rect` through `select_nodes`: Shift adds, Command
+    (Control off macOS) removes. Escape drops the marquee.
 
 ## Dependencies
 
@@ -129,8 +133,8 @@ Package: `acacia-editor`. Zone: tooling.
 - `src/tests/`: session thread, snapshot queries against the session
   route table, control, builds and declaration reload, managed editor,
   render ticks and capture, import watcher, play gates and presentation,
-  profiler metrics projection, world-view geometry and light handle
-  drags, contribution-view selection.
+  profiler metrics projection, world-view geometry, light handle
+  drags and box selection, contribution-view selection.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
   `isolation.editor-host-ui-lint`,

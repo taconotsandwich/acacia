@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use acacia_core::Aabb2D;
 use acacia_editor_host::world_view::WorldView;
 use acacia_editor_host::world_view::light_handles::LightEdit;
 use acacia_editor_protocol::viewport::GizmoKind;
@@ -154,6 +155,32 @@ fn inactive_unloaded_and_unmarked_nodes_show_no_icon() {
     renderer.app.world.add_component(plain, at(Vec3::Y));
     renderer.entity_to_node.insert(plain, "plain".to_owned());
     assert!(renderer.screen_icons().is_empty());
+}
+
+#[test]
+fn a_box_meets_a_light_by_its_icon_while_its_group_shows() {
+    let mut renderer = view();
+    lamp(&mut renderer, "lamp", Vec3::ZERO, 2.0);
+    let centre = screen(&renderer, Vec3::ZERO);
+    let half = ICON_PX * 0.5;
+    let beside = |gap: f32| {
+        let min = Vec2::new(centre.x + half + gap, centre.y - 2.0);
+        Aabb2D::new(min, min + Vec2::splat(4.0))
+    };
+    assert_eq!(
+        renderer.nodes_in_rect(beside(-1.0)),
+        ["lamp"],
+        "a box over the icon's edge meets the light"
+    );
+    assert!(
+        renderer.nodes_in_rect(beside(1.0)).is_empty(),
+        "a box just past the icon misses the light, which has no bounds"
+    );
+    gizmo_settings(&mut renderer).set_group_enabled(GizmoGroup::LIGHTING, false);
+    assert!(
+        renderer.nodes_in_rect(beside(-1.0)).is_empty(),
+        "a hidden icon is not met"
+    );
 }
 
 #[test]

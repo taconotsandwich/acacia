@@ -1,6 +1,8 @@
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::{PlayUiCanvasSnapshot, frame_ring::FrameRing};
 use acacia_editor::session::FrameSlotExporter;
 use acacia_editor::viewport::ViewportSurfaceKind;
@@ -50,6 +52,13 @@ pub struct TestWorldView {
     pub(crate) light_handle: Option<LightEdit>,
     /// The grabbed light handle as it was grabbed, and as it is dragged.
     light_drag: Option<(LightEdit, LightEdit)>,
+    /// The node a pick anywhere lands on.
+    pub(crate) picked: Option<String>,
+    /// Nodes shown at single buffer pixels, which a rectangle meets when it
+    /// holds their pixel.
+    pub(crate) node_points: Vec<(String, [f32; 2])>,
+    /// The box selection marquee the view shows, shared with the test.
+    pub(crate) marquee: Rc<Cell<Option<Aabb2D>>>,
 }
 
 impl TestWorldView {
@@ -72,6 +81,9 @@ impl TestWorldView {
             pointer_ray: None,
             light_handle: None,
             light_drag: None,
+            picked: None,
+            node_points: Vec::new(),
+            marquee: Rc::default(),
         }
     }
 
@@ -212,7 +224,7 @@ impl WorldView for TestWorldView {
     fn pan_view(&mut self, _dx: f32, _dy: f32) {}
 
     fn pick_node_at(&self, _x: f32, _y: f32) -> Option<String> {
-        None
+        self.picked.clone()
     }
 
     fn pipelines_need_frame(&self) -> bool {
@@ -461,6 +473,18 @@ impl WorldView for TestWorldView {
     fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit> {
         let (start, current) = self.light_drag.take()?;
         Some(if keep { current } else { start })
+    }
+
+    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String> {
+        self.node_points
+            .iter()
+            .filter(|(_, point)| rect.contains_point(glam::Vec2::from_array(*point)))
+            .map(|(node, _)| node.clone())
+            .collect()
+    }
+
+    fn set_marquee(&mut self, rect: Option<Aabb2D>) {
+        self.marquee.set(rect);
     }
 }
 

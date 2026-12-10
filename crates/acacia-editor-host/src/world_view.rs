@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use acacia_core::{AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
+use acacia_core::{Aabb2D, AssetId, Entity, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor::play::PlayUiCanvasSnapshot;
 use acacia_editor::play::frame_ring::FrameRing;
 use acacia_editor::session::FrameSlotExporter;
@@ -174,6 +174,13 @@ pub trait WorldView {
     /// Let go of the grabbed light handle, keeping the previewed value or,
     /// unless `keep`, putting the field back: the field as it is left.
     fn end_light_drag(&mut self, keep: bool) -> Option<LightEdit>;
+    /// The loaded nodes the rectangle `rect`, in buffer pixels, meets: by
+    /// their projected framing bounds or their icons. Inactive nodes are
+    /// left out.
+    fn nodes_in_rect(&self, rect: Aabb2D) -> Vec<String>;
+    /// Draw the box selection marquee over `rect`, in buffer pixels, or
+    /// none.
+    fn set_marquee(&mut self, rect: Option<Aabb2D>);
 }
 
 /// One of the six directions along the world axes a view can look down.
