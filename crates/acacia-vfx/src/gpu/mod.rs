@@ -16,11 +16,13 @@
 //! | `particle_sim.wgsl` | `cs_main` | a step's ops, integration, trail, kill |
 //! | `particle_compact.wgsl` | `cs_reset`, `cs_main`, `cs_clear` | the alive and free lists |
 //! | `particle_events.wgsl` | `cs_release`, `cs_commit` | sub-emitter releases |
-//! | `particle_sort.wgsl` | `cs_keys`, `cs_step`, `cs_write` | the draw-order sort |
+//! | `particle_sort.wgsl` | `cs_keys`, `cs_write` | the draw-order sort's keys and result |
 //! | `particle_collision.wgsl` | `cs_main` | depth-buffer collision |
 //! | `draw_gpu.wgsl` | `vs_billboard`, `vs_mesh`, `vs_trail`, `fs_*` | the draws |
 //!
-//! Every kernel binds at most four storage buffers, the downlevel
+//! The draw-order sort itself is the shared keyed sort of
+//! `acacia_render::keyed_sort`, run between `cs_keys` and `cs_write`. Every
+//! kernel binds at most four storage buffers, the downlevel
 //! `maxStorageBuffersPerShaderStage`.
 
 mod admissions;
@@ -36,8 +38,8 @@ pub(crate) use buffers::{BufferPool, ParticlePool, PoolLayout};
 pub(crate) use frame::AliveSample;
 pub(crate) use frame::{GpuChildStep, GpuFramePlan, GpuInstance, GpuRunner, GpuStepPlan, GpuTracking};
 pub(crate) use program::{
-    GpuDrawEmitter, GpuProgram, GpuSortStep, GpuStep, ProgramOverflow, ProgramRole, SpawnRecord, lut_texels, sort_mode,
-    step_frame,
+    GpuDrawEmitter, GpuParticle, GpuProgram, GpuSortKeys, GpuStep, ProgramOverflow, ProgramRole, SpawnRecord,
+    lut_texels, sort_mode, step_frame,
 };
 
 #[cfg(test)]

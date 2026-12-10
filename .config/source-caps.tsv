@@ -901,7 +901,7 @@ crates/acacia-vfx-shader-aot/tests/integration/vfx_particles.rs	-	1
 crates/acacia-vfx/src/render/feature.rs	-	1
 crates/acacia-vfx/src/render_gpu/collision.rs	-	1
 crates/acacia-vfx/src/shader_registry.rs	-	1
-crates/acacia-vfx/src/tests/authored_ledger/mod.rs	-	43
+crates/acacia-vfx/src/tests/authored_ledger/mod.rs	-	41
 crates/acacia-vfx/src/tests/effect/mod.rs	-	1
 crates/acacia-vfx/src/tests/validate/mod.rs	-	1
 crates/acacia-vfx/src/validate.rs	-	1

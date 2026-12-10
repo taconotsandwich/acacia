@@ -16,8 +16,10 @@ pub(super) fn library(gpu: &acacia_gpu::GpuDevice) -> Arc<ShaderLibrary> {
         acacia_rhi::BackendId::VULKAN => ShaderBackend::Ash,
         backend => panic!("unsupported particle fixture backend: {backend:?}"),
     };
-    let registries: &[(&str, &[acacia_shader::ShaderVariantSet])] =
-        &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)];
+    let registries: &[(&str, &[acacia_shader::ShaderVariantSet])] = &[
+        ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
+        ("acacia-render", &[acacia_render::shader_registry::KEYED_SORT_VARIANTS]),
+    ];
     Arc::new(build_shader_library(registries, &[backend]).unwrap())
 }
 

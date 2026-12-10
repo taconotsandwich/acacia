@@ -47,6 +47,53 @@ pub(crate) fn gpu_emitter_bind_group_layout(
     gpu.create_bind_group_layout(&desc)
 }
 
+/// True when `error` reports async background pipeline compilation is still
+/// in flight rather than a device/shader failure.
+pub(crate) fn is_pipeline_not_ready(error: &ShaderError) -> bool {
+    matches!(error, ShaderError::Gpu(GpuError::PipelineNotReady))
+}
+
+/// Collects a batch of pipeline creations so every pipeline gets queued on
+/// the same frame while preserving any fatal error ahead of
+/// [`GpuError::PipelineNotReady`].
+pub(crate) struct PipelineBatch {
+    pending: bool,
+    error: Option<ShaderError>,
+}
+
+impl PipelineBatch {
+    pub(crate) fn new() -> Self {
+        Self {
+            pending: false,
+            error: None,
+        }
+    }
+
+    pub(crate) fn take<T, E: Into<ShaderError>>(&mut self, result: Result<T, E>) -> Option<T> {
+        match result.map_err(Into::into) {
+            Ok(value) => Some(value),
+            Err(error) if is_pipeline_not_ready(&error) => {
+                self.pending = true;
+                None
+            }
+            Err(error) => {
+                self.error.get_or_insert(error);
+                None
+            }
+        }
+    }
+
+    pub(crate) fn finish(self) -> Result<(), ShaderError> {
+        if let Some(error) = self.error {
+            return Err(error);
+        }
+        if self.pending {
+            return Err(ShaderError::Gpu(GpuError::PipelineNotReady));
+        }
+        Ok(())
+    }
+}
+
 /// The GPU particle draw pipelines: each draw shape once per blend mode.
 /// Built the first frame a GPU emitter draws.
 pub(crate) struct GpuDrawPipelines {
@@ -82,13 +129,10 @@ impl GpuDrawPipelines {
             ],
             immediate_size: 0,
         })?;
-        let inputs = ParticlePipelineInputs {
-            shader: &shader,
-            ..*inputs
-        };
         let quad = [acacia_render::unit_quad_vertex_buffer_layout(std::mem::size_of::<VfxQuadVertex>() as u64)];
         let mesh = [geometry_vertex_buffer_layout()];
-        let build = |label, vertex_entry, buffers| {
+        let mut batch = PipelineBatch::new();
+        let mut build = |label, vertex_entry, buffers| -> Vec<_> {
             let stage = ParticleStage {
                 label,
                 vertex_entry,
@@ -96,14 +140,22 @@ impl GpuDrawPipelines {
             };
             BLEND_MODES
                 .iter()
-                .map(|blend| build_particle_pipeline(gpu, &inputs, &layout, &stage, *blend))
-                .collect::<Result<Vec<_>, _>>()
+                .filter_map(|blend| {
+                    batch.take(build_particle_pipeline(
+                        gpu, &shader, inputs, &layout, &stage, *blend,
+                    ))
+                })
+                .collect()
         };
+        let billboard = build("acacia.particles.gpu.billboard", "vs_billboard", &quad);
+        let mesh = build("acacia.particles.gpu.mesh", "vs_mesh", &mesh);
+        let trail = build("acacia.particles.gpu.trail", "vs_trail", &[]);
+        batch.finish()?;
         Ok(Self {
             emitter_layout: emitter_layout.clone(),
-            billboard: build("acacia.particles.gpu.billboard", "vs_billboard", &quad)?,
-            mesh: build("acacia.particles.gpu.mesh", "vs_mesh", &mesh)?,
-            trail: build("acacia.particles.gpu.trail", "vs_trail", &[])?,
+            billboard,
+            mesh,
+            trail,
         })
     }
 
@@ -120,7 +172,7 @@ impl GpuDrawPipelines {
 
 /// The GPU draw pipelines' build state.
 #[derive(Default)]
-enum GpuPipelinesState {
+pub(crate) enum GpuPipelinesState {
     /// Not needed yet.
     #[default]
     Unbuilt,
@@ -174,8 +226,12 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
         let key = match item.sub {
             None => key,
             Some(index) => key.with_sub(index),
-        }
-        .on_gpu();
+        };
+        let key = if item.id.backend == ParticleBackend::Gpu {
+            key.on_gpu()
+        } else {
+            key
+        };
         let render = &item.effect.render;
         scratch.gpu.push(GpuStaged {
             id: item.id,
@@ -189,7 +245,6 @@ fn stage_gpu_draws(world: &World, scratch: &mut VfxInstancePrepScratch, view: &G
                 depth: emitter_sort_depth(render.sort, item.position, camera),
             },
         });
-        scratch.live.insert(key);
     }
 }
 
@@ -197,7 +252,7 @@ impl VfxRenderResources {
     /// Build the GPU draw pipelines the first time a GPU pool draws, and
     /// again when `emitter_layout`, the `@group(3)` layout the pools' bind
     /// groups are created from, changes.
-    fn ensure_gpu_pipelines(
+    pub(crate) fn ensure_gpu_pipelines(
         &mut self,
         gpu: &GpuDevice,
         shaders: &ShaderLibrary,
@@ -212,7 +267,6 @@ impl VfxRenderResources {
             return;
         }
         let inputs = ParticlePipelineInputs {
-            shader: &self.shader,
             view_bgl: &self.view_bgl,
             texture_bgl: &self.texture_bgl,
             draw_bgl: &self.draw_bgl,
@@ -222,6 +276,7 @@ impl VfxRenderResources {
         };
         self.gpu_pipelines = match GpuDrawPipelines::new(gpu, shaders, &inputs, emitter_layout) {
             Ok(pipelines) => GpuPipelinesState::Built(pipelines),
+            Err(ref error) if is_pipeline_not_ready(error) => GpuPipelinesState::Unbuilt,
             Err(error) => {
                 tracing::warn!(%error, "GPU particle draws are unavailable on this device");
                 GpuPipelinesState::Failed(emitter_layout.clone())
@@ -229,12 +284,7 @@ impl VfxRenderResources {
         };
     }
 
-    /// Whether any GPU pool draws this frame.
-    fn gpu_draw_count(&self) -> usize {
-        self.gpu_draws.len()
-    }
-
-    /// Record this frame's GPU draws.
+    /// Record this frame's draws.
     fn set_gpu_draws(&mut self, staged: &[GpuStaged]) {
         self.gpu_draws.clear();
         for item in staged {

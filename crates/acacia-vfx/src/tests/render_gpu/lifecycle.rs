@@ -9,6 +9,7 @@ fn identity(world: &World, entity: Entity) -> GpuEmitterId {
         entity,
         dimension: <Emitter as ParticleSystemComponent>::Vec::DIMENSION,
         instance: world.get_component::<Emitter>(entity).unwrap().core().gpu.instance,
+        backend: ParticleBackend::Gpu,
     }
 }
 

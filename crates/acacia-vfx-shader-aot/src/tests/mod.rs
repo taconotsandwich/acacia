@@ -46,7 +46,6 @@ fn either_particle_package_selects_every_particle_shader_once() {
         "vfx_particle_sort",
         "vfx_particle_collision",
         "vfx_draw_gpu",
-        "vfx_billboard",
         "vfx_output_depth",
     ]);
     for packages in [

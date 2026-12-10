@@ -91,6 +91,15 @@ fn production_pipeline_contracts() -> Vec<PipelineContract> {
             wgsl: composed(post_sets, "volumetric_scatter", &clustered),
             entry_points: vec!["cs_main"],
         },
+        PipelineContract {
+            label: "keyed-sort".to_string(),
+            wgsl: composed(
+                acacia_render::shader_registry::VARIANT_SETS,
+                "keyed_sort",
+                &BTreeSet::new(),
+            ),
+            entry_points: vec!["cs_step"],
+        },
     ];
     contracts.extend(gpu_cull_pipeline_contracts());
     contracts.extend(vfx_pipeline_contracts());
@@ -104,7 +113,7 @@ fn vfx_pipeline_contracts() -> Vec<PipelineContract> {
         ("vfx_particle_sim", &["cs_main"]),
         ("vfx_particle_compact", &["cs_reset", "cs_main", "cs_clear"]),
         ("vfx_particle_events", &["cs_release", "cs_commit"]),
-        ("vfx_particle_sort", &["cs_keys", "cs_step", "cs_write"]),
+        ("vfx_particle_sort", &["cs_keys", "cs_write"]),
         ("vfx_particle_collision", &["cs_main"]),
     ];
     kernels

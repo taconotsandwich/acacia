@@ -1,5 +1,6 @@
 use super::*;
 use crate::effect::StretchConfig;
+use std::collections::HashSet;
 
 #[test]
 fn draw_uniform_layout_matches_shader() {
@@ -82,8 +83,8 @@ fn blend_states_give_each_mode_its_equation() {
 fn every_fragment_entry_point_exists_in_the_shader() {
     let library = crate::test_support::shader_library();
     let package = library
-        .package(&acacia_shader::VariantKey::new("vfx_billboard", Default::default()))
-        .expect("the billboard package is baked");
+        .package(&acacia_shader::VariantKey::new("vfx_draw_gpu", Default::default()))
+        .expect("the GPU particle draw package is baked");
     for blend in BLEND_MODES {
         let (_, entry) = blend_pipeline_state(blend);
         assert!(
@@ -91,7 +92,7 @@ fn every_fragment_entry_point_exists_in_the_shader() {
                 .entries()
                 .iter()
                 .any(|point| point.stage == acacia_rhi::ShaderStage::Fragment && point.name == entry),
-            "billboard.wgsl has no `{entry}`"
+            "draw_gpu.wgsl has no `{entry}`"
         );
     }
 }

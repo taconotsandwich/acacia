@@ -17,8 +17,8 @@ Package: `acacia-rendering`. Zone: runtime.
 - Owns the frame driver (`drive_render_pipeline`): frame passes, one graph
   per camera output, view history, screen captures and render failures.
 - Owns shared GPU work every renderer needs: the multisampled depth
-  resolve, the blur, colour-matrix and shadow filters, and, with
-  `immediate`, the gizmo draw features.
+  resolve, the blur, colour-matrix and shadow filters, the keyed sort of
+  draws ordered on the device and, with `immediate`, the gizmo features.
 - Implements no scene feature: sprites, meshes, lighting, post and UI
   plug in through `RenderFeature`, `RenderOutputPreparers` and
   `InterleavedCameraJobs`.
@@ -37,7 +37,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `camera`, `camera_rect`, `camera_source`, `zones`, `screen`, `capabilities` | Camera viewports, targets and the current camera and view; `CameraSourceKind`; the output's zone query (`CurrentRenderZones`); `ScreenSize`; `MultiviewSupport` |
 | `view_history`, `jitter`, `motion`, `reactive`, `convergence` | What a view carries between frames; projection jitter; the motion and reactive textures; `RenderConvergence` |
 | `capture`, `scene_color`, `screen_capture` | `SCENE_COLOR_GRAPH_TEXTURE`, capture outputs, `ScreenCaptureRequests` |
-| `depth_resolve`, `filters`, `immediate` | `DepthResolveGpu`; `FilterGpu`; `ImmediateDepthFeature` and `ImmediateOverlayFeature` |
+| `depth_resolve`, `filters`, `keyed_sort`, `immediate` | `DepthResolveGpu`; `FilterGpu`; `KeyedSort`, a bitonic sort of 1 to 4 key words and an index per entry (`KeyedSortLayout`, `KeyedSortPass`), ties broken by the index so the order is the same every frame; `ImmediateDepthFeature` and `ImmediateOverlayFeature` |
 | `material`, `render_texture_asset`, `texture_upload` | Material shader and instance records and loaders; `RenderTextureAsset`; mip-chain uploads |
 | `settings`, `target_settings`, `sort_layers`, `sort_key`, `environment_effects` | `RenderPipelineSettings`, `RenderTargetSettings`, `SortLayers`; the `u128` sprite sort key; `EnvironmentEffects` |
 | `shader_registry` | `VARIANT_SETS` and `SHARED_VARIANT_SETS`, with `shader-authoring` |
@@ -133,9 +133,9 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules; GPU tests use
-  `acacia-gpu-test-support`. The timestamp, texture-upload and capture
-  tests open a `GpuDevice` on `acacia-gpu`'s mock backend, which `lib.rs`
-  includes as `timestamp_test_support`. `tests/integration/`:
+  `acacia-gpu-test-support`. The timestamp, texture-upload, capture and
+  keyed-sort tests open a `GpuDevice` on `acacia-gpu`'s mock backend, which
+  `lib.rs` includes as `timestamp_test_support`. `tests/integration/`:
   `advanced_dag_acyclic`, `render_graph_phase_gate` (an `insta`
   snapshot of the pass order), `shader_registry` (`shader-authoring`).
 - Steps: `breadth.acacia-render` (needs a GPU adapter),

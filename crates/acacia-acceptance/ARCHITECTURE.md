@@ -13,7 +13,7 @@ Package: none. Zone: dev.
 - Runs `ExecutionTarget` scenarios through adapters (runtime, CLI, cargo,
   import, editor, GPU, loopback, .NET, platform builds) and oracles, writes
   per-partition evidence, and qualifies partitions, catalogs, and summaries.
-- Hosts cross-package integration tests and the render pass benchmark.
+- Hosts cross-package integration tests and the GPU frame benchmarks.
 
 ## Layout
 
@@ -116,7 +116,7 @@ and `benches/`.
   it, with authoring builds of the packages it serializes.
 - `default`: `harness`, `facade` and the engine package features, whose
   entries `just packages sync --write` generates.
-- `gpu-timings`: the `render_pass_costs` benchmark.
+- `gpu-timings`: the `render_pass_costs` and `particle_draw_prep` benchmarks.
 - `import-worker-fixtures`, `shell-overlays`, `shell-panels`,
   `world-view-tests` and its per-package variants, `project-tests`,
   `package-parity`, `inspection-test-support`: gate integration modules

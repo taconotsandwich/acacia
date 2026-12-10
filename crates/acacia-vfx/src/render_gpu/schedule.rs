@@ -110,34 +110,24 @@ fn child_step(step: &crate::gpu::GpuChildStep, capacity: u32, index_count: u32) 
     gpu_step
 }
 
-/// Push one sorted pool's bitonic passes into the ring.
+/// Push one sorted pool's keys uniform, then its keyed sort's passes, into
+/// the ring.
 fn push_sort(
     ring: &mut UniformRing,
-    count: u32,
+    layout: KeyedSortLayout,
     mode: u32,
     camera: Vec3,
     position: [f32; 4],
     rotation: Quat,
 ) -> Vec<u32> {
-    let base = GpuSortStep {
-        pass_info: [0, 0, count, mode],
+    let keys = GpuSortKeys {
+        info: [layout.count(), mode, 0, 0],
         camera: camera.extend(0.0).to_array(),
         emitter_position: position,
         emitter_rotation: rotation.to_array(),
     };
-    let mut offsets = vec![ring.push(&base)];
-    let mut k = 2;
-    while k <= count {
-        let mut j = k / 2;
-        while j > 0 {
-            offsets.push(ring.push(&GpuSortStep {
-                pass_info: [j, k, count, mode],
-                ..base
-            }));
-            j /= 2;
-        }
-        k *= 2;
-    }
+    let mut offsets = vec![ring.push(&keys)];
+    offsets.extend(layout.passes().iter().map(|pass| ring.push(pass)));
     offsets
 }
 
@@ -369,10 +359,10 @@ fn prepare_slot(
     if frame.drawn {
         let camera = inputs.cameras.sort_position(id.dimension);
         if let Some(mode) = sort_mode(effect.render.sort).filter(|_| slot.main.layout().sorted) {
-            let count = slot.main.layout().sort_count();
+            let layout = slot.main.layout().sort_layout();
             script.sorts.push(SortScript {
                 pool: None,
-                offsets: push_sort(ring, count, mode, camera, emitter_position, frame.rotation),
+                offsets: push_sort(ring, layout, mode, camera, emitter_position, frame.rotation),
             });
         }
         script.draws.push(GpuDrawItem {
@@ -393,10 +383,10 @@ fn prepare_slot(
             let child_effect = &child.slot.effect;
             let sorted = child.slot.layout().sorted;
             if let Some(mode) = sort_mode(child_effect.render.sort).filter(|_| sorted) {
-                let count = child.slot.layout().sort_count();
+                let layout = child.slot.layout().sort_layout();
                 script.sorts.push(SortScript {
                     pool: Some(index),
-                    offsets: push_sort(ring, count, mode, camera, [0.0; 4], Quat::IDENTITY),
+                    offsets: push_sort(ring, layout, mode, camera, [0.0; 4], Quat::IDENTITY),
                 });
             }
             script.draws.push(GpuDrawItem {

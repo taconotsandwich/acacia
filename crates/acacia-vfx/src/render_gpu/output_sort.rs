@@ -30,16 +30,8 @@ fn sort_output(
             || !emitter_on_camera_layers(world, item.id.entity, mask) {
             continue;
         }
-        let Some(slot) = state.slots.get(&item.id) else {
+        let Some(pool) = state.pool_slot(item.id, item.sub) else {
             continue;
-        };
-        let sub = item.sub.map(|sub| sub as usize);
-        let pool = match sub {
-            None => &slot.main,
-            Some(index) => match slot.children.get(index) {
-                Some(Some(child)) => &child.slot,
-                _ => continue,
-            },
         };
         let Some(mode) = sort_mode(item.effect.render.sort).filter(|_| pool.layout().sorted) else {
             continue;
@@ -47,9 +39,16 @@ fn sort_output(
         let Some(draw) = pool.draw_uploaded else {
             continue;
         };
-        let offsets = push_sort(&mut state.ring, pool.layout().sort_count(), mode,
-            camera, draw.position, Quat::from_array(draw.rotation));
-        work.push((item.id, sub, offsets));
+        let layout = KeyedSortLayout::new(pool.sort_count, 1);
+        let offsets = push_sort(
+            &mut state.ring,
+            layout,
+            mode,
+            camera,
+            draw.position,
+            Quat::from_array(draw.rotation),
+        );
+        work.push((item.id, item.sub, offsets));
     }
     if work.is_empty() {
         return Ok(());
@@ -64,17 +63,17 @@ fn sort_output(
             label: Some("acacia.particles.gpu.output_sort"), timestamp_writes: None,
         });
         for (id, sub, offsets) in &work {
-            let Some(slot) = state.slots.get(id) else {
-                continue;
-            };
-            let pool = match sub {
-                None => &slot.main,
-                Some(index) => match slot.children.get(*index) {
-                    Some(Some(child)) => &child.slot,
-                    _ => continue,
-                },
-            };
-            encode_pool_sort(&mut pass, &state.pipelines, pool, offsets);
+            if let Some(pool) = state.pool_slot(*id, *sub) {
+                encode_pool_sort(&mut pass, &state.pipelines, pool, offsets);
+            }
+        }
+    }
+    for (id, sub, _) in &work {
+        if id.backend == ParticleBackend::Cpu
+            && let Some(slot) = state.cpu.slots.get_mut(id)
+            && let Some(upload) = slot.pool_mut(sub.map(|i| i as usize))
+        {
+            upload.last_sort = None;
         }
     }
     gpu.submit(encoder.finish())?;

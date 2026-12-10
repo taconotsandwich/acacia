@@ -4,12 +4,12 @@
 
 /// Read one bounded range of `buffer` back, waiting for the device.
 #[cfg(not(target_arch = "wasm32"))]
-fn read_back(gpu: &GpuDevice, buffer: &acacia_gpu::api::Buffer, bytes: u64) -> Option<Vec<u8>> {
+pub(crate) fn read_back(gpu: &GpuDevice, buffer: &acacia_gpu::api::Buffer, bytes: u64) -> Option<Vec<u8>> {
     pollster::block_on(gpu.read_buffer(buffer, 0..bytes, None)).ok()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn words(bytes: &[u8]) -> Vec<u32> {
+pub(crate) fn words(bytes: &[u8]) -> Vec<u32> {
     let (words, _) = bytes.as_chunks::<4>();
     words.iter().map(|word| u32::from_le_bytes(*word)).collect()
 }
@@ -31,8 +31,9 @@ pub fn read_gpu_pool<C: ParticleSystemComponent>(
         entity,
         dimension: C::Vec::DIMENSION,
         instance: core.gpu.instance,
+        backend: C::BACKEND,
     };
-    let pool = &state.slots.get(&id)?.main.pool;
+    let pool = &state.pool_slot(id, None)?.pool;
     let capacity = pool.layout.capacity;
     let indirect = words(&read_back(&gpu, &pool.indirect, INDIRECT_ARGS_SIZE)?);
     let count = indirect.get(1).copied()?.min(capacity);

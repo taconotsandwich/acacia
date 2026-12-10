@@ -25,6 +25,8 @@ pub struct State {
     pub reads: Vec<TimestampReadback>,
     pub polls: Vec<PollMode>,
     pub buffer_reads: usize,
+    /// The commands of every compute pass submitted, in submission order.
+    pub compute: Vec<ComputeCommand>,
     /// What the device answers a video decode query with; none panics.
     pub video_decode: Option<Fact<bool>>,
     objects: u32,
@@ -52,7 +54,8 @@ impl Fixture {
         Self::build(features, period, false, Vec::new())
     }
 
-    /// A device that also makes buffers, textures, views and shaders, answers
+    /// A device that also makes buffers, textures, views, shaders and bind
+    /// groups, records the commands of each compute pass it is given, answers
     /// every buffer idle, and records each object it destroys as retired.
     pub fn with_resources() -> Self {
         Self::with_formats(Vec::new())
@@ -102,6 +105,7 @@ impl Fixture {
                 reads: Vec::new(),
                 polls: Vec::new(),
                 buffer_reads: 0,
+                compute: Vec::new(),
                 video_decode: None,
                 objects: 0,
                 responses: BTreeMap::new(),
@@ -256,8 +260,13 @@ impl RhiDevice for TestDevice {
         let mut writes = Vec::new();
         for packet in submission.packets {
             for operation in packet.operations {
-                let FrameOperation::Transfer(packet) = operation else {
-                    panic!("unexpected non-timestamp pass")
+                let packet = match operation {
+                    FrameOperation::Transfer(packet) => packet,
+                    FrameOperation::Compute(pass) if self.resources => {
+                        state.compute.extend(pass.commands);
+                        continue;
+                    }
+                    _ => panic!("unexpected non-timestamp pass"),
                 };
                 for command in packet.commands {
                     let TransferCommand::WriteTimestamp { query_set, query_index } = command else {
@@ -354,7 +363,8 @@ impl RhiDevice for TestDevice {
         Ok(BindGroupLayoutHandle::from_parts(0, 1).unwrap())
     }
     fn create_bind_group(&self, _: &BindGroupDescriptor) -> RhiResult<BindGroupHandle> {
-        panic!("unexpected bind group")
+        assert!(self.resources, "unexpected bind group");
+        Ok(BindGroupHandle::from_parts(self.state().next_object(), 1).unwrap())
     }
     fn create_render_pipeline(&self, descriptor: &RenderPipelineDescriptor) -> RhiResult<RenderPipelineHandle> {
         self.require_live(ObjectHandle::Shader(descriptor.vertex.shader))?;

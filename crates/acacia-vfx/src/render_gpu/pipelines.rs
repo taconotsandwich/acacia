@@ -159,7 +159,8 @@ pub(crate) struct VfxGpuPipelines {
     pub release: acacia_gpu::api::ComputePipeline,
     pub release_commit: acacia_gpu::api::ComputePipeline,
     pub sort_keys: acacia_gpu::api::ComputePipeline,
-    pub sort_step: acacia_gpu::api::ComputePipeline,
+    /// The shared sort, run between `sort_keys` and `sort_write`.
+    pub keyed_sort: KeyedSort,
     pub sort_write: acacia_gpu::api::ComputePipeline,
     pub collision: acacia_gpu::api::ComputePipeline,
 }
@@ -177,80 +178,74 @@ impl VfxGpuPipelines {
         let events = module("vfx_particle_events", "vfx/particle_events.wgsl")?;
         let sort = module("vfx_particle_sort", "vfx/particle_sort.wgsl")?;
         let collision = module("vfx_particle_collision", "vfx/particle_collision.wgsl")?;
-        let pipeline = |label: &str,
-                        layout: &acacia_gpu::api::BindGroupLayout,
-                        module: &acacia_gpu::api::ShaderModule,
-                        entry: &str| {
-            create_compute_pipeline(gpu, label, layout, module, entry)
+        let mut batch = PipelineBatch::new();
+        let mut take_compute = |label: &str,
+                                layout: &acacia_gpu::api::BindGroupLayout,
+                                module: &acacia_gpu::api::ShaderModule,
+                                entry: &str| {
+            batch.take(create_compute_pipeline(gpu, label, layout, module, entry))
         };
+        let spawn_p = take_compute("acacia.particles.gpu.spawn", &layouts.spawn, &spawn, "cs_main");
+        let spawn_commit = take_compute(
+            "acacia.particles.gpu.spawn_commit",
+            &layouts.spawn,
+            &spawn,
+            "cs_commit",
+        );
+        let sim_p = take_compute("acacia.particles.gpu.sim", &layouts.sim, &sim, "cs_main");
+        let compact_reset = take_compute(
+            "acacia.particles.gpu.compact_reset",
+            &layouts.compact,
+            &compact,
+            "cs_reset",
+        );
+        let compact_p = take_compute(
+            "acacia.particles.gpu.compact",
+            &layouts.compact,
+            &compact,
+            "cs_main",
+        );
+        let compact_clear = take_compute(
+            "acacia.particles.gpu.compact_clear",
+            &layouts.compact,
+            &compact,
+            "cs_clear",
+        );
+        let release = take_compute(
+            "acacia.particles.gpu.release",
+            &layouts.release,
+            &events,
+            "cs_release",
+        );
+        let release_commit = take_compute(
+            "acacia.particles.gpu.release_commit",
+            &layouts.release,
+            &events,
+            "cs_commit",
+        );
+        let sort_keys = take_compute("acacia.particles.gpu.sort_keys", &layouts.sort, &sort, "cs_keys");
+        let sort_write = take_compute("acacia.particles.gpu.sort_write", &layouts.sort, &sort, "cs_write");
+        let collision_p = take_compute(
+            "acacia.particles.gpu.collision",
+            &layouts.collision,
+            &collision,
+            "cs_main",
+        );
+        let keyed_sort = batch.take(KeyedSort::new(gpu, shaders));
+        batch.finish()?;
         Ok(Self {
-            spawn: pipeline(
-                "acacia.particles.gpu.spawn",
-                &layouts.spawn,
-                &spawn,
-                "cs_main",
-            )?,
-            spawn_commit: pipeline(
-                "acacia.particles.gpu.spawn_commit",
-                &layouts.spawn,
-                &spawn,
-                "cs_commit",
-            )?,
-            sim: pipeline("acacia.particles.gpu.sim", &layouts.sim, &sim, "cs_main")?,
-            compact_reset: pipeline(
-                "acacia.particles.gpu.compact_reset",
-                &layouts.compact,
-                &compact,
-                "cs_reset",
-            )?,
-            compact: pipeline(
-                "acacia.particles.gpu.compact",
-                &layouts.compact,
-                &compact,
-                "cs_main",
-            )?,
-            compact_clear: pipeline(
-                "acacia.particles.gpu.compact_clear",
-                &layouts.compact,
-                &compact,
-                "cs_clear",
-            )?,
-            release: pipeline(
-                "acacia.particles.gpu.release",
-                &layouts.release,
-                &events,
-                "cs_release",
-            )?,
-            release_commit: pipeline(
-                "acacia.particles.gpu.release_commit",
-                &layouts.release,
-                &events,
-                "cs_commit",
-            )?,
-            sort_keys: pipeline(
-                "acacia.particles.gpu.sort_keys",
-                &layouts.sort,
-                &sort,
-                "cs_keys",
-            )?,
-            sort_step: pipeline(
-                "acacia.particles.gpu.sort_step",
-                &layouts.sort,
-                &sort,
-                "cs_step",
-            )?,
-            sort_write: pipeline(
-                "acacia.particles.gpu.sort_write",
-                &layouts.sort,
-                &sort,
-                "cs_write",
-            )?,
-            collision: pipeline(
-                "acacia.particles.gpu.collision",
-                &layouts.collision,
-                &collision,
-                "cs_main",
-            )?,
+            spawn: spawn_p.expect("completed pipeline batch"),
+            spawn_commit: spawn_commit.expect("completed pipeline batch"),
+            sim: sim_p.expect("completed pipeline batch"),
+            compact_reset: compact_reset.expect("completed pipeline batch"),
+            compact: compact_p.expect("completed pipeline batch"),
+            compact_clear: compact_clear.expect("completed pipeline batch"),
+            release: release.expect("completed pipeline batch"),
+            release_commit: release_commit.expect("completed pipeline batch"),
+            sort_keys: sort_keys.expect("completed pipeline batch"),
+            keyed_sort: keyed_sort.expect("completed pipeline batch"),
+            sort_write: sort_write.expect("completed pipeline batch"),
+            collision: collision_p.expect("completed pipeline batch"),
             layouts,
         })
     }

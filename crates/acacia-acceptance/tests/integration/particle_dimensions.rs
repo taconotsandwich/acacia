@@ -6,7 +6,13 @@ fn install_gpu(app: &mut App, gpu: &acacia_gpu::GpuDevice) {
         backend => panic!("unsupported fixture backend: {backend:?}"),
     };
     let library = acacia_shader_aot::build_shader_library(
-        &[("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS)],
+        &[
+            ("acacia-vfx", acacia_vfx::unstable::SHADER_VARIANT_SETS),
+            (
+                "acacia-render",
+                &[acacia_render::shader_registry::KEYED_SORT_VARIANTS][..],
+            ),
+        ],
         &[backend],
     )
     .unwrap();

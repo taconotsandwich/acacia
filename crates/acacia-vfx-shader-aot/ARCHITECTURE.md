@@ -31,7 +31,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 ## Invariants and decisions
 
-1. The group bakes the nine particle sets (ten variants) whichever
+1. The group bakes the eight particle sets (nine variants) whichever
    particle packages are enabled, and never enters a shipped runtime
    graph (`absent_from_shipped_runtime_graph` in `acacia-shader-aot`).
 2. Parity compares the GPU pool, read back through

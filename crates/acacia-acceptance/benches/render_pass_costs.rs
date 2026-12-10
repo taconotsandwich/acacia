@@ -99,6 +99,11 @@ fn is_line_ribbons(name: &str) -> bool {
     name == "line_ribbons"
 }
 
+/// The pass that draws every particle emitter.
+fn is_particle_pass(name: &str) -> bool {
+    name == "vfx_billboard"
+}
+
 fn benchmark_suite(c: &mut Criterion) {
     let samples = BenchmarkSamples::require(&["sample-3d-minimal"])
         .expect("sample-3d-minimal sample must be valid before render pass benchmarks run");
@@ -319,6 +324,47 @@ fn benchmark_suite(c: &mut Criterion) {
         });
         criterion_case!(group, "render-pass.cloth.aaa.cpu-frame", |b| {
             time_cpu_frames(b, started(&mut scene, &gpu, build), &gpu);
+        });
+    }
+    let particles = |scale, trail| {
+        let mut app = scenes::particle_scene(&gpu, scale, trail);
+        scenes::start_timing(&mut app, &gpu);
+        app
+    };
+    {
+        let mut app = particles(scenes::PARTICLES_INDIE, false);
+        criterion_case!(group, "render-pass.particles.billboard.indie", |b| {
+            time_passes(b, &mut app, &gpu, is_particle_pass);
+        });
+    }
+    {
+        let mut app = particles(scenes::PARTICLES_AA, false);
+        criterion_case!(group, "render-pass.particles.billboard.aa", |b| {
+            time_passes(b, &mut app, &gpu, is_particle_pass);
+        });
+    }
+    {
+        let mut app = particles(scenes::PARTICLES_AAA, false);
+        criterion_case!(group, "render-pass.particles.billboard.aaa", |b| {
+            time_passes(b, &mut app, &gpu, is_particle_pass);
+        });
+    }
+    {
+        let mut app = particles(scenes::PARTICLES_INDIE, true);
+        criterion_case!(group, "render-pass.particles.trail.indie", |b| {
+            time_passes(b, &mut app, &gpu, is_particle_pass);
+        });
+    }
+    {
+        let mut app = particles(scenes::PARTICLES_AA, true);
+        criterion_case!(group, "render-pass.particles.trail.aa", |b| {
+            time_passes(b, &mut app, &gpu, is_particle_pass);
+        });
+    }
+    {
+        let mut app = particles(scenes::PARTICLES_AAA, true);
+        criterion_case!(group, "render-pass.particles.trail.aaa", |b| {
+            time_passes(b, &mut app, &gpu, is_particle_pass);
         });
     }
     group.finish();

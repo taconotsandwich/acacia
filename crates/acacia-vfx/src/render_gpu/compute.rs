@@ -4,11 +4,34 @@
 
 /// A GPU emitter: its node and the GPU system (2D or 3D) it plays. A node
 /// carrying both runs one slot for each.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct GpuEmitterId {
     pub entity: Entity,
     pub dimension: ParticleDimension,
     pub instance: crate::gpu::GpuInstance,
+    pub backend: ParticleBackend,
+}
+
+impl GpuEmitterId {
+    fn sort_key(&self) -> (Entity, ParticleDimension, crate::gpu::GpuInstance, u8) {
+        let backend = match self.backend {
+            ParticleBackend::Cpu => 0,
+            ParticleBackend::Gpu => 1,
+        };
+        (self.entity, self.dimension, self.instance, backend)
+    }
+}
+
+impl Ord for GpuEmitterId {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.sort_key().cmp(&other.sort_key())
+    }
+}
+
+impl PartialOrd for GpuEmitterId {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 /// The half of an emitter component the executor writes: it takes the
@@ -52,22 +75,22 @@ impl EmitterFrame {
 
 /// A camera the frame sorts and collides against.
 #[derive(Clone, Copy)]
-struct FrameCamera {
-    position: Vec3,
-    view_projection: Mat4,
+pub(crate) struct FrameCamera {
+    pub position: Vec3,
+    pub view_projection: Mat4,
 }
 
 /// The camera each dimension's particles render for. 2D particles sort
 /// against the 2D camera and never collide with the depth buffer, so only
 /// its position matters.
 #[derive(Clone, Copy, Default)]
-struct FrameCameras {
-    d3: Option<FrameCamera>,
-    d2: Option<Vec3>,
+pub(crate) struct FrameCameras {
+    pub d3: Option<FrameCamera>,
+    pub d2: Option<Vec3>,
 }
 
 impl FrameCameras {
-    fn of(world: &World) -> Self {
+    pub(crate) fn of(world: &World) -> Self {
         let d3 = vfx_view_camera(world, ParticleDimension::D3).and_then(|camera| {
             camera.depth_view_projection.map(|view_projection| FrameCamera {
                 position: camera.position,
@@ -102,14 +125,41 @@ fn compiled_sheet_grid(effect: &CompiledEffect) -> Option<(u32, u32)> {
     })
 }
 
+/// Whether a render target or render resources exist to draw particles.
+fn has_vfx_render_target(world: &World) -> bool {
+    world
+        .get_resource::<crate::render::VfxRenderResources>()
+        .is_some()
+        || world
+            .get_resource::<crate::render::VfxBillboardTarget>()
+            .is_some()
+}
+
+/// Whether CPU emitters should be staged for GPU drawing this frame.
+fn should_collect_cpu(world: &World) -> bool {
+    has_vfx_render_target(world) || world.get_resource::<GpuParticleState>().is_some()
+}
+
+/// Whether [`GpuParticleState`] must be initialized for this frame's emitters.
+fn needs_gpu_state(
+    frames: &[EmitterFrame],
+    has_render_target: bool,
+    staging: &CpuStaging,
+) -> bool {
+    !frames.is_empty() || (has_render_target && staging.has_draws())
+}
+
 /// `PreRender`: run every GPU emitter's frame plan on the device and publish
 /// the frame's GPU draws. See the [module docs](self).
 pub(crate) fn prepare_gpu_particles_system(world: &mut World) {
     let mut draws = world.remove_resource::<GpuDrawList>().unwrap_or_default();
     draws.items.clear();
     if let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) {
-        let mut frames = collect_frames(world);
-        if let Some(mut state) = take_gpu_state(world, &gpu, !frames.is_empty()) {
+        let mut staging = CpuStaging::default();
+        let (mut frames, has_cpu_jobs) = collect_frames_and_cpu(world, &mut staging);
+        let has_render_target = has_vfx_render_target(world);
+        let need_state = needs_gpu_state(&frames, has_render_target, &staging);
+        if let Some(mut state) = take_gpu_state(world, &gpu, need_state) {
             #[cfg(not(target_arch = "wasm32"))]
             {
                 state.readback.off = world.get_resource::<GpuReadbackOff>().is_some();
@@ -119,7 +169,10 @@ pub(crate) fn prepare_gpu_particles_system(world: &mut World) {
                     }
                 }
             }
-            run_frames(world, &gpu, &mut state, &frames, &mut draws);
+            if has_cpu_jobs || !state.cpu.slots.is_empty() || !frames.is_empty() || !state.slots.is_empty()
+            {
+                run_frames(world, &gpu, &mut state, &frames, &staging, &mut draws);
+            }
             world.insert_resource(state);
         }
         for frame in frames.drain(..) {
@@ -132,7 +185,7 @@ pub(crate) fn prepare_gpu_particles_system(world: &mut World) {
 }
 
 /// The executor's state, built the first frame a GPU emitter needs it.
-fn take_gpu_state(world: &mut World, gpu: &GpuDevice, needed: bool) -> Option<GpuParticleState> {
+pub(crate) fn take_gpu_state(world: &mut World, gpu: &GpuDevice, needed: bool) -> Option<GpuParticleState> {
     if let Some(state) = world.remove_resource::<GpuParticleState>() {
         return Some(state);
     }
@@ -144,6 +197,7 @@ fn take_gpu_state(world: &mut World, gpu: &GpuDevice, needed: bool) -> Option<Gp
         .map(|cache| Arc::clone(cache.library()))?;
     match GpuParticleState::new(gpu, &shaders) {
         Ok(state) => Some(state),
+        Err(ref error) if is_pipeline_not_ready(error) => None,
         Err(error) => {
             tracing::warn!(
                 %error,
@@ -155,16 +209,30 @@ fn take_gpu_state(world: &mut World, gpu: &GpuDevice, needed: bool) -> Option<Gp
     }
 }
 
-/// Every GPU system with something to run this frame, 2D and 3D, in
-/// [`GpuEmitterId`] order, with the plans the simulate system recorded.
+#[cfg(test)]
 fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
+    let mut staging = CpuStaging::default();
+    collect_frames_and_cpu(world, &mut staging).0
+}
+
+/// Every GPU system with something to run this frame and every non-stopped
+/// CPU system whose particles draw on the device.
+fn collect_frames_and_cpu(
+    world: &mut World,
+    staging: &mut CpuStaging,
+) -> (Vec<EmitterFrame>, bool) {
+    staging.clear();
     let mut cache = world
         .remove_resource::<CompiledEffectCache>()
         .unwrap_or_default();
     let mut frames = Vec::new();
+    let collect_cpu = should_collect_cpu(world);
     if let Some(registry) = world.get_resource::<GpuExecutorRegistry>() {
         for entry in &registry.entries {
             (entry.collect)(world, &mut cache, entry, &mut frames);
+            if collect_cpu {
+                (entry.collect_cpu)(world, &mut cache, entry, staging);
+            }
         }
     }
     world.insert_resource(cache);
@@ -174,7 +242,8 @@ fn collect_frames(world: &mut World) -> Vec<EmitterFrame> {
             frame.plan = emitter.take_plan();
         }
     }
-    frames
+    let has_cpu = !staging.jobs.is_empty();
+    (frames, has_cpu)
 }
 
 /// The frames of every `C` system with something to run.
@@ -231,6 +300,7 @@ fn emitter_frame<C: ParticleSystemComponent>(
             entity,
             dimension: executor.dimension,
             instance: core.gpu.instance,
+            backend: ParticleBackend::Gpu,
         },
         plan: GpuFramePlan::default(),
         requested: emitter

@@ -117,6 +117,7 @@ enabled = ["acacia-rendering2d"]
             "gizmo_line",
             "gizmo_marker",
             "gizmo_solid",
+            "keyed_sort",
             "packed_color_resolve",
             "separable_blur",
             "shadow",

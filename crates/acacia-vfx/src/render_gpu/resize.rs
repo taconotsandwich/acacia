@@ -108,7 +108,9 @@ impl GrowCopy {
             kept,
             Some(new.layout.particle_bytes() - kept),
         );
-        encoder.copy_buffer_to_buffer(&old.dead, 4, &new.dead, 4, 4);
+        if let (Some(old_dead), Some(new_dead)) = (&old.dead, &new.dead) {
+            encoder.copy_buffer_to_buffer(old_dead, 4, new_dead, 4, 4);
+        }
         if new.layout.trail {
             encoder.copy_buffer_to_buffer(&old.trails, 0, &new.trails, 0, old.layout.trail_bytes());
         }

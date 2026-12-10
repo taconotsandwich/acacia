@@ -12,7 +12,6 @@
 //! |---|---|
 //! | [`PARTICLE_SPAWN`], [`PARTICLE_SIM`], [`PARTICLE_COMPACT`], [`PARTICLE_EVENTS`], [`PARTICLE_SORT`], [`PARTICLE_COLLISION`] | the GPU executor's compute pipelines |
 //! | [`DRAW_GPU`] | the GPU draw pipelines of the particle pass |
-//! | [`BILLBOARD`] | the CPU instance pipelines of the particle pass |
 
 use acacia_shader::ShaderVariantSet;
 
@@ -60,7 +59,7 @@ vfx_shader_source!(
     "particle_events.wgsl"
 );
 vfx_shader_source!(
-    /// Draw-order sort kernels (`cs_keys`, `cs_step`, `cs_write`).
+    /// Draw-order sort keys and write-back (`cs_keys`, `cs_write`).
     PARTICLE_SORT_SRC,
     "particle_sort.wgsl"
 );
@@ -130,6 +129,16 @@ const DRAW_GPU_INCLUDES: &[(&str, &str)] = &[
     (DRAW_COMMON_PATH, DRAW_COMMON_SRC),
 ];
 
+/// The shared definitions and the keyed sort's key encodings.
+const COMMON_SORT_KEY: &[(&str, &str)] = &[
+    (COMMON_CONSTANTS_PATH, COMMON_CONSTANTS_SRC),
+    (PARTICLE_COMMON_PATH, PARTICLE_COMMON_SRC),
+    (
+        "render/sort_key.wgsl",
+        include_str!(concat!(env!("OUT_DIR"), "/shaders/render/sort_key.wgsl")),
+    ),
+];
+
 /// A module compiled once with no defines.
 const fn single(
     name: &'static str,
@@ -178,9 +187,13 @@ pub const PARTICLE_EVENTS: ShaderVariantSet = single(
     COMMON_VALUES_SHAPE,
 );
 
-/// Draw-order sort kernels (`cs_keys`, `cs_step`, `cs_write`).
-pub const PARTICLE_SORT: ShaderVariantSet =
-    single("vfx_particle_sort", "vfx/particle_sort.wgsl", PARTICLE_SORT_SRC, COMMON);
+/// Draw-order sort keys and write-back (`cs_keys`, `cs_write`). The shared keyed sort runs between them.
+pub const PARTICLE_SORT: ShaderVariantSet = single(
+    "vfx_particle_sort",
+    "vfx/particle_sort.wgsl",
+    PARTICLE_SORT_SRC,
+    COMMON_SORT_KEY,
+);
 
 /// Depth-buffer collision kernel (`cs_main`).
 pub const PARTICLE_COLLISION: ShaderVariantSet = single(
@@ -192,14 +205,6 @@ pub const PARTICLE_COLLISION: ShaderVariantSet = single(
 
 /// GPU particle draws (`vs_billboard`, `vs_mesh`, `vs_trail`, `fs_*`).
 pub const DRAW_GPU: ShaderVariantSet = single("vfx_draw_gpu", "vfx/draw_gpu.wgsl", DRAW_GPU_SRC, DRAW_GPU_INCLUDES);
-
-/// CPU-instanced billboard and geometry shader.
-pub const BILLBOARD: ShaderVariantSet = single(
-    "vfx_billboard",
-    "vfx/billboard.wgsl",
-    crate::render::BILLBOARD_SHADER_SRC,
-    &[(DRAW_COMMON_PATH, DRAW_COMMON_SRC)],
-);
 
 const OUTPUT_DEPTH: ShaderVariantSet = ShaderVariantSet {
     name: "vfx_output_depth",
@@ -224,7 +229,6 @@ pub const SHADER_VARIANT_SETS: &[ShaderVariantSet] = &[
     PARTICLE_SORT,
     PARTICLE_COLLISION,
     DRAW_GPU,
-    BILLBOARD,
     OUTPUT_DEPTH,
 ];
 

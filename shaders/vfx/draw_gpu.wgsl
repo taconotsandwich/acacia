@@ -1,20 +1,16 @@
-// GPU particle draws.
+// Shared GPU particle draws for both CPU-simulated and GPU-simulated emitters.
 //
-// The GPU analogue of `billboard.wgsl`: the same view uniform, texture group,
-// per-emitter draw uniform and blend-mode fragment entry points, with each
-// instance's particle pulled from the simulation's storage buffers instead of
-// a CPU-built instance buffer. `@builtin(instance_index)` runs over the live
-// particles (the indirect draw's instance count, written by the compact
-// kernel), in draw order once `particle_sort.wgsl` has sorted the list.
+// Each emitter binds its view uniform (`@group(0)`), texture (`@group(1)`),
+// per-emitter draw uniform (`@group(2)`), and particle pool buffers
+// (`@group(3)`). `@builtin(instance_index)` runs over the live particles (the
+// indirect draw's instance count), in draw order once `particle_sort.wgsl` has
+// sorted the list.
 //
 //   vs_billboard  the unit quad (slot 0) as a camera-facing or velocity-
 //                 stretched billboard, with the texture-sheet cell
 //   vs_mesh       the effect's mesh (slot 0, `VfxGeometryVertex`) per particle
 //   vs_trail      a ribbon through the particle's trail history; no vertex
 //                 buffer, the 16 ribbon vertices are indexed by vertex_index
-//
-// Each mirrors its CPU counterpart: `instance::build_instances` and
-// `vs_main`, `vs_geometry`, and `geometry::build_trail_ribbons`.
 
 #import "particle_common.wgsl"
 #import "particle_values.wgsl"

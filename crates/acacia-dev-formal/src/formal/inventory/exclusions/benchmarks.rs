@@ -409,6 +409,17 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-acceptance",
+        target: "particle_draw_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-acceptance benchmark `particle_draw_prep` is excluded from ",
+            "correctness evidence because it measures performance without a ",
+            "qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-acceptance",
         target: "render_pass_costs",
         target_kind: "bench",
         target_class: "benchmark",

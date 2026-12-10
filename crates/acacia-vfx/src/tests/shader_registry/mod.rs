@@ -48,7 +48,6 @@ fn registry_names_the_runtime_packages() {
     assert_eq!(
         names,
         [
-            "vfx_billboard",
             "vfx_draw_gpu",
             "vfx_output_depth",
             "vfx_particle_collision",

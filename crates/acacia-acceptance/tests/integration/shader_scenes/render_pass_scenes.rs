@@ -269,3 +269,111 @@ fn the_tilemap_scenes_cover_the_view_with_every_layer_in_the_painter_pass() {
         assert_eq!(uncovered, 0, "iso {iso}: tiles must cover the whole view");
     }
 }
+
+/// Each particle scene is larger than the one before, and the largest fits
+/// the default particle budget, so no scene's spawns are throttled.
+#[test]
+fn the_particle_scenes_grow_within_the_default_budget() {
+    let total = |scale: scenes::ParticleScale| scale.emitters * scale.particles;
+    let scales = [scenes::PARTICLES_INDIE, scenes::PARTICLES_AA, scenes::PARTICLES_AAA];
+    for pair in scales.windows(2) {
+        assert!(total(pair[0]) < total(pair[1]));
+    }
+    assert!(total(scenes::PARTICLES_AAA) <= acacia_vfx::DEFAULT_GLOBAL_PARTICLE_BUDGET);
+}
+
+/// The scene builder checks that its emitters are full; here they draw in the
+/// timed particle pass, billboards and trails alike, white over the red clear.
+#[test]
+fn the_particle_scenes_draw_their_particles_in_the_particle_pass() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for trail in [false, true] {
+        let mut app = scenes::particle_scene(&gpu, scenes::PARTICLES_INDIE, trail);
+        scenes::start_timing(&mut app, &gpu);
+        for _ in 0..FRAMES {
+            let passes = frame_passes(&mut app, &gpu);
+            assert!(
+                pass_time(&passes, |name| name == "vfx_billboard") > 0.0,
+                "the particle pass must be timed (trail {trail})"
+            );
+        }
+        assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
+        let target = app.world.resource::<FrameTarget>();
+        target.render_result().expect("the timed output must actually render");
+        let textures = app.world.resource::<TextureStore>();
+        let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(target.texture).unwrap(),
+            target.width,
+            target.height,
+        ));
+        let drawn = pixels.as_chunks::<4>().0.iter().filter(|pixel| pixel[1] >= 32).count();
+        assert!(
+            drawn >= (WIDTH * HEIGHT / 1000) as usize,
+            "the particles must cover the frame in places (trail {trail}), {drawn} pixels"
+        );
+    }
+}
+
+#[test]
+fn the_particle_scene_draws_even_when_pipelines_compile_asynchronously() {
+    if acacia_gpu::test_helpers::try_init_gpu().is_none() {
+        return;
+    }
+    let config = acacia_gpu::test_helpers::gpu_test_graphics_config();
+    let gpu = GpuDevice::new_with_config(&config).expect("fresh test GPU initializes");
+    {
+        let mut app = scenes::particle_scene_unwarmed(&gpu, scenes::PARTICLES_INDIE, false);
+        let mut drawn = 0usize;
+        for _ in 0..120 {
+            app.run_frame(acacia_app::FrameExecution::UpdateAndRender);
+            gpu.poll_wait().expect("frame submission completes");
+            let target = app.world.resource::<FrameTarget>();
+            target.render_result().expect("the timed output must actually render");
+            let textures = app.world.resource::<TextureStore>();
+            let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+                &gpu,
+                textures.texture(target.texture).unwrap(),
+                target.width,
+                target.height,
+            ));
+            drawn = pixels.as_chunks::<4>().0.iter().filter(|pixel| pixel[1] >= 32).count();
+            if drawn >= (WIDTH * HEIGHT / 1000) as usize {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(
+            drawn >= (WIDTH * HEIGHT / 1000) as usize,
+            "async pipeline compilation must eventually draw particles, drew {drawn} pixels"
+        );
+    }
+    {
+        let gpu_fresh = GpuDevice::new_with_config(&config).expect("fresh async GPU initializes");
+        {
+            let mut app = scenes::particle_scene(&gpu_fresh, scenes::PARTICLES_INDIE, false);
+            app.run_frame(acacia_app::FrameExecution::UpdateAndRender);
+            gpu_fresh.poll_wait().expect("warmed frame submission completes");
+            let target = app.world.resource::<FrameTarget>();
+            target.render_result().expect("the warmed output must actually render");
+            let textures = app.world.resource::<TextureStore>();
+            let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
+                &gpu_fresh,
+                textures.texture(target.texture).unwrap(),
+                target.width,
+                target.height,
+            ));
+            let drawn = pixels.as_chunks::<4>().0.iter().filter(|pixel| pixel[1] >= 32).count();
+            assert!(
+                drawn >= (WIDTH * HEIGHT / 1000) as usize,
+                "warmed particle scene must draw on its very first measured frame, drew {drawn} pixels"
+            );
+        }
+        gpu_fresh
+            .poll_and_destroy()
+            .expect("destroy fresh GPU after completion");
+    }
+    gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");
+}

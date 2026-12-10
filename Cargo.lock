@@ -4564,6 +4564,7 @@ dependencies = [
  "acacia-shader-groups",
  "acacia-shader-test-support",
  "acacia-value",
+ "bytemuck",
  "naga",
  "pollster 1.0.1",
  "serde_json",

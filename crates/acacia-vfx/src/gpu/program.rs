@@ -8,7 +8,7 @@
 //! texture ([`lut_texels`]).
 //!
 //! [`GpuStep`] and [`SpawnRecord`] describe one simulation step and its spawn
-//! batches; [`GpuDrawEmitter`] and [`GpuSortStep`] feed the draw and the sort.
+//! batches; [`GpuDrawEmitter`] and [`GpuSortKeys`] feed the draw and the sort.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Quat, Vec3, Vec4};
@@ -196,18 +196,18 @@ pub(crate) struct GpuDrawEmitter {
 
 const _: () = assert!(std::mem::size_of::<GpuDrawEmitter>() == 48);
 
-/// One bitonic pass (`SortStep` in `particle_sort.wgsl`).
+/// An emitter's sort keys (`SortKeys` in `particle_sort.wgsl`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
-pub(crate) struct GpuSortStep {
-    /// j, k, count, SORT_* mode.
-    pub pass_info: [u32; 4],
+pub(crate) struct GpuSortKeys {
+    /// The sorted entry count, the SORT_* mode, then zeros.
+    pub info: [u32; 4],
     pub camera: [f32; 4],
     pub emitter_position: [f32; 4],
     pub emitter_rotation: [f32; 4],
 }
 
-const _: () = assert!(std::mem::size_of::<GpuSortStep>() == 64);
+const _: () = assert!(std::mem::size_of::<GpuSortKeys>() == 64);
 
 /// One device particle (`Particle` in `particle_common.wgsl`, 96 bytes).
 #[repr(C)]
@@ -577,6 +577,31 @@ impl GpuProgram {
         }
         program.values[..encoder.values.len()].copy_from_slice(&encoder.values);
         Ok(program)
+    }
+
+    /// Encode only the draw-stage fields of `effect` (`trail_width` and the
+    /// parameters it reads) for CPU-simulated emitters drawn through
+    /// `draw_gpu.wgsl`. Never fails on effects that exceed GPU sim limits.
+    pub(crate) fn encode_for_draw(effect: &CompiledEffect, parameters: &[Vec4]) -> Self {
+        let mut program = Self::zeroed();
+        let mut encoder = Encoder {
+            values: Vec::new(),
+            overflow: None,
+        };
+        let trail_width = encoder.value(&effect.trail_width);
+        program.flags = [0, trail_width, 0, 0];
+        for (slot, value) in program.parameters.iter_mut().zip(parameters) {
+            *slot = value.to_array();
+        }
+        program.values[..encoder.values.len()].copy_from_slice(&encoder.values);
+        if let CompiledValue::Parameter { slot, .. } = effect.trail_width
+            && let Some(value) = parameters.get(slot as usize)
+            && slot as usize >= MAX_PARAMETERS
+        {
+            program.values[trail_width as usize].head[2] = 0;
+            program.parameters[0] = value.to_array();
+        }
+        program
     }
 }
 

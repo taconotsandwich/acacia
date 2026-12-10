@@ -33,4 +33,5 @@ acacia-gpu = { path = "../acacia-gpu", features = ["editor-backend"] }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-shader = { path = "../acacia-shader", features = ["authoring"] }
 acacia-shader-test-support = { path = "../acacia-shader-test-support" }
+bytemuck.workspace = true
 pollster.workspace = true

@@ -10,24 +10,6 @@ fn view_uniform_layout_matches_shader() {
 }
 
 #[test]
-fn sheet_grid_extracts_from_modifier() {
-    use glam::UVec2;
-    let mut effect = ParticleEffect::default();
-    effect
-        .modifiers
-        .push(crate::effect::ModifierDesc::TextureSheetAnimation(
-            crate::effect::TextureSheetModifier::new(UVec2::new(4, 2)),
-        ));
-    assert_eq!(sheet_grid(&effect), Some((4, 2)));
-}
-
-#[test]
-fn sheet_grid_none_without_modifier() {
-    let effect = ParticleEffect::default();
-    assert_eq!(sheet_grid(&effect), None);
-}
-
-#[test]
 fn lazy_init_no_op_without_gpu() {
     let mut world = World::new();
     prepare_vfx_render_resources_system(&mut world);
@@ -48,147 +30,118 @@ fn instances_system_no_op_without_resources() {
     prepare_vfx_instances_system(&mut world);
 }
 
-/// A cache key for `entity`'s own particles, in a dimension this build
-/// renders; the cache bookkeeping is the same for both.
-fn emitter_key(entity: Entity) -> EmitterKey {
-    EmitterKey::new(entity, ParticleDimension::D3)
-}
-
 #[test]
-fn drained_or_stopped_emitter_draw_count_resets_to_zero() {
-    // The crux of the ghost-particle fix: an emitter that had N instances
-    // last frame and produces none this frame (stopped or drained to zero
-    // particles) must end up with a draw count of 0 so the billboard loop
-    // does not replay its stale buffer. `reconciled_draw_count` is the
-    // per-emitter decision the prep system applies to each cached entry.
-    let drained = emitter_key(Entity::new(1, 0));
-    let mut existing = HashSet::new();
-    existing.insert(drained);
-    // Not live this frame (no upload) -> count forced to 0 even though the
-    // cached buffer still holds last frame's N instances.
-    let live: HashSet<EmitterKey> = HashSet::new();
-    assert_eq!(
-        reconciled_draw_count(drained, 64, &live),
-        0,
-        "a stopped/drained emitter must draw nothing"
-    );
-    // It still exists, so its buffer is retained for cheap reuse.
-    assert!(
-        keep_cache_entry(drained, &existing),
-        "an existing emitter's buffer is retained for reuse"
-    );
-}
-
-#[test]
-fn live_emitter_keeps_its_uploaded_count() {
-    // An emitter that uploaded instances this frame keeps its fresh count.
-    let live_e = emitter_key(Entity::new(2, 0));
-    let mut live = HashSet::new();
-    live.insert(live_e);
-    assert_eq!(reconciled_draw_count(live_e, 32, &live), 32);
-}
-
-#[test]
-fn despawned_emitter_cache_entry_is_dropped() {
-    // An emitter whose entity despawned / lost its component is no longer
-    // in `existing`, so its cache entry is dropped (buffer freed, no leak).
-    let gone = emitter_key(Entity::new(3, 0));
-    let existing: HashSet<EmitterKey> = HashSet::new();
-    assert!(
-        !keep_cache_entry(gone, &existing),
-        "a despawned emitter's cache entry must be dropped"
-    );
-}
-
-#[test]
-fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
+fn emitter_cache_key_separates_2d_3d_and_backends_on_same_entity() {
     let entity = Entity::new(4, 0);
     let key_3d = EmitterKey::new(entity, ParticleDimension::D3);
     let key_2d = EmitterKey::new(entity, ParticleDimension::D2);
+    let key_3d_gpu = key_3d.on_gpu();
+    let key_2d_gpu = key_2d.on_gpu();
     assert_ne!(key_3d, key_2d);
-
-    let mut existing = HashSet::new();
-    existing.insert(key_2d);
-    assert!(!keep_cache_entry(key_3d, &existing));
-    assert!(keep_cache_entry(key_2d, &existing));
+    assert_ne!(key_3d, key_3d_gpu);
+    assert_ne!(key_2d, key_2d_gpu);
 }
 
 #[test]
-fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
-    let key = emitter_key(Entity::new(5, 0));
+fn instance_prep_scratch_reuses_gpu_staged_capacity() {
+    let key = EmitterKey::new(Entity::new(5, 0), ParticleDimension::D3);
     let mut scratch = VfxInstancePrepScratch::default();
 
     scratch.begin_frame();
-    {
-        let upload = scratch.next_upload(key);
-        upload.instances.reserve(16);
-        upload.instances.push(ParticleInstance3D {
-            position: [0.0, 0.0, 0.0],
-            size: 1.0,
-            color: 0,
-            rotation: 0.0,
-            uv_rect: instance::FULL_UV_RECT,
-            velocity: [0.0; 3],
-        });
-    }
-    scratch.existing.insert(key);
-    scratch.live.insert(key);
-    let capacity = scratch.uploads[0].instances.capacity();
+    scratch.gpu.reserve(16);
+    scratch.gpu.push(GpuStaged {
+        id: GpuEmitterId {
+            entity: Entity::new(5, 0),
+            dimension: ParticleDimension::D3,
+            instance: Default::default(),
+            backend: ParticleBackend::Cpu,
+        },
+        key,
+        shape: GpuDrawShape::Billboard,
+        blend: BlendMode::Alpha,
+        texture: None,
+        uniform: VfxDrawUniform::default(),
+        rank: DrawRank {
+            sorting_order: 0,
+            depth: None,
+        },
+    });
+    let capacity = scratch.gpu.capacity();
 
     scratch.begin_frame();
-    assert_eq!(scratch.upload_count, 0);
-    assert!(scratch.existing.is_empty());
-    assert!(scratch.live.is_empty());
-
-    let upload = scratch.next_upload(key);
-    assert_eq!(upload.instances.len(), 0);
-    assert_eq!(upload.instances.capacity(), capacity);
+    assert!(scratch.gpu.is_empty());
+    assert_eq!(scratch.gpu.capacity(), capacity);
 }
 
-/// A CPU 3D emitter holding one live particle.
-fn emitter_with_a_particle() -> TestCpuSystem {
-    let effect = CompiledEffect::compile(&crate::test_support::rate_effect(0.0, 10.0));
-    let inputs = crate::simulate::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
-    let mut emitter = TestCpuSystem::default();
-    emitter.emit(1);
-    emitter.simulate_compiled(&effect, 0.1, inputs);
-    emitter
+fn compiled(effect: &ParticleEffect) -> Arc<crate::compiled::CompiledEffect> {
+    Arc::new(crate::compiled::CompiledEffect::compile(effect))
 }
 
 #[test]
-fn staging_keeps_but_does_not_draw_a_disabled_or_inactive_emitter() {
+fn staging_filters_gpu_draw_list_by_dimension_and_camera_layers() {
     let mut world = World::new();
-    world.register_component::<TestCpuSystem>("TestCpuSystem");
-    let spawn = |world: &mut World| {
-        let entity = world.spawn();
-        world.add_component(entity, emitter_with_a_particle());
-        entity
-    };
-    let drawn = spawn(&mut world);
-    let disabled = spawn(&mut world);
-    world.set_component_enabled::<TestCpuSystem>(disabled, false);
-    let inactive = spawn(&mut world);
-    world.set_active(inactive, false);
-    let mut scratch = VfxInstancePrepScratch::default();
-    let mut cache = CompiledEffectCache::default();
-    scratch.begin_frame();
-    let camera = VfxViewCamera {
-        position: Vec3::ZERO,
-        facing: Vec3::Z,
-        mask: u32::MAX,
-        depth_view_projection: None,
-    };
-    stage_emitters::<TestCpuSystem>(&world, &mut scratch, &mut cache, camera, |_, _| Vec3::ZERO);
+    world.register_component::<acacia_ecs::RenderLayers>("RenderLayers");
+    let visible = world.spawn();
+    let hidden = world.spawn();
+    world.add_component(hidden, acacia_ecs::RenderLayers(1 << 2));
+    let other_dim = world.spawn();
 
-    for entity in [drawn, disabled, inactive] {
-        assert!(
-            scratch
-                .existing
-                .contains(&EmitterKey::new(entity, ParticleDimension::D3))
-        );
-    }
-    let live: Vec<EmitterKey> = scratch.live.iter().copied().collect();
-    assert_eq!(live, vec![EmitterKey::new(drawn, ParticleDimension::D3)]);
+    world.insert_resource(GpuDrawList {
+        items: vec![
+            crate::render_gpu::GpuDrawItem {
+                id: GpuEmitterId {
+                    entity: visible,
+                    dimension: ParticleDimension::D3,
+                    instance: Default::default(),
+                    backend: ParticleBackend::Cpu,
+                },
+                sub: None,
+                effect: compiled(&ParticleEffect::default()),
+                shape: GpuDrawShape::Billboard,
+                position: Vec3::ZERO,
+                sorting_order: 0,
+            },
+            crate::render_gpu::GpuDrawItem {
+                id: GpuEmitterId {
+                    entity: hidden,
+                    dimension: ParticleDimension::D3,
+                    instance: Default::default(),
+                    backend: ParticleBackend::Cpu,
+                },
+                sub: None,
+                effect: compiled(&ParticleEffect::default()),
+                shape: GpuDrawShape::Billboard,
+                position: Vec3::ZERO,
+                sorting_order: 0,
+            },
+            crate::render_gpu::GpuDrawItem {
+                id: GpuEmitterId {
+                    entity: other_dim,
+                    dimension: ParticleDimension::D2,
+                    instance: Default::default(),
+                    backend: ParticleBackend::Cpu,
+                },
+                sub: None,
+                effect: compiled(&ParticleEffect::default()),
+                shape: GpuDrawShape::Billboard,
+                position: Vec3::ZERO,
+                sorting_order: 0,
+            },
+        ],
+    });
+    let mut scratch = VfxInstancePrepScratch::default();
+    scratch.begin_frame();
+    stage_gpu_draws(
+        &world,
+        &mut scratch,
+        &GpuStageView {
+            dimension: ParticleDimension::D3,
+            camera: Vec3::ZERO,
+            mask: 1,
+        },
+    );
+    let keys: Vec<EmitterKey> = scratch.draw_order().into_iter().map(|(key, _)| key).collect();
+    assert_eq!(keys, vec![EmitterKey::new(visible, ParticleDimension::D3)]);
 }
 
 #[test]
@@ -395,7 +348,6 @@ fn billboard_color_format_follows_target() {
 
 mod draw_order;
 mod draw_uniforms;
-mod particle_order;
 
 #[test]
 fn particle_pipelines_match_the_sample_count_of_their_color_attachment() {
@@ -415,4 +367,46 @@ fn particle_pipelines_match_the_sample_count_of_their_color_attachment() {
             "presentable particle pipelines must match the frame attachment"
         );
     }
+}
+
+#[test]
+fn pipeline_batch_and_not_ready_distinguish_pending_from_fatal_errors() {
+    let not_ready = || ShaderError::Gpu(GpuError::PipelineNotReady);
+    let fatal = || ShaderError::PackageNotFound {
+        shader: "missing".into(),
+        defines: String::new(),
+    };
+
+    assert!(is_pipeline_not_ready(&not_ready()));
+    assert!(!is_pipeline_not_ready(&fatal()));
+    assert!(!is_pipeline_not_ready(&ShaderError::Gpu(GpuError::ShaderCompilation(
+        "bad".into()
+    ),)));
+
+    let mut ready_batch = PipelineBatch::new();
+    assert_eq!(ready_batch.take(Ok::<_, ShaderError>(1u32)), Some(1));
+    assert_eq!(ready_batch.take(Ok::<_, ShaderError>(2u32)), Some(2));
+    assert!(ready_batch.finish().is_ok());
+
+    let mut pending_batch = PipelineBatch::new();
+    assert_eq!(pending_batch.take(Ok::<_, ShaderError>(1u32)), Some(1));
+    assert_eq!(pending_batch.take(Err::<u32, _>(not_ready())), None);
+    let err = pending_batch.finish().expect_err("pending batch returns error");
+    assert!(is_pipeline_not_ready(&err));
+
+    let mut pending_then_fatal = PipelineBatch::new();
+    assert_eq!(pending_then_fatal.take(Err::<u32, _>(not_ready())), None);
+    assert_eq!(pending_then_fatal.take(Err::<u32, _>(fatal())), None);
+    assert!(matches!(
+        pending_then_fatal.finish(),
+        Err(ShaderError::PackageNotFound { .. })
+    ));
+
+    let mut fatal_then_pending = PipelineBatch::new();
+    assert_eq!(fatal_then_pending.take(Err::<u32, _>(fatal())), None);
+    assert_eq!(fatal_then_pending.take(Err::<u32, _>(not_ready())), None);
+    assert!(matches!(
+        fatal_then_pending.finish(),
+        Err(ShaderError::PackageNotFound { .. })
+    ));
 }

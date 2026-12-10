@@ -88,7 +88,7 @@ pub(crate) fn billboard_color_format(
 /// GPU view uniform: the active camera's view-projection plus its world-space
 /// basis vectors (for billboard expansion) and a reserved params vector.
 ///
-/// Layout must match `struct ViewUniform` in `shaders/vfx/billboard.wgsl`.
+/// Layout must match `struct ViewUniform` in `shaders/vfx/draw_common.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
 pub struct VfxViewUniform {
@@ -112,7 +112,7 @@ const _: () = assert!(
 /// One emitter's draw settings, bound at `@group(2)` through a dynamic
 /// offset into the per-frame ring in [`VfxRenderResources`].
 ///
-/// Layout must match `struct DrawUniform` in `shaders/vfx/billboard.wgsl`.
+/// Layout must match `struct DrawUniform` in `shaders/vfx/draw_common.wgsl`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct VfxDrawUniform {
@@ -186,26 +186,8 @@ pub const UNIT_QUAD_VERTICES: [VfxQuadVertex; 4] = [
 /// Six indices for two triangles covering the unit quad.
 pub const UNIT_QUAD_INDICES: [u16; 6] = [0, 1, 2, 0, 2, 3];
 
-/// The single instance a trail ribbon draw binds at slot 1.
-///
-/// [`build_trail_geometry`](crate::geometry::build_trail_geometry) emits ribbon
-/// vertices already in world space with the taper baked into the vertex color,
-/// so the vertex stage must place them unchanged: no offset, unit scale, no
-/// rotation, and an all-white tint that leaves the vertex color alone.
-pub const IDENTITY_INSTANCE: ParticleInstance3D = ParticleInstance3D {
-    position: [0.0, 0.0, 0.0],
-    size: 1.0,
-    color: u32::MAX,
-    rotation: 0.0,
-    uv_rect: instance::FULL_UV_RECT,
-    velocity: [0.0, 0.0, 0.0],
-};
-
-
-/// Slot-0 layout for the geometry pipeline: the CPU-built
-/// [`VfxGeometryVertex`] stream shared by trail ribbons and instanced meshes.
-/// `@location(7)` for the vertex color keeps clear of the `2..=6` block the
-/// per-instance layout occupies at slot 1.
+/// Slot-0 layout for the mesh draw pipeline (`VfxGeometryVertex`).
+/// `@location(7)` for vertex color leaves slots `0..=1` clean.
 pub(crate) fn geometry_vertex_buffer_layout() -> acacia_rhi::VertexBufferLayout {
     const ATTRS: &[acacia_rhi::VertexAttribute] = &[
         acacia_rhi::VertexAttribute {
@@ -228,30 +210,6 @@ pub(crate) fn geometry_vertex_buffer_layout() -> acacia_rhi::VertexBufferLayout 
         std::mem::size_of::<VfxGeometryVertex>() as u64,
         acacia_rhi::VertexStepMode::Vertex,
         ATTRS.to_vec(),
-    )
-}
-
-// ---------------------------------------------------------------------------
-// Pipeline construction
-// ---------------------------------------------------------------------------
-
-/// Billboard authoring source exposed only to the build-time AOT registry.
-#[cfg(any(feature = "shader-authoring", test))]
-pub const BILLBOARD_SHADER_SRC: &str =
-    include_str!(concat!(env!("OUT_DIR"), "/shaders/vfx/billboard.wgsl"));
-
-fn compile_billboard_shader(
-    gpu: &GpuDevice,
-    shaders: &ShaderLibrary,
-) -> Result<acacia_gpu::api::ShaderModule, ShaderError> {
-    let package = shaders
-        .package(&VariantKey::new("vfx_billboard", BTreeSet::new()))?
-        .clone();
-    Ok(
-        gpu.create_shader_module(&acacia_gpu::api::ShaderModuleDescriptor {
-            label: Some("acacia.particles.billboard.shader"),
-            package: &package,
-        })?,
     )
 }
 
@@ -378,100 +336,15 @@ fn blend_pipeline_state(blend: BlendMode) -> (acacia_rhi::BlendState, &'static s
     (acacia_rhi::BlendState { color, alpha }, entry)
 }
 
-/// The vertex stream a CPU particle pipeline draws.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PipelineShape {
-    /// The shared unit quad at slot 0, one instance per particle at slot 1,
-    /// expanded by `vs_main`.
-    Billboard,
-    /// A [`VfxGeometryVertex`] stream at slot 0 and the same per-instance
-    /// layout at slot 1, placed by `vs_geometry`. Serves both trail ribbons
-    /// (one identity instance) and mesh instancing (one instance per
-    /// particle); the two differ only in the buffers the draw binds.
-    Geometry,
-}
-
-/// The shared inputs every CPU particle pipeline is built against: one shader
-/// module (the billboard WGSL carries both vertex entry points and every
-/// fragment entry point), the three bind-group layouts, and the attachment
-/// formats.
+/// The shared format and layout inputs for particle draw pipelines.
 #[derive(Clone, Copy)]
 struct ParticlePipelineInputs<'a> {
-    shader: &'a acacia_gpu::api::ShaderModule,
     view_bgl: &'a acacia_gpu::api::BindGroupLayout,
     texture_bgl: &'a acacia_gpu::api::BindGroupLayout,
     draw_bgl: &'a acacia_gpu::api::BindGroupLayout,
     color_format: acacia_rhi::TextureFormat,
     depth_format: acacia_rhi::TextureFormat,
     sample_count: u32,
-}
-
-/// Every CPU particle pipeline: each [`PipelineShape`] built once per blend
-/// mode, eagerly, so switching an effect's blend never stalls a frame.
-struct ParticlePipelines {
-    billboard: Vec<acacia_gpu::api::RenderPipeline>,
-    geometry: Vec<acacia_gpu::api::RenderPipeline>,
-}
-
-impl ParticlePipelines {
-    fn new(gpu: &GpuDevice, inputs: &ParticlePipelineInputs<'_>) -> Result<Self, GpuError> {
-        let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
-            label: Some("acacia.particles.pipeline_layout"),
-            bind_group_layouts: &[
-                Some(inputs.view_bgl),
-                Some(inputs.texture_bgl),
-                Some(inputs.draw_bgl),
-            ],
-            immediate_size: 0,
-        })?;
-        let build = |shape: PipelineShape| {
-            BLEND_MODES
-                .iter()
-                .map(|blend| create_particle_pipeline(gpu, inputs, &layout, shape, *blend))
-                .collect::<Result<Vec<_>, _>>()
-        };
-        Ok(Self {
-            billboard: build(PipelineShape::Billboard)?,
-            geometry: build(PipelineShape::Geometry)?,
-        })
-    }
-
-    /// The pipeline drawing `shape` with `blend`.
-    fn get(&self, shape: PipelineShape, blend: BlendMode) -> &acacia_gpu::api::RenderPipeline {
-        let pipelines = match shape {
-            PipelineShape::Billboard => &self.billboard,
-            PipelineShape::Geometry => &self.geometry,
-        };
-        &pipelines[blend_slot(blend)]
-    }
-}
-
-fn create_particle_pipeline(
-    gpu: &GpuDevice,
-    inputs: &ParticlePipelineInputs<'_>,
-    layout: &acacia_gpu::api::PipelineLayout,
-    shape: PipelineShape,
-    blend: BlendMode,
-) -> Result<acacia_gpu::api::RenderPipeline, GpuError> {
-    let (label, vertex_entry, slot0) = match shape {
-        PipelineShape::Billboard => (
-            "acacia.particles.billboard",
-            "vs_main",
-            acacia_render::unit_quad_vertex_buffer_layout(std::mem::size_of::<VfxQuadVertex>() as u64),
-        ),
-        PipelineShape::Geometry => (
-            "acacia.particles.geometry",
-            "vs_geometry",
-            geometry_vertex_buffer_layout(),
-        ),
-    };
-    let vertex_layouts = [slot0, instance::vertex_buffer_layout()];
-    let stage = ParticleStage {
-        label,
-        vertex_entry,
-        buffers: &vertex_layouts,
-    };
-    build_particle_pipeline(gpu, inputs, layout, &stage, blend)
 }
 
 /// One particle pipeline's vertex stage.
@@ -486,6 +359,7 @@ struct ParticleStage<'a> {
 /// blend state, depth-tested without depth writes.
 fn build_particle_pipeline(
     gpu: &GpuDevice,
+    shader: &acacia_gpu::api::ShaderModule,
     inputs: &ParticlePipelineInputs<'_>,
     layout: &acacia_gpu::api::PipelineLayout,
     stage: &ParticleStage<'_>,
@@ -497,7 +371,6 @@ fn build_particle_pipeline(
         buffers,
     } = *stage;
     let ParticlePipelineInputs {
-        shader,
         color_format,
         depth_format,
         sample_count,

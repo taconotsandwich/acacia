@@ -387,40 +387,16 @@ impl<V: ParticleVec> ParticleBuffer<V> {
         self.color.as_deref().map(|c| &c[..self.count as usize])
     }
 
-    /// Mutable live particle colors, if the `color` field is enabled.
-    #[inline]
-    #[cfg(test)]
-    pub fn colors_mut(&mut self) -> Option<&mut [Vec4]> {
-        let count = self.count as usize;
-        self.color.as_deref_mut().map(|c| &mut c[..count])
-    }
-
     /// Live particle sizes, if the `size` field is enabled.
     #[inline]
     pub fn sizes(&self) -> Option<&[f32]> {
         self.size.as_deref().map(|s| &s[..self.count as usize])
     }
 
-    /// Mutable live particle sizes, if the `size` field is enabled.
-    #[inline]
-    #[cfg(test)]
-    pub fn sizes_mut(&mut self) -> Option<&mut [f32]> {
-        let count = self.count as usize;
-        self.size.as_deref_mut().map(|s| &mut s[..count])
-    }
-
     /// Live particle rotations, if the `rotation` field is enabled.
     #[inline]
     pub fn rotations(&self) -> Option<&[f32]> {
         self.rotation.as_deref().map(|r| &r[..self.count as usize])
-    }
-
-    /// Mutable live particle rotations, if the `rotation` field is enabled.
-    #[inline]
-    #[cfg(test)]
-    pub fn rotations_mut(&mut self) -> Option<&mut [f32]> {
-        let count = self.count as usize;
-        self.rotation.as_deref_mut().map(|r| &mut r[..count])
     }
 
     /// Live particle angular velocities, if the field is enabled.

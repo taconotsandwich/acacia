@@ -25,7 +25,7 @@ pub(crate) type TestParticle = Particle<Vec3>;
 pub(crate) type TestEmitParams = EmitParams<Vec3>;
 
 pub(crate) fn register_gpu_executor(world: &mut acacia_ecs::World) {
-    crate::unstable::component_kit::register_gpu_particle_system::<TestGpuSystem>(
+    crate::unstable::component_kit::register_gpu_particle_system::<TestCpuSystem, TestGpuSystem>(
         world,
         |world, entity| {
             world
