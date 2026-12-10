@@ -90,12 +90,12 @@ and `benches/`.
    identity-checked before each child. The Web toolchain needs the `clang`
    first on PATH, which its lease hands cc-rs as `CC_wasm32_unknown_unknown`.
 9. A role executable (`RequiredExecutableArtifact`) is read under
-   `MAX_SHIPPED_EXECUTABLE_BYTES`, its shipped shape, and staged into an
-   `acacia-paths` `Bundle::prefix` layout (`bin/` and `lib/` via
-   `native_libs_dir`, delegating prefix lookup, transitive ELF/Mach-O
-   library collection and staging to `acacia-native-libs`); a host or
-   toolchain program a lease retains (`ExecutableFileIdentity`), whose
-   release sets its size, is read under `MAX_TOOLCHAIN_EXECUTABLE_BYTES`.
+   `MAX_SHIPPED_EXECUTABLE_BYTES` and staged into a `Bundle::prefix` layout
+   (`bin/` and `lib/` via `native_libs_dir`, staging shared libraries with
+   `acacia-native-libs`); a toolchain program (`ExecutableFileIdentity`) is
+   read under `MAX_TOOLCHAIN_EXECUTABLE_BYTES`. On Unix,
+   `PreparedHostDestination` writes staged executables in a child process so
+   concurrent forks never inherit a writable descriptor.
 
 ## Dependencies
 

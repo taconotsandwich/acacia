@@ -721,3 +721,77 @@ fn stable_metadata_rejects_modified_timestamp_changes() {
 
     assert!(!super::capture::stable_metadata(&before, &after));
 }
+
+#[cfg(unix)]
+#[test]
+fn hosted_copy_executes_cleanly_under_concurrent_process_spawns() {
+    use std::{
+        process::Command,
+        sync::{
+            Arc, Barrier,
+            atomic::{AtomicBool, Ordering},
+        },
+        thread,
+    };
+
+    let mut script = b"#!/bin/sh\nexit 0\n".to_vec();
+    script.resize(4 * 1024 * 1024, b'\n');
+    let fixture = TempExecutable::new(ExecutableRole::WasmBindgen, &script);
+    let retained = RequiredExecutableArtifact::capture(ExecutableRole::WasmBindgen, fixture.path.clone()).unwrap();
+
+    let spawner_count = 4;
+    let start = Arc::new(Barrier::new(spawner_count + 1));
+    let done = Arc::new(AtomicBool::new(false));
+    let spawners: Vec<_> = (0..spawner_count)
+        .map(|_| {
+            let start = Arc::clone(&start);
+            let done = Arc::clone(&done);
+            thread::spawn(move || {
+                start.wait();
+                while !done.load(Ordering::Acquire) {
+                    let status = Command::new("/bin/sh").args(["-c", ":"]).env_clear().status().unwrap();
+                    assert!(status.success());
+                }
+            })
+        })
+        .collect();
+
+    start.wait();
+    let copy_result = (0..16).try_for_each(|index| -> Result<(), String> {
+        let host = fixture.root.join(format!("host-{index}"));
+        fs::create_dir(&host).map_err(|error| error.to_string())?;
+        let hosted = retained.copy_into(&host).map_err(|error| error.to_string())?;
+        let status = Command::new(hosted.canonical_path())
+            .env_clear()
+            .status()
+            .map_err(|error| format!("spawn hosted copy {index}: {error}"))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("hosted copy {index} exited with {status}"))
+        }
+    });
+    done.store(true, Ordering::Release);
+    for spawner in spawners {
+        spawner.join().unwrap();
+    }
+    copy_result.unwrap();
+}
+
+#[test]
+fn copy_file_create_new_unlinks_destination_when_stream_exceeds_bound() {
+    let fixture = TempExecutable::new(ExecutableRole::AcaciaCli, b"oversized payload");
+    let mut source = capture_executable(fixture.path.clone(), MAX_SHIPPED_EXECUTABLE_BYTES).unwrap();
+    source.max_byte_length = 4;
+    let host = fixture.root.join("host");
+    fs::create_dir(&host).unwrap();
+    let destination = host.join(ExecutableRole::AcaciaCli.file_name());
+    let prepared = prepare_host_destination(&host, &destination).unwrap();
+
+    let error = match copy_file_create_new(&mut source, prepared) {
+        Ok(_) => panic!("copy over max_byte_length must fail"),
+        Err(error) => error,
+    };
+    assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+    assert!(!destination.exists());
+}
