@@ -1,13 +1,19 @@
+//! A CPU ribbon generator that builds every section of a line or trail
+//! ribbon into a triangle list: the reference the vertex shader's expansion
+//! in `shaders/line/ribbon.wgsl` is held to.
+
+use acacia_line::{LineAlignment, TextureMode};
 use glam::Vec3;
 
-use crate::types::{LineAlignment, TextureMode};
+/// The most sections a rounded corner or end cap is divided into, as the
+/// shader bounds them.
+pub const MAX_ROUND_SUBDIVISIONS: u32 = 64;
 
-/// A single ribbon mesh vertex with position, normal, UV, and color.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+/// A single ribbon vertex with position, UV and colour: what the line
+/// shader's vertex stage hands the fragment stage.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RibbonVertex {
     pub position: [f32; 3],
-    pub normal: [f32; 3],
     pub uv: [f32; 2],
     pub color: [f32; 4],
 }
@@ -21,8 +27,6 @@ fn lerp_color(a: &[f32; 4], b: &[f32; 4], t: f32) -> [f32; 4] {
         a[3] + (b[3] - a[3]) * t,
     ]
 }
-
-const MAX_ROUND_SUBDIVISIONS: u32 = 64;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RibbonOptions {
@@ -343,13 +347,11 @@ fn append_section(vertices: &mut Vec<RibbonVertex>, section: RibbonSection) {
     let offset = section.side * section.width * 0.5;
     vertices.push(RibbonVertex {
         position: (section.center + offset).into(),
-        normal: section.side.into(),
         uv: [section.u, 0.0],
         color: section.color,
     });
     vertices.push(RibbonVertex {
         position: (section.center - offset).into(),
-        normal: section.side.into(),
         uv: [section.u, 1.0],
         color: section.color,
     });
@@ -376,7 +378,6 @@ fn append_round_cap(
     let center_index = vertices.len() as u32;
     vertices.push(RibbonVertex {
         position: section.center.into(),
-        normal: section.side.into(),
         uv: [section.u, 0.5],
         color: section.color,
     });
@@ -389,7 +390,6 @@ fn append_round_cap(
         let radial = section.side * angle.cos() + direction * angle.sin();
         vertices.push(RibbonVertex {
             position: (section.center + radial * section.width * 0.5).into(),
-            normal: radial.into(),
             uv: [section.u, (1.0 - angle.cos()) * 0.5],
             color: section.color,
         });
@@ -540,6 +540,4 @@ pub fn interpolate_colors(points: &[Vec3], start_color: &[f32; 4], end_color: &[
         .collect()
 }
 
-#[cfg(test)]
-#[path = "tests/mesh_gen/mod.rs"]
 mod tests;

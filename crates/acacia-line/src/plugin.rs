@@ -1,16 +1,17 @@
 use acacia_app::Plugin;
 use acacia_ecs::Phase;
+use acacia_render::RenderOutputPreparers;
 
 use crate::draw::{LineDrawLists, line_renderer_collect_draws};
-use crate::gpu::{LineRenderTarget, prepare_line_gpu_resources};
+use crate::gpu::{LineRenderTarget, prepare_line_gpu_resources, prepare_line_output_view};
 use crate::line_renderer::{LineRendererData, line_renderer_rebuild_meshes};
-use crate::render_feature::ensure_line_render_feature;
+use crate::render_feature::{LINE_RENDER_FEATURE_ID, ensure_line_render_feature};
 use crate::trail_renderer::{
     TrailRendererData, trail_renderer_clear_deactivated, trail_renderer_rebuild_meshes, trail_renderer_update,
 };
 
-/// Plugin that registers line and trail components, mesh preparation, and the
-/// transparent ribbon render feature.
+/// Plugin that registers line and trail components, ribbon preparation, and
+/// the transparent ribbon render feature.
 pub struct LinePlugin;
 
 impl Plugin for LinePlugin {
@@ -59,6 +60,9 @@ impl Plugin for LinePlugin {
         );
         app.add_exclusive_system(Phase::PreRender, ensure_line_render_feature);
         app.add_exclusive_system(Phase::PreRender, prepare_line_gpu_resources);
+        let mut preparers = app.world.remove_resource::<RenderOutputPreparers>().unwrap_or_default();
+        preparers.register(&[LINE_RENDER_FEATURE_ID], prepare_line_output_view);
+        app.world.insert_resource(preparers);
     }
 }
 

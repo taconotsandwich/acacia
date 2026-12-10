@@ -5,6 +5,7 @@ use acacia_app::App;
 use acacia_ecs::Entity;
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::ShadowState;
+use acacia_line::LineGpuResources;
 use acacia_material::DiffusionProfileTable;
 use acacia_material::light_buffer::LightBuffer3D;
 use acacia_render::{FrameTarget, GpuProfiler};
@@ -43,6 +44,23 @@ fn the_directional_pcss_scene_draws_its_cascades_only_while_they_are_on() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn the_line_scene_draws_every_line_in_its_ribbon_pass() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = scenes::line_scene(&gpu, 50);
+    scenes::start_timing(&mut app, &gpu);
+    for _ in 0..FRAMES {
+        let passes = frame_passes(&mut app, &gpu);
+        assert!(
+            pass_time(&passes, |name| name == "line_ribbons") > 0.0,
+            "the line ribbon pass must be timed"
+        );
+        assert_eq!(app.world.resource::<LineGpuResources>().draw_count(), 50);
     }
 }
 

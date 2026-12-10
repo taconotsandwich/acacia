@@ -13,6 +13,7 @@ mod culling;
 pub(super) mod deferred;
 mod frame;
 mod geometry;
+mod line_ribbons;
 pub(super) mod scene;
 pub(super) mod shading;
 pub(crate) mod sky_fixture;
