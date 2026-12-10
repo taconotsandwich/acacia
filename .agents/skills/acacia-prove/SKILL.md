@@ -119,8 +119,9 @@ never their dependents', on purpose: a crate's own tests judge its code.
    - `==> Not run on this host, left out: <name> (needs hosts: ...)`, or
    - `==> No breadth or single-package test step, left out: <name>`.
 
-   `diff` and `sweep` drop those packages. `package` and `render` stop
-   instead, naming the hosts, and so does a left-out test package.
+   `diff` and `sweep` drop those packages (including packages excluded from
+   the verifier, such as `crates/acacia-acceptance`). `package` and `render`
+   stop instead, naming the hosts, and so does a left-out test package.
 2. **Ledger**, every scope. `.config/mutants-uncounted.tsv` holds the
    mutants the score leaves uncounted, one per line: package, the exact
    name `cargo mutants --list` prints, a category and why. The category

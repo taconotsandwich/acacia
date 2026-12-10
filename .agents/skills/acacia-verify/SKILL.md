@@ -15,9 +15,9 @@ single-crate clippy. Every build of something a profile scopes goes
 through the narrowest engine profile or package selector that covers the
 change (`.agents/skills/acacia-packages/SKILL.md`): a composition root
 (`acacia-runtime`, `acacia-editor-app`, `acacia-editor-cli`, `acacia-cli`,
-`acacia-import`, `acacia-play-child`), `acacia-acceptance`, a staged
-bundle or the managed `Acacia.Engine`/`Acacia.Editor` assembly. Their
-defaults build every package.
+`acacia-import`, `acacia-play-child`), a staged bundle or the managed
+`Acacia.Engine`/`Acacia.Editor` assembly. Their defaults build every
+package.
 
 ## 2. The covering check
 
@@ -45,7 +45,6 @@ run it.
 | A new C# file or `#if ACACIA_ENGINE_PACKAGE_*` guard | `managed-sources.toml`, `just packages sync` and `just packages managed` | acacia-packages |
 | A new or grown `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` or `.sh` file | source caps | acacia-check |
 | A public Rust, C# or C ABI name | the bindings check: the generated C# must match | acacia-check; acacia-api for the name |
-| A `.feature` file, step definition or scenario fixture | the feature contract, then the step of the scenario's environment | acacia-acceptance |
 | Any Rust source change | `just prove mutants diff`; a missed mutant: `AGENTS.md` and the acacia-change skill's Tests | acacia-prove |
 | `unsafe` code in a crate Miri interprets (`PACKAGES` in `crates/acacia-dev-formal/src/miri.rs`) | miri | acacia-prove |
 | Code a Kani harness proves (`#[kani::proof]`) | kani | acacia-prove |

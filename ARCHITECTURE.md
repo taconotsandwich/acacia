@@ -282,7 +282,8 @@ editor's at build time.
   "host=<gate>")]`. `acacia-dev-catalog` holds the step catalog and checks
   it against the Cargo inventory; `just check` and `just plan` run and
   list the steps.
-- `acacia-acceptance` is the Cucumber acceptance suite.
+- `acacia-acceptance` holds the Cucumber acceptance suite and sits outside
+  the verifier until the user decides its redesign.
 - `acacia-dev-policy` holds the policy tests: source ratchets, dependency
   contracts, warning settings and the step runner.
 - `acacia-dev-formal` lists the Kani harnesses and Miri packages;

@@ -30,6 +30,8 @@ hold the detail; the index at the end says when to read each one.
     and the repo checks in the acacia-check skill.
   - **The covering check** runs through `just check` and `just plan`,
     with the steps and tiers that cover the change.
+- `crates/acacia-acceptance` sits outside the verifier until the user
+  decides its redesign, so no check builds or runs it.
 - Every change to Rust source runs `just prove mutants diff`. Each missed
   mutant gets a test in the crate that owns the mutated code, through
   that crate's API: never a test in a dependent.

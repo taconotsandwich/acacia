@@ -83,7 +83,7 @@ The root `justfile` names the two sets of tiers that the test tools use:
 
 - `host-tiers`: `any any-dev-only-host host dev-only-host macos linux windows net ui`. Every
   step has exactly one host tier.
-- `cross-tiers`: `web no-std ios android`. Their steps cross-build inside
+- `cross-tiers`: `web no-std android`. Their steps cross-build inside
   the step.
 
 ### Width
@@ -134,10 +134,11 @@ For paths no workspace member holds, run `just check` with `--only` or
 cargo clippy -p <crate> --all-targets --locked -- -D warnings
 ```
 
-A crate whose `default` turns on every engine package (the composition
-roots, `acacia-acceptance`) is linted at the change's engine profile
-instead, with `--no-default-features` and the profile's feature list
-(`.agents/skills/acacia-packages/SKILL.md`, section 2).
+A composition root whose `default` turns on every engine package is linted
+at the change's engine profile instead, with `--no-default-features` and
+the profile's feature list (`.agents/skills/acacia-packages/SKILL.md`,
+section 2). `crates/acacia-acceptance` sits outside the verifier and lint
+scopes.
 
 ## Repo checks
 
