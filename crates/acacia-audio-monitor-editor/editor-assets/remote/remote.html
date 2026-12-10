@@ -1,47 +1,182 @@
 <html>
   <head>
     <style>
-      html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
-      #audio-remote { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; }
-      .remote-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; flex-shrink: 0; gap: 4px; }
-      .remote-row input { width: 220px; }
-      #audio-remote label { flex-shrink: 0; white-space: pre-wrap; }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+}
+.audio-note {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-note:empty {
+  display: none;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
     </style>
   </head>
   <body>
-    <div id="audio-remote">
-      <label>Connect to a game this editor did not start: the address and token its live-update service was given</label>
-      <div class="remote-row">
-        <label>Address</label>
-        <input id="remote-address" />
-        <label>Token</label>
-        <input id="remote-token" type="password" />
-        <button id="remote-connect">Connect</button>
-        <button id="remote-disconnect">Disconnect</button>
+    <div id="audio-remote" class="audio-shell audio-scroll">
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Live-Update Connection</span></div>
+        <div class="subpanel-body audio-part">
+          <label class="audio-hint">Connect to a game this editor did not start: the address and token its live-update service was given</label>
+          <div class="audio-row">
+            <label class="audio-label">Address</label>
+            <input id="remote-address" class="field field-sm audio-field-wide" />
+            <label class="audio-label">Token</label>
+            <input id="remote-token" type="password" class="field field-sm audio-field" />
+            <button id="remote-connect" class="btn btn-sm btn-primary">Connect</button>
+            <button id="remote-disconnect" class="btn btn-sm">Disconnect</button>
+          </div>
+          <label id="remote-status" class="audio-note" acacia-bind-text="remote_status"></label>
+        </div>
       </div>
-      <label id="remote-status" acacia-bind-text="remote_status"></label>
-      <label>Play a value on the game: it changes nothing in the project until saved</label>
-      <div class="remote-row">
-        <label>Control</label>
-        <input id="remote-control" />
-        <label>Value</label>
-        <input id="remote-value" />
-        <button id="remote-play">Play</button>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Live Control Audition</span></div>
+        <div class="subpanel-body audio-part">
+          <label class="audio-hint">Play a value on the game: it changes nothing in the project until saved</label>
+          <div class="audio-row">
+            <label class="audio-label">Control</label>
+            <input id="remote-control" class="field field-sm audio-field-wide" />
+            <label class="audio-label">Value</label>
+            <input id="remote-value" class="field field-sm audio-field-sm" />
+            <button id="remote-play" class="btn btn-sm">Play</button>
+          </div>
+          <label id="remote-result" class="audio-note mono" acacia-bind-text="remote_result"></label>
+          <label id="remote-notes" class="audio-note" acacia-bind-text="remote_notes"></label>
+        </div>
       </div>
-      <label id="remote-result" acacia-bind-text="remote_result"></label>
-      <label id="remote-notes" acacia-bind-text="remote_notes"></label>
-      <label>Changes kept for the project. Name rows by number, or leave blank for all</label>
-      <div class="remote-row">
-        <label>Rows</label>
-        <input id="remote-rows" />
-        <button id="remote-save">Save</button>
-        <button id="remote-discard">Discard</button>
-        <button id="remote-undo">Undo</button>
-        <button id="remote-redo">Redo</button>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Project Changes</span></div>
+        <div class="subpanel-body audio-part">
+          <label class="audio-hint">Changes kept for the project. Name rows by number, or leave blank for all</label>
+          <div class="audio-row">
+            <label class="audio-label">Rows</label>
+            <input id="remote-rows" class="field field-sm audio-field-sm" />
+            <button id="remote-save" class="btn btn-sm btn-primary">Save</button>
+            <button id="remote-discard" class="btn btn-sm btn-danger">Discard</button>
+            <button id="remote-undo" class="btn btn-sm btn-ghost">Undo</button>
+            <button id="remote-redo" class="btn btn-sm btn-ghost">Redo</button>
+          </div>
+          <label id="remote-changes" class="audio-note mono" acacia-bind-text="remote_changes"></label>
+        </div>
       </div>
-      <label id="remote-changes" acacia-bind-text="remote_changes"></label>
-      <label>Controls the game reports</label>
-      <label id="remote-controls" acacia-bind-text="remote_controls"></label>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Controls the Game Reports</span></div>
+        <div class="subpanel-body">
+          <label id="remote-controls" class="audio-note mono" acacia-bind-text="remote_controls"></label>
+        </div>
+      </div>
     </div>
   </body>
 </html>

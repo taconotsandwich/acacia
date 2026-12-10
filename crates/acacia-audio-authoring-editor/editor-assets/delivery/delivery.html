@@ -1,14 +1,148 @@
 <html>
+  <head>
+    <style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+}
+.audio-note {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-note:empty {
+  display: none;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
+    </style>
+  </head>
   <body>
-    <div id="audio-delivery">
-      <label>Name</label>
-      <input id="delivery-new-name" />
-      <button id="delivery-new-profile">New Conversion Profile</button>
-      <label>Reference (what a new language document or dialogue event plays)</label>
-      <input id="delivery-new-reference" />
-      <button id="delivery-new-language">New Language Document</button>
-      <button id="delivery-new-dialogue">New Dialogue Event</button>
-      <label id="delivery-status"></label>
+    <div id="audio-delivery" class="audio-shell audio-scroll">
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Create Delivery Asset</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <label class="audio-label">Name</label>
+            <input id="delivery-new-name" class="field field-sm audio-field-wide" />
+            <button id="delivery-new-profile" class="btn btn-sm btn-primary">New Conversion Profile</button>
+          </div>
+          <div class="audio-row">
+            <label class="audio-label">Reference (what a new language document or dialogue event plays)</label>
+            <input id="delivery-new-reference" class="field field-sm audio-field-wide" />
+            <button id="delivery-new-language" class="btn btn-sm">New Language Document</button>
+            <button id="delivery-new-dialogue" class="btn btn-sm">New Dialogue Event</button>
+          </div>
+        </div>
+      </div>
+      <label id="delivery-status" class="audio-note"></label>
     </div>
   </body>
 </html>

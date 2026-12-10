@@ -1,62 +1,209 @@
 <html>
   <head>
     <style>
-      #analysis-graph-surface {
-        position: relative;
-        width: 480px;
-        height: 160px;
-        overflow: hidden;
-        border-radius: var(--r-sm, 4px);
-        background-color: var(--bg-subpanel, #23252e);
-      }
-      #analysis-graph-surface > svg {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 480px;
-        height: 160px;
-      }
-      #analysis-graph {
-        width: 100%;
-        height: 100%;
-        color: var(--accent-cyan, #8ab8ec);
-        fill: none;
-        stroke: currentColor;
-      }
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  color: var(--text);
+}
+.audio-shell {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+}
+.audio-scroll {
+  flex-grow: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.audio-body {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 8px;
+  gap: 8px;
+}
+.audio-split {
+  display: flex;
+  flex-direction: row;
+  flex-grow: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.audio-controls {
+  display: flex;
+  flex-direction: column;
+  width: 560px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  gap: 8px;
+  padding-right: 4px;
+}
+.audio-results {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  min-width: 0;
+  overflow-y: auto;
+  gap: 6px;
+}
+.audio-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-part {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 6px;
+}
+.audio-field {
+  width: 132px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-sm {
+  width: 84px;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-field-wide {
+  width: 280px;
+  max-width: 100%;
+  height: 22px;
+  flex-shrink: 0;
+}
+.audio-area {
+  width: 100%;
+  min-height: 68px;
+  flex-shrink: 0;
+}
+.audio-note {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-note:empty {
+  display: none;
+}
+.audio-label {
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+  flex-shrink: 0;
+}
+.audio-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  line-height: 1.35;
+  white-space: pre-wrap;
+  flex-shrink: 0;
+}
+.audio-end {
+  flex-shrink: 0;
+  height: 16px;
+}
+#analysis-graph-surface {
+  position: relative;
+  width: 480px;
+  max-width: 100%;
+  height: 160px;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  background-color: var(--bg-inset);
+}
+#analysis-graph-surface > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 480px;
+  height: 160px;
+}
+#analysis-graph {
+  width: 100%;
+  height: 100%;
+  color: var(--accent-cyan);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
     </style>
   </head>
   <body>
-    <div id="audio-analysis">
-      <label id="analysis-status" acacia-bind-text="analysis_status"></label>
-      <label id="analysis-buses" acacia-bind-text="analysis_buses"></label>
-      <label>Bus (blank is Master)</label>
-      <input id="analysis-bus" />
-      <button id="analysis-read-bus">Read Bus</button>
-      <label>Clip file</label>
-      <input id="analysis-clip" />
-      <button id="analysis-read-clip">Read Clip</button>
-      <button id="analysis-reset">Reset</button>
-      <button id="analysis-stop">Stop</button>
-      <button id="analysis-units">Units</button>
-      <label>Window size (blank is 2048)</label>
-      <input id="analysis-window-size" />
-      <label>Window: rectangular, hann, hamming or blackman (blank is hann)</label>
-      <input id="analysis-window" />
-      <label>Hop (blank is half the window)</label>
-      <input id="analysis-hop" />
-      <label>Lowest Hz</label>
-      <input id="analysis-min-hz" />
-      <label>Highest Hz</label>
-      <input id="analysis-max-hz" />
-      <label>Levels</label>
-      <label id="analysis-levels" acacia-bind-text="analysis_levels"></label>
-      <label>Loudness</label>
-      <label id="analysis-loudness" acacia-bind-text="analysis_loudness"></label>
-      <label>Spectrum</label>
-      <div id="analysis-graph-surface">
-        <svg><path id="analysis-graph" acacia-bind-d="analysis_graph"></path></svg>
+    <div id="audio-analysis" class="audio-shell audio-scroll">
+      <div class="audio-row">
+        <label id="analysis-status" class="chip" acacia-bind-text="analysis_status"></label>
       </div>
-      <label id="analysis-spectrum" acacia-bind-text="analysis_spectrum"></label>
+      <label id="analysis-buses" class="audio-note mono" acacia-bind-text="analysis_buses"></label>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Analysis Input &amp; Window</span></div>
+        <div class="subpanel-body audio-part">
+          <div class="audio-row">
+            <label class="audio-label">Bus (blank is Master)</label>
+            <input id="analysis-bus" class="field field-sm audio-field" />
+            <button id="analysis-read-bus" class="btn btn-sm btn-primary">Read Bus</button>
+            <label class="audio-label">Clip file</label>
+            <input id="analysis-clip" class="field field-sm audio-field-wide" />
+            <button id="analysis-read-clip" class="btn btn-sm">Read Clip</button>
+          </div>
+          <div class="audio-row">
+            <button id="analysis-reset" class="btn btn-sm btn-ghost">Reset</button>
+            <button id="analysis-stop" class="btn btn-sm btn-ghost">Stop</button>
+            <button id="analysis-units" class="btn btn-sm">Units</button>
+          </div>
+          <div class="audio-row">
+            <label class="audio-label">Window size (blank is 2048)</label>
+            <input id="analysis-window-size" class="field field-sm audio-field-sm" />
+            <label class="audio-label">Window (blank is hann)</label>
+            <input id="analysis-window" class="field field-sm audio-field" />
+            <label class="audio-label">Hop</label>
+            <input id="analysis-hop" class="field field-sm audio-field-sm" />
+          </div>
+          <div class="audio-row">
+            <label class="audio-label">Lowest Hz</label>
+            <input id="analysis-min-hz" class="field field-sm audio-field-sm" />
+            <label class="audio-label">Highest Hz</label>
+            <input id="analysis-max-hz" class="field field-sm audio-field-sm" />
+          </div>
+          <label class="audio-hint">Window: rectangular, hann, hamming or blackman. Hop blank is half the window.</label>
+        </div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Levels &amp; Loudness</span></div>
+        <div class="subpanel-body audio-part">
+          <label id="analysis-levels" class="audio-note mono" acacia-bind-text="analysis_levels"></label>
+          <label id="analysis-loudness" class="audio-note mono" acacia-bind-text="analysis_loudness"></label>
+        </div>
+      </div>
+      <div class="subpanel m-0">
+        <div class="subpanel-header"><span class="subpanel-title">Spectrum</span></div>
+        <div class="subpanel-body audio-part">
+          <div id="analysis-graph-surface">
+            <svg><path id="analysis-graph" acacia-bind-d="analysis_graph"></path></svg>
+          </div>
+          <label id="analysis-spectrum" class="audio-note mono" acacia-bind-text="analysis_spectrum"></label>
+        </div>
+      </div>
     </div>
   </body>
 </html>
