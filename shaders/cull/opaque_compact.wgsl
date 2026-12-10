@@ -1,8 +1,9 @@
 // cull/opaque_compact.wgsl - Compact visible instances into batch slices
 //
-// Reads InstanceData from InstanceTable, filters either by main-view
-// VisibilityBitset3D bits packed into the header of `compact_input`
-// (cull_mode == 0) or by view frustum planes and culling_mask (cull_mode == 1),
+// Reads InstanceData from InstanceTable, filters by:
+// - cull_mode == 0: main-view VisibilityBitset3D bits packed at the head of `compact_input`
+// - cull_mode == 1: extra camera / probe capture frustum and `culling_mask`
+// - cull_mode == 2: shadow view frustum union across `view_count` views (1..=8)
 // increments each batch's `DrawIndexedIndirectArgs.instance_count`, and writes
 // surviving InstanceData (with baked GI overrides applied) into
 // `compacted_instances`.
@@ -11,14 +12,18 @@
 
 #import "../common/instance.wgsl"
 
+const MAX_CULL_VIEWS: u32 = 8u;
+const PLANES_PER_VIEW: u32 = 6u;
+const MAX_CULL_PLANES: u32 = MAX_CULL_VIEWS * PLANES_PER_VIEW;
+
 struct CompactParams {
-    frustum_planes: array<vec4<f32>, 6>,
+    frustum_planes: array<vec4<f32>, MAX_CULL_PLANES>,
     culling_mask: u32,
     cull_mode: u32,
     item_count: u32,
     visibility_word_count: u32,
     items_word_offset: u32,
-    _pad0: u32,
+    view_count: u32,
     _pad1: u32,
     _pad2: u32,
 };
@@ -40,6 +45,7 @@ struct DrawIndexedIndirectArgs {
 const ALWAYS_VISIBLE: u32 = 0xFFFFFFFFu;
 const KEEP_GI: u32 = 0xFFFFFFFFu;
 const CULL_MODE_FRUSTUM_LAYER: u32 = 1u;
+const CULL_MODE_FRUSTUM_UNION: u32 = 2u;
 
 fn is_visible(visibility_index: u32) -> bool {
     if visibility_index == ALWAYS_VISIBLE {
@@ -57,9 +63,27 @@ fn sphere_outside_plane(center: vec3<f32>, radius: f32, plane: vec4<f32>) -> boo
     return dot(plane.xyz, center) + plane.w < -radius;
 }
 
-fn frustum_cull(center: vec3<f32>, radius: f32) -> bool {
-    for (var i = 0u; i < 6u; i = i + 1u) {
-        if sphere_outside_plane(center, radius, params.frustum_planes[i]) {
+fn sphere_in_view(center: vec3<f32>, radius: f32, view_idx: u32) -> bool {
+    let plane_base = view_idx * PLANES_PER_VIEW;
+    for (var i = 0u; i < PLANES_PER_VIEW; i = i + 1u) {
+        if sphere_outside_plane(center, radius, params.frustum_planes[plane_base + i]) {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn visible_in_any_view(center: vec3<f32>, radius: f32) -> bool {
+    if params.view_count == 0u {
+        return false;
+    }
+    // Non-positive radius marks uncullable or unset bounds (e.g. non-finite deformed poses).
+    if radius <= 0.0 {
+        return true;
+    }
+    let count = min(params.view_count, MAX_CULL_VIEWS);
+    for (var v = 0u; v < count; v = v + 1u) {
+        if sphere_in_view(center, radius, v) {
             return true;
         }
     }
@@ -83,7 +107,11 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (inst.layer_mask & params.culling_mask) == 0u {
             return;
         }
-        if inst.bounds_radius > 0.0 && frustum_cull(inst.bounds_center, inst.bounds_radius) {
+        if !visible_in_any_view(inst.bounds_center, inst.bounds_radius) {
+            return;
+        }
+    } else if params.cull_mode == CULL_MODE_FRUSTUM_UNION {
+        if !visible_in_any_view(inst.bounds_center, inst.bounds_radius) {
             return;
         }
     } else if !is_visible(visibility_index) {

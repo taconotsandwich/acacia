@@ -32,6 +32,13 @@ pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
     queue_camera_uniforms(world, &uniforms);
 }
 
+pub(crate) fn resolved_entity_lod(lod_index: Option<&LodIndex>, table: &InstanceTable, entity: Entity) -> u8 {
+    if let Some(slot) = table.slot_of(entity) {
+        return table.record(slot).lod_level.min(u8::MAX as u32) as u8;
+    }
+    lod_index.map_or(0, |l| l.0)
+}
+
 /// Runs in PreRender after frustum culling. Collects frame-wide shadow
 /// geometry and keeps the camera draw lists restricted to visible entities.
 ///
@@ -158,6 +165,7 @@ pub fn collect_draw_lists(
         if !visible && !renderer.casts_shadows {
             continue;
         }
+        let lod_level = resolved_entity_lod(lod_index, &table, entity);
         collect_mesh_entity(
             &mut res,
             &mut table,
@@ -173,7 +181,7 @@ pub fn collect_draw_lists(
                 shadow_casters: Some(&mut shadow_casters),
             },
             MeshLod {
-                level: lod_index.map(|l| l.0).unwrap_or(0),
+                level: lod_level,
                 crossfade: crossfade.map_or(0.0, |value| value.0),
             },
         );

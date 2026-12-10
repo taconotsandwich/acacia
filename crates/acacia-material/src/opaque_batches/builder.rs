@@ -168,6 +168,32 @@ pub fn build_opaque_batch_plan(
     )
 }
 
+/// Bucket slot used inside standalone shadow caster [`OpaqueBatches`] plans.
+pub(crate) const SHADOW_BATCH_BUCKET: OpaqueBucket = OpaqueBucket::GBuffer;
+
+/// Pipeline key shared by every entry inside standalone shadow caster plans.
+pub(crate) const SHADOW_BATCH_PIPELINE: BatchPipelineSpec = BatchPipelineSpec::Pbr {
+    crossfade: false,
+    double_sided: false,
+};
+
+/// Group shadow casters by mesh span through the shared opaque batch builder.
+pub(crate) fn build_shadow_batch_plan(
+    sources: Vec<OpaqueSourceEntry>,
+    supports_indirect_first_instance: bool,
+    min_storage_align: u32,
+) -> OpaqueBatches {
+    build_batch_plan_with_mode(
+        sources,
+        &[],
+        &[],
+        CompactCullMode::VisibilityBitset,
+        Vec::new(),
+        supports_indirect_first_instance,
+        min_storage_align,
+    )
+}
+
 /// Group opaque draws and append ordered transparent entries for GPU frustum/layer culling.
 pub fn build_gpu_culled_batch_plan(
     sources: Vec<OpaqueSourceEntry>,
@@ -412,15 +438,15 @@ fn build_draw_runs(batches: &[OpaqueBatch]) -> (Vec<DrawRun>, [Range<usize>; Opa
     (runs, bucket_runs)
 }
 
-struct MeshBinding {
-    mesh_kind: u8,
-    vertex_buffer: GpuBufferId,
-    index_buffer: GpuBufferId,
-    first_index: u32,
-    base_vertex: i32,
+pub(crate) struct MeshBinding {
+    pub(crate) mesh_kind: u8,
+    pub(crate) vertex_buffer: GpuBufferId,
+    pub(crate) index_buffer: GpuBufferId,
+    pub(crate) first_index: u32,
+    pub(crate) base_vertex: i32,
 }
 
-fn resolve_mesh_binding(
+pub(crate) fn resolve_mesh_binding(
     pool: &mut MeshPool,
     buffers: &BufferStore,
     vertex_buffer_override: Option<GpuBufferId>,
@@ -632,6 +658,14 @@ fn build_batches_for_view(world: &mut World, cull_mode: CompactCullMode) {
         }
         let _ = pool.ensure_indices(cmd.gpu_mesh.index_buffer, cmd.gpu_mesh.index_count, &buffers);
     }
+    let shadow_casters = if matches!(cull_mode, CompactCullMode::VisibilityBitset) {
+        world.remove_resource::<crate::shadow_feature::ShadowCasters>()
+    } else {
+        None
+    };
+    if let Some(casters) = shadow_casters.as_ref() {
+        casters.ensure_pool_spans(&mut pool, &buffers);
+    }
     pool.flush(&gpu, &mut buffers);
 
     let mut entries = Vec::with_capacity(
@@ -743,6 +777,10 @@ fn build_batches_for_view(world: &mut World, cull_mode: CompactCullMode) {
 
     let first_instance = acacia_render3d::supports_indirect_first_instance(&gpu);
     let min_storage_align = gpu.limits().min_storage_buffer_offset_alignment;
+    if let Some(mut casters) = shadow_casters {
+        casters.finalize_with_pool(&mut pool, &buffers, first_instance, min_storage_align);
+        world.insert_resource(casters);
+    }
     let plan = build_batch_plan_with_mode(
         entries,
         &transparent_entries,

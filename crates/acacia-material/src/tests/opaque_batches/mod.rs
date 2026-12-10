@@ -16,7 +16,9 @@ use crate::opaque_batches::builder::{
     OpaqueSourceEntry, build_opaque_batch_plan, build_opaque_batches, instance_slice_alignment, resolved_gi_override,
     visibility_words_from_bitset,
 };
-use crate::opaque_batches::compact::{CompactParamsGpu, compact_buffer_sizes, compact_params, compact_workgroup_count};
+use crate::opaque_batches::compact::{
+    CompactParamsGpu, MAX_COMPACT_CULL_PLANES, compact_buffer_sizes, compact_params, compact_workgroup_count,
+};
 use crate::opaque_batches::draw::{OpaqueDrawTarget, drive_opaque_buckets, slice_binding_range};
 use crate::opaque_batches::{
     ALWAYS_VISIBLE_SENTINEL, AlphaVariant, BatchPipelineSpec, DrawRun, KEEP_GI_SENTINEL, OpaqueBatch, OpaqueBatches,
@@ -304,13 +306,13 @@ fn compaction_helpers_and_graph_feature_follow_batch_plan() {
     assert_eq!(
         compact_params(&empty),
         CompactParamsGpu {
-            frustum_planes: [[0.0; 4]; 6],
+            frustum_planes: [[0.0; 4]; MAX_COMPACT_CULL_PLANES],
             culling_mask: 0,
             cull_mode: 0,
             item_count: 0,
             visibility_word_count: 0,
             items_word_offset: 0,
-            _pad0: 0,
+            view_count: 0,
             _pad1: 0,
             _pad2: 0,
         }
@@ -334,13 +336,13 @@ fn compaction_helpers_and_graph_feature_follow_batch_plan() {
     assert_eq!(
         compact_params(&plan),
         CompactParamsGpu {
-            frustum_planes: [[0.0; 4]; 6],
+            frustum_planes: [[0.0; 4]; MAX_COMPACT_CULL_PLANES],
             culling_mask: 0,
             cull_mode: 0,
             item_count: 1,
             visibility_word_count: 2,
             items_word_offset: 3,
-            _pad0: 0,
+            view_count: 0,
             _pad1: 0,
             _pad2: 0,
         }
@@ -761,8 +763,9 @@ fn gpu_culled_batch_plan_packs_frustum_planes_layers_and_transparent_batches() {
 
     let params = compact_params(&plan);
     assert_eq!(params.cull_mode, 1);
+    assert_eq!(params.view_count, 1);
     assert_eq!(params.culling_mask, 0b1010);
-    assert_eq!(params.frustum_planes, planes);
+    assert_eq!(&params.frustum_planes[..6], &planes);
     assert_eq!(params.item_count, 3);
     assert_eq!(params.visibility_word_count, 0);
     assert_eq!(params.items_word_offset, 3);

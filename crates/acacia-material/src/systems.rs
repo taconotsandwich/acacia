@@ -49,6 +49,8 @@ use collection::*;
 use draw_preparation::*;
 
 pub use camera_preparation::upload_output_camera_uniforms;
+#[cfg(test)]
+pub(crate) use draw_collection::resolved_entity_lod;
 pub use draw_collection::{collect_draw_lists, prepare_camera_uniforms};
 pub use material_assets::sync_referenced_material_assets;
 

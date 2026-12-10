@@ -33,7 +33,7 @@ mod prepare;
 mod render;
 
 pub use casters::ShadowCasters;
-use casters::draw_shadow_casters;
+use casters::draw_culled_shadow_casters;
 pub(crate) use local_maps::LocalShadowMaps;
 pub(crate) use output::{prepare_shadow_output, restore_cascades};
 pub use pipeline::ShadowDepthPipelineRes;

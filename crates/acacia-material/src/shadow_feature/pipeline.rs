@@ -1,4 +1,8 @@
+use std::sync::{Arc, Mutex};
+
 use super::*;
+use crate::opaque_batches::compact::{CachedCompactPipeline, ShadowCullScope};
+use acacia_gpu::StreamedBuffer;
 use acacia_shader::{ShaderError, ShaderLibrary};
 
 #[path = "depth_pipelines.rs"]
@@ -74,6 +78,43 @@ pub struct ShadowDepthPipelineRes {
     /// The view-projection of each tile the `shadow_csm` pass draws, in the
     /// order it draws them.
     pub(super) tile_view_projections: StreamedBuffers,
+    /// Cached compaction compute pipeline shared across shadow views.
+    pub(crate) cull_pipeline: Arc<Mutex<Option<Arc<CachedCompactPipeline>>>>,
+    /// Per-pass uniform streams for frame-scoped local shadow culls.
+    pub(crate) cull_params_frame: StreamedBuffers,
+    /// Per-pass uniform streams for output-scoped cascade/atlas shadow culls.
+    pub(crate) cull_params_output: StreamedBuffers,
+    /// Per-pass storage streams for frame-scoped shadow compaction input words.
+    pub(crate) cull_input_frame: StreamedBuffers,
+    /// Per-pass storage streams for output-scoped shadow compaction input words.
+    pub(crate) cull_input_output: StreamedBuffers,
+    /// Per-pass template streams copied on the GPU to reset frame-scoped shadow indirect args.
+    pub(crate) cull_templates_frame: StreamedBuffers,
+    /// Per-pass template streams copied on the GPU to reset output-scoped shadow indirect args.
+    pub(crate) cull_templates_output: StreamedBuffers,
+}
+
+impl ShadowDepthPipelineRes {
+    pub(crate) fn cull_params(&self, scope: ShadowCullScope, slot: usize) -> StreamedBuffer {
+        match scope {
+            ShadowCullScope::Frame => self.cull_params_frame.get(slot),
+            ShadowCullScope::Output => self.cull_params_output.get(slot),
+        }
+    }
+
+    pub(crate) fn cull_input(&self, scope: ShadowCullScope, slot: usize) -> StreamedBuffer {
+        match scope {
+            ShadowCullScope::Frame => self.cull_input_frame.get(slot),
+            ShadowCullScope::Output => self.cull_input_output.get(slot),
+        }
+    }
+
+    pub(crate) fn cull_templates(&self, scope: ShadowCullScope, slot: usize) -> StreamedBuffer {
+        match scope {
+            ShadowCullScope::Frame => self.cull_templates_frame.get(slot),
+            ShadowCullScope::Output => self.cull_templates_output.get(slot),
+        }
+    }
 }
 
 impl Resource for ShadowDepthPipelineRes {}
@@ -293,6 +334,31 @@ impl ShadowDepthPipelineRes {
             point_cube_vp_snapshots: (0..MAX_POINT_SHADOWS).map(|_| UploadSnapshot::default()).collect(),
             spot_vp_snapshots: (0..SPOT_MULTIVIEW_WINDOWS).map(|_| UploadSnapshot::default()).collect(),
             tile_view_projections: StreamedBuffers::new("shadow_cascade_vp", acacia_rhi::BufferUsages::UNIFORM),
+            cull_pipeline: Arc::new(Mutex::new(None)),
+            cull_params_frame: StreamedBuffers::new(
+                "shadow_cull_params_frame",
+                acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+            ),
+            cull_params_output: StreamedBuffers::new(
+                "shadow_cull_params_output",
+                acacia_rhi::BufferUsages::UNIFORM | acacia_rhi::BufferUsages::COPY_DST,
+            ),
+            cull_input_frame: StreamedBuffers::new(
+                "shadow_cull_input_frame",
+                acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+            ),
+            cull_input_output: StreamedBuffers::new(
+                "shadow_cull_input_output",
+                acacia_rhi::BufferUsages::STORAGE | acacia_rhi::BufferUsages::COPY_DST,
+            ),
+            cull_templates_frame: StreamedBuffers::new(
+                "shadow_cull_templates_frame",
+                acacia_rhi::BufferUsages::COPY_SRC | acacia_rhi::BufferUsages::COPY_DST,
+            ),
+            cull_templates_output: StreamedBuffers::new(
+                "shadow_cull_templates_output",
+                acacia_rhi::BufferUsages::COPY_SRC | acacia_rhi::BufferUsages::COPY_DST,
+            ),
         })
     }
 

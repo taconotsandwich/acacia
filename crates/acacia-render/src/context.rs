@@ -67,6 +67,18 @@ impl<'a> ComputePassContext<'a> {
         self.pass.write_buffer_before(buffer, offset, data);
     }
 
+    pub fn copy_buffer(
+        &mut self,
+        source: &Buffer,
+        source_offset: u64,
+        destination: &Buffer,
+        destination_offset: u64,
+        size: u64,
+    ) {
+        self.pass
+            .copy_buffer_before(source, source_offset, destination, destination_offset, size);
+    }
+
     pub fn write_texture(
         &mut self,
         destination: TexelCopyTextureInfo<'_>,

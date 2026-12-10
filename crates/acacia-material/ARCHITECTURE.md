@@ -80,12 +80,15 @@ Package: `acacia-rendering3d`. Zone: runtime.
 5. Without a complete GPU context `UnlitPlugin` inserts only `DrawLists`
    and the GPU systems return early, so the plugins run headless.
 6. Opaque passes (`GBuffer`, `DepthNormalPrepass`, `OpaqueUnlit`, `ForwardOpaquePbr`,
-   `ForwardTransmissive`, `AuthoredOpaque`) batch by `(pipeline, material, mesh)` with static geometry
-   in `MeshPool`; `OpaqueCompactionFeature` compacts visible `VisibilityBitset3D` rows on the main
-   view and GPU-culls frustum planes and `culling_mask` on extra cameras and probe captures (opaque
-   and transparent alike), drawing via `multi_draw_indexed_indirect` or aligned `draw_indexed_indirect`
-   slices. `ObjectMotionFeature` draws rigid opaque batches from the same compacted indirect buffers
-   with `RIGID_INSTANCING` and keeps deformed draws on the two-stream vertex path.
+   `ForwardTransmissive`, `AuthoredOpaque`) and shadow depth passes (`ShadowFeature`
+   atlas tiles, cascade arrays, spot and point shadow views) batch by `(pipeline, material, mesh)`
+   with static geometry in `MeshPool`; `opaque_compact.wgsl` compacts visible `VisibilityBitset3D`
+   rows on the main view, GPU-culls frustum planes and `culling_mask` on extra cameras and probe
+   captures (opaque and transparent alike), and union-culls shadow views (1..=8 frusta) with
+   caster LOD from `InstanceTable`, drawing via `multi_draw_indexed_indirect` or aligned
+   `draw_indexed_indirect` slices. `ObjectMotionFeature` draws rigid opaque batches from the same
+   compacted indirect buffers with `RIGID_INSTANCING` and keeps deformed draws on the two-stream
+   vertex path.
 7. Missing lighting inputs bind placeholders that change nothing: zeroed
    shadow uniforms, zero sky irradiance, an occlusion of 1.
 8. `retarget_material_pipelines` rebuilds pipelines built for other

@@ -597,3 +597,32 @@ where
     };
     Some(drive_rigid_motion_buckets(&mut target, &batches, buckets))
 }
+
+/// Draw GPU-culled shadow caster batches from `OpaqueBucket::Shadow` using `pipeline`
+/// and binding compacted instance data at group 1.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_shadow_batches(
+    pass: &mut RenderPass<'_>,
+    res: &RenderResources<'_>,
+    pipeline: &RenderPipeline,
+    model_layout: &BindGroupLayout,
+    batches: &OpaqueBatches,
+    indirect_name: &str,
+    compacted_name: &str,
+) {
+    let (Some(indirect_buf), Some(compacted_buf)) =
+        (graph_buffer(res, indirect_name), graph_buffer(res, compacted_name))
+    else {
+        return;
+    };
+    let mut target = RenderPassRigidMotionTarget {
+        pass,
+        res,
+        indirect_buf,
+        compacted_buf,
+        model_layout,
+        multi_draw: res.gpu.supports_multi_draw_indirect(),
+        resolve_pipeline: |_| Ok(pipeline.clone()),
+    };
+    let _ = drive_rigid_motion_buckets(&mut target, batches, &[super::builder::SHADOW_BATCH_BUCKET]);
+}
