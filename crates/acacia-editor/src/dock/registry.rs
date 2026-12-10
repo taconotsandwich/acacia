@@ -141,7 +141,10 @@ pub const DEFAULT_BOTTOM_HEIGHT: f32 = 236.0;
 pub const TALL_BOTTOM_HEIGHT: f32 = 360.0;
 
 pub fn is_tall_bottom_panel(panel: &str) -> bool {
-    matches!(panel, GRAPH | TIMELINE | PROFILER | DEBUGGER | INPUT_DEBUGGER)
+    matches!(
+        panel,
+        panels::GRAPH | panels::TIMELINE | panels::PROFILER | panels::DEBUGGER | panels::INPUT_DEBUGGER
+    )
 }
 
 /// The factory layout: the left-home panels stacked on the left, the center-home
