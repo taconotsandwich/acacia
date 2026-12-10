@@ -133,9 +133,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
 - Steps: `breadth.acacia-tilemap` (`navigation-2d`), `tilemap.*` in
   `.config/just/verify/tilemap.just` (selects by module path and
   `isometric_cell_from_local_picks_the_containing_diamond` by full name),
-  `gpu.tilemap-frame-upload` (`shader-authoring`, `gpu_frame` and
-  `atlas_upload` tests reading grids back via `pollster`),
-  `formal.reachability.tilemap-collision-regeneration`.
+  `gpu.tilemap-frame-upload` (`shader-authoring`, `gpu_frame`/`atlas_upload`),
+  `formal.reachability.tilemap-collision-regeneration`, and
+  `formal.reachability.benchmark-workloads`.
 - `gpu.render2d-frame` runs `acacia-acceptance`'s
   `render2d_frame::tilemap_cells` orthogonal and isometric pixel tests.
 
