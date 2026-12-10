@@ -294,3 +294,89 @@ fn world_view_guides_2d_picking_bounds_and_trait_delegates() {
     <ViewportRenderer as WorldView>::resize_display(&mut renderer, 64, 64, 2.0);
     assert_eq!(<ViewportRenderer as WorldView>::scale_factor(&renderer), 2.0);
 }
+
+#[test]
+fn hiding_the_camera_gizmos_hides_the_2d_camera_rectangles() {
+    use acacia_core::Aabb2D;
+    use acacia_editor_host::world_view::view_2d::WorldView2d;
+    use acacia_gizmos::{GizmoConfigStore, GizmoGroup};
+
+    /// A 2D view of the world from (0, 0) to (32, 32) that outlines one
+    /// camera in the middle of it.
+    struct CameraGuideView2d {
+        camera: Entity,
+    }
+
+    impl WorldView2d for CameraGuideView2d {
+        fn camera(&self) -> Entity {
+            self.camera
+        }
+        fn active(&self, _world: &acacia_ecs::World) -> bool {
+            true
+        }
+        fn configure(&mut self, _world: &mut acacia_ecs::World, _size: [u32; 2]) {}
+        fn disable(&mut self, _world: &mut acacia_ecs::World) {}
+        fn bounds(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Option<Aabb2D> {
+            Some(Aabb2D::new(Vec2::ZERO, Vec2::splat(32.0)))
+        }
+        fn pan(&mut self, _world: &acacia_ecs::World, _dx: f32, _dy: f32, _size: [u32; 2]) {}
+        fn zoom(&mut self, _world: &acacia_ecs::World, _factor: f32, _size: [u32; 2]) {}
+        fn fly(&mut self, _world: &acacia_ecs::World, _direction: Vec3, _dt: f32, _size: [u32; 2]) {}
+        fn frame(&mut self, _world: &acacia_ecs::World, _size: [u32; 2], _center: Vec2, _height: Option<f32>) {}
+        fn screen_to_world(&self, _world: &acacia_ecs::World, _size: [u32; 2], _point: Vec2) -> Option<Vec2> {
+            None
+        }
+        fn render_alone(&self, _world: &mut acacia_ecs::World, _alone: bool) {}
+        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<[f32; 4]> {
+            None
+        }
+        fn tone_mapped(&self, _world: &acacia_ecs::World) -> bool {
+            false
+        }
+        fn runtime_camera_status(&self, _world: &acacia_ecs::World, _output: &str) -> Option<String> {
+            None
+        }
+        fn runtime_camera_count(&self, _world: &acacia_ecs::World) -> usize {
+            1
+        }
+        fn runtime_camera_bounds(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Option<(Entity, Aabb2D)> {
+            None
+        }
+        fn camera_bounds(&self, _world: &acacia_ecs::World, _entity: Entity, _size: [u32; 2]) -> Option<Aabb2D> {
+            None
+        }
+        fn camera_guides(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Vec<(Entity, Aabb2D)> {
+            vec![(self.camera, Aabb2D::new(Vec2::splat(8.0), Vec2::splat(24.0)))]
+        }
+        fn select_composition(&self, _world: &mut acacia_ecs::World, _enabled: bool) -> bool {
+            false
+        }
+        fn has_surface(&self, _world: &acacia_ecs::World) -> bool {
+            true
+        }
+        fn position(&self) -> Vec2 {
+            Vec2::splat(16.0)
+        }
+        fn world_height(&self) -> Option<f32> {
+            Some(32.0)
+        }
+    }
+
+    let mut renderer = ViewportRenderer::new_without_gpu(32, 32);
+    let camera = renderer.app.world.spawn();
+    renderer.view_2d = Some(Box::new(CameraGuideView2d { camera }));
+    let guides = |renderer: &ViewportRenderer| {
+        let mut marks = OverlayMarks::new(32, 32);
+        renderer.draw_authoring_guides(&mut marks);
+        marks
+    };
+    assert!(!guides(&renderer).is_empty(), "the camera's rectangle shows");
+
+    renderer
+        .app
+        .world
+        .get_resource_mut::<GizmoConfigStore>()
+        .expect("the World View draws gizmos")
+        .set_group_enabled(GizmoGroup::CAMERAS, false);
+    assert!(guides(&renderer).is_empty(), "hiding the cameras hides it");
+}
