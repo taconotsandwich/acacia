@@ -14,7 +14,9 @@ use glam::Mat4;
 
 use super::InstanceTable;
 use crate::components::{BillboardRenderer, MeshRenderer3D};
-use crate::instance_buffer::hash_material_id;
+use crate::instance_buffer::{
+    INSTANCE_FLAG_BILLBOARD, billboard_bounding_radius, billboard_extents, billboard_instance_matrix, hash_material_id,
+};
 use crate::lod::{LodCrossfade, LodIndex};
 use crate::static_instances::StaticInstanceBatches;
 
@@ -171,8 +173,8 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
         .map(|row| *row.get());
     let billboard = world
         .query_one::<&BillboardRenderer, Active, ()>(entity)
-        .map(|row| row.get().material);
-    let material = billboard.or_else(|| {
+        .map(|row| (row.get().material, row.get().size));
+    let material = billboard.map(|(material, _)| material).or_else(|| {
         world
             .query_one::<&MeshRenderer3D, Active, ()>(entity)
             .map(|row| row.get().material)
@@ -182,7 +184,7 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
         return;
     };
 
-    let (slot, fresh) = table.assign(entity, billboard.is_some());
+    let (slot, fresh) = table.assign(entity, billboard.map(|(_, size)| size));
     let mut record = *table.record(slot);
     record.entity_index = entity.index();
     record.material_id = hash_material_id(&material);
@@ -190,12 +192,19 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     record.lod_level = world
         .get_component::<LodIndex>(entity)
         .map_or(0, |lod| u32::from(lod.0));
-    if billboard.is_none() {
-        let model = Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
-            .to_cols_array_2d();
-        record.previous_model_matrix = if fresh { model } else { record.model_matrix };
-        record.model_matrix = model;
-    }
+    let model = if let Some((_, size)) = billboard {
+        let extents = billboard_extents(size, transform.scale);
+        record.bounds_center = transform.position.to_array();
+        record.bounds_radius = billboard_bounding_radius(size, transform.scale);
+        record.flags = INSTANCE_FLAG_BILLBOARD;
+        billboard_instance_matrix(transform.position, extents).to_cols_array_2d()
+    } else {
+        record.flags = 0;
+        Mat4::from_scale_rotation_translation(transform.scale, transform.rotation, transform.position)
+            .to_cols_array_2d()
+    };
+    record.previous_model_matrix = if fresh { model } else { record.model_matrix };
+    record.model_matrix = model;
     table.store(slot, record);
     table.track_motion(slot);
     if billboard.is_some()

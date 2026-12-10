@@ -434,23 +434,18 @@ pub(super) fn skinned_moving(table_moving: bool, has_previous_vertices: bool) ->
     table_moving || has_previous_vertices
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn collect_billboard_entity(
     res: &mut CollectionResources<'_>,
-    table: &mut InstanceTable,
+    table: &InstanceTable,
     billboard_quad: &mut BillboardQuadGpuMesh,
     entity: Entity,
     transform: &GlobalTransform3D,
     renderer: &BillboardRenderer,
-    camera_transform: &GlobalTransform3D,
     camera_distance: f32,
-    crossfade: bool,
 ) {
     let Some(slot) = table.slot_of(entity) else {
         return;
     };
-    let size = sanitized_size(renderer.size);
-    let radius = size.x.max(size.y) * transform.scale.length().max(1.0) * 0.5;
     let Some(prepared) = prepare_material_draw(
         "billboard",
         entity,
@@ -472,8 +467,9 @@ pub(super) fn collect_billboard_entity(
     let Some(gpu_mesh) = billboard_quad.get_or_upload(res.gpu, res.buffers).cloned() else {
         return;
     };
-    let model_matrix = billboard_model_matrix(transform.position, renderer.size, transform.scale, camera_transform);
-    table.write_billboard(slot, model_matrix);
+    let record = table.record(slot);
+    let model_matrix = Mat4::from_cols_array_2d(&record.model_matrix);
+    let radius = record.bounds_radius;
     let moving = table.is_moving(slot);
     res.live_materials.insert(renderer.material);
 
@@ -494,7 +490,7 @@ pub(super) fn collect_billboard_entity(
         bounds_center: transform.position,
         bounds_radius: radius,
         slot,
-        crossfade,
+        crossfade: false,
         camera_distance,
         visible: true,
         draw_lists: res.draw_lists,

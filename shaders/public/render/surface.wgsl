@@ -62,6 +62,49 @@ fn acacia_transform_tangent(
     return vec4<f32>(world_tangent, tangent.w * mirror_sign);
 }
 
+fn acacia_billboard_safe_normalize(value: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
+    let len = length(value);
+    if len > 1.1920929e-7 {
+        return value / len;
+    }
+    return fallback;
+}
+
+fn acacia_resolve_instance_model_matrix(instance_index: u32) -> mat4x4<f32> {
+    let instance = acacia_instances[instance_index];
+    let base = instance.model_matrix;
+    if (bitcast<u32>(instance._padding2) & 1u) == 0u {
+        return base;
+    }
+    let center = base[3].xyz;
+    let scale_x = base[0].x;
+    let scale_y = base[1].y;
+    let view = acacia_camera.view;
+    let minus_forward = vec3<f32>(view[0].z, view[1].z, view[2].z);
+    let up_hint = vec3<f32>(view[0].y, view[1].y, view[2].y);
+    let normal = acacia_billboard_safe_normalize(
+        acacia_camera.camera_position - center,
+        acacia_billboard_safe_normalize(minus_forward, vec3<f32>(0.0, 0.0, 1.0)),
+    );
+    let fallback_up = select(
+        vec3<f32>(1.0, 0.0, 0.0),
+        vec3<f32>(0.0, 1.0, 0.0),
+        abs(normal.y) < 0.95,
+    );
+    let fallback_right = acacia_billboard_safe_normalize(
+        cross(fallback_up, normal),
+        vec3<f32>(1.0, 0.0, 0.0),
+    );
+    let right = acacia_billboard_safe_normalize(cross(up_hint, normal), fallback_right);
+    let up = acacia_billboard_safe_normalize(cross(normal, right), vec3<f32>(0.0, 1.0, 0.0));
+    return mat4x4<f32>(
+        vec4<f32>(right * scale_x, 0.0),
+        vec4<f32>(up * scale_y, 0.0),
+        vec4<f32>(normal, 0.0),
+        vec4<f32>(center, 1.0),
+    );
+}
+
 fn acacia_surface_vertex_at(
     input: AcaciaSurfaceVertexInput,
     instance_index: u32,
@@ -69,7 +112,7 @@ fn acacia_surface_vertex_at(
     object_normal: vec3<f32>,
 ) -> AcaciaSurfaceVertexOutput {
     var output: AcaciaSurfaceVertexOutput;
-    let model = acacia_instances[instance_index].model_matrix;
+    let model = acacia_resolve_instance_model_matrix(instance_index);
     let world_position = model * vec4<f32>(object_position, 1.0);
     output.clip_position = acacia_camera.view_proj * world_position;
     output.world_position = world_position.xyz;

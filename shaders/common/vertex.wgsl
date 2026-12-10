@@ -73,8 +73,16 @@ fn transform_vertex(
     var out: VertexOutput;
     out.media_transmittance = vec3<f32>(1.0);
 #ifdef GPU_DRIVEN_INSTANCING
-    let inst = visible_indices[instance_index];
-    let m = instances[inst].model_matrix;
+    let instance = instances[visible_indices[instance_index]];
+#else
+    let instance = instances[instance_index];
+#endif
+    let m = resolve_instance_model_matrix(
+        instance.flags,
+        instance.model_matrix,
+        camera.view,
+        camera.camera_position,
+    );
     let world_pos = m * vec4<f32>(in.position, 1.0);
     out.clip_position = camera.view_proj * world_pos;
     out.world_position = world_pos.xyz;
@@ -82,33 +90,16 @@ fn transform_vertex(
     out.world_tangent = transform_tangent(m, in.tangent, out.world_normal);
     out.uv = in.uv;
     out.color = in.color;
-    out.crossfade_factor = instances[inst].crossfade_factor;
-    out.gi_index = instances[inst].gi_index;
+    out.crossfade_factor = instance.crossfade_factor;
+    out.gi_index = instance.gi_index;
     out.lightmap_uv = in.lightmap_uv;
 #ifdef BINDLESS
     // Carry this instance's material slot to the fragment stage so it can pick
     // its own albedo from the bindless texture array -- the key to drawing N
     // differently-textured instances in ONE GPU-driven draw.
-    out.material_index = instances[inst].material_id;
+    out.material_index = instance.material_id;
 #endif
     return out;
-#else
-    let m = instances[instance_index].model_matrix;
-    let world_pos = m * vec4<f32>(in.position, 1.0);
-    out.clip_position = camera.view_proj * world_pos;
-    out.world_position = world_pos.xyz;
-    out.world_normal = normalize((m * vec4<f32>(in.normal, 0.0)).xyz);
-    out.world_tangent = transform_tangent(m, in.tangent, out.world_normal);
-    out.uv = in.uv;
-    out.color = in.color;
-    out.crossfade_factor = instances[instance_index].crossfade_factor;
-    out.gi_index = instances[instance_index].gi_index;
-    out.lightmap_uv = in.lightmap_uv;
-#ifdef BINDLESS
-    out.material_index = instances[instance_index].material_id;
-#endif
-    return out;
-#endif
 }
 
 @vertex fn vs_main(in: VertexInput, @builtin(instance_index) index: u32) -> VertexOutput {

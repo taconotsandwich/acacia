@@ -177,23 +177,19 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             if !entity_layers.intersects(job.camera.culling_mask) {
                 continue;
             }
-            let size = sanitized_size(renderer.size);
-            let radius = size.x.max(size.y) * transform.scale.length().max(1.0) * 0.5;
+            let radius = acacia_render3d::billboard_bounding_radius(renderer.size, transform.scale);
             if !frustum.contains_sphere(transform.position, radius) {
                 continue;
             }
-            let crossfade = world.get_component::<LodCrossfade>(entity).is_some_and(|c| c.0 != 0.0);
             let camera_distance = transform.position.distance(job.transform.position);
             collect_billboard_entity(
                 &mut res,
-                &mut table,
+                &table,
                 &mut billboard_quad,
                 entity,
                 &transform,
                 &renderer,
-                &job.transform,
                 camera_distance,
-                crossfade,
             );
         }
         if let Some(batches) = world

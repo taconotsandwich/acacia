@@ -6,8 +6,8 @@
 //! its slot, a static batch its range. [`sync_instance_table`] rewrites only
 //! the records whose entity changed since the last frame, plus the record of
 //! an entity the frame after it stops moving, so the previous model matrix
-//! the motion pass reads settles. Billboards face each camera, so the camera
-//! collection writes their matrices per view.
+//! the motion pass reads settles. Billboards store their world center, extents
+//! and `INSTANCE_FLAG_BILLBOARD`, and the vertex shader orients them per view.
 //!
 //! A free slot is all zeros: its layer mask is empty, so no view draws it.
 
@@ -22,9 +22,9 @@ use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BufferBindingType, BufferUsages, ShaderStages,
 };
 use bytemuck::Zeroable;
-use glam::Mat4;
+use glam::{Mat4, Vec2, Vec3};
 
-use crate::instance_buffer::InstanceData;
+use crate::instance_buffer::{InstanceData, billboard_extents, billboard_instance_matrix};
 use crate::static_instances::InstanceRange;
 
 mod sync;
@@ -132,15 +132,15 @@ pub(crate) fn table_buffer_descriptor(capacity: u32) -> BufferDescriptor {
 }
 
 /// What a slot holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 enum SlotKind {
     Free,
     /// An entity its transform places.
     Mesh(Entity),
-    /// A camera-facing entity, with the frame its matrix was last written.
+    /// A camera-facing entity with its authored quad size, oriented in the vertex shader.
     Billboard {
         entity: Entity,
-        drawn: Option<u64>,
+        size: Vec2,
     },
     /// One instance of a static batch's range.
     Static,
@@ -174,7 +174,6 @@ pub struct InstanceTable {
     dirty_flags: Vec<bool>,
     /// Entity slots whose previous model matrix differs from the current one.
     movers: Vec<u32>,
-    frame: u64,
     reader: ChangeReader,
     gpu: Option<TableGpu>,
 }
@@ -198,7 +197,6 @@ impl InstanceTable {
             dirty: Vec::new(),
             dirty_flags: Vec::new(),
             movers: Vec::new(),
-            frame: 0,
             reader: ChangeReader::from_start(),
             gpu: None,
         }
@@ -337,26 +335,6 @@ impl InstanceTable {
     pub fn set_gi(&mut self, slot: u32, gi_index: u32) {
         let mut record = self.records[slot as usize];
         record.gi_index = gi_index;
-        self.store(slot, record);
-    }
-
-    /// Write a billboard's matrix for the view being collected. The previous
-    /// matrix is the one written in the last frame it drew, so every view of
-    /// one frame shares it.
-    pub fn write_billboard(&mut self, slot: u32, model: Mat4) {
-        let frame = self.frame;
-        let SlotKind::Billboard { drawn, .. } = &mut self.kinds[slot as usize] else {
-            return;
-        };
-        let mut record = self.records[slot as usize];
-        let model = model.to_cols_array_2d();
-        record.previous_model_matrix = match *drawn {
-            Some(last) if last == frame => record.previous_model_matrix,
-            Some(last) if last.wrapping_add(1) == frame => record.model_matrix,
-            _ => model,
-        };
-        record.model_matrix = model;
-        *drawn = Some(frame);
         self.store(slot, record);
     }
 
@@ -595,9 +573,11 @@ impl InstanceTable {
     /// Start a frame: the entities that moved last frame settle, so their
     /// previous matrix is the current one until they move again.
     fn begin_frame(&mut self) {
-        self.frame = self.frame.wrapping_add(1);
         for slot in std::mem::take(&mut self.movers) {
-            if !matches!(self.kinds[slot as usize], SlotKind::Mesh(_)) {
+            if !matches!(
+                self.kinds[slot as usize],
+                SlotKind::Mesh(_) | SlotKind::Billboard { .. }
+            ) {
                 continue;
             }
             let mut record = self.records[slot as usize];
@@ -608,11 +588,11 @@ impl InstanceTable {
 
     /// The slot for `entity`, allocated when it has none. Returns whether the
     /// slot's history starts fresh: a new slot or a changed kind.
-    fn assign(&mut self, entity: Entity, billboard: bool) -> (u32, bool) {
-        let kind = if billboard {
-            SlotKind::Billboard { entity, drawn: None }
-        } else {
-            SlotKind::Mesh(entity)
+    fn assign(&mut self, entity: Entity, billboard_size: Option<Vec2>) -> (u32, bool) {
+        let billboard = billboard_size.is_some();
+        let kind = match billboard_size {
+            Some(size) => SlotKind::Billboard { entity, size },
+            None => SlotKind::Mesh(entity),
         };
         if let Some(entry) = self
             .entity_slots
@@ -624,11 +604,9 @@ impl InstanceTable {
             let slot = entry.primary;
             let current = &mut self.kinds[slot as usize];
             let fresh = matches!(current, SlotKind::Billboard { .. }) != billboard;
-            if fresh {
-                *current = kind;
-                if billboard {
-                    self.clear_crossfade(entity);
-                }
+            *current = kind;
+            if fresh && billboard {
+                self.clear_crossfade(entity);
             }
             return (slot, fresh);
         }
@@ -674,20 +652,32 @@ impl InstanceTable {
         }
     }
 
-    /// Reset the motion of a teleported entity: its previous matrix is the
-    /// destination, and a billboard's next write starts without history.
+    /// Reset the motion of a teleported entity so its previous matrix is the
+    /// destination.
     fn teleport(&mut self, entity: Entity, destination: Mat4) {
         let Some(slot) = self.slot_of(entity) else {
             return;
         };
-        match &mut self.kinds[slot as usize] {
+        match self.kinds[slot as usize] {
             SlotKind::Mesh(_) => {
                 let mut record = self.records[slot as usize];
                 record.previous_model_matrix = destination.to_cols_array_2d();
                 self.store(slot, record);
                 self.track_motion(slot);
             }
-            SlotKind::Billboard { drawn, .. } => *drawn = None,
+            SlotKind::Billboard { size, .. } => {
+                let dest_scale = Vec3::new(
+                    destination.x_axis.length(),
+                    destination.y_axis.length(),
+                    destination.z_axis.length(),
+                );
+                let dest_matrix =
+                    billboard_instance_matrix(destination.w_axis.truncate(), billboard_extents(size, dest_scale));
+                let mut record = self.records[slot as usize];
+                record.previous_model_matrix = dest_matrix.to_cols_array_2d();
+                self.store(slot, record);
+                self.track_motion(slot);
+            }
             SlotKind::Free | SlotKind::Static | SlotKind::Crossfade(_) => {}
         }
     }

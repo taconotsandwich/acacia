@@ -43,8 +43,8 @@ pub(super) fn finalize_camera_draws(world: &mut acacia_ecs::World) {
     }
     world.insert_resource(draw_lists);
 
-    // Writes the static batches' lightmap rows and uploads every changed
-    // table record, billboards facing this view included.
+    // Writes the static batches' lightmap rows and uploads any changed
+    // table records.
     acacia_render3d::upload_static_instance_batches_system(world);
     crate::gpu_driven_unlit::build_gpu_driven_unlit_batches(world);
     crate::gpu_driven_lit::build_gpu_driven_lit_batches(world);

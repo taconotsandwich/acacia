@@ -172,6 +172,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-acceptance/tests/integration/shader_scenes/render2d_frame/tilemap_cells.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/pipeline_cache/pipeline_lifetime.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/pipeline_cache/pipeline_warmup.rs",
+    "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_billboards.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings/render3d/line_ribbons.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings/render3d/water.rs",
@@ -578,6 +579,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/pipeline_cache/pipeline_lifetime.rs", &["gpu.pipeline-cache"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/pipeline_cache/pipeline_warmup.rs", &["gpu.pipeline-cache"]),
+    (
+        "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_billboards.rs",
+        &["gpu.render3d-lights"],
+    ),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings.rs", &["gpu.render3d-lights"]),
     (
         "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings/render3d/line_ribbons.rs",
