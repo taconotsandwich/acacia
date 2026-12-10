@@ -103,6 +103,58 @@ fn theme_and_package_stylesheets_use_valid_root_and_tokens() {
 }
 
 #[test]
+fn theme_stylesheet_carries_widget_classes_and_scrollbar_parts() {
+    for selector in [
+        ".btn {",
+        ".segmented {",
+        ".field {",
+        ".select {",
+        ".checkbox {",
+        ".switch {",
+        ".num-group {",
+        ".subpanel {",
+        ".prop-row {",
+        ".list-row {",
+        ".tree-row {",
+        ".project-card {",
+        ".choice-card {",
+        ".vp-pill {",
+        ".dialog-card {",
+        ".popover-card {",
+        ".inset-box {",
+        ".chip {",
+        ".status-pill {",
+        ".progress {",
+        ".banner {",
+        ".toast {",
+        ".tooltip {",
+        "::-acacia-scrollbar {",
+        "::-acacia-scrollbar-track {",
+        "::-acacia-scrollbar-thumb {",
+        "::-acacia-scrollbar-thumb:hover {",
+        "::-acacia-scrollbar-button {",
+    ] {
+        assert!(THEME_CSS.contains(selector), "missing {selector} in THEME_CSS");
+    }
+}
+
+#[test]
+fn every_custom_property_the_stylesheets_read_is_defined() {
+    for (name, css) in [("THEME_CSS", THEME_CSS), ("PACKAGE_BASE_CSS", PACKAGE_BASE_CSS)] {
+        for read in css.split("var(--").skip(1) {
+            let token: String = read
+                .chars()
+                .take_while(|character| {
+                    character.is_ascii_lowercase() || character.is_ascii_digit() || *character == '-'
+                })
+                .collect();
+            let definition = format!("--{token}:");
+            assert!(css.contains(&definition), "{name} reads --{token} but never defines it");
+        }
+    }
+}
+
+#[test]
 fn generated_theme_stylesheets_match_source() {
     let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let crates_dir = manifest_dir.parent().expect("crates directory");
@@ -113,7 +165,7 @@ fn generated_theme_stylesheets_match_source() {
     let expected = format!(
         "/* Generated; do not edit. Regenerate with:\n \
          *     UPDATE_EDITOR_THEME=1 cargo test -p acacia-editor-theme\n \
-         */\n{THEME_CSS}\n"
+         */\n{THEME_CSS}"
     );
     let update = std::env::var_os("UPDATE_EDITOR_THEME").is_some();
     for path in &targets {

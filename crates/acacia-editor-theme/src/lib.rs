@@ -246,7 +246,8 @@ pub const STRING_TOKENS: [(&str, &str); 1] = [("ui-font", UI_FONT)];
 
 macro_rules! theme_css_literal {
     () => {
-        "\
+        concat!(
+            "\
 html, body {
     --bg-window: #0d0e12;
     --bg-status: #0d0e12;
@@ -337,10 +338,12 @@ html, body {
     --fs-page: 14px;
     --fs-display: 18px;
     --scrollbar-thumb: rgba(236, 236, 242, 0.14);
-    --scrollbar-track-hover: rgba(255, 255, 255, 0.04);
-    --scrollbar-button: rgba(236, 236, 242, 0.08);
-    --scrollbar-button-hover: rgba(236, 236, 242, 0.45);
-}"
+    --scrollbar-thumb-hover: rgba(236, 236, 242, 0.26);
+}
+
+",
+            include_str!("widgets.css")
+        )
     };
 }
 
@@ -358,47 +361,6 @@ html, body {
     font-family: var(--font-ui);
     font-size: var(--fs-md);
     accent-color: var(--accent);
-}
-::-acacia-scrollbar {
-    width: 14px;
-    height: 14px;
-    border-radius: 7px;
-    background-color: transparent;
-}
-::-acacia-scrollbar:hover { background-color: var(--scrollbar-track-hover); }
-::-acacia-scrollbar-track {
-    padding: 16px;
-    border-radius: 7px;
-    -acacia-scrollbar-track-press: drag;
-}
-::-acacia-scrollbar-thumb {
-    width: 2px;
-    height: 2px;
-    min-width: 16px;
-    min-height: 16px;
-    margin: 4px;
-    border-radius: 7px;
-    background-color: var(--scrollbar-thumb);
-}
-::-acacia-scrollbar-thumb:hover { width: 6px; height: 6px; }
-::-acacia-scrollbar-button {
-    width: 8px;
-    height: 6px;
-    margin: 4px;
-    border-radius: 1px;
-    -acacia-scrollbar-glyph-radius: 1.474px;
-    -acacia-scrollbar-step: 10px;
-    color: var(--scrollbar-button);
-    opacity: 0;
-}
-:hover::-acacia-scrollbar-button,
-::-acacia-scrollbar-button:hover { opacity: 1; }
-::-acacia-scrollbar-button:hover { color: var(--scrollbar-button-hover); }
-::-acacia-scrollbar-button:active {
-    opacity: 1;
-    color: var(--scrollbar-thumb);
-    width: 6px;
-    height: 4.5px;
 }
 a[href] { color: var(--accent-cyan); }
 hr { border-width: 0; height: 1px; background-color: var(--border-subtle); }
@@ -465,25 +427,6 @@ summary { color: var(--text); font-weight: 600; cursor: pointer; }
 table { border-radius: var(--r-md); background-color: var(--bg-panel); }
 th { background-color: var(--bg-header); color: var(--text-2); font-weight: 600; padding: 4px 8px; }
 td { padding: 4px 8px; color: var(--text); }
-.subpanel {
-    background-color: var(--bg-subpanel);
-    border-width: 0;
-    border-radius: var(--r-md);
-    padding: 10px 12px;
-}
-.inset-box {
-    background-color: var(--bg-inset);
-    border-width: 0;
-    border-radius: var(--r-md);
-    padding: 8px 10px;
-}
-.chip {
-    background-color: var(--bg-raised);
-    color: var(--text-2);
-    border-width: 0;
-    border-radius: var(--r-pill);
-    padding: 2px 8px;
-}
 #audio-doc-panels {
     width: 160px;
     height: 22px;
