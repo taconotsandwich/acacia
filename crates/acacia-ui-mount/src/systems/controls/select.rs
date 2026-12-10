@@ -328,7 +328,7 @@ pub(crate) fn append_checkmark(
     let color = crate::systems::geometry::linear_rgba(style.color, opacity);
     // Two strokes, as fractions of the mark's box: down to the elbow, then up
     // to the far corner. Each is drawn as a run of two-pixel squares.
-    let strokes = [([0.0, 0.55], [0.35, 0.9]), ([0.35, 0.9], [1.0, 0.1])];
+    let strokes: [([f32; 2], [f32; 2]); 2] = [([0.0, 0.55], [0.35, 0.9]), ([0.35, 0.9], [1.0, 0.1])];
     for (from, to) in strokes {
         let steps = ((to[0] - from[0]).abs().max((to[1] - from[1]).abs()) * size).ceil() as u32;
         for step in 0..=steps {
