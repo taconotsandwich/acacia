@@ -98,7 +98,7 @@ fn root_field_returns_to_the_project_root_when_the_list_is_redrawn() {
     assert_eq!(fixture.label(caption), "New projects are created here");
     fixture.text("root-input", "");
     assert!(fixture.disabled(fixture.element("apply-root")), "empty");
-    assert!(has_class(&fixture, fixture.element("root-box"), "invalid"));
+    assert!(has_class(&fixture, fixture.element("root-box"), "is-invalid"));
     assert!(has_class(&fixture, caption, "warn"));
     assert_eq!(fixture.label(caption), "Enter the folder new projects go in");
     let elsewhere = fixture.directory.path().join("elsewhere");
