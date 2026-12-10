@@ -3,7 +3,10 @@ use crate::authoring::{
     is_author_data_attribute,
 };
 use crate::compiled::binding_attributes;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringObligation, UiEventId};
+use acacia_ui_api::{
+    SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringObligation, UiEventId, UiEventPhase,
+    UiEventSet,
+};
 
 fn names(kind: UiAuthoringEntryKind) -> Vec<String> {
     core_authoring_fragment()
@@ -199,50 +202,117 @@ fn the_event_walk_attributes_are_authorable() {
 }
 
 #[test]
-fn every_published_event_is_named_in_kebab_case() {
+fn every_published_event_pair_is_named_by_its_web_event() {
     let names = [
         "mount",
-        "hover",
-        "press",
+        "pointerenter",
+        "pointermove",
+        "pointerleave",
+        "pointerdown",
+        "pointerup",
+        "pointercancel",
         "click",
         "scroll",
+        "scrollend",
         "pan",
         "pinch",
         "focus",
+        "blur",
         "change",
         "command",
         "submit",
+        "cancel",
+        "dragstart",
         "drag",
+        "dragend",
+        "dragenter",
+        "drop",
+        "dragleave",
+        "toggle",
+        "keydown",
+        "keyup",
+        "transitionstart",
+        "transitionend",
+        "transitioncancel",
+        "animationstart",
+        "animationiteration",
+        "animationend",
+        "animationcancel",
+        "layout",
+    ];
+    let mut covered = UiEventSet::EMPTY;
+    for name in names {
+        let set = authored_event(name).unwrap_or_else(|| panic!("missing web event name `{name}`"));
+        covered |= set;
+    }
+    for row in UI_EVENT_TABLE {
+        assert!(
+            covered.contains(row.id, row.phase),
+            "({:?}, {:?}) was not covered by web event names",
+            row.id,
+            row.phase
+        );
+    }
+
+    assert_eq!(
+        authored_event("pointerenter"),
+        Some(UiEventSet::of(UiEventId::Hover, UiEventPhase::Start))
+    );
+    assert_eq!(
+        authored_event("dragend"),
+        Some(
+            UiEventSet::of(UiEventId::Drag, UiEventPhase::End) | UiEventSet::of(UiEventId::Drag, UiEventPhase::Cancel)
+        )
+    );
+    assert_eq!(
+        authored_event("drop"),
+        Some(UiEventSet::of(UiEventId::DragOver, UiEventPhase::End))
+    );
+    assert_eq!(
+        authored_event("toggle"),
+        Some(
+            UiEventSet::of(UiEventId::Popup, UiEventPhase::Start) | UiEventSet::of(UiEventId::Popup, UiEventPhase::End)
+        )
+    );
+    assert_eq!(
+        authored_event("keyup"),
+        Some(UiEventSet::of(UiEventId::Key, UiEventPhase::End) | UiEventSet::of(UiEventId::Key, UiEventPhase::Cancel))
+    );
+    assert_eq!(
+        authored_event("animationiteration"),
+        Some(UiEventSet::of(UiEventId::Animation, UiEventPhase::Update))
+    );
+}
+
+#[test]
+fn an_event_the_table_never_publishes_or_an_old_name_has_no_name() {
+    for missing in [
+        "load",
+        "dragover",
+        "Click",
+        "",
+        "hover",
+        "press",
         "drag-over",
         "popup",
         "key",
         "transition",
         "animation",
-        "layout",
-    ];
-    let mut published: Vec<UiEventId> = UI_EVENT_TABLE.iter().map(|row| row.id).collect();
-    published.dedup();
-
-    let named: Vec<Option<UiEventId>> = names.iter().map(|name| authored_event(name)).collect();
-
-    assert_eq!(named, published.into_iter().map(Some).collect::<Vec<_>>());
+    ] {
+        assert_eq!(authored_event(missing), None, "`{missing}` must not match");
+    }
 }
 
 #[test]
-fn an_event_the_table_never_publishes_has_no_name() {
-    assert_eq!(authored_event("load"), None, "reserved: no row publishes it");
-    assert_eq!(authored_event("dragover"), None);
-    assert_eq!(authored_event("Click"), None);
-    assert_eq!(authored_event(""), None);
-}
-
-#[test]
-fn author_data_is_every_data_name_outside_the_engine_families() {
+fn author_data_is_every_non_empty_data_attribute() {
     for author in [
         "data-role",
         "data-label",
         "data-graph-surface",
         "data-online",
+        "data-on",
+        "data-on-stop",
+        "data-on-stp",
         "data-acacia-id",   // legacy-rejected-in-test
         "data-acacia-name", // legacy-rejected-in-test
         "data-drag",        // legacy-rejected-in-test
@@ -252,9 +322,9 @@ fn author_data_is_every_data_name_outside_the_engine_families() {
     }
     for engine in [
         "acacia-bind-txt",
+        "acacia-on-stp",
         "acacia-name",
         "acacia-bogus",
-        "data-on-stp",
         "data-",
         "aria-label",
         "title",
@@ -290,17 +360,22 @@ fn core_entries_are_engine_owned() {
 }
 
 #[test]
-fn every_audio_cue_attribute_is_authorable() {
+fn audio_cues_are_not_html_attributes() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
     assert!(
-        attributes
+        !attributes
             .iter()
             .any(|name| name == acacia_ui_style::AUDIO_CUE_VOLUME_PROPERTY)
     );
     for slot in acacia_ui_style::AUDIO_CUE_SLOTS {
-        assert!(attributes.iter().any(|name| name == slot.css_name), "{}", slot.css_name);
-        if let Some(shorthand) = slot.shorthand {
-            assert!(attributes.iter().any(|name| name == shorthand), "{shorthand}");
-        }
+        assert!(
+            !attributes.iter().any(|name| name == slot.css_name),
+            "{}",
+            slot.css_name
+        );
+    }
+    // Unprefixed cue names are not attributes either.
+    for legacy in ["audio-cue-click", "audio-cue-hover", "audio-cue-volume"] {
+        assert!(!attributes.iter().any(|name| name == legacy), "{legacy}");
     }
 }

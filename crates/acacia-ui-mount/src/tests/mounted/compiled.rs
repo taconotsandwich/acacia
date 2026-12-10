@@ -1,7 +1,9 @@
 use acacia_binary::typed_payload;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_ui_api::{UiAuthoringDigest, UiBindingId, UiPropertyId, merge_authoring_fragments};
+use acacia_ui_api::{
+    UiAuthoringDigest, UiBindingId, UiEventId, UiEventPhase, UiEventSet, UiPropertyId, merge_authoring_fragments,
+};
 use acacia_ui_style::{
     CssProperty, MediaEnvironment, Viewport, parse_container_condition, parse_inline_style, parse_media_condition,
     parse_stylesheet,
@@ -98,8 +100,8 @@ fn fixture() -> Fixture {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: 0,
-                    stop_events: 0,
+                    on_events: UiEventSet::EMPTY,
+                    stop_events: UiEventSet::EMPTY,
                     is_select_picker: false,
                     children: vec![PANEL],
                 }),
@@ -117,8 +119,8 @@ fn fixture() -> Fixture {
                         value: play,
                     }],
                     inline_style: declarations("color: red"),
-                    on_events: acacia_ui_api::UiEventId::Click.bit(),
-                    stop_events: acacia_ui_api::UiEventId::Scroll.bit(),
+                    on_events: UiEventSet::of(UiEventId::Click, UiEventPhase::End),
+                    stop_events: UiEventSet::of(UiEventId::Scroll, UiEventPhase::End),
                     is_select_picker: false,
                     children: vec![TEXT],
                 }),
@@ -249,8 +251,8 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.attribute("class"), None);
     assert_eq!(panel.attribute("style"), None);
     assert_eq!(panel.attributes.len(), 1);
-    assert_eq!(panel.on_events, acacia_ui_api::UiEventId::Click.bit());
-    assert_eq!(panel.stop_events, acacia_ui_api::UiEventId::Scroll.bit());
+    assert_eq!(panel.on_events, UiEventSet::of(UiEventId::Click, UiEventPhase::End));
+    assert_eq!(panel.stop_events, UiEventSet::of(UiEventId::Scroll, UiEventPhase::End));
     assert_eq!(projected.dom.node(2).text(), Some("hi"));
     assert_eq!(projected.dom.nodes[1].children, vec![2]);
     assert_eq!(projected.dom.nodes[2].parent, Some(1));

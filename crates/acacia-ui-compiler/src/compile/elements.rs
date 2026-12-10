@@ -1,6 +1,6 @@
 //! Compiling authored elements: identity, attributes, slots, and bindings.
 
-use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation};
+use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation, UiEventSet};
 use acacia_ui_core::authoring::{
     EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
 };
@@ -9,14 +9,12 @@ use acacia_ui_core::authoring::{
 mod select;
 #[path = "table.rs"]
 mod table;
-use acacia_ui_api::audio_cue::AudioCueSource;
 use acacia_ui_core::compiled::{
     CompiledAttribute, CompiledElement, CompiledLocalId, CompiledNode, CompiledNodeId, CompiledNodeKind,
     CompiledPackageElement, CompiledPackageRequirement, CompiledStringId, CompiledTextSlot, bound_property,
     writable_text_slot,
 };
 use acacia_ui_core::dom::is_inline_text_element;
-use acacia_ui_style::{AudioCue, AudioCueSlot};
 
 use crate::compile::DocumentBuilder;
 use crate::compile::component::{COMPONENT_LINK_REL, COMPONENT_TAG, ComponentDefinitions, SLOT_ATTRIBUTE, SLOT_TAG};
@@ -126,8 +124,8 @@ impl DocumentBuilder<'_> {
                     local_id: None,
                     attributes: Vec::new(),
                     inline_style: Vec::new(),
-                    on_events: 0,
-                    stop_events: 0,
+                    on_events: UiEventSet::EMPTY,
+                    stop_events: UiEventSet::EMPTY,
                     is_select_picker: false,
                     children: Vec::new(),
                 }),
@@ -232,12 +230,6 @@ impl DocumentBuilder<'_> {
                     let value = self.strings.intern(&rebased);
                     compiled.attributes.push(CompiledAttribute { name, value });
                 }
-                name if AudioCueSlot::is_cue_source_name(name) => {
-                    let rebased = self.rebase_audio_cue_attribute(value, range);
-                    let name = self.strings.intern(name);
-                    let value = self.strings.intern(&rebased);
-                    compiled.attributes.push(CompiledAttribute { name, value });
-                }
                 LOCAL_ID_ATTRIBUTE => compiled.local_id = self.compile_local_id(value, index, id, range),
                 ITEM_TEMPLATE_ATTRIBUTE | SLOT_ATTRIBUTE => {}
                 ITEM_KEY_ATTRIBUTE => {
@@ -268,17 +260,17 @@ impl DocumentBuilder<'_> {
         compiled
     }
 
-    /// The set of events `value` names on `attribute`, one bit per event.
+    /// The set of `(event, phase)` pairs `value` names on `attribute`.
     ///
-    /// The value is a space-separated list of event names. A name no published
-    /// event spells is refused rather than dropped, because an ancestor that
-    /// asked for it would wait for a record that never comes; so is an empty
-    /// list, which says nothing.
-    fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> u32 {
-        let mut events = 0;
+    /// The value is a space-separated list of web event names. A name no
+    /// published event spells is refused rather than dropped, because an
+    /// ancestor that asked for it would wait for a record that never comes; so
+    /// is an empty list, which says nothing.
+    fn compile_events(&mut self, attribute: &str, value: &str, range: UiSourceRange) -> UiEventSet {
+        let mut events = UiEventSet::EMPTY;
         for name in value.split_whitespace() {
             match authored_event(name) {
-                Some(event) => events |= event.bit(),
+                Some(set) => events |= set,
                 None => self.error(
                     range,
                     UiCompileErrorKind::UnknownEvent {
@@ -419,8 +411,8 @@ struct CompiledAttributes {
     local_id: Option<CompiledStringId>,
     attributes: Vec<CompiledAttribute>,
     inline_style: Vec<acacia_ui_core::compiled::CompiledDeclaration>,
-    on_events: u32,
-    stop_events: u32,
+    on_events: UiEventSet,
+    stop_events: UiEventSet,
 }
 
 /// The writable text slot `children` form, or `None` when replacing the
@@ -443,32 +435,4 @@ pub fn is_authoring_identity(value: &str) -> bool {
     let mut characters = value.chars();
     characters.next().is_some_and(|first| first.is_ascii_alphabetic())
         && characters.all(|rest| rest.is_ascii_alphanumeric() || matches!(rest, '-' | '_'))
-}
-
-impl DocumentBuilder<'_> {
-    fn rebase_audio_cue_attribute(&self, value: &str, range: UiSourceRange) -> String {
-        let Some(cue) = AudioCue::parse_attribute(value) else {
-            return value.to_owned();
-        };
-        let AudioCueSource::Url(url) = &cue.source else {
-            return value.to_owned();
-        };
-        if url.starts_with('$') {
-            return value.to_owned();
-        }
-        let rebased = self.resource_href(url, range);
-        if rebased == *url {
-            return value.to_owned();
-        }
-        let formatted_source = if rebased.contains(char::is_whitespace) {
-            format!("url(\"{}\")", rebased.replace('"', "\\\""))
-        } else {
-            rebased
-        };
-        if (cue.volume - 1.0).abs() <= f32::EPSILON {
-            formatted_source
-        } else {
-            format!("{formatted_source} {}", cue.volume)
-        }
-    }
 }

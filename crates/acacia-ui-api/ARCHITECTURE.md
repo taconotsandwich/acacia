@@ -31,7 +31,7 @@ Package: none. Zone: runtime.
 | `src/ids.rs`, `src/property.rs` | `UiElementId`, `UiPropertyId` and the other identities |
 | `src/value.rs`, `src/option.rs` | `UiValue`, collection keys, named option records |
 | `src/style.rs`, `src/style/` | typed style payloads: lengths, gradients, filters, transforms, tracks |
-| `src/action.rs`, `src/action/`, `src/input.rs` | semantic action records, `UI_EVENT_TABLE`, pointer facts |
+| `src/action.rs`, `src/action/`, `src/input.rs` | semantic action records, `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `UiEventSet`, pointer facts |
 | `src/command.rs`, `src/command/` | presentation commands, queries and their results |
 | `src/binding.rs`, `src/snapshot.rs`, `src/geometry.rs` | bindings, collections, snapshots, rects and hit tests |
 | `src/presentation.rs` | owned Rust-side presentation records |
@@ -43,7 +43,8 @@ Package: none. Zone: runtime.
 
 - `UiMessage` / `UiMessageWriter`: one wire message and its builder.
 - `UiActionBatch`, `UiActionEvent`, `UiActionPayload`: what happened,
-  keyed by `UiEventId` and `UiEventPhase` through `UI_EVENT_TABLE`.
+  keyed by `UiEventId` and `UiEventPhase` through `UI_EVENT_TABLE`,
+  with `UiEventSet` addressing `(id, phase)` pairs by bit.
 - `UiPresentationCommand` and `UiCommandResult`: what a script asks of
   the UI and the answer.
 - `UiValue`, `UiPropertyValue`: runtime values and typed style values.

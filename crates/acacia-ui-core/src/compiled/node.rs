@@ -1,5 +1,6 @@
 //! Compiled node topology: what the author wrote, normalized.
 
+use acacia_ui_api::UiEventSet;
 use serde::{Deserialize, Serialize};
 
 use crate::compiled::component::CompiledInstanceId;
@@ -64,11 +65,11 @@ pub struct CompiledElement {
     /// The `style` attribute's declarations, parsed at compile time.
     pub inline_style: Vec<CompiledDeclaration>,
     /// The events this element asked to hear from its descendants, one bit
-    /// per event id.
-    pub on_events: u32,
-    /// The events that go no further up than this element, one bit per event
-    /// id.
-    pub stop_events: u32,
+    /// per `(event, phase)` pair.
+    pub on_events: UiEventSet,
+    /// The events that go no further up than this element, one bit per
+    /// `(event, phase)` pair.
+    pub stop_events: UiEventSet,
     /// Whether this element is the compiler-synthesized picker node inside a `<select>`.
     pub is_select_picker: bool,
     /// Element and text children, in source order.

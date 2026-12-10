@@ -10,7 +10,7 @@ pub const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
 #box { width: 10px; height: 10px; }
 #box.wide { width: 40px; }
-</style></head><body><div id="outer" data-on="layout"><div id="box" data-on="click"></div></div></body></html>"#;
+</style></head><body><div id="outer" acacia-on="layout"><div id="box" acacia-on="click"></div></div></body></html>"#;
 
 /// Where each layout record the stream's current frame holds was delivered.
 pub fn layout_records(world: &World) -> Vec<u32> {

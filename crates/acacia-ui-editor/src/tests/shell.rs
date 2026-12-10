@@ -29,7 +29,7 @@ fn handle_preview_with_surfaces_returns_none_for_unhandled_event() {
     app.world.register_event::<UiActionEvent>();
 
     let doc = acacia_editor_test_support::ui_documents::document(
-        r#"<html><body><div id="box" data-on="layout"></div></body></html>"#,
+        r#"<html><body><div id="box" acacia-on="layout"></div></body></html>"#,
     );
     let canvas = app.world.spawn();
     app.world

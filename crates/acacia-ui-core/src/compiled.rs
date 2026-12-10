@@ -61,7 +61,7 @@ pub use text::{CompiledTextSlot, writable_text_slot};
 /// `compiled/declarations.txt` notices, the importer's cache key follows its
 /// digest so stale imports rebuild, and the commit that changes a row states
 /// the break.
-pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 4;
+pub const COMPILED_UI_DOCUMENT_SCHEMA_VERSION: u32 = 5;
 
 /// The tables a compiled document is made of.
 ///

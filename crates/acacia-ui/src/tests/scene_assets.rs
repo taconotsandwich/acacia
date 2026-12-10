@@ -64,13 +64,15 @@ fn material_and_media_attributes_name_assets_and_no_other_attribute_does() {
 }
 
 #[test]
-fn audio_cue_attributes_name_assets_only_while_an_audio_port_is_attached() {
+fn inline_audio_cue_declarations_name_assets_only_while_an_audio_port_is_attached() {
     let mut app = ui_app();
     let cue = AssetId::new();
     let markup = format!(
         r#"<html><body>
-        <button id="go" data-hint="sfx/hint.wav" audio-cue-click="sfx/click.wav 0.5"
-            audio-cue-hover='url("asset:{cue}")' audio-cue-press="none">Go</button>
+        <button id="go" data-hint="sfx/hint.wav"
+            style='-acacia-audio-cue-click: url("sfx/click.wav") 0.5;
+                   -acacia-audio-cue-pointerenter: url("asset:{cue}");
+                   -acacia-audio-cue-pointerdown: none'>Go</button>
     </body></html>"#
     );
     assert_eq!(references(&app, &markup), Vec::<String>::new());
@@ -93,7 +95,7 @@ fn style_declarations_name_their_urls_and_material() {
         .c {{ background-image: url("images/bg.png"); }}
         .d {{ --icon: wrap(url("images/nested.png")); }}
         .e {{ font-family: "Display Face"; }}
-        .f {{ audio-cue-click: url("sfx/rule.wav"); }}
+        .f {{ -acacia-audio-cue-click: url("sfx/rule.wav"); }}
         .g {{ -acacia-material: url("asset:{mat_id}"); background-image: url("asset:{bg_id}"); }}
     </style></head><body>
         <div class="a b c d e f g" style="border-image-source: url(images/border.png)"></div>

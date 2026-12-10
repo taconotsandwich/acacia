@@ -365,7 +365,7 @@ pub enum CssProperty {
     AudioCueAnimationStart(AudioCue),
     AudioCueAnimationEnd(AudioCue),
     AudioCueAnimationCancel(AudioCue),
-    /// `audio-cue-volume`: inherited gain multiplier applied to audio cues on this element.
+    /// `-acacia-audio-cue-volume`: inherited gain multiplier applied to audio cues on this element.
     AudioCueVolume(f32),
     /// `unicode-bidi`: bidirectional embedding/isolation algorithm control.
     UnicodeBidi(UnicodeBidi),

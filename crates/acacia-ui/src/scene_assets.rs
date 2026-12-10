@@ -64,8 +64,6 @@ pub(crate) fn collect(
                         if !value.is_empty() && !value.starts_with('$') && !value.eq_ignore_ascii_case("none") {
                             push_ref(&mut references, value);
                         }
-                    } else if collect_audio_cues && acacia_ui_style::AudioCueSlot::is_cue_source_name(attr_name) {
-                        push_audio_cue_attr_ref(document.string(attribute.value), &mut references);
                     }
                 }
                 declarations(&element.inline_style, collect_audio_cues, &mut references);
@@ -124,8 +122,8 @@ pub(crate) fn collect(
     references
 }
 
-fn push_audio_cue_attr_ref(raw: &str, references: &mut Vec<String>) {
-    let Some(cue) = acacia_ui_style::AudioCue::parse_attribute(raw) else {
+fn push_audio_cue_css_ref(raw: &str, references: &mut Vec<String>) {
+    let Some(cue) = acacia_ui_style::AudioCue::parse_css(raw) else {
         return;
     };
     match cue.source {
@@ -148,7 +146,7 @@ fn declarations(values: &[acacia_ui_style::Declaration], collect_audio_cues: boo
         let written_as = declaration.value.written_as();
         if acacia_ui_style::AudioCueSlot::is_cue_source_name(written_as) {
             if collect_audio_cues {
-                push_audio_cue_attr_ref(declaration.value.css(), references);
+                push_audio_cue_css_ref(declaration.value.css(), references);
             }
             continue;
         }

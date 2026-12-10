@@ -445,7 +445,7 @@ pub struct ComputedStyle {
     pub material: MaterialSource,
     /// CSS `material-*`: authored custom material property overrides.
     pub material_properties: MaterialPropertyMap,
-    /// CSS `audio-cue-*`: declarative per-event, per-phase audio cues and volume multiplier.
+    /// CSS `-acacia-audio-cue-*`: declarative per-event, per-phase audio cues and volume multiplier.
     pub audio_cues: AudioCues,
 
     /// The custom properties in scope on this element: what it inherited, with

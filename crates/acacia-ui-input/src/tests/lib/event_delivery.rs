@@ -23,7 +23,7 @@ pub(crate) fn a_listening_ancestor_receives_a_copy_naming_where_it_happened() {
 
 #[test]
 fn an_ancestor_hears_only_the_events_it_named() {
-    let (mut world, [_, _, inner]) = nested([r#"data-on="click""#, "", ""]);
+    let (mut world, [_, _, inner]) = nested([r#"acacia-on="click""#, "", ""]);
 
     let presses = click(&mut world, UiEventId::Press);
 
@@ -37,7 +37,11 @@ fn an_ancestor_hears_only_the_events_it_named() {
 
 #[test]
 fn listeners_are_reached_nearest_first() {
-    let (mut world, [outer, middle, inner]) = nested([r#"data-on="click""#, r#"data-on="hover click""#, ""]);
+    let (mut world, [outer, middle, inner]) = nested([
+        r#"acacia-on="click""#,
+        r#"acacia-on="pointerenter pointermove pointerleave click""#,
+        "",
+    ]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()
@@ -54,7 +58,7 @@ pub(crate) fn an_element_an_event_stops_at_hears_it_and_ends_the_way_up() {
 
 #[test]
 fn an_event_that_stops_where_it_happened_reaches_no_ancestor() {
-    let (mut world, [_, _, inner]) = nested([r#"data-on="click""#, "", r#"data-on-stop="click""#]);
+    let (mut world, [_, _, inner]) = nested([r#"acacia-on="click""#, "", r#"acacia-on-stop="click""#]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()
@@ -66,7 +70,7 @@ fn an_event_that_stops_where_it_happened_reaches_no_ancestor() {
 
 #[test]
 fn an_ancestor_that_only_stops_an_event_receives_no_copy() {
-    let (mut world, [_, _, inner]) = nested([r#"data-on="click""#, r#"data-on-stop="click""#, ""]);
+    let (mut world, [_, _, inner]) = nested([r#"acacia-on="click""#, r#"acacia-on-stop="click""#, ""]);
 
     let nodes: Vec<_> = click(&mut world, UiEventId::Click)
         .into_iter()
@@ -74,4 +78,31 @@ fn an_ancestor_that_only_stops_an_event_receives_no_copy() {
         .collect();
 
     assert_eq!(nodes, [inner]);
+}
+
+#[test]
+fn per_phase_listeners_and_stops_match_only_the_named_phase() {
+    let (mut world, [outer, _, inner]) = nested([
+        r#"acacia-on="pointerdown pointerup""#,
+        "",
+        r#"acacia-on-stop="pointerdown""#,
+    ]);
+
+    let _ = click(&mut world, UiEventId::Press);
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
+    let press_phases: Vec<_> = stream
+        .current_frame_ui_actions()
+        .into_iter()
+        .filter(|record| record.event.event == UiEventId::Press)
+        .map(|record| (record.node, record.event.phase))
+        .collect();
+    assert_eq!(
+        press_phases,
+        [
+            (inner, UiEventPhase::Start),
+            (inner, UiEventPhase::End),
+            (outer, UiEventPhase::End),
+        ],
+        "pointerdown stops at inner while pointerup still reaches outer"
+    );
 }

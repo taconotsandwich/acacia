@@ -6,9 +6,7 @@
 //! add their own fragments; the compiler merges them into one manifest.
 
 use acacia_api_desc::DescriptorKey;
-use acacia_ui_api::abi::AbiEnum;
-use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_TABLE, UiAuthoringEntryKind, UiAuthoringFragment, UiEventId};
-use acacia_ui_style::{AUDIO_CUE_SLOTS, AUDIO_CUE_VOLUME_PROPERTY};
+use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UI_EVENT_NAMES, UiAuthoringEntryKind, UiAuthoringFragment, UiEventSet};
 
 use crate::compiled::binding_attributes;
 
@@ -56,9 +54,6 @@ const SLOT_SCENARIO: &str = "ui_slots";
 
 /// Coverage owner of the collection projection surface.
 const COLLECTION_SCENARIO: &str = "ui_collections";
-
-/// Coverage owner of the declarative UI audio cue surface.
-const AUDIO_CUE_SCENARIO: &str = "ui_audio_cues";
 
 /// Elements the compiler reads as document structure rather than mounting.
 const DOCUMENT_ELEMENTS: &[&str] = &["html", "head", "body", "style", "link"];
@@ -180,23 +175,15 @@ const ACTION_ATTRIBUTES: &[&str] = &[
 
 /// The attribute naming the events an element hears from the elements below
 /// it, as a space-separated list of event names.
-pub const EVENT_LISTEN_ATTRIBUTE: &str = "data-on";
+pub const EVENT_LISTEN_ATTRIBUTE: &str = "acacia-on";
 
 /// The attribute naming the events that go no further up than the element,
 /// as a space-separated list of event names.
-pub const EVENT_STOP_ATTRIBUTE: &str = "data-on-stop";
+pub const EVENT_STOP_ATTRIBUTE: &str = "acacia-on-stop";
 
 /// Attributes the event walk reads: what an ancestor asks to hear from below,
 /// and where an event's way up ends.
 const EVENT_ATTRIBUTES: &[&str] = &[EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE];
-
-/// The `data-` families the engine names its own attributes in.
-///
-/// Every other `data-` name is the author's: the engine reads nothing from it,
-/// and a stylesheet selects on it or shows it through `attr()`. A name inside
-/// one of these families that no fragment declares is a misspelling of an
-/// engine attribute, not author data.
-const ENGINE_DATA_FAMILIES: &[&str] = &["data-on-"];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[
@@ -399,60 +386,29 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
             .core_entry(UiAuthoringEntryKind::Attribute, attribute, BINDING_SCENARIO)
             .expect("binding attribute names are descriptor keys");
     }
-    for slot in AUDIO_CUE_SLOTS {
-        fragment = fragment
-            .core_entry(UiAuthoringEntryKind::Attribute, slot.css_name, AUDIO_CUE_SCENARIO)
-            .expect("audio cue attribute names are descriptor keys");
-        if let Some(shorthand) = slot.shorthand {
-            fragment = fragment
-                .core_entry(UiAuthoringEntryKind::Attribute, shorthand, AUDIO_CUE_SCENARIO)
-                .expect("audio cue shorthand attribute names are descriptor keys");
-        }
-    }
-    fragment = fragment
-        .core_entry(
-            UiAuthoringEntryKind::Attribute,
-            AUDIO_CUE_VOLUME_PROPERTY,
-            AUDIO_CUE_SCENARIO,
-        )
-        .expect("audio cue volume attribute name is a descriptor key");
     fragment
 }
 
-/// Whether `name` is author data: a `data-` attribute outside the families the
-/// engine names its own attributes in.
+/// Whether `name` is author data: any `data-` attribute with a non-empty name.
 ///
 /// The engine reads nothing from author data, so no fragment declares it and
 /// the compiler keeps it for the stylesheet rather than refusing it.
 pub fn is_author_data_attribute(name: &str) -> bool {
     name.strip_prefix("data-").is_some_and(|rest| !rest.is_empty())
-        && !ENGINE_DATA_FAMILIES.iter().any(|family| name.starts_with(family))
 }
 
-/// The event `name` spells in `data-on` and `data-on-stop`.
+/// The `(event, phase)` set `name` spells in `acacia-on` and `acacia-on-stop`.
 ///
-/// An event's name is its identifier in kebab case: `click`, `drag-over`. Only
-/// an event the event table publishes has one, so a document cannot ask to
-/// hear an event that never arrives.
-pub fn authored_event(name: &str) -> Option<UiEventId> {
-    UiEventId::ALL
-        .iter()
-        .zip(<UiEventId as AbiEnum>::ABI_VARIANTS)
-        .find(|(_, variant)| spells_in_kebab_case(variant.name, name))
-        .map(|(event, _)| *event)
-        .filter(|event| UI_EVENT_TABLE.iter().any(|row| row.id == *event))
-}
-
-/// Whether `name` is `identifier` written in kebab case.
-fn spells_in_kebab_case(identifier: &str, name: &str) -> bool {
-    let mut kebab = String::with_capacity(identifier.len() + 2);
-    for (index, character) in identifier.chars().enumerate() {
-        if character.is_ascii_uppercase() && index > 0 {
-            kebab.push('-');
+/// Names come from [`UI_EVENT_NAMES`], matching only the phases published for
+/// that web event name.
+pub fn authored_event(name: &str) -> Option<UiEventSet> {
+    let mut events = UiEventSet::EMPTY;
+    for row in UI_EVENT_NAMES {
+        if row.name == name {
+            events |= UiEventSet::of(row.id, row.phase);
         }
-        kebab.push(character.to_ascii_lowercase());
     }
-    kebab == name
+    (!events.is_empty()).then_some(events)
 }
 
 fn entries(

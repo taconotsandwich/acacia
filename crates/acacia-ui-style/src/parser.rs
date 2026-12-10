@@ -221,6 +221,87 @@ pub fn parse_inline_style(style: &str) -> Vec<Declaration> {
     parse_inline_style_with_diagnostics(style).0
 }
 
+/// Rewrite every `url(...)` target in `css` using `rebase`, keeping surrounding
+/// tokens and whitespace unchanged.
+pub fn rebase_css_urls(css: &str, mut rebase: impl FnMut(&str) -> String) -> String {
+    let mut parser = Parser::new(css);
+    let mut out = String::with_capacity(css.len());
+    let mut copied = 0usize;
+    rebase_url_stream(css, &mut parser, &mut rebase, &mut out, &mut copied);
+    out.push_str(&css[copied..]);
+    out
+}
+
+fn rebase_url_stream<'i>(
+    source: &str,
+    parser: &mut Parser<'i>,
+    rebase: &mut impl FnMut(&str) -> String,
+    out: &mut String,
+    copied: &mut usize,
+) {
+    loop {
+        let token_start = parser.position().byte_index();
+        let Ok(token) = parser.next_including_whitespace_and_comments().cloned() else {
+            break;
+        };
+        let token_end = parser.position().byte_index();
+        match token {
+            Token::UnquotedUrl(url) => {
+                let target = url.as_ref().trim();
+                let rebased = rebase(target);
+                if rebased != target {
+                    out.push_str(&source[*copied..token_start]);
+                    push_quoted_url(out, &rebased);
+                    *copied = token_end;
+                }
+            }
+            Token::Function(name) if name.eq_ignore_ascii_case("url") => {
+                let mut inner_url: Option<String> = None;
+                let _ = parser.parse_nested_block(|nested| -> Result<(), ParseError<()>> {
+                    nested.skip_whitespace();
+                    if let Ok(s) = nested.expect_string() {
+                        let candidate = s.as_ref().trim().to_owned();
+                        nested.skip_whitespace();
+                        if nested.is_exhausted() {
+                            inner_url = Some(candidate);
+                        }
+                    }
+                    while nested.next().is_ok() {}
+                    Ok(())
+                });
+                let full_end = parser.position().byte_index();
+                if let Some(target) = inner_url {
+                    let rebased = rebase(&target);
+                    if rebased != target {
+                        out.push_str(&source[*copied..token_start]);
+                        push_quoted_url(out, &rebased);
+                        *copied = full_end;
+                    }
+                }
+            }
+            Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock | Token::CurlyBracketBlock => {
+                let _ = parser.parse_nested_block(|nested| -> Result<(), ParseError<()>> {
+                    rebase_url_stream(source, nested, rebase, out, copied);
+                    Ok(())
+                });
+            }
+            _ => {}
+        }
+    }
+}
+
+fn push_quoted_url(out: &mut String, url: &str) {
+    out.push_str("url(\"");
+    for ch in url.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            _ => out.push(ch),
+        }
+    }
+    out.push_str("\")");
+}
+
 /// Parse an authored selector list and attach already parsed declarations.
 pub fn parse_style_rule(
     selector: &str,

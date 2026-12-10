@@ -1,7 +1,7 @@
-//! Which attributes an element may carry, and the event sets `data-on` and
-//! `data-on-stop` compile to.
+//! Which attributes an element may carry, and the event sets `acacia-on` and
+//! `acacia-on-stop` compile to.
 
-use acacia_ui_api::UiEventId;
+use acacia_ui_api::{UiEventId, UiEventPhase, UiEventSet};
 use acacia_ui_core::compiled::{CompiledElement, CompiledUiDocument};
 
 use super::{body_children, compile, document, kinds};
@@ -55,28 +55,39 @@ fn declared_attributes_are_kept_for_the_runtime() {
 
 #[test]
 fn author_data_is_kept_for_the_stylesheet() {
-    // legacy-rejected-in-test: old data-acacia-id/data-drag/data-drop are plain author data attributes
+    // legacy-rejected-in-test: old data-acacia-id, data-drag, data-drop, data-on, and
+    // data-on-stop are plain author data attributes.
     let compiled = compile(&document(
         "",
         concat!(
             r#"<div data-role="primary" "#,
-            r#"data-acacia-id="old" data-drag="card" data-drop="slot"></div>"#, // legacy-rejected-in-test
+            r#"data-acacia-id="old" data-drag="card" data-drop="slot" "#, // legacy-rejected-in-test
+            r#"data-on="click" data-on-stop="click"></div>"#,             // legacy-rejected-in-test
         ),
     ))
-    .expect("a data- attribute outside the engine's families is the author's");
+    .expect("a data- attribute is the author's");
 
     assert_eq!(
         attribute_names(&compiled),
-        ["data-role", "data-acacia-id", "data-drag", "data-drop"] // legacy-rejected-in-test
+        [
+            "data-role",
+            "data-acacia-id",
+            "data-drag",
+            "data-drop",
+            "data-on",
+            "data-on-stop",
+        ] // legacy-rejected-in-test
     );
     assert!(compiled.local_ids().is_empty());
+    assert_eq!(first(&compiled).on_events, UiEventSet::EMPTY);
+    assert_eq!(first(&compiled).stop_events, UiEventSet::EMPTY);
 }
 
 #[test]
-fn a_misspelled_engine_data_attribute_is_refused() {
+fn a_misspelled_engine_attribute_is_refused() {
     let errors = compile(&document(
         "",
-        r#"<div acacia-bind-txt="name" data-on-stp="click" acacia-name="x" acacia-bogus="1"></div>"#,
+        r#"<div acacia-bind-txt="name" acacia-on-stp="click" acacia-name="x" acacia-bogus="1"></div>"#,
     ))
     .expect_err("each one sits in an engine namespace or fails as an unknown attribute");
 
@@ -89,25 +100,27 @@ fn a_misspelled_engine_data_attribute_is_refused() {
         .collect();
     assert_eq!(
         refused,
-        ["acacia-bind-txt", "data-on-stp", "acacia-name", "acacia-bogus"]
+        ["acacia-bind-txt", "acacia-on-stp", "acacia-name", "acacia-bogus"]
     );
 }
 
 #[test]
-fn data_on_compiles_to_the_set_of_events_an_element_hears() {
+fn acacia_on_compiles_to_the_set_of_events_an_element_hears() {
     let compiled = compile(&document(
         "",
-        r#"<div data-on="click  drag-over
-              transition"></div>"#,
+        r#"<div acacia-on="click  drop
+              transitionstart"></div>"#,
     ))
     .expect("every name is an event");
 
     let element = first(&compiled);
     assert_eq!(
         element.on_events,
-        UiEventId::Click.bit() | UiEventId::DragOver.bit() | UiEventId::Transition.bit()
+        UiEventSet::of(UiEventId::Click, UiEventPhase::End)
+            | UiEventSet::of(UiEventId::DragOver, UiEventPhase::End)
+            | UiEventSet::of(UiEventId::Transition, UiEventPhase::Start)
     );
-    assert_eq!(element.stop_events, 0);
+    assert_eq!(element.stop_events, UiEventSet::EMPTY);
     assert!(
         attribute_names(&compiled).is_empty(),
         "the set is the attribute; nothing reparses it at runtime"
@@ -115,16 +128,23 @@ fn data_on_compiles_to_the_set_of_events_an_element_hears() {
 }
 
 #[test]
-fn data_on_stop_compiles_to_the_set_of_events_that_end_here() {
+fn acacia_on_stop_compiles_to_the_set_of_events_that_end_here() {
     let compiled = compile(&document(
         "",
-        r#"<div data-on="change" data-on-stop="scroll pan"></div>"#,
+        r#"<div acacia-on="change" acacia-on-stop="scroll pan"></div>"#,
     ))
     .expect("every name is an event");
 
     let element = first(&compiled);
-    assert_eq!(element.on_events, UiEventId::Change.bit());
-    assert_eq!(element.stop_events, UiEventId::Scroll.bit() | UiEventId::Pan.bit());
+    assert_eq!(element.on_events, UiEventSet::of(UiEventId::Change, UiEventPhase::End));
+    assert_eq!(
+        element.stop_events,
+        UiEventSet::of(UiEventId::Scroll, UiEventPhase::Update)
+            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Start)
+            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Update)
+            | UiEventSet::of(UiEventId::Pan, UiEventPhase::End)
+            | UiEventSet::of(UiEventId::Pan, UiEventPhase::Cancel)
+    );
 }
 
 #[test]
@@ -132,30 +152,33 @@ fn an_element_that_names_no_event_carries_empty_sets() {
     let compiled = compile(&document("", "<div></div>")).expect("a plain element compiles");
 
     let element = first(&compiled);
-    assert_eq!((element.on_events, element.stop_events), (0, 0));
+    assert_eq!(
+        (element.on_events, element.stop_events),
+        (UiEventSet::EMPTY, UiEventSet::EMPTY)
+    );
 }
 
 #[test]
 fn a_name_no_published_event_spells_is_refused() {
     let errors = compile(&document(
         "",
-        r#"<div data-on="click dragover load" data-on-stop="Click"></div>"#,
+        r#"<div acacia-on="click drag-over load" acacia-on-stop="Click"></div>"#,
     ))
-    .expect_err("dragover, load and Click are no published event's name");
+    .expect_err("drag-over, load and Click are no published web event's name");
 
     assert_eq!(
         kinds(&errors),
         [
             UiCompileErrorKind::UnknownEvent {
-                attribute: "data-on".into(),
-                value: "dragover".into()
+                attribute: "acacia-on".into(),
+                value: "drag-over".into()
             },
             UiCompileErrorKind::UnknownEvent {
-                attribute: "data-on".into(),
+                attribute: "acacia-on".into(),
                 value: "load".into()
             },
             UiCompileErrorKind::UnknownEvent {
-                attribute: "data-on-stop".into(),
+                attribute: "acacia-on-stop".into(),
                 value: "Click".into()
             },
         ]
@@ -164,15 +187,15 @@ fn a_name_no_published_event_spells_is_refused() {
 
 #[test]
 fn an_empty_event_list_is_refused() {
-    let errors = compile(&document("", r#"<div data-on-stop=" "></div>"#)).expect_err("an empty list says nothing");
+    let errors = compile(&document("", r#"<div acacia-on-stop=" "></div>"#)).expect_err("an empty list says nothing");
 
     assert_eq!(
         kinds(&errors),
         [UiCompileErrorKind::EmptyEventList {
-            attribute: "data-on-stop".into()
+            attribute: "acacia-on-stop".into()
         }]
     );
-    assert_eq!(errors.errors()[0].kind.attribute(), Some("data-on-stop"));
+    assert_eq!(errors.errors()[0].kind.attribute(), Some("acacia-on-stop"));
 }
 
 #[test]
@@ -181,11 +204,43 @@ fn a_component_body_compiles_its_event_sets_at_every_use() {
         concat!(
             r#"<acacia-component name="x-row">"#,
             r#"<acacia-param name="events"></acacia-param>"#,
-            r#"<div data-on="$events"></div></acacia-component>"#,
+            r#"<div acacia-on="$events"></div></acacia-component>"#,
         ),
         r#"<x-row events="click"></x-row>"#,
     ))
     .expect("the argument names an event");
 
-    assert_eq!(first(&compiled).on_events, UiEventId::Click.bit());
+    assert_eq!(
+        first(&compiled).on_events,
+        UiEventSet::of(UiEventId::Click, UiEventPhase::End)
+    );
+}
+
+#[test]
+fn audio_cue_attributes_are_refused() {
+    // Audio cues are CSS properties, so their HTML attribute spellings are unknown attributes.
+    let errors = compile(&document(
+        "",
+        concat!(
+            r#"<button audio-cue-click="sfx/click.wav" "#,
+            r#"-acacia-audio-cue-click="sfx/click.wav" "#,
+            r#"audio-cue-volume="0.5"></button>"#,
+        ),
+    ))
+    .expect_err("audio cue HTML attributes must be rejected");
+
+    assert_eq!(
+        kinds(&errors),
+        [
+            UiCompileErrorKind::UnknownAttribute {
+                name: "audio-cue-click".into()
+            },
+            UiCompileErrorKind::UnknownAttribute {
+                name: "-acacia-audio-cue-click".into()
+            },
+            UiCompileErrorKind::UnknownAttribute {
+                name: "audio-cue-volume".into()
+            },
+        ]
+    );
 }

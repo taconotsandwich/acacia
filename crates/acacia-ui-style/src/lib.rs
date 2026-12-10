@@ -49,7 +49,7 @@ pub use media::{ColorScheme, HoverKind, MediaCondition, MediaEnvironment, MediaF
 pub use parser::{
     CssDiagnostic, CssDropReason, CssLocation, StyleParseError, StyleRule, Stylesheet, parse_container_condition,
     parse_inline_style, parse_inline_style_with_diagnostics, parse_media_condition, parse_style_rule, parse_stylesheet,
-    parse_stylesheet_with_diagnostics,
+    parse_stylesheet_with_diagnostics, rebase_css_urls,
 };
 pub use property::registry::{
     UI_PROPERTY_BLOCKS, UiDamage, UiEditorControl, UiInterpolation, UiProperty, UiPropertyBlock, UiPropertyDescriptor,

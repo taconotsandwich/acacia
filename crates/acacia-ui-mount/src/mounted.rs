@@ -33,7 +33,7 @@ pub use style_storage::{UiMaterialReservation, UiMaterialSnapshot, UiStyleReserv
 mod table;
 pub mod tree;
 mod values;
-pub(crate) use values::node_has_audio_cue_for_event;
+pub(crate) use values::node_audio_cue;
 pub mod virtual_list;
 
 use std::collections::{BTreeMap, HashMap};

@@ -625,6 +625,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
                 &state.nodes[node_idx as usize],
                 node_idx,
                 key.id,
+                key.phase,
             ) {
                 crate::systems::push_ui_event(
                     stream.as_mut(),
