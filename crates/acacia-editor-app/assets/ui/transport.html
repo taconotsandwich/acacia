@@ -1,5 +1,9 @@
 <html><head><link rel="acacia-component" href="tooltip.html"><style>
-.transport { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: row; gap: 1px; padding: 2px; border-width: 0; border-radius: var(--r-md, 6px); background-color: rgba(26, 27, 34, 0.94); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44); pointer-events: none; }
+/* The pill takes the theme's segmented group classes, but its size comes from
+   its 20px buttons, 1px gaps and 2px padding, not the group's fixed height. The
+   theme stylesheet loads after this component, so the pill's rule names both
+   classes to outrank `.segmented`. */
+.transport.segmented { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: row; height: auto; gap: 1px; padding: 2px; border-width: 0; border-radius: var(--r-md, 6px); background-color: rgba(26, 27, 34, 0.94); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.44); pointer-events: none; }
 .transport button { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-sm, 4px); background-color: transparent; cursor: pointer; pointer-events: auto; }
 .transport button:hover { background-color: var(--bg-hover, #282a35); }
 .transport button:active, .transport button.active { background-color: var(--bg-selected, #2b3344); box-shadow: inset 0 -2px 0 var(--accent, #6e94cc); }

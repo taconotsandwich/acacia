@@ -92,7 +92,7 @@ input[type="range"].flat-slider:disabled { cursor: default; }
 .hierarchy-drop.before { top: 0; }
 .hierarchy-drop.after { bottom: 0; }
 #notifications { position: absolute; right: 8px; bottom: 28px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
-#notifications .notification { align-items: stretch; gap: 0; width: auto; height: 32px; max-width: 360px; padding: 0 6px 0 28px; }
+#notifications .notification { align-items: stretch; gap: 0; width: auto; height: 32px; max-width: 360px; padding: 0 6px 0 28px; pointer-events: auto; }
 #notifications .notification:hover { background-color: var(--bg-hover); }
 .notification > * { pointer-events: none; }
 .notification.warn .toast-bar { background-color: var(--warn); }
@@ -369,6 +369,7 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .inspector-field .field-channel:focus-within { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
 .inspector-field input.field-value:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
 .inspector-field.invalid .field-channel { background-color: #291f18; border-width: 1px; border-style: solid; border-color: var(--danger); }
+.inspector-field.invalid input.num-val { border-color: var(--danger); }
 .inspector-field.invalid input.field-value { background-color: #291f18; border-width: 1px; border-style: solid; border-color: var(--danger); }
 .inspector-field input.readonly, .inspector-field input.ranged-readonly { background-color: var(--bg-panel); color: var(--text-2); }
 .field-fixed { height: 20px; padding: 0 6px; align-content: center; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -670,7 +671,7 @@ input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cur
 .menu-check { position: relative; width: 12px; height: 12px; flex-shrink: 0; }
 .menu-check-mark { position: absolute; left: 0; top: 0; width: 12px; height: 12px; align-content: center; text-align: center; font-size: 11px; line-height: 12px; color: var(--accent-cyan); font-weight: 700; }
 .menu-arrow { width: 12px; height: 12px; flex-shrink: 0; }
-.menu-label { flex-grow: 1; min-width: 0; white-space: nowrap; }
+.menu-label { flex-grow: 1; min-width: 0; padding: 0; font-size: inherit; font-weight: inherit; color: inherit; white-space: nowrap; }
 .menu-shortcut { min-width: 5px; color: var(--text-2); white-space: nowrap; }
 .menu-separator { height: 1px; margin: 4px 6px; background-color: var(--border-subtle); }
 
