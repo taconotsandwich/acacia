@@ -101,9 +101,10 @@ cover them.
 
 `just check` and `just plan` take `--engine-profile <selector>` (defaulting
 to the minimum profile derived from the change, or `full` with no change;
-see `.agents/skills/acacia-check/SKILL.md`). `just prove mutants`,
-`just bench` and `just coverage` take no profile: they build what their
-recipes say.
+see `.agents/skills/acacia-check/SKILL.md`). `just prove mutants` and
+`just coverage` take the same option and default and pass it to every plan
+and check they run (see the acacia-prove and acacia-coverage skills).
+`just bench` takes no profile: it builds what its recipes say.
 
 Notice why `AcaciaEnginePackageDefines` is set in the environment: MSBuild
 splits unescaped `;` on `-p:Name=a;b`, so `-p:` without `%3B` escaping
