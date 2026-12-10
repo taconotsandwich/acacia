@@ -194,7 +194,7 @@ fn states() {
             alignment: UiPopupAlignment::Start,
             offset: UiLengthPercentage::ZERO,
         };
-        let mut store = pop_world.resource_mut::<UiDocumentStore>();
+        let store = pop_world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(pop_entity).unwrap();
         state.open_popup(
             pop,
