@@ -58,6 +58,10 @@ required-features = ["gpu-timings"]
 name = "subsurface_oracle"
 harness = false
 
+[[bench]]
+name = "transparent_billboard_prep"
+harness = false
+
 [[example]]
 name = "subsurface_counters"
 

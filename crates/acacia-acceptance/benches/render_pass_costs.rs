@@ -367,6 +367,49 @@ fn benchmark_suite(c: &mut Criterion) {
             time_passes(b, &mut app, &gpu, is_particle_pass);
         });
     }
+    // Indie, AA and AAA transparent and billboard scene sizes.
+    {
+        let mut app = scenes::transparent_scene(&gpu, 256);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.transparent.256", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "transparent");
+        });
+    }
+    {
+        let mut app = scenes::transparent_scene(&gpu, 2_000);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.transparent.2000", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "transparent");
+        });
+    }
+    {
+        let mut app = scenes::transparent_scene(&gpu, 20_000);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.transparent.20000", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "transparent");
+        });
+    }
+    {
+        let mut app = scenes::billboard_scene(&gpu, 256);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.billboards.256", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "transparent");
+        });
+    }
+    {
+        let mut app = scenes::billboard_scene(&gpu, 2_000);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.billboards.2000", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "transparent");
+        });
+    }
+    {
+        let mut app = scenes::billboard_scene(&gpu, 20_000);
+        scenes::start_timing(&mut app, &gpu);
+        criterion_case!(group, "render-pass.billboards.20000", |b| {
+            time_passes(b, &mut app, &gpu, |name| name == "transparent");
+        });
+    }
     group.finish();
 
     gpu.poll_and_destroy().expect("destroy benchmark GPU after completion");
