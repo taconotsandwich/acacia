@@ -10,7 +10,7 @@ use crate::{
 #[derive(Clone, Default)]
 pub struct Projects {
     previous: Option<(acacia_editor_host::new_project::NewProjectDraft, Option<u64>, bool)>,
-    templates: Vec<(String, String)>,
+    templates: Vec<acacia_editor_host::new_project::NewProjectTemplate>,
 }
 
 impl Projects {
@@ -113,16 +113,26 @@ impl Projects {
         ] {
             presentation::text(commands, document, &format!("new-project-{name}"), value);
         }
+        presentation::text(commands, document, "new-project-target", &draft.target_path());
         rows.publish(
             commands,
             document,
             "project-templates",
             self.templates
                 .iter()
-                .map(|(id, label)| {
-                    UiCollectionRow::new(id)
-                        .text("label", label)
-                        .text("class", if id == &draft.template { "selected" } else { "" })
+                .map(|template| {
+                    UiCollectionRow::new(&template.id)
+                        .text("label", &template.label)
+                        .text("description", &template.description)
+                        .text("icon", &template.icon)
+                        .text(
+                            "class",
+                            if template.id == draft.template {
+                                "selected"
+                            } else {
+                                ""
+                            },
+                        )
                 })
                 .collect(),
         );

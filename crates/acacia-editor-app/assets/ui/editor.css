@@ -680,13 +680,22 @@ input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cur
 .new-project-location-row { display: flex; flex-direction: row; align-items: center; height: 28px; gap: 6px; }
 #new-project-location { flex-grow: 1; min-width: 0; }
 #new-project-browse { width: auto; height: 28px; padding: 0 10px; gap: 6px; flex-shrink: 0; }
-.project-templates { display: flex; flex-direction: row; gap: 8px; }
-.project-template { position: relative; flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; padding: 6px 10px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-raised); color: var(--text-2); }
+.project-templates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.project-template { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; min-width: 0; min-height: 48px; padding: 8px 10px; gap: 3px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-raised); color: var(--text-2); text-align: left; }
 .project-template:hover { background-color: var(--bg-raised-hover); color: var(--text); }
 .project-template.selected { background-color: rgba(110, 148, 204, 0.24); color: var(--text); box-shadow: none; }
-.template-size { visibility: hidden; padding: 3px 0; line-height: 1.32; white-space: nowrap; font-size: 12px; }
-.template-label { position: absolute; left: 10px; right: 10px; top: 9px; line-height: 1.32; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: center; font-size: 12px; font-weight: 500; }
-.project-template.selected .template-label { color: var(--accent); font-weight: 600; }
+.template-head { display: flex; flex-direction: row; align-items: center; gap: 8px; width: 100%; min-width: 0; pointer-events: none; }
+.template-icon { width: 12px; height: 12px; flex-shrink: 0; background-size: 12px 12px; background-repeat: no-repeat; background-position: center; }
+.template-icon.cube { background-image: url(project://assets/ui/icons/cube.png); }
+.template-icon.squares-2x2 { background-image: url(project://assets/ui/icons/squares-2x2.png); }
+.template-icon.wrench-screwdriver { background-image: url(project://assets/ui/icons/wrench-screwdriver.png); }
+.template-icon.code-bracket { background-image: url(project://assets/ui/icons/code-bracket.png); }
+.template-icon.document-text { background-image: url(project://assets/ui/icons/document-text.png); }
+.template-label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: 12px; font-weight: 600; pointer-events: none; }
+.project-template.selected .template-label { color: var(--accent); }
+.template-desc { width: 100%; color: var(--text-3); font-size: 11px; line-height: 1.32; white-space: normal; pointer-events: none; }
+.new-project-footer { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
+#new-project-target { flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-3); font-family: var(--font-mono); font-size: 11px; }
 
 
 .inspector-lighting-status {

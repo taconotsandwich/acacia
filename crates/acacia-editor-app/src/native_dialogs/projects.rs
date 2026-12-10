@@ -1,11 +1,13 @@
 use super::*;
 use acacia_editor_host::project_window::workflow::ProjectUpdate;
 
-pub(super) fn templates() -> Vec<(String, String)> {
-    acacia_project::scaffold::bundled_template_preset_pairs().unwrap_or_else(|error| {
-        tracing::error!(%error, "could not load project templates");
-        Vec::new()
-    })
+pub(super) fn templates() -> Vec<acacia_editor_host::new_project::NewProjectTemplate> {
+    acacia_project::scaffold::bundled_template_presets()
+        .map(|presets| presets.into_iter().map(Into::into).collect())
+        .unwrap_or_else(|error| {
+            tracing::error!(%error, "could not load project templates");
+            Vec::new()
+        })
 }
 
 pub(super) fn open(world: &World) -> PendingDialog {

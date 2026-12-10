@@ -136,3 +136,75 @@ fn project_confirm_submits_one_draft_and_locks_the_form_until_completion() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+fn row_text(row: &acacia_ui_mount::UiCollectionRecord, field: &str) -> String {
+    row.field(acacia_ui_api::UiCollectionFieldId::from_name(field))
+        .and_then(acacia_ui_mount::UiBindingValue::as_text)
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Each template card carries its label, its description and the name of its
+/// icon, and only the draft's template is marked selected.
+#[test]
+fn template_cards_publish_their_label_description_and_icon() {
+    use acacia_editor_host::new_project::NewProjectTemplate;
+    let (mut app, thread, entity) = fixture();
+    let template = |id: &str, label: &str, description: &str, icon: &str| NewProjectTemplate {
+        id: id.into(),
+        label: label.into(),
+        description: description.into(),
+        icon: icon.into(),
+    };
+    app.world.resource_mut::<EditorPlatform>().templates = vec![
+        template("first", "First", "Does the first thing", "cube"),
+        template("second", "Second", "Does the second thing", "squares-2x2"),
+    ];
+    begin(&mut app, entity);
+    app.world.resource_mut::<EditorPlatform>().new_project.template = "second".into();
+    type_name(&mut app, entity, "a");
+    let rows = activity::rows(&app, entity, "project-templates");
+    let cards = rows
+        .iter()
+        .map(|row| {
+            [
+                row_text(row, "label"),
+                row_text(row, "description"),
+                row_text(row, "icon"),
+                row_text(row, "class"),
+            ]
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        cards,
+        [
+            ["First", "Does the first thing", "cube", ""],
+            ["Second", "Does the second thing", "squares-2x2", "selected"],
+        ]
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// The footer shows the path the project will be created at and follows the
+/// name field.
+#[test]
+fn the_footer_names_the_path_the_project_will_be_created_at() {
+    let (mut app, thread, entity) = fixture();
+    begin(&mut app, entity);
+    let target = |app: &App| {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let element = document.element_handle("new-project-target").unwrap();
+        acacia_ui_mount::presentation_text(document, element).unwrap()
+    };
+    let location = app.world.resource::<EditorPlatform>().new_project.location.clone();
+    assert_eq!(target(&app), location, "no name yet");
+    type_name(&mut app, entity, "arena");
+    assert_eq!(
+        std::path::Path::new(&target(&app)),
+        std::path::Path::new(&location).join("arena")
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

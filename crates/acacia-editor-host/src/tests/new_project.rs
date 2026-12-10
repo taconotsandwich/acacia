@@ -17,6 +17,47 @@ fn draft_cancel_and_reopen_discard_old_values_and_errors() {
     assert!(draft.open && draft.name.is_empty());
 }
 
+#[test]
+fn target_path_joins_the_trimmed_name_onto_the_location() {
+    let mut draft = NewProjectDraft::default();
+    draft.begin(None, PathBuf::from("/projects"));
+    assert_eq!(draft.target_path(), "/projects", "no name yet");
+    draft.edit("name", "  arena ");
+    assert_eq!(Path::new(&draft.target_path()), Path::new("/projects").join("arena"));
+    draft.edit("location", "  ");
+    assert_eq!(draft.target_path(), "", "no location");
+}
+
+#[test]
+fn templates_carry_a_description_and_an_icon_in_catalog_order() {
+    let templates = acacia_project::scaffold::bundled_template_presets()
+        .unwrap()
+        .into_iter()
+        .map(NewProjectTemplate::from)
+        .collect::<Vec<_>>();
+    let ids = templates
+        .iter()
+        .map(|template| template.id.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        ids,
+        [
+            "sample-3d-minimal",
+            "sample-2d-minimal",
+            "sample-core",
+            "sample-rust-minimal",
+            "sample-nostd-minimal"
+        ]
+    );
+    assert_eq!(templates[0].label, "3D Minimal");
+    assert_eq!(templates[0].icon, "cube");
+    assert!(
+        templates
+            .iter()
+            .all(|t| !t.description.is_empty() && !t.icon.is_empty())
+    );
+}
+
 fn temp_dir() -> tempfile::TempDir {
     tempfile::tempdir().unwrap()
 }
