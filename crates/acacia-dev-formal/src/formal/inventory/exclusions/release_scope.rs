@@ -142,13 +142,6 @@ pub(super) const RELEASE_SCOPE_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-play-child example `controlled-play-child` is excluded from libtest correctness evidence because it is a controlled-clock Play child executable and Cargo test does not execute this example main.",
     },
     ExclusionRow {
-        package: "acacia-build",
-        target: "bake_player_library",
-        target_kind: "example",
-        target_class: "example",
-        rationale: "acacia-build example `bake_player_library` is excluded as a producer of player shader artifacts; runtime GPU oracles execute the baked library and supply correctness evidence.",
-    },
-    ExclusionRow {
         package: "acacia-shader-aot",
         target: "generate_compute_fixtures",
         target_kind: "example",

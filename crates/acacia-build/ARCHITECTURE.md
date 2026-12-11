@@ -146,5 +146,3 @@ down after node packing, whether the steps succeeded or not.
   `build_project_report_outcome`, for `acacia-cli` and `acacia-run`.
 - `build_packaged_project_tests` and `compile_managed_project_tests`, for
   `acacia-test-runner`; `validate_dlc`, for `acacia check`.
-- The `bake_player_library` example bakes the player shader library for a
-  package set and backend.

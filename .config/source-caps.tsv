@@ -356,7 +356,7 @@ crates/acacia-dev-formal/src/formal/catalog.rs	-	2
 crates/acacia-dev-formal/src/formal/inventory/coverage.rs	-	1
 crates/acacia-dev-formal/src/formal/inventory/exclusions.rs	-	41
 crates/acacia-dev-formal/src/formal/inventory/exclusions/benchmarks.rs	-	70
-crates/acacia-dev-formal/src/formal/inventory/exclusions/release_scope.rs	-	27
+crates/acacia-dev-formal/src/formal/inventory/exclusions/release_scope.rs	-	26
 crates/acacia-dev-formal/src/formal/projection.rs	-	1
 crates/acacia-dev-formal/src/kani/registry.rs	-	3
 crates/acacia-dev-formal/src/tests/coverage.rs	-	1
