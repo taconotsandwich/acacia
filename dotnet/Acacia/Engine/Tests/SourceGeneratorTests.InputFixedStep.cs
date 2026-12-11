@@ -80,6 +80,7 @@ internal static class Consumer
     [Fact]
     public void InputOnlyEngineCanCompileAndUseFixedStepFrames()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         string enginePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "InputOnly", "Acacia.Engine.dll");
         CSharpCompilation compilation = CSharpCompilation.Create(
             "InputOnlyFrameConsumer",
@@ -100,7 +101,7 @@ internal static class Consumer
                         PlayerControls controls, PlayerControls.GameplayFrameHandler handler) =>
                         controls.Gameplay.FixedStep += handler;
                 }
-                """)],
+                """, cancellationToken: cancellationToken)],
             TrustedPlatformReferences.WithoutAcacia().Append(MetadataReference.CreateFromFile(enginePath)),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         Assert.NotNull(compilation.GetTypeByMetadataName("Acacia.Engine.InputUser"));
@@ -118,7 +119,8 @@ internal static class Consumer
             {
                 ["build_property.RootNamespace"] = "Demo",
             }));
-        driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out var diagnostics);
+        driver.RunGeneratorsAndUpdateCompilation(
+            compilation, out Compilation output, out var diagnostics, cancellationToken);
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         INamedTypeSymbol frame = Assert.IsAssignableFrom<INamedTypeSymbol>(
             output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrame"));
@@ -143,6 +145,7 @@ internal static class Consumer
     [Fact]
     public void DescriptorsWithoutPackageReferencesReportTheirRequiredPackages()
     {
+        var cancellationToken = TestContext.Current.CancellationToken;
         CSharpCompilation compilation = CSharpCompilation.Create(
             "MissingPackageConsumer",
             references: TrustedPlatformReferences.WithoutAcacia(),
@@ -162,10 +165,11 @@ internal static class Consumer
                 new InMemoryAdditionalText("/project/Face.acaciadata",
                     "type = \"acacia.animation3d.morphbinding\"\nclass_name = \"Face\""),
             ]);
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation output, out var diagnostics);
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation, out Compilation output, out var diagnostics, cancellationToken);
 
         Assert.Empty(driver.GetRunResult().GeneratedTrees);
-        Assert.DoesNotContain(output.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(output.GetDiagnostics(cancellationToken), d => d.Severity == DiagnosticSeverity.Error);
         Assert.Collection(diagnostics.OrderBy(d => d.Id).ThenBy(d => d.GetMessage(), StringComparer.Ordinal),
             d => Assert.Contains("acacia-rendering3d", d.GetMessage()),
             d =>

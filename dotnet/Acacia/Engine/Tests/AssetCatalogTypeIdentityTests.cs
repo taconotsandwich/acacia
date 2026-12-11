@@ -15,7 +15,11 @@ public class AssetCatalogTypeIdentityTests
 
     private static IEnumerable<(Type Wrapper, string Key)> AnnotatedTypes()
     {
-        Assembly[] assemblies = [typeof(Asset).Assembly, typeof(global::Acacia.Editor.EditorAssets).Assembly];
+        Assembly[] assemblies =
+        [
+            typeof(Asset).Assembly,
+            typeof(global::Acacia.Editor.Assets.EditorAssets).Assembly,
+        ];
         foreach (Type type in assemblies.SelectMany(assembly => assembly.GetTypes())
             .OrderBy(type => type.FullName, StringComparer.Ordinal))
         {
