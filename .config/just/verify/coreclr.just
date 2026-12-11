@@ -13,7 +13,7 @@ coreclr-fixture-import-worker: import-fixture-worker
 [env("DOTNET_CLI_USE_MSBUILD_SERVER", "0")]
 coreclr-engine-build:
     rm -f target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll
-    dotnet build dotnet/Acacia/Engine/Acacia.Engine.csproj --nologo -p:AcaciaEditor=true
+    env -u AcaciaEnginePackageDefines -u AcaciaDotnetOutputRoot dotnet build dotnet/Acacia/Engine/Acacia.Engine.csproj --nologo -p:AcaciaEditor=true
     .config/just/require-produced target/dotnet/bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll
 
 # CoreCLR scripted play compile
