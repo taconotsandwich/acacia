@@ -471,3 +471,51 @@ fn action_digest_diff_surfaces_a_disappearing_model_subasset_for_refresh() {
         "assets/hero.glb#animation/1.acaciadata"
     );
 }
+
+#[test]
+fn build_handoff_is_ready_when_idle_and_after_in_flight_import_settles() {
+    crate::initialize_editor_registry();
+    let project_dir = tempfile::tempdir().expect("create project temp dir");
+    std::fs::create_dir_all(project_dir.path().join("assets")).expect("create assets dir");
+    std::fs::write(
+        project_dir.path().join("acacia.toml"),
+        "[project]\nname = \"handoff-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .expect("write project manifest");
+    let (mut session, _) = EditorSession::open_project(project_dir.path(), None).expect("open project");
+    let mut watcher = build_import_watcher(&session).expect("import watcher");
+
+    let idle = watcher.build_handoff();
+    assert!(idle.is_ready(), "an idle watcher handoff must be immediately ready");
+    let cancel = acacia_editor::project::BuildCancelHandle::new();
+    let worker_cancel = cancel.clone();
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let _ = done_tx.send(idle.wait(&worker_cancel));
+    });
+    match done_rx.recv_timeout(Duration::from_secs(2)) {
+        Ok(result) => {
+            worker.join().expect("handoff wait thread panicked");
+            assert!(result.is_ok(), "{result:?}");
+        }
+        Err(_) => {
+            cancel.cancel();
+            let _ = worker.join();
+            panic!("idle BuildImportHandoff::wait did not return promptly");
+        }
+    }
+
+    std::fs::write(project_dir.path().join("assets/late.txt"), b"hello").expect("write asset");
+    let release = watcher.hold_test_import(&mut session, "assets/late.txt");
+    let busy = watcher.build_handoff();
+    assert!(!busy.is_ready(), "an in-flight import must hold the handoff");
+    release.send(()).expect("release held import");
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !busy.is_ready() {
+        assert!(Instant::now() < deadline, "handoff did not become ready after import");
+        watcher.advance_build_handoff(&mut session);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(busy.is_ready());
+}

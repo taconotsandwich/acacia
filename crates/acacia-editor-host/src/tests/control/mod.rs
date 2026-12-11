@@ -268,12 +268,25 @@ fn a_character_split_across_polls_arrives_whole() {
 
 #[test]
 fn write_response_returns_false_immediately_on_broken_pipe() {
-    use std::os::unix::net::UnixStream;
-    use std::sync::atomic::AtomicBool;
-
     let (mut writer, reader) = UnixStream::pair().unwrap();
     drop(reader);
-    let stop = AtomicBool::new(false);
+    let stop = Arc::new(AtomicBool::new(false));
+    let worker_stop = Arc::clone(&stop);
+    let (done_tx, done_rx) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let wrote = write_response(&mut writer, b"hello\n", &worker_stop);
+        let _ = done_tx.send(wrote);
+    });
 
-    assert!(!write_response(&mut writer, b"hello\n", &stop));
+    match done_rx.recv_timeout(Duration::from_secs(30)) {
+        Ok(wrote) => {
+            worker.join().expect("write_response worker panicked");
+            assert!(!wrote);
+        }
+        Err(_) => {
+            stop.store(true, Ordering::SeqCst);
+            let _ = worker.join();
+            panic!("write_response did not return on broken pipe within 30s");
+        }
+    }
 }
