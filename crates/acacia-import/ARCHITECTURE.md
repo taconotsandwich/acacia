@@ -24,7 +24,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl`; importer reload, action cache setup, batch progress |
+| `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl`, `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`; incremental editor target preparation (`prepare_editor_target`), importer reload, action cache setup, batch progress |
 | `project_catalog` | `HostPluginRole` and a project's `WorkerInitialization`: engine packages, native importer artifacts for the host role, script crates under the assets |
 | `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, resolution, publication and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `ImportBatchProgress`, `RegistryValidationMode` |
 | `registry`, `evaluation` | `ImporterRegistry`, the worker catalog and supervisor behind `analyze` and `execute`; `ImportEvaluation`, whether a recorded action is current |
@@ -144,7 +144,7 @@ republishes morph bindings.
 
 ## Entry points
 
-- `ProjectImportService::open` and its variants, used by the editor,
-  `acacia-build` and `acacia-import-cli`.
+- `ProjectImportService::open`, `open_editor`, `prepare_editor_target`,
+  used by the editor, `acacia-build`, `acacia-test-runner` and `acacia-import-cli`.
 - `run_import_worker_stdio`, the body of the worker binary.
 - `AssetWatcherPlugin` for hot reload.

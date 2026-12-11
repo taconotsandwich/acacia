@@ -56,7 +56,8 @@ Package: `acacia-persistence`. Zone: tooling.
 
 - `acacia-editor-protocol`, `acacia-app`, `acacia-editor-play`,
   `acacia-project`; with `runtime`, `acacia-editor-runtime` and
-  `acacia-runtime` (its `acacia-persistence` feature).
+  `acacia-runtime` (its `acacia-persistence` feature). Dev-dependencies
+  include `acacia-asset` (`authoring`) for test project stores.
 - Dependents: `acacia-editor-app` and `acacia-play-child`, each through
   its `editor-package-acacia-persistence` feature.
 

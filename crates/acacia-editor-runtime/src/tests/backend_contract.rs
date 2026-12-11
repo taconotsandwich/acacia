@@ -13,6 +13,7 @@ use acacia_editor_play::backend_contract;
 #[test]
 fn backend_contract_holds_for_the_in_process_runtime_backend() {
     let project = tempfile::tempdir().expect("temp project root");
+    crate::test_support::publish_empty_editor_imports(project.path());
 
     backend_contract::run_all(project.path(), || RuntimePlayBackend::new(&[]));
 }

@@ -28,9 +28,8 @@ pub use registry_io::fixture_worker_executable;
 #[cfg(test)]
 pub(crate) use registry_io::project_import_service_for_project_target;
 pub(crate) use registry_io::{
-    EditorTargetHeal, begin_journaled_asset_write, commit_project_asset_write, committed_generation,
-    prepare_editor_target, project_import_service_for_project, register_project_source_asset,
-    validate_asset_registry_for_project,
+    begin_journaled_asset_write, commit_project_asset_write, committed_generation, project_import_service_for_project,
+    register_project_source_asset, validate_asset_registry_for_project,
 };
 pub fn load_asset_registry(
     service: &ProjectImportService,

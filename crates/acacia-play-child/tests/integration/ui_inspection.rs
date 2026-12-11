@@ -34,6 +34,9 @@ fn the_compiled_child_answers_for_the_ui_domain() {
         ),
     )
     .expect("write project manifest enabling acacia-ui");
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).expect("begin empty import store");
+    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+    write.commit().expect("commit empty editor manifest");
     let mut backend =
         IpcPlayBackend::spawn_with_timeout(&play_child(), CHILD_TIMEOUT).expect("the compiled child must spawn");
     backend

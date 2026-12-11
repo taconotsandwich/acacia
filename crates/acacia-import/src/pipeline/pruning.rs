@@ -1,15 +1,14 @@
 use std::path::Path;
 
-use acacia_asset::AssetRegistryError;
+use acacia_asset::{AssetKey, AssetRegistryError};
+use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::ImportPipeline;
 use super::failure::{FailingSource, source_failure};
 
 impl ImportPipeline {
-    // Only a full successful discovery authorizes reconciliation. A disabled
-    // importer, a hidden source, or an unselected file is not a deletion.
-    pub(super) fn prune_deleted_sources(&mut self) -> Result<(), ImportFailure> {
+    pub(super) fn deleted_sources(&self) -> Result<Vec<(AssetId, AssetKey)>, ImportFailure> {
         let mut deleted = Vec::new();
         for entry in self.registry.all_entries() {
             let key = entry.key();
@@ -36,6 +35,13 @@ impl ImportPipeline {
                 }
             }
         }
+        Ok(deleted)
+    }
+
+    // Only a full successful discovery authorizes reconciliation. A disabled
+    // importer, a hidden source, or an unselected file is not a deletion.
+    pub(super) fn prune_deleted_sources(&mut self) -> Result<(), ImportFailure> {
+        let deleted = self.deleted_sources()?;
         for (id, key) in deleted {
             self.registry.remove_source_or_subasset(id);
             self.manifest.remove_source(&key);

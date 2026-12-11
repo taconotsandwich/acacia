@@ -31,6 +31,10 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     write_project(&root, &project);
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
     let canceled = Default::default();
+    stage_import_worker();
+    if !staged_import_worker()?.is_file() {
+        return Err("prepared import worker is missing".into());
+    }
     let native =
         acacia_test_runner::project_image(&project, TestBuildRequest::default(), &Default::default(), &canceled)
             .map_err(|error| format!("prepare native video script image: {error}"))?;
@@ -40,10 +44,6 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
         .map_err(|error| format!("discover prepared video case: {error}"))?;
     if cases.len() != 1 {
         return Err(format!("expected one packaged video case, got {}", cases.len()));
-    }
-    stage_import_worker();
-    if !staged_import_worker()?.is_file() {
-        return Err("prepared import worker is missing".into());
     }
     let player = acacia_test_runner::project_image(
         &project,

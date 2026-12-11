@@ -64,6 +64,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, managed: bool, name: &str) {
         super::project_support::QualificationDirectory::new("ACACIA_AUDIO_LIVE_TEST_PROJECT", "audio-acceptance");
     if env::var_os("ACACIA_AUDIO_TEST_CONTROL").is_none() {
         write_project(&directory.project, managed);
+        stage_import_worker();
         // Compile before starting the private server. Its 90-second runtime
         // budget then covers execution and cleanup, not a cold production build.
         let app = acacia_test_runner::project_image(
@@ -88,7 +89,6 @@ fn qualify(host: TestHost, runtime: TestRuntime, managed: bool, name: &str) {
             if managed { 2 } else { 1 }
         );
         let player = if host == TestHost::Player {
-            stage_import_worker();
             Some(
                 acacia_test_runner::project_image(
                     &directory.project,

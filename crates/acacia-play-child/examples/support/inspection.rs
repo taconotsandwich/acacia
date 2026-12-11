@@ -117,9 +117,19 @@ pub(super) fn serve_child(wire: impl Write) {
         .expect("the service loop must serve until the host is done");
 }
 
+fn ensure_empty_editor_manifest(project: &Path) {
+    let target = acacia_asset::ImportTarget::editor();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project).expect("begin empty import store");
+    if write.manifest(&target).is_none() {
+        let _ = write.manifest_mut(&target);
+        write.commit().expect("commit empty editor manifest");
+    }
+}
+
 /// A process serving [`fixture_play_child`], behind the proxy the editor uses.
 #[cfg(test)]
 pub(super) fn fixture_child(project: &TempDir) -> IpcPlayBackend {
+    ensure_empty_editor_manifest(project.path());
     let script = project.path().join("fixture-child.sh");
     let test_binary = std::env::current_exe().expect("a test binary must know its path");
     acacia_fs::test_support::write_executable(
@@ -159,6 +169,7 @@ pub(super) fn entered_with_script(project: &Path, script: &Path) -> (IpcPlayBack
 }
 
 fn enter(mut backend: IpcPlayBackend, project: &Path) -> (IpcPlayBackend, PlaySessionId) {
+    ensure_empty_editor_manifest(project);
     backend
         .enter(&minimal_world(), project)
         .expect("the fixture child must enter the world");

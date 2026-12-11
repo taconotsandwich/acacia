@@ -18,8 +18,9 @@ fn ids(diff: &PlayWorldDiff) -> Vec<Uuid> {
 }
 
 fn entered(world: &NodeFile) -> RuntimePlayBackend {
+    let project = no_package_project();
     let mut backend = RuntimePlayBackend::new(&[]);
-    backend.enter(world, Path::new(".")).unwrap();
+    backend.enter(world, project.path()).unwrap();
     backend
 }
 
@@ -86,7 +87,8 @@ fn the_camera_status_describes_the_running_world() {
             focused: true,
         })
         .unwrap();
-    backend.enter(&two_root_world(), Path::new(".")).unwrap();
+    let project = no_package_project();
+    backend.enter(&two_root_world(), project.path()).unwrap();
 
     assert_eq!(
         backend.camera_status().as_deref(),

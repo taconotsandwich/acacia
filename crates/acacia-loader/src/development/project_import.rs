@@ -8,11 +8,21 @@ use crate::{AssetError, AssetProvider, AssetServer, CatalogEntry, GroupDescripto
 /// Mount one published import snapshot and target. It remains pinned until the
 /// caller explicitly mounts another snapshot. Replacing a mount updates tracked
 /// assets through the loader's normal dependency and event processing.
+///
+/// Rejects stores that carry no manifest for `target`; a published empty
+/// manifest for `target` is valid and mounts an empty catalog.
 pub fn mount_project_imports(
     server: &mut AssetServer,
     store: Arc<ProjectImportStore>,
     target: ImportTarget,
 ) -> Result<(), AssetRegistryError> {
+    let manifest = store.manifest(&target).ok_or_else(|| {
+        AssetRegistryError::Import(format!(
+            "project import store at {} has no manifest for target {}",
+            store.root().display(),
+            target.cache_key()
+        ))
+    })?;
     let group = format!(
         "project-import://{}/{}",
         store
@@ -22,11 +32,7 @@ pub fn mount_project_imports(
         target.cache_key()
     );
     let mut catalog = DevelopmentCatalog::new();
-    for record in store
-        .manifest(&target)
-        .into_iter()
-        .flat_map(|manifest| manifest.all_records())
-    {
+    for record in manifest.all_records() {
         for output in &record.outputs {
             let source = store.registry().lookup(output.asset_id).ok_or_else(|| {
                 AssetRegistryError::Import(format!("imported asset {} has no registry entry", output.asset_id))

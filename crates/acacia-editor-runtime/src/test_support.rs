@@ -18,8 +18,48 @@ pub fn two_root_world() -> NodeFile {
     save_world_node(&app.world, Uuid::new_v4(), "TwoRootWorld", &[root_a, root_b]).expect("world should serialize")
 }
 
+/// A temporary empty project root carrying a published empty editor import
+/// manifest, removed on drop.
+pub struct TestProjectDir(std::path::PathBuf);
+
+impl TestProjectDir {
+    pub fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("acacia-test-project-{}", Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        publish_empty_editor_imports(&dir);
+        Self(dir)
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Default for TestProjectDir {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for TestProjectDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Publish an empty import manifest for the editor target in `project` if none
+/// is committed yet, so Play tests can mount imports without running a worker.
+pub fn publish_empty_editor_imports(project: &Path) {
+    let target = acacia_asset::ImportTarget::editor();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project).unwrap();
+    if write.manifest(&target).is_none() {
+        let _ = write.manifest_mut(&target);
+        write.commit().unwrap();
+    }
+}
+
 /// Write the manifest of a project that enables `packages`, followed by
-/// `extra`.
+/// `extra`, and ensure an empty editor import manifest is published.
 pub fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
     let packages = packages
         .iter()
@@ -31,6 +71,7 @@ pub fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
         format!("[engine.packages]\nenabled = [{packages}]\n{extra}"),
     )
     .unwrap();
+    publish_empty_editor_imports(project);
 }
 
 /// Enter Play with fixture systems installed before the world loads.

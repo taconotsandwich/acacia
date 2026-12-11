@@ -16,6 +16,7 @@ acacia-project = { path = "../acacia-project" }
 acacia-runtime = { path = "../acacia-runtime", default-features = false, features = ["acacia-persistence"], optional = true }
 
 [dev-dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-binary = { path = "../acacia-binary" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-storage = { path = "../acacia-storage" }

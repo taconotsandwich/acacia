@@ -359,6 +359,7 @@ fn generation_activation_rejects_catalog_incompatible_candidate_without_changing
 include!("batch_tests.rs");
 include!("action_cache_tests.rs");
 include!("deletion_tests.rs");
+include!("editor_target_tests.rs");
 include!("selected_batch_tests.rs");
 include!("cache_recovery_tests.rs");
 
