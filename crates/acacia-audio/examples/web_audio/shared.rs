@@ -7,7 +7,7 @@ use std::{
     process::Command,
 };
 
-const WASM_BINDGEN_PATH: &str = "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH";
+const WASM_BINDGEN_PATH: &str = "ACACIA_WASM_BINDGEN_PATH";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Host {
@@ -49,12 +49,12 @@ impl Host {
     }
 }
 
-/// The wasm-bindgen the acceptance.fixture-wasm-bindgen recipe stages, which
+/// The wasm-bindgen the web.fixture-wasm-bindgen recipe stages, which
 /// must be the version the fixture's Cargo.lock binds.
 pub(crate) fn locked_wasm_bindgen(root: &Path, fixture: &str) -> PathBuf {
     let path = env::var_os(WASM_BINDGEN_PATH).map(PathBuf::from).unwrap_or_else(|| {
         panic!(
-            "{WASM_BINDGEN_PATH} is not set; the acceptance.fixture-wasm-bindgen recipe \
+            "{WASM_BINDGEN_PATH} is not set; the web.fixture-wasm-bindgen recipe \
                  stages the locked wasm-bindgen it names"
         )
     });

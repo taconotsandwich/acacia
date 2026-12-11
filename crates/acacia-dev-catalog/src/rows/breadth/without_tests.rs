@@ -14,8 +14,6 @@ use crate::{
 /// does not judge them. A package's own row, `breadth.<package>`, stays here
 /// only while no target it runs holds a test ([`validate`]).
 pub const ROWS_WITHOUT_TESTS: &[&str] = &[
-    // The package only builds a native script plugin and defines no tests.
-    "breadth.acacia-acceptance-native-script-probe",
     // The dependency-free audio plugin SDK defines no tests: acacia-bindgen's
     // audio_processor_abi checks its layouts against the C header, and
     // acacia-audio's processor tests register and load plugins through it.

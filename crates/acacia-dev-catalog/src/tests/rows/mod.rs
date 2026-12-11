@@ -131,12 +131,12 @@ fn editor_packages_have_only_the_two_supported_native_host_checks() {
 }
 
 #[test]
-fn the_native_script_probe_row_prints_no_runner_kind() {
+fn a_row_without_tests_prints_no_runner_kind() {
     let root = acacia_dev_support::workspace_root().unwrap();
     let (breadth, _) = workspace_rows();
     let row = breadth
         .iter()
-        .find(|row| row.id == "breadth.acacia-acceptance-native-script-probe")
+        .find(|row| row.id == "breadth.acacia-package-editor-fixture")
         .unwrap();
     let line = json_line(&root, row).unwrap();
     let line: serde_json::Value = serde_json::from_str(&line).unwrap();

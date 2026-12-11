@@ -65,7 +65,7 @@ coreclr-project-tests-managed:
 coreclr-project-tests-managed-editor: import-fixture-worker
     cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-ui --test integration -- managed_editor_project:: --ignored
 
-# managed CoreCLR audio parity with the native acceptance probes
+# managed CoreCLR offline audio matches the native signals, clocks, recordings and cleanup
 [private, group("test-framework")]
 [metadata("id=coreclr.project-tests-audio-managed", "timeout=7200", "host=dev-only-host", "probe=gpu-adapter-any", "resource=dotnet-output,gpu,project-play-build", "kind=libtest", "needs=dotnet", "packages=every")]
 [env("CARGO_INCREMENTAL", "0")]

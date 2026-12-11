@@ -9,7 +9,6 @@ use acacia_engine_packages::{
     resolve_editor_engine_packages, scoped_cargo_features,
 };
 
-use crate::acceptance_artifacts::ACCEPTANCE_TEST_WORKER;
 use crate::import_artifacts::{IMPORT_FIXTURE_WORKER, IMPORT_FIXTURE_WORKER_BUILD_ARGS};
 use crate::target_device_artifacts::ACCEPTANCE_TARGET_DEVICE_RUNNER;
 use crate::test_artifacts::{CargoArtifactSelector, capture_cargo_artifacts, contained, publish_executable};
@@ -36,6 +35,11 @@ pub const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
 #[cfg(not(windows))]
 pub const ACCEPTANCE_EDITOR_UI_DRIVER: &str =
     "target/acacia-dev/acceptance-editor-driver/debug/examples/hierarchy-driver";
+
+#[cfg(windows)]
+pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
+#[cfg(not(windows))]
+pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test";
 
 const PLAY_CHILD_FIXTURE: &str = "target/acacia-dev/play-child-fixture/debug/acacia-play-child";
 const CONTROLLED_PLAY_CHILD_FIXTURE: &str =

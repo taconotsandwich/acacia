@@ -40,7 +40,7 @@ tween-allocations:
 tween-allocations-audio:
     env -u CARGO_BUILD_TARGET cargo test --locked -p acacia-tween --no-default-features --features audio,script-bridge --test allocations --test integration --no-fail-fast -- audio
 
-# Adapter-capable libraries for the required-native managed acceptance suite.
+# Native libraries with the tween adapters, which tween.managed requires.
 [private, group("tween"), group("general")]
 [metadata("id=tween.managed-native-ffi", "timeout=1800", "host=per-host")]
 tween-managed-native-ffi:

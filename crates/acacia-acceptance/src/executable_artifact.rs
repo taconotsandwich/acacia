@@ -55,7 +55,7 @@ impl ExecutableRole {
             Self::Dotnet => "DOTNET_HOST_PATH",
             Self::ImportWorker => "ACACIA_IMPORT_FIXTURE_WORKER_PATH",
             Self::EditorUiDriver => "ACACIA_ACCEPTANCE_EDITOR_UI_DRIVER_PATH",
-            Self::WasmBindgen => "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH",
+            Self::WasmBindgen => "ACACIA_WASM_BINDGEN_PATH",
             Self::TargetDeviceRunner => "ACACIA_ACCEPTANCE_TARGET_DEVICE_RUNNER_PATH",
         }
     }

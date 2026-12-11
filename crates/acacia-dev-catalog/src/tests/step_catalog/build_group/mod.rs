@@ -341,14 +341,7 @@ fn steps_that_alone_build_in_a_folder_under_acacia_dev_free_it_together() {
         fixture("cli", "acacia-cli"),
         step(
             "bindgen",
-            &[
-                "cargo",
-                "run",
-                "-p",
-                "acacia-dev-fixtures",
-                "--",
-                "acceptance-wasm-bindgen",
-            ],
+            &["cargo", "run", "-p", "acacia-dev-fixtures", "--", "wasm-bindgen"],
         ),
         own("tools", "target/acacia-dev/tools"),
         step(
@@ -398,8 +391,8 @@ fn steps_that_alone_build_in_a_folder_under_acacia_dev_free_it_together() {
             (
                 "bindgen".to_owned(),
                 vec![
-                    format!("{ROOT}/target/acacia-dev/acceptance-wasm-bindgen/bin"),
-                    format!("{ROOT}/target/acacia-dev/acceptance-wasm-bindgen/build")
+                    format!("{ROOT}/target/acacia-dev/wasm-bindgen/bin"),
+                    format!("{ROOT}/target/acacia-dev/wasm-bindgen/build")
                 ]
             ),
             ("tools".to_owned(), folder("tools")),
@@ -426,7 +419,7 @@ fn no_code_reads_a_folder_the_catalog_frees() {
         // These compilation trees have no readers outside their builders.
         // Published outputs instead have explicit consumer memberships.
         .filter(|folder| {
-            ["dev-tests", "fixtures", "acceptance-wasm-bindgen/build"]
+            ["dev-tests", "fixtures", "wasm-bindgen/build"]
                 .iter()
                 .any(|private| folder == &format!("{}/target/acacia-dev/{private}", root.display()))
         })
@@ -435,16 +428,16 @@ fn no_code_reads_a_folder_the_catalog_frees() {
     assert_eq!(
         folders,
         BTreeSet::from([
-            "target/acacia-dev/acceptance-wasm-bindgen/build".to_owned(),
             "target/acacia-dev/dev-tests".to_owned(),
             "target/acacia-dev/fixtures".to_owned(),
+            "target/acacia-dev/wasm-bindgen/build".to_owned(),
         ])
     );
     // The fixture crate defines the folders it builds in; the verify recipes
     // are the steps.
     let defined = [
         "crates/acacia-dev-fixtures/src/fixtures.rs",
-        "crates/acacia-dev-fixtures/src/acceptance_artifacts.rs",
+        "crates/acacia-dev-fixtures/src/wasm_bindgen_cli.rs",
     ];
     let mut readers = Vec::new();
     let mut pending = ["crates", ".config", "containers", "samples", "dotnet", "justfile"]

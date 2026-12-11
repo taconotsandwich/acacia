@@ -1,38 +1,36 @@
+//! The wasm-bindgen CLI that `Cargo.lock` pins, which the web steps and the
+//! benchmarks that bind wasm read.
+
 use std::{collections::BTreeSet, fs, path::Path, process::Command};
 
 use acacia_dev_support::workspace_artifacts::{ArtifactKind, require_produced};
 
 #[cfg(windows)]
-pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test.exe";
+const WASM_BINDGEN: &str = "target/acacia-dev/wasm-bindgen/bin/wasm-bindgen.exe";
 #[cfg(not(windows))]
-pub const ACCEPTANCE_TEST_WORKER: &str = "target/acacia-dev/acceptance-test-worker/acacia-acceptance-test";
-
-#[cfg(windows)]
-pub const ACCEPTANCE_WASM_BINDGEN: &str = "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen.exe";
-#[cfg(not(windows))]
-pub const ACCEPTANCE_WASM_BINDGEN: &str = "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen";
+const WASM_BINDGEN: &str = "target/acacia-dev/wasm-bindgen/bin/wasm-bindgen";
 
 /// The folder the CLI installs into, and its build folder, which no other
 /// command reads or writes.
-const WASM_BINDGEN_ROOT: &str = "target/acacia-dev/acceptance-wasm-bindgen";
-pub const WASM_BINDGEN_BUILD: &str = "target/acacia-dev/acceptance-wasm-bindgen/build";
+const WASM_BINDGEN_ROOT: &str = "target/acacia-dev/wasm-bindgen";
+pub const WASM_BINDGEN_BUILD: &str = "target/acacia-dev/wasm-bindgen/build";
 
 const WASM_BINDGEN_PACKAGE: &str = "wasm-bindgen";
 
 /// Installs the wasm-bindgen CLI that Cargo.lock pins, unless the staged one
 /// already reports that version.
 pub fn stage_wasm_bindgen(args: Vec<String>) -> Result<(), String> {
-    require_no_args("acceptance-wasm-bindgen", &args)?;
+    require_no_args("wasm-bindgen", &args)?;
     let root = acacia_dev_support::workspace_root()?;
     let lock =
         fs::read_to_string(root.join("Cargo.lock")).map_err(|error| format!("read workspace Cargo.lock: {error}"))?;
     let version = locked_wasm_bindgen_version(&lock)?;
-    let executable = root.join(ACCEPTANCE_WASM_BINDGEN);
+    let executable = root.join(WASM_BINDGEN);
     if validate_wasm_bindgen(&executable, &version).is_err() {
         install_wasm_bindgen(&root, &version)?;
         validate_wasm_bindgen(&executable, &version)?;
     }
-    require_produced(&root, ACCEPTANCE_WASM_BINDGEN, ArtifactKind::Executable)
+    require_produced(&root, WASM_BINDGEN, ArtifactKind::Executable)
 }
 
 fn install_wasm_bindgen(root: &Path, version: &str) -> Result<(), String> {
@@ -125,5 +123,5 @@ fn validate_wasm_bindgen(executable: &Path, version: &str) -> Result<(), String>
 }
 
 #[cfg(test)]
-#[path = "tests/acceptance_artifacts/mod.rs"]
+#[path = "tests/wasm_bindgen_cli/mod.rs"]
 mod tests;

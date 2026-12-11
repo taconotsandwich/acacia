@@ -29,6 +29,6 @@ version = "0.2.126"
 
 #[test]
 fn artifact_commands_reject_positional_arguments() {
-    assert!(require_no_args("acceptance-wasm-bindgen", &[]).is_ok());
-    assert!(require_no_args("acceptance-wasm-bindgen", &["extra".to_owned()]).is_err());
+    assert!(require_no_args("wasm-bindgen", &[]).is_ok());
+    assert!(require_no_args("wasm-bindgen", &["extra".to_owned()]).is_err());
 }

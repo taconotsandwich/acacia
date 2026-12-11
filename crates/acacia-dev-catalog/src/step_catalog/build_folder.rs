@@ -9,8 +9,8 @@ use std::{
 };
 
 use acacia_dev_fixtures::{
-    acceptance_artifacts::WASM_BINDGEN_BUILD,
     fixtures::{FIXTURE_TARGET, FIXTURES, Fixture},
+    wasm_bindgen_cli::WASM_BINDGEN_BUILD,
 };
 
 use super::{CatalogStep, EnvValue};
@@ -25,14 +25,7 @@ pub(super) fn fixture_folder(step: &CatalogStep) -> Option<&'static str> {
     if fixture(step).is_some() {
         Some(FIXTURE_TARGET)
     } else if super::body::cargo_words(&step.command)
-        == [
-            "cargo",
-            "run",
-            "-p",
-            "acacia-dev-fixtures",
-            "--",
-            "acceptance-wasm-bindgen",
-        ]
+        == ["cargo", "run", "-p", "acacia-dev-fixtures", "--", "wasm-bindgen"]
     {
         Some(WASM_BINDGEN_BUILD)
     } else {
@@ -98,7 +91,7 @@ const CONSUMED: &[&str] = &[
     "target/acacia-dev/nostd-host",
     "target/acacia-dev/feature-coverage",
     "target/acacia-dev/editor-declarations",
-    "target/acacia-dev/acceptance-wasm-bindgen/bin",
+    "target/acacia-dev/wasm-bindgen/bin",
     "target/acacia-dev/managed-network-api",
     "target/acacia-dev/managed-network-browser-contract",
     "target/acacia-dev/managed-browser-network-contract",
@@ -150,7 +143,7 @@ pub(super) fn consumed_folders<'a>(root: &Path, steps: &'a [CatalogStep]) -> BTr
                     publications
                         .iter()
                         .any(|(name, output)| *name == fixture.name && output == folder)
-                }) || (folder == "target/acacia-dev/acceptance-wasm-bindgen/bin"
+                }) || (folder == "target/acacia-dev/wasm-bindgen/bin"
                     && fixture_folder(step) == Some(WASM_BINDGEN_BUILD))
             })
             .map(|step| step.id.as_str())

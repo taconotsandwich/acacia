@@ -2,7 +2,7 @@
 
 use std::{env, process::ExitCode};
 
-use acacia_dev_fixtures::{acceptance_artifacts, fixtures, import_artifacts, target_device_artifacts};
+use acacia_dev_fixtures::{fixtures, import_artifacts, target_device_artifacts, wasm_bindgen_cli};
 
 fn main() -> ExitCode {
     acacia_dev_support::drop_cargo_run_environment();
@@ -19,7 +19,6 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 
     match command.as_str() {
         "acceptance-target-runtime-probe" => target_device_artifacts::stage_target_runtime_probe(args),
-        "acceptance-wasm-bindgen" => acceptance_artifacts::stage_wasm_bindgen(args),
         "build-import-fixture" => import_artifacts::provision_build_import_fixture(args),
         "coreclr-import-fixture" => import_artifacts::provision_coreclr_import_fixture(args),
         "fixture" => fixtures::stage_fixture(args),
@@ -27,6 +26,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
             acacia_dev_support::print_task_help("acacia-dev-fixtures");
             Ok(())
         }
+        "wasm-bindgen" => wasm_bindgen_cli::stage_wasm_bindgen(args),
         other => Err(format!("unknown command '{other}'")),
     }
 }
