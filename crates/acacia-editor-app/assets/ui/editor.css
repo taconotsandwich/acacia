@@ -20,16 +20,6 @@ body {
 button { background-color: var(--bg-raised); color: var(--text); padding: 4px 10px; border-width: 0; border-radius: var(--r-sm); }
 button:hover { background-color: var(--bg-raised-hover); }
 button:disabled { background-color: var(--bg-subpanel); color: var(--text-3); }
-input[type="checkbox"] { appearance: none; position: relative; min-width: 18px; height: 20px; padding: 0 0 0 22px; border-width: 0; background-color: transparent; border-radius: var(--r-xs); cursor: pointer; }
-input[type="checkbox"]:empty { padding-left: 0; }
-input[type="checkbox"]:hover { background-color: var(--bg-hover); }
-input[type="checkbox"]:disabled { background-color: transparent; }
-input[type="checkbox"]:disabled { color: var(--text-3); cursor: default; }
-input[type="checkbox"]::before { content: ""; position: absolute; left: 4px; top: 50%; margin-top: -5px; width: 10px; height: 10px; border-width: 0; border-radius: 2px; background-color: var(--bg-inset); }
-input[type="checkbox"]:checked::before { background-color: var(--accent); }
-input[type="checkbox"]:checked::after { content: ""; position: absolute; left: 7px; top: 50%; margin-top: -2px; width: 4px; height: 4px; border-radius: 1px; background-color: var(--text-on-accent); }
-input[type="checkbox"]:disabled::before { background-color: var(--bg-subpanel); }
-input[type="checkbox"]:disabled::after { background-color: var(--text-3); }
 .slider-host { position: relative; height: 22px; }
 input[type="range"].flat-slider { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0 6px; border-width: 0; background-color: transparent; cursor: ew-resize; }
 input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 100%; text-align: center; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); color: var(--text); }
@@ -227,7 +217,7 @@ input::selection { background-color: #2b4a73; }
 
 .inspector-target { position: relative; height: 28px; flex-shrink: 0; background-color: #1e2028; border-width: 0; }
 .inspector-target.asset { height: 92px; }
-#inspector-enabled { position: absolute; left: 8px; top: 3px; width: 18px; height: 22px; }
+#inspector-enabled { position: absolute; left: 8px; top: 7px; }
 .inspector-icon { position: absolute; left: 10px; top: 3px; width: 18px; height: 22px; background-size: 14px 14px; opacity: 1; }
 .inspector-target.node .inspector-icon { left: 32px; }
 .inspector-target.node .inspector-icon, .inspector-target.asset .inspector-icon { width: 22px; background-color: var(--bg-raised); border-width: 0; border-radius: var(--r-sm); }
@@ -242,7 +232,7 @@ input::selection { background-color: #2b4a73; }
 .inspector-icon-wrap.inspector-debug { right: 32px; }
 .inspector-more { position: absolute; right: 6px; top: 3px; background-color: transparent; }
 .inspector-more:hover { background-color: var(--bg-hover); }
-input[type="checkbox"].inspector-icon-toggle { appearance: none; position: absolute; left: 0; top: 0; width: 100%; min-width: 22px; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-sm); background-color: transparent; }
+input[type="checkbox"].inspector-icon-toggle { appearance: none; position: absolute; left: 0; top: 0; width: 100%; min-width: 22px; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-sm); background-color: transparent; box-shadow: none; }
 input[type="checkbox"].inspector-icon-toggle:hover { background-color: var(--bg-hover); }
 input[type="checkbox"].inspector-icon-toggle::before, input[type="checkbox"].inspector-icon-toggle::after { display: none; }
 .inspector-icon-wrap img { width: 14px; height: 14px; opacity: 0.72; pointer-events: none; }
@@ -293,7 +283,7 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .field-icon.has-thumbnail .field-icon-default { visibility: hidden; }
 .field-badge { position: absolute; right: 12px; top: 8px; height: 16px; padding: 0 5px; align-content: center; background-color: var(--bg-raised); border-width: 0; border-radius: var(--r-xs); color: var(--text-2); font-size: 10px; white-space: nowrap; pointer-events: none; }
 .field-modified { position: absolute; right: 14px; top: 7px; width: 68px; height: 20px; align-content: center; text-align: right; color: var(--text-2); font-size: 10px; white-space: nowrap; pointer-events: none; }
-#field-section-enabled { position: absolute; right: 6px; top: 0; width: 18px; height: 32px; }
+#field-section-enabled { position: absolute; right: 6px; top: 6px; }
 #field-menu { position: absolute; right: 6px; top: 4px; }
 .inspector-section.has-menu .field-fold { right: 32px; }
 .inspector-section.has-menu .field-badge { right: 44px; }
@@ -375,8 +365,6 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .field-fixed { height: 20px; padding: 0 6px; align-content: center; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .field-swatch { width: 14px; height: 14px; margin-right: 4px; align-self: center; flex-shrink: 0; border-width: 0; border-radius: var(--r-xs); box-shadow: var(--shadow-1); }
 .field-swatch.css-color { width: 16px; height: 16px; margin-right: 8px; }
-input[type="checkbox"]#field-toggle { width: 22px; height: 26px; flex-shrink: 0; }
-input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 #field-picker { display: flex; flex-direction: row; align-items: center; height: 20px; padding: 0 6px; gap: 6px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); color: var(--text); font-size: 11px; text-align: left; }
 #field-picker > * { flex-shrink: 0; }
 #field-picker > .field-picker-icon, #field-picker > .field-picker-value, #field-picker > .field-picker-chevron { pointer-events: none; }
@@ -650,7 +638,7 @@ input[type="checkbox"]#field-toggle::before { width: 6px; height: 6px; }
 
 .empty-state { flex-grow: 1; text-align: center; align-content: center; color: var(--text-3); }
 .flat-toggle-wrap { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; min-width: 28px; height: 22px; padding: 3px 6px; flex-shrink: 0; }
-input[type="checkbox"].flat-toggle { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); cursor: pointer; }
+input[type="checkbox"].flat-toggle { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); box-shadow: none; cursor: pointer; }
 input[type="checkbox"].flat-toggle::before, input[type="checkbox"].flat-toggle::after { display: none; }
 .flat-toggle-wrap img { width: 16px; height: 16px; pointer-events: none; }
 .flat-toggle-wrap label { pointer-events: none; }

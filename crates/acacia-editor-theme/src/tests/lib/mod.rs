@@ -110,6 +110,8 @@ fn theme_stylesheet_carries_widget_classes_and_scrollbar_parts() {
         ".field,\n.field-search {",
         ".select {",
         ".checkbox {",
+        "input[type=\"checkbox\"] {",
+        "input[type=\"checkbox\"]:checked::after {",
         ".switch {",
         ".num-group {",
         ".subpanel {",

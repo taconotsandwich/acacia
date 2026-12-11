@@ -127,7 +127,7 @@ option:checked { background-color: var(--bg-selected); font-weight: 700; }
 .choice-card .icon { opacity: 0.58; }
 .choice-card.is-selected .icon { opacity: 1; }
 .git-toggle { position: relative; display: inline-flex; align-items: center; align-self: flex-start; flex-shrink: 0; height: 20px; padding: 0 6px 0 0; gap: 7px; border-radius: var(--r-sm); font-size: var(--fs-body); }
-input[type="checkbox"].git-check { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-sm); background-color: transparent; cursor: pointer; pointer-events: auto; }
+input[type="checkbox"].git-check { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-sm); background-color: transparent; box-shadow: none; cursor: pointer; pointer-events: auto; }
 input[type="checkbox"].git-check::before, input[type="checkbox"].git-check::after { display: none; }
 .git-box { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex-shrink: 0; border-radius: var(--r-xs); background-color: var(--bg-inset); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: transparent; font-size: 10px; font-weight: 700; line-height: 1; }
 input[type="checkbox"].git-check:checked + .git-box { background-color: var(--accent); box-shadow: none; color: var(--text-on-accent); }

@@ -496,3 +496,79 @@ fn the_inspector_name_keeps_what_is_typed_and_enter_renames_the_asset() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+/// Boolean inspector checkboxes use the canonical 14x14 theme widget with no
+/// dot `::before` pseudo-element, inset fill when unchecked, and accent fill
+/// plus checkmark `::after` generated content when checked.
+#[test]
+fn inspector_checkbox_renders_as_canonical_theme_widget() {
+    let (mut app, thread, entity) = mixed();
+    let rows = fields::panel(&thread).rows;
+    let index = rows.iter().position(|row| row.field_key == "flag").unwrap();
+    fields::scroll(&mut app, entity, index as f32 * 26.0);
+    let toggle = fields::element(&app, entity, &rows[index], "field-toggle");
+
+    let bg_color = |color: acacia_editor_theme::Rgba8| acacia_core::Color {
+        r: f32::from(color.red) / 255.0,
+        g: f32::from(color.green) / 255.0,
+        b: f32::from(color.blue) / 255.0,
+        a: f32::from(color.alpha) / 255.0,
+    };
+
+    // Unchecked state: 14x14 inset surface, no ::before dot and no ::after checkmark.
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let node = document.resolve(toggle).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toggle).unwrap();
+        assert_eq!((rect.width.get(), rect.height.get()), (14.0, 14.0));
+        assert_eq!(
+            document.style(node).background_color,
+            bg_color(acacia_editor_theme::FIELD_BG)
+        );
+        assert!(
+            document
+                .generated
+                .get(node, acacia_ui_style::PseudoElement::Before)
+                .is_none()
+        );
+        assert!(
+            document
+                .generated
+                .get(node, acacia_ui_style::PseudoElement::After)
+                .is_none()
+        );
+    }
+
+    // Checked state: 14x14 accent fill, no ::before dot, and "✓" in ::after.
+    let point = hierarchy::center(&app, entity, toggle);
+    click_at(&mut app, point);
+    {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let node = document.resolve(toggle).unwrap();
+        let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toggle).unwrap();
+        assert_eq!((rect.width.get(), rect.height.get()), (14.0, 14.0));
+        assert_eq!(
+            document.style(node).background_color,
+            bg_color(acacia_editor_theme::ACCENT)
+        );
+        assert!(
+            document
+                .generated
+                .get(node, acacia_ui_style::PseudoElement::Before)
+                .is_none()
+        );
+        let after = document
+            .generated
+            .get(node, acacia_ui_style::PseudoElement::After)
+            .expect("checked checkbox renders a checkmark ::after box");
+        assert_eq!(
+            after.computed_style.content,
+            acacia_ui_style::GeneratedContent::Text("✓".to_string())
+        );
+    }
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
