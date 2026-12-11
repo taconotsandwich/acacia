@@ -64,6 +64,8 @@ pub fn scoped_host_context(package: &str) -> Option<CargoFeatureContext> {
         "acacia-play-child" => Some(CargoFeatureContext::PlayChild),
         "acacia-cli" => Some(CargoFeatureContext::Cli),
         "acacia-import" => Some(CargoFeatureContext::Import),
+        "acacia-import-cli" => Some(CargoFeatureContext::ImportCli),
+        "acacia-test-runner" => Some(CargoFeatureContext::TestRunner),
         _ => None,
     }
 }

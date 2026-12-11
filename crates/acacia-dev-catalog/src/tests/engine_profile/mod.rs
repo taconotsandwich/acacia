@@ -756,3 +756,200 @@ fn split_lint_command_isolates_scoped_hosts_and_leaves_acceptance_intact() {
     assert!(!rt_core[1][idx + 1].split(',').any(|f| f == "import-worker"));
     assert!(!rt_core[1][idx + 1].split(',').any(|f| f == "import-worker-fixtures"));
 }
+
+#[test]
+fn scoped_host_context_maps_import_cli_and_test_runner() {
+    assert_eq!(
+        scoped_host_context("acacia-import-cli"),
+        Some(CargoFeatureContext::ImportCli)
+    );
+    assert_eq!(
+        scoped_host_context("acacia-test-runner"),
+        Some(CargoFeatureContext::TestRunner)
+    );
+}
+
+#[test]
+fn rewrite_step_scopes_import_cli_and_test_runner() {
+    let inventory = workspace_inventory();
+    let two_d = bundled("2d");
+    let three_d = bundled("3d");
+    let full = bundled("full");
+
+    let import_cli_default = catalog_step(
+        "custom.import-cli-default",
+        Some("libtest"),
+        &["cargo", "test", "-p", "acacia-import-cli", "--lib", "--locked"],
+    );
+    let expected_import_cli_csv = scoped_cargo_features(CargoFeatureContext::ImportCli, &two_d).join(",");
+    assert_eq!(
+        rewrite_step(&import_cli_default, &inventory, &two_d),
+        RewriteOutcome::Rewritten {
+            command: owned(&[
+                "cargo",
+                "test",
+                "-p",
+                "acacia-import-cli",
+                "--no-default-features",
+                "--features",
+                &expected_import_cli_csv,
+                "--lib",
+                "--locked",
+            ]),
+            lines: vec![owned(&[
+                "cargo",
+                "test",
+                "-p",
+                "acacia-import-cli",
+                "--no-default-features",
+                "--features",
+                &expected_import_cli_csv,
+                "--lib",
+                "--locked",
+            ])],
+        }
+    );
+    assert_eq!(
+        rewrite_step(&import_cli_default, &inventory, &full),
+        RewriteOutcome::Unchanged
+    );
+
+    let import_cli_worker = catalog_step(
+        "fast.import-cli-worker-imports",
+        Some("libtest"),
+        &[
+            "cargo",
+            "test",
+            "-p",
+            "acacia-import-cli",
+            "--features",
+            "import-worker-fixtures",
+            "--test",
+            "integration",
+            "--locked",
+        ],
+    );
+    assert_eq!(
+        rewrite_step(&import_cli_worker, &inventory, &two_d),
+        RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned())
+    );
+    assert_eq!(
+        rewrite_step(&import_cli_worker, &inventory, &three_d),
+        RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned())
+    );
+    let model_imports = resolve_editor_engine_packages([
+        "acacia-import-fbx",
+        "acacia-import-gltf",
+        "acacia-import-obj",
+        "acacia-ui",
+    ])
+    .unwrap();
+    assert!(matches!(
+        rewrite_step(&import_cli_worker, &inventory, &model_imports),
+        RewriteOutcome::Rewritten { .. }
+    ));
+    assert_eq!(
+        rewrite_step(&import_cli_worker, &inventory, &full),
+        RewriteOutcome::Unchanged
+    );
+
+    let test_runner_default = catalog_step(
+        "custom.test-runner-default",
+        Some("libtest"),
+        &["cargo", "test", "-p", "acacia-test-runner", "--lib", "--locked"],
+    );
+    let expected_runner_csv = scoped_cargo_features(CargoFeatureContext::TestRunner, &two_d).join(",");
+    assert_eq!(
+        rewrite_step(&test_runner_default, &inventory, &two_d),
+        RewriteOutcome::Rewritten {
+            command: owned(&[
+                "cargo",
+                "test",
+                "-p",
+                "acacia-test-runner",
+                "--no-default-features",
+                "--features",
+                &expected_runner_csv,
+                "--lib",
+                "--locked",
+            ]),
+            lines: vec![owned(&[
+                "cargo",
+                "test",
+                "-p",
+                "acacia-test-runner",
+                "--no-default-features",
+                "--features",
+                &expected_runner_csv,
+                "--lib",
+                "--locked",
+            ])],
+        }
+    );
+    assert_eq!(
+        rewrite_step(&test_runner_default, &inventory, &full),
+        RewriteOutcome::Unchanged
+    );
+
+    let web_capture = catalog_step(
+        "web.project-tests-managed-capture",
+        Some("libtest"),
+        &[
+            "cargo",
+            "test",
+            "--locked",
+            "-p",
+            "acacia-test-runner",
+            "--no-default-features",
+            "--features",
+            "build,scripting,acacia-input,acacia-rendering3d,acacia-window",
+            "--test",
+            "integration",
+        ],
+    );
+    assert_eq!(
+        rewrite_step(&web_capture, &inventory, &two_d),
+        RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned())
+    );
+    assert_eq!(
+        rewrite_step(&web_capture, &inventory, &three_d),
+        RewriteOutcome::Unchanged
+    );
+
+    let audio_managed = catalog_step(
+        "coreclr.project-tests-audio-managed",
+        Some("libtest"),
+        &[
+            "cargo",
+            "test",
+            "--locked",
+            "-p",
+            "acacia-test-runner",
+            "--no-default-features",
+            "--features",
+            "build,scripting,scripting-rs,acacia-audio,acacia-rendering2d,acacia-rendering3d",
+            "--test",
+            "integration",
+        ],
+    );
+    assert_eq!(
+        rewrite_step(&audio_managed, &inventory, &two_d),
+        RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned())
+    );
+    assert_eq!(
+        rewrite_step(&audio_managed, &inventory, &three_d),
+        RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned())
+    );
+    let audio_profile = resolve_editor_engine_packages([
+        "acacia-script-cs",
+        "acacia-script-rs",
+        "acacia-audio",
+        "acacia-rendering2d",
+        "acacia-rendering3d",
+    ])
+    .unwrap();
+    assert_eq!(
+        rewrite_step(&audio_managed, &inventory, &audio_profile),
+        RewriteOutcome::Unchanged
+    );
+}

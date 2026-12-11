@@ -1,12 +1,12 @@
 # import CLI default-feature all-target check
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-cli-default-check", "timeout=600", "host=dev-only-host", "packages=every")]
+[metadata("id=isolation.import-cli-default-check", "timeout=600", "host=dev-only-host", "packages=every", "profile=full")]
 isolation-import-cli-default-check:
     cargo check --all-targets -p acacia-import-cli --locked
 
 # import CLI default-feature unsupported-format negative test
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=dev-only-host", "kind=libtest", "packages=every")]
+[metadata("id=isolation.import-cli-default-negative-test", "timeout=630", "host=dev-only-host", "kind=libtest", "packages=every", "profile=full")]
 isolation-import-cli-default-negative-test:
     cargo test -p acacia-import-cli --lib import_model::tests::stage_external_model_rejects_unsupported_extension --locked -- --exact
 

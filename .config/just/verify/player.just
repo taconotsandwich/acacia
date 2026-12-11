@@ -31,7 +31,7 @@ player-project-tests-nativeaot: import-fixture-worker
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 player-project-tests-audio-coreclr: import-fixture-worker
-    cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::packaged_coreclr_audio_preserves_native_and_managed_behavior -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,scripting-rs,acacia-audio,acacia-rendering2d,acacia-rendering3d --test integration audio_project::managed::packaged_coreclr_audio_preserves_native_and_managed_behavior -- --ignored --exact
 
 # packed NativeAOT Player audio parity
 [private, group("test-framework")]
@@ -42,4 +42,4 @@ player-project-tests-audio-coreclr: import-fixture-worker
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 player-project-tests-audio-nativeaot: import-fixture-worker
-    cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::packaged_nativeaot_audio_preserves_native_and_managed_behavior -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,scripting-rs,acacia-audio,acacia-rendering2d,acacia-rendering3d --test integration audio_project::managed::packaged_nativeaot_audio_preserves_native_and_managed_behavior -- --ignored --exact
