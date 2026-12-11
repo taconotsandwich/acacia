@@ -84,6 +84,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
                 .flag("icon-3d", is_3d)
                 .flag("icon-2d", is_2d)
                 .flag("icon-empty", is_empty)
+                .flag("selected", id == &controller.wizard().template_id)
                 .text(
                     "class",
                     if id == &controller.wizard().template_id {
