@@ -569,15 +569,6 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
-        fn set_timeline_override(
-            &self,
-            _world: &mut World,
-            _canvas: Entity,
-            _element: UiElementId,
-            _target: &UiAnimTarget,
-            _active: bool,
-        ) {
-        }
     }
 
     let markup = concat!(

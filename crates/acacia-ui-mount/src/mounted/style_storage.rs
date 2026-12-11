@@ -66,7 +66,6 @@ impl MountedUiInstance {
         let index = self.resolve(element)?;
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
         let node = &mut self.nodes[index as usize];
-        let held_by_timeline = node.has_timeline_override(&acacia_ui_api::motion::UiAnimTarget::Longhand(property));
         if node.immediate_styles.contains(&property)
             && let Some(slot) = node
                 .presentation
@@ -76,7 +75,7 @@ impl MountedUiInstance {
             && let Some(written) = longhand.write_value_into(slot, value, &[])
         {
             let stored = written.map_err(|_| UiHandleRefusal::UnsupportedValue)?;
-            let changed = !held_by_timeline && longhand.apply_changed(&mut node.computed_style, slot);
+            let changed = longhand.apply_changed(&mut node.computed_style, slot);
             if changed {
                 self.mark_dirty_slot(index, longhand.damage().into());
             }
@@ -100,10 +99,7 @@ impl MountedUiInstance {
         let index = self.resolve(element)?;
         let property = parsed.id();
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
-        let held_by_timeline =
-            self.nodes[index as usize].has_timeline_override(&acacia_ui_api::motion::UiAnimTarget::Longhand(property));
-        let changed =
-            !held_by_timeline && longhand.apply_changed(&mut self.nodes[index as usize].computed_style, &parsed);
+        let changed = longhand.apply_changed(&mut self.nodes[index as usize].computed_style, &parsed);
         let stored = self.store_style_at(index, property, Some(presentation_declaration(parsed)), true)?;
         if changed {
             self.mark_dirty_slot(index, longhand.damage().into());
@@ -115,10 +111,7 @@ impl MountedUiInstance {
         let index = self.resolve(element)?;
         let property = snapshot.computed.id();
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
-        let held_by_timeline =
-            self.nodes[index as usize].has_timeline_override(&acacia_ui_api::motion::UiAnimTarget::Longhand(property));
-        let changed = !held_by_timeline
-            && longhand.apply_changed(&mut self.nodes[index as usize].computed_style, &snapshot.computed);
+        let changed = longhand.apply_changed(&mut self.nodes[index as usize].computed_style, &snapshot.computed);
         let stored = self.store_style_at(index, property, snapshot.presentation.clone(), snapshot.immediate)?;
         if changed {
             self.mark_dirty_slot(index, longhand.damage().into());
@@ -241,11 +234,7 @@ impl MountedUiInstance {
             if mode_changed {
                 node.immediate_styles.push(id);
             }
-            let held_by_timeline =
-                self.nodes[element as usize].has_timeline_override(&acacia_ui_api::motion::UiAnimTarget::Longhand(id));
-            if !held_by_timeline
-                && Some(id) == acacia_ui_style::longhand_id("opacity")
-                && self.compositor_opacity.remove(&element).is_some()
+            if Some(id) == acacia_ui_style::longhand_id("opacity") && self.compositor_opacity.remove(&element).is_some()
             {
                 self.nodes[element as usize].mark(DirtyFlags::PAINT_DIRTY);
             }
@@ -387,9 +376,7 @@ impl super::MountedUiInstance {
                 });
             true
         };
-        let held_by_timeline = node.has_material_timeline_override(property);
-        let computed_changed =
-            !held_by_timeline && node.computed_style.material_properties.get(property) != Some(&value);
+        let computed_changed = node.computed_style.material_properties.get(property) != Some(&value);
         if computed_changed {
             node.computed_style.material_properties.insert_in_place(property, value);
             self.mark_dirty_slot(index, DirtyFlags::PAINT_DIRTY);
@@ -426,9 +413,7 @@ impl super::MountedUiInstance {
                 });
             mode_changed = true;
         }
-        let held_by_timeline = node.has_material_timeline_override(property);
-        let computed_changed =
-            !held_by_timeline && node.computed_style.material_properties.get(property) != snapshot.computed.as_ref();
+        let computed_changed = node.computed_style.material_properties.get(property) != snapshot.computed.as_ref();
         if computed_changed {
             match &snapshot.computed {
                 Some(target) => {

@@ -261,57 +261,6 @@ params = [
     { name = "text_len", type = "i32" },
 ]
 
-[[types]]
-name = "FfiUiElementTarget"
-kind = "struct"
-generate_ffi = true
-rust_module = "ui"
-fields = [
-    { name = "slot", type = "u64" },
-    { name = "generation", type = "u32" },
-]
-
-[[functions]]
-name = "acacia_ui_timeline_resolve_element"
-returns = "StatusCode"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "selector", type = "*const u8" },
-    { name = "selector_len", type = "i32" },
-    { name = "out_element", type = "*mut FfiUiElementTarget", web_single_value = true },
-]
-doc = "Resolve an authored selector or local id on a mounted UICanvas to an element handle."
-
-[[functions]]
-name = "acacia_ui_timeline_override_set"
-returns = "StatusCode"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "element_slot", type = "u64" },
-    { name = "element_generation", type = "u32" },
-    { name = "property", type = "*const u8" },
-    { name = "property_len", type = "i32" },
-    { name = "active", type = "bool" },
-]
-doc = "Acquire or release timeline property priority for a UI element target."
-
-[[functions]]
-name = "acacia_ui_timeline_value_set"
-returns = "StatusCode"
-params = [
-    { name = "canvas_entity", type = "Entity" },
-    { name = "element_slot", type = "u64" },
-    { name = "element_generation", type = "u32" },
-    { name = "property", type = "*const u8" },
-    { name = "property_len", type = "i32" },
-    { name = "value_kind", type = "u8" },
-    { name = "x", type = "f32" },
-    { name = "y", type = "f32" },
-    { name = "z", type = "f32" },
-    { name = "w", type = "f32" },
-]
-doc = "Write a sampled value into the Timeline layer for a UI element target."
-
 [[functions]]
 name = "acacia_ui_screen_push"
 returns = "StatusCode"

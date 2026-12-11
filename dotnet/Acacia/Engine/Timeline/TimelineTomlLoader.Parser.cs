@@ -92,7 +92,6 @@ public static partial class TimelineTomlLoader
         {
             "AnimationOverride" => baseKeys.Concat(new[] { "parameter" }).ToArray(),
             "MethodCall" => baseKeys.Concat(new[] { "component", "method" }).ToArray(),
-            "UiProperty" => baseKeys.Concat(new[] { "element", "property" }).ToArray(),
             _ => baseKeys,
         };
     }
@@ -103,7 +102,7 @@ public static partial class TimelineTomlLoader
         return typeName switch
         {
             "TransformPosition" or "TransformRotation" or "TransformScale" or "AnimationOverride"
-                or "Transform2DPosition" or "Transform2DRotation" or "Transform2DScale" or "UiProperty" =>
+                or "Transform2DPosition" or "Transform2DRotation" or "Transform2DScale" =>
                 CurveClipKeys,
             "Activation" => baseKeys.Concat(new[] { "active_when_in_clip" }).ToArray(),
             "Audio" => baseKeys.Concat(new[] { "sound", "fade_out" }).ToArray(),

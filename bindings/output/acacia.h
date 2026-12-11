@@ -247,7 +247,6 @@ typedef struct acacia_node_spawn_options acacia_node_spawn_options;
 typedef struct acacia_ffi_ui_canvas acacia_ffi_ui_canvas;
 typedef struct acacia_ffi_ui_canvas_mount acacia_ffi_ui_canvas_mount;
 typedef struct acacia_ffi_text_renderer acacia_ffi_text_renderer;
-typedef struct acacia_ffi_ui_element_target acacia_ffi_ui_element_target;
 typedef struct acacia_video_snapshot acacia_video_snapshot;
 typedef struct acacia_ffi_water_surface acacia_ffi_water_surface;
 typedef struct acacia_ffi_water_sample acacia_ffi_water_sample;
@@ -2725,11 +2724,6 @@ struct acacia_ffi_text_renderer {
     float max_width;
 };
 
-struct acacia_ffi_ui_element_target {
-    uint64_t slot;
-    uint32_t generation;
-};
-
 typedef uint8_t acacia_video_error_category;
 #define ACACIA_VIDEO_ERROR_CATEGORY_NONE 0
 #define ACACIA_VIDEO_ERROR_CATEGORY_SOURCE 1
@@ -4837,9 +4831,6 @@ acacia_status_code acacia_ui_text_renderer_add(acacia_entity entity, const acaci
 acacia_status_code acacia_ui_text_renderer_remove(acacia_entity entity);
 int32_t acacia_ui_text_renderer_text_read(acacia_entity entity, uint8_t* out_text, int32_t out_capacity);
 acacia_status_code acacia_ui_text_renderer_text_set(acacia_entity entity, const uint8_t* text, int32_t text_len);
-acacia_status_code acacia_ui_timeline_resolve_element(acacia_entity canvas_entity, const uint8_t* selector, int32_t selector_len, acacia_ffi_ui_element_target* out_element);
-acacia_status_code acacia_ui_timeline_override_set(acacia_entity canvas_entity, uint64_t element_slot, uint32_t element_generation, const uint8_t* property, int32_t property_len, uint8_t active);
-acacia_status_code acacia_ui_timeline_value_set(acacia_entity canvas_entity, uint64_t element_slot, uint32_t element_generation, const uint8_t* property, int32_t property_len, uint8_t value_kind, float x, float y, float z, float w);
 acacia_status_code acacia_ui_screen_push(acacia_entity canvas_entity, uint8_t modal, uint8_t cancel_pops, uint8_t manage_visibility, int32_t priority, const uint8_t* context_map, int32_t context_map_len, const uint8_t* name, int32_t name_len, uint64_t* out_screen_id);
 acacia_status_code acacia_ui_screen_replace(acacia_entity canvas_entity, uint8_t modal, uint8_t cancel_pops, uint8_t manage_visibility, int32_t priority, const uint8_t* context_map, int32_t context_map_len, const uint8_t* name, int32_t name_len, uint64_t* out_screen_id);
 acacia_status_code acacia_ui_screen_pop(uint64_t window_id, uint8_t* out_popped);

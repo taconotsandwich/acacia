@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::UiElementId;
@@ -8,7 +6,7 @@ use acacia_ui_api::motion::{
     UiAnimTarget, UiKeyframeTrackInput, UiPropertyBackend, UiPropertyPort, UiTransitionCandidate,
 };
 
-use super::{ElementKey, UiAnimationTrack, UiTrackBank, UiTransitionTrack, element_key};
+use super::{UiAnimationTrack, UiTrackBank, UiTransitionTrack, element_key};
 
 fn is_transition_movement(duration_secs: f32, delay_secs: f32) -> bool {
     duration_secs + delay_secs > 0.0
@@ -27,14 +25,12 @@ fn animation_reports(
     world: &World,
     canvas: Entity,
     element: UiElementId,
-    el_key: ElementKey,
-    overrides: &HashMap<(ElementKey, UiAnimTarget), usize>,
 ) -> bool {
     track.tracks.is_empty()
-        || track.tracks.iter().any(|curve| {
-            !overrides.contains_key(&(el_key, curve.target.clone()))
-                && !backend.is_immediate_suppressed(world, canvas, element, &curve.target)
-        })
+        || track
+            .tracks
+            .iter()
+            .any(|curve| !backend.is_immediate_suppressed(world, canvas, element, &curve.target))
 }
 
 impl UiTrackBank {
@@ -105,7 +101,7 @@ impl UiTrackBank {
         let mut idx = 0;
         while idx < existing.len() {
             let target = &existing[idx].target;
-            if suppressed.contains(target) || canvas_tracks.timeline_overrides.contains_key(&(el_key, target.clone())) {
+            if suppressed.contains(target) {
                 next.push(existing.remove(idx));
             } else {
                 idx += 1;
@@ -113,11 +109,7 @@ impl UiTrackBank {
         }
 
         for candidate in candidates {
-            if suppressed.contains(&candidate.target)
-                || canvas_tracks
-                    .timeline_overrides
-                    .contains_key(&(el_key, candidate.target.clone()))
-            {
+            if suppressed.contains(&candidate.target) {
                 continue;
             }
             let running = existing
@@ -299,17 +291,7 @@ impl UiTrackBank {
         let stopped_any = running.iter().any(Option::is_some);
         events.clear();
         for stopped in running.into_iter().flatten() {
-            if stopped.underway()
-                && animation_reports(
-                    &stopped,
-                    backend,
-                    world,
-                    canvas,
-                    element,
-                    el_key,
-                    &canvas_tracks.timeline_overrides,
-                )
-            {
+            if stopped.underway() && animation_reports(&stopped, backend, world, canvas, element) {
                 let mut key = UiEventKey::animation(&stopped.name, UiEventPhase::Cancel);
                 key.id = UiEventId::Animation;
                 events.push((element, key));

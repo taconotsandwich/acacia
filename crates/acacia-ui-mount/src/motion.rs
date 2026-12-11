@@ -9,10 +9,6 @@ use acacia_ecs::World;
 use acacia_ui_api::motion::UiPropertyPort;
 
 pub use backend::MountUiPropertyBackend;
-pub use targets::{
-    reapply_timeline_overrides, resolve_anim_target, resolve_element_selector, set_timeline_override,
-    write_timeline_layer_components,
-};
 
 /// Global property backend registered on worlds driving UI motion.
 pub static UI_PROPERTY_BACKEND: MountUiPropertyBackend = MountUiPropertyBackend;

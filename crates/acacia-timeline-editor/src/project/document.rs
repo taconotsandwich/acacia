@@ -3,6 +3,52 @@ use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
 use super::descriptor::{timeline_edit_clip_in, timeline_parse_clip_field_key};
+use super::schema::{RetiredTrackSite, format_retired_track_diagnostic, is_retired_track_type};
+
+fn reject_retired_tracks(asset_label: &str, document: &toml_edit::DocumentMut) -> Result<(), EditorProjectError> {
+    let Some(tracks) = document.get("tracks").and_then(toml_edit::Item::as_array_of_tables) else {
+        return Ok(());
+    };
+    let mut retired = Vec::new();
+    for (track_index, track) in tracks.iter().enumerate() {
+        let track_type = track.get("type").and_then(toml_edit::Item::as_str).unwrap_or_default();
+        if !is_retired_track_type(track_type) {
+            continue;
+        }
+        let track_id = track
+            .get("id")
+            .and_then(toml_edit::Item::as_str)
+            .map(str::trim)
+            .filter(|id| !id.is_empty());
+        let clips = track
+            .get("clips")
+            .and_then(toml_edit::Item::as_array_of_tables)
+            .map(|items| {
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(clip_index, clip)| {
+                        let clip_id = clip
+                            .get("id")
+                            .and_then(toml_edit::Item::as_str)
+                            .map(str::trim)
+                            .filter(|id| !id.is_empty());
+                        (clip_index, clip_id)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        retired.push(RetiredTrackSite {
+            index: track_index,
+            id: track_id,
+            clips,
+        });
+    }
+    if let Some(diagnostic) = format_retired_track_diagnostic(asset_label, &retired) {
+        return Err(EditorProjectError::InvalidTimelineEdit(diagnostic));
+    }
+    Ok(())
+}
 
 /// Set the timeline field `field_key` of the opened timeline `document`: its
 /// `duration`, or a payload field of one clip, which that clip's descriptor edits.
@@ -16,6 +62,7 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     if let Some((track, clip, field)) = timeline_parse_clip_field_key(field_key) {
         return document.edit(service, state, format!("Edit timeline clip {clip}"), None, |document| {
+            reject_retired_tracks(asset_id, document)?;
             timeline_edit_clip_in(document, asset_id, track, clip, field, value)
         });
     }
@@ -43,6 +90,7 @@ pub(in crate::project) fn set_project_timeline_field_journaled(
         format!("Edit timeline {asset_id}.{field_key}"),
         None,
         |document| {
+            reject_retired_tracks(asset_id, document)?;
             document["duration"] = toml_edit::value(duration);
             Ok(())
         },
@@ -173,5 +221,9 @@ pub(super) fn edit_timeline_document_journaled(
     if !document.type_header().is_some_and(|header| is_timeline_type(&header)) {
         return Err(EditorProjectError::NotEditableDataAsset(asset_id.to_string()));
     }
-    document.edit(service, state, label, None, mutate)
+    let asset_label = asset_id.to_string();
+    document.edit(service, state, label, None, move |document| {
+        reject_retired_tracks(&asset_label, document)?;
+        mutate(document)
+    })
 }

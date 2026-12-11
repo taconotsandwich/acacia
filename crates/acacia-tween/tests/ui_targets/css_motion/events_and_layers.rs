@@ -1,6 +1,5 @@
 use super::*;
 use acacia_tween::TweenTarget;
-use acacia_ui_api::motion::{UiAnimTarget, UiMotionPort, UiPropertyPort};
 use acacia_value::Value;
 use glam::{Vec2, Vec4};
 
@@ -413,18 +412,7 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
     assert_close(fill.r, 0.735357);
     assert_close(style.text_stroke_color.resolve(style.color).g, 0.735357);
 
-    // Higher Timeline layer overrides both Script & CSS layers until cleared.
-    let motion_host = h.world().resource::<UiMotionPort>().host();
-    let backend = h.world().resource::<UiPropertyPort>().backend();
-    let op_target = UiAnimTarget::Longhand(opacity_id());
-    motion_host.set_timeline_override(h.world_mut(), canvas, el, &op_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, el, &op_target, Value::Float(0.95), true)
-        .unwrap();
-    assert_close(h.opacity("#target"), 0.95);
-
-    // Clearing Timeline & killing Script restores control cleanly to CSS animation (0.2).
-    motion_host.set_timeline_override(h.world_mut(), canvas, el, &op_target, false);
+    // Killing Script restores control cleanly to CSS animation (0.2).
     op_h.kill(h.world_mut()).unwrap();
     let target_node = h.node("#target");
     h.world_mut()
@@ -698,120 +686,4 @@ fn css_transition_and_animation_audio_cues_fire_without_data_on() {
             && c.3 == AudioCueSource::Url("sfx/a_end.wav".into())
     }));
     assert!(h.motion_actions().iter().all(|r| r.0 != plain_node));
-}
-
-#[test]
-fn timeline_layer_persists_across_restyle_script_and_css_and_yields_back_on_release() {
-    let mut h = UiAppHarness::new(
-        r#"<html><head><style>
-        @keyframes pulse { 0% { opacity: 0.2; } 100% { opacity: 0.8; } }
-        #base { width: 40px; height: 20px; opacity: 0.3; transition: width 1s linear; }
-        #base.wide { width: 120px; }
-        #anim { width: 40px; height: 20px; animation: pulse 1s linear infinite; }
-        </style></head><body><div id="base"></div><div id="anim"></div></body></html>"#,
-    );
-
-    let canvas = h.canvas;
-    let base_el = h.element("#base");
-    let anim_el = h.element("#anim");
-    let op_target = UiAnimTarget::Longhand(opacity_id());
-    let width_id = acacia_ui_style::longhand_id("width").unwrap();
-    let width_target = UiAnimTarget::Longhand(width_id);
-
-    let motion_host = h.world().resource::<UiMotionPort>().host();
-    let backend = h.world().resource::<UiPropertyPort>().backend();
-
-    // 1. Timeline overrides base opacity and holds through concurrent restyles & script writes.
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &op_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, base_el, &op_target, Value::Float(0.92), true)
-        .unwrap();
-    assert_close(h.opacity("#base"), 0.92);
-
-    // Concurrent CSS restyle (class toggle) + Script immediate write must not clobber Timeline.
-    h.set_class("#base", "wide", true);
-    backend
-        .write_script_value(
-            h.world_mut(),
-            canvas,
-            base_el,
-            opacity_id(),
-            acacia_ui_api::motion::UiPropertyValueShape::Number,
-            Value::Float(0.55),
-        )
-        .unwrap();
-    assert_close(h.opacity("#base"), 0.92);
-    h.step(0.5);
-    assert_close(h.opacity("#base"), 0.92);
-
-    // Release Timeline: Script's underlying value (0.55) resumes cleanly on the settled frame!
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &op_target, false);
-    h.step(0.0);
-    assert_close(h.opacity("#base"), 0.55);
-
-    // Clear Script override: base CSS style (0.3) resumes cleanly!
-    let base_node = h.node("#base");
-    h.world_mut()
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .live_node_mut(base_node)
-        .unwrap()
-        .clear_style(opacity_id())
-        .unwrap();
-    h.step(0.0);
-    assert_close(h.opacity("#base"), 0.3);
-
-    // 2. Timeline overrides an active CSS transition and yields back cleanly.
-    // Finish settling #base.wide at 120px first so reversing starts a full 1s transition.
-    h.step(1.0);
-    assert_close(h.width_px("#base"), 120.0);
-    h.set_class("#base", "wide", false);
-    h.step(0.0);
-    h.step(0.25);
-    let mid_width = h.width_px("#base");
-    assert!(mid_width > 40.0 && mid_width < 120.0);
-
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &width_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, base_el, &width_target, Value::Float(250.0), true)
-        .unwrap();
-    h.step(0.25);
-    assert_close(h.width_px("#base"), 250.0);
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &width_target, false);
-    h.step(0.25);
-    let resumed_width = h.width_px("#base");
-    assert!(
-        resumed_width < mid_width && resumed_width > 40.0,
-        "transition should resume toward 40px, got {resumed_width} (mid was {mid_width})"
-    );
-
-    // Releasing a timeline override after the transition completes must snap straight
-    // back to base style (40px) rather than starting a spurious transition from 250px.
-    h.step(0.5);
-    assert_close(h.width_px("#base"), 40.0);
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &width_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, base_el, &width_target, Value::Float(250.0), true)
-        .unwrap();
-    h.step(0.05);
-    assert_close(h.width_px("#base"), 250.0);
-    motion_host.set_timeline_override(h.world_mut(), canvas, base_el, &width_target, false);
-    h.step(0.05);
-    assert_close(h.width_px("#base"), 40.0);
-
-    // 3. Timeline overrides active @keyframes animation and yields back to the advancing animation.
-    motion_host.set_timeline_override(h.world_mut(), canvas, anim_el, &op_target, true);
-    backend
-        .write_layer_value(h.world_mut(), canvas, anim_el, &op_target, Value::Float(0.11), true)
-        .unwrap();
-    h.step(0.25);
-    assert_close(h.opacity("#anim"), 0.11);
-    motion_host.set_timeline_override(h.world_mut(), canvas, anim_el, &op_target, false);
-    h.step(0.25);
-    let resumed_op = h.opacity("#anim");
-    assert!(
-        (resumed_op - 0.11).abs() > 0.05 && resumed_op > 0.2,
-        "CSS @keyframes should resume advancing once timeline releases, got {resumed_op}"
-    );
 }

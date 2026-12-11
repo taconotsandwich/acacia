@@ -13,9 +13,7 @@ use acacia_ui_style::{UiDamage, descriptor};
 use acacia_value::{Value, ValueShape};
 use glam::Vec4;
 
-use super::targets::{
-    apply_property_damage, apply_target_value, is_author_important, normalize_layer_value, restore_cascaded_longhand,
-};
+use super::targets::{apply_property_damage, is_author_important, restore_cascaded_longhand};
 use super::values;
 use crate::action_events::{UiActionSink, UiActionSource};
 use crate::canvas::UICanvas;
@@ -649,138 +647,6 @@ impl UiPropertyBackend for MountUiPropertyBackend {
                     UiActionModifiers::EMPTY,
                     UiActionPayloadData::None,
                 );
-            }
-        }
-    }
-
-    fn write_layer_value(
-        &self,
-        world: &mut World,
-        canvas: Entity,
-        element: UiElementId,
-        target: &UiAnimTarget,
-        value: Value,
-        mark_damage: bool,
-    ) -> Result<(), UiPropertyError> {
-        let value = values::validated_value(value).ok_or(UiPropertyError::BindingInvalidated)?;
-        drop(validate_canvas_element(world, canvas, element)?);
-        let store = world
-            .get_resource_mut::<UiDocumentStore>()
-            .ok_or(UiPropertyError::BindingInvalidated)?;
-        let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
-        let node_idx = state.resolve(element).map_err(|_| UiPropertyError::TargetDestroyed)?;
-        let stored = normalize_layer_value(target, value)?;
-        let damage = {
-            let mut live = state.live_node_mut(node_idx).ok_or(UiPropertyError::TargetDestroyed)?;
-            let node = live.state_mut();
-            if let Some(entry) = node
-                .timeline_overrides
-                .iter_mut()
-                .find(|entry| &entry.target == target && entry.count > 0)
-            {
-                entry.value = Some(stored.clone());
-            }
-            apply_target_value(&mut node.computed_style, target, &stored)?
-        };
-        if damage.contains(UiDamage::COMPOSITE) {
-            state.compositor_opacity.remove(&node_idx);
-            if mark_damage && let Some(mut live) = state.live_node_mut(node_idx) {
-                live.mark_local(DirtyFlags::PAINT_DIRTY);
-            }
-        } else if mark_damage {
-            apply_property_damage(state, node_idx, damage);
-        }
-        Ok(())
-    }
-
-    fn set_timeline_override(
-        &self,
-        world: &mut World,
-        canvas: Entity,
-        element: UiElementId,
-        target: &UiAnimTarget,
-        active: bool,
-    ) {
-        let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
-            return;
-        };
-        let Some(state) = store.get_mut(canvas) else {
-            return;
-        };
-        let Ok(node_idx) = state.resolve(element) else {
-            return;
-        };
-        let removed_last = {
-            let Some(mut live) = state.live_node_mut(node_idx) else {
-                return;
-            };
-            let node = live.state_mut();
-            if active {
-                node.released_timeline_targets.retain(|released| released != target);
-                if let Some(entry) = node.timeline_overrides.iter_mut().find(|entry| &entry.target == target) {
-                    entry.count += 1;
-                } else {
-                    node.timeline_overrides.push(crate::mounted::TimelineStyleOverride {
-                        target: target.clone(),
-                        count: 1,
-                        value: None,
-                    });
-                }
-                return;
-            }
-            let Some(pos) = node.timeline_overrides.iter().position(|entry| &entry.target == target) else {
-                return;
-            };
-            if node.timeline_overrides[pos].count > 1 {
-                node.timeline_overrides[pos].count -= 1;
-                return;
-            }
-            let removed = node.timeline_overrides.remove(pos);
-            if !node.released_timeline_targets.contains(&removed.target) {
-                node.released_timeline_targets.push(removed.target);
-            }
-            true
-        };
-        if removed_last {
-            if let UiAnimTarget::Longhand(property) = target
-                && let Some(row) = descriptor(*property)
-                && row.damage().contains(UiDamage::COMPOSITE)
-            {
-                state.compositor_opacity.remove(&node_idx);
-            }
-            if let Some(mut live) = state.live_node_mut(node_idx) {
-                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
-            }
-        }
-    }
-
-    fn clear_timeline_overrides(&self, world: &mut World, canvas: Entity) {
-        let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
-            return;
-        };
-        let Some(state) = store.get_mut(canvas) else {
-            return;
-        };
-        let mut cursor = 0u32;
-        while let Some(node_idx) = state.next_live_index(cursor) {
-            cursor = node_idx + 1;
-            let cleared = if let Some(mut live) = state.live_node_mut(node_idx)
-                && !live.state().timeline_overrides.is_empty()
-            {
-                let node = live.state_mut();
-                let drained = std::mem::take(&mut node.timeline_overrides);
-                for entry in drained {
-                    if entry.count > 0 && !node.released_timeline_targets.contains(&entry.target) {
-                        node.released_timeline_targets.push(entry.target);
-                    }
-                }
-                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
-                true
-            } else {
-                false
-            };
-            if cleared {
-                state.compositor_opacity.remove(&node_idx);
             }
         }
     }

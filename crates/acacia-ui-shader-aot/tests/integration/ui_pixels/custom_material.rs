@@ -490,15 +490,6 @@ fn material_coverage_masks_shader_and_css_animation_interpolates_property() {
         fn has_moving_tracks(&self, _world: &World, _canvas: acacia_core::Entity) -> bool {
             false
         }
-        fn set_timeline_override(
-            &self,
-            _world: &mut World,
-            _canvas: acacia_core::Entity,
-            _element: UiElementId,
-            _target: &UiAnimTarget,
-            _active: bool,
-        ) {
-        }
     }
 
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {

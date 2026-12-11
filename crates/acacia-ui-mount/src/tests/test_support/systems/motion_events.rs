@@ -203,15 +203,6 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
-        fn set_timeline_override(
-            &self,
-            _world: &mut World,
-            _canvas: Entity,
-            _element: UiElementId,
-            _target: &UiAnimTarget,
-            _active: bool,
-        ) {
-        }
     }
 
     *RECORDED.lock().unwrap() = Default::default();

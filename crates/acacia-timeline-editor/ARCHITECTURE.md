@@ -11,8 +11,13 @@ Package: `acacia-timeline`. Zone: tooling.
 
 - Creates and edits timeline assets: `.acaciadata` documents with the
   `TimelineAsset` type header and schema `acacia.timeline.v1`, the shape
-  the C# `TimelineTomlLoader` reads.
-- Holds, as data, what the runtime loader accepts of each track type, and
+  the C# `TimelineTomlLoader` reads, across the supported v1 built-in
+  track set (`Transform*`, `Transform2D*`, `AnimationOverride`,
+  `Activation`, `Audio`, `MethodCall`, `Control`, `NestedTimeline`,
+  `CameraCut`, `CameraBlend`, `Playable`).
+- Holds, as data, what the runtime loader accepts of each track type,
+  keeps retired track spellings (`UiProperty`) reserved and non-editable
+  with a source diagnostic while leaving the source intact for repair, and
   lets other package editors add track types through
   `register_timeline_track`.
 - Gives the editor the timeline asset kind, the Timeline panel view, the
@@ -52,12 +57,13 @@ Package: `acacia-timeline`. Zone: tooling.
 ## Invariants and decisions
 
 1. Every structural edit goes through `edit_timeline_document_journaled`,
-   which refuses an asset without the timeline type header. Edits use
-   `toml_edit`, so the rest of the source stays as authored.
+   which refuses an asset without the timeline type header or containing
+   a retired `UiProperty` track, leaving the source untouched for repair.
+   Edits use `toml_edit`, so the rest of the source stays as authored.
 2. A field the runtime loader does not read cannot be authored: the panel
    fields, key commands and default clips all read the schema table.
-3. A track type has one descriptor, and a keyed built-in type cannot be
-   taken over: its clips are keys, which only the timeline edits.
+3. A track type has one descriptor, and neither a keyed built-in type nor
+   the retired `UiProperty` spelling can be registered.
 4. The scrub preview never writes the source or the authoring scene. A
    sampled value moves only a node whose name is unique in the scene and
    which already carries that transform.

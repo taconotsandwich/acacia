@@ -489,19 +489,17 @@ fn resolve_dirty_styles(
                     computed.material_properties.reserve_slot(&entry.property);
                 }
             }
-            crate::motion::reapply_timeline_overrides(live.state(), &mut computed);
             (computed, live.node().is_element())
         };
 
-        let (old_style, released_timeline, was_styled, suppressed) = {
+        let (old_style, was_styled, suppressed) = {
             let mut live = state.live_node_mut(idx).expect("live style target");
             let entry = live.state_mut();
             let old_style = entry.computed_style.clone();
-            let released_timeline = std::mem::take(&mut entry.released_timeline_targets);
             let was_styled = entry.styled;
             entry.styled = true;
             let suppressed = suppressed_targets(entry);
-            (old_style, released_timeline, was_styled, suppressed)
+            (old_style, was_styled, suppressed)
         };
         if let Some(batch) = motion.as_deref_mut() {
             let element = state.identify(idx);
@@ -509,7 +507,7 @@ fn resolve_dirty_styles(
                 && (acacia_ui_style::declares_movement(&computed)
                     || batch.active_transition_elements.contains(&element));
             let transitions = if check_transitions {
-                collect_transition_candidates(&old_style, &computed, &suppressed, &released_timeline)
+                collect_transition_candidates(&old_style, &computed, &suppressed)
             } else {
                 Vec::new()
             };

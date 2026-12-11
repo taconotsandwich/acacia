@@ -86,7 +86,6 @@ fn hand_written_binder(track_name: &str) -> bool {
         "MethodCall"
             | "Audio"
             | "AnimationOverride"
-            | "UiProperty"
             | "Control"
             | "NestedTimeline"
             | "CameraCut"

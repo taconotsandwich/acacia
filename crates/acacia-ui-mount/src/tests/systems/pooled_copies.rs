@@ -604,15 +604,6 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
         }
-        fn set_timeline_override(
-            &self,
-            _world: &mut World,
-            _canvas: Entity,
-            _element: UiElementId,
-            _target: &UiAnimTarget,
-            _active: bool,
-        ) {
-        }
     }
 
     let markup = concat!(

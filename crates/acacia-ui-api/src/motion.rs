@@ -19,21 +19,18 @@ pub const UI_POST_STYLE_SET: &str = "ui_post_style";
 /// Schedule set label matching `TweenPlugin`'s late-update advancement pass.
 pub const TWEEN_LATE_ADVANCE_SET: &str = "acacia_tween_advance";
 
-/// Priority layer for writes targeting one `(canvas, element, property)`.
+/// Priority layer for CSS motion writes targeting one `(canvas, element, property)`.
 ///
 /// Higher-discriminant layers override lower ones above the base cascaded style:
-/// `Timeline` overrides `Script`, which overrides `CssTransition`, which overrides
-/// `CssAnimation`.
+/// `CssTransition` overrides `CssAnimation`.
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UiPropertyWriteLayer {
     CssAnimation = 0,
     CssTransition = 1,
-    Script = 2,
-    Timeline = 3,
 }
 
-/// Target UI property driven by CSS transitions, CSS `@keyframes`, or timelines.
+/// Target UI property driven by CSS transitions or CSS `@keyframes`.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UiAnimTarget {
     /// Canonical UI style longhand.
@@ -187,7 +184,7 @@ pub struct UiTransitionCandidate {
     pub timing: Ease,
 }
 
-/// One UI property write produced by a CSS animation, CSS transition, or timeline pass.
+/// One UI property write produced by a CSS animation or CSS transition pass.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UiCssPropertyWrite {
     pub element: UiElementId,
@@ -397,28 +394,6 @@ mod ecs_ports {
         );
 
         fn publish_motion_events(&self, world: &mut World, canvas: Entity, events: &[(UiElementId, UiEventKey)]);
-
-        fn write_layer_value(
-            &self,
-            world: &mut World,
-            canvas: Entity,
-            element: UiElementId,
-            target: &UiAnimTarget,
-            value: Value,
-            mark_damage: bool,
-        ) -> Result<(), UiPropertyError>;
-
-        fn set_timeline_override(
-            &self,
-            _world: &mut World,
-            _canvas: Entity,
-            _element: UiElementId,
-            _target: &UiAnimTarget,
-            _active: bool,
-        ) {
-        }
-
-        fn clear_timeline_overrides(&self, _world: &mut World, _canvas: Entity) {}
     }
 
     /// World resource registering the active UI property backend.
@@ -440,7 +415,7 @@ mod ecs_ports {
     impl Resource for UiPropertyPort {}
 
     /// Host implemented by the animation/tween runtime to reconcile and drive UI CSS
-    /// transitions, `@keyframes` tracks, and higher-priority timeline overrides.
+    /// transitions and `@keyframes` tracks.
     pub trait UiMotionHost: Send + Sync + 'static {
         fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UiElementId>);
 
@@ -476,15 +451,6 @@ mod ecs_ports {
         fn prune_element(&self, world: &mut World, canvas: Entity, element: UiElementId);
 
         fn has_moving_tracks(&self, world: &World, canvas: Entity) -> bool;
-
-        fn set_timeline_override(
-            &self,
-            world: &mut World,
-            canvas: Entity,
-            element: UiElementId,
-            target: &UiAnimTarget,
-            active: bool,
-        );
     }
 
     /// World resource registering the active UI motion/track host.

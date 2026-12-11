@@ -57,8 +57,59 @@ pub const BUILTIN_TRACK_TYPES: &[&str] = &[
     "CameraCut",
     "CameraBlend",
     "Playable",
-    "UiProperty",
 ];
+
+/// Retired built-in track type spellings that stay reserved and cannot be
+/// registered or authored as custom tracks.
+pub(super) const RETIRED_UI_PROPERTY_TRACK: &str = "UiProperty";
+
+pub(super) fn is_retired_track_type(type_name: &str) -> bool {
+    type_name == RETIRED_UI_PROPERTY_TRACK
+}
+
+pub(super) struct RetiredTrackSite<'a> {
+    pub index: usize,
+    pub id: Option<&'a str>,
+    pub clips: Vec<(usize, Option<&'a str>)>,
+}
+
+pub(super) fn format_retired_track_diagnostic(asset_label: &str, tracks: &[RetiredTrackSite<'_>]) -> Option<String> {
+    if tracks.is_empty() {
+        return None;
+    }
+    let parts: Vec<String> = tracks
+        .iter()
+        .map(|track| {
+            let track_index = track.index;
+            if track.clips.is_empty() {
+                let detail = match track.id {
+                    Some(id) => format!("track '{id}' (tracks[{track_index}])"),
+                    None => format!("tracks[{track_index}]"),
+                };
+                format!("{detail}: empty track; UiProperty tracks were removed. Animate the element in CSS.")
+            } else {
+                let clip_sites: Vec<String> = track
+                    .clips
+                    .iter()
+                    .map(|(clip_index, clip_id)| {
+                        let site = format!("tracks[{track_index}].clips[{clip_index}]");
+                        match clip_id {
+                            Some(id) => format!("clip '{id}' ({site})"),
+                            None => site,
+                        }
+                    })
+                    .collect();
+                let joined = clip_sites.join(", ");
+                let detail = match track.id {
+                    Some(id) => format!("track '{id}', {joined}"),
+                    None => joined,
+                };
+                format!("{detail}: UiProperty clips were removed. Animate the element in CSS.")
+            }
+        })
+        .collect();
+    Some(format!("TimelineAsset {asset_label}: {}", parts.join("; ")))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum FieldKind {
@@ -223,15 +274,6 @@ fn builtin_track_schema(type_name: &str) -> TrackSchema {
         "Transform2DRotation" => curve(Float, Nodes2D),
         "AnimationOverride" => TrackSchema {
             track: const { &[required("parameter", "Parameter", FieldKind::Text)] },
-            ..curve(Float, AnyNode)
-        },
-        "UiProperty" => TrackSchema {
-            track: const {
-                &[
-                    required("element", "Element", FieldKind::Text),
-                    required("property", "Property", FieldKind::Text),
-                ]
-            },
             ..curve(Float, AnyNode)
         },
         "Activation" => event(

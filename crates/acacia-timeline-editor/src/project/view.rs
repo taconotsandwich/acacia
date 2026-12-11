@@ -15,7 +15,54 @@ use super::descriptor::{
 use super::fields::{
     TimelineChoices, TimelineSceneNodes, clip_field_views, clip_key_views, marker_views, slot_views, track_field_views,
 };
-use super::schema::track_schema;
+use super::schema::{RetiredTrackSite, format_retired_track_diagnostic, is_retired_track_type, track_schema};
+
+fn retired_track_diagnostic(asset_label: &str, table: &acacia_binary::Table) -> Option<String> {
+    let tracks = table.get("tracks").and_then(acacia_binary::Value::as_array)?;
+    let mut retired = Vec::new();
+    for (track_index, track_value) in tracks.iter().enumerate() {
+        let Some(track) = track_value.as_table() else {
+            continue;
+        };
+        let track_type = track
+            .get("type")
+            .and_then(acacia_binary::Value::as_str)
+            .unwrap_or_default();
+        if !is_retired_track_type(track_type) {
+            continue;
+        }
+        let track_id = track
+            .get("id")
+            .and_then(acacia_binary::Value::as_str)
+            .map(str::trim)
+            .filter(|id| !id.is_empty());
+        let clips = track
+            .get("clips")
+            .and_then(acacia_binary::Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .enumerate()
+                    .map(|(clip_index, clip)| {
+                        let clip_id = clip
+                            .as_table()
+                            .and_then(|table| table.get("id"))
+                            .and_then(acacia_binary::Value::as_str)
+                            .map(str::trim)
+                            .filter(|id| !id.is_empty());
+                        (clip_index, clip_id)
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        retired.push(RetiredTrackSite {
+            index: track_index,
+            id: track_id,
+            clips,
+        });
+    }
+    format_retired_track_diagnostic(asset_label, &retired)
+}
 
 /// The rows a clip's descriptor shows, placed under the clip and keyed so that an
 /// edit finds its way back to this clip. A locked track's rows only read.
@@ -168,6 +215,15 @@ pub(in crate::project) fn timeline_inspector_fields(project_dir: &Path, registry
         return Vec::new();
     }
 
+    let asset_label = Path::new(registry_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .unwrap_or(registry_path);
+    if let Some(diagnostic) = retired_track_diagnostic(asset_label, &table) {
+        return vec![InspectorField::new("Timeline", "Status", diagnostic)];
+    }
+
     let duration = timeline_number_f64(table.get("duration"));
     let (tracks, clips) = parse_timeline_tracks(&table);
     let markers = table
@@ -204,6 +260,28 @@ fn selected_timeline_asset_view(
     let (type_header, table) = read_data_document(project_dir, &asset.path)?;
     if !is_timeline_type(&type_header) {
         return None;
+    }
+    let asset_label = Path::new(&asset.path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .unwrap_or(&asset.name);
+    if let Some(diagnostic) = retired_track_diagnostic(asset_label, &table) {
+        return Some(TimelinePanelView {
+            markers: Vec::new(),
+            asset_id: asset.id.clone(),
+            asset_name: asset.name.clone(),
+            is_tween: false,
+            revision: String::new(),
+            context_label: "Timeline Asset".to_string(),
+            status_label: diagnostic,
+            editable: false,
+            playback_enabled: false,
+            track_types: timeline_track_types(),
+            duration: timeline_number(table.get("duration")),
+            tracks: Vec::new(),
+            clips: Vec::new(),
+        });
     }
     let choices = TimelineChoices {
         slots: slot_views(&table),
