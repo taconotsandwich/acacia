@@ -2,7 +2,7 @@
 
 use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation, UiEventSet};
 use acacia_ui_core::authoring::{
-    EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
+    BIND_STYLE_ATTRIBUTE, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
 };
 
 #[path = "select.rs"]
@@ -236,6 +236,7 @@ impl DocumentBuilder<'_> {
                 }
                 EVENT_LISTEN_ATTRIBUTE => compiled.on_events = self.compile_events(name, value, range),
                 EVENT_STOP_ATTRIBUTE => compiled.stop_events = self.compile_events(name, value, range),
+                BIND_STYLE_ATTRIBUTE => {}
                 _ if bound_property(name).is_some() => {}
                 _ if self.manifest.entry(UiAuthoringEntryKind::Attribute, name).is_none()
                     && !is_author_data_attribute(name) =>

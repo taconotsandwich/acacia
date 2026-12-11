@@ -9,6 +9,7 @@ use acacia_ui_api::{
     SELECTION_MODE_ATTRIBUTE, UiAuthoringEntry, UiAuthoringEntryKind as Kind, UiAuthoringManifest,
     UiAuthoringObligation, UiSelectionMode,
 };
+use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{CompiledBindingSurface, binding_attributes, binding_selection_mode, bound_property};
 use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, authored_element_role};
 use acacia_ui_style::property::registry::{
@@ -94,6 +95,9 @@ fn signature(kind: Kind, name: &str) -> String {
     match kind {
         Kind::Element if authored_element_is_void(name) => format!("<{name}>"),
         Kind::Element => format!("<{name}></{name}>"),
+        Kind::Attribute if name == BIND_STYLE_ATTRIBUTE => {
+            format!(r#"style="--value: 0" {BIND_STYLE_ATTRIBUTE}="--value: slot""#)
+        }
         Kind::Property => {
             descriptor_by_name(name).map_or_else(String::new, |descriptor| format!("{name}: {};", descriptor.initial()))
         }
@@ -200,6 +204,7 @@ fn bindings_on(tag: &str) -> impl Iterator<Item = &'static str> + '_ {
     binding_attributes()
         .filter(move |(target, _)| mounts && surface.kind_of(*target).is_some())
         .map(|(_, attribute)| attribute)
+        .chain(mounts.then_some(BIND_STYLE_ATTRIBUTE))
 }
 
 fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
@@ -221,13 +226,24 @@ fn element_body(manifest: &UiAuthoringManifest, tag: &str) -> Body {
 }
 
 fn attribute_body(manifest: &UiAuthoringManifest, name: &str) -> Body {
-    let Some(target) = bound_property(name) else {
+    let mut facts = Vec::new();
+    if name == BIND_STYLE_ATTRIBUTE {
+        facts.push(("Binding", "Yes".to_string()));
+        facts.push((
+            "Example",
+            format!(
+                "`<div style=\"--depth: 0\" {BIND_STYLE_ATTRIBUTE}=\"--depth: $item.depth\"></div>` \
+                 (numeric slot outside a `<template>`, `;`-separated entries)"
+            ),
+        ));
+    } else if let Some(target) = bound_property(name) {
+        facts.push(("Binding", "Yes".to_string()));
+        if let Some(mode) = binding_selection_mode(target).authored() {
+            let needs = format!("`{SELECTION_MODE_ATTRIBUTE}=\"{mode}\"`, unless listed below");
+            facts.push(("Needs", needs));
+        }
+    } else {
         return Body::default();
-    };
-    let mut facts = vec![("Binding", "Yes".to_string())];
-    if let Some(mode) = binding_selection_mode(target).authored() {
-        let needs = format!("`{SELECTION_MODE_ATTRIBUTE}=\"{mode}\"`, unless listed below");
-        facts.push(("Needs", needs));
     }
     let elements = manifest
         .entries()

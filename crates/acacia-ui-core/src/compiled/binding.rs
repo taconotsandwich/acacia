@@ -221,14 +221,23 @@ pub struct CompiledBindingSlot {
     pub kind: CompiledBindingKind,
 }
 
-/// One compiled binding: an element, the property it drives, and the slot
-/// that supplies the value.
+/// What one compiled binding drives on its element.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CompiledBindingTarget {
+    /// A typed state or control property.
+    Property(UiPropertyId),
+    /// One custom property declaration in the element's compiled `inline_style`.
+    CustomProperty { declaration: u32 },
+}
+
+/// One compiled binding: an element, what it drives, and the slot that
+/// supplies the value.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompiledBinding {
     /// The element that carries the binding attribute.
     pub element: CompiledNodeId,
-    /// The property the binding drives.
-    pub target: UiPropertyId,
+    /// The property or inline custom property the binding drives.
+    pub target: CompiledBindingTarget,
     /// Which of the document's binding slots supplies the value.
     pub slot: u32,
     /// Whether to negate the Boolean slot value before driving `target`.

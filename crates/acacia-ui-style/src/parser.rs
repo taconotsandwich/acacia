@@ -437,9 +437,16 @@ pub(crate) fn split_important(css: &str) -> (&str, bool) {
     let mut parser = Parser::new(css);
     let mut bang = None;
     loop {
+        parser.skip_whitespace();
         let start = parser.position();
         match parser.next() {
             Ok(Token::Delim('!')) => bang = Some(start.byte_index()),
+            Ok(Token::Function(_) | Token::ParenthesisBlock | Token::SquareBracketBlock | Token::CurlyBracketBlock) => {
+                let _ = parser.parse_nested_block(|nested| -> Result<(), ParseError<()>> {
+                    while nested.next().is_ok() {}
+                    Ok(())
+                });
+            }
             Ok(_) => {}
             Err(_) => break,
         }

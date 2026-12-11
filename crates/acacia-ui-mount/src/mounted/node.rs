@@ -62,6 +62,12 @@ pub struct MountedNode {
     pub custom_states: Vec<UiStateId>,
     /// Style overrides written at runtime, in write order.
     pub presentation: Vec<Declaration>,
+    /// Copy-on-write inline declarations when a style binding mutates a custom
+    /// property on this node; `None` while the authored declarations still hold.
+    pub(crate) inline_style: Option<Vec<Declaration>>,
+    /// Lazily rebuilt `style` attribute serialization for `[style]` selectors,
+    /// invalidated whenever `inline_style` mutates.
+    pub(crate) style_attribute: std::sync::OnceLock<Option<String>>,
     pub(crate) immediate_styles: Vec<UiPropertyId>,
     pub(crate) presentation_reservations: Vec<(UiPropertyId, std::sync::Weak<()>)>,
     pub(crate) immediate_material_properties: Vec<ImmediateMaterialOverride>,
@@ -219,6 +225,8 @@ impl MountedNode {
             classes: None,
             custom_states: Vec::new(),
             presentation: Vec::new(),
+            inline_style: None,
+            style_attribute: std::sync::OnceLock::new(),
             presentation_reservations: Vec::new(),
             immediate_styles: Vec::new(),
             immediate_material_properties: Vec::new(),

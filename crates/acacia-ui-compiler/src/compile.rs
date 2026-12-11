@@ -1,6 +1,6 @@
 //! Compiling an authored document into the bytes a runtime mounts.
 
-mod binding;
+pub(crate) mod binding;
 pub(crate) mod component;
 mod elements;
 mod expand;

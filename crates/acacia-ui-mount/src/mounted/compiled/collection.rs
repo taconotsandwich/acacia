@@ -6,9 +6,9 @@
 //! own bindings and its own text slots. Translating it here is the same
 //! copying the document itself goes through, done from a second root.
 
-use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiPropertyId};
+use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledItemSource, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledItemSource, CompiledUiDocument};
 use acacia_ui_core::dom::{DomNode, DomTree};
 
 use super::{UiTextSlot, derived_text_slots, push_compiled_node};
@@ -37,8 +37,8 @@ impl UiItemTemplate {
 pub struct UiItemBinding {
     /// The element inside the template's own tree.
     pub element: u32,
-    /// The typed target it drives.
-    pub target: UiPropertyId,
+    /// The typed property or inline custom property target it drives.
+    pub target: CompiledBindingTarget,
     /// Where its value comes from.
     pub source: CompiledItemSource,
     /// Whether to negate the Boolean item value before driving `target`.

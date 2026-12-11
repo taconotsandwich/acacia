@@ -33,8 +33,8 @@ pub use acacia_ui_api::{
     UiSelectionMode, UiStateId, UiUnitScalar, UiValue, UiValueData,
 };
 pub use acacia_ui_core::{
-    CascadingStyleSheets, CompiledBindingKind, CompiledUiDocument, CompiledUiDocumentLoader, CssLoader, DomNode,
-    DomNodeKind, DomTree, PseudoState,
+    CascadingStyleSheets, CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument, CompiledUiDocumentLoader,
+    CssLoader, DomNode, DomNodeKind, DomTree, PseudoState,
 };
 use acacia_ui_core::{css_loader, dom};
 pub use acacia_ui_style::{

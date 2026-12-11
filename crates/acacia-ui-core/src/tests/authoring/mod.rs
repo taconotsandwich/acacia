@@ -1,6 +1,6 @@
 use crate::authoring::{
-    CORE_AUTHORING_OWNER, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, core_authoring_fragment,
-    is_author_data_attribute,
+    BIND_STYLE_ATTRIBUTE, CORE_AUTHORING_OWNER, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event,
+    core_authoring_fragment, is_author_data_attribute,
 };
 use crate::compiled::binding_attributes;
 use acacia_ui_api::{
@@ -117,6 +117,10 @@ fn every_binding_attribute_the_compiler_understands_is_authorable() {
     for (_, attribute) in binding_attributes() {
         assert!(attributes.iter().any(|name| name == attribute), "{attribute}");
     }
+    assert!(
+        attributes.iter().any(|name| name == BIND_STYLE_ATTRIBUTE),
+        "{BIND_STYLE_ATTRIBUTE}"
+    );
     assert!(
         attributes.iter().any(|name| name == SELECTION_MODE_ATTRIBUTE),
         "a selection binding is only writable where the selection is declared"

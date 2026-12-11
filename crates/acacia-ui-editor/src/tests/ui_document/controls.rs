@@ -329,7 +329,9 @@ fn applying_a_control_edits_the_source_and_the_document_recompiles() {
         after
             .bindings()
             .iter()
-            .filter(|binding| binding.target == UiPropertyId::VALUE)
+            .filter(|binding| {
+                binding.target == acacia_ui_compiler::UiBindingTargetDescription::Property(UiPropertyId::VALUE)
+            })
             .map(|binding| binding.name.as_str())
             .collect::<Vec<_>>(),
         ["level"],

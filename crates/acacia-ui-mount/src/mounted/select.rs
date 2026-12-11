@@ -154,7 +154,10 @@ impl DomAccess for MountedDom<'_> {
     }
 
     fn inline_declarations(&self, idx: u32) -> &[Declaration] {
-        &self.dom.nodes[idx as usize].inline_style
+        self.nodes[idx as usize]
+            .inline_style
+            .as_deref()
+            .unwrap_or(&self.dom.nodes[idx as usize].inline_style)
     }
 
     fn presentation_declarations(&self, idx: u32) -> &[Declaration] {

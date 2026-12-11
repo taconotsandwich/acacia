@@ -16,11 +16,13 @@ use acacia_ui_api::{
     SELECTION_MODE_ATTRIBUTE, UiAuthoringEntryId, UiAuthoringEntryKind, UiAuthoringManifest, UiAuthoringObligation,
     UiBindingId, UiPropertyId, UiSelectionMode,
 };
+use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{
     CompiledBindingKind, CompiledBindingSurface, binding_attribute, binding_attributes, bound_property,
 };
 use acacia_ui_core::{UiAuthoredElementRole, authored_element_role};
 
+use crate::compile::binding::{is_custom_property_name, is_style_binding_slot_name};
 use crate::compile::compile_ui_source;
 use crate::compile::component::{ComponentDefinition, ComponentDefinitions, collect_definitions};
 use crate::diagnostic::UiCompileError;
@@ -218,8 +220,19 @@ pub enum UiAttributeRole {
     Identity,
     /// A binding attribute, naming the facet it drives.
     Binding(UiPropertyId),
+    /// An `acacia-bind-style` attribute binding inline custom properties.
+    StyleBinding,
     /// Anything else an author writes.
     Authored,
+}
+
+/// What one authored binding drives on its element.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum UiBindingTargetDescription {
+    /// A typed state or control property.
+    Property(UiPropertyId),
+    /// A custom property declared in the element's `style` attribute.
+    CustomProperty(String),
 }
 
 /// One component definition, as an author declared it.
@@ -274,8 +287,8 @@ pub struct UiBindingDescription {
     pub id: UiBindingId,
     /// The attribute that declared it.
     pub attribute: &'static str,
-    /// The facet it drives.
-    pub target: UiPropertyId,
+    /// The property or inline custom property it drives.
+    pub target: UiBindingTargetDescription,
     /// What the slot carries on this element, or `None` when the element
     /// offers the target nothing to drive and the document is rejected.
     pub kind: Option<CompiledBindingKind>,
@@ -358,6 +371,7 @@ fn describe_attributes(element: &UiSourceElement, manifest: &UiAuthoringManifest
             value: value.clone(),
             role: match bound_property(name) {
                 Some(target) => UiAttributeRole::Binding(target),
+                None if name == BIND_STYLE_ATTRIBUTE => UiAttributeRole::StyleBinding,
                 None if name == LOCAL_ID_ATTRIBUTE => UiAttributeRole::Identity,
                 None => UiAttributeRole::Authored,
             },
@@ -374,27 +388,67 @@ fn describe_bindings(elements: &[UiElementDescription]) -> Vec<UiBindingDescript
     for element in elements {
         let surface = element.binding_surface();
         for attribute in &element.attributes {
-            let UiAttributeRole::Binding(target) = attribute.role else {
-                continue;
-            };
-            let Some(spelling) = binding_attribute(target) else {
-                continue;
-            };
-            let kind = surface.kind_of(target);
-            let slot_name = if kind == Some(CompiledBindingKind::Boolean) {
-                attribute.value.strip_prefix('!').unwrap_or(&attribute.value)
-            } else {
-                attribute.value.as_str()
-            };
-            described.push(UiBindingDescription {
-                name: slot_name.to_owned(),
-                id: UiBindingId::from_name(slot_name),
-                attribute: spelling,
-                target,
-                kind,
-                element: element.source,
-                range: element.range,
-            });
+            match attribute.role {
+                UiAttributeRole::Binding(target) => {
+                    let Some(spelling) = binding_attribute(target) else {
+                        continue;
+                    };
+                    let kind = surface.kind_of(target);
+                    let slot_name = if kind == Some(CompiledBindingKind::Boolean) {
+                        attribute.value.strip_prefix('!').unwrap_or(&attribute.value)
+                    } else {
+                        attribute.value.as_str()
+                    };
+                    described.push(UiBindingDescription {
+                        name: slot_name.to_owned(),
+                        id: UiBindingId::from_name(slot_name),
+                        attribute: spelling,
+                        target: UiBindingTargetDescription::Property(target),
+                        kind,
+                        element: element.source,
+                        range: element.range,
+                    });
+                }
+                UiAttributeRole::StyleBinding => {
+                    let inline_decls = element
+                        .attribute("style")
+                        .map(|style| acacia_ui_style::parse_inline_style(&style.value))
+                        .unwrap_or_default();
+                    let trimmed = attribute.value.trim();
+                    let body = trimmed.strip_suffix(';').unwrap_or(trimmed);
+                    for raw_entry in body.split(';') {
+                        let entry = raw_entry.trim();
+                        let Some((raw_prop, raw_source)) = entry.split_once(':') else {
+                            continue;
+                        };
+                        let prop = raw_prop.trim();
+                        let source = raw_source.trim();
+                        if !is_custom_property_name(prop) || source.is_empty() {
+                            continue;
+                        }
+                        let matches = inline_decls
+                            .iter()
+                            .filter(|decl| decl.value.custom_property() == Some(prop))
+                            .count();
+                        let valid_source = is_style_binding_slot_name(source)
+                            || source
+                                .strip_prefix(acacia_ui_core::compiled::ITEM_REFERENCE)
+                                .and_then(|rest| rest.strip_prefix('.'))
+                                .is_some_and(crate::compile::is_authoring_identity);
+                        let kind = (matches == 1 && valid_source).then_some(CompiledBindingKind::Number);
+                        described.push(UiBindingDescription {
+                            name: source.to_owned(),
+                            id: UiBindingId::from_name(source),
+                            attribute: BIND_STYLE_ATTRIBUTE,
+                            target: UiBindingTargetDescription::CustomProperty(prop.to_owned()),
+                            kind,
+                            element: element.source,
+                            range: element.range,
+                        });
+                    }
+                }
+                UiAttributeRole::Identity | UiAttributeRole::Authored => {}
+            }
         }
     }
     described

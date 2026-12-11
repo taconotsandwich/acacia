@@ -27,6 +27,7 @@ pub(super) fn restyle_custom_property_readers(
     changed: &[&str],
     environment: &std::sync::Arc<acacia_ui_style::CustomProperties>,
 ) {
+    restyle_tooltip_custom_property_reader(state, node, changed, environment);
     let mut slot = 0;
     while let Some(&child) = state.view().children(node).get(slot) {
         slot += 1;
@@ -60,6 +61,42 @@ pub(super) fn restyle_custom_property_readers(
         live.state_mut().computed_style.custom_properties = next_env.clone();
         restyle_custom_property_readers(state, child, &inherited, &next_env);
     }
+}
+
+fn restyle_tooltip_custom_property_reader(
+    state: &mut MountedUiInstance,
+    owner: u32,
+    changed: &[&str],
+    environment: &std::sync::Arc<acacia_ui_style::CustomProperties>,
+) {
+    let Some(hint) = state.view().live_node(owner).and_then(|live| live.state().tooltip_node) else {
+        return;
+    };
+    let Some(mut live) = state.live_node_mut(hint) else {
+        return;
+    };
+    let dependencies = live.style().custom_dependencies.clone();
+    let inherited: Cow<'_, [&str]> = if changed.iter().any(|name| dependencies.declares(name)) {
+        Cow::Owned(
+            changed
+                .iter()
+                .copied()
+                .filter(|name| !dependencies.declares(name))
+                .collect(),
+        )
+    } else {
+        Cow::Borrowed(changed)
+    };
+    if inherited.is_empty() {
+        return;
+    }
+    if inherited.iter().any(|name| dependencies.reads(name)) {
+        live.mark_local(DirtyFlags::STYLE_DIRTY);
+        return;
+    }
+    let next_env =
+        acacia_ui_style::CustomProperties::inherit_changes(&live.style().custom_properties, environment, &inherited);
+    live.state_mut().computed_style.custom_properties = next_env;
 }
 
 /// Mark the children of an element whose computed font size changed for

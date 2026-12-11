@@ -220,3 +220,16 @@ fn damage_reads_as_words() {
 fn universal_selector_renders_wildcard_syntax() {
     assert_eq!(selector_syntax("universal"), "*");
 }
+
+#[test]
+fn style_binding_attribute_has_syntax_example_and_links_mounted_elements() {
+    let entries = entries_from(&engine_manifest());
+    let pages = pages_by_key(&entries);
+    let style_binding = pages[&("attribute", BIND_STYLE_ATTRIBUTE)];
+    assert!(style_binding.content.signature.contains(BIND_STYLE_ATTRIBUTE));
+    assert!(style_binding.content.docs.contains("**Binding:** Yes"));
+    assert!(style_binding.content.docs.contains("**Example:**"));
+    let div = pages[&("element", "div")];
+    assert!(linked_pages(div).contains(&style_binding.page));
+    assert!(linked_pages(style_binding).contains(&div.page));
+}

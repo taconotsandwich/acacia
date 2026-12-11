@@ -14,8 +14,8 @@
 
 use acacia_core::AssetId;
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiCommandError, UiPropertyId, UiSelectionMode};
-use acacia_ui_core::CompiledBindingKind;
 use acacia_ui_core::compiled::binding_selection_mode;
+use acacia_ui_core::{CompiledBindingKind, CompiledBindingTarget};
 use acacia_value::{Value, ValueShape};
 
 use super::value::set_enabled_at;
@@ -246,20 +246,34 @@ fn validate(state: &MountedUiInstance, binding: UiBindingId, value: &UiBindingVa
     }
     for bound in state.bindings_of(slot) {
         writable(state, bound.element, bound.target)?;
-        state.validate_selection_binding(bound.element, bound.target, value)?;
+        if let CompiledBindingTarget::Property(property) = bound.target {
+            state.validate_selection_binding(bound.element, property, value)?;
+        }
     }
     Ok(slot)
 }
 
 /// Whether `element` still offers `target`, from the same questions the element
 /// surface asks before writing the facet itself.
-pub fn writable(state: &MountedUiInstance, element: u32, target: UiPropertyId) -> Result<(), UiCommandError> {
+pub fn writable(state: &MountedUiInstance, element: u32, target: CompiledBindingTarget) -> Result<(), UiCommandError> {
     let view = state.view();
     let Some(live) = view.live_node(element) else {
         return Err(UiCommandError::UnknownElement);
     };
+    let property = match target {
+        CompiledBindingTarget::Property(property) => property,
+        CompiledBindingTarget::CustomProperty { declaration } => {
+            let offered = live.node().is_element()
+                && live
+                    .node()
+                    .inline_style
+                    .get(declaration as usize)
+                    .is_some_and(|decl| decl.value.custom_property().is_some());
+            return offered.then_some(()).ok_or(UiCommandError::PropertyNotWritable);
+        }
+    };
     let control = control_kind(view, element);
-    let writes_text = match target {
+    let writes_text = match property {
         UiPropertyId::TEXT => true,
         // A text input's value is the text it holds, so a bound value writes
         // the same slot a bound text does.
@@ -274,7 +288,7 @@ pub fn writable(state: &MountedUiInstance, element: u32, target: UiPropertyId) -
             .map(|_| ())
             .ok_or(UiCommandError::TopologyMutation);
     }
-    let offered = match target {
+    let offered = match property {
         UiPropertyId::TEXT => true,
         UiPropertyId::VALUE => {
             matches!(control, Some(ControlKind::Slider | ControlKind::SplitView))
@@ -289,7 +303,7 @@ pub fn writable(state: &MountedUiInstance, element: u32, target: UiPropertyId) -
             live.node().is_element()
         }
         UiPropertyId::SELECTED_INDEX | UiPropertyId::SELECTED_KEY | UiPropertyId::SELECTED_KEYS => {
-            selection_mode(state, element) == binding_selection_mode(target)
+            selection_mode(state, element) == binding_selection_mode(property)
         }
         _ => false,
     };
@@ -317,7 +331,7 @@ pub(crate) fn invert_boolean(value: &UiBindingValue) -> UiBindingValue {
 /// what the slot holds. Reports whether anything changed.
 fn commit(state: &mut MountedUiInstance, slot: u32, value: UiBindingValue) -> bool {
     let previous = state.bindings[slot as usize].take();
-    let bound: Vec<(u32, UiPropertyId, bool)> = state
+    let bound: Vec<(u32, CompiledBindingTarget, bool)> = state
         .bindings_of(slot)
         .map(|binding| (binding.element, binding.target, binding.inverted))
         .collect();
@@ -344,11 +358,22 @@ fn commit(state: &mut MountedUiInstance, slot: u32, value: UiBindingValue) -> bo
 pub fn drive(
     state: &mut MountedUiInstance,
     element: u32,
-    target: UiPropertyId,
+    target: CompiledBindingTarget,
     value: &UiBindingValue,
     previous: Option<&UiBindingValue>,
 ) -> bool {
-    match (target, value) {
+    let property = match target {
+        CompiledBindingTarget::Property(property) => property,
+        CompiledBindingTarget::CustomProperty { declaration } => {
+            return match value {
+                UiBindingValue::Value(Value::Float(number)) => {
+                    state.write_bound_custom_property(element, declaration, *number)
+                }
+                _ => false,
+            };
+        }
+    };
+    match (property, value) {
         (UiPropertyId::KEY_CLAIMS, UiBindingValue::Value(Value::String(keys))) => state
             .live_node_mut(element)
             .is_some_and(|mut live| live.set_value("acacia-key-claims", keys)),

@@ -36,9 +36,8 @@ Package: `acacia-ui`. Zone: runtime.
 - `MountedUiInstance`: one canvas's computed styles, `PartStyles` (no taffy
   nodes), dirty flags, layout nodes, control state, runtime text, overrides,
   and per-view selection anchors (`selection_anchor`, `set_selection_anchor`).
-- `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot capability handle
-  (`live_nodes`, `live_node`, `live_node_mut`), paint borrow split
-  (`paint_view`), and opaque parked template copy.
+- `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot handle, paint borrow
+  split (`paint_view`), and opaque parked template copy.
 - `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`),
   `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.
 
@@ -99,15 +98,16 @@ Package: `acacia-ui`. Zone: runtime.
 15. `stylesheets` is the cascade in tree order: the inline runs split at
     each stylesheet link, each link's sheet at its place, where a reload
     replaces it; a loaded sheet no link places follows them all.
-16. Node and DOM storage are private to `mounted`; an arena-indexed
-    liveness bitset with summary words bounds `LiveNode` walks to attached
-    slots. `set_parent` asserts `parent < child`; tooltips assert
-    `owner < hint`. Released collection copies either rebind directly
-    within the same reconcile (new generation, `styled = false`, matching
-    shapes kept) or park in an opaque `PooledCopy` (detached, cleared from
-    liveness, derived state dropped, layout handles stamped by scaffold
-    epoch). A generation high-water mark keeps adopted ids unique across
-    reloads.
+16. Node and DOM storage are private to `mounted`; a liveness bitset bounds
+    `LiveNode` walks to attached slots. `set_parent` asserts `parent < child`;
+    tooltips assert `owner < hint`. Bound inline custom properties copy
+    `inline_style` on first write, mark `STYLE_DIRTY` (walking custom-property
+    and `[style]` readers), rebuild `style` lazily, and use variable virtual
+    row sizing when a row root's size reads one. Released collection copies
+    rebind within one reconcile (fresh generation, `styled = false`, inline
+    copy dropped) or park in `PooledCopy` (detached, derived state and inline
+    copy dropped, layout handles stamped by scaffold epoch). A generation
+    high-water mark keeps adopted ids unique across reloads.
 
 ## Dependencies
 
@@ -136,10 +136,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/systems/`: one file per pass or concern, including
-  `pooled_copies.rs` and `controls/` (`radio_groups.rs`, `field_lines.rs`);
-  beside it `mounted/` (`liveness.rs`), `presentation/`, `popup/`,
-  `snapshot/`, `extension/` and `packages/`.
+- `src/tests/systems/`: one file per pass or concern (`bind_style.rs`,
+  `pooled_copies.rs`, `controls/`); beside it `mounted/`, `presentation/`,
+  `popup/`, `snapshot/`, `extension/` and `packages/`.
 - Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping` for
   `scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`.
 

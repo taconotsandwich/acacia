@@ -6,7 +6,9 @@ use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment, UiAuthoringManife
 use acacia_ui_core::UiAuthoredElementRole;
 use acacia_ui_core::compiled::CompiledBindingKind;
 
-use super::{UiAttributeRole, UiDocumentDescription, UiElementDescription, describe_ui_document};
+use super::{
+    UiAttributeRole, UiBindingTargetDescription, UiDocumentDescription, UiElementDescription, describe_ui_document,
+};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::manifest::assemble_authoring_manifest;
 use crate::source::UiSourceRange;
@@ -264,25 +266,30 @@ fn a_binding_describes_the_facet_it_drives_and_the_identity_it_derives() {
         description
             .bindings()
             .iter()
-            .map(|binding| (binding.name.as_str(), binding.attribute, binding.target, binding.kind))
+            .map(|binding| (
+                binding.name.as_str(),
+                binding.attribute,
+                binding.target.clone(),
+                binding.kind
+            ))
             .collect::<Vec<_>>(),
         [
             (
                 "score",
                 "acacia-bind-text",
-                UiPropertyId::TEXT,
+                UiBindingTargetDescription::Property(UiPropertyId::TEXT),
                 Some(CompiledBindingKind::Text)
             ),
             (
                 "score",
                 "acacia-bind-value",
-                UiPropertyId::VALUE,
+                UiBindingTargetDescription::Property(UiPropertyId::VALUE),
                 Some(CompiledBindingKind::Text)
             ),
             (
                 "ready",
                 "acacia-bind-disabled",
-                UiPropertyId::ENABLED,
+                UiBindingTargetDescription::Property(UiPropertyId::ENABLED),
                 Some(CompiledBindingKind::Boolean)
             ),
         ],
@@ -307,7 +314,10 @@ fn a_binding_an_element_offers_nothing_to_drive_is_described_and_rejected() {
     let [binding] = description.bindings() else {
         panic!("the div authors one binding");
     };
-    assert_eq!(binding.target, UiPropertyId::CHECKED);
+    assert_eq!(
+        binding.target,
+        UiBindingTargetDescription::Property(UiPropertyId::CHECKED)
+    );
     assert_eq!(
         binding.kind, None,
         "a div has no checked state, so nothing here would be driven"
@@ -473,4 +483,54 @@ fn field_variants_offer_the_same_value_kinds_the_compiler_records() {
                 .contains(&(UiPropertyId::VALUE, expected))
         );
     }
+}
+
+#[test]
+fn style_binding_describes_role_and_custom_property_targets() {
+    let description = describe(concat!(
+        r#"<html><body><div style="--depth: 0; --weight: 1" "#,
+        r#"acacia-bind-style="--depth: depth; --weight: weight"></div></body></html>"#,
+    ));
+    assert!(description.compiles());
+    let div = element(&description, "div");
+    let attr = div
+        .attribute("acacia-bind-style")
+        .expect("style binding attribute is described");
+    assert_eq!(attr.role, UiAttributeRole::StyleBinding);
+    assert!(attr.declared.is_some());
+    assert_eq!(
+        description
+            .bindings()
+            .iter()
+            .map(|binding| (
+                binding.name.as_str(),
+                binding.attribute,
+                binding.target.clone(),
+                binding.kind
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (
+                "depth",
+                "acacia-bind-style",
+                UiBindingTargetDescription::CustomProperty("--depth".to_owned()),
+                Some(CompiledBindingKind::Number),
+            ),
+            (
+                "weight",
+                "acacia-bind-style",
+                UiBindingTargetDescription::CustomProperty("--weight".to_owned()),
+                Some(CompiledBindingKind::Number),
+            ),
+        ]
+    );
+
+    let broken = describe(r#"<html><body><div acacia-bind-style="--depth: depth"></div></body></html>"#);
+    assert!(!broken.compiles());
+    assert_eq!(broken.bindings().len(), 1);
+    assert_eq!(
+        broken.bindings()[0].target,
+        UiBindingTargetDescription::CustomProperty("--depth".to_owned())
+    );
+    assert_eq!(broken.bindings()[0].kind, None);
 }

@@ -479,7 +479,7 @@ impl MountedUiInstance {
         // An unwritten visibility slot must never expose its element, even
         // on the first frame of a new or replacement mount.
         for binding in &instance.bound_elements {
-            if binding.target == UiPropertyId::VISIBLE {
+            if binding.target == acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::VISIBLE) {
                 instance.nodes[binding.element as usize].visible = false;
             }
         }

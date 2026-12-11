@@ -216,6 +216,8 @@ pub enum UiCompileErrorKind {
         value: String,
         carries: &'static str,
     },
+    #[error("acacia-bind-style '{value}' is not valid: {reason}")]
+    InvalidStyleBinding { value: String, reason: String },
     #[error("dropped CSS: {diagnostic}")]
     DroppedCss { diagnostic: CssDiagnostic },
     #[error("{0}")]
@@ -262,7 +264,8 @@ impl UiCompileErrorKind {
             | Self::BindingNameInsideTemplate { value, .. }
             | Self::UnknownItemReference { value, .. }
             | Self::InvalidItemField { value, .. }
-            | Self::UnreadableItemSource { value, .. } => Some(value),
+            | Self::UnreadableItemSource { value, .. }
+            | Self::InvalidStyleBinding { value, .. } => Some(value),
             Self::DuplicateSlot { name, .. } | Self::DuplicateFill { name } | Self::UnknownSlot { name, .. } => {
                 name.as_deref()
             }
@@ -310,6 +313,7 @@ impl UiCompileErrorKind {
             Self::EmptyLocalId | Self::InvalidLocalId { .. } | Self::DuplicateLocalId { .. } => {
                 Some(crate::source::LOCAL_ID_ATTRIBUTE)
             }
+            Self::InvalidStyleBinding { .. } => Some(acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE),
             _ => None,
         }
     }

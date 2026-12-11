@@ -464,6 +464,7 @@ entry a674a4dc-e4d0-52ce-94e4-d08defaaa46e keyword text acacia-ui-style.keyword.
 entry a742bd53-fc9d-5166-b9cc-41990ae89fae shorthand all acacia-ui-style.shorthand.all coverage=ui_style_cascade
 entry a7727e64-7df0-5123-8084-1761abbd0a3f element thead acacia-ui-core.element.thead coverage=ui_collections
 entry a798fa4f-79d5-5b6f-a51b-60c2d00f6a7c element sub acacia-ui-core.element.sub coverage=ui_document_text
+entry a7ce3511-d560-5523-a460-ecdd8acf1d86 attribute acacia-bind-style acacia-ui-core.attribute.acacia-bind-style coverage=ui_bindings
 entry a80636c1-dc3b-53db-8931-19b3d4bc3ef5 property justify-items acacia-ui-style.property.justify-items coverage=ui_style_cascade
 entry a841565d-bbf7-516b-ac4c-d4b31ba215c5 property text-overflow acacia-ui-style.property.text-overflow coverage=ui_style_cascade
 entry a84b52fb-7378-5966-8954-68ec5abf80ca attribute aria-keyshortcuts acacia-ui-core.attribute.aria-keyshortcuts coverage=ui_actions
