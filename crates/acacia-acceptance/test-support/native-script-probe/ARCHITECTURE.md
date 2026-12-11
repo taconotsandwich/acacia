@@ -45,9 +45,9 @@ Package: none. Zone: dev.
 
 ## Testing
 
-- No tests of its own. Steps:
-  `breadth.acacia-acceptance-native-script-probe`, which only builds the
-  crate and is printed without a runner kind (`ROWS_WITHOUT_TESTS`).
+- No tests of its own, and no verifier step: it is in acacia-dev-catalog's
+  `EXCLUDED_PACKAGES` with `acacia-acceptance`, the only package that
+  loads it.
 - The scenarios `runtime-native-script-lifecycle-001` and
   `runtime-native-attachment-retry-001` of `acacia-acceptance` exercise
   it.

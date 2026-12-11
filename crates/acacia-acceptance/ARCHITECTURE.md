@@ -66,9 +66,9 @@ and `benches/`.
 4. The collector finishes the report, fixture revalidation is recorded,
    and the qualified report is published to the path in `EVIDENCE_ENV`;
    the process exits non-zero unless the partition passed.
-5. The verify step then runs `partition` on that document, and
-   `acceptance.host-catalog` runs `catalog` over the headless, network,
-   editor, gpu, managed, android-arm64 and web-wasm32 documents.
+5. `partition` checks that document, and `catalog` checks the headless,
+   network, editor, gpu, managed, android-arm64 and web-wasm32 documents
+   together.
 
 ## Invariants and decisions
 
@@ -128,18 +128,11 @@ and `benches/`.
   contract, evidence, executable artifacts, feature identity, fixtures,
   qualification, scenario and summary.
 - `tests/integration/`: `feature_contract` and the cross-package modules.
-- Steps: `breadth.acacia-acceptance` (default features with the editor
-  host and world view test features) and `breadth.acacia-acceptance.metal`
-  (one ignored shader library test by exact name).
-- `.config/just/verify/acceptance.just`: `acceptance.feature-contract`,
-  one automated scenarios step per partition (headless, network, editor,
-  gpu, managed, and the android-arm64, web-wasm32, windows, ios and
-  android platforms) and `acceptance.host-catalog`.
-- Steps that run integration modules or tests by exact name: the
-  animation, behavior, coreclr, editor, gpu, gpu-software, input, replay,
-  tilemap and ui-doc families in `.config/just/verify/`, and
-  `formal.acceptance-summary`, `formal.reachability.render-pass-costs`
-  and `formal.reachability.benchmark-workloads`.
+- No verifier step builds or runs the crate or
+  `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
+  `EXCLUDED_PACKAGES` until the suite's redesign is decided.
+- `just bench` builds the `render_pass_costs`, `particle_draw_prep` and
+  `sprite_prep` benchmarks that `benchmarks.toml` names.
 
 ## Entry points
 
