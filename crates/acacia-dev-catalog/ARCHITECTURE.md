@@ -34,7 +34,7 @@ Package: none. Zone: dev.
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` of every member target; packages whose sources test a host-distinguishing cfg; GPU test sources and their host gates |
 | `package_steps` | `package_steps`, `check_step`: which engine packages a step's cargo command turns on |
 | `covering` | `covering`, `reach`, `dependents`: the steps that check a change to some paths |
-| `engine_profile` | `EngineProfilePlan`, `resolve_given_profile`, `derive_profile_from_paths`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution, change derivation, and scoped host command rewriting |
+| `engine_profile` | `EngineProfilePlan`, `scoped_host_context`, `resolve_given_profile`, `derive_profile_from_paths`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution, change derivation, and scoped host command rewriting (`acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`, `acacia-cli`, `acacia-import`, `acacia-import-cli`, `acacia-test-runner`) |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
 ## Key types
@@ -117,8 +117,8 @@ features and active engine profile of the packages it names.
 
 - `src/tests/`: catalog pins and host labels, the live Cargo test target
   guard, breadth and feature rows, cargo selection, inventory, source
-  modules, platform cfgs, GPU inventory and step overlap, package steps
-  and covering steps.
+  modules, platform cfgs, GPU inventory and step overlap, package steps,
+  covering steps and engine-profile resolution and rewriting.
 - Steps: `fast.dev-tests-catalog`; `fast.engine-package-sync` runs
   `package-steps`. No breadth step (`NAMED_STEP_PACKAGES`).
 

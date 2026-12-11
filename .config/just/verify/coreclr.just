@@ -74,7 +74,7 @@ coreclr-project-tests-managed-editor: import-fixture-worker
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 coreclr-project-tests-audio-managed: import-fixture-worker
-    cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,scripting-rs,acacia-audio,acacia-rendering2d,acacia-rendering3d --test integration audio_project::managed::managed_offline_audio_matches_native_signals_clocks_recordings_and_cleanup -- --ignored --exact
 
 # managed timeline audio through the engine's own TimelinePlayer and the real binder
 [private, group("test-framework")]
@@ -85,4 +85,4 @@ coreclr-project-tests-audio-managed: import-fixture-worker
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 coreclr-project-tests-audio-timeline: import-fixture-worker
-    cargo test --locked -p acacia-test-runner --features build --test integration audio_project::managed::managed_timeline_audio_renders_through_the_real_binder -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,scripting-rs,acacia-audio,acacia-rendering2d,acacia-rendering3d,acacia-timeline --test integration audio_project::managed::managed_timeline_audio_renders_through_the_real_binder -- --ignored --exact

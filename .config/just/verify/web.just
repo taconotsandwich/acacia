@@ -29,7 +29,7 @@ web-project-tests-managed-schemes: import-fixture-worker
 [env("LP_NUM_THREADS", "0")]
 [metadata("fixtures=import-worker")]
 web-project-tests-managed-capture: import-fixture-worker
-    cargo test --locked -p acacia-test-runner --features build --test integration managed_web_project::managed_camera_frames_are_captured_in_the_browser_player -- --ignored --exact
+    cargo test --locked -p acacia-test-runner --no-default-features --features build,scripting,acacia-input,acacia-rendering3d,acacia-window --test integration managed_web_project::managed_camera_frames_are_captured_in_the_browser_player -- --ignored --exact
 
 # locked wasm-bindgen CLI fixture
 [private]
