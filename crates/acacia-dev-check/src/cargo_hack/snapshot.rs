@@ -19,11 +19,13 @@ use super::lockfile::Lockfile;
 // checkout when ACACIA_CHECK_JOBS > 1. A single lane keeps the original
 // unsuffixed paths and blocking lock. Ordinary Cargo steps never use these
 // caches. Each lane's source copy stays under the temporary root its caller
-// names, TMPDIR for feature checks, between rows and runs.
+// names, TMPDIR for feature checks, between rows and runs, until its
+// checkout is gone.
 const TARGET_DIR: &str = "target/acacia-dev/feature-coverage";
 const LOCK_FILE: &str = "target/acacia-dev/feature-coverage.lock";
 const OWNER_FILE: &str = ".acacia-feature-coverage-owner";
 const REFRESH_MARKER: &str = ".acacia-feature-coverage-refreshing";
+const COPY_PREFIX: &str = "acacia-feature-coverage-";
 
 pub(crate) struct SourceSnapshot {
     source: PathBuf,
@@ -39,7 +41,8 @@ impl SourceSnapshot {
     /// Copies the checkout at `root` into its lane's copy under `temporary`.
     /// The copy outlives the snapshot, keyed by the checkout's path, so a
     /// real checkout names TMPDIR and reuses its copy; a throwaway checkout
-    /// names a root it owns, and its copies go with that root.
+    /// names a root it owns, and its copies go with that root. Copies under
+    /// `temporary` whose checkout is gone are removed first.
     pub(crate) fn prepare(
         root: &Path,
         temporary: &Path,
@@ -57,6 +60,7 @@ impl SourceSnapshot {
                 "disposable feature workspace must be outside caller sources; choose an external TMPDIR".to_owned(),
             );
         }
+        remove_orphaned_copies(&temporary);
         let lockfile = Lockfile::read(root)?;
         let (lane, lock) = claim_lane(&caller, lanes)?;
         eprintln!("feature-check: lane {} of {lanes}", lane.unwrap_or(0));
@@ -464,7 +468,35 @@ fn source_path(temporary: &Path, caller: &Path, lane: Option<usize>) -> PathBuf 
     let digest = Sha256::digest(caller.as_os_str().as_encoded_bytes());
     let key = digest[..8].iter().map(|byte| format!("{byte:02x}")).collect::<String>();
     let suffix = lane.map_or_else(String::new, |lane| format!("-{lane}"));
-    temporary.join(format!("acacia-feature-coverage-{key}{suffix}"))
+    temporary.join(format!("{COPY_PREFIX}{key}{suffix}"))
+}
+
+/// Removes each source copy under `temporary` whose recorded checkout no
+/// longer exists. A copy outlives its snapshot for its checkout's next one,
+/// so once that checkout is gone, a removed worktree say, nothing else would
+/// remove it. A copy without an owner record is still being created, and
+/// stays, as does any copy whose checkout cannot be looked up.
+fn remove_orphaned_copies(temporary: &Path) {
+    let Ok(entries) = fs::read_dir(temporary) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if !entry.file_name().to_string_lossy().starts_with(COPY_PREFIX) {
+            continue;
+        }
+        let source = entry.path();
+        let Some(owner) = fs::read(source.join(OWNER_FILE))
+            .ok()
+            .and_then(|owner| String::from_utf8(owner).ok())
+        else {
+            continue;
+        };
+        if matches!(Path::new(&owner).try_exists(), Ok(false))
+            && let Err(error) = remove(&source)
+        {
+            eprintln!("remove orphaned source snapshot: {error}");
+        }
+    }
 }
 
 fn remove(source: &Path) -> Result<(), String> {
