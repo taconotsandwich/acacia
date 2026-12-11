@@ -95,11 +95,17 @@ fn control_step(view: MountedDom<'_>, idx: u32) -> Option<f32> {
 pub fn set_slider_value_from_pointer(state: &mut MountedUiInstance, idx: u32, pointer_x: f32) -> Option<f32> {
     let rect = absolute_layout_rect(state, idx)?;
     let node = state.view().live_node(idx)?.state().taffy_node?;
-    let rect = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
+    let content = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
     let view = state.view();
+    let track = super::parts::slider_track_rect(view, idx, &content);
+    let mapped_x = if view.style(idx).direction == acacia_ui_style::Direction::Rtl {
+        2.0 * track.x + track.width - pointer_x
+    } else {
+        pointer_x
+    };
     let (min, max) = control_range(view, idx);
     let step = control_step(view, idx);
-    let value = acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max, step);
+    let value = acacia_ui_controls::value_from_pointer(mapped_x, track.x, track.width, 0.0, min, max, step);
     write_control_value(state, idx, value)
 }
 

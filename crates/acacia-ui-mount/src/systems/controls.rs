@@ -32,12 +32,14 @@ pub(crate) use field::{
 };
 pub mod label;
 mod number;
+pub mod parts;
 pub mod progress;
 pub mod select;
 pub(crate) use number::control_range;
 pub(crate) use number::slider_fraction;
 pub use number::{control_value, set_control_value};
 pub use number::{set_slider_value_from_pointer, step_slider_value};
+pub use parts::{ControlPartBox, control_part_boxes, slider_thumb_rect};
 pub mod panels;
 pub mod radio;
 pub mod split;
@@ -46,7 +48,7 @@ use acacia_core::Color;
 use acacia_core::Rect;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{Appearance, ComputedStyle, Display, LengthPercentageAuto, PseudoElement, TextAlign};
+use acacia_ui_style::{Appearance, ComputedStyle, Display, PseudoElement, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 
@@ -444,46 +446,7 @@ pub fn append_control_parts(
                 ));
             }
         }
-        Some(ControlKind::Slider) => {
-            let layout = text_layout;
-            let fraction = slider_fraction(view, idx);
-            let fill_width = layout.width * fraction;
-            let track = [layout.x, layout.y, layout.width, layout.height];
-            geo.control_rects
-                .extend(part_rect(view, idx, PseudoElement::SliderTrack, track, None, opacity));
-            if fill_width > 0.0 && layout.height > 0.0 {
-                let fill = [layout.x, layout.y, fill_width, layout.height];
-                geo.control_rects.extend(part_rect(
-                    view,
-                    idx,
-                    PseudoElement::SliderFill,
-                    fill,
-                    Some(control_accent(style)),
-                    opacity,
-                ));
-            }
-            let knob = (layout.height * 2.0).max(12.0);
-            let thumb = view.parts.get(idx, PseudoElement::SliderThumb);
-            let side = |length: Option<LengthPercentageAuto>| match length {
-                Some(LengthPercentageAuto::Px(px)) => px.max(0.0),
-                _ => knob,
-            };
-            let (width, height) = (side(thumb.map(|t| t.width)), side(thumb.map(|t| t.height)));
-            let thumb = [
-                layout.x + fill_width - width * 0.5,
-                layout.y + layout.height * 0.5 - height * 0.5,
-                width,
-                height,
-            ];
-            geo.control_rects.extend(part_rect(
-                view,
-                idx,
-                PseudoElement::SliderThumb,
-                thumb,
-                Some(CONTROL_KNOB),
-                opacity,
-            ));
-        }
+        Some(ControlKind::Slider) => {}
         Some(ControlKind::TextInput) if text_input.focused => {
             let layout = text_layout;
             let shaped = text_input.shaped;

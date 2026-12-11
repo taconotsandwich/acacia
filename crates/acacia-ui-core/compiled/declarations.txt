@@ -90,6 +90,7 @@ schema_version 1
 17 appearance 1101 none
 17 appearance 1100 auto
 17 appearance 1102 base-select
+17 appearance 1103 base
 18 float 1200 none
 18 float 1201 left
 18 float 1202 right

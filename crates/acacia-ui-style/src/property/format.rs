@@ -349,6 +349,7 @@ fn fmt_interaction_and_scrollbar_property(property: &CssProperty) -> Option<Stri
         CssProperty::Appearance(Appearance::Auto) => "auto".to_string(),
         CssProperty::Appearance(Appearance::None) => "none".to_string(),
         CssProperty::Appearance(Appearance::BaseSelect) => "base-select".to_string(),
+        CssProperty::Appearance(Appearance::Base) => "base".to_string(),
         CssProperty::UserSelect(value) => fmt_user_select(*value).to_string(),
         CssProperty::Cursor(value) => fmt_cursor(value),
         CssProperty::TouchAction(value) => fmt_touch_action(*value).to_string(),

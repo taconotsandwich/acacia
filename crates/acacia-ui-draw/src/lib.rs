@@ -22,7 +22,8 @@ use acacia_ui_text::{TextFieldState, TextSelection};
 
 use acacia_ui_mount::canvas_state::{TextMeasureKey, UiDebugHighlight};
 use acacia_ui_mount::geometry_cache::{
-    BackgroundLayerGeometry, BackgroundLayerKind, GeometryCache, NineSliceGeometry, NodeGeometry, TextEffect,
+    BackgroundLayerGeometry, BackgroundLayerKind, ControlPartGeometry, GeometryCache, NineSliceGeometry, NodeGeometry,
+    TextEffect,
 };
 use acacia_ui_mount::mounted::generated::GeneratedBoxes;
 use acacia_ui_mount::mounted::{MountedDom, UiDocumentStore};

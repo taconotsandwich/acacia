@@ -294,6 +294,7 @@ pub(super) const KEYWORDS: &[&str] = &[
     "alpha",
     "anywhere",
     "auto",
+    "base",
     "base-select",
     "baseline",
     "bevel",

@@ -168,6 +168,57 @@ pub(crate) fn refresh_pseudo_states(state: &mut MountedUiInstance, hovered: Opti
     }
 }
 
+/// Synchronise `::slider-thumb` interaction states (`:hover`, `:active`) on
+/// range inputs so rules targeting `input::slider-thumb:hover` and
+/// `input::slider-thumb:active` resolve and repaint as the pointer interacts
+/// with the thumb.
+pub(crate) fn refresh_slider_thumb_part_states(
+    state: &mut MountedUiInstance,
+    hovered: Option<u32>,
+    pressed: Option<u32>,
+    position: Option<[f32; 2]>,
+) {
+    let slot = acacia_ui_style::PseudoElement::SliderThumb;
+    let active_slider = pressed
+        .and_then(|node| nearest_interactive_control(state.view(), node))
+        .filter(|&node| control_kind(state.view(), node) == Some(ControlKind::Slider));
+    let hovered_slider = hovered
+        .and_then(|node| nearest_interactive_control(state.view(), node))
+        .filter(|&node| control_kind(state.view(), node) == Some(ControlKind::Slider));
+    let point_on_thumb = |state: &MountedUiInstance, slider: u32| -> bool {
+        let Some([x, y]) = position else {
+            return false;
+        };
+        let Some(rect) = controls::slider_thumb_rect(state, slider) else {
+            return false;
+        };
+        x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height
+    };
+
+    let mut targets: Vec<u32> = state.parts.owners_with_state(slot);
+    for candidate in [active_slider, hovered_slider].into_iter().flatten() {
+        if !targets.contains(&candidate) {
+            targets.push(candidate);
+        }
+    }
+    for slider in targets {
+        let mut next = PseudoState::empty();
+        if active_slider == Some(slider) {
+            next |= PseudoState::ACTIVE;
+            if point_on_thumb(state, slider) {
+                next |= PseudoState::HOVER;
+            }
+        } else if hovered_slider == Some(slider) && point_on_thumb(state, slider) {
+            next |= PseudoState::HOVER;
+        }
+        if state.parts.set_state(slider, slot, next)
+            && let Some(mut live) = state.live_node_mut(slider)
+        {
+            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        }
+    }
+}
+
 /// Replace a text input's committed text, reporting the text it now holds when
 /// that changed.
 ///

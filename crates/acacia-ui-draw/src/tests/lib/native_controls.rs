@@ -107,3 +107,61 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         "the inheriting-hidden child must not be hit"
     );
 }
+
+#[test]
+fn styled_range_input_paints_track_gradient_fill_and_shadowed_thumb_in_order() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#s { appearance: base; width: 112px; height: 22px; padding: 0 6px; box-sizing: border-box; }
+#s::slider-track { height: 4px; border-radius: 999px; background-color: #13141a; }
+#s::slider-fill {
+  height: 4px; border-radius: 999px;
+  background-image: linear-gradient(90deg, #82b0e8, #a882e0);
+}
+#s::slider-thumb {
+  width: 12px; height: 12px; border-radius: 999px;
+  background-color: #ececf2; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.34);
+}
+</style></head><body><input id="s" type="range" min="0" max="100" value="50"></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 100);
+    let s = node_index(&world, entity, "#s");
+    ui_paint_system(&mut world);
+
+    let list = world.resource::<UiDrawList>();
+    assert!(
+        !list.gradient_stops.is_empty(),
+        "range ::slider-fill gradient must emit gradient stops"
+    );
+    assert!(
+        !list.shadow_instances.is_empty(),
+        "range ::slider-thumb box-shadow must emit a shadow instance"
+    );
+    let grad_batch = list
+        .batches
+        .iter()
+        .position(|b| b.kind == BatchKind::Gradient)
+        .expect("fill gradient batch");
+    let shadow_batch = list
+        .batches
+        .iter()
+        .position(|b| b.kind == BatchKind::Shadow)
+        .expect("thumb shadow batch");
+    let thumb_rect_batch = list
+        .batches
+        .iter()
+        .rposition(|b| b.kind == BatchKind::Rect)
+        .expect("thumb rect batch");
+    assert!(
+        grad_batch < shadow_batch && shadow_batch < thumb_rect_batch,
+        "fill gradient paints before thumb shadow, which paints before thumb fill: {:?}",
+        list.batches
+    );
+    let state = canvas(&world, entity);
+    let parts = &state.geometry_cache.get(s).unwrap().control_parts;
+    assert_eq!(parts.len(), 3, "track, fill, and thumb parts cached");
+    assert!((parts[0].layout.width - 100.0).abs() < 0.01);
+    assert!((parts[0].layout.height - 4.0).abs() < 0.01);
+    assert!((parts[1].layout.width - 50.0).abs() < 0.01);
+    assert!((parts[2].layout.width - 12.0).abs() < 0.01);
+    assert!((parts[2].layout.height - 12.0).abs() < 0.01);
+}

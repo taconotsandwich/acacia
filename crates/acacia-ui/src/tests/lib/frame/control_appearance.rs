@@ -46,6 +46,14 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
     assert_eq!(canvas(&world, entity).value_at(slider, "value"), Some("99"));
     ui_paint_system(&mut world);
     assert!(control_rects(&world, entity, slider).is_empty());
+    assert!(
+        canvas(&world, entity)
+            .geometry_cache
+            .get(slider)
+            .unwrap()
+            .control_parts
+            .is_empty()
+    );
 }
 
 #[test]

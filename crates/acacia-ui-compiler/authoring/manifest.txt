@@ -660,6 +660,7 @@ entry f24881c7-645c-52f4-a7db-c251738ba5c6 keyword dashed acacia-ui-style.keywor
 entry f382a1a1-642a-58f5-bb7b-322146584bcc element acacia-list-view acacia-ui-core.element.acacia-list-view coverage=ui_collections
 entry f3fa0dd8-7b1a-56bd-8e65-ea569ec694f8 property text-decoration-style acacia-ui-style.property.text-decoration-style coverage=ui_style_cascade
 entry f405bc3c-b1b9-5ba5-9428-7f46df5c4357 property text-rendering acacia-ui-style.property.text-rendering coverage=ui_style_cascade
+entry f43824bf-ac00-5e97-9807-274cdc7105b7 keyword base acacia-ui-style.keyword.base coverage=ui_style_cascade
 entry f458e351-a217-536e-8414-3c65f15f33ff attribute acacia-bind-disabled acacia-ui-core.attribute.acacia-bind-disabled coverage=ui_bindings
 entry f4ae7966-9d2e-52d6-84be-d9b0c1ac1494 property -acacia-audio-cue-focus acacia-ui-style.property.-acacia-audio-cue-focus coverage=ui_style_cascade
 entry f5622f0e-6d28-50ad-8946-238fc4ce070e attribute interestfor acacia-ui-core.attribute.interestfor coverage=ui_popups

@@ -94,7 +94,8 @@ Package: `acacia-ui`. Zone: runtime.
     `none` drops the replaceable UA control defaults from the cascade,
     so an author restyling a control starts from a bare box.
     `base-select` keeps everything `auto` keeps and lets a select's
-    options show `::checkmark`.
+    options show `::checkmark`; `base` renders controls from styleable
+    pseudo-element parts.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
 
