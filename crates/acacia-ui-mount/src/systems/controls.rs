@@ -27,8 +27,8 @@ pub use field::{
     text_input_hit, vertical_text_hit,
 };
 pub(crate) use field::{
-    control_display_ranges, control_display_text, remove_control_display_shape, text_input_caret, text_input_line,
-    text_origin_x,
+    control_display_ranges, control_display_text, remove_control_display_shape, text_input_caret, text_input_layout,
+    text_input_line, text_origin_x,
 };
 pub mod label;
 mod number;
@@ -325,14 +325,14 @@ fn part_rect(
     Some(painted)
 }
 
-fn shaped_line_width(line: &ShapedLine) -> f32 {
+pub(crate) fn shaped_line_width(line: &ShapedLine) -> f32 {
     line.glyphs
         .iter()
         .map(|glyph| glyph.layout_x + glyph.advance_width)
         .fold(0.0f32, f32::max)
 }
 
-fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> f32 {
+pub(crate) fn text_align_offset_x(align: TextAlign, layout_width: f32, line_width: f32) -> f32 {
     let remaining = (layout_width - line_width).max(0.0);
     match align {
         TextAlign::Center => remaining * 0.5,

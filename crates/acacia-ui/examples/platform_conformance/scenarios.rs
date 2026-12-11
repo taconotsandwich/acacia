@@ -17,7 +17,8 @@ pub fn platform_geometry(fixture: &mut Fixture) {
     let rect = acacia_ui_mount::presentation_element_rect(&fixture.app.world, &fixture.state(), field).unwrap();
     assert_eq!(rect.width.get(), 200.0);
     let update = fixture.platform();
-    let node = update.changed.iter().find(|node| node.id.0 == field.slot).unwrap();
+    let field_id = fixture.accessibility_id("field");
+    let node = update.changed.iter().find(|node| node.id == field_id).unwrap();
     assert_eq!(node.role, WindowAccessibilityRole::TextInput);
     assert_eq!(
         node.bounds,

@@ -27,7 +27,9 @@ pub mod native_dialogs;
 pub use accessibility::{
     WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityActions, WindowAccessibilityNode,
     WindowAccessibilityNodeId, WindowAccessibilityOrientation, WindowAccessibilityRequest, WindowAccessibilityRole,
-    WindowAccessibilityTableInfo, WindowAccessibilityTree, WindowAccessibilityUpdate, WindowAccessibilityValue,
+    WindowAccessibilityTableInfo, WindowAccessibilityTextDirection, WindowAccessibilityTextPosition,
+    WindowAccessibilityTextRun, WindowAccessibilityTextSelection, WindowAccessibilityTree, WindowAccessibilityUpdate,
+    WindowAccessibilityValue,
 };
 pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClipboardResult};
 pub use close::WindowCloseRequests;

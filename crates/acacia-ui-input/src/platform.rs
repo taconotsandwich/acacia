@@ -11,7 +11,8 @@
 //! took its place.
 
 use acacia_core::Entity;
-use acacia_ui_api::UiActionModifiers;
+use acacia_ui_api::{UiActionModifiers, UiElementId};
+use acacia_ui_text::TextAffinity;
 use acacia_window::{WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityRequest};
 
 use super::publish::{invoke, push_number_changed};
@@ -45,8 +46,28 @@ pub fn ui_accessibility_action_system(world: &mut World) {
         return;
     };
     for action in asked {
-        let Some((entity, node)) = addressed(&store, &action) else {
+        let Some((entity, element_id, node)) = addressed(&store, &action) else {
             continue;
+        };
+        let resolved_selection = match &action.request {
+            WindowAccessibilityRequest::SetTextSelection(selection) => {
+                let Some(anchor) = acacia_ui_mount::systems::accessibility::resolve_accessibility_text_position(
+                    &store,
+                    element_id,
+                    selection.anchor,
+                ) else {
+                    continue;
+                };
+                let Some(focus) = acacia_ui_mount::systems::accessibility::resolve_accessibility_text_position(
+                    &store,
+                    element_id,
+                    selection.focus,
+                ) else {
+                    continue;
+                };
+                Some((anchor, focus))
+            }
+            _ => None,
         };
         let covered = focus::settle::covered_with_screens(&store, screens.as_deref(), entity);
         let Some(state) = store.get_mut(entity) else {
@@ -64,32 +85,35 @@ pub fn ui_accessibility_action_system(world: &mut World) {
             entity,
             node,
             action.request,
+            resolved_selection,
             covered,
             select_host.as_mut(),
         );
     }
 }
 
-/// The canvas and node one request names, or nothing when it names an element
-/// that is no longer published or whose generation has retired.
-fn addressed(store: &UiDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, u32)> {
+/// The canvas, element handle and node one request names, or nothing when it
+/// names an element that is no longer published or whose generation has retired.
+fn addressed(store: &UiDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, UiElementId, u32)> {
     let (entity, id) = acacia_ui_mount::systems::accessibility::resolve_accessibility_node(store, action.target)?;
     let state = store.get(entity)?;
     if state.target_window != action.window {
         return None;
     }
     let node = state.resolve(id).ok()?;
-    state.semantics().get(id).map(|_| (entity, node))
+    state.semantics().get(id).map(|_| (entity, id, node))
 }
 
 /// Carry out one request on `state`, which takes no focus while a modal scope
 /// up on one of its hosts has it `covered`.
+#[allow(clippy::too_many_arguments)]
 fn apply(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     entity: Entity,
     node: u32,
     request: WindowAccessibilityRequest,
+    resolved_selection: Option<((usize, TextAffinity), (usize, TextAffinity))>,
     covered: bool,
     select_host: Option<&mut select::SelectMenuHost<'_>>,
 ) {
@@ -168,6 +192,66 @@ fn apply(
                 modifiers,
                 &written,
             );
+        }
+        WindowAccessibilityRequest::SetTextSelection(_) => {
+            if covered {
+                return;
+            }
+            let Some(control) = nearest_interactive_control(state.view(), node) else {
+                return;
+            };
+            if control_kind(state.view(), control) != Some(ControlKind::TextInput) {
+                return;
+            }
+            let Some((mut anchor, mut focus)) = resolved_selection else {
+                return;
+            };
+            if controls::field_variant::is_password(state.view(), control) {
+                let raw = state.direct_text_content(control).unwrap_or_default();
+                anchor.0 = acacia_ui_text::unmasked_offset(&raw, anchor.0);
+                focus.0 = acacia_ui_text::unmasked_offset(&raw, focus.0);
+            }
+            reduce::set_text_selection(state, control, anchor, focus);
+            acacia_ui_mount::systems::selection_actions::flush(state, stream, entity, modifiers);
+        }
+        WindowAccessibilityRequest::ReplaceSelectedText(text) => {
+            if covered {
+                return;
+            }
+            let Some(control) = nearest_interactive_control(state.view(), node) else {
+                return;
+            };
+            if control_kind(state.view(), control) != Some(ControlKind::TextInput) {
+                return;
+            }
+            let number_before = controls::field_variant::is_numeric(state.view(), control)
+                .then(|| controls::control_value(state.view(), control));
+            let Some(written) = reduce::replace_selected_text(state, control, &text) else {
+                return;
+            };
+            if let Some(stream) = stream.as_deref_mut() {
+                push_text_changed(
+                    stream,
+                    entity,
+                    UiActionSource::new(state, control),
+                    window,
+                    modifiers,
+                    &written,
+                );
+            }
+            if let Some(before) = number_before {
+                let after = controls::control_value(state.view(), control);
+                if before != after {
+                    push_number_changed(
+                        stream,
+                        entity,
+                        UiActionSource::new(state, control),
+                        window,
+                        modifiers,
+                        after,
+                    );
+                }
+            }
         }
     }
 }

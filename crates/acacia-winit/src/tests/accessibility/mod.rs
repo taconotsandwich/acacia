@@ -19,6 +19,8 @@ fn node(id: u64, role: WindowAccessibilityRole) -> WindowAccessibilityNode {
         selected: false,
         expanded: None,
         orientation: None,
+        text_run: None,
+        text_selection: None,
         actions: WindowAccessibilityActions::default(),
     }
 }
@@ -272,4 +274,116 @@ fn provisional_option_relationship_reaches_accesskit_without_changing_focus() {
     let sent = tree_update(&stated).unwrap();
     assert_eq!(sent.focus, NodeId(2));
     assert_eq!(sent.nodes[1].1.active_descendant(), Some(NodeId(3)));
+}
+
+#[test]
+fn text_runs_and_selection_reach_accesskit() {
+    let mut input = node(2, WindowAccessibilityRole::MultilineTextInput);
+    input.children = vec![WindowAccessibilityNodeId(3)];
+    input.value = WindowAccessibilityValue::Text("ab".into());
+    input.actions = WindowAccessibilityActions {
+        focus: true,
+        set_text: true,
+        set_text_selection: true,
+        replace_selected_text: true,
+        ..WindowAccessibilityActions::default()
+    };
+    input.text_selection = Some(WindowAccessibilityTextSelection {
+        anchor: WindowAccessibilityTextPosition {
+            node: WindowAccessibilityNodeId(3),
+            character_index: 0,
+        },
+        focus: WindowAccessibilityTextPosition {
+            node: WindowAccessibilityNodeId(3),
+            character_index: 2,
+        },
+    });
+    let mut run = node(3, WindowAccessibilityRole::TextRun);
+    run.value = WindowAccessibilityValue::Text("ab".into());
+    run.bounds = [12.0, 24.0, 18.0, 16.0];
+    run.text_run = Some(acacia_window::WindowAccessibilityTextRun {
+        direction: WindowAccessibilityTextDirection::LeftToRight,
+        character_lengths: vec![1, 1],
+        character_positions: vec![0.0, 9.0],
+        character_widths: vec![9.0, 9.0],
+    });
+
+    let sent = tree_update(&update(vec![node(1, WindowAccessibilityRole::Window), input, run])).unwrap();
+    let (_, sent_input) = &sent.nodes[1];
+    assert_eq!(sent_input.role(), Role::MultilineTextInput);
+    assert!(sent_input.supports_action(Action::SetTextSelection));
+    assert!(sent_input.supports_action(Action::ReplaceSelectedText));
+    assert_eq!(
+        sent_input.text_selection(),
+        Some(&TextSelection {
+            anchor: TextPosition {
+                node: NodeId(3),
+                character_index: 0,
+            },
+            focus: TextPosition {
+                node: NodeId(3),
+                character_index: 2,
+            },
+        })
+    );
+
+    let (_, sent_run) = &sent.nodes[2];
+    assert_eq!(sent_run.role(), Role::TextRun);
+    assert_eq!(sent_run.value(), Some("ab"));
+    assert_eq!(sent_run.text_direction(), Some(TextDirection::LeftToRight));
+    assert_eq!(sent_run.character_lengths(), &[1, 1]);
+    assert_eq!(sent_run.character_positions(), Some(&[0.0, 9.0][..]));
+    assert_eq!(sent_run.character_widths(), Some(&[9.0, 9.0][..]));
+}
+
+#[test]
+fn text_selection_and_replace_selected_text_requests_translate_from_accesskit() {
+    let ak_selection = TextSelection {
+        anchor: TextPosition {
+            node: NodeId(11),
+            character_index: 1,
+        },
+        focus: TextPosition {
+            node: NodeId(11),
+            character_index: 4,
+        },
+    };
+    assert_eq!(
+        window_request(&request(
+            Action::SetTextSelection,
+            Some(ActionData::SetTextSelection(ak_selection)),
+        )),
+        Some((
+            WindowAccessibilityNodeId(7),
+            WindowAccessibilityRequest::SetTextSelection(WindowAccessibilityTextSelection {
+                anchor: WindowAccessibilityTextPosition {
+                    node: WindowAccessibilityNodeId(11),
+                    character_index: 1,
+                },
+                focus: WindowAccessibilityTextPosition {
+                    node: WindowAccessibilityNodeId(11),
+                    character_index: 4,
+                },
+            })
+        ))
+    );
+    assert_eq!(
+        window_request(&request(
+            Action::ReplaceSelectedText,
+            Some(ActionData::Value("world".into())),
+        )),
+        Some((
+            WindowAccessibilityNodeId(7),
+            WindowAccessibilityRequest::ReplaceSelectedText("world".to_owned()),
+        ))
+    );
+    assert!(window_request(&request(Action::SetTextSelection, None)).is_none());
+    assert!(window_request(&request(Action::ReplaceSelectedText, None)).is_none());
+    assert!(
+        window_request(&request(
+            Action::ReplaceSelectedText,
+            Some(ActionData::NumericValue(1.0))
+        ))
+        .is_none()
+    );
 }
