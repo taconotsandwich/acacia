@@ -20,14 +20,6 @@ replay-route-registry-contract:
 replay-route-registry-architecture:
     cargo nextest run --no-fail-fast -p acacia-editor-protocol --test integration --locked -- registry_architecture::
 
-# editor route inventory and replay UX snapshot
-[private, group("replay")]
-[metadata("id=replay.route-inventory-snapshot", "timeout=180", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
-[metadata("packages=every")]
-[metadata("fixtures=import-worker")]
-replay-route-inventory-snapshot: import-fixture-worker
-    cargo test -p acacia-acceptance --no-default-features --features acacia-graph,acacia-animation3d,acacia-navigation3d,acacia-terrain2d,acacia-tilemap3d,import-worker-fixtures --test integration route_registry::route_schema::route_schema_and_session_replay --locked
-
 # editor CLI replay tests
 [private, group("replay")]
 [metadata("id=replay.cli-session-log", "timeout=420", "host=dev-only-host", "kind=libtest")]

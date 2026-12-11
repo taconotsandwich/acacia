@@ -31,7 +31,7 @@ Package: none. Zone: dev.
 | `src/tests/dependency_contract` | The editor app never reaches `acacia-script-rs` through `acacia-editor-runtime` (in-process play) and `acacia-editor-cli` never reaches it at all; `acacia-play-child` is the positive control |
 | `src/tests/backend_features` | `acacia-video-vulkan` leaves `acacia-gpu` on its native backend: its feature tree never turns on the `wgpu` feature |
 | `src/tests/source_text_ratchet` | A `syn` walk of every workspace `.rs` file that finds test call sites reading source through `include_str!`, compared with the ledger in `src/tests/source_text_ratchet/ledger.rs`; `child_stdio` requires every test-reachable child of `current_exe` started by `spawn` or `status` to set stdin, stdout and stderr |
-| `src/tests/warnings` | Expands `_lint-runtime`, `_lint-editor`, `_lint-dev` and `_lint-cli` with `just --dry-run` and checks they cover every workspace package and gated target |
+| `src/tests/warnings` | Expands `_lint-runtime`, `_lint-editor`, `_lint-dev` and `_lint-cli` with `just --dry-run` and checks they cover every workspace package outside `EXCLUDED_PACKAGES` and every gated target |
 | `tests/integration/dependency_contract` | The cross-crate edges, the dimension rules (`dimensions`, `dimension_taxonomy`, `dimension_hubs`) and the dev tool closure (`ci_tools`); `workspace_graph` loads the metadata once |
 | `tests/integration/run_steps`, `tests/integration/line_endings.rs` | `.config/just/run-steps` over the catalog in `tests/fixtures/run_steps`: tiers, filters, engine profiles (`--engine-profile`, derived defaults, `profile=full`, rewritten recipes, dotnet defines and left-out reasons), timeouts, process-group stops, jobs, the lock, setup, environment, build groups freed after their last step (interrupts too), a folder under another process's flock left to it and freed when it lets go, a check's own shared lock on its folders until it frees them (a daemon, a killed check, an earlier remover), nested folders, a blocked list after an interrupt, CRLF test reports |
 | `tests/integration/host_profile.rs` | `.config/just/host-profile`: ratios from the local check settings, cgroup limits, explicit settings files, the Windows jobserver |
@@ -104,9 +104,9 @@ Package: none. Zone: dev.
 
 ## Dependencies
 
-- Dev-dependencies only: `acacia-dev-catalog` (`CargoInventory` and
-  `FeaturePredicate` for warning gates, `source_modules::workspace_roots`
-  for the ratchet),
+- Dev-dependencies only: `acacia-dev-catalog` (`CargoInventory`,
+  `FeaturePredicate` and `rows::EXCLUDED_PACKAGES` for warning gates,
+  `source_modules::workspace_roots` for the ratchet),
   `acacia-dev-support` (`workspace_root`, `git_source_files::enumerate`),
   `cargo_metadata`, `syn`, `serde_json`, `tempfile`, `toml` (the engine
   package catalog).

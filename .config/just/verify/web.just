@@ -31,6 +31,13 @@ web-project-tests-managed-schemes: import-fixture-worker
 web-project-tests-managed-capture: import-fixture-worker
     cargo test --locked -p acacia-test-runner --features build --test integration managed_web_project::managed_camera_frames_are_captured_in_the_browser_player -- --ignored --exact
 
+# locked wasm-bindgen CLI fixture
+[private]
+[metadata("id=acceptance.fixture-wasm-bindgen", "timeout=1200", "host=web")]
+acceptance-fixture-wasm-bindgen:
+    rm -f target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen
+    cargo run -p acacia-dev-fixtures --locked -- acceptance-wasm-bindgen
+
 # WebAudio and AudioWorklet output in pinned Chrome for Testing
 [private, metadata("id=web.audio-output-state", "timeout=1800", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing")]
 [metadata("fixtures=wasm-bindgen")]

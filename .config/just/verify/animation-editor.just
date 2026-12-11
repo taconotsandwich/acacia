@@ -16,24 +16,6 @@ animation-assets-save-reopen-montage: import-fixture-worker
 animation-assets-save-reopen-timeline: import-fixture-worker
     cargo test --locked -p acacia-timeline-editor --lib project::tests::timeline_add_track_and_clip_round_trip -- --exact --test-threads=1
 
-# Animation assets: a broken asset reference is located on its row
-[private, group("animation")]
-[metadata("id=animation.assets.references.broken-row", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
-[metadata("packages=every")]
-[env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=import-worker")]
-animation-assets-references-broken-row: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::behavior_animation_bindings::a_referenced_asset_that_is_gone_or_of_another_type_is_located_on_its_row -- --exact --test-threads=1
-
-# Animation assets: an asset lists the graph that references it
-[private, group("animation")]
-[metadata("id=animation.assets.references.used-by", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
-[metadata("packages=every")]
-[env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=import-worker")]
-animation-assets-references-used-by: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::behavior_animation_bindings::an_asset_lists_the_behavior_graph_that_references_it -- --exact --test-threads=1
-
 # Animation assets: a montage preview keeps its time and requests through a reimport
 [private, group("animation")]
 [metadata("id=animation.assets.reimport.montage", "timeout=2400", "host=dev-only-host", "kind=libtest")]
@@ -71,15 +53,6 @@ animation-assets-invalid-sprite-preview: import-fixture-worker
 animation-assets-invalid-skeleton: import-fixture-worker
     cargo test --locked -p acacia-animation3d-editor --no-default-features --features host,graph --lib session::ik::tests::a_skeleton_that_will_not_read_shows_as_an_issue_and_undoes_away -- --exact --test-threads=1
 
-# Animation assets: an unnamable target fails the import on its row
-[private, group("animation")]
-[metadata("id=animation.assets.invalid.graph-target", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
-[metadata("packages=every")]
-[env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=import-worker")]
-animation-assets-invalid-graph-target: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::behavior_animation_bindings::a_target_no_runtime_id_can_name_fails_the_import_on_its_row -- --exact --test-threads=1
-
 # Animation editor transactions: a graph edit undoes and redoes to exact bytes
 [private, group("animation")]
 [metadata("id=animation.transactions.graph", "timeout=2400", "host=dev-only-host", "kind=libtest")]
@@ -100,15 +73,6 @@ animation-transactions-frame: import-fixture-worker
 [metadata("fixtures=import-worker")]
 animation-transactions-section: import-fixture-worker
     cargo test --locked -p acacia-animation3d-editor --no-default-features --features host --lib session::tests::montage_preview::an_invalid_draft_is_reported_and_cannot_be_applied -- --exact --test-threads=1
-
-# Animation editor transactions: a task's parameter binding undoes and redoes
-[private, group("animation")]
-[metadata("id=animation.transactions.binding.task", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
-[metadata("packages=every")]
-[env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=import-worker")]
-animation-transactions-binding-task: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::behavior_animation_bindings::a_parameter_is_picked_from_the_graph_the_task_references_and_reaches_the_runtime -- --exact --test-threads=1
 
 # Animation editor transactions: an IK binding and its variable undo together
 [private, group("animation")]
@@ -138,15 +102,6 @@ animation-transactions-key-clip: import-fixture-worker
 [metadata("fixtures=import-worker")]
 animation-transactions-drag: import-fixture-worker
     cargo test --locked -p acacia-timeline-editor --lib session::tests::timeline_gestures::timeline_gestures_preview_without_writes_and_commit_one_undoable_edit -- --exact --test-threads=1
-
-# Animation preview: nothing a preview does writes its source
-[private, group("animation")]
-[metadata("id=animation.preview.isolation.source", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
-[metadata("packages=every")]
-[env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=import-worker")]
-animation-preview-isolation-source: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-animation3d,acacia-timeline,import-worker-fixtures --test integration timeline_animation3d::preview_rules::nothing_a_preview_does_writes_its_source -- --exact --test-threads=1
 
 # Animation preview: preview search settings are not saved
 [private, group("animation")]
@@ -226,12 +181,3 @@ animation-preview-play-exit-clip: import-fixture-worker
 [metadata("fixtures=import-worker")]
 animation-preview-play-exit-draft: import-fixture-worker
     cargo test --locked -p acacia-animation3d-editor --no-default-features --features host --lib session::tests::montage_preview::a_dirty_draft_outlives_entering_and_leaving_play -- --exact --test-threads=1
-
-# Animation workflow: a sprite clip played by an authored graph, interrupted and kept across a reopen
-[private, group("animation")]
-[metadata("id=animation.workflow.sprite", "timeout=2400", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest")]
-[metadata("packages=every")]
-[env("LP_NUM_THREADS", "0")]
-[metadata("fixtures=import-worker")]
-animation-workflow-sprite: import-fixture-worker
-    env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-acceptance --no-default-features --features acacia-graph,acacia-behavior,acacia-animation2d,acacia-animation3d,import-worker-fixtures --test integration package_windows::sprite_milestone::a_sprite_clip_is_played_by_an_authored_graph_interrupted_and_kept_across_a_reopen -- --exact --test-threads=1

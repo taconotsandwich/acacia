@@ -23,7 +23,6 @@ const PROMISES: &[&str] = &[
     "behavior.scheduling.script-lifecycle",
     "behavior.identity.reentry",
     "behavior.identity.stale-completion",
-    "behavior.identity.graph-revision",
     "behavior.identity.inspection-revision",
     "behavior.identity.invalidated-handle",
     "behavior.native-managed.matching-results",
@@ -32,8 +31,6 @@ const PROMISES: &[&str] = &[
     "behavior.native-managed.owner-cleanup",
     "behavior.native-managed.abi-contract",
     "behavior.native-managed.task-exit",
-    "behavior.editor.authored-graph-runs",
-    "coreclr.behavior-inspection",
 ];
 
 /// The tiers the dev hosts run.

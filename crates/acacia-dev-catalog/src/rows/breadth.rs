@@ -80,15 +80,6 @@ impl Fixture {
             ],
             Self::PlayChildOnly => &["editor.play-child-fixture"],
             Self::SiblingImportWorker => &[IMPORT_WORKER_FIXTURE, BUILD_IMPORT_WORKER_FIXTURE],
-            // Its tests find these where the fixture steps publish them in
-            // the checkout, so the row sets no paths of its own.
-            Self::AcceptanceExecutables => &[
-                IMPORT_WORKER_FIXTURE,
-                "editor.play-child-fixture",
-                "acceptance.fixture-acacia-cli",
-                "acceptance.fixture-editor-ui-driver",
-                "acceptance.fixture-test-worker",
-            ],
         }
     }
 }
@@ -265,7 +256,6 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), String> {
         Fixture::ImportWorkerPlayChildAndManagedEditor => package == "acacia-cli",
         Fixture::PlayChildOnly => package == "acacia-play-child",
         Fixture::SiblingImportWorker => SIBLING_IMPORT_WORKER_OWNERS.contains(&package),
-        Fixture::AcceptanceExecutables => package == "acacia-acceptance",
     };
     if valid {
         Ok(())
@@ -424,14 +414,12 @@ fn wide_targets(package_name: &str, package: &InventoryPackage, args: &[&str]) -
                 });
             }
             InventoryKind::Binary if target.uses_libtest_harness => {
-                if !super::INTEGRATION_TARGET_BIN_LANE_PACKAGES.contains(&package_name) {
-                    let name = leak(target.name.clone());
-                    targets.push(Target {
-                        key: leak(format!("bin:{name}")),
-                        target: CargoTestTarget::Bin(name),
-                        lib_runner: None,
-                    });
-                }
+                let name = leak(target.name.clone());
+                targets.push(Target {
+                    key: leak(format!("bin:{name}")),
+                    target: CargoTestTarget::Bin(name),
+                    lib_runner: None,
+                });
             }
             InventoryKind::IntegrationTest if target.uses_libtest_harness => {
                 let name = leak(target.name.clone());
@@ -560,7 +548,7 @@ fn breadth_row(first: &TargetRow, suites: Vec<Suite>) -> Row {
         }),
     };
     match first.fixture {
-        Fixture::None | Fixture::SiblingImportWorker | Fixture::AcceptanceExecutables => {}
+        Fixture::None | Fixture::SiblingImportWorker => {}
         Fixture::PlayChildOnly => {
             with_executable(&mut row, "ACACIA_PLAY_CHILD_PATH", PLAY_CHILD.published);
         }

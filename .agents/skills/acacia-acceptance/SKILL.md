@@ -1,14 +1,17 @@
 ---
 name: acacia-acceptance
-description: Runs and extends Acacia's Cucumber acceptance suite in crates/acacia-acceptance - the closed scenario catalog and the tags every scenario carries, the environments and their acceptance.* steps, fixtures, the evidence files and the acacia-acceptance partition, catalog and summary commands. Use when running acceptance scenarios, adding or editing a scenario, or reading acceptance evidence.
+description: Describes Acacia's Cucumber acceptance suite in crates/acacia-acceptance (outside the verifier until its redesign is decided) - the closed scenario catalog and the tags every scenario carries, the environments and targets, fixtures, the evidence files and the acacia-acceptance partition, catalog and summary commands. Use when reading or redesigning acceptance scenarios or evidence.
 ---
 
 # The acceptance suite
 
-The suite lives in `crates/acacia-acceptance`. It has no recipe of its own:
-every run is a `just check` step in the `acceptance` tier, so the
-acacia-check skill (`.agents/skills/acacia-check/SKILL.md`) covers tiers,
-host gates, logs and the summary line.
+`crates/acacia-acceptance` sits outside the verifier until the user decides
+its redesign, so no `just` check, lint, coverage, proof or CI step builds or
+runs it. The `acceptance` tier, the `acceptance.*` scenario steps and
+`formal.acceptance-summary` are absent from the verifier catalog.
+
+The suite lives in `crates/acacia-acceptance`. The sections below document
+the crate's layout, scenario tags, catalog entries and CLI commands.
 
 ## Layout
 
@@ -21,50 +24,27 @@ host gates, logs and the summary line.
 | `src/contract/catalog/checked_in/` | the checked-in scenario catalog, one file per area |
 | `tests/integration/feature_contract/schema_lock.rs` | the locked metadata row of every scenario |
 
-## Running it
+## Environments and targets
 
 The runner takes no arguments. It selects scenarios only through
 `ACACIA_ACCEPTANCE_AUTOMATION`, `ACACIA_ACCEPTANCE_ENVIRONMENT` and, for the
-`platform` environment, `ACACIA_ACCEPTANCE_TARGET`, which each step sets.
-So the unit you run is one environment, through its step:
+`platform` environment, `ACACIA_ACCEPTANCE_TARGET`. Because the crate sits
+outside the verifier, no `just` recipe invokes it; the table below lists the
+environments, targets, host requirements and fixtures the crate defines.
 
-```bash
-just plan acceptance                                              # what this host runs
-just check acceptance --step acceptance.automated-headless-scenarios
-just check acceptance --step acceptance.feature-contract
-```
-
-The step builds its fixtures first (its producers), runs the scenarios of
-its environment one at a time, then checks the evidence file it wrote.
-
-The crate's `default` turns on every engine package. Build or lint its
-library, binaries and benches by hand at the change's engine profile, with
-`--no-default-features --features "harness,facade,$enabled"` from
-`just packages plan` (`.agents/skills/acacia-packages/SKILL.md`, section 2).
-Its integration tests build only with every package; run them through
-their steps. The evidence commands below run as the steps run them.
-
-| Step | Environment / target | Host gate and needs | Fixtures |
+| Environment | Target | Host and needs | Fixtures |
 |---|---|---|---|
-| `acceptance.automated-headless-scenarios` | `headless` | `dev-only-host` | acacia-cli, import worker, test worker |
-| `acceptance.automated-network-scenarios` | `network` | `dev-only-host` | none |
-| `acceptance.automated-editor-scenarios` | `editor` | `dev-only-host`, a Unix editor host | acacia-cli, import worker, editor UI driver |
-| `acceptance.automated-gpu-scenarios` | `gpu` | `dev-only-host`, a GPU | test worker |
-| `acceptance.automated-managed-scenarios` | `managed` | `dev-only-host`, needs `dotnet` | test worker |
-| `acceptance.automated-platform-android-arm64-scenarios` | `platform` / `android-arm64` | `dev-only-host`, the Android toolchain | test worker, import worker |
-| `acceptance.automated-platform-web-wasm32-scenarios` | `platform` / `web-wasm32` | `web`, the web toolchain | test worker, import worker, wasm-bindgen |
-| `acceptance.automated-platform-windows-scenarios` | `platform` / `windows` | `windows`, a Windows device; optional | none |
-| `acceptance.automated-platform-ios-scenarios` | `platform` / `ios` | `ios`, an iOS device; optional | device runner, iOS runtime probe |
-| `acceptance.automated-platform-android-scenarios` | `platform` / `android` | `android` | device runner, Android runtime probe |
+| `headless` | none | `dev-only-host` | acacia-cli, import worker, test worker |
+| `network` | none | `dev-only-host` | none |
+| `editor` | none | `dev-only-host`, a Unix editor host | acacia-cli, import worker, editor UI driver |
+| `gpu` | none | `dev-only-host`, a GPU | test worker |
+| `managed` | none | `dev-only-host`, needs `dotnet` | test worker |
+| `platform` | `android-arm64` | `dev-only-host`, the Android toolchain | test worker, import worker |
+| `platform` | `web-wasm32` | `web`, the web toolchain | test worker, import worker, wasm-bindgen |
+| `platform` | `windows` | `windows`, a Windows device | none |
+| `platform` | `ios` | `ios`, an iOS device | device runner, iOS runtime probe |
+| `platform` | `android` | `android` | device runner, Android runtime probe |
 
-- `acceptance.host-catalog` runs the first seven steps, then checks their
-  seven evidence files together as one host's catalog.
-- `acceptance.feature-contract` checks the feature files against the
-  catalog, the tag schema, the schema lock and the step definitions,
-  without running a scenario. It is the cheap check after editing a
-  `.feature` file.
-- The Android device step is not in the `acceptance` tier; select it with
-  the `android` tier.
 - Each scenario's `@capability:` tags name what the host must provide. The
   runner probes for them before it runs.
 - An `@automation:manual` scenario needs human evidence; the automated
@@ -108,17 +88,12 @@ exactly. In the same commit as the `.feature` change:
    changes its row too.
 4. Every step resolves to exactly one definition in `tests/steps/`.
 
-Then run `acceptance.feature-contract`, and the step of the scenario's
-environment.
-
 ## Evidence
 
-Each environment step writes
-`target/acacia-dev/evidence/acceptance-<environment>.ndjson`, or
-`acceptance-platform-<target>.ndjson` for the platform steps, and deletes
-the old file first. The `acacia-acceptance` binary reads them. The steps
-run it with the local tools (FFmpeg among them) on the path; by hand, load
-them first in a bash shell from the checkout root:
+The `acacia-acceptance` binary reads NDJSON evidence files under
+`target/acacia-dev/evidence/acceptance-<environment>.ndjson` (or
+`acceptance-platform-<target>.ndjson` for platform targets). Running it
+directly requires local tools (FFmpeg among them) on the path:
 
 ```bash
 . .config/just/local-env && acacia_local_env "$PWD"
@@ -129,11 +104,8 @@ cargo run -p acacia-acceptance --locked -- summary <output json>
 
 - `partition` checks that one file is the complete, passing evidence of
   that environment and prints its marker.
-- `catalog` checks the seven host files together, as
-  `acceptance.host-catalog` does.
-- `summary` writes the reviewed corpus summary for the formal catalog. The
-  `formal.acceptance-summary` step writes it to
-  `target/acacia-dev/formal/acceptance-summary.json`.
+- `catalog` checks the seven host files together.
+- `summary` writes the reviewed corpus summary JSON to `<output json>`.
 
 Source paths in this skill are relative to `crates/acacia-acceptance`;
 evidence and `target/` paths to the repository root.

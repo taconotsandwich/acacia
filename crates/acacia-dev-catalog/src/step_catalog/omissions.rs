@@ -150,6 +150,12 @@ fn parse_deferred_target_ledger(ledger: &str) -> Result<BTreeMap<String, String>
 pub(super) fn target_omissions(inventory: &CargoInventory, covered: &BTreeSet<CoverageTarget>) -> Vec<String> {
     let mut inventory_targets = BTreeSet::new();
     for (package_name, package) in &inventory.packages {
+        if crate::rows::EXCLUDED_PACKAGES
+            .iter()
+            .any(|(excluded, _)| *excluded == package_name.as_str())
+        {
+            continue;
+        }
         for target in &package.targets {
             if let Some(identity) = target_identity(target) {
                 inventory_targets.insert(CoverageTarget {

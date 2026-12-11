@@ -5,13 +5,6 @@ editor-play-child-fixture:
     rm -f target/acacia-dev/play-child-fixture/debug/acacia-play-child
     cargo run -p acacia-dev-fixtures --locked -- fixture play-child
 
-# compiled Play child on a controlled clock
-[private, group("gpu"), group("gpu-runtime")]
-[metadata("id=editor.controlled-play-child-fixture", "timeout=1200", "host=dev-only-host")]
-editor-controlled-play-child-fixture:
-    rm -f target/acacia-dev/controlled-play-child-fixture/debug/examples/controlled-play-child
-    cargo run -p acacia-dev-fixtures --locked -- fixture controlled-play-child
-
 # Project Rust script build, rebuild, and selection
 [private, group("fast")]
 [metadata("id=editor.project-play", "timeout=3600", "host=dev-only-host", "resource=project-play-build,acacia-play-child-bin", "kind=libtest")]
@@ -53,13 +46,6 @@ editor-cli-session: import-fixture-worker editor-play-child-fixture
 editor-declaration-reload: import-fixture-worker editor-play-child-fixture editor-managed-declarations
     env -u ACACIA_ENGINE_DIR cargo test --locked -p acacia-editor-host --lib --features import-worker-fixtures builds::tests::declaration_reload:: -- --ignored
 
-# editor workflow tests
-[private, group("editor")]
-[metadata("id=editor.workflows", "timeout=720", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest", "packages=acacia-editor,acacia-rendering3d")]
-[metadata("fixtures=import-worker")]
-editor-workflows: import-fixture-worker
-    cargo test -p acacia-acceptance --no-default-features --features import-worker-fixtures,acacia-rendering3d --test integration --locked -- editor_workflows::
-
 # one session authoring, playing and shipping audio in the real editor
 [private, group("editor")]
 [metadata("id=editor.audio-qualification", "timeout=1800", "host=dev-only-host", "kind=libtest")]
@@ -74,13 +60,6 @@ editor-audio-qualification: import-fixture-worker
 [metadata("fixtures=play-child")]
 editor-audio-live-play: editor-play-child-fixture
     cargo test -p acacia-audio-session-editor --test integration live_play_child::a_live_edit_reaches_the_audio_of_a_real_play_child --locked -- --ignored --exact
-
-# editor UX snapshot tests
-[private, group("editor")]
-[metadata("id=editor.ux-snapshots", "timeout=600", "host=dev-only-host", "resource=acacia-acceptance-bin", "kind=libtest", "packages=acacia-editor,acacia-rendering3d")]
-[metadata("fixtures=import-worker")]
-editor-ux-snapshots: import-fixture-worker
-    cargo test -p acacia-acceptance --no-default-features --features import-worker-fixtures,acacia-rendering3d --test integration --locked -- editor_ux_snapshots::
 
 # native script live field edits during Play
 [private, group("editor")]

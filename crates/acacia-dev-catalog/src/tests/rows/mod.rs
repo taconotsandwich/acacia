@@ -56,41 +56,6 @@ fn libtest_rows_print_the_runner_keys_in_order() {
 }
 
 #[test]
-fn acceptance_bin_lane_tracks_only_integration_rows() {
-    let row = |target| Row {
-        id: "breadth.acacia-acceptance",
-        name: "acacia-acceptance breadth tests",
-        args: vec!["test", "-p", "acacia-acceptance"],
-        timeout: 600,
-        host: Host::DevOnlyHost,
-        tiers: &["dev-only"],
-        env: Vec::new(),
-        workspace_env: Vec::new(),
-        waits: &[],
-        kind: RowKind::Libtest(Libtest {
-            package_wide: false,
-            suites: vec![Suite {
-                package: "acacia-acceptance",
-                target,
-                lib_runner: None,
-            }],
-            capability: Capability::None,
-        }),
-    };
-    assert_eq!(
-        row(CargoTestTarget::IntegrationTest("integration")).resources(),
-        ["acacia-acceptance-bin"]
-    );
-    for target in [
-        CargoTestTarget::Lib,
-        CargoTestTarget::Bin("acacia-acceptance"),
-        CargoTestTarget::DocTests("acacia-acceptance"),
-    ] {
-        assert!(row(target).resources().is_empty(), "{target:?}");
-    }
-}
-
-#[test]
 fn feature_rows_print_the_snapshot_command_without_a_runner_kind() {
     let root = tempfile::tempdir().unwrap();
     let row = feature_row(

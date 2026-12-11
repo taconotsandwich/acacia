@@ -26,7 +26,6 @@ const USAGE: &str = "usage: acacia-dev-catalog <breadth|feature-coverage|build-g
 /// in place. The bin uplift guard checks both ways that a step holds a lane
 /// exactly when it needs it.
 pub const BIN_LANES: &[(&str, &str)] = &[
-    ("acacia-acceptance", "acacia-acceptance-bin"),
     ("acacia-bindgen", "acacia-bindgen-bin"),
     ("acacia-cli", "acacia-cli-bin"),
     ("acacia-bench", "acacia-dev-test-bin"),
@@ -38,8 +37,6 @@ pub const BIN_LANES: &[(&str, &str)] = &[
     ("acacia-validation", "acacia-validation-bin"),
     ("acacia-video-fixtures", "acacia-video-fixtures-bin"),
 ];
-
-const INTEGRATION_TARGET_BIN_LANE_PACKAGES: &[&str] = &["acacia-acceptance"];
 
 /// Rows whose tests run a bin that starts another package's bin from beside
 /// itself, by row: they hold that bin's lane as well as their own.
@@ -252,13 +249,7 @@ impl Row {
                 resources.extend(
                     BIN_LANES
                         .iter()
-                        .filter(|(package, _)| {
-                            libtest.suites.iter().any(|suite| {
-                                suite.package == *package
-                                    && (!INTEGRATION_TARGET_BIN_LANE_PACKAGES.contains(package)
-                                        || matches!(suite.target, CargoTestTarget::IntegrationTest(_)))
-                            })
-                        })
+                        .filter(|(package, _)| libtest.suites.iter().any(|suite| suite.package == *package))
                         .map(|&(_, lane)| lane),
                 );
                 resources.extend(

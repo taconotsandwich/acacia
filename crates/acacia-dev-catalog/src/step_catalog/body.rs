@@ -12,7 +12,6 @@ pub(super) struct Body {
 /// The lines that check what the tool wrote, or what the steps turn on:
 /// each starts with one of these.
 const CHECKS: &[&[&str]] = &[
-    &["cargo", "run", "-p", "acacia-acceptance", "--", "partition"],
     &[".config/just/require-produced"],
     &["cargo", "run", "-p", "acacia-dev-catalog", "--", "package-steps"],
 ];

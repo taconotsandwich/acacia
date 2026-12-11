@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 mod folder_consumers;
-mod published_readers;
 
 use super::*;
 use crate::cargo_inventory::{InventoryKind, InventoryPackage};

@@ -64,17 +64,11 @@ formal-reachability-terrain-hot-paths:
 formal-reachability-tilemap-collision-regeneration:
     cargo check -p acacia-tilemap --bench collision_regeneration --no-default-features --features physics-2d --locked
 
-# compile the reviewed render pass cost benchmark configuration
-[private, group("quality")]
-[metadata("id=formal.reachability.render-pass-costs", "timeout=740", "host=dev-only-host", "packages=every")]
-formal-reachability-render-pass-costs:
-    cargo check --locked -p acacia-acceptance --bench render_pass_costs --features gpu-timings
-
 # compile the reviewed benchmark and example workload configurations on Linux
 [private, group("quality")]
 [metadata("id=formal.reachability.benchmark-workloads", "timeout=1800", "host=linux-x86_64", "packages=every", "profile=full")]
 formal-reachability-benchmark-workloads:
-    cargo check --locked --benches --examples --all-features -p acacia-animation3d -p acacia-audio-codec -p acacia-audio-device -p acacia-audio-workspace-editor -p acacia-audio-media-editor -p acacia-audio-monitor-editor -p acacia-audio-session-editor -p acacia-audio-event -p acacia-audio-io -p acacia-audio-mixer -p acacia-audio-mixer-control -p acacia-editor-app -p acacia-editor-host -p acacia-rendering3d-editor -p acacia-editor-play -p acacia-editor-ui -p acacia-play-child -p acacia-project -p acacia-script-cs -p acacia-scripting-ffi -p acacia-animation3d-ffi -p acacia-shader-aot -p acacia-acceptance -p acacia-rendering3d-shader-aot -p acacia-test-runner -p acacia-video -p acacia-zone -p acacia-cli -p acacia-ecs -p acacia-physics3d-rapier -p acacia-tween -p acacia-tilemap
+    cargo check --locked --benches --examples --all-features -p acacia-animation3d -p acacia-audio-codec -p acacia-audio-device -p acacia-audio-workspace-editor -p acacia-audio-media-editor -p acacia-audio-monitor-editor -p acacia-audio-session-editor -p acacia-audio-event -p acacia-audio-io -p acacia-audio-mixer -p acacia-audio-mixer-control -p acacia-editor-app -p acacia-editor-host -p acacia-rendering3d-editor -p acacia-editor-play -p acacia-editor-ui -p acacia-play-child -p acacia-project -p acacia-script-cs -p acacia-scripting-ffi -p acacia-animation3d-ffi -p acacia-shader-aot -p acacia-rendering3d-shader-aot -p acacia-test-runner -p acacia-video -p acacia-zone -p acacia-cli -p acacia-ecs -p acacia-physics3d-rapier -p acacia-tween -p acacia-tilemap
 
 # compile the reviewed bare boot linkcheck entry configuration
 [private, group("quality")]
@@ -94,18 +88,10 @@ formal-reachability-boot-linkcheck-qemu:
 formal-reachability-boot-linkcheck-desktop:
     cargo check -p acacia-boot-linkcheck --bin acacia-runtime-desktop-probe --features desktop --locked
 
-# export the reviewed acceptance corpus summary for the formal catalog
-[private, group("quality")]
-[metadata("id=formal.acceptance-summary", "timeout=740", "host=dev-only-host", "resource=acacia-acceptance-bin,acacia-cli-bin,acacia-play-child-bin", "packages=every")]
-formal-acceptance-summary:
-    rm -f target/acacia-dev/formal/acceptance-summary.json
-    cargo run -p acacia-acceptance --locked -- summary target/acacia-dev/formal/acceptance-summary.json
-    .config/just/require-produced target/acacia-dev/formal/acceptance-summary.json
-
 # materialize live formal catalog and completeness inventory
 [private, group("quality")]
 [metadata("id=formal.materialize-structure", "timeout=740", "host=dev-only-host")]
-formal-materialize-structure: formal-acceptance-summary
+formal-materialize-structure:
     rm -f target/acacia-dev/formal/validation-catalog.json target/acacia-dev/formal/completeness-inventory.json
     cargo run -p acacia-dev-formal --locked -- formal-materialize
 

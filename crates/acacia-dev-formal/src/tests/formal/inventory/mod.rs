@@ -13,6 +13,11 @@ fn live_doctest_subjects_match_doctest_enabled_cargo_libraries() {
     let expected = targets
         .packages
         .iter()
+        .filter(|(package, _)| {
+            !acacia_dev_catalog::rows::EXCLUDED_PACKAGES
+                .iter()
+                .any(|(excluded, _)| *excluded == package.as_str())
+        })
         .flat_map(|(package, inventory)| {
             inventory
                 .targets

@@ -109,6 +109,11 @@ fn warning_recipes_cover_workspace_packages_and_gated_targets() {
         .packages
         .iter()
         .filter(|package| metadata.workspace_members.contains(&package.id))
+        .filter(|package| {
+            !acacia_dev_catalog::rows::EXCLUDED_PACKAGES
+                .iter()
+                .any(|(excluded, _)| *excluded == package.name.as_str())
+        })
         .map(|package| package.name.to_string())
         .collect::<BTreeSet<_>>();
     assert_eq!(

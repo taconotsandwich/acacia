@@ -14,9 +14,5 @@ pub mod step_catalog;
 pub mod test_support;
 
 #[cfg(test)]
-#[path = "tests/acceptance_catalog/mod.rs"]
-mod acceptance_catalog;
-
-#[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;

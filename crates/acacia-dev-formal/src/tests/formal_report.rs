@@ -22,19 +22,6 @@ fn live_formal_report_is_deterministic_and_complete_for_reviewed_release_scope()
         .configurations()
         .iter()
         .all(ConfigurationReachability::is_reachable));
-    let acceptance = catalog
-        .requirements
-        .iter()
-        .find(|requirement| requirement.id.as_str() == "testing.verifier.acceptance")
-        .expect("release catalog retains its acceptance verifier requirement");
-    let feature_source = acceptance
-        .sources
-        .iter()
-        .find(|source| source.document == "crates/acacia-acceptance/tests/features")
-        .expect("acceptance requirement binds the reviewed feature inventory");
-    assert!(feature_source.revision.starts_with("sha256:"));
-    assert!(feature_source.locator.contains("approved definitions=57"));
-    assert!(feature_source.locator.contains("expanded executions=85"));
 }
 
 #[test]

@@ -33,9 +33,8 @@ Bundled profile files sit under
 Every build you run of something a profile scopes goes through the
 narrowest profile or package list that covers your change (`core`,
 `editor-core`, `2d`, `3d`, or explicit `acacia-*` ids): the composition
-roots, `acacia-acceptance`, the managed assemblies and the bundles. Their
-`default` features turn on every package, so a build without the profile
-is a `full` build. Never default to `full` or loop over every bundled
+roots, the managed assemblies and the bundles. Their `default` features
+turn on every package, so a build without the profile is a `full` build. Never default to `full` or loop over every bundled
 profile outside final integration or bundle verification.
 
 ## 2. `just packages plan` and narrow inner-loop builds
@@ -60,7 +59,7 @@ just packages plan [--engine-profile <selector>] [--format json|shell] [--manife
   `import_cargo_features` (`acacia-import --bin acacia-import-worker`,
   combined with `import-worker`), `runtime_cargo_features`
   (`acacia-runtime`), and `acceptance_cargo_features` (`acacia-acceptance`,
-  combined with the base features the target needs).
+  which sits outside the verifier).
 
 Use `--format shell` to drive fast bare-metal checks on one profile:
 
@@ -81,23 +80,9 @@ AcaciaEditor=true AcaciaEnginePackageDefines="$managed_defines" dotnet build dot
 
 Each crate with a feature list above builds with `--no-default-features`
 and that list, for `check`, `clippy`, `test`, `bench` and `run` alike.
-`acacia-acceptance`'s package features are the package ids, and `harness`
-and `facade` are the rest of its `default`. Lint its library and binaries
-at the profile, and each bench the change touches with that bench's
-`required-features` added:
-
-```bash
-cargo clippy -p acacia-acceptance --lib --bins --locked --no-default-features \
-  --features "harness,facade,$acceptance_cargo_features" -- -D warnings
-cargo clippy -p acacia-acceptance --bench <bench> --locked --no-default-features \
-  --features "<required-features>,$acceptance_cargo_features" -- -D warnings
-```
-
-Its integration test binary builds only with every package: some of its
-modules use packages their `cfg` gates don't name, and shared fixtures go
-unused at narrower profiles, so `--all-targets` and `--test integration`
-fail there. Run the integration tests through the `just check` steps that
-cover them.
+`crates/acacia-acceptance` sits outside the verifier, so no check or lint
+builds or runs it, although `just packages` syncs its generated package
+feature files.
 
 `just check` and `just plan` take `--engine-profile <selector>` (defaulting
 to the minimum profile derived from the change, or `full` with no change;
