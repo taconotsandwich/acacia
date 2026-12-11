@@ -118,8 +118,9 @@ pub fn wait(app: &mut App, seconds: f32) {
 }
 
 /// Activate the menu commands the frame's key presses are shortcuts of, before
-/// the update that reads them, as the host's menu bar does: with Command as the
-/// primary modifier on macOS and Control elsewhere.
+/// the update that reads them, as a host without a native menu bar does: with
+/// Control as the primary modifier. Every host routes them the same way here,
+/// so a test of the shell gives one result on all of them.
 fn route_menu_shortcuts(app: &mut App) {
     let inputs: Vec<_> = app
         .world
@@ -137,7 +138,7 @@ fn route_menu_shortcuts(app: &mut App) {
         .collect();
     let menus = app.world.resource_mut::<WindowMenus>();
     for (input, text_focused) in inputs {
-        menus.route_shortcut(&input, text_focused, cfg!(target_os = "macos"));
+        menus.route_shortcut(&input, text_focused, false);
     }
 }
 

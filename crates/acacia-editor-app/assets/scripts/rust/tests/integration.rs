@@ -42,6 +42,10 @@ use acacia_window::{PRIMARY_WINDOW_ID, WindowState, Windows};
 mod support;
 use support::*;
 
+/// The primary modifier of the keys the editor reads itself, such as Select
+/// All in a text field or a row click that adds to the selection: Command on
+/// macOS and Control elsewhere. Menu shortcuts take Control on every host,
+/// as the driver routes them.
 const PRIMARY_MODIFIER: &str = if cfg!(target_os = "macos") {
     "MetaLeft"
 } else {

@@ -106,6 +106,8 @@ Package: `acacia-editor`. Zone: tooling.
   test host, panel by panel, with the command palette and the
   inspector's cards, More menu and scrubbing in `command_palette.rs` and
   `inspector_redesign.rs`.
+- The editor driver these tests share routes menu shortcuts with Control
+  as the primary modifier on every host.
 - `examples/editor_perf/`: the editor-perf harness; its checks in
   `examples/editor_perf/tests.rs` run as the `editor_perf` test.
 - Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`,

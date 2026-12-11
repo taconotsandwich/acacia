@@ -173,11 +173,7 @@ fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
             )
         })
         .collect();
-    let (primary, held) = if cfg!(target_os = "macos") {
-        ("Cmd", "MetaLeft")
-    } else {
-        ("Ctrl", "ControlLeft")
-    };
+    let primary = if cfg!(target_os = "macos") { "Cmd" } else { "Ctrl" };
     assert_eq!(
         labels,
         [
@@ -192,10 +188,10 @@ fn bracket_and_digit_chords_read_as_their_characters_and_run_their_items() {
     viewport::keys(
         &mut app,
         &[
-            (held, true),
+            ("ControlLeft", true),
             ("BracketLeft", true),
             ("BracketLeft", false),
-            (held, false),
+            ("ControlLeft", false),
         ],
     );
     let toasts = notifications::toasts(&app, entity);

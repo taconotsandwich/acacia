@@ -44,10 +44,10 @@ fn command_palette_opens_via_trigger_and_shortcut_and_dismisses_cleanly() {
     viewport::keys(
         &mut app,
         &[
-            (PRIMARY_MODIFIER, true),
+            ("ControlLeft", true),
             ("KeyK", true),
             ("KeyK", false),
-            (PRIMARY_MODIFIER, false),
+            ("ControlLeft", false),
         ],
     );
     assert!(is_open(&app, entity));
@@ -96,10 +96,10 @@ fn command_palette_filters_ranks_and_activates_panels_nodes_and_commands() {
     viewport::keys(
         &mut app,
         &[
-            (PRIMARY_MODIFIER, true),
+            ("ControlLeft", true),
             ("KeyK", true),
             ("KeyK", false),
-            (PRIMARY_MODIFIER, false),
+            ("ControlLeft", false),
         ],
     );
     assert!(is_open(&app, entity));
