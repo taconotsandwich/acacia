@@ -45,12 +45,12 @@ fn fixture_profiles_omit_debug_info_and_symbols() {
     std::fs::create_dir(root.join("src")).unwrap();
     std::fs::write(
         root.join("Cargo.toml"),
-        "[package]\nname = \"acacia-acceptance\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[[bin]]\nname = \"acacia\"\npath = \"src/main.rs\"\n\n[workspace]\n[profile.dev]\ndebug = 1\n[profile.test]\ndebug = 1\n",
+        "[package]\nname = \"fixture-probe\"\nversion = \"0.1.0\"\nedition = \"2024\"\n[[bin]]\nname = \"fixture-probe\"\npath = \"src/main.rs\"\n\n[workspace]\n[profile.dev]\ndebug = 1\n[profile.test]\ndebug = 1\n",
     )
     .unwrap();
     std::fs::write(
         root.join("Cargo.lock"),
-        "version = 4\n[[package]]\nname = \"acacia-acceptance\"\nversion = \"0.1.0\"\n",
+        "version = 4\n[[package]]\nname = \"fixture-probe\"\nversion = \"0.1.0\"\n",
     )
     .unwrap();
     std::fs::write(
@@ -60,7 +60,7 @@ fn fixture_profiles_omit_debug_info_and_symbols() {
     .unwrap();
     std::fs::write(
         root.join("src/main.rs"),
-        "fn main() { assert_eq!(std::hint::black_box(acacia_acceptance::acacia_fixture_symbol_sentinel)(), 42); }\n",
+        "fn main() { assert_eq!(std::hint::black_box(fixture_probe::acacia_fixture_symbol_sentinel)(), 42); }\n",
     )
     .unwrap();
     std::fs::write(
@@ -69,14 +69,26 @@ fn fixture_profiles_omit_debug_info_and_symbols() {
     )
     .unwrap();
 
-    let cli = Fixture {
-        name: "cli",
-        args: &["build", "-p", "acacia-acceptance", "--bin", "acacia"],
+    let worker = Fixture {
+        name: "worker",
+        args: &["test", "-p", "fixture-probe", "--lib", "--no-run"],
         scope: ProfileScope::None,
-        executable: binary("fixture CLI", &["acacia"]),
+        executable: CargoArtifactSelector {
+            label: "fixture test worker",
+            target_names: &["fixture_probe"],
+            target_kind: "lib",
+            test_profile: true,
+        },
         published: "",
     };
-    for fixture in [&TEST_WORKER, &cli] {
+    let cli = Fixture {
+        name: "cli",
+        args: &["build", "-p", "fixture-probe", "--bin", "fixture-probe"],
+        scope: ProfileScope::None,
+        executable: binary("fixture CLI", &["fixture-probe"]),
+        published: "",
+    };
+    for fixture in [&worker, &cli] {
         let executable = fixture.build(root).expect("fixture omits debug info and symbols");
         #[cfg(target_os = "linux")]
         {
