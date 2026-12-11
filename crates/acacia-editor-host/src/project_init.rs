@@ -92,6 +92,7 @@ pub fn project_settings_categories() -> Vec<SettingsCategory> {
             key: metadata.key.into(),
             label: metadata.label.into(),
             schema: metadata.schema,
+            defaults: metadata.defaults,
             type_name: metadata.type_name.map(str::to_owned),
         })
         .chain(std::iter::once(acacia_editor::editor_preferences::settings_category()))

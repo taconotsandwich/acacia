@@ -46,7 +46,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `package` | Package seams: file facts, asset kinds, asset creation, previews, thumbnails, transforms, inspectors, viewport gestures, lifecycle hooks |
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log |
 | `recent` | `RecentProjectEntry`, `LauncherService` |
-| `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings and preferences |
+| `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (including provider defaults resolved under authored files) and preferences |
 | `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, file change stamps, per-project panel and build target availability |
 | `play` | Re-exports `acacia-editor-play` |
 | `test_play_backend` | A play backend that runs no game (`test-support`) |
