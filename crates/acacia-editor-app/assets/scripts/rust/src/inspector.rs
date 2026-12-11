@@ -206,7 +206,11 @@ impl Inspector {
             (
                 "inspector-enabled-tooltip",
                 if multi {
-                    "Multiple nodes selected"
+                    if target.enabled {
+                        "Disable selected nodes"
+                    } else {
+                        "Enable selected nodes"
+                    }
                 } else if target.enabled {
                     "Selected node is enabled"
                 } else {
@@ -257,7 +261,7 @@ impl Inspector {
             ("inspector-has-error", !field_error.is_empty()),
             ("inspector-name-readonly", readonly),
             ("inspector-enabled-visible", target.has_enabled_toggle),
-            ("inspector-enabled-editable", target.has_enabled_toggle && !multi),
+            ("inspector-enabled-editable", target.has_enabled_toggle),
             ("inspector-enabled", target.enabled),
             ("inspector-locked", snapshot.inspector_locked),
             ("inspector-debug", snapshot.inspector_debug),

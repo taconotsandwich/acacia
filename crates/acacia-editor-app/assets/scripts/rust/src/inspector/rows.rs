@@ -13,7 +13,7 @@ pub struct RowContext {
     pub node: bool,
     /// The target is an asset.
     pub asset: bool,
-    /// Several nodes are selected; the rows show the last one picked.
+    /// Several nodes are selected; shared components edit across all targets.
     pub multi: bool,
     /// An asset is selected for the Open and Reimport buttons.
     pub asset_selected: bool,
@@ -151,7 +151,7 @@ pub fn field_row(
     let shape = RowShape::of(kind);
     let section = shape.section;
     let structure = ArrayActions::new(row.array_index, row.fixed_size, row.editable, &row.value);
-    let removable = section && cx.node && row.is_removable && !cx.multi;
+    let removable = section && cx.node && row.is_removable;
     let check = section && cx.node && row.enableable;
     let icon = section && cx.node;
     let help = section && !row.help_url.is_empty();
@@ -244,9 +244,9 @@ pub fn field_row(
         .flag("badge-visible", !badge.is_empty())
         .flag("modified", section && row.is_modified && !cx.asset)
         .flag("section-toggle", check)
-        .flag("section-editable", check && !cx.multi)
+        .flag("section-editable", check)
         .flag("section-enabled", row.enabled)
-        .text("section-tooltip", section_tooltip(row, cx.multi))
+        .text("section-tooltip", section_tooltip(row))
         .flag("removable", removable)
         .flag("has-help", help)
         .flag("ui-section", shape.ui_section)
@@ -254,17 +254,21 @@ pub fn field_row(
         .flag("style-section", shape.style_section)
         .flag("ui-prepare", shape.prepare)
         .flag("actions", shape.actions)
-        .flag("add-visible", cx.node && !cx.multi)
+        .flag("add-visible", cx.node)
         .flag("add-enabled", cx.can_add)
         .text(
             "add-tooltip",
             if cx.can_add {
-                "Add a component or script to the selected node"
+                if cx.multi {
+                    "Add a component or script to the selected nodes"
+                } else {
+                    "Add a component or script to the selected node"
+                }
             } else {
                 "No attachable components"
             },
         )
-        .flag("multi-note", cx.node && cx.multi)
+        .flag("multi-note", false)
         .flag("asset-actions", cx.asset)
         .flag("asset-enabled", cx.asset_selected)
         .flag("field", shape.field)
@@ -364,11 +368,9 @@ fn section_badge(section: bool, row: &InspectorRow, cx: RowContext) -> &'static 
     }
 }
 
-/// What a section header's enable toggle does, or why it cannot.
-fn section_tooltip(row: &InspectorRow, multi: bool) -> String {
-    if multi {
-        String::from("Multiple nodes selected")
-    } else if row.enabled {
+/// What a section header's enable toggle does.
+fn section_tooltip(row: &InspectorRow) -> String {
+    if row.enabled {
         format!("Disable {}", row.group)
     } else {
         format!("Enable {}", row.group)

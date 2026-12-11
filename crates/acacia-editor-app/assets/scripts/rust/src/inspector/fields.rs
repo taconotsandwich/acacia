@@ -118,7 +118,7 @@ impl Fields {
         let add = rows
             .iter()
             .find(|row| row.editor_kind == "inspector-actions")
-            .filter(|_| cx.node && !cx.multi);
+            .filter(|_| cx.node);
         if let (Some(view), Some(row)) = (view, add) {
             self.anchors.request(commands, view, ADD.into(), &row.key, ADD, refresh);
         }

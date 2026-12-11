@@ -122,6 +122,30 @@ impl OperationScopes {
         self.recorded.iter_mut()
     }
 
+    pub(super) fn recorded_len(&self) -> usize {
+        self.recorded.len()
+    }
+
+    pub(super) fn recorded_commands_from_mut(&mut self, start: usize) -> &mut [EditorCommand] {
+        &mut self.recorded[start..]
+    }
+
+    /// Close scope `id` without emitting an undo step, returning every command
+    /// recorded since `start` so the caller can roll them back.
+    pub(super) fn abort(&mut self, id: u64, start: usize) -> Result<Vec<EditorCommand>, OperationScopeError> {
+        let innermost = self.open.last().map(|scope| scope.id);
+        if innermost != Some(id) {
+            return Err(match innermost {
+                Some(innermost) if self.open.iter().any(|scope| scope.id == id) => {
+                    OperationScopeError::NotInnermost { id, innermost }
+                }
+                _ => OperationScopeError::NotOpen(id),
+            });
+        }
+        self.open.pop().expect("the innermost scope was checked above");
+        Ok(self.recorded.drain(start..).collect())
+    }
+
     /// The open scopes without what they recorded, for a history that
     /// replaces this one.
     pub(super) fn carried_over(&self) -> Self {

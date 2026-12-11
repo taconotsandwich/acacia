@@ -91,6 +91,13 @@ Package: `acacia-editor`. Zone: tooling.
    roots `acacia-scripting-build` names for their settings (the engine
    as an editor build, under the project's package defines) and holds
    each root's lock for the run; a canceled build stops waiting for it.
+10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
+    intersects shared components and scripts by descriptor identity,
+    collapses differing field values to `"-"`, commits multi-target
+    field edits and node actions (including Add Component) as one undo
+    step that preserves the multi-selection, and leaves non-opted-in
+    custom component editors and field drawers read-only under
+    multi-selection.
 
 ## Dependencies
 

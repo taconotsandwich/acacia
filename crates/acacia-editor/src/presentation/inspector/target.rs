@@ -55,7 +55,25 @@ impl InspectorTarget {
             target.target_type = "node".into();
             target.can_rename = true;
             target.has_enabled_toggle = true;
-            target.enabled = node.active;
+            target.enabled = if snapshot.inspector_selection_count > 1 && !snapshot.inspector_locked {
+                snapshot.selected_node_ids.iter().all(|selected_id| {
+                    snapshot
+                        .nodes
+                        .iter()
+                        .find(|candidate| &candidate.id == selected_id)
+                        .or_else(|| {
+                            snapshot
+                                .play_nodes
+                                .as_deref()?
+                                .iter()
+                                .find(|candidate| &candidate.id == selected_id)
+                        })
+                        .map(|candidate| candidate.active)
+                        .unwrap_or(true)
+                })
+            } else {
+                node.active
+            };
             return target;
         }
         if let Some(asset) = node_asset_target_asset(snapshot)

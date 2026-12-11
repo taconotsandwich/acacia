@@ -55,22 +55,31 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
     if snapshot.inspector_target_type != "node" {
         return Vec::new();
     }
-    let Some(node) = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.id == snapshot.inspector_target_id)
-    else {
-        return Vec::new();
+    let target_nodes: Vec<&Node> = if snapshot.inspector_selection_count > 1 && !snapshot.inspector_locked {
+        let mut seen = HashSet::new();
+        std::iter::once(&snapshot.inspector_target_id)
+            .chain(snapshot.selected_node_ids.iter())
+            .filter(|id| seen.insert(id.as_str()))
+            .filter_map(|id| snapshot.nodes.iter().find(|node| &node.id == id))
+            .collect()
+    } else {
+        snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == snapshot.inspector_target_id)
+            .into_iter()
+            .collect()
     };
+    if target_nodes.is_empty() {
+        return Vec::new();
+    }
 
     // Native components and scripts are both offered from their descriptors,
-    // under one rule. Only what may legally attach to this node's dimension is
-    // offered: a general node accepts only `Any` descriptors; a dimensional node
-    // accepts `Any` plus its own dimension. The attach path enforces the same
-    // rule, so a bypass still fails loudly.
-    let node_dim = node.dimension();
+    // under one rule. Only what may legally attach to every inspected node's
+    // dimension is offered: a general node accepts only `Any` descriptors; a
+    // dimensional node accepts `Any` plus its own dimension. A component or
+    // script already attached to every selected node is omitted.
     let filter = filter.trim().to_lowercase();
-    let attached_scripts = node.scripts.keys().map(String::as_str).collect::<HashSet<_>>();
     let components = snapshot
         .component_descriptors
         .iter()
@@ -79,15 +88,20 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
             kind: "Component",
             fallback_icon: EditorIcons::DOCUMENT,
             value: descriptor.name.as_str(),
-            attached: node.components.contains_key(&descriptor.name),
+            attached: target_nodes
+                .iter()
+                .all(|node| node.components.contains_key(&descriptor.name)),
         });
     let scripts = snapshot.script_behaviors.iter().map(|behavior| ComponentCandidate {
         descriptor: &behavior.descriptor,
         kind: "Script",
         fallback_icon: EditorIcons::SCRIPT,
         value: behavior.full_name.as_str(),
-        attached: attached_scripts.contains(behavior.simple_name.as_str())
-            || attached_scripts.iter().any(|name| behavior.is_named(name)),
+        attached: target_nodes.iter().all(|node| {
+            node.scripts
+                .keys()
+                .any(|name| name == &behavior.simple_name || behavior.is_named(name))
+        }),
     });
     let mut rows = components
         .chain(scripts)
@@ -96,7 +110,9 @@ pub fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Co
             !candidate.attached
                 && descriptor.classification.authoring
                 && !descriptor.classification.hidden
-                && component_attaches_to(descriptor.dimension, node_dim)
+                && target_nodes
+                    .iter()
+                    .all(|node| component_attaches_to(descriptor.dimension, node.dimension()))
                 && component_descriptor_matches(descriptor, &filter)
         })
         .map(|candidate| {

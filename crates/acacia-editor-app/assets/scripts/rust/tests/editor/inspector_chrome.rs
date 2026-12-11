@@ -105,25 +105,115 @@ fn picker_option(app: &App, entity: acacia_core::Entity, key: &str) -> Option<Ui
     )
 }
 
-/// Several selected nodes read "Multiple Nodes" in a read-only name, their
-/// enabled box takes no presses, and the action band holds Slint's note in
-/// place of Add Component.
+/// Several selected nodes read "Multiple Nodes" in a read-only name, show only
+/// their shared components with "-" for differing fields, allow editing across
+/// all selected nodes in one undo step, and allow Add Component across all
+/// selected nodes in one undo step.
 #[test]
-fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
-    let (mut app, thread, entity) = fixture();
-    let (first, second) = hierarchy::roots(&thread);
-    thread
+fn multi_selection_edits_shared_components_and_adds_components_in_one_undo() {
+    crate::initialize_editor_registry();
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue, FieldType,
+    };
+    let thread = SessionThread::spawn(|| {
+        let (_, mut session) = empty_editor().unwrap();
+        let mut shared = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.Shared").unwrap(),
+            "Shared",
+            "Shared",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        for (key, ty, default) in [
+            ("before", FieldType::I64, DescriptorValue::new(1)),
+            (
+                "mode",
+                FieldType::Enum {
+                    variants: vec!["One".into(), "Two".into()],
+                    values: Vec::new(),
+                },
+                DescriptorValue::new("One"),
+            ),
+            ("after", FieldType::I64, DescriptorValue::new(7)),
+        ] {
+            let mut field = acacia_api_desc::field_descriptor!(key, key, ty);
+            field.default_value = Some(default);
+            shared.fields.push(field);
+        }
+        let only_a = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.OnlyA").unwrap(),
+            "OnlyA",
+            "Only A",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        let only_b = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.OnlyB").unwrap(),
+            "OnlyB",
+            "Only B",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        let extra = acacia_api_desc::component_descriptor!(
+            DescriptorKey::new("acacia.test.Extra").unwrap(),
+            "Extra",
+            "Extra",
+            ComponentCategory::Custom("test".into()),
+            ComponentClassification::authoring(),
+            ComponentDimension::Any,
+        );
+        let mut manifest = acacia_api_manifest::DescriptorManifest::new();
+        manifest.components = vec![shared, only_a, only_b, extra];
+        session.set_component_manifest(manifest);
+        assert!(session.new_world(None).is_success());
+        session
+    })
+    .unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    let (first, second) = thread
         .handle()
-        .command(move |session| session.select_nodes(&[first, second]))
+        .with_session(|session| {
+            session.clear_selection();
+            assert!(session.create_node().is_success());
+            let first = session.snapshot().selected_node_id;
+            session.clear_selection();
+            assert!(session.create_node().is_success());
+            let second = session.snapshot().selected_node_id;
+            assert!(session.attach_component_to_node(&first, "Shared").is_success());
+            assert!(session.attach_component_to_node(&second, "Shared").is_success());
+            assert!(session.attach_component_to_node(&first, "OnlyA").is_success());
+            assert!(session.attach_component_to_node(&second, "OnlyB").is_success());
+            assert!(
+                session
+                    .set_node_component_field(&first, "Shared", "before", "1")
+                    .is_success()
+            );
+            assert!(
+                session
+                    .set_node_component_field(&second, "Shared", "before", "2")
+                    .is_success()
+            );
+            assert!(
+                session
+                    .set_node_component_field(&second, "Shared", "mode", "Two")
+                    .is_success()
+            );
+            session.select_nodes(&[first.clone(), second.clone()]);
+            (first, second)
+        })
         .unwrap();
     run_until_idle(&mut app);
+
     assert_eq!(
         binding(&app, entity, "inspector-title"),
         Some(acacia_ui_mount::UiBindingValue::text("Multiple Nodes".into()))
     );
     for (name, value) in [
         ("inspector-name-readonly", true),
-        ("inspector-enabled-editable", false),
+        ("inspector-enabled-editable", true),
         ("inspector-empty", false),
     ] {
         assert_eq!(
@@ -132,11 +222,97 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
             "{name}"
         );
     }
+
+    let rows = fields::panel(&thread).rows;
+    assert!(rows.iter().any(|row| row.component == "Shared"));
+    assert!(!rows.iter().any(|row| row.component == "OnlyA"));
+    assert!(!rows.iter().any(|row| row.component == "OnlyB"));
+
+    let before_row = rows.iter().find(|row| row.field_key == "before").unwrap().clone();
+    let mode_row = rows.iter().find(|row| row.field_key == "mode").unwrap().clone();
+    let after_row = rows.iter().find(|row| row.field_key == "after").unwrap().clone();
+    assert_eq!(before_row.value, "-");
+    assert_eq!(mode_row.value, "-");
+    assert_eq!(after_row.value, "7");
+
     let actions = shown_row(&mut app, &thread, entity, "inspector-actions");
     let note = fields::element(&app, entity, &actions, "inspector-multi-note");
     let add = fields::element(&app, entity, &actions, "inspector-add");
-    assert!(visible(&app, entity, note));
-    assert!(!visible(&app, entity, add));
+    assert!(!visible(&app, entity, note));
+    assert!(visible(&app, entity, add));
+
+    // Edit the mixed scalar field across both selected nodes and undo in one step.
+    let before_index = rows.iter().position(|row| row.field_key == "before").unwrap();
+    fields::scroll(&mut app, entity, before_index as f32 * 26.0);
+    let input = fields::element(&app, entity, &before_row, "field-value");
+    let source = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        acacia_ui_mount::UiActionSource::new(document, document.resolve(input).unwrap())
+    };
+    type_field(&mut app, entity, &source, "42");
+    submit_field(&mut app, entity, source);
+    run_until_idle(&mut app);
+
+    let read_before = |thread: &SessionThread, id: &str| {
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == id)
+            .unwrap()
+            .components["Shared"]["before"]
+            .as_integer()
+    };
+    assert_eq!(read_before(&thread, &first), Some(42));
+    assert_eq!(read_before(&thread, &second), Some(42));
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_ids,
+        vec![first.clone(), second.clone()]
+    );
+
+    thread.handle().command(|session| session.undo()).unwrap();
+    run_until_idle(&mut app);
+    assert_eq!(read_before(&thread, &first), Some(1));
+    assert_eq!(read_before(&thread, &second), Some(2));
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_ids,
+        vec![first.clone(), second.clone()]
+    );
+
+    // Add Component attaches to every selected node in one undo step.
+    open_picker(&mut app, &thread, entity);
+    search_picker(&mut app, entity, "Extra");
+    let extra_option = picker_option(&app, entity, "Component\nExtra").expect("Extra option");
+    let point = hierarchy::center(&app, entity, extra_option);
+    click_at(&mut app, point);
+    let has_extra = |thread: &SessionThread, id: &str| {
+        thread
+            .handle()
+            .read()
+            .snapshot
+            .nodes
+            .iter()
+            .find(|node| node.id == id)
+            .unwrap()
+            .components
+            .contains_key("Extra")
+    };
+    assert!(has_extra(&thread, &first));
+    assert!(has_extra(&thread, &second));
+    assert_eq!(
+        thread.handle().read().snapshot.selected_node_ids,
+        vec![first.clone(), second.clone()]
+    );
+
+    thread.handle().command(|session| session.undo()).unwrap();
+    run_until_idle(&mut app);
+    assert!(!has_extra(&thread, &first));
+    assert!(!has_extra(&thread, &second));
+    assert_eq!(thread.handle().read().snapshot.selected_node_ids, vec![first, second]);
+
     thread.handle().command(|session| session.clear_selection()).unwrap();
     run_until_idle(&mut app);
     assert_eq!(

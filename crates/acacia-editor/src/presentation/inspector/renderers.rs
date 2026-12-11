@@ -1,10 +1,10 @@
 use acacia_core::{AssetId, AssetReferenceResolution, resolve_asset_reference};
 
 use super::InspectorRow;
-use crate::state::{EditorPanelSnapshot, component_descriptor_matches_name};
+use crate::state::{EditorPanelSnapshot, MIXED_FIELD_VALUE, component_descriptor_matches_name};
 
 pub(super) fn resolve_camera_renderer_row(snapshot: &EditorPanelSnapshot, row: &mut InspectorRow) {
-    if row.script || row.editor_kind != "asset" || row.field_key != "Renderer" {
+    if row.script || row.editor_kind != "asset" || row.field_key != "Renderer" || row.value == MIXED_FIELD_VALUE {
         return;
     }
     let Some(descriptor) = snapshot
