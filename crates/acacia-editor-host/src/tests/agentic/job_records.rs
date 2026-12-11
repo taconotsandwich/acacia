@@ -117,6 +117,22 @@ fn an_unfinished_job_of_a_dead_session_is_interrupted_and_of_a_live_one_is_not()
 }
 
 #[test]
+fn cancelling_a_running_job_persists_cancellation_to_the_job_store() {
+    let project = project();
+    let owner = Board::default();
+    let unfinished = job(&owner, 1, AgenticJobStatus::Running);
+    let id = unfinished.job_id.clone();
+    owner.post(unfinished, Some(project.path()));
+
+    let cancelled = owner.cancel(&id, Some(project.path())).unwrap();
+    assert_eq!(cancelled["cancellationRequested"], true);
+
+    let other = Board::default();
+    let persisted = observe(&other, &project, &id).unwrap();
+    assert_eq!(persisted["cancellationRequested"], true);
+}
+
+#[test]
 fn a_job_id_cannot_name_a_path_outside_the_store() {
     let project = project();
     std::fs::write(project.path().join("7.json"), "{}").unwrap();

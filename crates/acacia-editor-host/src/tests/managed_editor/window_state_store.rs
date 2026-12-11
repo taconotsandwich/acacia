@@ -190,3 +190,34 @@ fn validate_rejects_zero_window_instance_suffix_and_accepts_positive() {
     };
     assert!(validate(&one).is_ok());
 }
+
+fn framed_window_state(body: &[u8]) -> Vec<u8> {
+    let mut bytes = b"AEWS".to_vec();
+    bytes.extend(VERSION.to_le_bytes());
+    bytes.extend(CODEC_VERSION.to_le_bytes());
+    blob(&mut bytes, body).unwrap();
+    bytes.extend(Sha256::digest(body));
+    bytes
+}
+
+#[test]
+fn string_length_varint_rejects_fifth_byte_overflow_and_accepts_max_four_bits() {
+    let directory = tempfile::tempdir().unwrap();
+    let location = EditorWindowStateLocation {
+        project_identity: String::new(),
+        ignore_saved_state: false,
+        file: directory.path().join("window-state.bin").to_str().unwrap().into(),
+    };
+
+    let mut overflow_body = vec![0x80, 0x80, 0x80, 0x80, 0x10];
+    overflow_body.extend(0i32.to_le_bytes());
+    std::fs::write(&location.file, framed_window_state(&overflow_body)).unwrap();
+    assert_eq!(
+        read_entries(&location).unwrap_err(),
+        "Invalid window state string length"
+    );
+
+    let max_four_bit_body = vec![0x80, 0x80, 0x80, 0x80, 0x0f];
+    std::fs::write(&location.file, framed_window_state(&max_four_bit_body)).unwrap();
+    assert_eq!(read_entries(&location).unwrap_err(), "Truncated window state");
+}

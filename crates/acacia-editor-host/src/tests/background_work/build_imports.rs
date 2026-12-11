@@ -310,41 +310,53 @@ fn cancelling_a_build_while_waiting_releases_the_import_handoff() {
 
 #[test]
 fn synchronous_player_build_drains_imports_and_keeps_their_asset_changes() {
-    let fixture = Fixture::new();
-    let (entered_tx, _entered_rx) = mpsc::channel();
-    let (finished_tx, finished_rx) = mpsc::channel();
-    let (release_build_tx, release_build_rx) = mpsc::channel();
-    fixture.background.set_platform_builder(Arc::new(ContentBuilder {
-        entered: entered_tx,
-        finished: finished_tx,
-        release: Mutex::new(release_build_rx),
-        target: fixture
-            .session
-            .borrow()
-            .project_import_service()
-            .unwrap()
-            .target()
-            .clone(),
-    }));
-    let release_import = fixture.hold_import();
-    let start = fixture
-        .background
-        .start_player_build(&fixture.session, &EditorEvents::default(), false);
-    release_build_tx.send(()).unwrap();
-    release_import.send(()).unwrap();
-    let report = fixture
-        .background
-        .wait_player_build(&fixture.session, start.job_id.unwrap())
-        .unwrap();
-    let result = finished_rx.recv_timeout(Duration::from_secs(30)).unwrap();
-    assert!(result.is_ok(), "{result:?}");
-    assert_eq!(report.result, acacia_editor_protocol::build::BuildResultKind::Succeeded);
-    let job = fixture.session.borrow().job(start.job_id.unwrap());
-    let job = job.expect("the session holds the finished job");
-    assert!(job.message.starts_with("Build succeeded: "), "{job:?}");
-    let update = fixture.tick();
-    let store = acacia_asset::ProjectImportStore::open(fixture.temp.path()).unwrap();
-    let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
-    assert!(update.imported_assets.changed_ids().contains(&asset.id()));
-    fixture.background.shutdown();
+    let (done_tx, done_rx) = mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        let fixture = Fixture::new();
+        let (entered_tx, _entered_rx) = mpsc::channel();
+        let (finished_tx, finished_rx) = mpsc::channel();
+        let (release_build_tx, release_build_rx) = mpsc::channel();
+        fixture.background.set_platform_builder(Arc::new(ContentBuilder {
+            entered: entered_tx,
+            finished: finished_tx,
+            release: Mutex::new(release_build_rx),
+            target: fixture
+                .session
+                .borrow()
+                .project_import_service()
+                .unwrap()
+                .target()
+                .clone(),
+        }));
+        let release_import = fixture.hold_import();
+        let start = fixture
+            .background
+            .start_player_build(&fixture.session, &EditorEvents::default(), false);
+        release_build_tx.send(()).unwrap();
+        release_import.send(()).unwrap();
+        let report = fixture
+            .background
+            .wait_player_build(&fixture.session, start.job_id.unwrap())
+            .unwrap();
+        let result = finished_rx.recv_timeout(Duration::from_secs(30)).unwrap();
+        assert!(result.is_ok(), "{result:?}");
+        assert_eq!(report.result, acacia_editor_protocol::build::BuildResultKind::Succeeded);
+        let job = fixture.session.borrow().job(start.job_id.unwrap());
+        let job = job.expect("the session holds the finished job");
+        assert!(job.message.starts_with("Build succeeded: "), "{job:?}");
+        let update = fixture.tick();
+        let store = acacia_asset::ProjectImportStore::open(fixture.temp.path()).unwrap();
+        let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
+        assert!(update.imported_assets.changed_ids().contains(&asset.id()));
+        fixture.background.shutdown();
+        let _ = done_tx.send(());
+    });
+    match done_rx.recv_timeout(Duration::from_secs(120)) {
+        Ok(()) | Err(mpsc::RecvTimeoutError::Disconnected) => {
+            worker.join().expect("synchronous player build worker panicked");
+        }
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            panic!("synchronous player build did not finish within 120s");
+        }
+    }
 }

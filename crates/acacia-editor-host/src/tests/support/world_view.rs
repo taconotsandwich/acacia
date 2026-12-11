@@ -93,6 +93,10 @@ pub struct TestWorldView {
     pub(crate) pointer_script: Option<Rc<std::cell::RefCell<PointerScript>>>,
     /// The move gizmo an extension placed, shared with the test.
     pub(crate) anchor_script: Option<Rc<std::cell::RefCell<AnchorScript>>>,
+    /// The last gizmo pivot mode set on the view, shared with the test.
+    pub(crate) gizmo_pivot: Rc<Cell<Option<GizmoPivotMode>>>,
+    /// How many times `frame_origin` was called on the view, shared with the test.
+    pub(crate) framed_origin: Rc<Cell<usize>>,
 }
 
 impl TestWorldView {
@@ -120,6 +124,8 @@ impl TestWorldView {
             marquee: Rc::default(),
             pointer_script: None,
             anchor_script: None,
+            gizmo_pivot: Rc::default(),
+            framed_origin: Rc::default(),
         }
     }
 
@@ -229,7 +235,9 @@ impl WorldView for TestWorldView {
         false
     }
 
-    fn frame_origin(&mut self) {}
+    fn frame_origin(&mut self) {
+        self.framed_origin.set(self.framed_origin.get() + 1);
+    }
 
     fn frame_selected(&mut self) -> bool {
         false
@@ -402,7 +410,9 @@ impl WorldView for TestWorldView {
         self.frame_override = Some(frame);
     }
 
-    fn set_gizmo_pivot(&mut self, _pivot: GizmoPivotMode) {}
+    fn set_gizmo_pivot(&mut self, pivot: GizmoPivotMode) {
+        self.gizmo_pivot.set(Some(pivot));
+    }
 
     fn set_gizmo_tool(&mut self, _tool: GizmoTool) {}
 

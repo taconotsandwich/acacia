@@ -173,24 +173,16 @@ fn active_in_hierarchy(published: &EditorPanelSnapshot, node: &Node) -> bool {
 /// The node's authored transform composed through its parents; a node with
 /// no transform adds none.
 fn world_matrix(published: &EditorPanelSnapshot, node: &Node) -> Mat4 {
-    let mut matrix = Mat4::IDENTITY;
-    let mut current = Some(node);
-    let mut depth = 0;
-    while let Some(node) = current {
-        if let Some((position, rotation, scale)) = node.transform_3d_shape() {
-            matrix = Mat4::from_scale_rotation_translation(
+    std::iter::successors(Some(node), |node| parent(published, node))
+        .take(published.nodes.len())
+        .filter_map(Node::transform_3d_shape)
+        .fold(Mat4::IDENTITY, |matrix, (position, rotation, scale)| {
+            Mat4::from_scale_rotation_translation(
                 Vec3::from_array(scale),
                 Quat::from_array(rotation).normalize(),
                 Vec3::from_array(position),
-            ) * matrix;
-        }
-        depth += 1;
-        if depth > published.nodes.len() {
-            break;
-        }
-        current = parent(published, node);
-    }
-    matrix
+            ) * matrix
+        })
 }
 
 fn json_of(value: &acacia_binary::Value) -> serde_json::Value {

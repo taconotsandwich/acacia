@@ -532,3 +532,28 @@ fn request_background_capture_drives_unmeasured_world_viewport_surface() {
     assert!(captured.surfaces.renderer_advanced);
     assert!(captured.surfaces.viewport_view_mode.is_some());
 }
+
+#[test]
+fn set_viewport_gizmo_pivot_forwards_pivot_mode_to_the_viewport() {
+    use acacia_core::GizmoPivotMode;
+    use std::rc::Rc;
+
+    let viewport = TestWorldView::new(1, 1);
+    let gizmo_pivot = Rc::clone(&viewport.gizmo_pivot);
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(viewport),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+        }),
+        0,
+    );
+    assert_eq!(gizmo_pivot.get(), None);
+
+    render.set_viewport_gizmo_pivot(GizmoPivotMode::Center);
+    assert_eq!(gizmo_pivot.get(), Some(GizmoPivotMode::Center));
+
+    render.set_viewport_gizmo_pivot(GizmoPivotMode::Pivot);
+    assert_eq!(gizmo_pivot.get(), Some(GizmoPivotMode::Pivot));
+    render.shutdown();
+}
