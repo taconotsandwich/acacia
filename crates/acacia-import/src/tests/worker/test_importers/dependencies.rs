@@ -1,9 +1,13 @@
 use std::collections::BTreeMap;
 
-use acacia_asset::{AssetKey, ImportAnalyzeRequest, ImportTarget, Importer, ImporterSettings};
+use acacia_asset::{
+    AssetKey, ImportActionIdentity, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
+    ImportPrimaryInput, ImportTarget, Importer, ImporterActionIdentity, ImporterImplementation, ImporterSettings,
+    hash_bytes,
+};
 use acacia_core::AssetId;
 
-use super::DependencyChainImporter;
+use super::{DependencyChainImporter, required_asset_reference};
 
 fn analyze_chain_file(
     file_name: &str,
@@ -51,4 +55,56 @@ fn dependency_chain_importer_resolves_middle_and_root_links() {
     );
     let error = analyze_chain_file("unknown.chain", by_key).expect_err("unknown chain file must fail");
     assert!(error.contains("unexpected dependency-chain source"), "{error}");
+}
+
+/// An execute request of the dependency-chain importer whose action holds
+/// `dependency` under `reference`.
+fn execute_request_with(reference: &str, dependency: AssetId) -> ImportExecuteRequest {
+    let primary = ImportPrimaryInput::new(
+        AssetId::new(),
+        AssetKey::project("assets/b-middle.chain").unwrap(),
+        hash_bytes(b"middle"),
+    )
+    .unwrap();
+    let identity = ImportActionIdentity::new(
+        primary,
+        Vec::new(),
+        vec![ImportAssetDependency::new(dependency, None, vec![reference.to_string()]).unwrap()],
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        ImporterActionIdentity::new(
+            "test-dependency-chain",
+            "v1",
+            "test",
+            super::PACKAGE_DEPENDENCY_CHAIN,
+            "test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    ImportExecuteRequest::new(
+        identity,
+        "/project/assets/b-middle.chain",
+        "/project/cache",
+        "/project/assets",
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_required_reference_is_its_dependency_or_an_error_naming_it() {
+    let leaf = AssetId::new();
+    let request = execute_request_with("project://assets/c-leaf.chain", leaf);
+    assert_eq!(
+        required_asset_reference(&request, "project://assets/c-leaf.chain").unwrap(),
+        leaf
+    );
+    let error = required_asset_reference(&request, "project://assets/missing.chain")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains("test dependency did not resolve: project://assets/missing.chain"),
+        "{error}"
+    );
 }
