@@ -66,6 +66,7 @@ fn desktop_nativeaot_payload_ceiling_rejects_library_and_aggregate_boundaries() 
     assert!(total_error.contains("across 6 files"));
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 #[ignore = "builds an isolated desktop NativeAOT product end-to-end (dotnet + ILC)"]
 fn desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig() {
@@ -215,6 +216,7 @@ fn desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig() 
     );
 }
 
+#[cfg(feature = "scripting")]
 fn host_platform_package(host: TargetPlatform) -> &'static str {
     match host {
         TargetPlatform::Windows => "acacia-platform-windows",
@@ -234,6 +236,7 @@ fn host_platform_package(host: TargetPlatform) -> &'static str {
 }
 
 /// Dynamic-library extension for the host desktop platform's ILC output.
+#[cfg(feature = "scripting")]
 fn native_library_extension(host: TargetPlatform) -> &'static str {
     match host {
         TargetPlatform::Windows => "dll",

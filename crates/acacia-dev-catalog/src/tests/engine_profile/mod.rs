@@ -26,7 +26,7 @@ fn bundled(id: &str) -> ResolvedEnginePackages {
 }
 
 #[test]
-fn scoped_host_context_maps_the_five_hosts_and_leaves_acceptance_untouched() {
+fn scoped_host_context_maps_the_scoped_hosts_and_leaves_acceptance_untouched() {
     assert_eq!(
         scoped_host_context("acacia-editor-app"),
         Some(CargoFeatureContext::EditorApp)
@@ -36,10 +36,20 @@ fn scoped_host_context_maps_the_five_hosts_and_leaves_acceptance_untouched() {
         Some(CargoFeatureContext::EditorCli)
     );
     assert_eq!(
+        scoped_host_context("acacia-editor-manifest"),
+        Some(CargoFeatureContext::EditorManifest)
+    );
+    assert_eq!(
+        scoped_host_context("acacia-editor-shaders"),
+        Some(CargoFeatureContext::EditorShaders)
+    );
+    assert_eq!(
         scoped_host_context("acacia-play-child"),
         Some(CargoFeatureContext::PlayChild)
     );
     assert_eq!(scoped_host_context("acacia-cli"), Some(CargoFeatureContext::Cli));
+    assert_eq!(scoped_host_context("acacia-build"), Some(CargoFeatureContext::Build));
+    assert_eq!(scoped_host_context("acacia-run"), Some(CargoFeatureContext::Run));
     assert_eq!(scoped_host_context("acacia-import"), Some(CargoFeatureContext::Import));
     assert_eq!(scoped_host_context("acacia-acceptance"), None);
     assert_eq!(scoped_host_context("acacia-runtime"), None);
@@ -586,6 +596,137 @@ fn rewrite_step_handles_full_only_default_narrow_targets_and_acceptance() {
         rewrite_step(&all_feats, &inventory, &two_d),
         RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned())
     );
+}
+
+#[test]
+fn rewrite_step_scopes_build_run_editor_shaders_and_editor_manifest_under_narrow_profiles() {
+    let inventory = workspace_inventory();
+    let two_d = bundled("2d");
+    let full = bundled("full");
+
+    for (step_id, package, context) in [
+        ("fast.build-tests", "acacia-build", CargoFeatureContext::Build),
+        ("breadth.acacia-run", "acacia-run", CargoFeatureContext::Run),
+        (
+            "breadth.acacia-editor-shaders",
+            "acacia-editor-shaders",
+            CargoFeatureContext::EditorShaders,
+        ),
+        (
+            "breadth.acacia-editor-manifest",
+            "acacia-editor-manifest",
+            CargoFeatureContext::EditorManifest,
+        ),
+    ] {
+        let mut step = catalog_step(
+            step_id,
+            Some("libtest"),
+            &["cargo", "test", "-p", package, "--locked", "--no-fail-fast"],
+        );
+        step.lines = vec![owned(&[
+            "env",
+            "-u",
+            "CARGO_BUILD_TARGET",
+            "cargo",
+            "test",
+            "-p",
+            package,
+            "--locked",
+            "--no-fail-fast",
+        ])];
+        let expected_csv = scoped_cargo_features(context, &two_d).join(",");
+        let expected_cmd = owned(&[
+            "cargo",
+            "test",
+            "-p",
+            package,
+            "--no-default-features",
+            "--features",
+            &expected_csv,
+            "--locked",
+            "--no-fail-fast",
+        ]);
+        match rewrite_step(&step, &inventory, &two_d) {
+            RewriteOutcome::Rewritten { command, lines } => {
+                assert_eq!(command, expected_cmd, "{step_id}");
+                assert_eq!(
+                    lines,
+                    vec![[owned(&["env", "-u", "CARGO_BUILD_TARGET"]), expected_cmd].concat()],
+                    "{step_id}"
+                );
+            }
+            other => panic!("{step_id}: expected Rewritten, got {other:?}"),
+        }
+        assert_eq!(
+            rewrite_step(&step, &inventory, &full),
+            RewriteOutcome::Unchanged,
+            "{step_id} must stay unchanged under full"
+        );
+    }
+
+    let nativeaot = catalog_step(
+        "breadth.acacia-build.nativeaot",
+        Some("libtest"),
+        &[
+            "cargo",
+            "test",
+            "-p",
+            "acacia-build",
+            "--features",
+            "scripting",
+            "--lib",
+            "build::tests::desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig",
+            "--locked",
+            "--no-fail-fast",
+            "--",
+            "--ignored",
+            "--exact",
+        ],
+    );
+    let expected_2d_csv = scoped_cargo_features(CargoFeatureContext::Build, &two_d).join(",");
+    assert_eq!(
+        rewrite_step(&nativeaot, &inventory, &two_d),
+        RewriteOutcome::Rewritten {
+            command: owned(&[
+                "cargo",
+                "test",
+                "-p",
+                "acacia-build",
+                "--no-default-features",
+                "--features",
+                &expected_2d_csv,
+                "--lib",
+                "build::tests::desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig",
+                "--locked",
+                "--no-fail-fast",
+                "--",
+                "--ignored",
+                "--exact",
+            ]),
+            lines: vec![owned(&[
+                "cargo",
+                "test",
+                "-p",
+                "acacia-build",
+                "--no-default-features",
+                "--features",
+                &expected_2d_csv,
+                "--lib",
+                "build::tests::desktop_nativeaot_payload_is_a_single_native_library_without_runtimeconfig",
+                "--locked",
+                "--no-fail-fast",
+                "--",
+                "--ignored",
+                "--exact",
+            ])],
+        }
+    );
+    let no_scripting = bundled("core");
+    assert_eq!(
+        rewrite_step(&nativeaot, &inventory, &no_scripting),
+        RewriteOutcome::LeftOut(OUTSIDE_PROFILE_REASON.to_owned())
+    );
+    assert_eq!(rewrite_step(&nativeaot, &inventory, &full), RewriteOutcome::Unchanged);
 }
 
 #[test]

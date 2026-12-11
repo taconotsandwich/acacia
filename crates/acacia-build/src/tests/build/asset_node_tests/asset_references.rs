@@ -4,10 +4,12 @@
 // the node files and the registry the catalog is built from, so it is the last
 // place the mistake is still attributable to a file and a field.
 
+#[cfg(feature = "acacia-tilemap")]
 const DANGLING_ID: &str = "deadbeef-0000-4000-8000-000000000000";
 
 /// A catalog holding just the image importer, so registry entries these tests
 /// register through it validate during packing.
+#[cfg(feature = "acacia-tilemap")]
 fn image_importer_catalog() -> acacia_asset::ImporterCatalog {
     acacia_asset::ImporterCatalog::new(vec![acacia_asset::ImporterCatalogEntry::new(
         acacia_asset::ImporterDeclaration::new(
@@ -32,6 +34,7 @@ fn image_importer_catalog() -> acacia_asset::ImporterCatalog {
 /// `assets/hero.png` and its generated `sprite` subasset, and returns both ids:
 /// the root is minted v4 at random, the subasset v5 over the root plus the
 /// fragment, so a check that resolves only one of the two would show up here.
+#[cfg(feature = "acacia-tilemap")]
 fn asset_reference_project(
     project_dir: &Path,
     catalog: &acacia_asset::ImporterCatalog,
@@ -125,6 +128,7 @@ enabled = []
     assert!(error.contains("binds importer 'image', but its source is not importable"));
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn pack_rejects_node_reference_to_unregistered_asset() {
     let dir = tempfile::tempdir().unwrap();
@@ -207,6 +211,7 @@ TileData = "{subasset_id}"
     );
 }
 
+#[cfg(feature = "acacia-tilemap")]
 #[test]
 fn pack_accepts_registered_root_subasset_and_unset_references() {
     let dir = tempfile::tempdir().unwrap();

@@ -227,6 +227,7 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
 /// enabled video. A build that staged it for a player without `acacia-video`
 /// would hard-fail at boot on a key no provider owns, which is the whole reason
 /// the ownership table exists.
+#[cfg(feature = "acacia-video")]
 #[test]
 fn runtime_settings_stage_the_video_filesystem_policy_for_a_video_build() {
     let dir = tempfile::tempdir().unwrap();
@@ -262,6 +263,7 @@ fn runtime_settings_stage_the_video_filesystem_policy_for_a_video_build() {
 /// A dedicated-server build registers no client-only provider (input), but keeps
 /// providers whose packages carry a server runtime feature (physics3d), so only
 /// the server-decodable settings stage.
+#[cfg(all(feature = "acacia-input", feature = "acacia-physics3d"))]
 #[test]
 fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     let dir = tempfile::tempdir().unwrap();
@@ -314,6 +316,7 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
 
 /// Terrain has no player provider, so its settings are never staged even when
 /// its package is enabled.
+#[cfg(feature = "acacia-terrain3d")]
 #[test]
 fn runtime_settings_never_stage_player_undecodable_keys() {
     let dir = tempfile::tempdir().unwrap();

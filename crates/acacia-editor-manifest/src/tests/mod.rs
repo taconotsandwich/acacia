@@ -1,6 +1,24 @@
 use super::*;
 
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d",
+    feature = "editor-package-acacia-lighting2d",
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-animation3d",
+    feature = "editor-package-acacia-physics2d",
+    feature = "editor-package-acacia-physics3d",
+    feature = "editor-package-acacia-particles2d",
+    feature = "editor-package-acacia-particles3d",
+    feature = "editor-package-acacia-terrain2d",
+    feature = "editor-package-acacia-terrain3d",
+    feature = "editor-package-acacia-tilemap",
+    feature = "editor-package-acacia-tilemap3d",
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 mod dimension_marker_contract;
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 mod enablement;
 mod package_filter;
 
@@ -8,6 +26,17 @@ fn build_builtin_manifest() -> DescriptorManifest {
     super::build_builtin_manifest().unwrap()
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-terrain3d",
+    feature = "editor-package-acacia-tilemap3d",
+    feature = "editor-package-acacia-cloth",
+    feature = "editor-package-acacia-environment3d",
+    all(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d"
+    )
+))]
 fn build_builtin_manifest_for_packages(packages: &ResolvedEnginePackages) -> DescriptorManifest {
     super::build_builtin_manifest_for_packages(packages).unwrap()
 }
@@ -15,6 +44,12 @@ fn build_builtin_manifest_for_packages(packages: &ResolvedEnginePackages) -> Des
 /// The manifest must carry every core authoring component the inspector is
 /// expected to render typed. This guards both the plugin set and their build
 /// ordering: drop a plugin and one of these names disappears.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering3d",
+    feature = "editor-package-acacia-physics3d",
+    feature = "editor-package-acacia-audio",
+    feature = "editor-package-acacia-ui"
+))]
 #[test]
 fn builtin_manifest_contains_core_authoring_components() {
     let manifest = build_builtin_manifest();
@@ -47,6 +82,15 @@ fn builtin_manifest_contains_core_authoring_components() {
 /// terrain, cloth, navigation) must also surface in the manifest. This guards
 /// the `VfxPlugin` / `TerrainPlugin3D` / `ClothPlugin` / dimension navigation plugin additions
 /// to the harvest: drop one and its components disappear from the inspector.
+#[cfg(all(
+    feature = "editor-package-acacia-particles3d",
+    feature = "editor-package-acacia-particles2d",
+    feature = "editor-package-acacia-terrain3d",
+    feature = "editor-package-acacia-cloth",
+    feature = "editor-package-acacia-environment3d",
+    feature = "editor-package-acacia-navigation3d",
+    feature = "editor-package-acacia-water"
+))]
 #[test]
 fn builtin_manifest_contains_new_subsystem_components() {
     let manifest = build_builtin_manifest();
@@ -85,6 +129,13 @@ fn builtin_manifest_contains_new_subsystem_components() {
 /// Before these plugins were harvested the editor's Add Component picker and
 /// node presets could attach ZERO 2D components. Drop a plugin here and the
 /// whole sub-family vanishes from the inspector.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-tilemap",
+    feature = "editor-package-acacia-physics2d",
+    feature = "editor-package-acacia-lighting2d"
+))]
 #[test]
 fn builtin_manifest_contains_2d_components() {
     use acacia_api_desc::ComponentCategory;
@@ -130,6 +181,7 @@ fn builtin_manifest_contains_2d_components() {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn builtin_manifest_carries_uicanvas_enum_fields() {
     let manifest = build_builtin_manifest();
@@ -167,6 +219,11 @@ fn builtin_manifest_carries_uicanvas_enum_fields() {
 /// asset kind (e.g. `Animator2D.Clip` lists only sprite animation clip assets,
 /// not audio). Without `type_2d_asset_ref_fields` the picker fell back to
 /// listing EVERY asset for these fields.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-tilemap"
+))]
 #[test]
 fn manifest_types_2d_asset_ref_fields() {
     use acacia_api_desc::FieldType;
@@ -201,6 +258,10 @@ fn manifest_types_2d_asset_ref_fields() {
 
 /// A camera's renderer reference is typed by the camera's family, so the
 /// reference picker lists only the renderer assets that camera can draw with.
+#[cfg(all(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
 #[test]
 fn manifest_types_camera_renderer_fields() {
     use acacia_api_desc::FieldType;
@@ -225,6 +286,7 @@ fn manifest_types_camera_renderer_fields() {
 /// `Camera2D` must arrive enabled at unit zoom. This guards that the
 /// `default_fn` harvest threads real defaults through for the 2D family the
 /// same way it does for `MeshRenderer3D`.
+#[cfg(feature = "editor-package-acacia-rendering2d")]
 #[test]
 fn sprite_and_camera_2d_defaults_are_sane() {
     let manifest = build_builtin_manifest();
@@ -267,6 +329,17 @@ fn sprite_and_camera_2d_defaults_are_sane() {
 /// `ComponentDimension` classification set on the engine-side descriptors
 /// flows through the harvest (it rides on the cloned `ComponentDescriptor`)
 /// into the editor model unchanged.
+#[cfg(all(
+    feature = "editor-package-acacia-tilemap",
+    feature = "editor-package-acacia-physics2d",
+    feature = "editor-package-acacia-lighting2d",
+    feature = "editor-package-acacia-particles2d",
+    feature = "editor-package-acacia-rendering3d",
+    feature = "editor-package-acacia-physics3d",
+    feature = "editor-package-acacia-particles3d",
+    feature = "editor-package-acacia-navigation3d",
+    feature = "editor-package-acacia-audio"
+))]
 #[test]
 fn builtin_manifest_carries_component_dimensions() {
     use acacia_api_desc::ComponentDimension;
@@ -308,6 +381,13 @@ fn builtin_manifest_carries_component_dimensions() {
     }
 }
 
+#[cfg(all(
+    feature = "editor-package-acacia-physics2d",
+    feature = "editor-package-acacia-particles2d",
+    feature = "editor-package-acacia-water",
+    feature = "editor-package-acacia-cloth",
+    feature = "editor-package-acacia-environment3d"
+))]
 #[test]
 fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
     let manifest = build_builtin_manifest();
@@ -365,6 +445,10 @@ fn suffixed_builtin_components_keep_canonical_dimensions_and_ids() {
     }
 }
 
+#[cfg(all(
+    feature = "editor-package-acacia-particles2d",
+    feature = "editor-package-acacia-particles3d"
+))]
 #[test]
 fn particle_systems_carry_their_parent_group_into_the_manifest() {
     let manifest = build_builtin_manifest();
@@ -467,6 +551,15 @@ fn spot_check_component_package_attributions() {
     assert_eq!(component_package_id("RenderLayers"), REQUIRED_ENGINE_PACKAGE);
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d",
+    all(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d"
+    )
+))]
 fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {
     manifest
         .components
@@ -475,10 +568,25 @@ fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentD
         .unwrap_or_else(|| panic!("manifest missing `{name}` component"))
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-ui",
+    feature = "editor-package-acacia-terrain3d",
+    feature = "editor-package-acacia-tilemap3d",
+    feature = "editor-package-acacia-cloth",
+    feature = "editor-package-acacia-environment3d",
+    all(
+        feature = "editor-package-acacia-navigation2d",
+        feature = "editor-package-acacia-navigation3d"
+    )
+))]
 fn component_opt<'a>(manifest: &'a DescriptorManifest, name: &str) -> Option<&'a ComponentDescriptor> {
     manifest.components.iter().find(|component| component.name == name)
 }
 
+#[cfg(any(
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
 fn field<'a>(component: &'a ComponentDescriptor, name: &str) -> &'a FieldDescriptor {
     component
         .fields
@@ -487,6 +595,7 @@ fn field<'a>(component: &'a ComponentDescriptor, name: &str) -> &'a FieldDescrip
         .unwrap_or_else(|| panic!("`{}` missing `{name}` field", component.name))
 }
 
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn mesh_renderer_shadow_default_is_true() {
     let manifest = build_builtin_manifest();
@@ -497,6 +606,7 @@ fn mesh_renderer_shadow_default_is_true() {
     );
 }
 
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn directional_light_intensity_default_is_harvested() {
     let manifest = build_builtin_manifest();
@@ -511,6 +621,7 @@ fn directional_light_intensity_default_is_harvested() {
 /// `descriptor_value_to_toml`: floats stay floats, integers stay integers.
 /// MeshRenderer3D's `SortLayer`/`SortOrder` are integer defaults; asserting
 /// they harvest as JSON integers guards the int-vs-float conversion.
+#[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
 fn integer_defaults_harvest_as_integers() {
     let manifest = build_builtin_manifest();

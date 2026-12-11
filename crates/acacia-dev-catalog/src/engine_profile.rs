@@ -61,8 +61,12 @@ pub fn scoped_host_context(package: &str) -> Option<CargoFeatureContext> {
     match package {
         "acacia-editor-app" => Some(CargoFeatureContext::EditorApp),
         "acacia-editor-cli" => Some(CargoFeatureContext::EditorCli),
+        "acacia-editor-manifest" => Some(CargoFeatureContext::EditorManifest),
+        "acacia-editor-shaders" => Some(CargoFeatureContext::EditorShaders),
         "acacia-play-child" => Some(CargoFeatureContext::PlayChild),
         "acacia-cli" => Some(CargoFeatureContext::Cli),
+        "acacia-build" => Some(CargoFeatureContext::Build),
+        "acacia-run" => Some(CargoFeatureContext::Run),
         "acacia-import" => Some(CargoFeatureContext::Import),
         _ => None,
     }

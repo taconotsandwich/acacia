@@ -2,6 +2,7 @@
 
 /// Minimal manifest with no labels or content groups: every asset lands in
 /// the default group, which the shader-validation hook must still cover.
+#[cfg(feature = "acacia-compute")]
 fn write_shader_test_manifest(project_dir: &std::path::Path) {
     std::fs::write(
         project_dir.join("acacia.toml"),
@@ -21,8 +22,10 @@ enabled = ["acacia-compute"]
 }
 
 #[cfg(any(
-    feature = "acacia-particles2d",
-    feature = "acacia-particles3d",
+    all(
+        feature = "acacia-compute",
+        any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+    ),
     feature = "acacia-rendering3d"
 ))]
 /// One `[[assets]]` registry block with an explicit type name, for asset
@@ -37,7 +40,10 @@ fn registry_entry_with_type(id: AssetId, path: &str, type_name: &str) -> String 
 const CLEAN_WGSL: &str =
     "@compute @workgroup_size(8, 4, 1)\nfn main(@builtin(global_invocation_id) id: vec3<u32>) {\n    _ = id;\n}\n";
 
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+#[cfg(all(
+    feature = "acacia-compute",
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+))]
 const EFFECT_TOML: &str = r#"
 type = "acacia.vfx.particleeffect"
 schema = 1
@@ -62,8 +68,10 @@ drag = 0.1
 "#;
 
 #[cfg(any(
-    feature = "acacia-particles2d",
-    feature = "acacia-particles3d",
+    all(
+        feature = "acacia-compute",
+        any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+    ),
     feature = "acacia-rendering3d"
 ))]
 fn bake_acaciadata(source: &str) -> Vec<u8> {
@@ -193,6 +201,7 @@ fn desktop_tools_bake_one_more_backend_than_players() {
 
 /// A project shader is replaced by immutable metadata that points into the
 /// combined library; the content group never receives the imported WGSL.
+#[cfg(feature = "acacia-compute")]
 #[test]
 fn pack_replaces_project_wgsl_with_baked_shader_asset() {
     let dir = tempfile::tempdir().unwrap();
@@ -341,6 +350,7 @@ enabled = ["acacia-rendering"]
 
 /// A broken imported `.wgsl` asset fails the library build with a diagnostic that
 /// names the asset file and carries the rewritten `[file:line]` span.
+#[cfg(feature = "acacia-compute")]
 #[test]
 fn pack_fails_on_broken_wgsl_asset() {
     let dir = tempfile::tempdir().unwrap();
@@ -445,6 +455,7 @@ compression = "lz4"
 }
 
 /// An `#import` that names no project `.wgsl` build input is a hard failure.
+#[cfg(feature = "acacia-compute")]
 #[test]
 fn pack_fails_on_unresolved_wgsl_import() {
     let dir = tempfile::tempdir().unwrap();
@@ -475,7 +486,10 @@ fn pack_fails_on_unresolved_wgsl_import() {
 }
 
 /// Pack a project holding one particle-effect document baked from `toml`.
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+#[cfg(all(
+    feature = "acacia-compute",
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+))]
 fn pack_particle_effect(
     project_dir: &std::path::Path,
     toml: &str,
@@ -506,7 +520,10 @@ fn pack_particle_effect(
 
 /// A packed particle-effect document is validated and adds no shader
 /// variant: the particle kernels interpret every effect at runtime.
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+#[cfg(all(
+    feature = "acacia-compute",
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+))]
 #[test]
 fn pack_validates_binary_particle_effects_without_content_variants() {
     let dir = tempfile::tempdir().unwrap();
@@ -524,7 +541,10 @@ fn pack_validates_binary_particle_effects_without_content_variants() {
 
 /// A packed particle effect with an authoring error fails the build, naming
 /// the asset.
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+#[cfg(all(
+    feature = "acacia-compute",
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+))]
 #[test]
 fn pack_fails_on_an_invalid_particle_effect() {
     let dir = tempfile::tempdir().unwrap();
@@ -566,7 +586,10 @@ fn particle_effect_filter_matches_runtime_type_names() {
 
 /// An invalid binary particle-effect output fails the pack step with a
 /// diagnostic naming the asset file.
-#[cfg(any(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
+#[cfg(all(
+    feature = "acacia-compute",
+    any(feature = "acacia-particles2d", feature = "acacia-particles3d")
+))]
 #[test]
 fn pack_fails_on_invalid_particle_effect_import_output() {
     let dir = tempfile::tempdir().unwrap();

@@ -558,6 +558,7 @@ fn tracing_level_knob_maps_only_sub_info_levels_to_features() {
     }
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 fn dev_csharp_build_uses_coreclr_and_builds_source_generator() {
     let Some(host) = TargetPlatform::detect_native_host() else {
