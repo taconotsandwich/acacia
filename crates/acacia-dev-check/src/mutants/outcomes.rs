@@ -79,7 +79,9 @@ pub(super) fn read_outcomes(output: &Path) -> Result<(MutationOutcomes, PathBuf)
     Ok((outcomes, report.join("missed.txt")))
 }
 
-pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path) -> Result<String, String> {
+/// The outcomes line: the counts, the score and the engine profile the run's
+/// steps were scoped to, as `EngineProfile::describe` names it.
+pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path, profile: &str) -> Result<String, String> {
     let score = score(outcomes)?;
     let categories: Vec<_> = Category::ALL
         .iter()
@@ -94,7 +96,7 @@ pub(super) fn summary_line(outcomes: &MutationOutcomes, missed_path: &Path) -> R
         .collect();
     Ok(format!(
         "==> Mutation outcomes: {} caught, {} missed, {} timeout, {} unviable, {} not compiled, {} uncounted \
-         ({}), score {score:.2}%; {}",
+         ({}), score {score:.2}%; engine profile {profile}; {}",
         outcomes.caught,
         outcomes.missed,
         outcomes.timeout,
@@ -115,6 +117,7 @@ pub(super) fn judge(
     missed_path: &Path,
     uncounted: &[&ledger::Entry],
     build: &probe::Build<'_>,
+    profile: &str,
 ) -> Result<(), String> {
     let told_apart = ledger::score_out(&mut outcomes, uncounted)?;
     let missed = counted_misses(&outcomes);
@@ -134,7 +137,7 @@ pub(super) fn judge(
             println!("==> Uncounted, {} ({}): {}", entry.category, entry.reason, entry.mutant);
         }
     }
-    println!("{}", summary_line(&outcomes, missed_path)?);
+    println!("{}", summary_line(&outcomes, missed_path, profile)?);
     if !told_apart.is_empty() {
         return Err(format!(
             "tests caught mutants {} leaves uncounted; each entry is wrong or stale:\n{}",

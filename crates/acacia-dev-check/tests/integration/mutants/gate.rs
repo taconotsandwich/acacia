@@ -158,6 +158,8 @@ fn package_scope_runs_the_gated_baseline_before_cargo_mutants() {
             "host",
             "--skip-tier",
             "web",
+            "--engine-profile",
+            "core",
             "--step",
             "breadth.mutation-diff-fixture",
             "--log-dir",
@@ -224,7 +226,15 @@ fn a_package_without_a_breadth_step_runs_its_own_test_steps_as_the_baseline() {
     let planned = fs::read_to_string(root.path().join("plan-args")).unwrap();
     assert_eq!(
         planned.lines().collect::<Vec<_>>(),
-        ["plan", "host", "--skip-tier", "web", "--json"]
+        [
+            "plan",
+            "host",
+            "--skip-tier",
+            "web",
+            "--engine-profile",
+            "full",
+            "--json"
+        ]
     );
 
     let root = repository();

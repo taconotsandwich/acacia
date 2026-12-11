@@ -22,7 +22,7 @@ Package: none. Zone: dev.
 | `external_texture` | Refuses wgpu external texture names in code (comments and strings stripped); `UNRELATED_CRATES` exempts `acacia-ufbx` |
 | `toolchain`, `src/toolchain/environment.rs` | Versions of rustc, .NET, cargo tools, just, sccache, mdbook, Kani, Miri, node and Chrome for Testing against their pins; `environment` checks only the needs it is given and prints JSON failures |
 | `cargo_hack` | `feature_check`: pinned cargo-hack, a `SourceSnapshot`, the lockfile guard in `src/cargo_hack/lockfile.rs` |
-| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/gate.rs` asks `just plan` which breadth steps, or for a named-step package which own test steps, run here, plus unprobed fixture-free `nextest` feature steps; `src/mutants/features.rs` turns on the features those steps turn on from `command`, `list` or `group`; `src/mutants/host_files.rs` excludes sources this host does not compile and refuses compiled production sources cargo-mutants never lists; `src/mutants/unlisted.rs` reads `.config/mutants-unlisted.tsv`, the sources the user lets stay unlisted, and judges both ways; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report and judges a run by it; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory and links the held baseline's build folders into the copy and the worker its producers stage beside its test executables into the build's; `src/mutants/locks.rs` takes a shared flock on `<folder>.lock` of each build folder of a baseline's plan before it starts and holds them until the package ends, so run-steps' remover frees the folders only then, killed run included; each package takes its own baseline and copy |
+| `mutants` | `cargo mutants` scopes `diff`, `package`, `render`, `sweep`; `src/mutants/profile.rs` resolves the run's one engine profile, given or derived from what the scope mutates (the diff's paths, the package's files, `render`'s two files, every file for `sweep`); `src/mutants/gate.rs` asks `just plan` with that profile which breadth steps, or for a named-step package which own test steps, run here, plus unprobed fixture-free `nextest` feature steps; `src/mutants/features.rs` turns on the features those steps turn on from `command`, `list` or `group`; `src/mutants/host_files.rs` excludes sources this host does not compile and refuses compiled production sources cargo-mutants never lists; `src/mutants/unlisted.rs` reads `.config/mutants-unlisted.tsv`, the sources the user lets stay unlisted, and judges both ways; `src/mutants/ledger.rs` reads `.config/mutants-uncounted.tsv` and scores out its mutants; `src/mutants/samples.rs` reads the shard `.config/mutants-samples.tsv` holds a package on; `src/mutants/outcomes.rs` reads and counts cargo-mutants' report and judges a run by it; `src/mutants/probe.rs` checks whether the run's build compiles each missed mutant's function; `src/mutants/memory.rs` caps the memory of each test process on Linux, and `src/mutants/runner.rs` runs it in a cgroup of its scope that it kills when the test or its run ends; `src/mutants/scratch.rs` pairs a run's snapshot with its build directory and links the held baseline's build folders into the copy and the worker its producers stage beside its test executables into the build's; `src/mutants/locks.rs` takes a shared flock on `<folder>.lock` of each build folder of a baseline's plan before it starts and holds them until the package ends, so run-steps' remover frees the folders only then, killed run included; each package takes its own baseline and copy |
 | `nostd_host_probe` | Builds the CLI, scaffolds and builds the template, stages artifacts and writes `receipt.txt` |
 | `profile_run` | Runs a recipe script while `src/profile_run/sampler.rs` samples the host; writes `samples.tsv`, `steps.tsv`, `summary.txt` and `summary.json` |
 
@@ -33,7 +33,9 @@ Package: none. Zone: dev.
 - `Scratch`: a mutation run's disposable `SourceSnapshot`, its build
   directory `target/mutants/build` and links to the held baseline's folders.
 - `Gate`: each package's host-tier steps from `just plan` (breadth, else
-  its own libtest steps), admitting packages, running baselines and timing out.
+  its own libtest steps), admitting packages, running baselines and timing
+  out, all scoped to one `EngineProfile` (selector, label, source, enabled
+  packages), which `describe` names on the outcomes line.
 - `ToolchainPins`: pins from `rust-toolchain.toml`, `global.json` and
   `.config/nextest.toml`; the rest come from `PINS`.
 
@@ -43,12 +45,12 @@ Package: none. Zone: dev.
    (`ACACIA_CHECK_JOBS`), refresh the copy from `git ls-files`, prepare
    vendored native sources, capture the engine identity, refuse package paths
    outside the copy, run cargo-hack, and require a subset lockfile.
-2. `mutants <scope>`: plan host-tier steps and probe the memory cap; `package`
-   and `diff` run each package's steps and producers as its held baseline
-   before taking the snapshot lock (`render`, `sweep` use cargo-mutants');
-   run `cargo mutants --in-place` in a copy linking the held folders with
-   their environment, features and timeout; once it ends, refuse the run if
-   no scope starts any more: a test that cannot start one reads as caught.
+2. `mutants <scope>`: resolve the engine profile, plan host-tier steps and
+   probe the memory cap; `package` and `diff` run each package's steps and
+   producers as its held baseline before taking the snapshot lock (`render`,
+   `sweep` use cargo-mutants'); run `cargo mutants --in-place` in a copy
+   linking the held folders with their environment, features and timeout;
+   refuse the run if no scope starts after it (unstarted tests read caught).
 3. `profile-run`: spawn the script, sample processes, memory, disk and GPU
    every `ACACIA_PROFILE_INTERVAL` seconds into a run folder in the target
    directory, and exit with the script's status.
@@ -110,17 +112,22 @@ Package: none. Zone: dev.
     unknown attribute after outer attributes/docs (keeping `#[cfg]`) never
     compiles it. Positions must parse as function headers; missing spans
     stay counted and print; other errors or undecidable probes fail.
+15. A mutation run resolves one engine profile before its gate plans and
+    gives every `just plan` and `just check` the same `--engine-profile`,
+    so the gate, each baseline and each mutant's features see one package
+    set. A step that profile leaves out is neither a baseline step nor a
+    feature source: no mutant is judged by a step that did not run.
 
 ## Dependencies
 
 - `acacia-dev-support`, `acacia-file-lock` (lane locks), `acacia-dev-fixtures`
-  (the import worker's sibling name), `acacia-chrome-for-testing` (the pinned
-  browser); `cargo_metadata`, `syn`, `toml_edit`; on Linux `rustix`.
+  (import worker sibling name), `acacia-chrome-for-testing` (pinned browser),
+  `acacia-dev-catalog` (engine profile resolver); `cargo_metadata`, `syn`,
+  `toml_edit`; on Linux `rustix`.
 - Links no engine crate (`ci_tools_do_not_link_engine_crates` in
   `acacia-dev-policy`'s `dependency_contract`): it reaches the engine
   only through `cargo`, `just` and the `acacia` CLI it builds.
-- Dev-dependencies: `acacia-dev-catalog` (feature matrix), `acacia-fs`
-  (`test-support`), `acacia-engine-identity` (`capture`).
+- Dev-dependencies: `acacia-fs` (`test-support`), `acacia-engine-identity` (`capture`).
 - Dependents: none. Callers: the justfile, `.config/just/` `prove.just`, `profile`,
   `run-steps`, `run-steps-environment`, and the `acacia-dev-catalog` step catalog.
 
@@ -129,7 +136,7 @@ Package: none. Zone: dev.
 - Unit (`src/tests/`, a module per command; `cargo_hack` and `mutants`
   build small git fixture workspaces and run real snapshots); integration
   (`tests/integration/`: `command_help`, `environment`, `mutants` (git
-  fixtures, a fake cargo, a leaking test in a real scope), `profile_run`).
+  fixtures, a fake cargo and just, a leaking test in a real scope), `profile_run`).
 - Steps: `fast.dev-tests-check`, `fast.complexity`, `fast.external-texture`,
   `quality.toolchain-pins`, `quality.mutation-score`,
   `isolation.nostd-host-desktop-build`, `isolation.nostd-host-bare-build`;

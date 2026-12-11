@@ -10,6 +10,7 @@ use serde::Deserialize;
 use acacia_dev_support::process_helpers::exit_status_label;
 
 use super::features::{self, StepFeatures, group_features, parse_group, step_features};
+use super::profile::EngineProfile;
 
 #[derive(Debug, Deserialize)]
 struct Plan {
@@ -53,9 +54,77 @@ struct LeftOutStep {
     #[serde(default)]
     missing_hosts: Vec<String>,
     #[serde(default)]
+    missing_producers: Vec<String>,
+    /// Why the run's engine profile leaves the step out, such as `outside
+    /// profile` or `full only`.
+    #[serde(default)]
+    profile_reason: Option<String>,
+    #[serde(default)]
     kind: Option<String>,
     #[serde(default)]
     group: Option<String>,
+}
+
+/// Why a plan leaves a step out: the hosts it needs, or the engine profile.
+#[derive(Clone, Debug, Default)]
+struct LeftOut {
+    missing_hosts: Vec<String>,
+    profile_reason: Option<String>,
+}
+
+impl LeftOut {
+    fn of(step: &LeftOutStep, by_id: &BTreeMap<&str, &LeftOutStep>) -> Self {
+        let profile_reason = step.profile_reason.clone().or_else(|| {
+            (step.missing_hosts.is_empty()
+                && !step.missing_producers.is_empty()
+                && step
+                    .missing_producers
+                    .iter()
+                    .all(|producer| producer_left_out_by_profile(producer, by_id, &mut BTreeSet::new())))
+            .then(|| format!("after {}", step.missing_producers.join(", ")))
+        });
+        Self {
+            missing_hosts: step.missing_hosts.clone(),
+            profile_reason,
+        }
+    }
+
+    /// What follows `baseline step <id> is not available on this host`.
+    fn reason(&self) -> String {
+        if !self.missing_hosts.is_empty() {
+            format!("; it needs hosts: {}", hosts_label(&self.missing_hosts))
+        } else if let Some(reason) = &self.profile_reason {
+            format!("; the engine profile leaves it out ({reason})")
+        } else {
+            format!("; it needs hosts: {}", hosts_label(&[]))
+        }
+    }
+}
+
+/// Whether `id` is left out in `by_id` solely because of the engine profile
+/// (directly, or through producers all left out solely by the engine profile).
+fn producer_left_out_by_profile<'a>(
+    id: &'a str,
+    by_id: &BTreeMap<&'a str, &'a LeftOutStep>,
+    visiting: &mut BTreeSet<&'a str>,
+) -> bool {
+    if !visiting.insert(id) {
+        return false;
+    }
+    let Some(step) = by_id.get(id) else {
+        return false;
+    };
+    if !step.missing_hosts.is_empty() {
+        return false;
+    }
+    if step.profile_reason.is_some() {
+        return true;
+    }
+    !step.missing_producers.is_empty()
+        && step
+            .missing_producers
+            .iter()
+            .all(|producer| producer_left_out_by_profile(producer, by_id, visiting))
 }
 
 /// What a baseline's steps build with and in.
@@ -74,33 +143,46 @@ pub(super) enum PackageGate {
     /// No breadth step: the package's own single-package test steps, by id.
     Named(Vec<String>),
     LeftOut(Vec<String>),
+    /// Every step of the package the plan names is left out by the engine
+    /// profile, for these reasons.
+    OutsideProfile(Vec<String>),
     Missing,
 }
 
 /// The steps that test packages on this host: a package's breadth steps,
 /// or, for a package with none here or elsewhere, every single-package
-/// libtest step of it. Each maps its id to the package it tests.
+/// libtest step of it. Each maps its id to the package it tests. A step the
+/// plan leaves out, for another host or by the engine profile, never runs in
+/// a baseline and turns on no feature of a mutation build, so no mutant is
+/// judged by it.
 pub(super) struct Gate {
     host_tiers: Vec<String>,
     cross_tiers: Vec<String>,
+    /// The one profile every plan and check of the run is scoped to.
+    profile: EngineProfile,
     steps: BTreeMap<String, (String, PlanStep)>,
     /// Unprobed, fixture-free single-package `nextest` steps outside `steps`,
     /// keyed by the package they test, so their features also compile during
     /// mutation runs.
     extra_feature_steps: BTreeMap<String, Vec<PlanStep>>,
-    /// The same steps this host cannot run, with the hosts they need.
-    left_out: BTreeMap<String, (String, Vec<String>)>,
+    /// The same steps the plan leaves out, with why.
+    left_out: BTreeMap<String, (String, LeftOut)>,
 }
 
 impl Gate {
-    pub(super) fn load(root: &Path, host_tiers: &str, cross_tiers: &str) -> Result<Self, String> {
+    pub(super) fn load(
+        root: &Path,
+        host_tiers: &str,
+        cross_tiers: &str,
+        profile: EngineProfile,
+    ) -> Result<Self, String> {
         let host_tiers = tiers(host_tiers);
         let cross_tiers = tiers(cross_tiers);
-        let plan = plan(root, &host_tiers, &cross_tiers, &[])?;
-        Ok(Self::from_plan(plan, host_tiers, cross_tiers))
+        let plan = run_plan(plan_command(root, &host_tiers, &cross_tiers, &profile, &[]))?;
+        Ok(Self::from_plan(plan, host_tiers, cross_tiers, profile))
     }
 
-    fn from_plan(plan: Plan, host_tiers: Vec<String>, cross_tiers: Vec<String>) -> Self {
+    fn from_plan(plan: Plan, host_tiers: Vec<String>, cross_tiers: Vec<String>, profile: EngineProfile) -> Self {
         let breadth: BTreeSet<String> = plan
             .steps
             .iter()
@@ -124,21 +206,30 @@ impl Gate {
                 extra_feature_steps.entry(package.to_owned()).or_default().push(step);
             }
         }
+        let left_out_by_id: BTreeMap<&str, &LeftOutStep> =
+            plan.left_out.iter().map(|step| (step.id.as_str(), step)).collect();
         let left_out = plan
             .left_out
-            .into_iter()
+            .iter()
             .filter_map(|step| {
                 let package = tested(&step.id, step.kind.as_deref(), step.group.as_deref())?;
-                Some((step.id, (package, step.missing_hosts)))
+                let why = LeftOut::of(step, &left_out_by_id);
+                Some((step.id.clone(), (package, why)))
             })
             .collect();
         Self {
             host_tiers,
             cross_tiers,
+            profile,
             steps,
             extra_feature_steps,
             left_out,
         }
+    }
+
+    /// The profile every plan and check of the run is scoped to.
+    pub(super) fn profile(&self) -> &EngineProfile {
+        &self.profile
     }
 
     pub(super) fn package(&self, name: &str) -> PackageGate {
@@ -157,19 +248,37 @@ impl Gate {
         }
         let mut found = false;
         let mut hosts = Vec::new();
-        for (package, missing_hosts) in self.left_out.values() {
+        let mut reasons = Vec::new();
+        for (package, why) in self.left_out.values() {
             if package == name {
                 found = true;
-                hosts.extend(missing_hosts.iter().cloned());
+                hosts.extend(why.missing_hosts.iter().cloned());
+                reasons.extend(why.profile_reason.iter().cloned());
             }
         }
-        if found {
-            hosts.sort();
-            hosts.dedup();
-            PackageGate::LeftOut(hosts)
-        } else {
-            PackageGate::Missing
+        if !found {
+            return PackageGate::Missing;
         }
+        hosts.sort();
+        hosts.dedup();
+        reasons.sort();
+        reasons.dedup();
+        // A step another host must run is out here whatever the profile.
+        if hosts.is_empty() && !reasons.is_empty() {
+            PackageGate::OutsideProfile(reasons)
+        } else {
+            PackageGate::LeftOut(hosts)
+        }
+    }
+
+    /// The steps of `name` that the engine profile leaves out, each with its
+    /// reason: they are not the package's tests in this run.
+    pub(super) fn left_out_by_profile(&self, name: &str) -> Vec<(&str, &str)> {
+        self.left_out
+            .iter()
+            .filter(|(_, (package, why))| package == name && why.missing_hosts.is_empty())
+            .filter_map(|(id, (_, why))| why.profile_reason.as_deref().map(|reason| (id.as_str(), reason)))
+            .collect()
     }
 
     /// The steps of `package` and each test package that run on this host, in id order.
@@ -227,15 +336,26 @@ impl Gate {
         names
             .iter()
             .filter_map(|name| match self.package(name) {
-                PackageGate::In => Some(name.clone()),
+                PackageGate::In => {
+                    self.report_left_out_by_profile(name);
+                    Some(name.clone())
+                }
                 PackageGate::Named(ids) => {
                     println!("{}", named_line(name, &ids));
+                    self.report_left_out_by_profile(name);
                     Some(name.clone())
                 }
                 PackageGate::LeftOut(hosts) => {
                     println!(
                         "==> Not run on this host, left out: {name} (needs hosts: {})",
                         hosts_label(&hosts)
+                    );
+                    None
+                }
+                PackageGate::OutsideProfile(reasons) => {
+                    println!(
+                        "==> Outside the engine profile, left out: {name} ({})",
+                        reasons.join(", ")
                     );
                     None
                 }
@@ -249,16 +369,32 @@ impl Gate {
 
     pub(super) fn require_package(&self, name: &str) -> Result<(), String> {
         match self.package(name) {
-            PackageGate::In => Ok(()),
+            PackageGate::In => {
+                self.report_left_out_by_profile(name);
+                Ok(())
+            }
             PackageGate::Named(ids) => {
                 println!("{}", named_line(name, &ids));
+                self.report_left_out_by_profile(name);
                 Ok(())
             }
             PackageGate::LeftOut(hosts) => Err(format!(
                 "package {name} is left out on this host; it needs hosts: {}",
                 hosts_label(&hosts)
             )),
+            PackageGate::OutsideProfile(reasons) => Err(format!(
+                "package {name} is left out by engine profile {} ({}); name a profile with its packages in \
+                 --engine-profile",
+                self.profile.describe(),
+                reasons.join(", ")
+            )),
             PackageGate::Missing => Err(format!("package {name} has no breadth or single-package test step")),
+        }
+    }
+
+    fn report_left_out_by_profile(&self, name: &str) {
+        if let Some(line) = left_out_by_profile_line(name, &self.left_out_by_profile(name)) {
+            println!("{line}");
         }
     }
 
@@ -266,26 +402,25 @@ impl Gate {
     /// build folders those steps and their producers use, and the target
     /// directories the steps name.
     pub(super) fn selected(&self, root: &Path, step_ids: &[String]) -> Result<Selected, String> {
-        let plan = plan(root, &self.host_tiers, &self.cross_tiers, step_ids)?;
+        let plan = run_plan(self.plan_command(root, step_ids))?;
         let folders = plan
             .steps
             .iter()
             .flat_map(|step| step.folders.iter().cloned())
             .collect();
         let steps: BTreeMap<_, _> = plan.steps.into_iter().map(|step| (step.id.clone(), step)).collect();
+        let left_out_by_id: BTreeMap<&str, &LeftOutStep> =
+            plan.left_out.iter().map(|step| (step.id.as_str(), step)).collect();
         let left_out: BTreeMap<_, _> = plan
             .left_out
-            .into_iter()
-            .map(|step| (step.id, step.missing_hosts))
+            .iter()
+            .map(|step| (step.id.clone(), LeftOut::of(step, &left_out_by_id)))
             .collect();
         let selected = step_ids
             .iter()
             .map(|id| {
                 steps.get(id).cloned().ok_or_else(|| {
-                    let reason = left_out
-                        .get(id)
-                        .map(|hosts| format!("; it needs hosts: {}", hosts_label(hosts)))
-                        .unwrap_or_default();
+                    let reason = left_out.get(id).map(LeftOut::reason).unwrap_or_default();
                     format!("baseline step {id} is not available on this host{reason}")
                 })
             })
@@ -306,12 +441,18 @@ impl Gate {
         })
     }
 
-    pub(super) fn baseline(&self, root: &Path, step_ids: &[String], log_dir: &Path) -> Result<Duration, String> {
+    /// The `just plan --json` of the run's tiers and profile, of `steps`
+    /// alone when any are named.
+    fn plan_command(&self, root: &Path, steps: &[String]) -> Command {
+        plan_command(root, &self.host_tiers, &self.cross_tiers, &self.profile, steps)
+    }
+
+    /// The `just check` that runs `step_ids` as a baseline, with the run's
+    /// tiers and profile, logging to `log_dir`.
+    fn baseline_command(&self, root: &Path, step_ids: &[String], log_dir: &Path) -> Result<Command, String> {
         let mut command = Command::new("just");
-        command.current_dir(root).arg("check").args(&self.host_tiers);
-        for tier in &self.cross_tiers {
-            command.args(["--skip-tier", tier]);
-        }
+        command.current_dir(root).arg("check");
+        scope(&mut command, &self.host_tiers, &self.cross_tiers, &self.profile);
         for id in step_ids {
             command.args(["--step", id]);
         }
@@ -321,6 +462,11 @@ impl Gate {
                 .to_str()
                 .ok_or_else(|| format!("baseline log path is not UTF-8: {}", log_dir.display()))?,
         ]);
+        Ok(command)
+    }
+
+    pub(super) fn baseline(&self, root: &Path, step_ids: &[String], log_dir: &Path) -> Result<Duration, String> {
+        let mut command = self.baseline_command(root, step_ids, log_dir)?;
         let started = Instant::now();
         let status = command
             .status()
@@ -349,19 +495,37 @@ pub(super) fn timeout(baseline: Duration) -> u64 {
     baseline.as_secs().saturating_mul(5).max(120)
 }
 
-fn plan(root: &Path, host_tiers: &[String], cross_tiers: &[String], steps: &[String]) -> Result<Plan, String> {
-    let mut command = Command::new("just");
-    command.current_dir(root).arg("plan").args(host_tiers);
+/// The host tiers, a `--skip-tier` for each cross tier and the run's
+/// `--engine-profile`: what every plan and check of a run starts with.
+fn scope(command: &mut Command, host_tiers: &[String], cross_tiers: &[String], profile: &EngineProfile) {
+    command.args(host_tiers);
     for tier in cross_tiers {
         command.args(["--skip-tier", tier]);
     }
+    command.args(profile.arguments());
+}
+
+fn plan_command(
+    root: &Path,
+    host_tiers: &[String],
+    cross_tiers: &[String],
+    profile: &EngineProfile,
+    steps: &[String],
+) -> Command {
+    let mut command = Command::new("just");
+    command.current_dir(root).arg("plan");
+    scope(&mut command, host_tiers, cross_tiers, profile);
     // With no steps named, the whole plan of these tiers: a package without
     // a breadth step is tested through its own steps, whatever their names.
     for step in steps {
         command.args(["--step", step]);
     }
+    command.arg("--json");
+    command
+}
+
+fn run_plan(mut command: Command) -> Result<Plan, String> {
     let output = command
-        .arg("--json")
         .output()
         .map_err(|error| format!("plan mutation packages: {error}"))?;
     if !output.status.success() {
@@ -455,6 +619,19 @@ fn named_line(name: &str, ids: &[String]) -> String {
         "==> No breadth verifier step, tested through its own steps: {name} ({})",
         ids.join(", ")
     )
+}
+
+/// The line naming the steps of `name` the engine profile leaves out, or
+/// none when it leaves none out.
+fn left_out_by_profile_line(name: &str, steps: &[(&str, &str)]) -> Option<String> {
+    if steps.is_empty() {
+        return None;
+    }
+    let steps: Vec<_> = steps.iter().map(|(id, reason)| format!("{id} ({reason})")).collect();
+    Some(format!(
+        "==> Left out by the engine profile, not run as tests of {name}: {}",
+        steps.join(", ")
+    ))
 }
 
 fn hosts_label(hosts: &[String]) -> String {

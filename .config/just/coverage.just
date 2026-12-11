@@ -9,7 +9,7 @@ coverage *args: (local-ready "jq")
     set -euo pipefail
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} coverage "$0" "$@"; done
     usage() {
-        echo 'usage: just coverage [rust|dotnet|check|html|open] [<tier>...] [--only <text>]... [--step <id>]...' >&2
+        echo 'usage: just coverage [rust|dotnet|check|html|open] [<tier>...] [--only <text>]... [--step <id>]... [--engine-profile <selector>]' >&2
         exit 2
     }
     action=rust
@@ -24,6 +24,18 @@ coverage *args: (local-ready "jq")
             shift 2
             ;;
         --only=*|--step=*) filters+=("$1"); shift ;;
+        --engine-profile)
+            [ "$#" -ge 2 ] || usage
+            [ -n "${2//[[:space:]]/}" ] || { echo 'coverage: --engine-profile must not be empty' >&2; exit 2; }
+            filters+=("$1" "$2")
+            shift 2
+            ;;
+        --engine-profile=*)
+            profile_arg=${1#--engine-profile=}
+            [ -n "${profile_arg//[[:space:]]/}" ] || { echo 'coverage: --engine-profile must not be empty' >&2; exit 2; }
+            filters+=("$1")
+            shift
+            ;;
         --*) usage ;;
         *) tiers+=("$1"); shift ;;
         esac
@@ -34,20 +46,31 @@ coverage *args: (local-ready "jq")
     for tier in "${cross_tiers[@]}"; do cross_skips+=(--skip-tier "$tier"); done
 
     not_in_report() {
-        local pinned ids
+        local plan_json=$1 pinned ids
         pinned=$(just --dump --dump-format json | jq -r '
             .. | objects
             | select(.attributes? and (.attributes | tostring | contains("CARGO_TARGET_DIR")))
             | .namepath
         ') || return
-        ids=$(just plan "$@" --kind libtest --kind nextest --json | jq -r --arg pinned "$pinned" '
+        ids=$(jq -r --arg pinned "$pinned" '
             ($pinned | split("\n") | map(select(. != ""))) as $recipes
             | [.steps[]
                | select(.recipe as $recipe | $recipes | index($recipe))
                | .id]
             | join(", ")
-        ') || return
+        ' <<<"$plan_json") || return
         [ -z "$ids" ] || printf 'not in the coverage report: %s\n' "$ids"
+    }
+
+    describe_profile() {
+        jq -r '
+            .engine_profile | if . == null then "" else
+                (.enabled | length) as $n
+                | ($n | tostring) + " package" + (if $n == 1 then "" else "s" end) as $pkgs
+                | if .label == .source then "\(.label) (\($pkgs))"
+                  else "\(.label) (\(.source), \($pkgs))" end
+            end
+        ' <<<"$1"
     }
 
     if [ "$action" = dotnet ]; then
@@ -57,7 +80,9 @@ coverage *args: (local-ready "jq")
             --env "VSTestResultsDirectory=$PWD/coverage/dotnet" --keep-going --log-dir target/coverage/logs/dotnet
     fi
 
-    not_covered=$(not_in_report "${tiers[@]}" "${cross_skips[@]}" "${filters[@]}")
+    plan_json=$(just plan "${tiers[@]}" "${cross_skips[@]}" "${filters[@]}" --kind libtest --kind nextest --json)
+    profile_desc=$(describe_profile "$plan_json")
+    not_covered=$(not_in_report "$plan_json")
     # Only the chosen test steps build instrumented, through --env: the check
     # itself, its generators, probes and producers build as they always do.
     # Producers that stage the import worker beside the steps' test
@@ -100,7 +125,10 @@ coverage *args: (local-ready "jq")
     just _coverage-report --summary-only > coverage/rust/summary.txt
     summary_status=$?
     set -e
-    if [ "$summary_status" -eq 0 ]; then cat coverage/rust/summary.txt; fi
+    if [ "$summary_status" -eq 0 ]; then
+        [ -z "$profile_desc" ] || printf 'coverage: engine profile %s\n' "$profile_desc" >> coverage/rust/summary.txt
+        cat coverage/rust/summary.txt
+    fi
     report_status=0
     case "$action" in
     check)
@@ -108,6 +136,11 @@ coverage *args: (local-ready "jq")
         just _coverage-report --summary-only --fail-under-lines 66
         report_status=$?
         set -e
+        if [ "$report_status" -eq 0 ]; then
+            printf 'coverage: line floor 66%% met%s\n' "${profile_desc:+ for engine profile $profile_desc}"
+        elif [ "$summary_status" -eq 0 ]; then
+            printf 'coverage: line floor 66%% failed%s\n' "${profile_desc:+ for engine profile $profile_desc}" >&2
+        fi
         ;;
     html|open)
         set +e
