@@ -170,5 +170,8 @@ fn spawn_child() -> IpcPlayBackend {
 fn scratch_project(case: &str) -> PathBuf {
     let project = std::env::temp_dir().join(format!("acacia-play-equivalence-{}-{case}", std::process::id()));
     std::fs::create_dir_all(&project).expect("a scratch project root must be creatable");
+    let mut write = acacia_asset::ProjectImportStore::begin_write(&project).expect("begin empty import store");
+    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+    write.commit().expect("commit empty editor manifest");
     project
 }

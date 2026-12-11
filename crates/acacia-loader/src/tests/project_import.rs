@@ -107,18 +107,44 @@ fn mounted_imports_reject_missing_and_corrupt_objects_without_reading_authored_s
 }
 
 #[test]
-fn an_unimported_target_does_not_mount_another_targets_assets() {
+fn an_unimported_target_rejects_mounting_without_exposing_another_targets_assets() {
     let project = tempfile::tempdir().unwrap();
     let (id, _) = publish(project.path(), &ImportTarget::default(), b"editor data");
     let mut server = AssetServer::new();
     let target = ImportTarget::standard("web", acacia_asset::ImportRole::Client).unwrap();
+    let error = mount_project_imports(
+        &mut server,
+        Arc::new(ProjectImportStore::open(project.path()).unwrap()),
+        target.clone(),
+    )
+    .expect_err("an absent exact-target manifest must be rejected");
+    assert!(error.to_string().contains(&target.cache_key()), "{error}");
+    assert!(!server.has_catalog_entry(id));
+}
+
+#[test]
+fn mounting_rejects_an_uninitialized_store_and_accepts_a_published_empty_manifest() {
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::editor();
+    let mut server = AssetServer::new();
+    let error = mount_project_imports(
+        &mut server,
+        Arc::new(ProjectImportStore::open(project.path()).unwrap()),
+        target.clone(),
+    )
+    .expect_err("a store with no published manifest must be rejected");
+    assert!(error.to_string().contains(&target.cache_key()), "{error}");
+
+    let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
+    let _ = write.manifest_mut(&target);
+    write.commit().unwrap();
+
     mount_project_imports(
         &mut server,
         Arc::new(ProjectImportStore::open(project.path()).unwrap()),
         target,
     )
-    .unwrap();
-    assert!(!server.has_catalog_entry(id));
+    .expect("a published empty manifest for the exact target must mount");
 }
 
 #[test]

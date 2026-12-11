@@ -109,6 +109,9 @@ fn play_publishes_the_directory_it_staged_the_payload_into() {
     let project = temp.path().join("project");
     let library_file = acacia_dylib::dylib_filename("payload_probe");
     write_project(&project, &library_file);
+    let mut write = acacia_asset::ProjectImportStore::begin_write(&project).unwrap();
+    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+    write.commit().unwrap();
 
     let user_paths = AcaciaPaths::from_root(temp.path().join("user"));
     let payload_dir = user_paths

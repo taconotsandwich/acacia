@@ -55,7 +55,8 @@ fn inspectable() -> (RuntimePlayBackend, Arc<AtomicUsize>) {
 }
 
 fn enter(backend: &mut RuntimePlayBackend) -> PlaySessionId {
-    backend.enter(&minimal_world(), Path::new(".")).unwrap();
+    let project = no_package_project();
+    backend.enter(&minimal_world(), project.path()).unwrap();
     backend
         .inspection_session()
         .expect("an entered backend must report its session")

@@ -128,10 +128,10 @@ fn hierarchy_backend_methods_require_an_active_session() {
 fn backend_duplicates_and_deletes_a_node_loaded_after_entering_play() {
     use acacia_editor_play::{PlayModeBackend, backend_contract::minimal_world};
     use acacia_node::load_node_file_into_world;
-    use std::path::Path;
 
+    let project = crate::test_support::TestProjectDir::new();
     let mut backend = crate::RuntimePlayBackend::new(&[]);
-    backend.enter(&minimal_world(), Path::new(".")).unwrap();
+    backend.enter(&minimal_world(), project.path()).unwrap();
     let mut spawned = minimal_world();
     spawned.header.id = Uuid::new_v4();
     spawned.nodes[0].id = Uuid::new_v4();

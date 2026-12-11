@@ -25,6 +25,10 @@ impl ImportBatchCancellation {
         Self::default()
     }
 
+    pub fn from_flag(cancelled: Arc<AtomicBool>) -> Self {
+        Self { cancelled }
+    }
+
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::Release);
     }

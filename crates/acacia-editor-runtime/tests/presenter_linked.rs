@@ -73,6 +73,9 @@ fn linked_presenter_is_resolved_from_editor_registry() {
         "[project]\nname = \"stub-presenter\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
+    let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
+    write.commit().unwrap();
     let world = NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),

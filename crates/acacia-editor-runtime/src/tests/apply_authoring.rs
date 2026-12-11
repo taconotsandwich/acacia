@@ -106,8 +106,9 @@ fn authoring_world_drops_unknown_components_with_warnings() {
         }],
     };
 
+    let project = no_package_project();
     let mut backend = RuntimePlayBackend::new(&[]);
-    let result = backend.enter(&world, Path::new(".")).unwrap();
+    let result = backend.enter(&world, project.path()).unwrap();
 
     assert!(result.logs.iter().any(|log| log.message.contains("MadeUpComponent")));
 
@@ -133,7 +134,7 @@ fn enter_errors_after_app_construction_shutdown_once() {
 
     let mut duplicate_world = two_root_world();
     duplicate_world.nodes[1].id = duplicate_world.nodes[0].id;
-    let duplicate_project = tempfile::tempdir().unwrap();
+    let duplicate_project = no_package_project();
     OwnedApp::reset_shutdown_count_for_tests();
     let mut backend = RuntimePlayBackend::new(&[]);
     let error = backend

@@ -91,10 +91,11 @@ fn enter_reports_the_player_settings_target_frame_rate() {
 
 #[test]
 fn enter_loads_multi_root_world() {
+    let project = no_package_project();
     let world = two_root_world();
     let mut backend = RuntimePlayBackend::new(&[]);
 
-    let result = backend.enter(&world, Path::new(".")).unwrap();
+    let result = backend.enter(&world, project.path()).unwrap();
 
     assert_eq!(result.frame, 0);
     assert!(result.logs.iter().any(|log| log.message.contains("loaded 2 entities")));

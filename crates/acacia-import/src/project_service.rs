@@ -21,6 +21,8 @@ use acacia_import_protocol::WorkerInitialization;
 mod progress;
 use progress::ProjectImportBatch;
 mod action_cache;
+mod editor_target;
+pub use editor_target::{EditorTargetHeal, EditorTargetImportReason, EditorTargetPreparationProgress};
 mod factory;
 use factory::{ImporterRegistryFactory, canonical_project_root};
 mod transaction;

@@ -380,7 +380,7 @@ tracing.workspace = true
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-asset = { path = "../acacia-asset" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
 # Only the fixture inspection provider names the world it reads.
 acacia-ecs = { path = "../acacia-ecs" }

@@ -51,7 +51,7 @@ default = [
     "acacia-particles3d",
     "acacia-water",
 ]
-build = ["dep:acacia-build", "dep:acacia-project"]
+build = ["dep:acacia-build", "dep:acacia-import", "dep:acacia-project"]
 acacia-core = ["acacia-build?/acacia-core"]
 scripting = [
     "acacia-core",
@@ -230,6 +230,7 @@ acacia-physics = [
 
 [dependencies]
 acacia-build = { path = "../acacia-build", default-features = false, optional = true }
+acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
 acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
 acacia-file-lock = { path = "../acacia-file-lock" }
@@ -250,7 +251,6 @@ dunce = "=1.0.5"
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
 acacia-fs = { path = "../acacia-fs", features = ["test-support"] }
-acacia-import = { path = "../acacia-import", default-features = false }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 image.workspace = true
 

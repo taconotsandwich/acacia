@@ -74,6 +74,10 @@ pub fn project_image(
         });
     }
     let manifest = ProjectManifest::load(project).map_err(setup)?;
+    // Prepare the editor import target before compiling or publishing the
+    // native discovery image so discovery and App sessions mount current
+    // editor outputs (and never fail on an absent target manifest).
+    prepare_editor_imports(project, deadline, canceled)?;
     // The managed helper selects only the project's managed packages and is a
     // no-op for a project with no managed entry assembly.
     acacia_build::build::compile_managed_project_tests(project, canceled, deadline).map_err(build_failure)?;
@@ -141,6 +145,54 @@ fn player_runtime(
         TestRuntime::Nativeaot if target.requires_nativeaot() => Ok((BuildProfile::Release, None)),
         TestRuntime::Coreclr => Ok((BuildProfile::Release, Some(ManagedHostMode::CoreClr))),
         TestRuntime::Nativeaot => Ok((BuildProfile::Release, Some(ManagedHostMode::NativeAot))),
+    }
+}
+
+fn prepare_editor_imports(
+    project: &Path,
+    deadline: std::time::Instant,
+    canceled: &Arc<AtomicBool>,
+) -> Result<(), TestFailure> {
+    let _span = tracing::info_span!(
+        target: "acacia::test_runner",
+        "test_prepare_editor_imports",
+        project = %project.display(),
+    )
+    .entered();
+    let control = acacia_import::ImportPreparationControl {
+        deadline: Some(deadline),
+        canceled: Arc::clone(canceled),
+        worker: None,
+    };
+    let service = acacia_import::ProjectImportService::open_editor(
+        project,
+        acacia_import::RegistryValidationMode::Strict,
+        control,
+    )
+    .map_err(import_failure)?;
+    let cancellation = acacia_import::ImportBatchCancellation::from_flag(Arc::clone(canceled));
+    let prepared = service.prepare_editor_target_with_cancellation(&cancellation, |_| {});
+    let shutdown = service.shutdown();
+    match (prepared, shutdown) {
+        (Ok(_), Ok(())) => Ok(()),
+        (Err(error), Ok(())) => Err(import_failure(error)),
+        (Ok(_), Err(error)) => Err(import_failure(error)),
+        (Err(error), Err(shutdown_error)) => {
+            let mut failure = import_failure(error);
+            failure.message = format!("{}; import worker shutdown: {shutdown_error}", failure.message);
+            Err(failure)
+        }
+    }
+}
+
+fn import_failure(error: acacia_import::ImportFailure) -> TestFailure {
+    if let Some(process) = error.process() {
+        return process_failure(process.clone());
+    }
+    match error.kind() {
+        acacia_import::ImportFailureKind::Canceled => TestFailure::new(FailureKind::Canceled, error.to_string()),
+        acacia_import::ImportFailureKind::TimedOut => TestFailure::new(FailureKind::Timeout, error.to_string()),
+        _ => setup(error),
     }
 }
 

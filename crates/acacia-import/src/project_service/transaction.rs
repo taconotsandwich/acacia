@@ -61,6 +61,10 @@ impl ProjectImportTransaction<'_> {
         self.coordinator_mut().stale_assets()
     }
 
+    pub(super) fn has_pending_changes(&mut self) -> Result<bool, ImportFailure> {
+        self.coordinator_mut().has_pending_changes()
+    }
+
     pub fn commit(self) -> Result<Sha256Digest, ImportFailure> {
         self.commit_report().map(|(generation, _)| generation)
     }

@@ -399,8 +399,8 @@ fn opening_a_checkout_that_ships_only_the_baseline_imports_it_for_this_machine()
     // store however complete its manifests look.
     assert!(
         matches!(
-            prepare_editor_target(&service, &project_dir, &|_| {}).unwrap(),
-            EditorTargetHeal::FirstImportOnThisMachine { .. }
+            service.prepare_editor_target().unwrap(),
+            acacia_import::EditorTargetHeal::FirstImportOnThisMachine { .. }
         ),
         "a manifest read from the baseline is not an import this machine has done"
     );

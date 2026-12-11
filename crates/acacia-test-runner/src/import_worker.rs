@@ -34,7 +34,20 @@ fn stage_import_worker_to(source: &Path, destination: &Path) {
     {
         return;
     }
-    fs::copy(source, destination).unwrap_or_else(|error| panic!("stage import worker {}: {error}", source.display()));
+    // Stage through a sibling temp file and rename so concurrent test
+    // processes never observe a half-written worker executable.
+    let parent = destination
+        .parent()
+        .expect("import worker destination has a parent directory");
+    let staging = parent.join(format!(".acacia-import-worker-{}.tmp", uuid::Uuid::new_v4()));
+    if let Err(error) = fs::copy(source, &staging) {
+        let _ = fs::remove_file(&staging);
+        panic!("stage import worker {}: {error}", source.display());
+    }
+    if let Err(error) = fs::rename(&staging, destination) {
+        let _ = fs::remove_file(&staging);
+        panic!("stage import worker {}: {error}", source.display());
+    }
 }
 
 #[cfg(test)]
