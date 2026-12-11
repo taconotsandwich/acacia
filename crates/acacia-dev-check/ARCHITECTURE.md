@@ -67,7 +67,8 @@ Package: none. Zone: dev.
 4. Each lane keeps one source path: Cargo tracks external reads by absolute
    path, so fresh paths would dirty crates; engine identity is exported so
    its build script skips reruns. Checks use `TMPDIR`; tests use a root
-   they own for throwaway checkout copies.
+   they own for throwaway checkout copies. A snapshot removes the copies
+   under its root whose recorded checkout is gone, as nothing else would.
 5. Snapshots live outside caller sources (roots inside the checkout fail).
    Mutation runs build on disk in `target/mutants/build`, not `TMPDIR`:
    emptied after taking the snapshot lock and removed before releasing it,

@@ -230,6 +230,45 @@ fn a_throwaway_checkout_leaves_no_source_copy_behind() {
     );
 }
 
+/// The copies of a checkout that is gone, every lane's, go with the next
+/// snapshot under the same root. A live checkout's copy, a copy still being
+/// created and anything that is not a copy stay.
+#[test]
+fn a_snapshot_removes_the_copies_of_a_checkout_that_is_gone() {
+    let root = fixture(false);
+    let copies = dunce::canonicalize(root.copies()).unwrap();
+    let gone = copies.join("removed-worktree");
+    let live = copies.join("live-worktree");
+    fs::create_dir(&live).unwrap();
+    let copy = |name: &str, owner: Option<&Path>| {
+        let source = copies.join(name);
+        write(&source, "Cargo.toml", "[workspace]\n");
+        match owner {
+            Some(owner) => fs::write(source.join(OWNER_FILE), owner.as_os_str().as_encoded_bytes()).unwrap(),
+            None => fs::write(source.join(REFRESH_MARKER), b"").unwrap(),
+        }
+        source
+    };
+    let orphans = [
+        copy("acacia-feature-coverage-0000000000000000", Some(&gone)),
+        copy("acacia-feature-coverage-0000000000000000-3", Some(&gone)),
+    ];
+    let kept = [
+        copy("acacia-feature-coverage-1111111111111111", Some(&live)),
+        copy("acacia-feature-coverage-2222222222222222", None),
+        copy("unrelated-folder", Some(&gone)),
+    ];
+
+    let snapshot = snapshot(&root);
+    for orphan in &orphans {
+        assert!(!orphan.exists(), "{} outlived its checkout", orphan.display());
+    }
+    for kept in &kept {
+        assert!(kept.join("Cargo.toml").is_file(), "{} was removed", kept.display());
+    }
+    assert!(snapshot.source.join(OWNER_FILE).is_file());
+}
+
 #[test]
 fn lane_claim_skips_a_busy_lane_and_reuses_it_once_released() {
     let root = tempfile::tempdir().unwrap();
