@@ -185,6 +185,11 @@ impl FormatCache {
     pub fn clear(&mut self) {
         self.entries.clear();
     }
+
+    /// Drop formatted cache entries for roots that `drop_root` names.
+    pub(crate) fn remove_roots(&mut self, drop_root: &impl Fn(u32) -> bool) {
+        self.entries.retain(|&(root, _, _), _| !drop_root(root));
+    }
 }
 
 /// `root`'s `run_index` formatted at `width`, or the result it was last formatted into there

@@ -89,6 +89,24 @@ impl GeneratedBoxes {
         self.at_node.clear();
     }
 
+    /// Drop every derived box owned by `owner`, detaching and removing its layout nodes.
+    pub(crate) fn remove_owner(
+        &mut self,
+        layout_tree: &mut acacia_ui_layout::LayoutTree,
+        owner: u32,
+        owner_taffy: Option<taffy::NodeId>,
+    ) {
+        for slot in [PseudoElement::Before, PseudoElement::After] {
+            if let Some(existing) = self.boxes.remove(&(owner, slot)) {
+                if let Some(parent) = owner_taffy {
+                    layout_tree.remove_child(parent, existing.taffy_node);
+                }
+                layout_tree.remove_node(existing.taffy_node);
+                self.at_node.remove(&existing.taffy_node);
+            }
+        }
+    }
+
     /// Put `owner`'s derived boxes around `children`.
     ///
     /// Whoever rebuilds an owner's layout children rebuilds them from the

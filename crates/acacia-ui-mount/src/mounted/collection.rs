@@ -96,7 +96,24 @@ pub struct UiCollectionState {
     pub records: Vec<UiCollectionRecord>,
 }
 
-/// One copy of an item template, mounted.
+/// An opaque, detached copy of an item template parked in a collection view's pool.
+///
+/// External callers cannot construct, inspect, or mutate a parked copy; only
+/// `mounted` may release an attached item into one or reattach it through
+/// [`super::LiveNode`].
+#[derive(Debug)]
+pub struct PooledCopy {
+    pub(super) mount: u64,
+    pub(super) view: usize,
+    pub(super) template: u32,
+    pub(super) root: u32,
+    pub(super) length: u32,
+    pub(super) generation: u32,
+    pub(super) scaffold_epoch: u64,
+    pub(super) hints: Vec<(u32, u32)>,
+}
+
+/// One copy of an item template, attached and live.
 #[derive(Debug)]
 pub(crate) struct ProjectedItem {
     pub(crate) generation: u32,
@@ -127,21 +144,29 @@ pub(crate) struct UiProjection {
     pub(crate) table_width: f32,
     pub(crate) selection_anchor: Option<UiSelectionKey>,
     pub(crate) rows: super::virtual_list::VirtualRows,
-    /// Every copy ever materialized for this view, in the order taken.
-    pub(crate) items: Vec<ProjectedItem>,
-    /// Which copy each key is projected through, in projected order.
-    pub(crate) mounted: Vec<(UiSelectionKey, usize)>,
-    /// Copies holding no record, ready to be taken again.
-    pub(crate) free: Vec<usize>,
+    /// Attached copies in projected order, each paired with its record key.
+    pub(crate) mounted: Vec<(UiSelectionKey, ProjectedItem)>,
+    /// Detached copies parked for reuse by this view's template.
+    pool: Vec<PooledCopy>,
 }
 
 impl UiProjection {
-    /// The copy `key` is projected through, when it is projected.
+    /// Position of `key` in [`Self::mounted`], when it is projected.
     pub(crate) fn item_of(&self, key: &UiSelectionKey) -> Option<usize> {
-        self.mounted
-            .iter()
-            .find(|(known, _)| known == key)
-            .map(|(_, item)| *item)
+        self.mounted.iter().position(|(known, _)| known == key)
+    }
+
+    pub(super) fn push_pooled(&mut self, copy: PooledCopy) {
+        self.pool.push(copy);
+    }
+
+    pub(super) fn pop_pooled(&mut self) -> Option<PooledCopy> {
+        self.pool.pop()
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) fn total_copies(&self) -> usize {
+        self.mounted.len() + self.pool.len()
     }
 }
 
@@ -188,15 +213,6 @@ impl UiCollections {
             .iter_mut()
             .find(|(known, _)| *known == id)
             .map(|(_, state)| state)
-    }
-
-    pub(crate) fn latest_generation(&self) -> u32 {
-        self.projections
-            .iter()
-            .flat_map(|projection| &projection.items)
-            .map(|item| item.generation)
-            .max()
-            .unwrap_or(0)
     }
 
     /// The copies this view projects through.

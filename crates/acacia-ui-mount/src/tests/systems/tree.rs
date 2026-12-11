@@ -117,7 +117,7 @@ fn tree_virtualizes_expanded_children_in_the_existing_pool() {
     ui_layout_system(&mut world);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(entity).unwrap();
-    assert!(state.collections.projection(0).unwrap().items.len() <= 7);
+    assert!(state.collections.projection(0).unwrap().total_copies() <= 7);
     assert_eq!(state.collections.projection(0).unwrap().rows.total(), 20_020.0);
     assert_eq!(state.collections.projection(1).unwrap().mounted.len(), 1);
 }

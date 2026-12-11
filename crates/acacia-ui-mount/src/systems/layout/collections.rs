@@ -74,7 +74,7 @@ pub fn prepare(state: &mut MountedUiInstance) {
                     .iter()
                     .zip(&projection.rows.indices)
                     .filter_map(|((_, item), &logical)| {
-                        let live = state.view().live_node(projection.items[*item].root)?;
+                        let live = state.view().live_node(item.root)?;
                         let node = live.state();
                         let taffy = node.taffy_node?;
                         let mut style = computed_to_taffy(&node.computed_style);
@@ -125,11 +125,7 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
                         .iter()
                         .zip(&projection.rows.indices)
                         .filter_map(|((_, item), &logical)| {
-                            let id = state
-                                .view()
-                                .live_node(projection.items[*item].root)?
-                                .state()
-                                .taffy_node?;
+                            let id = state.view().live_node(item.root)?.state().taffy_node?;
                             Some((logical, state.layout_tree.layout(id).height))
                         })
                         .collect()

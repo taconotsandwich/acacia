@@ -26,7 +26,9 @@ impl MountedUiInstance {
             }
         }
         if flags.intersects(DirtyFlags::STYLE_DIRTY) {
-            if let Some(hint) = nodes[index as usize].tooltip_node {
+            if let Some(hint) = nodes[index as usize].tooltip_node
+                && self.live.is_live(hint)
+            {
                 nodes[hint as usize].mark(DirtyFlags::STYLE_DIRTY);
             }
             let stack = &mut self.style_dirty_stack;
@@ -35,22 +37,33 @@ impl MountedUiInstance {
             while let Some(child_idx) = stack.pop() {
                 stack.extend_from_slice(&dom.nodes[child_idx as usize].children);
                 nodes[child_idx as usize].mark(DirtyFlags::STYLE_DIRTY);
-                if let Some(hint) = nodes[child_idx as usize].tooltip_node {
+                if let Some(hint) = nodes[child_idx as usize].tooltip_node
+                    && self.live.is_live(hint)
+                {
                     nodes[hint as usize].mark(DirtyFlags::STYLE_DIRTY);
                 }
             }
         }
     }
 
-    /// Mark every node, for a viewport, stylesheet or font database change.
+    /// Mark every live node, for a viewport, stylesheet or font database change.
     pub fn mark_all_dirty(&mut self, flags: DirtyFlags) {
-        for node in &mut self.nodes {
-            node.mark(flags);
+        let mut cursor = 0u32;
+        while let Some(idx) = self.live.next_live_index(cursor) {
+            self.nodes[idx as usize].mark(flags);
+            cursor = idx + 1;
         }
     }
 
-    /// Whether any node is waiting for `flags`.
+    /// Whether any live node is waiting for `flags`.
     pub fn any_dirty(&self, flags: DirtyFlags) -> bool {
-        self.nodes.iter().any(|node| node.dirty.intersects(flags))
+        let mut cursor = 0u32;
+        while let Some(idx) = self.live.next_live_index(cursor) {
+            if self.nodes[idx as usize].dirty.intersects(flags) {
+                return true;
+            }
+            cursor = idx + 1;
+        }
+        false
     }
 }

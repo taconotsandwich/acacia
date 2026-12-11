@@ -29,6 +29,13 @@ impl PlacementState {
     pub fn invalidate(&mut self, node: u32) {
         self.dirty.insert(node);
     }
+
+    pub fn evict(&mut self, node: u32) {
+        self.dirty.remove(&node);
+        if let Some(entry) = self.entries.get_mut(node as usize) {
+            *entry = None;
+        }
+    }
 }
 
 #[derive(PartialEq)]
@@ -77,17 +84,27 @@ fn depth(state: &MountedUiInstance, mut node: u32) -> usize {
 /// call follows fixed-point layout; unchanged child spaces end propagation.
 pub fn settle(state: &mut MountedUiInstance) {
     for node in state.layout_tree.take_layout_changes() {
-        state.placements.invalidate(state.layout_tree.node_data(node).dom_index);
+        let dom_index = state.layout_tree.node_data(node).dom_index;
+        if state.is_live(dom_index) {
+            state.placements.invalidate(dom_index);
+        }
     }
     if state.placements.dirty.is_empty() {
         return;
     }
     state.placements.entries.resize_with(state.node_count(), || None);
     let mut dirty = std::mem::take(&mut state.placements.dirty);
-    let mut pending: BTreeSet<_> = dirty.drain().map(|node| (depth(state, node), node)).collect();
+    let mut pending: BTreeSet<_> = dirty
+        .drain()
+        .filter(|&node| state.is_live(node))
+        .map(|node| (depth(state, node), node))
+        .collect();
     // Back with its capacity, so the writes before the next layout don't allocate.
     state.placements.dirty = dirty;
     while let Some((depth, node)) = pending.pop_first() {
+        if !state.is_live(node) {
+            continue;
+        }
         #[cfg(any(test, feature = "test-support"))]
         crate::test_support::record(crate::test_support::Work::Placement(node));
         let old = state.placements.entries[node as usize].take();

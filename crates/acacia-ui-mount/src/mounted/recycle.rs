@@ -1,4 +1,7 @@
-use super::collection::ProjectedItem;
+use acacia_ui_layout::DirtyFlags;
+use acacia_ui_style::Display;
+
+use super::collection::{PooledCopy, ProjectedItem};
 use super::interaction::DragState;
 use super::{MountedNode, MountedUiInstance};
 use crate::popup::UiPopupAnchor;
@@ -6,8 +9,15 @@ use crate::systems::UiFocusModality;
 use crate::systems::focus::{FocusHandoff, hand_focus};
 
 impl MountedUiInstance {
-    pub(super) fn release_item(&mut self, item: &mut ProjectedItem) {
-        let holds = |node| item.holds(node);
+    /// Close popups and end in-flight interactions owned by `[root .. root + length)`
+    /// and any tooltip hints belonging to those nodes while their old identities
+    /// still resolve.
+    pub(super) fn end_item_interactions(&mut self, root: u32, length: u32) {
+        let hints: Vec<u32> = (root..root + length)
+            .filter_map(|node| self.nodes[node as usize].tooltip_node)
+            .collect();
+        let holds = |node: u32| (node >= root && node - root < length) || hints.contains(&node);
+
         let popups: Vec<_> = self
             .popups
             .iter()
@@ -21,6 +31,7 @@ impl MountedUiInstance {
         for popup in popups {
             self.close_popup_tree(popup);
         }
+
         let restore = self
             .focus_scopes
             .iter()
@@ -69,7 +80,24 @@ impl MountedUiInstance {
         } {
             self.drag = DragState::Resting;
         }
-        self.forgotten_gesture_nodes.extend(item.root..item.root + item.length);
+        if self.typed_field.as_ref().is_some_and(|typed| holds(typed.control)) {
+            self.typed_field = None;
+        }
+        self.pending_selections.retain(|pending| !holds(pending.element));
+        self.pending_text_selections.retain(|pending| !holds(pending.control));
+        let split_grabs = std::mem::take(&mut self.split_grabs);
+        self.split_grabs = split_grabs
+            .into_iter()
+            .filter(|grab| self.resolve(grab.element).is_ok_and(|node| !holds(node)))
+            .collect();
+        self.forgotten_gesture_nodes.extend(root..root + length);
+        self.forgotten_gesture_nodes.extend(hints);
+    }
+
+    /// Rebind an outgoing copy directly to an incoming record within the same
+    /// reconcile call: advance generation, clear bindings and stale per-node
+    /// state with `styled = false`, and keep matching shapes and inline contexts.
+    pub(super) fn rebind_item(&mut self, item: &mut ProjectedItem) {
         for node in item.root..item.root + item.length {
             self.structural_readers.input_changed(node);
             self.structural_readers.selection_changed(node);
@@ -79,20 +107,42 @@ impl MountedUiInstance {
             {
                 self.structural_readers.children_changed(parent);
             }
+            self.structural_readers.replace(node, Vec::new());
             self.inline_layout.invalidate_inputs(node);
+            let taffy_node = self.nodes[node as usize].taffy_node;
+            self.generated.remove_owner(&mut self.layout_tree, node, taffy_node);
             let previous = std::mem::replace(&mut self.nodes[node as usize], MountedNode::new());
             let fresh = &mut self.nodes[node as usize];
             fresh.taffy_node = previous.taffy_node;
             fresh.computed_style = previous.computed_style;
             fresh.tooltip_node = previous.tooltip_node;
-            fresh.dirty = acacia_ui_layout::DirtyFlags::STYLE_DIRTY
-                | acacia_ui_layout::DirtyFlags::PAINT_DIRTY
-                | acacia_ui_layout::DirtyFlags::SEMANTICS_DIRTY;
-            fresh.visible = false;
+            fresh.dirty = DirtyFlags::all();
+            fresh.visible = true;
+            fresh.styled = false;
             self.text_fields.remove(&node);
             self.wheel_boxes.remove(&node);
             self.compositor_opacity.remove(&node);
+            self.geometry_cache.remove(node);
+            self.placements.invalidate(node);
             self.parts.clear_node(node);
+            if let Some(hint) = previous.tooltip_node {
+                let hint_taffy = self.nodes[hint as usize].taffy_node;
+                self.generated.remove_owner(&mut self.layout_tree, hint, hint_taffy);
+                self.inline_layout.invalidate_inputs(hint);
+                let prev_hint = std::mem::replace(&mut self.nodes[hint as usize], MountedNode::new());
+                let fresh_hint = &mut self.nodes[hint as usize];
+                fresh_hint.taffy_node = prev_hint.taffy_node;
+                fresh_hint.tooltip_owner = Some(node);
+                fresh_hint.visible = false;
+                fresh_hint.styled = false;
+                fresh_hint.dirty = DirtyFlags::all();
+                self.geometry_cache.remove(hint);
+                self.placements.invalidate(hint);
+                self.parts.clear_node(hint);
+            }
+            if crate::systems::controls::select::is_select(self.view(), node) {
+                crate::systems::controls::select::initialize_one(self, node);
+            }
             self.refresh_svg_shape_path(node);
             self.sync_tooltip_node(node);
         }
@@ -101,5 +151,121 @@ impl MountedUiInstance {
             .generation
             .checked_add(1)
             .expect("UI identity generation exhausted");
+        self.max_generation = self.max_generation.max(item.generation);
+    }
+
+    /// Release an attached copy into an opaque [`PooledCopy`]: detach root and
+    /// tooltip hints, clear liveness bits, advance generation, drop derived
+    /// state by owner, and reset payload defaults while keeping ordinary layout
+    /// handles stamped with the current scaffold epoch.
+    pub(super) fn release_item(&mut self, view: usize, template: u32, item: ProjectedItem) -> PooledCopy {
+        let root = item.root;
+        let length = item.length;
+        let hints: Vec<(u32, u32)> = (root..root + length)
+            .filter_map(|owner| self.nodes[owner as usize].tooltip_node.map(|hint| (owner, hint)))
+            .collect();
+
+        // Detach the copy root from its view container.
+        if let Some(parent) = self.dom.nodes[root as usize].parent {
+            self.dom.nodes[parent as usize].children.retain(|&child| child != root);
+            self.structural_readers.parent_changed(root);
+            self.structural_readers.children_changed(parent);
+        }
+        super::live::set_parent(&mut self.dom.nodes, root, None);
+
+        // Detach any internal tooltip hints owned by nodes in this copy.
+        let doc_root = self.dom.root;
+        let mut detached_hints = false;
+        for &(_, hint) in &hints {
+            if self.dom.nodes[hint as usize].parent.is_some() {
+                self.dom.nodes[doc_root as usize]
+                    .children
+                    .retain(|&child| child != hint);
+                self.structural_readers.parent_changed(hint);
+                detached_hints = true;
+            }
+            super::live::set_parent(&mut self.dom.nodes, hint, None);
+        }
+        if detached_hints && self.nodes[doc_root as usize].taffy_node.is_some() {
+            self.queue_layout_subtree(doc_root);
+        }
+
+        // Park the copy's slots and its tooltip hints in the liveness bitset.
+        self.live.set_range(root, length, false);
+        for &(_, hint) in &hints {
+            self.live.set(hint, false);
+        }
+
+        // Clear ordinary taffy children before removing derived generated boxes
+        // and anonymous inline context nodes from the layout tree.
+        for node in root..root + length {
+            if let Some(taffy_id) = self.nodes[node as usize].taffy_node {
+                self.layout_tree.set_children(taffy_id, &[]);
+                self.generated.remove_owner(&mut self.layout_tree, node, Some(taffy_id));
+            } else {
+                self.generated.remove_owner(&mut self.layout_tree, node, None);
+            }
+        }
+        for &(_, hint) in &hints {
+            let hint_taffy = self.nodes[hint as usize].taffy_node;
+            if let Some(taffy_id) = hint_taffy {
+                self.layout_tree.set_children(taffy_id, &[]);
+            }
+            self.generated.remove_owner(&mut self.layout_tree, hint, hint_taffy);
+        }
+
+        let holds_all =
+            |node: u32| (node >= root && node - root < length) || hints.iter().any(|&(_, hint)| hint == node);
+        self.drop_inline_nodes(holds_all);
+        self.measure_cache.retain(|key, _| !holds_all(key.node_index));
+
+        for node in root..root + length {
+            self.park_node_slot(node);
+        }
+        for &(_, hint) in &hints {
+            self.park_node_slot(hint);
+        }
+
+        let generation = item
+            .generation
+            .checked_add(1)
+            .expect("UI identity generation exhausted");
+        self.max_generation = self.max_generation.max(generation);
+
+        PooledCopy {
+            mount: self.slot_base,
+            view,
+            template,
+            root,
+            length,
+            generation,
+            scaffold_epoch: self.scaffold_epoch,
+            hints,
+        }
+    }
+
+    fn park_node_slot(&mut self, node: u32) {
+        self.structural_readers.input_changed(node);
+        self.structural_readers.selection_changed(node);
+        self.structural_readers.children_changed(node);
+        self.structural_readers.replace(node, Vec::new());
+        self.pending_layout_structure.remove(&node);
+        self.placements.evict(node);
+        self.shaped_text.remove(&node);
+        self.shaped_text_keys.remove(&node);
+        self.shaped_text_atlas_keys.remove(&node);
+        self.geometry_cache.remove(node);
+        self.text_fields.remove(&node);
+        self.wheel_boxes.remove(&node);
+        self.compositor_opacity.remove(&node);
+        self.parts.clear_node(node);
+
+        let previous = std::mem::replace(&mut self.nodes[node as usize], MountedNode::new());
+        let parked = &mut self.nodes[node as usize];
+        parked.taffy_node = previous.taffy_node;
+        parked.visible = false;
+        parked.styled = false;
+        parked.dirty = DirtyFlags::empty();
+        parked.computed_style.display = Display::None;
     }
 }

@@ -78,9 +78,7 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
                 .unwrap()
                 .mounted
                 .iter()
-                .all(|(_, item)| !state
-                    .view()
-                    .is_selected(state.collections.projection(0).unwrap().items[*item].root))
+                .all(|(_, item)| !state.view().is_selected(item.root))
         );
         crate::apply_presentation_collection_diff(
             state,

@@ -59,7 +59,7 @@ pub fn fixed_virtual_list_bounds_projection_recycles_and_keeps_absolute_indices(
         assert_eq!(state.resolve(old), Err(crate::UiHandleRefusal::Stale));
         let projection = state.collections.projection(0).unwrap();
         assert_eq!(projection.mounted.len(), 7);
-        assert!(projection.items.len() <= 7);
+        assert!(projection.total_copies() <= 7);
         let position = state
             .collection_item_handle(state.identify(list(state)), &key(100), "position")
             .unwrap();
@@ -106,5 +106,5 @@ pub fn variable_virtual_list_corrects_estimates_without_moving_the_visible_recor
     let rect = state.layout_rect(state.resolve(handle).unwrap()).unwrap();
     assert_eq!(rect.y, -within);
     assert_eq!(rect.height, 40.0);
-    assert!(state.collections.projection(0).unwrap().items.len() <= 8);
+    assert!(state.collections.projection(0).unwrap().total_copies() <= 8);
 }

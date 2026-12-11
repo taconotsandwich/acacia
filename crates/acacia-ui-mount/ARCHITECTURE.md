@@ -20,7 +20,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/canvas.rs`, `src/canvas_state.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UICanvas`, `UICanvasMount`, render and scale modes, document and font assets; mounting canvases, canvases mounted at a host element |
-| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PartStyles`, collections, selection, style storage; `title` hint popover (`src/mounted/tooltip.rs`) |
+| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection, style storage; `title` hint popover (`src/mounted/tooltip.rs`) |
 | `src/presentation.rs`, `src/presentation/` | typed reads and writes of one element's facets |
 | `src/systems/style.rs`, `src/containers.rs`, `src/systems/layout.rs`, `src/systems/inline_layout.rs`, `src/systems/text.rs` | CSS load, restyle, style resolution, container settling; box layout, inline flow, shaping and glyph UVs |
 | `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, `::-acacia-scrollbar*` part styles, native control behaviour, and the parts controls draw: `summary::marker` in the start padding the UA sheet gives a `summary`, `details::details-content` over the open body below the summary, a select's `::picker-icon` as its arrow, a `base-select` option's `::checkmark` in its start padding while selected, `::slider-track` and `::slider-fill` over a range input's or progress bar's box, and a range input's `::slider-thumb` at the value |
@@ -36,9 +36,9 @@ Package: `acacia-ui`. Zone: runtime.
 - `MountedUiInstance`: one canvas's computed styles, `PartStyles` (no taffy
   nodes), dirty flags, layout nodes, control state, runtime text, overrides,
   and per-view selection anchors (`selection_anchor`, `set_selection_anchor`).
-- `LiveNode` / `MountedPaint`: capability handle for reading or mutating
-  one live slot (`live_nodes`, `live_node`, `live_node_mut`), and the paint
-  borrow split (`paint_view`) pairing read-only views with `&mut GeometryCache`.
+- `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot capability handle
+  (`live_nodes`, `live_node`, `live_node_mut`), paint borrow split
+  (`paint_view`), and opaque parked template copy.
 - `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`),
   `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.
 
@@ -99,10 +99,15 @@ Package: `acacia-ui`. Zone: runtime.
 15. `stylesheets` is the cascade in tree order: the inline runs split at
     each stylesheet link, each link's sheet at its place, where a reload
     replaces it; a loaded sheet no link places follows them all.
-16. Node and DOM storage are private to `mounted`; callers walk live slots
-    through `LiveNode` and mutate through `LiveNode` or `UiElementId`.
-    `set_parent` is the sole writer of `DomNode::parent` and asserts
-    `parent < child`; tooltip hints assert `owner < hint`.
+16. Node and DOM storage are private to `mounted`; an arena-indexed
+    liveness bitset with summary words bounds `LiveNode` walks to attached
+    slots. `set_parent` asserts `parent < child`; tooltips assert
+    `owner < hint`. Released collection copies either rebind directly
+    within the same reconcile (new generation, `styled = false`, matching
+    shapes kept) or park in an opaque `PooledCopy` (detached, cleared from
+    liveness, derived state dropped, layout handles stamped by scaffold
+    epoch). A generation high-water mark keeps adopted ids unique across
+    reloads.
 
 ## Dependencies
 
@@ -131,20 +136,14 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/systems/`: one file per pass or concern (focus, scrolling,
-  wheel chaining, scrollbars, popups, container and media queries, inline
-  flow, pointer, semantics, screen flow and more); beside it `mounted/`,
+- `src/tests/systems/`: one file per pass or concern, including `controls/`
+  (`radio_groups.rs`, `field_lines.rs`); beside it `mounted/`,
   `presentation/`, `popup/`, `snapshot/`, `extension/` and `packages/`.
-- `src/tests/systems/controls/`: control values and ranges, with
-  `radio_groups.rs` for which radios a press answers for and
-  `field_lines.rs` for where a text field puts its lines, caret and hits.
 - Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping` for
   `scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`.
 
 ## Entry points
 
-- The systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs`,
-  which also calls `register_canvas_components`.
-- `snapshot::capture` and `snapshot::restore`, called from
-  `crates/acacia-ui-editor/src/play.rs` and
-  `crates/acacia-ui-editor/src/world_view/world_loading.rs`.
+- Systems under Flow, scheduled by `crates/acacia-ui/src/plugin.rs`
+  (with `register_canvas_components`), plus `snapshot::capture`/`restore`
+  from `acacia-ui-editor`.

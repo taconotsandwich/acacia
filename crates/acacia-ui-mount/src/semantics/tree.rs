@@ -8,7 +8,7 @@ pub fn parents(state: &MountedUiInstance, nodes: &mut [UiSemanticNode]) {
             continue;
         };
         let projection = state.collections.projection(view).expect("projected tree");
-        let root = projection.items[item].root;
+        let root = projection.mounted[item].1.root;
         if nodes[index].node != root {
             continue;
         }
@@ -32,7 +32,7 @@ pub fn parents(state: &MountedUiInstance, nodes: &mut [UiSemanticNode]) {
         let Some(parent_item) = projection.item_of(parent_key) else {
             continue;
         };
-        let parent = state.identify(projection.items[parent_item].root);
+        let parent = state.identify(projection.mounted[parent_item].1.root);
         let Some(parent_index) = nodes.iter().position(|node| node.id == parent) else {
             continue;
         };

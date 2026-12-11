@@ -72,6 +72,7 @@ impl MountedUiInstance {
         mounted.text = Some(text);
         mounted.tooltip_owner = Some(owner);
         self.nodes.push(mounted);
+        self.live.push_live();
         self.nodes[owner as usize].tooltip_node = Some(hint);
         self.reserve_slots(self.dom.nodes.len());
         if self.nodes[root as usize].taffy_node.is_some() {

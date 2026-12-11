@@ -5,6 +5,94 @@ use crate::mounted::MountedUiInstance;
 use super::{context_box, discover_subtree};
 
 impl MountedUiInstance {
+    /// Drop all inline-formatting contexts, splits, caches, and fragments owned
+    /// by nodes matching `holds`, removing their anonymous layout nodes.
+    pub(crate) fn drop_inline_nodes(&mut self, holds: impl Fn(u32) -> bool) {
+        let installed_roots: Vec<u32> = self
+            .inline_layout
+            .installed
+            .keys()
+            .map(|&(root, _)| root)
+            .filter(|&root| holds(root))
+            .collect();
+        for root in installed_roots {
+            super::install::discard_context(self, root);
+        }
+
+        let ctx_roots: Vec<u32> = self
+            .inline_layout
+            .contexts
+            .keys()
+            .copied()
+            .filter(|&root| holds(root))
+            .collect();
+        for root in ctx_roots {
+            if let Some(ctx) = self.inline_layout.contexts.remove(&root) {
+                self.layout_tree.set_children(ctx.taffy_node, &[]);
+                self.layout_tree.remove_node(ctx.taffy_node);
+            }
+        }
+
+        let retired_roots: Vec<u32> = self
+            .inline_layout
+            .retired_contexts
+            .keys()
+            .copied()
+            .filter(|&root| holds(root))
+            .collect();
+        for root in retired_roots {
+            if let Some(ctx) = self.inline_layout.retired_contexts.remove(&root) {
+                self.layout_tree.set_children(ctx.taffy_node, &[]);
+                self.layout_tree.remove_node(ctx.taffy_node);
+            }
+        }
+
+        let split_roots: Vec<u32> = self
+            .inline_layout
+            .splits
+            .keys()
+            .copied()
+            .filter(|&root| holds(root))
+            .collect();
+        for root in split_roots {
+            if let Some(split) = self.inline_layout.splits.remove(&root) {
+                for ctx in split.extra_contexts {
+                    self.layout_tree.set_children(ctx.taffy_node, &[]);
+                    self.layout_tree.remove_node(ctx.taffy_node);
+                }
+            }
+        }
+
+        let retired_split_roots: Vec<u32> = self
+            .inline_layout
+            .retired_splits
+            .keys()
+            .copied()
+            .filter(|&root| holds(root))
+            .collect();
+        for root in retired_split_roots {
+            if let Some(extra) = self.inline_layout.retired_splits.remove(&root) {
+                for ctx in extra {
+                    self.layout_tree.set_children(ctx.taffy_node, &[]);
+                    self.layout_tree.remove_node(ctx.taffy_node);
+                }
+            }
+        }
+
+        self.inline_layout.inline_pseudos.retain(|&(node, _), _| !holds(node));
+        self.inline_layout.order.retain(|&root| !holds(root));
+        self.inline_layout.pending_order.retain(|&root| !holds(root));
+        self.inline_layout
+            .managed_by
+            .retain(|&node, &mut owner| !holds(node) && !holds(owner));
+        self.inline_layout
+            .box_owner
+            .retain(|&node, &mut owner| !holds(node) && !holds(owner));
+        self.inline_layout.node_boxes.retain(|&node, _| !holds(node));
+        self.inline_layout.fragments.retain(|&node, _| !holds(node));
+        self.inline_layout.formatted.remove_roots(&holds);
+    }
+
     pub(crate) fn queue_layout_subtree(&mut self, root: u32) {
         self.pending_layout_structure.insert(root);
         self.structural_readers.children_changed(root);

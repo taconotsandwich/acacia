@@ -9,6 +9,8 @@ use acacia_ui_paint::UiDynamicSourceId;
 use acacia_ui_style::{ComputedStyle, PseudoElement, PseudoState};
 use acacia_ui_text::{ShapedText, TextFieldState};
 
+use super::collection::{PooledCopy, ProjectedItem};
+use super::compiled::UiItemTemplate;
 use super::generated::GeneratedBoxes;
 use super::{MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiHandleRefusal, VectorImageSource};
 use crate::canvas_state::{InlineLayoutState, TextMeasureKey};
@@ -256,15 +258,116 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
     pub fn reconcile_generated_box(&mut self, slot: PseudoElement, style: Option<ComputedStyle>) -> bool {
         self.access.reconcile_generated_box_slot(self.index, slot, style)
     }
+
+    /// Reattach a pooled copy under this live view node, verifying mount, view,
+    /// and template identity before restoring topology, liveness, and fresh
+    /// dirty state.
+    pub(super) fn reuse_copy(
+        self,
+        copy: PooledCopy,
+        view: usize,
+        template_id: u32,
+        template: &UiItemTemplate,
+    ) -> ProjectedItem {
+        assert_eq!(
+            copy.mount, self.access.slot_base,
+            "pooled copy belongs to mount {}, not {}",
+            copy.mount, self.access.slot_base,
+        );
+        assert_eq!(
+            copy.view, view,
+            "pooled copy belongs to collection view {}, not {view}",
+            copy.view,
+        );
+        assert_eq!(
+            copy.template, template_id,
+            "pooled copy belongs to template {}, not {template_id}",
+            copy.template,
+        );
+        assert_eq!(
+            copy.length,
+            template.dom.nodes.len() as u32,
+            "pooled copy length {} does not match template length {}",
+            copy.length,
+            template.dom.nodes.len(),
+        );
+
+        let base = copy.root - template.dom.root;
+        for (offset, tpl_node) in template.dom.nodes.iter().enumerate() {
+            let slot = base + offset as u32;
+            let parent = tpl_node.parent.map(|parent| parent + base);
+            let mut children = tpl_node.children.clone();
+            for child in &mut children {
+                *child += base;
+            }
+            self.access.dom.nodes[slot as usize].children = children;
+            set_parent(&mut self.access.dom.nodes, slot, parent);
+        }
+        set_parent(&mut self.access.dom.nodes, copy.root, Some(self.index));
+        self.access.live.set_range(copy.root, copy.length, true);
+
+        let stale_scaffold = copy.scaffold_epoch != self.access.scaffold_epoch;
+        for node in copy.root..copy.root + copy.length {
+            let entry = &mut self.access.nodes[node as usize];
+            if stale_scaffold {
+                entry.taffy_node = None;
+            }
+            entry.visible = true;
+            entry.styled = false;
+            entry.dirty = DirtyFlags::all();
+        }
+
+        let doc_root = self.access.dom.root;
+        let mut restored_hints = false;
+        for (owner, hint) in copy.hints {
+            assert!(
+                owner < hint,
+                "UI tooltip owner slot {owner} must precede hint slot {hint}",
+            );
+            set_parent(&mut self.access.dom.nodes, hint, Some(doc_root));
+            if !self.access.dom.nodes[doc_root as usize].children.contains(&hint) {
+                self.access.dom.nodes[doc_root as usize].children.push(hint);
+            }
+            self.access.live.set(hint, true);
+            let entry = &mut self.access.nodes[hint as usize];
+            if stale_scaffold {
+                entry.taffy_node = None;
+            }
+            entry.tooltip_owner = Some(owner);
+            entry.visible = false;
+            entry.styled = false;
+            entry.dirty = DirtyFlags::all();
+            self.access.nodes[owner as usize].tooltip_node = Some(hint);
+            restored_hints = true;
+        }
+        if restored_hints && self.access.nodes[doc_root as usize].taffy_node.is_some() {
+            self.access.queue_layout_subtree(doc_root);
+        }
+
+        for node in copy.root..copy.root + copy.length {
+            if crate::systems::controls::select::is_select(self.access.view(), node) {
+                crate::systems::controls::select::initialize_one(self.access, node);
+            }
+            self.access.refresh_svg_shape_path(node);
+            self.access.sync_tooltip_node(node);
+        }
+
+        ProjectedItem {
+            generation: copy.generation,
+            root: copy.root,
+            length: copy.length,
+            bound: vec![None; template.bindings.len()],
+        }
+    }
 }
 
 impl<'a> MountedDom<'a> {
     pub(crate) fn is_live(self, index: u32) -> bool {
-        (index as usize) < self.nodes.len()
+        self.live.is_live(index)
     }
 
     pub(crate) fn next_live_index(self, from: u32) -> Option<u32> {
-        ((from as usize) < self.nodes.len()).then_some(from)
+        self.live.next_live_index(from)
     }
 
     /// Live node capability for `index`, or `None` when the slot is out of range or parked.
@@ -295,11 +398,11 @@ impl<'a> MountedDom<'a> {
 
 impl MountedUiInstance {
     pub(crate) fn is_live(&self, index: u32) -> bool {
-        (index as usize) < self.nodes.len()
+        self.live.is_live(index)
     }
 
     pub(crate) fn next_live_index(&self, from: u32) -> Option<u32> {
-        ((from as usize) < self.nodes.len()).then_some(from)
+        self.live.next_live_index(from)
     }
 
     /// Every live node in ascending slot order.
@@ -336,6 +439,7 @@ impl MountedUiInstance {
             view: MountedDom {
                 dom: &self.dom,
                 nodes: &self.nodes,
+                live: self.live.view(),
                 visual_order: &self.visual_order,
                 popups: &self.popups,
                 text_fields: &self.text_fields,
@@ -363,6 +467,7 @@ impl MountedUiInstance {
         let view = MountedDom {
             dom: &self.dom,
             nodes: &self.nodes,
+            live: self.live.view(),
             visual_order: &self.visual_order,
             popups: &self.popups,
             text_fields: &self.text_fields,

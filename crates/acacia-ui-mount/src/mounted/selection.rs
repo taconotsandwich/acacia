@@ -25,15 +25,18 @@ impl MountedUiInstance {
             return false;
         }
         if self.keyed_view(idx).is_some() {
+            let id = self.identify(idx);
             if let Some(pending) = self
                 .pending_selections
                 .iter_mut()
                 .find(|pending| pending.element == idx)
             {
+                pending.id = id;
                 pending.selection = selection.clone();
             } else {
                 self.pending_selections.push(super::keyed::PendingSelection {
                     element: idx,
+                    id,
                     selection: selection.clone(),
                 });
             }

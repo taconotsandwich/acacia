@@ -400,7 +400,7 @@ impl UiActionSource {
         let authored = view.node(node);
         let collection = instance.projected_item(node).and_then(|(view_idx, item)| {
             let projection = instance.collections.projection(view_idx)?;
-            let root = projection.items[item].root;
+            let root = projection.mounted[item].1.root;
             Some((
                 instance.identify(instance.collection_views[view_idx].element),
                 view.live_node(root)?.state().item_key.clone()?,

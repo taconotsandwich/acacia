@@ -1,9 +1,10 @@
 use super::{MountedSelection, MountedUiInstance, UiSelectionKey};
-use acacia_ui_api::{UiCommandError, UiPropertyId, UiSelectionMode};
+use acacia_ui_api::{UiCommandError, UiElementId, UiPropertyId, UiSelectionMode};
 
 #[derive(Clone, Debug)]
 pub(crate) struct PendingSelection {
     pub element: u32,
+    pub id: UiElementId,
     pub selection: MountedSelection,
 }
 

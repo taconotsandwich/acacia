@@ -95,10 +95,7 @@ pub fn prepare(state: &mut MountedUiInstance) {
                     ResolvedColumnWidth::Fixed(value) => value,
                     ResolvedColumnWidth::Auto => available / auto_count.max(1) as f32,
                 };
-                let cells = projection
-                    .mounted
-                    .iter()
-                    .map(|(_, item)| projection.items[*item].root + column.cell);
+                let cells = projection.mounted.iter().map(|(_, item)| item.root + column.cell);
                 for node in std::iter::once(column.header).chain(cells) {
                     let Some(live) = state.view().live_node(node) else {
                         continue;
