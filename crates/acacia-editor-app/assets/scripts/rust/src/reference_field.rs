@@ -51,7 +51,6 @@ pub(crate) struct OptionRow {
     /// folder branch; "group" for an Add Component group header and
     /// "grouped" for a component listed under one.
     pub state: &'static str,
-    pub depth: i32,
     /// Whether a folder branch is expanded; `None` for a leaf.
     pub folder: Option<bool>,
 }
@@ -98,7 +97,6 @@ impl ReferenceField {
                     label: option.label,
                     kind: option.kind,
                     path: option.path,
-                    depth: option.depth,
                     folder: option.is_folder.then_some(option.expanded),
                 }
             })

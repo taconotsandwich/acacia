@@ -11,7 +11,7 @@ use crate::presentation;
 
 pub mod authoring;
 
-/// The deepest row indent the stylesheet spells out.
+/// The deepest row indent the tree shows.
 const DEPTHS: i32 = 16;
 
 /// A row the structure shows.
@@ -116,7 +116,7 @@ pub fn publish(
             UiCollectionRow::new(key)
                 .text("name", &row.name)
                 .text("fill", fill)
-                .text("indent", format!("depth-{}", row.depth.clamp(0, DEPTHS)))
+                .number("depth", f64::from(row.depth.clamp(0, DEPTHS)))
                 .text("tone", if row.active { "" } else { "inactive" })
                 .text("tooltip", crate::browser::row_tooltip(row))
                 .text("chevron-tooltip", if row.expanded { "Collapse" } else { "Expand" })

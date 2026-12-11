@@ -240,7 +240,7 @@ impl AssetBrowser {
                     let row = assets::folder_row(node, &snapshot.asset_browser_folder);
                     UiCollectionRow::new(&row.path)
                         .text("name", &row.name)
-                        .text("indent", format!("depth-{}", row.depth.clamp(0, 16)))
+                        .number("depth", f64::from(row.depth.clamp(0, 16)))
                         .text("fill", if row.selected { "selected" } else { "" })
                         .text("count", count(&row))
                 })

@@ -48,9 +48,9 @@
     </div>
   </template>
   <template name="node-row">
-    <div id="hierarchy-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" acacia-drop="asset" interestfor="hierarchy-row-tip" style="height: 20px">
-      <div class="hierarchy-guides" acacia-bind-class="$item.indent"></div>
-      <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="hierarchy-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="hierarchy-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="hierarchy-disclosure-tip"></editor-bound-tooltip></div></div>
+    <div id="hierarchy-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" acacia-drop="asset" interestfor="hierarchy-row-tip" style="height: 20px; --depth: 0" acacia-bind-style="--depth: $item.depth">
+      <div class="hierarchy-guides"></div>
+      <div class="hierarchy-disclosure-cell"><div id="hierarchy-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="hierarchy-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="hierarchy-disclosure-tip"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" variant="row-tip" id="hierarchy-row-tip"></editor-bound-tooltip>
       <div id="hierarchy-icon" class="hierarchy-icon" acacia-bind-class="$item.tone"><div id="hierarchy-icon-default" class="asset-icon" acacia-bind-class="$item.icon"></div><img id="hierarchy-icon-image"></div>
       <label id="hierarchy-label" class="hierarchy-label" acacia-bind-class="$item.tone" acacia-bind-hidden="!$item.label-visible" acacia-bind-text="$item.name"></label>
@@ -62,12 +62,12 @@
     </div>
   </template>
   <template name="folder-row">
-    <div id="folder-row" class="folder-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" style="height: 20px"><label class="folder-name" acacia-bind-class="$item.indent" acacia-bind-text="$item.name"></label><label class="folder-count" acacia-bind-text="$item.count"></label></div>
+    <div id="folder-row" class="folder-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" style="height: 20px; --depth: 0" acacia-bind-style="--depth: $item.depth"><label class="folder-name" acacia-bind-text="$item.name"></label><label class="folder-count" acacia-bind-text="$item.count"></label></div>
   </template>
   <template name="structure-row">
-    <div id="structure-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" interestfor="structure-row-tip" style="height: 20px">
-      <div class="hierarchy-guides" acacia-bind-class="$item.indent"></div>
-      <div class="hierarchy-disclosure-cell" acacia-bind-class="$item.indent"><div id="structure-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="structure-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="structure-disclosure-tip"></editor-bound-tooltip></div></div>
+    <div id="structure-row" class="hierarchy-row" acacia-focusable="false" acacia-bind-class="$item.fill" acacia-item-key="$key" interestfor="structure-row-tip" style="height: 20px; --depth: 0" acacia-bind-style="--depth: $item.depth">
+      <div class="hierarchy-guides"></div>
+      <div class="hierarchy-disclosure-cell"><div id="structure-disclosure" class="hierarchy-disclosure" acacia-contextmenu="none" acacia-bind-hidden="!$item.has-children" acacia-bind-class="$item.chevron" interestfor="structure-disclosure-tip"><editor-bound-tooltip text="$item.chevron-tooltip" style="margin-top: 3px;" id="structure-disclosure-tip"></editor-bound-tooltip></div></div>
       <editor-bound-tooltip text="$item.tooltip" variant="row-tip" id="structure-row-tip"></editor-bound-tooltip>
       <label class="hierarchy-label" acacia-bind-class="$item.tone" acacia-bind-hidden="!$item.label-visible" acacia-bind-text="$item.name"></label>
       <input id="structure-rename-input" class="hierarchy-rename" placeholder="id" acacia-bind-hidden="!$item.renaming" acacia-bind-value="$item.rename-text">
@@ -87,7 +87,7 @@
     </button>
   </template>
   <template name="inspector-row">
-    <div class="inspector-row" acacia-item-key="$key" acacia-bind-class="$item.kind" acacia-focusable="false" style="contain-intrinsic-block-size: auto 26px">
+    <div class="inspector-row" acacia-item-key="$key" acacia-bind-class="$item.kind" acacia-focusable="false" style="contain-intrinsic-block-size: auto 26px; --foldout-depth: 0" acacia-bind-style="--foldout-depth: $item.foldout-depth">
       <div id="inspector-card-bg" class="inspector-card-bg" acacia-bind-class="$item.card-slice"></div>
       <div id="field-header" class="inspector-section" acacia-bind-hidden="!$item.section" acacia-bind-class="$item.header">
         <div class="field-accent" acacia-bind-hidden="!$item.accent"></div>
@@ -114,7 +114,7 @@
         <label class="ui-section-title" acacia-bind-text="$item.section-title"></label>
         <editor-bound-tooltip text="$item.fold-tooltip" variant="section-tip" style="position-area: bottom span-right; margin-top: 3px;" id="field-ui-section-tip"></editor-bound-tooltip>
       </button>
-      <button id="field-foldout" class="field-foldout" command="--inspector-section" acacia-bind-hidden="!$item.foldout" acacia-bind-class="$item.foldout-depth" acacia-focusable="false" acacia-contextmenu="none" interestfor="field-foldout-tip">
+      <button id="field-foldout" class="field-foldout" command="--inspector-section" acacia-bind-hidden="!$item.foldout" acacia-focusable="false" acacia-contextmenu="none" interestfor="field-foldout-tip">
         <img src="project://assets/ui/icons/chevron-right.png" acacia-bind-hidden="!$item.collapsed">
         <img src="project://assets/ui/icons/chevron-down.png" acacia-bind-hidden="!$item.expanded">
         <label id="field-foldout-title" class="field-foldout-title" acacia-bind-text="$item.section-title"></label>
@@ -135,7 +135,7 @@
         <button id="inspector-reimport-asset" class="flat-button" command="--inspector-reimport-asset" acacia-bind-hidden="!$item.asset-actions" acacia-bind-disabled="!$item.asset-enabled" acacia-focusable="false" interestfor="inspector-reimport-asset-tip"><img src="project://assets/ui/icons/arrow-down-on-square.png"><editor-tooltip text="Reimport the selected asset" variant="above" style="position-area: top center; margin-bottom: 5px;" id="inspector-reimport-asset-tip"></editor-tooltip></button>
       </div>
       <button id="field-ui-element" class="ui-element-row" command="--ui-element" acacia-bind-hidden="!$item.ui-element" acacia-bind-disabled="!$item.ui-selectable" acacia-bind-class="$item.ui-element-state" acacia-focusable="false">
-        <div class="ui-element-line" acacia-bind-class="$item.ui-element-depth">
+        <div class="ui-element-line">
           <div class="ui-element-branch"><img src="project://assets/ui/icons/chevron-right.png" acacia-bind-hidden="!$item.ui-element-branch"></div>
           <img class="ui-element-icon" src="project://assets/ui/icons/rectangle-group.png">
           <label class="ui-element-name" acacia-bind-text="$item.name"></label>
@@ -143,7 +143,7 @@
         <label class="ui-element-tag" acacia-bind-text="$item.x"></label>
       </button>
       <div class="inspector-field" acacia-bind-hidden="!$item.field" acacia-bind-class="$item.field-state">
-        <label id="field-name" class="field-name" acacia-bind-class="$item.foldout-depth" acacia-bind-text="$item.name" interestfor="field-name-tip"></label>
+        <label id="field-name" class="field-name" acacia-bind-text="$item.name" interestfor="field-name-tip"></label>
         <editor-bound-tooltip text="$item.name-tooltip" style="position-area: bottom span-right;" id="field-name-tip"></editor-bound-tooltip>
         <div id="field-swatch" class="field-swatch" acacia-bind-class="$item.swatch-class" acacia-bind-hidden="!$item.color"></div>
         <div class="slider-host field-range" acacia-bind-hidden="!$item.range"><input id="field-range" type="range" class="flat-slider" min="0" max="1" acacia-bind-value="$item.range-value" acacia-bind-disabled="!$item.editable" aria-label="Value within its range"><div class="slider-track"><div id="field-range-fill" class="slider-fill"></div><div id="field-range-knob" class="slider-knob"></div></div></div>
@@ -180,7 +180,7 @@
   </template>
   <template name="field-option">
     <button id="field-option" class="picker-option" command="--picker-select" acacia-item-key="$key" acacia-bind-class="$item.state" style="contain-intrinsic-block-size: auto 24px">
-      <div class="picker-indent" acacia-bind-class="$item.depth"></div>
+      <div class="picker-indent"></div>
       <div class="picker-chevron" acacia-bind-hidden="!$item.folder"><img src="project://assets/ui/icons/chevron-right.png" acacia-bind-hidden="!$item.collapsed"><img src="project://assets/ui/icons/chevron-down.png" acacia-bind-hidden="!$item.expanded"></div>
       <div class="asset-icon picker-icon" acacia-bind-class="$item.icon"></div>
       <label class="picker-name" acacia-bind-text="$item.name"></label>

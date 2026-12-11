@@ -194,7 +194,7 @@ impl Profiler {
                                 ""
                             },
                         )
-                        .text("height", bar_height(bar.height_frac))
+                        .number("height", f64::from((50.0 * bar.height_frac).round().clamp(0.0, 50.0)))
                 })
                 .collect(),
         );
@@ -339,14 +339,5 @@ impl Profiler {
             true
         });
         self.revision = data.revision;
-    }
-}
-
-/// The class that stands a bar at its share of the sparkline's 50 px, to the
-/// whole pixel; a bar too short to show wears none.
-fn bar_height(frac: f32) -> String {
-    match (50.0 * frac).round() as u32 {
-        0 => String::new(),
-        px => format!("h{px}"),
     }
 }

@@ -52,15 +52,10 @@ input[type="range"].flat-slider:disabled { cursor: default; }
 .hierarchy-row.hoverable:hover, .hierarchy-row.grabbed { background-color: var(--bg-hover); color: var(--text); }
 .hierarchy-row.selected { background-color: var(--bg-selected); color: var(--text); font-weight: 500; box-shadow: inset 2px 0 0 var(--accent); }
 #hierarchy .hierarchy-row.drop-inside, #hierarchy .hierarchy-row.asset-drop-hover, #asset-structure .hierarchy-row.drop-inside { background-color: var(--drop-highlight); color: var(--text-on-accent); outline-style: none; }
-.hierarchy-guides { position: absolute; left: 8px; top: 0; bottom: 0; width: 0; background-image: linear-gradient(90deg, transparent 5px, var(--border-subtle) 5px, var(--border-subtle) 6px, transparent 6px); background-size: 12px 100%; background-repeat: repeat-x; pointer-events: none; }
-.hierarchy-guides.depth-1 { width: 12px; } .hierarchy-guides.depth-2 { width: 24px; } .hierarchy-guides.depth-3 { width: 36px; } .hierarchy-guides.depth-4 { width: 48px; } .hierarchy-guides.depth-5 { width: 60px; } .hierarchy-guides.depth-6 { width: 72px; } .hierarchy-guides.depth-7 { width: 84px; } .hierarchy-guides.depth-8 { width: 96px; }
-.hierarchy-guides.depth-9 { width: 108px; } .hierarchy-guides.depth-10 { width: 120px; } .hierarchy-guides.depth-11 { width: 132px; } .hierarchy-guides.depth-12 { width: 144px; } .hierarchy-guides.depth-13 { width: 156px; } .hierarchy-guides.depth-14 { width: 168px; } .hierarchy-guides.depth-15 { width: 180px; } .hierarchy-guides.depth-16 { width: 192px; }
+.hierarchy-guides { position: absolute; left: 8px; top: 0; bottom: 0; width: calc(var(--depth, 0) * 12px); background-image: linear-gradient(90deg, transparent 5px, var(--border-subtle) 5px, var(--border-subtle) 6px, transparent 6px); background-size: 12px 100%; background-repeat: repeat-x; pointer-events: none; }
 .hierarchy-disclosure-cell { width: 14px; height: 20px; flex-shrink: 0; }
-.hierarchy-disclosure-cell.depth-1, .folder-name.depth-1 { margin-left: 12px; } .hierarchy-disclosure-cell.depth-2, .folder-name.depth-2 { margin-left: 24px; } .hierarchy-disclosure-cell.depth-3, .folder-name.depth-3 { margin-left: 36px; } .hierarchy-disclosure-cell.depth-4, .folder-name.depth-4 { margin-left: 48px; } .hierarchy-disclosure-cell.depth-5, .folder-name.depth-5 { margin-left: 60px; } .hierarchy-disclosure-cell.depth-6, .folder-name.depth-6 { margin-left: 72px; } .hierarchy-disclosure-cell.depth-7, .folder-name.depth-7 { margin-left: 84px; } .hierarchy-disclosure-cell.depth-8, .folder-name.depth-8 { margin-left: 96px; }
-.hierarchy-disclosure-cell.depth-9, .folder-name.depth-9 { margin-left: 108px; } .hierarchy-disclosure-cell.depth-10, .folder-name.depth-10 { margin-left: 120px; } .hierarchy-disclosure-cell.depth-11, .folder-name.depth-11 { margin-left: 132px; } .hierarchy-disclosure-cell.depth-12, .folder-name.depth-12 { margin-left: 144px; } .hierarchy-disclosure-cell.depth-13, .folder-name.depth-13 { margin-left: 156px; } .hierarchy-disclosure-cell.depth-14, .folder-name.depth-14 { margin-left: 168px; } .hierarchy-disclosure-cell.depth-15, .folder-name.depth-15 { margin-left: 180px; } .hierarchy-disclosure-cell.depth-16, .folder-name.depth-16 { margin-left: 192px; }
-.tooltip.row-tip { padding-left: 10px; }
-.depth-1 ~ .row-tip { padding-left: 22px; } .depth-2 ~ .row-tip { padding-left: 34px; } .depth-3 ~ .row-tip { padding-left: 46px; } .depth-4 ~ .row-tip { padding-left: 58px; } .depth-5 ~ .row-tip { padding-left: 70px; } .depth-6 ~ .row-tip { padding-left: 82px; } .depth-7 ~ .row-tip { padding-left: 94px; } .depth-8 ~ .row-tip { padding-left: 106px; }
-.depth-9 ~ .row-tip { padding-left: 118px; } .depth-10 ~ .row-tip { padding-left: 130px; } .depth-11 ~ .row-tip { padding-left: 142px; } .depth-12 ~ .row-tip { padding-left: 154px; } .depth-13 ~ .row-tip { padding-left: 166px; } .depth-14 ~ .row-tip { padding-left: 178px; } .depth-15 ~ .row-tip { padding-left: 190px; } .depth-16 ~ .row-tip { padding-left: 202px; }
+.hierarchy-disclosure-cell, .folder-name { margin-left: calc(var(--depth, 0) * 12px); }
+.tooltip.row-tip { padding-left: calc(10px + var(--depth, 0) * 12px); }
 .hierarchy-disclosure { width: 14px; height: 20px; border-radius: var(--r-xs); cursor: pointer; background-size: 12px 12px; background-repeat: no-repeat; background-position: 1px 3px; opacity: 0.72; }
 .hierarchy-disclosure:hover { background-color: var(--bg-hover); opacity: 1; }
 .hierarchy-disclosure.expanded { background-image: url(project://assets/ui/icons/chevron-down.png); }
@@ -322,10 +317,8 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .field-foldout { position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; background-color: transparent; pointer-events: auto; }
 .field-foldout > * { pointer-events: none; }
 .field-foldout:hover { background-color: var(--bg-hover); }
-.field-foldout img { position: absolute; left: 6px; top: 7px; width: 12px; height: 12px; pointer-events: none; }
-.field-foldout-title { position: absolute; left: 22px; right: 8px; top: 0; height: 100%; align-content: center; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; pointer-events: none; }
-.field-foldout.foldout-depth-2 img { left: 28px; } .field-foldout.foldout-depth-3 img { left: 50px; } .field-foldout.foldout-depth-4 img { left: 72px; }
-.field-foldout.foldout-depth-2 .field-foldout-title { left: 44px; } .field-foldout.foldout-depth-3 .field-foldout-title { left: 66px; } .field-foldout.foldout-depth-4 .field-foldout-title { left: 88px; }
+.field-foldout img { position: absolute; left: max(6px, 6px + (var(--foldout-depth, 0) - 1) * 22px); top: 7px; width: 12px; height: 12px; pointer-events: none; }
+.field-foldout-title { position: absolute; left: max(22px, 22px + (var(--foldout-depth, 0) - 1) * 22px); right: 8px; top: 0; height: 100%; align-content: center; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; pointer-events: none; }
 .ui-style-section { position: relative; width: 100%; height: 100%; background-color: transparent; }
 .ui-style-section > label { position: absolute; top: 0; height: 100%; align-content: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ui-style-name { left: 20px; right: 156px; font-weight: 700; }
@@ -341,8 +334,7 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .inspector-field, .field-channels, .field-array-actions { display: flex; flex-direction: row; }
 .inspector-field { position: relative; width: 100%; padding: 3px 0; height: 26px; align-items: center; font-size: 11px; }
 .inspector-field.overridden::before { content: ""; position: absolute; left: 2px; top: 4px; width: 2px; height: 18px; background-color: var(--accent-gold); }
-.field-name { width: 30%; min-width: 72px; max-width: 128px; flex-shrink: 0; margin-left: 8px; margin-right: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
-.field-name.foldout-depth-1 { margin-left: 22px; } .field-name.foldout-depth-2 { margin-left: 44px; } .field-name.foldout-depth-3 { margin-left: 66px; } .field-name.foldout-depth-4 { margin-left: 88px; }
+.field-name { width: 30%; min-width: 72px; max-width: 128px; flex-shrink: 0; margin-left: max(8px, var(--foldout-depth, 0) * 22px); margin-right: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
 .inspector-field.overridden .field-name { color: var(--text); font-weight: 700; }
 .field-value, .field-channels { flex-grow: 1; min-width: 0; }
 .field-range { flex-grow: 1; width: 0; min-width: 0; height: 20px; margin-right: 4px; }

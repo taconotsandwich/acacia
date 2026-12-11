@@ -269,7 +269,6 @@ impl Picker {
                                 (false, true) => "grouped",
                                 (false, false) => "",
                             },
-                            depth: 0,
                             folder: None,
                         }
                     })
@@ -304,7 +303,6 @@ impl Picker {
                                 (true, true) => "checked",
                                 (true, false) => "current",
                             },
-                            depth: 0,
                             folder: None,
                         }
                     })
@@ -368,7 +366,6 @@ pub(super) fn publish(
                 .text("path", &option.path)
                 .text("icon", option.icon)
                 .text("state", option.state)
-                .text("depth", format!("depth-{}", option.depth.clamp(0, 16)))
                 .flag("folder", option.folder.is_some())
                 .flag("expanded", option.folder == Some(true))
                 .flag("collapsed", option.folder == Some(false))
