@@ -119,7 +119,7 @@ impl EditorShell {
             .resource::<EditorDock>()
             .and_then(|dock| dock.frames.get(&window).cloned());
         let snapshot = session.read();
-        let fallback;
+        let mut fallback;
         let menus = if self.menus.entries().is_empty() {
             fallback = menus::model::build(
                 &snapshot.snapshot,
@@ -128,6 +128,9 @@ impl EditorShell {
                 &self.authoring,
                 self.native_menus,
             );
+            if self.native_menus {
+                fallback.insert(0, menus::model::application_menu());
+            }
             &fallback
         } else {
             self.menus.entries()

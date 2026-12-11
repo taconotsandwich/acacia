@@ -240,16 +240,11 @@ impl LauncherController {
     /// unless it was that project.
     pub fn remove<T: Trash>(&mut self, path: &Path, removal: ProjectRemoval, trash: &T) -> Result<(), LauncherError> {
         self.refresh();
-        let project = self
-            .projects
-            .iter()
-            .find(|project| project.path == path)
-            .ok_or_else(|| LauncherError::ProjectNotListed(path.display().to_string()))?;
+        if !self.projects.iter().any(|project| project.path == path) {
+            return Err(LauncherError::ProjectNotListed(path.display().to_string()));
+        }
         match removal {
-            ProjectRemoval::Unregister if removable_from_list(project.external, project.missing) => {
-                unregister_project(&self.store, &mut self.config, path)?
-            }
-            ProjectRemoval::Unregister => return Err(LauncherError::ProjectRemovalUnavailable),
+            ProjectRemoval::Unregister => unregister_project(&self.store, &mut self.config, path)?,
             // A folder that has gone is not found, and stays in the list.
             ProjectRemoval::Trash => delete_project(&self.store, &mut self.config, path, trash)?,
         }
@@ -498,15 +493,13 @@ fn read_history(files: &StartupFiles) -> Vec<StepDuration> {
         .unwrap_or_default()
 }
 
-/// Whether the delete dialog should offer "Remove from List" for a project
-/// with these flags. Removing from the list drops the launcher's known/recent
-/// entry without touching disk, so it is offered when the folder is `missing`
-/// (gone from disk -- it can never be moved to Trash, and would otherwise be
-/// stuck in the list forever) or when the project is `external` (registered
-/// from outside the launcher's project root, where removing the entry and
-/// deleting the folder are two distinct user intents).
-pub fn removable_from_list(external: bool, missing: bool) -> bool {
-    external || missing
+/// Whether the launcher offers "Remove from List" for a project with these
+/// flags. Removing from the list never touches disk: external and missing
+/// projects drop their known/recent entries, and projects under the project
+/// root are also persisted as excluded so discovery skips them until imported
+/// again.
+pub fn removable_from_list(_external: bool, _missing: bool) -> bool {
+    true
 }
 
 /// Whether the delete dialog should offer "Move to Trash": only while the

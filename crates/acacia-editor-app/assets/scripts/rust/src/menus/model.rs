@@ -79,38 +79,37 @@ pub fn build(
     worlds.push(item("new-world", "General World", true, None, true));
     let world = snapshot.can_save_world && editing;
     let build = editing && !workflow.is_building;
-    let file = WindowMenu::new(
-        "menu-file",
-        "File",
-        vec![
-            Entry::Menu(WindowMenu::new("menu-world", "New World", worlds)),
-            item("open-world", "Open World…", true, Some(("KeyO", false)), true),
-            Entry::Separator,
-            item("save", "Save World", world, Some(("KeyS", false)), true),
-            item("save-as", "Save World As…", world, Some(("KeyS", true)), true),
-            item("close-world", "Close World", world, None, true),
-            Entry::Separator,
-            item("build-scripts", "Build Scripts", build, Some(("KeyB", false)), true),
-            item(
-                "open-build",
-                if capabilities.can_open_build_window {
-                    "Build…"
-                } else {
-                    "Build… (enable a platform-build package in Project Settings)"
-                },
-                capabilities.can_open_build_window && build,
-                None,
-                true,
-            ),
-            Entry::Separator,
-            item("new-project", "New Project…", true, None, true),
-            item("open-project", "Open Project…", true, Some(("KeyO", true)), true),
-            recent(snapshot),
-            Entry::Separator,
-            item("return-to-launcher", "Return to Launcher", true, None, true),
-            item("quit", "Exit", true, None, true),
-        ],
-    );
+    let mut file_entries = vec![
+        Entry::Menu(WindowMenu::new("menu-world", "New World", worlds)),
+        item("open-world", "Open World…", true, Some(("KeyO", false)), true),
+        Entry::Separator,
+        item("save", "Save World", world, Some(("KeyS", false)), true),
+        item("save-as", "Save World As…", world, Some(("KeyS", true)), true),
+        item("close-world", "Close World", world, None, true),
+        Entry::Separator,
+        item("build-scripts", "Build Scripts", build, Some(("KeyB", false)), true),
+        item(
+            "open-build",
+            if capabilities.can_open_build_window {
+                "Build…"
+            } else {
+                "Build… (enable a platform-build package in Project Settings)"
+            },
+            capabilities.can_open_build_window && build,
+            None,
+            true,
+        ),
+        Entry::Separator,
+        item("new-project", "New Project…", true, None, true),
+        item("open-project", "Open Project…", true, Some(("KeyO", true)), true),
+        recent(snapshot),
+        Entry::Separator,
+        item("return-to-launcher", "Return to Launcher", true, None, true),
+    ];
+    if !native {
+        file_entries.push(item("quit", "Exit", true, None, true));
+    }
+    let file = WindowMenu::new("menu-file", "File", file_entries);
     let edits = acacia_editor::presentation::commands::EditCommandState {
         playing: !editing,
         can_undo: snapshot.can_undo,

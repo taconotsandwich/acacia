@@ -343,12 +343,53 @@ fn transition(
         .unwrap_or_default()
 }
 
-fn save_decision(response: rfd::MessageDialogResult) -> DialogResponse {
-    DialogResponse::SaveChanges(match response {
-        rfd::MessageDialogResult::Yes => SaveDecision::Save,
-        rfd::MessageDialogResult::No => SaveDecision::Discard,
+#[derive(Clone, Copy)]
+pub(super) struct ThreeChoiceButtons {
+    pub(super) save: &'static str,
+    pub(super) discard: &'static str,
+    pub(super) cancel: &'static str,
+}
+
+const WORLD_SAVE_BUTTONS: ThreeChoiceButtons = ThreeChoiceButtons {
+    save: "Save",
+    discard: "Don't Save",
+    cancel: "Cancel",
+};
+
+const PREVIEW_SAVE_BUTTONS: ThreeChoiceButtons = ThreeChoiceButtons {
+    save: "Apply",
+    discard: "Discard",
+    cancel: "Cancel",
+};
+
+pub(super) fn three_choice_buttons(buttons: ThreeChoiceButtons) -> rfd::MessageButtons {
+    rfd::MessageButtons::YesNoCancelCustom(buttons.save.into(), buttons.discard.into(), buttons.cancel.into())
+}
+
+pub(super) fn three_choice_decision(buttons: ThreeChoiceButtons, response: rfd::MessageDialogResult) -> SaveDecision {
+    match response {
+        rfd::MessageDialogResult::Custom(label) if label == buttons.save => SaveDecision::Save,
+        rfd::MessageDialogResult::Custom(label) if label == buttons.discard => SaveDecision::Discard,
         _ => SaveDecision::Cancel,
-    })
+    }
+}
+
+fn present_three_choice_save(
+    world: &World,
+    title: impl Into<String>,
+    description: impl Into<String>,
+    buttons: ThreeChoiceButtons,
+) -> PendingDialog {
+    PendingDialog::message(
+        DialogKind::SaveChanges,
+        world,
+        rfd::AsyncMessageDialog::new()
+            .set_level(rfd::MessageLevel::Warning)
+            .set_title(title)
+            .set_description(description)
+            .set_buttons(three_choice_buttons(buttons)),
+        move |response| DialogResponse::SaveChanges(three_choice_decision(buttons, response)),
+    )
 }
 
 fn answer_save_changes(
@@ -390,29 +431,21 @@ fn present_document_update(
                 .request_close_for(PRIMARY_WINDOW_ID);
             None
         }
-        DocumentRequest::SaveChanges(intent) => Some(PendingDialog::message(
-            DialogKind::SaveChanges,
+        DocumentRequest::SaveChanges(intent) => Some(present_three_choice_save(
             world,
-            rfd::AsyncMessageDialog::new()
-                .set_level(rfd::MessageLevel::Warning)
-                .set_title("Unsaved Changes")
-                .set_description(if intent == DocumentIntent::Quit {
-                    "Save changes to the current world before quitting?"
-                } else {
-                    "Save changes to the current world?"
-                })
-                .set_buttons(rfd::MessageButtons::YesNoCancel),
-            save_decision,
+            "Unsaved Changes",
+            if intent == DocumentIntent::Quit {
+                "Save changes to the current world before quitting?"
+            } else {
+                "Save changes to the current world?"
+            },
+            WORLD_SAVE_BUTTONS,
         )),
-        DocumentRequest::ApplyPreview(unsaved) => Some(PendingDialog::message(
-            DialogKind::SaveChanges,
+        DocumentRequest::ApplyPreview(unsaved) => Some(present_three_choice_save(
             world,
-            rfd::AsyncMessageDialog::new()
-                .set_level(rfd::MessageLevel::Warning)
-                .set_title(unsaved.prompt.title)
-                .set_description(unsaved.prompt.description)
-                .set_buttons(rfd::MessageButtons::YesNoCancel),
-            save_decision,
+            unsaved.prompt.title,
+            unsaved.prompt.description,
+            PREVIEW_SAVE_BUTTONS,
         )),
         DocumentRequest::ChooseWorld => {
             let mut dialog = rfd::AsyncFileDialog::new();

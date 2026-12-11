@@ -324,3 +324,69 @@ fn scan_marks_project_invalid_when_editor_manifest_lacks_packages() {
     let expected_missing = BTreeSet::from(["acacia-post", "acacia-rendering", "acacia-rendering3d"]);
     assert_eq!(actual_missing, expected_missing, "status was {status}");
 }
+
+#[test]
+fn excluded_in_root_project_stays_hidden_across_rescans_and_restarts_until_import() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+    let hidden = create_project_with_git(&store, &mut config, "hidden-game", &profile_packages("2d"), true)
+        .unwrap()
+        .path;
+    let visible = create_project_with_git(&store, &mut config, "visible-game", &profile_packages("2d"), true)
+        .unwrap()
+        .path;
+
+    crate::sessions::unregister_project(&store, &mut config, &hidden).unwrap();
+
+    assert!(hidden.is_dir(), "removing from list keeps the folder on disk");
+    assert_eq!(config.excluded_projects, vec![hidden.clone()]);
+    let scanned: Vec<_> = scan_projects(&config).into_iter().map(|project| project.path).collect();
+    assert_eq!(scanned, vec![visible.clone()]);
+
+    // Reloading state simulates restarting the launcher.
+    let mut restarted = store.load_config().unwrap().config;
+    assert_eq!(restarted.excluded_projects, vec![hidden.clone()]);
+    let rescanned: Vec<_> = scan_projects(&restarted)
+        .into_iter()
+        .map(|project| project.path)
+        .collect();
+    assert_eq!(rescanned, vec![visible.clone()]);
+
+    // Importing the excluded folder clears the exclusion and restores it across restarts.
+    register_project(&store, &mut restarted, &hidden).unwrap();
+    assert!(restarted.excluded_projects.is_empty());
+    let after_import: BTreeSet<_> = scan_projects(&restarted)
+        .into_iter()
+        .map(|project| project.path)
+        .collect();
+    assert_eq!(after_import, BTreeSet::from([hidden.clone(), visible.clone()]));
+
+    let reloaded = store.load_config().unwrap().config;
+    assert!(reloaded.excluded_projects.is_empty());
+    let after_restart: BTreeSet<_> = scan_projects(&reloaded)
+        .into_iter()
+        .map(|project| project.path)
+        .collect();
+    assert_eq!(after_restart, BTreeSet::from([hidden, visible]));
+}
+
+#[test]
+fn creating_a_project_at_a_previously_excluded_path_clears_its_exclusion() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    let root = temp.path().join("projects");
+    set_project_root(&store, &mut config, &root).unwrap();
+
+    let by_packages = root.join("recreated-packages");
+    let by_template = root.join("recreated-template");
+    config.excluded_projects = vec![by_packages.clone(), by_template.clone()];
+
+    create_project_with_git(&store, &mut config, "recreated-packages", &[], true).unwrap();
+    assert_eq!(config.excluded_projects, vec![by_template.clone()]);
+
+    create_project_from_template(&store, &mut config, "recreated-template", "sample-core", true).unwrap();
+    assert!(config.excluded_projects.is_empty());
+}

@@ -25,10 +25,9 @@ pub fn delete_project<T: Trash>(
 }
 
 /// Drop a project from the launcher's known/recent lists without touching its
-/// filesystem folder. Unlike `delete_project`, this never moves anything to
-/// Trash: it exists for externally-registered projects, where "remove from
-/// the launcher" and "delete the folder" are two different user intents that
-/// the launcher previously conflated into a single always-Trash action.
+/// filesystem folder. When the project lives inside `config.project_root`, its
+/// path is persisted in `config.excluded_projects` so discovery skips it across
+/// rescans and restarts until it is imported again.
 pub fn unregister_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
@@ -40,6 +39,9 @@ pub fn unregister_project(
         return Err(LauncherError::ProjectInUse(path.display().to_string()));
     }
     remove_project_records(config, &path);
+    if path.starts_with(&config.project_root) {
+        config.excluded_projects.push(path);
+    }
     store.save_config(config)
 }
 
@@ -66,6 +68,7 @@ pub fn editor_running(store: &LauncherStore, config: &LauncherConfig, path: &Pat
 fn remove_project_records(config: &mut LauncherConfig, path: &Path) {
     config.known_projects.retain(|record| record.path != path);
     config.recent_projects.retain(|record| record.path != path);
+    config.excluded_projects.retain(|excluded| excluded != path);
     config.active_sessions.retain(|session| session.project_path != path);
 }
 

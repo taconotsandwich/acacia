@@ -62,6 +62,7 @@ fn removal_acts_on_its_project_and_keeps_another_selection() {
     let mut controller = controller(root.path());
     let first = controller.create("first-project").unwrap();
     let second = controller.create("second-project").unwrap();
+    let third = controller.create("third-project").unwrap();
     let trash = RecordingTrash(root.path().to_owned(), RefCell::new(Vec::new()));
     let index = controller
         .projects()
@@ -69,15 +70,37 @@ fn removal_acts_on_its_project_and_keeps_another_selection() {
         .position(|row| row.path == second.path)
         .unwrap() as i32;
     controller.select(index);
-    assert!(matches!(
-        controller.remove(&first.path, ProjectRemoval::Unregister, &trash),
-        Err(LauncherError::ProjectRemovalUnavailable)
-    ));
-    controller.remove(&first.path, ProjectRemoval::Trash, &trash).unwrap();
-    assert_eq!(*trash.1.borrow(), vec![first.path.clone()]);
+
+    controller
+        .remove(&first.path, ProjectRemoval::Unregister, &trash)
+        .unwrap();
+    assert!(first.path.is_dir(), "unregister leaves the in-root folder on disk");
+    assert!(trash.1.borrow().is_empty());
+    assert!(!controller.projects().iter().any(|row| row.path == first.path));
     assert_eq!(controller.selection().unwrap().path, second.path);
     assert!(matches!(
-        controller.remove(&first.path, ProjectRemoval::Trash, &trash),
+        controller.remove(&first.path, ProjectRemoval::Unregister, &trash),
+        Err(LauncherError::ProjectNotListed(_))
+    ));
+
+    // A rescan keeps the removed in-root project hidden until it is imported again.
+    controller.refresh();
+    assert!(!controller.projects().iter().any(|row| row.path == first.path));
+    controller.register(first.path.clone()).unwrap();
+    assert!(controller.projects().iter().any(|row| row.path == first.path));
+    controller.select(
+        controller
+            .projects()
+            .iter()
+            .position(|row| row.path == second.path)
+            .unwrap() as i32,
+    );
+
+    controller.remove(&third.path, ProjectRemoval::Trash, &trash).unwrap();
+    assert_eq!(*trash.1.borrow(), vec![third.path.clone()]);
+    assert_eq!(controller.selection().unwrap().path, second.path);
+    assert!(matches!(
+        controller.remove(&third.path, ProjectRemoval::Trash, &trash),
         Err(LauncherError::ProjectNotListed(_))
     ));
     controller.remove(&second.path, ProjectRemoval::Trash, &trash).unwrap();
@@ -172,8 +195,8 @@ fn delete_rule_offers_remove_from_list_for_a_missing_external_project() {
 }
 
 #[test]
-fn delete_rule_offers_only_trash_for_an_existing_internal_project() {
-    assert!(!removable_from_list(false, false));
+fn delete_rule_offers_both_for_an_existing_internal_project() {
+    assert!(removable_from_list(false, false));
     assert!(movable_to_trash(false));
 }
 

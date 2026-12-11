@@ -123,6 +123,7 @@ enabled = ["acacia-rendering2d"]
             "separable_blur",
             "shadow",
             "sprite",
+            "sprite_cull",
         ])
     );
 }

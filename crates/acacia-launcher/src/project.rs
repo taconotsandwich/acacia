@@ -27,9 +27,9 @@ pub struct ProjectInfo {
     pub external: bool,
     /// The project's folder is gone from disk. Distinct from `!valid`, which
     /// also covers a folder that exists but has an unreadable/unsupported
-    /// manifest. Drives whether the launcher offers "Remove from List"
-    /// (a missing folder can never be moved to Trash, so it would otherwise be
-    /// stuck in the list forever).
+    /// manifest. Drives whether the launcher offers "Move to Trash" and
+    /// "Locate…", since a missing folder cannot be opened, revealed, or moved
+    /// to Trash.
     pub missing: bool,
     pub status: String,
     /// The engine version `acacia.toml` names, when it loads.
@@ -85,11 +85,12 @@ pub fn scan_projects_with_editor_manifest(
     config: &LauncherConfig,
     editor_manifest: Option<&EditorPackageBuildManifest>,
 ) -> Vec<ProjectInfo> {
+    let excluded: BTreeSet<&Path> = config.excluded_projects.iter().map(PathBuf::as_path).collect();
     let mut paths = BTreeMap::<PathBuf, Option<u64>>::new();
     if let Ok(entries) = fs::read_dir(&config.project_root) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.is_dir() && path.join("acacia.toml").exists() {
+            if !excluded.contains(path.as_path()) && path.is_dir() && path.join("acacia.toml").exists() {
                 paths.entry(path).or_insert(None);
             }
         }
@@ -236,6 +237,7 @@ pub fn create_project_with_git(
     )
     .map_err(|err| LauncherError::ProjectCreate(err.to_string()))?;
 
+    clear_excluded_project(config, &project_dir);
     add_known_project(config, project_dir.clone());
     mark_recent(config, project_dir.clone());
     store.save_config(config)?;
@@ -268,6 +270,7 @@ pub fn create_project_from_template(
     )
     .map_err(|err| LauncherError::ProjectCreate(err.to_string()))?;
 
+    clear_excluded_project(config, &project_dir);
     add_known_project(config, project_dir.clone());
     mark_recent(config, project_dir.clone());
     store.save_config(config)?;
@@ -290,6 +293,7 @@ pub fn register_project(
         return Err(LauncherError::ProjectNotFound(path.display().to_string()));
     }
     ProjectManifest::load(&path)?;
+    clear_excluded_project(config, &path);
     add_known_project(config, path.clone());
     store.save_config(config)?;
     Ok(project_info(config, path, None))
@@ -357,6 +361,10 @@ fn package_domain_label(domain: EnginePackageDomain) -> &'static str {
         EnginePackageDomain::BuildFoundation => "Build",
         EnginePackageDomain::Platform => "Platform",
     }
+}
+
+fn clear_excluded_project(config: &mut LauncherConfig, path: &Path) {
+    config.excluded_projects.retain(|excluded| excluded != path);
 }
 
 fn add_known_project(config: &mut LauncherConfig, path: PathBuf) {

@@ -4,7 +4,7 @@ pub enum ShaderError {
     #[error("baked shader variant '{shader}' [{defines}] is not linked")]
     PackageNotFound { shader: String, defines: String },
 
-    #[error("GPU rejected a baked shader package: {0}")]
+    #[error("{0}")]
     Gpu(#[from] acacia_gpu::GpuError),
 
     #[cfg(feature = "authoring")]
@@ -42,6 +42,6 @@ pub enum ShaderError {
     Provider { message: String },
 }
 
-#[cfg(all(test, feature = "authoring"))]
+#[cfg(test)]
 #[path = "tests/error/mod.rs"]
 mod tests;

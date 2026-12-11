@@ -83,11 +83,15 @@ pub fn built_script_assembly(project_dir: &Path) -> Result<Option<PathBuf>, supe
 
 /// Compare the project's C# script sources against its last completed script
 /// build. Filesystem-only and cheap enough to run on the UI thread at play-enter:
-/// it walks [`SCRIPT_SOURCE_ROOTS`] and stats one manifest.
+/// it first checks whether managed scripting is enabled and has an active entry
+/// project, then walks [`SCRIPT_SOURCE_ROOTS`] and stats one manifest.
 ///
 /// Unreadable entries are skipped rather than guessed at - a source the editor
 /// cannot stat cannot be shown to be newer than the build.
 pub fn script_build_state(project_dir: &Path) -> ScriptBuildState {
+    if !has_managed_script_build(project_dir) {
+        return ScriptBuildState::NoSources;
+    }
     let Some((newest_source, source_modified)) = newest_script_source(project_dir) else {
         return ScriptBuildState::NoSources;
     };
@@ -100,6 +104,66 @@ pub fn script_build_state(project_dir: &Path) -> ScriptBuildState {
     } else {
         ScriptBuildState::Fresh
     }
+}
+
+/// Whether `project_dir` has an active managed C# build.
+///
+/// Managed compilation applies only when `acacia-script-cs` is enabled in the
+/// project manifest and an entry `.csproj` resolves under `assets/scripts/csharp`.
+/// An implicit single-project scaffold with no `.cs` files counts as scriptless;
+/// a generator-only project opts in by naming `[scripting].entry_assembly`.
+fn has_managed_script_build(project_dir: &Path) -> bool {
+    let Ok(manifest) = acacia_project::manifest::ProjectManifest::load(project_dir) else {
+        return false;
+    };
+    let Ok(packages) = manifest.resolve_engine_packages() else {
+        return false;
+    };
+    if !packages.contains("acacia-script-cs") {
+        return false;
+    }
+    let scripts_dir = project_dir.join("assets/scripts/csharp");
+    let explicit_entry = manifest
+        .scripting
+        .entry_assembly
+        .as_deref()
+        .map(str::trim)
+        .filter(|name| !name.is_empty());
+    if acacia_project::scaffold::resolve_entry_csproj(&scripts_dir, explicit_entry).is_err() {
+        return false;
+    }
+    explicit_entry.is_some() || has_csharp_source(&scripts_dir)
+}
+
+/// True when `root` contains at least one authored `.cs` file outside build
+/// intermediate directories.
+fn has_csharp_source(root: &Path) -> bool {
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(directory) = pending.pop() {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
+            if file_type.is_dir() {
+                let name = entry.file_name();
+                let skip = name
+                    .to_str()
+                    .is_some_and(|name| BUILD_INTERMEDIATE_DIRS.contains(&name) || name.starts_with('.'));
+                if !skip {
+                    pending.push(path);
+                }
+                continue;
+            }
+            if path.extension().and_then(|extension| extension.to_str()) == Some("cs") {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// The most recently modified script source under any of [`SCRIPT_SOURCE_ROOTS`],

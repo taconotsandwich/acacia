@@ -243,9 +243,9 @@
   </template>
   <template name="command-palette-row">
     <button id="command-palette-row" class="command-palette-row" acacia-item-key="$key" acacia-bind-class="$item.palette-state" command="--command-palette-select" acacia-focusable="false" style="height: 32px">
-      <div class="command-palette-icon" acacia-bind-class="$item.palette-icon"></div>
-      <label class="command-palette-label" acacia-bind-text="$item.palette-label"></label>
-      <label class="command-palette-category" acacia-bind-text="$item.palette-category"></label>
+      <div id="command-palette-icon" class="command-palette-icon" acacia-bind-class="$item.palette-icon"></div>
+      <label id="command-palette-label" class="command-palette-label" acacia-bind-text="$item.palette-label"></label>
+      <label id="command-palette-category" class="command-palette-category" acacia-bind-text="$item.palette-category"></label>
       <label class="command-palette-shortcut" acacia-bind-hidden="!$item.palette-has-shortcut" acacia-bind-text="$item.palette-shortcut"></label>
     </button>
   </template>

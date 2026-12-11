@@ -120,6 +120,7 @@ impl LauncherStore {
             graphics_backend: settings.graphics_backend,
             known_projects: normalize_records(state.known_projects)?,
             recent_projects: normalize_records(state.recent_projects)?,
+            excluded_projects: normalize_paths(state.excluded_projects)?,
             active_sessions: state.active_sessions,
         };
         // Nothing watches an editor close, so the session it leaves behind is
@@ -143,6 +144,7 @@ impl LauncherStore {
         let state = LauncherStateFile {
             known_projects: config.known_projects.clone(),
             recent_projects: config.recent_projects.clone(),
+            excluded_projects: config.excluded_projects.clone(),
             active_sessions: config.active_sessions.clone(),
         };
         write_atomically(&self.settings_path(), &toml::to_string_pretty(&settings)?)?;
@@ -259,7 +261,21 @@ impl Default for LauncherSettingsFile {
 struct LauncherStateFile {
     known_projects: Vec<ProjectRecord>,
     recent_projects: Vec<ProjectRecord>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    excluded_projects: Vec<PathBuf>,
     active_sessions: Vec<EditorSession>,
+}
+
+fn normalize_paths(paths: Vec<PathBuf>) -> Result<Vec<PathBuf>, LauncherError> {
+    let expanded = paths
+        .into_iter()
+        .map(|path| expand_user_path(&path))
+        .collect::<Result<Vec<_>, LauncherError>>()?;
+    Ok(acacia_project::manifest::dedupe_preserving_order(
+        expanded,
+        None,
+        |path| path.clone(),
+    ))
 }
 
 fn normalize_records(records: Vec<ProjectRecord>) -> Result<Vec<ProjectRecord>, LauncherError> {

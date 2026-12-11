@@ -386,7 +386,7 @@ fn build_catalog(
                     label: entry.title.clone(),
                     label_lower: entry.title.to_ascii_lowercase(),
                     category: "Panel",
-                    icon: "panel",
+                    icon: "palette-icon-panel",
                     shortcut: String::new(),
                     target: PaletteTarget::Panel(entry.id.clone()),
                 });
@@ -401,7 +401,7 @@ fn build_catalog(
                     label: spec.title.to_owned(),
                     label_lower: spec.title.to_ascii_lowercase(),
                     category: "Panel",
-                    icon: "panel",
+                    icon: "palette-icon-panel",
                     shortcut: String::new(),
                     target: PaletteTarget::Panel(id),
                 });
@@ -415,7 +415,7 @@ fn build_catalog(
                 label: window.id.clone(),
                 label_lower: window.id.to_ascii_lowercase(),
                 category: "Panel",
-                icon: "panel",
+                icon: "palette-icon-panel",
                 shortcut: String::new(),
                 target: PaletteTarget::Panel(window.id.clone()),
             });
@@ -429,7 +429,7 @@ fn build_catalog(
             label_lower: node.name.to_ascii_lowercase(),
             label: node.name.clone(),
             category: "World Node",
-            icon: "node",
+            icon: "palette-icon-node",
             shortcut: String::new(),
             target: PaletteTarget::Node(node.id.clone()),
         });
@@ -445,7 +445,7 @@ fn build_catalog(
             label_lower: label.to_ascii_lowercase(),
             label,
             category: "Asset",
-            icon: "asset",
+            icon: "palette-icon-asset",
             shortcut: String::new(),
             target: PaletteTarget::Asset(asset.id.clone()),
         });
@@ -475,7 +475,7 @@ fn collect_menu_commands(menu: &WindowMenu, seen: &mut BTreeSet<String>, out: &m
                     label: item.label.clone(),
                     label_lower: item.label.to_ascii_lowercase(),
                     category: "Command",
-                    icon: "command",
+                    icon: "palette-icon-command",
                     shortcut,
                     target: PaletteTarget::Command(item.id.clone()),
                 });

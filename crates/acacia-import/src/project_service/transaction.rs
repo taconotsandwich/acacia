@@ -76,6 +76,10 @@ impl ProjectImportTransaction<'_> {
         Ok((generation, report))
     }
 
+    pub(crate) fn is_asset_dir(&self, path: &Path) -> bool {
+        self.coordinator().is_asset_dir(path)
+    }
+
     pub(crate) fn registry_asset_path(&self, path: &Path) -> Result<String, AssetRegistryError> {
         self.coordinator().registry_asset_path(path)
     }
