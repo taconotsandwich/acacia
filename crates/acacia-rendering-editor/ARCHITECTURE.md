@@ -21,8 +21,7 @@ Package: `acacia-rendering`. Zone: tooling.
   and the app they run, which `acacia-rendering3d-editor` extends.
 - Registers the Play presenter (`PlayPresenter`): opens the player's
   device and plugin assembly, renders offscreen at the Game View's size
-  and publishes each frame into the shared frame ring, by readback or by
-  GPU copy into a slot texture.
+  and fills the shared frame ring by readback or slot-texture GPU copy.
 
 ## Layout
 
@@ -64,15 +63,13 @@ Package: `acacia-rendering`. Zone: tooling.
    the newest frame it has.
 6. The overlays draw from one `ViewportPalette` of `acacia-editor-theme`
    (`ViewportRenderer::palette`): the transform gizmo's
-   `TransformGizmoPalette`, which equals its default, the selection
-   outline, the icons, the light handles, the 2D camera guides, the 3D
-   guides, the orientation widget, the box selection marquee and, through
-   `WorldViewInfo::palette`, every extension. The 2D grid
-   (`draw_editor_2d_grid`), the CPU 2D gizmo fallback
-   (`EDITOR_GIZMO_2D_*`) and the editor cameras' clear color
-   (`EDITOR_CAMERA_CLEAR_COLOR`, the canvas color) read the theme's
-   constants directly, with the same values as the palette;
-   `src/tests/viewport/palette.rs` checks every contributor against it.
+   `TransformGizmoPalette` (its default), the selection outline, icons,
+   light handles, 2D camera and 3D guides, the orientation widget, the box
+   selection marquee and, through `WorldViewInfo::palette`, every
+   extension. The 2D grid (`draw_editor_2d_grid`), the CPU 2D gizmo
+   fallback (`EDITOR_GIZMO_2D_*`) and the cameras' canvas clear color
+   (`EDITOR_CAMERA_CLEAR_COLOR`) read the theme's constants, equal to the
+   palette's; `src/tests/viewport/palette.rs` checks every contributor.
 7. Overlay sizes are logical pixels. The gizmo camera carries the
    window's scale factor into `GizmoCameraView`, which scales the
    transform gizmo's lengths, line widths, markers and hit radii; the CPU
@@ -95,13 +92,12 @@ Package: `acacia-rendering`. Zone: tooling.
     under the resting pointer, picked once a frame, in `--text-2` at 0.6.
     The hover ring is left out on a selected node, during a gizmo drag and
     while the camera moves; the runtime surface rings nothing.
-11. The orientation widget (`viewport/orientation.rs`) sits in the 3D
-    view's top-right corner, below the view's toolbar, and hides in the 2D
-    view and in views shorter than 240 logical pixels. It is painted on the
-    authoring overlay, back to front, and takes the pointer before the
-    gizmo and the hover ring. `align_view` turns only the camera's yaw and
-    pitch, eased over 180 ms; any navigation stops the turn, and a turning
-    view asks for frames through `pipelines_need_frame`.
+11. The orientation widget (`viewport/orientation.rs`) sits top-right in
+    the 3D view, below its toolbar, and hides in 2D and in views shorter
+    than 240 logical pixels. Painted back to front on the authoring overlay,
+    it takes the pointer before the gizmo and the hover ring. `align_view`
+    eases only the camera's yaw and pitch over 180 ms; navigation stops it,
+    and a turning view asks for frames through `pipelines_need_frame`.
 12. An active loaded node with a component a package marks
     (`GizmoIconComponent`) shows a 24 logical pixel line icon
     (`viewport/gizmo_icons.rs`): `--text-2`, `--text` hovered, the accent
@@ -111,10 +107,9 @@ Package: `acacia-rendering`. Zone: tooling.
 14. The active light's handles (`viewport/light_handles.rs`) are 8
     logical pixel accent squares, 3D only; a drag previews in the shown
     world until `end_light_drag` keeps or reverts it.
-15. `nodes_in_rect` meets an active loaded node by the screen rectangle
-    around its framing sphere or by its icon. The box selection marquee
-    (`viewport/box_select.rs`) is drawn last on the authoring overlay: the
-    accent at 0.12 over its rectangle, ringed in the accent.
+15. `nodes_in_rect` meets an active loaded node by its framing sphere's
+    screen rectangle or its icon. The marquee (`viewport/box_select.rs`) is
+    drawn last on the authoring overlay: the accent at 0.12, ringed in it.
 16. `WorldViewProjection::screen_point` follows the 2D view's rectangle or
     the 3D camera. `extension_pointer` offers a press to each extension in
     turn; the first that takes it keeps the drag and release.
