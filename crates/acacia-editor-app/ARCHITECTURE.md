@@ -105,7 +105,9 @@ Package: `acacia-editor`. Zone: tooling.
 
 - `src/tests/`: arguments, asset images, the editor driver, editor UI
   documents, native dialogs and windows, session presentation, startup
-  reporting and surfaces.
+  reporting and surfaces. Other crates' tests include the editor driver
+  by path; it routes menu shortcuts with Control as the primary modifier
+  on every host, so their results do not depend on the host.
 - `tests/integration/`: play overlay, photometric exposure and texture
   sources.
 - Steps: `breadth.acacia-editor-app`, `breadth.acacia-editor-app.lib`,
