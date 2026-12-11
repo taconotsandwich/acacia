@@ -184,13 +184,21 @@ fn linux_cross_tool_names(tool: &str) -> [String; 2] {
     ]
 }
 
-/// Wire the Android NDK cross toolchain into the runtime `cargo build`.
-fn configure_android_runtime_build_env(command: &mut std::process::Command) -> Result<(), CliError> {
+/// Resolve the Android NDK root and LLVM toolchain executables Acacia uses
+/// for Android runtime and native builds.
+pub(super) fn resolve_android_native_toolchain()
+-> Result<acacia_project::native_build::AndroidNativeToolchain, CliError> {
     let ndk = resolve_android_ndk().ok_or_else(|| {
         CliError::Other(
             "Android build requires the Android NDK. Set ANDROID_NDK_HOME, or install an NDK into the Android SDK (ANDROID_HOME, the default SDK directory, or the SDK whose adb is on PATH).".to_string(),
         )
     })?;
+    resolve_android_native_toolchain_from_ndk(ndk)
+}
+
+pub(super) fn resolve_android_native_toolchain_from_ndk(
+    ndk: PathBuf,
+) -> Result<acacia_project::native_build::AndroidNativeToolchain, CliError> {
     let bin_dir = android_prebuilt_bin_dir(&ndk).ok_or_else(|| {
         CliError::Other(format!(
             "Android NDK at {} does not contain an LLVM prebuilt toolchain",
@@ -205,17 +213,28 @@ fn configure_android_runtime_build_env(command: &mut std::process::Command) -> R
             return Err(CliError::Other(format!("Android NDK is missing {}", tool.display())));
         }
     }
+    Ok(acacia_project::native_build::AndroidNativeToolchain {
+        ndk_root: ndk,
+        cc: clang,
+        cxx: clangxx,
+        ar,
+    })
+}
 
-    command.env("ANDROID_NDK_HOME", &ndk);
-    command.env("CC_aarch64_linux_android", &clang);
+/// Wire the Android NDK cross toolchain into the runtime `cargo build`.
+fn configure_android_runtime_build_env(command: &mut std::process::Command) -> Result<(), CliError> {
+    let toolchain = resolve_android_native_toolchain()?;
+
+    command.env("ANDROID_NDK_HOME", &toolchain.ndk_root);
+    command.env("CC_aarch64_linux_android", &toolchain.cc);
     // C++ deps (oboe audio backend, meshopt) compile through the `cc` crate,
     // which needs the C++ driver explicitly. Without `CXX_*` cc-rs falls back to
     // the GNU-style name `aarch64-linux-android-clang++`, which the NDK does not
     // ship (its drivers carry the API-level suffix, e.g. `...android26-clang++`),
     // so the C++ sources fail to compile.
-    command.env("CXX_aarch64_linux_android", &clangxx);
-    command.env("AR_aarch64_linux_android", &ar);
-    command.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang);
+    command.env("CXX_aarch64_linux_android", &toolchain.cxx);
+    command.env("AR_aarch64_linux_android", &toolchain.ar);
+    command.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &toolchain.cc);
     Ok(())
 }
 

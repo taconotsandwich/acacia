@@ -23,7 +23,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `target`, `request` | `TestTarget`, `TestRuntime`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
-| `build`, `import_worker` | `project_image`: prepares the editor import target before compiling or publishing the editor-style play image for discovery (including before discovery on Player-filtered runs), and builds the packaged Player image for `TestHost::Player`; `import_worker`: the installed import worker an Editor case starts its project with, and `stage_import_worker` for tests |
+| `build`, `import_worker` | `project_image`: prepares the editor import target, runs host `dev` `[build.native.<id>]` steps once per test image before compiling or publishing the editor-style play image for discovery (including before discovery on Player-filtered runs), and builds the packaged Player image for `TestHost::Player`; `import_worker`: the installed import worker an Editor case starts its project with, and `stage_import_worker` for tests |
 | `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
 | `browser` | `BrowserLease`: a local HTTP server for the web bundle, the socket bridge to the page, console capture, and a pinned Chrome for Testing |

@@ -30,6 +30,8 @@ mod engine_paths_tests;
 mod host_config_tests;
 mod import_handoff;
 mod managed_engine_output;
+#[cfg(unix)]
+mod native_build;
 mod native_plugin_control;
 mod native_plugin_prebuilt;
 mod native_plugin_staging;

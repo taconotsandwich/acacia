@@ -138,6 +138,15 @@ impl From<acacia_project::native_plugins::NativePluginError> for BuildError {
     }
 }
 
+impl From<acacia_project::native_build::NativeBuildError> for BuildError {
+    fn from(error: acacia_project::native_build::NativeBuildError) -> Self {
+        match error {
+            acacia_project::native_build::NativeBuildError::Process(error) => Self::Process(error),
+            other => Self::Other(other.to_string()),
+        }
+    }
+}
+
 impl From<acacia_import::ImportFailure> for BuildError {
     fn from(error: acacia_import::ImportFailure) -> Self {
         match error.into_process() {

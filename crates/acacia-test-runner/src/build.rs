@@ -78,6 +78,14 @@ pub fn project_image(
     // native discovery image so discovery and App sessions mount current
     // editor outputs (and never fail on an absent target manifest).
     prepare_editor_imports(project, deadline, canceled)?;
+    // Run declared native build steps once per test image before C# test compilation.
+    acacia_project::native_build::run_host_dev_native_build_steps(
+        project,
+        &manifest.build.native,
+        Some(deadline),
+        &should_cancel,
+    )
+    .map_err(native_build_failure)?;
     // The managed helper selects only the project's managed packages and is a
     // no-op for a project with no managed entry assembly.
     acacia_build::build::compile_managed_project_tests(project, canceled, deadline).map_err(build_failure)?;
@@ -223,6 +231,13 @@ fn play_image_failure(error: acacia_project::native_plugins::play_image::PlayIma
     match error {
         PlayImageBuildError::Process(error) => process_failure(error),
         PlayImageBuildError::Other(message) => setup(message),
+    }
+}
+
+fn native_build_failure(error: acacia_project::native_build::NativeBuildError) -> TestFailure {
+    match error {
+        acacia_project::native_build::NativeBuildError::Process(error) => process_failure(error),
+        other => setup(other),
     }
 }
 

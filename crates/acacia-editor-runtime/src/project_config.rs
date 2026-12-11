@@ -85,14 +85,19 @@ pub(super) fn mount_project_imports(app: &mut App, project_root: &Path) -> Resul
 pub(super) fn stage_native_payload(project_root: &Path, user_paths: &AcaciaPaths) -> Result<(), PlayError> {
     let manifest = load_manifest(project_root, "the play-mode native payload")?;
     let payload_dir = editor_play_native_payload_dir(user_paths, project_root);
-    stage_editor_play_native_payload(project_root, &manifest.bundle, host_platform_token(), &payload_dir).map_err(
-        |error| {
-            PlayError::backend(format!(
-                "failed to stage the play-mode native payload into {}: {error}",
-                payload_dir.display()
-            ))
-        },
-    )
+    let platform = host_platform_token();
+    let effective_bundle = acacia_project::native_build::bundle_with_native_build_outputs(
+        &manifest.bundle,
+        &manifest.build.native,
+        platform,
+        "dev",
+    );
+    stage_editor_play_native_payload(project_root, &effective_bundle, platform, &payload_dir).map_err(|error| {
+        PlayError::backend(format!(
+            "failed to stage the play-mode native payload into {}: {error}",
+            payload_dir.display()
+        ))
+    })
 }
 
 /// Apply runtime packages declared by the source project manifest before

@@ -63,6 +63,8 @@ mod managed_testing;
 pub use managed_testing::compile_managed_project_tests;
 #[path = "build/managed_weaver.rs"]
 mod managed_weaver;
+#[path = "build/native_build.rs"]
+mod native_build;
 #[path = "build/native_plugins.rs"]
 mod native_plugins;
 #[path = "build/no_std_host.rs"]
@@ -137,6 +139,7 @@ use managed::managed_engine_package_defines_for_build;
 use managed::step_compile_csharp;
 #[cfg(test)]
 use managed_source_generator::{inject_source_generator_targets, inject_source_generator_targets_with_extra_compile};
+use native_build::step_run_native_build_steps;
 use native_plugins::step_build_native_plugins;
 use packages::step_resolve_packages;
 use progress::{BuildProgress, BuildStage};
@@ -452,7 +455,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
             progress.run(BuildStage::ValidateAudioBuses, || {
                 step_validate_project_audio_buses(&ctx)
             })?;
-            let managed = progress.run(BuildStage::CompileScripts, || step_compile_csharp(&ctx))?;
+            let managed = run_native_steps_then_compile_scripts(&mut progress, &ctx)?;
             let shaders = progress.run(BuildStage::CompileShaders, || step_build_shader_library(&ctx))?;
             progress.run(BuildStage::BuildNativePlugins, || step_build_native_plugins(&mut ctx))?;
             progress.run(BuildStage::WriteRuntimeManifest, || step_write_runtime_manifest(&ctx))?;
@@ -500,6 +503,14 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         stages: progress.into_stages(),
         bundle_size,
     }
+}
+
+fn run_native_steps_then_compile_scripts<W: std::io::Write>(
+    progress: &mut BuildProgress<W>,
+    ctx: &BuildContext,
+) -> Result<managed::ManagedBuildOutput, CliError> {
+    progress.run(BuildStage::RunNativeBuildSteps, || step_run_native_build_steps(ctx))?;
+    progress.run(BuildStage::CompileScripts, || step_compile_csharp(ctx))
 }
 
 #[cfg(test)]

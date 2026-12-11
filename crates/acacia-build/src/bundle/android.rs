@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_fs::{WalkOptions, copy_dir_if_exists, walk_files};
+use acacia_project::bundle_staging::{StagedDestinations, reserve_destination, stage_native_libraries};
 use acacia_project::manifest::BundleSection;
 
 use super::apple::xml_escaped;
@@ -71,9 +72,17 @@ pub fn bundle_android(
     std::fs::create_dir_all(&jni_dir)?;
     std::fs::create_dir_all(&assets_dir)?;
 
-    std::fs::copy(native_lib, jni_dir.join("libacacia_runtime.so"))?;
+    let runtime_destination = jni_dir.join("libacacia_runtime.so");
+    std::fs::copy(native_lib, &runtime_destination)?;
     copy_dir_if_exists(&linked_dir.join("data"), &assets_dir.join("data"))?;
     stage_android_scripts(&linked_dir.join("scripts"), &jni_dir, &assets_dir.join("scripts"))?;
+    let mut jni_destinations = StagedDestinations::new("android");
+    reserve_destination(&mut jni_destinations, &runtime_destination, "Acacia Android runtime")?;
+    let managed_destination = jni_dir.join(ANDROID_MANAGED_SONAME);
+    if managed_destination.exists() {
+        reserve_destination(&mut jni_destinations, &managed_destination, "managed NativeAOT library")?;
+    }
+    stage_native_libraries(source_project, bundle, "android", &jni_dir, &mut jni_destinations)?;
 
     std::fs::write(
         project_dir.join("settings.gradle"),
