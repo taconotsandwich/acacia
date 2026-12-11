@@ -586,6 +586,7 @@ impl MountedUiInstance {
 /// The mounted documents of every canvas in a world.
 pub struct UiDocumentStore {
     canvases: BTreeMap<Entity, MountedUiInstance>,
+    pub(crate) accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds,
 }
 
 impl Resource for UiDocumentStore {}
@@ -594,6 +595,7 @@ impl UiDocumentStore {
     pub fn new() -> Self {
         Self {
             canvases: BTreeMap::new(),
+            accessibility_ids: crate::systems::accessibility::AccessibilityNodeIds::new(),
         }
     }
 
@@ -606,10 +608,12 @@ impl UiDocumentStore {
     }
 
     pub fn insert(&mut self, entity: Entity, state: MountedUiInstance) {
+        self.accessibility_ids.retire_stale_for(entity, &state);
         self.canvases.insert(entity, state);
     }
 
     pub fn remove(&mut self, entity: Entity) -> Option<MountedUiInstance> {
+        self.accessibility_ids.retire_canvas(entity);
         self.canvases.remove(&entity)
     }
 
@@ -619,6 +623,7 @@ impl UiDocumentStore {
 
     pub fn retain<F: FnMut(&Entity) -> bool>(&mut self, mut f: F) {
         self.canvases.retain(|e, _| f(e));
+        self.accessibility_ids.retire_stale(&self.canvases);
     }
 
     pub fn iter(&self) -> impl Iterator<Item = (&Entity, &MountedUiInstance)> {
@@ -627,6 +632,15 @@ impl UiDocumentStore {
 
     pub fn iter_mut(&mut self) -> impl Iterator<Item = (&Entity, &mut MountedUiInstance)> {
         self.canvases.iter_mut()
+    }
+
+    pub(crate) fn accessibility_parts_mut(
+        &mut self,
+    ) -> (
+        &BTreeMap<Entity, MountedUiInstance>,
+        &mut crate::systems::accessibility::AccessibilityNodeIds,
+    ) {
+        (&self.canvases, &mut self.accessibility_ids)
     }
 }
 

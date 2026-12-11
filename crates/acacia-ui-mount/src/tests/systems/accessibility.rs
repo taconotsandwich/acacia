@@ -5,7 +5,7 @@
 // past that boundary: what a screen reader would be handed is what is asserted,
 // and a request is made the way a backend makes one.
 
-use acacia_window::{WindowAccessibilityNodeId, WindowAccessibilityRole};
+use acacia_window::WindowAccessibilityRole;
 
 #[test]
 fn a_window_is_one_tree_with_its_canvases_under_it() {
@@ -19,13 +19,14 @@ fn a_window_is_one_tree_with_its_canvases_under_it() {
     assert_eq!(window.role, WindowAccessibilityRole::Window);
     assert_eq!(window.bounds, [0.0, 0.0, 200.0, 100.0]);
 
-    // The canvas hangs under it, keeping the identity every other surface
-    // addresses it by, and is a group rather than a second window.
+    // The canvas hangs under it with a published opaque id distinct from the
+    // window root, and is a group rather than a second window.
     let canvas_root = canvas(&world, entity)
         .semantics()
         .root
         .expect("a mounted canvas has a semantic root");
-    let canvas_id = WindowAccessibilityNodeId(canvas_root.slot);
+    let canvas_id = platform_id_for(&world, canvas_root);
+    assert_ne!(canvas_id, root);
     assert_eq!(window.children, vec![canvas_id]);
     assert_eq!(
         stated(&update, canvas_id).role,
@@ -50,7 +51,7 @@ fn a_box_is_stated_in_the_pixels_the_platform_measures_in() {
     let greeting = named(&tree, "Hello");
     assert_eq!(greeting.bounds[2], 80.0, "80 logical pixels wide");
 
-    let on_window = stated(&update, WindowAccessibilityNodeId(greeting.id.slot));
+    let on_window = stated(&update, platform_id_for(&world, greeting.id));
     assert_eq!(
         on_window.bounds,
         [
@@ -64,6 +65,95 @@ fn a_box_is_stated_in_the_pixels_the_platform_measures_in() {
         stated_root_size(&update),
         [400.0, 200.0],
         "the window is stated in the same pixels"
+    );
+}
+
+#[test]
+fn recycled_collection_rows_issue_fresh_opaque_ids_and_retire_old_ones() {
+    let markup = concat!(
+        "<html><head><style>",
+        "html, body { margin: 0; width: 300px; height: 200px; }",
+        ".row { width: 200px; height: 24px; }",
+        "</style><template name=\"row\">",
+        "<button id=\"row\" class=\"row\" acacia-item-key=\"$key\" acacia-bind-text=\"$item.label\"></button>",
+        "</template></head><body>",
+        "<acacia-list-view id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></acacia-list-view>",
+        "</body></html>",
+    );
+    let collection = acacia_ui_api::UiCollectionId::from_name("items");
+    let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
+    let key = |id: i64| crate::mounted::UiSelectionKey::Integer(id);
+    let make = |id: i64, text: &str| {
+        crate::mounted::UiCollectionRecord::new(key(id), vec![(label, crate::UiBindingValue::text(text.to_owned()))])
+    };
+
+    let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
+    crate::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "Alpha"), make(2, "Beta")],
+    )
+    .unwrap();
+    let update = publish(&mut world).expect("first publish");
+    let list_id = canvas(&world, entity).element_handle("list").unwrap();
+    let old_beta = canvas(&world, entity)
+        .collection_item_handle(list_id, &key(2), "row")
+        .unwrap();
+    let old_beta_platform = platform_id_for(&world, old_beta);
+    assert_eq!(stated(&update, old_beta_platform).name.as_deref(), Some("Beta"));
+    assert_eq!(
+        crate::systems::accessibility::resolve_accessibility_node(
+            &world.resource::<UiDocumentStore>(),
+            old_beta_platform,
+        ),
+        Some((entity, old_beta))
+    );
+
+    // Park Beta's copy, then reuse that pooled slot for Gamma.
+    crate::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "Alpha")],
+    )
+    .unwrap();
+    publish(&mut world).expect("shrinking removes Beta");
+    assert_eq!(
+        crate::systems::accessibility::resolve_accessibility_node(
+            &world.resource::<UiDocumentStore>(),
+            old_beta_platform,
+        ),
+        None,
+        "released row id must be retired"
+    );
+
+    crate::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "Alpha"), make(3, "Gamma")],
+    )
+    .unwrap();
+    let recycled_update = publish(&mut world).expect("recycled row publishes");
+    let gamma = canvas(&world, entity)
+        .collection_item_handle(list_id, &key(3), "row")
+        .unwrap();
+    assert_eq!(gamma.slot, old_beta.slot, "Gamma reused Beta's pooled slot");
+    assert_ne!(gamma.generation, old_beta.generation);
+    let gamma_platform = platform_id_for(&world, gamma);
+    assert_ne!(gamma_platform, old_beta_platform);
+    assert_eq!(stated(&recycled_update, gamma_platform).name.as_deref(), Some("Gamma"));
+    assert_eq!(
+        crate::systems::accessibility::resolve_accessibility_node(
+            &world.resource::<UiDocumentStore>(),
+            gamma_platform,
+        ),
+        Some((entity, gamma))
+    );
+    assert_eq!(
+        crate::systems::accessibility::resolve_accessibility_node(
+            &world.resource::<UiDocumentStore>(),
+            old_beta_platform,
+        ),
+        None
     );
 }
 

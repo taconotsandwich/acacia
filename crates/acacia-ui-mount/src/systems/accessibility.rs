@@ -10,8 +10,9 @@
 //! A canvas that is not a rectangle on a window, a world-space one, is not
 //! published: there is no window box to announce it in.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
+use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::UiElementId;
 use acacia_window::{
@@ -24,9 +25,107 @@ use crate::semantics::{UiSemanticActions, UiSemanticNode, UiSemanticRole, UiSema
 
 use super::{UiFrameContext, canvas_layout_size, canvas_window_placement, ui_frame_context};
 
-/// The window's own node, the one every canvas on it hangs under. Slot zero is
-/// never handed to an element, so no canvas can claim this identity.
+/// The window's own node, the one every canvas on it hangs under. Issued
+/// element ids start at one, so no published element can claim this identity.
 const WINDOW_ROOT: WindowAccessibilityNodeId = WindowAccessibilityNodeId(0);
+
+/// Bidirectional table mapping each published [`UiElementId`] (slot plus its
+/// own generation) to an opaque [`WindowAccessibilityNodeId`].
+///
+/// Ids are issued once on first publish, kept stable while that handle's
+/// generation lives, and retired when that generation retires so a stale
+/// platform id can never reach a newer occupant of the same slot.
+#[derive(Debug)]
+pub(crate) struct AccessibilityNodeIds {
+    next_id: u64,
+    to_platform: HashMap<(u64, u32), WindowAccessibilityNodeId>,
+    to_element: HashMap<WindowAccessibilityNodeId, (Entity, UiElementId)>,
+}
+
+impl AccessibilityNodeIds {
+    pub(crate) fn new() -> Self {
+        Self {
+            next_id: 1,
+            to_platform: HashMap::new(),
+            to_element: HashMap::new(),
+        }
+    }
+
+    fn key(element: UiElementId) -> (u64, u32) {
+        (element.slot, element.generation)
+    }
+
+    fn id_for(&mut self, entity: Entity, element: UiElementId) -> WindowAccessibilityNodeId {
+        let key = Self::key(element);
+        if let Some(&id) = self.to_platform.get(&key) {
+            return id;
+        }
+        let id = WindowAccessibilityNodeId(self.next_id);
+        self.next_id = self.next_id.checked_add(1).expect("accessibility node ids exhausted");
+        self.to_platform.insert(key, id);
+        self.to_element.insert(id, (entity, element));
+        id
+    }
+
+    fn platform_id(&self, element: UiElementId) -> Option<WindowAccessibilityNodeId> {
+        self.to_platform.get(&Self::key(element)).copied()
+    }
+
+    fn resolve(&self, id: WindowAccessibilityNodeId) -> Option<(Entity, UiElementId)> {
+        self.to_element.get(&id).copied()
+    }
+
+    pub(crate) fn retire_stale(&mut self, canvases: &BTreeMap<Entity, MountedUiInstance>) {
+        self.to_element.retain(|_, (entity, element)| {
+            let alive = canvases
+                .get(entity)
+                .is_some_and(|state| state.resolve(*element).is_ok());
+            if !alive {
+                self.to_platform.remove(&Self::key(*element));
+            }
+            alive
+        });
+    }
+
+    pub(crate) fn retire_stale_for(&mut self, entity: Entity, state: &MountedUiInstance) {
+        self.to_element.retain(|_, (owner, element)| {
+            if *owner != entity {
+                return true;
+            }
+            let alive = state.resolve(*element).is_ok();
+            if !alive {
+                self.to_platform.remove(&Self::key(*element));
+            }
+            alive
+        });
+    }
+
+    pub(crate) fn retire_canvas(&mut self, entity: Entity) {
+        self.to_element.retain(|_, (owner, element)| {
+            let keep = *owner != entity;
+            if !keep {
+                self.to_platform.remove(&Self::key(*element));
+            }
+            keep
+        });
+    }
+}
+
+/// The opaque platform accessibility node id issued for `element`, if it has
+/// been published and its generation has not retired.
+pub fn accessibility_node_id(store: &UiDocumentStore, element: UiElementId) -> Option<WindowAccessibilityNodeId> {
+    store.accessibility_ids.platform_id(element)
+}
+
+/// Resolve an opaque platform accessibility node id back to the owning canvas
+/// and full element handle (slot plus generation), or `None` if unknown or
+/// retired.
+pub fn resolve_accessibility_node(
+    store: &UiDocumentStore,
+    id: WindowAccessibilityNodeId,
+) -> Option<(Entity, UiElementId)> {
+    store.accessibility_ids.resolve(id)
+}
 
 /// State what every window means now.
 ///
@@ -39,18 +138,20 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
     let Some(mut accessibility) = resources.borrow_mut::<WindowAccessibility>() else {
         return;
     };
-    let Some(store) = resources.borrow::<UiDocumentStore>() else {
+    let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
+    let (canvases, ids) = store.accessibility_parts_mut();
+    ids.retire_stale(canvases);
 
     let mut windows: BTreeMap<WindowId, WindowAccessibilityTree> = frame_context
         .window_sizes
         .keys()
         .map(|&window| (window, window_tree(window, &frame_context)))
         .collect();
-    for (_, state) in store.iter() {
+    for (&entity, state) in canvases.iter() {
         if let Some(tree) = windows.get_mut(&state.target_window) {
-            append_canvas(tree, state, &frame_context);
+            append_canvas(tree, entity, state, &frame_context, ids);
         }
     }
     for (window, tree) in windows {
@@ -87,7 +188,13 @@ fn window_tree(window: WindowId, frame_context: &UiFrameContext) -> WindowAccess
 }
 
 /// Hang one canvas's semantics under the window root, placed on the window.
-fn append_canvas(out: &mut WindowAccessibilityTree, state: &MountedUiInstance, frame_context: &UiFrameContext) {
+fn append_canvas(
+    out: &mut WindowAccessibilityTree,
+    entity: Entity,
+    state: &MountedUiInstance,
+    frame_context: &UiFrameContext,
+    ids: &mut AccessibilityNodeIds,
+) {
     let semantics = state.semantics();
     let Some(root) = semantics.root else {
         return;
@@ -118,29 +225,39 @@ fn append_canvas(out: &mut WindowAccessibilityTree, state: &MountedUiInstance, f
             node.bounds[2] * horizontal,
             node.bounds[3] * vertical,
         ];
-        out.nodes.push(published_node(node, bounds));
+        out.nodes.push(published_node(entity, node, bounds, ids));
     }
-    out.nodes[0].children.push(node_id(root));
+    out.nodes[0].children.push(ids.id_for(entity, root));
     // Only one canvas holds the window's keyboard focus. The first that says it
     // has it is the one the platform is told about, so the answer does not
     // depend on how many canvases went looking.
     if out.focus.is_none() {
-        out.focus = semantics.focus.map(node_id);
+        out.focus = semantics.focus.map(|focus| ids.id_for(entity, focus));
     }
 }
 
-fn published_node(node: &UiSemanticNode, bounds: [f32; 4]) -> WindowAccessibilityNode {
+fn published_node(
+    entity: Entity,
+    node: &UiSemanticNode,
+    bounds: [f32; 4],
+    ids: &mut AccessibilityNodeIds,
+) -> WindowAccessibilityNode {
     WindowAccessibilityNode {
         table: node.table,
         level: node.level,
-        id: node_id(node.id),
+        id: ids.id_for(entity, node.id),
         role: published_role(node.role),
         name: node.name.clone(),
         description: node.description.clone(),
         value: published_value(&node.value),
         bounds,
-        children: node.children.iter().copied().map(node_id).collect(),
-        active_descendant: node.active_descendant.map(node_id),
+        children: node
+            .children
+            .iter()
+            .copied()
+            .map(|child| ids.id_for(entity, child))
+            .collect(),
+        active_descendant: node.active_descendant.map(|active| ids.id_for(entity, active)),
         disabled: node.state.disabled,
         read_only: node.state.read_only,
         selected: node.state.selected,
@@ -148,13 +265,6 @@ fn published_node(node: &UiSemanticNode, bounds: [f32; 4]) -> WindowAccessibilit
         orientation: node.state.orientation,
         actions: published_actions(node.actions),
     }
-}
-
-/// The platform names a node by the slot of the identity every other surface
-/// addresses it with. One mount owns a contiguous slot range, so a slot is
-/// unique across every canvas sharing a window.
-fn node_id(id: UiElementId) -> WindowAccessibilityNodeId {
-    WindowAccessibilityNodeId(id.slot)
 }
 
 fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {

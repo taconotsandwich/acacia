@@ -79,6 +79,9 @@ Package: `acacia-ui`. Zone: runtime.
    rules never settle is reported, not cut off by an iteration cap.
 9. The semantic tree is derived from the document and mounted state,
    with the same `display` and `visibility` gate as paint and hit tests.
+   Each published `UiElementId` (slot plus generation) maps to an opaque
+   `WindowAccessibilityNodeId` on `UiDocumentStore`, retired when its
+   generation retires so stale ids never reach reused slots.
 10. Paint never samples an element's render texture directly: it is
     copied once a frame before paint and paint reads the copy.
 11. A non-empty `title` gives its element one internal `popover="hint"`

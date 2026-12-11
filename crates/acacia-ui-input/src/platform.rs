@@ -11,10 +11,8 @@
 //! took its place.
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiActionModifiers, UiElementId};
-use acacia_window::{
-    WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityNodeId, WindowAccessibilityRequest,
-};
+use acacia_ui_api::UiActionModifiers;
+use acacia_window::{WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityRequest};
 
 use super::publish::{invoke, push_number_changed};
 use super::reduce;
@@ -73,25 +71,15 @@ pub fn ui_accessibility_action_system(world: &mut World) {
 }
 
 /// The canvas and node one request names, or nothing when it names an element
-/// that is no longer published.
+/// that is no longer published or whose generation has retired.
 fn addressed(store: &UiDocumentStore, action: &WindowAccessibilityAction) -> Option<(Entity, u32)> {
-    store.iter().find_map(|(&entity, state)| {
-        if state.target_window != action.window {
-            return None;
-        }
-        let id = element_id(action.target, state);
-        let node = state.resolve(id).ok()?;
-        state.semantics().get(id).map(|_| (entity, node))
-    })
-}
-
-/// The handle a platform node id stands for on `state`.
-///
-/// One mount owns a contiguous slot range, so a slot alone says which canvas a
-/// node belongs to; asking the canvas about a slot outside its range refuses it
-/// as foreign, which is how the search skips to the next canvas.
-fn element_id(target: WindowAccessibilityNodeId, state: &MountedUiInstance) -> UiElementId {
-    UiElementId::new(target.0, state.generation())
+    let (entity, id) = acacia_ui_mount::systems::accessibility::resolve_accessibility_node(store, action.target)?;
+    let state = store.get(entity)?;
+    if state.target_window != action.window {
+        return None;
+    }
+    let node = state.resolve(id).ok()?;
+    state.semantics().get(id).map(|_| (entity, node))
 }
 
 /// Carry out one request on `state`, which takes no focus while a modal scope

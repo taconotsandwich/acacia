@@ -27,7 +27,6 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
         100,
         1.0,
     );
-    let id = platform_id(&world, entity, "field");
     for locked in [true, false] {
         {
             let store = world.resource_mut::<UiDocumentStore>();
@@ -39,6 +38,7 @@ fn read_only_bindings_update_platform_state_and_refuse_accessibility_edits() {
             .unwrap();
         }
         let update = publish(&mut world).unwrap();
+        let id = platform_id(&world, entity, "field");
         let field = stated(&update, id);
         assert_eq!(field.read_only, locked);
         assert!(!field.disabled);
@@ -231,4 +231,95 @@ fn invoking_a_text_input_through_accessibility_focuses_and_selects_all() {
     assert_eq!(state.focused_node, Some(field));
     assert!(state.focus_visible);
     assert_eq!(state.selection().range(), 0..5);
+}
+
+#[test]
+fn action_on_recycled_collection_row_reaches_it_and_stale_id_is_refused() {
+    let markup = concat!(
+        "<html><head><style>",
+        "html, body { margin: 0; width: 300px; height: 200px; }",
+        ".row { width: 200px; height: 24px; }",
+        "</style><template name=\"row\">",
+        "<button id=\"row\" class=\"row\" acacia-item-key=\"$key\" command=\"--pick\" ",
+        "acacia-bind-text=\"$item.label\"></button>",
+        "</template></head><body>",
+        "<acacia-list-view id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></acacia-list-view>",
+        "</body></html>",
+    );
+    let collection = acacia_ui_api::UiCollectionId::from_name("items");
+    let label = acacia_ui_api::UiCollectionFieldId::from_name("label");
+    let key = |id: i64| acacia_ui_mount::UiSelectionKey::Integer(id);
+    let make = |id: i64, text: &str| {
+        acacia_ui_mount::UiCollectionRecord::new(
+            key(id),
+            vec![(label, acacia_ui_mount::UiBindingValue::text(text.to_owned()))],
+        )
+    };
+
+    let (mut world, entity) = accessible_canvas(markup, 300, 200, 1.0);
+    acacia_ui_mount::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "First"), make(2, "Second")],
+    )
+    .unwrap();
+    publish(&mut world).expect("first publish");
+
+    let list_id = canvas(&world, entity).element_handle("list").unwrap();
+    let old_second = canvas(&world, entity)
+        .collection_item_handle(list_id, &key(2), "row")
+        .unwrap();
+    let old_second_platform = platform_id_for(&world, old_second);
+
+    // Release row 2 into the pool, then recycle its slot for row 3 so row 3
+    // carries an item generation distinct from the document generation.
+    acacia_ui_mount::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "First")],
+    )
+    .unwrap();
+    publish(&mut world).expect("shrink publish");
+
+    acacia_ui_mount::replace_presentation_collection(
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        collection,
+        vec![make(1, "First"), make(3, "Third")],
+    )
+    .unwrap();
+    publish(&mut world).expect("recycled publish");
+
+    let doc_gen = canvas(&world, entity).generation();
+    let recycled_third = canvas(&world, entity)
+        .collection_item_handle(list_id, &key(3), "row")
+        .unwrap();
+    assert_eq!(recycled_third.slot, old_second.slot, "slot was reused from the pool");
+    assert_ne!(recycled_third.generation, doc_gen, "recycled row carries its own generation");
+    let recycled_platform = platform_id_for(&world, recycled_third);
+    assert_ne!(recycled_platform, old_second_platform);
+
+    // An id for the released row must not reach the newer row occupying its slot.
+    let stale_cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    ask(&mut world, old_second_platform, WindowAccessibilityRequest::Invoke);
+    assert!(
+        world
+            .resource::<acacia_events::EngineEventQueue>()
+            .ui_actions()
+            .iter()
+            .all(|record| record.event.sequence < stale_cursor),
+        "stale id for released row must be refused after slot reuse"
+    );
+
+    // An action request on the recycled row reaches that row.
+    let cursor = world.resource::<acacia_events::EngineEventQueue>().ui_next_cursor();
+    ask(&mut world, recycled_platform, WindowAccessibilityRequest::Invoke);
+    let fired: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .ui_actions()
+        .iter()
+        .filter(|record| record.event.sequence >= cursor)
+        .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .map(|record| record.event.source)
+        .collect();
+    assert_eq!(fired, vec![recycled_third]);
 }

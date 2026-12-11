@@ -18,10 +18,7 @@ pub fn conformance(fixture: &mut Fixture) {
     fixture.ask("second", acacia_window::WindowAccessibilityRequest::Focus);
     mapped_navigation(fixture);
     fixture.frame(&[]);
-    assert_eq!(
-        fixture.platform().focus,
-        Some(acacia_window::WindowAccessibilityNodeId(fixture.handle("first").slot))
-    );
+    assert_eq!(fixture.platform().focus, Some(fixture.accessibility_id("first")));
 }
 
 fn mapped_navigation(fixture: &mut Fixture) {

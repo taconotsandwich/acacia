@@ -1,8 +1,7 @@
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowAccessibility, WindowAccessibilityNodeId,
-    WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome,
-    WindowClipboardRequestId, WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames,
-    WindowTextEvent,
+    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowAccessibility, WindowAccessibilityRequest,
+    WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome, WindowClipboardRequestId,
+    WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames, WindowTextEvent,
 };
 use {
     acacia_ui_api::{
@@ -272,7 +271,7 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
     );
 
     let platform = fixture.platform();
-    assert_eq!(platform.focus, Some(WindowAccessibilityNodeId(second.slot)));
+    assert_eq!(platform.focus, Some(fixture.accessibility_id("second")));
 
     fixture.ask("toggle", WindowAccessibilityRequest::Invoke);
     assert!(
@@ -282,13 +281,13 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
             .any(|record| record.event.changed() == Some(UiPropertyId::VALUE)
                 && record.event.source == fixture.handle("toggle"))
     );
-    let toggle = fixture.handle("toggle");
+    let toggle = fixture.accessibility_id("toggle");
     assert_eq!(
         fixture
             .platform()
             .changed
             .iter()
-            .find(|node| node.id.0 == toggle.slot)
+            .find(|node| node.id == toggle)
             .unwrap()
             .value,
         WindowAccessibilityValue::Toggle(true)
