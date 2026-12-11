@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
-use acacia_ui_api::motion::{UiAnimTarget, UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
+use acacia_ui_api::motion::{UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId, UiElementId};
 use acacia_ui_style::LengthPercentageAuto;
 use tracing::field::{Field, Visit};
@@ -570,7 +570,6 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
             _clock: acacia_core::ClockId,
             element: UiElementId,
             _reduced_motion: bool,
-            _suppressed: &[UiAnimTarget],
             candidates: &[UiTransitionCandidate],
         ) {
             if !candidates.is_empty() {
@@ -603,15 +602,6 @@ fn reused_and_rebound_rows_suppress_transitions_and_start_keyframes_fresh() {
         fn prune_element(&self, _world: &mut World, _canvas: Entity, _element: UiElementId) {}
         fn has_moving_tracks(&self, _world: &World, _canvas: Entity) -> bool {
             false
-        }
-        fn set_timeline_override(
-            &self,
-            _world: &mut World,
-            _canvas: Entity,
-            _element: UiElementId,
-            _target: &UiAnimTarget,
-            _active: bool,
-        ) {
         }
     }
 
@@ -712,6 +702,7 @@ fn slot_order_child_order_and_css_order_stay_independent() {
         "html, body { margin: 0; width: 400px; height: 100px; }",
         "#list { display: flex; flex-direction: row; width: 300px; height: 40px; }",
         ".row { width: 100px; height: 40px; flex-shrink: 0; }",
+        ".row.first { order: -1; }",
         "</style><template name=\"row\"><div id=\"row\" class=\"row\" acacia-item-key=\"$key\"></div></template>",
         "</head><body><div id=\"list\" acacia-items=\"items\" acacia-item-template=\"row\"></div></body></html>",
     );
@@ -762,13 +753,12 @@ fn slot_order_child_order_and_css_order_stay_independent() {
     }
 
     // Apply CSS `order: -1` to s2: visual/layout order puts s2 first without changing DOM child order or slot order.
-    let order_prop = acacia_ui_style::longhand_id("order").expect("order longhand");
-    let neg_one = crate::UiPropertyValue::new(crate::UiPropertyValueData::Integer(-1));
-    state_mut(&mut world, entity)
-        .live_node_mut(s2)
-        .unwrap()
-        .write_style(order_prop, &neg_one, &[])
-        .unwrap();
+    assert!(
+        state_mut(&mut world, entity)
+            .live_node_mut(s2)
+            .unwrap()
+            .write_class("first", true)
+    );
     settle(&mut world);
     {
         let state = canvas(&world, entity);

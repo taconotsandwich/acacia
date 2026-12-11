@@ -207,7 +207,7 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
                 let slot = u64::try_from(index).unwrap() + 1;
                 UiCommandResultValue::new(UiCommandResultValueData::Element(UiElementId::new(slot, 1)))
             }
-            UiPresentationCommandData::TrySet(set) if set.property == UiPropertyId::TEXT => {
+            UiPresentationCommandData::WriteControlProperty(set) if set.property == UiPropertyId::TEXT => {
                 if let Ok(UiPropertyValueData::String(text)) = set.value.data() {
                     let index = usize::try_from(set.element.slot).unwrap() - 1;
                     if refused.as_ref() == Some(&elements[index]) {

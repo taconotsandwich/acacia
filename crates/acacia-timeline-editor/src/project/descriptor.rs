@@ -7,7 +7,7 @@ use acacia_import::ProjectImportService;
 use super::document::{
     edit_timeline_document_journaled, timeline_array_of_tables, timeline_find_track, timeline_with_clip,
 };
-use super::schema::{BUILTIN_TRACK_TYPES, track_schema};
+use super::schema::{BUILTIN_TRACK_TYPES, is_retired_track_type, track_schema};
 
 /// A clip as the document holds it, as a descriptor reads it. Writes go through
 /// `toml_edit` instead, so that an edit keeps the rest of the source as authored.
@@ -60,7 +60,7 @@ static TIMELINE_TRACKS: RwLock<Vec<Arc<dyn TimelineTrackDescriptor>>> = RwLock::
 pub fn register_timeline_track(descriptor: Arc<dyn TimelineTrackDescriptor>) -> Result<(), EditorProjectError> {
     let type_name = descriptor.type_name();
     let keyed = BUILTIN_TRACK_TYPES.contains(&type_name) && track_schema(type_name).curve;
-    if type_name.trim().is_empty() || keyed {
+    if type_name.trim().is_empty() || keyed || is_retired_track_type(type_name) {
         return Err(EditorProjectError::InvalidTimelineEdit(format!(
             "cannot register a track descriptor for type '{type_name}'"
         )));

@@ -271,7 +271,7 @@ pub(super) fn timeline_apply_default_payload(
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] = timeline_scalar_ramp(0.0, start, duration, end);
         }
-        "AnimationOverride" | "UiProperty" => {
+        "AnimationOverride" => {
             clip["interpolation"] = toml_edit::value("Linear");
             clip["keyframes"] = timeline_scalar_ramp(0.0, 0.0, duration, 1.0);
         }

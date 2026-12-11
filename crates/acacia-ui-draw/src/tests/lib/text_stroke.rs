@@ -51,12 +51,12 @@ fn a_new_stroke_width_places_new_stroke_bitmaps_from_the_same_shape() {
     let (mut world, entity) = stroked_canvas("-webkit-text-stroke: 1px #00ff00;");
     let narrow = painted_glyphs(&world)[2];
 
-    let restroke = |world: &mut World, width: f32| {
+    let restroke = |world: &mut World, class: &str| {
         {
             let store = world.resource_mut::<UiDocumentStore>();
             let state = store.get_mut(entity).expect("the canvas is mounted");
             let node = state.find_authored_node("t").expect("the div is authored");
-            set_inline_style_property(state, node, "-webkit-text-stroke-width", &px_value(width));
+            assert!(state.live_node_mut(node).unwrap().write_class(class, true));
         }
         ui_style_resolution_system(world);
         ui_layout_system(world);
@@ -65,7 +65,7 @@ fn a_new_stroke_width_places_new_stroke_bitmaps_from_the_same_shape() {
         painted_glyphs(world)
     };
 
-    let wide = restroke(&mut world, 6.0);
+    let wide = restroke(&mut world, "wide");
     assert_eq!(wide.len(), 4);
     assert!(
         wide[2].size[0] >= narrow.size[0] + 4.0,
@@ -73,5 +73,9 @@ fn a_new_stroke_width_places_new_stroke_bitmaps_from_the_same_shape() {
         wide[2],
         narrow
     );
-    assert_eq!(restroke(&mut world, 0.0).len(), 2, "a zero-width stroke paints no quad");
+    assert_eq!(
+        restroke(&mut world, "zero").len(),
+        2,
+        "a zero-width stroke paints no quad"
+    );
 }

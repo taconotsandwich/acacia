@@ -41,7 +41,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 .task-label { width: 120px; flex-shrink: 0; font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .task-row.failed .task-label { color: var(--danger); }
 .task-track { position: relative; width: 60px; height: 4px; flex-shrink: 0; border-radius: var(--r-pill); background-color: var(--bg-inset); overflow: hidden; }
-.task-fill { position: absolute; left: 0; top: 0; width: 0; height: 4px; border-radius: var(--r-pill); background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
+.task-fill { position: absolute; left: 0; top: 0; width: calc(var(--pct, 0) * 1%); height: 4px; border-radius: var(--r-pill); background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
 .task-message { flex-grow: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-2); }
 .task-cancel { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border-radius: var(--r-xs); background-color: transparent; cursor: pointer; }
 .task-cancel:hover { background-color: var(--bg-hover); }
@@ -75,7 +75,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   <div class="task-row" acacia-item-key="$key" acacia-bind-class="$item.class" style="height: 24px">
     <div class="task-dot"></div>
     <label class="task-label" acacia-bind-text="$item.label"></label>
-    <div id="task-track" class="task-track"><div id="task-fill" class="task-fill"></div></div>
+    <div id="task-track" class="task-track"><div id="task-fill" class="task-fill" style="--pct: 0" acacia-bind-style="--pct: $item.progress"></div></div>
     <label class="task-message" acacia-bind-text="$item.message"></label>
     <button id="task-cancel" class="task-cancel" command="--task-cancel" acacia-bind-hidden="!$item.running" acacia-focusable="false" aria-label="Cancel task" interestfor="task-cancel-tip"><img src="project://assets/ui/icons/x-circle.png"><editor-tooltip text="Cancel task" id="task-cancel-tip"></editor-tooltip></button>
   </div>
@@ -92,7 +92,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
 <!-- Slint's LogPanel: a toolbar of icon buttons and the command field, the
      entries, and the selected entry's detail pane. -->
 <acacia-component name="editor-log-panel">
-  <div id="log-panel" class="panel" tabindex="-1">
+  <div id="log-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: log-panel-x; --y: log-panel-y; --w: log-panel-w; --h: log-panel-h">
     <div class="toolbar log-toolbar">
       <button id="log-clear" class="flat-button" command="--log-clear" acacia-focusable="false" aria-label="Clear log" interestfor="log-clear-tip"><img src="project://assets/ui/icons/trash.png"><editor-tooltip text="Clear log" id="log-clear-tip"></editor-tooltip></button>
       <button id="log-help" class="flat-button" command="--log-help" acacia-focusable="false" aria-label="List available commands" interestfor="log-help-tip"><img src="project://assets/ui/icons/question-mark-circle.png"><editor-tooltip text="List available commands" id="log-help-tip"></editor-tooltip></button>
@@ -115,7 +115,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </acacia-component>
 <acacia-component name="editor-tasks-panel">
-  <div id="tasks-panel" class="panel" tabindex="-1">
+  <div id="tasks-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: tasks-panel-x; --y: tasks-panel-y; --w: tasks-panel-w; --h: tasks-panel-h">
     <div class="toolbar log-toolbar"><label class="fw-semi">Tasks</label><label class="text-muted">Imports, builds, and saves</label></div>
     <label class="empty-state activity-empty" acacia-bind-hidden="!no-tasks">No queued tasks</label>
     <acacia-list-view id="tasks" acacia-items="tasks" acacia-item-template="task-row" acacia-overscan="3" acacia-bind-hidden="!has-tasks"></acacia-list-view>
@@ -125,7 +125,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </acacia-component>
 <acacia-component name="editor-debugger-panel">
-  <div id="debugger-panel" class="panel" tabindex="-1">
+  <div id="debugger-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: debugger-panel-x; --y: debugger-panel-y; --w: debugger-panel-w; --h: debugger-panel-h">
     <div class="toolbar log-toolbar"><label class="fw-semi">Debugger</label><label class="text-muted" acacia-bind-text="debugger-session"></label></div>
     <label class="empty-state activity-empty" acacia-bind-hidden="!no-debugger">No runtime diagnostics</label>
     <div class="debugger-columns" acacia-bind-hidden="!has-debugger"><div class="debugger-icon"></div><label class="debugger-scope">Scope</label><label class="debugger-signal">Signal</label><label class="debugger-state">State</label><label class="debugger-detail">Detail</label></div>
@@ -133,7 +133,7 @@ input[type="checkbox"].mono-check:checked + .mono-box .mono-dot { display: block
   </div>
 </acacia-component>
 <acacia-component name="editor-input-debugger-panel">
-  <div id="input-debugger-panel" class="panel" tabindex="-1">
+  <div id="input-debugger-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: input-debugger-panel-x; --y: input-debugger-panel-y; --w: input-debugger-panel-w; --h: input-debugger-panel-h">
     <div class="input-dbg-split">
       <div class="input-dbg-col">
         <div class="toolbar log-toolbar"><label class="fw-semi">Input Debugger</label><label class="text-muted push-end" acacia-bind-text="input-debugger-status"></label></div>

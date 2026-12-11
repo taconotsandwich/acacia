@@ -470,11 +470,13 @@ fn display_none_skips_painting() {
     let child = dom.add_node(0, "div");
     let mut state = mount(dom);
 
-    // Set the child to display: none
-    let handle = state.identify(child);
-    state
-        .write_parsed_style_now(handle, acacia_ui_style::CssProperty::Display(Display::None))
-        .unwrap();
+    // Gate the child invisible, which resolves to display: none.
+    assert!(state.live_node_mut(child).unwrap().set_visible(false));
+    acacia_ui_mount::systems::style::resolve_styles_for_canvas(
+        &mut state,
+        acacia_ui_style::MediaEnvironment::default(),
+        0.0,
+    );
     assert_eq!(state.style(child).display, Display::None);
 
     // The paint system skips display:none nodes before emitting any geometry.

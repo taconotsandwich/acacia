@@ -70,7 +70,7 @@ impl ResolvedTarget {
             )),
             TargetBinding::Adapter(target) => {
                 let adapter = self.adapter()?;
-                #[cfg(any(feature = "ui", feature = "material"))]
+                #[cfg(feature = "material")]
                 if let Some((kind, id, start, length)) = adapter.resource_range() {
                     return Some((PhysicalOwner::Resource(kind, id), start, length));
                 }

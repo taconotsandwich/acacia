@@ -201,14 +201,7 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     let child = label(&source, &UiSelectionKey::Text(String::new()));
     source.write_text(child, "expanded child").unwrap();
     let child_node = source.resolve(child).unwrap();
-    source
-        .live_node_mut(child_node)
-        .unwrap()
-        .state_mut()
-        .presentation
-        .push(acacia_ui_style::presentation_declaration(
-            acacia_ui_style::CssProperty::Opacity(0.5),
-        ));
+    assert!(source.live_node_mut(child_node).unwrap().write_class("dimmed", true));
     let mut target = mount(markup);
     restore(&mut target, &capture(&source).unwrap()).unwrap();
     assert_eq!(
@@ -218,13 +211,8 @@ fn tree_expansion_and_typed_parent_keys_restore_before_projected_state() {
     let child = label(&target, &UiSelectionKey::Text(String::new()));
     assert_eq!(target.read_text(child).unwrap().as_deref(), Some("expanded child"));
     assert_eq!(
-        target
-            .view()
-            .live_node(target.resolve(child).unwrap())
-            .unwrap()
-            .state()
-            .presentation,
-        source.view().live_node(child_node).unwrap().state().presentation
+        target.classes_at(target.resolve(child).unwrap()),
+        source.classes_at(child_node)
     );
     assert_eq!(
         target.collection_records(UiCollectionId::from_name("rows")).unwrap()[1].parent,

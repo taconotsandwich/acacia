@@ -25,7 +25,7 @@ mod text_selection;
 mod tree;
 mod value;
 
-use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiPropertyId, UiPropertyValue, UiStateId};
+use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiStateId};
 
 use crate::mounted::UiHandleRefusal;
 use crate::{DomTree, MountedUiInstance, UiDocumentStore};
@@ -117,67 +117,6 @@ pub fn set_presentation_text(
     let node = element_of(state, element)?;
     let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
     live.write_text(value).map_err(Into::into)
-}
-
-/// Write one canonical longhand onto an element, as if the author had written
-/// it inline.
-///
-/// The property is named by its registry identifier and the value is the
-/// canonical typed value, so no CSS is composed here and none is parsed. That
-/// longhand's own row says which payload kinds and which keywords it accepts,
-/// and anything else is refused at the write instead of being stored and
-/// dropped later. `arena` holds the bytes any reference in `value` points
-/// into.
-///
-/// Returns whether the mutation changed anything.
-pub fn set_presentation_style(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    property: UiPropertyId,
-    value: &UiPropertyValue,
-    arena: &[u8],
-) -> Result<bool, UiCommandError> {
-    let node = element_of(state, element)?;
-    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
-    live.write_style(property, value, arena).map_err(Into::into)
-}
-
-/// Clear one canonical longhand's runtime override on an element, handing that
-/// longhand back to the cascade. What the author wrote is untouched and wins
-/// again, because an override never wrote over it.
-///
-/// Returns whether the mutation changed anything.
-pub fn clear_presentation_style(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    property: UiPropertyId,
-) -> Result<bool, UiCommandError> {
-    let node = element_of(state, element)?;
-    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
-    live.clear_style(property).map_err(Into::into)
-}
-
-/// Write one custom material property override onto an element.
-pub fn set_presentation_material_property(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    property: &str,
-    value: acacia_value::Value,
-) -> Result<bool, UiCommandError> {
-    let node = element_of(state, element)?;
-    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
-    live.write_material_property(property, value).map_err(Into::into)
-}
-
-/// Clear one custom material property override on an element.
-pub fn clear_presentation_material_property(
-    state: &mut MountedUiInstance,
-    element: UiElementId,
-    property: &str,
-) -> Result<bool, UiCommandError> {
-    let node = element_of(state, element)?;
-    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
-    live.clear_material_property(property).map_err(Into::into)
 }
 
 /// Add or remove one class on an element.

@@ -31,7 +31,8 @@
 .profiler-name { flex-grow: 1; min-width: 0; }
 .profiler-phase-name { width: 84px; flex-shrink: 0; }
 .profiler-phase-track { position: relative; flex-grow: 1; min-width: 0; height: 20px; }
-.profiler-phase-fill { position: absolute; left: 0; top: 5px; width: 0; height: 10px; border-radius: 2px; background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
+.profiler-phase-fill { position: absolute; left: 0; top: 5px; width: calc(var(--pct, 0) * 1%); height: 10px; border-radius: 2px; background-color: var(--accent-cyan); background-image: var(--accent-gradient-h); }
+#profiler-span { padding-left: calc(var(--pad-left, 4) * 1px); }
 .profiler-scope { width: 76px; flex-shrink: 0; color: var(--text-2); }
 .profiler-duration { display: flex; flex-direction: row; justify-content: flex-end; width: 56px; flex-shrink: 0; color: var(--text-2); }
 .profiler-duration label { flex-shrink: 0; }
@@ -44,7 +45,7 @@
 <template name="profiler-phase">
   <div class="profiler-row" acacia-item-key="$key" style="height: 20px">
     <label class="profiler-phase-name" acacia-bind-text="$item.name"></label>
-    <div id="profiler-phase-track" class="profiler-phase-track"><div id="profiler-phase-fill" class="profiler-phase-fill"></div></div>
+    <div id="profiler-phase-track" class="profiler-phase-track"><div id="profiler-phase-fill" class="profiler-phase-fill" style="--pct: 0" acacia-bind-style="--pct: $item.width-pct"></div></div>
     <div class="profiler-duration"><label acacia-bind-text="$item.duration"></label></div>
   </div>
 </template>
@@ -56,7 +57,7 @@
   </div>
 </template>
 <template name="profiler-span">
-  <div id="profiler-span" class="profiler-row" acacia-item-key="$key" style="height: 20px">
+  <div id="profiler-span" class="profiler-row" acacia-item-key="$key" style="height: 20px; --pad-left: 4" acacia-bind-style="--pad-left: $item.pad-left">
     <label class="profiler-name" acacia-bind-text="$item.name"></label>
     <div class="profiler-duration"><label acacia-bind-text="$item.duration"></label></div>
   </div>
@@ -82,7 +83,7 @@
 <!-- Slint's ProfilerPanel: the recording controls, target & detail selectors,
      sparkline of recent frames, and frame phases, systems, spans, GPU passes, counters and gauges. -->
 <acacia-component name="editor-profiler-panel">
-  <div id="profiler-panel" class="panel" tabindex="-1">
+  <div id="profiler-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: profiler-panel-x; --y: profiler-panel-y; --w: profiler-panel-w; --h: profiler-panel-h">
     <div class="toolbar profiler-toolbar">
       <label class="fw-semi">Profiler</label>
       <label id="profiler-status" class="text-muted grow" acacia-bind-text="profiler-status"></label>

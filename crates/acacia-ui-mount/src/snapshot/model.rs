@@ -1,6 +1,5 @@
 use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 use acacia_ui_core::compiled::CompiledNodeId;
-use acacia_ui_style::Declaration;
 use serde::{Deserialize, Serialize};
 
 use crate::{MountedSelection, UiBindingValue, UiCollectionRecord, UiSelectionKey};
@@ -54,7 +53,6 @@ pub struct Node {
     pub text: Option<String>,
     pub classes: Option<Vec<String>>,
     pub custom_states: Vec<String>,
-    pub presentation: Vec<Declaration>,
     pub visible: bool,
     pub selection: MountedSelection,
     pub active: Option<UiSelectionKey>,

@@ -2,13 +2,14 @@
 // Direct execution: one batch in, one owned answer out
 // -----------------------------------------------------------------------
 
-/// A label holding text and a box painted with a two-stop gradient.
-const PAINTED: &str = concat!(
-    r#"<html><head><style>"#,
-    r#"#swatch { width: 10px; height: 10px; "#,
-    r#"background-image: linear-gradient(0.5rad, red, black 80%); }"#,
-    r#"</style></head><body>"#,
-    r#"<label id="note">old</label><div id="swatch"></div>"#,
+/// A label holding text and a multi-select list holding keyed items.
+const DIRECT_DOC: &str = concat!(
+    r#"<html><head>"#,
+    r#"<template name="row"><div id="row" acacia-item-key="$key"></div></template>"#,
+    r#"</head><body>"#,
+    r#"<label id="note">old</label>"#,
+    r#"<acacia-list-view id="tags" aria-multiselectable="true""#,
+    r#" acacia-items="rows" acacia-item-template="row"></acacia-list-view>"#,
     r#"</body></html>"#,
 );
 
@@ -16,7 +17,7 @@ const PAINTED: &str = concat!(
 /// with the answer it lives in.
 fn direct_read(world: &World, element: UiElementId, property: UiPropertyId) -> (Vec<u8>, UiPropertyValueData) {
     let read = batch(|_| {
-        vec![UiPresentationCommandData::TryGet(UiCommandTargetProperty {
+        vec![UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
             command: UiCommandId::new(1),
             element,
             property,
@@ -36,7 +37,7 @@ fn direct_read(world: &World, element: UiElementId, property: UiPropertyId) -> (
 
 #[test]
 fn a_direct_answer_owns_the_text_it_carries() {
-    let (world, canvas) = world(PAINTED);
+    let (world, canvas) = world(DIRECT_DOC);
     let note = element(&world, canvas, "note");
 
     let (answer, value) = direct_read(&world, note, UiPropertyId::TEXT);
@@ -52,25 +53,69 @@ fn a_direct_answer_owns_the_text_it_carries() {
 }
 
 #[test]
-fn a_direct_answer_owns_the_stops_of_the_gradient_it_carries() {
-    let (world, canvas) = world(PAINTED);
-    let swatch = element(&world, canvas, "swatch");
-    let background =
-        acacia_ui_style::longhand_id("background-image").expect("background-image is a canonical longhand");
+fn a_direct_answer_owns_the_selected_keys_and_their_text() {
+    let (mut world, canvas) = world(DIRECT_DOC);
+    let tags = element(&world, canvas, "tags");
+    let mounted = instance(&world, canvas);
+    let rows = UiCollectionId::from_name("rows");
+    queue(&mut world, |commands| {
+        let a = commands.text_key("alpha");
+        let b = commands.text_key("beta");
+        let records = [commands.record(a, &[]), commands.record(b, &[])];
+        commands.replace_collection(mounted, rows, &records);
+        commands.set_selected_keys(tags, &[a, b]);
+    });
+    frame(&mut world);
 
-    let (answer, value) = direct_read(&world, swatch, background);
-    let UiPropertyValueData::Gradient(gradient) = value else {
-        panic!("a gradient background reads as a gradient, got {value:?}");
+    let (answer, value) = direct_read(&world, tags, UiPropertyId::SELECTED_KEYS);
+    let UiPropertyValueData::CollectionKeyList(keys) = value else {
+        panic!("selected keys read as a collection key list, got {value:?}");
     };
     let message = UiMessage::parse(&answer).expect("the answer is a message");
-    let stops: Vec<UiGradientStop> = message
-        .list(gradient.stops)
-        .expect("the stops are in the answer itself");
-    assert_eq!(stops.len(), 2);
-    assert_eq!(stops[0].color, [1.0, 0.0, 0.0, 1.0]);
-    assert_eq!(stops[1].color, [0.0, 0.0, 0.0, 1.0]);
-    assert_eq!(
-        stops[1].position.get(),
-        Some(acacia_ui_api::UiLengthPercentage::percent(80.0))
-    );
+    let keys: Vec<UiCollectionKey> = message.list(keys).expect("the keys are in the answer itself");
+    assert_eq!(keys.len(), 2);
+    assert_eq!(message.string(keys[0].text), Ok("alpha"));
+    assert_eq!(message.string(keys[1].text), Ok("beta"));
+}
+
+#[test]
+fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
+    let (world, canvas) = world(DIRECT_DOC);
+    let note = element(&world, canvas, "note");
+    let opacity = acacia_ui_style::longhand_id("opacity").expect("opacity is a canonical longhand");
+
+    let run = batch(|_| {
+        vec![
+            UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
+                command: UiCommandId::new(1),
+                element: note,
+                property: opacity,
+            }),
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(2),
+                element: note,
+                property: opacity,
+                value: UiPropertyValue::new(UiPropertyValueData::Number(0.5)),
+            }),
+            UiPresentationCommandData::ClearControlProperty(UiCommandTargetProperty {
+                command: UiCommandId::new(3),
+                element: note,
+                property: opacity,
+            }),
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(4),
+                element: note,
+                property: UiPropertyId::STROKE_WIDTH,
+                value: UiPropertyValue::new(UiPropertyValueData::Number(2.0)),
+            }),
+        ]
+    });
+    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let message = UiMessage::parse(&answer).expect("the answer is a message");
+    let root: UiDirectResult = message.root().expect("a direct result");
+    let results: Vec<_> = message.list(root.results).expect("results decode");
+    assert_eq!(results[0].error.get(), Some(UiCommandError::UnknownProperty));
+    assert_eq!(results[1].error.get(), Some(UiCommandError::UnknownProperty));
+    assert_eq!(results[2].error.get(), Some(UiCommandError::UnknownProperty));
+    assert_eq!(results[3].error.get(), Some(UiCommandError::PropertyNotWritable));
 }

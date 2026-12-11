@@ -39,11 +39,6 @@ pub use render_texture::{acacia_ui_element_render_texture_set, acacia_ui_element
 mod direct;
 pub use direct::{acacia_ui_presentation_execute, acacia_ui_presentation_result_release};
 
-#[path = "ui/timeline.rs"]
-mod timeline;
-pub use helpers::FfiUiElementTarget;
-pub use timeline::{acacia_ui_timeline_override_set, acacia_ui_timeline_resolve_element, acacia_ui_timeline_value_set};
-
 #[path = "ui/screen_flow.rs"]
 mod screen_flow;
 pub use screen_flow::{
@@ -96,9 +91,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_element_texture_set,
         acacia_ui_presentation_execute,
         acacia_ui_presentation_result_release,
-        acacia_ui_timeline_resolve_element,
-        acacia_ui_timeline_override_set,
-        acacia_ui_timeline_value_set,
         acacia_ui_screen_push,
         acacia_ui_screen_replace,
         acacia_ui_screen_pop,
@@ -110,27 +102,12 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_ui_text_renderer_set,
         acacia_ui_text_renderer_text_read,
         acacia_ui_text_renderer_text_set,
-        #[cfg(feature = "test-fixtures")]
-        acacia_test_tween_ui_install,
-        #[cfg(feature = "test-fixtures")]
-        acacia_test_tween_ui_element,
-        #[cfg(feature = "test-fixtures")]
-        acacia_test_tween_ui_value,
-        #[cfg(feature = "test-fixtures")]
-        acacia_test_tween_ui_change,
     ],
 }
 
 #[cfg(test)]
 #[path = "tests/ui/mod.rs"]
 mod tests;
-
-#[cfg(feature = "test-fixtures")]
-pub mod tween_test_fixtures;
-#[cfg(feature = "test-fixtures")]
-pub use tween_test_fixtures::{
-    acacia_test_tween_ui_change, acacia_test_tween_ui_element, acacia_test_tween_ui_install, acacia_test_tween_ui_value,
-};
 
 #[cfg(feature = "test-support")]
 pub mod test_support {

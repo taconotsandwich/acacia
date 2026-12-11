@@ -52,6 +52,17 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
                     background-image: url("project://assets/ui/chrome/instructions.png");
                     color: #373737;
                   }
+                  #title-screen.hidden {
+                    left: -2000px;
+                    opacity: 0;
+                  }
+                  #game-screen.shown {
+                    left: 0px;
+                  }
+                  #howto.shown {
+                    left: 253px;
+                    top: 160px;
+                  }
                 </style>
               </head>
               <body>
@@ -95,11 +106,9 @@ fn runtime_style_transition_repaints_nested_absolute_panel() {
         .expect("game screen");
     let howto = state.dom().query_selector("#howto").expect("howto");
 
-    set_inline_style_property(&mut state, title, "left", &px_value(-2000.0));
-    set_inline_style_property(&mut state, title, "opacity", &number_value(0.0));
-    set_inline_style_property(&mut state, game, "left", &px_value(0.0));
-    set_inline_style_property(&mut state, howto, "left", &px_value(253.0));
-    set_inline_style_property(&mut state, howto, "top", &px_value(160.0));
+    assert!(state.live_node_mut(title).unwrap().write_class("hidden", true));
+    assert!(state.live_node_mut(game).unwrap().write_class("shown", true));
+    assert!(state.live_node_mut(howto).unwrap().write_class("shown", true));
 
     let mut world = World::new();
     world.insert_resource(WindowState {

@@ -4,6 +4,7 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         #flex { display: flex; flex-direction: row; width: 200px; height: 40px; }
         #wrap { display: contents; background-color: #ff0000; }
+        #wrap.as-block { display: block; }
         .flex-item { flex-grow: 1; height: 20px; }
         #grid { display: grid; grid-template-columns: 100px 100px; width: 200px; height: 40px; }
         #gwrap { display: contents; }
@@ -45,24 +46,12 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
         assert_eq!(hit_test_canvas_at(&state, [150.0, 10.0]), Some(b));
     }
 
-    let display_prop = acacia_ui_style::longhand_id("display").expect("display is a longhand");
-    let block_val = crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(
-        acacia_ui_api::UiKeywordId::from_spelling("block"),
-    ));
-    let contents_val = crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(
-        acacia_ui_api::UiKeywordId::from_spelling("contents"),
-    ));
-
     // Dynamically switch `#wrap` from `contents` to `block`: `#wrap` becomes a
     // single flex item holding stacked block children `#a` and `#b`.
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        state
-            .live_node_mut(wrap)
-            .unwrap()
-            .write_style(display_prop, &block_val, &[])
-            .unwrap();
+        assert!(state.live_node_mut(wrap).unwrap().write_class("as-block", true));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -76,11 +65,7 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        state
-            .live_node_mut(wrap)
-            .unwrap()
-            .write_style(display_prop, &contents_val, &[])
-            .unwrap();
+        assert!(state.live_node_mut(wrap).unwrap().write_class("as-block", false));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

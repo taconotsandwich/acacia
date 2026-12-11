@@ -153,27 +153,28 @@ fn only_a_restyle_its_lines_read_reaches_an_inline_context() {
     let html = r#"<style>
         html, body { margin: 0; width: 400px; }
         #para { width: 300px; font-size: 16px; line-height: 20px; }
+        #word.blue { color: blue; }
+        #word.offset { text-underline-offset: 3px; }
         </style><body><div id="para">Lead <span id="word">word</span> tail</div></body>"#;
     let (mut world, entity) = input_canvas(html, 400, 300);
     let para = node_index(&world, entity, "#para");
     let word = node_index(&world, entity, "#word");
     let revision = |world: &World| canvas(world, entity).inline_layout.contexts[&para].input_revision;
-    let restyle = |world: &mut World, property: &str, value: &crate::UiPropertyValue| {
+    let toggle_class = |world: &mut World, class: &str| {
         let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
-        let longhand = crate::longhand_id(property).expect("a canonical longhand");
-        assert_eq!(state.live_node_mut(word).unwrap().write_style(longhand, value, &[]), Ok(true));
+        assert!(state.live_node_mut(word).unwrap().write_class(class, true));
         ui_style_resolution_system(world);
     };
     let before = revision(&world);
 
-    restyle(&mut world, "color", &color_value([0.0, 0.0, 1.0, 1.0]));
+    toggle_class(&mut world, "blue");
     assert_eq!(
         revision(&world),
         before,
         "a colour is painted over the lines, not read by them"
     );
 
-    restyle(&mut world, "text-underline-offset", &px_value(3.0));
+    toggle_class(&mut world, "offset");
     assert!(
         revision(&world) > before,
         "an underline offset is placed with the lines, so they read it"

@@ -93,5 +93,24 @@ pub fn property_value(loaded: &LoadedUiMaterial, property: &str) -> Option<(Mate
     Some((prop.kind, prop.default.clone()))
 }
 
+/// Resolve a texture asset ID from an authored `url("...")` key or asset UUID string.
+pub(super) fn resolve_texture_key(assets: &AssetServer, key: &str) -> Option<AssetId> {
+    if key.is_empty() || key.eq_ignore_ascii_case("none") || key.starts_with('$') {
+        return None;
+    }
+    if let Ok(handle) = assets.load_key::<acacia_image::Texture>(key) {
+        return Some(handle.id());
+    }
+    let raw_id = key
+        .split_once(':')
+        .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
+        .unwrap_or(key);
+    AssetId::from_str(raw_id).ok()
+}
+
 mod gpu;
 pub use gpu::{UiMaterialGpuCache, draw_ui_material_pass, prepare_ui_materials};
+
+#[cfg(test)]
+#[path = "../tests/material/mod.rs"]
+mod tests;

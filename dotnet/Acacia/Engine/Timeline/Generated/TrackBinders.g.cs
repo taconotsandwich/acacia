@@ -343,6 +343,5 @@ internal static class GeneratedTrackBinders
         TimelineRegistry.Register<Transform2DPositionBinder>(BuiltinTrackTypeId.Transform2DPosition.AsHandle());
         TimelineRegistry.Register<Transform2DRotationBinder>(BuiltinTrackTypeId.Transform2DRotation.AsHandle());
         TimelineRegistry.Register<Transform2DScaleBinder>(BuiltinTrackTypeId.Transform2DScale.AsHandle());
-        TimelineRegistry.Register<UiPropertyBinder>(BuiltinTrackTypeId.UiProperty.AsHandle());
     }
 }

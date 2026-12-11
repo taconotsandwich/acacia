@@ -9,7 +9,7 @@ use acacia_ui_api::{
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
-use crate::{elements::Elements, presentation::text};
+use crate::presentation::{number, text};
 
 #[derive(Clone, Default)]
 pub(super) struct ScaleControl {
@@ -122,7 +122,6 @@ impl ScaleControl {
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         stage: Option<[f32; 3]>,
-        elements: &Elements,
     ) {
         let scale = snapshot.presentation.game_view.scale;
         let minimum = stage.map_or(1.0, |stage| fit(snapshot, stage)).min(5.0);
@@ -141,6 +140,7 @@ impl ScaleControl {
             UiBindingId::from_name("game-scale"),
             UiValue::number(f64::from(fraction)),
         );
+        number(commands, document, "game-scale-pct", f64::from(fraction * 100.0));
         text(
             commands,
             document,
@@ -149,18 +149,6 @@ impl ScaleControl {
                 GameViewScale::Fit => "Fit".into(),
                 GameViewScale::Pixels(value) => format!("{value:.2}x"),
             },
-        );
-        crate::slider::paint_value(
-            commands,
-            "game-scale",
-            fraction,
-            &acacia_ui_controls::value_edit::ValueContext {
-                value: fraction,
-                minimum: 0.0,
-                maximum: 1.0,
-                target: "",
-            },
-            |id| elements.get(id),
         );
     }
 }

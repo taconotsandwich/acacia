@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use acacia_core::{Entity, Resource};
 use acacia_ui_api::UiElementId;
 
@@ -46,6 +48,8 @@ pub struct EditorSurfaces {
     pub camera_status: String,
     pub metrics: acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics,
     pub ui_designer: crate::ui_designer::UiDesignerBridge,
+    pub component_gui_heights: BTreeMap<String, f32>,
+    pub component_gui_heights_generation: u64,
 }
 impl Resource for EditorSurfaces {}
 
@@ -62,6 +66,8 @@ impl Default for EditorSurfaces {
                 game_view: None,
             },
             ui_designer: crate::ui_designer::UiDesignerBridge::default(),
+            component_gui_heights: BTreeMap::new(),
+            component_gui_heights_generation: 0,
         }
     }
 }

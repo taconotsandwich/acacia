@@ -305,7 +305,6 @@ public static partial class TimelineBlendCoordinator
             }
         }
         Pending.Clear();
-        UiPropertyTimelineBlendPool.Flush(ref failures);
         failures.ThrowIfAny();
     }
 
@@ -316,7 +315,6 @@ public static partial class TimelineBlendCoordinator
         Pending.Clear();
         Owned.Clear();
         ReportedMismatches.Clear();
-        UiPropertyTimelineBlendPool.ResetForTests();
     }
 
     /// <summary>Test helper: drop any pending posts without applying them.</summary>

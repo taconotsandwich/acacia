@@ -59,10 +59,3 @@ pub struct FfiFfiUiCanvasMount {
     pub element_slot: u64,
     pub element_generation: u32,
 }
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiFfiUiElementTarget {
-    pub slot: u64,
-    pub generation: u32,
-}

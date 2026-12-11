@@ -17,7 +17,7 @@ fn content_that_grows_above_the_band_leaves_the_band_where_it_was() {
 
     // Everything below the grower moves down by forty. An offset that did not
     // move with it would show the grower where the rows were.
-    restyle(&mut world, entity, "grower", "height", &px_value(60.0));
+    restyle_class(&mut world, entity, "grower", "h60", true);
     assert_eq!(
         offset_of(&world, entity, "#viewport"),
         [0.0, 80.0],
@@ -35,7 +35,7 @@ fn content_that_grows_inside_the_band_leaves_the_band_where_it_was() {
     // A row further down the band grows. What the viewer is reading at the top
     // edge has not moved, so neither does the offset: only content above the
     // band pushes it.
-    restyle(&mut world, entity, "r2", "height", &px_value(60.0));
+    restyle_class(&mut world, entity, "r2", "h60", true);
     assert_eq!(
         offset_of(&world, entity, "#viewport"),
         [0.0, 40.0],
@@ -52,7 +52,7 @@ fn content_that_shrinks_above_the_band_pulls_the_band_back_up() {
 
     // Twenty pixels leave the top of the content, so the row at the top edge
     // is twenty pixels earlier and the offset follows it back.
-    restyle(&mut world, entity, "grower", "height", &px_value(0.0));
+    restyle_class(&mut world, entity, "grower", "h0", true);
     assert_eq!(
         offset_of(&world, entity, "#viewport"),
         [0.0, 20.0],
@@ -66,7 +66,7 @@ fn anchoring_reports_nothing_because_nothing_moved_on_screen() {
     let viewport = node_index(&world, entity, "#viewport");
     wheel_at(&mut world, [20.0, 20.0], [0.0, -40.0]);
 
-    restyle(&mut world, entity, "grower", "height", &px_value(60.0));
+    restyle_class(&mut world, entity, "grower", "h60", true);
     assert_eq!(
         frame_scrolls(&world),
         vec![(viewport, [0.0, 40.0])],

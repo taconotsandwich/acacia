@@ -13,7 +13,7 @@ use acacia_ui_api::{
 use acacia_ui_controls::value_edit::{ValueContext, ValueEdit, ValueEvent};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
-use crate::collection_elements::{CollectionElements, SetStyle};
+use crate::collection_elements::CollectionElements;
 
 /// The slider's id in the row template; its fill and knob add `-fill` and
 /// `-knob`.
@@ -177,56 +177,41 @@ impl Ranges {
         fraction.map(|fraction| value_text(range, fraction))
     }
 
-    /// Looks up the fill and knob of each slider in `rows`, the rows shown
-    /// now, and moves them to where each value sits, or a drag's preview.
+    pub fn preview(&self) -> Option<(&str, f32)> {
+        self.drag
+            .as_ref()
+            .filter(|drag| drag.edit.dragging)
+            .map(|drag| (drag.key.as_str(), drag.edit.preview))
+    }
+
+    /// Looks up the knob of each slider in `rows`, the rows shown now, so
+    /// pointer presses can tell the knob from the track.
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
         view: Option<UiElementId>,
         rows: &[&InspectorRow],
         refresh: bool,
-        scrub: Option<(&str, f32)>,
     ) {
-        let rows = rows
+        let keys: Vec<&str> = rows
             .iter()
             .filter(|row| shows(row))
-            .map(|row| {
-                let preview = self
-                    .drag
-                    .as_ref()
-                    .filter(|drag| drag.key == row.key && drag.edit.dragging)
-                    .map(|drag| drag.edit.preview)
-                    .or_else(|| scrub.filter(|(key, _)| *key == row.key).map(|(_, fraction)| fraction));
-                (row.key.as_str(), preview.unwrap_or_else(|| fraction(row)))
-            })
-            .collect::<BTreeMap<_, _>>();
+            .map(|row| row.key.as_str())
+            .collect();
         if let Some(view) = view {
-            for key in rows.keys() {
-                for part in ["fill", "knob"] {
-                    self.parts.request(
-                        commands,
-                        view,
-                        format!("{part}:{key}"),
-                        key,
-                        &format!("{ID}-{part}"),
-                        refresh,
-                    );
-                }
+            for key in &keys {
+                self.parts.request(
+                    commands,
+                    view,
+                    format!("knob:{key}"),
+                    key,
+                    &format!("{ID}-knob"),
+                    refresh,
+                );
             }
         }
-        self.parts.retain(commands, |slot, element, commands| {
-            let Some((part, fraction)) = slot
-                .split_once(':')
-                .and_then(|(part, key)| Some((part, rows.get(key)?)))
-            else {
-                return false;
-            };
-            commands.set(
-                element,
-                acacia_ui_style::longhand_id(if part == "fill" { "width" } else { "left" }).unwrap(),
-                crate::presentation::percent_value(fraction * 100.0),
-            );
-            true
+        self.parts.retain(commands, |slot, _| {
+            slot.strip_prefix("knob:").is_some_and(|key| keys.contains(&key))
         });
     }
 }

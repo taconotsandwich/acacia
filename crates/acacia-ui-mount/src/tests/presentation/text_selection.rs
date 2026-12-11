@@ -115,7 +115,7 @@ fn replacing_the_selection_types_over_it_and_publishes_the_text() {
         .iter()
         .filter_map(|record| record.event.changed())
         .collect();
-    assert_eq!(changes, [UiPropertyId::TEXT]);
+    assert_eq!(changes, [acacia_ui_api::UiPropertyId::TEXT]);
     assert!(
         state
             .pending_text_selections

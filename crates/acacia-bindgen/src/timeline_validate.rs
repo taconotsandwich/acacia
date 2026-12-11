@@ -216,7 +216,6 @@ fn is_hand_written_track(track_name: &str) -> bool {
         "MethodCall"
             | "Audio"
             | "AnimationOverride"
-            | "UiProperty"
             | "Control"
             | "NestedTimeline"
             | "CameraCut"

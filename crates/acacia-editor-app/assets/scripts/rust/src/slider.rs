@@ -214,11 +214,18 @@ impl Slider {
         elements: &Elements,
     ) {
         let value = self.value(context);
+        let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, value);
         commands.set_binding(document, UiBindingId::from_name(self.id), UiValue::number(value.into()));
+        presentation::number(
+            commands,
+            document,
+            &format!("{}-pct", self.id),
+            f64::from(fraction * 100.0),
+        );
         presentation::flag(commands, document, &format!("{}-editing", self.id), self.edit.editing);
         presentation::flag(commands, document, &format!("{}-sliding", self.id), !self.edit.editing);
         presentation::text(commands, document, &format!("{}-draft", self.id), &self.draft);
-        self.paint(commands, context, |id| elements.get(id));
+        self.paint(commands, |id| elements.get(id));
     }
 
     pub fn value(&self, context: &ValueContext<'_>) -> f32 {
@@ -237,37 +244,16 @@ impl Slider {
         &self.draft
     }
 
-    pub fn paint(
-        &mut self,
-        commands: &mut UiPresentationCommands,
-        context: &ValueContext<'_>,
-        element: impl Fn(&str) -> Option<UiElementId>,
-    ) {
+    pub fn paint(&mut self, commands: &mut UiPresentationCommands, element: impl Fn(&str) -> Option<UiElementId>) {
         if let Some((element, value)) = self.restore.take() {
             commands.set_number(element, value.into());
         }
         if let Some(window) = self.blur.take() {
             commands.clear_focus(window);
         }
-        paint_value(commands, self.id, self.value(context), context, &element);
         if let Some(element) = self.focus.as_ref().and_then(|id| element(id)) {
             commands.focus(element);
             self.focus = None;
-        }
-    }
-}
-
-pub fn paint_value(
-    commands: &mut UiPresentationCommands,
-    id: &str,
-    value: f32,
-    context: &ValueContext<'_>,
-    element: impl Fn(&str) -> Option<UiElementId>,
-) {
-    let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, value);
-    for (suffix, property) in [("fill", "width"), ("knob", "left")] {
-        if let Some(element) = element(&format!("{id}-{suffix}")) {
-            crate::presentation::set_percent(commands, element, property, fraction * 100.0);
         }
     }
 }

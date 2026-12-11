@@ -18,25 +18,23 @@ public class UIPresentationApiValidationTests
     [Fact]
     public void PropertyIdsPinTheEngineNumbering()
     {
-        // These numbers are the engine's own property ids. UiPropertyId.g.cs is
-        // generated from the style property registry, so this pin is the
-        // managed half of the lock: the generator may not renumber a longhand,
-        // and a new one inserted anywhere renumbers nothing.
-        Assert.Equal(1u, (uint)UiPropertyId.Display);
+        // These numbers are the engine's own property ids for reachable event
+        // subjects (CSS transitions and control changes). UiPropertyId.g.cs is
+        // generated from the property registries, so this pin is the managed
+        // half of the lock: the generator may not renumber a subject.
         Assert.Equal(7u, (uint)UiPropertyId.ZIndex);
-        Assert.Equal(29u, (uint)UiPropertyId.AlignContent);
         Assert.Equal(30u, (uint)UiPropertyId.RowGap);
         Assert.Equal(31u, (uint)UiPropertyId.ColumnGap);
-        Assert.Equal(44u, (uint)UiPropertyId.GridAutoColumns);
-        Assert.Equal(45u, (uint)UiPropertyId.GridAutoRows);
-        Assert.Equal(46u, (uint)UiPropertyId.GridAutoFlow);
         Assert.Equal(60u, (uint)UiPropertyId.Width);
-        Assert.Equal(66u, (uint)UiPropertyId.BoxSizing);
-        Assert.Equal(67u, (uint)UiPropertyId.AspectRatio);
         Assert.Equal(93u, (uint)UiPropertyId.MarginLeft);
         Assert.Equal(150u, (uint)UiPropertyId.BackgroundColor);
-        Assert.Equal(193u, (uint)UiPropertyId.TransitionProperty);
+        Assert.Equal(153u, (uint)UiPropertyId.BackgroundPosition);
         Assert.Equal(321u, (uint)UiPropertyId.AcaciaMaterial);
+        Assert.Equal(1000u, (uint)UiPropertyId.Text);
+        Assert.Equal(1001u, (uint)UiPropertyId.Value);
+        Assert.Equal(1002u, (uint)UiPropertyId.SelectedIndex);
+        Assert.Equal(1003u, (uint)UiPropertyId.SelectedKeys);
+        Assert.Equal(1051u, (uint)UiPropertyId.TextSelection);
     }
 
     [Fact]
@@ -46,9 +44,16 @@ public class UIPresentationApiValidationTests
         Assert.Equal(ids.Length, ids.Distinct().Count());
         Assert.DoesNotContain(0u, ids);
 
-        // A retired identifier is never handed to another longhand.
+        // Retired and non-event identifiers stay absent from the public enum.
+        Assert.DoesNotContain(1u, ids);
         Assert.DoesNotContain(28u, ids);
+        Assert.DoesNotContain(151u, ids);
         Assert.DoesNotContain(192u, ids);
+        Assert.DoesNotContain(193u, ids);
+        Assert.DoesNotContain(460u, ids);
+        Assert.DoesNotContain(1010u, ids);
+        Assert.DoesNotContain(1017u, ids);
+        Assert.DoesNotContain(1018u, ids);
     }
 
     [Theory]

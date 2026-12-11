@@ -685,7 +685,7 @@ crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputFixedStepScript.c
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/InputTimingScript.cs	-	1
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActor.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/NetworkActorOrders.cs	-	2
-crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UiPresentationProbe.cs	-	15
+crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UiPresentationProbe.cs	-	14
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/UiPresentationProxyProbe.cs	-	3
 crates/acacia-script-cs/tests/fixtures/ScriptTestAssembly/WovenCollectionReferenceScript.cs	-	1
 crates/acacia-script-cs/tests/fixtures/managed_storage.rs	-	1
@@ -809,7 +809,6 @@ crates/acacia-tween/tests/integration/capacity_lifecycle.rs	-	1
 crates/acacia-tween/tests/integration/timeline.rs	-	1
 crates/acacia-tween/tests/scale.rs	-	1
 crates/acacia-tween/tests/support/performance.rs	-	1
-crates/acacia-tweening-editor/src/tests/session/preview.rs	-	1
 crates/acacia-ufbx/src/frontend/animation.rs	-	2
 crates/acacia-ui-compiler/src/tests/compile/collection.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/component.rs	-	1
@@ -1552,12 +1551,10 @@ dotnet/Acacia/Engine/Tests/TweenSequenceEasingTests.cs	-	1
 dotnet/Acacia/Engine/Tests/TweenSequenceTests.cs	-	1
 dotnet/Acacia/Engine/Tests/TweenSerializationTests.cs	-	4
 dotnet/Acacia/Engine/Tests/TweenTypedBindingTests.cs	-	5
-dotnet/Acacia/Engine/Tests/TweenUiTargetTests.cs	-	13
 dotnet/Acacia/Engine/Tests/TweenWaitRetirementTests.cs	-	1
 dotnet/Acacia/Engine/Tests/UIActionBatchDecoderTests.cs	-	1
 dotnet/Acacia/Engine/Tests/UiCanonicalMessageTests.cs	-	11
-dotnet/Acacia/Engine/Tests/UiPropertyReadTests.cs	-	5
-dotnet/Acacia/Engine/Tests/UiPropertyValueTests.cs	-	2
+dotnet/Acacia/Engine/Tests/UiPropertyReadTests.cs	-	4
 dotnet/Acacia/Engine/Tests/VolumetricCloudsTests.cs	-	3
 dotnet/Acacia/Engine/Tests/VolumetricFogTests.cs	-	2
 dotnet/Acacia/Engine/Tests/WaterApiValidationTests.cs	-	1
@@ -1621,10 +1618,6 @@ dotnet/Acacia/Engine/UI/UIPresentationCollections.cs	-	3
 dotnet/Acacia/Engine/UI/UIPresentationScroll.cs	-	1
 dotnet/Acacia/Engine/UI/UIPresentationTree.cs	-	1
 dotnet/Acacia/Engine/UI/UiMessageBuilder.cs	-	3
-dotnet/Acacia/Engine/UI/UiPropertyValue.Compound.cs	-	2
-dotnet/Acacia/Engine/UI/UiPropertyValue.Paint.cs	-	1
-dotnet/Acacia/Engine/UI/UiPropertyValue.Read.cs	-	1
-dotnet/Acacia/Engine/UI/UiStyleOperations.cs	-	1
 dotnet/Acacia/Engine/UI/UiWire.Direct.cs	-	9
 dotnet/Acacia/Engine/Water/Buoyancy.cs	-	5
 dotnet/Acacia/Engine/Water/WaterSurface.cs	-	8

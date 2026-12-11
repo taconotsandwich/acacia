@@ -71,8 +71,8 @@ public static partial class TimelineTomlLoader
         var tracks = new List<TimelineTrack>();
         if (TryReadTableList(timeline, "tracks", out var trackEntries))
         {
-            foreach (var entry in trackEntries)
-                tracks.Add(LoadTrack(entry));
+            for (int i = 0; i < trackEntries.Count; i++)
+                tracks.Add(LoadTrack(trackEntries[i], i));
         }
 
         var markers = new List<TimelineMarker>();
@@ -105,9 +105,11 @@ public static partial class TimelineTomlLoader
     // Tracks
     // -----------------------------------------------------------------
 
-    private static TimelineTrack LoadTrack(IReadOnlyDictionary<string, object?> entry)
+    private static TimelineTrack LoadTrack(IReadOnlyDictionary<string, object?> entry, int trackIndex)
     {
         string typeName = ReadString(entry, "type");
+        if (string.Equals(typeName, "UiProperty", StringComparison.Ordinal))
+            throw new FormatException(FormatRetiredUiPropertyDiagnostic(entry, trackIndex));
         if (IsBuiltinTrackTypeName(typeName))
             RejectUnknownKeys(entry, BuiltinTrackKeys(typeName));
         else
@@ -156,8 +158,6 @@ public static partial class TimelineTomlLoader
                     BuildCurveClip<float>(TimelineTomlReaders.ReadFloat, id, startTime, duration, clipEntry),
                 "AnimationOverride" =>
                     BuildAnimationOverrideClip(id, startTime, duration, trackEntry, clipEntry),
-                "UiProperty" =>
-                    BuildUiPropertyClip(id, startTime, duration, trackEntry, clipEntry),
                 "Activation" => BuildActivationClip(id, startTime, duration, trackEntry, clipEntry),
                 "Control" => BuildControlClip(id, startTime, duration, clipEntry),
                 "NestedTimeline" => BuildNestedTimelineClip(id, startTime, duration, clipEntry),
@@ -336,62 +336,36 @@ public static partial class TimelineTomlLoader
         return new TimelineAnimationOverrideClip(id, startTime, duration, curveClip.Curve, parameterName);
     }
 
-    private static TimelineClip BuildUiPropertyClip(
-        TimelineClipId id,
-        float startTime,
-        float duration,
-        IReadOnlyDictionary<string, object?> trackEntry,
-        IReadOnlyDictionary<string, object?> clipEntry)
+    private static string FormatRetiredUiPropertyDiagnostic(
+        IReadOnlyDictionary<string, object?> entry,
+        int trackIndex)
     {
-        string elementSelector = ReadString(trackEntry, "element");
-        string propertyName = ReadString(trackEntry, "property");
-        var keyframes = ReadTableList(clipEntry, "keyframes");
-        if (keyframes.Count == 0)
+        string? trackId = entry.TryGetValue("id", out var rawTrackId) && rawTrackId is string tid
+            && !string.IsNullOrWhiteSpace(tid)
+            ? tid.Trim()
+            : null;
+        if (TryReadTableList(entry, "clips", out var clipEntries) && clipEntries.Count > 0)
         {
-            return new TimelineUiPropertyClip<float>(
-                id,
-                startTime,
-                duration,
-                elementSelector,
-                propertyName,
-                new Curve<float>(Array.Empty<CurveKey<float>>(), ReadInterpolationMode(clipEntry)));
-        }
-
-        if (!keyframes[0].TryGetValue("value", out var firstValue) || firstValue is null)
-            throw new FormatException("timeline TOML: UiProperty keyframe is missing required key 'value'");
-
-        if (firstValue is System.Collections.IEnumerable enumerable && firstValue is not string)
-        {
-            int count = 0;
-            foreach (var _ in enumerable) count++;
-            return count switch
+            var clipSites = new string[clipEntries.Count];
+            for (int i = 0; i < clipEntries.Count; i++)
             {
-                2 => new TimelineUiPropertyClip<Vector2>(
-                    id, startTime, duration, elementSelector, propertyName,
-                    BuildCurveClip<Vector2>(TimelineTomlReaders.ReadVector2, id, startTime, duration, clipEntry).Curve),
-                3 => new TimelineUiPropertyClip<Vector3>(
-                    id, startTime, duration, elementSelector, propertyName,
-                    BuildCurveClip<Vector3>(TimelineTomlReaders.ReadVector3, id, startTime, duration, clipEntry).Curve),
-                4 when IsUiColorProperty(propertyName) => new TimelineUiPropertyClip<Color>(
-                    id, startTime, duration, elementSelector, propertyName,
-                    BuildCurveClip<Color>(TimelineTomlReaders.ReadColor, id, startTime, duration, clipEntry).Curve),
-                4 => new TimelineUiPropertyClip<Vector4>(
-                    id, startTime, duration, elementSelector, propertyName,
-                    BuildCurveClip<Vector4>(TimelineTomlReaders.ReadVector4, id, startTime, duration, clipEntry).Curve),
-                _ => throw new FormatException(
-                    $"timeline TOML: unsupported UiProperty vector length {count} for '{propertyName}'"),
-            };
+                string site = $"tracks[{trackIndex}].clips[{i}]";
+                string? clipId = clipEntries[i].TryGetValue("id", out var rawClipId) && rawClipId is string cid
+                    && !string.IsNullOrWhiteSpace(cid)
+                    ? cid.Trim()
+                    : null;
+                clipSites[i] = clipId is not null ? $"clip '{clipId}' ({site})" : site;
+            }
+            string joined = string.Join(", ", clipSites);
+            string detail = trackId is not null ? $"track '{trackId}', {joined}" : joined;
+            return $"TimelineAsset: {detail}: UiProperty clips were removed. Animate the element in CSS.";
         }
-
-        return new TimelineUiPropertyClip<float>(
-            id, startTime, duration, elementSelector, propertyName,
-            BuildCurveClip<float>(TimelineTomlReaders.ReadFloat, id, startTime, duration, clipEntry).Curve);
+        string emptyDetail = trackId is not null
+            ? $"track '{trackId}' (tracks[{trackIndex}])"
+            : $"tracks[{trackIndex}]";
+        return $"TimelineAsset: {emptyDetail}: empty track; "
+            + "UiProperty tracks were removed. Animate the element in CSS.";
     }
-
-    private static bool IsUiColorProperty(string propertyName) =>
-        propertyName.Equals("color", StringComparison.Ordinal)
-        || propertyName.EndsWith("-color", StringComparison.Ordinal)
-        || propertyName.Contains("color", StringComparison.OrdinalIgnoreCase);
 
     private static TimelineAudioClip BuildAudioClip(
         TimelineClipId id,

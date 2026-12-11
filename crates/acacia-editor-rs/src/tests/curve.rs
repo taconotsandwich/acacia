@@ -1,4 +1,4 @@
-use crate::{CurveAxis, CurveDomain, CurveEditKind, CurveEditor, CurvePoint, CurveSurface, ui::UiPropertyId};
+use crate::{CurveAxis, CurveDomain, CurveEditKind, CurveEditor, CurvePoint, CurveSurface};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Shape {
@@ -51,8 +51,6 @@ fn surface(capacity: usize) -> CurveSurface {
         size: [100.0, 100.0],
         capacity,
         handle: 10.0,
-        left: UiPropertyId::new(1),
-        top: UiPropertyId::new(2),
     }
 }
 

@@ -1,5 +1,5 @@
 use super::*;
-use crate::acaciadata_importer::timeline::TIMELINE_TYPE_NAME;
+use crate::acaciadata_importer::timeline::{TIMELINE_IMPORTER_ACTION, TIMELINE_TYPE_NAME};
 use acacia_asset::{
     AssetKey, ImportActionIdentity, ImportAssetDependency, ImportPrimaryInput, ImportTarget, ImporterActionIdentity,
     ImporterImplementation, ImporterSettings, hash_file,
@@ -297,7 +297,7 @@ fn audio_clip_sounds_bake_as_asset_ids_and_dependencies() {
 
     assert_eq!(
         analysis.action_variant(),
-        format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:TimelineAsset")
+        format!("{ACACIADATA_IMPORTER_ALGORITHM}|{TIMELINE_IMPORTER_ACTION}")
     );
     assert_eq!(analysis_dependencies(&analysis), HashSet::from([cue, music]));
     assert_eq!(
@@ -385,7 +385,7 @@ fn timelines_without_references_bake_like_generic_typed_data() {
 
     assert_eq!(
         analysis.action_variant(),
-        format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:TimelineAsset")
+        format!("{ACACIADATA_IMPORTER_ALGORITHM}|{TIMELINE_IMPORTER_ACTION}")
     );
     assert!(analysis.asset_dependencies().is_empty());
     assert!(analysis.resolved_asset_references().is_empty());
@@ -425,4 +425,147 @@ notes = [{ value = "project://assets/missing.txt" }]
     let analysis = fixture.analyze(&[]).unwrap();
 
     assert!(analysis.resolved_asset_references().is_empty());
+}
+
+#[test]
+fn retired_ui_property_track_beside_valid_tracks_fails_analysis_and_execution() {
+    let document = r##"type = "TimelineAsset"
+schema = "acacia.timeline.v1"
+duration = 4
+
+[[bindings]]
+id = "Cube"
+kind = "Entity"
+required = true
+
+[[tracks]]
+id = "track-pos"
+name = "Position"
+type = "TransformPosition"
+binding = "Cube"
+
+[[tracks.clips]]
+id = "clip-pos"
+start = 0.0
+duration = 2.0
+keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }]
+
+[[tracks]]
+id = "track-cue"
+name = "Cue"
+type = "Audio"
+binding = "Cube"
+
+[[tracks.clips]]
+id = "clip-cue"
+start = 0.0
+duration = 1.0
+sound = "project://audio/unresolved.wav"
+
+[[tracks]]
+id = "track-16"
+name = "Opacity"
+type = "UiProperty"
+binding = "Cube"
+element = "#panel"
+property = "opacity"
+muted = true
+locked = true
+
+[[tracks.clips]]
+id = "clip-16"
+start = 0.0
+duration = 1.0
+keyframes = [{ time = 0.0, value = 0.0 }, { time = 1.0, value = 1.0 }]
+
+[[tracks.clips]]
+id = "clip-17"
+start = 1.0
+duration = 1.0
+keyframes = [{ time = 0.0, value = 1.0 }]
+"##;
+    let fixture = Fixture::new(document);
+    let expected = "TimelineAsset intro.acaciadata: track 'track-16', \
+        clip 'clip-16' (tracks[2].clips[0]), clip 'clip-17' (tracks[2].clips[1]): \
+        UiProperty clips were removed. Animate the element in CSS.";
+
+    let analyze_err = fixture.analyze(&[]).unwrap_err().to_string();
+    assert!(analyze_err.contains(expected), "{analyze_err}");
+
+    let execute_req = acacia_import_test_support::requests::execute_request(
+        fixture.timeline_id,
+        fixture.source_path(),
+        fixture.asset_root.join("cache").to_string_lossy().into_owned(),
+        ImporterSettings::empty(),
+    );
+    let execute_err = AcaciaDataImporter::test_default()
+        .execute(&execute_req, &mut ())
+        .unwrap_err()
+        .to_string();
+    assert!(execute_err.contains(expected), "{execute_err}");
+}
+
+#[test]
+fn empty_and_unnamed_retired_ui_property_tracks_report_explicit_diagnostics() {
+    let document = r#"type = "TimelineAsset"
+schema = "acacia.timeline.v1"
+duration = 2
+
+[[tracks]]
+id = "track-empty"
+type = "UiProperty"
+clips = []
+
+[[tracks]]
+type = "UiProperty"
+
+[[tracks]]
+type = "UiProperty"
+
+[[tracks.clips]]
+start = 0.0
+duration = 1.0
+"#;
+    let fixture = Fixture::new(document);
+    let err = fixture.analyze(&[]).unwrap_err().to_string();
+    assert!(
+        err.contains("track 'track-empty' (tracks[0]): empty track; UiProperty tracks were removed."),
+        "{err}"
+    );
+    assert!(
+        err.contains("tracks[1]: empty track; UiProperty tracks were removed."),
+        "{err}"
+    );
+    assert!(
+        err.contains("tracks[2].clips[0]: UiProperty clips were removed. Animate the element in CSS."),
+        "{err}"
+    );
+}
+
+#[test]
+fn timeline_action_variant_invalidates_older_cached_timeline_imports_only() {
+    let fixture = Fixture::new(PLAIN);
+    let analysis = fixture.analyze(&[]).unwrap();
+    let legacy_variant = format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:TimelineAsset");
+    assert_ne!(analysis.action_variant(), legacy_variant);
+
+    let other_source = fixture.asset_root.join("other.acaciadata");
+    fs::write(&other_source, "type = \"CustomData\"\nvalue = 1\n").unwrap();
+    let other_id = AssetId::new();
+    let other_key = AssetKey::project("assets/other.acaciadata").unwrap();
+    let req = ImportAnalyzeRequest::new(
+        other_id,
+        other_key.clone(),
+        other_source.to_string_lossy().into_owned(),
+        fixture.asset_root.to_string_lossy().into_owned(),
+        ImporterSettings::empty(),
+        ImportTarget::default(),
+        BTreeMap::from([(other_key, other_id)]),
+    )
+    .unwrap();
+    let other_analysis = AcaciaDataImporter::test_default().analyze(&req).unwrap();
+    assert_eq!(
+        other_analysis.action_variant(),
+        format!("{ACACIADATA_IMPORTER_ALGORITHM}|type:CustomData")
+    );
 }

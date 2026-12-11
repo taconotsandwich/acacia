@@ -1,11 +1,9 @@
-use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation, UiPropertyValue, UiPropertyValueData};
+use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringObligation};
 use std::collections::BTreeMap;
 
 use crate::authoring::{STYLE_AUTHORING_OWNER, style_authoring_fragment};
 use crate::property::registry::{longhands, shorthand_css_names};
 use crate::selector::PseudoClass;
-
-mod compound;
 
 #[test]
 fn every_registry_longhand_is_authorable() {
@@ -186,71 +184,4 @@ fn keyword_identifiers_are_derived_from_the_spelling_and_do_not_collide() {
             panic!("`{spelling}` and `{other}` derive the same identifier {}", id.get());
         }
     }
-}
-
-/// The typed write path and the CSS parser accept the same keywords: every
-/// spelling a row lists parses as that row's value, and the canonical value
-/// naming it reads as the very same declaration. The registry row is the one
-/// place either path asks.
-#[test]
-fn a_declared_keyword_reads_the_same_typed_as_it_does_parsed() {
-    for row in longhands() {
-        for spelling in row.keywords() {
-            let parsed = row
-                .parse_value(spelling)
-                .unwrap_or_else(|error| panic!("`{}` parses `{spelling}`: {error}", row.name()));
-            let value = UiPropertyValue::new(UiPropertyValueData::Keyword(crate::authoring::keyword_identity(
-                spelling,
-            )));
-            assert_eq!(
-                row.declaration_from_value(&value, &[]),
-                Ok(parsed),
-                "`{}` reads `{spelling}` the same either way",
-                row.name()
-            );
-        }
-    }
-}
-
-/// A keyword a row does not list is refused by that row, even though the same
-/// spelling is a value somewhere else. The identifier says which keyword, and
-/// the row says whether this property takes it.
-#[test]
-fn a_keyword_one_property_accepts_is_not_a_value_for_another() {
-    let display = longhands()
-        .iter()
-        .find(|row| row.name() == "display")
-        .expect("display is a longhand");
-    let width = longhands()
-        .iter()
-        .find(|row| row.name() == "width")
-        .expect("width is a longhand");
-    let flex = UiPropertyValue::new(UiPropertyValueData::Keyword(crate::authoring::keyword_identity("flex")));
-    let auto = UiPropertyValue::new(UiPropertyValueData::Keyword(crate::authoring::keyword_identity("auto")));
-
-    assert!(display.declaration_from_value(&flex, &[]).is_ok());
-    assert!(width.declaration_from_value(&auto, &[]).is_ok());
-    assert_eq!(
-        width.declaration_from_value(&flex, &[]),
-        Err(crate::property::registry::UiValueRefusal::UnsupportedValue),
-        "`flex` is a display value and not a width one"
-    );
-}
-#[test]
-fn background_image_reads_a_catalog_key_from_a_typed_value() {
-    let row = longhands()
-        .iter()
-        .find(|row| row.name() == "background-image")
-        .expect("background-image is a longhand");
-    let arena = b"..logo.png";
-    let url = UiPropertyValue::new(UiPropertyValueData::String(acacia_ui_api::UiStringRef {
-        offset: 2,
-        byte_len: 8,
-    }));
-    assert_eq!(
-        row.declaration_from_value(&url, arena),
-        Ok(crate::property::CssProperty::BackgroundImage(vec![
-            crate::property::BackgroundImage::Url("logo.png".to_owned())
-        ]))
-    );
 }

@@ -144,6 +144,8 @@ pub fn field_row(
     cx: RowContext,
     card_slice: &str,
     scrub: Option<(Option<usize>, f64, &str)>,
+    range_drag: Option<f32>,
+    gui_height: f32,
 ) -> UiCollectionRow {
     let kind = row.editor_kind.as_str();
     let shape = RowShape::of(kind);
@@ -158,6 +160,9 @@ pub fn field_row(
     let scrubbable = shape.field && super::scrub::scalar_scrubbable(row);
     let [axis_x, axis_y, axis_z, axis_w] = axis_labels(kind);
     let badge = section_badge(section, row, cx);
+    let range_val = range_value(row, scrub);
+    let range_pct = range_drag.unwrap_or(range_val) * 100.0;
+    let swatch = row.swatch_color;
     let ui_row = UiCollectionRow::new(&row.key)
         .text("kind", shape.class(scrubbable))
         .text("card-slice", card_slice)
@@ -186,6 +191,10 @@ pub fn field_row(
         .text("axis-w", axis_w)
         .flag("color", matches!(kind, "rgba" | "ui-style-color"))
         .text("swatch-class", if kind == "ui-style-color" { "css-color" } else { "" })
+        .number("swatch-r", f64::from(swatch.red))
+        .number("swatch-g", f64::from(swatch.green))
+        .number("swatch-b", f64::from(swatch.blue))
+        .number("swatch-a", f64::from(swatch.alpha) / 255.0)
         .text("value", scrubbed(scrub, None, &row.value))
         .text("section-title", &row.group)
         // A node's section shows its component's icon before the title, or
@@ -207,6 +216,7 @@ pub fn field_row(
         .text("fold-tooltip", fold_tooltip(shape.foldout, row.collapsed))
         .text("tooltip", field_tooltip(kind, row))
         .flag("component-gui", shape.gui)
+        .number("gui-height", f64::from(gui_height))
         .flag("collapsed", row.collapsed)
         .flag("expanded", !row.collapsed)
         .text("x", scrubbed(scrub, Some(0), &row.value_x))
@@ -217,7 +227,8 @@ pub fn field_row(
         .flag("readonly", !row.editable)
         .text("value-tone", value_tone(row.editable, ranged))
         .flag("range", ranged)
-        .number("range-value", range_value(row, scrub).into())
+        .number("range-value", range_val.into())
+        .number("range-pct", f64::from(range_pct))
         .text("value-tooltip", if kind == "none" { row.value.as_str() } else { "" })
         .text(
             "inputmode",

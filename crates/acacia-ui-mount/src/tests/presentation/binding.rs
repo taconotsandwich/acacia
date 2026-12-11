@@ -294,3 +294,36 @@ fn driving_key_claims_writes_the_acacia_key_claims_attribute() {
     assert_eq!(write(&mut state, "claims", UiBindingValue::text("Tab ArrowLeft".into())), Ok(true));
     assert_eq!(state.view().value(keyed, "acacia-key-claims"), Some("Tab ArrowLeft"));
 }
+
+#[test]
+fn bound_class_splits_whitespace_tokens_and_diffs_updates() {
+    let mut state = mounted(concat!(
+        r#"<html><body>"#,
+        r#"<div id="frame" class="base" acacia-bind-class="state"></div>"#,
+        r#"</body></html>"#,
+    ));
+    let frame = node(&state, "frame");
+
+    assert_eq!(
+        write(&mut state, "state", UiBindingValue::text("fitted cursor-crosshair".into())),
+        Ok(true)
+    );
+    assert_eq!(classes(&state, frame), ["base", "fitted", "cursor-crosshair"]);
+
+    assert_eq!(
+        write(&mut state, "state", UiBindingValue::text("fitted cursor-crosshair".into())),
+        Ok(false)
+    );
+
+    assert_eq!(
+        write(&mut state, "state", UiBindingValue::text("fitted cursor-pointer".into())),
+        Ok(true)
+    );
+    assert_eq!(classes(&state, frame), ["base", "fitted", "cursor-pointer"]);
+
+    assert_eq!(
+        write(&mut state, "state", UiBindingValue::text(String::new())),
+        Ok(true)
+    );
+    assert_eq!(classes(&state, frame), ["base"]);
+}

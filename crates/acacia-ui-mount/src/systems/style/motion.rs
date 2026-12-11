@@ -11,39 +11,16 @@ use acacia_ui_style::{
 };
 
 use super::{CanvasMotionBatch, ElementMotionUpdate};
-use crate::mounted::MountedNode;
-
-pub(super) fn suppressed_targets(node: &MountedNode) -> Vec<UiAnimTarget> {
-    let mut suppressed: Vec<UiAnimTarget> = node
-        .immediate_styles
-        .iter()
-        .copied()
-        .map(UiAnimTarget::Longhand)
-        .collect();
-    for entry in &node.immediate_material_properties {
-        if entry.active_value.is_some() {
-            suppressed.push(UiAnimTarget::MaterialProperty(entry.property.clone()));
-        }
-    }
-    for entry in &node.timeline_overrides {
-        if entry.count > 0 && !suppressed.contains(&entry.target) {
-            suppressed.push(entry.target.clone());
-        }
-    }
-    suppressed
-}
 
 pub(super) fn record_element_motion(
     batch: &mut CanvasMotionBatch,
     element: UiElementId,
     check_transitions: bool,
-    suppressed: Vec<UiAnimTarget>,
     transitions: Vec<UiTransitionCandidate>,
     animations: Vec<UiKeyframeTrackInput>,
 ) {
     if let Some(existing) = batch.elements.iter_mut().find(|entry| entry.element == element) {
         existing.check_transitions |= check_transitions;
-        existing.suppressed = suppressed;
         existing.animations = animations;
         for candidate in transitions {
             if let Some(prev) = existing
@@ -65,7 +42,6 @@ pub(super) fn record_element_motion(
     batch.elements.push(ElementMotionUpdate {
         element,
         check_transitions,
-        suppressed,
         transitions,
         animations,
     });
@@ -74,30 +50,18 @@ pub(super) fn record_element_motion(
 pub(super) fn collect_transition_candidates(
     old_style: &ComputedStyle,
     new_style: &ComputedStyle,
-    suppressed: &[UiAnimTarget],
-    released_timeline: &[UiAnimTarget],
 ) -> Vec<UiTransitionCandidate> {
     let mut candidates = Vec::new();
     for row in acacia_ui_style::longhands() {
         let id = row.id();
         let target = UiAnimTarget::Longhand(id);
-        if suppressed.contains(&target) {
-            continue;
-        }
         let Some(declared) = acacia_ui_style::transition_for(new_style, id) else {
             continue;
-        };
-        // Releasing a timeline override snaps back to the underlying CSS/script
-        // layer instead of starting a spurious transition from the timeline value.
-        let source_style = if released_timeline.contains(&target) {
-            new_style
-        } else {
-            old_style
         };
         candidates.push(UiTransitionCandidate {
             target,
             event_property: id,
-            old_value: row.animatable_value(source_style),
+            old_value: row.animatable_value(old_style),
             new_value: row.animatable_value(new_style),
             duration_secs: declared.duration_secs,
             delay_secs: declared.delay_secs,
@@ -114,21 +78,13 @@ pub(super) fn collect_transition_candidates(
             .collect();
         for name in names {
             let target = UiAnimTarget::MaterialProperty(name.to_owned());
-            if suppressed.contains(&target) {
-                continue;
-            }
             let Some(declared) = acacia_ui_style::transition_for_material(new_style, name) else {
                 continue;
-            };
-            let source_style = if released_timeline.contains(&target) {
-                new_style
-            } else {
-                old_style
             };
             candidates.push(UiTransitionCandidate {
                 target,
                 event_property: material_event_id,
-                old_value: source_style.material_properties.get(name).cloned(),
+                old_value: old_style.material_properties.get(name).cloned(),
                 new_value: new_style.material_properties.get(name).cloned(),
                 duration_secs: declared.duration_secs,
                 delay_secs: declared.delay_secs,

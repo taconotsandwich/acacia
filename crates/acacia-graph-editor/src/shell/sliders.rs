@@ -10,11 +10,10 @@ use super::editing::{Target, commit_value};
 use acacia_editor_ui::{collection_elements::CollectionElements, slider::Slider};
 
 pub(super) const ID: &str = "graph-property-slider";
-pub(super) const ELEMENTS: [&str; 5] = [
+pub(super) const ELEMENTS: [&str; 4] = [
     ID,
     "graph-property-slider-host",
     "graph-property-slider-input",
-    "graph-property-slider-fill",
     "graph-property-slider-knob",
 ];
 
@@ -176,8 +175,10 @@ impl Sliders {
         let value = active.map_or(value, |active| {
             active.slider.value(&context(active.bound, &active.target.stamp()))
         });
+        let fraction = acacia_ui_controls::fraction_of_value(0.0, 1.0, value);
         let editing = active.is_some_and(|active| active.slider.editing());
         row.number("slider-value", value.into())
+            .number("slider-pct", f64::from(fraction * 100.0))
             .flag("slider-editing", editing)
             .flag("slider-sliding", !editing)
             .text(
@@ -186,21 +187,10 @@ impl Sliders {
             )
     }
 
-    pub fn paint(
-        &mut self,
-        key: &str,
-        property: &GraphPropertyProjection,
-        commands: &mut UiPresentationCommands,
-        items: &CollectionElements,
-    ) {
+    pub fn paint(&mut self, key: &str, commands: &mut UiPresentationCommands, items: &CollectionElements) {
         let element = |id: &str| -> Option<UiElementId> { items.get(&format!("graph-items/{key}/{id}")) };
         if let Some(active) = self.active.as_mut().filter(|active| active.key == key) {
-            active
-                .slider
-                .paint(commands, &context(active.bound, &active.target.stamp()), element);
-        } else {
-            let value = property.value.parse().unwrap_or(0.0);
-            acacia_editor_ui::slider::paint_value(commands, ID, value, &context(value, ""), element);
+            active.slider.paint(commands, element);
         }
     }
 }

@@ -9,14 +9,14 @@ use acacia_core::{ClockId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_loader::AssetServer;
 use acacia_ui_api::UiElementId;
-use acacia_ui_api::motion::{UiAnimTarget, UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
+use acacia_ui_api::motion::{UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     ColorScheme, ComputedStyle, Display, HoverKind, MediaEnvironment, OverflowAxes, PointerPrecision, Position,
     PseudoElement, PseudoState, StyleContext, StyleResolver, Viewport, any_rule_targets, damage_between,
 };
 
-use motion::{collect_transition_candidates, compile_animation_inputs, record_element_motion, suppressed_targets};
+use motion::{collect_transition_candidates, compile_animation_inputs, record_element_motion};
 use restyle::{
     restyle_custom_property_readers, restyle_inherited_font_size, restyle_root_font_size_readers,
     restyle_surface_readers,
@@ -186,7 +186,6 @@ pub fn ui_css_restyle_system(world: &mut World) {
 pub(crate) struct ElementMotionUpdate {
     pub element: UiElementId,
     pub check_transitions: bool,
-    pub suppressed: Vec<UiAnimTarget>,
     pub transitions: Vec<UiTransitionCandidate>,
     pub animations: Vec<UiKeyframeTrackInput>,
 }
@@ -252,7 +251,6 @@ pub(crate) fn flush_motion_batches(
                     batch.clock,
                     el.element,
                     batch.reduced_motion,
-                    &el.suppressed,
                     &el.transitions,
                 );
             }
@@ -480,28 +478,16 @@ fn resolve_dirty_styles(
             if state.popups.is_open(idx) {
                 computed.position = Position::Fixed;
             }
-            for entry in &live.state().immediate_material_properties {
-                if let Some(value) = &entry.active_value {
-                    computed
-                        .material_properties
-                        .insert_in_place(&entry.property, value.clone());
-                } else {
-                    computed.material_properties.reserve_slot(&entry.property);
-                }
-            }
-            crate::motion::reapply_timeline_overrides(live.state(), &mut computed);
             (computed, live.node().is_element())
         };
 
-        let (old_style, released_timeline, was_styled, suppressed) = {
+        let (old_style, was_styled) = {
             let mut live = state.live_node_mut(idx).expect("live style target");
             let entry = live.state_mut();
             let old_style = entry.computed_style.clone();
-            let released_timeline = std::mem::take(&mut entry.released_timeline_targets);
             let was_styled = entry.styled;
             entry.styled = true;
-            let suppressed = suppressed_targets(entry);
-            (old_style, released_timeline, was_styled, suppressed)
+            (old_style, was_styled)
         };
         if let Some(batch) = motion.as_deref_mut() {
             let element = state.identify(idx);
@@ -509,12 +495,12 @@ fn resolve_dirty_styles(
                 && (acacia_ui_style::declares_movement(&computed)
                     || batch.active_transition_elements.contains(&element));
             let transitions = if check_transitions {
-                collect_transition_candidates(&old_style, &computed, &suppressed, &released_timeline)
+                collect_transition_candidates(&old_style, &computed)
             } else {
                 Vec::new()
             };
             let animations = compile_animation_inputs(&state.stylesheets, &computed, media);
-            record_element_motion(batch, element, check_transitions, suppressed, transitions, animations);
+            record_element_motion(batch, element, check_transitions, transitions, animations);
         }
 
         // A custom property that stands for something new reaches an element

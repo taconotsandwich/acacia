@@ -21,8 +21,7 @@ internal sealed record TweenTargetBinding(
 }
 
 internal sealed record TweenAdapterBinding(string Kind, uint? Voice = null, ulong? Entity = null,
-    ulong? IdLo = null, ulong? IdHi = null, string? Parameter = null,
-    ulong? Slot = null, uint? Generation = null, uint? Property = null);
+    ulong? IdLo = null, ulong? IdHi = null, string? Parameter = null);
 
 public enum TweenAxis : byte { X, Y, Z }
 

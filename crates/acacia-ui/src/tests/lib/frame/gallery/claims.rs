@@ -36,6 +36,7 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "acacia-bind-selected-index"),
             (Attribute, "acacia-bind-selected-key"),
             (Attribute, "acacia-bind-selected-keys"),
+            (Attribute, "acacia-bind-style"),
             (Attribute, "acacia-bind-text"),
             (Attribute, "acacia-bind-value"),
             (Attribute, "acacia-bind-hidden"),

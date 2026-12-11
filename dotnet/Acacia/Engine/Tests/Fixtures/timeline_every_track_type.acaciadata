@@ -274,30 +274,13 @@ binding = "Root"
 [[tracks]]
 id = "track-16"
 name = "Track 16"
-type = "UiProperty"
-binding = "Root"
-muted = false
-locked = false
-element = "#panel"
-property = "opacity"
-
-[[tracks.clips]]
-id = "clip-16"
-start = 0.0
-duration = 1.0
-interpolation = "Linear"
-keyframes = [{ time = 0.0, value = 0.0 }, { time = 1.0, value = 1.0 }]
-
-[[tracks]]
-id = "track-17"
-name = "Track 17"
 type = "Acacia.Engine.Tests.LampIntensityTrack"
 binding = "Root"
 muted = false
 locked = false
 
 [[tracks.clips]]
-id = "clip-17"
+id = "clip-16"
 start = 0.0
 duration = 1.0
 keyframes = [
@@ -305,15 +288,15 @@ keyframes = [
 ]
 
 [[tracks]]
-id = "track-18"
-name = "Track 18"
+id = "track-17"
+name = "Track 17"
 type = "Acacia.Engine.Tests.LampOffsetTrack"
 binding = "Root"
 muted = false
 locked = false
 
 [[tracks.clips]]
-id = "clip-18"
+id = "clip-17"
 start = 0.0
 duration = 1.0
 keyframes = []

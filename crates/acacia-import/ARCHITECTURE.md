@@ -30,7 +30,7 @@ Package: none. Zone: tooling.
 | `registry`, `evaluation` | `ImporterRegistry`, the worker catalog and supervisor behind `analyze` and `execute`; `ImportEvaluation`, whether a recorded action is current |
 | `action_cache` | `ActionCacheTransport`, `HttpActionCacheTransport`, `ActionCacheStats` |
 | `worker` | Coordinator: `WorkerSupervisor` (`client`), `WorkerProcess` and its protocol driver (`process`), `WorkerPoolConfig`, executable lookup, failures. Worker: `runtime`, `capabilities`, `builtins` |
-| `acaciadata_importer`, `node_importer`, `managed_importer` | Worker importers: typed `.acaciadata` sources (materials, timelines, shape profiles, 3D tilesets), `.acacia` nodes, and C# importers through the hosted .NET runtime |
+| `acaciadata_importer`, `node_importer`, `managed_importer` | Worker importers: typed `.acaciadata` sources (materials, timelines with retired-track rejection in analysis and execution, shape profiles, 3D tilesets), `.acacia` nodes, and C# importers through the hosted .NET runtime |
 | `morph_bindings` | Republishes morph binding descriptors after each commit for the managed source generator |
 | `watcher`, `systems`, `plugin` | `AssetWatcher`, `poll_watcher_system`, `AssetWatcherPlugin` |
 | `rename_detect` | `RenameDetector`, rename detection by content hash |

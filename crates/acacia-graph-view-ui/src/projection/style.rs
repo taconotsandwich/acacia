@@ -1,59 +1,21 @@
-use acacia_ui_api::UiLengthPercentage;
-use acacia_ui_api::{UiPropertyValue, UiPropertyValueData};
+use super::ProjectedRecord;
 
-#[derive(Clone, Debug)]
-pub(crate) struct StyleChange {
-    pub local: &'static str,
-    pub property: &'static str,
-    pub value: Option<UiPropertyValue>,
+pub(crate) fn rect(record: &mut ProjectedRecord, rect: [f32; 4]) {
+    rect_fields(record, ["x", "y", "w", "h"], rect);
 }
 
-pub(crate) fn length(local: &'static str, property: &'static str, value: f32) -> StyleChange {
-    StyleChange {
-        local,
-        property,
-        value: Some(UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-            UiLengthPercentage::px(finite(value)),
-        ))),
+pub(crate) fn rect_fields(record: &mut ProjectedRecord, names: [&str; 4], rect: [f32; 4]) {
+    for (name, value) in names.into_iter().zip(rect) {
+        record.number(name, finite(value));
     }
 }
 
-pub(crate) fn percent(local: &'static str, property: &'static str, value: f32) -> StyleChange {
-    StyleChange {
-        local,
-        property,
-        value: Some(UiPropertyValue::new(UiPropertyValueData::LengthPercentage(
-            UiLengthPercentage::percent(finite(value)),
-        ))),
-    }
-}
-
-pub(crate) fn color(local: &'static str, property: &'static str, value: Option<[f32; 4]>) -> StyleChange {
-    StyleChange {
-        local,
-        property,
-        value: value.map(|rgba| UiPropertyValue::new(UiPropertyValueData::Color(rgba))),
-    }
-}
-
-pub(crate) fn rect(local: &'static str, rect: [f32; 4]) -> Vec<StyleChange> {
-    ["left", "top", "width", "height"]
-        .into_iter()
-        .zip(rect)
-        .map(|(property, value)| length(local, property, value))
-        .collect()
-}
-
-pub(crate) fn border(local: &'static str, rgba: Option<[f32; 4]>) -> Vec<StyleChange> {
-    [
-        "border-top-color",
-        "border-right-color",
-        "border-bottom-color",
-        "border-left-color",
-    ]
-    .into_iter()
-    .map(|property| color(local, property, rgba))
-    .collect()
+pub(crate) fn accent(record: &mut ProjectedRecord, rgba: Option<[f32; 4]>) {
+    let [r, g, b, a] = rgba.unwrap_or([0.0, 0.0, 0.0, 1.0]);
+    record.number("accent_r", finite(r * 255.0));
+    record.number("accent_g", finite(g * 255.0));
+    record.number("accent_b", finite(b * 255.0));
+    record.number("accent_a", finite(a));
 }
 
 pub(crate) fn finite(value: f32) -> f32 {

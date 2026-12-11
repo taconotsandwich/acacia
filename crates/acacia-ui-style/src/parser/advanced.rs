@@ -771,12 +771,6 @@ pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     }
 }
 
-pub(crate) fn parse_dashed_ident_str(text: &str) -> Option<String> {
-    let mut parser = Parser::new(text);
-    let ident = parse_dashed_ident(&mut parser).ok()?;
-    parser.is_exhausted().then_some(ident)
-}
-
 fn parse_dashed_ident<'i>(input: &mut Parser<'i>) -> Result<String, ()> {
     let ident = input.expect_ident().map_err(|_| ())?;
     if ident.starts_with("--") && ident.len() > 2 {
@@ -810,16 +804,6 @@ pub(crate) fn parse_position_anchor<'i>(input: &mut Parser<'i>) -> Result<Positi
         return Ok(PositionAnchor::None);
     }
     parse_dashed_ident(input).map(PositionAnchor::Name)
-}
-
-/// Parse a directional navigation `#id` string for typed style values.
-pub(crate) fn parse_nav_id_str(text: &str) -> Option<String> {
-    let mut parser = Parser::new(text);
-    let target = parse_nav_target(&mut parser).ok()?;
-    parser.is_exhausted().then_some(match target {
-        NavTarget::Auto => return None,
-        NavTarget::Id(id) => id,
-    })
 }
 
 /// `nav-up`, `nav-right`, `nav-down`, `nav-left`: `auto | #id`.

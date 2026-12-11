@@ -103,37 +103,6 @@ fn bind(
                 _ => return Err(TweenError::TypeMismatch),
             };
         }
-        TweenPreviewTarget::Ui {
-            element,
-            property,
-            kind,
-        } => {
-            let name = binding.name.as_str();
-            let store = world
-                .get_resource::<acacia_ui_mount::UiDocumentStore>()
-                .ok_or(TweenError::MissingBinding)?;
-            let document = store.get(entity).ok_or(TweenError::MissingBinding)?;
-            let element = document.element_handle(element).ok_or(TweenError::MissingBinding)?;
-            let property = acacia_ui_style::longhand_id(property).ok_or(TweenError::MissingBinding)?;
-            match kind {
-                ValueShape::Float => {
-                    bindings.bind_target(name, TweenTarget::ui_float(entity, element, property)?)?;
-                }
-                ValueShape::Vec2 => {
-                    bindings.bind_target(name, TweenTarget::ui_vector2(entity, element, property)?)?;
-                }
-                ValueShape::Vec4 => {
-                    bindings.bind_target(name, TweenTarget::<Vec4>::ui_color(entity, element, property)?)?;
-                }
-                ValueShape::Color => {
-                    bindings.bind_target(
-                        name,
-                        TweenTarget::<acacia_core::Color>::ui_color(entity, element, property)?,
-                    )?;
-                }
-                _ => return Err(TweenError::TypeMismatch),
-            }
-        }
         target => acacia_editor_protocol::editor_registry()
             .entries::<TweenPreviewAdapter>()
             .iter()

@@ -946,8 +946,6 @@
     <Compile Include="Timeline/TimelineTomlReaders.cs" />
     <Compile Include="Timeline/TimelineTomlText.cs" />
     <Compile Include="Timeline/TimelineTrack.cs" />
-    <Compile Include="Timeline/TimelineUiPropertyClip.cs" />
-    <Compile Include="Timeline/UiPropertyBinder.cs" />
     <Compile Include="Timeline/TimelineValidator.Clips.cs" />
     <Compile Include="Timeline/TimelineValidator.cs" />
     <Compile Include="Timeline/TrackGroup.cs" />
@@ -988,13 +986,6 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Tweening/TweenTargets.Material.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="Timeline/UiPropertyBinder.UI.cs" />
-  </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="Tweening/Tween.UI.cs" />
-    <Compile Include="Tweening/TweenTargets.UI.cs" />
-  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
     <Compile Include="Tweening/TweenTargets.Camera.cs" />
   </ItemGroup>
@@ -1022,17 +1013,12 @@
     <Compile Include="UI/UIScreenStack.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
     <Compile Include="UI/UiAbi.g.cs" />
-    <Compile Include="UI/UiKeywordId.g.cs" />
     <Compile Include="UI/UiMessageBuilder.Collections.cs" />
     <Compile Include="UI/UiMessageBuilder.cs" />
     <Compile Include="UI/UiPresentationProperties.g.cs" />
     <Compile Include="UI/UiPropertyId.g.cs" />
-    <Compile Include="UI/UiPropertyValue.Compound.cs" />
-    <Compile Include="UI/UiPropertyValue.Paint.cs" />
-    <Compile Include="UI/UiPropertyValue.Read.cs" />
     <Compile Include="UI/UiPropertyValue.cs" />
     <Compile Include="UI/UiPropertyValueLayout.cs" />
-    <Compile Include="UI/UiStyleOperations.cs" />
     <Compile Include="UI/UiStylePrimitives.cs" />
     <Compile Include="UI/UiWire.Direct.cs" />
     <Compile Include="UI/UiWire.Property.cs" />

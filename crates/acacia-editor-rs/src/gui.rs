@@ -261,7 +261,7 @@ impl UiPresentation {
     pub fn set_text(&self, element: UiElementId, text: &str) -> Result<bool, String> {
         self.command(|writer| {
             let text = writer.push_str(text).map_err(|error| error.to_string())?;
-            Ok(UiPresentationCommandData::TrySet(UiCommandTargetValue {
+            Ok(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
                 command: UiCommandId::new(1),
                 element,
                 property: UiPropertyId::TEXT,

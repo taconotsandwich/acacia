@@ -468,13 +468,14 @@ impl Menus {
             commands.try_focus_collection_item(popup, key, "graph-enum-option");
         }
         let anchor = elements.get("graph-menu-anchor");
-        if let Some(anchor) = anchor.filter(|_| self.current.is_some()) {
+        if self.current.is_some() {
             // Restated every frame: the popover follows its own height as
             // the filter changes how many rows it holds.
             let [x, y] = self.popover_origin(bounds);
             geometry::rect(
                 commands,
-                anchor,
+                document,
+                "graph-menu-anchor",
                 acacia_core::Rect {
                     x,
                     y,

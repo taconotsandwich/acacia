@@ -21,6 +21,7 @@ const SECONDARY: WindowId = WindowId(27);
 const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
 #title, #note { display: block; width: 180px; height: 24px; }
+#note.narrow { width: 137px; }
 acacia-list-view { width: 180px; height: 60px; overflow-y: scroll; }
 .row { display: block; height: 20px; }
 button { width: 160px; height: 20px; }

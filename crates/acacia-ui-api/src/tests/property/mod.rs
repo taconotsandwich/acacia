@@ -34,4 +34,10 @@ fn a_state_property_allows_what_its_row_grants_and_nothing_else() {
     assert!(text.access.allows(granted));
     assert!(!text.access.allows(UiPropertyAccess::ANIMATE));
     assert!(!text.access.allows(UiPropertyAccess::CLEAR));
+
+    let stroke_width =
+        UiStateProperty::find(UiPropertyId::STROKE_WIDTH).expect("stroke-width is an internal binding target");
+    assert!(stroke_width.access.allows(UiPropertyAccess::BIND));
+    assert!(!stroke_width.access.allows(UiPropertyAccess::WRITE));
+    assert!(!stroke_width.access.allows(UiPropertyAccess::READ));
 }

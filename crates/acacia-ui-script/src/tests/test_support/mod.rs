@@ -47,7 +47,7 @@ pub fn write_text(
     element: UiElementId,
     text: acacia_ui_api::UiStringRef,
 ) -> acacia_ui_api::UiPresentationCommandData {
-    acacia_ui_api::UiPresentationCommandData::TrySet(acacia_ui_api::UiCommandTargetValue {
+    acacia_ui_api::UiPresentationCommandData::WriteControlProperty(acacia_ui_api::UiCommandTargetValue {
         command: UiCommandId::new(command),
         element,
         property: acacia_ui_api::UiPropertyId::TEXT,

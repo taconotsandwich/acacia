@@ -151,21 +151,6 @@ fn component_picker_refreshes_project_icon_handles_after_virtual_scrolling() {
     run_until_idle(&mut app);
     inspector_chrome::open_picker(&mut app, &thread, entity);
     inspector_chrome::search_picker(&mut app, entity, "Scroll Icon");
-    {
-        let store = app.world.resource_mut::<UiDocumentStore>();
-        let document = store.get_mut(entity).unwrap();
-        let view = document.element_handle("component-options").unwrap();
-        document
-            .write_style(
-                view,
-                acacia_ui_style::longhand_id("height").unwrap(),
-                &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::LengthPercentage(
-                    acacia_ui_api::UiLengthPercentage::px(60.0),
-                )),
-                &[],
-            )
-            .unwrap();
-    }
     scroll(&mut app, entity, 0.0);
     let original = project_target(&app, &thread, entity, "Component\nIcon00");
 

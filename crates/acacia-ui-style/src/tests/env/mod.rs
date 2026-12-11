@@ -116,8 +116,11 @@ fn a_name_is_read_however_it_is_capitalized() {
 
 #[test]
 fn keyboard_inset_bottom_tracks_computed_dependencies_and_case_insensitivity() {
-    let decls = crate::specified::presentation_declarations("width", "ENV(Keyboard-Inset-Bottom)")
-        .expect("env(keyboard-inset-bottom) declaration parses");
+    let (decls, diagnostics) = crate::parse_inline_style_with_diagnostics("width: ENV(Keyboard-Inset-Bottom)");
+    assert!(
+        diagnostics.is_empty() && !decls.is_empty(),
+        "env(keyboard-inset-bottom) declaration parses"
+    );
     assert_eq!(decls.len(), 1);
     let ctx = crate::units::Context {
         keyboard_inset_bottom: 184.0,

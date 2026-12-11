@@ -6,11 +6,10 @@ use crate::native::{HostRequest, PresentationOperation};
 use crate::ui::{
     UiBindingId, UiCollectionChangeData, UiCollectionFieldId, UiCollectionId, UiCollectionKeyKind, UiCommandError,
     UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiDocumentInstanceId, UiElementId,
-    UiLengthPercentageUnit, UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommandData, UiPropertyId,
-    UiPropertyValueData, UiStateId, UiValueData,
+    UiMessage, UiMessageRootKind, UiMessageWriter, UiPresentationCommandData, UiPropertyId, UiPropertyValueData,
+    UiStateId, UiValueData,
     presentation::{
-        UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord, UiPropertyValue,
-        UiValue,
+        UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord, UiValue,
     },
 };
 use crate::{EditorGui, EditorPluginSession, EditorWindow, UiPresentation, editor_window, json};
@@ -31,7 +30,6 @@ impl EditorWindow for WriterWindow {
     }
 }
 
-const WIDTH: UiPropertyId = UiPropertyId::new(60);
 const ELEMENT: UiElementId = UiElementId::new(7, 1);
 const INSTANCE: UiDocumentInstanceId = UiDocumentInstanceId::new(9);
 
@@ -47,8 +45,6 @@ fn row(key: impl Into<UiCollectionKey>, label: &str) -> UiCollectionRecord {
 fn writes() {
     let outcome = (|| {
         let ui = presentation();
-        assert!(ui.set(ELEMENT, WIDTH, &UiPropertyValue::Pixels(137.0))?);
-        assert!(ui.clear(ELEMENT, WIDTH)?);
         assert!(ui.set_class(ELEMENT, "armed", true)?);
         let state = ui.resolve_state("hot")?;
         assert_eq!(state, UiStateId::new(5));
@@ -93,7 +89,7 @@ fn refusals() {
         let ui = presentation();
         assert!(!ui.set_text(ELEMENT, "refused")?);
         assert_eq!(ui.last_command_error(), Some(UiCommandError::UnknownElement));
-        assert!(!ui.set(ELEMENT, WIDTH, &UiPropertyValue::Number(7.0))?);
+        assert!(!ui.set_number(ELEMENT, 7.0)?);
         assert_eq!(ui.last_command_error(), Some(UiCommandError::UnknownElement));
         assert!(ui.resolve_state("hot").is_err());
         Ok(())
@@ -106,7 +102,7 @@ fn bad_arguments() {
     let outcome = {
         let ui = presentation();
         assert!(ui.set_number(ELEMENT, f64::NAN).is_err());
-        assert!(ui.set(ELEMENT, WIDTH, &UiPropertyValue::Pixels(f32::INFINITY)).is_err());
+        assert!(ui.set_number(ELEMENT, f64::INFINITY).is_err());
         assert!(ui.set_binding("caption", f64::NAN).is_err());
         assert!(
             ui.replace_collection(
@@ -235,86 +231,72 @@ fn writes_put_the_canonical_commands_on_the_wire() {
         .iter()
         .map(|message| message.presentation_commands().unwrap()[0].data().unwrap())
         .collect();
-    assert_eq!(commands.len(), 13);
+    assert_eq!(commands.len(), 11);
 
-    let UiPresentationCommandData::TrySet(style) = commands[0] else {
+    let UiPresentationCommandData::TrySetClass(class) = commands[0] else {
         panic!("{:?}", commands[0]);
     };
-    assert_eq!((style.element, style.property), (ELEMENT, WIDTH));
-    let UiPropertyValueData::LengthPercentage(length) = style.value.data().unwrap() else {
-        panic!("{:?}", style.value);
-    };
-    assert_eq!((length.value, length.unit), (137.0, UiLengthPercentageUnit::Px));
-
-    let UiPresentationCommandData::TryClear(clear) = commands[1] else {
-        panic!("{:?}", commands[1]);
-    };
-    assert_eq!((clear.element, clear.property), (ELEMENT, WIDTH));
-
-    let UiPresentationCommandData::TrySetClass(class) = commands[2] else {
-        panic!("{:?}", commands[2]);
-    };
-    assert_eq!(messages[2].string(class.class), Ok("armed"));
+    assert_eq!(messages[0].string(class.class), Ok("armed"));
     assert!(class.enabled.get());
 
-    let UiPresentationCommandData::ResolveState(name) = commands[3] else {
-        panic!("{:?}", commands[3]);
+    let UiPresentationCommandData::ResolveState(name) = commands[1] else {
+        panic!("{:?}", commands[1]);
     };
-    assert_eq!(messages[3].string(name.name), Ok("hot"));
-    let UiPresentationCommandData::TrySetState(state) = commands[4] else {
-        panic!("{:?}", commands[4]);
+    assert_eq!(messages[1].string(name.name), Ok("hot"));
+    let UiPresentationCommandData::TrySetState(state) = commands[2] else {
+        panic!("{:?}", commands[2]);
     };
     assert_eq!(state.state, UiStateId::new(5));
     assert!(state.enabled.get());
 
-    let UiPresentationCommandData::TrySetBinding(binding) = commands[5] else {
-        panic!("{:?}", commands[5]);
+    let UiPresentationCommandData::TrySetBinding(binding) = commands[3] else {
+        panic!("{:?}", commands[3]);
     };
     assert_eq!(binding.document_instance, INSTANCE);
     assert_eq!(binding.binding, UiBindingId::from_name("caption"));
     let UiValueData::Text(title) = binding.value.data().unwrap() else {
         panic!("{:?}", binding.value);
     };
-    assert_eq!(messages[5].string(title), Ok("managed title"));
+    assert_eq!(messages[3].string(title), Ok("managed title"));
 
-    let UiPresentationCommandData::ApplyBindings(bindings) = commands[6] else {
-        panic!("{:?}", commands[6]);
+    let UiPresentationCommandData::ApplyBindings(bindings) = commands[4] else {
+        panic!("{:?}", commands[4]);
     };
-    let updates = messages[6].list(bindings.updates).unwrap();
+    let updates = messages[4].list(bindings.updates).unwrap();
     assert_eq!(updates[0].binding, UiBindingId::from_name("first"));
     assert!(matches!(updates[0].value.data().unwrap(), UiValueData::Integer(3)));
     let UiValueData::Text(second) = updates[1].value.data().unwrap() else {
         panic!("{:?}", updates[1].value);
     };
-    assert_eq!(messages[6].string(second), Ok("two"));
+    assert_eq!(messages[4].string(second), Ok("two"));
 
-    let UiPresentationCommandData::ReplaceCollection(replace) = commands[7] else {
-        panic!("{:?}", commands[7]);
+    let UiPresentationCommandData::ReplaceCollection(replace) = commands[5] else {
+        panic!("{:?}", commands[5]);
     };
     assert_eq!(replace.collection, UiCollectionId::from_name("rows"));
-    let records = messages[7].list(replace.records).unwrap();
+    let records = messages[5].list(replace.records).unwrap();
     assert_eq!(records[0].key.kind, UiCollectionKeyKind::Integer);
     assert_eq!(records[0].key.integer, 4);
     assert_eq!(records[1].key.kind, UiCollectionKeyKind::Text);
-    assert_eq!(messages[7].string(records[1].key.text), Ok("text"));
+    assert_eq!(messages[5].string(records[1].key.text), Ok("text"));
     assert!(!records[0].parent.is_present());
-    let fields = messages[7].list(records[0].fields).unwrap();
+    let fields = messages[5].list(records[0].fields).unwrap();
     assert_eq!(fields[0].field, UiCollectionFieldId::from_name("label"));
 
-    let UiPresentationCommandData::ApplyCollectionDiff(diff) = commands[8] else {
-        panic!("{:?}", commands[8]);
+    let UiPresentationCommandData::ApplyCollectionDiff(diff) = commands[6] else {
+        panic!("{:?}", commands[6]);
     };
-    let changes = messages[8].list(diff.changes).unwrap();
+    let changes = messages[6].list(diff.changes).unwrap();
     let UiCollectionChangeData::Insert(insert) = changes[0].data().unwrap() else {
         panic!("{:?}", changes[0]);
     };
     assert_eq!(insert.after_key.get().unwrap().integer, 4);
-    assert_eq!(messages[8].string(insert.record.key.text), Ok("new"));
+    assert_eq!(messages[6].string(insert.record.key.text), Ok("new"));
     let UiCollectionChangeData::Update(update) = changes[1].data().unwrap() else {
         panic!("{:?}", changes[1]);
     };
-    assert_eq!(messages[8].string(update.key.text), Ok("text"));
-    assert_eq!(messages[8].list(update.fields).unwrap().len(), 1);
+    assert_eq!(messages[6].string(update.key.text), Ok("text"));
+    assert_eq!(messages[6].list(update.fields).unwrap().len(), 1);
     let UiCollectionChangeData::Move(moved) = changes[2].data().unwrap() else {
         panic!("{:?}", changes[2]);
     };
@@ -326,19 +308,19 @@ fn writes_put_the_canonical_commands_on_the_wire() {
     assert!(matches!(changes[4].data().unwrap(), UiCollectionChangeData::Clear));
 
     let typed = |index: usize| {
-        let UiPresentationCommandData::TrySet(set) = commands[index] else {
+        let UiPresentationCommandData::WriteControlProperty(set) = commands[index] else {
             panic!("{:?}", commands[index]);
         };
         assert_eq!(set.element, ELEMENT);
         (set.property, set.value.data().unwrap())
     };
-    let (property, value) = typed(9);
+    let (property, value) = typed(7);
     assert_eq!(property, UiPropertyId::VALUE);
     assert!(matches!(value, UiPropertyValueData::Number(number) if number == 0.5));
     for (index, expected) in [
-        (10, (UiPropertyId::CHECKED, true)),
-        (11, (UiPropertyId::ENABLED, false)),
-        (12, (UiPropertyId::VISIBLE, false)),
+        (8, (UiPropertyId::CHECKED, true)),
+        (9, (UiPropertyId::ENABLED, false)),
+        (10, (UiPropertyId::VISIBLE, false)),
     ] {
         let (property, value) = typed(index);
         let UiPropertyValueData::Boolean(flag) = value else {

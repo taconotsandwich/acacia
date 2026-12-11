@@ -3,54 +3,21 @@
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Stable identifier of one property of an element: a canonical style
-/// longhand, or a piece of element state from 1000 up. The numbers are the
-/// engine's own property ids and never change; shorthands are expanded before
-/// the cascade, so they have no identifier and cannot be set at runtime.
+/// Stable identifier of one UI action subject: an animatable CSS longhand
+/// reported by transition events, or a control-change subject from 1000 up.
+/// The numbers are the engine's own property ids and never change.
 /// </summary>
 public enum UiPropertyId : uint
 {
-    Display = 1,
-    Position = 2,
-    Visibility = 4,
-    PointerEvents = 5,
-    Cursor = 6,
     ZIndex = 7,
-    OverflowX = 8,
-    OverflowY = 9,
 
-    ContainerType = 10,
-    ContainerName = 11,
-    TouchAction = 12,
-    UserSelect = 13,
-    OverscrollBehaviorX = 14,
-    OverscrollBehaviorY = 15,
-    Appearance = 17,
-    Float = 18,
-    Clear = 19,
-
-    FlexDirection = 20,
-    FlexWrap = 21,
-    JustifyContent = 22,
-    AlignItems = 23,
-    AlignSelf = 24,
     FlexGrow = 25,
     FlexShrink = 26,
     FlexBasis = 27,
-    AlignContent = 29,
 
     RowGap = 30,
     ColumnGap = 31,
     Order = 32,
-    JustifyItems = 33,
-    JustifySelf = 34,
-
-    GridTemplateColumns = 40,
-    GridTemplateRows = 41,
-    GridAutoColumns = 44,
-    GridAutoRows = 45,
-    GridAutoFlow = 46,
-    GridTemplateAreas = 47,
 
     Width = 60,
     Height = 61,
@@ -58,7 +25,6 @@ public enum UiPropertyId : uint
     MinHeight = 63,
     MaxWidth = 64,
     MaxHeight = 65,
-    BoxSizing = 66,
     AspectRatio = 67,
 
     Top = 80,
@@ -91,61 +57,23 @@ public enum UiPropertyId : uint
     BorderBottomRightRadius = 132,
     BorderBottomLeftRadius = 133,
 
-    BorderImageSource = 140,
-    BorderImageSlice = 141,
-    BorderImageWidth = 142,
-    BorderImageRepeat = 143,
-
     BackgroundColor = 150,
-    BackgroundImage = 151,
-    BackgroundSize = 152,
     BackgroundPosition = 153,
-    BackgroundRepeat = 154,
-    BackgroundClip = 155,
-    BackgroundOrigin = 156,
 
     Color = 170,
-    FontFamily = 171,
     FontSize = 172,
     FontWeight = 173,
     LineHeight = 174,
-    TextAlign = 175,
-    WhiteSpace = 176,
     LetterSpacing = 177,
     WordSpacing = 178,
-    OverflowWrap = 179,
 
-    WordBreak = 180,
-    TextOverflow = 181,
-    TextDecorationLine = 182,
     TextDecorationColor = 183,
     TextDecorationThickness = 184,
-    TextDecorationStyle = 185,
-    Direction = 186,
-    TextTransform = 187,
-    FontStyle = 188,
 
     Opacity = 190,
     BoxShadow = 191,
-    TransitionProperty = 193,
-    TransitionDuration = 194,
-    TransitionDelay = 195,
-    TransitionTimingFunction = 196,
-    AnimationName = 197,
-    AnimationDuration = 198,
-    AnimationDelay = 199,
 
-    AnimationIterationCount = 200,
-    AnimationDirection = 201,
-    AnimationFillMode = 202,
-    AnimationPlayState = 203,
-    AnimationTimingFunction = 204,
-
-    ObjectFit = 210,
     ObjectPosition = 211,
-    ImageRendering = 212,
-
-    Content = 220,
 
     Transform = 230,
     TransformOrigin = 231,
@@ -155,143 +83,39 @@ public enum UiPropertyId : uint
 
     OutlineWidth = 240,
     OutlineColor = 241,
-    OutlineStyle = 242,
     OutlineOffset = 243,
 
     ClipPath = 250,
 
-    MaskImage = 260,
-    MaskMode = 261,
-    MaskOrigin = 262,
-    MaskClip = 263,
-    MaskSize = 264,
     MaskPosition = 265,
-    MaskRepeat = 266,
 
     Filter = 270,
     BackdropFilter = 271,
 
-    ScrollbarWidth = 303,
-    ScrollbarColor = 304,
-    ScrollbarGutter = 305,
-
-    MixBlendMode = 320,
     AcaciaMaterial = 321,
-    Isolation = 322,
 
     Fill = 340,
-    FillRule = 341,
 
     WebkitTextStrokeWidth = 360,
     WebkitTextStrokeColor = 361,
     TextShadow = 362,
-    TextFit = 363,
-    TextRendering = 364,
     TextUnderlineOffset = 365,
-    TextDecorationSkipInk = 366,
-
-    ScrollBehavior = 380,
-    ScrollSnapType = 381,
-    ScrollSnapAlign = 382,
-    OverflowAnchor = 383,
-    AnchorName = 384,
-    PositionAnchor = 385,
-    PositionArea = 386,
-    PositionTryFallbacks = 387,
-    InterestDelayStart = 388,
-    InterestDelayEnd = 389,
-
-    NavUp = 390,
-    NavRight = 391,
-    NavDown = 392,
-    NavLeft = 393,
 
     Stroke = 400,
-    ContainIntrinsicBlockSize = 401,
-    AcaciaScrollbarStep = 404,
-    AcaciaScrollbarTrackPress = 405,
-    AcaciaScrollbarGlyphRadius = 406,
 
     WebkitTextFillColor = 410,
-    GridRowStart = 411,
-    GridRowEnd = 412,
-    GridColumnStart = 413,
-    GridColumnEnd = 414,
-
-    StrokeLinecap = 420,
-    StrokeLinejoin = 421,
 
     Perspective = 440,
     PerspectiveOrigin = 441,
-    BackfaceVisibility = 442,
     AcaciaHitTestAlpha = 443,
 
-    AcaciaAudioCuePointerenter = 460,
-    AcaciaAudioCuePointerleave = 461,
-    AcaciaAudioCuePointerdown = 462,
-    AcaciaAudioCuePointerup = 463,
-    AcaciaAudioCuePointercancel = 464,
-    AcaciaAudioCueClick = 465,
-    AcaciaAudioCueFocus = 466,
-    AcaciaAudioCueBlur = 467,
-    AcaciaAudioCueSubmit = 468,
-    AcaciaAudioCueCancel = 469,
-
-    AcaciaAudioCueChange = 470,
-    AcaciaAudioCueCommand = 471,
-    AcaciaAudioCueToggleOpen = 472,
-    AcaciaAudioCueToggleClose = 473,
-    AcaciaAudioCueDragstart = 474,
-    AcaciaAudioCueDragend = 475,
-    AcaciaAudioCueDragendCancel = 476,
-    AcaciaAudioCueDragenter = 477,
-    AcaciaAudioCueDrop = 478,
-    AcaciaAudioCueDragleave = 479,
-
-    AcaciaAudioCueScrollend = 480,
-    AcaciaAudioCueMount = 481,
-    AcaciaAudioCueTransitionstart = 482,
-    AcaciaAudioCueTransitionend = 483,
-    AcaciaAudioCueTransitioncancel = 484,
-    AcaciaAudioCueAnimationstart = 485,
-    AcaciaAudioCueAnimationend = 486,
-    AcaciaAudioCueAnimationcancel = 487,
-
-    AcaciaAudioCueVolume = 490,
-
-    BorderTopStyle = 500,
-    BorderRightStyle = 501,
-    BorderBottomStyle = 502,
-    BorderLeftStyle = 503,
-
-    VerticalAlign = 510,
     TextIndent = 511,
-    ListStyleType = 512,
-    ListStylePosition = 513,
-    UnicodeBidi = 514,
 
-    BoxDecorationBreak = 530,
     AccentColor = 531,
 
     Text = 1000,
     Value = 1001,
     SelectedIndex = 1002,
     SelectedKeys = 1003,
-    Checked = 1004,
-    SelectedKey = 1005,
-    Enabled = 1006,
-    Visible = 1007,
-    Expanded = 1008,
-    Readonly = 1009,
-    InputMode = 1010,
-    Image = 1011,
-    Class = 1012,
-    Path = 1013,
-    KeyClaims = 1014,
-    ScrollOffset = 1015,
-    Rect = 1016,
-    FocusWithin = 1017,
-    StrokeWidth = 1018,
-    TextRanges = 1050,
     TextSelection = 1051,
 }

@@ -134,15 +134,20 @@ fn subsystem_preview_fields_require_complete_bindings_without_editing_the_asset(
         assert!(result.is_success(), "{result:?}");
     }
     set(&mut session, &id, "Node", &node);
-    set(&mut session, &id, "Target", "UI property");
+    set(&mut session, &id, "Target", "Component field");
     assert!(session.tween_preview_request(&revision).is_err());
-    set(&mut session, &id, "Element ID", "panel");
+    set(&mut session, &id, "Component", "Light");
     assert!(session.tween_preview_request(&revision).is_err());
-    set(&mut session, &id, "CSS property", "opacity");
+    set(&mut session, &id, "Field", "intensity");
     let (_, bindings) = session.tween_preview_request(&revision).unwrap();
-    assert!(
-        matches!(&bindings[0].target, TweenPreviewTarget::Ui { element, property, kind: acacia_value::ValueShape::Float } if element == "panel" && property == "opacity")
-    );
+    assert!(matches!(
+        &bindings[0].target,
+        TweenPreviewTarget::Component {
+            component,
+            field,
+            kind: acacia_value::ValueShape::Float
+        } if component == "Light" && field == "intensity"
+    ));
     set(&mut session, &id, "Target", "Renderer material");
     assert!(session.tween_preview_request(&revision).is_err());
     set(&mut session, &id, "Parameter", "roughness");

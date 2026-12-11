@@ -8,51 +8,21 @@ mod audio;
 mod camera;
 #[cfg(feature = "material")]
 mod material;
-#[cfg(feature = "ui")]
-mod ui;
 
 /// Concrete resource identities are runtime bindings; serialized definitions
 /// refer to them through symbolic target names.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum AdapterTarget {
-    Ui {
-        entity: u64,
-        slot: u64,
-        generation: u32,
-        property: u32,
-    },
-    UiMaterial {
-        entity: u64,
-        slot: u64,
-        generation: u32,
-        parameter: String,
-    },
-    Material {
-        id_lo: u64,
-        id_hi: u64,
-        parameter: String,
-    },
-    AudioVolume {
-        voice: u32,
-    },
-    AudioPitch {
-        voice: u32,
-    },
-    CameraFieldOfView {
-        entity: u64,
-    },
-    CameraOrthographicSize {
-        entity: u64,
-    },
+    Material { id_lo: u64, id_hi: u64, parameter: String },
+    AudioVolume { voice: u32 },
+    AudioPitch { voice: u32 },
+    CameraFieldOfView { entity: u64 },
+    CameraOrthographicSize { entity: u64 },
 }
 
 #[derive(Debug)]
 pub(crate) enum ResolvedAdapter {
-    #[cfg(feature = "ui")]
-    Ui(ui::UiTarget),
-    #[cfg(feature = "ui")]
-    UiMaterial(ui::UiMaterialTarget),
     #[cfg(feature = "material")]
     Material(material::MaterialTarget),
     #[cfg(feature = "audio")]
@@ -64,39 +34,6 @@ pub(crate) enum ResolvedAdapter {
 impl ResolvedAdapter {
     pub(crate) fn new(world: &World, target: &AdapterTarget, shape: ValueShape) -> Result<Self, TweenError> {
         match target {
-            AdapterTarget::Ui {
-                entity,
-                slot,
-                generation,
-                property,
-            } => {
-                #[cfg(feature = "ui")]
-                {
-                    ui::UiTarget::resolve(world, *entity, *slot, *generation, *property, shape).map(Self::Ui)
-                }
-                #[cfg(not(feature = "ui"))]
-                {
-                    let _ = (world, entity, slot, generation, property, shape);
-                    Err(TweenError::MissingBinding)
-                }
-            }
-            AdapterTarget::UiMaterial {
-                entity,
-                slot,
-                generation,
-                parameter,
-            } => {
-                #[cfg(feature = "ui")]
-                {
-                    ui::UiMaterialTarget::resolve(world, *entity, *slot, *generation, parameter, shape)
-                        .map(Self::UiMaterial)
-                }
-                #[cfg(not(feature = "ui"))]
-                {
-                    let _ = (world, entity, slot, generation, parameter, shape);
-                    Err(TweenError::MissingBinding)
-                }
-            }
             AdapterTarget::Material {
                 id_lo,
                 id_hi,
@@ -144,22 +81,11 @@ impl ResolvedAdapter {
     }
 
     pub(crate) fn validate(&self, world: &World) -> Result<(), TweenOutcome> {
-        match self {
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => target.check(world),
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => target.check(world),
-            #[allow(unreachable_patterns)]
-            _ => self.read(world).map(|_| ()),
-        }
+        self.read(world).map(|_| ())
     }
 
     pub(crate) fn read(&self, world: &World) -> Result<Value, TweenOutcome> {
         match self {
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => target.read(world),
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => target.read(world),
             #[cfg(feature = "audio")]
             Self::Audio(target) => target.read(world),
             #[cfg(feature = "material")]
@@ -170,8 +96,7 @@ impl ResolvedAdapter {
                 feature = "audio",
                 feature = "camera-2d",
                 feature = "camera-3d",
-                feature = "material",
-                feature = "ui"
+                feature = "material"
             )))]
             _ => {
                 let _ = world;
@@ -182,10 +107,6 @@ impl ResolvedAdapter {
 
     pub(crate) fn accepts(&self, value: Value) -> bool {
         match self {
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => target.accepts(value),
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => target.accepts(value),
             #[cfg(feature = "audio")]
             Self::Audio(target) => target.accepts(value),
             #[cfg(feature = "material")]
@@ -196,8 +117,7 @@ impl ResolvedAdapter {
                 feature = "audio",
                 feature = "camera-2d",
                 feature = "camera-3d",
-                feature = "material",
-                feature = "ui"
+                feature = "material"
             )))]
             _ => {
                 let _ = value;
@@ -208,10 +128,6 @@ impl ResolvedAdapter {
 
     pub(crate) fn write(&self, world: &mut World, value: Value) -> Result<(), TweenOutcome> {
         match self {
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => target.write(world, value),
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => target.write(world, value),
             #[cfg(feature = "audio")]
             Self::Audio(target) => target.write(world, value),
             #[cfg(feature = "material")]
@@ -222,8 +138,7 @@ impl ResolvedAdapter {
                 feature = "audio",
                 feature = "camera-2d",
                 feature = "camera-3d",
-                feature = "material",
-                feature = "ui"
+                feature = "material"
             )))]
             _ => {
                 let _ = (world, value);
@@ -234,10 +149,6 @@ impl ResolvedAdapter {
 
     pub(crate) fn entity(&self) -> acacia_core::Entity {
         match self {
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => target.entity,
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => target.entity,
             #[cfg(any(feature = "camera-2d", feature = "camera-3d"))]
             Self::Camera(target) => target.entity,
             #[allow(unreachable_patterns)]
@@ -258,10 +169,6 @@ impl ResolvedAdapter {
         match self {
             #[cfg(any(feature = "camera-2d", feature = "camera-3d"))]
             Self::Camera(target) => target.restore_physical_field(),
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => target.restore_physical_field(_world),
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => target.restore_physical_field(_world),
             #[cfg(feature = "material")]
             Self::Material(target) => target.restore_physical_field(_world),
             #[allow(unreachable_patterns)]
@@ -273,10 +180,6 @@ impl ResolvedAdapter {
 impl ResolvedAdapter {
     pub(crate) fn prepare(&mut self, _world: &mut World) -> Result<(), TweenError> {
         match self {
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => target.prepare(_world),
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => target.prepare(_world),
             #[cfg(feature = "material")]
             Self::Material(target) => target.prepare(_world),
             #[allow(unreachable_patterns)]
@@ -285,23 +188,15 @@ impl ResolvedAdapter {
     }
     pub(crate) fn capture_restoration(&mut self, _world: &World) {
         match self {
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => target.capture_restoration(_world),
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => target.capture_restoration(_world),
             #[cfg(feature = "material")]
             Self::Material(target) => target.capture_restoration(_world),
             #[allow(unreachable_patterns)]
             _ => {}
         }
     }
-    #[cfg(any(feature = "ui", feature = "material"))]
+    #[cfg(feature = "material")]
     pub(crate) fn resource_range(&self) -> Option<(u8, u128, u64, u64)> {
         match self {
-            #[cfg(feature = "ui")]
-            Self::Ui(target) => Some(target.resource_range()),
-            #[cfg(feature = "ui")]
-            Self::UiMaterial(target) => Some(target.resource_range()),
             #[cfg(feature = "material")]
             Self::Material(target) => Some(target.resource_range()),
             #[allow(unreachable_patterns)]

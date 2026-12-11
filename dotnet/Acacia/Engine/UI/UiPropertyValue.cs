@@ -1,51 +1,16 @@
 using System.Buffers.Binary;
+using System.Collections.Immutable;
 using System.Numerics;
+using System.Text;
 
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// One canonical typed value of a property: the payload a style longhand or a
-/// piece of element state takes, named by its kind. This is the value the
-/// engine's own property registry reads and answers with, so a write composes
-/// no CSS and the engine parses none.
+/// Internal wire carrier for typed control-property commands and readbacks.
 /// </summary>
-public readonly partial struct UiPropertyValue
+internal readonly struct UiPropertyValue
 {
-    /// <summary>Byte length of the wire record.</summary>
-    public const int ByteLength = 112;
-
-    /// <summary>
-    /// The canonical <see cref="global::Acacia.Engine.ValueShape"/> this property value projects onto,
-    /// or <see langword="null"/> for compound CSS values and non-<c>px</c>/non-<c>%</c> lengths.
-    /// </summary>
-    public global::Acacia.Engine.ValueShape? ValueShape => Kind switch
-    {
-        UiPropertyValueKind.Keyword => global::Acacia.Engine.ValueShape.Id,
-        UiPropertyValueKind.Boolean => global::Acacia.Engine.ValueShape.Bool,
-        UiPropertyValueKind.Integer => global::Acacia.Engine.ValueShape.Int,
-        UiPropertyValueKind.Number => global::Acacia.Engine.ValueShape.Float,
-        UiPropertyValueKind.LengthPercentage =>
-            TryGetLength(out var length)
-            && length.Unit is UiLengthPercentageUnit.Px or UiLengthPercentageUnit.Percent
-                ? global::Acacia.Engine.ValueShape.Length
-                : null,
-        UiPropertyValueKind.Angle => global::Acacia.Engine.ValueShape.Float,
-        UiPropertyValueKind.Duration => global::Acacia.Engine.ValueShape.Float,
-        UiPropertyValueKind.Color => global::Acacia.Engine.ValueShape.Color,
-        UiPropertyValueKind.AssetId => global::Acacia.Engine.ValueShape.Asset,
-        UiPropertyValueKind.String => global::Acacia.Engine.ValueShape.String,
-        UiPropertyValueKind.PropertyIdList => global::Acacia.Engine.ValueShape.List,
-        UiPropertyValueKind.AnimationNameList => global::Acacia.Engine.ValueShape.List,
-        UiPropertyValueKind.CollectionKey =>
-            TryGetKey(out var key) ? key.ValueShape : null,
-        UiPropertyValueKind.CollectionKeyList => global::Acacia.Engine.ValueShape.List,
-        UiPropertyValueKind.Vec2 => global::Acacia.Engine.ValueShape.Vec2,
-        UiPropertyValueKind.Vec3 => global::Acacia.Engine.ValueShape.Vec3,
-        UiPropertyValueKind.Vec4 => global::Acacia.Engine.ValueShape.Vec4,
-        _ => null,
-    };
-
-    /// <summary>Where the payload starts in the wire record.</summary>
+    internal const int ByteLength = 112;
     private const int PayloadOffset = 8;
 
     private readonly byte[]? _payload;
@@ -67,165 +32,296 @@ public readonly partial struct UiPropertyValue
         _arena = arena;
     }
 
-    public int ArenaByteLength => _arena?.Length ?? 0;
+    internal static UiPropertyValue FromWire(UiPropertyValueKind kind, byte[] payload, byte[]? arena) =>
+        new(kind, payload, arena);
+
+    internal int ArenaByteLength => _arena?.Length ?? 0;
     internal ReadOnlySpan<byte> Arena => _arena;
+    internal UiPropertyValueKind Kind { get; }
 
-    public void WriteArenaTo(Span<byte> destination) => Arena.CopyTo(destination);
+    internal void WriteArenaTo(Span<byte> destination) => Arena.CopyTo(destination);
 
-    /// <summary>Which payload this value carries.</summary>
-    public UiPropertyValueKind Kind { get; }
-
-    /// <summary>
-    /// A property keyword, named by the identifier its spelling carries. The
-    /// same keyword is the same number for every property that accepts it;
-    /// which properties those are is the engine's business, and one that does
-    /// not accept it refuses the write.
-    /// </summary>
-    public static UiPropertyValue Keyword(UiKeywordId keyword) =>
-        new(UiPropertyValueKind.Keyword, (uint)keyword, 0);
-
-    /// <summary>A boolean, such as whether a control is checked.</summary>
-    public static UiPropertyValue Boolean(bool value) =>
+    internal static UiPropertyValue Boolean(bool value) =>
         new(UiPropertyValueKind.Boolean, value ? 1u : 0u, 0);
 
-    /// <summary>A signed integer, such as a z-index or a repeat count.</summary>
-    public static UiPropertyValue Integer(long value) =>
+    internal static UiPropertyValue Integer(long value) =>
         new(UiPropertyValueKind.Integer, unchecked((ulong)value), 0);
 
-    /// <summary>A finite number, such as an opacity or a flex factor.</summary>
-    public static UiPropertyValue Number(double value)
+    internal static UiPropertyValue Number(double value)
     {
-        ThrowIfNotFinite(value, nameof(value));
+        if (!double.IsFinite(value))
+            throw new ArgumentOutOfRangeException(nameof(value), "A control property number must be finite.");
         return new UiPropertyValue(UiPropertyValueKind.Number, BitConverter.DoubleToUInt64Bits(value), 0);
     }
 
-    /// <summary>A length in logical pixels.</summary>
-    public static UiPropertyValue Pixels(float value) => Length(value, UiLengthPercentageUnit.Px);
-
-    /// <summary>A percentage of the resolved reference length.</summary>
-    public static UiPropertyValue Percent(float value) =>
-        Length(value, UiLengthPercentageUnit.Percent);
-
-    /// <summary>A length or percentage in the unit given.</summary>
-    public static UiPropertyValue Length(float value, UiLengthPercentageUnit unit)
-    {
-        EnumGuards.ThrowIfUndefined(unit, nameof(unit));
-        return new UiPropertyValue(UiPropertyValueKind.LengthPercentage, PackLength(value, unit), 0);
-    }
-
-    /// <summary>An authored sRGB RGBA color.</summary>
-    public static UiPropertyValue Color(float red, float green, float blue, float alpha) =>
-        new(
-            UiPropertyValueKind.Color,
-            PackFloats(red, green),
-            PackFloats(blue, alpha));
-
-    /// <summary>An authored sRGB RGBA color.</summary>
-    public static UiPropertyValue Color(Mathematics.Color value) => Color(value.R, value.G, value.B, value.A);
-
-    /// <summary>A two-component float vector.</summary>
-    public static UiPropertyValue Vec2(float x, float y) =>
-        new(UiPropertyValueKind.Vec2, PackFloats(x, y), 0);
-
-    /// <summary>A two-component float vector.</summary>
-    public static UiPropertyValue Vec2(Vector2 value) => Vec2(value.X, value.Y);
-
-    /// <summary>A three-component float vector.</summary>
-    public static UiPropertyValue Vec3(float x, float y, float z)
-    {
-        ThrowIfNotFinite(z, nameof(z));
-        return new(UiPropertyValueKind.Vec3, PackFloats(x, y), BitConverter.SingleToUInt32Bits(z));
-    }
-
-    /// <summary>A three-component float vector.</summary>
-    public static UiPropertyValue Vec3(Vector3 value) => Vec3(value.X, value.Y, value.Z);
-
-    /// <summary>A four-component float vector.</summary>
-    public static UiPropertyValue Vec4(float x, float y, float z, float w) =>
-        new(UiPropertyValueKind.Vec4, PackFloats(x, y), PackFloats(z, w));
-
-    /// <summary>A four-component float vector.</summary>
-    public static UiPropertyValue Vec4(Vector4 value) => Vec4(value.X, value.Y, value.Z, value.W);
-
-    /// <summary>A two-axis position, such as a background position.</summary>
-    public static UiPropertyValue Position(
-        float x,
-        UiLengthPercentageUnit xUnit,
-        float y,
-        UiLengthPercentageUnit yUnit)
-    {
-        EnumGuards.ThrowIfUndefined(xUnit, nameof(xUnit));
-        EnumGuards.ThrowIfUndefined(yUnit, nameof(yUnit));
-        return new UiPropertyValue(
-            UiPropertyValueKind.Position2,
-            PackLength(x, xUnit),
-            PackLength(y, yUnit));
-    }
-
-    /// <summary>A two-axis position.</summary>
-    public static UiPropertyValue Position(UiPosition2 position)
+    internal static UiPropertyValue Position(UiPosition2 position)
     {
         byte[] payload = new byte[UiAbi.UiPosition2.Size];
         position.WriteTo(payload);
         return new UiPropertyValue(UiPropertyValueKind.Position2, payload);
     }
 
-    /// <summary>An asset, such as the image an element shows.</summary>
-    public static UiPropertyValue AssetId(Guid asset)
+    internal static UiPropertyValue AssetId(Guid asset)
     {
-        // Asset identifiers cross the boundary as RFC 4122 big-endian bytes.
         byte[] payload = new byte[16];
         asset.TryWriteBytes(payload, bigEndian: true, out _);
         return new UiPropertyValue(UiPropertyValueKind.AssetId, payload);
     }
 
-    /// <summary>
-    /// A literal UTF-8 string owned by the value's arena.
-    /// </summary>
-    public static UiPropertyValue Text(string text)
+    internal static UiPropertyValue Text(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        byte[] arena = System.Text.Encoding.UTF8.GetBytes(text);
+        byte[] arena = Encoding.UTF8.GetBytes(text);
         byte[] payload = new byte[8];
         BinaryPrimitives.WriteUInt32LittleEndian(payload.AsSpan(4), checked((uint)arena.Length));
         return new UiPropertyValue(UiPropertyValueKind.String, payload, arena);
     }
 
-    /// <summary>
-    /// Write this value as the wire record the engine decodes, which is
-    /// <see cref="ByteLength"/> bytes with everything the payload does not use
-    /// left zero.
-    /// </summary>
-    public void WriteTo(Span<byte> destination)
+    internal static UiPropertyValue Key(UiCollectionKey key)
+    {
+        byte[] text = KeyText(key);
+        byte[] payload = new byte[UiAbi.UiCollectionKey.Size];
+        WriteKey(payload, key, 0, text.Length);
+        return new(UiPropertyValueKind.CollectionKey, payload, text);
+    }
+
+    internal static UiPropertyValue Keys(IReadOnlyList<UiCollectionKey> keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        CheckCount(keys.Count);
+        const int record = UiAbi.UiCollectionKey.Size;
+        byte[][] texts = new byte[keys.Count][];
+        int size = checked(keys.Count * record);
+        for (int i = 0; i < keys.Count; i++)
+        {
+            texts[i] = KeyText(keys[i]);
+            size = checked(size + texts[i].Length);
+        }
+        byte[] arena = new byte[size];
+        int offset = keys.Count * record;
+        for (int i = 0; i < keys.Count; i++)
+        {
+            WriteKey(arena.AsSpan(i * record, record), keys[i], offset, texts[i].Length);
+            texts[i].CopyTo(arena.AsSpan(offset));
+            offset += texts[i].Length;
+        }
+        byte[] payload = new byte[UiAbi.UiSliceRef.Size];
+        Reference(payload, 0, keys.Count);
+        return new(UiPropertyValueKind.CollectionKeyList, payload, arena);
+    }
+
+    internal static UiPropertyValue Range(UiTextRange range)
+    {
+        byte[] @class = Encoding.UTF8.GetBytes(range.Class ?? throw new ArgumentNullException(nameof(range)));
+        byte[] payload = new byte[UiAbi.UiRange.Size];
+        UiStyleWire.UInt(payload.AsSpan(UiAbi.UiRange.start), range.Start);
+        UiStyleWire.UInt(payload.AsSpan(UiAbi.UiRange.end), range.End);
+        Reference(payload.AsSpan(UiAbi.UiRange.@class), 0, @class.Length);
+        return new(UiPropertyValueKind.Range, payload, @class);
+    }
+
+    internal static UiPropertyValue Ranges(IReadOnlyList<UiTextRange> ranges)
+    {
+        ArgumentNullException.ThrowIfNull(ranges);
+        CheckCount(ranges.Count);
+        const int record = UiAbi.UiRange.Size;
+        byte[][] classes = new byte[ranges.Count][];
+        int size = checked(ranges.Count * record);
+        for (int i = 0; i < ranges.Count; i++)
+        {
+            classes[i] = Encoding.UTF8.GetBytes(ranges[i].Class ?? throw new ArgumentNullException(nameof(ranges)));
+            size = checked(size + classes[i].Length);
+        }
+        byte[] arena = new byte[size];
+        int offset = ranges.Count * record;
+        for (int i = 0; i < ranges.Count; i++)
+        {
+            Span<byte> bytes = arena.AsSpan(i * record, record);
+            UiStyleWire.UInt(bytes[UiAbi.UiRange.start..], ranges[i].Start);
+            UiStyleWire.UInt(bytes[UiAbi.UiRange.end..], ranges[i].End);
+            Reference(bytes[UiAbi.UiRange.@class..], offset, classes[i].Length);
+            classes[i].CopyTo(arena.AsSpan(offset));
+            offset += classes[i].Length;
+        }
+        byte[] payload = new byte[UiAbi.UiSliceRef.Size];
+        Reference(payload, 0, ranges.Count);
+        return new(UiPropertyValueKind.RangeList, payload, arena);
+    }
+
+    internal bool TryGetBoolean(out bool value)
+    {
+        bool held = Holds(UiPropertyValueKind.Boolean, out var payload);
+        value = held && U32(payload, 0) != 0;
+        return held;
+    }
+
+    internal bool TryGetInteger(out long value)
+    {
+        bool held = Holds(UiPropertyValueKind.Integer, out var payload);
+        value = held ? BinaryPrimitives.ReadInt64LittleEndian(payload) : default;
+        return held;
+    }
+
+    internal bool TryGetNumber(out double value)
+    {
+        bool held = Holds(UiPropertyValueKind.Number, out var payload);
+        value = held ? BinaryPrimitives.ReadDoubleLittleEndian(payload) : default;
+        return held;
+    }
+
+    internal bool TryGetAssetId(out Guid value)
+    {
+        bool held = Holds(UiPropertyValueKind.AssetId, out var payload);
+        value = held ? new Guid(payload[..16], bigEndian: true) : default;
+        return held;
+    }
+
+    internal bool TryGetText(out string value)
+    {
+        bool held = Holds(UiPropertyValueKind.String, out var payload);
+        value = held ? ReadText(payload) : string.Empty;
+        return held;
+    }
+
+    internal bool TryGetPosition(out UiPosition2 value)
+    {
+        bool held = Holds(UiPropertyValueKind.Position2, out var payload);
+        value = held
+            ? new UiPosition2(ReadLength(payload[UiAbi.UiPosition2.x..]), ReadLength(payload[UiAbi.UiPosition2.y..]))
+            : default;
+        return held;
+    }
+
+    internal bool TryGetKey(out UiCollectionKey value)
+    {
+        bool held = Holds(UiPropertyValueKind.CollectionKey, out var payload);
+        value = held ? ReadKey(payload) : default;
+        return held;
+    }
+
+    internal bool TryGetKeys(out ImmutableArray<UiCollectionKey> value)
+    {
+        value = [];
+        if (!Holds(UiPropertyValueKind.CollectionKeyList, out var payload))
+            return false;
+        int count = (int)U32(payload, 4);
+        ReadOnlySpan<byte> records = _arena.AsSpan((int)U32(payload, 0), count * UiAbi.UiCollectionKey.Size);
+        var keys = ImmutableArray.CreateBuilder<UiCollectionKey>(count);
+        for (int i = 0; i < count; i++)
+            keys.Add(ReadKey(records.Slice(i * UiAbi.UiCollectionKey.Size, UiAbi.UiCollectionKey.Size)));
+        value = keys.MoveToImmutable();
+        return true;
+    }
+
+    internal bool TryGetRange(out UiTextRange value)
+    {
+        bool held = Holds(UiPropertyValueKind.Range, out var payload);
+        value = held
+            ? new UiTextRange(
+                U32(payload, UiAbi.UiRange.start),
+                U32(payload, UiAbi.UiRange.end),
+                ReadText(payload[UiAbi.UiRange.@class..]))
+            : default;
+        return held;
+    }
+
+    internal bool TryGetRanges(out ImmutableArray<UiTextRange> value)
+    {
+        value = [];
+        if (!Holds(UiPropertyValueKind.RangeList, out var payload))
+            return false;
+        int count = (int)U32(payload, 4);
+        ReadOnlySpan<byte> records = _arena.AsSpan((int)U32(payload, 0), count * UiAbi.UiRange.Size);
+        var ranges = ImmutableArray.CreateBuilder<UiTextRange>(count);
+        for (int i = 0; i < count; i++)
+        {
+            ReadOnlySpan<byte> record = records.Slice(i * UiAbi.UiRange.Size, UiAbi.UiRange.Size);
+            ranges.Add(new UiTextRange(
+                U32(record, UiAbi.UiRange.start),
+                U32(record, UiAbi.UiRange.end),
+                ReadText(record[UiAbi.UiRange.@class..])));
+        }
+        value = ranges.MoveToImmutable();
+        return true;
+    }
+
+    internal bool TryGetRect(out UiElementRect value)
+    {
+        bool held = Holds(UiPropertyValueKind.Rect, out var payload);
+        value = held
+            ? new UiElementRect(
+                BinaryPrimitives.ReadUInt64LittleEndian(payload[UiAbi.UiElementRect.window..]),
+                new Vector2(
+                    BinaryPrimitives.ReadSingleLittleEndian(payload[UiAbi.UiElementRect.x..]),
+                    BinaryPrimitives.ReadSingleLittleEndian(payload[UiAbi.UiElementRect.y..])),
+                new Vector2(
+                    BinaryPrimitives.ReadSingleLittleEndian(payload[UiAbi.UiElementRect.width..]),
+                    BinaryPrimitives.ReadSingleLittleEndian(payload[UiAbi.UiElementRect.height..])))
+            : default;
+        return held;
+    }
+
+    internal void WriteTo(Span<byte> destination)
     {
         if (destination.Length < ByteLength)
-            throw new ArgumentException(
-                $"A canonical style value needs {ByteLength} bytes.",
-                nameof(destination));
+            throw new ArgumentException($"A control property value needs {ByteLength} bytes.", nameof(destination));
         destination[..ByteLength].Clear();
         BinaryPrimitives.WriteUInt32LittleEndian(destination, (uint)Kind);
         _payload.AsSpan().CopyTo(destination[PayloadOffset..]);
     }
 
-    private static ulong PackLength(float value, UiLengthPercentageUnit unit)
+    private bool Holds(UiPropertyValueKind kind, out ReadOnlySpan<byte> payload)
     {
-        ThrowIfNotFinite(value, nameof(value));
-        return BitConverter.SingleToUInt32Bits(value) | ((ulong)(uint)unit << 32);
+        payload = _payload;
+        return Kind == kind
+            && UiPropertyValueLayout.TryPayloadBytes(kind, out int bytes)
+            && payload.Length >= bytes;
     }
 
-    private static ulong PackFloats(float low, float high)
+    private static uint U32(ReadOnlySpan<byte> bytes, int offset) =>
+        BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
+
+    private static UiLengthPercentage ReadLength(ReadOnlySpan<byte> record) => new(
+        BinaryPrimitives.ReadSingleLittleEndian(record[UiAbi.UiLengthPercentage.value..]),
+        (UiLengthPercentageUnit)U32(record, UiAbi.UiLengthPercentage.unit));
+
+    private string ReadText(ReadOnlySpan<byte> reference)
     {
-        ThrowIfNotFinite(low, nameof(low));
-        ThrowIfNotFinite(high, nameof(high));
-        return BitConverter.SingleToUInt32Bits(low)
-            | ((ulong)BitConverter.SingleToUInt32Bits(high) << 32);
+        int length = (int)U32(reference, UiAbi.UiStringRef.byte_len);
+        return length == 0
+            ? string.Empty
+            : Encoding.UTF8.GetString(_arena.AsSpan((int)U32(reference, UiAbi.UiStringRef.offset), length));
     }
 
-    private static void ThrowIfNotFinite(double value, string parameterName)
+    private UiCollectionKey ReadKey(ReadOnlySpan<byte> record) => new(
+        (UiCollectionKeyKind)U32(record, UiAbi.UiCollectionKey.kind),
+        BinaryPrimitives.ReadInt64LittleEndian(record[UiAbi.UiCollectionKey.integer..]),
+        ReadText(record[UiAbi.UiCollectionKey.text..]));
+
+    private static byte[] KeyText(UiCollectionKey key) => key.Kind switch
     {
-        if (!double.IsFinite(value))
-            throw new ArgumentOutOfRangeException(
-                parameterName,
-                "A canonical style value must be finite.");
+        UiCollectionKeyKind.Integer => [],
+        UiCollectionKeyKind.Text => Encoding.UTF8.GetBytes(key.Text ?? throw new ArgumentNullException(nameof(key))),
+        _ => throw new ArgumentOutOfRangeException(nameof(key)),
+    };
+
+    private static void WriteKey(Span<byte> record, UiCollectionKey key, int textOffset, int textLength)
+    {
+        UiStyleWire.UInt(record, (uint)key.Kind);
+        if (key.Kind == UiCollectionKeyKind.Integer)
+            BinaryPrimitives.WriteInt64LittleEndian(record[UiAbi.UiCollectionKey.integer..], key.Integer);
+        Reference(record[UiAbi.UiCollectionKey.text..], textOffset, textLength);
+    }
+
+    private static void CheckCount(int count)
+    {
+        if (count > UiStyleWire.MaxListCount)
+            throw new ArgumentOutOfRangeException(nameof(count), "Control property list exceeds the ABI limit.");
+    }
+
+    private static void Reference(Span<byte> bytes, int offset, int count)
+    {
+        UiStyleWire.UInt(bytes, count == 0 ? 0 : checked((uint)offset));
+        UiStyleWire.UInt(bytes[4..], checked((uint)count));
     }
 }

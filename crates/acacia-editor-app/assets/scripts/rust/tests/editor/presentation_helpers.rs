@@ -16,7 +16,7 @@ const PLUGIN: WindowPlugin<'static> = WindowPlugin {
     document: include_str!("presentation_helpers/Probe.html"),
     managed_source: include_str!("presentation_helpers/probe_window.cs"),
     rust_source: include_str!("presentation_helpers/probe_window.rs"),
-    rust_dependencies: &["acacia-ui-style"],
+    rust_dependencies: &[],
 };
 
 #[test]
@@ -85,7 +85,7 @@ fn presentation_helpers(backend: Backend) {
     assert_eq!(
         styled.width.get(),
         137.0,
-        "the style write overrides the authored width"
+        "the style binding updates the bound custom property"
     );
     assert_eq!(styled.height.get(), 48.0, "the class write matches the authored rule");
     assert_eq!(
@@ -136,7 +136,7 @@ fn presentation_helpers(backend: Backend) {
     assert_eq!(
         editor.rect("probe-note").width.get(),
         180.0,
-        "a style value of the wrong kind leaves the property alone"
+        "a binding value of the wrong kind leaves the property alone"
     );
     assert_eq!(
         rows(&editor),

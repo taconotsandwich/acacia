@@ -87,7 +87,6 @@ impl TestDomBuilder {
             classes: classes.iter().map(|c| (*c).to_owned()).collect(),
             attributes: Vec::new(),
             inline_style: Vec::new(),
-            presentation: Vec::new(),
             pseudo_state: PseudoState::empty(),
             checked: false,
             disabled: false,

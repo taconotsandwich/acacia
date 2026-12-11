@@ -7,9 +7,9 @@ use super::UiPresentation;
 use acacia_ui_api::{
     UiBool, UiCollectionId, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
     UiCommandCollectionRecords, UiCommandId, UiCommandResultValueData, UiCommandStateName, UiCommandTargetClass,
-    UiCommandTargetProperty, UiCommandTargetStateFlag, UiCommandTargetValue, UiElementId, UiMessageWriter,
-    UiPresentationCommandData, UiPropertyId, UiStateId,
-    presentation::{UiBindingWrite, UiCollectionChange, UiCollectionRecord, UiPropertyValue, UiValue, push_str},
+    UiCommandTargetStateFlag, UiCommandTargetValue, UiElementId, UiMessageWriter, UiPresentationCommandData,
+    UiPropertyId, UiPropertyValue, UiPropertyValueData, UiStateId,
+    presentation::{UiBindingWrite, UiCollectionChange, UiCollectionRecord, UiValue, push_str},
 };
 
 impl UiPresentation {
@@ -18,6 +18,22 @@ impl UiPresentation {
         build: impl FnOnce(&mut UiMessageWriter) -> Result<UiPresentationCommandData, String>,
     ) -> Result<bool, String> {
         self.command(build).map(|value| value.is_some())
+    }
+
+    fn write_control_property(
+        &self,
+        element: UiElementId,
+        property: UiPropertyId,
+        value: UiPropertyValueData,
+    ) -> Result<bool, String> {
+        self.write(|_| {
+            Ok(UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(1),
+                element,
+                property,
+                value: UiPropertyValue::new(value),
+            }))
+        })
     }
 
     /// The identifier of a custom state, interned by name.
@@ -54,32 +70,6 @@ impl UiPresentation {
                 element,
                 class: push_str(writer, class)?,
                 enabled: UiBool::new(enabled),
-            }))
-        })
-    }
-
-    /// Write one property: a style longhand, which
-    /// `acacia_ui_style::longhand_id` names by its CSS name, or element state
-    /// such as [`UiPropertyId::TEXT`].
-    pub fn set(&self, element: UiElementId, property: UiPropertyId, value: &UiPropertyValue) -> Result<bool, String> {
-        self.write(|writer| {
-            Ok(UiPresentationCommandData::TrySet(UiCommandTargetValue {
-                command: UiCommandId::new(1),
-                element,
-                property,
-                value: value.write(writer)?,
-            }))
-        })
-    }
-
-    /// Drop an override of [`set`](Self::set), restoring what the document
-    /// authored.
-    pub fn clear(&self, element: UiElementId, property: UiPropertyId) -> Result<bool, String> {
-        self.write(|_| {
-            Ok(UiPresentationCommandData::TryClear(UiCommandTargetProperty {
-                command: UiCommandId::new(1),
-                element,
-                property,
             }))
         })
     }
@@ -162,18 +152,33 @@ impl UiPresentation {
     }
 
     pub fn set_number(&self, element: UiElementId, number: f64) -> Result<bool, String> {
-        self.set(element, UiPropertyId::VALUE, &UiPropertyValue::Number(number))
+        if !number.is_finite() {
+            return Err("A UI numeric value must be finite".into());
+        }
+        self.write_control_property(element, UiPropertyId::VALUE, UiPropertyValueData::Number(number))
     }
 
     pub fn set_checked(&self, element: UiElementId, checked: bool) -> Result<bool, String> {
-        self.set(element, UiPropertyId::CHECKED, &UiPropertyValue::Boolean(checked))
+        self.write_control_property(
+            element,
+            UiPropertyId::CHECKED,
+            UiPropertyValueData::Boolean(UiBool::new(checked)),
+        )
     }
 
     pub fn set_enabled(&self, element: UiElementId, enabled: bool) -> Result<bool, String> {
-        self.set(element, UiPropertyId::ENABLED, &UiPropertyValue::Boolean(enabled))
+        self.write_control_property(
+            element,
+            UiPropertyId::ENABLED,
+            UiPropertyValueData::Boolean(UiBool::new(enabled)),
+        )
     }
 
     pub fn set_visible(&self, element: UiElementId, visible: bool) -> Result<bool, String> {
-        self.set(element, UiPropertyId::VISIBLE, &UiPropertyValue::Boolean(visible))
+        self.write_control_property(
+            element,
+            UiPropertyId::VISIBLE,
+            UiPropertyValueData::Boolean(UiBool::new(visible)),
+        )
     }
 }

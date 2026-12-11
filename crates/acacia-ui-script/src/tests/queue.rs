@@ -12,7 +12,6 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
     let mut commands = UiPresentationCommands::new();
     let key = commands.text_key("amber");
     let value = commands.text_value("eleven");
-    let text = commands.text_property("said");
     let record = commands.record(UiCollectionKey::integer(1), &[]);
     let q = &mut commands;
     let answered = [
@@ -66,17 +65,10 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
             ),
         ),
         ("hit_test_window", q.hit_test_window(WINDOW, 1.0, 2.0)),
+        ("get_text_selection", q.get_text_selection(target)),
         ("set_text_selection", q.set_text_selection(target, 0, 2)),
+        ("set_text_ranges", q.set_text_ranges(target, &[(0..2, "kw")])),
         ("try_replace_selection", q.try_replace_selection(target, "typed")),
-        ("get", q.get(target, UiPropertyId::TEXT)),
-        ("set", q.set(target, UiPropertyId::TEXT, text)),
-        ("clear", q.clear(target, UiPropertyId::SELECTED_KEY)),
-        ("get_material_property", q.get_material_property(target, "mix")),
-        (
-            "set_material_property",
-            q.set_material_property(target, "mix", UiValue::number(0.5)),
-        ),
-        ("clear_material_property", q.clear_material_property(target, "mix")),
         ("document_instance", q.document_instance(9)),
         ("find_element", q.find_element(document, "caption")),
         ("find_all", q.find_all(document, ".row")),
@@ -123,8 +115,8 @@ fn the_queue_arena_holds_the_text_its_commands_name() {
     assert!(commands.arena().is_empty());
     commands.set_text(UiElementId::new(7, 1), "hello");
 
-    let Ok(UiPresentationCommandData::TrySet(args)) = commands.commands()[0].data() else {
-        panic!("a text write is a property write");
+    let Ok(UiPresentationCommandData::WriteControlProperty(args)) = commands.commands()[0].data() else {
+        panic!("a text write is a control property write");
     };
     let Ok(UiPropertyValueData::String(text)) = args.value.data() else {
         panic!("text is written as a string");

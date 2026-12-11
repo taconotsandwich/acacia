@@ -1,20 +1,15 @@
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use acacia_core::Resource;
 use acacia_editor_host::{
     profiler_projection as rows, render_coordinator::tick::ProfilerPanelUpdate, session_thread::SessionHandle,
 };
 use acacia_profiler::{ProfilerDetailLevel, ProfilerTarget};
-use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiLengthPercentage, UiPropertyId,
-    UiValueData,
-};
-use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
+use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId, UiValueData};
+use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
 use crate::{
-    collection_elements::CollectionElements,
-    elements::Elements,
     platform::{EditorPlatform, PlatformRequest},
     presentation::{flag, text},
 };
@@ -35,18 +30,12 @@ impl EditorProfiler {
 
 #[derive(Clone, Default)]
 pub struct Profiler {
-    document: Option<(UiDocumentInstanceId, u32)>,
     revision: u64,
-    items: CollectionElements,
 }
 
 impl Profiler {
     pub fn current(&self, data: &EditorProfiler) -> bool {
         self.revision == data.revision
-    }
-
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
-        self.items.poll(snapshot)
     }
 
     pub fn handle(
@@ -115,21 +104,14 @@ impl Profiler {
         Some(Ok(()))
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
-        generation: u32,
         data: &EditorProfiler,
         view: &acacia_editor::presentation::ProfilerView,
-        elements: &Elements,
         collections: &mut UiCollectionRows,
     ) {
-        if self.document != Some((document, generation)) {
-            self.items.clear(commands);
-            self.document = Some((document, generation));
-        }
         let frame_data = data.frame.as_deref();
         let enabled = frame_data.is_some_and(|frame| frame.enabled);
         let target = frame_data.map_or(view.target, |frame| frame.target);
@@ -198,9 +180,6 @@ impl Profiler {
                 })
                 .collect(),
         );
-        // Each phase fill and span keeps its element while its row stays, so
-        // a streamed frame only restyles them.
-        let mut geometry = BTreeMap::new();
         let phases = detail.map(rows::phase_rows).unwrap_or_default();
         collections.publish(
             commands,
@@ -209,28 +188,13 @@ impl Profiler {
             phases
                 .iter()
                 .map(|row| {
-                    geometry.insert(
-                        format!("phase:{}", row.name),
-                        ("width", UiLengthPercentage::percent(100.0 * row.frac)),
-                    );
                     UiCollectionRow::new(&row.name)
                         .text("name", &row.name)
                         .text("duration", &row.ms_text)
+                        .number("width-pct", f64::from(100.0 * row.frac))
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("profiler-phases") {
-            for row in &phases {
-                self.items.request(
-                    commands,
-                    element,
-                    format!("phase:{}", row.name),
-                    &row.name,
-                    "profiler-phase-fill",
-                    false,
-                );
-            }
-        }
         let systems = detail.map(rows::system_rows).unwrap_or_default();
         collections.publish(
             commands,
@@ -257,26 +221,16 @@ impl Profiler {
                 .iter()
                 .enumerate()
                 .map(|(index, row)| {
-                    geometry.insert(
-                        format!("span:{index}"),
-                        (
-                            "padding-left",
-                            UiLengthPercentage::px(4.0 + row.depth.max(0) as f32 * acacia_editor_theme::INDENT_STEP),
-                        ),
-                    );
                     UiCollectionRow::new(index.to_string())
                         .text("name", &row.name)
                         .text("duration", &row.ms_text)
+                        .number(
+                            "pad-left",
+                            f64::from(4.0 + row.depth.max(0) as f32 * acacia_editor_theme::INDENT_STEP),
+                        )
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("profiler-spans") {
-            for index in 0..spans.len() {
-                let key = index.to_string();
-                self.items
-                    .request(commands, element, format!("span:{key}"), &key, "profiler-span", false);
-            }
-        }
         let gpu = detail.map(rows::gpu_pass_rows).unwrap_or_default();
         flag(commands, document, "profiler-no-gpu", gpu.is_empty());
         // The caption widens the column while it shows, as in Slint.
@@ -331,13 +285,6 @@ impl Profiler {
                 })
                 .collect(),
         );
-        self.items.retain(commands, |key, element, commands| {
-            let Some((property, value)) = geometry.get(key) else {
-                return false;
-            };
-            crate::presentation::set_length(commands, element, property, *value);
-            true
-        });
         self.revision = data.revision;
     }
 }

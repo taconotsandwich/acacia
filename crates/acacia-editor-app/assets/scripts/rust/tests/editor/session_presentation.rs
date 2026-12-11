@@ -47,16 +47,14 @@ fn an_ordinary_session_frame_presents_before_the_fixture_lays_out() {
             let mut writer = api::UiMessageWriter::new(api::UiMessageRootKind::PresentationCommands);
             let text = writer.push_str("ordinary session delivery").unwrap();
             let commands = writer
-                .push_list(
-                    &[api::UiPresentationCommand::new(api::UiPresentationCommandData::TrySet(
-                        api::UiCommandTargetValue {
-                            command: api::UiCommandId::new(1),
-                            element: status,
-                            property: api::UiPropertyId::TEXT,
-                            value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
-                        },
-                    ))],
-                )
+                .push_list(&[api::UiPresentationCommand::new(
+                    api::UiPresentationCommandData::WriteControlProperty(api::UiCommandTargetValue {
+                        command: api::UiCommandId::new(1),
+                        element: status,
+                        property: api::UiPropertyId::TEXT,
+                        value: api::UiPropertyValue::new(api::UiPropertyValueData::String(text)),
+                    }),
+                )])
                 .unwrap();
             let batch = writer
                 .finish(&api::UiPresentationCommands {

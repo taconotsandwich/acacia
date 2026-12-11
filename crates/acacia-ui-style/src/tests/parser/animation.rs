@@ -144,7 +144,7 @@ fn a_negative_delay_is_read_where_a_negative_duration_is_refused() {
         CssProperty::TransitionDelay(vec![-1.0, 0.25])
     );
     assert!(
-        presentation_declarations("transition-duration", "-1s").is_err(),
+        parse_decl_list("transition-duration", "-1s").is_err(),
         "a movement cannot take less than no time"
     );
 }
@@ -169,7 +169,7 @@ fn a_transition_property_names_the_longhands_it_moves() {
         )])
     );
     assert!(
-        presentation_declarations("transition-property", "opacity, sideways").is_err(),
+        parse_decl_list("transition-property", "opacity, sideways").is_err(),
         "a property this runtime does not implement is refused where it is written"
     );
 }
@@ -219,7 +219,7 @@ fn a_cubic_bezier_whose_time_leaves_the_unit_interval_is_refused() {
         "cubic-bezier(0, 0, 1, 1, 1)",
     ] {
         assert!(
-            presentation_declarations("transition-timing-function", value).is_err(),
+            parse_decl_list("transition-timing-function", value).is_err(),
             "`{value}` is not a pacing"
         );
     }
@@ -260,7 +260,7 @@ fn a_staircase_needs_a_step_to_climb() {
         "steps()",
     ] {
         assert!(
-            presentation_declarations("transition-timing-function", value).is_err(),
+            parse_decl_list("transition-timing-function", value).is_err(),
             "`{value}` is not a staircase"
         );
     }
@@ -401,7 +401,7 @@ fn one_declaration_may_state_several_animations() {
 fn an_animation_shorthand_that_says_nothing_it_can_use_is_refused() {
     for value in ["", "fade slide", "1s 2s 3s", "1s #ff0000"] {
         assert!(
-            presentation_declarations("animation", value).is_err(),
+            parse_decl_list("animation", value).is_err(),
             "`animation: {value}` is not an animation"
         );
     }
@@ -437,13 +437,13 @@ fn an_animation_name_is_an_identifier_or_a_string() {
     );
     for value in ["initial", "inherit", "unset", "revert"] {
         assert!(
-            presentation_declarations("animation-name", value).is_ok(),
+            parse_decl_list("animation-name", value).is_ok(),
             "`{value}` is a CSS-wide keyword accepted on `animation-name`"
         );
     }
     for value in ["fade, initial", "revert-layer", "fade slide", "2s"] {
         assert!(
-            presentation_declarations("animation-name", value).is_err(),
+            parse_decl_list("animation-name", value).is_err(),
             "`{value}` is not a name a `@keyframes` rule can be found by"
         );
     }
@@ -466,7 +466,7 @@ fn a_run_count_is_a_number_of_runs_or_endless() {
     );
     for value in ["-1", "endless", "2s", "2 3"] {
         assert!(
-            presentation_declarations("animation-iteration-count", value).is_err(),
+            parse_decl_list("animation-iteration-count", value).is_err(),
             "`{value}` is not a number of runs"
         );
     }
@@ -502,7 +502,7 @@ fn the_keyword_lists_take_the_spellings_css_gives_them() {
         ("animation-play-state", "stopped"),
     ] {
         assert!(
-            presentation_declarations(name, value).is_err(),
+            parse_decl_list(name, value).is_err(),
             "`{name}: {value}` is not one of that property's spellings"
         );
     }
@@ -516,5 +516,5 @@ fn a_delay_may_be_negative_and_a_duration_may_not() {
         inline_longhand("animation-delay", "-0.5s, 250ms"),
         CssProperty::AnimationDelay(vec![-0.5, 0.25])
     );
-    assert!(presentation_declarations("animation-duration", "-1s").is_err());
+    assert!(parse_decl_list("animation-duration", "-1s").is_err());
 }

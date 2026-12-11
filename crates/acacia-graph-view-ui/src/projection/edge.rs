@@ -13,27 +13,26 @@ pub(crate) fn record(asset: &GraphView, state: &GraphViewState, edge: &GraphView
         2.0
     };
     let middle = (from[0] + to[0]) * 0.5;
-    record.styles.extend(style::rect(
-        "wire-a",
+    style::rect_fields(
+        &mut record,
+        ["ax", "ay", "aw", "ah"],
         [
             from[0].min(middle),
             from[1],
             (from[0] - middle).abs().max(2.0),
             thickness,
         ],
-    ));
-    record.styles.extend(style::rect(
-        "wire-b",
+    );
+    style::rect_fields(
+        &mut record,
+        ["bx", "by", "bw", "bh"],
         [middle, from[1].min(to[1]), thickness, (from[1] - to[1]).abs().max(2.0)],
-    ));
-    record.styles.extend(style::rect(
-        "wire-c",
+    );
+    style::rect_fields(
+        &mut record,
+        ["cx", "cy", "cw", "ch"],
         [middle.min(to[0]), to[1], (middle - to[0]).abs().max(2.0), thickness],
-    ));
-    let color = state.telemetry(id).and_then(|value| value.accent_color());
-    for local in ["wire-a", "wire-b", "wire-c"] {
-        record.styles.push(style::color(local, "background-color", color));
-    }
+    );
     Some(record)
 }
 

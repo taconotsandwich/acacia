@@ -69,14 +69,11 @@ pub(crate) trait PanelCurveDomain: CurveDomain<Interpolation = CurveShape> + Par
 }
 
 pub(crate) fn curve_surface<D: PanelCurveDomain>() -> Result<CurveSurface, String> {
-    let property = |name: &str| acacia_ui_style::longhand_id(name).ok_or_else(|| format!("No style property '{name}'"));
     Ok(CurveSurface {
         id: D::ID.to_string(),
         size: D::SIZE,
         capacity: D::CAPACITY,
         handle: 10.0,
-        left: property("left")?,
-        top: property("top")?,
     })
 }
 

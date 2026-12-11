@@ -1,7 +1,6 @@
 use crate::CustomProperties;
 use crate::longhand_id;
 use crate::property::registry;
-use crate::specified::presentation_declarations;
 use crate::units;
 
 use super::*;
@@ -14,8 +13,11 @@ fn longhand(css_name: &str) -> UiPropertyId {
 /// `style` with one authored declaration applied to it the way the cascade
 /// would: shorthands expanded first, every longhand they write applied.
 fn declaring(mut style: ComputedStyle, name: &str, value: &str) -> ComputedStyle {
-    let declarations =
-        presentation_declarations(name, value).unwrap_or_else(|_| panic!("`{name}: {value}` must parse"));
+    let (declarations, diagnostics) = crate::parse_inline_style_with_diagnostics(&format!("{name}: {value}"));
+    assert!(
+        diagnostics.is_empty() && !declarations.is_empty(),
+        "`{name}: {value}` must parse: {diagnostics:?}"
+    );
     for declaration in declarations {
         let computed = declaration
             .value

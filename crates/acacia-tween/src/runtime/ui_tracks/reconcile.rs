@@ -1,14 +1,10 @@
-use std::collections::HashMap;
-
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::UiElementId;
 use acacia_ui_api::action::{UiEventId, UiEventKey, UiEventPhase};
-use acacia_ui_api::motion::{
-    UiAnimTarget, UiKeyframeTrackInput, UiPropertyBackend, UiPropertyPort, UiTransitionCandidate,
-};
+use acacia_ui_api::motion::{UiKeyframeTrackInput, UiPropertyPort, UiTransitionCandidate};
 
-use super::{ElementKey, UiAnimationTrack, UiTrackBank, UiTransitionTrack, element_key};
+use super::{UiAnimationTrack, UiTrackBank, UiTransitionTrack, element_key};
 
 fn is_transition_movement(duration_secs: f32, delay_secs: f32) -> bool {
     duration_secs + delay_secs > 0.0
@@ -21,22 +17,6 @@ fn take_named(running: &mut [Option<UiAnimationTrack>], name: &str) -> Option<Ui
         .and_then(Option::take)
 }
 
-fn animation_reports(
-    track: &UiAnimationTrack,
-    backend: &dyn UiPropertyBackend,
-    world: &World,
-    canvas: Entity,
-    element: UiElementId,
-    el_key: ElementKey,
-    overrides: &HashMap<(ElementKey, UiAnimTarget), usize>,
-) -> bool {
-    track.tracks.is_empty()
-        || track.tracks.iter().any(|curve| {
-            !overrides.contains_key(&(el_key, curve.target.clone()))
-                && !backend.is_immediate_suppressed(world, canvas, element, &curve.target)
-        })
-}
-
 impl UiTrackBank {
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn reconcile_transitions(
@@ -46,7 +26,6 @@ impl UiTrackBank {
         clock: crate::TweenClock,
         element: UiElementId,
         _reduced_motion: bool,
-        suppressed: &[UiAnimTarget],
         candidates: &[UiTransitionCandidate],
     ) {
         let Some(backend) = world.get_resource::<UiPropertyPort>().map(|port| port.backend()) else {
@@ -64,9 +43,6 @@ impl UiTrackBank {
             let canvas_tracks = self.canvases.get_mut(&canvas).expect("inserted");
             let mut active = Vec::new();
             for candidate in candidates {
-                if suppressed.contains(&candidate.target) {
-                    continue;
-                }
                 if let (Some(old_val), Some(new_val)) = (&candidate.old_value, &candidate.new_value)
                     && old_val != new_val
                     && is_transition_movement(candidate.duration_secs, candidate.delay_secs)
@@ -102,24 +78,7 @@ impl UiTrackBank {
         events.clear();
         let mut removed_any = false;
 
-        let mut idx = 0;
-        while idx < existing.len() {
-            let target = &existing[idx].target;
-            if suppressed.contains(target) || canvas_tracks.timeline_overrides.contains_key(&(el_key, target.clone())) {
-                next.push(existing.remove(idx));
-            } else {
-                idx += 1;
-            }
-        }
-
         for candidate in candidates {
-            if suppressed.contains(&candidate.target)
-                || canvas_tracks
-                    .timeline_overrides
-                    .contains_key(&(el_key, candidate.target.clone()))
-            {
-                continue;
-            }
             let running = existing
                 .iter()
                 .position(|tr| tr.target == candidate.target)
@@ -299,17 +258,7 @@ impl UiTrackBank {
         let stopped_any = running.iter().any(Option::is_some);
         events.clear();
         for stopped in running.into_iter().flatten() {
-            if stopped.underway()
-                && animation_reports(
-                    &stopped,
-                    backend,
-                    world,
-                    canvas,
-                    element,
-                    el_key,
-                    &canvas_tracks.timeline_overrides,
-                )
-            {
+            if stopped.underway() {
                 let mut key = UiEventKey::animation(&stopped.name, UiEventPhase::Cancel);
                 key.id = UiEventId::Animation;
                 events.push((element, key));

@@ -6,12 +6,11 @@ use acacia_loader::Handle;
 use acacia_ui_api::input_port::{
     UiInputDeviceKind, UiInputKeyStep, UiInputPointerStep, UiInputPort, UiInputWindowFrame, UiTextInputPurpose,
 };
-use acacia_ui_api::motion::{UiAnimTarget, UiPropertyBackend, UiPropertyPort, UiPropertyValueShape};
 use acacia_ui_core::CompiledUiDocument;
 use acacia_ui_mount::screen_flow::{UiKeyboardInsets, UiScreenDescriptor, UiScreenStack};
 use acacia_ui_mount::{
     CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentAssets, UiDocumentStore,
-    try_presentation_focus,
+    set_presentation_class, try_presentation_focus,
 };
 use acacia_window::{PRIMARY_WINDOW_ID, TextInputPurpose, WindowState};
 
@@ -66,13 +65,15 @@ fn spawn_gallery_canvas(app: &mut App, markup: &str) -> acacia_core::Entity {
 }
 
 #[test]
-fn part_two_gallery_widget_timeline_drives_and_yields_to_script_and_css() {
+fn part_two_gallery_widget_css_classes_drive_and_revert_opacity() {
     let mut app = gallery_app();
     let entity = spawn_gallery_canvas(
         &mut app,
         r#"<html><head><style>
             #badge { width: 120px; height: 40px; opacity: 0.25; }
-        </style></head><body><div id="badge">Timeline Target</div></body></html>"#,
+            #badge.dim { opacity: 0.5; }
+            #badge.featured { opacity: 0.9; }
+        </style></head><body><div id="badge">Gallery Target</div></body></html>"#,
     );
     app.update();
 
@@ -84,19 +85,13 @@ fn part_two_gallery_widget_timeline_drives_and_yields_to_script_and_css() {
         (state.identify(idx), idx)
     };
 
-    let opacity = acacia_ui_style::longhand_id("opacity").unwrap();
-    let target = UiAnimTarget::Longhand(opacity);
-    let backend: &'static dyn UiPropertyBackend = app.world.resource::<UiPropertyPort>().backend();
-    backend
-        .write_script_value(
-            &mut app.world,
-            entity,
-            elem,
-            opacity,
-            UiPropertyValueShape::Number,
-            acacia_value::Value::Float(0.5),
-        )
-        .unwrap();
+    set_presentation_class(
+        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        elem,
+        "dim",
+        true,
+    )
+    .unwrap();
     app.update();
     assert_eq!(
         app.world
@@ -108,17 +103,13 @@ fn part_two_gallery_widget_timeline_drives_and_yields_to_script_and_css() {
         0.5
     );
 
-    backend.set_timeline_override(&mut app.world, entity, elem, &target, true);
-    backend
-        .write_layer_value(
-            &mut app.world,
-            entity,
-            elem,
-            &target,
-            acacia_value::Value::Float(0.9),
-            true,
-        )
-        .unwrap();
+    set_presentation_class(
+        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        elem,
+        "featured",
+        true,
+    )
+    .unwrap();
     app.update();
     assert_eq!(
         app.world
@@ -127,21 +118,16 @@ fn part_two_gallery_widget_timeline_drives_and_yields_to_script_and_css() {
             .unwrap()
             .style(node_idx)
             .opacity,
-        0.9,
-        "Timeline write layer must override Script and CSS base styles"
+        0.9
     );
 
-    backend.set_timeline_override(&mut app.world, entity, elem, &target, false);
-    backend
-        .write_script_value(
-            &mut app.world,
-            entity,
-            elem,
-            opacity,
-            UiPropertyValueShape::Number,
-            acacia_value::Value::Float(0.4),
-        )
-        .unwrap();
+    set_presentation_class(
+        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        elem,
+        "featured",
+        false,
+    )
+    .unwrap();
     app.update();
     assert_eq!(
         app.world
@@ -150,8 +136,25 @@ fn part_two_gallery_widget_timeline_drives_and_yields_to_script_and_css() {
             .unwrap()
             .style(node_idx)
             .opacity,
-        0.4,
-        "releasing Timeline override yields cleanly back to Script layer"
+        0.5
+    );
+
+    set_presentation_class(
+        app.world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap(),
+        elem,
+        "dim",
+        false,
+    )
+    .unwrap();
+    app.update();
+    assert_eq!(
+        app.world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .unwrap()
+            .style(node_idx)
+            .opacity,
+        0.25
     );
 }
 

@@ -18,8 +18,6 @@ mod present;
 pub use editor::{CurveEdit, CurveEditKind, CurveEditor};
 pub use present::bind_curve;
 
-use acacia_ui_api::UiPropertyId;
-
 /// One key of a curve, in the domain's units. `interpolation` shapes the span
 /// from this point to the next one.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -123,9 +121,12 @@ pub trait CurveDomain: 'static {
 ///   dragging it pans the view;
 /// - a `<path>` inside an `<svg>` inside it with `acacia-bind-d="<id>-line"`;
 /// - `<id>-point-<n>`, absolutely positioned and `handle` pixels square, for `n`
-///   below `capacity`; a selected one gains the class `selected`;
-/// - `<id>-insert-<n>`, the same, for `n` below `capacity - 1`, standing on the
-///   middle of each span: pressing one inserts a point there and drags it;
+///   below `capacity`, with `style="--x: 0; --y: 0"` and
+///   `acacia-bind-style="--x: <id>-point-<n>-x; --y: <id>-point-<n>-y"`; a
+///   selected one gains the class `selected`;
+/// - `<id>-insert-<n>`, the same with `<id>-insert-<n>-x` and `-y`, for `n`
+///   below `capacity - 1`, standing on the middle of each span: pressing one
+///   inserts a point there and drags it;
 /// - `<id>-cancel`, with `command` and `aria-keyshortcuts="Escape"`, and
 ///   `<id>-delete`, with `command` and `aria-keyshortcuts="Delete"`;
 /// - `<id>-zoom-in` and `<id>-zoom-out`, with `command`;
@@ -137,9 +138,6 @@ pub struct CurveSurface {
     pub capacity: usize,
     /// The side of a handle, in pixels: a handle centers on its position.
     pub handle: f32,
-    /// The `left` and `top` longhands, from `acacia_ui_style::longhand_id`.
-    pub left: UiPropertyId,
-    pub top: UiPropertyId,
 }
 
 /// Which part of a curve is on screen, and at what size. This is display

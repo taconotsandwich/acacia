@@ -24,7 +24,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             ui.TryFindElement("probe-gain", out var gain);
             ui.TryFindElement("probe-mute", out var mute);
             ui.TryFindElement("probe-status", out var status);
-            var took = ui.TrySet(note, UiPropertyId.Width, UiPropertyValue.Pixels(137));
+            var took = ui.TrySetBinding(UiBindingId.From("note-width"), new UiValue.Number(137));
             took &= ui.TrySetClass(note, "tall", true);
             took &= ui.TrySetState(note, ui.ResolveState("armed"), true);
             took &= ui.TrySetBinding(UiBindingId.From("caption"), new UiValue.Text("managed title"));
@@ -47,7 +47,7 @@ public sealed class PresentationProbeWindow : EditorWindow
             var ui = gui.Presentation;
             ui.TryFindElement("probe-note", out var note);
             ui.TryFindElement("probe-gain", out var gain);
-            ui.TryClear(note, UiPropertyId.Width);
+            ui.TrySetBinding(UiBindingId.From("note-width"), new UiValue.Number(180));
             ui.TrySetClass(note, "tall", false);
             ui.TrySetState(note, ui.ResolveState("armed"), false);
             ui.TrySetVisible(gain, false);
@@ -57,8 +57,7 @@ public sealed class PresentationProbeWindow : EditorWindow
         {
             if (!action.Is(UiEventId.Click)) return;
             var ui = gui.Presentation;
-            ui.TryFindElement("probe-note", out var note);
-            ui.TrySet(note, UiPropertyId.Width, UiPropertyValue.Number(7));
+            ui.TrySetBinding(UiBindingId.From("note-width"), new UiValue.Text("not-a-number"));
             ui.ReplaceCollection(Rows, [Row(Key(1), "kept")]);
             ui.ApplyCollectionDiff(Rows, [
                 UiCollectionChange.Update(Key(1), [Label("lost")]),

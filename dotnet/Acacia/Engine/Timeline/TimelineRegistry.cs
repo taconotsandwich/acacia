@@ -275,6 +275,10 @@ public static class TimelineRegistry
         Action<IReadOnlyDictionary<string, object?>>? validateTrack = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(typeName);
+        if (IsRetiredTrackTypeName(typeName))
+            throw new ArgumentException(
+                $"'{typeName}' is a retired timeline track type name and cannot be registered as a custom name.",
+                nameof(typeName));
         if (IsBuiltInTrackTypeName(typeName))
             throw new ArgumentException(
                 $"'{typeName}' is a built-in timeline track type name and cannot be registered as a custom name.",
@@ -345,6 +349,9 @@ public static class TimelineRegistry
     // A delegate keeps both its method's and its target's assemblies alive.
     private static bool IsCollectible(Delegate? callback) =>
         callback is not null && (callback.Method.IsCollectible || callback.Target?.GetType().IsCollectible == true);
+
+    private static bool IsRetiredTrackTypeName(string typeName) =>
+        string.Equals(typeName, "UiProperty", StringComparison.Ordinal);
 
     private static bool IsBuiltInTrackTypeName(string typeName) =>
         TryBuiltInTypeName<BuiltinTrackTypeId>(typeName, out _);

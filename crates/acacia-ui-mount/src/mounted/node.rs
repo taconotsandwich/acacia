@@ -1,5 +1,5 @@
 use acacia_core::Color;
-use acacia_ui_api::{UiPropertyId, UiStateId};
+use acacia_ui_api::UiStateId;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiImageSource;
 use acacia_ui_style::{ComputedStyle, Declaration, Overflow, OverflowAxes, PseudoState};
@@ -60,20 +60,12 @@ pub struct MountedNode {
     /// one interned store handed out, in ascending order. A document never
     /// authors one: a state exists because a runtime surface set it.
     pub custom_states: Vec<UiStateId>,
-    /// Style overrides written at runtime, in write order.
-    pub presentation: Vec<Declaration>,
     /// Copy-on-write inline declarations when a style binding mutates a custom
     /// property on this node; `None` while the authored declarations still hold.
     pub(crate) inline_style: Option<Vec<Declaration>>,
     /// Lazily rebuilt `style` attribute serialization for `[style]` selectors,
     /// invalidated whenever `inline_style` mutates.
     pub(crate) style_attribute: std::sync::OnceLock<Option<String>>,
-    pub(crate) immediate_styles: Vec<UiPropertyId>,
-    pub(crate) presentation_reservations: Vec<(UiPropertyId, std::sync::Weak<()>)>,
-    pub(crate) immediate_material_properties: Vec<ImmediateMaterialOverride>,
-    pub(crate) material_property_reservations: Vec<(String, std::sync::Weak<()>)>,
-    pub(crate) timeline_overrides: Vec<TimelineStyleOverride>,
-    pub(crate) released_timeline_targets: Vec<acacia_ui_api::motion::UiAnimTarget>,
     /// The dynamic image source a package attached to this element, when one
     /// is attached. Paint draws it as replaced content over the background,
     /// so an element a package feeds frames to needs no CSS at all.
@@ -143,47 +135,7 @@ pub struct VectorImageSource {
     pub drawing: Option<std::sync::Arc<acacia_ui_core::UiVectorImage>>,
 }
 
-/// One reserved or active immediate custom material property override on a node.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct ImmediateMaterialOverride {
-    pub property: String,
-    pub active_value: Option<acacia_value::Value>,
-}
-
-/// Active timeline property override retained above script, transition, animation, and base layers.
-#[derive(Clone, Debug, PartialEq)]
-pub(crate) struct TimelineStyleOverride {
-    pub target: acacia_ui_api::motion::UiAnimTarget,
-    pub count: usize,
-    pub value: Option<acacia_value::Value>,
-}
-
 impl MountedNode {
-    /// Whether an active immediate driver (such as a Tween) currently holds `property`.
-    pub(crate) fn holds_material_property(&self, property: &str) -> bool {
-        self.immediate_material_properties
-            .iter()
-            .any(|entry| entry.property == property && entry.active_value.is_some())
-    }
-
-    /// Whether an active timeline override currently holds `target`.
-    pub(crate) fn has_timeline_override(&self, target: &acacia_ui_api::motion::UiAnimTarget) -> bool {
-        self.timeline_overrides
-            .iter()
-            .any(|entry| &entry.target == target && entry.count > 0)
-    }
-
-    /// Allocation-free check for an active timeline override on custom material `property`.
-    pub(crate) fn has_material_timeline_override(&self, property: &str) -> bool {
-        self.timeline_overrides.iter().any(|entry| {
-            entry.count > 0
-                && matches!(
-                    &entry.target,
-                    acacia_ui_api::motion::UiAnimTarget::MaterialProperty(name) if name == property
-                )
-        })
-    }
-
     /// Record this node's damage.
     ///
     /// Anything that changes how a node resolves, lays out or draws can change
@@ -224,15 +176,8 @@ impl MountedNode {
             text: None,
             classes: None,
             custom_states: Vec::new(),
-            presentation: Vec::new(),
             inline_style: None,
             style_attribute: std::sync::OnceLock::new(),
-            presentation_reservations: Vec::new(),
-            immediate_styles: Vec::new(),
-            immediate_material_properties: Vec::new(),
-            material_property_reservations: Vec::new(),
-            timeline_overrides: Vec::new(),
-            released_timeline_targets: Vec::new(),
             image_source: None,
             image_placement: None,
             last_replaced_size: None,

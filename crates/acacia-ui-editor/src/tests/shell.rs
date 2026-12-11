@@ -3,16 +3,17 @@ use std::sync::Arc;
 use acacia_app::App;
 use acacia_editor::session::EditorSession;
 use acacia_editor_host::session_thread::SessionThread;
-use acacia_editor_ui::{elements::Elements, panels::ShellPanel, surfaces::EditorSurfaces};
-use acacia_ui_api::{UiLengthPercentage, UiPresentationCommandData, UiPropertyValueData};
+use acacia_editor_ui::{panels::ShellPanel, surfaces::EditorSurfaces};
+use acacia_ui_api::{UiBindingId, UiPresentationCommandData, UiValueData};
 use acacia_ui_mount::{
     MountedUiInstance, UiDocumentStore,
     systems::{layout::ui_layout_system, style::ui_style_resolution_system},
 };
 use acacia_ui_script::{
     UiActionEvent, UiPresentationCommands, UiPresentationSnapshot, UiScriptActionCursor, UiScriptCommandResults,
-    ui_script_action_publish_system, ui_script_command_system, ui_script_snapshot_system,
+    ui_script_action_publish_system, ui_script_command_system,
 };
+use acacia_ui_style::LengthPercentageAuto;
 
 use super::{GameUi, publish_stage_geometry};
 use crate::designer::StageTransform;
@@ -69,53 +70,57 @@ fn publish_stage_geometry_places_frame_with_one_pixel_border() {
     app.world.insert_resource(UiScriptActionCursor::new());
     app.world.insert_resource(UiScriptCommandResults::default());
 
-    let doc = acacia_editor_test_support::ui_documents::document(
-        r#"<html><body><div id="ui-designer-canvas-frame"></div></body></html>"#,
-    );
+    let doc = acacia_editor_test_support::ui_documents::document(concat!(
+        "<html><head><style>",
+        ".ui-designer-canvas-frame { position: absolute; ",
+        "left: calc(var(--x, 0) * 1px); top: calc(var(--y, 0) * 1px); ",
+        "width: calc(var(--w, 0) * 1px); height: calc(var(--h, 0) * 1px); }",
+        "</style></head><body>",
+        "<div id=\"ui-designer-canvas-frame\" class=\"ui-designer-canvas-frame\" ",
+        "style=\"--x: 0; --y: 0; --w: 0; --h: 0\" ",
+        "acacia-bind-style=\"--x: ui-designer-canvas-frame-x; --y: ui-designer-canvas-frame-y; ",
+        "--w: ui-designer-canvas-frame-w; --h: ui-designer-canvas-frame-h\"></div>",
+        "</body></html>",
+    ));
     let canvas = app.world.spawn();
     let mounted = MountedUiInstance::new(Arc::new(doc), None);
     let instance = mounted.document_instance();
     app.world.resource_mut::<UiDocumentStore>().insert(canvas, mounted);
 
-    let mut elements = Elements::default();
-    elements.mount(instance, 1, app.world.resource_mut::<UiPresentationCommands>());
-    ui_script_command_system(&mut app.world);
-    ui_script_snapshot_system(&mut app.world);
-    elements.poll(&app.world.resource::<UiPresentationSnapshot>());
-    let frame_el = elements
-        .get("ui-designer-canvas-frame")
-        .expect("frame element resolved");
-
-    let mut commands = UiPresentationCommands::new();
     let stage = StageTransform {
         viewport: [0.0, 0.0, 400.0, 300.0],
         reference: [300.0, 200.0],
         origin: [10.0, 20.0],
         scale: 1.0,
     };
-    publish_stage_geometry(&mut commands, &elements, stage);
+    let commands = app.world.resource_mut::<UiPresentationCommands>();
+    publish_stage_geometry(commands, instance, stage);
 
-    let left_prop = acacia_ui_style::longhand_id("left").unwrap();
-    let top_prop = acacia_ui_style::longhand_id("top").unwrap();
+    let frame_x = UiBindingId::from_name("ui-designer-canvas-frame-x");
+    let frame_y = UiBindingId::from_name("ui-designer-canvas-frame-y");
     let mut found_left = None;
     let mut found_top = None;
     for cmd in commands.commands() {
-        if let Ok(UiPresentationCommandData::TrySet(set)) = cmd.data()
-            && set.element == frame_el
+        if let Ok(UiPresentationCommandData::TrySetBinding(binding)) = cmd.data()
+            && binding.document_instance == instance
         {
-            if set.property == left_prop {
-                found_left = Some(set.value);
-            } else if set.property == top_prop {
-                found_top = Some(set.value);
+            if binding.binding == frame_x {
+                found_left = Some(binding.value);
+            } else if binding.binding == frame_y {
+                found_top = Some(binding.value);
             }
         }
     }
-    assert_eq!(
-        found_left.expect("left property set on frame").data(),
-        Ok(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(9.0)))
-    );
-    assert_eq!(
-        found_top.expect("top property set on frame").data(),
-        Ok(UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(19.0)))
-    );
+    assert_eq!(found_left.expect("frame-x bound").data(), Ok(UiValueData::Number(9.0)));
+    assert_eq!(found_top.expect("frame-y bound").data(), Ok(UiValueData::Number(19.0)));
+
+    ui_script_command_system(&mut app.world);
+    ui_style_resolution_system(&mut app.world);
+    let store = app.world.resource::<UiDocumentStore>();
+    let mounted = store.get(canvas).unwrap();
+    let handle = mounted.element_handle("ui-designer-canvas-frame").unwrap();
+    let index = mounted.resolve(handle).unwrap();
+    let style = mounted.style(index);
+    assert_eq!(style.inset.left, LengthPercentageAuto::Px(9.0));
+    assert_eq!(style.inset.top, LengthPercentageAuto::Px(19.0));
 }

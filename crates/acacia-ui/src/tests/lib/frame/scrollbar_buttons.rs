@@ -226,7 +226,10 @@ fn a_bar_left_while_it_thickens_thins_from_where_it_was_drawn() {
 
 #[test]
 fn a_thumb_eases_to_a_new_length_and_is_placed_by_the_length_it_is_drawn_at() {
-    let (mut world, entity) = bar_canvas(EASED_BAR, HALF_ON_SCREEN);
+    let css = format!(
+        "{EASED_BAR} #content {{ top: 0; width: 100px; height: 100px; }} #content.h80 {{ height: 80px; }}"
+    );
+    let (mut world, entity) = bar_canvas(&css, r#"<div id="content"></div>"#);
     let demand = bar_clock(&mut world);
     scroll_viewport_to(&mut world, entity, 15.0);
     bar_frame(&mut world, &demand, 0.1, OFF_BAR, &[]);
@@ -235,7 +238,7 @@ fn a_thumb_eases_to_a_new_length_and_is_placed_by_the_length_it_is_drawn_at() {
 
     // 50 of 80 pixels on screen: the thumb heads for 25 of the 40 pixels,
     // and the box has 30 pixels to travel.
-    restyle(&mut world, entity, "content", "height", &px_value(80.0));
+    restyle_class(&mut world, entity, "content", "h80", true);
     let offset = offset_of(&world, entity, "#viewport")[1];
     let placed = |length: f32| 5.0 + (40.0 - length) * offset / 30.0;
     assert!(bar_frame(&mut world, &demand, 0.1, OFF_BAR, &[]));
@@ -434,15 +437,20 @@ fn a_press_beside_the_thumb_moves_nothing_until_it_drags_at_the_thumbs_rate() {
 
 #[test]
 fn content_that_changes_under_a_drag_moves_the_box_nothing() {
-    let css = format!("{STYLED_BAR} #viewport {{ -acacia-scrollbar-track-press: drag; }}");
-    let (mut world, entity) = bar_canvas(&css, HALF_ON_SCREEN);
+    let css = format!(
+        "{STYLED_BAR} \
+         #viewport {{ -acacia-scrollbar-track-press: drag; }} \
+         #content {{ top: 0; width: 100px; height: 100px; }} \
+         #content.h80 {{ height: 80px; }}"
+    );
+    let (mut world, entity) = bar_canvas(&css, r#"<div id="content"></div>"#);
 
     pointer_painted(&mut world, ON_TRACK, &["LeftButton"]);
     pointer_painted(&mut world, [87.0, 37.0], &["LeftButton"]);
     assert_eq!(offset_of(&world, entity, "#viewport"), [0.0, 10.0]);
 
     // The box now has 30 pixels to travel and a 25-pixel thumb.
-    restyle(&mut world, entity, "content", "height", &px_value(80.0));
+    restyle_class(&mut world, entity, "content", "h80", true);
     let offset = offset_of(&world, entity, "#viewport")[1];
     pointer_painted(&mut world, [87.0, 38.0], &["LeftButton"]);
     assert_eq!(

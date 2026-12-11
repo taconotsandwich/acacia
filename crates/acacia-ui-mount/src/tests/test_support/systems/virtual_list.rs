@@ -11,6 +11,7 @@ pub fn markup(row_css: &str, attrs: &str) -> String {
         r#"<html><head><style>
     html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     acacia-list-view {{ width: 200px; height: 100px; }}
+    acacia-list-view.gapped {{ row-gap: 5px; }}
     .row {{ {row_css} }}
     </style><template name="row"><div id="row" class="row" acacia-item-key="$key">
     <span id="position" acacia-bind-text="$index"></span></div></template></head><body>

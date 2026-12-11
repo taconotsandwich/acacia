@@ -465,26 +465,30 @@ pub fn drive(
 /// The authored attribute naming what an image element shows.
 const IMAGE_SOURCE_ATTRIBUTE: &str = "src";
 
-/// Replace the class a slot put on an element with `class_name`, reporting
-/// whether the element's classes changed. An empty name puts none on.
+/// Replace the classes a slot put on an element with the whitespace-separated
+/// class names in `class_name`, reporting whether the element's classes
+/// changed. An empty value removes every class the slot put on.
 fn set_bound_class(
     state: &mut MountedUiInstance,
     element: u32,
     class_name: &str,
     previous: Option<&UiBindingValue>,
 ) -> bool {
+    let Some(mut live) = state.live_node_mut(element) else {
+        return false;
+    };
     let mut changed = false;
     if let Some(worn) = previous.and_then(UiBindingValue::as_text)
         && worn != class_name
-        && !worn.is_empty()
-        && let Some(mut live) = state.live_node_mut(element)
     {
-        changed |= live.write_class(worn, false);
+        for token in worn.split_ascii_whitespace() {
+            if !class_name.split_ascii_whitespace().any(|next| next == token) {
+                changed |= live.write_class(token, false);
+            }
+        }
     }
-    if !class_name.is_empty()
-        && let Some(mut live) = state.live_node_mut(element)
-    {
-        changed |= live.write_class(class_name, true);
+    for token in class_name.split_ascii_whitespace() {
+        changed |= live.write_class(token, true);
     }
     changed
 }

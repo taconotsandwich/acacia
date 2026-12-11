@@ -155,6 +155,8 @@ html, body {
 /* The curve control places each handle's 10px box centred on its point. */
 .curve-handle {
   position: absolute;
+  left: calc(var(--x, 0) * 1px);
+  top: calc(var(--y, 0) * 1px);
   width: 10px;
   height: 10px;
   margin: 0;
@@ -256,29 +258,29 @@ html, body {
           <label id="sync-curve-readout" class="audio-note mono" acacia-bind-text="sync-curve-readout"></label>
           <div id="sync-curve-surface">
             <svg><path id="sync-curve-line" stroke-width="2" acacia-bind-d="sync-curve-line"></path></svg>
-          <button id="sync-curve-insert-0" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-1" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-2" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-3" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-4" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-5" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-6" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-7" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-8" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-9" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-insert-10" class="curve-handle curve-insert" acacia-focusable="false"></button>
-          <button id="sync-curve-point-0" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-1" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-2" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-3" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-4" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-5" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-6" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-7" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-8" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-9" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-10" class="curve-handle" acacia-focusable="false"></button>
-          <button id="sync-curve-point-11" class="curve-handle" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-0" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-0-x; --y: sync-curve-insert-0-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-1" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-1-x; --y: sync-curve-insert-1-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-2" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-2-x; --y: sync-curve-insert-2-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-3" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-3-x; --y: sync-curve-insert-3-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-4" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-4-x; --y: sync-curve-insert-4-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-5" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-5-x; --y: sync-curve-insert-5-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-6" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-6-x; --y: sync-curve-insert-6-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-7" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-7-x; --y: sync-curve-insert-7-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-8" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-8-x; --y: sync-curve-insert-8-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-9" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-9-x; --y: sync-curve-insert-9-y" acacia-focusable="false"></button>
+          <button id="sync-curve-insert-10" class="curve-handle curve-insert" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-insert-10-x; --y: sync-curve-insert-10-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-0" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-0-x; --y: sync-curve-point-0-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-1" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-1-x; --y: sync-curve-point-1-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-2" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-2-x; --y: sync-curve-point-2-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-3" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-3-x; --y: sync-curve-point-3-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-4" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-4-x; --y: sync-curve-point-4-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-5" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-5-x; --y: sync-curve-point-5-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-6" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-6-x; --y: sync-curve-point-6-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-7" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-7-x; --y: sync-curve-point-7-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-8" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-8-x; --y: sync-curve-point-8-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-9" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-9-x; --y: sync-curve-point-9-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-10" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-10-x; --y: sync-curve-point-10-y" acacia-focusable="false"></button>
+          <button id="sync-curve-point-11" class="curve-handle" style="--x: 0; --y: 0" acacia-bind-style="--x: sync-curve-point-11-x; --y: sync-curve-point-11-y" acacia-focusable="false"></button>
           </div>
         </div>
       </div>

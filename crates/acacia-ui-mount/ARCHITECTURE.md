@@ -20,8 +20,8 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/canvas.rs`, `src/canvas_state.rs`, `src/systems/canvas_sync.rs`, `src/systems/mount.rs` | `UICanvas`, `UICanvasMount`, render and scale modes, document and font assets; mounting canvases, canvases mounted at a host element |
-| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection, style storage; `title` hint popover (`src/mounted/tooltip.rs`) |
-| `src/presentation.rs`, `src/presentation/` | typed reads and writes of one element's facets |
+| `src/mounted.rs`, `src/mounted/` | `MountedUiInstance`, `MountedNode`, `MountedDom`, `LiveNode`, `MountedPaint`, `PooledCopy`, liveness bitset, `PartStyles`, collections, selection; `title` hint popover (`src/mounted/tooltip.rs`) |
+| `src/presentation.rs`, `src/presentation/` | typed control, class, state, binding and collection presentation functions |
 | `src/systems/style.rs`, `src/containers.rs`, `src/systems/layout.rs`, `src/systems/inline_layout.rs`, `src/systems/text.rs` | CSS load, restyle, style resolution, container settling; box layout, inline flow, shaping and glyph UVs |
 | `src/systems/focus.rs`, `src/systems/scroll.rs`, `src/systems/controls.rs` | focus scopes, scroll offsets, `::-acacia-scrollbar*` part styles, native control behaviour, and the parts controls draw: `summary::marker` in the start padding the UA sheet gives a `summary`, `details::details-content` over the open body below the summary, a select's `::picker-icon` as its arrow, a `base-select` option's `::checkmark` in its start padding while selected, `::slider-track` and `::slider-fill` over a range input's or progress bar's box, and a range input's `::slider-thumb` at the value |
 | `src/systems/hit_test.rs`, `src/systems/coordinates.rs`, `src/systems/geometry.rs` | window-to-canvas mapping, box hits, shared box geometry |
@@ -34,8 +34,9 @@ Package: `acacia-ui`. Zone: runtime.
 ## Key types
 
 - `MountedUiInstance`: one canvas's computed styles, `PartStyles` (no taffy
-  nodes), dirty flags, layout nodes, control state, runtime text, overrides,
-  and per-view selection anchors (`selection_anchor`, `set_selection_anchor`).
+  nodes), dirty flags, layout nodes, control state, runtime text, authored
+  binding values and inline custom-property copies, and per-view selection
+  anchors (`selection_anchor`, `set_selection_anchor`).
 - `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot handle, paint borrow
   split (`paint_view`), and opaque parked template copy.
 - `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`),
@@ -91,10 +92,10 @@ Package: `acacia-ui`. Zone: runtime.
 13. A select written with a leading `button` shows that button and draws
     no label of its own; the button is no control, and a `selectedcontent`
     in it is rewritten with the selected labels on every selection change.
-14. An immediate write over an immediate override of the same longhand
-    goes into the stored declaration, and a motion sample of a position
-    reaches it as a canonical value, so a layer list moved every frame
-    allocates nothing after its first write.
+14. CSS transitions and `@keyframes` are the sole runtime writers of
+    computed style values through `MountUiPropertyBackend`, applying
+    sampled CSS values and compositor opacity without a separate
+    imperative style override lane.
 15. `stylesheets` is the cascade in tree order: the inline runs split at
     each stylesheet link, each link's sheet at its place, where a reload
     replaces it; a loaded sheet no link places follows them all.

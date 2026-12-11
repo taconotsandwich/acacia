@@ -30,8 +30,6 @@ pub mod project;
 mod recycle;
 mod select;
 mod selection;
-mod style_storage;
-pub use style_storage::{UiMaterialReservation, UiMaterialSnapshot, UiStyleReservation, UiStyleSnapshot};
 pub(crate) mod svg_shape;
 pub use svg_shape::parse_svg_view_box;
 mod table;
@@ -69,7 +67,6 @@ pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
 pub use live::{LiveNode, MountedPaint};
 pub use node::MountedNode;
-pub(crate) use node::TimelineStyleOverride;
 pub use node::{SelectionStyle, VectorImageSource};
 pub use values::{MountedSelection, UiSelectionKey};
 
