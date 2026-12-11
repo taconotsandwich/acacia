@@ -65,7 +65,8 @@ points `include_bytes!` at it.
 
 - `src/tests/mod.rs` checks that every baked shader has an artifact for
   the native backend and for wgpu.
-- Step: `breadth.acacia-editor-shaders`.
+- Step: `breadth.acacia-editor-shaders`, with `acacia-rendering`, which
+  the tests need; a profile without rendering leaves it out.
 
 ## Entry points
 

@@ -1,3 +1,4 @@
+#[cfg(feature = "acacia-input")]
 #[test]
 fn cached_input_assets_are_revalidated_after_only_project_schemes_change() {
     for labeled in [false, true] {
@@ -62,6 +63,7 @@ path = "Keyboard/Space"
     }
 }
 
+#[cfg(feature = "acacia-input")]
 #[test]
 fn stale_staged_input_schemes_are_ignored_when_the_current_build_excludes_input_settings() {
     let dir = tempfile::tempdir().unwrap();

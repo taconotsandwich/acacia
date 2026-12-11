@@ -3,6 +3,7 @@
 // component keys the node importer preserves never reach a player that
 // decodes descriptor ids only.
 
+#[cfg(feature = "acacia-rendering")]
 fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
     let bytes = std::fs::read(path).unwrap();
     let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
@@ -24,6 +25,7 @@ fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>,
 /// The 2D camera fixture, authored with the human-readable `Camera2D`
 /// component name exactly as `samples/sample-2d-minimal` writes it. `zoom` is
 /// parameterized so a test can prove the authored value survives staging.
+#[cfg(feature = "acacia-rendering2d")]
 fn authored_camera_node(zoom: f64) -> acacia_node::NodeFile {
     acacia_node::parse_node_file(&format!(
         r#"[node_file]
@@ -59,6 +61,7 @@ Priority = 0
 
 /// A name-form imported node must leave content-group staging in canonical
 /// descriptor-id form with its authored field values intact.
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn imported_name_form_node_stages_canonical() {
     let dir = tempfile::tempdir().unwrap();
@@ -137,6 +140,7 @@ compression = "none"
 
 /// A component whose owning engine package the project disables fails the
 /// content-group step, naming the component, the package, and the asset path.
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn imported_node_with_disabled_package_fails() {
     let dir = tempfile::tempdir().unwrap();
@@ -198,6 +202,7 @@ compression = "none"
 /// An already-canonical importer output stages unchanged: its single
 /// descriptor-id component key, its field values, and its non-component
 /// surfaces (scripts and transform) all survive the read/write round trip.
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn already_canonical_node_stages_unchanged() {
     let dir = tempfile::tempdir().unwrap();

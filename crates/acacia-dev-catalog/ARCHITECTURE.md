@@ -115,7 +115,8 @@ features and active engine profile of the packages it names.
     `acacia-play-child`, `acacia-cli`, `acacia-build`, `acacia-run`,
     `acacia-import`, `acacia-import-cli` and `acacia-test-runner`) are
     rewritten to `--no-default-features --features` for the profile's
-    packages; `acacia-acceptance` stays excluded.
+    packages; `acacia-acceptance` stays excluded. A row that names the
+    features its tests need is left out of a profile without them.
 
 ## Dependencies
 
