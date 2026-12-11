@@ -40,9 +40,12 @@ namespace Acacia.SourceGenerator
             IncrementalValueProvider<string> projectNamespace = context.AnalyzerConfigOptionsProvider
                 .Select(static (options, _) => GeneratorNaming.ProjectNamespace(options));
 
+            IncrementalValueProvider<bool> hasMorphApi = context.CompilationProvider.Select(static (compilation, _) =>
+                compilation.GetTypeByMetadataName("Acacia.Engine.Animation3D.ImportedMorphBinding") is not null
+                && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D") is not null);
             context.RegisterSourceOutput(
-                descriptors.Collect().Combine(projectNamespace),
-                static (production, input) => Emit(production, input.Left, input.Right));
+                descriptors.Collect().Combine(projectNamespace).Combine(hasMorphApi),
+                static (production, input) => Emit(production, input.Left.Left, input.Left.Right, input.Right));
         }
 
         private static ParseResult Parse(string path, string? text)
@@ -116,7 +119,8 @@ namespace Acacia.SourceGenerator
         private static void Emit(
             SourceProductionContext context,
             ImmutableArray<ParseResult> results,
-            string projectNamespace)
+            string projectNamespace,
+            bool hasMorphApi)
         {
             var descriptors = new Dictionary<string, Descriptor>(StringComparer.Ordinal);
             foreach (ParseResult result in results)
@@ -132,6 +136,14 @@ namespace Acacia.SourceGenerator
                 }
                 if (result.Descriptor == null)
                 {
+                    continue;
+                }
+
+                if (!hasMorphApi)
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        InvalidDescriptor, Location.None, result.Path,
+                        "requires the acacia-animation3d and acacia-rendering3d packages"));
                     continue;
                 }
 

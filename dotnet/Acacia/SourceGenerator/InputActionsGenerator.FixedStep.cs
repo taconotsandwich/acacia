@@ -1,8 +1,8 @@
 // The per-map FixedStep event: a frame struct per map, holding the fixed
 // step's tick and every action over the step, its handler delegate, and the
-// event on the map's actions struct. A frame is blittable and writes itself
-// as an RPC argument (.FrameCodec.cs); a map whose actions cannot all live in
-// one gets no event.
+// event on the map's actions struct. A frame is blittable and can travel as
+// an RPC argument when Networking is available (.FrameCodec.cs). A map whose
+// actions cannot all live in one frame gets no event.
 
 using System.Collections.Generic;
 using System.Linq;
@@ -95,7 +95,12 @@ namespace Acacia.SourceGenerator
         }
 
         /// <summary>The frame struct and its handler delegate, nested in the controls struct.</summary>
-        private static void EmitFixedStepFrame(StringBuilder sb, InputActionMapInfo asset, string mapName, List<InputActionInfo> actions)
+        private static void EmitFixedStepFrame(
+            StringBuilder sb,
+            InputActionMapInfo asset,
+            string mapName,
+            List<InputActionInfo> actions,
+            bool hasPostcardCodec)
         {
             List<InputActionInfo> ordered = FrameOrder(actions);
             string frame = mapName.TrimStart('@') + "Frame";
@@ -124,7 +129,8 @@ namespace Acacia.SourceGenerator
             {
                 sb.AppendLine($"            public {FrameMemberType(action)} {SanitizeIdentifier(action.Name)} {{ get; }}");
             }
-            EmitFrameCodec(sb, asset, frame, ordered);
+            if (hasPostcardCodec)
+                EmitFrameCodec(sb, asset, frame, ordered);
             sb.AppendLine("        }");
         }
 

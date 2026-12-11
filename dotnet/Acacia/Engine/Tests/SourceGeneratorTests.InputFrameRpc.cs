@@ -72,9 +72,11 @@ namespace Game
             Assembly assembly = context.LoadFromStream(new MemoryStream(EmitImage(output)));
             Type pilotType = assembly.GetType("Game.Pilot", throwOnError: true)!;
             var pilot = (IGeneratedScriptMethods)Activator.CreateInstance(pilotType)!;
-            pilot.InvokeScriptMethod(XxHash3.HashUtf8(FrameRpcPath), NetworkingIntegrationTests.RpcArguments(payload));
+            ulong methodId = XxHash3.HashUtf8(FrameRpcPath);
+            pilot.InvokeScriptMethod(methodId, NetworkingIntegrationTests.RpcArguments(payload));
 
-            object frame = pilotType.GetProperty("Last")!.GetValue(pilot)!;
+            PropertyInfo lastFrame = pilotType.GetProperty("Last")!;
+            object frame = lastFrame.GetValue(pilot)!;
             T Member<T>(string name) => Assert.IsType<T>(frame.GetType().GetProperty(name)!.GetValue(frame));
             Assert.Equal(300u, Member<uint>("Tick"));
             Assert.Equal(new InputButtonState(false, 0, false), Member<InputButtonState>("Fixed"));
@@ -85,6 +87,16 @@ namespace Game
             // What the sender writes is what the receiver read.
             MethodInfo echo = assembly.GetType("Game.FrameEcho", throwOnError: true)!.GetMethod("Write")!;
             Assert.Equal(payload, Assert.IsType<byte[]>(echo.Invoke(null, new[] { frame })));
+
+            var rejectingPilot = (IGeneratedScriptMethods)Activator.CreateInstance(pilotType)!;
+            object? initialFrame = lastFrame.GetValue(rejectingPilot);
+            byte[][] malformedPayloads = [payload[..^1], [.. payload, 0]];
+            foreach (byte[] malformed in malformedPayloads)
+            {
+                byte[] arguments = NetworkingIntegrationTests.RpcArguments(malformed);
+                Assert.Throws<InvalidOperationException>(() => rejectingPilot.InvokeScriptMethod(methodId, arguments));
+                Assert.Equal(initialFrame, lastFrame.GetValue(rejectingPilot));
+            }
         }
         finally
         {

@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
+using System.Runtime.Loader;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -73,6 +75,110 @@ internal static class Consumer
         IEventSymbol fixedStep = Assert.Single(actions.GetMembers("FixedStep").OfType<IEventSymbol>());
         Assert.True(SymbolEqualityComparer.Default.Equals(handler, fixedStep.Type));
         Assert.Equal(Accessibility.Public, fixedStep.DeclaredAccessibility);
+    }
+
+    [Fact]
+    public void InputOnlyEngineCanCompileAndUseFixedStepFrames()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        string enginePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "InputOnly", "Acacia.Engine.dll");
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "InputOnlyFrameConsumer",
+            [CSharpSyntaxTree.ParseText("""
+                using Acacia.Engine;
+                using Demo;
+
+                public static class Consumer
+                {
+                    public static bool ReadFrame()
+                    {
+                        var frame = new PlayerControls.GameplayFrame(7u, default, new InputButtonState(true, 1, false),
+                            System.Numerics.Vector2.UnitX, 0.5f);
+                        return frame.Tick == 7u && frame.Jump.IsPressed && frame.Throttle == 0.5f;
+                    }
+
+                    public static void Subscribe(
+                        PlayerControls controls, PlayerControls.GameplayFrameHandler handler) =>
+                        controls.Gameplay.FixedStep += handler;
+                }
+                """, cancellationToken: cancellationToken)],
+            TrustedPlatformReferences.WithoutAcacia().Append(MetadataReference.CreateFromFile(enginePath)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        Assert.NotNull(compilation.GetTypeByMetadataName("Acacia.Engine.InputUser"));
+        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardWriter"));
+        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardReader"));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [new InputActionsGenerator().AsSourceGenerator(), new NetworkingGenerator().AsSourceGenerator()],
+            additionalTexts:
+            [
+                new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", FixedStepAsset),
+                new InMemoryAdditionalText("/engine/input/Keyboard.acaciadata", DiagnosticKeyboardLayout),
+            ],
+            optionsProvider: new TestAnalyzerConfigOptionsProvider(new Dictionary<string, string>
+            {
+                ["build_property.RootNamespace"] = "Demo",
+            }));
+        driver.RunGeneratorsAndUpdateCompilation(
+            compilation, out Compilation output, out var diagnostics, cancellationToken);
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        INamedTypeSymbol frame = Assert.IsAssignableFrom<INamedTypeSymbol>(
+            output.GetTypeByMetadataName("Demo.PlayerControls+GameplayFrame"));
+        Assert.Empty(frame.GetMembers("WriteRpc"));
+        Assert.Empty(frame.GetMembers("ReadRpc"));
+
+        var load = new AssemblyLoadContext(nameof(InputOnlyEngineCanCompileAndUseFixedStepFrames), isCollectible: true);
+        try
+        {
+            load.LoadFromAssemblyPath(enginePath);
+            using var image = new MemoryStream(EmitImage(output));
+            var assembly = load.LoadFromStream(image);
+            var result = assembly.GetType("Consumer", throwOnError: true)!.GetMethod("ReadFrame")!.Invoke(null, null);
+            Assert.True(Assert.IsType<bool>(result));
+        }
+        finally
+        {
+            load.Unload();
+        }
+    }
+
+    [Fact]
+    public void DescriptorsWithoutPackageReferencesReportTheirRequiredPackages()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "MissingPackageConsumer",
+            references: TrustedPlatformReferences.WithoutAcacia(),
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [
+                new InputActionsGenerator().AsSourceGenerator(),
+                new MaterialBindingsGenerator().AsSourceGenerator(),
+                new MorphBindingsGenerator().AsSourceGenerator(),
+            ],
+            additionalTexts:
+            [
+                new InMemoryAdditionalText("/project/PlayerControls.acaciadata", GameplayJumpAsset),
+                new InMemoryAdditionalText("/project/settings/project/input.acaciadata", "[input.schemes.Keyboard]"),
+                new InMemoryAdditionalText("/project/Surface.acaciadata",
+                    "type = \"acacia.material.materialshader\"\nmanaged_type = \"Game.Surface\""),
+                new InMemoryAdditionalText("/project/Face.acaciadata",
+                    "type = \"acacia.animation3d.morphbinding\"\nclass_name = \"Face\""),
+            ]);
+        driver = driver.RunGeneratorsAndUpdateCompilation(
+            compilation, out Compilation output, out var diagnostics, cancellationToken);
+
+        Assert.Empty(driver.GetRunResult().GeneratedTrees);
+        Assert.DoesNotContain(output.GetDiagnostics(cancellationToken), d => d.Severity == DiagnosticSeverity.Error);
+        Assert.Collection(diagnostics.OrderBy(d => d.Id).ThenBy(d => d.GetMessage(), StringComparer.Ordinal),
+            d => Assert.Contains("acacia-rendering3d", d.GetMessage()),
+            d =>
+            {
+                Assert.Contains("acacia-animation3d", d.GetMessage());
+                Assert.Contains("acacia-rendering3d", d.GetMessage());
+            },
+            d => Assert.Contains("acacia-input", d.GetMessage()),
+            d => Assert.Contains("acacia-input", d.GetMessage()));
     }
 
     [Theory]

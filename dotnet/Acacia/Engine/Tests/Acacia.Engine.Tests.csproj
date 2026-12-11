@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
+    <ProjectReference Include="../../Editor/Acacia.Editor.csproj" />
     <!--
       Reference the source generator project as an Analyzer so the
       Roslyn generator (incl. NetworkingGenerator) actually runs against
@@ -59,6 +60,22 @@
     <None Include="../Timeline/*.cs"
           Link="Fixtures/TimelineSources/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Target Name="StageInputOnlyEngineReference" AfterTargets="CopyFilesToOutputDirectory">
+    <PropertyGroup>
+      <InputOnlyEngineOutput>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(BaseIntermediateOutputPath)', 'input-only-engine'))</InputOnlyEngineOutput>
+      <InputOnlyEngineProperties>AcaciaEditor=false;AcaciaEnginePackageDefines=ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;AcaciaDotnetOutputRoot=$(InputOnlyEngineOutput)</InputOnlyEngineProperties>
+      <InputOnlyEngineRemoveProperties>AcaciaBrowser;ArtifactsPath;UseArtifactsOutput</InputOnlyEngineRemoveProperties>
+    </PropertyGroup>
+    <MSBuild Projects="../Acacia.Engine.csproj" Targets="Restore"
+             Properties="$(InputOnlyEngineProperties)" RemoveProperties="$(InputOnlyEngineRemoveProperties)" />
+    <MSBuild Projects="../Acacia.Engine.csproj" Targets="Build"
+             Properties="$(InputOnlyEngineProperties)" RemoveProperties="$(InputOnlyEngineRemoveProperties)">
+      <Output TaskParameter="TargetOutputs" ItemName="InputOnlyEngineReference" />
+    </MSBuild>
+    <Copy SourceFiles="@(InputOnlyEngineReference)" DestinationFolder="$(TargetDir)Fixtures/InputOnly"
+          SkipUnchangedFiles="true" />
+  </Target>
 
   <!--
     Stage the native FFI cdylibs into the test output dir so native imports
