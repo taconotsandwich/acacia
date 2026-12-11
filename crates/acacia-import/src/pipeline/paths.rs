@@ -1,5 +1,7 @@
 use std::{
     collections::BTreeMap,
+    ffi::OsString,
+    io::ErrorKind,
     path::{Component, Path, PathBuf},
 };
 
@@ -31,20 +33,19 @@ impl ImportPipeline {
     }
 
     pub(super) fn relative_asset_path(&self, path: &Path) -> Result<String, AssetRegistryError> {
-        if !path.is_absolute() || !path_is_normalized(path) {
-            return Err(self.invalid_import_source(path));
-        }
-        let relative = path
-            .strip_prefix(&self.asset_dir)
-            .map_err(|_| self.invalid_import_source(path))?;
+        let relative = strip_asset_dir(&self.asset_dir, path)?;
         if relative.as_os_str().is_empty() {
             return Err(self.invalid_import_source(path));
         }
-        canonical_project_relative_path(relative, path, "import source")
+        canonical_project_relative_path(&relative, path, "import source")
     }
 
     pub(crate) fn registry_asset_path(&self, path: &Path) -> Result<String, AssetRegistryError> {
         Ok(format!("assets/{}", self.relative_asset_path(path)?))
+    }
+
+    pub(crate) fn is_asset_dir(&self, path: &Path) -> bool {
+        strip_asset_dir(&self.asset_dir, path).is_ok_and(|relative| relative.as_os_str().is_empty())
     }
 
     fn invalid_import_source(&self, path: &Path) -> AssetRegistryError {
@@ -92,6 +93,47 @@ fn path_is_normalized(path: &Path) -> bool {
         && !path
             .components()
             .any(|component| matches!(component, Component::CurDir | Component::ParentDir))
+}
+
+fn strip_asset_dir(asset_dir: &Path, path: &Path) -> Result<PathBuf, AssetRegistryError> {
+    let invalid = || AssetRegistryError::InvalidImportSourcePath {
+        source_path: path.to_path_buf(),
+        asset_root: asset_dir.to_path_buf(),
+    };
+    if !path.is_absolute() || !path_is_normalized(path) {
+        return Err(invalid());
+    }
+    if let Ok(relative) = path.strip_prefix(asset_dir) {
+        return Ok(relative.to_path_buf());
+    }
+    let resolved = resolve_existing_ancestor(path).ok_or_else(invalid)?;
+    resolved
+        .strip_prefix(asset_dir)
+        .map(Path::to_path_buf)
+        .map_err(|_| invalid())
+}
+
+/// Canonicalize the nearest existing ancestor of `path` and re-attach missing
+/// trailing components so removed paths reached through an OS alias (such as
+/// `/var` -> `/private/var` on macOS) match the canonical asset root.
+fn resolve_existing_ancestor(path: &Path) -> Option<PathBuf> {
+    let mut ancestor = path;
+    let mut suffix = Vec::<OsString>::new();
+    loop {
+        match ancestor.canonicalize() {
+            Ok(mut canonical) => {
+                for component in suffix.iter().rev() {
+                    canonical.push(component);
+                }
+                return Some(canonical);
+            }
+            Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => {
+                suffix.push(ancestor.file_name()?.to_owned());
+                ancestor = ancestor.parent()?;
+            }
+            Err(_) => return None,
+        }
+    }
 }
 
 pub(super) fn canonical_project_relative_path(
