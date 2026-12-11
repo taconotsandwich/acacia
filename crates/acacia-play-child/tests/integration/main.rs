@@ -9,8 +9,13 @@ fn initialize_editor_registry() {
     acacia_editor_protocol::ensure_editor_registry_with(|_| {});
 }
 
+// An inspection test enables its package in the project, so it builds only
+// with that package's feature: the verifier builds the staged child with
+// the same package features as this test.
+#[cfg(feature = "editor-package-acacia-behavior")]
 mod behavior_inspection;
 mod native_snapshots;
+#[cfg(feature = "editor-package-acacia-ui")]
 mod ui_inspection;
 
 const WORLD: &str = r#"
