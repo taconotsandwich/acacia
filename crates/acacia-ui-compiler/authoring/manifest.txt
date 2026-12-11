@@ -223,7 +223,6 @@ entry 4d135cd2-1675-57d2-a708-5b817157d3d1 keyword fit-content acacia-ui-style.k
 entry 4d47abef-31ce-5578-91fa-b652778ad921 element h5 acacia-ui-core.element.h5 coverage=ui_document_structure
 entry 4dcb00d6-9a9e-5afb-946e-7321ba09194e property mix-blend-mode acacia-ui-style.property.mix-blend-mode coverage=ui_style_cascade
 entry 4e14e293-44b9-598e-b598-3175a222d447 keyword static acacia-ui-style.keyword.static coverage=ui_style_cascade
-entry 4e233a99-49e0-5c05-a5d7-96516eac6d55 attribute indeterminate acacia-ui-core.attribute.indeterminate coverage=ui_controls
 entry 5041a91c-af9e-53e7-b888-b11918265f07 property overflow-anchor acacia-ui-style.property.overflow-anchor coverage=ui_style_cascade
 entry 50498fb8-a6db-5d7f-8b8b-a1f0f6f24427 element label acacia-ui-core.element.label coverage=ui_document_text
 entry 5099a956-21ff-542c-9877-d4a1182c9707 property nav-right acacia-ui-style.property.nav-right coverage=ui_style_cascade

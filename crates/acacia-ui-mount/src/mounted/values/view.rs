@@ -85,18 +85,15 @@ impl<'a> MountedDom<'a> {
         matches!(self.value(idx, "checked"), Some(value) if value != "false" && value != "mixed")
     }
 
-    /// Whether this control can say neither one thing nor the other.
+    /// Whether this control matches `:indeterminate`.
     ///
-    /// `checked="mixed"` is the third answer a checkbox can give: a box
-    /// standing for several others, some of which are on. It is spelled in the
-    /// same value the other two are so that a control has one state and not
-    /// two that could disagree, which is why `is_checked` refuses it. A control
-    /// holding a number rather than a state says the same thing by being
-    /// written `indeterminate`: a progress bar reporting work that cannot say
-    /// how far along it is.
+    /// A checkbox matches when `checked="mixed"`, and a `<progress>` element
+    /// matches whenever it has no valid finite `value`.
     pub fn is_indeterminate(self, idx: u32) -> bool {
+        if crate::systems::controls::progress::is_progress(self, idx) {
+            return crate::systems::controls::progress::is_indeterminate(self, idx);
+        }
         matches!(self.value(idx, "checked"), Some("mixed"))
-            || matches!(self.value(idx, "indeterminate"), Some(value) if value != "false")
     }
 
     /// Whether this element is one of the records its parent has selected.

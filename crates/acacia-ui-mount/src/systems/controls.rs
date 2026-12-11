@@ -48,7 +48,7 @@ use acacia_core::Color;
 use acacia_core::Rect;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiRectInstance;
-use acacia_ui_style::{Appearance, ComputedStyle, Display, PseudoElement, TextAlign};
+use acacia_ui_style::{Appearance, ComputedStyle, PseudoElement, TextAlign};
 use acacia_ui_text::{ShapedLine, ShapedText, TextAffinity, TextHit};
 use acacia_ui_text::{TextFieldPolicy, TextFieldState, TextInputFilter, TextSelection};
 
@@ -298,35 +298,6 @@ fn fill_rect(x: f32, y: f32, width: f32, height: f32, color: [f32; 4]) -> UiRect
     UiRectInstance::solid([x, y], [width, height], color)
 }
 
-/// The rect one part of a slider or progress bar paints over `rect`
-/// (`[x, y, width, height]`). A rule for the part paints it in the part's
-/// `background-color` and corners, and `display: none` hides it; a part whose
-/// rule declares no background, or that no rule names, takes `fallback`,
-/// and paints nothing without one.
-fn part_rect(
-    view: MountedDom<'_>,
-    idx: u32,
-    slot: PseudoElement,
-    rect: [f32; 4],
-    fallback: Option<[f32; 4]>,
-    opacity: f32,
-) -> Option<UiRectInstance> {
-    let part = view.parts.get(idx, slot);
-    if part.is_some_and(|part| part.display == Display::None) {
-        return None;
-    }
-    let declared = part
-        .map(|part| part.background_color)
-        .filter(|color| color.a > 0.0)
-        .map(|color| [color.r, color.g, color.b, color.a]);
-    let color = declared.or(fallback)?;
-    let mut painted = fill_rect(rect[0], rect[1], rect[2], rect[3], paint_color(color, opacity));
-    if let Some(part) = part {
-        painted.corner_radii = super::scroll::bar::corner_radii(Some(&part.border_radius), [rect[2], rect[3]]);
-    }
-    Some(painted)
-}
-
 pub(crate) fn shaped_line_width(line: &ShapedLine) -> f32 {
     line.glyphs
         .iter()
@@ -523,9 +494,7 @@ pub fn append_control_parts(
                 );
             }
         }
-        // A progress bar is no control kind -- nothing presses one -- so its
-        // parts are appended beside the kinds rather than among them.
-        _ => progress::append_parts(geo, view, idx, layout, opacity),
+        _ => {}
     }
 }
 

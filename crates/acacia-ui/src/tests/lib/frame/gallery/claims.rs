@@ -154,7 +154,6 @@ pub(super) const SCENARIOS: &[Scenario] = &[
             (Attribute, "checked"),
             (Attribute, "disabled"),
             (Attribute, "for"),
-            (Attribute, "indeterminate"),
             (Attribute, "inputmode"),
             (Attribute, "label"),
             (Attribute, "max"),

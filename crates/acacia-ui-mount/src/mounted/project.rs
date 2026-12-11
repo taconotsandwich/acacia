@@ -825,8 +825,14 @@ impl DomAccess for TemplateRootDom<'_> {
 
     fn is_indeterminate(&self, idx: u32) -> bool {
         if idx == self.probe_idx {
-            matches!(self.root.attribute("checked"), Some("mixed"))
-                || matches!(self.root.attribute("indeterminate"), Some(v) if v != "false")
+            if self.root.tag == "progress" {
+                self.root
+                    .attribute("value")
+                    .and_then(acacia_ui_controls::parse_value)
+                    .is_none()
+            } else {
+                matches!(self.root.attribute("checked"), Some("mixed"))
+            }
         } else {
             DomAccess::is_indeterminate(&self.mounted, idx)
         }

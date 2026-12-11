@@ -30,18 +30,13 @@ fn the_control_elements_the_control_surface_owns_are_authorable() {
 fn every_control_attribute_the_control_surface_reads_is_authorable() {
     let attributes = names(UiAuthoringEntryKind::Attribute);
 
-    for stated in [
-        "name",
-        "value",
-        "checked",
-        "disabled",
-        "min",
-        "max",
-        "step",
-        "indeterminate",
-    ] {
+    for stated in ["name", "value", "checked", "disabled", "min", "max", "step"] {
         assert!(attributes.iter().any(|name| name == stated), "{stated}");
     }
+    assert!(
+        !attributes.iter().any(|name| name == "indeterminate"),
+        "indeterminate is a pseudo-class state, not an HTML content attribute"
+    );
 }
 
 #[test]

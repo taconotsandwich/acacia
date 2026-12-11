@@ -143,8 +143,24 @@ fn accent_color_drives_checked_toggle_slider_and_progress_fills() {
     );
     assert_close(s_parts[0].style.background_color.g, 1.0, "slider accent green");
 
-    let p_geo = paint_parts(p);
-    assert_close(p_geo.control_rects[0].color[2], 1.0, "progress accent blue");
+    let p_parts = crate::systems::controls::control_part_boxes(
+        state.view(),
+        p,
+        &acacia_core::Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 20.0,
+        },
+        &acacia_core::Rect {
+            x: 0.0,
+            y: 0.0,
+            width: 100.0,
+            height: 20.0,
+        },
+        1.0,
+    );
+    assert_close(p_parts[0].style.background_color.b, 1.0, "progress accent blue");
 
     let auto_geo = paint_parts(t_auto);
     assert_close(auto_geo.control_rects[0].color[0], 0.184, "auto accent red");
@@ -197,21 +213,10 @@ fn slider_and_progress_parts_repaint_their_track_fill_and_thumb() {
         acacia_ui_style::LengthPercentage::Percent(50.0)
     );
 
-    let mut p_geo = crate::geometry_cache::NodeGeometry::default();
-    let input = crate::systems::controls::TextInputPaintState {
-        shaped: None,
-        display_shaped: None,
-        text: "",
-        focused: false,
-        caret: 0,
-        caret_shown: false,
-        selection: 0..0,
-        composition_range: None,
-    };
-    crate::systems::controls::append_control_parts(&mut p_geo, state.view(), p, &rect, &rect, input, 1.0);
-    assert_eq!(p_geo.control_rects.len(), 1, "display: none hides the fill");
-    assert_close(p_geo.control_rects[0].color[0], 1.0, "progress track red");
-    assert_close(p_geo.control_rects[0].size[0], 100.0, "the track spans the bar");
+    let p_parts = crate::systems::controls::control_part_boxes(state.view(), p, &rect, &rect, 1.0);
+    assert_eq!(p_parts.len(), 1, "display: none hides the fill");
+    assert_close(p_parts[0].style.background_color.r, 1.0, "progress track red");
+    assert_close(p_parts[0].layout.width, 100.0, "the track spans the bar");
 }
 
 #[test]
@@ -360,4 +365,57 @@ fn checkbox_and_radio_style_checkmark_and_indeterminate_across_appearances() {
         crate::systems::controls::control_part_boxes(state.view(), rad_off, &rect, &rect, 1.0).is_empty(),
         "unchecked radio emits no dot"
     );
+}
+
+#[test]
+fn progress_parts_respect_appearance_rtl_and_indeterminate_state() {
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; }
+        progress { width: 100px; height: 10px; }
+        #base { appearance: base; }
+        #none { appearance: none; }
+        #rtl { direction: rtl; }
+        #rtl::slider-track { height: 6px; background-color: #222222; }
+        #rtl::slider-fill { background-color: #00ff00; }
+        #ind:indeterminate::slider-fill { width: 30%; background-color: #0000ff; }
+    </style></head><body>
+        <progress id="base" max="100" value="40"></progress>
+        <progress id="none" max="100" value="40"></progress>
+        <progress id="rtl" max="100" value="25"></progress>
+        <progress id="ind" max="100"></progress>
+    </body></html>"#;
+
+    let (world, entity) = input_canvas(html, 200, 100);
+    let state = canvas(&world, entity);
+    let rect = acacia_core::Rect {
+        x: 0.0,
+        y: 0.0,
+        width: 100.0,
+        height: 10.0,
+    };
+
+    let base = node_index(&world, entity, "#base");
+    let base_parts = crate::systems::controls::control_part_boxes(state.view(), base, &rect, &rect, 1.0);
+    assert_eq!(base_parts.len(), 2, "base progress paints default track and fill");
+    assert_close(base_parts[1].layout.width, 40.0, "determinate fill width");
+
+    let none = node_index(&world, entity, "#none");
+    let none_parts = crate::systems::controls::control_part_boxes(state.view(), none, &rect, &rect, 1.0);
+    assert!(none_parts.is_empty(), "appearance: none without parts paints nothing");
+
+    let rtl = node_index(&world, entity, "#rtl");
+    let rtl_parts = crate::systems::controls::control_part_boxes(state.view(), rtl, &rect, &rect, 1.0);
+    assert_eq!(rtl_parts.len(), 2);
+    assert_close(rtl_parts[0].layout.height, 6.0, "track height");
+    assert_close(rtl_parts[0].layout.y, 2.0, "track vertically centered");
+    assert_close(rtl_parts[1].layout.width, 25.0, "rtl fill width");
+    assert_close(rtl_parts[1].layout.x, 75.0, "rtl fill anchors on right edge");
+
+    let ind = node_index(&world, entity, "#ind");
+    assert!(state.view().is_indeterminate(ind));
+    let ind_parts = crate::systems::controls::control_part_boxes(state.view(), ind, &rect, &rect, 1.0);
+    assert_eq!(ind_parts.len(), 1, "indeterminate progress emits styled fill");
+    assert_close(ind_parts[0].layout.width, 30.0, "explicit indeterminate width honoured");
+    assert_close(ind_parts[0].style.background_color.b, 1.0, ":indeterminate rule applied");
+    assert_close(ind_parts[0].opacity, 1.0, "explicit width keeps full opacity");
 }

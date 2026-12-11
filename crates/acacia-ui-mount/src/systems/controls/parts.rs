@@ -7,6 +7,7 @@
 //! pointer mapping and part hover/active states.
 
 use acacia_core::{Color, Rect};
+use acacia_ui_controls::ProgressDisplay;
 use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{
     Appearance, BackgroundImage, BorderStyle, ComputedStyle, Corners, Direction, Display, GeneratedContent,
@@ -449,6 +450,108 @@ pub(crate) fn append_checkbox_mark(
     }
 }
 
+/// Build the laid-out `::slider-track` and `::slider-fill` boxes for
+/// `<progress>` in paint order.
+fn progress_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opacity: f32) -> Vec<ControlPartBox> {
+    let Some(display) = super::progress::display(view, idx) else {
+        return Vec::new();
+    };
+    let owner = view.style(idx);
+    let appearance = owner.appearance;
+    let track_part = view.parts.get(idx, PseudoElement::SliderTrack);
+    let fill_part = view.parts.get(idx, PseudoElement::SliderFill);
+    if appearance == Appearance::None && track_part.is_none() && fill_part.is_none() {
+        return Vec::new();
+    }
+
+    let mut out = Vec::with_capacity(2);
+    let track_width = track_part.map_or(content.width, |p| {
+        resolve_part_length(p.width, content.width, content.width)
+    });
+    let track_height = track_part.map_or(content.height, |p| {
+        resolve_part_length(p.height, content.height, content.height)
+    });
+    let track = Rect {
+        x: content.x + (content.width - track_width) * 0.5,
+        y: content.y + (content.height - track_height) * 0.5,
+        width: track_width,
+        height: track_height,
+    };
+
+    // 1. Track
+    let track_hidden = track_part.is_some_and(|p| p.display == Display::None || p.visibility == Visibility::Hidden);
+    if !track_hidden && track.width > 0.0 && track.height > 0.0 {
+        let mut style = track_part.cloned().unwrap_or_default();
+        if !has_part_visuals(&style) && appearance == Appearance::Base {
+            style.background_color = BASE_SLIDER_TRACK;
+            if track_part.is_none() {
+                set_uniform_radius(&mut style, LengthPercentage::Px(track.height * 0.5));
+            }
+        }
+        if has_part_visuals(&style) {
+            let part_opacity = opacity * style.opacity;
+            out.push(ControlPartBox {
+                slot: PseudoElement::SliderTrack,
+                layout: track,
+                style,
+                opacity: part_opacity,
+            });
+        }
+    }
+
+    // 2. Fill
+    let fill_hidden = fill_part.is_some_and(|p| p.display == Display::None || p.visibility == Visibility::Hidden);
+    if !fill_hidden && (appearance != Appearance::None || fill_part.is_some()) {
+        let (fill_width, weight) = match display {
+            ProgressDisplay::Determinate(fraction) => (track.width * fraction, 1.0),
+            ProgressDisplay::Indeterminate => {
+                let explicit_width = fill_part.is_some_and(|p| !matches!(p.width, LengthPercentageAuto::Auto));
+                let width = fill_part.map_or(track.width, |p| resolve_part_length(p.width, track.width, track.width));
+                let weight = if explicit_width {
+                    1.0
+                } else {
+                    super::progress::INDETERMINATE_ALPHA
+                };
+                (width, weight)
+            }
+        };
+        let fill_height = fill_part.map_or(track.height, |p| {
+            resolve_part_length(p.height, track.height, track.height)
+        });
+        if fill_width > 0.0 && fill_height > 0.0 {
+            let rtl = owner.direction == Direction::Rtl;
+            let fill_rect = Rect {
+                x: if rtl {
+                    track.x + track.width - fill_width
+                } else {
+                    track.x
+                },
+                y: track.y + (track.height - fill_height) * 0.5,
+                width: fill_width,
+                height: fill_height,
+            };
+            let mut style = fill_part.cloned().unwrap_or_default();
+            if !has_part_visuals(&style) && appearance != Appearance::None {
+                style.background_color = color_from_rgba(control_accent(owner));
+                if fill_part.is_none() && appearance == Appearance::Base {
+                    set_uniform_radius(&mut style, LengthPercentage::Px(fill_height * 0.5));
+                }
+            }
+            if has_part_visuals(&style) {
+                let part_opacity = opacity * style.opacity * weight;
+                out.push(ControlPartBox {
+                    slot: PseudoElement::SliderFill,
+                    layout: fill_rect,
+                    style,
+                    opacity: part_opacity,
+                });
+            }
+        }
+    }
+
+    out
+}
+
 /// All full-box styled pseudo-element parts a control emits for `acacia-ui-draw`.
 pub fn control_part_boxes(
     view: MountedDom<'_>,
@@ -457,6 +560,9 @@ pub fn control_part_boxes(
     text_layout: &Rect,
     opacity: f32,
 ) -> Vec<ControlPartBox> {
+    if super::progress::is_progress(view, idx) {
+        return progress_parts(view, idx, text_layout, opacity);
+    }
     match control_kind(view, idx) {
         Some(ControlKind::Slider) => slider_parts(view, idx, text_layout, opacity),
         Some(kind @ (ControlKind::Toggle | ControlKind::Radio)) => {

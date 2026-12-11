@@ -13,6 +13,9 @@ fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> 
 /// and `0.0..=1.0` otherwise. A `max` below `min` collapses to a zero-width
 /// range.
 pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
+    if super::progress::is_progress(view, idx) {
+        return (0.0, super::progress::max(view, idx));
+    }
     let (default_min, default_max) = if super::field_variant::is_numeric(view, idx) {
         (-f32::MAX, f32::MAX)
     } else if super::control_kind(view, idx) == Some(super::ControlKind::Slider) {
@@ -32,8 +35,12 @@ pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
 
 /// An attribute-driven control's current value, clamped into its range. Absent
 /// `value` reads as the midpoint `(min + max) * 0.5` for `<input type="range">`,
-/// `0.5` for split views, `0.0` for numeric text inputs, and `min` otherwise.
+/// `0.5` for split views, `0.0` for numeric text inputs and indeterminate
+/// `<progress>`, and `min` otherwise.
 pub fn control_value(view: MountedDom<'_>, idx: u32) -> f32 {
+    if super::progress::is_progress(view, idx) {
+        return super::progress::value(view, idx).unwrap_or(0.0);
+    }
     let (min, max) = control_range(view, idx);
     if super::split::is_split(view, idx) && !super::split::expanded(view, idx) {
         return 0.0;

@@ -12,7 +12,7 @@ progress { width: 100px; height: 10px; }
 <input id="b" type="radio" name="choice" value="b" disabled>
 <input id="c" type="radio" name="choice" value="c" checked>
 </fieldset>
-<button id="after"></button><progress id="bar" min="0" max="10" value="4"></progress>
+<button id="after"></button><progress id="bar" max="10" value="4"></progress>
 </body></html>"#;
 
     fn checked(world: &World, canvas: acacia_core::Entity, selector: &str) -> bool {
@@ -137,8 +137,8 @@ progress { width: 100px; height: 10px; }
             assert!(
                 !semantic.actions.invoke && !semantic.actions.set_value && !semantic.actions.focus
             );
-            let rect = state.geometry_cache.get(bar).unwrap().control_rects[0];
-            assert_eq!(rect.size[0], 40.0);
+            let fill = &state.geometry_cache.get(bar).unwrap().control_parts[0];
+            assert_eq!(fill.layout.width, 40.0);
         }
         world
             .resource_mut::<UiDocumentStore>()
@@ -146,7 +146,7 @@ progress { width: 100px; height: 10px; }
             .unwrap()
             .live_node_mut(bar)
             .unwrap()
-            .set_value("indeterminate", "true");
+            .set_value("value", "");
         settle_documents(&mut world);
         ui_semantics_system(&mut world);
         ui_paint_system(&mut world);
@@ -160,7 +160,7 @@ progress { width: 100px; height: 10px; }
         assert!(semantic.state.indeterminate);
         assert_eq!(semantic.value, acacia_ui_mount::UiSemanticValue::None);
         assert_eq!(
-            state.geometry_cache.get(bar).unwrap().control_rects[0].size[0],
+            state.geometry_cache.get(bar).unwrap().control_parts[0].layout.width,
             100.0
         );
     }

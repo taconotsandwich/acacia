@@ -119,25 +119,33 @@ fn caret_offset_x_is_zero_without_glyphs() {
 }
 
 #[test]
-fn a_progress_bar_shows_the_fraction_of_the_range_its_value_stands_at() {
-    let state = mounted("progress", &[("min", "0"), ("max", "50"), ("value", "20")]);
+fn a_progress_bar_shows_the_fraction_of_its_maximum_and_ignores_min() {
+    let state = mounted("progress", &[("min", "10"), ("max", "50"), ("value", "20")]);
     assert_eq!(
         progress::display(state.view(), CONTROL),
         Some(acacia_ui_controls::ProgressDisplay::Determinate(0.4))
     );
+    assert!(!state.view().is_indeterminate(CONTROL));
 }
 
 #[test]
-fn a_progress_bar_written_indeterminate_shows_that_instead_of_its_value() {
-    let state = mounted("progress", &[("max", "10"), ("value", "9"), ("indeterminate", "true")]);
+fn a_progress_bar_without_a_valid_value_is_indeterminate() {
+    let missing = mounted("progress", &[("max", "10")]);
     assert_eq!(
-        progress::display(state.view(), CONTROL),
+        progress::display(missing.view(), CONTROL),
         Some(acacia_ui_controls::ProgressDisplay::Indeterminate)
     );
     assert!(
-        state.view().is_indeterminate(CONTROL),
-        "and a rule asking for :indeterminate matches it"
+        missing.view().is_indeterminate(CONTROL),
+        "a progress bar without a value matches :indeterminate"
     );
+
+    let invalid = mounted("progress", &[("max", "10"), ("value", "not-a-number")]);
+    assert_eq!(
+        progress::display(invalid.view(), CONTROL),
+        Some(acacia_ui_controls::ProgressDisplay::Indeterminate)
+    );
+    assert!(invalid.view().is_indeterminate(CONTROL));
 }
 
 #[test]
