@@ -46,6 +46,11 @@ fn write_outputs(root: &Path, output_root: &str, config: &str, build: &str) {
         &format!("{output_root}/bin/Acacia.Engine/{config}/net10.0/Acacia.Engine.dll"),
         build,
     );
+    write_file(
+        root,
+        &format!("{output_root}/bin/Acacia.Testing/{config}/net10.0/Acacia.Testing.dll"),
+        build,
+    );
     for name in [
         "Acacia.Editor.dll",
         "Acacia.Editor.deps.json",
@@ -69,6 +74,14 @@ fn write_tools(root: &Path) {
         root,
         "target/dotnet/bin/Acacia.Weaver/Debug/net10.0/Acacia.Weaver.dll",
         "weaver",
+    );
+    write_file(
+        root,
+        &format!(
+            "target/dotnet/nuget/{}",
+            acacia_scripting_build::acacia_sdk_nupkg_name(acacia_engine_identity::ENGINE_VERSION)
+        ),
+        "sdk-nupkg",
     );
 }
 
@@ -96,11 +109,21 @@ fn a_selection_bundle_takes_the_engine_and_editor_its_build_wrote_apart() {
         };
         copy_dotnet_bundle(root, &bundle_dir, managed, &[BundleArtifact::ManagedEditor]).unwrap();
         let read = |name: &str| std::fs::read_to_string(bundle_dir.join(name)).unwrap();
-        for name in ["Acacia.Engine.dll", "Acacia.Editor.dll", "Acacia.Editor.deps.json"] {
+        for name in [
+            "Acacia.Engine.dll",
+            "Acacia.Testing.dll",
+            "Acacia.Editor.dll",
+            "Acacia.Editor.deps.json",
+        ] {
             assert_eq!(read(name), build, "{name} for the defines `{defines}`");
         }
         assert_eq!(read("Acacia.SourceGenerator.dll"), "generator");
         assert_eq!(read("Acacia.Weaver.dll"), "weaver");
+        let nupkg_name = acacia_scripting_build::acacia_sdk_nupkg_name(acacia_engine_identity::ENGINE_VERSION);
+        assert_eq!(
+            std::fs::read_to_string(bundle_dir.join("nuget").join(nupkg_name)).unwrap(),
+            "sdk-nupkg"
+        );
     }
 }
 
@@ -163,8 +186,32 @@ mod launcher {
 
     const GENERATOR: &str = "dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj";
     const ENGINE: &str = "dotnet/Acacia/Engine/Acacia.Engine.csproj";
+    const TESTING: &str = "dotnet/Acacia/Testing/Acacia.Testing.csproj";
     const EDITOR: &str = "dotnet/Acacia/Editor/Acacia.Editor.csproj";
     const WEAVER: &str = "dotnet/Acacia/Weaver/Acacia.Weaver.csproj";
+    const SDK: &str = "dotnet/Acacia/Sdk/Acacia.Sdk.csproj";
+
+    fn testing_build_call(root: &Path, settings: &EngineBuildSettings<'_>) -> String {
+        let output_root = settings.output_root(root);
+        let engine_dll = output_root.join("bin/Acacia.Engine/Debug/net10.0/Acacia.Engine.dll");
+        format!(
+            "build {}/{TESTING} -c Debug --nologo -v quiet {} {}",
+            root.display(),
+            acacia_scripting_build::msbuild_property_arg("AcaciaTestingEngineDll", &engine_dll.to_string_lossy()),
+            settings.msbuild_arguments(&output_root).join(" ")
+        )
+    }
+
+    fn sdk_pack_call(root: &Path) -> String {
+        let output_root = WHOLE_ENGINE.output_root(root);
+        format!(
+            "pack {}/{SDK} -c Debug --nologo -v quiet -o {}/target/dotnet/nuget -p:Version={} {}",
+            root.display(),
+            root.display(),
+            acacia_engine_identity::ENGINE_VERSION,
+            WHOLE_ENGINE.msbuild_arguments(&output_root).join(" ")
+        )
+    }
 
     const SELECTION: ManagedBuild<'static> = ManagedBuild {
         config: "Debug",
@@ -220,7 +267,9 @@ mod launcher {
             [
                 project_call("clean", root, GENERATOR, &WHOLE_ENGINE),
                 project_call("clean", root, ENGINE, &selected),
+                project_call("clean", root, TESTING, &selected),
                 project_call("clean", root, WEAVER, &WHOLE_ENGINE),
+                project_call("clean", root, SDK, &WHOLE_ENGINE),
                 project_call("clean", root, EDITOR, &selected),
             ]
         );
@@ -243,7 +292,9 @@ mod launcher {
             [
                 project_call("build", root, GENERATOR, &WHOLE_ENGINE),
                 project_call("build", root, ENGINE, &engine_only),
+                testing_build_call(root, &engine_only),
                 project_call("build", root, WEAVER, &WHOLE_ENGINE),
+                sdk_pack_call(root),
             ]
         );
 
@@ -256,7 +307,9 @@ mod launcher {
                 project_call("build", root, GENERATOR, &WHOLE_ENGINE),
                 project_call("build", root, ENGINE, &with_editor),
                 project_call("build", root, EDITOR, &with_editor),
+                testing_build_call(root, &with_editor),
                 project_call("build", root, WEAVER, &WHOLE_ENGINE),
+                sdk_pack_call(root),
             ]
         );
 

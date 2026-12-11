@@ -75,7 +75,7 @@ pub fn ensure_acacia_sdk_source(
         )));
     }
     if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
-        let dir = bundle.dotnet_dir().join("nuget");
+        let dir = bundle.dotnet_sdk_source_dir();
         if dir.join(&nupkg).is_file() {
             return Ok(dir);
         }

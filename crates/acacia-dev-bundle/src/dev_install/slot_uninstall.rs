@@ -90,6 +90,10 @@ pub(super) fn uninstall_bundle_slot(layout: &BundleLayout, id: &BundleId) -> Res
             },
         );
     }
+    if was_active && let Some(config_path) = &layout.nuget_config {
+        let sdk_source = receipt.bundle(&slot).dotnet_sdk_source_dir();
+        crate::nuget_source::unregister_nuget_source_if_matching(config_path, &sdk_source)?;
+    }
     if let Err(error) = remove_owned_directory(&trash, &receipt) {
         eprintln!(
             "warning: uninstalled bundle but could not remove retired payload {}: {error}",
