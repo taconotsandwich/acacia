@@ -54,7 +54,8 @@ fn with(mut recipe: Value, key: &str, value: Value) -> Value {
 fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, String> {
     let dump = serde_json::from_value::<dump::Dump>(json!({ "modules": { "verify": verify }, "recipes": {} }))
         .expect("a dump");
-    // Only a rows recipe reads the workspace, and none of these has one.
+    // Only a rows recipe or a narrow profile reads the workspace, and these
+    // have neither.
     let fixtures = BTreeMap::from([(
         "import-worker".to_owned(),
         BTreeMap::from([(
@@ -62,7 +63,7 @@ fn load_verify(verify: Value) -> Result<Vec<CatalogStep>, String> {
             "target/fixture-worker".to_owned(),
         )]),
     )]);
-    parse(Path::new("/nonexistent"), &dump, &fixtures)
+    parse(Path::new("/nonexistent"), &dump, &fixtures, None)
 }
 
 fn load_recipes(recipes: Value) -> Result<Vec<CatalogStep>, String> {
@@ -392,9 +393,45 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         Path::new("/nonexistent"),
         &serde_json::from_value(json!({ "modules": {}, "recipes": {} })).unwrap(),
         &BTreeMap::new(),
+        None,
     )
     .unwrap_err();
     assert!(error.contains("no `verify` module"), "{error}");
+}
+
+/// A narrow profile rescopes a scoped host's step against the workspace's
+/// packages; the full profile and no profile keep it as its recipe writes it.
+#[test]
+fn only_a_narrow_profile_rewrites_the_steps() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let dump = serde_json::from_value::<dump::Dump>(json!({
+        "modules": { "verify": { "recipes": { "a": recipe(
+            json!([{ "metadata": ["id=fast.a", "host=any"] }]),
+            &["cargo build -p acacia-cli --locked"],
+        ) }, "modules": {} } },
+        "recipes": {},
+    }))
+    .unwrap();
+    let steps = |profile: Option<&ResolvedEnginePackages>| parse(&root, &dump, &BTreeMap::new(), profile).unwrap();
+    let written = steps(None);
+    assert_eq!(
+        written[0].command,
+        owned(&["cargo", "build", "-p", "acacia-cli", "--locked"])
+    );
+    assert!(!written[0].rewritten);
+    let bundled = |id| {
+        acacia_engine_packages::resolve_bundled_editor_build_profile(id)
+            .unwrap()
+            .packages
+    };
+    assert_eq!(steps(Some(&bundled("full"))), written);
+    let narrow = steps(Some(&bundled("2d")));
+    assert!(narrow[0].rewritten, "{:?}", narrow[0]);
+    assert!(
+        narrow[0].command.iter().any(|word| word == "--no-default-features"),
+        "{:?}",
+        narrow[0].command
+    );
 }
 
 #[test]

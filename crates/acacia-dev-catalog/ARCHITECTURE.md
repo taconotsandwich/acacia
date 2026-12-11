@@ -24,7 +24,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `step_catalog` | `CatalogStep`, `catalog_steps`, `live_catalog_steps`, `named_steps`; recipe bodies (`src/step_catalog/body.rs`), the justfile dump, the shared fixture environment (`.config/just/fixture-env.json`) |
+| `step_catalog` | `CatalogStep`, `catalog_steps`, `full_catalog_steps`, `live_catalog_steps`, `named_steps`; recipe bodies (`src/step_catalog/body.rs`), the justfile dump, the shared fixture environment (`.config/just/fixture-env.json`) |
 | `src/step_catalog/guard.rs`, `src/step_catalog/omissions.rs`, `src/step_catalog/deferred_targets.tsv` | `validate_cargo_test_targets`: the Cargo test target guard and the ledger of targets no step runs, each with its reason |
 | `src/step_catalog/build_group.rs`, `src/step_catalog/build_folder.rs`, `src/step_catalog/cargo_test.rs` | `StepGroup`, `build_groups`, `print_build_groups`: which cargo test steps build the same executables and which build folders only some steps use |
 | `rows` | `Row`, `Host`, `RowKind`, `Family`, `BIN_LANES`, `ROW_BIN_LANES`; `rows` prints a family |
@@ -102,6 +102,9 @@ features and active engine profile of the packages it names.
     a `just prove` step builds acacia-dev-check, which `prove` runs.
     Dependents of dependents are not reached. A step whose cargo
     command cannot be read fails the selection rather than drop out.
+11. In the step catalog only `catalog_steps` reads
+    `ACACIA_ENGINE_PROFILE`; the parser takes the profile it rewrites for,
+    so a test parses the same steps under any profile the runner exports.
 
 ## Dependencies
 
@@ -130,6 +133,6 @@ features and active engine profile of the packages it names.
   `rows-feature-coverage`, `build-groups`, `covering-steps` and
   `engine-profile` recipes in `.config/just/verify/rows.just` and by
   clippy recipes in `.config/just/lint.just`.
-- Library: `catalog_steps`, `live_catalog_steps`,
+- Library: `catalog_steps`, `full_catalog_steps`, `live_catalog_steps`,
   `validate_cargo_test_targets`, `breadth_rows`, `feature_coverage_rows`,
   `CargoInventory::workspace`.
