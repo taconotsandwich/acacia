@@ -42,6 +42,14 @@ name = "editor_perf"
 path = "examples/editor_perf/tests.rs"
 test = false
 
+# The tests route menu shortcuts with Command, as the macOS menu bar does, so
+# fast.editor-ui-macos-menu-bar runs them on macOS, and a plain `cargo test`
+# leaves them out.
+[[test]]
+name = "macos_menu_bar"
+path = "tests/macos_menu_bar.rs"
+test = false
+
 [dev-dependencies]
 acacia-events = { path = "../../../../acacia-events", default-features = false, features = ["std", "ecs"] }
 acacia-editor-app = { path = "../../..", default-features = false, features = ["editor-package-acacia-editor"] }

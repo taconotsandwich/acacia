@@ -107,12 +107,15 @@ Package: `acacia-editor`. Zone: tooling.
   inspector's cards, More menu and scrubbing in `command_palette.rs` and
   `inspector_redesign.rs`.
 - The editor driver these tests share routes menu shortcuts with Control
-  as the primary modifier on every host.
+  as the primary modifier on every host; `tests/macos_menu_bar.rs` routes
+  them with Command, as the macOS menu bar does. The macOS step
+  `fast.editor-ui-macos-menu-bar` runs it, and no other step does.
 - `examples/editor_perf/`: the editor-perf harness; its checks in
   `examples/editor_perf/tests.rs` run as the `editor_perf` test.
 - Steps: `breadth.acacia-editor-ui`, `breadth.acacia-editor-ui.doc`,
   `breadth.acacia-editor-ui.integration`, `fast.editor-ui-tests`,
-  `gpu.editor-perf`, `formal.reachability.benchmark-workloads`.
+  `fast.editor-ui-macos-menu-bar`, `gpu.editor-perf`,
+  `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 
