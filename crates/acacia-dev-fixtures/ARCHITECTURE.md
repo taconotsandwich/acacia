@@ -73,11 +73,12 @@ Package: none. Zone: dev.
 5. `ACACIA_CHECK_STEP_ENV` passes the chosen steps' variables (such as
    coverage's target folder) to the host lookup builds.
 6. When `ACACIA_ENGINE_PROFILE` names a narrower profile than `full`,
-   `import-worker`, `play-child` and `acacia-cli` build with
-   `--no-default-features` and
-   `acacia_engine_packages::scoped_cargo_features`; acceptance-only
-   fixtures (`controlled-play-child`, `editor-ui-driver`, `test-worker`,
-   `target-device-runner`) keep their baseline builds.
+   `play-child` and `acacia-cli` build with `--no-default-features` and
+   `acacia_engine_packages::scoped_cargo_features`. `import-worker` keeps
+   every package, because tests in many crates enable import packages
+   outside their own profile through it; acceptance-only fixtures
+   (`controlled-play-child`, `editor-ui-driver`, `test-worker`,
+   `target-device-runner`) keep their baseline builds too.
 
 ## Dependencies
 

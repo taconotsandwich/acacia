@@ -110,8 +110,11 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
         assert_eq!(fixture.build_args_for_profile(Some(&full)), base, "{}", fixture.name);
     }
 
-    // Acceptance-only fixtures keep their current build under narrow profiles.
+    // The import worker, whose consumers enable import packages outside
+    // their own profile, and acceptance-only fixtures keep their current
+    // build under narrow profiles.
     for fixture in [
+        &IMPORT_WORKER,
         &CONTROLLED_PLAY_CHILD,
         &EDITOR_UI_DRIVER,
         &TEST_WORKER,
@@ -121,19 +124,6 @@ fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_bu
         assert_eq!(fixture.build_args_for_profile(Some(&two_d)), base, "{}", fixture.name);
         assert_eq!(fixture.build_args_for_profile(Some(&core)), base, "{}", fixture.name);
     }
-
-    // import-worker scopes acacia-import with Import context + import-worker-fixtures.
-    let worker_2d = IMPORT_WORKER.build_args_for_profile(Some(&two_d));
-    assert!(worker_2d.contains(&"--no-default-features".to_owned()));
-    let worker_feats = &worker_2d[worker_2d.iter().position(|a| a == "--features").unwrap() + 1];
-    assert!(worker_feats.split(',').any(|f| f == "acacia-rendering2d"));
-    assert!(worker_feats.split(',').any(|f| f == "import-worker-fixtures"));
-    assert!(!worker_feats.split(',').any(|f| f == "acacia-rendering3d"));
-    assert!(worker_2d.ends_with(&[
-        "--locked".to_owned(),
-        "--target-dir".to_owned(),
-        FIXTURE_TARGET.to_owned()
-    ]));
 
     // play-child scopes acacia-play-child with PlayChild context + test-support.
     let child_2d = PLAY_CHILD.build_args_for_profile(Some(&two_d));
