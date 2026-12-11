@@ -9,9 +9,13 @@ Package: none. Zone: dev.
 
 ## Responsibilities
 
-- Derives every catalog it writes from the live step catalog of
-  `acacia-dev-catalog`, so the formal records cannot drift from the steps
-  the verifier runs.
+- Derives every catalog it writes from the step catalog of
+  `acacia-dev-catalog` as its recipes write it (`full_catalog_steps`),
+  so the formal records cannot drift from the steps the verifier runs.
+  The release scope it judges belongs to the whole engine, so the engine
+  profile the runner exports does not change what it reads: a narrow
+  profile's rewrite of one step to another's command is not a duplicate
+  definition.
 - Runs the pinned Kani verifier on a registry of proof harnesses and the
   pinned Miri on a registry of unsafe-bearing suites, and fails on any
   finding or incomplete run.
@@ -42,7 +46,7 @@ Package: none. Zone: dev.
 
 ## Flow
 
-1. `formal-materialize` loads `catalog_steps` and `CargoInventory`, builds
+1. `formal-materialize` loads `full_catalog_steps` and `CargoInventory`, builds
    the catalog, the projection and the completeness inventory, and writes
    `validation-catalog.json` (`FORMAL_CATALOG_ARTIFACT`) and
    `completeness-inventory.json` (`FORMAL_INVENTORY_ARTIFACT`) under

@@ -8,7 +8,7 @@ use acacia_dev_support::{
     workspace_root,
 };
 
-use acacia_dev_catalog::step_catalog::catalog_steps;
+use acacia_dev_catalog::step_catalog::full_catalog_steps;
 
 use super::{
     artifacts::{FORMAL_CATALOG_ARTIFACT, FORMAL_INVENTORY_ARTIFACT},
@@ -38,7 +38,7 @@ fn encode_live_artifacts(root: &Path) -> Result<(String, String), String> {
     let inventory = live_completeness_inventory_at_root(root)?
         .encode_json()
         .map_err(|error| format!("encode live completeness inventory: {error}"))?;
-    let records = catalog_evidence_records(&catalog_steps(root)?)?;
+    let records = catalog_evidence_records(&full_catalog_steps(root)?)?;
     let catalog = catalog_from_records(records)?
         .encode_json()
         .map_err(|error| format!("encode live formal catalog: {error}"))?;

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use acacia_validation::{ActionDisposition, CatalogProjection};
 use serde_json::{Value, json};
 
-use acacia_dev_catalog::step_catalog::catalog_steps;
+use acacia_dev_catalog::step_catalog::full_catalog_steps;
 
 use crate::formal::live_projection;
 
@@ -250,7 +250,7 @@ fn disposition_label(disposition: ActionDisposition) -> &'static str {
 
 /// Each step's tiers, apart from the aggregate ones.
 fn tiers_by_step() -> Result<BTreeMap<String, BTreeSet<String>>, String> {
-    let steps = catalog_steps(&acacia_dev_support::workspace_root()?)?;
+    let steps = full_catalog_steps(&acacia_dev_support::workspace_root()?)?;
     Ok(steps
         .into_iter()
         .map(|step| {

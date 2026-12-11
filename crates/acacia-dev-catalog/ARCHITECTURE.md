@@ -105,6 +105,10 @@ features and active engine profile of the packages it names.
 11. In the step catalog only `catalog_steps` reads
     `ACACIA_ENGINE_PROFILE`; the parser takes the profile it rewrites for,
     so a test parses the same steps under any profile the runner exports.
+    `full_catalog_steps` gives the steps as their recipes write them,
+    whatever the profile, and keeps each root's parse for the process: a
+    parse runs `just` and reads the cargo metadata, and formal and the
+    tests read the catalog many times.
 12. Under a narrow engine profile, default-features commands for the
     scoped hosts (`acacia-editor-app`, `acacia-editor-cli`,
     `acacia-editor-manifest`, `acacia-editor-shaders`,

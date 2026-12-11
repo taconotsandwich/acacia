@@ -1,6 +1,6 @@
 #[test]
 fn live_formal_projection_maps_every_and_only_test_bearing_step() {
-    let steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
+    let steps = catalog_as_written();
     let test_bearing_steps = steps
         .iter()
         .filter(|step| step.is_test_bearing())
@@ -53,7 +53,7 @@ fn formal_projection_rejects_catalog_environment_relabeling() {
 
     let error = formal::build_projection(
         &catalog,
-        &acacia_dev_catalog::step_catalog::live_catalog_steps(),
+        &catalog_as_written(),
         formal::action_binding_records().unwrap(),
     )
     .unwrap_err();
@@ -82,7 +82,7 @@ fn formal_action_registry_rejects_pairwise_stable_id_substitution() {
 
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
-        &acacia_dev_catalog::step_catalog::live_catalog_steps(),
+        &catalog_as_written(),
         actions,
     )
     .unwrap_err();
@@ -97,7 +97,7 @@ fn formal_catalog_oracle_and_producer_changes_invalidate_projected_cache_identit
     const CONSUMER: &str = "replay.cli-session-log";
     const PRODUCER: &str = "import.fixture-worker";
     let catalog = formal::live_catalog().unwrap();
-    let steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
+    let steps = catalog_as_written();
     let fingerprint = |catalog: &acacia_validation::ValidationCatalog,
                        steps: &[acacia_dev_catalog::step_catalog::CatalogStep]| {
         formal::build_projection(catalog, steps, formal::action_binding_records().unwrap())
@@ -131,7 +131,7 @@ fn formal_catalog_oracle_and_producer_changes_invalidate_projected_cache_identit
 
 #[test]
 fn formal_projection_rejects_synthetic_duplicate_live_executions() {
-    let mut steps = acacia_dev_catalog::step_catalog::live_catalog_steps();
+    let mut steps = catalog_as_written();
     let original = steps
         .iter()
         .find(|step| step.id == "fast.dev-tests")

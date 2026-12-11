@@ -5,7 +5,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
-    sync::OnceLock,
+    sync::{Mutex, OnceLock, PoisonError},
 };
 
 use acacia_engine_packages::ResolvedEnginePackages;
@@ -218,10 +218,20 @@ fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
     parse(root, &dump::read(root)?, &fixture_env::load()?, profile.as_ref())
 }
 
+/// The steps of each root as their recipes write them. A parse runs `just`
+/// and reads the workspace's cargo metadata, and a test reads the catalog
+/// many times.
+static FULL_CATALOGS: Mutex<BTreeMap<PathBuf, Result<Vec<CatalogStep>, String>>> = Mutex::new(BTreeMap::new());
+
 /// The steps `catalog_steps` gives under the full engine profile, whatever
 /// profile this process runs under: each step as its recipe writes it.
 pub fn full_catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
-    parse(root, &dump::read(root)?, &fixture_env::load()?, None)
+    FULL_CATALOGS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .entry(root.to_path_buf())
+        .or_insert_with(|| parse(root, &dump::read(root)?, &fixture_env::load()?, None))
+        .clone()
 }
 
 pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {

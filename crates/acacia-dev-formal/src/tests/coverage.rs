@@ -90,7 +90,7 @@ fn high_risk_action_bindings_retain_reviewed_semantic_owners() {
 
 #[test]
 fn every_action_has_explicit_coverage_and_known_tiers() {
-    let tiers = acacia_dev_catalog::step_catalog::live_catalog_steps()
+    let tiers = catalog_as_written()
         .into_iter()
         .flat_map(|step| step.tiers)
         .collect::<std::collections::BTreeSet<_>>();
@@ -162,7 +162,7 @@ fn tween_actions_bind_every_live_tween_test_step() {
         assert_eq!(coverage.requirement_ids, vec!["testing.verifier.tween"]);
         bound.extend(coverage.step_ids);
     }
-    let registered = acacia_dev_catalog::step_catalog::live_catalog_steps()
+    let registered = catalog_as_written()
         .into_iter()
         .filter(|step| step.id.starts_with("tween.") && step.is_test_bearing())
         .map(|step| step.id)
@@ -240,7 +240,7 @@ fn action_binding_parser_rejects_unknown_duplicate_and_substituted_bindings() {
     substituted.action = "substituted render frame";
     let error = formal::build_projection(
         &formal::live_catalog().unwrap(),
-        &acacia_dev_catalog::step_catalog::live_catalog_steps(),
+        &catalog_as_written(),
         records,
     )
     .unwrap_err();
