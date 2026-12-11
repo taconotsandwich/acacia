@@ -208,3 +208,7 @@ impl RenderCoordinator {
         self.views(|views| views.asset_preview.screen_point(world))
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/render_navigation.rs"]
+mod tests;

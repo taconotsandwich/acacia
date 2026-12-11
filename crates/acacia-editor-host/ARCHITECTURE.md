@@ -132,11 +132,10 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/`: session thread, snapshot queries against the session
-  route table, control, builds and declaration reload, managed editor,
-  render ticks and capture, import watcher, play gates and presentation,
-  profiler metrics projection, world-view geometry, light handle, placed
-  gizmo, extension and box selection drags, contribution-view selection.
+- `src/tests/`: session thread, route-table snapshots, control, builds,
+  declaration reload, managed editor, render ticks, capture, import watcher,
+  play gates, presentation, profiler metrics, world views, gizmos and drags,
+  light handle, viewport overlays, settings pages, Rust extension windows.
 - Steps: `breadth.acacia-editor-host`, `fast.editor-host-tests`,
   `editor.declaration-reload`, `isolation.editor-host-cli-lint`,
   `isolation.editor-host-ui-lint`, `formal.reachability.benchmark-workloads`.
