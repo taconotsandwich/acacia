@@ -66,7 +66,10 @@ fn replace_preview(generation: u64) {
         let document = world.resource_mut::<UiDocumentStore>().get_mut(canvas).unwrap();
         let element = document.element_handle("game").unwrap();
         let source = acacia_ui_paint::UiDynamicSourceId::new(PRIMARY_WINDOW_ID, element);
-        document.set_dynamic_image_at(document.resolve(element).unwrap(), Some(source));
+        document
+            .resolve_live_node_mut(element)
+            .unwrap()
+            .set_dynamic_image(Some(source));
         source
     };
     world

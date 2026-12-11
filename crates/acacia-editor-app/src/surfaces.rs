@@ -211,11 +211,11 @@ fn attach(
         let Some(document) = store.get_mut(target.canvas) else {
             continue;
         };
-        let Ok(node) = document.resolve(target.element) else {
+        let Ok(mut live) = document.resolve_live_node_mut(target.element) else {
             continue;
         };
         let source = images.contains(&target.kind).then_some(*id);
-        document.set_dynamic_image_at(node, source);
+        live.set_dynamic_image(source);
         if let Some(source) = source {
             active.push((target.kind, source));
         }

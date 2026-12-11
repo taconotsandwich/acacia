@@ -1,9 +1,10 @@
 use super::{MountedSelection, MountedUiInstance, UiSelectionKey};
-use acacia_ui_api::{UiCommandError, UiPropertyId, UiSelectionMode};
+use acacia_ui_api::{UiCommandError, UiElementId, UiPropertyId, UiSelectionMode};
 
 #[derive(Clone, Debug)]
 pub(crate) struct PendingSelection {
     pub element: u32,
+    pub id: UiElementId,
     pub selection: MountedSelection,
 }
 
@@ -120,7 +121,7 @@ impl MountedUiInstance {
             .keys
             .retain(|key| records.iter().any(|record| &record.key == key));
         selection.index = None;
-        self.set_selection_at(element, selection);
+        self.set_selection_slot(element, selection);
         self.sync_selection_aria(element);
     }
 }

@@ -94,7 +94,8 @@ pub fn node_coordinates(
     idx: u32,
     parent: ChildSpace,
 ) -> Option<NodeCoordinates> {
-    let node = &view.nodes[idx as usize];
+    let live = view.live_node(idx)?;
+    let node = live.state();
     if node.computed_style.display == acacia_ui_style::Display::Contents {
         return Some(NodeCoordinates {
             border_box: Rect {
@@ -129,8 +130,9 @@ pub(super) fn placed_coordinates(
     layout: Rect,
     parent: ChildSpace,
 ) -> NodeCoordinates {
-    let node = &view.nodes[idx as usize];
-    let style = view.style(idx);
+    let live = view.live_node(idx).expect("placed_coordinates expects live node");
+    let node = live.state();
+    let style = live.style();
     // A popup's box is placed by the layer rather than by the flow it was
     // written in, so this is where the projection replaces it -- once, for
     // every pass that asks where a box is. Drawing, hit-testing and the rect a
@@ -269,8 +271,9 @@ pub fn absolute_node_coordinates(
 
 pub(crate) fn positioning_parent(view: MountedDom<'_>, layout_tree: &LayoutTree, node: u32) -> Option<u32> {
     if matches!(view.style(node).position, Position::Absolute | Position::Fixed) && view.popups.origin(node).is_none() {
-        return view.nodes[node as usize]
-            .taffy_node
+        return view
+            .live_node(node)
+            .and_then(|live| live.state().taffy_node)
             .and_then(|id| layout_tree.containing_block(id))
             .map(|cb| layout_tree.node_data(cb).dom_index);
     }
@@ -292,8 +295,9 @@ fn oof_containing_origin(
     position: Position,
     dom_parent_origin: [f32; 2],
 ) -> [f32; 2] {
-    let cb_dom = view.nodes[idx as usize]
-        .taffy_node
+    let cb_dom = view
+        .live_node(idx)
+        .and_then(|live| live.state().taffy_node)
         .and_then(|id| layout_tree.containing_block(id))
         .map(|cb| layout_tree.node_data(cb).dom_index);
     let Some(cb) = cb_dom else {
@@ -302,7 +306,7 @@ fn oof_containing_origin(
     if view.parent(idx) == Some(cb) {
         return match position {
             Position::Fixed => {
-                let scroll = view.nodes[cb as usize].scroll_offset;
+                let scroll = view.live_node(cb).map_or([0.0, 0.0], |live| live.state().scroll_offset);
                 [dom_parent_origin[0] + scroll[0], dom_parent_origin[1] + scroll[1]]
             }
             _ => dom_parent_origin,
@@ -360,7 +364,10 @@ fn sticky_offset(
     let Some(scroller) = scroll_container else {
         return [0.0, 0.0];
     };
-    let Some(s_taffy) = view.nodes[scroller as usize].taffy_node else {
+    let Some(scroller_live) = view.live_node(scroller) else {
+        return [0.0, 0.0];
+    };
+    let Some(s_taffy) = scroller_live.state().taffy_node else {
         return [0.0, 0.0];
     };
     let s_layout = layout_tree.layout(s_taffy);
@@ -370,7 +377,7 @@ fn sticky_offset(
         [s_layout.width, s_layout.height]
     };
     let (s_border, _, s_scrollbar) = layout_tree.final_edges(s_taffy);
-    let [sx, sy] = view.nodes[scroller as usize].scroll_offset;
+    let [sx, sy] = scroller_live.state().scroll_offset;
     let sp_left = sx + s_border.left;
     let sp_top = sy + s_border.top;
     let sp_right = sx + (vw - s_border.right - s_scrollbar.width).max(s_border.left);
@@ -379,10 +386,11 @@ fn sticky_offset(
     let mut cb_ox = 0.0f32;
     let mut cb_oy = 0.0f32;
     for &anc in &chain {
-        let Some(rect) = inline_layout
-            .node_box(anc)
-            .or_else(|| view.nodes[anc as usize].taffy_node.map(|t| layout_tree.layout(t)))
-        else {
+        let Some(rect) = inline_layout.node_box(anc).or_else(|| {
+            view.live_node(anc)
+                .and_then(|live| live.state().taffy_node)
+                .map(|t| layout_tree.layout(t))
+        }) else {
             return [0.0, 0.0];
         };
         cb_ox += rect.x;
@@ -391,7 +399,7 @@ fn sticky_offset(
     let ox = cb_ox + layout.x;
     let oy = cb_oy + layout.y;
 
-    let Some(cb_taffy) = view.nodes[cb as usize].taffy_node else {
+    let Some(cb_taffy) = view.live_node(cb).and_then(|live| live.state().taffy_node) else {
         return [0.0, 0.0];
     };
     let (cb_border, cb_padding, _) = layout_tree.final_edges(cb_taffy);
@@ -401,7 +409,8 @@ fn sticky_offset(
             layout_tree,
             inline_layout,
         };
-        let extent = *view.nodes[scroller as usize]
+        let extent = *scroller_live
+            .state()
             .scroll_extent
             .get_or_init(|| crate::systems::scroll::content_extent_for(scroll_view, scroller, [vw, vh]));
         (

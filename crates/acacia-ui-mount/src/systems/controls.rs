@@ -268,8 +268,10 @@ pub fn set_checked(state: &mut MountedUiInstance, control: u32, checked: bool) -
 /// Write one control's checked state and mark what it costs. `:checked`
 /// decides which rules match it, so the change restyles as well as repaints.
 fn write_checked(state: &mut MountedUiInstance, control: u32, checked: bool) {
-    state.set_value_at(control, "checked", if checked { "true" } else { "false" });
-    state.mark_dirty(control, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+    if let Some(mut live) = state.live_node_mut(control) {
+        live.set_value("checked", if checked { "true" } else { "false" });
+        live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+    }
 }
 
 /// Select `radio` in the group the author wrote it into, reporting the element
@@ -363,7 +365,7 @@ pub fn append_control_parts(
         Some(ControlKind::Option) => select::append_checkmark(geo, view, idx, text_layout, opacity),
         _ => {}
     }
-    if let Some(ascending) = view.nodes[idx as usize].table_sort {
+    if let Some(ascending) = view.live_node(idx).and_then(|live| live.state().table_sort) {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         for step in 0..4 {
             let width = 1.0 + step as f32 * 2.0;
@@ -383,7 +385,7 @@ pub fn append_control_parts(
             ));
         }
     }
-    if let Some(expanded) = view.nodes[idx as usize].item_expanded {
+    if let Some(expanded) = view.live_node(idx).and_then(|live| live.state().item_expanded) {
         let color = paint_color([style.color.r, style.color.g, style.color.b, style.color.a], opacity);
         geo.control_rects.push(fill_rect(
             layout.x + 4.0,
@@ -508,8 +510,9 @@ pub fn append_control_parts(
             // has selected inside its own preedit. A `::selection` rule that
             // declared a background replaces the runtime's own; one that did
             // not leaves it, because a fill nobody wrote is no fill at all.
-            let highlight = view.nodes[idx as usize]
-                .selection_style
+            let highlight = view
+                .live_node(idx)
+                .and_then(|live| live.state().selection_style)
                 .and_then(|selection| selection.background)
                 .map_or(SELECTION_FILL, |fill| [fill.r, fill.g, fill.b, fill.a]);
             if let Some(shaped) = shaped {

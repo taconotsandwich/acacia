@@ -139,14 +139,15 @@ fn open_native(state: &mut MountedUiInstance, select: u32, host: &mut SelectMenu
             .or_else(|| options.first().copied())
     };
     control::set_active(state, select, active);
-    state.nodes[select as usize].select.prefix.clear();
+    let target_window = state.target_window;
+    let previous = state.live_node_mut(select).and_then(|mut node| {
+        let interaction = node.select_mut();
+        interaction.prefix.clear();
+        interaction.native_menu.replace((target_window, id))
+    });
     // A request this select still had up was dismissed by the one replacing
     // it, and nothing else reads that dismissal.
-    if let Some((window, previous)) = state.nodes[select as usize]
-        .select
-        .native_menu
-        .replace((state.target_window, id))
-    {
+    if let Some((window, previous)) = previous {
         host.menus.take_context_result(window, previous);
     }
     true
@@ -171,9 +172,9 @@ pub(super) fn poll_native_results(world: &World) {
         store
             .iter()
             .flat_map(|(&entity, state)| {
-                state.nodes.iter().enumerate().filter_map(move |(idx, node)| {
-                    let (window, id) = node.select.native_menu?;
-                    Some((entity, idx as u32, window, id))
+                state.live_nodes().filter_map(move |node| {
+                    let (window, id) = node.state().select.native_menu?;
+                    Some((entity, node.index(), window, id))
                 })
             })
             .collect()
@@ -200,7 +201,10 @@ pub(super) fn poll_native_results(world: &World) {
         if result.is_none() && menus.has_context(window, id) {
             continue;
         }
-        state.nodes[select as usize].select.native_menu = None;
+        let Some(mut node) = state.live_node_mut(select) else {
+            continue;
+        };
+        node.select_mut().native_menu = None;
         control::set_active(state, select, None);
         if let Some(acacia_window::WindowContextMenuResult {
             result: Ok(Some(selected_key)),
@@ -268,7 +272,10 @@ pub(super) fn keyboard(
     }
     if keyboard.submit_activate {
         if up {
-            let active = state.nodes[select as usize].select.active.as_ref();
+            let active = state
+                .view()
+                .live_node(select)
+                .and_then(|node| node.state().select.active.as_ref());
             let option = control::eligible(state.view(), select)
                 .into_iter()
                 .find(|&option| Some(&control::key(state.view(), option)) == active);
@@ -302,7 +309,10 @@ pub(super) fn keyboard(
         return true;
     }
     let active = if up {
-        state.nodes[select as usize].select.active.as_ref()
+        state
+            .view()
+            .live_node(select)
+            .and_then(|node| node.state().select.active.as_ref())
     } else {
         state.selection_at(select).keys.first()
     };
@@ -338,8 +348,9 @@ pub(super) fn keyboard(
     if !typed.is_empty()
         && !keyboard.modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL)
         && !keyboard.modifiers.contains(acacia_ui_api::UiActionModifiers::ALT)
+        && let Some(mut node) = state.live_node_mut(select)
     {
-        let interaction = &mut state.nodes[select as usize].select;
+        let interaction = node.select_mut();
         if now - interaction.typed_at > 0.75 {
             interaction.prefix.clear();
         }
@@ -353,13 +364,10 @@ pub(super) fn keyboard(
         } else {
             at.unwrap_or(0)
         };
+        let view = state.view();
         next = (0..options.len())
             .map(|offset| (start + offset) % options.len())
-            .find(|&at| {
-                control::label(state.view(), options[at])
-                    .to_lowercase()
-                    .starts_with(&query)
-            });
+            .find(|&at| control::label(view, options[at]).to_lowercase().starts_with(&query));
     }
     if let Some(next) = next {
         let option = options[next];

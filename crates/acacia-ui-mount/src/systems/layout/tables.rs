@@ -8,14 +8,15 @@ enum ResolvedColumnWidth {
 }
 
 fn col_nodes(state: &MountedUiInstance, table_view: u32) -> Vec<u32> {
+    let view = state.view();
     let mut cols = Vec::new();
-    for &child in &state.dom.nodes[table_view as usize].children {
-        let tag = state.dom.nodes[child as usize].tag.as_str();
+    for &child in view.children(table_view) {
+        let tag = view.node(child).tag.as_str();
         if tag == "col" {
             cols.push(child);
         } else if tag == "colgroup" {
-            for &col in &state.dom.nodes[child as usize].children {
-                if state.dom.nodes[col as usize].tag == "col" {
+            for &col in view.children(child) {
+                if view.node(col).tag == "col" {
                     cols.push(col);
                 }
             }
@@ -40,21 +41,22 @@ fn resolved_width(style_width: LengthPercentageAuto, table_width: f32) -> Option
 
 pub fn prepare(state: &mut MountedUiInstance) {
     super::static_tables::prepare(state);
-    for table in &state.tables {
-        let Some(parent) = state.nodes[table.view as usize].taffy_node else {
+    for table_index in 0..state.tables.len() {
+        let table_view = state.tables[table_index].view;
+        let Some(parent) = state.view().live_node(table_view).and_then(|n| n.state().taffy_node) else {
             continue;
         };
         let width = state.layout_tree.layout(parent).width;
-        let cols = col_nodes(state, table.view);
-        let widths: Vec<ResolvedColumnWidth> = table
+        let cols = col_nodes(state, table_view);
+        let widths: Vec<ResolvedColumnWidth> = state.tables[table_index]
             .columns
             .iter()
             .enumerate()
             .map(|(col_idx, column)| {
                 let col_w = cols
                     .get(col_idx)
-                    .and_then(|&col| resolved_width(state.nodes[col as usize].computed_style.width, width));
-                let header_w = resolved_width(state.nodes[column.header as usize].computed_style.width, width);
+                    .and_then(|&col| resolved_width(state.style(col).width, width));
+                let header_w = resolved_width(state.style(column.header).width, width);
                 match col_w.or(header_w) {
                     Some(px) => ResolvedColumnWidth::Fixed(px),
                     None => ResolvedColumnWidth::Auto,
@@ -76,38 +78,46 @@ pub fn prepare(state: &mut MountedUiInstance) {
         let Some(view) = state
             .collection_views
             .iter()
-            .position(|view| view.element == table.view)
+            .position(|view| view.element == table_view)
         else {
             continue;
         };
-        let Some(projection) = state.collections.projection_mut(view) else {
+        if let Some(projection) = state.collections.projection_mut(view) {
+            projection.table_width = width;
+        } else {
             continue;
-        };
-        projection.table_width = width;
-        for (column, col_width) in table.columns.iter().zip(widths) {
-            let width = match col_width {
-                ResolvedColumnWidth::Fixed(value) => value,
-                ResolvedColumnWidth::Auto => available / auto_count.max(1) as f32,
-            };
-            let cells = projection
-                .mounted
-                .iter()
-                .map(|(_, item)| projection.items[*item].root + column.cell);
-            for node in std::iter::once(column.header).chain(cells) {
-                let node = &state.nodes[node as usize];
-                let Some(id) = node.taffy_node else {
-                    continue;
+        }
+        let updates = {
+            let projection = state.collections.projection(view).expect("checked projection");
+            let mut updates = Vec::new();
+            for (column, col_width) in state.tables[table_index].columns.iter().zip(widths) {
+                let width = match col_width {
+                    ResolvedColumnWidth::Fixed(value) => value,
+                    ResolvedColumnWidth::Auto => available / auto_count.max(1) as f32,
                 };
-                let mut style = computed_to_taffy(&node.computed_style);
-                style.box_sizing = taffy::BoxSizing::BorderBox;
-                style.size.width = taffy::Dimension::length(width);
-                style.min_size.width = taffy::LengthPercentageAuto::length(width);
-                style.max_size.width = taffy::LengthPercentageAuto::length(width);
-                style.flex_grow = 0.0;
-                style.flex_shrink = 0.0;
-                style.flex_basis = taffy::Dimension::length(width);
-                state.layout_tree.set_style(id, style);
+                let cells = projection.mounted.iter().map(|(_, item)| item.root + column.cell);
+                for node in std::iter::once(column.header).chain(cells) {
+                    let Some(live) = state.view().live_node(node) else {
+                        continue;
+                    };
+                    let Some(id) = live.state().taffy_node else {
+                        continue;
+                    };
+                    let mut style = computed_to_taffy(live.style());
+                    style.box_sizing = taffy::BoxSizing::BorderBox;
+                    style.size.width = taffy::Dimension::length(width);
+                    style.min_size.width = taffy::LengthPercentageAuto::length(width);
+                    style.max_size.width = taffy::LengthPercentageAuto::length(width);
+                    style.flex_grow = 0.0;
+                    style.flex_shrink = 0.0;
+                    style.flex_basis = taffy::Dimension::length(width);
+                    updates.push((id, style));
+                }
             }
+            updates
+        };
+        for (id, style) in updates {
+            state.layout_tree.set_style(id, style);
         }
     }
 }
@@ -124,7 +134,7 @@ pub fn settle(state: &MountedUiInstance) -> bool {
         let Some(projection) = state.collections.projection(view) else {
             return false;
         };
-        let Some(parent) = state.nodes[table.view as usize].taffy_node else {
+        let Some(parent) = state.view().live_node(table.view).and_then(|n| n.state().taffy_node) else {
             return false;
         };
         (state.layout_tree.layout(parent).width - projection.table_width).abs() > 0.01

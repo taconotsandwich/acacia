@@ -51,10 +51,11 @@ pub fn set_presentation_text_ranges(
         });
         reached = source.end;
     }
-    if state.nodes[node as usize].text_ranges == classed {
+    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    if live.state().text_ranges == classed {
         return Ok(false);
     }
-    state.nodes[node as usize].text_ranges = classed;
-    state.mark_dirty(node, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+    live.state_mut().text_ranges = classed;
+    live.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
     Ok(true)
 }

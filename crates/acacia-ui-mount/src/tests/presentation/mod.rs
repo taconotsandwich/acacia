@@ -221,7 +221,7 @@ fn a_shorthand_is_never_a_runtime_mutation_target() {
         );
     }
     assert!(
-        state.nodes.iter().all(|node| node.presentation.is_empty()),
+        state.live_nodes().all(|node| node.state().presentation.is_empty()),
         "a refused mutation must write nothing"
     );
 }
@@ -325,7 +325,7 @@ fn a_handle_from_another_mount_is_refused_before_anything_is_written() {
     );
     assert_eq!(presentation_text(&state, foreign), Err(UiCommandError::UnknownElement));
     assert!(
-        state.nodes.iter().all(|node| node.presentation.is_empty()),
+        state.live_nodes().all(|node| node.state().presentation.is_empty()),
         "a refused mutation must write nothing"
     );
 
@@ -357,7 +357,7 @@ fn a_text_write_to_an_element_with_children_is_refused() {
 
     assert_eq!(state.dom().node(panel).children, children);
     assert!(
-        state.nodes.iter().all(|node| node.text.is_none()),
+        state.live_nodes().all(|node| node.state().text.is_none()),
         "a refused text write stores nothing"
     );
 }
@@ -423,7 +423,7 @@ fn a_state_read_does_not_intern_the_name_and_an_unknown_element_is_refused() {
         Err(UiCommandError::UnknownElement)
     );
     assert!(
-        state.nodes.iter().all(|node| node.custom_states.is_empty()),
+        state.live_nodes().all(|node| node.state().custom_states.is_empty()),
         "a refused mutation must write nothing"
     );
 }

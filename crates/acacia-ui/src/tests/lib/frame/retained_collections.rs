@@ -42,7 +42,11 @@ fn retained_collections_pointer_dispatch_uses_current_generations_in_the_streami
     let state = canvas(&world, entity);
     assert_eq!(state.hovered_node, Some(fresh_node));
     assert!(
-        state.nodes[fresh_node as usize]
+        state
+            .view()
+            .live_node(fresh_node)
+            .unwrap()
+            .state()
             .pseudo_state
             .contains(acacia_ui_style::PseudoState::HOVER)
     );

@@ -353,7 +353,10 @@ fn effective_border_box(view: ScrollView<'_>, node: u32, area: &ScrollArea, bord
 /// The bars `node` shows over `area` inside its `border_box`, as a pointer and
 /// its easing have them now.
 fn bars(view: ScrollView<'_>, node: u32, area: &ScrollArea, border_box: [f32; 4]) -> [Option<Scrollbar>; 2] {
-    let mounted = &view.dom.nodes[node as usize];
+    let Some(live) = view.dom.live_node(node) else {
+        return [None; 2];
+    };
+    let mounted = live.state();
     let shown = mounted.scrollbar_motion.as_deref().map_or([None; 2], |motions| {
         motions.map(|motion| motion.map(|motion| motion.shown()))
     });
@@ -362,7 +365,7 @@ fn bars(view: ScrollView<'_>, node: u32, area: &ScrollArea, border_box: [f32; 4]
         view,
         node,
         area,
-        view.dom.style(node),
+        live.style(),
         mounted.scrollbar_hover,
         shown,
         border_box,
@@ -371,7 +374,10 @@ fn bars(view: ScrollView<'_>, node: u32, area: &ScrollArea, border_box: [f32; 4]
 
 /// The look each of `node`'s bars is headed for, by axis, where it shows one.
 fn targets(view: ScrollView<'_>, node: u32) -> [Option<(Pose, PoseTransitions)>; 2] {
-    let style = view.dom.style(node);
+    let Some(live) = view.dom.live_node(node) else {
+        return [None; 2];
+    };
+    let style = live.style();
     let overflow = style.overflow();
     if style.display == Display::None || (!overflow.x.scrolls() && !overflow.y.scrolls()) {
         return [None; 2];
@@ -389,7 +395,7 @@ fn targets(view: ScrollView<'_>, node: u32) -> [Option<(Pose, PoseTransitions)>;
         node,
         &area,
         style,
-        view.dom.nodes[node as usize].scrollbar_hover,
+        live.state().scrollbar_hover,
         [None; 2],
         border_box,
     )
@@ -516,32 +522,32 @@ pub fn hover(state: &mut MountedUiInstance, hovered: Option<(u32, BarHover)>) {
         return;
     }
     let prev = state.scrollbar_hover;
-    if let Some((old_node, _)) = prev
-        && let Some(mounted) = state.nodes.get_mut(old_node as usize)
-    {
-        mounted.scrollbar_hover = None;
-        mounted.dirty.insert(DirtyFlags::PAINT_DIRTY);
+    if let Some((old_node, _)) = prev {
+        if let Some(mut live) = state.live_node_mut(old_node) {
+            live.state_mut().scrollbar_hover = None;
+            live.state_mut().dirty.insert(DirtyFlags::PAINT_DIRTY);
+        }
         if hovered.is_none_or(|(new_node, _)| new_node != old_node) {
             let mut styled = false;
             for (slot, part_state) in part_states_for(None) {
                 styled |= state.parts.set_state(old_node, slot, part_state);
             }
-            if styled {
-                state.mark_dirty(old_node, DirtyFlags::STYLE_DIRTY);
+            if styled && let Some(mut live) = state.live_node_mut(old_node) {
+                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
             }
         }
     }
-    if let Some((node, hover)) = hovered
-        && let Some(mounted) = state.nodes.get_mut(node as usize)
-    {
-        mounted.scrollbar_hover = Some(hover);
-        mounted.dirty.insert(DirtyFlags::PAINT_DIRTY);
+    if let Some((node, hover)) = hovered {
+        if let Some(mut live) = state.live_node_mut(node) {
+            live.state_mut().scrollbar_hover = Some(hover);
+            live.state_mut().dirty.insert(DirtyFlags::PAINT_DIRTY);
+        }
         let mut styled = false;
         for (slot, part_state) in part_states_for(Some(hover)) {
             styled |= state.parts.set_state(node, slot, part_state);
         }
-        if styled {
-            state.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
+        if styled && let Some(mut live) = state.live_node_mut(node) {
+            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
         }
     }
     state.scrollbar_hover = hovered;

@@ -212,7 +212,10 @@ fn state_that_only_a_binding_drove_is_written_by_its_identifier() {
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let scrolled = state.resolve(view).expect("the handle is live");
-    assert_eq!(state.nodes[scrolled as usize].scroll_offset, [0.0, 30.0]);
+    assert_eq!(
+        state.view().live_node(scrolled).unwrap().state().scroll_offset,
+        [0.0, 30.0]
+    );
     let input = state.resolve(field).expect("the handle is live");
     assert_eq!(state.value_at(input, "readonly"), Some("true"));
 }
@@ -276,7 +279,11 @@ fn text_ranges_are_written_by_their_identifier_and_never_read() {
     let state = store.get(canvas).unwrap();
     let node = state.resolve(field).unwrap();
     assert_eq!(
-        state.nodes[node as usize]
+        state
+            .view()
+            .live_node(node)
+            .unwrap()
+            .state()
             .text_ranges
             .iter()
             .map(|range| (range.source.start, range.source.end))

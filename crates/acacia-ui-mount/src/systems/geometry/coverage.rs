@@ -36,8 +36,9 @@ pub fn share_coverage<'a>(canvases: impl Iterator<Item = &'a mut MountedUiInstan
     coverage.begin_frame();
     for state in canvases {
         let tree = state.view();
-        for idx in 0..state.nodes.len() as u32 {
-            if tree.style(idx).hit_test_alpha > 0.0
+        for live in tree.live_nodes() {
+            let idx = live.index();
+            if live.style().hit_test_alpha > 0.0
                 && let Some(key) = content_image(tree, idx)
             {
                 coverage.want(key);

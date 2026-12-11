@@ -48,7 +48,12 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
             .unwrap();
         state.write_text(row, "survives recycling").unwrap();
         state.focused_node = Some(state.resolve(row).unwrap());
-        offset = state.nodes[state.resolve(state.element_handle("list").unwrap()).unwrap() as usize].scroll_offset;
+        offset = state
+            .view()
+            .live_node(state.resolve(state.element_handle("list").unwrap()).unwrap())
+            .unwrap()
+            .state()
+            .scroll_offset;
         bytes = crate::snapshot::capture(state).unwrap();
     }
     let (mut target_world, target_entity) = input_canvas(MARKUP, 300, 200);
@@ -65,7 +70,12 @@ fn snapshot_restores_measured_offscreen_keys_before_resolving_their_state() {
         assert_eq!(state.focused_node, Some(state.resolve(row).unwrap()));
         assert_eq!(state.collections.projection(0).unwrap().rows.heights, measured);
         assert_eq!(
-            state.nodes[state.resolve(state.element_handle("list").unwrap()).unwrap() as usize].scroll_offset,
+            state
+                .view()
+                .live_node(state.resolve(state.element_handle("list").unwrap()).unwrap())
+                .unwrap()
+                .state()
+                .scroll_offset,
             offset
         );
     }

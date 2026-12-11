@@ -206,7 +206,9 @@ fn a_popup_inside_a_subtree_the_document_took_away_is_not_shown() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
-        .set_visible_at(column, false);
+        .live_node_mut(column)
+        .unwrap()
+        .set_visible(false);
     popup_frame(&mut world);
 
     assert!(

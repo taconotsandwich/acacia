@@ -92,7 +92,7 @@ fn collect_candidates(view: ScrollView<'_>, container: u32, area: &ScrollArea, a
 
 fn push_children(view: ScrollView<'_>, parent: u32, visited: &mut HashSet<u32>, stack: &mut Vec<u32>) {
     for &child in view.dom.children(parent) {
-        if let Some(taffy_id) = view.dom.nodes[child as usize].taffy_node
+        if let Some(taffy_id) = view.dom.live_node(child).and_then(|live| live.state().taffy_node)
             && view.layout_tree.is_out_of_flow(taffy_id)
         {
             continue;
@@ -101,7 +101,7 @@ fn push_children(view: ScrollView<'_>, parent: u32, visited: &mut HashSet<u32>, 
             stack.push(child);
         }
     }
-    if let Some(parent_taffy) = view.dom.nodes[parent as usize].taffy_node {
+    if let Some(parent_taffy) = view.dom.live_node(parent).and_then(|live| live.state().taffy_node) {
         for &hoisted in view.layout_tree.hoisted_children(parent_taffy) {
             let child = view.layout_tree.node_data(hoisted).dom_index;
             if child != parent && visited.insert(child) {

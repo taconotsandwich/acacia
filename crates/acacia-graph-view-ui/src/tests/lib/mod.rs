@@ -65,8 +65,8 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
     assert!(projection.apply(&mut mounted).unwrap());
     let identities = projection.identities(&mounted);
     assert_eq!(identities.len(), 8);
-    for node in &mounted.dom().nodes {
-        assert!(!matches!(node.tag.as_str(), "script" | "img"));
+    for live in mounted.live_nodes() {
+        assert!(!matches!(live.node().tag.as_str(), "script" | "img"));
     }
     let view = mounted.element_handle("elements").unwrap();
     let item = mounted
@@ -489,8 +489,9 @@ fn graph_view_stylesheet_uses_borderless_subpanel_nodes_without_legacy_grays() {
         [0x34, 0x34, 0x34],
         [0x50, 0x50, 0x50],
     ];
-    for node in 0..state.view().len() as u32 {
-        let node_style = state.style(node);
+    for live in state.live_nodes() {
+        let node = live.index();
+        let node_style = live.style();
         let mut paints = Vec::new();
         if node_style.background_color.a > 0.0 {
             paints.push(("background", node_style.background_color));

@@ -62,7 +62,7 @@ fn view_box_mapping(view: MountedDom<'_>, layout_tree: &LayoutTree, idx: u32, la
             svg_idx = Some(node);
             break;
         }
-        if let Some(taffy_id) = view.nodes[node as usize].taffy_node {
+        if let Some(taffy_id) = view.live_node(node).and_then(|live| live.state().taffy_node) {
             let local = layout_tree.layout(taffy_id);
             sum_x += local.x;
             sum_y += local.y;
@@ -78,7 +78,7 @@ fn view_box_mapping(view: MountedDom<'_>, layout_tree: &LayoutTree, idx: u32, la
     let Some([min_x, min_y, vb_w, vb_h]) = acacia_ui_mount::mounted::parse_svg_view_box(vb_raw) else {
         return ViewBoxMapping::Identity;
     };
-    let Some(svg_taffy) = view.nodes[svg_idx as usize].taffy_node else {
+    let Some(svg_taffy) = view.live_node(svg_idx).and_then(|live| live.state().taffy_node) else {
         return ViewBoxMapping::Identity;
     };
     let (co_x, co_y) = layout_tree.content_origin(svg_taffy);

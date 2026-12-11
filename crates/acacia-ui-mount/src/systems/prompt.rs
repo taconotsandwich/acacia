@@ -23,23 +23,24 @@ pub fn ui_input_prompt_sync_system(world: &mut World) {
 }
 
 fn sync_canvas_prompts(state: &mut MountedUiInstance, port: &UiInputPort) {
-    for idx in 0..state.node_count() {
-        let node_idx = idx as u32;
-        if state.dom().nodes[idx].tag != "kbd" || state.view().value(node_idx, "acacia-input-action").is_none() {
-            continue;
-        }
-        let action = state
-            .view()
-            .value(node_idx, "acacia-input-action")
-            .unwrap_or("")
-            .trim()
-            .to_owned();
-        let scheme = state
-            .view()
-            .value(node_idx, "acacia-input-scheme")
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned);
+    state.for_each_live_node_mut(|mut live| {
+        let node_idx = live.index();
+        let (action, scheme) = {
+            let view = live.view();
+            if live.node().tag != "kbd" {
+                return;
+            }
+            let Some(raw_action) = view.value(node_idx, "acacia-input-action") else {
+                return;
+            };
+            let action = raw_action.trim().to_owned();
+            let scheme = view
+                .value(node_idx, "acacia-input-scheme")
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned);
+            (action, scheme)
+        };
         let resolved: Option<&UiInputPromptInfo> = (!action.is_empty())
             .then(|| port.resolve_prompt(&action, scheme.as_deref()))
             .flatten();
@@ -73,15 +74,15 @@ fn sync_canvas_prompts(state: &mut MountedUiInstance, port: &UiInputPort) {
         };
 
         let text_value = (!display_name.is_empty()).then_some(display_name.as_str());
-        if state.set_runtime_text_at(node_idx, text_value) {
-            state.mark_dirty(node_idx, DirtyFlags::STYLE_DIRTY);
+        if live.set_runtime_text(text_value) {
+            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
         }
-        state.set_image_source_at(node_idx, image_source);
-        state.set_value_at(node_idx, "data-display-name", &display_name);
-        state.set_value_at(node_idx, "data-control-path", &control_path);
-        state.set_value_at(node_idx, "data-device-kind", device_kind);
-        state.set_value_at(node_idx, "data-glyph", &glyph_uuid);
-    }
+        live.set_image_source(image_source);
+        live.set_value("data-display-name", &display_name);
+        live.set_value("data-control-path", &control_path);
+        live.set_value("data-device-kind", device_kind);
+        live.set_value("data-glyph", &glyph_uuid);
+    });
 }
 
 fn device_kind_slug(kind: UiInputDeviceKind) -> &'static str {

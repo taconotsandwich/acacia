@@ -138,22 +138,42 @@ fn unrelated_asset_reload_leaves_canvas_untouched() {
 
 #[test]
 fn identical_document_reload_preserves_canvas_caches() {
-    let markup = r#"<div id="label">same</div>"#;
+    let markup = concat!(
+        "<style>",
+        "html, body { margin: 0; padding: 0; width: 100px; height: 100px; } ",
+        "#scroller { width: 100px; height: 100px; overflow: scroll; } ",
+        "#label { height: 200px; }",
+        "</style>",
+        r#"<div id="scroller"><div id="label">same</div></div>"#,
+    );
     let (mut world, entity, handle) = world_with_mounted_canvas(markup);
+    world.insert_resource(acacia_ui_mount::systems::UiFrameContext::default());
+    world.insert_resource(WindowState {
+        width: 100,
+        height: 100,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    acacia_ui_mount::systems::ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
     seed_geometry_cache(&mut world, entity);
     // Where the reader had scrolled to and what the pointer was over is this
     // mount's own state, not the document's: an identical document is no reason
     // to lose it.
-    {
+    let scroller = {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).expect("canvas should be mounted");
-        let root = state.root();
-        state.nodes[root as usize].scroll_offset = [0.0, 32.0];
-        state.nodes[root as usize]
-            .pseudo_state
-            .insert(acacia_ui_style::PseudoState::HOVER);
-        state.hovered_node = Some(root);
-    }
+        let scroller = state.dom().query_selector("#scroller").expect("scroller");
+        acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 32.0])
+            .expect("scroller should scroll");
+        state
+            .live_node_mut(scroller)
+            .expect("scroller live")
+            .set_pseudo_state(acacia_ui_style::PseudoState::HOVER);
+        state.hovered_node = Some(scroller);
+        scroller
+    };
 
     // Reload the bound document with byte-identical content and fire its reload
     // event. Per `replace_canvas_state_document`'s contract, identical content
@@ -173,12 +193,20 @@ fn identical_document_reload_preserves_canvas_caches() {
         state.geometry_cache.get(0).is_some(),
         "an identical document reload must preserve cached geometry (no rebuild)"
     );
-    let root = state.root();
-    assert_eq!(state.nodes[root as usize].scroll_offset, [0.0, 32.0]);
-    assert!(state.nodes[root as usize]
-        .pseudo_state
-        .contains(acacia_ui_style::PseudoState::HOVER));
-    assert_eq!(state.hovered_node, Some(root));
+    assert_eq!(
+        state.view().live_node(scroller).unwrap().state().scroll_offset,
+        [0.0, 32.0]
+    );
+    assert!(
+        state
+            .view()
+            .live_node(scroller)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::HOVER)
+    );
+    assert_eq!(state.hovered_node, Some(scroller));
 }
 
 #[test]

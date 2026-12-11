@@ -65,19 +65,22 @@ pub(crate) fn slider_fraction(view: MountedDom<'_>, idx: u32) -> f32 {
 /// frame the pointer is held still.
 fn write_control_value(state: &mut MountedUiInstance, idx: u32, value: f32) -> Option<f32> {
     let formatted = acacia_ui_controls::format_canonical(value);
-    let mut changed = state.set_value_at(idx, "value", &formatted);
-    if super::field_variant::is_numeric(state.view(), idx) {
-        let text_changed = state.write_text_at(idx, &formatted).unwrap_or(false);
+    let is_numeric = super::field_variant::is_numeric(state.view(), idx);
+    let mut live = state.live_node_mut(idx)?;
+    let mut changed = live.set_value("value", &formatted);
+    if is_numeric {
+        let text_changed = live.write_text(&formatted).unwrap_or(false);
         if text_changed {
-            state.text_field_mut(idx).seat_after(&formatted);
-            state.text_field_mut(idx).seal();
+            let field = live.text_field_mut();
+            field.seat_after(&formatted);
+            field.seal();
         }
         changed |= text_changed;
     }
     if !changed {
         return None;
     }
-    state.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+    live.mark_dirty(DirtyFlags::PAINT_DIRTY);
     Some(value)
 }
 
@@ -91,7 +94,7 @@ fn control_step(view: MountedDom<'_>, idx: u32) -> Option<f32> {
 /// drag-past-the-edge their expected behaviour.
 pub fn set_slider_value_from_pointer(state: &mut MountedUiInstance, idx: u32, pointer_x: f32) -> Option<f32> {
     let rect = absolute_layout_rect(state, idx)?;
-    let node = state.nodes[idx as usize].taffy_node?;
+    let node = state.view().live_node(idx)?.state().taffy_node?;
     let rect = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
     let view = state.view();
     let (min, max) = control_range(view, idx);

@@ -6,6 +6,7 @@ use crate::systems::hit_test::canvas_pointer_position;
 pub(super) mod draw_list;
 mod inline_spans;
 pub(super) mod keyed;
+mod pooled_copies;
 pub(super) mod table;
 mod work_counters;
 include!("layout_and_cache.rs");

@@ -137,7 +137,7 @@ impl MountedUiInstance {
     /// class toggle costs: this element restyles, and so does everything that
     /// inherits from it. Nothing else is recomputed, because a state is not a
     /// value, a box or a glyph.
-    pub fn write_custom_state_at(&mut self, idx: u32, state: UiStateId, enabled: bool) -> bool {
+    pub(super) fn write_custom_state_slot(&mut self, idx: u32, state: UiStateId, enabled: bool) -> bool {
         let states = &mut self.nodes[idx as usize].custom_states;
         let changed = match (states.binary_search(&state), enabled) {
             (Err(slot), true) => {
@@ -154,7 +154,7 @@ impl MountedUiInstance {
             // Restyling computes what the rules this state matches actually
             // cost.
             self.structural_readers.input_changed(idx);
-            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         }
         changed
     }
@@ -170,12 +170,12 @@ impl MountedUiInstance {
     /// The node repaints when it changes: what it draws is a different image
     /// from what it drew, and its box is unchanged, so this costs a repaint and
     /// no relayout.
-    pub fn set_dynamic_image_at(&mut self, idx: u32, source: Option<UiDynamicSourceId>) -> bool {
-        self.set_image_source_at(idx, source.map(acacia_ui_paint::UiImageSource::Dynamic))
+    pub(super) fn set_dynamic_image_slot(&mut self, idx: u32, source: Option<UiDynamicSourceId>) -> bool {
+        self.set_image_source_slot(idx, source.map(acacia_ui_paint::UiImageSource::Dynamic))
     }
 
     /// Write or clear an element's runtime display text override directly.
-    pub fn set_runtime_text_at(&mut self, idx: u32, text: Option<&str>) -> bool {
+    pub(super) fn set_runtime_text_slot(&mut self, idx: u32, text: Option<&str>) -> bool {
         let next = text.map(str::to_owned);
         if self.nodes[idx as usize].text == next {
             return false;
@@ -185,14 +185,14 @@ impl MountedUiInstance {
         self.nodes[idx as usize].text = next;
         if was_empty != is_empty {
             self.structural_readers.children_changed(idx);
-            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         }
-        self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         true
     }
 
-    pub fn set_image_source_at(&mut self, idx: u32, source: Option<acacia_ui_paint::UiImageSource>) -> bool {
+    pub(super) fn set_image_source_slot(&mut self, idx: u32, source: Option<acacia_ui_paint::UiImageSource>) -> bool {
         if self.nodes[idx as usize].image_source == source {
             return false;
         }
@@ -202,7 +202,7 @@ impl MountedUiInstance {
         if was_replaced != is_replaced {
             crate::systems::layout::replaced::sync_node_taffy_style(self, idx);
         }
-        self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+        self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
         true
     }
 
@@ -217,12 +217,12 @@ impl MountedUiInstance {
     /// The gate is applied where styles resolve, so what closing it costs is
     /// what `display: none` costs, computed from the longhand's own damage like
     /// any other style change.
-    pub fn set_visible_at(&mut self, idx: u32, visible: bool) -> bool {
+    pub(super) fn set_visible_slot(&mut self, idx: u32, visible: bool) -> bool {
         if self.nodes[idx as usize].visible == visible {
             return false;
         }
         self.nodes[idx as usize].visible = visible;
-        self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+        self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         true
     }
 
@@ -233,7 +233,7 @@ impl MountedUiInstance {
     /// -- a mounted value is control state, and a control that changed says
     /// something else -- so the semantic derivation is staled here, and so is
     /// the style of any element whose value a selector reads.
-    pub fn set_value_at(&mut self, idx: u32, name: &str, value: &str) -> bool {
+    pub(super) fn set_value_slot(&mut self, idx: u32, name: &str, value: &str) -> bool {
         if self.view().value(idx, name) == Some(value) {
             return false;
         }
@@ -251,7 +251,7 @@ impl MountedUiInstance {
             || (self.dom().nodes[idx as usize].tag == "img" && name == "src")
             || (self.dom().nodes[idx as usize].tag == "video" && matches!(name, "src" | "poster"))
         {
-            self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+            self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
         }
         self.apply_svg_attribute_invalidation(idx, name);
         if name == crate::popup::authored::TITLE {
@@ -275,7 +275,7 @@ impl MountedUiInstance {
                 | "aria-selected"
                 | "lang"
         ) {
-            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         }
         if name == "value"
             && let Some(parent) = self.dom.nodes[idx as usize].parent
@@ -288,7 +288,7 @@ impl MountedUiInstance {
         true
     }
 
-    pub(crate) fn clear_value_at(&mut self, idx: u32, name: &str) -> bool {
+    pub(super) fn clear_value_slot(&mut self, idx: u32, name: &str) -> bool {
         let values = &mut self.nodes[idx as usize].values;
         let Some(pos) = values.iter().position(|(slot, _)| slot == name) else {
             return false;
@@ -315,7 +315,7 @@ impl MountedUiInstance {
                 | "aria-selected"
                 | "lang"
         ) {
-            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         }
         true
     }
@@ -331,20 +331,20 @@ impl MountedUiInstance {
                 "cx" | "cy" | "r" | "x1" | "y1" | "x2" | "y2" | "x" | "y" | "width" | "height" | "rx"
             ) {
                 self.refresh_svg_shape_path(idx);
-                self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
             } else if name == "stroke-width" {
-                self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
             }
         } else if is_svg {
             if name == "viewBox" {
-                self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
                 self.mark_svg_descendants_paint_dirty(idx);
             } else if name == "stroke-width" {
                 self.mark_svg_descendants_paint_dirty(idx);
             }
         }
         if is_svg_element && matches!(name, "fill" | "stroke" | "stroke-linecap" | "stroke-linejoin") {
-            self.mark_dirty(idx, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         }
     }
 
@@ -355,7 +355,7 @@ impl MountedUiInstance {
     /// write is refused before anything is stored, because there is no single
     /// run it could be. The slot's authored run is where the text goes when the
     /// document holds one; an element authored empty keeps it on itself.
-    pub fn write_text_at(&mut self, element: u32, value: &str) -> Result<bool, UiHandleRefusal> {
+    pub(super) fn write_text_slot(&mut self, element: u32, value: &str) -> Result<bool, UiHandleRefusal> {
         let slot = self.text_slot_of(element).ok_or(UiHandleRefusal::NotWritableText)?;
         if self.view().direct_text_content(element).as_deref() == Some(value) {
             return Ok(false);
@@ -363,7 +363,7 @@ impl MountedUiInstance {
         let was_empty = self.view().direct_text_content(element).unwrap_or_default().is_empty();
         let target = slot.text.unwrap_or(element);
         self.nodes[target as usize].text = Some(value.to_owned());
-        self.mark_dirty(target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+        self.mark_dirty_slot(target, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
         self.nodes[element as usize].mark(DirtyFlags::PAINT_DIRTY);
         // A field that stopped being empty stopped showing its placeholder, and
         // that is something rules select on. Only the crossing costs a restyle:
@@ -371,7 +371,7 @@ impl MountedUiInstance {
         if was_empty != value.is_empty() || crate::systems::controls::field_variant::is_numeric(self.view(), element) {
             self.structural_readers.children_changed(element);
             self.structural_readers.input_changed(element);
-            self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
         }
         crate::systems::controls::field_variant::accept_number(self, element, value);
         if slot.text.is_none()
@@ -388,7 +388,7 @@ impl MountedUiInstance {
 
     /// Add or remove one class on a mounted element, reporting whether it
     /// changed.
-    pub fn write_class_at(&mut self, element: u32, class_name: &str, enabled: bool) -> bool {
+    pub(super) fn write_class_slot(&mut self, element: u32, class_name: &str, enabled: bool) -> bool {
         let classes = match self.nodes[element as usize].classes.take() {
             Some(classes) => classes,
             None => self.dom.nodes[element as usize].classes.clone(),
@@ -411,7 +411,7 @@ impl MountedUiInstance {
             // Restyling computes what the rules this class matches actually
             // cost.
             self.structural_readers.input_changed(element);
-            self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
         }
         changed
     }
@@ -425,7 +425,7 @@ impl MountedUiInstance {
     /// Write one value onto the element `handle` names.
     pub fn set_value(&mut self, handle: UiElementId, name: &str, value: &str) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
-        Ok(self.set_value_at(element, name, value))
+        Ok(self.set_value_slot(element, name, value))
     }
 
     /// The text of the element `handle` names.
@@ -437,7 +437,7 @@ impl MountedUiInstance {
     /// Replace the text of the writable text slot `handle` names.
     pub fn write_text(&mut self, handle: UiElementId, value: &str) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
-        self.write_text_at(element, value)
+        self.write_text_slot(element, value)
     }
 
     /// Write one canonical longhand onto the element `handle` names.
@@ -449,13 +449,13 @@ impl MountedUiInstance {
         arena: &[u8],
     ) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
-        self.write_style_at(element, property, value, arena)
+        self.write_style_slot(element, property, value, arena)
     }
 
     /// Clear one canonical longhand's override on the element `handle` names.
     pub fn clear_style(&mut self, handle: UiElementId, property: UiPropertyId) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
-        self.clear_style_at(element, property)
+        self.clear_style_slot(element, property)
     }
 
     /// Add or remove one class on the element `handle` names.
@@ -466,7 +466,7 @@ impl MountedUiInstance {
         enabled: bool,
     ) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
-        Ok(self.write_class_at(element, class_name, enabled))
+        Ok(self.write_class_slot(element, class_name, enabled))
     }
 
     /// Whether the element `handle` names has one custom presentation state.
@@ -490,6 +490,6 @@ impl MountedUiInstance {
         enabled: bool,
     ) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
-        Ok(self.write_custom_state_at(element, state, enabled))
+        Ok(self.write_custom_state_slot(element, state, enabled))
     }
 }

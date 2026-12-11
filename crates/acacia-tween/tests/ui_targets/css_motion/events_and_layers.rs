@@ -90,7 +90,9 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         .resource_mut::<UiDocumentStore>()
         .get_mut(canvas)
         .unwrap()
-        .clear_style_at(spin_node, opacity_id())
+        .live_node_mut(spin_node)
+        .unwrap()
+        .clear_style(opacity_id())
         .unwrap();
     assert_eq!(
         h.step(0.1),
@@ -429,7 +431,9 @@ fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() 
         .resource_mut::<UiDocumentStore>()
         .get_mut(canvas)
         .unwrap()
-        .clear_style_at(target_node, opacity_id())
+        .live_node_mut(target_node)
+        .unwrap()
+        .clear_style(opacity_id())
         .unwrap();
     h.step(0.25);
     assert_close(h.opacity("#target"), 0.2);
@@ -751,7 +755,9 @@ fn timeline_layer_persists_across_restyle_script_and_css_and_yields_back_on_rele
         .resource_mut::<UiDocumentStore>()
         .get_mut(canvas)
         .unwrap()
-        .clear_style_at(base_node, opacity_id())
+        .live_node_mut(base_node)
+        .unwrap()
+        .clear_style(opacity_id())
         .unwrap();
     h.step(0.0);
     assert_close(h.opacity("#base"), 0.3);

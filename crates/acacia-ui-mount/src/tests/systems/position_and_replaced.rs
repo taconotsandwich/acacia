@@ -99,7 +99,12 @@ fn fixed_pins_to_viewport_while_transformed_and_filtered_ancestors_capture_fixed
     // Toggling `transform` off re-homes `#trapped` back to the viewport ICB.
     {
         let store = world.resource_mut::<UiDocumentStore>();
-        store.get_mut(entity).unwrap().write_class_at(card, "plain", true);
+        store
+            .get_mut(entity)
+            .unwrap()
+            .live_node_mut(card)
+            .unwrap()
+            .write_class("plain", true);
     }
     crate::systems::style::ui_style_resolution_system(&mut world);
     crate::systems::layout::ui_layout_system(&mut world);

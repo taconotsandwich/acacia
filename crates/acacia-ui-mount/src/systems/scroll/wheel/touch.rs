@@ -41,8 +41,10 @@ pub fn release(state: &mut MountedUiInstance, lifted: bool, now: f64) {
         let area = area(state.scroll_view(), node);
         let mut held = state.wheel_boxes.remove(&node).unwrap_or_default();
         held.panned = false;
-        if lifted && let Some(area) = area {
-            let from = state.nodes[node as usize].scroll_offset;
+        if lifted
+            && let Some(area) = area
+            && let Some(from) = state.view().live_node(node).map(|live| live.state().scroll_offset)
+        {
             fling(state, node, &area, &mut held, from, now);
         }
         held.recent.clear();

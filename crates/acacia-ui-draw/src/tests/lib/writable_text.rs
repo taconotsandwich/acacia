@@ -92,8 +92,9 @@ fn a_first_write_into_an_empty_element_leaves_the_rest_of_the_document_alone() {
     assert!(state.inline_layout.contexts.contains_key(&label));
     assert_eq!(state.shaped_text.len(), shapes);
     let waiting = |flag| {
-        (0..state.node_count() as u32)
-            .filter(|&node| state.nodes[node as usize].dirty.contains(flag))
+        state
+            .live_nodes()
+            .filter_map(|live| live.state().dirty.contains(flag).then_some(live.index()))
             .collect::<Vec<_>>()
     };
     let mut boxes = vec![label];
@@ -149,7 +150,11 @@ fn writable_text_slots_survive_font_and_dpi_invalidation() {
     let fonts = world.remove_resource::<FontSystem>().unwrap();
     placeholder_frame(&mut world);
     assert!(
-        canvas(&world, entity).nodes[label as usize]
+        canvas(&world, entity)
+            .view()
+            .live_node(label)
+            .unwrap()
+            .state()
             .dirty
             .contains(DirtyFlags::LAYOUT_DIRTY)
     );

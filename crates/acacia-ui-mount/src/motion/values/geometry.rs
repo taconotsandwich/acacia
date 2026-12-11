@@ -2,7 +2,7 @@ use super::*;
 
 pub(super) fn own_size(state: &MountedUiInstance, index: u32, content: bool) -> Option<Vec2> {
     if content {
-        let id = state.nodes[index as usize].taffy_node?;
+        let id = state.view().live_node(index)?.state().taffy_node?;
         let (x, y) = state.layout_tree.content_box(id);
         Some(Vec2::new(x, y))
     } else {
@@ -11,7 +11,7 @@ pub(super) fn own_size(state: &MountedUiInstance, index: u32, content: bool) -> 
 }
 
 fn parent_size(state: &MountedUiInstance, index: u32) -> Option<Vec2> {
-    match state.dom().nodes[index as usize].parent {
+    match state.view().live_node(index)?.parent() {
         Some(parent) => own_size(state, parent, true),
         None => state.last_layout_size.map(Vec2::from),
     }
@@ -31,7 +31,7 @@ fn basis(state: &MountedUiInstance, index: u32, property: &CssProperty) -> Optio
         BorderTopWidth(_) | BorderBottomWidth(_) => Some(own_size(state, index, false)?.y),
         Height(_) | MinHeight(_) | MaxHeight(_) | Top(_) | Bottom(_) => Some(parent_size(state, index)?.y),
         FlexBasis(_) => {
-            let parent = state.dom().nodes[index as usize].parent?;
+            let parent = state.view().live_node(index)?.parent()?;
             let size = own_size(state, parent, true)?;
             Some(match state.style(parent).flex_direction {
                 acacia_ui_style::FlexDirection::Column | acacia_ui_style::FlexDirection::ColumnReverse => size.y,

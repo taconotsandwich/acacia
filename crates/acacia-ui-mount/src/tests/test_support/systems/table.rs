@@ -59,7 +59,7 @@ pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
         assert_eq!(rect(status).width, 180.0);
         assert_eq!(rect(status).x, rect(state.element_handle("status-header").unwrap()).x);
         assert_eq!(state.collections.projection(0).unwrap().rows.total(), 20_024.0);
-        assert!(state.collections.projection(0).unwrap().items.len() <= 8);
+        assert!(state.collections.projection(0).unwrap().total_copies() <= 8);
         let semantics = state.derive_semantics();
         assert_eq!(semantics.get(table).unwrap().role, UiSemanticRole::Table);
         assert_eq!(semantics.get(table).unwrap().table.unwrap().row_count, Some(1001));
@@ -80,5 +80,5 @@ pub fn table_virtual_rows_use_the_header_origin_and_shared_column_widths() {
         state.derive_semantics().get(row).unwrap().table.unwrap().row_index,
         Some(101)
     );
-    assert!(state.collections.projection(0).unwrap().items.len() <= 9);
+    assert!(state.collections.projection(0).unwrap().total_copies() <= 9);
 }

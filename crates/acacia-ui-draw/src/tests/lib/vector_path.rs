@@ -59,14 +59,17 @@ svg { display: block; width: 48px; height: 48px; }
     let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
     let state = store.get(entity).expect("mounted document");
     let view = state.view();
-    let circle_idx = (0..state.node_count() as u32)
-        .find(|&i| view.node(i).tag == "circle")
+    let circle_idx = view
+        .live_nodes()
+        .find_map(|live| (live.node().tag == "circle").then_some(live.index()))
         .expect("circle node");
-    let line_idx = (0..state.node_count() as u32)
-        .find(|&i| view.node(i).tag == "line")
+    let line_idx = view
+        .live_nodes()
+        .find_map(|live| (live.node().tag == "line").then_some(live.index()))
         .expect("line node");
-    let rect_idx = (0..state.node_count() as u32)
-        .find(|&i| view.node(i).tag == "rect")
+    let rect_idx = view
+        .live_nodes()
+        .find_map(|live| (live.node().tag == "rect").then_some(live.index()))
         .expect("rect node");
     assert!(view.svg_path(circle_idx).is_some_and(|d| d.starts_with("M 7 12")));
     assert_eq!(view.svg_path(line_idx), Some("M 2 2 L 22 2"));

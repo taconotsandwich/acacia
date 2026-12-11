@@ -15,7 +15,7 @@ fn a_changed_viewport_width_restyles_the_lengths_that_measured_it() {
         acacia_ui_style::LengthPercentageAuto::Px(400.0)
     );
     assert_eq!(
-        state.nodes[tall as usize].computed_style.height,
+        state.style(tall).height,
         acacia_ui_style::LengthPercentageAuto::Px(300.0)
     );
     assert_eq!(
@@ -23,10 +23,7 @@ fn a_changed_viewport_width_restyles_the_lengths_that_measured_it() {
         acacia_ui_style::LengthPercentageAuto::Px(60.0),
         "600 is the shorter side of this viewport"
     );
-    assert!(state.nodes[wide as usize]
-        .computed_style
-        .unit_dependencies
-        .viewport_width());
+    assert!(state.style(wide).unit_dependencies.viewport_width());
 
     // Widen the viewport and mark nothing: what gets read again is the
     // viewport change's own doing.
@@ -68,7 +65,7 @@ fn a_changed_viewport_height_leaves_the_width_readers_alone() {
     resolve_styles_for_canvas(&mut state, surface(800.0, 400.0), 0.0);
 
     assert_eq!(
-        state.nodes[tall as usize].computed_style.height,
+        state.style(tall).height,
         acacia_ui_style::LengthPercentageAuto::Px(200.0),
         "an element that measured the height is restyled"
     );

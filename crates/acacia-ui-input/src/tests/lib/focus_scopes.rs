@@ -31,7 +31,7 @@ fn select_text(world: &mut World, canvas: acacia_core::Entity, field: u32, ancho
         .expect("the canvas should still be mounted");
     let value = state.direct_text_content(field).unwrap_or_default();
     for (offset, extend) in [(anchor, false), (caret, true)] {
-        state.text_field_mut(field).apply(
+        state.live_node_mut(field).unwrap().text_field_mut().apply(
             &value,
             acacia_ui_text::TextFieldPolicy::default(),
             acacia_ui_text::TextFieldOp::Place {
@@ -246,7 +246,9 @@ fn stacked_with_focus_behind(
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
             .expect("the canvas should still be mounted")
-            .set_visible_at(dialog, dialog_on_top && canvas == on_top);
+            .live_node_mut(dialog)
+            .expect("dialog should be live")
+            .set_visible(dialog_on_top && canvas == on_top);
     }
     settle_documents(&mut world);
     let under_page = node_index(&world, underneath, "#page");

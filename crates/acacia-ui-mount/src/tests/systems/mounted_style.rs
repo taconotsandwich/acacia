@@ -17,11 +17,11 @@ fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
     let hidden = state.dom().query_selector("#hidden").expect("hidden");
     assert_eq!(state.style(panel).display, Display::Block);
 
-    assert!(state.set_visible_at(panel, false));
+    assert!(state.live_node_mut(panel).unwrap().set_visible(false));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(panel).display, Display::None);
 
-    assert!(state.set_visible_at(panel, true));
+    assert!(state.live_node_mut(panel).unwrap().set_visible(true));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
         state.style(panel).display,
@@ -33,7 +33,7 @@ fn the_runtime_visibility_gate_is_display_none_and_never_defeats_the_author() {
         state.is_visible_at(hidden),
         "an element the author hid was never gated"
     );
-    assert!(!state.set_visible_at(hidden, true));
+    assert!(!state.live_node_mut(hidden).unwrap().set_visible(true));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(
         state.style(hidden).display,
@@ -57,13 +57,16 @@ fn a_runtime_style_override_survives_a_restyle_something_else_triggered() {
     assert_eq!(state.style(panel).opacity, 0.25);
 
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("opacity"), &number_value(0.75), &[]),
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .write_style(mounted_longhand("opacity"), &number_value(0.75), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(panel).opacity, 0.75);
 
-    assert!(state.write_class_at(panel, "lit", true));
+    assert!(state.live_node_mut(panel).unwrap().write_class("lit", true));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
 
     assert_eq!(
@@ -96,14 +99,20 @@ fn clearing_an_override_falls_back_to_the_cascade_and_the_authored_inline_value(
     );
 
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("opacity"), &number_value(0.75), &[]),
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .write_style(mounted_longhand("opacity"), &number_value(0.75), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(panel).opacity, 0.75);
 
     assert_eq!(
-        state.clear_style_at(panel, mounted_longhand("opacity")),
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .clear_style(mounted_longhand("opacity")),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -132,7 +141,10 @@ fn a_runtime_override_outranks_an_important_author_declaration() {
     );
 
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("opacity"), &number_value(0.75), &[]),
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .write_style(mounted_longhand("opacity"), &number_value(0.75), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -165,7 +177,10 @@ fn an_override_refuses_a_unit_whose_meaning_depends_on_the_element() {
         unit: acacia_ui_api::UiLengthPercentageUnit::Em,
     };
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("width"), &length_value(em), &[]),
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .write_style(mounted_longhand("width"), &length_value(em), &[]),
         Err(crate::mounted::UiHandleRefusal::UnsupportedValue)
     );
     assert!(
@@ -176,7 +191,10 @@ fn an_override_refuses_a_unit_whose_meaning_depends_on_the_element() {
     // What the runtime can spell it writes, and the twin's authored `em` is
     // still read against the twin.
     assert_eq!(
-        state.write_style_at(panel, mounted_longhand("width"), &px_value(15.0), &[]),
+        state
+            .live_node_mut(panel)
+            .unwrap()
+            .write_style(mounted_longhand("width"), &px_value(15.0), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -190,7 +208,10 @@ fn an_override_refuses_a_unit_whose_meaning_depends_on_the_element() {
     // The element's own font size moves what `em` is worth on the twin, and
     // leaves the written override alone.
     assert_eq!(
-        state.write_style_at(twin, mounted_longhand("font-size"), &px_value(20.0), &[]),
+        state
+            .live_node_mut(twin)
+            .unwrap()
+            .write_style(mounted_longhand("font-size"), &px_value(20.0), &[]),
         Ok(true)
     );
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
@@ -218,8 +239,7 @@ fn an_inherited_override_reaches_a_descendant_that_declares_nothing() {
     let before = state.style(child).color;
 
     assert_eq!(
-        state.write_style_at(
-            panel,
+        state.live_node_mut(panel).unwrap().write_style(
             mounted_longhand("color"),
             &color_value([0.1, 0.2, 0.3, 1.0]),
             &[]
@@ -257,9 +277,9 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
         resolved(r#"<html><body><div><div><span id="deep"></span></div></div></body></html>"#);
     let deep = state.dom().query_selector("#deep").expect("deep");
     assert_eq!(state.style(deep).opacity, 1.0);
-    for node in &mut state.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    state.for_each_live_node_mut(|mut node| {
+        node.clear_dirty(DirtyFlags::all());
+    });
     state.css_handles.push(handle);
     world
         .resource_mut::<UiDocumentStore>()
@@ -270,7 +290,11 @@ fn an_arriving_external_stylesheet_restyles_a_node_nothing_else_would_have_marke
     let store = world.resource_mut::<UiDocumentStore>();
     let state = store.get_mut(entity).expect("mounted canvas");
     assert!(
-        state.nodes[deep as usize]
+        state
+            .view()
+            .live_node(deep)
+            .unwrap()
+            .state()
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "a sheet that matches anything must reach every node it could match"
@@ -310,26 +334,26 @@ fn invalidation_restyles_inherited_disabled_readonly_min_max_and_preserves_defau
     assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
 
     // Enabling `disabled` on <fieldset> dirties its descendant <button>.
-    state.set_value_at(fs, "disabled", "true");
-    assert!(state.nodes[btn as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
+    state.live_node_mut(fs).unwrap().set_value("disabled", "true");
+    assert!(state.view().live_node(btn).unwrap().state().dirty.contains(DirtyFlags::STYLE_DIRTY));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(btn).opacity, 0.4);
 
     // Toggling `readonly` and `max` dirties #num.
-    state.set_value_at(num, "readonly", "true");
-    state.set_value_at(num, "max", "3");
-    assert!(state.nodes[num as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
+    state.live_node_mut(num).unwrap().set_value("readonly", "true");
+    state.live_node_mut(num).unwrap().set_value("max", "3");
+    assert!(state.view().live_node(num).unwrap().state().dirty.contains(DirtyFlags::STYLE_DIRTY));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(num).opacity, 0.5);
     assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(9));
 
     // Typing an in-range number back into #num restyles it to :in-range.
-    assert_eq!(state.write_text_at(num, "2"), Ok(true));
+    assert_eq!(state.live_node_mut(num).unwrap().write_text("2"), Ok(true));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(num).z_index, acacia_ui_style::ZIndex::Integer(1));
 
     // Unchecking #chk removes :checked while :default continues to match.
-    state.set_value_at(chk, "checked", "false");
+    state.live_node_mut(chk).unwrap().set_value("checked", "false");
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(chk).opacity, 1.0);
     assert_eq!(state.style(chk).z_index, acacia_ui_style::ZIndex::Integer(3));
@@ -375,7 +399,7 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
     assert_eq!(state.style(pop).z_index, acacia_ui_style::ZIndex::Integer(1));
     assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
 
-    state.set_value_at(det, "open", "true");
+    state.live_node_mut(det).unwrap().set_value("open", "true");
     state.open_popup(dlg, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::menu());
     state.open_popup(pop, UiPopupAnchor::Point([0.0, 0.0]), placement, UiPopupBehavior::menu());
     state.open_popup_owned(

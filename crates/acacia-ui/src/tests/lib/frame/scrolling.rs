@@ -32,9 +32,16 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
 
     {
         let state = canvas(&world, entity);
-        assert_eq!(state.nodes[viewport as usize].scroll_offset, [0.0, 20.0]);
+        assert_eq!(
+            state.view().live_node(viewport).unwrap().state().scroll_offset,
+            [0.0, 20.0]
+        );
         assert!(
-            state.nodes[target as usize]
+            state
+                .view()
+                .live_node(target)
+                .unwrap()
+                .state()
                 .dirty
                 .contains(DirtyFlags::PAINT_DIRTY),
             "scrolling must invalidate cached descendant geometry"

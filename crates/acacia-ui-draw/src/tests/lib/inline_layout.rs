@@ -39,7 +39,7 @@ fn mixed_text_and_inline_element_share_source_order() {
         assert!(middle_rect.x + middle_rect.width <= after_rect.x + 0.5);
 
         assert_eq!(
-            state.nodes[middle_text as usize].computed_style.font_weight,
+            state.view().live_node(middle_text).unwrap().style().font_weight,
             700
         );
         let middle_shape = state.shaped_text.get(&middle_text).unwrap();

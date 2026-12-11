@@ -11,40 +11,49 @@ use crate::element_image::{UiElementImage, UiElementImages};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 pub(crate) fn is_replaced_node(view: MountedDom<'_>, idx: u32) -> bool {
-    matches!(view.node(idx).tag.as_str(), "img" | "video" | "svg")
-        || view.nodes[idx as usize].image_source.is_some()
-        || view.nodes[idx as usize].vector_image.is_some()
+    let Some(live) = view.live_node(idx) else {
+        return false;
+    };
+    matches!(live.node().tag.as_str(), "img" | "video" | "svg")
+        || live.state().image_source.is_some()
+        || live.state().vector_image.is_some()
 }
 
 pub(crate) fn sync_node_taffy_style(state: &mut MountedUiInstance, idx: u32) {
-    let Some(taffy_id) = state.nodes[idx as usize].taffy_node else {
-        return;
+    let (taffy_id, taffy_style, fixed_cb, top_layer) = {
+        let view = state.view();
+        let Some(live) = view.live_node(idx) else {
+            return;
+        };
+        let Some(taffy_id) = live.state().taffy_node else {
+            return;
+        };
+        let is_replaced = is_replaced_node(view, idx);
+        let style = live.style();
+        let scrollbar_style = state
+            .parts
+            .get_in_state(idx, PseudoElement::Scrollbar, PseudoState::empty());
+        let mut taffy_style = computed_to_taffy_with_scrollbar(style, is_replaced, scrollbar_style);
+        if live.node().tag == "svg"
+            && let Some([iw, ih]) = live.state().last_replaced_size
+            && iw > 0.0
+            && ih > 0.0
+            && !view.children(idx).is_empty()
+        {
+            if taffy_style.aspect_ratio.is_none() {
+                taffy_style.aspect_ratio = Some(iw / ih);
+            }
+            if matches!(style.width, LengthPercentageAuto::Auto) && matches!(style.height, LengthPercentageAuto::Auto) {
+                taffy_style.size = taffy::Size {
+                    width: taffy::Dimension::length(iw),
+                    height: taffy::Dimension::length(ih),
+                };
+            }
+        }
+        let fixed_cb = establishes_fixed_containing_block(style);
+        let top_layer = state.popups.is_open(idx);
+        (taffy_id, taffy_style, fixed_cb, top_layer)
     };
-    let is_replaced = is_replaced_node(state.view(), idx);
-    let style = &state.nodes[idx as usize].computed_style;
-    let scrollbar_style = state
-        .parts
-        .get_in_state(idx, PseudoElement::Scrollbar, PseudoState::empty());
-    let mut taffy_style = computed_to_taffy_with_scrollbar(style, is_replaced, scrollbar_style);
-    let view = state.view();
-    if view.node(idx).tag == "svg"
-        && let Some([iw, ih]) = state.nodes[idx as usize].last_replaced_size
-        && iw > 0.0
-        && ih > 0.0
-        && !view.children(idx).is_empty()
-    {
-        if taffy_style.aspect_ratio.is_none() {
-            taffy_style.aspect_ratio = Some(iw / ih);
-        }
-        if matches!(style.width, LengthPercentageAuto::Auto) && matches!(style.height, LengthPercentageAuto::Auto) {
-            taffy_style.size = taffy::Size {
-                width: taffy::Dimension::length(iw),
-                height: taffy::Dimension::length(ih),
-            };
-        }
-    }
-    let fixed_cb = establishes_fixed_containing_block(style);
-    let top_layer = state.popups.is_open(idx);
     state.layout_tree.set_style(taffy_id, taffy_style);
     state
         .layout_tree
@@ -64,37 +73,50 @@ pub(crate) fn sync_replaced_intrinsic_sizes(
 ) {
     let fallback_metrics = UiImageMetrics::default();
     let metrics = image_metrics.unwrap_or(&fallback_metrics);
-    for i in 0..state.node_count() {
-        let idx = i as u32;
-        let view = state.view();
-        if !is_replaced_node(view, idx) && state.nodes[i].last_replaced_size.is_none() {
-            continue;
-        }
-        let element = state.identify(idx);
-        let next = resolve_replaced_size(
-            view,
-            idx,
-            canvas,
-            element,
-            asset_server,
-            metrics,
-            element_images,
-            render_targets,
-            textures,
-        );
-        if next == state.nodes[i].last_replaced_size {
-            continue;
-        }
-        state.nodes[i].last_replaced_size = next;
-        let style = &state.nodes[i].computed_style;
-        let auto_sized =
-            matches!(style.width, LengthPercentageAuto::Auto) || matches!(style.height, LengthPercentageAuto::Auto);
+    let mut cursor = 0u32;
+    while let Some(idx) = state.next_live_index(cursor) {
+        cursor = idx + 1;
+        let next = {
+            let view = state.view();
+            let Some(live) = view.live_node(idx) else {
+                continue;
+            };
+            if !is_replaced_node(view, idx) && live.state().last_replaced_size.is_none() {
+                continue;
+            }
+            let element = state.identify(idx);
+            let next = resolve_replaced_size(
+                view,
+                idx,
+                canvas,
+                element,
+                asset_server,
+                metrics,
+                element_images,
+                render_targets,
+                textures,
+            );
+            if next == live.state().last_replaced_size {
+                continue;
+            }
+            next
+        };
+        let (auto_sized, is_svg, taffy_node) = {
+            let mut live = state.live_node_mut(idx).expect("live replaced node");
+            live.state_mut().last_replaced_size = next;
+            let style = live.style();
+            let auto_sized =
+                matches!(style.width, LengthPercentageAuto::Auto) || matches!(style.height, LengthPercentageAuto::Auto);
+            (auto_sized, live.node().tag == "svg", live.state().taffy_node)
+        };
         if auto_sized {
-            if state.view().node(idx).tag == "svg" {
+            if is_svg {
                 sync_node_taffy_style(state, idx);
             }
-            state.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
-            if let Some(taffy_id) = state.nodes[i].taffy_node {
+            if let Some(mut live) = state.live_node_mut(idx) {
+                live.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+            }
+            if let Some(taffy_id) = taffy_node {
                 state.layout_tree.mark_dirty(taffy_id, DirtyFlags::LAYOUT_DIRTY);
             }
             if state.inline_layout.box_owner.contains_key(&idx) {
@@ -116,7 +138,8 @@ fn resolve_replaced_size(
     render_targets: Option<&RenderTextureRegistry>,
     textures: Option<&Tex2DRegistry>,
 ) -> Option<[f32; 2]> {
-    let node = &view.nodes[idx as usize];
+    let live = view.live_node(idx)?;
+    let node = live.state();
     let size = if let Some(source) = node.image_source.as_ref() {
         match source {
             UiImageSource::Asset(key) => metrics.resolve_asset_size(asset_server, key),
@@ -125,7 +148,7 @@ fn resolve_replaced_size(
                 .or_else(|| element_image_size(canvas, element, element_images, render_targets, textures)),
         }
     } else {
-        match view.node(idx).tag.as_str() {
+        match live.node().tag.as_str() {
             "img" => {
                 let vector_size = node
                     .vector_image

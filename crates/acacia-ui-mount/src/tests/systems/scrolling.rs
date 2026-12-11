@@ -14,8 +14,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     let rect = {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).expect("canvas");
-        state.nodes[outer as usize].scroll_offset = [3.0, 5.0];
-        state.nodes[inner as usize].scroll_offset = [7.0, 11.0];
+        state.live_node_mut(outer).unwrap().state_mut().scroll_offset = [3.0, 5.0];
+        state.live_node_mut(inner).unwrap().state_mut().scroll_offset = [7.0, 11.0];
         super::controls::absolute_layout_rect(state, target).expect("target layout")
     };
 

@@ -375,31 +375,35 @@ impl UiActionSource {
     /// The source `node` of `instance` is, and the ancestors that hear its
     /// events or end their way up.
     pub fn new(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
-        let nodes = &instance.dom.nodes;
+        let view = instance.view();
         let mut source = Self::addressed(instance, node);
-        let mut ancestor = nodes[node as usize].parent;
+        let mut ancestor = view.live_node(node).and_then(|live| live.parent());
         while let Some(index) = ancestor {
-            let authored = &nodes[index as usize];
+            let Some(live) = view.live_node(index) else {
+                break;
+            };
+            let authored = live.node();
             if !authored.on_events.is_empty() || !authored.stop_events.is_empty() {
                 source.listeners.push(UiActionListener {
                     hears: authored.on_events,
                     source: Self::addressed(instance, index),
                 });
             }
-            ancestor = authored.parent;
+            ancestor = live.parent();
         }
         source
     }
 
     /// `node` of `instance` as the element a record is addressed to.
     fn addressed(instance: &crate::mounted::MountedUiInstance, node: u32) -> Self {
-        let authored = &instance.dom.nodes[node as usize];
-        let collection = instance.projected_item(node).and_then(|(view, item)| {
-            let projection = instance.collections.projection(view)?;
-            let root = projection.items[item].root;
+        let view = instance.view();
+        let authored = view.node(node);
+        let collection = instance.projected_item(node).and_then(|(view_idx, item)| {
+            let projection = instance.collections.projection(view_idx)?;
+            let root = projection.mounted[item].1.root;
             Some((
-                instance.identify(instance.collection_views[view].element),
-                instance.nodes[root as usize].item_key.clone()?,
+                instance.identify(instance.collection_views[view_idx].element),
+                view.live_node(root)?.state().item_key.clone()?,
             ))
         });
         Self {

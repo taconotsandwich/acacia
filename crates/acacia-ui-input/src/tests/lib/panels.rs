@@ -95,7 +95,7 @@ crate::test_support::panels::tabs_seed_one_selection_and_arrows_wrap_while_tab_v
             .resource_mut::<UiDocumentStore>()
             .get_mut(entity)
             .unwrap();
-        state.set_visible_at(pa, false);
+        state.live_node_mut(pa).unwrap().set_visible(false);
         let handle = state.element_handle("tabs").unwrap();
         set_presentation_selected_index(state, handle, Some(0)).unwrap();
         assert_eq!(state.focused_node, Some(a));

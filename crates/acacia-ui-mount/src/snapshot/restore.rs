@@ -40,8 +40,8 @@ pub fn restore(previous: &mut MountedUiInstance, snapshot: Snapshot) -> Result<(
         return Err(invalid("snapshot is missing an authored node"));
     }
     restore_collections(&mut state, &snapshot)?;
-    for node in 0..state.nodes.len() as u32 {
-        if address::capture(&state, node).is_some_and(|id| !addresses.contains(&id)) {
+    for live in state.live_nodes() {
+        if address::capture(&state, live.index()).is_some_and(|id| !addresses.contains(&id)) {
             return Err(invalid("snapshot is missing a projected node"));
         }
     }
@@ -237,7 +237,10 @@ fn validate_node(node: &Node) -> Result<(), UiSnapshotError> {
 
 fn apply_node(state: &mut MountedUiInstance, snapshot: &Node) -> Result<(), UiSnapshotError> {
     let index = address::resolve(state, &snapshot.address)?;
-    let node = &mut state.nodes[index as usize];
+    let mut live = state
+        .live_node_mut(index)
+        .ok_or_else(|| invalid("snapshot node is not live"))?;
+    let node = live.state_mut();
     node.values.clone_from(&snapshot.values);
     node.text.clone_from(&snapshot.text);
     node.classes.clone_from(&snapshot.classes);
@@ -256,7 +259,7 @@ fn apply_node(state: &mut MountedUiInstance, snapshot: &Node) -> Result<(), UiSn
     node.pseudo_state = crate::PseudoState::from_bits(snapshot.pseudo_state).expect("validated pseudo state");
     node.scroll_offset = snapshot.scroll_offset;
     node.table_sort = snapshot.table_sort;
-    node.mark(DirtyFlags::all());
+    live.mark_local(DirtyFlags::all());
     Ok(())
 }
 

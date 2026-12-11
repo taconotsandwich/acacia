@@ -57,7 +57,7 @@ impl MountedUiInstance {
         let selectors = self.selectors.parse(source)?;
         let (scope, range) = match self.projected_item(origin) {
             Some((view, item)) => {
-                let item = &self.collections.projection(view)?.items[item];
+                let item = &self.collections.projection(view)?.mounted[item].1;
                 (item.root, item.root..item.root + item.length)
             }
             None => self.authored_scope(),

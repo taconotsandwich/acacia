@@ -96,6 +96,10 @@ Package: `acacia-ui`. Zone: runtime.
     by id in `EarlyUpdate`, before scripts drain a window's other
     context results: a choice selects the option and publishes `change`,
     and a dismissal only clears the select's active option.
+12. Collection shift-range selection rules live in `src/collection.rs`,
+    while the selection anchor is stored on `MountedUiInstance`
+    (`selection_anchor` and `set_selection_anchor`). Input passes walk
+    and mutate mounted nodes through `LiveNode`.
 
 ## Dependencies
 

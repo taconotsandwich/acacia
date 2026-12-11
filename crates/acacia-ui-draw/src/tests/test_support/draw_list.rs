@@ -53,7 +53,8 @@ pub fn draw_list_text_follows_the_element_font() {
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(entity).unwrap();
         let node = state.dom().query_selector("#draw").unwrap();
-        let list = state.nodes[node as usize].draw_list.as_deref().unwrap();
+        let view = state.view();
+        let list = view.live_node(node).unwrap().state().draw_list.as_deref().unwrap();
         list.shapes.as_ref().unwrap().font.1
     };
     assert_eq!(weight(&world), 400);

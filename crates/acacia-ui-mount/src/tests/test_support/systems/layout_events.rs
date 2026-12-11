@@ -41,5 +41,7 @@ pub fn widen(world: &mut World, entity: acacia_core::Entity) {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
-        .write_class_at(boxed, "wide", true);
+        .live_node_mut(boxed)
+        .expect("box node is live")
+        .write_class("wide", true);
 }

@@ -139,7 +139,7 @@ fn only_the_elements_whose_answer_changed_are_read_again() {
     let readers = |before: f32, after: f32| {
         container_flip_readers(
             &dom,
-            2,
+            0..2,
             &sheets,
             MediaEnvironment::default(),
             &Card::wide(before),

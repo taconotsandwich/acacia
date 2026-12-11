@@ -2,6 +2,18 @@ use super::*;
 use acacia_ui_api::UiSelectionMode;
 use acacia_ui_mount::MountedSelection;
 
+pub(super) fn projected_row_root(view: MountedDom<'_>, view_element: u32, target: u32) -> Option<u32> {
+    let mut current = Some(target);
+    while let Some(node) = current {
+        let live = view.live_node(node)?;
+        if live.parent() == Some(view_element) {
+            return Some(node);
+        }
+        current = live.parent();
+    }
+    None
+}
+
 pub(super) fn select(
     state: &mut MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
@@ -10,15 +22,16 @@ pub(super) fn select(
     target: u32,
     navigation: bool,
 ) {
-    let Some((view, item)) = state.projected_item(target) else {
+    let Some((view, _)) = state.projected_item(target) else {
         return;
     };
     let element = state.collection_views[view].element;
     if state.keyed_view(element).is_none() {
         return;
     }
-    let projection = state.collections.projection(view).expect("collection projection");
-    let root = projection.items[item].root;
+    let Some(root) = projected_row_root(state.view(), element, target) else {
+        return;
+    };
     if nearest_interactive_control(state.view(), target).is_some_and(|control| control != root) {
         return;
     }
@@ -30,7 +43,11 @@ pub(super) fn select(
     if mode == UiSelectionMode::None {
         return;
     }
-    let key = state.nodes[root as usize].item_key.clone().expect("projected key");
+    let key = state
+        .view()
+        .live_node(root)
+        .and_then(|node| node.state().item_key.clone())
+        .expect("projected key");
     let control = modifiers.contains(acacia_ui_api::UiActionModifiers::CONTROL)
         || modifiers.contains(acacia_ui_api::UiActionModifiers::META);
     let shift = modifiers.contains(acacia_ui_api::UiActionModifiers::SHIFT);
@@ -42,9 +59,8 @@ pub(super) fn select(
     if mode == UiSelectionMode::Single {
         selected = vec![key.clone()];
     } else if shift {
-        let anchor = projection
-            .selection_anchor
-            .as_ref()
+        let anchor = state
+            .selection_anchor(view)
             .filter(|anchor| keys.contains(anchor))
             .unwrap_or(&key);
         let from = keys.iter().position(|known| known == anchor);
@@ -69,15 +85,14 @@ pub(super) fn select(
         selected = vec![key.clone()];
     }
     if !shift {
-        state.collections.projection_mut(view).unwrap().selection_anchor = Some(key);
+        state.set_selection_anchor(view, Some(key));
     }
-    state.set_selection_at(
-        element,
-        MountedSelection {
+    if let Some(mut node) = state.live_node_mut(element) {
+        node.set_selection(MountedSelection {
             index: None,
             keys: selected,
-        },
-    );
+        });
+    }
     acacia_ui_mount::systems::selection_actions::flush(state, stream, canvas, modifiers);
 }
 
@@ -108,8 +123,10 @@ pub(super) fn jump(
         return false;
     };
     let view_element = state.collection_views[focus.view].element;
-    let height = state.nodes[view_element as usize]
-        .taffy_node
+    let height = state
+        .view()
+        .live_node(view_element)
+        .and_then(|node| node.state().taffy_node)
         .map(|node| state.layout_tree.layout(node).height)
         .unwrap_or(0.0);
     let estimate = state

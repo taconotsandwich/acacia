@@ -204,9 +204,8 @@ fn containing_block_width_from_parent(
     fallback_width: f32,
 ) -> f32 {
     let root_width = view
-        .nodes
-        .get(view.root() as usize)
-        .and_then(|node| node.taffy_node)
+        .live_node(view.root())
+        .and_then(|node| node.state().taffy_node)
         .map_or(fallback_width, |node| layout_tree.layout(node).width);
 
     let mut cursor = first_parent;
@@ -214,7 +213,7 @@ fn containing_block_width_from_parent(
         Position::Fixed => {
             while let Some(anc) = cursor {
                 if establishes_fixed_containing_block(view.style(anc))
-                    && let Some(node) = view.nodes[anc as usize].taffy_node
+                    && let Some(node) = view.live_node(anc).and_then(|n| n.state().taffy_node)
                 {
                     let anc_cb = containing_block_width(view, layout_tree, anc, root_width);
                     let bw = effective_border_widths(view.style(anc), anc_cb);
@@ -227,7 +226,7 @@ fn containing_block_width_from_parent(
         Position::Absolute => {
             while let Some(anc) = cursor {
                 if establishes_abs_containing_block(view.style(anc))
-                    && let Some(node) = view.nodes[anc as usize].taffy_node
+                    && let Some(node) = view.live_node(anc).and_then(|n| n.state().taffy_node)
                 {
                     let anc_cb = containing_block_width(view, layout_tree, anc, root_width);
                     let bw = effective_border_widths(view.style(anc), anc_cb);
@@ -239,7 +238,7 @@ fn containing_block_width_from_parent(
         }
         Position::Static | Position::Relative | Position::Sticky => {
             while let Some(anc) = cursor {
-                if let Some(node) = view.nodes[anc as usize].taffy_node {
+                if let Some(node) = view.live_node(anc).and_then(|n| n.state().taffy_node) {
                     return layout_tree.content_box(node).0;
                 }
                 cursor = view.parent(anc);

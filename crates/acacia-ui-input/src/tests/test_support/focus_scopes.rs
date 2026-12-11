@@ -76,7 +76,9 @@ pub(crate) fn show(world: &mut World, canvas: acacia_core::Entity, node: u32, vi
         .resource_mut::<UiDocumentStore>()
         .get_mut(canvas)
         .expect("the canvas should still be mounted")
-        .set_visible_at(node, visible);
+        .live_node_mut(node)
+        .expect("node should be live")
+        .set_visible(visible);
     settle_documents(world);
     world
         .resource_mut::<acacia_window::WindowInputFrames>()

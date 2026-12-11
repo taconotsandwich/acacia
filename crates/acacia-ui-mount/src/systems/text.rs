@@ -208,11 +208,15 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 /// text nodes plus the controls that derive their display text (a placeholder
 /// or an IME preedit) instead of storing it as a text child.
 fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
-    for i in 0..state.node_count() {
-        let is_text = state.text_at(i as u32).is_some();
-        let derives_text = !is_text && crate::systems::controls::control_display_text(state, i as u32).is_some();
-        if is_text || derives_text {
-            state.nodes[i].mark(flags);
+    let mut cursor = 0u32;
+    while let Some(idx) = state.next_live_index(cursor) {
+        cursor = idx + 1;
+        let is_text = state.text_at(idx).is_some();
+        let derives_text = !is_text && crate::systems::controls::control_display_text(state, idx).is_some();
+        if (is_text || derives_text)
+            && let Some(mut live) = state.live_node_mut(idx)
+        {
+            live.mark_local(flags);
         }
     }
     // A derived box is drawn when its owner is, and its glyphs need placing in
@@ -224,7 +228,9 @@ fn mark_text_nodes_dirty(state: &mut MountedUiInstance, flags: DirtyFlags) {
         owners.push(owner);
     }
     for owner in owners {
-        state.nodes[owner as usize].mark(flags);
+        if let Some(mut live) = state.live_node_mut(owner) {
+            live.mark_local(flags);
+        }
     }
 }
 
@@ -267,22 +273,28 @@ pub fn ui_text_shaping_system(world: &mut World) {
             state.shaped_text_atlas_keys.clear();
             mark_text_nodes_dirty(state, DirtyFlags::PAINT_DIRTY);
         }
-        let node_count = state.node_count();
-        for i in 0..node_count {
-            let idx = i as u32;
+        let mut cursor = 0u32;
+        while let Some(idx) = state.next_live_index(cursor) {
+            cursor = idx + 1;
             // An element carries a shape only when it derived its own display
             // text (a control's IME preedit or placeholder); those glyphs need
             // atlas regions exactly like a document text node's do.
-            let derived_shape = state.shaped_text.contains_key(&idx);
-            if (!state.dom().nodes[i].is_text() && !derived_shape)
-                || !state.nodes[i].dirty.intersects(DirtyFlags::PAINT_DIRTY)
-            {
-                continue;
-            }
-            // A stroke or rendering mode change places glyphs again from the
-            // shape without reshaping.
-            let stroke_width = state.nodes[i].computed_style.text_stroke_width;
-            let use_sdf = use_sdf_text(render_mode, state.nodes[i].computed_style.text_rendering);
+            let (stroke_width, use_sdf) = {
+                let Some(live) = state.view().live_node(idx) else {
+                    continue;
+                };
+                let derived_shape = state.shaped_text.contains_key(&idx);
+                if (!live.node().is_text() && !derived_shape) || !live.state().dirty.intersects(DirtyFlags::PAINT_DIRTY)
+                {
+                    continue;
+                }
+                // A stroke or rendering mode change places glyphs again from the
+                // shape without reshaping.
+                (
+                    live.style().text_stroke_width,
+                    use_sdf_text(render_mode, live.style().text_rendering),
+                )
+            };
             let placed = state
                 .shaped_text_keys
                 .get(&idx)
@@ -331,16 +343,22 @@ pub fn refresh_document_glyph_uvs(store: &mut UiDocumentStore, atlas: &GlyphAtla
         if state.atlas_placement_revision == atlas.placement_revision() {
             continue;
         }
+        let mut dirty_nodes = Vec::new();
         for (&node, shaped) in &mut state.shaped_text {
             refresh_glyph_uvs(shaped, atlas, state.atlas_scale);
-            state.nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
             state.geometry_cache.remove(node);
+            dirty_nodes.push(node);
         }
         for (&(owner, _), derived) in state.generated.iter_mut() {
             if let Some(shaped) = &mut derived.shaped {
                 refresh_glyph_uvs(shaped, atlas, state.atlas_scale);
-                state.nodes[owner as usize].mark(DirtyFlags::PAINT_DIRTY);
                 state.geometry_cache.remove(owner);
+                dirty_nodes.push(owner);
+            }
+        }
+        for node in dirty_nodes {
+            if let Some(mut live) = state.live_node_mut(node) {
+                live.mark_local(DirtyFlags::PAINT_DIRTY);
             }
         }
         state.atlas_placement_revision = atlas.placement_revision();

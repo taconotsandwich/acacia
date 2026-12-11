@@ -8,13 +8,10 @@ pub fn set_inline_style_property(
 ) {
     let longhand =
         crate::longhand_id(property).expect("test property must be a canonical longhand");
-    state
-        .write_style_at(node_index, longhand, value, &[])
+    let mut node = state.live_node_mut(node_index).expect("test node must be live");
+    node.write_style(longhand, value, &[])
         .expect("test value must be one the runtime honors");
-    state.mark_dirty(
-        node_index,
-        DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
-    );
+    node.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
 }
 
 pub fn external_stylesheets_mount_in_authored_order_when_second_loads_first() {

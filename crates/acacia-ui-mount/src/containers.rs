@@ -11,8 +11,7 @@
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{ContainerBox, MediaEnvironment, QueryContainers, container_flip_readers};
 
-use crate::dom::DomTree;
-use crate::mounted::{MountedNode, MountedUiInstance};
+use crate::mounted::{MountedDom, MountedUiInstance};
 
 /// The query containers of a mounted canvas, as its last layout measured them.
 ///
@@ -20,8 +19,7 @@ use crate::mounted::{MountedNode, MountedUiInstance};
 /// the measurement, because naming a box moves nothing: a rename is a restyle
 /// of what reads the box, not a remeasurement of the box itself.
 pub(crate) struct Containers<'a> {
-    dom: &'a DomTree,
-    nodes: &'a [MountedNode],
+    view: MountedDom<'a>,
     /// Boxes to answer with in place of the ones the nodes hold, for asking
     /// what a layout that has not been committed yet would have answered.
     measured: Option<&'a [Option<ContainerBox>]>,
@@ -29,20 +27,15 @@ pub(crate) struct Containers<'a> {
 
 impl<'a> Containers<'a> {
     /// The containers as the canvas holds them.
-    pub fn stored(dom: &'a DomTree, nodes: &'a [MountedNode]) -> Self {
-        Self {
-            dom,
-            nodes,
-            measured: None,
-        }
+    pub fn stored(view: MountedDom<'a>) -> Self {
+        Self { view, measured: None }
     }
 
     /// The containers a just-finished layout pass measured, before they are
     /// written back to the nodes.
-    pub fn measured(dom: &'a DomTree, nodes: &'a [MountedNode], measured: &'a [Option<ContainerBox>]) -> Self {
+    pub fn measured(view: MountedDom<'a>, measured: &'a [Option<ContainerBox>]) -> Self {
         Self {
-            dom,
-            nodes,
+            view,
             measured: Some(measured),
         }
     }
@@ -51,19 +44,22 @@ impl<'a> Containers<'a> {
     fn box_of(&self, node: u32) -> Option<ContainerBox> {
         match self.measured {
             Some(measured) => measured.get(node as usize).copied().flatten(),
-            None => self.nodes[node as usize].container,
+            None => self.view.live_node(node)?.state().container,
         }
     }
     /// Walk ancestors starting at `current` to find the nearest matching query container.
     pub(crate) fn query_ancestor(&self, mut current: Option<u32>, name: Option<&str>) -> Option<ContainerBox> {
         while let Some(node) = current {
+            let Some(live) = self.view.live_node(node) else {
+                break;
+            };
             if let Some(container) = self.box_of(node) {
-                let named = self.nodes[node as usize].computed_style.container_name.as_deref();
+                let named = live.style().container_name.as_deref();
                 if name.is_none() || named == name {
                     return Some(container);
                 }
             }
-            current = self.dom.nodes[node as usize].parent;
+            current = live.parent();
         }
         None
     }
@@ -73,7 +69,8 @@ impl QueryContainers for Containers<'_> {
     fn query_container(&self, element: u32, name: Option<&str>) -> Option<ContainerBox> {
         // A box is never its own container: a query is asked of the box an
         // element is laid out inside, so the search starts at its parent.
-        self.query_ancestor(self.dom.nodes[element as usize].parent, name)
+        let parent = self.view.live_node(element)?.parent();
+        self.query_ancestor(parent, name)
     }
 }
 
@@ -83,17 +80,19 @@ impl QueryContainers for Containers<'_> {
 /// that is what a query written under it is asking about: a padded box that
 /// fits a 400px child is not a 400px container.
 fn measure(state: &MountedUiInstance) -> Vec<Option<ContainerBox>> {
-    (0..state.node_count())
-        .map(|index| {
-            let kind = state.nodes[index].computed_style.container_type;
-            if !kind.is_container() {
-                return None;
-            }
-            let taffy = state.nodes[index].taffy_node?;
-            let (width, height) = state.layout_tree.content_box(taffy);
-            Some(ContainerBox { width, height, kind })
-        })
-        .collect()
+    let mut boxes = vec![None; state.node_count()];
+    for live in state.live_nodes() {
+        let kind = live.style().container_type;
+        if !kind.is_container() {
+            continue;
+        }
+        let Some(taffy) = live.state().taffy_node else {
+            continue;
+        };
+        let (width, height) = state.layout_tree.content_box(taffy);
+        boxes[live.index() as usize] = Some(ContainerBox { width, height, kind });
+    }
+    boxes
 }
 
 /// Take in what the layout pass that just ran measured, and say whether the
@@ -123,26 +122,27 @@ pub(crate) fn settle_with_motion(
     // no query to answer differently, whatever its rules ask, and measuring it
     // is what that costs: the common document pays one walk and no allocation.
     let none_now = state
-        .nodes
-        .iter()
-        .all(|node| !node.computed_style.container_type.is_container());
-    let none_before = state.nodes.iter().all(|node| node.container.is_none());
+        .live_nodes()
+        .all(|node| !node.style().container_type.is_container());
+    let none_before = state.live_nodes().all(|node| node.state().container.is_none());
     if none_now && none_before {
         return false;
     }
     let boxes = measure(state);
 
+    let view = state.view();
     let readers = container_flip_readers(
-        &state.view(),
-        state.node_count() as u32,
+        &view,
+        view.live_nodes().map(|node| node.index()),
         &state.stylesheets,
         media,
-        &Containers::stored(state.dom(), &state.nodes),
-        &Containers::measured(state.dom(), &state.nodes, &boxes),
+        &Containers::stored(view),
+        &Containers::measured(view, &boxes),
     );
-    for (node, container) in state.nodes.iter_mut().zip(boxes.iter()) {
-        node.container = *container;
-    }
+    state.for_each_live_node_mut(|mut node| {
+        let index = node.index() as usize;
+        node.state_mut().container = boxes[index];
+    });
     if readers.is_empty() {
         return false;
     }
@@ -165,7 +165,9 @@ pub(crate) fn settle_with_motion(
     // A flipped rule changes what the elements it matches inherit down, so
     // each is marked the way any other style change on that element is.
     for node in readers {
-        state.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
+        if let Some(mut live) = state.live_node_mut(node) {
+            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        }
     }
     crate::systems::style::resolve_styles_with_motion(state, media, motion);
     state.any_dirty(DirtyFlags::LAYOUT_DIRTY)

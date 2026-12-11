@@ -38,5 +38,10 @@ pub fn viewport_scroll_area(world: &World, entity: acacia_core::Entity) -> crate
 /// The offset `selector` holds.
 pub fn offset_of(world: &World, entity: acacia_core::Entity, selector: &str) -> [f32; 2] {
     let node = node_index(world, entity, selector);
-    canvas(world, entity).nodes[node as usize].scroll_offset
+    canvas(world, entity)
+        .view()
+        .live_node(node)
+        .unwrap()
+        .state()
+        .scroll_offset
 }

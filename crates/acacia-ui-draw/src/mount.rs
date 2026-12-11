@@ -22,7 +22,7 @@ use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::ClipShape;
 use acacia_ui_style::Transform;
 
-use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
 use acacia_ui_mount::systems::coordinates::{ChildSpace, NodeCoordinates, content_rect};
 use acacia_ui_mount::systems::mount::MountLayers;
 
@@ -141,9 +141,9 @@ pub(super) fn paint_canvas(
         let entity = mounts.pending[index].entity;
         paint_part(entity, &mut mounted, Part::Popups, mounts, builder);
         builder.leave_mount(scope);
-        for node in &mut mounted.nodes {
-            node.dirty.remove(DirtyFlags::PAINT_DIRTY);
-        }
+        mounted.for_each_live_node_mut(|mut live| {
+            live.clear_dirty(DirtyFlags::PAINT_DIRTY);
+        });
         mounts.pending[index].state = Some(mounted);
     }
     mounts.drawn.clear();
@@ -163,25 +163,20 @@ fn paint_part(
 ) {
     let outer = mounts.canvas.replace(entity);
     let focused_node = state.focused_node;
+    let caret_shown = focused_node.is_none_or(|node| state.caret_blink.shown(node));
+    let root = state.root();
+    let paint = state.paint_view();
     // What the focused field is doing is what a caret, a highlight and a
     // preedit are drawn from; no other field has any of the three on screen.
-    let focused_field = focused_node.and_then(|node| state.text_fields.get(&node));
-    let caret_shown = focused_node.is_none_or(|node| state.caret_blink.shown(node));
-    let view = MountedDom {
-        dom: &state.dom,
-        nodes: &state.nodes,
-        visual_order: &state.visual_order,
-        popups: &state.popups,
-        text_fields: &state.text_fields,
-        parts: &state.parts,
-    };
+    let focused_field = focused_node.and_then(|node| paint.view.text_fields.get(&node));
     let roots: Vec<u32> = match part {
-        Part::Document => vec![state.root()],
-        Part::Popups => state
+        Part::Document => vec![root],
+        Part::Popups => paint
+            .view
             .popups
             .iter()
             .map(|popup| popup.node)
-            .filter(|&node| view.is_displayed(node))
+            .filter(|&node| paint.view.is_displayed(node))
             .collect(),
     };
     for node in roots {
@@ -189,17 +184,17 @@ fn paint_part(
             builder.clip_to_root();
         }
         paint_node_cached(
-            view,
-            &state.layout_tree,
-            &state.inline_layout,
-            &state.shaped_text,
-            &state.shaped_text_keys,
-            &mut state.geometry_cache,
-            &state.compositor_opacity,
+            paint.view,
+            paint.layout_tree,
+            paint.inline_layout,
+            paint.shaped_text,
+            paint.shaped_text_keys,
+            paint.geometry_cache,
+            paint.compositor_opacity,
             focused_node,
             focused_field,
             caret_shown,
-            &state.generated,
+            paint.generated,
             node,
             ChildSpace::root(),
             mounts,

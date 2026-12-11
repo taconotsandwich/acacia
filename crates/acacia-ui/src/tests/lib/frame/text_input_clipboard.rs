@@ -22,7 +22,9 @@ fn seeded_field(doc: &str, value: &str) -> (World, acacia_core::Entity, u32) {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .expect("the canvas is mounted")
-        .write_text_at(input, value)
+        .live_node_mut(input)
+        .expect("input is live")
+        .write_text(value)
         .expect("an input holds its own text");
     placeholder_frame(&mut world);
     pointer_frame(&mut world, IN_FIELD, &["LeftButton"]);

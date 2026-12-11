@@ -28,9 +28,7 @@ const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
 /// The fill `node` resolved to, as `[r, g, b, a]`.
 fn fill(world: &World, entity: acacia_core::Entity, node: u32) -> [f32; 4] {
-    let color = canvas(world, entity).nodes[node as usize]
-        .computed_style
-        .background_color;
+    let color = canvas(world, entity).style(node).background_color;
     [color.r, color.g, color.b, color.a]
 }
 
@@ -41,7 +39,13 @@ fn same(left: [f32; 4], right: [f32; 4]) -> bool {
 
 /// Whether `node` holds `state`.
 fn holds(world: &World, entity: acacia_core::Entity, node: u32, state: PseudoState) -> bool {
-    canvas(world, entity).nodes[node as usize].pseudo_state.contains(state)
+    canvas(world, entity)
+        .view()
+        .live_node(node)
+        .unwrap()
+        .state()
+        .pseudo_state
+        .contains(state)
 }
 
 /// The pointer leaves `window`, and the frame that reports it is routed on
@@ -301,7 +305,12 @@ fn shift_turns_a_vertical_wheel_horizontal_except_on_macos() {
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -60.0]);
     route_frame(&mut world);
     assert_eq!(
-        canvas(&world, entity).nodes[across as usize].scroll_offset,
+        canvas(&world, entity)
+            .view()
+            .live_node(across)
+            .unwrap()
+            .state()
+            .scroll_offset,
         [0.0, 0.0],
         "a vertical wheel has nothing to move in a box that only scrolls across"
     );
@@ -309,7 +318,12 @@ fn shift_turns_a_vertical_wheel_horizontal_except_on_macos() {
     drive_window_wheel(&mut world, [20.0, 20.0], &[], [0.0, -60.0]);
     window_keys(&mut world, PRIMARY_WINDOW_ID, &["ShiftLeft"]);
     route_frame(&mut world);
-    let offset = canvas(&world, entity).nodes[across as usize].scroll_offset;
+    let offset = canvas(&world, entity)
+        .view()
+        .live_node(across)
+        .unwrap()
+        .state()
+        .scroll_offset;
     if cfg!(target_os = "macos") {
         // macOS turns a shifted wheel itself, so what it reports is already
         // the axis the user meant.
@@ -337,7 +351,11 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 
 /// Whether `node` waits to be restyled.
 fn restyled(world: &World, entity: acacia_core::Entity, node: u32) -> bool {
-    canvas(world, entity).nodes[node as usize]
+    canvas(world, entity)
+        .view()
+        .live_node(node)
+        .unwrap()
+        .state()
         .dirty
         .contains(DirtyFlags::STYLE_DIRTY)
 }

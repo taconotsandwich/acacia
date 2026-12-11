@@ -16,7 +16,11 @@ fn replaced_image<'a>(view: MountedDom<'a>, idx: u32) -> ReplacedImage<'a> {
         return ReplacedImage::Package(source, view.image_placement(idx));
     }
     // A `src` naming a vector image is filled as paths, never sampled.
-    if view.node(idx).tag != "img" || view.nodes[idx as usize].vector_image.is_some() {
+    if view.node(idx).tag != "img"
+        || view
+            .live_node(idx)
+            .is_some_and(|live| live.state().vector_image.is_some())
+    {
         return ReplacedImage::None;
     }
     match view.value(idx, "src") {
@@ -286,7 +290,11 @@ fn emit_cached_node_geometry(
         super::path::append_path(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
         super::vector::append_vector_image(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
-        if let (true, Some(shaped), Some(node)) = (own_text, shaped, view.nodes[idx as usize].taffy_node) {
+        if let (true, Some(shaped), Some(node)) = (
+            own_text,
+            shaped,
+            view.live_node(idx).and_then(|live| live.state().taffy_node),
+        ) {
             let content = field_text_rect(view, layout_tree, idx, node, *absolute_layout);
             let content = field_scroll::scrolled(&content, scroll);
             super::geometry::append_shaped_text(
@@ -316,7 +324,10 @@ pub(super) fn prepare_node_geometry(
     hidden: bool,
 ) {
     let cb_width = containing_block_width(ctx.view, ctx.layout_tree, idx, absolute_layout.width);
-    if !ctx.view.nodes[idx as usize].dirty.intersects(DirtyFlags::PAINT_DIRTY)
+    let Some(live) = ctx.view.live_node(idx) else {
+        return;
+    };
+    if !live.state().dirty.intersects(DirtyFlags::PAINT_DIRTY)
         && ctx
             .cache
             .get(idx)
@@ -334,11 +345,10 @@ pub(super) fn prepare_node_geometry(
     let geometry = if hidden {
         NodeGeometry::default()
     } else {
-        let direct_text = view.dom.direct_text_nodes(idx).next();
+        let direct_text = view.direct_text_nodes(idx).next();
         let placeholder = acacia_ui_mount::systems::controls::placeholder_display_text(view, idx);
-        let placeholder_color = placeholder.map(|_| {
-            acacia_ui_mount::systems::controls::placeholder_color(style, view.nodes[idx as usize].placeholder_color)
-        });
+        let placeholder_color = placeholder
+            .map(|_| acacia_ui_mount::systems::controls::placeholder_color(style, live.state().placeholder_color));
         let field = ctx.focused_field.filter(|_| ctx.focused_node == Some(idx));
         let selection = field.map_or_else(TextSelection::default, |field| field.selection());
         let active_composition = field.and_then(TextFieldState::composition);
@@ -374,7 +384,8 @@ pub(super) fn prepare_node_geometry(
             control_selection = mapped(control_selection.start)..mapped(control_selection.end);
             composition_range = composition_range.map(|range| mapped(range.start)..mapped(range.end));
         }
-        let selected_run = view.nodes[idx as usize]
+        let selected_run = live
+            .state()
             .selection_style
             .and_then(|fragment| fragment.color)
             .filter(|_| {
@@ -402,7 +413,7 @@ pub(super) fn prepare_node_geometry(
         } else {
             style.opacity
         };
-        let text_layout = view.nodes[idx as usize].taffy_node.map_or(absolute_layout, |node| {
+        let text_layout = live.state().taffy_node.map_or(absolute_layout, |node| {
             field_text_rect(view, layout_tree, idx, node, absolute_layout)
         });
         let scroll = field_scroll::paint_scroll(view, idx, &text_layout, &text_input_paint);

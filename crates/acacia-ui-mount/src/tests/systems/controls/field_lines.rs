@@ -28,8 +28,9 @@ fn holding(field: &str, top: f32, align: &str, value: &str) -> (World, acacia_co
             .resource_mut::<UiDocumentStore>()
             .get_mut(entity)
             .expect("the canvas is mounted");
-        assert_eq!(state.write_text_at(node, value), Ok(true));
-        state.text_field_mut(node).seat_after(value);
+        let mut live = state.live_node_mut(node).expect("field is live");
+        assert_eq!(live.write_text(value), Ok(true));
+        live.text_field_mut().seat_after(value);
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

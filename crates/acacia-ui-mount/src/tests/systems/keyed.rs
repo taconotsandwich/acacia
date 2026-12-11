@@ -78,9 +78,7 @@ fn keyed_selection_prunes_atomically_and_never_selects_a_recycled_position() {
                 .unwrap()
                 .mounted
                 .iter()
-                .all(|(_, item)| !state
-                    .view()
-                    .is_selected(state.collections.projection(0).unwrap().items[*item].root))
+                .all(|(_, item)| !state.view().is_selected(item.root))
         );
         crate::apply_presentation_collection_diff(
             state,
@@ -148,7 +146,15 @@ fn keyed_tree_collapse_restores_focus_and_anchor_to_the_visible_parent() {
     let state = store.get(canvas).unwrap();
     let list = state.element_handle("list").unwrap();
     assert_eq!(focused_key(state), Some(key(0)));
-    assert_eq!(state.nodes[state.resolve(list).unwrap() as usize].scroll_offset[1], 0.0);
+    assert_eq!(
+        state
+            .view()
+            .live_node(state.resolve(list).unwrap())
+            .unwrap()
+            .state()
+            .scroll_offset[1],
+        0.0
+    );
     assert_eq!(crate::presentation_selected_key(state, list), Ok(Some(key(50))));
     assert_eq!(crate::presentation_selected_index(state, list), Ok(None));
 }

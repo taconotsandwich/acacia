@@ -105,7 +105,7 @@ impl Harness {
         let store = self.world.resource::<UiDocumentStore>();
         let instance = store.get(self.canvas)?;
         let node = instance.resolve(self.element).ok()?;
-        instance.nodes[node as usize].image_source.clone()
+        instance.view().live_node(node)?.state().image_source.clone()
     }
 
     fn source(&self) -> UiDynamicSourceId {
@@ -207,7 +207,9 @@ fn refusals_leave_the_element_as_it_was() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(harness.canvas)
         .expect("the canvas is mounted")
-        .set_image_source_at(IMAGE, Some(attached.clone()));
+        .live_node_mut(IMAGE)
+        .expect("image node is live")
+        .set_image_source(Some(attached.clone()));
     assert_eq!(harness.show(target), Err(UiElementImageRefusal::AlreadyAttached));
     assert_eq!(harness.set(None), Ok(()));
     assert_eq!(harness.drawn(), Some(attached));
@@ -265,7 +267,9 @@ fn a_source_does_not_outlive_its_canvas_or_its_element() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(harness.canvas)
         .expect("the canvas is mounted")
-        .set_image_source_at(IMAGE, None);
+        .live_node_mut(IMAGE)
+        .expect("image node is live")
+        .set_image_source(None);
     ui_element_image_system(&mut harness.world);
     assert_eq!(harness.sources(), 0);
     assert_eq!(harness.shown(), None);

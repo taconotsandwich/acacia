@@ -103,7 +103,7 @@ fn resolve(length: LengthPercentageAuto, extent: f32, auto: f32) -> f32 {
 }
 
 fn extent(state: &MountedUiInstance, owner: u32) -> Option<f32> {
-    let id = state.nodes[owner as usize].taffy_node?;
+    let id = state.view().live_node(owner)?.state().taffy_node?;
     let (width, height) = state.layout_tree.content_box(id);
     Some(([width, height][axis(state.view(), owner)] - THICKNESS).max(0.0))
 }
@@ -148,8 +148,10 @@ fn box_extra(state: &MountedUiInstance, owner: u32, pane: u32) -> f32 {
     if style.box_sizing == acacia_ui_style::BoxSizing::BorderBox {
         return 0.0;
     }
-    let width = state.nodes[owner as usize]
-        .taffy_node
+    let width = state
+        .view()
+        .live_node(owner)
+        .and_then(|live| live.state().taffy_node)
         .map(|id| state.layout_tree.content_box(id).0)
         .unwrap_or(0.0);
     let resolve = |value: LengthPercentage| value.resolve(width);
@@ -172,8 +174,10 @@ pub fn set_value(state: &mut MountedUiInstance, owner: u32, wanted: f32) -> Opti
     }
     let (min, max) = range(state, owner);
     let value = wanted.clamp(min, max);
-    let changed = state.set_value_at(owner, "open", "true");
-    let changed = state.set_value_at(owner, "value", &acacia_ui_controls::format_canonical(value)) || changed;
+    let formatted = acacia_ui_controls::format_canonical(value);
+    let mut live = state.live_node_mut(owner)?;
+    let changed = live.set_value("open", "true");
+    let changed = live.set_value("value", &formatted) || changed;
     changed.then_some(value)
 }
 
@@ -181,7 +185,9 @@ pub(crate) fn value_changed(state: &mut MountedUiInstance, owner: u32, name: &st
     if !is_split(state.view(), owner) || !matches!(name, "value" | "open" | "aria-orientation" | "min" | "max") {
         return;
     }
-    state.mark_dirty(owner, DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
+    if let Some(mut live) = state.live_node_mut(owner) {
+        live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::SEMANTICS_DIRTY);
+    }
     if !expanded(state.view(), owner)
         && let (Some([first, _]), Some(focused)) = (panes(state.view(), owner), state.focused_node)
         && crate::systems::focus::contains(state.view(), first, focused)
@@ -208,7 +214,9 @@ pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
 // before the layout pass finishes so callers and separator geometry agree.
 pub fn settle(state: &mut MountedUiInstance) -> bool {
     let mut changed = false;
-    for owner in 0..state.node_count() as u32 {
+    let mut cursor = 0u32;
+    while let Some(owner) = state.next_live_index(cursor) {
+        cursor = owner + 1;
         if !is_split(state.view(), owner) {
             continue;
         }
@@ -219,8 +227,10 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
         } else {
             0.0
         };
-        if (current - desired).abs() > 0.00001 {
-            changed |= state.set_value_at(owner, "value", &acacia_ui_controls::format_canonical(desired));
+        if (current - desired).abs() > 0.00001
+            && let Some(mut live) = state.live_node_mut(owner)
+        {
+            changed |= live.set_value("value", &acacia_ui_controls::format_canonical(desired));
         }
         let Some(length) = extent(state, owner) else {
             continue;
@@ -231,23 +241,30 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
         for (index, pane) in panes.into_iter().enumerate() {
             let fraction = if index == 0 { desired } else { 1.0 - desired };
             let basis = (length * fraction - box_extra(state, owner, pane)).max(0.0);
-            let node = &mut state.nodes[pane as usize];
-            let style = &mut node.computed_style;
-            if matches!(style.flex_basis,LengthPercentageAuto::Px(held) if (held-basis).abs()<0.0001)
-                && style.flex_grow == 0.0
-                && style.flex_shrink == 0.0
-            {
-                continue;
+            let taffy_update = {
+                let Some(mut live) = state.live_node_mut(pane) else {
+                    continue;
+                };
+                let node = live.state_mut();
+                let style = &mut node.computed_style;
+                if matches!(style.flex_basis, LengthPercentageAuto::Px(held) if (held - basis).abs() < 0.0001)
+                    && style.flex_grow == 0.0
+                    && style.flex_shrink == 0.0
+                {
+                    continue;
+                }
+                style.flex_basis = LengthPercentageAuto::Px(basis);
+                style.flex_grow = 0.0;
+                style.flex_shrink = 0.0;
+                let taffy_style = node
+                    .taffy_node
+                    .map(|id| (id, acacia_ui_layout::computed_to_taffy(style)));
+                node.mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                taffy_style
+            };
+            if let Some((id, taffy_style)) = taffy_update {
+                state.layout_tree.set_style(id, taffy_style);
             }
-            style.flex_basis = LengthPercentageAuto::Px(basis);
-            style.flex_grow = 0.0;
-            style.flex_shrink = 0.0;
-            if let Some(id) = node.taffy_node {
-                state
-                    .layout_tree
-                    .set_style(id, acacia_ui_layout::computed_to_taffy(style));
-            }
-            node.mark(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
             changed = true;
         }
     }
@@ -256,8 +273,8 @@ pub fn settle(state: &mut MountedUiInstance) -> bool {
 
 pub fn separator(view: MountedDom<'_>, tree: &LayoutTree, owner: u32, rect: Rect) -> Option<[f32; 4]> {
     let [first, second] = panes(view, owner)?;
-    let first = tree.layout(view.nodes[first as usize].taffy_node?);
-    let second = tree.layout(view.nodes[second as usize].taffy_node?);
+    let first = tree.layout(view.live_node(first)?.state().taffy_node?);
+    let second = tree.layout(view.live_node(second)?.state().taffy_node?);
     Some(if axis(view, owner) == 0 {
         [
             rect.x + first.x + first.width,

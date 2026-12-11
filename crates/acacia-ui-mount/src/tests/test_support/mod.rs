@@ -43,9 +43,9 @@ pub fn record(work: Work) {
 }
 
 pub fn record_layout(state: &crate::MountedUiInstance) {
-    for (index, node) in state.nodes.iter().enumerate() {
-        if node.dirty.contains(acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY) {
-            record(Work::Layout(index as u32));
+    for node in state.live_nodes() {
+        if node.state().dirty.contains(acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY) {
+            record(Work::Layout(node.index()));
         }
     }
 }

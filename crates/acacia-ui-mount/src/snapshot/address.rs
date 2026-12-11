@@ -12,13 +12,11 @@ pub fn capture(state: &MountedUiInstance, node: u32) -> Option<Address> {
     let definition = &state.collection_views[view];
     let projection = state.collections.projection(view)?;
     let template = &state.item_templates[definition.template as usize];
-    let (key, _) = projection.mounted.iter().find(|(_, slot)| *slot == item)?;
+    let (key, projected) = projection.mounted.get(item)?;
     Some(Address::Item {
         view: state.compiled_nodes[definition.element as usize],
         key: key.clone(),
-        node: *template
-            .compiled_nodes
-            .get((node - projection.items[item].root) as usize)?,
+        node: *template.compiled_nodes.get((node - projected.root) as usize)?,
     })
 }
 
@@ -55,7 +53,7 @@ pub fn resolve(state: &MountedUiInstance, address: &Address) -> Result<u32, UiSn
                 .iter()
                 .position(|id| id == node)
                 .ok_or_else(|| invalid("snapshot node is outside its item template"))?;
-            Ok(projection.items[item].root + local as u32)
+            Ok(projection.mounted[item].1.root + local as u32)
         }
     }
 }

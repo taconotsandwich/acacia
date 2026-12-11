@@ -30,7 +30,7 @@ impl MountedUiInstance {
         let (view, item) = self.projected_item(node)?;
         self.collection_views[view].overscan?;
         let projection = self.collections.projection(view)?;
-        let root = projection.items[item].root;
+        let root = projection.mounted[item].1.root;
         Some(CollectionFocus {
             view,
             key: self.nodes[root as usize].item_key.clone()?,
@@ -101,7 +101,7 @@ impl MountedUiInstance {
         let Some(projection) = self.collections.projection(view) else {
             return;
         };
-        let Some(item) = projection.item_of(&focus.key).map(|item| &projection.items[item]) else {
+        let Some(item) = projection.item_of(&focus.key).map(|item| &projection.mounted[item].1) else {
             return;
         };
         let target = item.root + focus.local.min(item.length - 1);
@@ -176,7 +176,7 @@ impl MountedUiInstance {
             .collections
             .projection(view)
             .ok_or(UiCommandError::UnknownElement)?;
-        let item = &projection.items[projection.item_of(key).ok_or(UiCommandError::UnknownElement)?];
+        let item = &projection.mounted[projection.item_of(key).ok_or(UiCommandError::UnknownElement)?].1;
         if local >= item.length {
             return Err(UiCommandError::UnknownElement);
         }

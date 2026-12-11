@@ -229,7 +229,7 @@ pub(crate) fn push_compiled_node(
         let index = nodes.len() as u32;
         let node = compiled.node(id).expect("validated compiled node");
         mounted[id.index() as usize] = Some(index);
-        let mut dom = match &node.kind {
+        let dom = match &node.kind {
             CompiledNodeKind::Text(text) => DomNode::new_text(compiled.strings().get(*text).unwrap_or_default()),
             CompiledNodeKind::Element(element) => {
                 let mut dom = DomNode::new(compiled.string(element.tag));
@@ -260,8 +260,8 @@ pub(crate) fn push_compiled_node(
             }
         };
 
-        dom.parent = parent;
         nodes.push(dom);
+        super::live::set_parent(nodes, index, parent);
         if let Some(parent) = parent {
             nodes[parent as usize].children.push(index);
         }

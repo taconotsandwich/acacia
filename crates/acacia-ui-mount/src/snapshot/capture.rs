@@ -24,11 +24,10 @@ pub fn capture(state: &MountedUiInstance) -> Result<Snapshot, UiSnapshotError> {
         });
     }
     let nodes = state
-        .nodes
-        .iter()
-        .enumerate()
-        .filter_map(|(index, node)| {
-            let address = address::capture(state, index as u32)?;
+        .live_nodes()
+        .filter_map(|live| {
+            let address = address::capture(state, live.index())?;
+            let node = live.state();
             Some(
                 node.custom_states
                     .iter()

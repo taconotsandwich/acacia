@@ -68,11 +68,14 @@ pub fn flush(
         return;
     };
     for pending in std::mem::take(&mut state.pending_selections) {
+        let Ok(element) = state.resolve(pending.id) else {
+            continue;
+        };
         publish(
             state,
             Some(&mut *stream),
             canvas,
-            pending.element,
+            element,
             &pending.selection,
             modifiers,
         );
@@ -90,8 +93,11 @@ fn flush_text(
     modifiers: UiActionModifiers,
 ) {
     for pending in std::mem::take(&mut state.pending_text_selections) {
+        let Ok(control) = state.resolve(pending.id) else {
+            continue;
+        };
         // A field recycled since it moved has nothing left to report.
-        let Some(field) = state.text_field(pending.control) else {
+        let Some(field) = state.text_field(control) else {
             continue;
         };
         if pending.edited || field.selection() == pending.before {
@@ -100,7 +106,7 @@ fn flush_text(
         super::push_ui_event(
             Some(&mut *stream),
             canvas,
-            super::UiActionSource::new(state, pending.control),
+            super::UiActionSource::new(state, control),
             state.target_window,
             UiEventKey::change(UiPropertyId::TEXT_SELECTION),
             modifiers,

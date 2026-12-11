@@ -57,7 +57,11 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
         );
         assert!(!state.shaped_text.contains_key(&input));
         assert!(
-            state.nodes[input as usize]
+            state
+                .view()
+                .live_node(input)
+                .unwrap()
+                .state()
                 .dirty
                 .contains(DirtyFlags::LAYOUT_DIRTY),
             "a field whose display text is derived has to be re-shaped after a font load"
@@ -74,7 +78,11 @@ fn a_late_font_load_reshapes_the_placeholder_instead_of_losing_it() {
         let state = canvas(&world, entity);
         assert!(!state.shaped_text.contains_key(&input));
         assert!(
-            state.nodes[input as usize]
+            state
+                .view()
+                .live_node(input)
+                .unwrap()
+                .state()
                 .dirty
                 .contains(DirtyFlags::LAYOUT_DIRTY),
             "a font-less pass leaves the field to be re-shaped later"

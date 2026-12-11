@@ -76,12 +76,14 @@ impl MountedUiInstance {
     /// The arrow parent's origin relative to the popup's final origin. Read
     /// layout rather than the previous frame's popup/arrow projection.
     fn origin_in_popup(&self, mut node: u32, popup: u32) -> Option<[f32; 2]> {
+        let view = self.view();
         let mut origin = [0.0; 2];
         while node != popup {
             let layout = self.laid_out(node)?;
-            node = self.view().parent(node)?;
-            origin[0] += layout.x - self.nodes[node as usize].scroll_offset[0];
-            origin[1] += layout.y - self.nodes[node as usize].scroll_offset[1];
+            node = view.parent(node)?;
+            let scroll = view.live_node(node)?.state().scroll_offset;
+            origin[0] += layout.x - scroll[0];
+            origin[1] += layout.y - scroll[1];
         }
         Some(origin)
     }

@@ -373,7 +373,10 @@ fn advance(
         None => area.offset[axis],
     });
     put(state, node, wanted, moved);
-    motion.wrote = state.nodes[node as usize].scroll_offset;
+    motion.wrote = state
+        .view()
+        .live_node(node)
+        .map_or(motion.wrote, |live| live.state().scroll_offset);
     let blocked = AXES
         .iter()
         .all(|&axis| motion.curves[axis].is_none() || motion.wrote[axis] != wanted[axis]);

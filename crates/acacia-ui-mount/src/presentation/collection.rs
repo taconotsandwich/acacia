@@ -259,9 +259,12 @@ fn commit(state: &mut MountedUiInstance, collection: UiCollectionId, records: Ve
     }
     state.project_collection(collection);
     for (element, selection) in selections {
-        state.set_selection_at(element, selection);
-        if crate::systems::controls::select::is_select(state.view(), element) {
-            state.mark_dirty(element, acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY);
+        let is_select = crate::systems::controls::select::is_select(state.view(), element);
+        if let Some(mut live) = state.live_node_mut(element) {
+            live.set_selection(selection);
+            if is_select {
+                live.mark_dirty(acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY);
+            }
         }
     }
     true

@@ -63,12 +63,9 @@ pub fn table_pointer_and_keyboard_sort_preserve_keys_and_source_records() {
 }
 
 pub(crate) fn projected(state: &MountedUiInstance) -> Vec<UiSelectionKey> {
-    state
-        .collections
-        .projection(0)
-        .unwrap()
-        .mounted
-        .iter()
-        .map(|(key, _)| key.clone())
+    let table = state.collection_views[0].element;
+    let view = state.view();
+    view.element_children(table)
+        .filter_map(|child| view.live_node(child)?.state().item_key.clone())
         .collect()
 }

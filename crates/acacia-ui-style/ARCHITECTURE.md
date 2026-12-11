@@ -77,7 +77,9 @@ Package: `acacia-ui`. Zone: runtime.
 6. Pseudo-classes and pseudo-elements are closed sets: an unknown name
    is refused at the parse with a diagnostic, never left unmatched.
 7. A `@container` query reads only sizes, and a query no container
-   answers matches nothing.
+   answers matches nothing. `condition_flip_readers` and
+   `container_flip_readers` take a candidate node iterator so callers
+   restrict invalidation scans to live nodes.
 8. The authoring fragment's property, shorthand and keyword entries are
    generated from the registry, so the two cannot disagree. Keywords are
    filed once for the engine and keyed by spelling.

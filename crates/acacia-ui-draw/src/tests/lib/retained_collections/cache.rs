@@ -47,7 +47,15 @@ fn chart_layout_keeps_geometry_outside_its_changed_placement() {
             state.geometry_cache.get(node).is_some(),
             "unchanged geometry for {node} survives layout"
         );
-        assert!(!state.nodes[node as usize].dirty.contains(DirtyFlags::PAINT_DIRTY));
+        assert!(
+            !state
+                .view()
+                .live_node(node)
+                .unwrap()
+                .state()
+                .dirty
+                .contains(DirtyFlags::PAINT_DIRTY)
+        );
     }
 }
 
@@ -117,7 +125,10 @@ fn reinstalling_outer_lines_keeps_an_embedded_contexts_independent_shape() {
     settle(&mut world);
     assert!(canvas(&world, entity).shaped_text.contains_key(&nested));
     let outer = node_index(&world, entity, "#outer");
-    state_mut(&mut world, entity).write_class_at(outer, "narrow", true);
+    state_mut(&mut world, entity)
+        .live_node_mut(outer)
+        .unwrap()
+        .write_class("narrow", true);
     settle(&mut world);
     assert!(
         canvas(&world, entity).shaped_text.contains_key(&nested),

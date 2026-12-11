@@ -34,11 +34,11 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
             for _ in 1..plan.run_children.len() {
                 extra_contexts.push(context_box(layout_tree, root));
             }
-            if let Some(parent) = view.nodes[root as usize].taffy_node {
+            if let Some(parent) = view.live_node(root).and_then(|n| n.state().taffy_node) {
                 for slot in &plan.slots {
                     match *slot {
                         BlockChildSlot::Node(child) => {
-                            if let Some(taffy) = view.nodes[child as usize].taffy_node {
+                            if let Some(taffy) = view.live_node(child).and_then(|n| n.state().taffy_node) {
                                 layout_tree.add_child(parent, taffy);
                             }
                         }
@@ -58,7 +58,7 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
                     extra_contexts,
                 },
             );
-        } else if let Some(parent) = view.nodes[root as usize].taffy_node {
+        } else if let Some(parent) = view.live_node(root).and_then(|n| n.state().taffy_node) {
             layout_tree.add_child(parent, context.taffy_node);
         }
         contexts.insert(root, context);
@@ -79,16 +79,19 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
                 .and_then(|split| split.extra_contexts.get(run_idx - 1))
                 .map(|state| state.taffy_node)
         };
-        if let (Some(context), Some(child)) = (target_taffy, view.nodes[node as usize].taffy_node) {
+        if let (Some(context), Some(child)) = (target_taffy, view.live_node(node).and_then(|n| n.state().taffy_node)) {
             layout_tree.add_child(context, child);
         }
     }
 
-    for parent_index in 0..view.len() {
-        let parent = parent_index as u32;
+    for live in view.live_nodes() {
+        let parent = live.index();
         if discovery.splits.contains_key(&parent) {
             continue;
         }
+        let Some(parent_taffy) = live.state().taffy_node else {
+            continue;
+        };
         for &child in view.children(parent) {
             if discovery.managed_by.contains_key(&child)
                 || discovery.box_owner.contains_key(&child)
@@ -96,11 +99,8 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
             {
                 continue;
             }
-            if let (Some(parent), Some(child)) = (
-                view.nodes[parent as usize].taffy_node,
-                view.nodes[child as usize].taffy_node,
-            ) {
-                layout_tree.add_child(parent, child);
+            if let Some(child_taffy) = view.live_node(child).and_then(|n| n.state().taffy_node) {
+                layout_tree.add_child(parent_taffy, child_taffy);
             }
         }
     }
@@ -126,7 +126,12 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
 /// Reserve first-write ownership immediately; its child list is attached with
 /// the rest of the batch at the frame boundary.
 pub(crate) fn stage_context(state: &mut MountedUiInstance, element: u32) {
-    if state.nodes[element as usize].taffy_node.is_some() && state.view().children(element).is_empty() {
+    if state
+        .view()
+        .live_node(element)
+        .is_some_and(|n| n.state().taffy_node.is_some())
+        && state.view().children(element).is_empty()
+    {
         let context = state
             .inline_layout
             .retired_contexts
@@ -214,11 +219,19 @@ pub(super) fn prepare_inline_layout_styles(
         }
     }
 
-    for index in 0..state.node_count() {
-        let index = index as u32;
-        let hidden = state.inline_layout.manages(index)
-            || (state.dom().node(index).is_text() && state.text_at(index).is_some_and(|text| text.trim().is_empty()));
-        if hidden && let Some(taffy_node) = state.nodes[index as usize].taffy_node {
+    let mut cursor = 0u32;
+    while let Some(index) = state.next_live_index(cursor) {
+        cursor = index + 1;
+        let taffy_node = {
+            let view = state.view();
+            let Some(live) = view.live_node(index) else {
+                continue;
+            };
+            let hidden = state.inline_layout.manages(index)
+                || (live.node().is_text() && view.text(index).is_some_and(|text| text.trim().is_empty()));
+            hidden.then(|| live.state().taffy_node).flatten()
+        };
+        if let Some(taffy_node) = taffy_node {
             let style = taffy::Style {
                 display: taffy::Display::None,
                 ..taffy::Style::default()
@@ -394,9 +407,10 @@ fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>
         }) {
             discovery.boxed_generated.insert(node);
         }
-        if state.nodes[node as usize]
-            .dirty
-            .contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY)
+        if state
+            .view()
+            .live_node(node)
+            .is_some_and(|live| live.state().dirty.contains(acacia_ui_layout::DirtyFlags::STYLE_DIRTY))
             && !state.inline_layout.contexts.contains_key(&node)
         {
             discovery.unresolved.insert(node);
@@ -447,7 +461,7 @@ fn ownership_moved(state: &MountedUiInstance, node: u32) -> bool {
     if !attached(view, node) {
         return false;
     }
-    let read = std::iter::once(node).chain(view.dom.element_children(node));
+    let read = std::iter::once(node).chain(view.element_children(node));
     let discovery = discovery_for(state, read);
     let plan = partition_block_container(view, node, &discovery);
     let split_matches = match (&plan, state.inline_layout.splits.get(&node)) {
@@ -499,7 +513,7 @@ fn discover_subtree(view: MountedDom<'_>, node: u32, discovery: &mut Discovery) 
         collect_context_content(view, node, node, discovery);
         return;
     }
-    for child in view.dom.element_children(node) {
+    for child in view.element_children(node) {
         discover_subtree(view, child, discovery);
     }
 }
@@ -689,7 +703,6 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
         return true;
     }
     if view
-        .dom
         .direct_text_nodes(node)
         .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
     {
@@ -705,7 +718,6 @@ fn establishes_inline_context(view: MountedDom<'_>, node: u32, discovery: &Disco
         && !discovery.unresolved.contains(&node)
         && !discovery.boxed_generated.contains(&node)
         && view
-            .dom
             .element_children(node)
             .all(|child| !discovery.boxed_generated.contains(&child))
 }
@@ -718,7 +730,6 @@ pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool 
         return false;
     }
     if view
-        .dom
         .direct_text_nodes(node)
         .any(|text| view.text(text).is_some_and(|text| !text.trim().is_empty()))
     {
@@ -726,7 +737,6 @@ pub(super) fn span_paragraph_candidate(view: MountedDom<'_>, node: u32) -> bool 
     }
     let mut any_in_flow = false;
     let all_inline = view
-        .dom
         .element_children(node)
         .filter(|&child| in_flow_element(view, child))
         .all(|child| {

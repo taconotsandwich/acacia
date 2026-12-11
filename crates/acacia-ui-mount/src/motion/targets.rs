@@ -15,12 +15,22 @@ pub(super) fn apply_property_damage(state: &mut MountedUiInstance, node_idx: u32
     if flags.is_empty() {
         return;
     }
-    state.nodes[node_idx as usize].mark(flags);
-    if flags.contains(DirtyFlags::LAYOUT_DIRTY) {
+    let layout_update = {
+        let Some(mut live) = state.live_node_mut(node_idx) else {
+            return;
+        };
+        live.mark_local(flags);
+        if flags.contains(DirtyFlags::LAYOUT_DIRTY) {
+            live.mark_local(DirtyFlags::PAINT_DIRTY);
+            let taffy_style = computed_to_taffy(live.style());
+            Some((taffy_style, live.state().taffy_node))
+        } else {
+            None
+        }
+    };
+    if let Some((taffy_style, taffy_node)) = layout_update {
         state.inline_layout.invalidate_inputs(node_idx);
-        state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
-        let taffy_style = computed_to_taffy(&state.nodes[node_idx as usize].computed_style);
-        if let Some(taffy_id) = state.nodes[node_idx as usize].taffy_node {
+        if let Some(taffy_id) = taffy_node {
             state.layout_tree.set_style(taffy_id, taffy_style);
         }
     }
@@ -28,9 +38,10 @@ pub(super) fn apply_property_damage(state: &mut MountedUiInstance, node_idx: u32
 
 pub(super) fn is_author_important(state: &MountedUiInstance, node_idx: u32, target: &UiAnimTarget) -> bool {
     let media = state.last_style_environment.unwrap_or_default();
-    let containers = crate::containers::Containers::stored(state.dom(), &state.nodes);
+    let view = state.view();
+    let containers = crate::containers::Containers::stored(view);
     acacia_ui_style::has_important_author_declaration(
-        &state.view(),
+        &view,
         node_idx,
         &state.stylesheets,
         acacia_ui_style::StyleContext {
@@ -46,25 +57,35 @@ pub(super) fn restore_cascaded_longhand(state: &mut MountedUiInstance, node_idx:
     let Some(row) = descriptor(property) else {
         return;
     };
-    let parent_style = state.dom().nodes[node_idx as usize]
-        .parent
-        .map(|pi| state.nodes[pi as usize].computed_style.clone());
-    let media = state.last_style_environment.unwrap_or_default();
-    let containers = crate::containers::Containers::stored(state.dom(), &state.nodes);
-    let resolved = acacia_ui_style::StyleResolver::resolve(
-        &state.view(),
-        node_idx,
-        parent_style.as_ref(),
-        &state.stylesheets,
-        acacia_ui_style::StyleContext {
-            media,
-            containers: &containers,
-        },
-    );
-    let changed = row.changed(&state.nodes[node_idx as usize].computed_style, &resolved);
-    if let Some(decl) = row.computed_declaration(&resolved) {
-        row.apply(&mut state.nodes[node_idx as usize].computed_style, &decl);
-    }
+    let resolved = {
+        let view = state.view();
+        let Some(live) = view.live_node(node_idx) else {
+            return;
+        };
+        let parent_style = live.parent().and_then(|pi| view.live_node(pi)).map(|p| p.style());
+        let media = state.last_style_environment.unwrap_or_default();
+        let containers = crate::containers::Containers::stored(view);
+        acacia_ui_style::StyleResolver::resolve(
+            &view,
+            node_idx,
+            parent_style,
+            &state.stylesheets,
+            acacia_ui_style::StyleContext {
+                media,
+                containers: &containers,
+            },
+        )
+    };
+    let changed = {
+        let Some(mut live) = state.live_node_mut(node_idx) else {
+            return;
+        };
+        let changed = row.changed(live.style(), &resolved);
+        if let Some(decl) = row.computed_declaration(&resolved) {
+            row.apply(&mut live.state_mut().computed_style, &decl);
+        }
+        changed
+    };
     if changed {
         apply_property_damage(state, node_idx, row.damage());
     }
@@ -198,11 +219,10 @@ pub fn resolve_element_selector(world: &World, canvas: Entity, selector: &str) -
         return Some(state.identify(idx));
     }
     let idx = state
-        .dom()
-        .nodes
-        .iter()
-        .position(|node| node.is_element() && node.local_id.as_deref() == Some(selector))?;
-    Some(state.identify(idx as u32))
+        .live_nodes()
+        .find(|live| live.node().is_element() && live.node().local_id.as_deref() == Some(selector))?
+        .index();
+    Some(state.identify(idx))
 }
 
 /// Acquire or release a timeline layer override through the active UI motion/property ports.

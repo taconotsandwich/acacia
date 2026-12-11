@@ -81,7 +81,7 @@ pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityT
             });
         }
         for ((_, item), &logical) in projection.mounted.iter().zip(&projection.rows.indices) {
-            let root = projection.items[*item].root;
+            let root = item.root;
             let column = table.columns.iter().position(|column| root + column.cell == node);
             if node == root || column.is_some() {
                 return Some(WindowAccessibilityTableInfo {
