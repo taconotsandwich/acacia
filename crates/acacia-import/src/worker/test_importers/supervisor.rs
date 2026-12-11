@@ -242,3 +242,7 @@ fn abort_without_core_dump() -> ! {
     }
     std::process::abort()
 }
+
+#[cfg(test)]
+#[path = "../../tests/worker/test_importers/supervisor.rs"]
+mod tests;
