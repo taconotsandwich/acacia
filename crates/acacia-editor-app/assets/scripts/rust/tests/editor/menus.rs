@@ -248,3 +248,47 @@ fn a_floating_panel_window_shows_no_menu_bar_but_keeps_its_menus() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn quit_appears_once_in_application_menu_when_native_and_in_file_menu_otherwise() {
+    fn count_quit(menu: &acacia_window::WindowMenu) -> usize {
+        menu.entries
+            .iter()
+            .map(|entry| match entry {
+                acacia_window::WindowMenuEntry::Item(item) => usize::from(item.id == "quit"),
+                acacia_window::WindowMenuEntry::Menu(submenu) => count_quit(submenu),
+                _ => 0,
+            })
+            .sum()
+    }
+
+    let (mut app, thread, _entity) = fixture();
+    run_until_idle(&mut app);
+
+    // Non-native menu bar places Quit in File and omits the macOS application menu.
+    {
+        let window_menus = app.world.resource::<WindowMenus>();
+        let menus = window_menus.get(PRIMARY_WINDOW_ID);
+        assert!(menus.iter().all(|menu| menu.id != "menu-application"));
+        let file = menus.iter().find(|menu| menu.id == "menu-file").unwrap();
+        assert!(file.item("quit").is_some());
+        assert_eq!(menus.iter().map(count_quit).sum::<usize>(), 1);
+    }
+
+    // Native macOS menu bar places Quit in the Acacia application menu and omits it from File.
+    app.world.resource_mut::<WindowMenus>().set_native(true);
+    run_until_idle(&mut app);
+    {
+        let window_menus = app.world.resource::<WindowMenus>();
+        let menus = window_menus.get(PRIMARY_WINDOW_ID);
+        let app_menu = menus.iter().find(|menu| menu.id == "menu-application").unwrap();
+        let file = menus.iter().find(|menu| menu.id == "menu-file").unwrap();
+        assert_eq!(app_menu.label, "Acacia");
+        assert!(app_menu.item("quit").is_some());
+        assert!(file.item("quit").is_none());
+        assert_eq!(menus.iter().map(count_quit).sum::<usize>(), 1);
+    }
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

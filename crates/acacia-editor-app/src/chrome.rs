@@ -29,15 +29,41 @@ pub fn install(app: &mut acacia_app::App) {
     app.add_exclusive_system(Phase::LateUpdate, sync);
 }
 
+const DEFAULT_UNTITLED_WORLD_PATH: &str = "assets/worlds/untitled.acacia";
+
+fn window_title(snapshot: &acacia_editor::state::EditorPanelSnapshot) -> String {
+    let project = snapshot.project_name.trim();
+    if project.is_empty() || project == "No Project" {
+        return "Acacia".into();
+    }
+    if !snapshot.can_save_world && snapshot.world_document_path.is_none() {
+        return project.to_owned();
+    }
+    let world = world_document_title(snapshot.world_document_path.as_deref(), &snapshot.project_path);
+    format!("{project} — {world}")
+}
+
+fn world_document_title(world_document_path: Option<&str>, project_path: &str) -> String {
+    let Some(raw_path) = world_document_path.map(str::trim).filter(|path| !path.is_empty()) else {
+        return "Untitled".into();
+    };
+    if raw_path == DEFAULT_UNTITLED_WORLD_PATH {
+        let saved_on_disk = !project_path.is_empty() && std::path::Path::new(project_path).join(raw_path).is_file();
+        if !saved_on_disk {
+            return "Untitled".into();
+        }
+    }
+    std::path::Path::new(raw_path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| "Untitled".into())
+}
+
 fn document_chrome(world: &World) -> (String, bool) {
     let snapshot = world.resource::<SessionHandle>().read();
-    let label = acacia_editor::presentation::selection::project_label(&snapshot.snapshot);
-    let title = if label == "No Project" {
-        "Acacia".into()
-    } else {
-        format!("{label} — Acacia")
-    };
-    (title, snapshot.snapshot.is_world_dirty)
+    (window_title(&snapshot.snapshot), snapshot.snapshot.is_world_dirty)
 }
 
 fn sync(world: &mut World) {
@@ -50,3 +76,7 @@ fn sync(world: &mut World) {
     commands.set_document_edited_for(PRIMARY_WINDOW_ID, current.1);
     world.resource_mut::<DocumentChrome>().current = Some(current);
 }
+
+#[cfg(test)]
+#[path = "tests/chrome.rs"]
+mod tests;

@@ -270,13 +270,13 @@ fn editor_bundle_info_plist() -> String {
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>Acacia Editor</string>
+	<string>Acacia</string>
 	<key>CFBundleExecutable</key>
 	<string>acacia-editor-app</string>
 	<key>CFBundleIdentifier</key>
 	<string>dev.acacia.editor</string>
 	<key>CFBundleName</key>
-	<string>Acacia Editor</string>
+	<string>Acacia</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -73,7 +73,8 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
 
     let plist = std::fs::read_to_string(helper_app.join("Contents/Info.plist")).unwrap();
     assert_plist_string(&plist, "CFBundleIdentifier", "dev.acacia.editor");
-    assert_plist_string(&plist, "CFBundleName", "Acacia Editor");
+    assert_plist_string(&plist, "CFBundleDisplayName", "Acacia");
+    assert_plist_string(&plist, "CFBundleName", "Acacia");
     assert_plist_string(&plist, "CFBundleExecutable", "acacia-editor-app");
 }
 
