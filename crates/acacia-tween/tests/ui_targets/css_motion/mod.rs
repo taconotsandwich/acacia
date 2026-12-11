@@ -9,7 +9,7 @@ use acacia_app::{App, FrameDemand, FrameExecution, FrameRenderMode, FrameUpdateM
 use acacia_core::{AssetId, ClockId, Color, Entity};
 use acacia_ecs::World;
 use acacia_loader::Handle;
-use acacia_tween::{Tween, TweenPlugin, TweenSettings};
+use acacia_tween::TweenPlugin;
 use acacia_ui::UiPlugin;
 use acacia_ui_api::{
     UiActionId, UiElementId, UiEventId, UiEventPhase, UiPropertyId, UiPropertyValue, UiPropertyValueData,

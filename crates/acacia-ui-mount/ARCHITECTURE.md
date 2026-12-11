@@ -92,9 +92,8 @@ Package: `acacia-ui`. Zone: runtime.
     no label of its own; the button is no control, and a `selectedcontent`
     in it is rewritten with the selected labels on every selection change.
 14. An immediate write over an immediate override of the same longhand
-    goes into the stored declaration, and a motion sample of a position
-    reaches it as a canonical value, so a layer list moved every frame
-    allocates nothing after its first write.
+    goes into the stored declaration in place, reusing its storage across
+    updates.
 15. `stylesheets` is the cascade in tree order: the inline runs split at
     each stylesheet link, each link's sheet at its place, where a reload
     replaces it; a loaded sheet no link places follows them all.

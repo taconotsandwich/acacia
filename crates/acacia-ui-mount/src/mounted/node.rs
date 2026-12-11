@@ -69,9 +69,7 @@ pub struct MountedNode {
     /// invalidated whenever `inline_style` mutates.
     pub(crate) style_attribute: std::sync::OnceLock<Option<String>>,
     pub(crate) immediate_styles: Vec<UiPropertyId>,
-    pub(crate) presentation_reservations: Vec<(UiPropertyId, std::sync::Weak<()>)>,
     pub(crate) immediate_material_properties: Vec<ImmediateMaterialOverride>,
-    pub(crate) material_property_reservations: Vec<(String, std::sync::Weak<()>)>,
     /// The dynamic image source a package attached to this element, when one
     /// is attached. Paint draws it as replaced content over the background,
     /// so an element a package feeds frames to needs no CSS at all.
@@ -199,10 +197,8 @@ impl MountedNode {
             presentation: Vec::new(),
             inline_style: None,
             style_attribute: std::sync::OnceLock::new(),
-            presentation_reservations: Vec::new(),
             immediate_styles: Vec::new(),
             immediate_material_properties: Vec::new(),
-            material_property_reservations: Vec::new(),
             image_source: None,
             image_placement: None,
             last_replaced_size: None,

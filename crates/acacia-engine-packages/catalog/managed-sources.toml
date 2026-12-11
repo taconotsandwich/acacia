@@ -1139,13 +1139,6 @@ requirements = [["acacia-tweening"], ["acacia-rendering3d"]]
 files = ["Tweening/TweenTargets.Material.cs"]
 
 [[projects.groups]]
-requirements = [["acacia-tweening"], ["acacia-ui"]]
-files = [
-  "Tweening/Tween.UI.cs",
-  "Tweening/TweenTargets.UI.cs",
-]
-
-[[projects.groups]]
 requirements = [["acacia-tweening"], ["acacia-rendering2d", "acacia-rendering3d"]]
 files = ["Tweening/TweenTargets.Camera.cs"]
 

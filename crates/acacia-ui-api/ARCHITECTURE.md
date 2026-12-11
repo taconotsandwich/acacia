@@ -16,9 +16,9 @@ Package: none. Zone: runtime.
   declarations themselves.
 - Holds the authoring inventory types and `merge_authoring_fragments`.
 - Defines the ports other systems fill without linking the UI: input
-  (`UiInputPort`), gestures, motion and property tweens
-  (`UiMotionPort`, `UiPropertyPort`) and audio cues
-  (`UiAudioCuePlayer`), plus the schedule set names they run in.
+  (`UiInputPort`), gestures, CSS motion (`UiMotionPort`, `UiPropertyPort`)
+  and audio cues (`UiAudioCuePlayer`), plus the schedule set names they
+  run in.
 - Owns no renderer, platform backend or document model.
 
 ## Layout

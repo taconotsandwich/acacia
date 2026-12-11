@@ -102,20 +102,4 @@ internal static partial class NativeTestFixtures
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial byte acacia_test_tween_material_override_present();
-
-    [LibraryImport("acacia_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_test_tween_ui_install();
-
-    [LibraryImport("acacia_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_test_tween_ui_element(ulong canvas, byte second, byte generation);
-
-    [LibraryImport("acacia_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_test_tween_ui_value(ulong canvas, ulong slot, uint generation, byte field);
-
-    [LibraryImport("acacia_ffi")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_test_tween_ui_change(ulong canvas, byte change);
 }

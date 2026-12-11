@@ -1,7 +1,5 @@
 use super::*;
-use acacia_tween::TweenTarget;
 use acacia_value::Value;
-use glam::{Vec2, Vec4};
 
 #[test]
 fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners_and_immediate_suppression() {
@@ -321,119 +319,6 @@ fn post_input_checked_transition_paints_start_value_before_advancing() {
 }
 
 #[test]
-fn script_tween_ui_methods_write_fill_and_stroke_and_respect_layer_precedence() {
-    let mut h = UiAppHarness::new(
-        r#"<html><head><style>
-        @keyframes anim { from { opacity: 0.2; } to { opacity: 0.2; } }
-        #target {
-            opacity: 1;
-            translate: 0px 0px;
-            fill: rgb(0, 0, 0);
-            -webkit-text-stroke-width: 0px;
-            -webkit-text-stroke-color: rgb(0, 0, 0);
-            animation: anim 2s linear;
-            transition: opacity 2s linear;
-        }
-        </style></head><body><div id="target">A</div></body></html>"#,
-    );
-
-    let el = h.element("#target");
-    let canvas = h.canvas;
-    // CssAnimation sets 0.2 while active.
-    assert_close(h.opacity("#target"), 0.2);
-
-    // Ergonomic script API tweens Fill, TextStrokeWidth, TextStrokeColor, Translate, and Opacity.
-    let fill_h = Tween::ui_color(
-        h.world_mut(),
-        canvas,
-        el,
-        prop("fill"),
-        Color::new(1.0, 0.0, 0.0, 1.0),
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-    let stroke_w = Tween::ui_float(
-        h.world_mut(),
-        canvas,
-        el,
-        prop("-webkit-text-stroke-width"),
-        4.0,
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-    let stroke_c = Tween::ui_color(
-        h.world_mut(),
-        canvas,
-        el,
-        prop("-webkit-text-stroke-color"),
-        Vec4::new(0.0, 1.0, 0.0, 1.0),
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-    let pos_h = Tween::ui_vector2(
-        h.world_mut(),
-        canvas,
-        el,
-        prop("translate"),
-        Vec2::new(40.0, 20.0),
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-    let op_h = Tween::ui_float(
-        h.world_mut(),
-        canvas,
-        el,
-        opacity_id(),
-        0.8,
-        1.0,
-        TweenSettings::default(),
-    )
-    .unwrap();
-
-    h.step(0.5);
-    // Script tween overrides CSS animation (`opacity` ~ 0.9 between captured 1/immediate? captured 0.2->0.8 => 0.5).
-    let style = h
-        .world()
-        .resource::<UiDocumentStore>()
-        .get(canvas)
-        .unwrap()
-        .style(h.node("#target"))
-        .clone();
-    assert_close(style.opacity, 0.5);
-    assert_close(style.text_stroke_width, 2.0);
-    assert_eq!(style.translate.x, acacia_ui_style::LengthPercentage::Px(20.0));
-    let acacia_ui_style::SvgPaint::Color(fill) = style.fill else {
-        panic!("fill is {:?}, not an explicit colour", style.fill);
-    };
-    assert_close(fill.r, 0.735357);
-    assert_close(style.text_stroke_color.resolve(style.color).g, 0.735357);
-
-    // Killing Script restores control cleanly to CSS animation (0.2).
-    op_h.kill(h.world_mut()).unwrap();
-    let target_node = h.node("#target");
-    h.world_mut()
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .live_node_mut(target_node)
-        .unwrap()
-        .clear_style(opacity_id())
-        .unwrap();
-    h.step(0.25);
-    assert_close(h.opacity("#target"), 0.2);
-
-    h.step(0.5);
-    assert!(!fill_h.is_active(h.world()));
-    assert!(!stroke_w.is_active(h.world()));
-    assert!(!stroke_c.is_active(h.world()));
-    assert!(!pos_h.is_active(h.world()));
-}
-
-#[test]
 fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_update() {
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
@@ -529,12 +414,11 @@ fn delay_interruption_emits_transition_cancel_and_animation_iteration_emits_upda
 }
 
 #[test]
-fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
+fn css_material_transitions_and_keyframes_restore() {
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
         #box { width: 10px; height: 10px; -acacia-material-mix: 1; transition: -acacia-material-mix 1s linear; }
         #box.off { -acacia-material-mix: 0; }
-        #box.held { -acacia-material-mix: 1; }
         @keyframes pulse_mix { 0% { -acacia-material-mix: 0.2; } 100% { -acacia-material-mix: 0.8; } }
         #absent { width: 10px; height: 10px; animation: pulse_mix 1s linear; }
         </style></head><body><div id="box"></div><div id="absent"></div></body></html>"#,
@@ -555,7 +439,7 @@ fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
     // Frame 0 `@keyframes` samples 0% (`0.2`) onto `#absent`, which had no base `material-mix`.
     assert_eq!(read_mix(&h, "#absent"), Some(Value::from_f32(0.2)));
 
-    // Delayed transition on `material-mix` samples at 0.5s cleanly.
+    // Transition on `material-mix` samples at 0.5s cleanly.
     h.set_class("#box", "off", true);
     h.step(0.0);
     h.step(0.5);
@@ -568,27 +452,6 @@ fn css_material_transitions_keyframes_restore_and_script_tween_precedence() {
     h.step(0.5);
     assert_eq!(read_mix(&h, "#box"), Some(Value::Float(0.0)));
     assert_eq!(read_mix(&h, "#absent"), None);
-
-    // Script TweenTarget::ui_material_float reserves & suppresses concurrent CSS transitions on `material-mix`.
-    let canvas = h.canvas;
-    let box_el = h.element("#box");
-    let mat_tween = TweenTarget::ui_material_float(canvas, box_el, "mix").unwrap();
-    let clip = acacia_tween::TweenClip::to(mat_tween, 0.4, 1.0, TweenSettings::default())
-        .unwrap()
-        .play(h.world_mut())
-        .unwrap();
-    h.step(0.5);
-    let Some(Value::Float(held)) = read_mix(&h, "#box") else {
-        panic!("expected script material-mix");
-    };
-    assert!((held - 0.2).abs() < 1e-4, "expected 0.2, got {held}");
-    h.set_class("#box", "off", false);
-    h.step(0.5);
-    let Some(Value::Float(final_mix)) = read_mix(&h, "#box") else {
-        panic!("expected final script material-mix");
-    };
-    assert!((final_mix - 0.4).abs() < 1e-4, "expected 0.4, got {final_mix}");
-    assert!(!clip.is_active(h.world()));
 }
 
 #[test]

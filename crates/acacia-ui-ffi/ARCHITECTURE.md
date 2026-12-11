@@ -18,7 +18,6 @@ Package: `acacia-ui`. Zone: runtime.
 | `canvas`, `mount`, `text_renderer`, `render_texture`, `screen_flow` | The component, element-image and screen-stack exports |
 | `direct`, `presentation` | `acacia_ui_presentation_execute` and its release; `acacia_ui_presentation_canvas_alive` |
 | `helpers`, `ffi_types` | `FfiUiCanvas`, `FfiUiCanvasMount`, enum codes, validation; `src/ffi_types_ui.rs`, written by `acacia-bindgen` from `crates/acacia-bindgen/api/ui.toml` |
-| `tween_test_fixtures` | `acacia_test_tween_ui_*` exports (`test-fixtures`) |
 
 ## Key types
 
@@ -27,7 +26,7 @@ Package: `acacia-ui`. Zone: runtime.
 ## Invariants and decisions
 
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
-   table in `src/lib.rs`; the fixture exports only with `test-fixtures`.
+   table in `src/lib.rs`.
 2. A presentation batch runs on the world entered on this thread, else
    through the bound `UiPresentationProxy`, which refuses a batch that
    needs the live world with `Unsupported`. The caller hands the result
@@ -44,10 +43,9 @@ Package: `acacia-ui`. Zone: runtime.
 ## Testing
 
 - Unit tests in `src/tests/ui/`; `acacia-ui` integration tests call the
-  exports; `acacia-tween` tests include `src/tween_test_fixtures/` files.
+  exports.
 - Steps: `breadth.acacia-ui-ffi`, `fast.bindgen-consistency`,
-  `gpu.ui-scripting-ffi-images`, `tween.native-ui`,
-  `breadth.acacia-script-cs.ui-presentation`.
+  `gpu.ui-scripting-ffi-images`, `breadth.acacia-script-cs.ui-presentation`.
 
 ## Entry points
 

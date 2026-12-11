@@ -11,7 +11,8 @@ Package: `acacia-tweening`. Zone: runtime.
   the `TweenRuntime` world resource that admits, advances, writes and
   retires playbacks, callback delivery, editor preview and session reset.
 - Writes transforms, registered component fields, named outputs and, by
-  feature, audio, camera, material and UI properties through adapters.
+  feature, audio, camera and renderer material properties through adapters;
+  drives UI CSS transitions and `@keyframes` through `runtime::ui_tracks`.
 - Holds no C ABI and no managed code: `acacia-tween-ffi` exports the
   runtime to C#, and the editor surfaces live in `acacia-tweening-editor`.
 
@@ -24,7 +25,7 @@ Package: `acacia-tweening`. Zone: runtime.
 | `handle`, `id`, `lifecycle`, `completion`, `dispatch`, `error` | `TweenHandle` over a generational `TweenId`, `PlaybackLease`, waits and cancellation, `TweenOutcome`, the `TweenCompleted` and `TweenTerminated` events, `TweenDispatchReport` |
 | `runtime` | `TweenRuntime`; `admission` (play), `advancement` (domain steps), `ordering` (per clock and phase lists), `ownership` (conflict claims), `capture`, `sampling`, `writes`, `events` and `callbacks` (notifications), `control`, `preview`, `session` (reset), `one_shot`, `schedule` |
 | `runtime::ui_tracks` | With `ui`: `TweenUiMotionHost`, which runs UI CSS transitions and animations as tracks in `UiTrackBank` |
-| `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, material and UI material parameters, UI properties, each behind its feature |
+| `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, and renderer material parameters, each behind its feature |
 | `output` | Hidden: `OutputState` values a tween writes for a callback or a script to read; `output::registry` with `script-bridge` |
 | `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the ATB1 binding transport); `TweenClip::serialize` and `TweenClip::deserialize` over versioned JSON |
 | `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena`; `TweenCapacity` and `TweenStatistics`; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
@@ -111,10 +112,10 @@ Package: `acacia-tweening`. Zone: runtime.
 - `dimension-2d`, `dimension-3d`: transform targets and world-space
   writes; turned on by the `acacia` and `acacia-runtime` dimension
   features.
-- `audio`, `camera-2d`, `camera-3d`, `material`, `ui`: the matching
-  adapters; `ui` also installs the `UiMotionPort` and orders the late
-  advance between `UI_PRE_STYLE_SET` and `UI_STYLE_SET`. Turned on by the
-  matching `acacia` and `acacia-runtime` package features and editors.
+- `audio`, `camera-2d`, `camera-3d`, `material`: the matching adapters.
+- `ui`: installs the `UiMotionPort` and orders the late advance between
+  `UI_PRE_STYLE_SET` and `UI_STYLE_SET`. Turned on by the matching
+  `acacia` and `acacia-runtime` package features and editors.
 - `script-bridge`: managed callbacks and outputs, the ATB1 binding decoder
   and managed observers; always on through `acacia-tween-ffi`.
 - `profiler`: profiler scopes and gauges. `measurement`: per-stage
@@ -129,10 +130,9 @@ Package: `acacia-tweening`. Zone: runtime.
   `tests/integration/snapshots`, property tests with `proptest`). Each
   other file in `tests/` is its own binary: all but `ui_image_targets`
   install a counting global allocator, and `ui_image_targets` holds the
-  image-target checks the `tween.native-ui` step runs by name;
-  `acacia-dev-catalog` lists them. Allocation-free UI property writes are
-  tested in `acacia-ui-mount`, which owns them. `benches/` holds the
-  criterion benches `runtime_costs` and `admission_costs`.
+  CSS image-position transition checks the `tween.native-ui` step runs by
+  name; `acacia-dev-catalog` lists them. `benches/` holds the criterion
+  benches `runtime_costs` and `admission_costs`.
 - Steps: `breadth.acacia-tween`, `breadth.acacia-tween.dimension-3d`,
   `breadth.acacia-tween.profiler`, `tween.native`, `tween.native-material`,
   `tween.native-material-color` (by exact name), `tween.native-ui`,

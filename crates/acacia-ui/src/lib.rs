@@ -42,7 +42,7 @@ pub use acacia_ui_mount::extension::{
 };
 pub use acacia_ui_mount::mounted::{
     MountedDom, MountedNode, MountedSelection, MountedUiInstance, UiCollectionChange, UiCollectionRecord,
-    UiDocumentStore, UiHandleRefusal, UiSelectionKey, UiStyleReservation, UiStyleSnapshot,
+    UiDocumentStore, UiHandleRefusal, UiSelectionKey,
 };
 pub use acacia_ui_mount::packages::{UiPackageDescriptor, UiPackageRefusal, UiPackageRegistry};
 pub use acacia_ui_mount::popup::{

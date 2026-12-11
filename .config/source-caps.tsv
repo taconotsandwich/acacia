@@ -809,7 +809,6 @@ crates/acacia-tween/tests/integration/capacity_lifecycle.rs	-	1
 crates/acacia-tween/tests/integration/timeline.rs	-	1
 crates/acacia-tween/tests/scale.rs	-	1
 crates/acacia-tween/tests/support/performance.rs	-	1
-crates/acacia-tweening-editor/src/tests/session/preview.rs	-	1
 crates/acacia-ufbx/src/frontend/animation.rs	-	2
 crates/acacia-ui-compiler/src/tests/compile/collection.rs	-	1
 crates/acacia-ui-compiler/src/tests/compile/component.rs	-	1
@@ -1552,7 +1551,6 @@ dotnet/Acacia/Engine/Tests/TweenSequenceEasingTests.cs	-	1
 dotnet/Acacia/Engine/Tests/TweenSequenceTests.cs	-	1
 dotnet/Acacia/Engine/Tests/TweenSerializationTests.cs	-	4
 dotnet/Acacia/Engine/Tests/TweenTypedBindingTests.cs	-	5
-dotnet/Acacia/Engine/Tests/TweenUiTargetTests.cs	-	13
 dotnet/Acacia/Engine/Tests/TweenWaitRetirementTests.cs	-	1
 dotnet/Acacia/Engine/Tests/UIActionBatchDecoderTests.cs	-	1
 dotnet/Acacia/Engine/Tests/UiCanonicalMessageTests.cs	-	11

@@ -33,18 +33,13 @@ pub enum TweenPreviewTarget {
         parameter: String,
         kind: ValueShape,
     },
-    Ui {
-        element: String,
-        property: String,
-        kind: ValueShape,
-    },
 }
 
 impl TweenPreviewTarget {
     pub fn kind(&self) -> ValueShape {
         use TransformProperty::*;
         match self {
-            Self::Component { kind, .. } | Self::Material { kind, .. } | Self::Ui { kind, .. } => *kind,
+            Self::Component { kind, .. } | Self::Material { kind, .. } => *kind,
             Self::CameraFieldOfView | Self::CameraOrthographicSize | Self::AudioVolume | Self::AudioPitch => {
                 ValueShape::Float
             }
@@ -66,7 +61,6 @@ impl TweenPreviewTarget {
             Self::AudioVolume => "Audio source volume",
             Self::AudioPitch => "Audio source pitch",
             Self::Material { .. } => "Renderer material",
-            Self::Ui { .. } => "UI property",
             Self::Transform(property) => match property {
                 LocalPosition2D => "Local position 2D",
                 LocalPosition3D => "Local position 3D",
@@ -120,16 +114,6 @@ impl TweenPreviewTarget {
         if matches!(kind, ValueShape::Float | ValueShape::Vec4 | ValueShape::Color) {
             choices.push(Self::Material {
                 parameter: String::new(),
-                kind,
-            });
-        }
-        if matches!(
-            kind,
-            ValueShape::Float | ValueShape::Vec2 | ValueShape::Vec4 | ValueShape::Color
-        ) {
-            choices.push(Self::Ui {
-                element: String::new(),
-                property: String::new(),
                 kind,
             });
         }

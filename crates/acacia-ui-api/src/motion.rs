@@ -1,8 +1,6 @@
 //! Animation and UI property ports bridging UI presentation and the unified
 //! tween/animation runtime without cross-package coupling.
 
-use std::any::Any;
-use std::fmt::Debug;
 use std::sync::Arc;
 
 use acacia_curve::{Ease, ValueCurve};
@@ -61,25 +59,6 @@ impl From<UiPropertyId> for UiAnimTarget {
     fn from(id: UiPropertyId) -> Self {
         Self::Longhand(id)
     }
-}
-
-/// Failure modes raised by the UI property backend.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UiPropertyError {
-    TargetDestroyed,
-    BindingInvalidated,
-    UnsupportedProperty,
-}
-
-/// Canonical runtime representation a UI longhand maps to when animated.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum UiPropertyValueShape {
-    Number,
-    Pixels,
-    Radians,
-    Position,
-    Scale,
-    Color { linear: bool },
 }
 
 /// CSS `animation-iteration-count` runtime form carried across the motion port.
@@ -200,173 +179,16 @@ pub struct UiCssPropertyWrite {
     pub damage: bool,
 }
 
-/// Opaque UI reservation token held across a tween's lifetime.
-pub trait UiReservationToken: Send + Sync + Debug + Any {
-    fn as_any(&self) -> &dyn Any;
-}
-
-/// Opaque UI snapshot buffer supporting in-place zero-allocation refreshes.
-pub trait UiPropertySnapshot: Send + Sync + Debug + Any {
-    fn property(&self) -> UiPropertyId;
-    fn as_any(&self) -> &dyn Any;
-    fn as_any_mut(&mut self) -> &mut dyn Any;
-}
-
 #[cfg(feature = "ecs")]
 mod ecs_ports {
     use super::*;
     use crate::action::UiEventKey;
     use acacia_core::{ClockId, Entity};
     use acacia_ecs::{Resource, World};
-    use acacia_value::ValueShape;
 
-    /// Backend implemented by the UI mount system to read, write, restore, and emit events
-    /// for animated UI properties and custom UI material parameters without exposing UI
-    /// internals to the tween runtime.
+    /// Backend implemented by the UI mount system to apply CSS motion writes and
+    /// emit motion lifecycle events without exposing UI internals to the tween runtime.
     pub trait UiPropertyBackend: Send + Sync + 'static {
-        fn validate(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            property: UiPropertyId,
-            reservation: Option<&dyn UiReservationToken>,
-        ) -> Result<(), UiPropertyError>;
-
-        fn reserve(
-            &self,
-            world: &mut World,
-            canvas: Entity,
-            element: UiElementId,
-            property: UiPropertyId,
-        ) -> Result<Box<dyn UiReservationToken>, UiPropertyError>;
-
-        fn resolve_shape(
-            &self,
-            property: UiPropertyId,
-            shape: ValueShape,
-        ) -> Result<UiPropertyValueShape, UiPropertyError>;
-
-        fn accepts(&self, property: UiPropertyId, shape: UiPropertyValueShape, value: Value) -> bool;
-
-        fn read_value(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            property: UiPropertyId,
-            shape: UiPropertyValueShape,
-        ) -> Result<Option<Value>, UiPropertyError>;
-
-        fn write_script_value(
-            &self,
-            world: &mut World,
-            canvas: Entity,
-            element: UiElementId,
-            property: UiPropertyId,
-            shape: UiPropertyValueShape,
-            value: Value,
-        ) -> Result<(), UiPropertyError>;
-
-        fn capture_snapshot(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            property: UiPropertyId,
-        ) -> Option<Box<dyn UiPropertySnapshot>>;
-
-        fn refresh_snapshot(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            property: UiPropertyId,
-            snapshot: &mut dyn UiPropertySnapshot,
-        );
-
-        fn restore_snapshot(
-            &self,
-            world: &mut World,
-            canvas: Entity,
-            element: UiElementId,
-            snapshot: &dyn UiPropertySnapshot,
-        ) -> Result<(), UiPropertyError>;
-
-        fn material_resolve(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            parameter: &str,
-            shape: ValueShape,
-        ) -> Result<bool, UiPropertyError>;
-
-        fn material_validate(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            parameter: &str,
-            reservation: Option<&dyn UiReservationToken>,
-        ) -> Result<(), UiPropertyError>;
-
-        fn material_reserve(
-            &self,
-            world: &mut World,
-            canvas: Entity,
-            element: UiElementId,
-            parameter: &str,
-        ) -> Result<Box<dyn UiReservationToken>, UiPropertyError>;
-
-        fn material_read(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            parameter: &str,
-            shape: ValueShape,
-            preview_active: bool,
-        ) -> Result<Value, UiPropertyError>;
-
-        #[allow(clippy::too_many_arguments)]
-        fn material_write(
-            &self,
-            world: &mut World,
-            canvas: Entity,
-            element: UiElementId,
-            parameter: &str,
-            shape: ValueShape,
-            stored_is_color: bool,
-            value: Value,
-        ) -> Result<(), UiPropertyError>;
-
-        fn material_capture_snapshot(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            parameter: &str,
-        ) -> Option<Box<dyn UiPropertySnapshot>>;
-
-        fn material_refresh_snapshot(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            parameter: &str,
-            snapshot: &mut dyn UiPropertySnapshot,
-        );
-
-        fn material_restore_snapshot(
-            &self,
-            world: &mut World,
-            canvas: Entity,
-            element: UiElementId,
-            parameter: &str,
-            snapshot: &dyn UiPropertySnapshot,
-        ) -> Result<(), UiPropertyError>;
-
         fn is_element_alive(&self, world: &World, canvas: Entity, element: UiElementId) -> bool;
 
         fn canvas_effective_clock(&self, world: &World, canvas: Entity) -> Option<ClockId>;

@@ -1,120 +1,246 @@
 #![cfg(all(feature = "ui", feature = "test-fixtures"))]
-#[path = "../../acacia-ui-ffi/src/tween_test_fixtures/images.rs"]
-mod images;
-#[path = "../../acacia-ui-ffi/src/tween_test_fixtures/scene.rs"]
-mod scene;
-use acacia_core::Entity;
-use acacia_ecs::World;
-use acacia_tween::{TweenClip, TweenClock, TweenPlugin, TweenPreview, TweenTarget, TweenUpdatePhase, runtime};
-use acacia_ui_api::UiElementId;
-use acacia_ui_mount::UiDocumentStore;
-use acacia_ui_style::{BackgroundPositionAxis as Axis, CssProperty, LengthPercentage as Length};
-use glam::Vec2;
 
-fn target(canvas: Entity, element: UiElementId, name: &str) -> TweenTarget<Vec2> {
-    TweenTarget::ui_vector2(canvas, element, acacia_ui_style::longhand_id(name).unwrap()).unwrap()
+use std::sync::Arc;
+use std::time::Duration;
+
+use acacia_app::{App, Time};
+use acacia_core::{AssetId, ClockId, Entity};
+use acacia_loader::Handle;
+use acacia_tween::TweenPlugin;
+use acacia_ui::UiPlugin;
+use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UiDocumentStore};
+use acacia_ui_style::{BackgroundPositionAxis as Axis, LengthPercentage as Length};
+use acacia_window::{PRIMARY_WINDOW_ID, WindowState};
+
+struct ImageMotionHarness {
+    app: App,
+    canvas: Entity,
 }
-fn tick(world: &mut World, delta: f64) {
-    runtime::advance(world, delta, TweenClock::GAME, TweenUpdatePhase::Update).unwrap();
-    assert!(TweenPlugin::drain_callbacks(world).failures.is_empty());
-}
-fn value(world: &World, canvas: Entity, element: UiElementId, background: bool) -> Vec2 {
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
-    let state = store.get(canvas).unwrap();
-    let style = state.style(state.resolve(element).unwrap());
-    let position = if background {
-        // The tween drives the first layer, the only one the scene declares.
-        style.background_position[0]
-    } else {
-        style.object_position
-    };
-    let px = |axis| match axis {
-        Axis::Offset(Length::Px(v)) => v,
-        _ => panic!("expected pixels: {axis:?}"),
-    };
-    Vec2::new(px(position.x), px(position.y))
-}
-fn image(world: &World, canvas: Entity) -> UiElementId {
-    world
-        .get_resource::<UiDocumentStore>()
-        .unwrap()
-        .get(canvas)
-        .unwrap()
-        .element_handle("image")
-        .unwrap()
+
+impl ImageMotionHarness {
+    fn new(html: &str) -> Self {
+        let mut app = App::new();
+        app.add_resource(Time::new());
+        app.add_resource(WindowState {
+            width: 800,
+            height: 600,
+            scale_factor: 1.0,
+            ..Default::default()
+        });
+        app.add_plugin(UiPlugin);
+        app.add_plugin(TweenPlugin::default());
+
+        let doc = acacia_ui_mount::test_support::compile(html);
+        let state = acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_shared(
+            Arc::new(doc),
+            None,
+            acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig {
+                mode: RenderMode::ScreenSpaceOverlay,
+                scale_mode: CanvasScaleMode::ConstantPixelSize,
+                target_window: PRIMARY_WINDOW_ID,
+                sort_layer: 1,
+                sort_order: 0,
+                target_camera: None,
+                world_placement: None,
+                reference_resolution: [800.0, 600.0],
+                screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+                match_width_or_height: 0.5,
+                pixels_per_unit: 100.0,
+                world_size: [8.0, 6.0],
+                depth_test: false,
+                face_camera: false,
+                clock: ClockId::REAL,
+            },
+        );
+        let canvas = app.world.spawn();
+        app.world.add_component(
+            canvas,
+            UICanvas {
+                document: Handle::new(AssetId::new()),
+                mode: RenderMode::ScreenSpaceOverlay,
+                scale_mode: CanvasScaleMode::ConstantPixelSize,
+                target_window: PRIMARY_WINDOW_ID,
+                sort_layer: 1,
+                sort_order: 0,
+                target_camera: None,
+                world_placement: None,
+                reference_resolution: [800.0, 600.0],
+                screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
+                match_width_or_height: 0.5,
+                pixels_per_unit: 100.0,
+                world_size: [8.0, 6.0],
+                depth_test: false,
+                face_camera: false,
+                clock: None,
+            },
+        );
+        app.world.resource_mut::<UiDocumentStore>().insert(canvas, state);
+        app.update();
+        Self { app, canvas }
+    }
+
+    fn node(&self, selector: &str) -> u32 {
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let state = store.get(self.canvas).unwrap();
+        state.dom().query_selector(selector).unwrap()
+    }
+
+    fn set_class(&mut self, selector: &str, class: &str, present: bool) {
+        let node = self.node(selector);
+        self.app
+            .world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(self.canvas)
+            .unwrap()
+            .live_node_mut(node)
+            .unwrap()
+            .write_class(class, present);
+    }
+
+    fn step(&mut self, dt_secs: f32) {
+        self.app
+            .world
+            .resource_mut::<Time>()
+            .advance_before_schedule(Duration::from_secs_f64(f64::from(dt_secs)));
+        self.app.update();
+    }
+
+    fn object_position(&self, selector: &str) -> (Axis, Axis) {
+        let node = self.node(selector);
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let pos = store.get(self.canvas).unwrap().style(node).object_position;
+        (pos.x, pos.y)
+    }
+
+    fn background_position(&self, selector: &str) -> (Axis, Axis) {
+        let node = self.node(selector);
+        let store = self.app.world.resource::<UiDocumentStore>();
+        let pos = store.get(self.canvas).unwrap().style(node).background_position[0];
+        (pos.x, pos.y)
+    }
 }
 
 #[test]
-fn image_percentages_and_edge_offsets_capture_painted_geometry() {
-    let mut world = World::new();
-    let (canvas, first, _) = scene::install(&mut world);
-    images::image_metrics(&mut world, [80., 20.]);
-    let image = image(&world, canvas);
-    let object = TweenClip::to(
-        target(canvas, image, "object-position"),
-        Vec2::new(20., 20.),
-        1.,
-        Default::default(),
-    )
-    .unwrap();
-    let background = TweenClip::to(
-        target(canvas, first, "background-position"),
-        Vec2::ZERO,
-        1.,
-        Default::default(),
-    )
-    .unwrap();
-    let handle = object.join(background).unwrap().play(&mut world).unwrap();
-    // Image: contain fits 80x20 to 100x25 in a 100x60 quad, centered at (0,17.5).
-    // Background: 40x10 in 100x40, right 10% and bottom 5px -> (50,25).
-    tick(&mut world, 0.5);
-    assert_eq!(value(&world, canvas, image, false), Vec2::new(10., 18.75));
-    assert_eq!(value(&world, canvas, first, true), Vec2::new(25., 12.5));
-    tick(&mut world, 0.5);
-    assert!(!handle.is_active(&world));
+fn css_transitions_interpolate_image_and_background_positions_and_restore_percentages() {
+    let mut h = ImageMotionHarness::new(
+        r#"<html><head><style>
+        #panel {
+            width: 100px;
+            height: 40px;
+            background-image: url(test/tween-wide);
+            background-size: 40px 10px;
+            background-position: 0% 50%;
+            transition: background-position 1s linear;
+        }
+        #panel.shifted {
+            background-position: 100% 0%;
+        }
+        #image {
+            width: 100px;
+            height: 60px;
+            object-fit: contain;
+            object-position: 50% 50%;
+            transition: object-position 1s linear;
+        }
+        #image.shifted {
+            object-position: 100% 0%;
+        }
+        </style></head><body>
+            <div id="panel"></div>
+            <img id="image" src="test/tween-wide" />
+        </body></html>"#,
+    );
+
+    assert_eq!(
+        h.object_position("#image"),
+        (Axis::Offset(Length::Percent(50.0)), Axis::Offset(Length::Percent(50.0)))
+    );
+    assert_eq!(
+        h.background_position("#panel"),
+        (Axis::Offset(Length::Percent(0.0)), Axis::Offset(Length::Percent(50.0)))
+    );
+
+    h.set_class("#image", "shifted", true);
+    h.set_class("#panel", "shifted", true);
+    h.step(0.0);
+    h.step(0.5);
+
+    assert_eq!(
+        h.object_position("#image"),
+        (Axis::Offset(Length::Percent(75.0)), Axis::Offset(Length::Percent(25.0)))
+    );
+    assert_eq!(
+        h.background_position("#panel"),
+        (Axis::Offset(Length::Percent(50.0)), Axis::Offset(Length::Percent(25.0)))
+    );
+
+    h.step(0.5);
+    assert_eq!(
+        h.object_position("#image"),
+        (Axis::Offset(Length::Percent(100.0)), Axis::Offset(Length::Percent(0.0)))
+    );
+    assert_eq!(
+        h.background_position("#panel"),
+        (Axis::Offset(Length::Percent(100.0)), Axis::Offset(Length::Percent(0.0)))
+    );
+
+    // Removing the class transitions cleanly back to the authored percentage positions.
+    h.set_class("#image", "shifted", false);
+    h.set_class("#panel", "shifted", false);
+    h.step(0.0);
+    h.step(1.0);
+    assert_eq!(
+        h.object_position("#image"),
+        (Axis::Offset(Length::Percent(50.0)), Axis::Offset(Length::Percent(50.0)))
+    );
+    assert_eq!(
+        h.background_position("#panel"),
+        (Axis::Offset(Length::Percent(0.0)), Axis::Offset(Length::Percent(50.0)))
+    );
 }
 
 #[test]
-fn delayed_image_capture_observes_latest_frame_and_preview_restores_units() {
-    let mut world = World::new();
-    let (canvas, _, _) = scene::install(&mut world);
-    images::image_metrics(&mut world, [80., 20.]);
-    let image = image(&world, canvas);
-    let clip = TweenClip::delay(1.)
-        .unwrap()
-        .append(
-            TweenClip::to(
-                target(canvas, image, "object-position"),
-                Vec2::new(40., 20.),
-                1.,
-                Default::default(),
-            )
-            .unwrap(),
-        )
-        .unwrap();
-    let handle = clip.play(&mut world).unwrap();
-    tick(&mut world, 0.5);
-    images::image_metrics(&mut world, [120., 120.]);
-    tick(&mut world, 1.);
-    assert_eq!(value(&world, canvas, image, false), Vec2::new(30., 10.));
-    handle.kill(&mut world).unwrap();
-    let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
-    let state = store.get_mut(canvas).unwrap();
-    state
-        .clear_style(image, acacia_ui_style::longhand_id("object-position").unwrap())
-        .unwrap();
-    scene::settle(&mut world);
-    let mut preview = TweenPreview::begin(&mut world, &clip, &Default::default()).unwrap();
-    preview.seek(1.5).unwrap();
-    assert_eq!(value(preview.world(), canvas, image, false), Vec2::new(30., 10.));
-    preview.restore().unwrap();
-    drop(preview);
-    let store = world.get_resource::<UiDocumentStore>().unwrap();
-    let saved = store
-        .get(canvas)
-        .unwrap()
-        .capture_style(image, acacia_ui_style::longhand_id("object-position").unwrap())
-        .unwrap();
-    assert!(saved.presentation().is_none());
-    assert!(matches!(saved.computed(), CssProperty::ObjectPosition(p) if p.x == Axis::Offset(Length::Percent(50.))));
+fn css_keyframes_pan_image_position_and_restore_authored_percentage_units() {
+    let mut h = ImageMotionHarness::new(
+        r#"<html><head><style>
+        @keyframes pan {
+            from { object-position: 0% 50%; }
+            to { object-position: 100% 50%; }
+        }
+        #image {
+            width: 100px;
+            height: 60px;
+            object-fit: contain;
+            object-position: 50% 50%;
+        }
+        #image.panning {
+            animation: pan 1s linear;
+        }
+        </style></head><body>
+            <img id="image" src="test/tween-wide" />
+        </body></html>"#,
+    );
+
+    h.set_class("#image", "panning", true);
+    h.step(0.0);
+    assert_eq!(
+        h.object_position("#image"),
+        (Axis::Offset(Length::Percent(0.0)), Axis::Offset(Length::Percent(50.0)))
+    );
+
+    h.step(0.5);
+    assert_eq!(
+        h.object_position("#image"),
+        (Axis::Offset(Length::Percent(50.0)), Axis::Offset(Length::Percent(50.0)))
+    );
+
+    // After the non-filling animation finishes, authored percentage units are restored.
+    h.step(0.5);
+    assert_eq!(
+        h.object_position("#image"),
+        (Axis::Offset(Length::Percent(50.0)), Axis::Offset(Length::Percent(50.0)))
+    );
+    let node = h.node("#image");
+    let store = h.app.world.resource::<UiDocumentStore>();
+    assert!(store.get(h.canvas).unwrap().view().presentation(node).is_empty());
 }

@@ -36,8 +36,8 @@ Package: `acacia-tweening`. Zone: tooling.
 - `TweenDocument`: the editor's view of the clip format; each mutation is
   checked by `TweenClip` before the asset rewrite commits it.
 - `TweenPreviewBinding`: a target name bound to a node id and a
-  `TweenPreviewTarget` (transform, component field, camera, audio,
-  material or UI property).
+  `TweenPreviewTarget` (transform, component field, camera, audio or
+  renderer material).
 - `TweenPreviewAdapter`: a package's binding of the targets its engine
   crate owns: camera, audio voice, renderer material.
 - `TweenFramePreview`: the World View `FrameOverride` that draws the clip
@@ -130,8 +130,8 @@ Package: `acacia-tweening`. Zone: tooling.
   colors, sizes, hits and gizmo moves against a flat projection, and
   (`editing`) a session's tween drawn, selected and edited through the
   registered extension's gizmo hook and gesture provider (`host`).
-- `tests/integration/main.rs` (needs `host`): authored UI ids resolve to
-  style bindings and restore.
+- `tests/integration/main.rs` (needs `host`): transform preview bindings
+  resolve, render sampled frames, and restore original values.
 - Steps: `breadth.acacia-tweening-editor` (feature `host`, with the
   import worker fixture).
 

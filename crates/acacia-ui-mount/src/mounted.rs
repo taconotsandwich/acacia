@@ -31,7 +31,6 @@ mod recycle;
 mod select;
 mod selection;
 mod style_storage;
-pub use style_storage::{UiMaterialReservation, UiMaterialSnapshot, UiStyleReservation, UiStyleSnapshot};
 pub(crate) mod svg_shape;
 pub use svg_shape::parse_svg_view_box;
 mod table;

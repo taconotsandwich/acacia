@@ -150,60 +150,6 @@ impl Tween {
     ) -> Result<TweenHandle, TweenError> {
         Self::to(world, TweenTarget::uniform_scale_3d(entity)?, to, duration, settings)
     }
-    #[cfg(feature = "ui")]
-    pub fn ui_float(
-        world: &mut World,
-        canvas: Entity,
-        element: acacia_ui_api::UiElementId,
-        property: acacia_ui_api::UiPropertyId,
-        to: f32,
-        duration: f64,
-        settings: TweenSettings,
-    ) -> Result<TweenHandle, TweenError> {
-        Self::to(
-            world,
-            TweenTarget::ui_float(canvas, element, property)?,
-            to,
-            duration,
-            settings,
-        )
-    }
-    #[cfg(feature = "ui")]
-    pub fn ui_vector2(
-        world: &mut World,
-        canvas: Entity,
-        element: acacia_ui_api::UiElementId,
-        property: acacia_ui_api::UiPropertyId,
-        to: glam::Vec2,
-        duration: f64,
-        settings: TweenSettings,
-    ) -> Result<TweenHandle, TweenError> {
-        Self::to(
-            world,
-            TweenTarget::ui_vector2(canvas, element, property)?,
-            to,
-            duration,
-            settings,
-        )
-    }
-    #[cfg(feature = "ui")]
-    pub fn ui_color<T: crate::TweenRgba>(
-        world: &mut World,
-        canvas: Entity,
-        element: acacia_ui_api::UiElementId,
-        property: acacia_ui_api::UiPropertyId,
-        to: T,
-        duration: f64,
-        settings: TweenSettings,
-    ) -> Result<TweenHandle, TweenError> {
-        Self::to(
-            world,
-            TweenTarget::ui_color(canvas, element, property)?,
-            to,
-            duration,
-            settings,
-        )
-    }
     pub fn kill_all(world: &mut World, entity: Entity) {
         runtime::kill_all(world, entity);
     }

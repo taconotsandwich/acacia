@@ -7,8 +7,8 @@ use acacia_editor_host::render_coordinator::RenderCoordinator;
 use acacia_editor_host::world_view::{FrameOverride, FrameOverrideError, WorldView};
 use acacia_tween::{TweenBindings, TweenClip, TweenError, TweenPreview};
 
+use super::TweenPreviewBinding;
 use super::bindings::resolve_bindings;
-use super::{TweenPreviewBinding, TweenPreviewTarget};
 
 /// A viewport's sample request, containing no borrowed world or sampled values.
 /// Every render uses the native restoration guard for exactly that frame.
@@ -103,14 +103,6 @@ pub fn show(
     position: f64,
 ) -> Result<(), String> {
     const NO_WORLD: &str = "Tween viewport preview needs a World View that draws a world";
-    if bindings
-        .iter()
-        .any(|binding| matches!(binding.target, TweenPreviewTarget::Ui { .. }))
-    {
-        let world = view.world_mut().ok_or(NO_WORLD)?;
-        acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system(world);
-        refresh_derived(world);
-    }
     let shown = &*view;
     let world = shown.world().ok_or(NO_WORLD)?;
     let bindings = resolve_bindings(world, bindings, |node| shown.node_entity(node))?;

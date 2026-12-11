@@ -69,15 +69,8 @@ fn immediate_runtime_values_override_track_writes_and_compositor_until_restored(
         Some(0.25)
     );
 
-    // Reservation does not claim the property; snapshot capture + write_style_now overrides and clears compositor.
+    // Immediate write overrides and clears compositor opacity until cleared.
     let target = UiAnimTarget::Longhand(opacity);
-    let lease = backend.reserve(&mut world, entity, element, opacity).unwrap();
-    let snapshot = backend.capture_snapshot(&world, entity, element, opacity).unwrap();
-    assert_eq!(
-        snapshot.property(),
-        opacity,
-        "a snapshot names the longhand it was taken of"
-    );
     assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
     world
         .resource_mut::<UiDocumentStore>()
@@ -128,10 +121,17 @@ fn immediate_runtime_values_override_track_writes_and_compositor_until_restored(
             .is_empty()
     );
 
-    // Restore snapshot clears immediate ownership and restores captured value; ordinary write clears immediate too.
-    backend.restore_snapshot(&mut world, entity, element, snapshot.as_ref()).unwrap();
-    drop(lease);
+    // Clearing the style override releases immediate ownership and restores cascaded opacity.
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .live_node_mut(idx)
+        .unwrap()
+        .clear_style(opacity)
+        .unwrap();
     assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
+    crate::systems::style::ui_style_resolution_system(&mut world);
     assert_eq!(
         world
             .resource::<UiDocumentStore>()
@@ -148,7 +148,6 @@ fn immediate_material_property_suppresses_track_writes_until_restored() {
     use acacia_ui_api::motion::{
         UiAnimTarget, UiCssPropertyWrite, UiPropertyBackend, UiPropertyPort, UiPropertyWriteLayer,
     };
-    use acacia_value::ValueShape;
 
     let (mut world, entity) =
         input_canvas("<div id='box' style='-acacia-material-mix: 1'></div>", 200, 200);
@@ -190,22 +189,13 @@ fn immediate_material_property_suppresses_track_writes_until_restored() {
         .unwrap();
     let target = UiAnimTarget::MaterialProperty("mix".to_owned());
 
-    let lease = backend.material_reserve(&mut world, entity, element, "mix").unwrap();
-    let snapshot = backend
-        .material_capture_snapshot(&world, entity, element, "mix")
-        .unwrap();
     assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
 
-    backend
-        .material_write(
-            &mut world,
-            entity,
-            element,
-            "mix",
-            ValueShape::Float,
-            false,
-            acacia_value::Value::Float(0.4),
-        )
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .write_material_property_now(element, "mix", acacia_value::Value::Float(0.4))
         .unwrap();
     assert!(backend.is_immediate_suppressed(&world, entity, element, &target));
 
@@ -233,11 +223,16 @@ fn immediate_material_property_suppresses_track_writes_until_restored() {
         Some(&acacia_value::Value::Float(0.4))
     );
 
-    backend
-        .material_restore_snapshot(&mut world, entity, element, "mix", snapshot.as_ref())
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .live_node_mut(index)
+        .unwrap()
+        .clear_material_property("mix")
         .unwrap();
-    drop(lease);
     assert!(!backend.is_immediate_suppressed(&world, entity, element, &target));
+    crate::systems::style::ui_style_resolution_system(&mut world);
     assert_eq!(
         world
             .resource::<UiDocumentStore>()
