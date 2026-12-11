@@ -1,6 +1,7 @@
 // A world authoring a Camera2D (owned by acacia-rendering2d). With the package
 // disabled the component packs cleanly through the superset authoring registry
 // but no player could decode it, so `step_pack_nodes` must fail here instead.
+#[cfg(feature = "acacia-rendering2d")]
 const CAMERA2D_WORLD: &str = r#"[node_file]
 id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
 name = "main"
@@ -26,6 +27,7 @@ BackgroundA = 1.0
 Priority = 0
 "#;
 
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn pack_rejects_component_from_disabled_engine_package() {
     let dir = tempfile::tempdir().unwrap();
@@ -61,6 +63,7 @@ enabled = []
     );
 }
 
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn pack_accepts_component_when_owning_package_enabled() {
     let dir = tempfile::tempdir().unwrap();

@@ -29,6 +29,7 @@ mod editor_folder_documents;
 mod engine_paths_tests;
 mod host_config_tests;
 mod import_handoff;
+#[cfg(all(feature = "acacia-audio", feature = "acacia-tweening"))]
 mod managed_engine_output;
 mod native_plugin_control;
 mod native_plugin_prebuilt;
@@ -247,6 +248,7 @@ fn write_import_output_with_dependencies(
     )
 }
 
+#[cfg(any(feature = "acacia-rendering2d", feature = "acacia-import-gltf"))]
 fn write_node_import_output(
     project_root: &Path,
     target: &acacia_asset::ImportTarget,

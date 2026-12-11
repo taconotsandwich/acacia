@@ -82,6 +82,7 @@ fn bare_rustflags_keep_linkme_sections() {
     );
 }
 
+#[cfg(feature = "acacia-audio")]
 #[test]
 fn web_worklet_appends_wasm_atomics_rustflags() {
     let target = ResolvedBuildTarget {
@@ -168,6 +169,7 @@ fn worklet_c_dependencies_keep_inherited_flags_and_enable_shared_memory() {
     }
 }
 
+#[cfg(feature = "acacia-audio")]
 #[test]
 fn web_worklet_moves_global_rustflags_to_the_wasm_target() {
     let target = ResolvedBuildTarget {

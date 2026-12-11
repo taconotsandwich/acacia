@@ -1,3 +1,4 @@
+#[cfg(feature = "acacia-audio")]
 #[test]
 fn web_worklet_bundle_requires_cross_origin_isolation() {
     let (_dir, bundle_dir) = bundle_web_project(true);
@@ -26,6 +27,7 @@ fn web_worklet_bundle_requires_cross_origin_isolation() {
     assert!(manifest.files.iter().any(|entry| entry.path == "_headers"));
 }
 
+#[cfg(feature = "acacia-audio")]
 #[test]
 fn explicitly_disabled_worklet_omits_isolation_files_and_guard() {
     let (_dir, bundle_dir) = bundle_web_project(false);
@@ -38,6 +40,7 @@ fn explicitly_disabled_worklet_omits_isolation_files_and_guard() {
     assert!(html.contains(r#"<script type="module" src="./main.js?v="#));
 }
 
+#[cfg(feature = "acacia-audio")]
 fn bundle_web_project(audio_web_worklet: bool) -> (tempfile::TempDir, PathBuf) {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path().join("project");
@@ -69,6 +72,7 @@ audio_web_worklet = {audio_web_worklet}
     (dir, bundle_dir)
 }
 
+#[cfg(feature = "acacia-audio")]
 #[test]
 fn default_audio_web_builds_configure_worklets_in_both_profiles() {
     use super::release_profile::{apply_runtime_build_config, runtime_build_config};

@@ -79,6 +79,7 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
     );
 }
 
+#[cfg(feature = "acacia-input")]
 #[test]
 fn runtime_settings_skip_authoring_consumed_files() {
     let dir = tempfile::tempdir().unwrap();
@@ -132,6 +133,7 @@ fn runtime_settings_skip_authoring_consumed_files() {
 /// A build that enables one provider package must stage that provider's settings
 /// plus every non-provider key, and skip the settings of provider packages it
 /// leaves out -- so the player never receives a file it cannot decode at boot.
+#[cfg(feature = "acacia-audio")]
 #[test]
 fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     let dir = tempfile::tempdir().unwrap();
@@ -345,6 +347,7 @@ fn runtime_settings_never_stage_player_undecodable_keys() {
     );
 }
 
+#[cfg(feature = "acacia-input")]
 #[test]
 fn runtime_settings_stage_preserves_input_scheme_declaration_order() {
     let dir = tempfile::tempdir().unwrap();
@@ -383,6 +386,7 @@ requires = ["TouchScreen"]
     );
 }
 
+#[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
     let dir = tempfile::tempdir().unwrap();
