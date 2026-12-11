@@ -38,6 +38,7 @@ pub struct NativeAotBuilder {
     msbuild_properties: Vec<(String, String)>,
     engine_output: EngineOutput,
     control: DotnetSdkControl,
+    acacia_sdk_source: Option<(PathBuf, String)>,
 }
 
 /// The root a publish that compiles the engine writes it under.
@@ -69,7 +70,14 @@ impl NativeAotBuilder {
                 arguments,
             },
             control: DotnetSdkControl::default(),
+            acacia_sdk_source: None,
         }
+    }
+
+    /// Resolve `Acacia.Sdk` from `feed_dir` at `version` inside a private CLI home.
+    pub fn acacia_sdk_source(mut self, feed_dir: impl Into<PathBuf>, version: impl Into<String>) -> Self {
+        self.acacia_sdk_source = Some((feed_dir.into(), version.into()));
+        self
     }
 
     pub fn control(mut self, control: DotnetSdkControl) -> Self {
@@ -132,7 +140,10 @@ impl NativeAotBuilder {
             return Err(NativeAotError::ProjectNotFound(self.project_path.display().to_string()));
         }
         let project_path = self.resolved_project_path()?;
-        let dotnet = ensure_pinned_dotnet_sdk(&self.control)?;
+        let mut dotnet = ensure_pinned_dotnet_sdk(&self.control)?;
+        if let Some((feed_dir, version)) = &self.acacia_sdk_source {
+            dotnet = dotnet.with_acacia_sdk_source(feed_dir, version)?;
+        }
         self.publish(&dotnet, &project_path)
     }
 
@@ -164,9 +175,8 @@ impl NativeAotBuilder {
             .arg("-p:PublishAot=true")
             .arg("-o")
             .arg(&output_dir);
-        // The AcaciaNativeAot flags activate the gated PropertyGroup and
-        // ItemGroup in the injected Directory.Build.targets (NativeLib=Shared
-        // and TrimmerRootAssembly for the user game and Acacia.Engine).
+        // The AcaciaNativeAot flags activate NativeAOT library settings and
+        // TrimmerRootAssembly in Acacia.Sdk for the user game and Acacia.Engine.
         command.args(&self.engine_output.arguments);
         if self.runtime_identifier.starts_with("linux-bionic") {
             // Raw-bionic NativeAOT (Android): the RID is not a first-class

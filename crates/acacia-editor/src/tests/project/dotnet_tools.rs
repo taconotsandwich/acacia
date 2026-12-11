@@ -217,12 +217,36 @@ fn the_editor_script_build_sets_acacia_editor() {
     let args = editor_script_build_args(
         Path::new("/project/Game.csproj"),
         Path::new("/project/out"),
+        Path::new("/engine/Acacia.Engine.dll"),
+        Some(Path::new("/engine/Acacia.Editor.dll")),
         "",
+        &[PathBuf::from("/packages/PixelFx/PixelFx.csproj")],
         Path::new("/project/assemblies.txt"),
-        Path::new("/project/Directory.Build.props"),
     );
 
     assert!(args.iter().any(|arg| arg == "-p:AcaciaEditor=true"));
+    assert!(
+        args.iter()
+            .any(|arg| arg == msbuild_property_arg("AcaciaEngineAssembly", "/engine/Acacia.Engine.dll").as_str())
+    );
+    assert!(
+        args.iter()
+            .any(|arg| arg == msbuild_property_arg("AcaciaEditorAssembly", "/engine/Acacia.Editor.dll").as_str())
+    );
+    assert!(
+        args.iter()
+            .any(|arg| arg == msbuild_property_arg("AcaciaEntryProject", "/project/Game.csproj").as_str())
+    );
+    assert!(
+        args.iter().any(|arg| {
+            arg == msbuild_property_arg(
+                "AcaciaPackageScriptProjects",
+                "/packages/PixelFx/PixelFx.csproj",
+            )
+            .as_str()
+        })
+    );
+    assert!(!args.iter().any(|arg| arg.to_string_lossy().contains("DirectoryBuildPropsPath")));
 }
 
 #[test]

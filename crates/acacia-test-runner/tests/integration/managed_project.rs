@@ -41,6 +41,18 @@ fn qualify_shipping_exclusion(project: &Path) {
         cancellation: None,
     };
     let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&control).expect("resolve pinned dotnet SDK");
+    let workspace = acacia_paths::engine_workspace_root();
+    let sdk_source = acacia_scripting_build::ensure_acacia_sdk_source(
+        &dotnet,
+        Some(workspace.as_path()),
+        acacia_project::scaffold::ACACIA_SDK_VERSION,
+        &control,
+    )
+    .expect("stage Acacia.Sdk local source");
+    let dotnet = dotnet
+        .with_acacia_sdk_source(&sdk_source, acacia_project::scaffold::ACACIA_SDK_VERSION)
+        .expect("configure Acacia.Sdk local source");
+    let engine_dll = acacia_paths::editor_scripts_native_dir(project).join("Acacia.Engine.dll");
     let checks = project.join("caches/qualification-checks");
     let shipping = checks.join("normal-scripts");
     if shipping.exists() {
@@ -60,6 +72,10 @@ fn qualify_shipping_exclusion(project: &Path) {
             "-nodeReuse:false",
             "-p:UseSharedCompilation=false",
         ])
+        .arg(acacia_scripting_build::msbuild_property_arg(
+            "AcaciaEngineAssembly",
+            &engine_dll.to_string_lossy(),
+        ))
         .arg("-o")
         .arg(&shipping);
     run_dotnet(&mut command, "ordinary project build", control.deadline);

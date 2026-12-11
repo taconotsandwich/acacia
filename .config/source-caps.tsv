@@ -275,7 +275,6 @@ crates/acacia-build/src/build/content_group_assets.rs	-	1
 crates/acacia-build/src/build/content_groups.rs	-	6
 crates/acacia-build/src/build/embedded_host/testing.rs	-	1
 crates/acacia-build/src/build/managed.rs	-	1
-crates/acacia-build/src/build/managed_source_generator.rs	-	4
 crates/acacia-build/src/build/native_plugins.rs	-	4
 crates/acacia-build/src/build/no_std_host.rs	-	1
 crates/acacia-build/src/build/no_std_host/render.rs	-	3
@@ -294,7 +293,6 @@ crates/acacia-build/src/tests/build/browser_wasm.rs	-	1
 crates/acacia-build/src/tests/build/cargo_graph/artifacts.rs	-	1
 crates/acacia-build/src/tests/build/command_control.rs	-	1
 crates/acacia-build/src/tests/build/input_scheme_tests.rs	-	4
-crates/acacia-build/src/tests/build/managed_runtime_tests/publish.rs	-	2
 crates/acacia-build/src/tests/build/managed_runtime_tests/runtime.rs	-	4
 crates/acacia-build/src/tests/build/mod.rs	-	1
 crates/acacia-build/src/tests/build/native_plugin_control.rs	-	2
@@ -628,8 +626,6 @@ crates/acacia-project/src/native_plugins.rs	-	1
 crates/acacia-project/src/native_plugins/editor_image.rs	-	2
 crates/acacia-project/src/native_plugins/editor_native.rs	-	1
 crates/acacia-project/src/native_plugins/engine_source.rs	-	4
-crates/acacia-project/src/scaffold/dotnet_project.rs	-	8
-crates/acacia-project/src/scaffold/dotnet_project/input_sources.rs	-	1
 crates/acacia-project/src/tests/cargo_workspace.rs	-	1
 crates/acacia-project/src/tests/cargo_workspace/builds.rs	-	1
 crates/acacia-project/src/tests/manifest/mod.rs	-	1
@@ -648,7 +644,6 @@ crates/acacia-project/src/tests/native_plugins/play_image_backends.rs	-	1
 crates/acacia-project/src/tests/native_plugins/play_image_packages.rs	-	2
 crates/acacia-project/src/tests/native_plugins/play_image_profiles.rs	-	1
 crates/acacia-project/src/tests/native_plugins/prebuilt.rs	-	1
-crates/acacia-project/src/tests/scaffold/build_props.rs	-	4
 crates/acacia-project/src/tests/scaffold/package_and_helpers.rs	-	1
 crates/acacia-project/src/tests/scaffold/project_files.rs	-	1
 crates/acacia-project/src/tests/toolchain.rs	-	1

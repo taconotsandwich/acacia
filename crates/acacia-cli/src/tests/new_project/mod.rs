@@ -143,17 +143,17 @@ fn template_id_is_case_sensitive() {
 }
 
 #[test]
-fn engine_dir_resolution() {
+fn scaffolded_project_has_no_directory_build_props_and_uses_acacia_sdk_for_csharp() {
     let dir = tempfile::tempdir().unwrap();
-    let lib_dir = dir.path().join("engine-libs");
-    std::fs::create_dir_all(&lib_dir).unwrap();
-    std::fs::write(lib_dir.join("Acacia.Engine.dll"), b"fake").unwrap();
-    std::fs::write(lib_dir.join("Acacia.SourceGenerator.dll"), b"fake-gen").unwrap();
+    let project_name = dir.path().join("sdk-project");
 
-    let result = resolve_engine_paths(Some(lib_dir));
+    cmd_new(project_name.to_str().unwrap(), false, "sample-3d-minimal", true).unwrap();
+    assert!(!project_name.join("Directory.Build.props").exists());
 
-    assert!(result.is_some());
-    let paths = result.unwrap();
-    assert!(paths.engine_dll.exists());
-    assert!(paths.source_generator_dll.is_some());
+    let csproj_path = acacia_project::scaffold::ensure_csproj(&project_name, "sdk-project").unwrap();
+    let csproj = std::fs::read_to_string(&csproj_path).unwrap();
+    assert!(csproj.contains(r#"<Project Sdk="Acacia.Sdk">"#));
+    let global_json = std::fs::read_to_string(project_name.join("global.json")).unwrap();
+    assert!(global_json.contains(r#""Acacia.Sdk""#));
+    assert!(!project_name.join("Directory.Build.props").exists());
 }

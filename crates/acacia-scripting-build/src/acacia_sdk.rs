@@ -211,10 +211,14 @@ fn sdk_home_key(nupkg_bytes: &[u8], feed_dir: &Path, fallback: Option<&Path>) ->
 fn render_private_nuget_config(feed_dir: &Path, fallback: Option<&Path>) -> String {
     let feed = xml_escape(&feed_dir.to_string_lossy());
     let fallback_section = match fallback {
-        Some(path) => format!(
-            "\n  <fallbackPackageFolders>\n    <add key=\"HostNuGetPackages\" value=\"{}\" />\n  </fallbackPackageFolders>",
-            xml_escape(&path.to_string_lossy())
-        ),
+        Some(path) => {
+            let escaped = xml_escape(&path.to_string_lossy());
+            format!(
+                "\n  <fallbackPackageFolders>\n    \
+                 <add key=\"HostNuGetPackages\" value=\"{escaped}\" />\n  \
+                 </fallbackPackageFolders>"
+            )
+        }
         None => String::new(),
     };
     format!(

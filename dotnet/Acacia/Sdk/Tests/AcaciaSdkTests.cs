@@ -161,7 +161,8 @@ public sealed class AcaciaSdkTests
 
         Assert.True(
             buildResult.ExitCode == 0,
-            $"dotnet build failed ({buildResult.ExitCode}):\nSTDOUT:\n{buildResult.Stdout}\nSTDERR:\n{buildResult.Stderr}");
+            $"dotnet build failed ({buildResult.ExitCode}):\n" +
+            $"STDOUT:\n{buildResult.Stdout}\nSTDERR:\n{buildResult.Stderr}");
 
         Assert.False(File.Exists(Path.Combine(projectDir, "Directory.Build.props")));
         Assert.False(Directory.Exists(Path.Combine(projectDir, "caches", "builds", "input", "layouts")));
@@ -286,6 +287,9 @@ public sealed class AcaciaSdkTests
 
     private static string WriteFakePrepareCli(string dir, string engineDll, string entryCsproj)
     {
+        const string packageDefines =
+            "ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;" +
+            "ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS";
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
             string bat = Path.Combine(dir, "fake-acacia.cmd");
@@ -306,7 +310,7 @@ public sealed class AcaciaSdkTests
                 :done
                 if not exist "%STATE_DIR%" mkdir "%STATE_DIR%"
                 echo {engineDll}>"%STATE_DIR%\engine-assembly.txt"
-                echo ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS>"%STATE_DIR%\package-defines.txt"
+                echo {packageDefines}>"%STATE_DIR%\package-defines.txt"
                 echo {entryCsproj}>"%STATE_DIR%\entry-project.txt"
                 """);
             return bat;
@@ -330,7 +334,7 @@ public sealed class AcaciaSdkTests
                 done
                 mkdir -p "$STATE_DIR"
                 printf '%s\n' '{engineDll}' > "$STATE_DIR/engine-assembly.txt"
-                printf '%s\n' 'ACACIA_ENGINE_PACKAGE_FILTERED;ACACIA_ENGINE_PACKAGE_ACACIA_CORE;ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS' > "$STATE_DIR/package-defines.txt"
+                printf '%s\n' '{packageDefines}' > "$STATE_DIR/package-defines.txt"
                 printf '%s\n' '{entryCsproj}' > "$STATE_DIR/entry-project.txt"
                 """);
             File.SetUnixFileMode(

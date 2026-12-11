@@ -11,10 +11,8 @@ fn probe_order(candidates: &[PathBuf], relative: &str) -> usize {
         .unwrap_or_else(|| panic!("engine path candidates omit {relative}: {candidates:?}"))
 }
 
-/// `acacia build` builds the source generator in Release before it regenerates
-/// the project's `Directory.Build.props`, so the Release output is the copy that
-/// matches the current source. A checkout with no hand-made Debug build used to
-/// resolve nothing at all, leaving the props without an `<Analyzer>` item.
+/// `acacia build` builds the source generator in Release, so the Release output
+/// is probed ahead of any hand-built Debug output.
 #[test]
 fn source_generator_release_output_is_probed_before_debug() {
     let candidates = engine_path_candidates(Path::new(WORKSPACE));

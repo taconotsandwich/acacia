@@ -22,7 +22,6 @@ pub(super) fn stage_inspection_project(
             force: false,
             template_id: id.to_string(),
             skip_git_init: true,
-            engine_paths: None,
         },
     )
     .map_err(|err| format!("stage canonical sample {id}: {err}"))?;

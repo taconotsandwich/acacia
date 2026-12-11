@@ -381,10 +381,8 @@ enabled = []
     )
     .unwrap();
 
-    // An absolute path with a trailing `.` component: verbatim, this reaches
-    // msbuild as a `DirectoryBuildPropsPath` it resolves against the SDK dir.
-    // BuildContext must absolutize/canonicalize it so the whole build stays
-    // anchored to the project.
+    // An absolute path with a trailing `.` component must be canonicalized so
+    // every derived MSBuild and native build path stays anchored to the project.
     let noncanonical = dir.path().join(".");
     let ctx = BuildContext::new(&noncanonical, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
 

@@ -37,8 +37,7 @@
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
     <!-- Build-order-only reference to the IL weaver host tool (not a code
-         reference); mirrors the weave hook the acacia-generated
-         Directory.Build.props injects into every real game csproj. -->
+         reference); mirrors the weave hook Acacia.Sdk runs on game projects. -->
     <ProjectReference Include="../../../../../dotnet/Acacia/Weaver/Acacia.Weaver.csproj"
                       ReferenceOutputAssembly="false"
                       OutputItemType="AcaciaWeaverTool"

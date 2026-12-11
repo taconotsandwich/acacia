@@ -19,7 +19,7 @@ fn coordinator_imports_managed_assets_and_reimports_after_build_scripts() {
     std::fs::write(
         scripts.join("importer_fixture.csproj"),
         format!(
-            r#"<Project Sdk="Microsoft.NET.Sdk">
+            r#"<Project Sdk="Acacia.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>importer_fixture</AssemblyName>

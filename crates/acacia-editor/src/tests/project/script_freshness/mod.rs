@@ -46,7 +46,7 @@ fn write_csharp_project(project: &Path, csproj_modified: SystemTime) {
     write_at(
         &project.join("assets/scripts/csharp/Game.csproj"),
         concat!(
-            "<Project Sdk=\"Microsoft.NET.Sdk\">",
+            "<Project Sdk=\"Acacia.Sdk\">",
             "<PropertyGroup><AssemblyName>GameAssembly</AssemblyName></PropertyGroup>",
             "</Project>",
         ),
@@ -258,7 +258,7 @@ fn a_generator_only_project_must_name_its_entry_explicitly() {
     write_at(
         &project.join("assets/scripts/csharp/Game.csproj"),
         concat!(
-            "<Project Sdk=\"Microsoft.NET.Sdk\">",
+            "<Project Sdk=\"Acacia.Sdk\">",
             "<PropertyGroup><AssemblyName>GameAssembly</AssemblyName></PropertyGroup>",
             "</Project>",
         ),
@@ -287,7 +287,7 @@ fn ambiguous_or_unmatched_multi_project_layouts_do_not_trigger_freshness_rebuild
         write_at(
             &project.join("assets/scripts/csharp").join(file),
             &format!(
-                "<Project Sdk=\"Microsoft.NET.Sdk\">\
+                "<Project Sdk=\"Acacia.Sdk\">\
                  <PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup>\
                  </Project>"
             ),
@@ -312,7 +312,7 @@ fn built_assembly_respects_the_selected_entry_project_and_assembly_name() {
         write_at(
             &root.join("assets/scripts/csharp").join(format!("{project}.csproj")),
             &format!(
-                "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup></Project>"
+                "<Project Sdk=\"Acacia.Sdk\"><PropertyGroup><AssemblyName>{assembly}</AssemblyName></PropertyGroup></Project>"
             ),
             epoch(2),
         );

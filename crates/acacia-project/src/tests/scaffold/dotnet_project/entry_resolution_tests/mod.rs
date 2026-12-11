@@ -5,10 +5,10 @@ fn write_csproj(dir: &Path, rel: &str, assembly_name: Option<&str>) -> PathBuf {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let body = match assembly_name {
         Some(name) => format!(
-            "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    \
+            "<Project Sdk=\"Acacia.Sdk\">\n  <PropertyGroup>\n    \
              <AssemblyName>{name}</AssemblyName>\n  </PropertyGroup>\n</Project>\n"
         ),
-        None => "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>\n".to_string(),
+        None => "<Project Sdk=\"Acacia.Sdk\"></Project>\n".to_string(),
     };
     std::fs::write(&path, body).unwrap();
     path

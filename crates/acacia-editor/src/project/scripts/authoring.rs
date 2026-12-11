@@ -6,7 +6,7 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use crate::state::EditorState;
 
 use super::super::paths::open_project_dir_from_state;
-use super::super::{EditorProjectError, register_project_asset, write_directory_build_props_if_available};
+use super::super::{EditorProjectError, register_project_asset};
 
 pub fn create_project_script_asset(
     service: &ProjectImportService,
@@ -18,7 +18,6 @@ pub fn create_project_script_asset(
     let class_name = normalize_script_class_name(script_name)?;
     require_csharp_scripting_package(&manifest)?;
     scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
-    write_directory_build_props_if_available(&project_dir)?;
     let namespace = project_script_namespace(&manifest.project.name);
     let script_path = project_dir
         .join("assets/scripts/csharp")

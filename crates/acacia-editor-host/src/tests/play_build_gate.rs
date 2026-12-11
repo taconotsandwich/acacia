@@ -13,7 +13,7 @@ fn stale_project() -> tempfile::TempDir {
     .unwrap();
     let source = root.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&source).unwrap();
-    std::fs::write(source.join("Game.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />").unwrap();
+    std::fs::write(source.join("Game.csproj"), "<Project Sdk=\"Acacia.Sdk\" />").unwrap();
     std::fs::write(source.join("Player.cs"), "").unwrap();
     root
 }

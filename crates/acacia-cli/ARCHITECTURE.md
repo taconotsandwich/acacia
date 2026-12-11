@@ -23,7 +23,7 @@ Package: none. Zone: tooling.
 | `src/main.rs` | The binary: `Cli`, `Commands`, `PkgAction`, `InternalAction`, and `run_cli`, which turns each command into one call on its owning crate |
 | `check`, `validate_node` | `CheckArgs` and `cmd_check`: a project (its manifest and every `.acacia` file in its assets), one node file or stdin (`-`), or a DLC catalog against its base |
 | `doctor` | `cmd_doctor`: loads the project manifest and probes `cargo`, `rustc`, `dotnet` and `git` |
-| `new_project` | `cmd_new`: scaffolds through `acacia_project::scaffold::create_project` after locating the engine DLLs |
+| `new_project` | `cmd_new`: scaffolds through `acacia_project::scaffold::create_project` |
 | `pkg` | The `acacia pkg` commands; `src/pkg/override_path.rs` prints the machine-local override file |
 | `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results |
 | `bake_lighting` | `BuildAction` and `cmd_bake_lighting` over `acacia-lightbake` |
@@ -145,6 +145,5 @@ Package: none. Zone: tooling.
   `update`, `install`, `list`, `override-path`, `new`, `publish`),
   `build` (and `build lighting`), `run`, `test` (`list`, `run`, hidden
   `build`), `import`, `editor`.
-- Hidden `internal` commands: `merge-driver`, the driver the project
-  scaffold registers for `*.acacia` in `.gitconfig`, and `editor` and
-  `editor-host` for `acacia-editor-cli`.
+- Hidden `internal` commands: `merge-driver`, `prepare-sdk` (`build`,
+  for `Acacia.Sdk`), and `editor` / `editor-host` (`acacia-editor-cli`).

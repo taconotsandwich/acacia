@@ -11,7 +11,7 @@ use acacia_paths::editor_scripts_native_dir;
 /// `.acaciadata` descriptors the Roslyn generators turn into more C#;
 /// `caches/bindings` holds the descriptors the engine writes for those same
 /// generators; `settings/project/audio_mixer.acaciadata` is the audio-bus
-/// generator's only input. Together they are what `Directory.Build.props` hands the
+/// generator's only input. Together they are what `Acacia.Sdk` hands the
 /// compiler, so nothing outside them can change what a rebuild produces.
 const SCRIPT_SOURCE_ROOTS: [&str; 3] = ["assets", "caches/bindings", "settings/project/audio_mixer.acaciadata"];
 
@@ -21,7 +21,7 @@ const SCRIPT_SOURCE_ROOTS: [&str; 3] = ["assets", "caches/bindings", "settings/p
 /// do not feed the managed build.
 const SCRIPT_SOURCE_EXTENSIONS: [&str; 3] = ["cs", "csproj", "acaciadata"];
 
-/// Directory names skipped while scanning for sources. `Directory.Build.props`
+/// Directory names skipped while scanning for sources. `Acacia.Sdk`
 /// redirects MSBuild's bin/obj into `caches/builds`, but a project that was ever
 /// compiled by bare `dotnet` tooling can still carry them here, and their
 /// generated `.cs` files are build products, not authored sources.

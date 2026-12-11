@@ -347,18 +347,16 @@ scripts = ["dotnet/{pascal_name}/**/*.cs"]
     std::fs::write(
         dir.join(format!("dotnet/{pascal_name}/{pascal_name}.csproj")),
         format!(
-            r#"<Project Sdk="Microsoft.NET.Sdk">
+            r#"<Project Sdk="Acacia.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>{pascal_name}</AssemblyName>
     <RootNamespace>{pascal_name}</RootNamespace>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 </Project>
 "#
         ),
     )?;
+    acacia_project::scaffold::write_dotnet_global_json(dir).map_err(|e| CliError::Other(e.to_string()))?;
 
     std::fs::write(dir.join(".gitignore"), "bin/\nobj/\n")?;
 

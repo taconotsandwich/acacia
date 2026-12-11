@@ -170,21 +170,17 @@ fn a_scaffolded_audio_project_builds_bus_constants_from_its_settings() {
         .unwrap();
     let managed = workspace.join("dotnet/Acacia");
     dotnet_build(&managed.join("Engine/Acacia.Engine.csproj"), &[]);
-    dotnet_build(
-        &managed.join("SourceGenerator/Acacia.SourceGenerator.csproj"),
-        &[],
-    );
     let output = workspace.join("target/dotnet/bin");
-    let paths = EnginePaths {
-        engine_dll: output.join("Acacia.Engine/Debug/net10.0/Acacia.Engine.dll"),
-        source_generator_dll: Some(
-            output.join("Acacia.SourceGenerator/Debug/netstandard2.0/Acacia.SourceGenerator.dll"),
-        ),
-        weaver_dll: None,
-        editor_dll: None,
-    };
+    let engine_dll = output.join("Acacia.Engine/Debug/net10.0/Acacia.Engine.dll");
 
     let dir = tempfile::tempdir().unwrap();
+    let feed = dir.path().join("sdk-feed");
+    let isolated_home = dir.path().join("home");
+    let nuget_packages = isolated_home.join(".nuget/packages");
+    std::fs::create_dir_all(&feed).unwrap();
+    pack_local_acacia_sdk_for_test(&feed);
+    write_isolated_nuget_config_for_test(&isolated_home, &feed);
+
     let project = dir.path().join("bus-build");
     create_project_with_packages(
         &project,
@@ -195,7 +191,6 @@ fn a_scaffolded_audio_project_builds_bus_constants_from_its_settings() {
                 .map(|package| package.to_string())
                 .collect(),
             skip_git_init: true,
-            engine_paths: Some(&paths),
             ..Default::default()
         },
     )
@@ -208,16 +203,21 @@ fn a_scaffolded_audio_project_builds_bus_constants_from_its_settings() {
     )
     .unwrap();
     let generated = dir.path().join("generated");
-    dotnet_build(
-        &scripts.join("BusBuild.csproj"),
-        &[
-            "-p:EmitCompilerGeneratedFiles=true".to_string(),
-            format!(
-                "-p:CompilerGeneratedFilesOutputPath={}",
-                generated.display()
-            ),
-        ],
-    );
+    let csproj = scripts.join("BusBuild.csproj");
+    let status = std::process::Command::new("dotnet")
+        .current_dir(&project)
+        .args(["build", "--nologo", "--disable-build-servers"])
+        .arg(&csproj)
+        .arg("-p:EmitCompilerGeneratedFiles=true")
+        .arg(format!("-p:CompilerGeneratedFilesOutputPath={}", generated.display()))
+        .arg(format!("-p:AcaciaEngineAssembly={}", engine_dll.display()))
+        .arg(format!("-p:AcaciaEntryProject={}", csproj.display()))
+        .env("HOME", &isolated_home)
+        .env("DOTNET_CLI_HOME", &isolated_home)
+        .env("NUGET_PACKAGES", &nuget_packages)
+        .status()
+        .expect("run dotnet build");
+    assert!(status.success(), "dotnet build {} failed", csproj.display());
 
     let constants = std::fs::read_to_string(generated.join(
         "Acacia.SourceGenerator/Acacia.SourceGenerator.AudioBusesGenerator/ProjectAudioBuses.g.cs",

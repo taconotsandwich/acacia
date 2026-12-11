@@ -289,7 +289,7 @@ fn stage_probe_project(root: &Path, project: &Path, editor_dll: &Path, events: &
     std::fs::write(
         scripts.join("Probe.csproj"),
         format!(
-            "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework>\
+            "<Project Sdk=\"Acacia.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework>\
              <AllowUnsafeBlocks>true</AllowUnsafeBlocks></PropertyGroup>\
              <ItemGroup><Reference Include=\"Acacia.Editor\"><HintPath>{editor_dll}</HintPath></Reference></ItemGroup></Project>"
         ),
