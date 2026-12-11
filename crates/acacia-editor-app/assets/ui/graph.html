@@ -56,14 +56,12 @@
 .graph-slider .slider-host { width: calc(var(--zoom, 1) * 100%); height: calc(var(--zoom, 1) * 22px); transform: scale(var(--inv-zoom, 1)); transform-origin: 0 0; }
 .graph-property-controls > .graph-swatch { width: 14px; height: 18px; flex-shrink: 0; margin-right: 2px; border-width: 0; border-radius: var(--r-xs); background-color: rgba(var(--r, 0), var(--g, 0), var(--b, 0), var(--a, 0)); box-shadow: var(--shadow-1); }
 .graph-property-controls > .graph-enum { display: flex; align-items: center; gap: 6px; padding: 0 5px 0 7px; background-color: var(--bg-raised); box-shadow: none; pointer-events: auto; }
-.graph-property-controls > .graph-enum > * { pointer-events: none; }
 .graph-property-controls > .graph-enum:hover { background-color: var(--bg-raised-hover); }
 .graph-enum label { flex-grow: 1; min-width: 0; font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.graph-enum img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; pointer-events: none; }
+.graph-enum img { position: relative; top: -1px; width: 12px; height: 12px; flex-shrink: 0; }
 .graph-property-controls > .graph-list-count { flex-grow: 1; min-width: 0; color: var(--text-2); font-size: 10px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-property-controls > .graph-list-button { display: flex; align-items: center; justify-content: center; flex-grow: 0; flex-shrink: 0; width: 18px; padding: 0; pointer-events: auto; }
-.graph-property-controls > .graph-list-button > * { pointer-events: none; }
-.graph-list-button img { width: 12px; height: 12px; pointer-events: none; }
+.graph-list-button img { width: 12px; height: 12px; }
 .graph-backdrop { background-color: rgba(110, 148, 204, 0.07); border-width: 0; border-radius: var(--r-md); }
 .graph-backdrop.selected { background-color: rgba(110, 148, 204, 0.14); box-shadow: 0 0 14px rgba(110, 148, 204, 0.22); }
 .graph-backdrop.note { background-color: #262833; border-width: 0; border-radius: var(--r-md); box-shadow: var(--shadow-1); }
@@ -141,7 +139,7 @@
       <div class="graph-property-controls">
         <div id="graph-property-swatch" class="graph-swatch" acacia-bind-hidden="!$item.color" style="--r: 0; --g: 0; --b: 0; --a: 0" acacia-bind-style="--r: $item.swatch-r; --g: $item.swatch-g; --b: $item.swatch-b; --a: $item.swatch-a"></div>
         <input id="graph-property-value" acacia-bind-hidden="!$item.scalar" acacia-bind-value="$item.value">
-        <div class="graph-slider" acacia-bind-hidden="!$item.slider"><editor-flat-slider id="graph-property-slider" binding="$item.slider-value" sliding="$item.slider-sliding" editing="$item.slider-editing" draft="$item.slider-draft" pct="$item.slider-pct" label="Graph property value"></editor-flat-slider></div>
+        <div class="graph-slider" acacia-bind-hidden="!$item.slider"><editor-flat-slider id="graph-property-slider" binding="$item.slider-value" sliding="$item.slider-sliding" editing="$item.slider-editing" draft="$item.slider-draft" label="Graph property value"></editor-flat-slider></div>
         <input id="graph-property-toggle" type="checkbox" acacia-focusable="false" acacia-bind-hidden="!$item.toggle" acacia-bind-checked="$item.checked">
         <button id="graph-property-enum" class="graph-enum" command="--graph-property-enum" acacia-bind-hidden="!$item.enum" acacia-focusable="false"><label acacia-bind-text="$item.value"></label><img src="project://assets/ui/icons/chevron-down.png"></button>
         <button id="graph-property-asset" class="graph-enum" command="--graph-property-asset" acacia-bind-hidden="!$item.asset" acacia-focusable="false"><label id="graph-property-reference" acacia-bind-text="$item.reference"></label><img src="project://assets/ui/icons/chevron-down.png"></button>

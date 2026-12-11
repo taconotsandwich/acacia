@@ -9,7 +9,7 @@ use acacia_ui_api::{
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 
-use crate::presentation::{number, text};
+use crate::presentation::text;
 
 #[derive(Clone, Default)]
 pub(super) struct ScaleControl {
@@ -140,7 +140,6 @@ impl ScaleControl {
             UiBindingId::from_name("game-scale"),
             UiValue::number(f64::from(fraction)),
         );
-        number(commands, document, "game-scale-pct", f64::from(fraction * 100.0));
         text(
             commands,
             document,

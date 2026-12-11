@@ -89,8 +89,8 @@ impl Projects {
                     platform.new_project.edit(field, text);
                 }
             }
-            Some(UiActionPayloadData::Command(command))
-                if command.action == UiActionId::from_name("new-project-template") =>
+            Some(UiActionPayloadData::Value(_))
+                if event.changed() == Some(UiPropertyId::VALUE) && event.authored_id() == "project-template-radio" =>
             {
                 if let Some(template) = event.item_text_key() {
                     platform.new_project.edit("template", template);
@@ -145,6 +145,7 @@ impl Projects {
                         .text("label", &template.label)
                         .text("description", &template.description)
                         .text("icon", &template.icon)
+                        .flag("selected", template.id == draft.template)
                         .text("class", if template.id == draft.template { "selected" } else { "" })
                 })
                 .collect(),

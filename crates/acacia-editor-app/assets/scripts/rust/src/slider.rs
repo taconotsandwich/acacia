@@ -22,7 +22,7 @@ pub struct Slider {
     draft: String,
     focus: Option<String>,
     blur: Option<u64>,
-    knob: Option<[f32; 4]>,
+    slider_rect: Option<[f32; 4]>,
     hold_value: bool,
     press_point: [f32; 2],
     restore: Option<(UiElementId, f32)>,
@@ -40,7 +40,7 @@ impl Slider {
             draft: String::new(),
             focus: None,
             blur: None,
-            knob: None,
+            slider_rect: None,
             hold_value: false,
             press_point: [0.0; 2],
             restore: None,
@@ -63,7 +63,7 @@ impl Slider {
     }
 
     pub fn measure(&mut self, snapshot: &UiPresentationSnapshot, element: impl Fn(&str) -> Option<UiElementId>) {
-        self.knob = element(&format!("{}-knob", self.id))
+        self.slider_rect = element(self.id)
             .and_then(|element| snapshot.element(element))
             .filter(|element| element.visible.get())
             .and_then(|element| element.rect.get())
@@ -169,8 +169,13 @@ impl Slider {
                 self.clicked = false;
                 self.capture = Some((event.source(), event.window()));
                 self.press_point = point;
-                self.hold_value = self.knob.is_some_and(|[x, y, width, height]| {
-                    point[0] >= x && point[0] <= x + width && point[1] >= y && point[1] <= y + height
+                let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, context.value);
+                self.hold_value = self.slider_rect.is_some_and(|[sx, sy, sw, sh]| {
+                    let track_x = sx + 6.0;
+                    let track_w = (sw - 12.0).max(0.0);
+                    let x = track_x + track_w * fraction - 6.0;
+                    let y = sy + sh * 0.5 - 6.0;
+                    point[0] >= x && point[0] <= x + 12.0 && point[1] >= y && point[1] <= y + 12.0
                 });
                 self.gesture
                     .transition(Event::Press, context.target, point, true, Policy::DOCK);
@@ -214,14 +219,7 @@ impl Slider {
         elements: &Elements,
     ) {
         let value = self.value(context);
-        let fraction = acacia_ui_controls::fraction_of_value(context.minimum, context.maximum, value);
         commands.set_binding(document, UiBindingId::from_name(self.id), UiValue::number(value.into()));
-        presentation::number(
-            commands,
-            document,
-            &format!("{}-pct", self.id),
-            f64::from(fraction * 100.0),
-        );
         presentation::flag(commands, document, &format!("{}-editing", self.id), self.edit.editing);
         presentation::flag(commands, document, &format!("{}-sliding", self.id), !self.edit.editing);
         presentation::text(commands, document, &format!("{}-draft", self.id), &self.draft);

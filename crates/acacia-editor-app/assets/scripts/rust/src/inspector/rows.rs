@@ -160,8 +160,7 @@ pub fn field_row(
     let scrubbable = shape.field && super::scrub::scalar_scrubbable(row);
     let [axis_x, axis_y, axis_z, axis_w] = axis_labels(kind);
     let badge = section_badge(section, row, cx);
-    let range_val = range_value(row, scrub);
-    let range_pct = range_drag.unwrap_or(range_val) * 100.0;
+    let range_val = range_drag.unwrap_or_else(|| range_value(row, scrub));
     let swatch = row.swatch_color;
     let ui_row = UiCollectionRow::new(&row.key)
         .text("kind", shape.class(scrubbable))
@@ -228,7 +227,6 @@ pub fn field_row(
         .text("value-tone", value_tone(row.editable, ranged))
         .flag("range", ranged)
         .number("range-value", range_val.into())
-        .number("range-pct", f64::from(range_pct))
         .text("value-tooltip", if kind == "none" { row.value.as_str() } else { "" })
         .text(
             "inputmode",
