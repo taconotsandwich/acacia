@@ -14,36 +14,52 @@ use acacia_app::App;
 use acacia_audio::AudioSource2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_audio::AudioSource3D;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio::AudioSourceSettings;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_ecs::Active;
 #[cfg(feature = "dimension-2d")]
 use acacia_ecs::GlobalTransform2D;
 #[cfg(feature = "dimension-3d")]
 use acacia_ecs::GlobalTransform3D;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_editor_host::viewport_contract::ViewportViewMode;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_editor_host::world_view::extensions::WorldViewSurface;
 use acacia_editor_host::world_view::extensions::{
-    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter, WorldViewSurface,
+    WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter,
 };
-use acacia_editor_host::world_view::geometry::{wire_disc, wire_sphere_oriented};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+use acacia_editor_host::world_view::geometry::wire_disc;
+#[cfg(feature = "dimension-3d")]
+use acacia_editor_host::world_view::geometry::wire_sphere_oriented;
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_editor_protocol::viewport::GizmoKind;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_editor_theme::viewport::{rgba_u8, with_alpha};
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_node::NodeComponentRegistry;
 #[cfg(feature = "dimension-3d")]
 use glam::Quat;
 #[cfg(feature = "dimension-2d")]
 use glam::Vec2;
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use glam::Vec3;
 
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use super::source::{cone_length, cone_rim};
 
 /// Opacity of the info color on a source's near distance and inner angle.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) const NEAR_ALPHA: f32 = 0.9;
 /// Opacity of the info color on a source's far distance and outer angle.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) const FAR_ALPHA: f32 = 0.45;
 
 /// A source's near and far reach: the distance and, with the cone on, the
 /// cone's full angle in degrees.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 fn reaches(settings: &AudioSourceSettings) -> [(f32, Option<f32>); 2] {
     [
         (settings.min_distance, settings.cone.map(|cone| cone.inner_angle)),
@@ -108,6 +124,7 @@ fn source_2d(
 struct SourceRanges;
 
 impl WorldViewExtension for SourceRanges {
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     fn draw_guides(&self, context: &WorldViewContext<'_>, painter: &mut dyn WorldViewGuidePainter) {
         if context.info.surface != WorldViewSurface::Editor || !painter.shows(GizmoKind::Audio) {
             return;
@@ -149,10 +166,14 @@ impl WorldViewExtension for SourceRanges {
             }
         }
     }
+
+    #[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+    fn draw_guides(&self, _context: &WorldViewContext<'_>, _painter: &mut dyn WorldViewGuidePainter) {}
 }
 
 /// Register the source components and their descriptors with the World
 /// View's app, so the nodes it loads keep their sources.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) fn register_sources(app: &mut App) {
     #[cfg(feature = "dimension-3d")]
     app.world.register_component::<AudioSource3D>("AudioSource3D");
@@ -164,6 +185,9 @@ pub(crate) fn register_sources(app: &mut App) {
     #[cfg(feature = "dimension-2d")]
     acacia_audio::register_audio_source2d_descriptor(registry);
 }
+
+#[cfg(not(any(feature = "dimension-2d", feature = "dimension-3d")))]
+pub(crate) fn register_sources(_app: &mut App) {}
 
 const SOURCES_APP: WorldViewAppStage = WorldViewAppStage(WorldViewStage {
     package: "acacia-audio",
@@ -182,6 +206,6 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(SOURCE_RANGES);
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 #[path = "../tests/spatial/world_view.rs"]
 mod tests;
