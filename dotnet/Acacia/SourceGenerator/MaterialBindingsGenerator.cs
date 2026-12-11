@@ -37,8 +37,12 @@ namespace Acacia.SourceGenerator
                 .Select(static (file, cancellationToken) =>
                     Parse(file.Path, file.GetText(cancellationToken)?.ToString()));
 
-            context.RegisterSourceOutput(descriptors.Collect(), static (production, results) =>
-                Emit(production, results));
+            IncrementalValueProvider<bool> hasMaterialApi = context.CompilationProvider.Select(
+                static (compilation, _) =>
+                    compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.ProjectMaterial") is not null
+                    && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.MaterialAsset") is not null);
+            context.RegisterSourceOutput(descriptors.Collect().Combine(hasMaterialApi),
+                static (production, input) => Emit(production, input.Left, input.Right));
         }
 
         private static ParseResult Parse(string path, string? text)
@@ -137,7 +141,10 @@ namespace Acacia.SourceGenerator
                 null);
         }
 
-        private static void Emit(SourceProductionContext context, ImmutableArray<ParseResult> results)
+        private static void Emit(
+            SourceProductionContext context,
+            ImmutableArray<ParseResult> results,
+            bool hasMaterialApi)
         {
             var descriptors = new Dictionary<string, Descriptor>(StringComparer.Ordinal);
             foreach (ParseResult result in results)
@@ -153,6 +160,13 @@ namespace Acacia.SourceGenerator
                 }
                 if (result.Descriptor == null)
                 {
+                    continue;
+                }
+
+                if (!hasMaterialApi)
+                {
+                    context.ReportDiagnostic(Diagnostic.Create(
+                        InvalidDescriptor, Location.None, result.Path, "requires the acacia-rendering3d package"));
                     continue;
                 }
 

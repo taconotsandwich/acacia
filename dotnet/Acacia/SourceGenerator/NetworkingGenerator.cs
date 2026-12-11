@@ -78,6 +78,12 @@ namespace Acacia.SourceGenerator
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
+        internal static bool HasPostcardCodec(Compilation compilation) =>
+            compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardWriter")?.ContainingAssembly.Name
+                == "Acacia.Engine"
+            && compilation.GetTypeByMetadataName("Acacia.Engine.Networking.PostcardReader")?.ContainingAssembly.Name
+                == "Acacia.Engine";
+
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             // Collect [NetMessage] / [ServerRpc] / [ClientRpc] struct types.
@@ -104,6 +110,9 @@ namespace Acacia.SourceGenerator
 
             context.RegisterSourceOutput(combined.Combine(frames), static (spc, input) =>
             {
+                if (!HasPostcardCodec(input.Right.Right))
+                    return;
+
                 var items = input.Left;
                 List<NetMessageInfo> messages = new List<NetMessageInfo>();
                 foreach (NetMessageInfo? item in items.Item1)

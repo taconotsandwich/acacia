@@ -25,22 +25,30 @@ namespace Acacia.SourceGenerator
                     .Where(static file => IsInputSettings(file.Path))
                     .Select(static (file, ct) => (file.Path, ParseControlSchemes(file.GetText(ct)?.ToString())));
 
-            context.RegisterSourceOutput(settings.Collect().Combine(namespaceProvider), static (spc, input) =>
-            {
-                ImmutableArray<(string Path, IReadOnlyList<ControlSchemeInfo> Schemes)> files = input.Left;
-                if (files.IsDefaultOrEmpty)
+            IncrementalValueProvider<bool> hasControlSchemeApi = context.CompilationProvider.Select(
+                static (compilation, _) =>
+                    compilation.GetTypeByMetadataName("Acacia.Engine.ControlScheme") is not null);
+            context.RegisterSourceOutput(settings.Collect().Combine(namespaceProvider).Combine(hasControlSchemeApi),
+                static (spc, input) =>
                 {
-                    return;
-                }
-                IReadOnlyList<ControlSchemeInfo> schemes =
-                    files.OrderBy(file => file.Path, StringComparer.Ordinal).First().Schemes;
-                if (schemes.Count > 0)
-                {
+                    var ((files, projectNamespace), hasControlSchemes) = input;
+                    if (files.IsDefaultOrEmpty)
+                    {
+                        return;
+                    }
+                    var (path, schemes) = files.OrderBy(file => file.Path, StringComparer.Ordinal).First();
+                    if (schemes.Count == 0)
+                        return;
+                    if (!hasControlSchemes)
+                    {
+                        spc.ReportDiagnostic(Diagnostic.Create(InvalidInputAsset, Location.None,
+                            $"Input control schemes in '{path}' require the acacia-input package."));
+                        return;
+                    }
                     spc.AddSource(
                         "ControlSchemes.ProjectSettings.g.cs",
-                        SourceText.From(BuildControlSchemes(schemes, input.Right), Encoding.UTF8));
-                }
-            });
+                        SourceText.From(BuildControlSchemes(schemes, projectNamespace), Encoding.UTF8));
+                });
         }
 
         /// <summary>Whether an AdditionalFile is the project's input settings.</summary>
