@@ -116,7 +116,8 @@ Package: `acacia-audio`. Zone: tooling.
   without it the crate is an empty `register`.
 - `world-view` (default): the range guide and its stage; implies `shell`.
 - `dimension-2d`, `dimension-3d` (default): turn on the matching
-  `acacia-audio` dimension and build the 2D or 3D half of `spatial::paths`.
+  `acacia-audio` dimension and build the 2D or 3D half of `spatial::paths`
+  and `spatial::world_view`.
 
 ## Testing
 
