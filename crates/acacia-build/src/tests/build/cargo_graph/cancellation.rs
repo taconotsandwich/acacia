@@ -62,7 +62,7 @@ fn dependency_tree_honors_the_build_deadline_before_startup() {
     let directory = tempfile::tempdir().unwrap();
     let mut context = build_context(directory.path());
     context.process_deadline = Some(Instant::now() - Duration::from_millis(1));
-    let failure = release_graph_from_cargo_tree(
+    let failure = host_graph_from_cargo_tree(
         &context,
         &cargo_path(directory.path()).unwrap().join("missing.toml"),
         context.rust_target(),

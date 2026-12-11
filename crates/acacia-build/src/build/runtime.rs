@@ -318,19 +318,45 @@ pub(super) fn build_features_cargo_features(
     list
 }
 
-pub(super) fn dynamic_plugin_cargo_features(
-    has_dynamic_plugins: bool,
-    profile: BuildProfile,
-    hot_reload: bool,
-) -> Vec<String> {
-    if !has_dynamic_plugins {
-        return Vec::new();
+/// How a std player treats the native plugin libraries its build ships.
+/// The generated host's features and the check of its graph both read this
+/// one value, so the host never links more than the check admits.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum DylibPluginMode {
+    /// No plugin library ships, so the player links no native loader.
+    NoLibraries,
+    /// Libraries ship and load once at boot.
+    Load,
+    /// Libraries ship, load at boot and reload when they change on disk.
+    /// Only a dev build with `[build.features] hot_reload` reloads.
+    Reload,
+}
+
+impl DylibPluginMode {
+    pub(super) fn for_build(ctx: &BuildContext) -> Self {
+        Self::new(
+            !ctx.native_plugin_outputs.is_empty(),
+            ctx.profile,
+            ctx.manifest.build.features.hot_reload,
+        )
     }
-    let mut features = vec!["native-plugin-dylib".to_string()];
-    if profile == BuildProfile::Dev && hot_reload {
-        features.push("hot-reload".to_string());
+
+    pub(super) fn new(ships_libraries: bool, profile: BuildProfile, hot_reload: bool) -> Self {
+        match (ships_libraries, profile, hot_reload) {
+            (false, _, _) => Self::NoLibraries,
+            (true, BuildProfile::Dev, true) => Self::Reload,
+            (true, _, _) => Self::Load,
+        }
     }
-    features
+
+    /// The `acacia-runtime` features that select this mode.
+    pub(super) fn cargo_features(self) -> &'static [&'static str] {
+        match self {
+            Self::NoLibraries => &[],
+            Self::Load => &["native-plugin-dylib"],
+            Self::Reload => &["native-plugin-dylib", "hot-reload"],
+        }
+    }
 }
 
 // iOS builds the runtime through `cargo rustc` (not `cargo build`) so that

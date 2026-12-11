@@ -110,8 +110,8 @@ submission queued. `poll` retires signalled fences in order;
   cache files), `acacia-vulkan-host` and
   `acacia-vulkan-video-capabilities`; `ash`, `vk-mem`, `spirv`, `sha2`,
   `postcard`, `serde`, `raw-window-handle`; `naga` with `authoring`.
-- Must not depend on another RHI backend: `validate_release_graph` in
-  `acacia-build` rejects a release graph with a second backend crate.
+- Must not depend on another RHI backend: `validate_host_graph` in
+  `acacia-build` rejects a runtime host graph with a second backend crate.
 - Dependents: `acacia-gpu` (Linux and Windows:
   `crates/acacia-gpu/src/selection.rs`, `GpuDevice::vulkan_interop`),
   `acacia-video-vulkan` (`VulkanInterop`), `acacia-shader-aot` and
@@ -123,8 +123,8 @@ submission queued. `poll` retires signalled fences in order;
   before lowering. `acacia-gpu` forwards its own `submit-validation`.
 - `authoring`: `encode_ash_backend_abi`, `bake_ash_shader_reflection`
   and SPIR-V interface reflection over `naga`, for the shader compiler. A
-  tooling feature under `edge-feature-purity`, and refused in release
-  graphs by `validate_release_graph`.
+  tooling feature under `edge-feature-purity`, and refused in runtime
+  host graphs by `validate_host_graph`.
 
 ## Testing
 
