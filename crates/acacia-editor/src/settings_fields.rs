@@ -19,7 +19,8 @@ use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSch
 
 /// One settings category the inspector can target: its TOML file stem
 /// (`key` -> `settings/<scope>/<key>.acaciadata`), the human label shown as the
-/// inspector section group, and the schema describing its fields.
+/// inspector section group, the schema describing its fields, and the provider
+/// defaults used when an authored key is absent.
 ///
 /// The shell supplies a `Vec<SettingsCategory>` to the [`EditorSession`] at
 /// construction; editor-core keeps the list verbatim and renders one inspector
@@ -37,6 +38,8 @@ pub struct SettingsCategory {
     pub label: String,
     /// The schema describing this category's editable fields.
     pub schema: SettingsSchema,
+    /// Provider default values used to resolve effective values for unset keys.
+    pub defaults: acacia_binary::Table,
     /// Serialized `type` header to emit if the editor creates the backing file.
     pub type_name: Option<String>,
 }
@@ -48,12 +51,18 @@ impl SettingsCategory {
             key: key.into(),
             label: label.into(),
             schema,
+            defaults: acacia_binary::Table::new(),
             type_name: None,
         }
     }
 
     pub fn with_scope(mut self, scope: SettingsScope) -> Self {
         self.scope = scope;
+        self
+    }
+
+    pub fn with_defaults(mut self, defaults: acacia_binary::Table) -> Self {
+        self.defaults = defaults;
         self
     }
 

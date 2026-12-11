@@ -75,7 +75,9 @@ Package: `acacia-ui`. Zone: runtime.
    nothing.
 5. The modal rule is read in one place: a menu takes the press that
    closes it and never takes hover; a modal dialog takes everything on
-   every canvas of its window.
+   every canvas of its window. Escape routes once, to the top surface, in
+   order: an active IME composition on a focused text field, then a
+   dismissable dialog or popover, then a focused text field cancel.
 6. A shortcut publishes the same command as activating its element. A
    chord naming a modifier or key no device reports matches nothing.
 7. A drop target accepts only the kinds its `acacia-drop` lists.

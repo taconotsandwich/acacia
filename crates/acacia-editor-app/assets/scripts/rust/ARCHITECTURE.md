@@ -83,7 +83,11 @@ Package: `acacia-editor`. Zone: tooling.
 6. A command that changed nothing is not reported as a failure.
 7. No unsafe code: the crate forbids it.
 8. Menu commands wait while the command palette, a dialog, the project
-   creation form or the component picker is open.
+   creation form or the component picker is open. New Project and the
+   command palette open as managed `<dialog>` popups so Escape dismisses
+   them through the engine, and a frame whose modal dialog or picker was
+   open at the start of the frame does not forward keys to the editor's
+   shortcut scope.
 9. A click that closes a menu by clicking away does nothing else, unless
    it lands on a menu bar trigger.
 

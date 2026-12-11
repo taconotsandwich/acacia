@@ -127,13 +127,10 @@ fn the_first_letter_typed_into_the_new_project_name_stays() {
     assert_eq!(typed, "Bad Name");
 }
 
-/// Slint's New Project fields are `FlatField`s bound to the draft their
-/// typing edits at once (`new_project_dialog.slint` 65-99): Escape puts back
-/// the text the draft holds and lets go of the keyboard
-/// (`flat_field.slint` 115-125), and the dialog, which has no Escape of its
-/// own, stays open.
+/// Escape in a focused New Project field dismisses the managed dialog once
+/// rather than cancelling the field edit underneath it.
 #[test]
-fn escape_in_a_new_project_field_keeps_its_text_and_the_dialog_and_drops_focus() {
+fn escape_in_a_new_project_field_closes_the_dialog() {
     for id in ["new-project-name", "new-project-location"] {
         let (mut app, thread, entity) = typed(id, &[typing("a")], &[typing("bc")]);
         let before = text(&app, entity, id);
@@ -147,14 +144,21 @@ fn escape_in_a_new_project_field_keeps_its_text_and_the_dialog_and_drops_focus()
         frame(&mut app, &[tap("Escape")]);
         app.world.resource_mut::<WindowInputFrames>().begin_frame();
         run_until_idle(&mut app);
-        assert_eq!(text(&app, entity, id), before, "{id}");
         assert!(
-            app.world
+            !app.world
                 .resource::<acacia_editor_ui::platform::EditorPlatform>()
                 .new_project
                 .open,
-            "{id}: the dialog stays open"
+            "{id}: Escape closes the New Project dialog"
         );
+        {
+            let store = app.world.resource::<UiDocumentStore>();
+            let document = store.get(entity).unwrap();
+            let dialog = document
+                .resolve(document.element_handle("new-project-backdrop").unwrap())
+                .unwrap();
+            assert!(!document.view().is_open_popup(dialog), "{id}: dialog popup is closed");
+        }
         assert_eq!(menu_keys::focused(&app, entity), None, "{id}");
         app.shutdown().unwrap();
         thread.stop().unwrap();

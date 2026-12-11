@@ -296,3 +296,45 @@ fn a_route_edit_during_play_reports_next_play_only_for_project_settings() {
 
     host.session.exit_play_mode().unwrap();
 }
+
+#[test]
+fn settings_page_value_returns_provider_default_when_unset_and_authored_when_set() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().canonicalize().unwrap().join("defaults");
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut defaults = acacia_binary::Table::new();
+    defaults.insert("master_db".into(), acacia_binary::Value::Float(-2.5));
+    let session = session.with_settings_categories(vec![bus_category(BUSES).with_defaults(defaults)]);
+    let path = project_dir.join("settings/project/audio_buses.acaciadata");
+    let mut host = EditorFixture::with_session(session);
+
+    let read = |host: &mut EditorFixture| {
+        let response = host.dispatch(
+            EditorHostRequest::new("Acacia.Editor.Settings.SettingsPage.Value")
+                .with_argument("field", format!("{BUSES}/master_db").into()),
+        );
+        assert!(response.is_success(), "{response:?}");
+        match response.value {
+            Some(EditorHostValue::String(value)) => value,
+            other => panic!("expected string value, got {other:?}"),
+        }
+    };
+
+    assert!(!path.exists());
+    assert_eq!(read(&mut host), "-2.5");
+
+    let written = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Settings.SettingsPage.Value")
+            .with_argument("field", format!("{BUSES}/master_db").into())
+            .with_argument("value", "-6".into()),
+    );
+    assert!(written.is_success(), "{written:?}");
+    assert_eq!(written.value, Some(EditorHostValue::String("-6".into())));
+    assert_eq!(read(&mut host), "-6");
+    assert!(path.exists());
+
+    let undone = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    assert!(undone.is_success(), "{undone:?}");
+    assert!(!path.exists());
+    assert_eq!(read(&mut host), "-2.5");
+}

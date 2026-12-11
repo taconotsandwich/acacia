@@ -17,7 +17,7 @@
   <button id="template-card" class="choice-card" acacia-bind-class="$item.class" acacia-item-key="$key" command="--template"><img class="icon" src="project://assets/ui/icons/cube.png" acacia-bind-hidden="!$item.icon-3d"><img class="icon" src="project://assets/ui/icons/squares-2x2.png" acacia-bind-hidden="!$item.icon-2d"><img class="icon" src="project://assets/ui/icons/document.png" acacia-bind-hidden="!$item.icon-empty"><div class="stack stack-xs"><label class="choice-card-title" acacia-bind-text="$item.label"></label><label class="choice-card-desc" acacia-bind-text="$item.subtitle"></label></div></button>
 </template>
 <acacia-component name="launcher-new-project">
-  <div id="new-project-backdrop" acacia-bind-hidden="!create-mode" command="--cancel-create" acacia-focus-scope="modal" acacia-focusable="false">
+  <dialog id="new-project-backdrop" command="--cancel-create" acacia-focusable="false">
     <div id="new-project-sheet" command="--modal-panel" acacia-focusable="false">
       <div class="sheet-header"><label id="new-project-title" class="sheet-title">New Project</label><button class="btn btn-icon btn-ghost" command="--cancel-create" interestfor="close-create-tip"><img class="icon icon-sm" src="project://assets/ui/icons/x-circle.png"><launcher-tooltip text="Close" id="close-create-tip"></launcher-tooltip></button></div>
       <div class="sheet-body">
@@ -30,8 +30,8 @@
           <div id="packages" acacia-items="packages" acacia-item-template="package-card"></div>
         </div>
       </div>
-      <div class="sheet-footer"><button id="cancel-create" class="btn" command="--cancel-create" aria-keyshortcuts="Escape"><label>Cancel</label></button><button id="create-only" class="btn" command="--create-only" acacia-bind-disabled="!can-create"><label>Create</label></button><button id="create-project" class="btn btn-primary" command="--create-project" acacia-bind-disabled="!can-create"><label>Create and Open</label></button></div>
+      <div class="sheet-footer"><button id="cancel-create" class="btn" command="--cancel-create"><label>Cancel</label></button><button id="create-only" class="btn" command="--create-only" acacia-bind-disabled="!can-create"><label>Create</label></button><button id="create-project" class="btn btn-primary" command="--create-project" acacia-bind-disabled="!can-create"><label>Create and Open</label></button></div>
     </div>
-  </div>
+  </dialog>
 </acacia-component>
 </body></html>

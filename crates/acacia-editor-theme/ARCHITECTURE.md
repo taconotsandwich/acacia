@@ -35,7 +35,7 @@ Package: none. Zone: tooling.
 |---|---|
 | crate root (`src/lib.rs`) | `Rgba8`, the token constants, the `COLOR_TOKENS`, `LENGTH_TOKENS` and `STRING_TOKENS` tables, the custom properties of `THEME_CSS`, and `PACKAGE_BASE_CSS` |
 | `fonts/` | The Medium, SemiBold, Bold and ExtraBold faces of JetBrains Mono; the regular face stays embedded by `acacia-ui-text` |
-| `src/widgets.css` | The scrollbar parts and the widget classes (buttons, fields, rows, cards, chips, progress, toasts, graph and viewport pills, layout utilities), included at the end of `THEME_CSS` |
+| `src/widgets.css` | The scrollbar parts, canonical native checkbox styling (`input[type="checkbox"]`) and the widget classes (buttons, fields, rows, cards, chips, progress, toasts, graph and viewport pills, layout utilities), included at the end of `THEME_CSS` |
 | `viewport` | `AXIS_X`, `AXIS_Y`, `AXIS_Z` and `CANVAS_BG`, their `VIEWPORT_COLOR_TOKENS` table and `VIEWPORT_THEME_CSS`; the gizmo, guide, tool, tween path and grid sizes and opacities; `ViewportPalette`; the `with_alpha`, `rgba_u8` and `rgba_f32` conversions |
 
 ## Key types

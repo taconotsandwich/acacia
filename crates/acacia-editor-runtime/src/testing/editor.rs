@@ -42,6 +42,7 @@ impl EditorTestHost {
                     key: metadata.key.into(),
                     label: metadata.label.into(),
                     schema: metadata.schema,
+                    defaults: metadata.defaults,
                     type_name: metadata.type_name.map(str::to_owned),
                 })
                 .collect(),

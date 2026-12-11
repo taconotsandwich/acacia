@@ -112,6 +112,20 @@ impl PopupStack {
         self.frames.iter().any(|frame| frame.behavior.modal)
     }
 
+    /// Whether Escape will dismiss a popup on this stack.
+    pub(super) fn dismisses_on_escape(&self) -> bool {
+        for frame in &self.frames {
+            if frame.behavior.dismiss_on_escape {
+                return true;
+            }
+            if frame.tooltip {
+                continue;
+            }
+            return false;
+        }
+        false
+    }
+
     /// What a pointer over `target` on `canvas` actually reaches.
     ///
     /// With no modal popup up a pointer reaches what it is over. With one up it

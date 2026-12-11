@@ -609,7 +609,7 @@ option {
 }
 option:hover { background-color: var(--bg-hover); }
 option:checked { background-color: var(--bg-selected); color: var(--text); font-weight: 700; }
-input[type=\"checkbox\"], input[type=\"radio\"], input[type=\"range\"] {
+input[type=\"radio\"], input[type=\"range\"] {
     padding: 0;
     border-width: 0;
     background-color: transparent;

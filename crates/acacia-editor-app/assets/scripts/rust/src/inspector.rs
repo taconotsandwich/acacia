@@ -336,14 +336,6 @@ impl Inspector {
         commands: &mut UiPresentationCommands,
     ) -> Option<Result<(), String>> {
         if self.picker.is_some() {
-            // The first Escape in the component search only leaves the search,
-            // as Slint's picker does; the popup's own Escape closes it.
-            if matches!(event.authored_id(), "component-filter" | "picker-filter")
-                && event.what() == (UiEventId::Submit, UiEventPhase::Cancel)
-            {
-                self.clear_focus = Some(event.window());
-                return Some(Ok(()));
-            }
             return picker::handle(&mut self.picker, event, session);
         }
         if let Some(result) = self

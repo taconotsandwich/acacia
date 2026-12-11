@@ -41,6 +41,7 @@ pub enum PaletteEvent {
 #[derive(Clone, Default)]
 pub struct CommandPalette {
     open: bool,
+    dialog: Option<UiElementId>,
     query: String,
     selected: usize,
     focus_attempts: u8,
@@ -92,7 +93,7 @@ impl CommandPalette {
         self.catalog = build_catalog(snapshot, menus, dock_frame, authoring);
     }
 
-    pub fn close(&mut self, window: u64, commands: Option<&mut UiPresentationCommands>) {
+    pub fn close(&mut self, commands: Option<&mut UiPresentationCommands>) {
         if !self.open {
             return;
         }
@@ -103,8 +104,10 @@ impl CommandPalette {
         self.scroll_to = false;
         self.reset_scroll = false;
         self.dirty = true;
-        if let Some(commands) = commands {
-            commands.clear_focus(window);
+        if let Some(commands) = commands
+            && let Some(dialog) = self.dialog.take()
+        {
+            commands.close_popup(dialog);
         }
     }
 
@@ -118,6 +121,11 @@ impl CommandPalette {
             return None;
         }
         let id = event.authored_id();
+        if id == "command-palette-backdrop" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+            self.dialog = None;
+            self.close(commands.as_deref_mut());
+            return Some(PaletteEvent::Consumed);
+        }
         if id == "command-palette-input" && event.changed() == Some(UiPropertyId::TEXT) {
             if let Some(text) = event.text() {
                 self.query = text.to_owned();
@@ -127,12 +135,8 @@ impl CommandPalette {
             }
             return Some(PaletteEvent::Consumed);
         }
-        if id == "command-palette-input" && event.what() == (UiEventId::Submit, UiEventPhase::Cancel) {
-            self.close(event.window(), commands.as_deref_mut());
-            return Some(PaletteEvent::Consumed);
-        }
         if id == "command-palette-input" && event.what() == (UiEventId::Submit, UiEventPhase::End) {
-            if let Some(target) = self.take_selected(event.window(), commands.as_deref_mut()) {
+            if let Some(target) = self.take_selected(commands.as_deref_mut()) {
                 return Some(PaletteEvent::Activate(target));
             }
             return Some(PaletteEvent::Consumed);
@@ -141,12 +145,12 @@ impl CommandPalette {
             && event.what() == (UiEventId::Command, UiEventPhase::End)
         {
             if cmd.action == acacia_ui_api::UiActionId::from_name("command-palette-cancel") {
-                self.close(event.window(), commands.as_deref_mut());
+                self.close(commands.as_deref_mut());
                 return Some(PaletteEvent::Consumed);
             }
             if cmd.action == acacia_ui_api::UiActionId::from_name("command-palette-select")
                 && let Some(key) = event.item_text_key()
-                && let Some(target) = self.take_by_key(key, event.window(), commands.as_deref_mut())
+                && let Some(target) = self.take_by_key(key, commands.as_deref_mut())
             {
                 return Some(PaletteEvent::Activate(target));
             }
@@ -158,7 +162,7 @@ impl CommandPalette {
                 .get()
                 .is_some_and(|view| Some(view) == elements.get("command-palette-results"))
             && let Some(key) = event.item_text_key()
-            && let Some(target) = self.take_by_key(key, event.window(), commands)
+            && let Some(target) = self.take_by_key(key, commands)
         {
             return Some(PaletteEvent::Activate(target));
         }
@@ -167,7 +171,6 @@ impl CommandPalette {
 
     pub fn handle_keys(
         &mut self,
-        window: acacia_window::WindowId,
         presses: &[acacia_window::WindowKeyPress],
         focused: Option<UiElementId>,
         elements: &Elements,
@@ -180,12 +183,8 @@ impl CommandPalette {
             match press.control_path.as_str() {
                 "Keyboard/ArrowDown" => self.move_selection(1),
                 "Keyboard/ArrowUp" => self.move_selection(-1),
-                "Keyboard/Escape" => {
-                    self.close(window.0, Some(commands));
-                    return None;
-                }
                 "Keyboard/Enter" if focused != elements.get("command-palette-input") => {
-                    if let Some(target) = self.take_selected(window.0, Some(commands)) {
+                    if let Some(target) = self.take_selected(Some(commands)) {
                         return Some(target);
                     }
                 }
@@ -199,18 +198,28 @@ impl CommandPalette {
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
+        window: Option<u64>,
         elements: &Elements,
         collections: &mut UiCollectionRows,
         follow_up: &mut FollowUp,
     ) {
         self.dirty = false;
-        presentation::flag(commands, document, "command-palette-open", self.open);
         presentation::text(commands, document, "command-palette-query", &self.query);
         if !self.open {
+            if let Some(dialog) = self.dialog.take() {
+                commands.close_popup(dialog);
+            }
             presentation::flag(commands, document, "command-palette-has-results", false);
             presentation::flag(commands, document, "command-palette-empty", false);
             collections.publish(commands, document, "command-palette-results", Vec::new());
             return;
+        }
+        if let Some(dialog) = elements.get("command-palette-backdrop")
+            && self.dialog != Some(dialog)
+        {
+            let anchor = elements.get("top-bar").filter(|_| window == Some(0));
+            commands.open_modal(dialog, anchor);
+            self.dialog = Some(dialog);
         }
         let filtered = self.filtered();
         let has_results = !filtered.is_empty();
@@ -282,24 +291,19 @@ impl CommandPalette {
         }
     }
 
-    fn take_selected(&mut self, window: u64, commands: Option<&mut UiPresentationCommands>) -> Option<PaletteTarget> {
+    fn take_selected(&mut self, commands: Option<&mut UiPresentationCommands>) -> Option<PaletteTarget> {
         let target = self.filtered().get(self.selected).map(|item| item.target.clone())?;
-        self.close(window, commands);
+        self.close(commands);
         Some(target)
     }
 
-    fn take_by_key(
-        &mut self,
-        key: &str,
-        window: u64,
-        commands: Option<&mut UiPresentationCommands>,
-    ) -> Option<PaletteTarget> {
+    fn take_by_key(&mut self, key: &str, commands: Option<&mut UiPresentationCommands>) -> Option<PaletteTarget> {
         let target = self
             .catalog
             .iter()
             .find(|item| item.key == key)
             .map(|item| item.target.clone())?;
-        self.close(window, commands);
+        self.close(commands);
         Some(target)
     }
 

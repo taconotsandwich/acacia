@@ -3,15 +3,35 @@ use super::*;
 use acacia_ui_api::{UiActionCommand, UiActionPayloadData, UiOptionValue, UiValue};
 use controls::field_variant;
 
+/// Whether an active IME composition on `focused` owns Escape in this step.
+pub(super) fn is_composing_for_escape(state: &MountedUiInstance, focused: u32, keyboard: &UiInputKeyStep) -> bool {
+    if keyboard.composition.active && !keyboard.composition.preedit.is_empty() {
+        return true;
+    }
+    if !state.text_field(focused).is_some_and(TextFieldState::is_composing) {
+        return false;
+    }
+    let committed_all = keyboard
+        .text_events
+        .iter()
+        .any(|event| matches!(event, UiInputTextEvent::Committed(_)))
+        && !keyboard
+            .text_events
+            .iter()
+            .any(|event| matches!(event, UiInputTextEvent::CompositionEnded));
+    !committed_all
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn keyboard(
     state: &mut MountedUiInstance,
     focused: u32,
     keyboard: &UiInputKeyStep,
+    allow_escape_cancel: bool,
     mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
-    frames: Option<&mut acacia_window::WindowInputFrames>,
+    mut frames: Option<&mut acacia_window::WindowInputFrames>,
     commands: Option<&mut acacia_window::WindowCommands>,
 ) -> bool {
     let mut escape_consumed = false;
@@ -23,8 +43,26 @@ pub(super) fn keyboard(
         edits.up = false;
         edits.down = false;
     }
-    let changed =
-        text_edit::apply_text_input_frame(state, focused, &keyboard.text_events, &keyboard.composition, edits);
+    let cancel_composition = keyboard.cancel && is_composing_for_escape(state, focused, keyboard);
+    let changed = text_edit::apply_text_input_frame(
+        state,
+        focused,
+        &keyboard.text_events,
+        &keyboard.composition,
+        edits,
+        cancel_composition,
+    );
+    if cancel_composition {
+        if let Some(frames) = frames.as_deref_mut()
+            && frames.get(window).is_some_and(|frame| frame.composition().is_active())
+        {
+            frames.ingest(&acacia_window::WindowEvent {
+                id: window,
+                kind: acacia_window::WindowEventKind::Text(acacia_window::WindowTextEvent::CompositionEnded),
+            });
+        }
+        escape_consumed = true;
+    }
     // After the text, which arrived before the key: what was just typed is
     // part of everything.
     if keyboard.select_all {
@@ -54,7 +92,7 @@ pub(super) fn keyboard(
         modifiers,
         stepped,
     );
-    if !state.text_field(focused).is_some_and(TextFieldState::is_composing) {
+    if !cancel_composition && !state.text_field(focused).is_some_and(TextFieldState::is_composing) {
         if number_before.is_some() && (keyboard.edit_keys.up || keyboard.edit_keys.down) {
             let before = state.direct_text_content(focused);
             field_variant::step_number(state, focused, keyboard.edit_keys.up);
@@ -69,11 +107,11 @@ pub(super) fn keyboard(
                 (after != before).then(|| after.unwrap_or_default()),
             );
         }
-        if keyboard.cancel && field_variant::is_search(state.view(), focused) {
+        if allow_escape_cancel && keyboard.cancel && field_variant::is_search(state.view(), focused) {
             let before = state.direct_text_content(focused);
             clear(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
             escape_consumed = state.direct_text_content(focused) != before;
-        } else if keyboard.cancel {
+        } else if allow_escape_cancel && keyboard.cancel {
             push_ui_event(
                 stream.as_deref_mut(),
                 canvas,

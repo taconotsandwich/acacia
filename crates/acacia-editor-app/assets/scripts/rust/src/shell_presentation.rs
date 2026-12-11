@@ -183,6 +183,7 @@ impl EditorShell {
             self.collections.clear();
             self.menus = menus::Menus::default();
             self.palette = crate::command_palette::CommandPalette::default();
+            self.projects.reset_dialog();
             self.rename = rename::Rename::default();
             self.build = build::Build::default();
             self.viewport.game = Default::default();
@@ -193,7 +194,7 @@ impl EditorShell {
         }
         if let Some(window) = window {
             self.projects
-                .publish(&mut commands, document, window.0, &mut self.collections);
+                .publish(&mut commands, document, window.0, &self.elements, &mut self.collections);
         }
         self.elements.mount(document, generation, &mut commands);
         for element in found {
@@ -352,6 +353,7 @@ impl EditorShell {
         self.palette.publish(
             &mut commands,
             document,
+            window.map(|window| window.0),
             &self.elements,
             &mut self.collections,
             &mut self.follow_up,

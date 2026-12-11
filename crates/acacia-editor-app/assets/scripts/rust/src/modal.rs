@@ -11,23 +11,12 @@ impl EditorShell {
         session: &SessionHandle,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) -> Option<Result<(), String>> {
-        // Slint's New Project fields let go of the keyboard on Escape
-        // (`flat_field.slint` 115-125), and the dialog stays open.
-        if event.what() == (UiEventId::Submit, UiEventPhase::Cancel)
-            && matches!(event.authored_id(), "new-project-name" | "new-project-location")
-            && cx
-                .resource::<EditorPlatform>()
-                .is_some_and(|platform| platform.new_project.open && !platform.dialog_open)
-            && let Some(mut commands) = cx.resource_mut::<UiPresentationCommands>()
-        {
-            commands.clear_focus(event.window());
-        }
         if let Some(mut platform) = cx.resource_mut::<EditorPlatform>() {
             if platform.dialog_open {
                 return Some(Ok(()));
             }
             if platform.new_project.open {
-                projects::Projects::handle(event, &mut platform);
+                self.projects.handle(event, &mut platform);
                 let action = match (event.what(), event.payload()) {
                     ((UiEventId::Command, UiEventPhase::End), Some(UiActionPayloadData::Command(command))) => {
                         Some(command.action)

@@ -213,3 +213,93 @@ fn user_settings_without_user_directories_are_not_saved_in_the_project() {
         "nothing is written into the project"
     );
 }
+
+#[test]
+fn project_settings_resolve_provider_defaults_under_authored_values() {
+    let temp = tempfile::tempdir().unwrap();
+    let mut player_defaults = acacia_binary::Table::new();
+    player_defaults.insert("default_width".into(), acacia_binary::Value::Integer(1280));
+    player_defaults.insert("vsync".into(), acacia_binary::Value::Boolean(true));
+    let mut nested_default = acacia_binary::Table::new();
+    nested_default.insert("near".into(), acacia_binary::Value::Float(0.1));
+    nested_default.insert("far".into(), acacia_binary::Value::Float(500.0));
+    player_defaults.insert("clip".into(), acacia_binary::Value::Table(nested_default));
+
+    let mut layer_defaults = acacia_binary::Table::new();
+    layer_defaults.insert("layer_names".into(), acacia_binary::Value::String("Default,UI".into()));
+
+    let categories = vec![
+        SettingsCategory::new(
+            "player",
+            "Player",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Window".to_string(),
+                    fields: vec![
+                        settings_field("default_width", "Default Width", SettingsFieldType::Int),
+                        settings_field("vsync", "VSync", SettingsFieldType::Bool),
+                        settings_field(
+                            "clip",
+                            "Clip",
+                            SettingsFieldType::Record {
+                                fields: vec![
+                                    settings_field("near", "Near", SettingsFieldType::Float),
+                                    settings_field("far", "Far", SettingsFieldType::Float),
+                                ],
+                            },
+                        ),
+                    ],
+                }],
+            },
+        )
+        .with_scope(SettingsScope::Player)
+        .with_defaults(player_defaults),
+        SettingsCategory::new(
+            "render_layers",
+            "Layers",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Layers".to_string(),
+                    fields: vec![settings_field("layer_names", "Layer Names", SettingsFieldType::String)],
+                }],
+            },
+        )
+        .with_defaults(layer_defaults),
+        crate::editor_preferences::settings_category(),
+    ];
+
+    let mut state = EditorState::default();
+    state.set_project("Sample", temp.path().to_string_lossy().to_string(), "ready");
+    state.set_settings_categories(categories);
+    state.select_project_settings();
+
+    // Unset keys resolve to their provider defaults without any file on disk.
+    assert_eq!(state.project_setting("player/default_width").as_deref(), Some("1280"));
+    assert_eq!(state.project_setting("player/vsync").as_deref(), Some("true"));
+    assert_eq!(state.project_setting("player/clip.near").as_deref(), Some("0.1"));
+    assert_eq!(state.project_setting("player/clip.far").as_deref(), Some("500"));
+    assert_eq!(
+        state.project_setting("render_layers/layer_names[0]").as_deref(),
+        Some("Default")
+    );
+    assert_eq!(
+        state.project_setting("render_layers/layer_names[1]").as_deref(),
+        Some("UI")
+    );
+    assert_eq!(state.project_setting("editor/auto_refresh").as_deref(), Some("true"));
+
+    // Authored values override defaults, including nested record leaves and false booleans,
+    // while sibling unset keys keep their defaults.
+    let player_dir = temp.path().join("settings/player");
+    std::fs::create_dir_all(&player_dir).unwrap();
+    std::fs::write(
+        player_dir.join("player.acaciadata"),
+        "vsync = false\n\n[clip]\nnear = 0.5\n",
+    )
+    .unwrap();
+
+    assert_eq!(state.project_setting("player/default_width").as_deref(), Some("1280"));
+    assert_eq!(state.project_setting("player/vsync").as_deref(), Some("false"));
+    assert_eq!(state.project_setting("player/clip.near").as_deref(), Some("0.5"));
+    assert_eq!(state.project_setting("player/clip.far").as_deref(), Some("500"));
+}

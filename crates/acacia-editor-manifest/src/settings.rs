@@ -5,16 +5,21 @@ pub struct ProjectSettingsMetadata {
     pub label: &'static str,
     pub scope: SettingsScope,
     pub schema: SettingsSchema,
+    pub defaults: acacia_binary::Table,
     pub type_name: Option<&'static str>,
 }
 
 impl ProjectSettingsMetadata {
     fn provider<T: AuthoringSettingsProvider>() -> Self {
+        let defaults = T::default()
+            .to_value_table()
+            .unwrap_or_else(|err| panic!("default settings for '{}' failed to encode: {err}", T::KEY));
         Self {
             key: T::KEY,
             label: T::DISPLAY_NAME,
             scope: T::SCOPE,
             schema: T::schema(),
+            defaults,
             type_name: None,
         }
     }
@@ -56,3 +61,7 @@ pub fn project_settings_metadata() -> Vec<ProjectSettingsMetadata> {
     >());
     categories
 }
+
+#[cfg(test)]
+#[path = "tests/settings.rs"]
+mod tests;
