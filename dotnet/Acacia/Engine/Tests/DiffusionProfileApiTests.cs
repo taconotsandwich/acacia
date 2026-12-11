@@ -9,7 +9,7 @@ public class DiffusionProfileApiTests
     public void ProfilesUseTheirCatalogIdentity()
     {
         Assert.Equal("acacia.material.diffusionprofile",
-            Assets.AssetServerCatalogTypeName<DiffusionProfileAsset>());
+            Assets.CatalogTypeName<DiffusionProfileAsset>());
     }
 
     [Fact]

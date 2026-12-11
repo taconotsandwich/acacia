@@ -18,10 +18,15 @@ public static partial class Assets
     {
         RegisterDataAssetType<AcaciaData>("AcaciaData");
         RegisterLoader(new NodeAssetLoader());
-        AssetSlot<NodeAsset>.CatalogTypeName = "acacia.node.nodeasset";
+        RegisterCatalogType<NodeAsset>("acacia.node.nodeasset");
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH
+        RegisterCatalogType<GraphViewAsset>("acacia.graphview.graphview");
+#endif
         RegisterAssetServerAsset<BytesAsset>("acacia.loader.bytes", static (id, handle) => new BytesAsset(id, handle));
         RegisterAssetServerAsset<ZoneProfile>(ZoneProfile.TypeName, static (id, handle) => new ZoneProfile(id, handle));
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+        RegisterCatalogType<UI.CascadingStyleSheetsAsset>("acacia.uicore.cascadingstylesheets");
+        RegisterCatalogType<UI.CompiledUiDocumentAsset>("acacia.uicore.compileduidocument");
         RegisterAssetServerAsset<FontAsset>("acacia.uitext.font", static (id, handle) => new FontAsset(id, handle));
 #endif
         RegisterAssetServerAsset<TextAsset>("acacia.loader.text", static (id, handle) => new TextAsset(id, handle));
@@ -51,6 +56,14 @@ public static partial class Assets
         RegisterAssetServerAsset<VideoClipAsset>("acacia.video.videoclip", static (id, handle) => new VideoClipAsset(id, handle));
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+        RegisterCatalogType<AnimationGraphAsset>("acacia.animation3d.animationgraph");
+        RegisterCatalogType<SkeletonAsset>("acacia.animation3d.skeleton");
+        RegisterCatalogType<BoneMaskAsset>("acacia.animation3d.bonemask");
+        RegisterCatalogType<MirrorMappingAsset>("acacia.animation3d.mirrormapping");
+        RegisterCatalogType<MotionDatabaseAsset>("acacia.animation3d.motiondatabase");
+        RegisterCatalogType<ParameterLayoutAsset>("acacia.animation3d.parameterlayout");
+        RegisterCatalogType<SkinAsset>("acacia.animation3d.skin");
+        RegisterCatalogType<RetargetMapAsset>("acacia.animation3d.retargetmap");
         RegisterAssetServerAsset<AnimationClip3D>("acacia.animation3d.animationclip3d", static (id, handle) => new AnimationClip3D(id, handle));
         RegisterAssetServerAsset<MontageAsset>("acacia.animation3d.montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<MorphTargetDataAsset>("acacia.animation3d.morphtargetdata", static (id, handle) => new MorphTargetDataAsset(id, handle));
@@ -61,6 +74,25 @@ public static partial class Assets
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
         RegisterAssetServerAsset<SpriteAnimationClip>("acacia.animation2d.spriteanimationclip", static (id, handle) => new SpriteAnimationClip(id, handle));
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
+        RegisterCatalogType<Terrain2D.ShapeProfileAsset>("acacia.terrain.shapeprofile");
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D
+        RegisterCatalogType<Terrain3D.TerrainDataAsset>("acacia.terrain.terraindata");
+        RegisterCatalogType<Terrain3D.TileDataAsset>("acacia.terrain.tiledata");
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+        RegisterCatalogType<Tilemap2D.AnimationClipAsset>("acacia.tilemap.animationclip");
+        RegisterCatalogType<Tilemap2D.TileDataAsset>("acacia.tilemap.tiledata");
+        RegisterCatalogType<Tilemap2D.TilesetAsset>("acacia.tilemap.tileset");
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+        RegisterCatalogType<Tilemap3D.TilesetAsset3D>("acacia.tilemap.tileset3d");
+        RegisterCatalogType<Tilemap3D.TileDataAsset3D>("acacia.tilemap.tiledata3d");
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED||ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D||ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
+        RegisterCatalogType<Particles.ParticleEffect>("acacia.vfx.particleeffect");
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         RegisterDataAssetType<Behavior.BehaviorGraphAsset>("BehaviorGraphAsset");
@@ -93,6 +125,12 @@ public static partial class Assets
         AssetSlot<T>.CatalogTypeName = catalogTypeName;
     }
 
+    private static void RegisterCatalogType<T>(string key) where T : Asset
+    {
+        RuntimeReferenceGuards.RequireName(key, nameof(key));
+        AssetSlot<T>.CatalogTypeName = key;
+    }
+
     /// <summary>
     /// Bind an asset wrapper type to the engine asset type it stands for.
     /// <paramref name="catalogTypeName"/> is that type's catalog id, the same
@@ -106,20 +144,14 @@ public static partial class Assets
         string catalogTypeName,
         Func<AssetId, ulong, T> factory) where T : Asset
     {
-        RuntimeReferenceGuards.RequireName(catalogTypeName, nameof(catalogTypeName));
         ArgumentNullException.ThrowIfNull(factory);
+        RegisterCatalogType<T>(catalogTypeName);
         AssetSlot<T>.AssetServer = new AssetServerAssetRegistration<T>(catalogTypeName, factory);
-        AssetSlot<T>.CatalogTypeName = catalogTypeName;
     }
 
-    /// <summary>
-    /// The catalog type name <see cref="RegisterAssetServerAsset{T}"/> bound to
-    /// <typeparamref name="T"/>, or <c>null</c> when the type has no AssetServer
-    /// binding. Lets a caller read what was registered instead of restating the
-    /// registration table.
-    /// </summary>
-    internal static string? AssetServerCatalogTypeName<T>() where T : Asset =>
-        AssetSlot<T>.AssetServer?.CatalogTypeName;
+    /// <summary>The registered catalog type name for <typeparamref name="T"/>, if any.</summary>
+    internal static string? CatalogTypeName<T>() where T : Asset =>
+        AssetSlot<T>.CatalogTypeName;
 
     public static AssetHandle<T> Load<T>(AssetRef<T> asset) where T : Asset
     {

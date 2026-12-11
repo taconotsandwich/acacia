@@ -192,6 +192,53 @@ fn resolve_key_copies_full_uuid_without_loading_and_preserves_output_on_failure(
     });
 }
 
+#[test]
+fn resolve_ui_catalog_keys_without_loading_payloads() {
+    use acacia_core::PackCompression;
+    use acacia_loader::binary_catalog::BinaryCatalog;
+    use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
+
+    let stylesheet_type = "acacia.uicore.cascadingstylesheets";
+    let document_type = "acacia.uicore.compileduidocument";
+    let entries = [
+        ("project://assets/ui/menu.css", stylesheet_type),
+        ("project://assets/ui/menu.html", document_type),
+    ]
+    .map(|(key, type_name)| CatalogEntry {
+        asset_id: AssetId::new(),
+        type_name: type_name.to_owned(),
+        content_group: GroupId(1),
+        offset: 0,
+        compressed_size: 16,
+        uncompressed_size: 16,
+        dependencies: Vec::new(),
+        keys: vec![key.to_owned()],
+        labels: Vec::new(),
+    });
+    let group = GroupDescriptor {
+        id: GroupId(1),
+        file: "unavailable-ui.bin".to_owned(),
+        compression: PackCompression::None,
+        always_loaded: false,
+    };
+    let catalog = BinaryCatalog::from_bytes(&BinaryCatalog::encode(&entries, &[group]).unwrap()).unwrap();
+    let mut world = World::new();
+    let mut server = AssetServer::new();
+    server.add_catalog(catalog);
+    world.insert_resource(server);
+
+    with_bound_world(&mut world, || {
+        for entry in &entries {
+            let mut output = [0; 16];
+            assert_eq!(resolve_key(&entry.keys[0], Out::from(&mut output)), StatusCode::Ok);
+            assert_eq!(output, *entry.asset_id.uuid().as_bytes());
+            assert_eq!(type_compatible(entry.asset_id, &entry.type_name), 1);
+            assert_eq!(resident_count(&entry.type_name), 0);
+        }
+        assert_eq!(type_compatible(entries[0].asset_id, document_type), 0);
+    });
+}
+
 /// A packaged build answers a managed load from its baked catalog, and the
 /// managed wrappers for audio source graphs and language variants ask by these
 /// ids. Each entry must satisfy a request for its own type and no other.

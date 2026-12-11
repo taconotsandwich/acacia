@@ -8,7 +8,6 @@ namespace Acacia.Engine.Rendering;
 /// <summary>
 /// Physically based material using a metallic-roughness workflow.
 /// </summary>
-[AssetCatalogType("acacia.material.pbrmaterial")]
 public sealed partial class PbrMaterial : Material
 {
     /// <summary>Wrap an existing PBR material by its lo/hi UUID halves.</summary>

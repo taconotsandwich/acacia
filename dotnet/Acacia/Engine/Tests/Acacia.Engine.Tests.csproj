@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Acacia.Engine.csproj" AdditionalProperties="AcaciaEditor=true" />
+    <ProjectReference Include="../../Editor/Acacia.Editor.csproj" />
     <!--
       Reference the source generator project as an Analyzer so the
       Roslyn generator (incl. NetworkingGenerator) actually runs against
