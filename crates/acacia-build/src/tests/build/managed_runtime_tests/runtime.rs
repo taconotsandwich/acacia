@@ -502,20 +502,26 @@ fn hot_reload_is_not_a_global_build_feature() {
 }
 
 #[test]
-fn dynamic_plugin_features_follow_actual_dev_outputs() {
-    assert!(dynamic_plugin_cargo_features(false, BuildProfile::Dev, true).is_empty());
-    assert_eq!(
-        dynamic_plugin_cargo_features(true, BuildProfile::Dev, true),
-        ["native-plugin-dylib", "hot-reload"]
-    );
-    assert_eq!(
-        dynamic_plugin_cargo_features(true, BuildProfile::Dev, false),
-        ["native-plugin-dylib"]
-    );
-    assert_eq!(
-        dynamic_plugin_cargo_features(true, BuildProfile::Release, true),
-        ["native-plugin-dylib"]
-    );
+fn dylib_plugin_mode_follows_shipped_libraries_profile_and_reload() {
+    for profile in [BuildProfile::Dev, BuildProfile::Release] {
+        for hot_reload in [false, true] {
+            let mode = DylibPluginMode::new(false, profile, hot_reload);
+            assert_eq!(mode, DylibPluginMode::NoLibraries, "{profile:?} {hot_reload}");
+            assert!(mode.cargo_features().is_empty());
+        }
+    }
+    let dev_reload = DylibPluginMode::new(true, BuildProfile::Dev, true);
+    assert_eq!(dev_reload, DylibPluginMode::Reload);
+    assert_eq!(dev_reload.cargo_features(), ["native-plugin-dylib", "hot-reload"]);
+    for (profile, hot_reload) in [
+        (BuildProfile::Dev, false),
+        (BuildProfile::Release, false),
+        (BuildProfile::Release, true),
+    ] {
+        let mode = DylibPluginMode::new(true, profile, hot_reload);
+        assert_eq!(mode, DylibPluginMode::Load, "{profile:?} {hot_reload}");
+        assert_eq!(mode.cargo_features(), ["native-plugin-dylib"]);
+    }
 }
 
 #[test]
