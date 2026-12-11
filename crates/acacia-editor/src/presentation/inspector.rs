@@ -30,8 +30,8 @@ impl FieldFeedback {
 use super::assets::{asset_kind_icon, asset_object_label};
 use super::options::entity_label;
 use crate::state::{
-    AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, Node, SectionKind, foldout_key,
-    is_transform_group,
+    AssetEntry, EditorPanelSnapshot, FieldHints, InspectorField, InspectorSection, MIXED_FIELD_VALUE, Node,
+    SectionKind, foldout_key, is_transform_group,
 };
 use crate::theme::Rgba8;
 use std::collections::HashSet;
@@ -210,25 +210,40 @@ pub fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Insp
             }
         }
         "asset" => {
-            raw_value = String::from(field.value.as_str());
-            value = asset_reference_label(options.assets, &field.value);
+            if field.value == MIXED_FIELD_VALUE {
+                raw_value.clear();
+                value = MIXED_FIELD_VALUE.to_string();
+            } else {
+                raw_value = String::from(field.value.as_str());
+                value = asset_reference_label(options.assets, &field.value);
+            }
         }
         "node" => {
-            raw_value = String::from(field.value.as_str());
-            value = resolve_reference_label(
-                &field.value,
-                options.nodes.iter().map(|node| (node.id.as_str(), node)),
-                entity_label,
-            );
+            if field.value == MIXED_FIELD_VALUE {
+                raw_value.clear();
+                value = MIXED_FIELD_VALUE.to_string();
+            } else {
+                raw_value = String::from(field.value.as_str());
+                value = resolve_reference_label(
+                    &field.value,
+                    options.nodes.iter().map(|node| (node.id.as_str(), node)),
+                    entity_label,
+                );
+            }
         }
         "flags" => {
-            // A layer-mask row carries the raw mask in `value` and its 32 layer
-            // names in `variants`; surface the raw mask through `raw_value` (so
-            // the checklist popup can decode which bits are set) and show the
-            // decoded summary in `value`.
-            let mask = field.value.trim().parse::<u32>().unwrap_or(0);
-            raw_value = mask.to_string();
-            value = crate::state::format_layer_mask_summary(mask, &field.enum_variants);
+            if field.value == MIXED_FIELD_VALUE {
+                raw_value.clear();
+                value = MIXED_FIELD_VALUE.to_string();
+            } else {
+                // A layer-mask row carries the raw mask in `value` and its 32 layer
+                // names in `variants`; surface the raw mask through `raw_value` (so
+                // the checklist popup can decode which bits are set) and show the
+                // decoded summary in `value`.
+                let mask = field.value.trim().parse::<u32>().unwrap_or(0);
+                raw_value = mask.to_string();
+                value = crate::state::format_layer_mask_summary(mask, &field.enum_variants);
+            }
         }
         _ => {}
     }

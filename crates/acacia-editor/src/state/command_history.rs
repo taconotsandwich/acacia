@@ -1,8 +1,18 @@
 use super::EditorState;
-use super::command_state::EditorCommand;
+use super::command_state::{EditorCommand, SelectionState};
 use super::console::ConsoleEntry;
 use super::operation_scopes::OperationScopeError;
 use crate::{EditorHistoryReplay, EditorTransactionId};
+
+/// An open multi-node Inspector edit scope that groups per-target commands into
+/// one undo step while keeping the multi-selection intact across commit, undo
+/// and redo.
+pub(crate) struct MultiEditScope {
+    id: u64,
+    recorded_start: usize,
+    selection: SelectionState,
+    viewport_status: String,
+}
 
 impl EditorState {
     pub(crate) fn clear_undo_history(&mut self) {
@@ -91,6 +101,48 @@ impl EditorState {
     /// replaces `previous`'s. What they recorded stays with the old history.
     pub(crate) fn adopt_operation_scopes(&mut self, previous: &EditorState) {
         self.history.scopes = previous.history.scopes.carried_over();
+    }
+
+    /// Begin a multi-node edit scope that groups all recorded commands into one
+    /// undo step and preserves the current selection across commit, undo and
+    /// redo.
+    pub(crate) fn begin_multi_edit_scope(&mut self, label: &str) -> MultiEditScope {
+        let selection = self.current_selection();
+        let viewport_status = self.viewport_status.clone();
+        let recorded_start = self.history.scopes.recorded_len();
+        let id = self.history.scopes.begin(label);
+        MultiEditScope {
+            id,
+            recorded_start,
+            selection,
+            viewport_status,
+        }
+    }
+
+    /// Commit `scope`, rewriting every recorded command's saved selections to
+    /// the original multi-selection and restoring that selection live.
+    pub(crate) fn commit_multi_edit_scope(&mut self, scope: MultiEditScope) {
+        for command in self.history.scopes.recorded_commands_from_mut(scope.recorded_start) {
+            for selection in command.selections_mut() {
+                *selection = scope.selection.clone();
+            }
+        }
+        if self.current_selection() != scope.selection {
+            let status = self.viewport_status.clone();
+            self.apply_selection_state(&scope.selection, &status);
+        }
+        let _ = self.end_operation_scope(scope.id);
+    }
+
+    /// Roll back every command recorded inside `scope` and restore the original
+    /// selection and viewport status.
+    pub(crate) fn abort_multi_edit_scope(&mut self, scope: MultiEditScope) {
+        if let Ok(recorded) = self.history.scopes.abort(scope.id, scope.recorded_start) {
+            for command in recorded.iter().rev() {
+                command.undo(self);
+            }
+        }
+        self.apply_selection_state(&scope.selection, &scope.viewport_status);
     }
 
     pub(super) fn execute_command(&mut self, command: EditorCommand) {

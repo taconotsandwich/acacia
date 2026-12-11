@@ -30,7 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/compile/elements.rs`, `src/compile/binding.rs` | element identity, attributes, property and `acacia-bind-style` bindings |
 | `src/compile/component.rs`, `src/compile/expand.rs`, `src/compile/slot.rs` | component definitions, expansion, slot projection |
 | `src/compile/template.rs`, `src/compile/table.rs` | item templates and tables |
-| `src/compile/select.rs`, `src/compile/panels.rs` | select option popups and a select's leading `button`, `acacia-tabs` and `acacia-split-view` checks |
+| `src/compile/select.rs`, `src/compile/panels.rs` | select option and optgroup popups and a select's leading `button`, `acacia-tabs` and `acacia-split-view` checks |
 | `src/compile/styles.rs` | inline `<style>` and stylesheet links in tree order, `style` attributes |
 | `src/descriptor.rs` | `UiDocumentDescription`, `UiAttributeRole`, `UiBindingTargetDescription` |
 | `src/diagnostic.rs` | `UiCompileError`, `UiCompileErrorKind`, `UiCompileErrors` |

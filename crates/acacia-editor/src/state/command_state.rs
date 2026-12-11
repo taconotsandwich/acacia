@@ -242,7 +242,7 @@ impl EditorCommand {
     }
 
     /// The selections undoing and redoing this command restore.
-    fn selections_mut(&mut self) -> Vec<&mut SelectionState> {
+    pub(super) fn selections_mut(&mut self) -> Vec<&mut SelectionState> {
         match self {
             Self::Selection { before, after, .. } => vec![before, after],
             Self::World { before, after, .. } | Self::TagRename { before, after, .. } => {

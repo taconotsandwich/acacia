@@ -72,11 +72,35 @@ fn open_field(app: &mut App, thread: &SessionThread, entity: acacia_core::Entity
 pub(super) fn is_open(app: &App, entity: acacia_core::Entity) -> bool {
     let store = app.world.resource::<UiDocumentStore>();
     let document = store.get(entity).unwrap();
-    document.view().is_open_popup(
-        document
-            .resolve(document.element_handle("field-picker-popup").unwrap())
-            .unwrap(),
-    )
+    let picker_popup = document
+        .resolve(document.element_handle("field-picker-popup").unwrap())
+        .unwrap();
+    let enum_select = document
+        .resolve(document.element_handle("field-enum-select").unwrap())
+        .unwrap();
+    let enum_popup = acacia_ui_mount::systems::controls::select::popup(document.view(), enum_select).unwrap();
+    document.view().is_open_popup(picker_popup) || document.view().is_open_popup(enum_popup)
+}
+
+fn is_enum_select_open(app: &App, entity: acacia_core::Entity) -> bool {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let enum_select = document
+        .resolve(document.element_handle("field-enum-select").unwrap())
+        .unwrap();
+    acacia_ui_mount::systems::controls::select::is_open(document.view(), enum_select)
+}
+
+fn enum_popup_rect(app: &App, entity: acacia_core::Entity) -> [f32; 4] {
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let enum_select = document
+        .resolve(document.element_handle("field-enum-select").unwrap())
+        .unwrap();
+    let enum_popup = acacia_ui_mount::systems::controls::select::popup(document.view(), enum_select).unwrap();
+    let handle = document.identify(enum_popup);
+    let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
+    [rect.x, rect.y, rect.width.get(), rect.height.get()]
 }
 
 pub(super) fn choose(app: &mut App, entity: acacia_core::Entity, key: &str) {
@@ -121,10 +145,12 @@ fn focused(app: &App) -> Option<acacia_ui_api::UiElementId> {
 /// The field popup and the field it opened from.
 fn popup_and_field(app: &App, entity: acacia_core::Entity, field: &InspectorRow) -> ([f32; 4], [f32; 4]) {
     let anchor = item(app, entity, "inspector-fields", &field.key, "field-picker");
-    (
-        rect(app, entity, named(app, entity, "field-picker-popup")),
-        rect(app, entity, anchor),
-    )
+    let popup = if matches!(field.editor_kind.as_str(), "enum" | "reference-type" | "ui-style-enum") {
+        enum_popup_rect(app, entity)
+    } else {
+        rect(app, entity, named(app, entity, "field-picker-popup"))
+    };
+    (popup, rect(app, entity, anchor))
 }
 
 #[test]
@@ -200,30 +226,21 @@ fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels()
     run_until_idle(&mut app);
     let before = thread.handle().read().snapshot.nodes.clone();
     let field = open_field(&mut app, &thread, entity, "enum");
+    assert!(is_enum_select_open(&app, entity));
     let values = if field.option_values.is_empty() {
         &field.variants
     } else {
         &field.option_values
     };
     assert!(values.len() > 1);
-    let first = item(
-        &app,
-        entity,
-        "field-options",
-        &format!("value\n{}", values[0]),
-        "field-option",
-    );
-    app.world
-        .resource_mut::<acacia_ui_script::UiPresentationCommands>()
-        .focus(first);
-    run_until_idle(&mut app);
+    assert_eq!(focused(&app), Some(named(&app, entity, "field-enum-select")));
     viewport::keys(&mut app, &[("ArrowDown", true), ("ArrowDown", false)]);
     run_until_idle(&mut app);
-    assert!(is_open(&app, entity));
+    assert!(is_enum_select_open(&app, entity));
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
     run_until_idle(&mut app);
-    assert!(!is_open(&app, entity));
+    assert!(!is_enum_select_open(&app, entity));
     let current = panel(&thread)
         .rows
         .into_iter()
@@ -234,11 +251,56 @@ fn enum_picker_keyboard_navigation_commits_only_on_enter_and_clickaway_cancels()
     run_until_idle(&mut app);
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     open_field(&mut app, &thread, entity, "enum");
+    assert!(is_enum_select_open(&app, entity));
     click_at(&mut app, [10.0, 90.0]);
-    assert!(!is_open(&app, entity));
+    assert!(!is_enum_select_open(&app, entity));
     assert_eq!(thread.handle().read().snapshot.nodes, before);
     app.shutdown().unwrap();
     thread.stop().unwrap();
+}
+
+#[test]
+fn settings_enum_row_uses_live_select_to_edit_setting() {
+    use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
+    use acacia_editor::{session::EditorSession, settings_fields::SettingsCategory, state::EditorState};
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    let mut state = EditorState::default();
+    state.set_project("Test", root.display().to_string(), "");
+    let mut session = EditorSession::from_state(state);
+    let schema = SettingsSchema {
+        sections: vec![SettingsSection {
+            title: "Render".into(),
+            fields: vec![SettingsFieldDef {
+                key: "alpha_mode".into(),
+                label: "Alpha Mode".into(),
+                field_type: SettingsFieldType::Enum,
+                tooltip: None,
+                range: None,
+                variants: Some(vec!["Opaque".into(), "Cutout".into(), "Blend".into()]),
+            }],
+        }],
+    };
+    session.set_settings_categories(vec![SettingsCategory::new("render", "Render", schema)]);
+    assert!(session.select_project_settings().is_success());
+    let thread = SessionThread::spawn(move || session).unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    let field = open_field(&mut app, &thread, entity, "enum");
+    assert!(is_enum_select_open(&app, entity));
+    let option = item(&app, entity, "field-enum-select", "Blend", "field-enum-option");
+    click_element(&mut app, entity, option);
+    assert!(!is_enum_select_open(&app, entity));
+    let current = panel(&thread)
+        .rows
+        .into_iter()
+        .find(|row| row.field_key == field.field_key)
+        .unwrap();
+    assert_eq!(current.value, "Blend");
+    assert_eq!(current.selected_index, 2);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+    drop(temp);
 }
 
 #[test]

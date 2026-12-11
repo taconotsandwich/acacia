@@ -85,6 +85,7 @@ impl Elements {
             "asset-zoom-input",
             "field-options",
             "field-picker-popup",
+            "field-enum-select",
             "picker-filter",
             "component-picker-popup",
             "component-filter",

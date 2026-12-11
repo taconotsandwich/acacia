@@ -206,7 +206,11 @@ impl Inspector {
             (
                 "inspector-enabled-tooltip",
                 if multi {
-                    "Multiple nodes selected"
+                    if target.enabled {
+                        "Disable selected nodes"
+                    } else {
+                        "Enable selected nodes"
+                    }
                 } else if target.enabled {
                     "Selected node is enabled"
                 } else {
@@ -257,7 +261,7 @@ impl Inspector {
             ("inspector-has-error", !field_error.is_empty()),
             ("inspector-name-readonly", readonly),
             ("inspector-enabled-visible", target.has_enabled_toggle),
-            ("inspector-enabled-editable", target.has_enabled_toggle && !multi),
+            ("inspector-enabled-editable", target.has_enabled_toggle),
             ("inspector-enabled", target.enabled),
             ("inspector-locked", snapshot.inspector_locked),
             ("inspector-debug", snapshot.inspector_debug),
@@ -287,9 +291,19 @@ impl Inspector {
         );
         if let Some(picker) = &mut self.picker {
             let (popup, view, filter) = if picker.components_open() {
-                ("component-picker-popup", "component-options", "component-filter")
+                (
+                    "component-picker-popup",
+                    Some("component-options"),
+                    Some("component-filter"),
+                )
+            } else if picker.is_combo() {
+                ("field-enum-select", None, None)
             } else {
-                ("field-picker-popup", "field-options", "picker-filter")
+                (
+                    "field-picker-popup",
+                    Some("field-options"),
+                    picker.searchable().then_some("picker-filter"),
+                )
             };
             // A field popup waits for its field's width.
             if let Some(popup) = elements
@@ -304,18 +318,19 @@ impl Inspector {
                         .anchor
                         .or_else(|| self.fields.add_button())
                         .or_else(|| elements.get("inspector-fields"));
+                    if picker.is_combo() {
+                        let selected = picker.selected_combo_value().map(|value| commands.text_key(value));
+                        commands.set_selected_key(popup, selected);
+                    }
                     picker.fit(commands, document);
                     commands.open_popup(popup, anchor);
-                    // Slint builds the popup's content anew on each show, so
-                    // its list opens at the top with nothing selected.
-                    if let Some(view) = elements.get(view) {
+                    if let Some(view) = view.and_then(|name| elements.get(name)) {
                         commands.set_selected_keys(view, &[]);
                         commands.set_scroll_offset(view, [0.0, 0.0]);
                     }
-                    if let Some(filter) = elements
-                        .get(filter)
-                        .filter(|_| picker.components_open() || picker.searchable())
-                    {
+                    if picker.is_combo() {
+                        commands.focus(popup);
+                    } else if let Some(filter) = filter.and_then(|name| elements.get(name)) {
                         commands.focus(filter);
                     }
                     self.picker_popup = Some(popup);

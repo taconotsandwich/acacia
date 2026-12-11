@@ -1,8 +1,13 @@
+use std::collections::HashSet;
+
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::play::LiveNodeEdit;
 use crate::presentation::asset_structure::AssetStructurePanel;
-use crate::presentation::inspector::{InspectorPanel, InspectorRow};
-use crate::state::{ComponentArrayOp, ConsoleEntry, EditorState, EditorStateError, component_descriptor_matches_name};
+use crate::presentation::inspector::{InspectorOptions, InspectorPanel, InspectorRow, inspector_row};
+use crate::state::{
+    ComponentArrayOp, ConsoleEntry, EditorPanelSnapshot, EditorState, EditorStateError, SectionKind,
+    component_descriptor_matches_name,
+};
 
 pub enum InspectorFieldEdit<'a> {
     Value(&'a str),
@@ -51,8 +56,42 @@ impl EditorSession {
     pub fn act_on_inspector_node(&mut self, stamp: &str, action: InspectorNodeAction<'_>) -> EditorCommandResult {
         let snapshot = self.snapshot();
         let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
-        if panel.target.stamp != stamp || panel.target.target_type != "node" || snapshot.inspector_selection_count > 1 {
-            return rejected("Inspector node changed or is not individually editable.");
+        if panel.target.stamp != stamp || panel.target.target_type != "node" {
+            return rejected("Inspector node changed or is not editable.");
+        }
+        let targets = inspector_target_node_ids(&snapshot, &panel);
+        if targets.len() > 1 {
+            if matches!(
+                action,
+                InspectorNodeAction::RevertProperty { .. }
+                    | InspectorNodeAction::RevertAll
+                    | InspectorNodeAction::ApplyNodeAsset
+                    | InspectorNodeAction::UnpackNodeAsset
+            ) {
+                return rejected("Instance override actions require a single selected node.");
+            }
+            if matches!(
+                action,
+                InspectorNodeAction::AttachComponent(_) | InspectorNodeAction::AttachScript(_)
+            ) {
+                self.presentation.inspector.component_filter.clear();
+            }
+            let label = multi_node_action_label(&action);
+            let scope = self.workspace.state.begin_multi_edit_scope(&label);
+            let mut combined: Option<EditorCommandResult> = None;
+            for target_id in &targets {
+                let result = self.act_on_node(target_id, clone_node_action(&action));
+                if !result.is_success() {
+                    self.workspace.state.abort_multi_edit_scope(scope);
+                    return result;
+                }
+                match &mut combined {
+                    Some(existing) => existing.extend_refresh(result.refresh_hints),
+                    None => combined = Some(result),
+                }
+            }
+            self.workspace.state.commit_multi_edit_scope(scope);
+            return combined.unwrap_or_else(|| rejected("No inspector target nodes are selected."));
         }
         if matches!(
             action,
@@ -141,13 +180,17 @@ impl EditorSession {
         let Some(row) = panel.rows.iter().find(|row| row.stamp == stamp) else {
             return rejected("Inspector target changed; the stale edit was discarded.");
         };
-        if !row.editable || (panel.target.target_type == "node" && snapshot.inspector_selection_count > 1) {
+        if !row.editable {
             return rejected("This inspector field is read-only.");
+        }
+        let targets = inspector_target_node_ids(&snapshot, &panel);
+        if targets.len() > 1 {
+            return self.edit_inspector_field_multi(&snapshot, &panel, row, &targets, &edit);
         }
         let live_edit = (panel.target.target_type == "node")
             .then(|| live_edit_for_row(row))
             .flatten();
-        let write = match RowWrite::resolve(&panel, row, edit) {
+        let write = match RowWrite::resolve(&panel, row, &edit) {
             Ok(write) => write,
             Err(message) => return rejected(message),
         };
@@ -157,30 +200,7 @@ impl EditorSession {
             };
             return self.edit_running_node(id, Some(live_edit), |state| write.apply(state, id, row));
         }
-        let mut result = match write {
-            RowWrite::Value { field, value } => self.commit_inspector_value(&panel, row, field, &value),
-            RowWrite::ReferenceType { type_id } if panel.target.target_type == "asset" => {
-                self.set_asset_field(&panel.target.id, &row.field_key, &type_id.unwrap_or(0).to_string())
-            }
-            RowWrite::ReferenceType { type_id } if row.script => {
-                self.set_node_script_reference_type(&panel.target.id, &row.component, &row.field_key, type_id)
-            }
-            RowWrite::ReferenceType { type_id } => {
-                self.set_node_component_reference_type(&panel.target.id, &row.component, &row.field_key, type_id)
-            }
-            RowWrite::Array { path, op } if panel.target.target_type == "asset" => {
-                self.edit_asset_array(&panel.target.id, path, op)
-            }
-            RowWrite::Array { path, op } if panel.target.target_type == "project-settings" => {
-                self.edit_project_setting_list(path, op)
-            }
-            RowWrite::Array { path, op } if row.script => {
-                self.mutate_node_script_array(&panel.target.id, &row.component, path, op)
-            }
-            RowWrite::Array { path, op } => {
-                self.mutate_node_component_array(&panel.target.id, &row.component, path, op)
-            }
-        };
+        let mut result = self.commit_row_write(&panel, &panel.target.id, row, write);
         if let Some(edit) = live_edit.filter(|_| result.is_success())
             && let Err(error) = self.apply_live_node_edit(&panel.target.id, &edit)
         {
@@ -188,6 +208,107 @@ impl EditorSession {
             result.extend_refresh([EditorRefreshHint::Console]);
         }
         result
+    }
+
+    fn edit_inspector_field_multi(
+        &mut self,
+        snapshot: &EditorPanelSnapshot,
+        panel: &InspectorPanel,
+        row: &InspectorRow,
+        targets: &[String],
+        edit: &InspectorFieldEdit<'_>,
+    ) -> EditorCommandResult {
+        let live_edit = live_edit_for_row(row);
+        let per_target_row = needs_per_target_row(row, edit);
+        let label = if row.component.is_empty() {
+            format!("Edit {}", row.name)
+        } else {
+            format!("Edit {}.{}", row.component, row.name)
+        };
+        let scope = self.workspace.state.begin_multi_edit_scope(&label);
+        let mut combined: Option<EditorCommandResult> = None;
+        for target_id in targets {
+            let target_row_owned = if per_target_row {
+                let Some(resolved) = target_row_for_node(snapshot, &self.workspace.state, target_id, row) else {
+                    self.workspace.state.abort_multi_edit_scope(scope);
+                    return rejected("Inspector target changed; the stale edit was discarded.");
+                };
+                Some(resolved)
+            } else {
+                None
+            };
+            let target_row = target_row_owned.as_ref().unwrap_or(row);
+            let write = match RowWrite::resolve(panel, target_row, edit) {
+                Ok(write) => write,
+                Err(message) => {
+                    self.workspace.state.abort_multi_edit_scope(scope);
+                    return rejected(message);
+                }
+            };
+            let result = if self.is_running_only_node(target_id) {
+                let Some(live_edit) = live_edit.clone() else {
+                    self.workspace.state.abort_multi_edit_scope(scope);
+                    return rejected("This inspector field is read-only.");
+                };
+                self.edit_running_node(target_id, Some(live_edit), |state| {
+                    write.apply(state, target_id, target_row)
+                })
+            } else {
+                self.commit_row_write(panel, target_id, target_row, write)
+            };
+            if !result.is_success() {
+                self.workspace.state.abort_multi_edit_scope(scope);
+                return result;
+            }
+            match &mut combined {
+                Some(existing) => existing.extend_refresh(result.refresh_hints),
+                None => combined = Some(result),
+            }
+        }
+        self.workspace.state.commit_multi_edit_scope(scope);
+        let mut result = combined.unwrap_or_else(|| rejected("No inspector target nodes are selected."));
+        if let Some(live_edit) = live_edit {
+            for target_id in targets {
+                if !self.is_running_only_node(target_id)
+                    && let Err(error) = self.apply_live_node_edit(target_id, &live_edit)
+                {
+                    self.push_console_entry(ConsoleEntry::warn(error, "play"));
+                    result.extend_refresh([EditorRefreshHint::Console]);
+                }
+            }
+        }
+        result
+    }
+
+    fn commit_row_write(
+        &mut self,
+        panel: &InspectorPanel,
+        target_id: &str,
+        row: &InspectorRow,
+        write: RowWrite<'_>,
+    ) -> EditorCommandResult {
+        match write {
+            RowWrite::Value { field, value } => self.commit_inspector_value(panel, target_id, row, field, &value),
+            RowWrite::ReferenceType { type_id } if panel.target.target_type == "asset" => {
+                self.set_asset_field(target_id, &row.field_key, &type_id.unwrap_or(0).to_string())
+            }
+            RowWrite::ReferenceType { type_id } if row.script => {
+                self.set_node_script_reference_type(target_id, &row.component, &row.field_key, type_id)
+            }
+            RowWrite::ReferenceType { type_id } => {
+                self.set_node_component_reference_type(target_id, &row.component, &row.field_key, type_id)
+            }
+            RowWrite::Array { path, op } if panel.target.target_type == "asset" => {
+                self.edit_asset_array(target_id, path, op)
+            }
+            RowWrite::Array { path, op } if panel.target.target_type == "project-settings" => {
+                self.edit_project_setting_list(path, op)
+            }
+            RowWrite::Array { path, op } if row.script => {
+                self.mutate_node_script_array(target_id, &row.component, path, op)
+            }
+            RowWrite::Array { path, op } => self.mutate_node_component_array(target_id, &row.component, path, op),
+        }
     }
 
     /// Write `field` of script `script` on world node `node` as its default
@@ -219,6 +340,7 @@ impl EditorSession {
     fn commit_inspector_value(
         &mut self,
         panel: &InspectorPanel,
+        target_id: &str,
         row: &InspectorRow,
         field: &str,
         value: &str,
@@ -234,11 +356,11 @@ impl EditorSession {
             return (provider.set)(self, panel, row, field, value);
         }
         match panel.target.target_type.as_str() {
-            "asset" => self.set_asset_field(&panel.target.id, field, value),
+            "asset" => self.set_asset_field(target_id, field, value),
             "project-settings" => self.set_project_setting(field, value),
-            "node" if row.script => self.set_node_script_field(&panel.target.id, &row.component, field, value),
-            "node" if row.component.is_empty() => self.set_node_transform_field(&panel.target.id, field, value),
-            "node" => self.set_node_component_field(&panel.target.id, &row.component, field, value),
+            "node" if row.script => self.set_node_script_field(target_id, &row.component, field, value),
+            "node" if row.component.is_empty() => self.set_node_transform_field(target_id, field, value),
+            "node" => self.set_node_component_field(target_id, &row.component, field, value),
             _ => rejected("This inspector field has no authoring target."),
         }
     }
@@ -298,9 +420,9 @@ impl<'a> RowWrite<'a> {
     fn resolve(
         panel: &InspectorPanel,
         row: &'a InspectorRow,
-        edit: InspectorFieldEdit<'_>,
+        edit: &InspectorFieldEdit<'_>,
     ) -> Result<Self, &'static str> {
-        Ok(match edit {
+        Ok(match *edit {
             InspectorFieldEdit::Value(value) if row.editor_kind == "reference-type" => {
                 let type_id = value.parse::<u64>().map_err(|_| "Invalid reference type.")?;
                 Self::ReferenceType {
@@ -441,6 +563,141 @@ fn rejected(message: &str) -> EditorCommandResult {
         EditorCommandErrorKind::Validation,
         vec![EditorRefreshHint::Inspector],
     )
+}
+
+fn inspector_target_node_ids(snapshot: &EditorPanelSnapshot, panel: &InspectorPanel) -> Vec<String> {
+    if panel.target.target_type != "node" {
+        return Vec::new();
+    }
+    if snapshot.inspector_selection_count > 1 && !snapshot.inspector_locked {
+        let mut seen = HashSet::new();
+        let mut ids = Vec::with_capacity(snapshot.selected_node_ids.len());
+        for id in std::iter::once(&panel.target.id).chain(snapshot.selected_node_ids.iter()) {
+            if seen.insert(id.as_str()) {
+                ids.push(id.clone());
+            }
+        }
+        return ids;
+    }
+    vec![panel.target.id.clone()]
+}
+
+fn clone_node_action<'a>(action: &InspectorNodeAction<'a>) -> InspectorNodeAction<'a> {
+    match *action {
+        InspectorNodeAction::AttachComponent(component) => InspectorNodeAction::AttachComponent(component),
+        InspectorNodeAction::AttachScript(script) => InspectorNodeAction::AttachScript(script),
+        InspectorNodeAction::RemoveComponent(component) => InspectorNodeAction::RemoveComponent(component),
+        InspectorNodeAction::ResetComponent(component) => InspectorNodeAction::ResetComponent(component),
+        InspectorNodeAction::DetachScript(script) => InspectorNodeAction::DetachScript(script),
+        InspectorNodeAction::SetSectionEnabled { section, enabled } => {
+            InspectorNodeAction::SetSectionEnabled { section, enabled }
+        }
+        InspectorNodeAction::SetActive(active) => InspectorNodeAction::SetActive(active),
+        InspectorNodeAction::RevertProperty { component, field } => {
+            InspectorNodeAction::RevertProperty { component, field }
+        }
+        InspectorNodeAction::RevertAll => InspectorNodeAction::RevertAll,
+        InspectorNodeAction::ApplyNodeAsset => InspectorNodeAction::ApplyNodeAsset,
+        InspectorNodeAction::UnpackNodeAsset => InspectorNodeAction::UnpackNodeAsset,
+    }
+}
+
+fn multi_node_action_label(action: &InspectorNodeAction<'_>) -> String {
+    match action {
+        InspectorNodeAction::AttachComponent(component) => format!("Attach {component}"),
+        InspectorNodeAction::AttachScript(script) => format!("Attach {script}"),
+        InspectorNodeAction::RemoveComponent(component) => format!("Remove {component}"),
+        InspectorNodeAction::ResetComponent(component) => format!("Reset {component}"),
+        InspectorNodeAction::DetachScript(script) => format!("Detach {script}"),
+        InspectorNodeAction::SetSectionEnabled { section, enabled } => {
+            format!("{} {section}", if *enabled { "Enable" } else { "Disable" })
+        }
+        InspectorNodeAction::SetActive(active) => {
+            if *active {
+                "Enable nodes".to_string()
+            } else {
+                "Disable nodes".to_string()
+            }
+        }
+        InspectorNodeAction::RevertProperty { .. }
+        | InspectorNodeAction::RevertAll
+        | InspectorNodeAction::ApplyNodeAsset
+        | InspectorNodeAction::UnpackNodeAsset => "Inspector action".to_string(),
+    }
+}
+
+fn needs_per_target_row(row: &InspectorRow, edit: &InspectorFieldEdit<'_>) -> bool {
+    match edit {
+        InspectorFieldEdit::LayerBit { .. } => true,
+        InspectorFieldEdit::Channel { .. } => {
+            let keys = [&row.field_key_x, &row.field_key_y, &row.field_key_z, &row.field_key_w];
+            !(row.editor_kind == "rgba" && keys.iter().any(|key| *key != keys[0]))
+        }
+        InspectorFieldEdit::Value(_) | InspectorFieldEdit::Array(_) => false,
+    }
+}
+
+fn target_row_for_node(
+    snapshot: &EditorPanelSnapshot,
+    state: &EditorState,
+    node_id: &str,
+    row: &InspectorRow,
+) -> Option<InspectorRow> {
+    let node = snapshot
+        .nodes
+        .iter()
+        .find(|node| node.id == node_id)
+        .or_else(|| snapshot.play_nodes.as_deref()?.iter().find(|node| node.id == node_id))?;
+    let options = InspectorOptions::from_snapshot(snapshot);
+    let expected_component_id = (!row.script && !row.component.is_empty()).then(|| {
+        snapshot
+            .component_descriptors
+            .iter()
+            .find(|descriptor| component_descriptor_matches_name(descriptor, &row.component))
+            .map(|descriptor| descriptor.id)
+    });
+    let expected_script_id = (row.script && !row.component.is_empty()).then(|| {
+        snapshot
+            .script_behaviors
+            .iter()
+            .find(|behavior| behavior.is_named(&row.component))
+            .map(|behavior| behavior.descriptor.id)
+    });
+    for section in state.node_inspector_sections(node) {
+        let section_matches = match section.kind {
+            SectionKind::Transform => row.component.is_empty() && !row.script,
+            SectionKind::Component if !row.script => {
+                section.component == row.component
+                    || expected_component_id.flatten().is_some_and(|id| {
+                        snapshot
+                            .component_descriptors
+                            .iter()
+                            .find(|descriptor| component_descriptor_matches_name(descriptor, &section.component))
+                            .is_some_and(|descriptor| descriptor.id == id)
+                    })
+            }
+            SectionKind::Script if row.script => {
+                section.component == row.component
+                    || expected_script_id.flatten().is_some_and(|id| {
+                        snapshot
+                            .script_behaviors
+                            .iter()
+                            .find(|behavior| behavior.is_named(&section.component))
+                            .is_some_and(|behavior| behavior.descriptor.id == id)
+                    })
+            }
+            _ => false,
+        };
+        if !section_matches {
+            continue;
+        }
+        for field in &section.fields {
+            if field.field_key == row.field_key {
+                return Some(inspector_row(field, &options));
+            }
+        }
+    }
+    None
 }
 
 #[cfg(test)]

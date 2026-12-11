@@ -1,12 +1,12 @@
-//! Immutable popup subgraph for an authored select's options, and the button
+//! Popup subgraph for a select's option and optgroup children, and the button
 //! a select may be written with in front of them.
 
 use super::*;
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiSelectionMode};
 
 impl DocumentBuilder<'_> {
-    /// Compile a select's children: its options into the picker, and a
-    /// `button` written as its first element into a child of the select
+    /// Compile a select's children: its options and optgroups into the picker,
+    /// and a `button` written as its first element into a child of the select
     /// itself, after the picker. The button is what the select shows, with
     /// a `selectedcontent` in it mirroring the selected option.
     pub(super) fn compile_select(
@@ -69,48 +69,20 @@ impl DocumentBuilder<'_> {
         }
         let mut keys = Vec::new();
         for &child in &children {
-            let CompiledNodeKind::Element(option) = &self.nodes[child.index() as usize].kind else {
-                continue;
+            let tag = match &self.nodes[child.index() as usize].kind {
+                CompiledNodeKind::Element(element) => self.strings.get(element.tag),
+                CompiledNodeKind::Text(_) => continue,
             };
-            if self.strings.get(option.tag) != Some("option") {
-                self.error(
+            match tag {
+                Some("option") => self.register_static_option(child, range, &mut keys),
+                Some("optgroup") => self.validate_optgroup_children(child, range, &mut keys),
+                _ => self.error(
                     range,
                     UiCompileErrorKind::InvalidSelectOptions {
-                        reason: "children must be options".to_owned(),
+                        reason: "children must be options or optgroups".to_owned(),
                     },
-                );
-                continue;
+                ),
             }
-            let authored_key = option.attributes.iter().find_map(|attribute| {
-                (self.strings.get(attribute.name) == Some("value"))
-                    .then(|| self.strings.get(attribute.value).unwrap_or_default().to_owned())
-            });
-            let key = authored_key.clone().unwrap_or_else(|| {
-                option
-                    .children
-                    .iter()
-                    .filter_map(|child| match self.nodes[child.index() as usize].kind {
-                        CompiledNodeKind::Text(text) => self.strings.get(text),
-                        _ => None,
-                    })
-                    .collect()
-            });
-            if authored_key.is_none() {
-                let name = self.strings.intern("value");
-                let value = self.strings.intern(&key);
-                if let CompiledNodeKind::Element(option) = &mut self.nodes[child.index() as usize].kind {
-                    option.attributes.push(CompiledAttribute { name, value });
-                }
-            }
-            if keys.contains(&key) {
-                self.error(
-                    range,
-                    UiCompileErrorKind::InvalidSelectOptions {
-                        reason: format!("duplicate option key '{key}'"),
-                    },
-                );
-            }
-            keys.push(key);
         }
         if let CompiledNodeKind::Element(element) = &mut self.nodes[popup.index() as usize].kind {
             element.children = children;
@@ -120,5 +92,69 @@ impl DocumentBuilder<'_> {
             self.compile_child(source, button, Some(select), &siblings, &mut compiled);
         }
         compiled
+    }
+
+    pub(crate) fn validate_optgroup_children(
+        &mut self,
+        optgroup: CompiledNodeId,
+        range: UiSourceRange,
+        keys: &mut Vec<String>,
+    ) {
+        let children = match &self.nodes[optgroup.index() as usize].kind {
+            CompiledNodeKind::Element(element) => element.children.clone(),
+            CompiledNodeKind::Text(_) => return,
+        };
+        for child in children {
+            let tag = match &self.nodes[child.index() as usize].kind {
+                CompiledNodeKind::Element(element) => self.strings.get(element.tag),
+                CompiledNodeKind::Text(_) => continue,
+            };
+            if tag == Some("option") {
+                self.register_static_option(child, range, keys);
+            } else {
+                self.error(
+                    range,
+                    UiCompileErrorKind::InvalidSelectOptions {
+                        reason: "optgroup children must be options".to_owned(),
+                    },
+                );
+            }
+        }
+    }
+
+    fn register_static_option(&mut self, child: CompiledNodeId, range: UiSourceRange, keys: &mut Vec<String>) {
+        let CompiledNodeKind::Element(option) = &self.nodes[child.index() as usize].kind else {
+            return;
+        };
+        let authored_key = option.attributes.iter().find_map(|attribute| {
+            (self.strings.get(attribute.name) == Some("value"))
+                .then(|| self.strings.get(attribute.value).unwrap_or_default().to_owned())
+        });
+        let key = authored_key.clone().unwrap_or_else(|| {
+            option
+                .children
+                .iter()
+                .filter_map(|child| match self.nodes[child.index() as usize].kind {
+                    CompiledNodeKind::Text(text) => self.strings.get(text),
+                    _ => None,
+                })
+                .collect()
+        });
+        if authored_key.is_none() {
+            let name = self.strings.intern("value");
+            let value = self.strings.intern(&key);
+            if let CompiledNodeKind::Element(option) = &mut self.nodes[child.index() as usize].kind {
+                option.attributes.push(CompiledAttribute { name, value });
+            }
+        }
+        if keys.contains(&key) {
+            self.error(
+                range,
+                UiCompileErrorKind::InvalidSelectOptions {
+                    reason: format!("duplicate option key '{key}'"),
+                },
+            );
+        }
+        keys.push(key);
     }
 }

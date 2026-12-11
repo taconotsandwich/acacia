@@ -206,7 +206,10 @@ pub fn is_within_disabled_control(view: MountedDom<'_>, start: u32) -> bool {
     let mut current = Some(start);
     while let Some(idx) = current {
         if (control_kind(view, idx).is_some()
-            || matches!(view.node(idx).tag.as_str(), "fieldset" | "acacia-tabs" | "details"))
+            || matches!(
+                view.node(idx).tag.as_str(),
+                "fieldset" | "optgroup" | "acacia-tabs" | "details"
+            ))
             && view.is_disabled(idx)
         {
             return true;

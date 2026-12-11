@@ -44,24 +44,48 @@ pub(super) fn attached_component_descriptors<'a>(
         .collect()
 }
 
+fn component_table<'a>(
+    components: &'a acacia_binary::Table,
+    descriptors: &[ComponentDescriptor],
+    descriptor: &ComponentDescriptor,
+) -> Option<&'a acacia_binary::Table> {
+    if let Some(table) = components
+        .get(&descriptor.name)
+        .and_then(acacia_binary::Value::as_table)
+    {
+        return Some(table);
+    }
+    components.iter().find_map(|(name, value)| {
+        component_descriptor(descriptors, name)
+            .filter(|candidate| candidate.id == descriptor.id)
+            .and_then(|_| value.as_table())
+    })
+}
+
 pub(super) fn inspector_context_value(snapshot: &EditorPanelSnapshot, targets: &[String]) -> EditorHostValue {
     let target_values = EditorHostValue::List(targets.iter().cloned().map(EditorHostValue::String).collect());
-    let Some(first_target) = targets.first() else {
+    let target_nodes: Vec<&Node> = targets
+        .iter()
+        .filter_map(|target| snapshot.nodes.iter().find(|node| node.id == *target))
+        .collect();
+    if target_nodes.is_empty() || target_nodes.len() != targets.len() {
         return object([
             ("nodes", target_values),
             ("components", EditorHostValue::List(Vec::new())),
         ]);
-    };
-    let Some(first_node) = snapshot.nodes.iter().find(|node| node.id == *first_target) else {
-        return object([
-            ("nodes", target_values),
-            ("components", EditorHostValue::List(Vec::new())),
-        ]);
-    };
-
-    let component_states = attached_component_descriptors(first_node, &snapshot.component_descriptors)
+    }
+    let (first_node, rest_nodes) = target_nodes.split_first().expect("non-empty targets checked above");
+    let mut seen_ids = std::collections::HashSet::new();
+    let shared_descriptors = attached_component_descriptors(first_node, &snapshot.component_descriptors)
         .into_iter()
-        .map(|descriptor| inspector_component_state_value(snapshot, targets, descriptor))
+        .filter(|descriptor| seen_ids.insert(descriptor.id))
+        .filter(|descriptor| {
+            rest_nodes
+                .iter()
+                .all(|node| component_table(&node.components, &snapshot.component_descriptors, descriptor).is_some())
+        });
+    let component_states = shared_descriptors
+        .map(|descriptor| inspector_component_state_value(snapshot, &target_nodes, descriptor))
         .collect();
     object([
         ("nodes", target_values),
@@ -71,7 +95,7 @@ pub(super) fn inspector_context_value(snapshot: &EditorPanelSnapshot, targets: &
 
 fn inspector_component_state_value(
     snapshot: &EditorPanelSnapshot,
-    targets: &[String],
+    targets: &[&Node],
     descriptor: &ComponentDescriptor,
 ) -> EditorHostValue {
     let properties = descriptor
@@ -81,18 +105,14 @@ fn inspector_component_state_value(
         .map(|field| {
             let values = targets
                 .iter()
-                .filter_map(|target| {
-                    let node = snapshot.nodes.iter().find(|node| node.id == *target)?;
-                    let table = node
-                        .components
-                        .get(&descriptor.name)
-                        .and_then(acacia_binary::Value::as_table)?;
-                    Some(property_value_for_field(
+                .map(|node| {
+                    let table = component_table(&node.components, &snapshot.component_descriptors, descriptor);
+                    property_value_for_field(
                         &field.ty,
-                        table.get(&field.name),
+                        table.and_then(|table| table.get(&field.name)),
                         field.default_value.as_ref(),
                         Some(&node.refs),
-                    ))
+                    )
                 })
                 .collect::<Vec<_>>();
             let first = values
@@ -102,18 +122,11 @@ fn inspector_component_state_value(
             let has_multiple_values = values.iter().any(|value| value != &first);
             // A property is overridden if any target's effective value differs
             // from its node_asset baseline (only set for node_asset-instance members).
-            let is_overridden = targets.iter().any(|target| {
-                let Some(baseline_components) = snapshot.instance_baselines.get(target) else {
+            let is_overridden = targets.iter().any(|node| {
+                let Some(baseline_components) = snapshot.instance_baselines.get(&node.id) else {
                     return false;
                 };
-                let Some(node) = snapshot.nodes.iter().find(|node| node.id == *target) else {
-                    return false;
-                };
-                let Some(table) = node
-                    .components
-                    .get(&descriptor.name)
-                    .and_then(acacia_binary::Value::as_table)
-                else {
+                let Some(table) = component_table(&node.components, &snapshot.component_descriptors, descriptor) else {
                     return false;
                 };
                 let value = property_value_for_field(
@@ -124,9 +137,7 @@ fn inspector_component_state_value(
                 );
                 let baseline = property_value_for_field(
                     &field.ty,
-                    baseline_components
-                        .get(&descriptor.name)
-                        .and_then(acacia_binary::Value::as_table)
+                    component_table(baseline_components, &snapshot.component_descriptors, descriptor)
                         .and_then(|baseline| baseline.get(&field.name)),
                     field.default_value.as_ref(),
                     Some(&node.refs),
@@ -146,13 +157,11 @@ fn inspector_component_state_value(
         ("properties", EditorHostValue::List(properties)),
     ];
     if descriptor.enableable {
-        let enabled = targets
-            .first()
-            .and_then(|target| snapshot.nodes.iter().find(|node| node.id == *target))
-            .and_then(|node| node.components.get(&descriptor.name))
-            .and_then(acacia_binary::Value::as_table)
-            .map(acacia_node::component_table_enabled)
-            .unwrap_or(true);
+        let enabled = targets.iter().all(|node| {
+            component_table(&node.components, &snapshot.component_descriptors, descriptor)
+                .map(acacia_node::component_table_enabled)
+                .unwrap_or(true)
+        });
         component_state.push(("enabled", enabled.into()));
     }
     object(component_state)

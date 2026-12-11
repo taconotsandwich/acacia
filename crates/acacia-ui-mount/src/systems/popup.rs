@@ -187,7 +187,8 @@ pub fn open_as(
     if state.tooltip_owner(node).is_some() {
         return true;
     }
-    let source = UiActionSource::new(state, node);
+    let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
+    let source = UiActionSource::new(state, reported);
     let element = source.element;
     push_ui_event(
         stream,
@@ -223,7 +224,10 @@ pub fn close(
         .owned_by(node)
         .into_iter()
         .chain(std::iter::once(node))
-        .map(|node| (node, UiActionSource::new(state, node)))
+        .map(|node| {
+            let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
+            (node, UiActionSource::new(state, reported))
+        })
         .collect();
     let closed = state.close_popup_tree(node);
     for (popup, source) in sources

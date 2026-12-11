@@ -26,7 +26,9 @@ Package: `acacia-editor`. Zone: tooling.
   over commands, dock panels, world nodes and assets.
 - Lets inspector scalar labels and vector or color axis badges scrub
   their value with the pointer, committing one undoable `Draft` on
-  release, and offers the inspector's More menu (lock, debug, add
+  release, uses `<select>` for finite single-choice enum fields, edits
+  shared components and attaches components across multi-node
+  selections, and offers the inspector's More menu (lock, debug, add
   component).
 - Runs viewport and Game View input, toolbars, overlays and cursors, and
   publishes the surfaces to render as `EditorSurfaces`.

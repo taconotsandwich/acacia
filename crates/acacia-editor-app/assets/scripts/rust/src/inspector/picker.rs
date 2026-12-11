@@ -132,8 +132,54 @@ impl Picker {
         matches!(self.target, Target::Components(_))
     }
 
-    /// What the field popup lists, as Slint picks its popup: a combo's
-    /// choices, the layer checklist, or the assets or nodes a reference takes.
+    pub fn is_combo(&self) -> bool {
+        matches!(&self.target, Target::Field(row, _) if row.editor_kind != "flags")
+    }
+
+    pub fn selected_combo_value(&self) -> Option<&str> {
+        let Target::Field(row, _) = &self.target else {
+            return None;
+        };
+        if row.editor_kind == "flags" || row.selected_index < 0 {
+            return None;
+        }
+        let index = row.selected_index as usize;
+        row.option_values
+            .get(index)
+            .or_else(|| row.variants.get(index))
+            .map(String::as_str)
+    }
+
+    fn combo_options(&self) -> Vec<(String, String)> {
+        let Target::Field(row, _) = &self.target else {
+            return Vec::new();
+        };
+        if row.editor_kind == "flags" {
+            return Vec::new();
+        }
+        row.variants
+            .iter()
+            .enumerate()
+            .map(|(index, label)| {
+                let value = row.option_values.get(index).unwrap_or(label);
+                (value.clone(), label.clone())
+            })
+            .collect()
+    }
+
+    fn has_combo_value(&self, value: &str) -> bool {
+        let Target::Field(row, _) = &self.target else {
+            return false;
+        };
+        row.variants
+            .iter()
+            .enumerate()
+            .any(|(index, label)| row.option_values.get(index).unwrap_or(label) == value)
+    }
+
+    /// What the field popup lists: the layer checklist or the assets or nodes
+    /// a reference takes. Finite single-choice fields open through the
+    /// `#field-enum-select` control instead.
     fn class(&self) -> &'static str {
         match &self.target {
             Target::Components(_) => "components",
@@ -197,7 +243,12 @@ impl Picker {
             return;
         };
         self.fitted = Some(size);
-        crate::presentation::size(commands, document, "field-picker-popup", size);
+        let prefix = if self.is_combo() {
+            "field-enum-select"
+        } else {
+            "field-picker-popup"
+        };
+        crate::presentation::size(commands, document, prefix, size);
         commands.set_class(anchor, "picker-open", true);
     }
 
@@ -323,6 +374,16 @@ pub(super) fn publish(
         icons.clear(commands);
         return;
     };
+    if picker.is_combo() {
+        icons.clear(commands);
+        let rows = picker
+            .combo_options()
+            .into_iter()
+            .map(|(value, label)| UiCollectionRow::new(value).text("label", label))
+            .collect();
+        collections.publish(commands, document, "field-enum-options", rows);
+        return;
+    }
     let component = picker.components_open();
     let searchable = picker.searchable();
     text(commands, document, "picker-class", picker.class());
@@ -406,11 +467,36 @@ pub(super) fn handle(
     let current = picker.as_mut()?;
     let id = event.authored_id();
     if (id == "component-cancel" && event.what() == (UiEventId::Command, UiEventPhase::End))
-        || (matches!(id, "field-picker-popup" | "component-picker-popup")
-            && event.what() == (UiEventId::Popup, UiEventPhase::End))
+        || (matches!(
+            id,
+            "field-picker-popup" | "field-enum-select" | "component-picker-popup"
+        ) && event.what() == (UiEventId::Popup, UiEventPhase::End))
     {
         *picker = None;
         return Some(Ok(()));
+    }
+    if id == "field-enum-select" && event.changed() == Some(UiPropertyId::SELECTED_KEYS) {
+        let chosen = event
+            .keys()
+            .and_then(|keys| keys.into_iter().next())
+            .and_then(|key| acacia_ui_script::arena_str(event.arena(), key.text))?;
+        let snapshot = session.read().snapshot;
+        if !current.matches(&snapshot) {
+            *picker = None;
+            return Some(Err("The picker target changed; the selection was discarded.".into()));
+        }
+        if !current.has_combo_value(chosen) {
+            return Some(Err("The option is no longer available.".into()));
+        }
+        let Target::Field(row, _) = current.target.clone() else {
+            return None;
+        };
+        let value = chosen.to_owned();
+        let result = command(session, move |session| {
+            session.edit_inspector_field(&row.stamp, InspectorFieldEdit::Value(&value))
+        });
+        *picker = None;
+        return Some(result);
     }
     if matches!(id, "picker-filter" | "component-filter") && event.changed() == Some(UiPropertyId::TEXT) {
         current.view.filter = event.text()?.to_owned();

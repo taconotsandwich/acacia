@@ -67,10 +67,17 @@ impl InspectorPanel {
             panel.asset_collapsed = detail.collapsed;
             panel.rows.extend(detail.rows);
         }
+        let target_ids: &[String] =
+            if snapshot.inspector_target_type == "node" && snapshot.inspector_selection_count > 1 {
+                &snapshot.selected_node_ids
+            } else {
+                &[]
+            };
         panel.target.stamp = serde_json::to_string(&(
             &snapshot.project_path,
             &snapshot.world_document_path,
             &snapshot.inspector_target_id,
+            target_ids,
             &panel.target.id,
             &panel.target.target_type,
             &panel.target.name,
@@ -81,7 +88,6 @@ impl InspectorPanel {
         let mut repeats = HashMap::new();
         for (index, row) in panel.rows.iter_mut().enumerate() {
             super::renderers::resolve_camera_renderer_row(snapshot, row);
-            row.editable &= !(panel.target.target_type == "node" && snapshot.inspector_selection_count > 1);
             if panel.target.target_type == "asset" {
                 row.diagnostic = asset_field_diagnostic(snapshot, &panel.target.id, &row.field_key);
             }
@@ -111,6 +117,7 @@ impl InspectorPanel {
                 &snapshot.project_path,
                 &snapshot.world_document_path,
                 &snapshot.inspector_target_id,
+                target_ids,
                 &panel.target.id,
                 &panel.target.target_type,
                 (&row.group, &row.name, index),
@@ -157,7 +164,7 @@ const COMPONENT_GUI_ROW: &str = "component-gui";
 /// The GUIs component editors and field drawers built that the Inspector
 /// shows: those that loaded a document, while it shows the one node they
 /// were built for.
-/// Several nodes show the default rows, which refuse the edit.
+/// Several nodes fall back to the default rows instead of single-node GUIs.
 pub fn shown_component_editor_guis(snapshot: &EditorPanelSnapshot) -> impl Iterator<Item = &ComponentEditorGui> {
     let one_node = snapshot.inspector_target_type == "node" && snapshot.inspector_selection_count == 1;
     snapshot

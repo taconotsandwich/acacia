@@ -178,6 +178,9 @@
       <div id="field-gui" class="field-gui" acacia-bind-hidden="!$item.component-gui" style="--gui-h: 0" acacia-bind-style="--gui-h: $item.gui-height"></div>
     </div>
   </template>
+  <template name="field-enum-option">
+    <option id="field-enum-option" class="field-enum-option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>
+  </template>
   <template name="field-option">
     <button id="field-option" class="picker-option" command="--picker-select" acacia-item-key="$key" acacia-bind-class="$item.state" style="contain-intrinsic-block-size: auto 24px">
       <div class="picker-indent"></div>
@@ -613,6 +616,7 @@
       <div class="picker-divider" acacia-bind-hidden="!picker-searchable"></div>
       <acacia-list-view id="field-options" acacia-items="field-options" acacia-item-template="field-option" aria-multiselectable="false" acacia-overscan="3"></acacia-list-view>
     </menu>
+    <select id="field-enum-select" class="field-enum-select" tabindex="-1" acacia-items="field-enum-options" acacia-item-template="field-enum-option" style="--w: 120; --h: 26" acacia-bind-style="--w: field-enum-select-w; --h: field-enum-select-h"></select>
     <menu id="component-picker-popup" class="component-picker" popover="auto" style="position-area: top span-left; margin-bottom: 6px;">
       <img class="component-picker-plus" src="project://assets/ui/icons/plus.png">
       <label class="component-picker-title">Add Component</label>
