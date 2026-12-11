@@ -405,7 +405,7 @@ fn disappearing_or_empty_node_releases_stream() {
     assert!(canvas.view().image_source(video_index(canvas)).is_none());
     assert_eq!(
         canvas.style(video_index(canvas)).background_image,
-        acacia_ui_style::BackgroundImage::Url("replacement.png".to_owned())
+        [acacia_ui_style::BackgroundImage::Url("replacement.png".to_owned())]
     );
     std::fs::remove_file(video).ok();
 }
