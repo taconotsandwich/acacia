@@ -18,6 +18,7 @@ use acacia_ui_style::{
 use super::*;
 
 mod collection;
+mod liveness;
 mod parts;
 mod select;
 mod style_storage;

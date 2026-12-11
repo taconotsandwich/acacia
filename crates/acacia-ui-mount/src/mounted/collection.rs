@@ -101,6 +101,29 @@ pub struct UiCollectionState {
 /// External callers cannot construct, inspect, or mutate a parked copy; only
 /// `mounted` may release an attached item into one or reattach it through
 /// [`super::LiveNode`].
+///
+/// ```compile_fail
+/// use acacia_ui_mount::mounted::collection::PooledCopy;
+///
+/// let _ = PooledCopy {
+///     mount: 0,
+///     view: 0,
+///     template: 0,
+///     root: 0,
+///     length: 0,
+///     generation: 0,
+///     scaffold_epoch: 0,
+///     hints: Vec::new(),
+/// };
+/// ```
+///
+/// ```compile_fail
+/// use acacia_ui_mount::mounted::collection::PooledCopy;
+///
+/// fn duplicate(copy: &PooledCopy) -> PooledCopy {
+///     copy.clone()
+/// }
+/// ```
 #[derive(Debug)]
 pub struct PooledCopy {
     pub(super) mount: u64,

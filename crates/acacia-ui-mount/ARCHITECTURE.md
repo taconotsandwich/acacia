@@ -136,9 +136,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/systems/`: one file per pass or concern, including `controls/`
-  (`radio_groups.rs`, `field_lines.rs`); beside it `mounted/`,
-  `presentation/`, `popup/`, `snapshot/`, `extension/` and `packages/`.
+- `src/tests/systems/`: one file per pass or concern, including
+  `pooled_copies.rs` and `controls/` (`radio_groups.rs`, `field_lines.rs`);
+  beside it `mounted/` (`liveness.rs`), `presentation/`, `popup/`,
+  `snapshot/`, `extension/` and `packages/`.
 - Steps: `breadth.acacia-ui-mount`; `viewport.canvas-pointer-mapping` for
   `scaled_overlay_pointer_maps_viewport_position_to_canvas_layout`.
 
