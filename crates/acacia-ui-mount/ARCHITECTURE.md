@@ -89,9 +89,12 @@ Package: `acacia-ui`. Zone: runtime.
 12. A part is resolved into `PartStyles` and drawn by the code that owns
     its element, never laid out, so neither a `summary::marker` nor a
     `details::details-content` moves a box.
-13. A select written with a leading `button` shows that button and draws
-    no label of its own; the button is no control, and a `selectedcontent`
-    in it is rewritten with the selected labels on every selection change.
+13. A select reads its live `<option>` and `<optgroup>` children (authored
+    or collection-projected), reconciling selection and fallback when
+    options change. A select written with a leading `button` shows that
+    button and draws no label of its own; the button is no control, and a
+    `selectedcontent` in it is rewritten with the selected labels on every
+    selection or option-label change.
 14. CSS transitions and `@keyframes` are the sole runtime writers of
     computed style values through `MountUiPropertyBackend`, applying
     sampled CSS values and compositor opacity without a separate

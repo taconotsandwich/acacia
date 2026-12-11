@@ -223,6 +223,11 @@ impl MountedUiInstance {
         }
         self.nodes[idx as usize].visible = visible;
         self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
+        if let Some(select) = crate::systems::controls::select::option_owner(self.view(), idx)
+            .or_else(|| crate::systems::controls::select::optgroup_owner(self.view(), idx))
+        {
+            crate::systems::controls::select::reconcile_active(self, select);
+        }
         true
     }
 
@@ -237,6 +242,11 @@ impl MountedUiInstance {
         if self.view().value(idx, name) == Some(value) {
             return false;
         }
+        let select_owner = crate::systems::controls::select::option_owner(self.view(), idx)
+            .or_else(|| crate::systems::controls::select::optgroup_owner(self.view(), idx));
+        let had_enabled = select_owner
+            .map(|select| crate::systems::controls::select::has_enabled_option(self.view(), select))
+            .unwrap_or(false);
         let values = &mut self.nodes[idx as usize].values;
         match values.iter_mut().find(|(slot, _)| slot == name) {
             Some(slot) => slot.1 = value.to_owned(),
@@ -285,10 +295,18 @@ impl MountedUiInstance {
                 self.sync_selection_aria(parent);
             }
         }
+        if let Some(select) = select_owner {
+            self.notify_select_option_attribute(idx, select, name, had_enabled);
+        }
         true
     }
 
     pub(super) fn clear_value_slot(&mut self, idx: u32, name: &str) -> bool {
+        let select_owner = crate::systems::controls::select::option_owner(self.view(), idx)
+            .or_else(|| crate::systems::controls::select::optgroup_owner(self.view(), idx));
+        let had_enabled = select_owner
+            .map(|select| crate::systems::controls::select::has_enabled_option(self.view(), select))
+            .unwrap_or(false);
         let values = &mut self.nodes[idx as usize].values;
         let Some(pos) = values.iter().position(|(slot, _)| slot == name) else {
             return false;
@@ -317,7 +335,24 @@ impl MountedUiInstance {
         ) {
             self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         }
+        if let Some(select) = select_owner {
+            self.notify_select_option_attribute(idx, select, name, had_enabled);
+        }
         true
+    }
+
+    fn notify_select_option_attribute(&mut self, idx: u32, select: u32, name: &str, had_enabled: bool) {
+        if name == "label" {
+            crate::systems::controls::select::sync_display(self, select);
+        } else if matches!(name, "value" | "disabled") {
+            if self.dom.nodes[idx as usize].tag == "optgroup" && name == "disabled" {
+                let children: Vec<u32> = self.dom.nodes[idx as usize].children.clone();
+                for child in children {
+                    self.mark_dirty_slot(child, DirtyFlags::STYLE_DIRTY);
+                }
+            }
+            crate::systems::controls::select::reconcile_options(self, select, had_enabled);
+        }
     }
 
     fn apply_svg_attribute_invalidation(&mut self, idx: u32, name: &str) {
@@ -382,6 +417,9 @@ impl MountedUiInstance {
         {
             self.queue_layout_subtree(element);
             crate::systems::inline_layout::stage_context(self, element);
+        }
+        if let Some(select) = crate::systems::controls::select::option_owner(self.view(), element) {
+            crate::systems::controls::select::sync_display(self, select);
         }
         Ok(true)
     }

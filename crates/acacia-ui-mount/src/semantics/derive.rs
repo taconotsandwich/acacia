@@ -297,6 +297,11 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     if role == UiSemanticRole::Image {
         return authored(view, index, "alt");
     }
+    if matches!(view.node(index).tag.as_str(), "optgroup" | "option")
+        && let Some(label) = authored(view, index, "label")
+    {
+        return Some(label);
+    }
     if role == UiSemanticRole::TextInput {
         return None;
     }
