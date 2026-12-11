@@ -19,11 +19,15 @@ Package: none. Zone: tooling.
   escaper `msbuild_property_arg`.
 - Owns the CoreCLR packaging helpers: `retain_coreclr_runtime_config`
   and the `macos` entitlements.
+- Owns `Acacia.Sdk` local package source resolution, workspace packing
+  and content-addressed private `DOTNET_CLI_HOME` NuGet configuration
+  (`acacia_sdk`, `DotnetSdk::with_acacia_sdk_source`).
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
+| `acacia_sdk` | `ACACIA_SDK_PACKAGE_ID`, `ACACIA_SDK_SOURCE_ENV`, `acacia_sdk_nupkg_name`, `resolve_acacia_sdk_source`, `ensure_acacia_sdk_source`, `pack_workspace_acacia_sdk`, content-addressed private NuGet config for `Acacia.Sdk` |
 | `src/dotnet_sdk.rs` | `DotnetSdk`, `DotnetSdkError`, `ensure_pinned_dotnet_sdk`, `pinned_dotnet_version`, `pinned_global_json`; the child environment; atomic metadata writes |
 | `src/dotnet_sdk/manifest.rs` | Parses and checks `dotnet-sdk.toml` against `global.json`; host detection; acceptance manifests |
 | `src/dotnet_sdk/download*.rs`, `src/dotnet_sdk/archive.rs` | Limited downloads hashed while streaming; confined tar.gz and zip extraction |
@@ -127,18 +131,15 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
 
 ## Testing
 
-- `src/tests/dotnet_sdk/` runs against local fixtures: every manifest
-  host, extraction, cache reuse without network, identities, hostfxr and
-  version checks, the workload; `download_control.rs` serves slow and
-  stalled downloads and `cancellation.rs` covers deadlines on the locks.
-- `src/tests/dotnet_output/`: roots, key invariance, arguments, the lock.
-- `src/tests/nativeaot/`, `src/tests/manifest/`, `src/tests/macos/`, `tests/integration/acacia_build_bin.rs`.
+- `src/tests/dotnet_sdk/` runs against local fixtures (manifest hosts,
+  extraction, cache reuse, identities, hostfxr, version checks, workload,
+  downloads, cancellation); `src/tests/acacia_sdk/` tests SDK feed lookup
+  and private NuGet config; `src/tests/dotnet_output/`, `nativeaot/`,
+  `manifest/`, `macos/`, `tests/integration/acacia_build_bin.rs`.
 - `tests/integration/nativeaot_engine.rs`:
-  `engine_publishes_through_nativeaot`, ignored by default, publishes
-  `dotnet/Acacia/Engine/Acacia.Engine.csproj` through ILC and reports
-  ILC, link and publish diagnostics on failure.
-- Steps: `breadth.acacia-scripting-build`; `quality.nativeaot-link` runs
-  that ignored test by exact name, so renaming it breaks the step.
+  `engine_publishes_through_nativeaot` (ignored; run by
+  `quality.nativeaot-link` by exact name).
+- Steps: `breadth.acacia-scripting-build`, `quality.nativeaot-link`.
 
 ## Entry points
 
