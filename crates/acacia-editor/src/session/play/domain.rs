@@ -101,6 +101,9 @@ impl PlayDomain {
         self.game_window = Default::default();
         self.viewport_sent = false;
         self.reset_world();
+        if let Err(error) = run_play_native_build_steps(project_root) {
+            return self.finish_step(Err(error), PlaySessionState::Playing);
+        }
         let backend = self
             .backend
             .as_mut()
@@ -541,6 +544,27 @@ impl PlayDomain {
             let _ = self.sync_loop();
         }
     }
+}
+
+/// Run `[build.native.<id>]` steps matching the host before Play sends its
+/// start message so outputs exist before staging and never count against the
+/// play child's IPC request timeout.
+fn run_play_native_build_steps(project_root: &Path) -> Result<(), PlayError> {
+    if project_root.as_os_str().is_empty() {
+        return Ok(());
+    }
+    let manifest = match acacia_project::manifest::ProjectManifest::load(project_root) {
+        Ok(manifest) => manifest,
+        Err(acacia_project::manifest::ManifestError::NotFound(_)) => return Ok(()),
+        Err(error) => {
+            return Err(PlayError::backend(format!(
+                "failed to load project manifest for play native build steps: {error}"
+            )));
+        }
+    };
+    acacia_project::native_build::run_host_dev_native_build_steps(project_root, &manifest.build.native, None, &|| false)
+        .map(|_| ())
+        .map_err(|error| PlayError::backend(error.to_string()))
 }
 
 /// Present into a new ring of `viewport`'s size, or log why the Game View

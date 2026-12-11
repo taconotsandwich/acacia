@@ -86,7 +86,9 @@ Package: `acacia-editor`. Zone: tooling.
    closes, an asset is replaced, the project switches or Play starts or
    stops. Preview ids are never reused.
 8. `PlaySessionState` belongs to the session alone; other surfaces read
-   it as a projection.
+   it as a projection. `PlayDomain::enter` runs matching host `dev`
+   `[build.native.<id>]` steps before entering the play backend, so native
+   outputs are staged before Play starts and never spend its IPC timeout.
 9. The editor builds the engine, source generator and weaver into the
    roots `acacia-scripting-build` names for their settings (the engine
    as an editor build, under the project's package defines) and holds

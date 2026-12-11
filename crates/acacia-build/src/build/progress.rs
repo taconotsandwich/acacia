@@ -5,7 +5,7 @@ use acacia_editor_protocol::build::BuildStageTiming;
 
 use super::CliError;
 
-const PLAYER_BUILD_STAGE_COUNT: usize = 15;
+const PLAYER_BUILD_STAGE_COUNT: usize = 16;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum BuildStage {
@@ -13,6 +13,7 @@ pub(super) enum BuildStage {
     ImportAssets,
     MergePackageAssets,
     ValidateAudioBuses,
+    RunNativeBuildSteps,
     CompileScripts,
     CompileShaders,
     BuildNativePlugins,
@@ -34,6 +35,7 @@ impl BuildStage {
             Self::ImportAssets => "import_assets",
             Self::MergePackageAssets => "merge_package_assets",
             Self::ValidateAudioBuses => "validate_audio_buses",
+            Self::RunNativeBuildSteps => "run_native_build_steps",
             Self::CompileScripts => "compile_scripts",
             Self::CompileShaders => "compile_shaders",
             Self::BuildNativePlugins => "build_native_plugins",
@@ -54,6 +56,7 @@ impl BuildStage {
             Self::ResolvePackages => "packages",
             Self::ImportAssets | Self::MergePackageAssets | Self::PackContentGroups => "assets",
             Self::ValidateAudioBuses => "audio",
+            Self::RunNativeBuildSteps => "native",
             Self::CompileScripts | Self::BuildNativePlugins => "scripting",
             Self::CompileShaders => "rendering",
             Self::WriteRuntimeManifest | Self::CompileRuntime => "runtime",
@@ -70,6 +73,7 @@ impl BuildStage {
             Self::ImportAssets => "import project assets",
             Self::MergePackageAssets => "merge package assets",
             Self::ValidateAudioBuses => "validate audio buses",
+            Self::RunNativeBuildSteps => "run native build steps",
             Self::CompileScripts => "compile C# scripts",
             Self::CompileShaders => "compile shader library",
             Self::BuildNativePlugins => "build native plugins",
@@ -103,7 +107,7 @@ impl BuildProgress<std::io::Stderr> {
 }
 
 impl<W: Write> BuildProgress<W> {
-    fn new(output: W, total: usize) -> Self {
+    pub(super) fn new(output: W, total: usize) -> Self {
         Self {
             output,
             completed: 0,

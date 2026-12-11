@@ -116,9 +116,6 @@ fn ios_native_dependencies_use_the_bundle_deployment_target() {
             .find(|(key, _)| *key == "IPHONEOS_DEPLOYMENT_TARGET")
             .unwrap()
             .1;
-        assert_eq!(
-            minimum,
-            Some(std::ffi::OsStr::new(crate::platform::IOS_DEPLOYMENT_TARGET))
-        );
+        assert_eq!(minimum, Some(std::ffi::OsStr::new(IOS_MIN_OS_VERSION)));
     }
 }

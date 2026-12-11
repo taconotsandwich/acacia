@@ -49,6 +49,9 @@ mod play_frames;
 mod play_history;
 #[path = "play_inspection.rs"]
 mod play_inspection;
+#[cfg(unix)]
+#[path = "play_native_build.rs"]
+mod play_native_build;
 #[path = "play_node_actions.rs"]
 mod play_node_actions;
 #[path = "play_world.rs"]

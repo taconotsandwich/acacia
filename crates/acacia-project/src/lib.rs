@@ -2,8 +2,10 @@ pub mod bundle_staging;
 pub mod cargo_workspace;
 pub mod classification;
 pub mod manifest;
+pub mod native_build;
 pub mod native_plugin_features;
 pub mod native_plugins;
+pub mod platform;
 pub mod scaffold;
 pub mod toolchain;
 
