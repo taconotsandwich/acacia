@@ -102,6 +102,9 @@ features and active engine profile of the packages it names.
     a `just prove` step builds acacia-dev-check, which `prove` runs.
     Dependents of dependents are not reached. A step whose cargo
     command cannot be read fails the selection rather than drop out.
+11. In the step catalog only `catalog_steps` reads
+    `ACACIA_ENGINE_PROFILE`; the parser takes the profile it rewrites for,
+    so a test parses the same steps under any profile the runner exports.
 
 ## Dependencies
 

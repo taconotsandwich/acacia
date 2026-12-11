@@ -8,6 +8,8 @@ use std::{
     sync::OnceLock,
 };
 
+use acacia_engine_packages::ResolvedEnginePackages;
+
 use crate::{
     cargo_inventory::CargoInventory,
     rows::{self, Row},
@@ -212,15 +214,24 @@ pub fn live_catalog_steps() -> Vec<CatalogStep> {
 }
 
 fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
-    parse(root, &dump::read(root)?, &fixture_env::load()?)
+    let profile = crate::engine_profile::active_profile()?;
+    parse(root, &dump::read(root)?, &fixture_env::load()?, profile.as_ref())
 }
 
 pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
-    parse_steps(root, &dump::read(root)?, false, &fixture_env::load()?)
+    parse_steps(root, &dump::read(root)?, false, &fixture_env::load()?, None)
 }
 
-fn parse(root: &Path, dump: &dump::Dump, fixtures: &fixture_env::Definitions) -> Result<Vec<CatalogStep>, String> {
-    parse_steps(root, dump, true, fixtures)
+/// The steps with each rows recipe expanded, rewritten for `profile` when it
+/// is narrower than `full`: the caller names the profile, so a parse never
+/// depends on the process environment.
+fn parse(
+    root: &Path,
+    dump: &dump::Dump,
+    fixtures: &fixture_env::Definitions,
+    profile: Option<&ResolvedEnginePackages>,
+) -> Result<Vec<CatalogStep>, String> {
+    parse_steps(root, dump, true, fixtures, profile)
 }
 
 fn parse_steps(
@@ -228,6 +239,7 @@ fn parse_steps(
     dump: &dump::Dump,
     expand_rows: bool,
     fixtures: &fixture_env::Definitions,
+    profile: Option<&ResolvedEnginePackages>,
 ) -> Result<Vec<CatalogStep>, String> {
     let module = dump.verify_module()?;
     let ids = module
@@ -286,15 +298,14 @@ fn parse_steps(
             return Err(format!("step `{}` waits for `{missing}`, which is not a step", step.id));
         }
     }
-    if expand_rows
-        && let Some(profile) = crate::engine_profile::active_profile()?
-        && !crate::engine_profile::is_full_profile(&profile)
+    if let Some(profile) = profile
+        && !crate::engine_profile::is_full_profile(profile)
     {
         if inventory.is_none() {
             inventory = Some(CargoInventory::workspace(root)?);
         }
         let inventory = inventory.as_ref().expect("the inventory was just loaded");
-        crate::engine_profile::apply_to_steps(&mut steps, inventory, &profile);
+        crate::engine_profile::apply_to_steps(&mut steps, inventory, profile);
     }
     Ok(steps)
 }
