@@ -2,8 +2,18 @@ use super::*;
 
 fn stale_project() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
+    std::fs::write(
+        root.path().join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"gate-test\"\n",
+            "[engine]\nversion = \"0.1.0\"\n",
+            "[engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
+        ),
+    )
+    .unwrap();
     let source = root.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&source).unwrap();
+    std::fs::write(source.join("Game.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\" />").unwrap();
     std::fs::write(source.join("Player.cs"), "").unwrap();
     root
 }
