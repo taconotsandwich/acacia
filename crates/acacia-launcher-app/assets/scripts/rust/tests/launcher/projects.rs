@@ -296,7 +296,7 @@ fn right_clicking_a_project_card_opens_the_context_menu_and_ignores_headers() {
     assert!(!fixture.disabled(fixture.element("menu-open-editor")));
     assert!(!fixture.disabled(fixture.element("menu-reveal")));
     assert!(!fixture.disabled(fixture.element("copy-path")));
-    assert!(fixture.disabled(fixture.element("remove-project")));
+    assert!(!fixture.disabled(fixture.element("remove-project")));
     assert!(!fixture.disabled(fixture.element("trash-project")));
 
     // Copy Path puts the project path on the clipboard and closes the menu.
@@ -338,6 +338,7 @@ fn native_context_menu_routes_copy_path_from_window_menus() {
     assert_eq!(request.menu.item("reveal").unwrap().label, "Reveal in Finder");
     assert!(request.menu.item("copy-path").unwrap().enabled);
     assert_eq!(request.menu.item("remove-project").unwrap().label, "Remove from List…");
+    assert!(request.menu.item("remove-project").unwrap().enabled);
     assert_eq!(request.menu.item("trash-project").unwrap().label, "Move to Trash…");
 
     fixture.app.world.resource_mut::<WindowCommands>().queue.clear();

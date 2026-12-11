@@ -33,6 +33,8 @@ pub struct LauncherConfig {
     pub graphics_backend: GraphicsBackendPreference,
     pub known_projects: Vec<ProjectRecord>,
     pub recent_projects: Vec<ProjectRecord>,
+    #[serde(default)]
+    pub excluded_projects: Vec<PathBuf>,
     pub active_sessions: Vec<EditorSession>,
 }
 
@@ -43,6 +45,7 @@ impl Default for LauncherConfig {
             graphics_backend: GraphicsBackendPreference::default(),
             known_projects: Vec::new(),
             recent_projects: Vec::new(),
+            excluded_projects: Vec::new(),
             active_sessions: Vec::new(),
         }
     }

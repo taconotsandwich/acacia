@@ -116,11 +116,11 @@ fn the_inspector_lists_the_selected_projects_checks() {
     assert!(fixture.state().controller.selection().unwrap().valid);
     assert_eq!(fixture.label(fixture.element("detail-engine")), "0.0.1-other");
     assert_eq!(fixture.label(fixture.element("detail-targets")), "None");
-    // Warnings turn no action off. A project in the project root can only go
-    // to the Trash.
+    // Warnings turn no action off. An existing in-root project offers both
+    // Remove from List and Move to Trash.
     assert!(!fixture.shows(fixture.element("action-reason")));
     assert!(!fixture.disabled(fixture.element("open-editor")));
-    assert!(fixture.disabled(fixture.element("remove-project")));
+    assert!(!fixture.disabled(fixture.element("remove-project")));
     assert!(!fixture.disabled(fixture.element("trash-project")));
 }
 

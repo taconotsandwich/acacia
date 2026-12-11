@@ -193,3 +193,37 @@ fn a_delete_answer_for_a_project_no_longer_listed_says_so() {
     );
     assert!(!listed(&fixture, &loose) && gone.is_dir());
 }
+
+/// Removing an in-root project from the list keeps its folder on disk, hides it
+/// across rescans, and shows it again once imported.
+#[test]
+fn removing_an_in_root_project_hides_it_across_rescans_until_imported() {
+    let mut fixture = Fixture::new();
+    let project = {
+        let state = fixture.app.world.resource_mut::<LauncherState>();
+        let path = state.controller.create("in-root").unwrap().path;
+        state.revision += 1;
+        path
+    };
+    fixture.settle();
+
+    let request = ask(&mut fixture, &project, "remove-project");
+    assert!((request.remove, request.trash) == (true, false));
+    assert_eq!(
+        answer(&mut fixture, request, Some(ProjectRemoval::Unregister)),
+        "Removed project from list"
+    );
+    assert!(project.is_dir());
+    assert!(!listed(&fixture, &project));
+
+    fixture.refocus();
+    assert!(!listed(&fixture, &project));
+
+    fixture
+        .app
+        .world
+        .resource_mut::<LauncherState>()
+        .folder_result(acacia_launcher_ui::state::FolderTarget::Import, Some(project.clone()));
+    fixture.settle();
+    assert!(listed(&fixture, &project));
+}

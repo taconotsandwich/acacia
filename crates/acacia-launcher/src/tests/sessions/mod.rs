@@ -18,6 +18,7 @@ fn delete_project_uses_trash_and_removes_records() {
     let store = LauncherStore::at(temp.path().join("state"));
     let mut config = store.load_config().unwrap().config;
     let path = project(&store, &mut config, temp.path(), "delete-me");
+    config.excluded_projects.push(path.clone());
     let trash = MockTrash::new();
 
     delete_project(&store, &mut config, &path, &trash).unwrap();
@@ -25,6 +26,7 @@ fn delete_project_uses_trash_and_removes_records() {
     assert_eq!(trash.paths.borrow().as_slice(), &[path]);
     assert!(config.known_projects.is_empty());
     assert!(config.recent_projects.is_empty());
+    assert!(config.excluded_projects.is_empty());
 }
 
 #[test]
@@ -39,6 +41,25 @@ fn unregister_project_removes_records_without_trashing() {
     assert!(path.exists(), "unregister must not touch the folder");
     assert!(config.known_projects.is_empty());
     assert!(config.recent_projects.is_empty());
+    assert_eq!(config.excluded_projects, vec![path]);
+}
+
+#[test]
+fn unregister_external_project_does_not_record_exclusion() {
+    let temp = tempfile::tempdir().unwrap();
+    let store = LauncherStore::at(temp.path().join("state"));
+    let mut config = store.load_config().unwrap().config;
+    set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+    let external = temp.path().join("outside/game");
+    config.known_projects.push(crate::config::ProjectRecord {
+        path: external.clone(),
+        last_opened_unix: None,
+    });
+
+    unregister_project(&store, &mut config, &external).unwrap();
+
+    assert!(config.known_projects.is_empty());
+    assert!(config.excluded_projects.is_empty());
 }
 
 #[test]
