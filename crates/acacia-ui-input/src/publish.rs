@@ -8,11 +8,21 @@
 //! decides which of them a frame means.
 
 use acacia_ui_api::{
-    UiActionCommand, UiActionModifiers, UiActionPayloadData, UiOptionValue, UiPointerButton, UiPointerFacts, UiValue,
-    UiValueData,
+    UiActionCommand, UiActionId, UiActionModifiers, UiActionPayloadData, UiOptionValue, UiPointerButton,
+    UiPointerFacts, UiValue, UiValueData,
 };
+use acacia_ui_mount::popup::authored;
 
 use super::*;
+
+/// The custom `--<name>` command declared on `node` (authored or written at
+/// runtime), if any.
+pub(super) fn command_action_at(view: MountedDom<'_>, node: u32) -> Option<UiActionId> {
+    let command = view.value(node, "command")?.trim();
+    let action = command.strip_prefix("--")?;
+    let id = UiActionId::from_name(action);
+    (!id.is_zero()).then_some(id)
+}
 
 /// The pointer facts one action reports: the identity, kind and pressure the
 /// window reported for this pointer, in logical window units.
@@ -35,21 +45,22 @@ pub(super) fn keyboard_target(
         return None;
     }
     let target = state.focused_node?;
-    ((state.collection_focus_at(target).is_some()
-        || state.table_column(target).is_some()
-        || matches!(
-            control_kind(state.view(), target),
-            Some(
-                ControlKind::Button
-                    | ControlKind::Toggle
-                    | ControlKind::Radio
-                    | ControlKind::Tab
-                    | ControlKind::Disclosure
-                    | ControlKind::SplitView
-            )
-        ))
-        && !is_within_disabled_control(state.view(), target)
-        && state.view().is_displayed(target))
+    let view = state.view();
+    let activatable = match control_kind(view, target) {
+        Some(
+            ControlKind::Button
+            | ControlKind::Toggle
+            | ControlKind::Radio
+            | ControlKind::Tab
+            | ControlKind::Disclosure
+            | ControlKind::SplitView,
+        ) => true,
+        Some(_) => false,
+        None => controls::nearest_activatable_ancestor(view, target) == Some(target),
+    };
+    ((state.collection_focus_at(target).is_some() || state.table_column(target).is_some() || activatable)
+        && !is_within_disabled_control(view, target)
+        && view.is_displayed(target))
     .then_some((target, keyboard.modifiers))
 }
 
@@ -132,34 +143,53 @@ pub(super) fn invoke(
     target: u32,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
 ) {
-    if control_kind(state.view(), target) == Some(ControlKind::TextInput) {
+    let activatable = controls::nearest_activatable_ancestor(state.view(), target);
+    if activatable.is_some_and(|owner| is_within_disabled_control(state.view(), owner)) {
+        return;
+    }
+    if let Some(owner) = activatable
+        && control_kind(state.view(), owner) == Some(ControlKind::TextInput)
+    {
         invoke_text_input(
             state,
             stream,
             canvas,
             window,
             modifiers,
-            target,
+            owner,
             focus::UiFocusModality::Keyboard,
         );
         return;
     }
-    // The authored `command="--<name>"` is the semantic command an invocation
-    // stands for. It is published as its own action, so a consumer reads the
-    // command it subscribed to rather than re-deriving it from the pointer.
-    if let Some((owner, action)) = acacia_ui_mount::presentation::action_owner_for_node(state.dom(), target) {
-        push_ui_event(
-            stream.as_deref_mut(),
-            canvas,
-            UiActionSource::new(state, owner),
-            window,
-            UiEventId::Command.at(UiEventPhase::End),
-            modifiers,
-            UiActionPayloadData::Command(UiActionCommand {
-                action,
-                argument: UiOptionValue::none(),
-            }),
-        );
+    // The nearest activatable ancestor's `command="--<name>"` is the semantic
+    // command an invocation stands for. When `commandfor` is also present it
+    // targets that element; otherwise the invoker itself owns the action.
+    if let Some(owner) = activatable
+        && let Some(action) = command_action_at(state.view(), owner)
+    {
+        let command_target = if state
+            .view()
+            .value(owner, authored::COMMAND_FOR)
+            .is_some_and(|v| !v.trim().is_empty())
+        {
+            authored::invoker_target(state, owner, authored::COMMAND_FOR)
+        } else {
+            Some(owner)
+        };
+        if let Some(command_target) = command_target {
+            push_ui_event(
+                stream.as_deref_mut(),
+                canvas,
+                UiActionSource::new(state, command_target),
+                window,
+                UiEventId::Command.at(UiEventPhase::End),
+                modifiers,
+                UiActionPayloadData::Command(UiActionCommand {
+                    action,
+                    argument: UiOptionValue::none(),
+                }),
+            );
+        }
     }
     if super::popup::invoke_command(state, stream.as_deref_mut(), canvas, modifiers, target) {
         return;
@@ -186,6 +216,9 @@ pub(super) fn invoke(
     let Some(control) = nearest_interactive_control(state.view(), target) else {
         return;
     };
+    if activatable.is_some_and(|owner| owner != control) {
+        return;
+    }
     if super::select::invoke(state, stream.as_deref_mut(), canvas, modifiers, control, select_host) {
         return;
     }

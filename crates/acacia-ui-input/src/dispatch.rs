@@ -248,7 +248,8 @@ pub(super) fn route_step(
             };
             if active_osk_canvas == Some(entity)
                 && let Some(node) = clicked_node
-                && let Some(osk_key) = state.view().value(node, "acacia-osk-key")
+                && let Some(owner) = controls::nearest_activatable_ancestor(state.view(), node)
+                && let Some(osk_key) = state.view().value(owner, "acacia-osk-key")
             {
                 answer.osk_keys.push(osk_key.to_owned());
             }
@@ -272,7 +273,9 @@ pub(super) fn route_step(
             };
             if active_osk_canvas == Some(entity) {
                 for node in tapped_nodes {
-                    if let Some(osk_key) = state.view().value(node, "acacia-osk-key") {
+                    if let Some(owner) = controls::nearest_activatable_ancestor(state.view(), node)
+                        && let Some(osk_key) = state.view().value(owner, "acacia-osk-key")
+                    {
                         answer.osk_keys.push(osk_key.to_owned());
                     }
                 }

@@ -180,6 +180,36 @@ pub fn text_field_policy(state: &MountedUiInstance, idx: u32) -> TextFieldPolicy
     }
 }
 
+/// Whether `idx` declares a non-empty `command` or `commandfor` attribute
+/// (authored or written at runtime).
+pub(crate) fn has_command_attribute(view: MountedDom<'_>, idx: u32) -> bool {
+    view.value(idx, "command").is_some_and(|v| !v.trim().is_empty())
+        || view.value(idx, "commandfor").is_some_and(|v| !v.trim().is_empty())
+}
+
+/// Walk from `start` up through ancestors to the nearest activatable element
+/// (self included): an interactive control (`<button>`, `<input>`, `<select>`,
+/// `<option>`, `<textarea>`, `<acacia-tab>`, `<summary>`) or an element with
+/// `command`, `commandfor`, or `acacia-osk-key`.
+///
+/// A split view holds its panes rather than being made of them, so the walk
+/// stops if it reaches one from inside.
+pub fn nearest_activatable_ancestor(view: MountedDom<'_>, start: u32) -> Option<u32> {
+    let mut current = Some(start);
+    while let Some(idx) = current {
+        match control_kind(view, idx) {
+            Some(ControlKind::SplitView) if idx != start => return None,
+            Some(_) => return Some(idx),
+            None => {}
+        }
+        if has_command_attribute(view, idx) || view.value(idx, "acacia-osk-key").is_some_and(|v| !v.trim().is_empty()) {
+            return Some(idx);
+        }
+        current = view.parent(idx);
+    }
+    None
+}
+
 /// Walk from `start` up through ancestors to the nearest enabled interactive
 /// control (self included). A disabled control is skipped so it does not
 /// respond to input; an enabled control ancestor may still handle the event.

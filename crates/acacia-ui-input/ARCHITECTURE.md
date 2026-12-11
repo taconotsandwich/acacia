@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/routing.rs`, `src/dispatch.rs` | one window's ordered steps across its canvases |
 | `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
 | `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to |
-| `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions |
+| `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor while `click` targets the clicked child and bubbles |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
