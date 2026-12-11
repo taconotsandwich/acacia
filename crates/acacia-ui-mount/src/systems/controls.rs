@@ -409,9 +409,13 @@ pub fn append_control_parts(
             ));
         }
     }
-    // Authored controls supply their own artwork. Text editing still paints
-    // the selection, composition and caret that make its input state visible.
-    if style.appearance == Appearance::None && kind != Some(ControlKind::TextInput) {
+    // Authored controls supply their own artwork, except when they explicitly
+    // style `::checkmark` on a checkbox, and text editing always paints the
+    // selection, composition and caret that make its input state visible.
+    if style.appearance == Appearance::None
+        && kind != Some(ControlKind::TextInput)
+        && !(kind == Some(ControlKind::Toggle) && view.parts.get(idx, PseudoElement::Checkmark).is_some())
+    {
         return;
     }
     if let Some(clear) = field_variant::search_clear_rect(view, idx, layout) {
@@ -432,20 +436,8 @@ pub fn append_control_parts(
     }
     match kind {
         Some(ControlKind::Select) => select::append_parts(geo, view, idx, layout, opacity),
-        Some(kind) if kind.is_two_state() && view.is_checked(idx) => {
-            let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
-            let width = (layout.width - 2.0 * inset).max(0.0);
-            let height = (layout.height - 2.0 * inset).max(0.0);
-            if width > 0.0 && height > 0.0 {
-                geo.control_rects.push(fill_rect(
-                    layout.x + inset,
-                    layout.y + inset,
-                    width,
-                    height,
-                    paint_color(control_accent(style), opacity),
-                ));
-            }
-        }
+        Some(ControlKind::Toggle) => parts::append_checkbox_mark(geo, view, idx, layout, text_layout, opacity),
+        Some(ControlKind::Radio) => {}
         Some(ControlKind::Slider) => {}
         Some(ControlKind::TextInput) if text_input.focused => {
             let layout = text_layout;

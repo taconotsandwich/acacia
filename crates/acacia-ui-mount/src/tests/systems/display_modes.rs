@@ -253,3 +253,111 @@ fn base_range_input_lays_out_centered_track_fill_thumb_and_rtl_direction() {
     assert_close(rtl_parts[1].layout.x, 70.0, "rtl fill anchors to track end");
     assert_close(rtl_parts[2].layout.x, 64.0, "rtl thumb centres at track end minus fill");
 }
+
+#[test]
+fn checkbox_and_radio_style_checkmark_and_indeterminate_across_appearances() {
+    let html = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; width: 300px; height: 100px; display: flex; }
+        input { width: 16px; height: 16px; }
+        #base-chk { appearance: base; background-color: #2f6fed; color: #ffffff; }
+        #ind-chk { appearance: base; background-color: #2f6fed; color: #ffffff; }
+        #box-chk { appearance: none; background-color: #13141a; }
+        #box-chk:checked::checkmark { width: 6px; height: 6px; border-radius: 2px; background-color: #00ff00; }
+        #hidden-chk { appearance: base; }
+        #hidden-chk::checkmark { content: none; }
+        #rad-on { appearance: base; background-color: #2f6fed; color: #ffffff; }
+        #rad-off { appearance: base; }
+    </style></head><body>
+        <input id="base-chk" type="checkbox" checked>
+        <input id="ind-chk" type="checkbox" checked="mixed">
+        <input id="box-chk" type="checkbox" checked>
+        <input id="hidden-chk" type="checkbox" checked>
+        <input id="rad-on" type="radio" name="g" checked>
+        <input id="rad-off" type="radio" name="g">
+    </body></html>"#;
+
+    let (world, entity) = input_canvas(html, 300, 100);
+    let state = canvas(&world, entity);
+    let rect = acacia_core::Rect {
+        x: 0.0,
+        y: 0.0,
+        width: 16.0,
+        height: 16.0,
+    };
+    let text_input = || crate::systems::controls::TextInputPaintState {
+        shaped: None,
+        display_shaped: None,
+        text: "",
+        focused: false,
+        caret: 0,
+        caret_shown: false,
+        selection: 0..0,
+        composition_range: None,
+    };
+
+    let base_chk = node_index(&world, entity, "#base-chk");
+    let mut base_geo = crate::geometry_cache::NodeGeometry::default();
+    crate::systems::controls::append_control_parts(
+        &mut base_geo,
+        state.view(),
+        base_chk,
+        &rect,
+        &rect,
+        text_input(),
+        1.0,
+    );
+    assert!(
+        base_geo.control_rects.len() > 2,
+        "base checked checkbox draws tick strokes"
+    );
+
+    let ind_chk = node_index(&world, entity, "#ind-chk");
+    let mut ind_geo = crate::geometry_cache::NodeGeometry::default();
+    crate::systems::controls::append_control_parts(
+        &mut ind_geo,
+        state.view(),
+        ind_chk,
+        &rect,
+        &rect,
+        text_input(),
+        1.0,
+    );
+    assert_eq!(ind_geo.control_rects.len(), 1, "indeterminate checkbox draws a dash");
+    assert!(ind_geo.control_rects[0].size[0] > ind_geo.control_rects[0].size[1]);
+
+    let box_chk = node_index(&world, entity, "#box-chk");
+    let box_parts = crate::systems::controls::control_part_boxes(state.view(), box_chk, &rect, &rect, 1.0);
+    assert_eq!(box_parts.len(), 1, "box-styled ::checkmark emits a part box");
+    assert_close(box_parts[0].layout.width, 6.0, "checkmark width");
+    assert_close(box_parts[0].layout.x, 5.0, "checkmark centered horizontally");
+    assert_close(box_parts[0].style.background_color.g, 1.0, "checkmark green");
+
+    let hidden_chk = node_index(&world, entity, "#hidden-chk");
+    let mut hidden_geo = crate::geometry_cache::NodeGeometry::default();
+    crate::systems::controls::append_control_parts(
+        &mut hidden_geo,
+        state.view(),
+        hidden_chk,
+        &rect,
+        &rect,
+        text_input(),
+        1.0,
+    );
+    assert!(hidden_geo.control_rects.is_empty());
+    assert!(crate::systems::controls::control_part_boxes(state.view(), hidden_chk, &rect, &rect, 1.0).is_empty());
+
+    let rad_on = node_index(&world, entity, "#rad-on");
+    let rad_parts = crate::systems::controls::control_part_boxes(state.view(), rad_on, &rect, &rect, 1.0);
+    assert_eq!(rad_parts.len(), 1, "checked radio emits circular dot part");
+    assert_eq!(
+        rad_parts[0].style.border_radius.top_left,
+        acacia_ui_style::LengthPercentage::Percent(50.0)
+    );
+    assert_close(rad_parts[0].style.background_color.r, 1.0, "base radio uses owner color");
+
+    let rad_off = node_index(&world, entity, "#rad-off");
+    assert!(
+        crate::systems::controls::control_part_boxes(state.view(), rad_off, &rect, &rect, 1.0).is_empty(),
+        "unchecked radio emits no dot"
+    );
+}

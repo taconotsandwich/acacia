@@ -7,14 +7,19 @@
 //! pointer mapping and part hover/active states.
 
 use acacia_core::{Color, Rect};
+use acacia_ui_paint::UiRectInstance;
 use acacia_ui_style::{
-    Appearance, BackgroundImage, BorderStyle, ComputedStyle, Corners, Direction, Display, LengthPercentage,
-    LengthPercentageAuto, OutlineStyle, PseudoElement, Visibility,
+    Appearance, BackgroundImage, BorderStyle, ComputedStyle, Corners, Direction, Display, GeneratedContent,
+    LengthPercentage, LengthPercentageAuto, OutlineStyle, PseudoElement, Visibility,
 };
 
+use crate::geometry_cache::NodeGeometry;
 use crate::mounted::{MountedDom, MountedUiInstance};
 
-use super::{CONTROL_KNOB, ControlKind, absolute_layout_rect, control_accent, control_kind, slider_fraction};
+use super::{
+    CONTROL_KNOB, ControlKind, absolute_layout_rect, control_accent, control_kind, fill_rect, paint_color,
+    slider_fraction,
+};
 
 /// Neutral groove fallback for an `appearance: base` range track when the
 /// author did not declare a track surface.
@@ -270,6 +275,180 @@ pub(crate) fn slider_parts(view: MountedDom<'_>, idx: u32, content: &Rect, opaci
     out
 }
 
+fn checkmark_hidden(part: Option<&ComputedStyle>) -> bool {
+    part.is_some_and(|p| {
+        p.display == Display::None || p.visibility == Visibility::Hidden || matches!(p.content, GeneratedContent::None)
+    })
+}
+
+fn mark_color_for(owner: &ComputedStyle, part: Option<&ComputedStyle>) -> Color {
+    if let Some(p) = part {
+        Color::new(p.color.r, p.color.g, p.color.b, p.color.a * p.opacity)
+    } else if owner.appearance == Appearance::Base && has_part_visuals(owner) {
+        owner.color
+    } else {
+        color_from_rgba(control_accent(owner))
+    }
+}
+
+fn checkmark_box_part(
+    view: MountedDom<'_>,
+    idx: u32,
+    kind: ControlKind,
+    content: &Rect,
+    opacity: f32,
+) -> Option<ControlPartBox> {
+    let checked = view.is_checked(idx);
+    let indeterminate = kind == ControlKind::Toggle && view.is_indeterminate(idx);
+    if !checked && !indeterminate {
+        return None;
+    }
+    let owner = view.style(idx);
+    let part = view.parts.get(idx, PseudoElement::Checkmark);
+    if checkmark_hidden(part) || (owner.appearance == Appearance::None && part.is_none()) {
+        return None;
+    }
+    let min_side = content.width.min(content.height);
+    if min_side <= 0.0 {
+        return None;
+    }
+
+    if let Some(p) = part
+        && has_part_visuals(p)
+    {
+        let default_side = if kind == ControlKind::Radio {
+            (min_side * 0.5).max(4.0).min(min_side)
+        } else {
+            (min_side * 0.4).max(4.0).min(min_side)
+        };
+        let width = resolve_part_length(p.width, content.width, default_side);
+        let height = resolve_part_length(p.height, content.height, default_side);
+        if width <= 0.0 || height <= 0.0 {
+            return None;
+        }
+        let layout = Rect {
+            x: content.x + (content.width - width) * 0.5,
+            y: content.y + (content.height - height) * 0.5,
+            width,
+            height,
+        };
+        return Some(ControlPartBox {
+            slot: PseudoElement::Checkmark,
+            layout,
+            style: p.clone(),
+            opacity: opacity * p.opacity,
+        });
+    }
+
+    if kind == ControlKind::Radio {
+        let default_side = (min_side * 0.5).max(4.0).min(min_side);
+        let width = part.map_or(default_side, |p| {
+            resolve_part_length(p.width, content.width, default_side)
+        });
+        let height = part.map_or(default_side, |p| {
+            resolve_part_length(p.height, content.height, default_side)
+        });
+        if width <= 0.0 || height <= 0.0 {
+            return None;
+        }
+        let mut style = part.cloned().unwrap_or_default();
+        style.background_color = mark_color_for(owner, part);
+        set_uniform_radius(&mut style, LengthPercentage::Percent(50.0));
+        let layout = Rect {
+            x: content.x + (content.width - width) * 0.5,
+            y: content.y + (content.height - height) * 0.5,
+            width,
+            height,
+        };
+        return Some(ControlPartBox {
+            slot: PseudoElement::Checkmark,
+            layout,
+            style,
+            opacity,
+        });
+    }
+
+    None
+}
+
+/// Append stroke-based checkmark ticks, indeterminate dashes, or legacy `auto`
+/// inset fills for `<input type="checkbox">` when `::checkmark` is not a box.
+pub(crate) fn append_checkbox_mark(
+    geo: &mut NodeGeometry,
+    view: MountedDom<'_>,
+    idx: u32,
+    layout: &Rect,
+    content: &Rect,
+    opacity: f32,
+) {
+    let checked = view.is_checked(idx);
+    let indeterminate = view.is_indeterminate(idx);
+    if !checked && !indeterminate {
+        return;
+    }
+    let owner = view.style(idx);
+    let part = view.parts.get(idx, PseudoElement::Checkmark);
+    if checkmark_hidden(part) || (owner.appearance == Appearance::None && part.is_none()) {
+        return;
+    }
+    if part.is_some_and(has_part_visuals) {
+        return;
+    }
+    let min_side = content.width.min(content.height);
+    if min_side <= 0.0 {
+        return;
+    }
+
+    if indeterminate {
+        let color = mark_color_for(owner, part);
+        let bar_w = (content.width * 0.6).max(4.0).min(content.width);
+        let bar_h = (min_side * 0.16).clamp(1.5, 3.0).min(content.height);
+        geo.control_rects.push(fill_rect(
+            content.x + (content.width - bar_w) * 0.5,
+            content.y + (content.height - bar_h) * 0.5,
+            bar_w,
+            bar_h,
+            paint_color([color.r, color.g, color.b, color.a], opacity),
+        ));
+        return;
+    }
+
+    if owner.appearance == Appearance::Auto && part.is_none() {
+        let inset = (layout.width.min(layout.height) * 0.3).max(0.0);
+        let width = (layout.width - 2.0 * inset).max(0.0);
+        let height = (layout.height - 2.0 * inset).max(0.0);
+        if width > 0.0 && height > 0.0 {
+            geo.control_rects.push(fill_rect(
+                layout.x + inset,
+                layout.y + inset,
+                width,
+                height,
+                paint_color(control_accent(owner), opacity),
+            ));
+        }
+        return;
+    }
+
+    let color = mark_color_for(owner, part);
+    let rgba = paint_color([color.r, color.g, color.b, color.a], opacity);
+    let size = (min_side * 0.62).max(6.0).min(min_side);
+    let left = content.x + (content.width - size) * 0.5;
+    let top = content.y + (content.height - size) * 0.5;
+    let stroke = (size * 0.18).clamp(1.5, 2.5);
+    let half = stroke * 0.5;
+    let strokes: [([f32; 2], [f32; 2]); 2] = [([0.08, 0.55], [0.38, 0.85]), ([0.38, 0.85], [0.92, 0.18])];
+    for (from, to) in strokes {
+        let steps = ((to[0] - from[0]).abs().max((to[1] - from[1]).abs()) * size).ceil() as u32;
+        for step in 0..=steps {
+            let along = step as f32 / steps.max(1) as f32;
+            let x = left + (from[0] + (to[0] - from[0]) * along) * size;
+            let y = top + (from[1] + (to[1] - from[1]) * along) * size;
+            geo.control_rects
+                .push(UiRectInstance::solid([x - half, y - half], [stroke, stroke], rgba));
+        }
+    }
+}
+
 /// All full-box styled pseudo-element parts a control emits for `acacia-ui-draw`.
 pub fn control_part_boxes(
     view: MountedDom<'_>,
@@ -280,6 +459,11 @@ pub fn control_part_boxes(
 ) -> Vec<ControlPartBox> {
     match control_kind(view, idx) {
         Some(ControlKind::Slider) => slider_parts(view, idx, text_layout, opacity),
+        Some(kind @ (ControlKind::Toggle | ControlKind::Radio)) => {
+            checkmark_box_part(view, idx, kind, text_layout, opacity)
+                .into_iter()
+                .collect()
+        }
         _ => Vec::new(),
     }
 }

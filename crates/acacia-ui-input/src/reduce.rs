@@ -110,9 +110,13 @@ pub(crate) fn refresh_pseudo_states(state: &mut MountedUiInstance, hovered: Opti
     let mut lines = vec![PseudoState::empty(); state.node_count()];
     {
         let view = state.view();
+        let hovered_label = hovered.and_then(|node| controls::label::activatable_target(view, node));
+        let pressed_label = pressed.and_then(|node| controls::label::activatable_target(view, node));
         for (from, flag) in [
             (hovered, PseudoState::HOVER),
+            (hovered_label, PseudoState::HOVER),
             (pressed, PseudoState::ACTIVE),
+            (pressed_label, PseudoState::ACTIVE),
             (state.focused_node, PseudoState::FOCUS_WITHIN),
         ] {
             let mut climb = from;

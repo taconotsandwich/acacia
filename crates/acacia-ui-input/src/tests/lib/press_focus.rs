@@ -328,3 +328,55 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert_ne!(focused(&world, entity), Some(dis_chk));
     assert!(!canvas(&world, entity).is_checked(dis_chk));
 }
+
+#[test]
+fn label_propagates_hover_active_and_checks_radios_and_indeterminate_checkboxes() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 300px; height: 200px; }
+#r1-lbl { position: absolute; left: 0; top: 0; width: 100px; height: 20px; display: flex; }
+#r2-lbl { position: absolute; left: 0; top: 30px; width: 100px; height: 20px; display: flex; }
+#ind-lbl { position: absolute; left: 0; top: 60px; width: 100px; height: 20px; display: flex; }
+input { width: 16px; height: 16px; }
+</style></head><body>
+  <label id="r1-lbl"><input id="r1" type="radio" name="g" value="one" checked><span>One</span></label>
+  <label id="r2-lbl"><input id="r2" type="radio" name="g" value="two"><span>Two</span></label>
+  <label id="ind-lbl"><input id="ind" type="checkbox" checked="mixed"><span>Mixed</span></label>
+</body></html>"#;
+    let (mut world, entity) = navigation_world(doc);
+    let r1 = node_index(&world, entity, "#r1");
+    let r2 = node_index(&world, entity, "#r2");
+    let ind = node_index(&world, entity, "#ind");
+
+    // Hovering and pressing the label propagates :hover and :active to its radio.
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [50.0, 40.0], &[]);
+    assert!(
+        canvas(&world, entity)
+            .view()
+            .live_node(r2)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::HOVER)
+    );
+    press_at(&mut world, [50.0, 40.0]);
+    assert!(
+        canvas(&world, entity)
+            .view()
+            .live_node(r2)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::ACTIVE)
+    );
+    release_at(&mut world, [50.0, 40.0]);
+    assert!(canvas(&world, entity).is_checked(r2));
+    assert!(!canvas(&world, entity).is_checked(r1));
+    assert_eq!(focused(&world, entity), Some(r2));
+
+    // Clicking an indeterminate checkbox via its label clears :indeterminate and checks it.
+    assert!(canvas(&world, entity).view().is_indeterminate(ind));
+    assert!(!canvas(&world, entity).is_checked(ind));
+    click_at(&mut world, [50.0, 70.0]);
+    assert!(!canvas(&world, entity).view().is_indeterminate(ind));
+    assert!(canvas(&world, entity).is_checked(ind));
+}
