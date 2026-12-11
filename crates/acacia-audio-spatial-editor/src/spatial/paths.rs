@@ -23,7 +23,7 @@ use glam::{Vec2, Vec3};
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 use acacia_audio_session_editor::document::{host, parse_valid};
 
-#[cfg(all(test, feature = "dimension-3d"))]
+#[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
 use super::geometry::Pose;
 use super::geometry::Segment;
 #[cfg(feature = "dimension-3d")]
@@ -96,7 +96,7 @@ fn authored_portal(fields: &Fields) -> AudioPortal {
 #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 impl Placed {
     /// Add one 3D node's spatial components using full world pose and scale.
-    #[cfg(all(test, feature = "dimension-3d"))]
+    #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
     pub(super) fn add_node(&mut self, attached: &[Attached], pose: Pose) {
         self.add_node_world(attached, WorldPose::ThreeD(pose));
     }
@@ -206,7 +206,7 @@ impl Placed {
         }
     }
 
-    #[cfg(all(test, feature = "dimension-2d"))]
+    #[cfg(all(test, feature = "dimension-2d", feature = "dimension-3d"))]
     pub(super) fn add_node_2d(&mut self, attached: &[Attached], pose: crate::spatial::geometry::Pose2D) {
         self.add_node_world(attached, WorldPose::TwoD(pose));
     }
