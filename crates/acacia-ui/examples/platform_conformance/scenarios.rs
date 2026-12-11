@@ -1,8 +1,7 @@
 use acacia_window::{
-    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowAccessibility, WindowAccessibilityNodeId,
-    WindowAccessibilityRequest, WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome,
-    WindowClipboardRequestId, WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames,
-    WindowTextEvent,
+    PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowAccessibility, WindowAccessibilityRequest,
+    WindowAccessibilityRole, WindowAccessibilityValue, WindowClipboardOutcome, WindowClipboardRequestId,
+    WindowClipboardResult, WindowCommand, WindowEventKind, WindowInputFrames, WindowTextEvent,
 };
 use {
     acacia_ui_api::{
@@ -18,7 +17,8 @@ pub fn platform_geometry(fixture: &mut Fixture) {
     let rect = acacia_ui_mount::presentation_element_rect(&fixture.app.world, &fixture.state(), field).unwrap();
     assert_eq!(rect.width.get(), 200.0);
     let update = fixture.platform();
-    let node = update.changed.iter().find(|node| node.id.0 == field.slot).unwrap();
+    let field_id = fixture.accessibility_id("field");
+    let node = update.changed.iter().find(|node| node.id == field_id).unwrap();
     assert_eq!(node.role, WindowAccessibilityRole::TextInput);
     assert_eq!(
         node.bounds,
@@ -272,7 +272,7 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
     );
 
     let platform = fixture.platform();
-    assert_eq!(platform.focus, Some(WindowAccessibilityNodeId(second.slot)));
+    assert_eq!(platform.focus, Some(fixture.accessibility_id("second")));
 
     fixture.ask("toggle", WindowAccessibilityRequest::Invoke);
     assert!(
@@ -282,13 +282,13 @@ pub fn navigation_and_accessibility(fixture: &mut Fixture) {
             .any(|record| record.event.changed() == Some(UiPropertyId::VALUE)
                 && record.event.source == fixture.handle("toggle"))
     );
-    let toggle = fixture.handle("toggle");
+    let toggle = fixture.accessibility_id("toggle");
     assert_eq!(
         fixture
             .platform()
             .changed
             .iter()
-            .find(|node| node.id.0 == toggle.slot)
+            .find(|node| node.id == toggle)
             .unwrap()
             .value,
         WindowAccessibilityValue::Toggle(true)

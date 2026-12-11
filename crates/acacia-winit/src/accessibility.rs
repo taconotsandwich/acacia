@@ -7,9 +7,13 @@
 
 use acacia_window::{
     WindowAccessibilityNode, WindowAccessibilityNodeId, WindowAccessibilityRequest, WindowAccessibilityRole,
+    WindowAccessibilityTextDirection, WindowAccessibilityTextPosition, WindowAccessibilityTextSelection,
     WindowAccessibilityUpdate, WindowAccessibilityValue,
 };
-use accesskit::{Action, ActionData, ActionRequest, Node, NodeId, Rect, Role, Toggled, TreeId, TreeInfo, TreeUpdate};
+use accesskit::{
+    Action, ActionData, ActionRequest, Node, NodeId, Rect, Role, TextDirection, TextPosition, TextSelection, Toggled,
+    TreeId, TreeInfo, TreeUpdate,
+};
 
 /// The tree change one published update makes, or `None` for a window that has
 /// stated nothing: a platform tree must have a root.
@@ -48,6 +52,21 @@ pub(crate) fn window_request(
         (Action::Click, _) => WindowAccessibilityRequest::Invoke,
         (Action::SetValue, Some(ActionData::NumericValue(value))) => WindowAccessibilityRequest::SetValue(*value),
         (Action::SetValue, Some(ActionData::Value(text))) => WindowAccessibilityRequest::SetText(text.to_string()),
+        (Action::SetTextSelection, Some(ActionData::SetTextSelection(selection))) => {
+            WindowAccessibilityRequest::SetTextSelection(WindowAccessibilityTextSelection {
+                anchor: WindowAccessibilityTextPosition {
+                    node: WindowAccessibilityNodeId(selection.anchor.node.0),
+                    character_index: selection.anchor.character_index,
+                },
+                focus: WindowAccessibilityTextPosition {
+                    node: WindowAccessibilityNodeId(selection.focus.node.0),
+                    character_index: selection.focus.character_index,
+                },
+            })
+        }
+        (Action::ReplaceSelectedText, Some(ActionData::Value(text))) => {
+            WindowAccessibilityRequest::ReplaceSelectedText(text.to_string())
+        }
         _ => return None,
     };
     Some((WindowAccessibilityNodeId(request.target_node.0), asked))
@@ -133,6 +152,31 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
             acacia_window::WindowAccessibilityOrientation::Vertical => accesskit::Orientation::Vertical,
         });
     }
+    if let Some(run) = &node.text_run {
+        out.set_text_direction(match run.direction {
+            WindowAccessibilityTextDirection::LeftToRight => TextDirection::LeftToRight,
+            WindowAccessibilityTextDirection::RightToLeft => TextDirection::RightToLeft,
+        });
+        out.set_character_lengths(run.character_lengths.clone());
+        if run.character_positions.len() == run.character_lengths.len() {
+            out.set_character_positions(run.character_positions.clone());
+        }
+        if run.character_widths.len() == run.character_lengths.len() {
+            out.set_character_widths(run.character_widths.clone());
+        }
+    }
+    if let Some(selection) = node.text_selection {
+        out.set_text_selection(TextSelection {
+            anchor: TextPosition {
+                node: NodeId(selection.anchor.node.0),
+                character_index: selection.anchor.character_index,
+            },
+            focus: TextPosition {
+                node: NodeId(selection.focus.node.0),
+                character_index: selection.focus.character_index,
+            },
+        });
+    }
     if node.disabled {
         out.set_disabled();
     }
@@ -150,6 +194,12 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
     if node.actions.set_value || node.actions.set_text {
         out.add_action(Action::SetValue);
     }
+    if node.actions.set_text_selection {
+        out.add_action(Action::SetTextSelection);
+    }
+    if node.actions.replace_selected_text {
+        out.add_action(Action::ReplaceSelectedText);
+    }
     out
 }
 
@@ -164,6 +214,8 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
         WindowAccessibilityRole::Radio => Role::RadioButton,
         WindowAccessibilityRole::Slider => Role::Slider,
         WindowAccessibilityRole::TextInput => Role::TextInput,
+        WindowAccessibilityRole::MultilineTextInput => Role::MultilineTextInput,
+        WindowAccessibilityRole::TextRun => Role::TextRun,
         WindowAccessibilityRole::Progress => Role::ProgressIndicator,
         WindowAccessibilityRole::ComboBox => Role::ComboBox,
         WindowAccessibilityRole::ListBox => Role::ListBox,

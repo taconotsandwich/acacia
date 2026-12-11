@@ -306,7 +306,7 @@ pub fn placeholder_color(style: &ComputedStyle, authored_placeholder: Option<Col
     })
 }
 
-fn text_input_layout(state: &MountedUiInstance, control: u32) -> Option<(Rect, acacia_ui_style::Transform)> {
+pub(crate) fn text_input_layout(state: &MountedUiInstance, control: u32) -> Option<(Rect, acacia_ui_style::Transform)> {
     let coordinates = crate::systems::coordinates::absolute_node_coordinates(
         state.view(),
         &state.layout_tree,

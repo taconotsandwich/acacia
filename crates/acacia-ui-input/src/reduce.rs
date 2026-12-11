@@ -8,6 +8,7 @@
 //! caller, which knows what it was reacting to.
 
 use acacia_ui_style::StateReach;
+use acacia_ui_text::{TextAffinity, TextSelection};
 
 use super::*;
 
@@ -191,4 +192,61 @@ pub(crate) fn replace_text(state: &mut MountedUiInstance, control: u32, text: &s
     } else {
         field_edit::edit(state, control, TextFieldOp::Commit(text))
     }
+}
+
+/// Move a text input's selection to `(anchor, focus)` through the field edit
+/// path, clearing any open composition first.
+pub(crate) fn set_text_selection(
+    state: &mut MountedUiInstance,
+    control: u32,
+    anchor: (usize, TextAffinity),
+    focus: (usize, TextAffinity),
+) {
+    field_edit::clear_text_composition(state, control);
+    field_edit::apply_op(
+        state,
+        control,
+        TextFieldOp::Place {
+            offset: anchor.0,
+            affinity: anchor.1,
+            extend: false,
+        },
+    );
+    field_edit::apply_op(
+        state,
+        control,
+        TextFieldOp::Place {
+            offset: focus.0,
+            affinity: focus.1,
+            extend: true,
+        },
+    );
+}
+
+/// Replace a text input's selected range with `text`, reporting the text it
+/// now holds when that changed.
+///
+/// Runs through the same field edit path as keyboard input so undo history,
+/// read-only checks, length limits and input filters match typing.
+pub(crate) fn replace_selected_text(state: &mut MountedUiInstance, control: u32, text: &str) -> Option<String> {
+    field_edit::clear_text_composition(state, control);
+    if text.is_empty() {
+        let value = state.direct_text_content(control).unwrap_or_default();
+        let selection = state
+            .text_field(control)
+            .map_or_else(TextSelection::default, TextFieldState::selection)
+            .clamped(&value);
+        if selection.is_empty() {
+            return None;
+        }
+        return field_edit::edit(
+            state,
+            control,
+            TextFieldOp::Keys(TextEditKeys {
+                delete: true,
+                ..TextEditKeys::default()
+            }),
+        );
+    }
+    field_edit::edit(state, control, TextFieldOp::Commit(text))
 }

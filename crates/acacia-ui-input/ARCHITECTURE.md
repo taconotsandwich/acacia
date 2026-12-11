@@ -70,8 +70,11 @@ Package: `acacia-ui`. Zone: runtime.
 3. Capture is per pointer, not per canvas: what a pressed pointer
    reports goes to the element it pressed until it lifts.
 4. A pointer, a key and an accessibility client end in the same
-   reducers, so a client cannot change what an ordinary interaction
-   cannot. A request naming a node from an older published tree does
+   reducers (including text selection and replacing selected text), so
+   a client cannot change what an ordinary interaction cannot. Platform
+   accessibility node ids and text run positions resolve through
+   `acacia-ui-mount`'s opaque table to full `UiElementId` handles, so
+   recycled rows resolve by their own generation and retired ids do
    nothing.
 5. The modal rule is read in one place: a menu takes the press that
    closes it and never takes hover; a modal dialog takes everything on

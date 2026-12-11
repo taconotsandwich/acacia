@@ -161,8 +161,14 @@ impl Fixture {
         self.key(accelerator, false);
     }
 
+    pub fn accessibility_id(&self, name: &str) -> WindowAccessibilityNodeId {
+        let handle = self.handle(name);
+        let store = self.app.world.resource::<UiDocumentStore>();
+        acacia_ui_mount::systems::accessibility::accessibility_node_id(&store, handle).unwrap()
+    }
+
     pub fn ask(&mut self, name: &str, request: WindowAccessibilityRequest) {
-        let target = WindowAccessibilityNodeId(self.handle(name).slot);
+        let target = self.accessibility_id(name);
         self.app
             .world
             .resource_mut::<WindowAccessibility>()
