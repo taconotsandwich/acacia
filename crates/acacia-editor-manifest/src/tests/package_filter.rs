@@ -3,6 +3,7 @@
 
 use super::*;
 
+#[cfg(feature = "editor-package-acacia-ui")]
 #[test]
 fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-ui"]).unwrap();
@@ -15,6 +16,11 @@ fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
     assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
 }
 
+#[cfg(all(
+    feature = "editor-package-acacia-animation2d",
+    feature = "editor-package-acacia-rendering3d",
+    feature = "editor-package-acacia-ui"
+))]
 #[test]
 fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering2d", "acacia-ui"]).unwrap();
@@ -44,6 +50,7 @@ fn package_filtered_manifest_separates_2d_and_3d_rendering() {
     assert!(component_opt(&manifest, "SpriteRenderer").is_none());
 }
 
+#[cfg(feature = "editor-package-acacia-terrain3d")]
 #[test]
 fn package_filtered_manifest_requires_explicit_terrain_package() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
@@ -59,6 +66,7 @@ fn package_filtered_manifest_requires_explicit_terrain_package() {
     component(&manifest, "Camera3D");
 }
 
+#[cfg(feature = "editor-package-acacia-tilemap3d")]
 #[test]
 fn package_filtered_manifest_requires_explicit_tilemap3d_package() {
     use acacia_api_desc::FieldType;
@@ -87,6 +95,7 @@ fn package_filtered_manifest_requires_explicit_tilemap3d_package() {
     }
 }
 
+#[cfg(feature = "editor-package-acacia-cloth")]
 #[test]
 fn package_filtered_manifest_requires_explicit_cloth_package() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
@@ -102,6 +111,7 @@ fn package_filtered_manifest_requires_explicit_cloth_package() {
     component(&manifest, "Rigidbody3D");
 }
 
+#[cfg(feature = "editor-package-acacia-environment3d")]
 #[test]
 fn package_filtered_manifest_requires_explicit_environment_package() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering3d"]).unwrap();
@@ -123,6 +133,10 @@ fn package_filtered_manifest_requires_explicit_environment_package() {
     assert_eq!(component_package_id("VolumetricFog"), "acacia-environment3d");
 }
 
+#[cfg(all(
+    feature = "editor-package-acacia-navigation2d",
+    feature = "editor-package-acacia-navigation3d"
+))]
 #[test]
 fn package_filtered_manifest_separates_navigation_dimensions() {
     let packages = acacia_engine_packages::resolve_engine_packages(["acacia-navigation2d"]).unwrap();

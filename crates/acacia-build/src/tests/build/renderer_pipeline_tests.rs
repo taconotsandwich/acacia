@@ -157,6 +157,7 @@ enabled = [{packages}]
     );
 }
 
+#[cfg(all(feature = "acacia-ui", feature = "scripting"))]
 #[test]
 fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
     let dir = tempfile::tempdir().unwrap();
@@ -178,6 +179,7 @@ fn renderer_pipeline_bakes_for_2d_build_with_ui_and_scripting() {
     );
 }
 
+#[cfg(all(feature = "acacia-ui", feature = "scripting"))]
 #[test]
 fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
     let dir = tempfile::tempdir().unwrap();
@@ -205,6 +207,7 @@ fn renderer_pipeline_rejects_feature_whose_package_is_absent() {
     );
 }
 
+#[cfg(feature = "acacia-post")]
 #[test]
 fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
     // The liberation guard: the shared post effects are implemented by the
@@ -241,6 +244,7 @@ fn renderer_pipeline_bakes_shared_post_effects_without_the_3d_package() {
     );
 }
 
+#[cfg(feature = "acacia-ui")]
 #[test]
 fn renderer_pipeline_bakes_without_scripting_package() {
     let dir = tempfile::tempdir().unwrap();
@@ -262,6 +266,7 @@ fn renderer_pipeline_bakes_without_scripting_package() {
     );
 }
 
+#[cfg(feature = "acacia-ui")]
 #[test]
 fn renderer_pipeline_requires_the_exact_import_target() {
     let dir = tempfile::tempdir().unwrap();
@@ -280,6 +285,7 @@ fn renderer_pipeline_requires_the_exact_import_target() {
     assert!(error.contains(&test_target().cache_key()), "{error}");
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 fn renderer_pipeline_absent_bakes_nothing() {
     let dir = tempfile::tempdir().unwrap();
@@ -363,6 +369,7 @@ fn sorted_ids(ids: &[&str]) -> Vec<AssetId> {
     ids
 }
 
+#[cfg(feature = "acacia-rendering3d")]
 #[test]
 fn renderers_bake_every_registered_renderer_of_each_drawn_camera_kind() {
     // A camera may name any renderer the project registers, from its scene or

@@ -86,6 +86,9 @@ pub(super) fn assert_workspace_consumers(root: &Path, steps: &[CatalogStep], gro
         produced.push(fixture.name);
         assert!(has(&producer.id, &folder), "{}: {folder}", producer.id);
         for step in steps {
+            if step.left_out_reason.is_some() {
+                continue;
+            }
             if step.dependencies.contains(&producer.id)
                 || crate::step_catalog::build_folder::mentions(root, step, &folder)
             {

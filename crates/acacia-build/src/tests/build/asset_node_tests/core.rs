@@ -324,6 +324,7 @@ fn collect_asset_ids_from_toml(value: &toml::Value, out: &mut Vec<AssetId>) {
     }
 }
 
+#[cfg(all(feature = "acacia-rendering3d", feature = "acacia-physics3d"))]
 #[test]
 fn pack_complex_tree_round_trip() {
     let dir = tempfile::tempdir().unwrap();

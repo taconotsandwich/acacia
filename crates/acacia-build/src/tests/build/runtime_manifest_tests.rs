@@ -181,6 +181,7 @@ format_version = 1
     );
 }
 
+#[cfg(all(feature = "acacia-rendering2d", feature = "acacia-import-gltf"))]
 #[test]
 fn runtime_manifest_omits_platform_build_and_tooling_packages() {
     let dir = tempfile::tempdir().unwrap();
@@ -231,6 +232,7 @@ enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
     );
 }
 
+#[cfg(feature = "acacia-persistence")]
 #[test]
 fn runtime_manifest_serialises_persistence_protection() {
     let dir = tempfile::tempdir().unwrap();
@@ -268,6 +270,7 @@ enabled = []
     );
 }
 
+#[cfg(feature = "acacia-persistence")]
 #[test]
 fn runtime_manifest_rejects_unknown_persistence_protection() {
     let dir = tempfile::tempdir().unwrap();
@@ -297,6 +300,7 @@ enabled = []
     assert!(err.to_string().contains("unknown persistence encryption"));
 }
 
+#[cfg(feature = "acacia-persistence")]
 #[test]
 fn runtime_manifest_rejects_protection_without_secret_env() {
     let dir = tempfile::tempdir().unwrap();
@@ -429,6 +433,7 @@ fn linked_settings_providers_own_their_literal_keys() {
     }
 }
 
+#[cfg(all(feature = "acacia-navigation2d", feature = "acacia-navigation3d"))]
 #[test]
 fn runtime_manifest_navigation_settings_follow_dimension_packages_for_both_roles() {
     for package in ["acacia-navigation2d", "acacia-navigation3d", "acacia-navigation"] {

@@ -149,7 +149,7 @@ fn a_release_player_links_crates_and_ships_built_libraries() {
     );
 }
 
-#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[cfg(all(any(target_os = "linux", target_os = "macos"), feature = "scripting-rs"))]
 #[test]
 fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
     let dir = tempfile::tempdir().unwrap();

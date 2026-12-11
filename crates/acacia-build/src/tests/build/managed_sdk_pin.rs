@@ -1,6 +1,8 @@
+#[cfg(feature = "scripting")]
 use super::*;
 
 /// A C#-scripting project, with an entry csproj when `csproj` is set.
+#[cfg(feature = "scripting")]
 fn csharp_project(project_dir: &std::path::Path, csproj: bool) -> BuildContext {
     std::fs::write(
         project_dir.join("acacia.toml"),
@@ -27,6 +29,7 @@ enabled = ["acacia-script-cs"]
     BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap()
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 fn cli_build_writes_the_sdk_pin_before_dotnet_runs() {
     let dir = tempfile::tempdir().unwrap();
@@ -41,6 +44,7 @@ fn cli_build_writes_the_sdk_pin_before_dotnet_runs() {
     );
 }
 
+#[cfg(feature = "scripting")]
 #[test]
 fn cli_build_without_a_csharp_project_writes_no_sdk_pin() {
     let dir = tempfile::tempdir().unwrap();

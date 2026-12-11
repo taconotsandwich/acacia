@@ -176,6 +176,13 @@ enabled = []
     );
 }
 
+#[cfg(all(
+    feature = "acacia-lighting2d",
+    feature = "acacia-tilemap",
+    feature = "acacia-timeline",
+    feature = "acacia-physics2d",
+    feature = "acacia-networking"
+))]
 #[test]
 fn server_build_preserves_semantic_packages_and_selects_headless_features() {
     let dir = tempfile::tempdir().unwrap();

@@ -34,7 +34,7 @@ Package: none. Zone: dev.
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` of every member target; packages whose sources test a host-distinguishing cfg; GPU test sources and their host gates |
 | `package_steps` | `package_steps`, `check_step`: which engine packages a step's cargo command turns on |
 | `covering` | `covering`, `reach`, `dependents`: the steps that check a change to some paths |
-| `engine_profile` | `EngineProfilePlan`, `scoped_host_context`, `resolve_given_profile`, `derive_profile_from_paths`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution, change derivation, and scoped host command rewriting (`acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`, `acacia-cli`, `acacia-import`, `acacia-import-cli`, `acacia-test-runner`) |
+| `engine_profile` | `EngineProfilePlan`, `scoped_host_context`, `resolve_given_profile`, `derive_profile_from_paths`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution, change derivation, and scoped host command rewriting |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
 ## Key types
@@ -105,6 +105,13 @@ features and active engine profile of the packages it names.
 11. In the step catalog only `catalog_steps` reads
     `ACACIA_ENGINE_PROFILE`; the parser takes the profile it rewrites for,
     so a test parses the same steps under any profile the runner exports.
+12. Under a narrow engine profile, default-features commands for the
+    scoped hosts (`acacia-editor-app`, `acacia-editor-cli`,
+    `acacia-editor-manifest`, `acacia-editor-shaders`,
+    `acacia-play-child`, `acacia-cli`, `acacia-build`, `acacia-run`,
+    `acacia-import`, `acacia-import-cli` and `acacia-test-runner`) are
+    rewritten to `--no-default-features --features` for the profile's
+    packages; `acacia-acceptance` stays excluded.
 
 ## Dependencies
 

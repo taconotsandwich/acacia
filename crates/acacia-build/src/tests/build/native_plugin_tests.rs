@@ -238,6 +238,7 @@ fn rust_scripting_requires_one_native_script_host() {
 /// A packed world that instances an imported model by its `#`-fragment path must
 /// expand from the exact per-target output recorded in the import manifest
 /// rather than ENOENT on the fragment path.
+#[cfg(feature = "acacia-import-gltf")]
 #[test]
 fn pack_nodes_expands_imported_model_fragment_instance() {
     let dir = tempfile::tempdir().unwrap();

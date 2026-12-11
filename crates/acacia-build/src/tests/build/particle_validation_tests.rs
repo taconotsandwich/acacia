@@ -1,11 +1,14 @@
 use super::*;
 
+#[cfg(feature = "acacia-particles3d")]
 use acacia_vfx::{CollisionMode, ParticleBackend};
 
+#[cfg(feature = "acacia-particles3d")]
 const EFFECT_ID: &str = "30000000-0000-0000-0000-000000000001";
 
 /// A world whose node `torch` carries each of `systems`, all playing the
 /// effect.
+#[cfg(feature = "acacia-particles3d")]
 fn world(systems: &[&str]) -> NodeFile {
     let components: String = systems
         .iter()
@@ -27,6 +30,7 @@ dimension = "3d"
     .expect("the fixture world parses")
 }
 
+#[cfg(feature = "acacia-particles3d")]
 fn emitters(systems: &[&str]) -> Vec<ParticleEmitterUse> {
     let authoring = super::super::authoring_registry::authoring_components();
     particle_emitters(
@@ -36,9 +40,12 @@ fn emitters(systems: &[&str]) -> Vec<ParticleEmitterUse> {
     )
 }
 
+#[cfg(feature = "acacia-particles3d")]
 const CPU_3D: &[&str] = &["CpuParticleSystem3D"];
+#[cfg(feature = "acacia-particles3d")]
 const GPU_3D: &[&str] = &["GpuParticleSystem3D"];
 
+#[cfg(feature = "acacia-particles3d")]
 fn world_collision_effect() -> ParticleEffects {
     let mut effect = ParticleEffect::default();
     effect.collision.mode = CollisionMode::World;
@@ -54,6 +61,7 @@ fn world_collision_effect() -> ParticleEffects {
     effects
 }
 
+#[cfg(feature = "acacia-particles3d")]
 #[test]
 fn packed_worlds_report_their_particle_emitters() {
     let uses = emitters(GPU_3D);
@@ -66,6 +74,7 @@ fn packed_worlds_report_their_particle_emitters() {
     );
 }
 
+#[cfg(feature = "acacia-particles3d")]
 #[test]
 fn an_emitter_whose_backend_lacks_a_feature_fails_the_build() {
     let error = validate_particle_emitters(&world_collision_effect(), &emitters(GPU_3D))
@@ -76,6 +85,7 @@ fn an_emitter_whose_backend_lacks_a_feature_fails_the_build() {
     assert!(message.contains("collision.mode"), "{message}");
 }
 
+#[cfg(feature = "acacia-particles3d")]
 #[test]
 fn an_emitter_on_a_capable_backend_passes() {
     validate_particle_emitters(&world_collision_effect(), &emitters(CPU_3D))
@@ -94,12 +104,14 @@ fn an_invalid_effect_fails_on_its_own() {
     assert!(message.contains("missing"), "{message}");
 }
 
+#[cfg(feature = "acacia-particles3d")]
 #[test]
 fn emitters_of_unpacked_effects_are_skipped() {
     validate_particle_emitters(&ParticleEffects::default(), &emitters(GPU_3D))
         .expect("an unknown effect is the asset reference check's to report");
 }
 
+#[cfg(feature = "acacia-particles3d")]
 #[test]
 fn a_node_with_a_cpu_and_a_gpu_system_of_one_dimension_fails_the_build() {
     let both = emitters(&["CpuParticleSystem3D", "GpuParticleSystem3D"]);

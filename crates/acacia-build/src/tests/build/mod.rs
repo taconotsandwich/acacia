@@ -308,7 +308,7 @@ include!("asset_node_tests.rs");
 include!("runtime_manifest_tests.rs");
 include!("node_capabilities_tests.rs");
 include!("settings_stage_tests.rs");
-#[cfg(feature = "acacia-rendering")]
+#[cfg(feature = "acacia-rendering2d")]
 include!("renderer_pipeline_tests.rs");
 include!("managed_runtime_tests.rs");
 include!("link_bundle_tests.rs");
