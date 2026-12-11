@@ -1,8 +1,7 @@
 use super::{CurveDomain, CurveEditor, CurveSurface, editor::CurveEdit};
 use crate::{EditorGui, UiPresentation};
 use acacia_ui_api::{
-    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton,
-    presentation::{UiActionEvent, UiPropertyValue},
+    UiActionPayloadData, UiElementId, UiEventId, UiEventPhase, UiPointerButton, presentation::UiActionEvent,
 };
 use std::rc::Rc;
 
@@ -61,7 +60,6 @@ impl<D: CurveDomain> CurveEditor<D> {
         let selected = self.selected();
         let line = self.line_path();
         let readout = self.readout();
-        let (left, top) = (self.surface.left, self.surface.top);
         let half = self.surface.handle / 2.0;
         let presented = self.presented.as_mut().unwrap();
         if presented.line.as_ref() != Some(&line) {
@@ -72,7 +70,7 @@ impl<D: CurveDomain> CurveEditor<D> {
             ui.set_binding(&format!("{id}-readout"), readout.as_str())?;
             presented.readout = Some(readout);
         }
-        let place = |element: UiElementId, sent: &mut Slot, wanted: Slot| {
+        let place = |part: &str, index: usize, element: UiElementId, sent: &mut Slot, wanted: Slot| {
             if *sent == wanted {
                 return Ok::<_, String>(());
             }
@@ -85,8 +83,8 @@ impl<D: CurveDomain> CurveEditor<D> {
                         ui.set_visible(element, true)?;
                     }
                     if sent.is_none_or(|(at, _)| at != [x, y]) {
-                        ui.set(element, left, &UiPropertyValue::Pixels(x - half))?;
-                        ui.set(element, top, &UiPropertyValue::Pixels(y - half))?;
+                        ui.set_binding(&format!("{id}-{part}-{index}-x"), f64::from(x - half))?;
+                        ui.set_binding(&format!("{id}-{part}-{index}-y"), f64::from(y - half))?;
                     }
                     if sent.is_none_or(|(_, was)| was != chosen) {
                         ui.set_class(element, "selected", chosen)?;
@@ -102,12 +100,12 @@ impl<D: CurveDomain> CurveEditor<D> {
                 .copied()
                 .flatten()
                 .map(|at| (at, selected == Some(index)));
-            place(*element, &mut presented.sent_points[index], wanted)?;
+            place("point", index, *element, &mut presented.sent_points[index], wanted)?;
         }
         if let Some(inserts) = inserts {
             for (index, element) in presented.inserts.iter().enumerate() {
                 let wanted = inserts.get(index).copied().flatten().map(|at| (at, false));
-                place(*element, &mut presented.sent_inserts[index], wanted)?;
+                place("insert", index, *element, &mut presented.sent_inserts[index], wanted)?;
             }
         }
         Ok(())

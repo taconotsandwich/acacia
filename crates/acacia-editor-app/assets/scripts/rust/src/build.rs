@@ -158,6 +158,8 @@ impl Build {
         }
         self.list.show(
             commands,
+            document,
+            "build-target-popup",
             elements.get("build-target"),
             elements.get("build-target-popup"),
             panel.targets.len(),

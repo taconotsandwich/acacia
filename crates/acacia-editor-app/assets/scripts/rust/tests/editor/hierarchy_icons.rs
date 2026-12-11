@@ -118,21 +118,17 @@ fn hierarchy_refreshes_project_icon_handles_after_virtual_scrolling() {
         })
         .unwrap();
     {
-        let store = app.world.resource_mut::<UiDocumentStore>();
-        let document = store.get_mut(entity).unwrap();
-        let view = document.element_handle("hierarchy").unwrap();
-        for property in ["height", "max-height"] {
-            document
-                .write_style(
-                    view,
-                    acacia_ui_style::longhand_id(property).unwrap(),
-                    &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::LengthPercentage(
-                        acacia_ui_api::UiLengthPercentage::px(60.0),
-                    )),
-                    &[],
-                )
-                .unwrap();
-        }
+        let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
+        dock.main_tree = None;
+        let leaf = dock
+            .frames
+            .get_mut(&0)
+            .unwrap()
+            .leaves
+            .iter_mut()
+            .find(|leaf| leaf.selected_panel == "world-hierarchy")
+            .unwrap();
+        leaf.h = acacia_editor_theme::TAB_HEIGHT + 26.0 + 60.0;
     }
     scroll(&mut app, entity, 0.0);
     let original = project_target(&app, &thread, entity, &ids[0]);

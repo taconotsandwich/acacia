@@ -2,18 +2,11 @@ use acacia_editor_rs::{
     EditorGui, EditorWindow, UiPresentation, editor_window,
     ui::{
         UiEventId, UiEventPhase,
-        presentation::{
-            UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord,
-            UiPropertyValue,
-        },
+        presentation::{UiBindingWrite, UiCollectionChange, UiCollectionField, UiCollectionKey, UiCollectionRecord},
     },
 };
 
 const ROWS: &str = "rows";
-
-fn width() -> acacia_editor_rs::ui::UiPropertyId {
-    acacia_ui_style::longhand_id("width").expect("width is a longhand")
-}
 
 fn label(value: &str) -> UiCollectionField {
     UiCollectionField::new("label", value)
@@ -49,7 +42,7 @@ impl EditorWindow for PresentationProbe {
             let gain = element(&ui, "probe-gain")?;
             let mute = element(&ui, "probe-mute")?;
             let status = element(&ui, "probe-status")?;
-            let mut took = ui.set(note, width(), &UiPropertyValue::Pixels(137.0))?;
+            let mut took = ui.set_binding("note-width", 137.0)?;
             took &= ui.set_class(note, "tall", true)?;
             took &= ui.set_state(note, ui.resolve_state("armed")?, true)?;
             took &= ui.set_binding("caption", "managed title")?;
@@ -95,7 +88,7 @@ impl EditorWindow for PresentationProbe {
             let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
             let note = element(&ui, "probe-note")?;
             let gain = element(&ui, "probe-gain")?;
-            ui.clear(note, width())?;
+            ui.set_binding("note-width", 180.0)?;
             ui.set_class(note, "tall", false)?;
             ui.set_state(note, ui.resolve_state("armed")?, false)?;
             ui.set_visible(gain, false)?;
@@ -107,8 +100,7 @@ impl EditorWindow for PresentationProbe {
                 return Ok(());
             }
             let ui = gui.presentation()?.ok_or("The editor UI canvas is not mounted")?;
-            let note = element(&ui, "probe-note")?;
-            ui.set(note, width(), &UiPropertyValue::Number(7.0))?;
+            ui.set_binding("note-width", "not-a-number")?;
             ui.replace_collection(ROWS, &[row(1_i64, "kept")])?;
             ui.apply_collection_diff(
                 ROWS,

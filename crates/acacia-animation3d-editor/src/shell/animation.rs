@@ -7,7 +7,6 @@ use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
 use acacia_window::WindowInputFrames;
 
 use acacia_editor_ui::{
-    collection_elements::CollectionElements,
     elements::Elements,
     panels::{SHELL_PANELS, ShellPanel, ShellPanelProvider},
     reference_field::ReferenceField,
@@ -39,7 +38,6 @@ struct Capture {
 #[derive(Clone, Default)]
 pub struct Animation {
     document: Option<(acacia_ui_api::UiDocumentInstanceId, u32)>,
-    items: CollectionElements,
     bounds: [f32; 4],
     context: String,
     capture: Option<Capture>,
@@ -59,10 +57,6 @@ pub struct Animation {
 }
 
 impl Animation {
-    pub fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
-        self.items.poll(snapshot)
-    }
-
     pub fn cancel(&mut self, session: &SessionHandle) -> bool {
         self.retarget.cancel();
         self.montage.cancel();
@@ -303,10 +297,6 @@ impl ShellPanel for Animation {
 
     fn dock_panel(&self) -> &'static str {
         "animation"
-    }
-
-    fn poll(&mut self, snapshot: &UiPresentationSnapshot) -> Vec<UiElementId> {
-        Animation::poll(self, snapshot)
     }
 
     fn observe(

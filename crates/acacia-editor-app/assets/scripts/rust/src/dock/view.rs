@@ -1,5 +1,5 @@
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows};
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use acacia_editor::dock::controller::{DockTab, DockWindow};
 use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase};
@@ -7,7 +7,7 @@ use acacia_ui_controls::pointer::{Effect, Event, Phase, PointerGesture, Policy};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 
 use super::{DockAction, DockFrame, DockRequest, EditorDock};
-use crate::{collection_elements::SetStyle, elements::Elements};
+use crate::elements::Elements;
 
 #[derive(Clone, Default)]
 pub struct DockView {
@@ -269,49 +269,42 @@ impl DockView {
                 .map(|leaf| leaf.selected_panel.as_str())
         });
         let accent_class = if playing { "playing" } else { "edit" };
-        let mut positions = BTreeMap::new();
+        let mut focus_keys = BTreeSet::new();
         let leaves = frame
             .leaves
             .iter()
             .enumerate()
             .map(|(index, leaf)| {
-                positions.insert(format!("leaf:{index}"), [leaf.x, leaf.y, leaf.w, leaf.h]);
                 let leaf_focused = floating || active_focus == Some(leaf.selected_panel.as_str());
-                UiCollectionRow::new(index.to_string())
-                    .text("class", if floating { "floating" } else { "" })
-                    .text("focus-accent", accent_class)
-                    .flag("focused", leaf_focused)
-                    .flag("empty", leaf.empty)
+                row_rect(
+                    UiCollectionRow::new(index.to_string())
+                        .text("class", if floating { "floating" } else { "" })
+                        .text("focus-accent", accent_class)
+                        .flag("focused", leaf_focused)
+                        .flag("empty", leaf.empty),
+                    [leaf.x, leaf.y, leaf.w, leaf.h],
+                )
             })
             .collect();
-        let changed = collections.publish(commands, document, "dock-leaves", leaves);
-        if let Some(view) = elements.get("dock-leaves") {
-            for index in 0..frame.leaves.len() {
-                let key = format!("leaf:{index}");
-                self.items
-                    .request(commands, view, key, &index.to_string(), "dock-leaf", changed);
-            }
-        }
+        collections.publish(commands, document, "dock-leaves", leaves);
         let mut tabs = Vec::new();
         for leaf in &frame.leaves {
             if floating {
                 for (index, tab) in leaf.tabs.iter().enumerate() {
-                    tabs.push(
+                    focus_keys.insert(format!("tab:{}", tab.panel_id));
+                    tabs.push(row_rect(
                         UiCollectionRow::new(&tab.panel_id)
                             .text("title", &tab.title)
                             .text("tooltip", tab_tooltip(&frame.owner, tab))
                             .text("class", "floating")
                             .text("size", ""),
-                    );
-                    positions.insert(
-                        format!("tab:{}", tab.panel_id),
                         [
                             leaf.x + index as f32 * FLOATING_TAB_WIDTH,
                             leaf.y,
                             FLOATING_TAB_WIDTH,
                             acacia_editor_theme::TAB_HEIGHT,
                         ],
-                    );
+                    ));
                 }
                 continue;
             }
@@ -341,22 +334,20 @@ impl DockView {
             for (tab, ideal) in leaf.tabs.iter().zip(ideals) {
                 let width = if scale < 1.0 { (ideal * scale).max(24.0) } else { ideal };
                 let class = if tab.active { "active" } else { "" };
-                tabs.push(
+                focus_keys.insert(format!("tab:{}", tab.panel_id));
+                tabs.push(row_rect(
                     UiCollectionRow::new(&tab.panel_id)
                         .text("title", if compact { &tab.short_title } else { &tab.title })
                         .text("tooltip", tab_tooltip(&frame.owner, tab))
                         .text("class", class)
                         .text("size", if compact { "compact" } else { "" }),
-                );
-                positions.insert(
-                    format!("tab:{}", tab.panel_id),
                     [
                         cursor_x,
                         leaf.y + TAB_TOP_GAP,
                         width,
                         (acacia_editor_theme::TAB_HEIGHT - TAB_TOP_GAP).max(1.0),
                     ],
-                );
+                ));
                 cursor_x += width + TAB_GAP;
             }
         }
@@ -379,26 +370,19 @@ impl DockView {
                 // gutter, centred on it, as Slint's split handle does.
                 let rect = &splitter.rect;
                 let hit = acacia_editor_theme::SPLITTER_HIT_SIZE;
-                positions.insert(
-                    format!("splitter:{index}"),
-                    if splitter.vertical {
-                        [rect.x - (hit - rect.width) / 2.0, rect.y, hit, rect.height]
-                    } else {
-                        [rect.x, rect.y - (hit - rect.height) / 2.0, rect.width, hit]
-                    },
-                );
-                UiCollectionRow::new(index.to_string())
-                    .text("class", if splitter.vertical { "vertical" } else { "horizontal" })
+                let bounds = if splitter.vertical {
+                    [rect.x - (hit - rect.width) / 2.0, rect.y, hit, rect.height]
+                } else {
+                    [rect.x, rect.y - (hit - rect.height) / 2.0, rect.width, hit]
+                };
+                row_rect(
+                    UiCollectionRow::new(index.to_string())
+                        .text("class", if splitter.vertical { "vertical" } else { "horizontal" }),
+                    bounds,
+                )
             })
             .collect();
-        let changed = collections.publish(commands, document, "dock-splitters", splitters);
-        if let Some(view) = elements.get("dock-splitters") {
-            for index in 0..frame.splitters.len() {
-                let key = format!("splitter:{index}");
-                self.items
-                    .request(commands, view, key, &index.to_string(), "dock-splitter", changed);
-            }
-        }
+        collections.publish(commands, document, "dock-splitters", splitters);
         let extensions = frame
             .leaves
             .iter()
@@ -408,23 +392,23 @@ impl DockView {
             .iter()
             .map(|leaf| {
                 let id = &leaf.selected_panel;
-                positions.insert(
-                    format!("extension:{id}"),
+                focus_keys.insert(format!("extension:{id}"));
+                let error = windows
+                    .iter()
+                    .find(|window| &window.id == id)
+                    .and_then(|window| window.error.as_deref());
+                row_rect(
+                    UiCollectionRow::new(id)
+                        .text("id", id)
+                        .text("error", error.unwrap_or_default())
+                        .flag("failed", error.is_some()),
                     [
                         leaf.x,
                         leaf.y + acacia_editor_theme::TAB_HEIGHT,
                         leaf.w,
                         (leaf.h - acacia_editor_theme::TAB_HEIGHT).max(0.0),
                     ],
-                );
-                let error = windows
-                    .iter()
-                    .find(|window| &window.id == id)
-                    .and_then(|window| window.error.as_deref());
-                UiCollectionRow::new(id)
-                    .text("id", id)
-                    .text("error", error.unwrap_or_default())
-                    .flag("failed", error.is_some())
+                )
             })
             .collect();
         let changed = collections.publish(commands, document, "dock-extensions", rows);
@@ -435,46 +419,45 @@ impl DockView {
                     .request(commands, view, format!("extension:{id}"), id, "dock-extension", changed);
             }
         }
-        self.items.retain(commands, |key, element, commands| {
-            if let Some(position) = positions.get(key) {
-                set_rect(commands, element, *position);
-                true
-            } else {
-                false
-            }
-        });
+        self.items.retain(commands, |key, _| focus_keys.contains(key));
         for (panel, authored) in super::PANEL_ELEMENTS {
+            let leaf = frame.leaves.iter().find(|leaf| leaf.selected_panel == panel);
             if let Some(element) = elements.get(authored) {
-                let leaf = frame.leaves.iter().find(|leaf| leaf.selected_panel == panel);
                 commands.set_visible(element, leaf.is_some());
-                if let Some(leaf) = leaf {
-                    set_rect(
-                        commands,
-                        element,
-                        [
-                            leaf.x,
-                            leaf.y + acacia_editor_theme::TAB_HEIGHT,
-                            leaf.w,
-                            (leaf.h - acacia_editor_theme::TAB_HEIGHT).max(0.0),
-                        ],
-                    );
-                }
+            }
+            if let Some(leaf) = leaf {
+                crate::presentation::rect(
+                    commands,
+                    document,
+                    authored,
+                    snap_rect([
+                        leaf.x,
+                        leaf.y + acacia_editor_theme::TAB_HEIGHT,
+                        leaf.w,
+                        (leaf.h - acacia_editor_theme::TAB_HEIGHT).max(0.0),
+                    ]),
+                );
             }
         }
         if let Some(element) = elements.get("dock-drop") {
             commands.set_visible(element, frame.drop_rect.is_some());
-            if let Some(rect) = frame.drop_rect {
-                set_rect(commands, element, rect);
-            }
+        }
+        if let Some(rect) = frame.drop_rect {
+            crate::presentation::rect(commands, document, "dock-drop", snap_rect(rect));
         }
         if let Some(element) = elements.get("dock-avatar") {
             commands.set_visible(element, frame.avatar.is_some());
-            if let Some(avatar) = &frame.avatar {
-                // The pointer sits just inside the avatar's top-left corner.
-                let [x, y] = avatar.pointer;
-                set_rect(commands, element, [x - 12.0, y - 12.0, AVATAR_SIZE, AVATAR_SIZE]);
-                crate::presentation::text(commands, document, "dock-avatar-title", &avatar.title);
-            }
+        }
+        if let Some(avatar) = &frame.avatar {
+            // The pointer sits just inside the avatar's top-left corner.
+            let [x, y] = avatar.pointer;
+            crate::presentation::rect(
+                commands,
+                document,
+                "dock-avatar",
+                snap_rect([x - 12.0, y - 12.0, AVATAR_SIZE, AVATAR_SIZE]),
+            );
+            crate::presentation::text(commands, document, "dock-avatar-title", &avatar.title);
         }
         self.focused_panel = focused_panel.map(str::to_owned);
         self.playing = playing;
@@ -512,13 +495,19 @@ fn redock_tooltip(frame: &DockFrame) -> String {
         .unwrap_or_default()
 }
 
-/// Places `element` on `rect` with its edges on whole pixels. The dock
-/// solves leaves to fractions of a pixel, while Slint places each panel on
-/// a whole pixel; the snap keeps a panel's content, its text included, on
-/// the pixels Slint draws it on.
-fn set_rect(commands: &mut impl SetStyle, element: UiElementId, rect: [f32; 4]) {
-    let [x, y, w, h] = rect;
+/// Snaps `rect` so its edges land on whole pixels. The dock solves leaves to
+/// fractions of a pixel, while Slint places each panel on a whole pixel; the
+/// snap keeps a panel's content, its text included, on the pixels Slint draws
+/// it on.
+fn snap_rect([x, y, w, h]: [f32; 4]) -> [f32; 4] {
     let (left, top) = (x.round(), y.round());
-    let rect = [left, top, (x + w).round() - left, (y + h).round() - top];
-    crate::presentation::set_px_rect(commands, element, rect);
+    [left, top, (x + w).round() - left, (y + h).round() - top]
+}
+
+fn row_rect(row: UiCollectionRow, rect: [f32; 4]) -> UiCollectionRow {
+    let [x, y, w, h] = snap_rect(rect);
+    row.number("rect-x", f64::from(x))
+        .number("rect-y", f64::from(y))
+        .number("rect-w", f64::from(w))
+        .number("rect-h", f64::from(h))
 }

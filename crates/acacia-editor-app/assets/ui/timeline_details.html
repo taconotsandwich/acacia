@@ -11,7 +11,8 @@
 .timeline-track-selected { position: absolute; left: 0; top: 0; width: 2px; height: 100%; background-color: var(--accent); pointer-events: none; }
 .timeline-track-select { position: absolute; left: 0; top: 0; width: 186px; height: 100%; background-color: transparent; padding: 0; }
 #timeline-key-marks, #timeline-marker-marks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.timeline-key-mark, .timeline-marker-mark { position: absolute; width: 7px; height: 7px; padding: 0; border-width: 0; border-radius: 1.5px; background-color: var(--accent-cyan); transform: rotate(45deg); box-shadow: var(--shadow-1); cursor: ew-resize; pointer-events: auto; }
+.timeline-key-mark, .timeline-marker-mark { position: absolute; left: calc(var(--left, 0) * 1px); width: 7px; height: 7px; padding: 0; border-width: 0; border-radius: 1.5px; background-color: var(--accent-cyan); transform: rotate(45deg); box-shadow: var(--shadow-1); cursor: ew-resize; pointer-events: auto; }
+.timeline-key-mark { top: calc(var(--top, 0) * 1px); }
 .timeline-marker-mark { top: 11px; background-color: var(--bg-raised-hover); }
 .timeline-key-mark.selected, .timeline-marker-mark.selected { background-color: var(--accent-gold); }
 </style></head><body>
@@ -22,10 +23,10 @@
   <div class="timeline-detail-row timeline-key-row" acacia-item-key="$key" acacia-bind-class="$item.class"><input id="timeline-key-time" aria-label="Key time" acacia-bind-value="$item.time"><input id="timeline-key-value" aria-label="Key value" acacia-bind-value="$item.value"><button id="timeline-key-remove" class="flat-button" command="--timeline-key-remove" acacia-focusable="false" aria-label="Remove key">x</button></div>
 </template>
 <template name="timeline-key-mark">
-  <button id="timeline-key-mark" class="timeline-key-mark" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false" aria-label="Timeline key"></button>
+  <button id="timeline-key-mark" class="timeline-key-mark" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false" aria-label="Timeline key" style="--left: 0; --top: 0" acacia-bind-style="--left: $item.left; --top: $item.top"></button>
 </template>
 <template name="timeline-marker-mark">
-  <button id="timeline-marker-mark" class="timeline-marker-mark" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false" aria-label="Timeline marker"></button>
+  <button id="timeline-marker-mark" class="timeline-marker-mark" acacia-item-key="$key" acacia-bind-class="$item.class" acacia-focusable="false" aria-label="Timeline marker" style="--left: 0" acacia-bind-style="--left: $item.left"></button>
 </template>
 <acacia-component name="editor-timeline-details">
   <div id="timeline-details" class="timeline-details" acacia-bind-hidden="!timeline-editable">

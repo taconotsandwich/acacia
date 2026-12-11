@@ -90,10 +90,13 @@ Package: `acacia-editor`. Zone: tooling.
    shortcut scope.
 9. A click that closes a menu by clicking away does nothing else, unless
    it lands on a menu bar trigger.
-10. Per-item tree depths (`--depth`), inspector foldout depths
-    (`--foldout-depth`) and profiler sparkline heights (`--bar-height`)
-    are published as numeric collection fields bound with
-    `acacia-bind-style` rather than class-ladder tokens.
+10. Continuous presentation values — dock and panel geometry, popup sizes,
+    slider fractions, color swatch channels, component-GUI heights, task
+    progress, profiler bars and span indents, asset browser/preview
+    geometry, tree depths (`--depth`) and inspector foldout depths
+    (`--foldout-depth`) — are published as numeric bindings or collection
+    fields bound with `acacia-bind-style`; finite states and pointer
+    cursors use classes.
 
 ## Dependencies
 

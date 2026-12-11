@@ -83,7 +83,7 @@ impl IconImages {
             }
         }
         let assets = &self.assets;
-        self.elements.retain(commands, |slot, _, _| {
+        self.elements.retain(commands, |slot, _| {
             view.view.is_some() && slot.split_once(':').is_some_and(|(_, key)| assets.contains_key(key))
         });
     }

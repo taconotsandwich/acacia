@@ -33,7 +33,7 @@
 .build-footer .flat-button:active { background-color: var(--bg-raised-active); }
 .build-footer .flat-button:disabled { color: var(--text-3); cursor: default; }
 .build-footer .flat-button img { position: relative; top: -1px; }
-.build-target-popup { position: relative; padding: 1px 0; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
+.build-target-popup { position: relative; width: calc(var(--w, 120) * 1px); height: calc(var(--h, 26) * 1px); padding: 1px 0; border-width: 0; border-radius: var(--r-lg); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
 #build-target-options { position: absolute; left: 2px; top: 1px; right: 2px; bottom: 1px; display: flex; flex-direction: column; }
 .build-option { display: flex; flex-direction: row; align-items: center; width: 100%; height: 24px; flex-shrink: 0; padding: 0 8px 0 6px; border-radius: var(--r-sm); background-color: transparent; color: var(--text); font-size: 12px; text-align: left; cursor: pointer; pointer-events: auto; }
 .build-option > * { pointer-events: none; }
@@ -48,7 +48,7 @@
 <!-- Slint's BuildPanel: the platform combo, the profile chips, the last
      error, and the footer that starts a build. -->
 <acacia-component name="editor-build-panel">
-  <div id="build-panel" class="panel" tabindex="-1">
+  <div id="build-panel" class="panel" tabindex="-1" style="--x: 0; --y: 0; --w: 0; --h: 0" acacia-bind-style="--x: build-panel-x; --y: build-panel-y; --w: build-panel-w; --h: build-panel-h">
     <div class="toolbar build-toolbar"><label class="fw-semi">Build</label><label class="text-muted" acacia-bind-text="build-detail"></label></div>
     <div class="build-body">
       <div class="build-card">
@@ -76,7 +76,7 @@
 <!-- The combo's option list: under the field, at least 120px wide, and as
      tall as its options up to 260px; the script sizes and opens it. -->
 <acacia-component name="editor-build-target-popup">
-  <menu id="build-target-popup" class="build-target-popup" popover="auto" style="margin-top: 4px;">
+  <menu id="build-target-popup" class="build-target-popup" popover="auto" style="margin-top: 4px; --w: 120; --h: 26" acacia-bind-style="--w: build-target-popup-w; --h: build-target-popup-h">
     <div id="build-target-options" acacia-items="build-targets" acacia-item-template="build-target-option"></div>
   </menu>
 </acacia-component>

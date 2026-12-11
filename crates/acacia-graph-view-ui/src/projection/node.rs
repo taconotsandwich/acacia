@@ -12,16 +12,10 @@ pub(crate) fn records(state: &GraphViewState, node: &GraphViewNode) -> Vec<Proje
     record.text("body", node.summary().unwrap_or_default());
     record.text("preview", "");
     record.text("port_classes", "");
-    record.styles.extend(style::rect("item", bounds));
-    record.styles.extend(style::border(
-        "node",
-        state
-            .telemetry(GraphViewElementId::Node(node.id()))
-            .and_then(|value| value.accent_color()),
-    ));
-    record
-        .styles
-        .push(style::length("header", "height", NODE_HEADER_HEIGHT * state.zoom()));
+    style::rect(&mut record, bounds);
+    record.number("header_h", style::finite(NODE_HEADER_HEIGHT * state.zoom()));
+    record.number("port_top", 0.0);
+    record.number("port_h", style::finite(PORT_ROW_HEIGHT * state.zoom()));
     let mut records = vec![record];
     for (row, port) in node.ports().iter().enumerate() {
         let id = GraphViewElementId::Port(port.id());
@@ -45,19 +39,13 @@ pub(crate) fn records(state: &GraphViewState, node: &GraphViewNode) -> Vec<Proje
                 .or_else(|| port.value_preview())
                 .unwrap_or_default(),
         );
-        record.styles.extend(style::rect("item", bounds));
-        record.styles.push(style::length(
-            "port",
-            "top",
-            PORT_METRICS.port_band_top(row) * state.zoom(),
-        ));
-        record
-            .styles
-            .push(style::length("port", "height", PORT_ROW_HEIGHT * state.zoom()));
-        record.styles.extend(style::border(
-            "port",
-            state.telemetry(id).and_then(|value| value.accent_color()),
-        ));
+        style::rect(&mut record, bounds);
+        record.number("header_h", style::finite(NODE_HEADER_HEIGHT * state.zoom()));
+        record.number(
+            "port_top",
+            style::finite(PORT_METRICS.port_band_top(row) * state.zoom()),
+        );
+        record.number("port_h", style::finite(PORT_ROW_HEIGHT * state.zoom()));
         records.push(record);
     }
     records

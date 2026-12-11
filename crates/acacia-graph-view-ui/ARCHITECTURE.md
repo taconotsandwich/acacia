@@ -20,7 +20,7 @@ Package: `acacia-graph`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `component` | `GraphViewUi` (the compiled template handle, element identities, the interactive switch) and `GraphViewUiBundle` |
-| `projection` | `project_graph_view` and `GraphViewUiProjection`: keyed records for the `elements`, `edges`, `variables`, `groups` and `notes` collections, applied to a mounted instance; per-kind records in `src/projection/node.rs` and `src/projection/edge.rs`, state classes in `src/projection/telemetry.rs`, pixel styles in `src/projection/style.rs` |
+| `projection` | `project_graph_view` and `GraphViewUiProjection`: keyed records for the `elements`, `edges`, `variables`, `groups` and `notes` collections, applied to a mounted instance; per-kind records in `src/projection/node.rs` and `src/projection/edge.rs`, state classes and telemetry fields in `src/projection/telemetry.rs`, numeric geometry and accent channel fields in `src/projection/style.rs` |
 | `system` | `GraphViewUiPlugin` and `graph_view_ui_system`: projection and interaction each `Update` |
 | `node_descriptor` | `register_graph_view_descriptor`: the `GraphViewer` scene component |
 | `assets/graph-view.html`, `assets/graph-view.css` | The template; `build.rs` compiles it with `acacia-ui-compiler` into `graph-view.uic`, which the crate embeds |
@@ -30,7 +30,7 @@ Package: `acacia-graph`. Zone: runtime.
 - `GraphViewUi`: binds its entity's `UICanvas` to the embedded template
   and maps mounted element handles back to `GraphViewElementId`s.
 - `GraphViewUiProjection`: one frame of content (title, domain, records
-  with fields, state classes and styles), applied through the
+  with bound fields and state classes), applied through the
   `acacia-ui-mount` presentation calls.
 
 ## Flow

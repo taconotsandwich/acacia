@@ -8,7 +8,7 @@ use acacia_graph_view::{
 };
 use acacia_loader::Handle;
 use acacia_node::NodeComponentRegistry;
-use acacia_ui_style::{CssProperty, LengthPercentageAuto};
+use acacia_ui_style::LengthPercentageAuto;
 use uuid::Uuid;
 use {
     acacia_ui_api::{
@@ -74,11 +74,20 @@ fn projection_carries_asset_text_as_content_and_keeps_stable_ids() {
         .unwrap();
     let index = mounted.resolve(item).unwrap();
     assert!(mounted.classes_at(index).iter().any(|class| class == "is-selected"));
-    assert!(
-        acacia_ui_style::DomAccess::presentation_declarations(&mounted.view(), index)
-            .iter()
-            .any(|declaration| { declaration.parsed() == Some(&CssProperty::Left(LengthPercentageAuto::Px(42.0))) })
-    );
+    assert!(mounted.classes_at(index).iter().any(|class| class == "has-accent"));
+    let mut style_world = graph_ui_world();
+    let style_entity = style_world.spawn();
+    style_world
+        .resource_mut::<UiDocumentStore>()
+        .insert(style_entity, mounted);
+    acacia_ui_mount::systems::ui_style_resolution_system(&mut style_world);
+    let mut mounted = style_world
+        .resource_mut::<UiDocumentStore>()
+        .remove(style_entity)
+        .unwrap();
+    assert_eq!(mounted.style(index).inset.left, LengthPercentageAuto::Px(42.0));
+    let border = mounted.style(index).border_color.top;
+    assert!((border.r - 0.25).abs() < 0.005 && (border.g - 0.5).abs() < 0.005 && (border.b - 0.75).abs() < 0.005);
     let label = mounted
         .collection_item_handle(view, &crate::projection::key(node), "label")
         .unwrap();

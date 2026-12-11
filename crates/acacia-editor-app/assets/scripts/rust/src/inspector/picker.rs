@@ -192,21 +192,19 @@ impl Picker {
 
     /// Sizes a field popup to the field it opens from and marks that field
     /// open, as Slint's field popups clear the field's hover border.
-    pub fn fit(&mut self, commands: &mut UiPresentationCommands, popup: UiElementId) {
+    pub fn fit(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
         let (Some(size), Some(anchor)) = (self.popup_size(), self.anchor) else {
             return;
         };
         self.fitted = Some(size);
-        for (name, value) in [("width", size[0]), ("height", size[1])] {
-            crate::presentation::set_px(commands, popup, name, value);
-        }
+        crate::presentation::size(commands, document, "field-picker-popup", size);
         commands.set_class(anchor, "picker-open", true);
     }
 
     /// Fits an open field popup again once its field changed width.
-    pub fn refit(&mut self, commands: &mut UiPresentationCommands, popup: UiElementId) {
+    pub fn refit(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
         if self.popup_size() != self.fitted {
-            self.fit(commands, popup);
+            self.fit(commands, document);
         }
     }
 

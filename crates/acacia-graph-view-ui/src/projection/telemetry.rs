@@ -6,6 +6,7 @@ pub(crate) const CLASSES: &[&str] = &[
     "is-selected",
     "is-hovered",
     "has-telemetry",
+    "has-accent",
     "telemetry-idle",
     "telemetry-queued",
     "telemetry-running",
@@ -27,6 +28,9 @@ pub(crate) fn apply(record: &mut ProjectedRecord, state: &GraphViewState, id: Gr
     }
     let telemetry = state.telemetry(id);
     let color = telemetry.and_then(|value| value.accent_color());
+    if color.is_some() {
+        classes.push("has-accent".to_owned());
+    }
     if let Some(value) = telemetry {
         classes.push("has-telemetry".to_owned());
         classes.push(format!("telemetry-{}", status(value.status()).to_lowercase()));
@@ -77,20 +81,15 @@ pub(crate) fn apply(record: &mut ProjectedRecord, state: &GraphViewState, id: Gr
             .map(|value| value.message())
             .unwrap_or_default(),
     );
-    record.styles.extend(style::border("item", color));
-    record
-        .styles
-        .push(style::color("status-dot", "background-color", color));
-    record.styles.push(style::percent(
-        "progress-fill",
-        "width",
-        telemetry.and_then(|value| value.progress()).unwrap_or_default() * 100.0,
-    ));
-    record.styles.push(style::length(
-        "activity",
-        "width",
-        3.0 + telemetry.and_then(|value| value.activity()).unwrap_or_default() * 15.0,
-    ));
+    style::accent(record, color);
+    record.number(
+        "progress_pct",
+        style::finite(telemetry.and_then(|value| value.progress()).unwrap_or_default() * 100.0),
+    );
+    record.number(
+        "activity_px",
+        style::finite(3.0 + telemetry.and_then(|value| value.activity()).unwrap_or_default() * 15.0),
+    );
 }
 
 fn status(value: GraphViewExecutionStatus) -> &'static str {

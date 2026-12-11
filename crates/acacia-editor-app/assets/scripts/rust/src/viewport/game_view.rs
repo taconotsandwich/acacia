@@ -1,9 +1,6 @@
 use acacia_editor::{play::PlayCursor, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{
-    UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiPropertyValue,
-    UiPropertyValueData, UiValueData,
-};
+use acacia_ui_api::{UiActionPayloadData, UiDocumentInstanceId, UiElementId, UiEventId, UiEventPhase, UiValueData};
 use acacia_ui_script::{
     UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
@@ -11,7 +8,7 @@ use acacia_ui_script::{
 use crate::{
     combo::ComboList,
     elements::Elements,
-    presentation::{flag, text},
+    presentation::{flag, rect, text},
 };
 
 mod custom;
@@ -111,17 +108,7 @@ impl GameView {
             "game-cursor-hint",
             cursor.is_some_and(|cursor| cursor.is_held()),
         );
-        if let Some(frame) = elements.get("game-input") {
-            let property = acacia_ui_style::longhand_id("cursor").unwrap();
-            match cursor.and_then(|cursor| css_cursor(cursor.icon)) {
-                Some(shape) => commands.set(
-                    frame,
-                    property,
-                    UiPropertyValue::new(UiPropertyValueData::Keyword(acacia_ui_style::keyword_identity(shape))),
-                ),
-                None => commands.clear(frame, property),
-            };
-        }
+        self.publish_input_class(commands, document);
         let index = snapshot.presentation.game_view.profile_index;
         let labels = snapshot.presentation.game_view.labels(snapshot.player_window_size);
         let mut options: Vec<_> = labels
@@ -177,6 +164,8 @@ impl GameView {
         );
         self.list.show(
             commands,
+            document,
+            "game-profile-popup",
             elements.get("game-profile"),
             elements.get("game-profile-popup"),
             labels.len() + 3,
@@ -258,30 +247,32 @@ impl GameView {
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
         stage: Option<[f32; 3]>,
-        elements: &Elements,
     ) {
         self.stage = stage;
-        self.scale.publish(commands, document, snapshot, stage, elements);
-        let Some(frame) = elements.get("game-input") else {
-            return;
-        };
-        let rect = stage.map(|stage| {
+        self.scale.publish(commands, document, snapshot, stage);
+        if let Some(stage) = stage {
             let geometry = scale::geometry(&snapshot.presentation.game_view, snapshot.player_window_size, stage);
             let size = geometry.size.map(|value| value.round() / stage[2]);
-            [
+            let bounds = [
                 ((stage[0] - size[0]) / 2.0 + geometry.pan[0] / stage[2]).round(),
                 ((stage[1] - size[1]) / 2.0 + geometry.pan[1] / stage[2]).round(),
                 size[0],
                 size[1],
-            ]
-        });
-        for (axis, name) in ["left", "top", "width", "height"].into_iter().enumerate() {
-            if let Some(rect) = rect {
-                crate::presentation::set_px(commands, frame, name, rect[axis]);
-            } else {
-                commands.clear(frame, acacia_ui_style::longhand_id(name).unwrap());
-            }
+            ];
+            rect(commands, document, "game-input", bounds);
         }
+        self.publish_input_class(commands, document);
+    }
+
+    fn publish_input_class(&self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
+        let cursor = self.cursor.and_then(|cursor| css_cursor(cursor.icon));
+        let class = match (self.stage.is_some(), cursor) {
+            (true, Some(shape)) => format!("fitted cursor-{shape}"),
+            (true, None) => "fitted".into(),
+            (false, Some(shape)) => format!("cursor-{shape}"),
+            (false, None) => String::new(),
+        };
+        text(commands, document, "game-input-class", &class);
     }
 }
 

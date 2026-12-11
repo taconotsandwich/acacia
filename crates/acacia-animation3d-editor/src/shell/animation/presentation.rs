@@ -5,14 +5,13 @@ use acacia_editor::{
 };
 use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
-use std::collections::BTreeMap;
 
 use crate::montage_authoring::MontageEditorSnapshot;
 use crate::motion_database_authoring::MotionDatabaseEditorSnapshot;
 use crate::retarget_authoring::RetargetEditorSnapshot;
 use acacia_editor_ui::{
     elements::Elements,
-    presentation::{flag, text},
+    presentation::{flag, number, text},
 };
 
 impl Animation {
@@ -22,11 +21,10 @@ impl Animation {
         document: UiDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
+        _elements: &Elements,
         collections: &mut UiCollectionRows,
     ) {
         if self.document != Some((document, generation)) {
-            self.items.clear(commands);
             self.editing = Default::default();
             self.retarget.cancel();
             self.montage.cancel();
@@ -177,8 +175,7 @@ impl Animation {
 
         let scale = self.scale(snapshot);
         let lane_height = acacia_editor_theme::LANE_HEIGHT;
-        let mut geometry = BTreeMap::<String, Vec<(&str, f32)>>::new();
-        let changed = collections.publish(
+        collections.publish(
             commands,
             document,
             "animation-lanes",
@@ -186,27 +183,15 @@ impl Animation {
                 .iter()
                 .enumerate()
                 .map(|(index, lane)| {
-                    geometry.insert(format!("lane:{}", lane.id), vec![("top", index as f32 * lane_height)]);
                     UiCollectionRow::new(&lane.id)
                         .text("group", &lane.group)
                         .text("name", &lane.name)
                         .text("summary", &lane.summary)
+                        .number("top", f64::from(index as f32 * lane_height))
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("animation-lanes") {
-            for lane in lanes {
-                self.items.request(
-                    commands,
-                    element,
-                    format!("lane:{}", lane.id),
-                    &lane.id,
-                    "animation-lane",
-                    changed,
-                );
-            }
-        }
-        let changed = collections.publish(
+        collections.publish(
             commands,
             document,
             "animation-keys",
@@ -218,59 +203,28 @@ impl Animation {
                         .selected
                         .as_ref()
                         .is_some_and(|selected| selected.index == key.index);
-                    geometry.insert(
-                        format!("key:{id}"),
-                        vec![
-                            ("left", GUTTER + key.time * scale),
-                            ("top", lane as f32 * lane_height + lane_height / 2.0 - 1.0),
-                            ("width", (key.duration * scale).max(8.0)),
-                        ],
-                    );
-                    geometry.insert(format!("hit:{id}"), vec![("width", (key.duration * scale).max(22.0))]);
                     Some(
                         UiCollectionRow::new(id)
                             .text("value", &key.value)
                             .text("label", &key.label)
                             .text("class", if selected { "selected" } else { "" })
                             .text("problem-class", if key.problem.is_empty() { "" } else { "missing" })
-                            .flag("selected", selected),
+                            .flag("selected", selected)
+                            .number("left", f64::from(GUTTER + key.time * scale))
+                            .number("top", f64::from(lane as f32 * lane_height + lane_height / 2.0 - 1.0))
+                            .number("width", f64::from((key.duration * scale).max(8.0)))
+                            .number("hit-width", f64::from((key.duration * scale).max(22.0))),
                     )
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("animation-keys") {
-            for key in &keys {
-                let id = key.index.to_string();
-                for (slot, local) in [("key", "animation-key-span"), ("hit", "animation-key")] {
-                    self.items
-                        .request(commands, element, format!("{slot}:{id}"), &id, local, changed);
-                }
-            }
-        }
-        self.items.retain(commands, |slot, element, commands| {
-            let Some(properties) = geometry.get(slot) else {
-                return false;
-            };
-            for (name, value) in properties {
-                style(commands, element, name, *value);
-            }
-            true
-        });
         let playhead = GUTTER + selection.playhead * scale;
-        for (id, left) in [
-            ("animation-marker", playhead - 4.5),
-            ("animation-playhead-line", playhead),
-            ("animation-middle-tick", GUTTER + duration * scale / 2.0),
-            ("animation-middle-line", GUTTER + duration * scale / 2.0),
-        ] {
-            if let Some(element) = elements.get(id) {
-                style(commands, element, "left", left);
-            }
-        }
+        let middle = GUTTER + duration * scale / 2.0;
+        number(commands, document, "animation-marker-x", f64::from(playhead - 4.5));
+        number(commands, document, "animation-playhead-x", f64::from(playhead));
+        number(commands, document, "animation-middle-x", f64::from(middle));
     }
 }
-
-use acacia_editor_ui::presentation::set_px as style;
 
 /// What keeps the clip from importing or playing, the first of it if there is more.
 fn problems_label(view: Option<&AnimationPanelView>, preview: Option<&AnimationPreviewView>) -> String {

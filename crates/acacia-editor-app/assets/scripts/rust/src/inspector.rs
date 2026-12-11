@@ -115,11 +115,13 @@ impl Inspector {
             self.reset_picker = true;
         }
     }
+    #[allow(clippy::too_many_arguments)]
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
         snapshot: &EditorPanelSnapshot,
+        gui_heights: &std::collections::BTreeMap<String, f32>,
         collections: &mut UiCollectionRows,
         elements: &crate::elements::Elements,
         follow_up: &mut crate::follow_up::FollowUp,
@@ -269,6 +271,7 @@ impl Inspector {
             &panel,
             &snapshot.presentation.inspector.field_feedback,
             &snapshot.assets,
+            gui_heights,
             collections,
             elements,
             cx,
@@ -301,7 +304,7 @@ impl Inspector {
                         .anchor
                         .or_else(|| self.fields.add_button())
                         .or_else(|| elements.get("inspector-fields"));
-                    picker.fit(commands, popup);
+                    picker.fit(commands, document);
                     commands.open_popup(popup, anchor);
                     // Slint builds the popup's content anew on each show, so
                     // its list opens at the top with nothing selected.
@@ -318,7 +321,7 @@ impl Inspector {
                     self.picker_popup = Some(popup);
                     self.reset_picker = false;
                 } else {
-                    picker.refit(commands, popup);
+                    picker.refit(commands, document);
                 }
             }
         } else if let Some(popup) = self.picker_popup.take() {

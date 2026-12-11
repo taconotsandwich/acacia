@@ -27,7 +27,6 @@ pub(crate) fn document() -> &'static CompiledUiDocument {
 pub(crate) struct ProjectedRecord {
     pub id: GraphViewElementId,
     pub record: UiCollectionRecord,
-    pub styles: Vec<style::StyleChange>,
     pub classes: Vec<String>,
 }
 
@@ -36,7 +35,6 @@ impl ProjectedRecord {
         let mut record = Self {
             id,
             record: UiCollectionRecord::new(key(id), Vec::new()),
-            styles: Vec::new(),
             classes: Vec::new(),
         };
         telemetry::apply(&mut record, state, id);
@@ -54,6 +52,13 @@ impl ProjectedRecord {
         self.record
             .fields
             .push((UiCollectionFieldId::from_name(name), UiBindingValue::boolean(value)));
+    }
+
+    pub(crate) fn number(&mut self, name: &str, value: f32) {
+        self.record.fields.push((
+            UiCollectionFieldId::from_name(name),
+            UiBindingValue::number(f64::from(value)),
+        ));
     }
 }
 
@@ -94,17 +99,6 @@ impl GraphViewUiProjection {
                             record.classes.iter().any(|present| present == class),
                         )?;
                     }
-                }
-                for change in &record.styles {
-                    let handle = state
-                        .collection_item_handle(view, &record.record.key, change.local)
-                        .ok_or(UiCommandError::UnknownElement)?;
-                    let property =
-                        acacia_ui_style::longhand_id(change.property).ok_or(UiCommandError::PropertyNotWritable)?;
-                    changed |= match &change.value {
-                        Some(value) => acacia_ui_mount::set_presentation_style(state, handle, property, value, &[])?,
-                        None => acacia_ui_mount::clear_presentation_style(state, handle, property)?,
-                    };
                 }
             }
         }
@@ -147,10 +141,10 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
             let mut record = ProjectedRecord::new(state, GraphViewElementId::Group(group.id()));
             record.text("label", group.title());
             let bounds = group.bounds();
-            record.styles.extend(style::rect(
-                "item",
+            style::rect(
+                &mut record,
                 screen_position_size([bounds[0], bounds[1]], [bounds[2], bounds[3]], state),
-            ));
+            );
             record
         })
         .collect();
@@ -166,10 +160,7 @@ pub fn project_graph_view(asset: &GraphView, state: &GraphViewState) -> GraphVie
             let mut record = ProjectedRecord::new(state, GraphViewElementId::Note(note.id()));
             record.text("label", note.title().unwrap_or("Note"));
             record.text("body", note.text());
-            record.styles.extend(style::rect(
-                "item",
-                screen_position_size(note.position(), note.size(), state),
-            ));
+            style::rect(&mut record, screen_position_size(note.position(), note.size(), state));
             record
         })
         .collect();

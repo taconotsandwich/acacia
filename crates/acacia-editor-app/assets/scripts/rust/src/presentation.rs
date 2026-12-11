@@ -1,11 +1,8 @@
-use crate::collection_elements::SetStyle;
 use acacia_editor::{
     presentation::{play::play_chrome_state, preview::world_viewport_context},
     state::EditorPanelSnapshot,
 };
-use acacia_ui_api::{
-    UiBindingId, UiDocumentInstanceId, UiElementId, UiLengthPercentage, UiPropertyValue, UiPropertyValueData, UiValue,
-};
+use acacia_ui_api::{UiBindingId, UiDocumentInstanceId, UiElementId, UiValue};
 use acacia_ui_script::{UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowId, WindowInputFrames};
 
@@ -16,6 +13,21 @@ pub fn text(commands: &mut UiPresentationCommands, document: UiDocumentInstanceI
 
 pub fn flag(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, name: &str, value: bool) {
     commands.set_binding(document, UiBindingId::from_name(name), UiValue::boolean(value));
+}
+
+pub fn number(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, name: &str, value: f64) {
+    commands.set_binding(document, UiBindingId::from_name(name), UiValue::number(value));
+}
+
+pub fn rect(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, prefix: &str, rect: [f32; 4]) {
+    for (suffix, value) in ["x", "y", "w", "h"].into_iter().zip(rect) {
+        number(commands, document, &format!("{prefix}-{suffix}"), f64::from(value));
+    }
+}
+
+pub fn size(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, prefix: &str, size: [f32; 2]) {
+    number(commands, document, &format!("{prefix}-w"), f64::from(size[0]));
+    number(commands, document, &format!("{prefix}-h"), f64::from(size[1]));
 }
 
 pub fn publish(commands: &mut UiPresentationCommands, document: UiDocumentInstanceId, snapshot: &EditorPanelSnapshot) {
@@ -93,50 +105,6 @@ pub fn publish_transport(
             "Pause play mode"
         },
     );
-}
-
-pub fn length_value(value: UiLengthPercentage) -> UiPropertyValue {
-    UiPropertyValue::new(UiPropertyValueData::LengthPercentage(value))
-}
-
-pub fn px_value(value: f32) -> UiPropertyValue {
-    length_value(UiLengthPercentage::px(value))
-}
-
-pub fn percent_value(value: f32) -> UiPropertyValue {
-    length_value(UiLengthPercentage::percent(value))
-}
-
-pub fn color_value(color: [u8; 4]) -> UiPropertyValue {
-    UiPropertyValue::new(UiPropertyValueData::Color(
-        color.map(|channel| f32::from(channel) / 255.0),
-    ))
-}
-
-pub fn set_length(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: UiLengthPercentage) {
-    commands.set(
-        element,
-        acacia_ui_style::longhand_id(name).unwrap(),
-        length_value(value),
-    );
-}
-
-pub fn set_px(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: f32) {
-    set_length(commands, element, name, UiLengthPercentage::px(value));
-}
-
-pub fn set_percent(commands: &mut impl SetStyle, element: UiElementId, name: &str, value: f32) {
-    set_length(commands, element, name, UiLengthPercentage::percent(value));
-}
-
-pub fn set_px_rect(commands: &mut impl SetStyle, element: UiElementId, rect: [f32; 4]) {
-    for (name, value) in ["left", "top", "width", "height"].into_iter().zip(rect) {
-        set_px(commands, element, name, value);
-    }
-}
-
-pub fn set_rgba8(commands: &mut impl SetStyle, element: UiElementId, name: &str, color: [u8; 4]) {
-    commands.set(element, acacia_ui_style::longhand_id(name).unwrap(), color_value(color));
 }
 
 /// Whether `element` is absent from `snapshot` or currently hidden.

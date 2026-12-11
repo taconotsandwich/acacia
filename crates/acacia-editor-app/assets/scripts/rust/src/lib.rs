@@ -105,6 +105,7 @@ pub struct EditorShell {
     /// presented.
     revision: u64,
     ui_designer_generation: u64,
+    component_guis_generation: u64,
     viewport_view: ((i32, bool), String),
     viewport_follows_game_camera_effects: bool,
     last_action: u64,
@@ -153,8 +154,6 @@ impl Update for EditorShell {
             .unwrap_or_default();
         if let Some(snapshot) = cx.resource::<UiPresentationSnapshot>() {
             found.extend(self.dock.poll(&snapshot));
-            found.extend(self.profiler.poll(&snapshot));
-            found.extend(self.activity.poll(&snapshot));
             found.extend(self.assets.poll(&snapshot));
             found.extend(self.viewport.tools.poll(&snapshot));
             found.extend(self.inspector.fields.poll(&snapshot));

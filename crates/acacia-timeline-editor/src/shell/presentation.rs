@@ -5,11 +5,10 @@ use acacia_editor::{
 };
 use acacia_editor_ui::{
     elements::Elements,
-    presentation::{flag, text},
+    presentation::{flag, number, text},
 };
 use acacia_ui_api::UiDocumentInstanceId;
 use acacia_ui_script::{UiCollectionRow, UiCollectionRows, UiPresentationCommands};
-use std::collections::BTreeMap;
 
 impl Timeline {
     pub fn publish(
@@ -18,7 +17,7 @@ impl Timeline {
         document: UiDocumentInstanceId,
         generation: u32,
         snapshot: &EditorPanelSnapshot,
-        elements: &Elements,
+        _elements: &Elements,
         collections: &mut UiCollectionRows,
     ) {
         for (element, active) in self.access.drain(..) {
@@ -29,7 +28,6 @@ impl Timeline {
             }
         }
         if self.document != Some((document, generation)) {
-            self.items.clear(commands);
             self.document = Some((document, generation));
         }
         self.tween.publish(commands, document, snapshot);
@@ -127,12 +125,14 @@ impl Timeline {
 
         let scale = self.scale(snapshot);
         let lane_height = acacia_editor_theme::LANE_HEIGHT;
-        let mut geometry = BTreeMap::<String, Vec<(&str, f32)>>::new();
         let tracks = view.map(|view| view.tracks.as_slice()).unwrap_or_default();
-        if let Some(element) = elements.get("timeline-lane-content") {
-            style(commands, element, "height", tracks.len().max(1) as f32 * lane_height);
-        }
-        let changed = collections.publish(
+        number(
+            commands,
+            document,
+            "timeline-lane-h",
+            f64::from(tracks.len().max(1) as f32 * lane_height),
+        );
+        collections.publish(
             commands,
             document,
             "timeline-tracks",
@@ -140,7 +140,6 @@ impl Timeline {
                 .iter()
                 .enumerate()
                 .map(|(index, track)| {
-                    geometry.insert(format!("track:{}", track.id), vec![("top", index as f32 * lane_height)]);
                     UiCollectionRow::new(&track.id)
                         .flag("selected", track.id == selection.track)
                         .text("name", if track.name.is_empty() { &track.id } else { &track.name })
@@ -149,25 +148,14 @@ impl Timeline {
                         .flag("muted", track.muted)
                         .flag("locked", track.locked)
                         .text("class", if track.muted { "muted" } else { "" })
+                        .number("top", f64::from(index as f32 * lane_height))
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("timeline-tracks") {
-            for track in tracks {
-                self.items.request(
-                    commands,
-                    element,
-                    format!("track:{}", track.id),
-                    &track.id,
-                    "timeline-track-row",
-                    changed,
-                );
-            }
-        }
         let ticks = view
             .map(|view| acacia_ui_controls::ruler_ticks(view.duration))
             .unwrap_or_default();
-        let changed = collections.publish(
+        collections.publish(
             commands,
             document,
             "timeline-ticks",
@@ -175,20 +163,14 @@ impl Timeline {
                 .iter()
                 .map(|tick| {
                     let key = tick.to_string();
-                    geometry.insert(format!("tick:{key}"), vec![("left", GUTTER + tick * scale)]);
-                    UiCollectionRow::new(key).text("label", format!("{tick}s"))
+                    UiCollectionRow::new(key)
+                        .text("label", format!("{tick}s"))
+                        .number("left", f64::from(GUTTER + tick * scale))
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("timeline-ticks") {
-            for tick in &ticks {
-                let key = tick.to_string();
-                self.items
-                    .request(commands, element, format!("tick:{key}"), &key, "timeline-tick", changed);
-            }
-        }
         let clips = view.map(|view| view.clips.as_slice()).unwrap_or_default();
-        let changed = collections.publish(
+        collections.publish(
             commands,
             document,
             "timeline-clips",
@@ -203,14 +185,6 @@ impl Timeline {
                     let start = preview.map_or(clip.start, |drag| drag.range.start);
                     let duration = preview.map_or(clip.duration, |drag| drag.range.duration);
                     let key = clip_key(&clip.track_id, &clip.id);
-                    geometry.insert(
-                        format!("clip:{key}"),
-                        vec![
-                            ("left", GUTTER + bounded_pixels(start, scale)),
-                            ("top", lane as f32 * lane_height + 4.0),
-                            ("width", bounded_pixels(duration, scale).max(3.0)),
-                        ],
-                    );
                     let label = clip.payload.first().map_or(&clip.id, |row| &row.value);
                     Some(
                         UiCollectionRow::new(key)
@@ -223,18 +197,14 @@ impl Timeline {
                                     ""
                                 },
                             )
-                            .flag("trimmable", view.is_some_and(|view| !view.is_tween)),
+                            .flag("trimmable", view.is_some_and(|view| !view.is_tween))
+                            .number("left", f64::from(GUTTER + bounded_pixels(start, scale)))
+                            .number("top", f64::from(lane as f32 * lane_height + 4.0))
+                            .number("width", f64::from(bounded_pixels(duration, scale).max(3.0))),
                     )
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("timeline-clips") {
-            for clip in clips {
-                let key = clip_key(&clip.track_id, &clip.id);
-                self.items
-                    .request(commands, element, format!("clip:{key}"), &key, "timeline-clip", changed);
-            }
-        }
         let point = selection.point.as_ref();
         let keys = selected_clip.map(|clip| clip.keys.as_slice()).unwrap_or_default();
         let key_lane = tracks.iter().position(|track| track.id == selection.track);
@@ -246,7 +216,7 @@ impl Timeline {
                 .map_or(clip.start, |drag| drag.range.start)
         });
         let key_rate = selected_clip.map_or(1.0, |clip| clip.speed);
-        let changed = collections.publish(
+        collections.publish(
             commands,
             document,
             "timeline-key-marks",
@@ -261,34 +231,20 @@ impl Timeline {
                         _ => key.time,
                     };
                     let row = index.to_string();
-                    geometry.insert(
-                        format!("key:{row}"),
-                        vec![
-                            ("left", GUTTER + (key_origin + at / key_rate) as f32 * scale - MARK_HALF),
-                            // Along the clip's lower edge: a key at either end
-                            // of the clip leaves the upper part of its trim grip.
-                            ("top", key_lane.unwrap_or(0) as f32 * lane_height + 17.0),
-                        ],
-                    );
-                    UiCollectionRow::new(row).text("class", if selection.key == Some(index) { "selected" } else { "" })
+                    // Along the clip's lower edge: a key at either end
+                    // of the clip leaves the upper part of its trim grip.
+                    UiCollectionRow::new(row)
+                        .text("class", if selection.key == Some(index) { "selected" } else { "" })
+                        .number(
+                            "left",
+                            f64::from(GUTTER + (key_origin + at / key_rate) as f32 * scale - MARK_HALF),
+                        )
+                        .number("top", f64::from(key_lane.unwrap_or(0) as f32 * lane_height + 17.0))
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("timeline-key-marks") {
-            for index in 0..keys.len() {
-                let row = index.to_string();
-                self.items.request(
-                    commands,
-                    element,
-                    format!("key:{row}"),
-                    &row,
-                    "timeline-key-mark",
-                    changed,
-                );
-            }
-        }
         let markers = view.map(|view| view.markers.as_slice()).unwrap_or_default();
-        let changed = collections.publish(
+        collections.publish(
             commands,
             document,
             "timeline-marker-marks",
@@ -302,47 +258,18 @@ impl Timeline {
                         }) if *id == marker.id => *time,
                         _ => marker.time,
                     };
-                    geometry.insert(
-                        format!("marker:{}", marker.id),
-                        vec![("left", GUTTER + at as f32 * scale - MARK_HALF)],
-                    );
                     UiCollectionRow::new(&marker.id)
                         .text("class", if selection.marker == marker.id { "selected" } else { "" })
+                        .number("left", f64::from(GUTTER + at as f32 * scale - MARK_HALF))
                 })
                 .collect(),
         );
-        if let Some(element) = elements.get("timeline-marker-marks") {
-            for marker in markers {
-                self.items.request(
-                    commands,
-                    element,
-                    format!("marker:{}", marker.id),
-                    &marker.id,
-                    "timeline-marker-mark",
-                    changed,
-                );
-            }
-        }
         self.details.publish(commands, document, snapshot, collections);
-        self.items.retain(commands, |slot, element, commands| {
-            let Some(properties) = geometry.get(slot) else {
-                return false;
-            };
-            for (name, value) in properties {
-                style(commands, element, name, *value);
-            }
-            true
-        });
         let playhead = GUTTER + selection.playhead * scale;
-        for (id, offset) in [("timeline-marker", -4.5), ("timeline-playhead-line", 0.0)] {
-            if let Some(element) = elements.get(id) {
-                style(commands, element, "left", playhead + offset);
-            }
-        }
+        number(commands, document, "timeline-marker-x", f64::from(playhead - 4.5));
+        number(commands, document, "timeline-playhead-x", f64::from(playhead));
     }
 }
-
-use acacia_editor_ui::presentation::set_px as style;
 
 fn bounded_pixels(seconds: f64, scale: f32) -> f32 {
     (seconds * f64::from(scale)).clamp(-f64::from(f32::MAX) / 4., f64::from(f32::MAX) / 4.) as f32

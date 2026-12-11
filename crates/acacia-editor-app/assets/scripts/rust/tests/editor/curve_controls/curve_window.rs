@@ -142,10 +142,6 @@ fn commit(window: &mut CurveWindow, edit: &CurveEdit<CurveInterpolation>) -> Res
     Ok(())
 }
 
-fn longhand(name: &str) -> Result<acacia_editor_rs::ui::UiPropertyId, String> {
-    acacia_ui_style::longhand_id(name).ok_or_else(|| format!("{name} is not a longhand"))
-}
-
 fn interpolation(
     window: &mut CurveWindow,
     gui: &EditorGui<CurveWindow>,
@@ -188,8 +184,6 @@ impl EditorWindow for CurveWindow {
             size: [400.0, 200.0],
             capacity: 6,
             handle: 10.0,
-            left: longhand("left")?,
-            top: longhand("top")?,
         };
         self.curve = Some(CurveEditor::new(
             surface.clone(),

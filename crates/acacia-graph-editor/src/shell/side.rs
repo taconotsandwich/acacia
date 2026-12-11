@@ -8,7 +8,7 @@ use acacia_core::Rect;
 use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use crate::{
-    graph_projection::{GraphPlanePoint, GraphPointPlane, GraphProjection, GraphPropertyProjection},
+    graph_projection::{GraphPointPlane, GraphProjection, GraphPropertyProjection},
     graph_surface::GraphPanel,
 };
 use acacia_editor::{presentation::inspector::asset_reference_label, state::AssetEntry};
@@ -75,7 +75,8 @@ pub(super) fn rows(
             .iter()
             .map(|field| {
                 let item = property_item(field, assets);
-                sliders.row(&item.key, None, item.row)
+                let row = super::presentation::item_style_fields(item.row, item.rect, "", None, item.swatch);
+                sliders.row(&item.key, None, row)
             })
             .collect()
     };
@@ -178,37 +179,32 @@ impl Plane {
         ]
     }
 
-    /// The rows of `plane`'s points, and where each one stands in it.
-    pub fn points(
-        &self,
-        plane: Option<&GraphPointPlane>,
-        assets: &[AssetEntry],
-    ) -> (Vec<UiCollectionRow>, Vec<(String, Rect)>) {
+    /// The rows of `plane`'s points, with each point's position in the plane.
+    pub fn points(&self, plane: Option<&GraphPointPlane>, assets: &[AssetEntry]) -> Vec<UiCollectionRow> {
         let [width, height] = [self.bounds[2], self.bounds[3]];
         let points = plane.map_or(&[][..], |plane| &plane.points);
         let held = self.drag.as_ref().map(|drag| drag.index);
-        let row = |point: &GraphPlanePoint| {
-            let label = if point.label_asset {
-                asset_reference_label(assets, &point.label)
-            } else {
-                point.label.clone()
-            };
-            UiCollectionRow::new(point.index.to_string()).text("label", label)
-        };
-        let rect = |point: &GraphPlanePoint| {
-            let [x, y] = self
-                .preview
-                .filter(|_| held == Some(point.index))
-                .unwrap_or(point.normalized);
-            let rect = Rect {
-                x: x * width - POINT_RADIUS,
-                y: (1.0 - y) * height - POINT_RADIUS,
-                width: POINT_RADIUS * 2.0,
-                height: POINT_RADIUS * 2.0,
-            };
-            (point.index.to_string(), rect)
-        };
-        (points.iter().map(row).collect(), points.iter().map(rect).collect())
+        points
+            .iter()
+            .map(|point| {
+                let label = if point.label_asset {
+                    asset_reference_label(assets, &point.label)
+                } else {
+                    point.label.clone()
+                };
+                let [x, y] = self
+                    .preview
+                    .filter(|_| held == Some(point.index))
+                    .unwrap_or(point.normalized);
+                let rect = Rect {
+                    x: x * width - POINT_RADIUS,
+                    y: (1.0 - y) * height - POINT_RADIUS,
+                    width: POINT_RADIUS * 2.0,
+                    height: POINT_RADIUS * 2.0,
+                };
+                super::geometry::row_rect(UiCollectionRow::new(point.index.to_string()).text("label", label), rect)
+            })
+            .collect()
     }
 }
 

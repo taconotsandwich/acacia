@@ -79,7 +79,7 @@ impl DeclaredTools {
         let Some(collection) = elements.get("viewport-declared-tools") else {
             return;
         };
-        self.items.retain(commands, |slot, _, _| {
+        self.items.retain(commands, |slot, _| {
             tools.iter().any(|tool| {
                 slot.strip_prefix("image:").or_else(|| slot.strip_prefix("button:")) == Some(tool.id.as_str())
             })
