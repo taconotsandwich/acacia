@@ -20,10 +20,10 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `fixtures` | `Fixture`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture` |
+| `fixtures` | `Fixture`, the `FIXTURES` table, `FIXTURE_TARGET`, `stage_fixture`, and the acceptance fixtures' published paths (`ACCEPTANCE_ACACIA_CLI`, `ACCEPTANCE_EDITOR_UI_DRIVER`, `ACCEPTANCE_TEST_WORKER`) |
 | `test_artifacts` | `CargoArtifactSelector`, `capture_cargo_artifacts` (reads cargo's JSON messages), `publish_executable`, `contained` |
 | `import_artifacts` | `IMPORT_FIXTURE_WORKER`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host; `worker_sibling` names the copy beside a host, which `acacia-dev-check` links into a mutation build |
-| `acceptance_artifacts` | `ACCEPTANCE_TEST_WORKER`; installs the `wasm-bindgen` CLI that `Cargo.lock` pins |
+| `wasm_bindgen_cli` | Installs the `wasm-bindgen` CLI that `Cargo.lock` pins into `target/acacia-dev/wasm-bindgen`, building in `WASM_BINDGEN_BUILD` |
 | `target_device_artifacts` | `TargetRuntimeProbe`: packages `crates/acacia-acceptance/tests/fixtures/target_runtime_probe` for Android or the iOS simulator with the staged CLI |
 | `bench_project` | Clean copies of `samples/sample-core` for the benchmark examples |
 | `examples/` | `bundle-size`, `ci-backends`, `import-project`, `cli-workloads`, `build-stages` (feature `benchmarks`) |
@@ -108,14 +108,16 @@ Package: none. Zone: dev.
   `NAMED_STEP_PACKAGES`, so it has no breadth step.
 - Producer steps that run the binary: `import.fixture-worker`,
   `import.build-libtest-worker`, `coreclr.fixture-import-worker`,
-  `editor.play-child-fixture`, `editor.controlled-play-child-fixture`,
-  and the seven acceptance fixture steps in
-  `.config/just/verify/acceptance.just`.
+  `editor.play-child-fixture` and `web.fixture-wasm-bindgen`. No step
+  stages `controlled-play-child`, `acacia-cli`, `editor-ui-driver`,
+  `test-worker` or `target-device-runner`, or runs
+  `acceptance-target-runtime-probe`: they serve acacia-acceptance, which
+  is outside the verifier.
 
 ## Entry points
 
 - The `acacia-dev-fixtures` binary: `fixture <name>`,
   `build-import-fixture`, `coreclr-import-fixture`,
-  `acceptance-wasm-bindgen`, `acceptance-target-runtime-probe`.
+  `wasm-bindgen`, `acceptance-target-runtime-probe`.
 - The library modules above, for the dev crates that consume them.
 - The five examples, run by `just bench` through `benchmarks.toml`.

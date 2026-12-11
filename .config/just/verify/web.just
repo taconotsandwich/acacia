@@ -33,19 +33,19 @@ web-project-tests-managed-capture: import-fixture-worker
 
 # locked wasm-bindgen CLI fixture
 [private]
-[metadata("id=acceptance.fixture-wasm-bindgen", "timeout=1200", "host=web")]
-acceptance-fixture-wasm-bindgen:
-    rm -f target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen
-    cargo run -p acacia-dev-fixtures --locked -- acceptance-wasm-bindgen
+[metadata("id=web.fixture-wasm-bindgen", "timeout=1200", "host=web")]
+web-fixture-wasm-bindgen:
+    rm -f target/acacia-dev/wasm-bindgen/bin/wasm-bindgen
+    cargo run -p acacia-dev-fixtures --locked -- wasm-bindgen
 
 # WebAudio and AudioWorklet output in pinned Chrome for Testing
 [private, metadata("id=web.audio-output-state", "timeout=1800", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing")]
 [metadata("fixtures=wasm-bindgen")]
-web-audio-output-state: acceptance-fixture-wasm-bindgen
+web-audio-output-state: web-fixture-wasm-bindgen
     cargo test --locked -p acacia-audio --features dimension-2d,dimension-3d --test integration audio_web_output:: -- --ignored --nocapture
 
 # Browser capture PCM, permission, and lifecycle correctness
 [private, metadata("id=web.audio-input-state", "timeout=3600", "host=web", "probe=chrome-for-testing", "kind=libtest", "needs=chrome-for-testing,node")]
 [metadata("fixtures=wasm-bindgen")]
-web-audio-input-state: acceptance-fixture-wasm-bindgen
+web-audio-input-state: web-fixture-wasm-bindgen
     cargo test --locked -p acacia-audio --features dimension-2d,dimension-3d --test integration audio_web_input:: -- --ignored --nocapture

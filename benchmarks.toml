@@ -187,10 +187,10 @@ tools = {"node" = ["--version"]}
 platforms = ["linux", "macos", "windows"]
 
 [fixtures.wasm-bindgen]
-build = ["acceptance-wasm-bindgen"]
-output = "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen{exe}"
+build = ["wasm-bindgen"]
+output = "target/acacia-dev/wasm-bindgen/bin/wasm-bindgen{exe}"
 destination = "wasm-bindgen{exe}"
-environment = "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH"
+environment = "ACACIA_WASM_BINDGEN_PATH"
 
 [fixtures.import-worker]
 build = ["fixture", "import-worker"]

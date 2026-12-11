@@ -9,6 +9,6 @@
     "ACACIA_PLAY_CHILD_PATH": "target/acacia-dev/play-child-fixture/debug/acacia-play-child"
   },
   "wasm-bindgen": {
-    "ACACIA_ACCEPTANCE_WASM_BINDGEN_PATH": "target/acacia-dev/acceptance-wasm-bindgen/bin/wasm-bindgen"
+    "ACACIA_WASM_BINDGEN_PATH": "target/acacia-dev/wasm-bindgen/bin/wasm-bindgen"
   }
 }
