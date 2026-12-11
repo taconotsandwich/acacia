@@ -1,8 +1,6 @@
 use super::*;
-use acacia_project::native_build::{
-    ANDROID_MIN_OS_VERSION, IOS_MIN_OS_VERSION, MACOS_MIN_OS_VERSION, bundle_with_native_build_outputs,
-    native_step_output_dir,
-};
+use acacia_project::native_build::{bundle_with_native_build_outputs, native_step_output_dir};
+use acacia_project::platform::{ANDROID_MIN_OS_VERSION, IOS_MIN_OS_VERSION, MACOS_MIN_OS_VERSION};
 
 fn write_project_manifest(project_dir: &Path, extra: &str) {
     std::fs::write(
@@ -226,15 +224,15 @@ fn android_ndk_toolchain_resolver_populates_cc_cxx_ar_and_ndk_root() {
     assert_eq!(resolved.cxx, bin.join("aarch64-linux-android26-clang++"));
     assert_eq!(resolved.ar, bin.join("llvm-ar"));
     assert_eq!(
-        acacia_project::native_build::default_min_os_version("macos"),
+        acacia_project::platform::default_min_os_version("macos"),
         Some(MACOS_MIN_OS_VERSION)
     );
     assert_eq!(
-        acacia_project::native_build::default_min_os_version("ios"),
+        acacia_project::platform::default_min_os_version("ios"),
         Some(IOS_MIN_OS_VERSION)
     );
     assert_eq!(
-        acacia_project::native_build::default_min_os_version("android"),
+        acacia_project::platform::default_min_os_version("android"),
         Some(ANDROID_MIN_OS_VERSION)
     );
 }

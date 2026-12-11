@@ -8,15 +8,7 @@ use std::time::Instant;
 
 use crate::bundle_staging::{host_platform_token, portable_bundle_path};
 use crate::manifest::{BundleNativeLibrary, BundleSection, NativeBuildStep};
-
-/// Minimum macOS deployment version passed to native build steps.
-pub const MACOS_MIN_OS_VERSION: &str = "13.0";
-
-/// Minimum iOS deployment version passed to native build steps.
-pub const IOS_MIN_OS_VERSION: &str = "26.0";
-
-/// Minimum Android API level passed to native build steps.
-pub const ANDROID_MIN_OS_VERSION: &str = "26";
+use crate::platform::default_min_os_version;
 
 /// Resolved Android NDK compiler and archiver paths handed to Android native steps.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -115,16 +107,6 @@ pub enum NativeBuildError {
         sdk: &'static str,
         detail: String,
     },
-}
-
-/// Default minimum OS version for targets that define one.
-pub const fn default_min_os_version(target: &str) -> Option<&'static str> {
-    match target.as_bytes() {
-        b"macos" => Some(MACOS_MIN_OS_VERSION),
-        b"ios" | b"ios-sim" => Some(IOS_MIN_OS_VERSION),
-        b"android" => Some(ANDROID_MIN_OS_VERSION),
-        _ => None,
-    }
 }
 
 /// Apple `xcrun --sdk` name for Apple targets.

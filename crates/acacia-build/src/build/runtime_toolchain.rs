@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use acacia_project::platform::{ANDROID_MIN_OS_VERSION, IOS_MIN_OS_VERSION};
 use acacia_project::toolchain::resolve_mingw_tool;
 
 use crate::platform::TargetPlatform;
@@ -14,7 +15,7 @@ pub(super) fn configure_runtime_build_env(
     match target {
         TargetPlatform::Android => configure_android_runtime_build_env(command),
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
-            command.env("IPHONEOS_DEPLOYMENT_TARGET", crate::platform::IOS_DEPLOYMENT_TARGET);
+            command.env("IPHONEOS_DEPLOYMENT_TARGET", IOS_MIN_OS_VERSION);
             Ok(())
         }
         TargetPlatform::Windows
@@ -205,8 +206,8 @@ pub(super) fn resolve_android_native_toolchain_from_ndk(
             ndk.display()
         ))
     })?;
-    let clang = bin_dir.join("aarch64-linux-android26-clang");
-    let clangxx = bin_dir.join("aarch64-linux-android26-clang++");
+    let clang = bin_dir.join(format!("aarch64-linux-android{ANDROID_MIN_OS_VERSION}-clang"));
+    let clangxx = bin_dir.join(format!("aarch64-linux-android{ANDROID_MIN_OS_VERSION}-clang++"));
     let ar = bin_dir.join("llvm-ar");
     for tool in [&clang, &clangxx, &ar] {
         if !tool.exists() {

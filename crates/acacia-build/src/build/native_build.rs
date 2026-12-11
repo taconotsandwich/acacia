@@ -1,7 +1,7 @@
 use acacia_project::native_build::{
-    NativeBuildContext, default_min_os_version, has_applicable_native_steps, resolve_apple_sdk_path,
-    run_native_build_steps,
+    NativeBuildContext, has_applicable_native_steps, resolve_apple_sdk_path, run_native_build_steps,
 };
+use acacia_project::platform::default_min_os_version;
 
 use crate::platform::TargetPlatform;
 

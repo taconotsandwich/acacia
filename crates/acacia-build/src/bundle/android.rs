@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_fs::{WalkOptions, copy_dir_if_exists, walk_files};
 use acacia_project::bundle_staging::{StagedDestinations, reserve_destination, stage_native_libraries};
 use acacia_project::manifest::BundleSection;
+use acacia_project::platform::ANDROID_MIN_OS_VERSION;
 
 use super::apple::xml_escaped;
 use super::{find_named_or_ext, identifier_suffix};
@@ -130,7 +131,7 @@ android {{
 
     defaultConfig {{
         applicationId = "com.acacia.{id}"
-        minSdk = 26
+        minSdk = {ANDROID_MIN_OS_VERSION}
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
