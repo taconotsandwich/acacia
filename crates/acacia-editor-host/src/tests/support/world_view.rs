@@ -84,6 +84,8 @@ pub struct TestWorldView {
     light_drag: Option<(LightEdit, LightEdit)>,
     /// The node a pick anywhere lands on.
     pub(crate) picked: Option<String>,
+    /// The pose a gizmo drag to anywhere moves its node to.
+    pub(crate) gizmo_drag: Option<NodePose3D>,
     /// Nodes shown at single buffer pixels, which a rectangle meets when it
     /// holds their pixel.
     pub(crate) node_points: Vec<(String, [f32; 2])>,
@@ -120,6 +122,7 @@ impl TestWorldView {
             light_handle: None,
             light_drag: None,
             picked: None,
+            gizmo_drag: None,
             node_points: Vec::new(),
             marquee: Rc::default(),
             pointer_script: None,
@@ -248,7 +251,7 @@ impl WorldView for TestWorldView {
     }
 
     fn gizmo_drag_to(&self, _x: f64, _y: f64) -> Option<NodePose3D> {
-        None
+        self.gizmo_drag
     }
 
     fn gpu_ready(&self) -> bool {

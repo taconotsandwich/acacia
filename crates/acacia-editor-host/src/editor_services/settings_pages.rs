@@ -125,3 +125,7 @@ impl EditorServices {
             ));
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/editor_services/settings_pages.rs"]
+mod tests;

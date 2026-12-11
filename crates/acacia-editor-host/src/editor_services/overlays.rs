@@ -225,3 +225,7 @@ impl EditorServices {
             .push_console_entry(acacia_editor::state::ConsoleEntry::error(error, "editor overlays"));
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/editor_services/overlays.rs"]
+mod tests;

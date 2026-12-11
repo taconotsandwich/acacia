@@ -209,3 +209,40 @@ fn native_windows_follow_mounts_prompts_events_intervals_and_reload_in_memory() 
             .any(|call| call.contains("window.closed"))
     );
 }
+
+/// A window that only opens in a native window of its own, so a failed
+/// native window leaves it no dock home to fall back to.
+const FLOATING_WINDOW: &str = r#"
+#[derive(Default)]
+struct Floating;
+#[editor_window(id = "fixture.floating", title = "Floating Window", dock = "Floating")]
+impl EditorWindow for Floating {
+    fn on_disable(&mut self, _: &WindowHandle) -> Result<(), String> { record("floating.disable"); Ok(()) }
+}
+"#;
+
+#[test]
+fn a_rust_window_whose_native_window_fails_to_open_is_retired() {
+    let fixture = Fixture::new();
+    source(&fixture, "first");
+    writeln!(
+        std::fs::OpenOptions::new().append(true).open(&fixture.source).unwrap(),
+        "{FLOATING_WINDOW}"
+    )
+    .unwrap();
+    fixture.build();
+    let services = fixture.services();
+    fixture.install(&services);
+    services.dock().borrow_mut().open_or_select_panel("fixture.floating");
+    services.sync_extension_windows();
+    assert!(services.dock().borrow().is_floating("fixture.floating"));
+    assert!(services.extension_window_content("fixture.floating").is_some());
+    let before = fixture.calls().len();
+
+    services.complete_floating_window("fixture.floating", Err("creation failed".into()));
+
+    assert!(!services.dock().borrow().is_panel_mounted("fixture.floating"));
+    assert!(services.extension_window_content("fixture.floating").is_none());
+    assert_eq!(fixture.calls()[before..], ["first:floating.disable".to_owned()]);
+    services.shutdown_with_host();
+}
