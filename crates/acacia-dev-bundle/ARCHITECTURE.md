@@ -52,9 +52,8 @@ Package: none. Zone: dev.
 1. `build_bundle` takes the staging lock, resolves the plan, captures
    the engine identity, builds .NET and the cargo binaries, then checks
    the source identity is unchanged. The CLI and play child use
-   `scoped_cargo_features` from `acacia-engine-packages`. The bundle CLI
-   also enables `import` and enables `editor` when the selection includes
-   `acacia-editor`.
+   `scoped_cargo_features` from `acacia-engine-packages`; the CLI also
+   enables `import`, and `editor` when the selection has `acacia-editor`.
 2. A plan with the editor or launcher artifact builds both applications
    and stages a headed bundle (target/dev-app.noindex/acacia.app on
    macOS, target/dev-bundle/acacia-<platform> on Linux); otherwise a
@@ -64,10 +63,9 @@ Package: none. Zone: dev.
    `.tar.gz`.
 4. `install` builds a release bundle, copies it into a transaction
    directory, bundles the native libraries into the copy, signs it on
-   macOS and commits payload, desktop entry,
-   receipt and `acacia` link together. `dev install` builds a bundle into
-   a named slot and re-points the command links only when that slot is
-   active.
+   macOS and commits payload, desktop entry, receipt and `acacia` link
+   together. `dev install` builds a bundle into a named slot and re-points
+   the command links only when that slot is active.
 
 ## Invariants and decisions
 
@@ -93,7 +91,6 @@ Package: none. Zone: dev.
    `AcaciaDotnetOutputRoot` while holding the root's lock; only the whole
    engine's plain editor build, which tests read without building, uses
    target/dotnet. The source generator and weaver build under that root.
-
 9. Native libraries are bundled into real-file copies only: a staged
    bundle links its tools into `target/` and finds the pinned libraries
    through the development environment (absolute install names on macOS,
