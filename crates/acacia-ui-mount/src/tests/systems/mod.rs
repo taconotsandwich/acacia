@@ -3,6 +3,7 @@
 
 use crate::systems::hit_test::canvas_pointer_position;
 
+mod bind_style;
 pub(super) mod draw_list;
 mod inline_spans;
 pub(super) mod keyed;

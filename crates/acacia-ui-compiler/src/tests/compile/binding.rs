@@ -1,7 +1,7 @@
 //! Bindings: what an element offers, and the named slot a consumer writes.
 
 use acacia_ui_api::{UiBindingId, UiPropertyId};
-use acacia_ui_core::compiled::{CompiledBindingKind, CompiledUiDocument};
+use acacia_ui_core::compiled::{CompiledBindingKind, CompiledBindingTarget, CompiledUiDocument};
 
 use super::{compile, document, kinds};
 use crate::diagnostic::{UiCompileErrorKind, UiCompileErrors};
@@ -37,7 +37,7 @@ fn a_numeric_field_value_is_a_number_and_multiline_values_are_text() {
 fn a_text_binding_needs_an_unambiguous_slot() {
     let document = body(r#"<label acacia-bind-text="score">0</label>"#).expect("a text slot binding compiles");
     let binding = document.bindings()[0];
-    assert_eq!(binding.target, UiPropertyId::TEXT);
+    assert_eq!(binding.target, CompiledBindingTarget::Property(UiPropertyId::TEXT));
     let slot = document.binding_slot_of(&binding).expect("the binding names a slot");
     assert_eq!(document.string(slot.name), "score");
 
@@ -308,4 +308,141 @@ fn leading_bang_and_disabled_hidden_bindings_record_inversion_only_on_booleans()
     // Legacy `data-bind-visible` is author data, not an engine binding. // legacy-rejected-in-test
     let legacy = body(r#"<div data-bind-visible="shown"></div>"#).unwrap(); // legacy-rejected-in-test
     assert!(legacy.bindings().is_empty());
+}
+
+#[test]
+fn style_bindings_compile_for_slots_and_templates() {
+    let compiled = compile(&document(
+        "<template name=\"row\">\
+         <div acacia-item-key=\"$key\" style=\"height: 20px; --depth: 0; --weight: 1 !important\" \
+              acacia-bind-style=\"--depth: $item.depth; --weight: $item.weight;\"></div>\
+         </template>",
+        "<div style=\"--bar-height: 0\" acacia-bind-style=\"--bar-height: height\"></div>\
+         <div acacia-items=\"rows\" acacia-item-template=\"row\"></div>",
+    ))
+    .expect("valid style bindings compile");
+
+    assert_eq!(compiled.bindings().len(), 1);
+    let slot_binding = compiled.bindings()[0];
+    assert_eq!(
+        slot_binding.target,
+        CompiledBindingTarget::CustomProperty { declaration: 0 }
+    );
+    assert!(!slot_binding.inverted);
+    let slot = compiled.binding_slot_of(&slot_binding).unwrap();
+    assert_eq!(compiled.string(slot.name), "height");
+    assert_eq!(slot.kind, CompiledBindingKind::Number);
+
+    assert_eq!(compiled.item_bindings().len(), 2);
+    assert_eq!(
+        compiled.item_bindings()[0].target,
+        CompiledBindingTarget::CustomProperty { declaration: 1 }
+    );
+    assert_eq!(
+        compiled.item_bindings()[1].target,
+        CompiledBindingTarget::CustomProperty { declaration: 2 }
+    );
+    assert!(
+        compiled
+            .collection_fields()
+            .iter()
+            .all(|f| f.kind == CompiledBindingKind::Number)
+    );
+}
+
+#[test]
+fn style_bindings_reject_every_invalid_form() {
+    let cases = [
+        // Missing target / no style attribute / case mismatch
+        r#"<div acacia-bind-style="--depth: depth"></div>"#,
+        r#"<div style="height: 20px" acacia-bind-style="--depth: depth"></div>"#,
+        r#"<div style="--Depth: 0" acacia-bind-style="--depth: depth"></div>"#,
+        // Ordinary CSS property as target
+        r#"<div style="height: 20px" acacia-bind-style="height: height"></div>"#,
+        // Duplicate target in acacia-bind-style
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: a; --depth: b"></div>"#,
+        // Duplicate declaration in style attribute
+        r#"<div style="--depth: 0; --depth: 1" acacia-bind-style="--depth: a"></div>"#,
+        // Inversion
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: !flag"></div>"#,
+        // Literals and expressions
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: 12"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: 12px"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: true"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: 'abc'"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: a + b"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: calc(1px)"></div>"#,
+        // Empty / malformed entries
+        r#"<div style="--depth: 0" acacia-bind-style=""></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style=";"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: a;; --depth: b"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--: a"></div>"#,
+        // Item reference outside template
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: $item.depth"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: $key"></div>"#,
+        r#"<div style="--depth: 0" acacia-bind-style="--depth: $index"></div>"#,
+    ];
+    for bad in cases {
+        let errors = body(bad).expect_err(&format!("expected compile error for: {bad}"));
+        assert!(
+            errors
+                .errors()
+                .iter()
+                .any(|e| matches!(e.kind, UiCompileErrorKind::InvalidStyleBinding { .. })),
+            "expected InvalidStyleBinding for {bad}, got {:?}",
+            kinds(&errors)
+        );
+    }
+
+    // Template rejections: $key, $index, inversion, expressions, plain slot name.
+    let template_cases = [
+        r#"<div acacia-item-key="$key" style="--d: 0" acacia-bind-style="--d: $key"></div>"#,
+        r#"<div acacia-item-key="$key" style="--d: 0" acacia-bind-style="--d: $index"></div>"#,
+        r#"<div acacia-item-key="$key" style="--d: 0" acacia-bind-style="--d: !$item.depth"></div>"#,
+        r#"<div acacia-item-key="$key" style="--d: 0" acacia-bind-style="--d: $item.depth * 2"></div>"#,
+        r#"<div acacia-item-key="$key" style="--d: 0" acacia-bind-style="--d: 5"></div>"#,
+        r#"<div acacia-item-key="$key" style="--d: 0" acacia-bind-style="--d: depth"></div>"#,
+    ];
+    for tpl in template_cases {
+        let doc = document(
+            &format!("<template name=\"row\">{tpl}</template>"),
+            "<div acacia-items=\"rows\" acacia-item-template=\"row\"></div>",
+        );
+        let errors = compile(&doc).expect_err(&format!("expected template compile error for: {tpl}"));
+        assert!(
+            errors
+                .errors()
+                .iter()
+                .any(|e| matches!(e.kind, UiCompileErrorKind::InvalidStyleBinding { .. })),
+            "expected InvalidStyleBinding for {tpl}, got {:?}",
+            kinds(&errors)
+        );
+    }
+
+    // Kind conflicts: slot bound to text + style binding, and item field bound to text + style binding.
+    let slot_conflict =
+        body(r#"<label acacia-bind-text="shared">0</label><div style="--d: 0" acacia-bind-style="--d: shared"></div>"#)
+            .expect_err("slot kind conflict must fail");
+    assert!(
+        slot_conflict
+            .errors()
+            .iter()
+            .any(|e| matches!(e.kind, UiCompileErrorKind::ConflictingBindingKind { .. }))
+    );
+
+    let field_conflict = compile(&document(
+        "<template name=\"row\">\
+         <div acacia-item-key=\"$key\" style=\"--d: 0\" acacia-bind-style=\"--d: $item.shared\">\
+         <label acacia-bind-text=\"$item.shared\"></label></div>\
+         </template>",
+        "<div acacia-items=\"rows\" acacia-item-template=\"row\"></div>",
+    ))
+    .expect_err("item field kind conflict must fail");
+    assert!(
+        field_conflict
+            .errors()
+            .iter()
+            .any(|e| matches!(e.kind, UiCompileErrorKind::ConflictingItemFieldKind { .. }))
+    );
 }

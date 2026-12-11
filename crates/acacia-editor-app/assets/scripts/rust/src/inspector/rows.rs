@@ -29,16 +29,6 @@ impl RowContext {
     }
 }
 
-/// The class that indents a field row by the `Group` foldouts it sits in,
-/// or a foldout's header by those around it and its own; four deep and more
-/// share the deepest indent.
-fn foldout_depth(depth: usize) -> String {
-    match depth.min(4) {
-        0 => String::new(),
-        depth => format!("foldout-depth-{depth}"),
-    }
-}
-
 /// What a row's editor kind makes it: the delegate Slint shows it with and,
 /// for a field, the control that edits it.
 #[derive(Clone, Copy)]
@@ -171,12 +161,12 @@ pub fn field_row(
     let ui_row = UiCollectionRow::new(&row.key)
         .text("kind", shape.class(scrubbable))
         .text("card-slice", card_slice)
-        .text(
+        .number(
             "foldout-depth",
             if shape.field || shape.foldout {
-                foldout_depth(row.hints.foldout.len())
+                row.hints.foldout.len().min(4) as f64
             } else {
-                String::new()
+                0.0
             },
         )
         .text("header", header_class(removable, check, help))
@@ -272,7 +262,6 @@ pub fn field_row(
         .flag("ui-element", shape.ui_element)
         .flag("ui-selectable", !row.field_key.is_empty())
         .text("ui-element-state", if row.is_modified { "selected" } else { "" })
-        .text("ui-element-depth", format!("depth-{}", row.array_index.clamp(0, 16)))
         .flag("ui-element-branch", row.fixed_size)
         .flag("toggle", shape.toggle)
         .flag("checked", row.value == "true")

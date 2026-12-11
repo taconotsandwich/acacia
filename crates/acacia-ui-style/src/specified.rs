@@ -94,6 +94,42 @@ impl Declaration {
             _ => None,
         }
     }
+
+    /// Replace a custom property declaration's value with a finite numeric
+    /// literal, reporting whether the declaration changed.
+    pub fn set_custom_property_number(&mut self, value: f64) -> bool {
+        if !value.is_finite() || !matches!(self.value.target, DeclarationTarget::Custom(_)) {
+            return false;
+        }
+        let normalized = if value == 0.0 { 0.0 } else { value };
+        let formatted = normalized.to_string();
+        if self.value.css == formatted
+            && matches!(self.value.reading, Reading::Deferred)
+            && self.value.references.is_empty()
+        {
+            return false;
+        }
+        self.value.css = formatted;
+        self.value.reading = Reading::Deferred;
+        self.value.references.clear();
+        true
+    }
+
+    /// Append `<name>: <value>` (with ` !important` when set) to `output` when
+    /// this declaration targets a custom property, reporting whether anything
+    /// was written.
+    pub fn write_custom_property(&self, output: &mut String) -> bool {
+        let Some(name) = self.value.custom_property() else {
+            return false;
+        };
+        output.push_str(name);
+        output.push_str(": ");
+        output.push_str(&self.value.css);
+        if self.important {
+            output.push_str(" !important");
+        }
+        true
+    }
 }
 
 /// One declaration's value, as the author wrote it.

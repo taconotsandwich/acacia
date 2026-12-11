@@ -117,7 +117,10 @@ fn a_template_binding_reads_a_field_a_key_or_a_position() {
     assert_eq!(compiled.string(field.name), "label");
     assert_eq!(field.kind, CompiledBindingKind::Text);
     let root = compiled.item_bindings()[2];
-    assert_eq!(root.target, UiPropertyId::CLASS);
+    assert_eq!(
+        root.target,
+        acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS)
+    );
     assert_eq!(root.element, compiled.item_templates()[0].root);
 }
 

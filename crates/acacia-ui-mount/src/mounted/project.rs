@@ -15,13 +15,13 @@ use std::sync::Arc;
 
 use crate::mounted::compiled::{UiItemBinding, UiItemTemplate, UiTextSlot};
 use acacia_ui_api::{UiCollectionId, UiPropertyId};
-use acacia_ui_core::CompiledItemSource;
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_core::dom::DomNode;
+use acacia_ui_core::{CompiledBindingTarget, CompiledItemSource};
 use acacia_ui_layout::{DirtyFlags, LayoutTree, VisualOrder};
 use acacia_ui_style::{
-    ContainIntrinsicBlockSize, ContainerBox, Declaration, DomAccess, LengthPercentageAuto, PseudoState,
-    QueryContainers, StyleContext, StyleResolver,
+    ComputedStyle, ContainIntrinsicBlockSize, ContainerBox, Declaration, DomAccess, LengthPercentageAuto,
+    MediaEnvironment, PseudoState, QueryContainers, StyleContext, StyleResolver,
 };
 
 use super::collection::{ProjectedItem, UiCollectionRecord, UiProjection};
@@ -509,11 +509,14 @@ impl MountedUiInstance {
             probe_idx,
             parent_idx: element,
         };
+        let style_attr =
+            (!root_node.inline_style.is_empty()).then(|| super::values::format_inline_style(&root_node.inline_style));
         let probe = TemplateRootDom {
             mounted,
             probe_idx,
             parent_idx: element,
             root: root_node,
+            style_attr,
         };
         let (computed, _) = StyleResolver::resolve_with_diagnostics(
             &probe,
@@ -525,7 +528,10 @@ impl MountedUiInstance {
                 containers: &containers,
             },
         );
-        if let LengthPercentageAuto::Px(height) = computed.height
+        let bound_size_varies =
+            self.row_root_size_reads_bound_property(template, root_node, parent_style, element, media, &computed);
+        if !bound_size_varies
+            && let LengthPercentageAuto::Px(height) = computed.height
             && height.is_finite()
             && height > 0.0
         {
@@ -537,9 +543,99 @@ impl MountedUiInstance {
             {
                 est
             }
-            _ => 24.0,
+            _ => match computed.height {
+                LengthPercentageAuto::Px(height) if height.is_finite() && height > 0.0 => height,
+                _ => 24.0,
+            },
         };
         Some(CompiledListLayout::Variable { estimate, overscan })
+    }
+
+    fn row_root_size_reads_bound_property(
+        &self,
+        template: &UiItemTemplate,
+        root_node: &DomNode,
+        parent_style: &ComputedStyle,
+        element: u32,
+        media: MediaEnvironment,
+        base: &ComputedStyle,
+    ) -> bool {
+        let bound_declarations: Vec<usize> = template
+            .bindings
+            .iter()
+            .filter(|binding| binding.element == template.dom.root)
+            .filter_map(|binding| match binding.target {
+                CompiledBindingTarget::CustomProperty { declaration } => Some(declaration as usize),
+                CompiledBindingTarget::Property(_) => None,
+            })
+            .collect();
+        if bound_declarations.is_empty() {
+            return false;
+        }
+        let reads_bound_custom = bound_declarations.iter().any(|&idx| {
+            root_node
+                .inline_style
+                .get(idx)
+                .and_then(|decl| decl.value.custom_property())
+                .is_some_and(|name| base.custom_dependencies.reads(name))
+        });
+        let reads_style_attr = self.stylesheets.iter().any(|sheet| {
+            sheet
+                .rules
+                .iter()
+                .any(|rule| rule.selectors.iter().any(|selector| selector.reads_style_attribute()))
+        });
+        if !reads_bound_custom && !reads_style_attr {
+            return false;
+        }
+        let mounted = self.view();
+        let probe_idx = mounted.len() as u32;
+        let containers = TemplateRootContainers {
+            inner: crate::containers::Containers::stored(mounted),
+            probe_idx,
+            parent_idx: element,
+        };
+        let mut probed_root = root_node.clone();
+        for sample in [0.0, 1.0, 1000.0] {
+            let mut changed = false;
+            for &decl_idx in &bound_declarations {
+                if let Some(decl) = probed_root.inline_style.get_mut(decl_idx) {
+                    changed |= decl.set_custom_property_number(sample);
+                }
+            }
+            if !changed {
+                continue;
+            }
+            let style_attr = Some(super::values::format_inline_style(&probed_root.inline_style));
+            let probe = TemplateRootDom {
+                mounted,
+                probe_idx,
+                parent_idx: element,
+                root: &probed_root,
+                style_attr,
+            };
+            let (alt, _) = StyleResolver::resolve_with_diagnostics(
+                &probe,
+                probe_idx,
+                Some(parent_style),
+                &self.stylesheets,
+                StyleContext {
+                    media,
+                    containers: &containers,
+                },
+            );
+            if alt.height != base.height
+                || alt.min_height != base.min_height
+                || alt.max_height != base.max_height
+                || alt.padding.top != base.padding.top
+                || alt.padding.bottom != base.padding.bottom
+                || alt.border_width.top != base.border_width.top
+                || alt.border_width.bottom != base.border_width.bottom
+            {
+                return true;
+            }
+        }
+        false
     }
 }
 
@@ -548,6 +644,7 @@ struct TemplateRootDom<'a> {
     probe_idx: u32,
     parent_idx: u32,
     root: &'a DomNode,
+    style_attr: Option<String>,
 }
 
 impl DomAccess for TemplateRootDom<'_> {
@@ -609,6 +706,9 @@ impl DomAccess for TemplateRootDom<'_> {
 
     fn attribute(&self, idx: u32, name: &str) -> Option<&str> {
         if idx == self.probe_idx {
+            if name.eq_ignore_ascii_case("style") {
+                return self.style_attr.as_deref().or_else(|| self.root.attribute(name));
+            }
             self.root.attribute(name)
         } else {
             self.mounted.attribute(idx, name)
@@ -759,11 +859,13 @@ fn item_value(binding: &UiItemBinding, record: &UiCollectionRecord, position: us
     match binding.source {
         CompiledItemSource::Field(field) => record.field(field).cloned(),
         CompiledItemSource::Key => Some(match binding.target {
-            UiPropertyId::SELECTED_KEY => UiBindingValue::CollectionKey(record.key.clone()),
+            CompiledBindingTarget::Property(UiPropertyId::SELECTED_KEY) => {
+                UiBindingValue::CollectionKey(record.key.clone())
+            }
             _ => UiBindingValue::text(key_text(&record.key)),
         }),
         CompiledItemSource::Index => Some(match binding.target {
-            UiPropertyId::SELECTED_INDEX => UiBindingValue::integer(position as i64),
+            CompiledBindingTarget::Property(UiPropertyId::SELECTED_INDEX) => UiBindingValue::integer(position as i64),
             _ => UiBindingValue::text(position.to_string()),
         }),
     }

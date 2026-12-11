@@ -37,9 +37,9 @@ pub use acacia_ui_core::{UiAuthoredElementRole, authored_element_is_void, author
 pub use compile::{compile_ui_document, compile_ui_source, is_authoring_identity};
 #[cfg(any(feature = "authoring", test))]
 pub use descriptor::{
-    UiAttributeDescription, UiAttributeRole, UiBindingDescription, UiComponentDescription, UiComponentParamDescription,
-    UiComponentSlotDescription, UiDocumentDescription, UiElementDescription, UiPackageDescription,
-    describe_ui_document, describe_ui_source,
+    UiAttributeDescription, UiAttributeRole, UiBindingDescription, UiBindingTargetDescription, UiComponentDescription,
+    UiComponentParamDescription, UiComponentSlotDescription, UiDocumentDescription, UiElementDescription,
+    UiPackageDescription, describe_ui_document, describe_ui_source,
 };
 pub use diagnostic::{UiCompileError, UiCompileErrorKind, UiCompileErrors};
 pub use manifest::{AUTHORING_MANIFEST_PATH, assemble_authoring_manifest};

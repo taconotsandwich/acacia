@@ -1,10 +1,11 @@
 //! Compiling binding attributes into the named slots a consumer writes.
 
 use acacia_ui_api::{SELECTION_MODE_ATTRIBUTE, UiBindingId, UiPropertyId, UiSelectionMode};
+use acacia_ui_core::authoring::BIND_STYLE_ATTRIBUTE;
 use acacia_ui_core::compiled::{
-    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, CompiledItemBinding,
-    CompiledItemSource, CompiledNodeId, INDEX_REFERENCE, ITEM_REFERENCE, KEY_REFERENCE, binding_inverts,
-    binding_selection_mode, bound_property,
+    CompiledBinding, CompiledBindingKind, CompiledBindingSlot, CompiledBindingSurface, CompiledBindingTarget,
+    CompiledItemBinding, CompiledItemSource, CompiledNodeId, CompiledNodeKind, INDEX_REFERENCE, ITEM_REFERENCE,
+    KEY_REFERENCE, binding_inverts, binding_selection_mode, bound_property,
 };
 
 use crate::compile::{DocumentBuilder, is_authoring_identity};
@@ -107,11 +108,258 @@ impl DocumentBuilder<'_> {
                 continue;
             }
             let inverted = binding_inverts(name) ^ bang;
+            let target = CompiledBindingTarget::Property(target);
             match self.template {
                 Some(template) => {
                     self.record_item_binding(template, id, target, name, slot_name, kind, inverted, range);
                 }
                 None => self.record_slot_binding(id, target, name, slot_name, kind, inverted, range),
+            }
+        }
+        self.record_style_bindings(element, id, range);
+    }
+
+    /// Record every `acacia-bind-style` custom property binding on `element`.
+    fn record_style_bindings(&mut self, element: &UiSourceElement, id: CompiledNodeId, range: UiSourceRange) {
+        let mut seen_attribute = false;
+        let mut declared_properties: Vec<String> = Vec::new();
+        for (name, raw_value) in &element.attributes {
+            if name != BIND_STYLE_ATTRIBUTE {
+                continue;
+            }
+            if seen_attribute {
+                self.error(
+                    range,
+                    UiCompileErrorKind::DuplicateBinding {
+                        attribute: name.clone(),
+                    },
+                );
+                continue;
+            }
+            seen_attribute = true;
+            let value = self.substitute(raw_value, range);
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                self.error(
+                    range,
+                    UiCompileErrorKind::InvalidStyleBinding {
+                        value,
+                        reason: "expected one or more '--property: source' entries".to_owned(),
+                    },
+                );
+                continue;
+            }
+            // Allow one optional trailing semicolon as in CSS declaration lists.
+            let body = trimmed.strip_suffix(';').unwrap_or(trimmed);
+            if body.trim().is_empty() {
+                self.error(
+                    range,
+                    UiCompileErrorKind::InvalidStyleBinding {
+                        value,
+                        reason: "expected one or more '--property: source' entries".to_owned(),
+                    },
+                );
+                continue;
+            }
+            for raw_entry in body.split(';') {
+                let entry = raw_entry.trim();
+                if entry.is_empty() {
+                    self.error(
+                        range,
+                        UiCompileErrorKind::InvalidStyleBinding {
+                            value: value.clone(),
+                            reason: "empty style binding entry".to_owned(),
+                        },
+                    );
+                    continue;
+                }
+                self.record_style_binding_entry(id, entry, &mut declared_properties, range);
+            }
+        }
+    }
+
+    fn record_style_binding_entry(
+        &mut self,
+        id: CompiledNodeId,
+        entry: &str,
+        declared_properties: &mut Vec<String>,
+        range: UiSourceRange,
+    ) {
+        let Some((raw_prop, raw_source)) = entry.split_once(':') else {
+            self.error(
+                range,
+                UiCompileErrorKind::InvalidStyleBinding {
+                    value: entry.to_owned(),
+                    reason: "expected '--property: source'".to_owned(),
+                },
+            );
+            return;
+        };
+        let prop = raw_prop.trim();
+        let source = raw_source.trim();
+        if !prop.starts_with("--") {
+            self.error(
+                range,
+                UiCompileErrorKind::InvalidStyleBinding {
+                    value: entry.to_owned(),
+                    reason: format!("'{prop}' is not a CSS custom property; target must start with '--'"),
+                },
+            );
+            return;
+        }
+        if !is_custom_property_name(prop) {
+            self.error(
+                range,
+                UiCompileErrorKind::InvalidStyleBinding {
+                    value: entry.to_owned(),
+                    reason: format!("'{prop}' is not a valid custom property name"),
+                },
+            );
+            return;
+        }
+        if declared_properties.iter().any(|existing| existing == prop) {
+            self.error(
+                range,
+                UiCompileErrorKind::InvalidStyleBinding {
+                    value: entry.to_owned(),
+                    reason: format!("duplicate binding for '{prop}' on the same element"),
+                },
+            );
+            return;
+        }
+        declared_properties.push(prop.to_owned());
+
+        let matching: Vec<u32> = match &self.nodes[id.index() as usize].kind {
+            CompiledNodeKind::Element(compiled) => compiled
+                .inline_style
+                .iter()
+                .enumerate()
+                .filter_map(|(idx, decl)| (decl.value.custom_property() == Some(prop)).then_some(idx as u32))
+                .collect(),
+            CompiledNodeKind::Text(_) => Vec::new(),
+        };
+        let declaration = match matching.as_slice() {
+            [declaration] => *declaration,
+            [] => {
+                self.error(
+                    range,
+                    UiCompileErrorKind::InvalidStyleBinding {
+                        value: entry.to_owned(),
+                        reason: format!("'{prop}' is not declared in this element's style attribute"),
+                    },
+                );
+                return;
+            }
+            _ => {
+                self.error(
+                    range,
+                    UiCompileErrorKind::InvalidStyleBinding {
+                        value: entry.to_owned(),
+                        reason: format!("'{prop}' is declared more than once in this element's style attribute"),
+                    },
+                );
+                return;
+            }
+        };
+
+        if source.is_empty() {
+            self.error(
+                range,
+                UiCompileErrorKind::InvalidStyleBinding {
+                    value: entry.to_owned(),
+                    reason: "missing binding source".to_owned(),
+                },
+            );
+            return;
+        }
+        if source.starts_with('!') {
+            self.error(
+                range,
+                UiCompileErrorKind::InvalidStyleBinding {
+                    value: entry.to_owned(),
+                    reason: "style bindings cannot be inverted".to_owned(),
+                },
+            );
+            return;
+        }
+
+        let target = CompiledBindingTarget::CustomProperty { declaration };
+        match self.template {
+            Some(template) => {
+                if source == KEY_REFERENCE || source == INDEX_REFERENCE {
+                    self.error(
+                        range,
+                        UiCompileErrorKind::InvalidStyleBinding {
+                            value: entry.to_owned(),
+                            reason: format!("'{source}' is not valid here; expected '$item.<field>'"),
+                        },
+                    );
+                    return;
+                }
+                let Some(field) = source
+                    .strip_prefix(ITEM_REFERENCE)
+                    .and_then(|rest| rest.strip_prefix('.'))
+                else {
+                    self.error(
+                        range,
+                        UiCompileErrorKind::InvalidStyleBinding {
+                            value: entry.to_owned(),
+                            reason: "inside an item template, source must be '$item.<field>'".to_owned(),
+                        },
+                    );
+                    return;
+                };
+                if !is_authoring_identity(field) {
+                    self.error(
+                        range,
+                        UiCompileErrorKind::InvalidStyleBinding {
+                            value: entry.to_owned(),
+                            reason: format!("'{source}' is not a valid '$item.<field>' reference"),
+                        },
+                    );
+                    return;
+                }
+                let Some(field_id) = self.item_field(field, CompiledBindingKind::Number, range) else {
+                    return;
+                };
+                self.item_bindings.push(CompiledItemBinding {
+                    template,
+                    element: id,
+                    target,
+                    source: CompiledItemSource::Field(field_id),
+                    inverted: false,
+                });
+            }
+            None => {
+                if source.starts_with('$') {
+                    self.error(
+                        range,
+                        UiCompileErrorKind::InvalidStyleBinding {
+                            value: entry.to_owned(),
+                            reason: format!("'{source}' is only valid inside an item template"),
+                        },
+                    );
+                    return;
+                }
+                if !is_style_binding_slot_name(source) {
+                    self.error(
+                        range,
+                        UiCompileErrorKind::InvalidStyleBinding {
+                            value: entry.to_owned(),
+                            reason: format!("'{source}' is not a valid binding slot name"),
+                        },
+                    );
+                    return;
+                }
+                let Some(slot) = self.binding_slot(source, CompiledBindingKind::Number, range) else {
+                    return;
+                };
+                self.bindings.push(CompiledBinding {
+                    element: id,
+                    target,
+                    slot,
+                    inverted: false,
+                });
             }
         }
     }
@@ -125,7 +373,7 @@ impl DocumentBuilder<'_> {
     fn record_slot_binding(
         &mut self,
         id: CompiledNodeId,
-        target: UiPropertyId,
+        target: CompiledBindingTarget,
         attribute: &str,
         value: &str,
         kind: CompiledBindingKind,
@@ -164,7 +412,7 @@ impl DocumentBuilder<'_> {
         &mut self,
         template: u32,
         id: CompiledNodeId,
-        target: UiPropertyId,
+        target: CompiledBindingTarget,
         attribute: &str,
         value: &str,
         kind: CompiledBindingKind,
@@ -292,6 +540,22 @@ impl DocumentBuilder<'_> {
         }
         Some(index)
     }
+}
+
+/// Whether `name` is a syntactically valid CSS custom property identifier.
+pub(crate) fn is_custom_property_name(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("--") else {
+        return false;
+    };
+    !rest.is_empty()
+        && rest
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_') || !ch.is_ascii())
+}
+
+/// Whether `source` is a valid non-template slot name for `acacia-bind-style`.
+pub(crate) fn is_style_binding_slot_name(source: &str) -> bool {
+    !matches!(source, "true" | "false") && source.split('.').all(is_authoring_identity)
 }
 
 /// Why `attribute` binds nothing on this element.

@@ -514,7 +514,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
     }];
     parts.bindings = vec![CompiledBinding {
         element: PANEL,
-        target: UiPropertyId::CLASS,
+        target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS),
         slot: 0,
         inverted: false,
     }];
@@ -536,7 +536,7 @@ fn the_projection_carries_the_binding_slots_and_what_they_drive() {
         projected.bindings_of(0).collect::<Vec<_>>(),
         [&UiBinding {
             element: PANEL.index(),
-            target: UiPropertyId::CLASS,
+            target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::CLASS),
             slot: 0,
             inverted: false,
         }],
@@ -602,7 +602,7 @@ fn a_binding_table_change_remounts_even_when_nodes_and_rules_are_identical() {
     });
     parts.bindings.push(CompiledBinding {
         element: PANEL,
-        target: UiPropertyId::ENABLED,
+        target: acacia_ui_core::CompiledBindingTarget::Property(UiPropertyId::ENABLED),
         slot: 0,
         inverted: false,
     });

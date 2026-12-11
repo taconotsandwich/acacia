@@ -298,3 +298,63 @@ fn material_longhand_and_material_properties_parse_and_cascade() {
         );
     }
 }
+
+#[test]
+fn set_custom_property_number_and_write_custom_property() {
+    let mut decls = crate::parse_inline_style("height: 20px; --depth: 0; --weight: var(--a) !important; --kw: inherit");
+    assert_eq!(decls.len(), 4);
+
+    // Non-custom property refuses mutation and writes nothing.
+    assert!(!decls[0].set_custom_property_number(10.0));
+    let mut out = String::new();
+    assert!(!decls[0].write_custom_property(&mut out));
+    assert!(out.is_empty());
+
+    // Equal value returns false; -0.0 normalizes to "0".
+    assert!(!decls[1].set_custom_property_number(0.0));
+    assert!(!decls[1].set_custom_property_number(-0.0));
+    assert!(!decls[1].set_custom_property_number(f64::NAN));
+    assert!(!decls[1].set_custom_property_number(f64::INFINITY));
+    assert!(decls[1].set_custom_property_number(3.5));
+    assert!(!decls[1].set_custom_property_number(3.5));
+    assert!(decls[1].write_custom_property(&mut out));
+    assert_eq!(out, "--depth: 3.5");
+
+    // Replacing a var()-referencing important declaration clears references and preserves !important.
+    assert!(!decls[2].value.references().is_empty());
+    assert!(decls[2].set_custom_property_number(4.0));
+    assert!(decls[2].value.references().is_empty());
+    assert!(decls[2].important);
+    out.clear();
+    assert!(decls[2].write_custom_property(&mut out));
+    assert_eq!(out, "--weight: 4 !important");
+
+    // Replacing a wide keyword switches reading back to deferred so the number resolves.
+    assert!(decls[3].set_custom_property_number(7.0));
+    let mut declared = std::collections::BTreeMap::new();
+    declared.insert("--kw", &decls[3].value);
+    let env = crate::custom::environment(&CustomProperties::none(), &declared);
+    assert_eq!(env.get("--kw"), Some("7"));
+}
+
+#[test]
+fn canonical_selector_reads_style_attribute_across_combinators_and_pseudos() {
+    let reads = |css: &str| {
+        crate::parse_selector_list(css)
+            .expect("valid selector")
+            .iter()
+            .any(|selector| selector.reads_style_attribute())
+    };
+    assert!(reads("[style]"));
+    assert!(reads("div[style*=\"--depth: 2\"]"));
+    assert!(reads("[STYLE^=\"--x\"]"));
+    assert!(reads(".parent[style*=\"--depth\"] > .child"));
+    assert!(reads(".parent:has(> .row[style*=\"--depth: 3\"])"));
+    assert!(reads(".row:not([style*=\"--depth: 0\"])"));
+    assert!(reads(".row:is([style], .fallback)"));
+    assert!(reads(".row:where([style*=\"--x\"])"));
+    assert!(reads("li:nth-child(2n of [style*=\"--x\"])"));
+    assert!(!reads(".style"));
+    assert!(!reads("[data-style=\"x\"]"));
+    assert!(!reads("div > span.active"));
+}

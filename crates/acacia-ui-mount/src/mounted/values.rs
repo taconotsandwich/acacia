@@ -12,7 +12,7 @@ use acacia_ui_paint::UiDynamicSourceId;
 use super::{MountedUiInstance, UiHandleRefusal};
 
 mod view;
-pub(crate) use view::node_audio_cue;
+pub(crate) use view::{format_inline_style, node_audio_cue};
 
 /// One record's stable identity, as the instance that selected it holds it.
 ///
@@ -412,6 +412,44 @@ impl MountedUiInstance {
             // cost.
             self.structural_readers.input_changed(element);
             self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
+        }
+        changed
+    }
+
+    /// Update one compiled inline custom property declaration on `element` to a
+    /// finite number, copying the authored declaration list on the first change
+    /// and marking only `element` (plus any direct tooltip hint) for restyle.
+    pub(crate) fn write_bound_custom_property(&mut self, element: u32, declaration: u32, value: f64) -> bool {
+        if !self.is_live(element) || !value.is_finite() {
+            return false;
+        }
+        let decl_idx = declaration as usize;
+        let changed = if let Some(inline) = self.nodes[element as usize].inline_style.as_mut() {
+            inline
+                .get_mut(decl_idx)
+                .is_some_and(|decl| decl.set_custom_property_number(value))
+        } else {
+            let Some(authored) = self.dom.nodes[element as usize].inline_style.get(decl_idx) else {
+                return false;
+            };
+            let mut probe = authored.clone();
+            if !probe.set_custom_property_number(value) {
+                return false;
+            }
+            let mut copied = self.dom.nodes[element as usize].inline_style.clone();
+            copied[decl_idx] = probe;
+            self.nodes[element as usize].inline_style = Some(copied);
+            true
+        };
+        if changed {
+            self.nodes[element as usize].style_attribute = std::sync::OnceLock::new();
+            self.structural_readers.input_changed(element);
+            self.nodes[element as usize].mark(DirtyFlags::STYLE_DIRTY);
+            if let Some(hint) = self.nodes[element as usize].tooltip_node
+                && self.is_live(hint)
+            {
+                self.nodes[hint as usize].mark(DirtyFlags::STYLE_DIRTY);
+            }
         }
         changed
     }

@@ -4,10 +4,10 @@ use acacia_ui_api::{UiAuthoringDigest, UiBindingId, UiPropertyId, merge_authorin
 
 use super::{
     COMPILED_UI_DOCUMENT_SCHEMA_VERSION, CompiledBinding, CompiledBindingKind, CompiledBindingSlot,
-    CompiledComponentInstance, CompiledElement, CompiledInstanceId, CompiledLocalId, CompiledNode, CompiledNodeId,
-    CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement, CompiledSource, CompiledStringId,
-    CompiledStringsBuilder, CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentError, CompiledUiDocumentParts,
-    PayloadRef,
+    CompiledBindingTarget, CompiledComponentInstance, CompiledElement, CompiledInstanceId, CompiledLocalId,
+    CompiledNode, CompiledNodeId, CompiledNodeKind, CompiledPackageElement, CompiledPackageRequirement, CompiledSource,
+    CompiledStringId, CompiledStringsBuilder, CompiledTextSlot, CompiledUiDocument, CompiledUiDocumentError,
+    CompiledUiDocumentParts, PayloadRef,
 };
 use crate::authoring::core_authoring_fragment;
 use crate::compiled::{CompiledFontFace, CompiledKeyframes, CompiledStyleRule, CompiledStylesheetLink};
@@ -308,7 +308,7 @@ fn bound_parts() -> CompiledUiDocumentParts {
     }];
     parts.bindings = vec![CompiledBinding {
         element: LABEL,
-        target: UiPropertyId::TEXT,
+        target: CompiledBindingTarget::Property(UiPropertyId::TEXT),
         slot: 0,
         inverted: false,
     }];

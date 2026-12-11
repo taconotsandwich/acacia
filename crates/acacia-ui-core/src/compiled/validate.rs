@@ -3,7 +3,7 @@
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId, UiPropertyId};
 
 use crate::compiled::CompiledUiDocumentParts;
-use crate::compiled::binding::{CompiledBindingKind, CompiledBindingSurface, binding_attribute};
+use crate::compiled::binding::{CompiledBindingKind, CompiledBindingSurface, CompiledBindingTarget, binding_attribute};
 use crate::compiled::collection::CompiledItemSource;
 use crate::compiled::component::CompiledInstanceId;
 use crate::compiled::error::CompiledUiDocumentError;
@@ -273,12 +273,21 @@ impl Checker<'_> {
             }
         }
         self.collection_fields()?;
-        for binding in &self.parts.item_bindings {
+        for (position, binding) in self.parts.item_bindings.iter().enumerate() {
             self.template(binding.template)?;
             self.element(binding.element)?;
             let kind = self.binding_kind(binding.element, binding.target)?;
+            if let CompiledBindingTarget::CustomProperty { .. } = binding.target
+                && self.parts.item_bindings[..position].iter().any(|earlier| {
+                    earlier.template == binding.template
+                        && earlier.element == binding.element
+                        && earlier.target == binding.target
+                })
+            {
+                return Err(self.invalid_binding(binding.element, binding.target));
+            }
             if binding.inverted && kind != CompiledBindingKind::Boolean {
-                return Err(Self::invalid_binding(binding.element, binding.target));
+                return Err(self.invalid_binding(binding.element, binding.target));
             }
             let supplied = match binding.source {
                 CompiledItemSource::Field(id) => {
@@ -293,7 +302,7 @@ impl Checker<'_> {
                 source => source.supplies(kind),
             };
             if !supplied {
-                return Err(Self::invalid_binding(binding.element, binding.target));
+                return Err(self.invalid_binding(binding.element, binding.target));
             }
         }
         for view in &self.parts.collection_views {
@@ -378,61 +387,108 @@ impl Checker<'_> {
             }
             seen.push(slot.id);
         }
-        for binding in &self.parts.bindings {
+        for (position, binding) in self.parts.bindings.iter().enumerate() {
             self.element(binding.element)?;
             if binding.slot as usize >= self.parts.binding_slots.len() {
                 return Err(CompiledUiDocumentError::BindingSlotOutOfRange { index: binding.slot });
             }
             let kind = self.binding_kind(binding.element, binding.target)?;
+            if let CompiledBindingTarget::CustomProperty { .. } = binding.target
+                && self.parts.bindings[..position]
+                    .iter()
+                    .any(|earlier| earlier.element == binding.element && earlier.target == binding.target)
+            {
+                return Err(self.invalid_binding(binding.element, binding.target));
+            }
             if kind != self.parts.binding_slots[binding.slot as usize].kind
                 || (binding.inverted && kind != CompiledBindingKind::Boolean)
             {
-                return Err(Self::invalid_binding(binding.element, binding.target));
+                return Err(self.invalid_binding(binding.element, binding.target));
             }
         }
         Ok(())
     }
 
-    fn invalid_binding(node: CompiledNodeId, target: UiPropertyId) -> CompiledUiDocumentError {
+    fn invalid_binding(&self, node: CompiledNodeId, target: CompiledBindingTarget) -> CompiledUiDocumentError {
+        let label = match target {
+            CompiledBindingTarget::Property(property) => {
+                // A property no binding may drive has no attribute to name it by.
+                binding_attribute(property).map_or_else(|| format!("property {}", property.get()), str::to_owned)
+            }
+            CompiledBindingTarget::CustomProperty { declaration } => self
+                .parts
+                .nodes
+                .get(node.index() as usize)
+                .and_then(|entry| match &entry.kind {
+                    CompiledNodeKind::Element(element) => element
+                        .inline_style
+                        .get(declaration as usize)
+                        .and_then(|decl| decl.value.custom_property())
+                        .map(str::to_owned),
+                    CompiledNodeKind::Text(_) => None,
+                })
+                .unwrap_or_else(|| format!("style declaration {declaration}")),
+        };
         CompiledUiDocumentError::InvalidBindingTarget {
             node: node.index(),
-            // A property no binding may drive has no attribute to name it by.
-            target: binding_attribute(target).map_or_else(|| format!("property {}", target.get()), str::to_owned),
+            target: label,
         }
     }
 
     fn binding_kind(
         &self,
         node: CompiledNodeId,
-        target: UiPropertyId,
+        target: CompiledBindingTarget,
     ) -> Result<CompiledBindingKind, CompiledUiDocumentError> {
         let CompiledNodeKind::Element(element) = &self.parts.nodes[node.index() as usize].kind else {
             return Err(CompiledUiDocumentError::NotAnElement { node: node.index() });
         };
-        let tag = self.strings().get(element.tag).unwrap_or_default();
-        let attribute = |name| {
-            element
-                .attributes
-                .iter()
-                .find(|attribute| self.strings().get(attribute.name) == Some(name))
-                .and_then(|attribute| self.strings().get(attribute.value))
-        };
-        let surface = CompiledBindingSurface {
-            tag,
-            input_type: attribute("type"),
-            selection_mode: acacia_ui_api::UiSelectionMode::for_element(
-                tag,
-                attribute(acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
-                attribute("multiple"),
-            ),
-        };
-        let kind = surface
-            .kind_of(target)
-            .ok_or_else(|| Self::invalid_binding(node, target))?;
-        if target == UiPropertyId::TEXT && !self.parts.text_slots.iter().any(|slot| slot.element == node) {
-            return Err(Self::invalid_binding(node, target));
+        match target {
+            CompiledBindingTarget::CustomProperty { declaration } => {
+                let Some(name) = element
+                    .inline_style
+                    .get(declaration as usize)
+                    .and_then(|decl| decl.value.custom_property())
+                else {
+                    return Err(self.invalid_binding(node, target));
+                };
+                let matches = element
+                    .inline_style
+                    .iter()
+                    .filter(|decl| decl.value.custom_property() == Some(name))
+                    .count();
+                if matches != 1 {
+                    return Err(self.invalid_binding(node, target));
+                }
+                Ok(CompiledBindingKind::Number)
+            }
+            CompiledBindingTarget::Property(property) => {
+                let tag = self.strings().get(element.tag).unwrap_or_default();
+                let attribute = |name| {
+                    element
+                        .attributes
+                        .iter()
+                        .find(|attribute| self.strings().get(attribute.name) == Some(name))
+                        .and_then(|attribute| self.strings().get(attribute.value))
+                };
+                let surface = CompiledBindingSurface {
+                    tag,
+                    input_type: attribute("type"),
+                    selection_mode: acacia_ui_api::UiSelectionMode::for_element(
+                        tag,
+                        attribute(acacia_ui_api::SELECTION_MODE_ATTRIBUTE),
+                        attribute("multiple"),
+                    ),
+                };
+                let kind = surface
+                    .kind_of(property)
+                    .ok_or_else(|| self.invalid_binding(node, target))?;
+                if property == UiPropertyId::TEXT && !self.parts.text_slots.iter().any(|slot| slot.element == node) {
+                    return Err(self.invalid_binding(node, target));
+                }
+                Ok(kind)
+            }
         }
-        Ok(kind)
     }
 
     fn packages(&self) -> Checked {

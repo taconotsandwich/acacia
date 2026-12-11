@@ -78,6 +78,9 @@ input.
 6. The status line only confirms. A start that went wrong stays on its
    row and in its panel, and an editor crash becomes the project's
    notice.
+7. Startup progress segments bind `--segment-weight` through
+   `acacia-bind-style` from each segment's numeric `weight` field rather
+   than weight classes.
 
 ## Dependencies
 
