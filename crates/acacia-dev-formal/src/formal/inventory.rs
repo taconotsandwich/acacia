@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use acacia_validation::{CatalogProjection, CompletenessInventory, EvidenceDigest, WorkspaceSubject};
 
 use acacia_dev_catalog::cargo_inventory::{CargoInventory, InventoryKind, InventoryTarget};
-use acacia_dev_catalog::step_catalog::{CatalogStep, cargo_tests, catalog_steps, validate_cargo_test_targets};
+use acacia_dev_catalog::step_catalog::{CatalogStep, cargo_tests, full_catalog_steps, validate_cargo_test_targets};
 
 use super::{
     bindings::{action_binding_records, catalog_evidence_records},
@@ -28,7 +28,7 @@ pub(crate) fn live_completeness_inventory() -> Result<CompletenessInventory, Str
 
 pub(super) fn live_completeness_inventory_at_root(root: &std::path::Path) -> Result<CompletenessInventory, String> {
     let inventory = CargoInventory::workspace(root)?;
-    let steps = catalog_steps(root)?;
+    let steps = full_catalog_steps(root)?;
     let catalog = catalog_from_records(catalog_evidence_records(&steps)?)?;
     let catalog_digest = catalog
         .digest()

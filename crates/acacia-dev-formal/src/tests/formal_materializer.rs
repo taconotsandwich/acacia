@@ -2,7 +2,7 @@
 fn formal_maintenance_steps_are_absent_from_test_bearing_projection() {
     let projection = formal::live_projection().unwrap();
 
-    let step_ids = acacia_dev_catalog::step_catalog::live_catalog_steps()
+    let step_ids = catalog_as_written()
         .into_iter()
         .map(|step| step.id)
         .filter(|id| id.starts_with("formal."))

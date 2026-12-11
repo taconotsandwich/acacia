@@ -9,7 +9,7 @@ use acacia_validation::{
 };
 use sha2::{Digest, Sha256};
 
-use acacia_dev_catalog::step_catalog::{CatalogStep, EnvValue, catalog_steps};
+use acacia_dev_catalog::step_catalog::{CatalogStep, EnvValue, full_catalog_steps};
 
 use crate::actions::ACTIONS;
 
@@ -20,7 +20,7 @@ use super::{
 
 pub(crate) fn live_projection() -> Result<CatalogProjection, String> {
     let root = acacia_dev_support::workspace_root()?;
-    let steps = catalog_steps(&root)?;
+    let steps = full_catalog_steps(&root)?;
     build_projection(
         &catalog_from_records(catalog_evidence_records(&steps)?)?,
         &steps,

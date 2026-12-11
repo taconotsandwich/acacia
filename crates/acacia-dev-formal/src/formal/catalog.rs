@@ -109,7 +109,7 @@ const DOMAINS: &[DomainDefinition] = &[
 #[cfg(test)]
 pub(crate) fn live_catalog() -> Result<ValidationCatalog, String> {
     let root = acacia_dev_support::workspace_root()?;
-    let steps = acacia_dev_catalog::step_catalog::catalog_steps(&root)?;
+    let steps = acacia_dev_catalog::step_catalog::full_catalog_steps(&root)?;
     catalog_from_records(super::bindings::catalog_evidence_records(&steps)?)
 }
 
