@@ -124,7 +124,12 @@ fn a_press_held_through_focus_loss_completes_on_its_release() {
                 "{case}: the press keeps the element it landed on"
             );
             assert_eq!(canvas(&world, entity).hovered_node, Some(target), "{case}");
-            let pseudo = canvas(&world, entity).nodes[target as usize].pseudo_state;
+            let pseudo = canvas(&world, entity)
+                .view()
+                .live_node(target)
+                .unwrap()
+                .state()
+                .pseudo_state;
             assert!(pseudo.contains(PseudoState::HOVER), "{case}");
             assert!(
                 pseudo.contains(PseudoState::ACTIVE),
@@ -274,7 +279,12 @@ fn a_press_outside_a_window_that_lost_focus_ends_over_nothing() {
             "{case}: the platform may never report this release, so it ends here"
         );
         assert_eq!(canvas(&world, entity).hovered_node, None, "{case}");
-        let pseudo = canvas(&world, entity).nodes[target as usize].pseudo_state;
+        let pseudo = canvas(&world, entity)
+            .view()
+            .live_node(target)
+            .unwrap()
+            .state()
+            .pseudo_state;
         assert!(!pseudo.contains(PseudoState::ACTIVE), "{case}");
 
         // A release the platform reports late changes nothing, and the next

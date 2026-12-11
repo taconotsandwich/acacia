@@ -323,7 +323,7 @@ fn collect_element(
             .map(|coords| coords.canvas_border_box())
     };
     let content_rect_box = layout_rect.and_then(|border| {
-        let taffy_node = instance.nodes.get(idx as usize)?.taffy_node?;
+        let taffy_node = view.live_node(idx)?.state().taffy_node?;
         let rect = content_rect(
             &instance.layout_tree,
             taffy_node,
@@ -350,7 +350,8 @@ fn collect_element(
 
     let out_pos = out.len();
     let elem_id = instance.identify(idx);
-    let mounted_node = &instance.nodes[idx as usize];
+    let mounted_node = view.live_node(idx).expect("live inspected node");
+    let mounted_node = mounted_node.state();
     let interactive = style.pointer_events != PointerEvents::None
         && (control_kind(view, idx).is_some()
             || is_focusable(view, idx)

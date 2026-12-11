@@ -131,7 +131,9 @@ fn states() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .write_custom_state_at(target, acacia_ui_style::intern_custom_state("alert"), true);
+        .live_node_mut(target)
+        .unwrap()
+        .write_custom_state(acacia_ui_style::intern_custom_state("alert"), true);
     ui_style_resolution_system(&mut world);
     assert_eq!(canvas(&world, entity).style(target).opacity, 0.25);
     focus_from_the_pointer_is_advertised_only_by_a_control_that_takes_typing();
@@ -292,7 +294,12 @@ fn generated() {
     ui_paint_system(&mut world);
     let field = node_index(&world, entity, "#f");
     assert_eq!(
-        canvas(&world, entity).nodes[field as usize].placeholder_color,
+        canvas(&world, entity)
+            .view()
+            .live_node(field)
+            .unwrap()
+            .state()
+            .placeholder_color,
         Some(acacia_core::Color::GREEN)
     );
 }
@@ -332,7 +339,9 @@ fn a_disclosure_draws_its_marker_and_body_from_their_parts() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .set_value_at(details, "open", "false");
+        .live_node_mut(details)
+        .unwrap()
+        .set_value("open", "false");
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
     ui_text_shaping_system(&mut world);
@@ -387,13 +396,12 @@ fn a_select_draws_its_parts_and_mirrors_its_selection() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .set_selection_at(
-            select,
-            acacia_ui_mount::MountedSelection {
-                index: None,
-                keys: vec![acacia_ui_mount::UiSelectionKey::Text("Alpha".to_owned())],
-            },
-        );
+        .live_node_mut(select)
+        .unwrap()
+        .set_selection(acacia_ui_mount::MountedSelection {
+            index: None,
+            keys: vec![acacia_ui_mount::UiSelectionKey::Text("Alpha".to_owned())],
+        });
     assert_eq!(
         canvas(&world, entity).direct_text_content(shown).as_deref(),
         Some("Alpha")
@@ -468,6 +476,6 @@ fn a_title_shows_its_text_in_a_hint_styled_as_its_tooltip() {
         [1.0, 0.0, 0.0],
         "the owner's ::-acacia-tooltip rule"
     );
-    assert!(state.set_value_at(save, "title", "Store the scene"));
+    assert!(state.live_node_mut(save).unwrap().set_value("title", "Store the scene"));
     assert_eq!(state.view().text(hint), Some("Store the scene"));
 }

@@ -95,7 +95,7 @@ fn the_tree_is_derived_again_only_when_a_node_says_it_moved() {
 
         // A mounted write stales it, whatever else the write costs.
         let greeting = state.find_authored_node("greeting").expect("authored");
-        assert_eq!(state.write_text_at(greeting, "Goodbye"), Ok(true));
+        assert_eq!(state.live_node_mut(greeting).unwrap().write_text("Goodbye"), Ok(true));
         assert!(state.any_dirty(DirtyFlags::SEMANTICS_DIRTY));
     }
 

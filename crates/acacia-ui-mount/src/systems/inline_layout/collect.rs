@@ -166,7 +166,7 @@ pub(super) fn definite_content_height(state: &MountedUiInstance, container: u32,
         return f32::INFINITY;
     }
     if line_width.is_finite()
-        && let Some(taffy_node) = state.nodes[container as usize].taffy_node
+        && let Some(taffy_node) = state.view().live_node(container).and_then(|n| n.state().taffy_node)
     {
         return state.layout_tree.content_box(taffy_node).1.max(0.0);
     }
@@ -182,8 +182,11 @@ pub(super) fn definite_content_height(state: &MountedUiInstance, container: u32,
 }
 
 fn box_size(state: &MountedUiInstance, root: u32, node: u32, line_width: f32) -> [f32; 2] {
-    let fallback = state.nodes[node as usize]
-        .taffy_node
+    let view = state.view();
+    let live = view.live_node(node);
+    let fallback = live
+        .as_ref()
+        .and_then(|n| n.state().taffy_node)
         .map(|node| state.layout_tree.layout(node))
         .unwrap_or(Rect {
             x: 0.0,
@@ -191,6 +194,7 @@ fn box_size(state: &MountedUiInstance, root: u32, node: u32, line_width: f32) ->
             width: 0.0,
             height: 0.0,
         });
+    let replaced_size = live.as_ref().and_then(|n| n.state().last_replaced_size);
     let style = state.style(node);
     let intrinsic = state.inline_layout.contexts.get(&node).map(|context| {
         if line_width.is_finite() {
@@ -217,7 +221,7 @@ fn box_size(state: &MountedUiInstance, root: u32, node: u32, line_width: f32) ->
     let (width, height) = match (specified_w, specified_h) {
         (Some(w), Some(h)) => (w, h),
         (Some(w), None) => {
-            let h = if let Some([nw, nh]) = state.nodes[node as usize].last_replaced_size
+            let h = if let Some([nw, nh]) = replaced_size
                 && nw > 0.0
                 && nh > 0.0
             {
@@ -234,7 +238,7 @@ fn box_size(state: &MountedUiInstance, root: u32, node: u32, line_width: f32) ->
             (w, h)
         }
         (None, Some(h)) => {
-            let w = if let Some([nw, nh]) = state.nodes[node as usize].last_replaced_size
+            let w = if let Some([nw, nh]) = replaced_size
                 && nw > 0.0
                 && nh > 0.0
             {
@@ -251,7 +255,7 @@ fn box_size(state: &MountedUiInstance, root: u32, node: u32, line_width: f32) ->
             (w, h)
         }
         (None, None) => {
-            if let Some([nw, nh]) = state.nodes[node as usize].last_replaced_size
+            if let Some([nw, nh]) = replaced_size
                 && nw > 0.0
                 && nh > 0.0
             {

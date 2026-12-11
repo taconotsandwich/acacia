@@ -59,8 +59,10 @@ fn collect(view: MountedDom<'_>, node: u32, name: &str, out: &mut Vec<u32>) {
 }
 
 pub fn initialize(state: &mut MountedUiInstance) {
-    let mut visited = vec![false; state.view().len()];
-    for radio in 0..state.view().len() as u32 {
+    let mut visited = vec![false; state.node_count()];
+    let mut cursor = 0u32;
+    while let Some(radio) = state.next_live_index(cursor) {
+        cursor = radio + 1;
         if visited[radio as usize] || control_kind(state.view(), radio) != Some(ControlKind::Radio) {
             continue;
         }

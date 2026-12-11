@@ -406,7 +406,15 @@ fn attaching_a_source_registers_it_and_repaints_the_element() {
     let instance = store.get(canvas).expect("mounted");
     assert_eq!(id.element, instance.identify(2));
     assert_eq!(id.window, instance.target_window);
-    assert!(instance.nodes[2].dirty.intersects(DirtyFlags::PAINT_DIRTY));
+    assert!(
+        instance
+            .view()
+            .live_node(2)
+            .unwrap()
+            .state()
+            .dirty
+            .intersects(DirtyFlags::PAINT_DIRTY)
+    );
 }
 
 #[test]

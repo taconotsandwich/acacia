@@ -66,13 +66,15 @@ pub fn options(view: MountedDom<'_>, select: u32) -> Vec<u32> {
 }
 
 pub fn key(view: MountedDom<'_>, option: u32) -> UiSelectionKey {
-    view.nodes[option as usize].item_key.clone().unwrap_or_else(|| {
-        UiSelectionKey::Text(
-            view.value(option, "value")
-                .map(str::to_owned)
-                .unwrap_or_else(|| label(view, option)),
-        )
-    })
+    view.live_node(option)
+        .and_then(|live| live.state().item_key.clone())
+        .unwrap_or_else(|| {
+            UiSelectionKey::Text(
+                view.value(option, "value")
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| label(view, option)),
+            )
+        })
 }
 
 pub fn eligible(view: MountedDom<'_>, select: u32) -> Vec<u32> {
@@ -192,7 +194,9 @@ pub fn normalize(
 }
 
 pub fn initialize(state: &mut MountedUiInstance) {
-    for select in 0..state.node_count() as u32 {
+    let mut cursor = 0u32;
+    while let Some(select) = state.next_live_index(cursor) {
+        cursor = select + 1;
         if !is_select(state.view(), select) {
             continue;
         }
@@ -201,25 +205,29 @@ pub fn initialize(state: &mut MountedUiInstance) {
 }
 
 pub(crate) fn initialize_one(state: &mut MountedUiInstance, select: u32) {
-    let view = state.view();
-    let options = options(view, select);
-    let mut selected: Vec<_> = options
-        .iter()
-        .copied()
-        .filter(|&node| view.value(node, "selected").is_some_and(|value| value != "false"))
-        .collect();
-    if mode(view, select) == UiSelectionMode::Single {
-        if selected.is_empty() {
-            selected.extend(options.iter().copied().find(|&node| !view.is_disabled(node)));
-        } else {
-            selected = selected.last().copied().into_iter().collect();
+    let selection = {
+        let view = state.view();
+        let options = options(view, select);
+        let mut selected: Vec<_> = options
+            .iter()
+            .copied()
+            .filter(|&node| view.value(node, "selected").is_some_and(|value| value != "false"))
+            .collect();
+        if mode(view, select) == UiSelectionMode::Single {
+            if selected.is_empty() {
+                selected.extend(options.iter().copied().find(|&node| !view.is_disabled(node)));
+            } else {
+                selected = selected.last().copied().into_iter().collect();
+            }
         }
-    }
-    let selection = MountedSelection {
-        index: None,
-        keys: selected.into_iter().map(|node| key(view, node)).collect(),
+        MountedSelection {
+            index: None,
+            keys: selected.into_iter().map(|node| key(view, node)).collect(),
+        }
     };
-    state.set_selection_at(select, selection);
+    if let Some(mut live) = state.live_node_mut(select) {
+        live.set_selection(selection);
+    }
 }
 
 pub fn choose(state: &mut MountedUiInstance, select: u32, option: u32) -> bool {
@@ -237,13 +245,12 @@ pub fn choose(state: &mut MountedUiInstance, select: u32, option: u32) -> bool {
     } else {
         selected = vec![key];
     }
-    state.set_selection_at(
-        select,
-        MountedSelection {
+    state.live_node_mut(select).is_some_and(|mut live| {
+        live.set_selection(MountedSelection {
             index: None,
             keys: selected,
-        },
-    )
+        })
+    })
 }
 
 pub fn is_open(view: MountedDom<'_>, select: u32) -> bool {
@@ -252,18 +259,28 @@ pub fn is_open(view: MountedDom<'_>, select: u32) -> bool {
 
 pub fn is_active(view: MountedDom<'_>, option: u32) -> bool {
     option_owner(view, option).is_some_and(|select| {
-        is_open(view, select) && view.nodes[select as usize].select.active.as_ref() == Some(&key(view, option))
+        is_open(view, select)
+            && view
+                .live_node(select)
+                .is_some_and(|live| live.state().select.active.as_ref() == Some(&key(view, option)))
     })
 }
 
 pub fn set_active(state: &mut MountedUiInstance, select: u32, option: Option<u32>) {
     let active = option.map(|option| key(state.view(), option));
-    if state.nodes[select as usize].select.active == active {
-        return;
+    {
+        let Some(mut live) = state.live_node_mut(select) else {
+            return;
+        };
+        if live.state().select.active == active {
+            return;
+        }
+        live.select_mut().active = active;
     }
-    state.nodes[select as usize].select.active = active;
     for option in options(state.view(), select) {
-        state.mark_dirty(option, DirtyFlags::STYLE_DIRTY);
+        if let Some(mut live) = state.live_node_mut(option) {
+            live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+        }
     }
 }
 

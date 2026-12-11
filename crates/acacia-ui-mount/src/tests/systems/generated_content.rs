@@ -24,7 +24,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     {
         let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
         let state = store.get_mut(entity).expect("the canvas is mounted");
-        assert!(state.set_value_at(panel, "data-label", "written at runtime"));
+        assert!(state.live_node_mut(panel).unwrap().set_value("data-label", "written at runtime"));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

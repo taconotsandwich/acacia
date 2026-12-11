@@ -351,8 +351,9 @@ fn editor_shell_surfaces_use_borderless_tokens_without_legacy_grays() {
             [0x50, 0x50, 0x50],
             [0x00, 0x78, 0xd4],
         ];
-        for node in 0..document.view().len() as u32 {
-            let style = document.style(node);
+        for live in document.live_nodes() {
+            let node = live.index();
+            let style = live.style();
             let mut paints = Vec::new();
             if style.background_color.a > 0.0 {
                 paints.push(("background", style.background_color));

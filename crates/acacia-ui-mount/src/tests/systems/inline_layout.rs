@@ -91,7 +91,9 @@ fn restyling_one_element_does_not_reshape_other_inline_contexts() {
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .write_class_at(restyled, "big", true);
+        .live_node_mut(restyled)
+        .unwrap()
+        .write_class("big", true);
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
 
@@ -159,7 +161,7 @@ fn only_a_restyle_its_lines_read_reaches_an_inline_context() {
     let restyle = |world: &mut World, property: &str, value: &crate::UiPropertyValue| {
         let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
         let longhand = crate::longhand_id(property).expect("a canonical longhand");
-        assert_eq!(state.write_style_at(word, longhand, value, &[]), Ok(true));
+        assert_eq!(state.live_node_mut(word).unwrap().write_style(longhand, value, &[]), Ok(true));
         ui_style_resolution_system(world);
     };
     let before = revision(&world);

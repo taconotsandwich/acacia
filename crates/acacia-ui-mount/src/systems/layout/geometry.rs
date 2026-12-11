@@ -51,9 +51,15 @@ fn rect_key(rect: Rect) -> [u32; 4] {
 }
 
 pub fn begin(state: &mut MountedUiInstance) {
-    for (index, node) in state.nodes.iter().enumerate() {
-        if node.dirty.contains(DirtyFlags::LAYOUT_DIRTY) {
-            state.placements.invalidate(index as u32);
+    let mut cursor = 0u32;
+    while let Some(index) = state.next_live_index(cursor) {
+        cursor = index + 1;
+        if state
+            .view()
+            .live_node(index)
+            .is_some_and(|node| node.state().dirty.contains(DirtyFlags::LAYOUT_DIRTY))
+        {
+            state.placements.invalidate(index);
         }
     }
 }
@@ -127,11 +133,11 @@ pub fn settle(state: &mut MountedUiInstance) {
                     child_revision: 0,
                 });
             }
-            let local = state.inline_layout.node_box(node).or_else(|| {
-                state.nodes[node as usize]
-                    .taffy_node
-                    .map(|node| state.layout_tree.layout(node))
-            })?;
+            let taffy_node = state.view().live_node(node).and_then(|n| n.state().taffy_node);
+            let local = state
+                .inline_layout
+                .node_box(node)
+                .or_else(|| taffy_node.map(|node| state.layout_tree.layout(node)))?;
             let coordinates = placed_coordinates(
                 state.view(),
                 &state.layout_tree,
@@ -140,7 +146,7 @@ pub fn settle(state: &mut MountedUiInstance) {
                 local,
                 space,
             );
-            let content = state.nodes[node as usize].taffy_node.map(|id| {
+            let content = taffy_node.map(|id| {
                 let (x, y) = state.layout_tree.content_origin(id);
                 let (width, height) = state.layout_tree.content_box(id);
                 [x, y, width, height].map(f32::to_bits)
@@ -181,7 +187,9 @@ pub fn settle(state: &mut MountedUiInstance) {
         let changed_space = old.as_ref().map(child_space) != new.as_ref().map(child_space);
         if old.as_ref().map(|old| &old.drawing) != new.as_ref().map(|new| &new.drawing) {
             state.geometry_cache.remove(node);
-            state.nodes[node as usize].mark(DirtyFlags::PAINT_DIRTY);
+            if let Some(mut live) = state.live_node_mut(node) {
+                live.mark_local(DirtyFlags::PAINT_DIRTY);
+            }
             if state.view().node(node).tag == "svg" {
                 state.mark_svg_descendants_paint_dirty(node);
             }
@@ -202,7 +210,7 @@ pub fn settle(state: &mut MountedUiInstance) {
         state.placements.entries[node as usize] = new;
         if changed_space {
             pending.extend(state.view().children(node).iter().map(|&child| (depth + 1, child)));
-            if let Some(taffy_id) = state.nodes[node as usize].taffy_node {
+            if let Some(taffy_id) = state.view().live_node(node).and_then(|n| n.state().taffy_node) {
                 for &hoisted in state.layout_tree.hoisted_children(taffy_id) {
                     let dom_idx = state.layout_tree.node_data(hoisted).dom_index;
                     pending.insert((depth_of(state, dom_idx), dom_idx));

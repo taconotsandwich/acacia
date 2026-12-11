@@ -22,6 +22,7 @@ mod identity;
 pub mod interaction;
 mod keyed;
 pub(crate) mod keyed_focus;
+mod live;
 mod node;
 pub mod parts;
 pub mod project;
@@ -65,6 +66,7 @@ use interaction::{DragState, PendingTextSelection, SplitGrab, TypedField};
 
 pub use collection::{UiCollectionChange, UiCollectionRecord};
 pub use identity::UiHandleRefusal;
+pub use live::{LiveNode, MountedPaint};
 pub use node::MountedNode;
 pub(crate) use node::TimelineStyleOverride;
 pub use node::{SelectionStyle, VectorImageSource};
@@ -77,8 +79,8 @@ pub use values::{MountedSelection, UiSelectionKey};
 /// mutates one of the instance's caches can still read the tree beside it.
 #[derive(Clone, Copy)]
 pub struct MountedDom<'a> {
-    pub dom: &'a DomTree,
-    pub nodes: &'a [MountedNode],
+    dom: &'a DomTree,
+    nodes: &'a [MountedNode],
     /// The order each box's children are laid out, painted and hit-tested in.
     pub visual_order: &'a VisualOrder,
     /// The popups this instance is projecting. A walk that draws or points at
@@ -166,14 +168,14 @@ pub struct MountedUiInstance {
     /// The tree this instance mounts: the document's, plus the records it has
     /// projected into it. It starts as a copy of the authored tree and only
     /// ever grows, so a node index never means a different node than it did.
-    pub dom: DomTree,
+    dom: DomTree,
     pub(crate) compiled_nodes: Vec<acacia_ui_core::compiled::CompiledNodeId>,
     /// Mounted state per node, in node order.
-    pub nodes: Vec<MountedNode>,
+    nodes: Vec<MountedNode>,
     pub(crate) style_dirty_stack: Vec<u32>,
     /// What each collection the document projects currently holds, and where
     /// each record's copy of the template stands.
-    pub collections: collection::UiCollections,
+    pub(crate) collections: collection::UiCollections,
     /// First identity slot of this canvas's contiguous range.
     pub(crate) slot_base: u64,
     /// How many slots that range holds.
@@ -494,13 +496,6 @@ impl MountedUiInstance {
         self.text_fields.get(&control)
     }
 
-    /// What `control` holds beside its value, opening a fresh field for one
-    /// nothing has edited yet. Every write goes through here, so a field is
-    /// stored exactly when there is something to remember about it.
-    pub fn text_field_mut(&mut self, control: u32) -> &mut TextFieldState {
-        self.text_fields.entry(control).or_default()
-    }
-
     /// What the focused control has selected, and where its caret is, as UTF-8
     /// byte positions in that control's committed text. A collapsed selection
     /// is a plain caret, and a canvas with nothing focused reports one at the
@@ -523,12 +518,6 @@ impl MountedUiInstance {
     /// The read view of this instance.
     pub fn view(&self) -> MountedDom<'_> {
         MountedDom::of(self)
-    }
-
-    /// The tree and the mounted column, borrowed apart, for a pass that walks
-    /// topology while writing mounted state.
-    pub fn split_mut(&mut self) -> (&DomTree, &mut [MountedNode]) {
-        (&self.dom, &mut self.nodes)
     }
 
     pub fn root(&self) -> u32 {

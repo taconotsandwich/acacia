@@ -214,7 +214,7 @@ fn a_mounted_canvas_moves_with_its_element_when_the_host_scrolls() {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(host).expect("host mounted");
         let scroller = state.dom().query_selector("#scroller").expect("scroller");
-        state.nodes[scroller as usize].scroll_offset = [0.0, 30.0];
+        acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 30.0]);
     }
     frame(&mut world);
 

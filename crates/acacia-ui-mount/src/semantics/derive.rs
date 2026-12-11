@@ -80,11 +80,11 @@ fn node_for(instance: &MountedUiInstance, index: u32, parent: Option<UiElementId
     let view = instance.view();
     let role = role_of(instance, index);
     let state = state_of(instance, index, role);
+    let item_depth = view.live_node(index).and_then(|live| live.state().item_depth);
     let level = if role == UiSemanticRole::Heading {
-        heading_level(view.node(index).tag.as_str())
-            .or_else(|| instance.nodes[index as usize].item_depth.map(|depth| depth + 1))
+        heading_level(view.node(index).tag.as_str()).or_else(|| item_depth.map(|depth| depth + 1))
     } else {
-        instance.nodes[index as usize].item_depth.map(|depth| depth + 1)
+        item_depth.map(|depth| depth + 1)
     };
     UiSemanticNode {
         table: super::table::info(instance, index),
@@ -158,13 +158,18 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
     if index == instance.root() {
         return UiSemanticRole::Document;
     }
-    if instance.nodes[index as usize].item_depth.is_some() {
+    if view
+        .live_node(index)
+        .is_some_and(|live| live.state().item_depth.is_some())
+    {
         return UiSemanticRole::TreeItem;
     }
     if view.node(index).tag == "acacia-list-view" {
         return UiSemanticRole::ListBox;
     }
-    if instance.nodes[index as usize].item_key.is_some()
+    if view
+        .live_node(index)
+        .is_some_and(|live| live.state().item_key.is_some())
         && view
             .parent(index)
             .is_some_and(|parent| view.node(parent).tag == "acacia-list-view")
@@ -347,7 +352,8 @@ fn collect_accessible_text(
             return;
         }
         if !matches!(view.node(node).tag.as_str(), "input" | "textarea")
-            && let Some(text) = view.nodes[node as usize].text.as_deref()
+            && let Some(live) = view.live_node(node)
+            && let Some(text) = live.state().text.as_deref()
         {
             if !text.is_empty() {
                 push_inline_text(out, text, need_space);
@@ -457,7 +463,7 @@ fn state_of(instance: &MountedUiInstance, index: u32, role: UiSemanticRole) -> U
             }
         }),
         expanded: aria_bool(view, index, "aria-expanded")
-            .or(view.nodes[index as usize].item_expanded)
+            .or_else(|| view.live_node(index).and_then(|live| live.state().item_expanded))
             .or_else(|| {
                 crate::systems::controls::panels::details_owner(view, index)
                     .filter(|_| view.node(index).tag == "summary")

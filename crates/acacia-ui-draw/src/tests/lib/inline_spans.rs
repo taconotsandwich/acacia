@@ -24,7 +24,9 @@ fn explicitly_sized_spans_keep_their_boxes_after_a_restyle() {
             .resource_mut::<UiDocumentStore>()
             .get_mut(entity)
             .unwrap()
-            .write_class_at(parent, "boxed", boxed);
+            .live_node_mut(parent)
+            .unwrap()
+            .write_class("boxed", boxed);
         placeholder_frame(&mut world);
         let state = canvas(&world, entity);
         assert_eq!(state.inline_layout.contexts.contains_key(&parent), !boxed);
@@ -81,8 +83,9 @@ fn span_paragraphs_follow_display_changes_without_reparenting_the_document() {
     let topology = canvas(&world, entity).dom().nodes.clone();
     for class in ["flex", "", "grid", "", "flex"] {
         let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
-        state.write_class_at(parent, "flex", class == "flex");
-        state.write_class_at(parent, "grid", class == "grid");
+        let mut live = state.live_node_mut(parent).unwrap();
+        live.write_class("flex", class == "flex");
+        live.write_class("grid", class == "grid");
         placeholder_frame(&mut world);
         let state = canvas(&world, entity);
         let body = state.layout_rect(content).unwrap();

@@ -47,9 +47,9 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
     let doc = empty_doc(Vec::new());
     let mut state = build_test_state(&doc, None);
     // Start with no dirty flags so the restyle dirtying is observable.
-    for node in &mut state.nodes {
-        node.dirty = DirtyFlags::empty();
-    }
+    state.for_each_live_node_mut(|mut node| {
+        node.clear_dirty(DirtyFlags::all());
+    });
     let inline_count = state.stylesheets.len();
     state.css_handles.push(handle);
     world
@@ -72,7 +72,11 @@ fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
         "loaded handle should remain bound for external stylesheet hot reload"
     );
     assert!(
-        state.nodes[state.root() as usize]
+        state
+            .view()
+            .live_node(state.root())
+            .unwrap()
+            .state()
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "root should be marked STYLE_DIRTY so styles re-resolve"
@@ -124,7 +128,11 @@ fn css_restyle_system_replaces_mounted_sheet_after_asset_reload() {
     );
     assert_eq!(state.stylesheets[inline], replacement);
     assert!(
-        state.nodes[state.root() as usize]
+        state
+            .view()
+            .live_node(state.root())
+            .unwrap()
+            .state()
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "replacing an external sheet should restyle the mounted canvas"
@@ -158,14 +166,13 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
             .len(),
         2
     );
-    for node in &mut world
+    world
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .nodes
-    {
-        node.dirty = DirtyFlags::empty();
-    }
+        .for_each_live_node_mut(|mut node| {
+            node.clear_dirty(DirtyFlags::all());
+        });
 
     assert!(removal_handle.set_missing());
     ui_css_restyle_system(&mut world);
@@ -176,7 +183,11 @@ fn css_restyle_system_unmounts_sheet_when_retained_asset_goes_missing() {
     assert!(state.external_stylesheets.iter().all(Option::is_none));
     assert!(state.css_handles.is_empty());
     assert!(
-        state.nodes[state.root() as usize]
+        state
+            .view()
+            .live_node(state.root())
+            .unwrap()
+            .state()
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY),
         "removing a mounted external sheet must restyle the canvas"
@@ -242,7 +253,7 @@ fn box_size(
         .unwrap();
     resolve_styles_for_canvas(state, MediaEnvironment::default(), 0.0);
     let index = state.dom().query_selector("#box").expect("box");
-    let style = &state.nodes[index as usize].computed_style;
+    let style = state.style(index);
     (style.width, style.height)
 }
 

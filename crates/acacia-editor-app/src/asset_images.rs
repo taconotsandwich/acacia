@@ -112,8 +112,8 @@ fn attach(store: &mut UiDocumentStore, frame: &ThumbnailFrame, available: bool) 
     let Some(document) = store.get_mut(frame.target.canvas) else {
         return;
     };
-    if let Ok(node) = document.resolve(frame.target.image) {
-        document.set_dynamic_image_at(node, available.then_some(frame.source));
+    if let Ok(mut live) = document.resolve_live_node_mut(frame.target.image) {
+        live.set_dynamic_image(available.then_some(frame.source));
     }
     let _ = document.write_class(frame.target.container, "has-thumbnail", available);
 }

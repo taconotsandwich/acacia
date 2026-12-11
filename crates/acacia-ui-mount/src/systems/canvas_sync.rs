@@ -11,7 +11,7 @@ use acacia_window::WindowId;
 
 use crate::canvas::{UICanvas, UICanvasMount};
 use crate::canvas_state::UiDocumentAssets;
-use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
 use crate::packages::UiPackageRegistry;
 
 use super::mount::CanvasMount;
@@ -493,34 +493,38 @@ pub fn build_canvas_state_from_shared(
     let external_stylesheets = vec![None; external_css_keys.len()];
 
     let mut state = MountedUiInstance::new(document, document_key);
-    for i in 0..state.nodes.len() {
-        let idx = i as u32;
-        let is_replaced = crate::systems::layout::replaced::is_replaced_node(state.view(), idx);
-        let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&state.nodes[i].computed_style);
-        let top_layer = state.popups.is_open(idx);
-        let style = acacia_ui_layout::computed_to_taffy_for_element(&state.nodes[i].computed_style, is_replaced);
+    let mut cursor = 0u32;
+    while let Some(idx) = state.next_live_index(cursor) {
+        cursor = idx + 1;
+        let (style, fixed_cb, top_layer) = {
+            let view = state.view();
+            let Some(live) = view.live_node(idx) else {
+                continue;
+            };
+            let is_replaced = crate::systems::layout::replaced::is_replaced_node(view, idx);
+            let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(live.style());
+            let top_layer = state.popups.is_open(idx);
+            let style = acacia_ui_layout::computed_to_taffy_for_element(live.style(), is_replaced);
+            (style, fixed_cb, top_layer)
+        };
         let taffy_id = state.layout_tree.add_node(style, idx);
         state
             .layout_tree
             .set_establishes_fixed_containing_block(taffy_id, fixed_cb);
         state.layout_tree.set_top_layer(taffy_id, top_layer);
-        state.nodes[i].taffy_node = Some(taffy_id);
+        if let Some(mut live) = state.live_node_mut(idx) {
+            live.state_mut().taffy_node = Some(taffy_id);
+        }
     }
     let root = state.root();
-    if let Some(root_taffy) = state.nodes[root as usize].taffy_node {
+    if let Some(root_taffy) = state.view().live_node(root).and_then(|live| live.state().taffy_node) {
         state.layout_tree.set_root(root_taffy);
     }
-    state.inline_layout = crate::systems::inline_layout::build_inline_layout_state(
-        MountedDom {
-            dom: &state.dom,
-            nodes: &state.nodes,
-            visual_order: &state.visual_order,
-            popups: &state.popups,
-            text_fields: &state.text_fields,
-            parts: &state.parts,
-        },
-        &mut state.layout_tree,
-    );
+    let inline_layout = {
+        let (view, layout_tree, _, _) = state.layout_measure_split_mut();
+        crate::systems::inline_layout::build_inline_layout_state(view, layout_tree)
+    };
+    state.inline_layout = inline_layout;
 
     state.external_css_keys = external_css_keys;
     state.stylesheet_link_slots = stylesheet_link_slots;

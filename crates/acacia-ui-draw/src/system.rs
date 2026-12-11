@@ -144,9 +144,9 @@ pub fn ui_paint_system(world: &mut World) {
             }
         }
 
-        for node in &mut state.nodes {
-            node.dirty.remove(DirtyFlags::PAINT_DIRTY);
-        }
+        state.for_each_live_node_mut(|mut live| {
+            live.clear_dirty(DirtyFlags::PAINT_DIRTY);
+        });
     }
 
     mounts.restore(&mut store);

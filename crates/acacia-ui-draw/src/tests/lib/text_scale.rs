@@ -68,7 +68,12 @@ fn display_scale_change_repaints_glyphs_without_invalidating_layout() {
     let (layout_size, text_rect, shape_key) = {
         let state = canvas(&world, entity);
         assert!(
-            !state.nodes[text as usize].dirty
+            !state
+                .view()
+                .live_node(text)
+                .unwrap()
+                .state()
+                .dirty
                 .intersects(DirtyFlags::PAINT_DIRTY),
             "paint settles the text node before the scale changes"
         );
@@ -86,7 +91,7 @@ fn display_scale_change_repaints_glyphs_without_invalidating_layout() {
     ui_text_shaping_system(&mut world);
 
     let state = canvas(&world, entity);
-    let dirty = state.nodes[text as usize].dirty;
+    let dirty = state.view().live_node(text).unwrap().state().dirty;
     assert!(
         dirty.intersects(DirtyFlags::PAINT_DIRTY),
         "a scale change invalidates the rasterized placement, so text repaints"

@@ -116,7 +116,12 @@ impl MountedUiInstance {
     /// damage either way: a box appearing or leaving is a child of the owner
     /// appearing or leaving, and a restyle costs what the changed longhands
     /// declare.
-    pub fn reconcile_generated_box(&mut self, owner: u32, slot: PseudoElement, style: Option<ComputedStyle>) -> bool {
+    pub(super) fn reconcile_generated_box_slot(
+        &mut self,
+        owner: u32,
+        slot: PseudoElement,
+        style: Option<ComputedStyle>,
+    ) -> bool {
         let wanted = style
             .filter(|style| style.content.derives_box())
             // Only an element owns derived boxes. A text run is content
@@ -130,7 +135,7 @@ impl MountedUiInstance {
                 }
                 self.layout_tree.remove_node(existing.taffy_node);
                 self.generated.at_node.remove(&existing.taffy_node);
-                self.mark_dirty(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
                 true
             }
             (None, Some(computed_style)) => {
@@ -157,7 +162,7 @@ impl MountedUiInstance {
                         atlas_key: None,
                     },
                 );
-                self.mark_dirty(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(owner, DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY);
                 true
             }
             (Some(existing), Some(computed_style)) => {
@@ -169,7 +174,7 @@ impl MountedUiInstance {
                     let damage = DirtyFlags::from(damage_between(&existing.computed_style, &computed_style));
                     self.layout_tree
                         .set_style(existing.taffy_node, computed_to_taffy(&computed_style));
-                    self.mark_dirty(owner, damage);
+                    self.mark_dirty_slot(owner, damage);
                 }
                 self.generated.boxes.insert(
                     (owner, slot),

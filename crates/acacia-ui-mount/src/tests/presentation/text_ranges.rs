@@ -12,7 +12,11 @@ fn ranged_state() -> MountedUiInstance {
 
 fn stored_ranges(state: &MountedUiInstance, element: UiElementId) -> Vec<(usize, usize)> {
     let node = element_of(state, element).unwrap();
-    state.nodes[node as usize]
+    state
+        .view()
+        .live_node(node)
+        .unwrap()
+        .state()
         .text_ranges
         .iter()
         .map(|range| (range.source.start, range.source.end))
@@ -31,13 +35,17 @@ fn text_ranges_are_stored_with_their_resolved_class() {
         Ok(true)
     );
     let node = element_of(&state, field).unwrap();
-    let stored = &state.nodes[node as usize].text_ranges;
+    let stored = &state.view().live_node(node).unwrap().state().text_ranges;
     assert_eq!(stored.len(), 1);
     assert_eq!(stored[0].source, 1..3);
     assert_eq!(stored[0].class.font_weight, Some(700));
     assert!(stored[0].class.color.is_some());
     assert!(
-        state.nodes[node as usize]
+        state
+            .view()
+            .live_node(node)
+            .unwrap()
+            .state()
             .dirty
             .contains(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY),
         "a range can change the weight, so the field is shaped again"

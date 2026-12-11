@@ -205,7 +205,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .resource_mut::<UiDocumentStore>()
         .get_mut(entity)
         .unwrap()
-        .set_value_at(input, "disabled", "true");
+        .live_node_mut(input)
+        .unwrap()
+        .set_value("disabled", "true");
     type_frame(&mut world, [20.0, 14.0], "x");
 
     let state = canvas(&world, entity);

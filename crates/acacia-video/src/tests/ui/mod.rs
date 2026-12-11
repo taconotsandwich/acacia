@@ -56,7 +56,8 @@ fn video_index(canvas: &acacia_ui_mount::MountedUiInstance) -> u32 {
 
 fn set_video_value(world: &mut World, entity: acacia_core::Entity, key: &str, value: &str) {
     let canvas = world.resource_mut::<UiDocumentStore>().get_mut(entity).expect("canvas");
-    canvas.set_value_at(video_index(canvas), key, value);
+    let index = video_index(canvas);
+    canvas.live_node_mut(index).expect("live video").set_value(key, value);
 }
 
 fn set_video_src(world: &mut World, entity: acacia_core::Entity, src: &str) {

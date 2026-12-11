@@ -86,8 +86,10 @@ pub struct UiFocusScopeFrame {
 /// so is every enabled native control. Nothing inside a disabled control takes
 /// focus whatever it states.
 pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
-    if (node as usize) >= view.len()
-        || !shown(view, node)
+    let Some(live) = view.live_node(node) else {
+        return false;
+    };
+    if !shown(view, node)
         || !controls::panels::shown(view, node)
         || !controls::split::shown(view, node)
         || is_within_disabled_control(view, node)
@@ -96,18 +98,18 @@ pub fn is_focusable(view: MountedDom<'_>, node: u32) -> bool {
         return false;
     }
     tab_index(view, node).is_some()
-        || view.nodes[node as usize].item_depth.is_some()
-        || (view.nodes[node as usize].item_key.is_some()
-            && view
-                .parent(node)
+        || live.state().item_depth.is_some()
+        || (live.state().item_key.is_some()
+            && live
+                .parent()
                 .is_some_and(|parent| matches!(view.node(parent).tag.as_str(), "acacia-list-view" | "table")))
-        || (view.node(node).tag == "th" && matches!(view.value(node, "acacia-sortable"), Some("" | "true")))
+        || (live.node().tag == "th" && matches!(view.value(node, "acacia-sortable"), Some("" | "true")))
         || control_kind(view, node).is_some_and(|kind| kind != ControlKind::Option)
 }
 
 /// Whether the author wrote `node` to take no focus, with `acacia-focusable="false"`.
 pub fn written_unfocusable(view: MountedDom<'_>, node: u32) -> bool {
-    (node as usize) < view.len() && view.value(node, FOCUSABLE).is_some_and(|v| v.trim() == "false")
+    view.live_node(node).is_some() && view.value(node, FOCUSABLE).is_some_and(|v| v.trim() == "false")
 }
 
 /// Where `node` sits in the authored tab order, when it names a place.
@@ -169,7 +171,8 @@ pub fn active_trap(view: MountedDom<'_>) -> Option<u32> {
         return Some(popup);
     }
     let mut trapped: Option<(usize, u32)> = None;
-    for node in 0..view.len() as u32 {
+    for live in view.live_nodes() {
+        let node = live.index();
         if scope_kind(view, node) != Some(UiFocusScopeKind::Modal) || !shown(view, node) {
             continue;
         }
@@ -294,7 +297,9 @@ pub(crate) fn hand_focus(
         } else {
             field_edit::blur_field(state, previous);
         }
-        state.mark_dirty(previous, DirtyFlags::PAINT_DIRTY);
+        if let Some(mut live) = state.live_node_mut(previous) {
+            live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+        }
     }
     // A control that gains focus anew starts with nothing selected and waiting
     // for nothing; whatever seats the caret afterwards -- the press that
@@ -306,7 +311,9 @@ pub(crate) fn hand_focus(
         } else {
             field_edit::blur_field(state, next);
         }
-        state.mark_dirty(next, DirtyFlags::PAINT_DIRTY);
+        if let Some(mut live) = state.live_node_mut(next) {
+            live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+        }
     }
     let previous = state.focused_node;
     state.focused_node = target;

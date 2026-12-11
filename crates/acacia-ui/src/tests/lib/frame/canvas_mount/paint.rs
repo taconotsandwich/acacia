@@ -114,7 +114,7 @@ fn a_mounted_canvas_is_clipped_by_what_clips_its_element() {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(host).expect("host mounted");
         let scroller = state.dom().query_selector("#scroller").expect("scroller");
-        state.nodes[scroller as usize].scroll_offset = [0.0, 30.0];
+        acacia_ui_mount::systems::scroll::scroll_to(state, scroller, [0.0, 30.0]);
     }
     frame(&mut world);
     let fill = fills(&world, FILL);

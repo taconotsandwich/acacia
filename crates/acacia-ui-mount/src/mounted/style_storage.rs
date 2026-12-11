@@ -78,10 +78,10 @@ impl MountedUiInstance {
             let stored = written.map_err(|_| UiHandleRefusal::UnsupportedValue)?;
             let changed = !held_by_timeline && longhand.apply_changed(&mut node.computed_style, slot);
             if changed {
-                self.mark_dirty(index, longhand.damage().into());
+                self.mark_dirty_slot(index, longhand.damage().into());
             }
             if stored {
-                self.mark_dirty(index, DirtyFlags::STYLE_DIRTY);
+                self.mark_dirty_slot(index, DirtyFlags::STYLE_DIRTY);
             }
             return Ok(changed || stored);
         }
@@ -106,7 +106,7 @@ impl MountedUiInstance {
             !held_by_timeline && longhand.apply_changed(&mut self.nodes[index as usize].computed_style, &parsed);
         let stored = self.store_style_at(index, property, Some(presentation_declaration(parsed)), true)?;
         if changed {
-            self.mark_dirty(index, longhand.damage().into());
+            self.mark_dirty_slot(index, longhand.damage().into());
         }
         Ok(changed || stored)
     }
@@ -121,7 +121,7 @@ impl MountedUiInstance {
             && longhand.apply_changed(&mut self.nodes[index as usize].computed_style, &snapshot.computed);
         let stored = self.store_style_at(index, property, snapshot.presentation.clone(), snapshot.immediate)?;
         if changed {
-            self.mark_dirty(index, longhand.damage().into());
+            self.mark_dirty_slot(index, longhand.damage().into());
         }
         Ok(changed || stored)
     }
@@ -175,7 +175,7 @@ impl MountedUiInstance {
     /// caller writes is what the cascade resolves.
     ///
     /// `arena` holds the bytes any reference in `value` points into.
-    pub fn write_style_at(
+    pub(super) fn write_style_slot(
         &mut self,
         element: u32,
         property: UiPropertyId,
@@ -194,7 +194,7 @@ impl MountedUiInstance {
 
     /// Clear one canonical longhand's runtime override, handing it back to the
     /// cascade and reporting whether it changed.
-    pub fn clear_style_at(&mut self, element: u32, property: UiPropertyId) -> Result<bool, UiHandleRefusal> {
+    pub(super) fn clear_style_slot(&mut self, element: u32, property: UiPropertyId) -> Result<bool, UiHandleRefusal> {
         let longhand = descriptor(property).ok_or(UiHandleRefusal::NotALonghand)?;
         self.store_style_at(element, longhand.id(), None, false)
     }
@@ -254,7 +254,7 @@ impl MountedUiInstance {
         }
         // Restyling computes what this override actually costs from the
         // longhand's own damage; nothing here decides that.
-        self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+        self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
         Ok(true)
     }
 }
@@ -392,7 +392,7 @@ impl super::MountedUiInstance {
             !held_by_timeline && node.computed_style.material_properties.get(property) != Some(&value);
         if computed_changed {
             node.computed_style.material_properties.insert_in_place(property, value);
-            self.mark_dirty(index, DirtyFlags::PAINT_DIRTY);
+            self.mark_dirty_slot(index, DirtyFlags::PAINT_DIRTY);
         }
         Ok(computed_changed || mode_changed)
     }
@@ -463,13 +463,13 @@ impl super::MountedUiInstance {
             self.store_presentation_material_at(index, property, saved_value, false)?
         };
         if computed_changed {
-            self.mark_dirty(index, DirtyFlags::PAINT_DIRTY);
+            self.mark_dirty_slot(index, DirtyFlags::PAINT_DIRTY);
         }
         Ok(computed_changed || mode_changed || pres_changed)
     }
 
     /// Write one custom material property override on `element`, queueing a restyle.
-    pub fn write_material_property_at(
+    pub(super) fn write_material_property_slot(
         &mut self,
         element: u32,
         property: &str,
@@ -493,7 +493,11 @@ impl super::MountedUiInstance {
     }
 
     /// Clear one custom material property's runtime override on `element`, queueing a restyle.
-    pub fn clear_material_property_at(&mut self, element: u32, property: &str) -> Result<bool, UiHandleRefusal> {
+    pub(super) fn clear_material_property_slot(
+        &mut self,
+        element: u32,
+        property: &str,
+    ) -> Result<bool, UiHandleRefusal> {
         if property.is_empty() {
             return Err(UiHandleRefusal::NotALonghand);
         }
@@ -537,7 +541,7 @@ impl super::MountedUiInstance {
             return Ok(false);
         }
         if mark_style_dirty {
-            self.mark_dirty(element, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(element, DirtyFlags::STYLE_DIRTY);
         }
         Ok(true)
     }

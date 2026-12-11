@@ -297,8 +297,9 @@ fn cleanup_leaving_screen(world: &mut World, leaving: &UiScreenEntry) {
 fn set_canvas_visibility(world: &mut World, canvas: Entity, visible: bool) {
     if let Some(store) = world.get_resource_mut::<UiDocumentStore>()
         && let Some(state) = store.get_mut(canvas)
+        && let Some(mut root) = state.live_node_mut(state.root())
     {
-        state.set_visible_at(state.root(), visible);
+        root.set_visible(visible);
     }
 }
 
@@ -350,7 +351,9 @@ fn clear_canvas_focus(world: &mut World, window: WindowId, canvas: Entity, set_a
         previous.map(|node| UiActionSource::new(state, node)),
         None,
     );
-    state.mark_dirty(state.root(), DirtyFlags::STYLE_DIRTY);
+    if let Some(mut root) = state.live_node_mut(state.root()) {
+        root.mark_dirty(DirtyFlags::STYLE_DIRTY);
+    }
 }
 
 fn restore_saved_focus(world: &mut World, window: WindowId, saved: UiSavedScreenFocus) {
@@ -385,13 +388,15 @@ fn restore_saved_focus(world: &mut World, window: WindowId, saved: UiSavedScreen
         previous.map(|prev| UiActionSource::new(state, prev)),
         Some(UiActionSource::new(state, node)),
     );
-    state.mark_dirty(node, DirtyFlags::STYLE_DIRTY);
+    if let Some(mut live) = state.live_node_mut(node) {
+        live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+    }
 }
 
 fn find_default_focus(state: &MountedUiInstance) -> Option<u32> {
     let view = state.view();
-    for (idx, _) in state.dom().nodes.iter().enumerate() {
-        let node = idx as u32;
+    for live in view.live_nodes() {
+        let node = live.index();
         if crate::systems::focus::has_autofocus(view, node) && is_focusable(view, node) && may_take(view, Some(node)) {
             return Some(node);
         }
@@ -433,6 +438,8 @@ fn seat_screen_initial_focus(world: &mut World, window: WindowId, canvas: Entity
         previous.map(|prev| UiActionSource::new(state, prev)),
         Some(UiActionSource::new(state, target)),
     );
-    state.mark_dirty(target, DirtyFlags::STYLE_DIRTY);
+    if let Some(mut live) = state.live_node_mut(target) {
+        live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+    }
     true
 }

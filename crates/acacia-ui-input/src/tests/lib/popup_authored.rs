@@ -25,8 +25,9 @@ use crate::test_support::popup_authored::*;
         {
             let store = world.resource_mut::<UiDocumentStore>();
             let state = store.get_mut(canvas).unwrap();
-            state.set_visible_at(dialog, false);
-            state.set_value_at(dialog, "open", "true");
+            let mut node = state.live_node_mut(dialog).unwrap();
+            node.set_visible(false);
+            node.set_value("open", "true");
         }
         settle(&mut world);
         let store = world.resource::<UiDocumentStore>();
@@ -242,7 +243,9 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
             .unwrap()
-            .set_value_at(dialog, "open", "false");
+            .live_node_mut(dialog)
+            .unwrap()
+            .set_value("open", "false");
         settle(&mut world);
         let store = world.resource::<UiDocumentStore>();
         let state = store.get(canvas).unwrap();

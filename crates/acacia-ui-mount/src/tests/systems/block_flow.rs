@@ -42,7 +42,11 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        state.write_style_at(mid, display_prop, &inline_val, &[]).unwrap();
+        state
+            .live_node_mut(mid)
+            .unwrap()
+            .write_style(display_prop, &inline_val, &[])
+            .unwrap();
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -58,7 +62,11 @@ fn mixed_block_and_inline_children_split_into_anonymous_block_runs() {
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        state.write_style_at(mid, display_prop, &block_val, &[]).unwrap();
+        state
+            .live_node_mut(mid)
+            .unwrap()
+            .write_style(display_prop, &block_val, &[])
+            .unwrap();
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

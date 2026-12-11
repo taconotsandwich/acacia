@@ -100,7 +100,9 @@ progress { width: 100px; height: 10px; }
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
             .unwrap()
-            .set_value_at(group, "disabled", "true");
+            .live_node_mut(group)
+            .unwrap()
+            .set_value("disabled", "true");
         settle_documents(&mut world);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &["LeftButton"]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &[]);
@@ -142,7 +144,9 @@ progress { width: 100px; height: 10px; }
             .resource_mut::<UiDocumentStore>()
             .get_mut(canvas)
             .unwrap()
-            .set_value_at(bar, "indeterminate", "true");
+            .live_node_mut(bar)
+            .unwrap()
+            .set_value("indeterminate", "true");
         settle_documents(&mut world);
         ui_semantics_system(&mut world);
         ui_paint_system(&mut world);

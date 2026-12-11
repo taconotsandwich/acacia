@@ -72,7 +72,8 @@ pub fn set_presentation_selected_index(
         keys: Vec::new(),
     };
     let selection = state.normalized_selection(node, selection)?;
-    Ok(state.set_selection_at(node, selection))
+    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    Ok(live.set_selection(selection))
 }
 
 /// The key of the record a single-selection element has selected.
@@ -101,7 +102,8 @@ pub fn set_presentation_selected_key(
         keys: key.into_iter().collect(),
     };
     let selection = state.normalized_selection(node, selection)?;
-    Ok(state.set_selection_at(node, selection))
+    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    Ok(live.set_selection(selection))
 }
 
 /// The keys of the records a multiple-selection element has selected, in the
@@ -145,5 +147,6 @@ pub fn set_presentation_selected_keys(
         keys: keys.to_vec(),
     };
     let selection = state.normalized_selection(node, selection)?;
-    Ok(state.set_selection_at(node, selection))
+    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    Ok(live.set_selection(selection))
 }

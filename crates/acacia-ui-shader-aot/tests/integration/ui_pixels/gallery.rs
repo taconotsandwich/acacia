@@ -105,8 +105,10 @@ html, body {{ margin: 0; padding: 0; width: 100%; height: 100%; }}
     );
     if dynamic {
         let handle = state.element_handle("image").unwrap();
-        let node = state.resolve(handle).unwrap();
-        state.set_dynamic_image_at(node, Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
+        state
+            .resolve_live_node_mut(handle)
+            .unwrap()
+            .set_dynamic_image(Some(UiDynamicSourceId::new(PRIMARY_WINDOW_ID, handle)));
     }
     let mut world = World::new();
     world.insert_resource(WindowState {

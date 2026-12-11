@@ -185,7 +185,7 @@ impl MountedNode {
     /// semantic derivation with it. The semantics pass is the only one that
     /// clears that flag, which is why it survives the style, layout and paint
     /// passes clearing their own.
-    pub fn mark(&mut self, flags: DirtyFlags) {
+    pub(crate) fn mark(&mut self, flags: DirtyFlags) {
         if flags.is_empty() {
             return;
         }

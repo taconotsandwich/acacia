@@ -26,12 +26,12 @@ impl MountedUiInstance {
             .iter()
             .copied()
             .filter(|&root| {
-                let mut parent = self.dom.nodes[root as usize].parent;
+                let mut parent = self.view().parent(root);
                 while let Some(node) = parent {
                     if roots.contains(&node) {
                         return false;
                     }
-                    parent = self.dom.nodes[node as usize].parent;
+                    parent = self.view().parent(node);
                 }
                 true
             })
@@ -44,29 +44,45 @@ impl MountedUiInstance {
     }
 
     pub(crate) fn ensure_layout_nodes(&mut self) {
-        let initial = self.nodes[self.root() as usize].taffy_node.is_none();
-        for index in 0..self.nodes.len() {
-            if self.nodes[index].taffy_node.is_none() {
-                let idx = index as u32;
-                let is_replaced = crate::systems::layout::replaced::is_replaced_node(self.view(), idx);
-                let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(&self.nodes[index].computed_style);
-                let top_layer = self.popups.is_open(idx);
+        let root = self.root();
+        let initial = self
+            .view()
+            .live_node(root)
+            .is_some_and(|n| n.state().taffy_node.is_none());
+        let mut cursor = 0u32;
+        while let Some(idx) = self.next_live_index(cursor) {
+            cursor = idx + 1;
+            let needed = {
+                let view = self.view();
+                let Some(live) = view.live_node(idx) else {
+                    continue;
+                };
+                if live.state().taffy_node.is_some() {
+                    None
+                } else {
+                    let is_replaced = crate::systems::layout::replaced::is_replaced_node(view, idx);
+                    let fixed_cb = acacia_ui_layout::establishes_fixed_containing_block(live.style());
+                    let top_layer = self.popups.is_open(idx);
+                    let taffy_style = acacia_ui_layout::computed_to_taffy_for_element(live.style(), is_replaced);
+                    Some((taffy_style, fixed_cb, top_layer))
+                }
+            };
+            if let Some((taffy_style, fixed_cb, top_layer)) = needed {
                 #[cfg(any(test, feature = "test-support"))]
                 crate::test_support::record(crate::test_support::Work::LayoutNode(idx));
-                let taffy_id = self.layout_tree.add_node(
-                    acacia_ui_layout::computed_to_taffy_for_element(&self.nodes[index].computed_style, is_replaced),
-                    idx,
-                );
+                let taffy_id = self.layout_tree.add_node(taffy_style, idx);
                 self.layout_tree
                     .set_establishes_fixed_containing_block(taffy_id, fixed_cb);
                 self.layout_tree.set_top_layer(taffy_id, top_layer);
-                self.nodes[index].taffy_node = Some(taffy_id);
+                if let Some(mut live) = self.live_node_mut(idx) {
+                    live.state_mut().taffy_node = Some(taffy_id);
+                }
             }
         }
         if initial {
-            self.layout_tree
-                .set_root(self.nodes[self.root() as usize].taffy_node.unwrap());
-            self.pending_layout_structure.insert(self.root());
+            let root_taffy = self.view().live_node(root).and_then(|n| n.state().taffy_node).unwrap();
+            self.layout_tree.set_root(root_taffy);
+            self.pending_layout_structure.insert(root);
         }
     }
 
@@ -82,8 +98,8 @@ impl MountedUiInstance {
         {
             root = owner;
         }
-        while self.nodes[root as usize].computed_style.display == acacia_ui_style::Display::Contents {
-            let Some(parent) = self.dom.nodes[root as usize].parent else {
+        while self.style(root).display == acacia_ui_style::Display::Contents {
+            let Some(parent) = self.view().parent(root) else {
                 break;
             };
             root = parent;
@@ -92,7 +108,7 @@ impl MountedUiInstance {
         let mut stack = vec![root];
         while let Some(node) = stack.pop() {
             nodes.insert(node);
-            stack.extend_from_slice(&self.dom.nodes[node as usize].children);
+            stack.extend_from_slice(self.view().children(node));
         }
         let mut discovery = super::discovery_for(self, nodes.iter().copied());
         discover_subtree(self.view(), root, &mut discovery);
@@ -199,7 +215,12 @@ impl MountedUiInstance {
         self.inline_layout.managed_by.extend(discovery.managed_by);
         self.inline_layout.box_owner.extend(discovery.box_owner);
         for &node in &nodes {
-            if !self.inline_layout.manages(node) && self.nodes[node as usize].taffy_node.is_some() {
+            if !self.inline_layout.manages(node)
+                && self
+                    .view()
+                    .live_node(node)
+                    .is_some_and(|n| n.state().taffy_node.is_some())
+            {
                 crate::systems::layout::replaced::sync_node_taffy_style(self, node);
             }
         }
@@ -212,15 +233,19 @@ impl MountedUiInstance {
                         .then(|| boxed.computed_style.clone())
                     });
                     if let Some(style) = migrate {
-                        self.reconcile_generated_box(node, slot, None);
+                        if let Some(mut live) = self.live_node_mut(node) {
+                            live.reconcile_generated_box(slot, None);
+                        }
                         self.inline_layout.inline_pseudos.insert((node, slot), style);
                         self.inline_layout.invalidate_inputs(node);
                     }
                 }
             } else {
                 for slot in acacia_ui_style::PseudoElement::BOXES {
-                    if self.inline_layout.inline_pseudos.remove(&(node, slot)).is_some() {
-                        self.nodes[node as usize].mark(acacia_ui_layout::DirtyFlags::STYLE_DIRTY);
+                    if self.inline_layout.inline_pseudos.remove(&(node, slot)).is_some()
+                        && let Some(mut live) = self.live_node_mut(node)
+                    {
+                        live.mark_local(acacia_ui_layout::DirtyFlags::STYLE_DIRTY);
                     }
                 }
             }
@@ -229,11 +254,11 @@ impl MountedUiInstance {
         let mut lists = HashMap::new();
         for &node in &nodes {
             let mut children = Vec::new();
-            if self.nodes[node as usize].computed_style.display == acacia_ui_style::Display::Contents {
+            if self.style(node).display == acacia_ui_style::Display::Contents {
                 if self.inline_layout.contexts.contains_key(&node) {
                     insert_context_run_children(self, node, &mut lists);
                 }
-                if let Some(taffy_node) = self.nodes[node as usize].taffy_node {
+                if let Some(taffy_node) = self.view().live_node(node).and_then(|n| n.state().taffy_node) {
                     lists.insert(taffy_node, Vec::new());
                 }
                 continue;
@@ -254,10 +279,11 @@ impl MountedUiInstance {
                 children.push(self.inline_layout.context_at(node, 0).taffy_node);
                 insert_context_run_children(self, node, &mut lists);
             } else if !self.inline_layout.manages(node) {
-                append_flat_taffy_children(self, &self.dom.nodes[node as usize].children, &mut children);
+                append_flat_taffy_children(self, self.view().children(node), &mut children);
             }
             self.generated.bracket(node, &mut children);
-            lists.insert(self.nodes[node as usize].taffy_node.unwrap(), children);
+            let taffy_node = self.view().live_node(node).and_then(|n| n.state().taffy_node).unwrap();
+            lists.insert(taffy_node, children);
         }
         let changed: Vec<_> = lists
             .into_iter()
@@ -320,7 +346,7 @@ fn context_box_children_for_run(state: &MountedUiInstance, root: u32, run_index:
     boxes.sort_by_key(|&child| source_position(state, root, child));
     boxes
         .into_iter()
-        .filter_map(|child| state.nodes[child as usize].taffy_node)
+        .filter_map(|child| state.view().live_node(child).and_then(|n| n.state().taffy_node))
         .collect()
 }
 
@@ -329,45 +355,42 @@ pub(crate) fn append_flat_taffy_children(
     ordered_children: &[u32],
     out: &mut Vec<taffy::NodeId>,
 ) {
+    let view = state.view();
     for &child in ordered_children {
         if state.inline_layout.manages(child) || state.inline_layout.box_owner.contains_key(&child) {
             continue;
         }
-        if state.nodes[child as usize].computed_style.display == acacia_ui_style::Display::Contents {
+        let Some(live) = view.live_node(child) else {
+            continue;
+        };
+        if live.style().display == acacia_ui_style::Display::Contents {
             if let Some(before) = state.generated.get(child, acacia_ui_style::PseudoElement::Before) {
                 out.push(before.taffy_node);
             }
             if let Some(context) = state.inline_layout.contexts.get(&child) {
                 out.push(context.taffy_node);
             } else {
-                let grand = state
-                    .visual_order
-                    .children(child, &state.dom.nodes[child as usize].children);
+                let grand = view.visual_children(child);
                 append_flat_taffy_children(state, grand, out);
             }
             if let Some(after) = state.generated.get(child, acacia_ui_style::PseudoElement::After) {
                 out.push(after.taffy_node);
             }
-        } else if let Some(taffy) = state.nodes[child as usize].taffy_node {
+        } else if let Some(taffy) = live.state().taffy_node {
             out.push(taffy);
         }
     }
 }
 
 fn source_position(state: &MountedUiInstance, root: u32, target: u32) -> Vec<usize> {
+    let view = state.view();
     let mut node = target;
     let mut position = Vec::new();
     while node != root {
-        let Some(parent) = state.dom.nodes[node as usize].parent else {
+        let Some(parent) = view.parent(node) else {
             break;
         };
-        position.push(
-            state.dom.nodes[parent as usize]
-                .children
-                .iter()
-                .position(|&child| child == node)
-                .unwrap(),
-        );
+        position.push(view.children(parent).iter().position(|&child| child == node).unwrap());
         node = parent;
     }
     position.reverse();

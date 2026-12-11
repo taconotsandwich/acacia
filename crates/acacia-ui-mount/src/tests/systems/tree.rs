@@ -55,7 +55,7 @@ fn tree_rejects_missing_parents_and_cycles_without_mutation() {
     let mut state = MountedUiInstance::new(std::sync::Arc::new(crate::test_support::document(MARKUP)), None);
     fill(&mut state);
     let original = crate::presentation_collection(&state, collection()).unwrap();
-    let nodes = state.nodes.len();
+    let nodes = state.node_count();
     for records in [
         vec![record(1, Some(9))],
         vec![record(1, Some(1))],
@@ -69,7 +69,7 @@ fn tree_rejects_missing_parents_and_cycles_without_mutation() {
             crate::presentation_collection(&state, collection()),
             Ok(original.clone())
         );
-        assert_eq!(state.nodes.len(), nodes);
+        assert_eq!(state.node_count(), nodes);
     }
     assert_eq!(
         crate::apply_presentation_collection_diff(

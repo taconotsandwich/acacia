@@ -139,8 +139,10 @@ fn a_hovered_bar_draws_a_button_at_each_end_and_tracks_part_states() {
             PseudoState::empty()
         );
         // Simulate owner hover + restyle for button visibility.
-        state.nodes[viewport as usize].pseudo_state.insert(PseudoState::HOVER);
-        state.mark_dirty(viewport, DirtyFlags::STYLE_DIRTY);
+        let mut node = state.live_node_mut(viewport).unwrap();
+        let next = node.state().pseudo_state | PseudoState::HOVER;
+        node.set_pseudo_state(next);
+        node.mark_dirty(DirtyFlags::STYLE_DIRTY);
     }
     ui_style_resolution_system(&mut world);
 

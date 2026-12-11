@@ -237,7 +237,7 @@ impl MountedUiInstance {
         self.record_collection_focus(previous_focus);
         let wrote = self.write_items(index, template, records, &indices);
         if moved {
-            self.mark_dirty(element, DirtyFlags::LAYOUT_DIRTY);
+            self.mark_dirty_slot(element, DirtyFlags::LAYOUT_DIRTY);
             self.queue_layout_subtree(element);
         }
         (moved, wrote || geometry_changed)
@@ -305,13 +305,15 @@ impl MountedUiInstance {
     /// also what a freed copy goes back to.
     fn materialize(&mut self, template: &UiItemTemplate) -> ProjectedItem {
         let base = self.dom.nodes.len() as u32;
-        for node in &template.dom.nodes {
+        for (offset, node) in template.dom.nodes.iter().enumerate() {
             let mut copy = node.clone();
-            copy.parent = copy.parent.map(|parent| parent + base);
+            let parent = copy.parent.map(|parent| parent + base);
+            copy.parent = None;
             for child in &mut copy.children {
                 *child += base;
             }
             self.dom.nodes.push(copy);
+            super::live::set_parent(&mut self.dom.nodes, base + offset as u32, parent);
             self.nodes.push(MountedNode::new());
         }
         self.reserve_slots(self.dom.nodes.len());
@@ -345,13 +347,13 @@ impl MountedUiInstance {
             if self.dom.nodes[root as usize].parent.is_some() {
                 self.structural_readers.parent_changed(root);
             }
-            self.dom.nodes[root as usize].parent = None;
+            super::live::set_parent(&mut self.dom.nodes, root, None);
         }
         for &child in &children {
             if self.dom.nodes[child as usize].parent != Some(element) {
                 self.structural_readers.parent_changed(child);
             }
-            self.dom.nodes[child as usize].parent = Some(element);
+            super::live::set_parent(&mut self.dom.nodes, child, Some(element));
         }
         self.dom.nodes[element as usize].children = children.clone();
         for child in children {
@@ -478,7 +480,7 @@ impl MountedUiInstance {
         let mounted = self.view();
         let probe_idx = mounted.len() as u32;
         let containers = TemplateRootContainers {
-            inner: crate::containers::Containers::stored(self.dom(), &self.nodes),
+            inner: crate::containers::Containers::stored(mounted),
             probe_idx,
             parent_idx: element,
         };

@@ -409,7 +409,9 @@ fn sync_draft_preview(world: &mut World, window: WindowId) {
     let Some(draft_idx) = state.dom().query_selector("#osk-draft") else {
         return;
     };
-    let _ = state.write_text_at(draft_idx, &preview_text);
+    if let Some(mut node) = state.live_node_mut(draft_idx) {
+        let _ = node.write_text(&preview_text);
+    }
 }
 
 fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(u32, String)> {
@@ -420,9 +422,10 @@ fn collect_alpha_slots(world: &World, canvas: Entity) -> Vec<(u32, String)> {
         return Vec::new();
     };
     let mut slots = Vec::new();
-    for (idx, _) in state.dom().nodes.iter().enumerate() {
-        let node_idx = idx as u32;
-        if let Some(key) = state.view().value(node_idx, "acacia-osk-key")
+    let view = state.view();
+    for live in view.live_nodes() {
+        let node_idx = live.index();
+        if let Some(key) = view.value(node_idx, "acacia-osk-key")
             && let Some(suffix) = key.strip_prefix("char:")
             && suffix.len() == 1
             && suffix.chars().all(|c| c.is_ascii_alphabetic())
@@ -447,16 +450,12 @@ fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbo
         return;
     };
 
-    for idx in 0..state.node_count() {
-        let node_idx = idx as u32;
-        if state.dom().nodes[idx].tag != "button" {
-            continue;
+    let label = if symbols { "ABC" } else { "123" };
+    state.for_each_live_node_mut(|mut node| {
+        if node.node().tag == "button" && node.view().value(node.index(), "acacia-osk-key") == Some("symbols") {
+            let _ = node.write_text(label);
         }
-        if state.view().value(node_idx, "acacia-osk-key") == Some("symbols") {
-            let label = if symbols { "ABC" } else { "123" };
-            let _ = state.write_text_at(node_idx, label);
-        }
-    }
+    });
     for (slot_pos, (node_idx, base)) in alpha_slots.iter().enumerate() {
         let next_ch = if symbols {
             SYMBOL_BANK[slot_pos % SYMBOL_BANK.len()].to_string()
@@ -466,8 +465,10 @@ fn apply_key_mode_labels(world: &mut World, window: WindowId, shift: bool, symbo
             base.to_ascii_lowercase()
         };
         let next_key = format!("char:{next_ch}");
-        state.set_value_at(*node_idx, "acacia-osk-key", &next_key);
-        let _ = state.write_text_at(*node_idx, &next_ch);
+        if let Some(mut node) = state.live_node_mut(*node_idx) {
+            node.set_value("acacia-osk-key", &next_key);
+            let _ = node.write_text(&next_ch);
+        }
     }
 }
 

@@ -34,7 +34,8 @@ fn assert_document_uses_current_atlas(world: &World, entity: acacia_core::Entity
     for shaped in state.shaped_text.values() {
         assert_shape_uses_current_atlas(shaped, &atlas, state.atlas_scale);
     }
-    for owner in 0..state.node_count() as u32 {
+    for live in state.live_nodes() {
+        let owner = live.index();
         for slot in [
             acacia_ui_style::PseudoElement::Before,
             acacia_ui_style::PseudoElement::After,
@@ -106,7 +107,11 @@ fn world_text_atlas_growth_refreshes_cached_dom_and_generated_glyphs_before_pain
     assert_eq!(state.last_layout_size, layout);
     assert_eq!(state.shaped_text_keys, shape_keys);
     assert_eq!(state.measure_cache.len(), measure_count);
-    assert!(!state.nodes[text as usize]
+    assert!(!state
+        .view()
+        .live_node(text)
+        .unwrap()
+        .state()
         .dirty
         .intersects(DirtyFlags::PAINT_DIRTY));
     drop(state);

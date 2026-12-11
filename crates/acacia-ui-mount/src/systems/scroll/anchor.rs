@@ -54,11 +54,12 @@ pub struct ScrollAnchor {
 pub fn capture(state: &MountedUiInstance) -> Vec<ScrollAnchor> {
     let view = state.scroll_view();
     let mut anchors = Vec::new();
-    for node in 0..state.node_count() as u32 {
-        if state.nodes[node as usize].virtual_extent.is_some() {
+    for live in view.dom.live_nodes() {
+        let node = live.index();
+        if live.state().virtual_extent.is_some() {
             continue;
         }
-        let style = view.dom.style(node);
+        let style = live.style();
         if style.overflow_anchor == OverflowAnchor::None {
             continue;
         }
@@ -110,11 +111,15 @@ pub fn restore(
     }
     let window = state.target_window;
     for (node, offset, delta) in moved {
-        state.nodes[node as usize].scroll_offset = offset;
+        if let Some(mut live) = state.live_node_mut(node) {
+            live.state_mut().scroll_offset = offset;
+        }
         state.placements.invalidate(node);
         let mut stack = vec![node];
         while let Some(idx) = stack.pop() {
-            state.nodes[idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+            if let Some(mut live) = state.live_node_mut(idx) {
+                live.mark_local(DirtyFlags::PAINT_DIRTY);
+            }
             stack.extend_from_slice(state.view().children(idx));
         }
         crate::systems::push_scroll(

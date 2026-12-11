@@ -120,7 +120,7 @@ impl MountedUiInstance {
             .keys
             .retain(|key| records.iter().any(|record| &record.key == key));
         selection.index = None;
-        self.set_selection_at(element, selection);
+        self.set_selection_slot(element, selection);
         self.sync_selection_aria(element);
     }
 }

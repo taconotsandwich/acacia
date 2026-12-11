@@ -58,10 +58,12 @@ pub fn ui_popup_placement_system(world: &mut World) {
 /// Bring one canvas's layer into line with what its popup elements say, and
 /// show each of them exactly while it is up.
 fn reconcile(state: &mut MountedUiInstance, mut stream: Option<&mut UiActionSink<'_>>, canvas: Entity) {
-    let elements: Vec<u32> = (0..state.view().len() as u32)
-        .filter(|&node| authored::tag(state.view(), node).is_some())
-        .collect();
-    for &node in &elements {
+    let mut cursor = 0u32;
+    while let Some(node) = state.next_live_index(cursor) {
+        cursor = node + 1;
+        if authored::tag(state.view(), node).is_none() {
+            continue;
+        }
         let up = state.popups.is_open(node);
         match (authored::is_open(state.view(), node), up) {
             (true, false) => {

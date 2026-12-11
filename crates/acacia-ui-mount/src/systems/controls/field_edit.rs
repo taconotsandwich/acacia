@@ -24,7 +24,12 @@ pub fn apply_op(state: &mut MountedUiInstance, control: u32, op: TextFieldOp<'_>
     let before = state
         .text_field(control)
         .map_or_else(TextSelection::default, TextFieldState::selection);
-    let change = state.text_field_mut(control).apply(&value, policy, op);
+    let Some(change) = state
+        .live_node_mut(control)
+        .map(|mut live| live.text_field_mut().apply(&value, policy, op))
+    else {
+        return TextFieldChange::default();
+    };
     if change.selection_moved {
         let edited = change.value.is_some();
         match state
@@ -54,16 +59,17 @@ fn settle(state: &mut MountedUiInstance, control: u32, change: TextFieldChange) 
         // re-shaped by the layout pass before it can be painted. STYLE_DIRTY
         // with it, because a preedit is what stops an empty field showing its
         // placeholder, which is something rules select on.
-        state.mark_dirty(
-            control,
-            DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY,
-        );
+        if let Some(mut live) = state.live_node_mut(control) {
+            live.mark_dirty(DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY | DirtyFlags::STYLE_DIRTY);
+        }
     }
     match &change.value {
         // The field refuses an edit it cannot store before making it, so the
         // slot this writes to is one the document has.
         Some(value) => {
-            let _ = state.write_text_at(control, value);
+            if let Some(mut live) = state.live_node_mut(control) {
+                let _ = live.write_text(value);
+            }
             // What is typed into the focused field is the person's own, and
             // it stays in front of them until focus leaves.
             if state.focused_node == Some(control)
@@ -72,7 +78,11 @@ fn settle(state: &mut MountedUiInstance, control: u32, change: TextFieldChange) 
                 state.typed_field = Some(TypedField { control, bound: None });
             }
         }
-        None if change.selection_moved => state.mark_dirty(control, DirtyFlags::PAINT_DIRTY),
+        None if change.selection_moved => {
+            if let Some(mut live) = state.live_node_mut(control) {
+                live.mark_dirty(DirtyFlags::PAINT_DIRTY);
+            }
+        }
         None => {}
     }
     change
@@ -108,8 +118,10 @@ pub(crate) fn set_aside_field(state: &mut MountedUiInstance, control: u32) {
 
 fn leave_field(state: &mut MountedUiInstance, control: u32, leave: fn(&mut TextFieldState) -> TextFieldChange) {
     super::field_variant::finish_number(state, control);
-    if let Some(TypedField { bound: Some(text), .. }) = state.typed_field.take_if(|typed| typed.control == control) {
-        let _ = state.write_text_at(control, &text);
+    if let Some(TypedField { bound: Some(text), .. }) = state.typed_field.take_if(|typed| typed.control == control)
+        && let Some(mut live) = state.live_node_mut(control)
+    {
+        let _ = live.write_text(&text);
     }
     let Some(field) = state.text_fields.get_mut(&control) else {
         return;

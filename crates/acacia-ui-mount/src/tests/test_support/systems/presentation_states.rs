@@ -30,14 +30,14 @@ pub fn a_placeholder_shown_rule_lasts_exactly_as_long_as_the_hint_does() {
         "an empty field shows its hint"
     );
 
-    assert_eq!(state.write_text_at(field, "typed"), Ok(true));
+    assert_eq!(state.live_node_mut(field).unwrap().write_text("typed"), Ok(true));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert!(
         is_red(state.style(field)),
         "a field holding text shows no hint"
     );
 
-    assert_eq!(state.write_text_at(field, ""), Ok(true));
+    assert_eq!(state.live_node_mut(field).unwrap().write_text(""), Ok(true));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert!(
         is_green(state.style(field)),
@@ -63,7 +63,7 @@ pub fn an_indeterminate_control_is_neither_checked_nor_unchecked() {
         "the third state is not a checked one"
     );
 
-    assert!(state.set_value_at(toggle, "checked", "true"));
+    assert!(state.live_node_mut(toggle).unwrap().set_value("checked", "true"));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert!(
         state.style(toggle).color.b > 0.99,
@@ -85,8 +85,7 @@ pub fn a_selected_rule_follows_the_selection_the_parent_holds() {
     assert!(is_red(state.style(first)) && is_red(state.style(second)));
 
     // A selection written as a position names the second element child.
-    assert!(state.set_selection_at(
-        list,
+    assert!(state.live_node_mut(list).unwrap().set_selection(
         crate::mounted::MountedSelection {
             index: Some(1),
             keys: Vec::new(),
@@ -97,8 +96,7 @@ pub fn a_selected_rule_follows_the_selection_the_parent_holds() {
     assert!(is_green(state.style(second)));
 
     // The same selection written as a key names the child whose value it is.
-    assert!(state.set_selection_at(
-        list,
+    assert!(state.live_node_mut(list).unwrap().set_selection(
         crate::mounted::MountedSelection {
             index: None,
             keys: vec![crate::mounted::UiSelectionKey::Text("a".to_owned())],
@@ -130,8 +128,7 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
     let opt_a = state.dom().query_selector("#opt-a").unwrap();
     let opt_b = state.dom().query_selector("#opt-b").unwrap();
     assert!(is_green(state.style(opt_a)) && is_red(state.style(opt_b)));
-    assert!(state.set_selection_at(
-        pick,
+    assert!(state.live_node_mut(pick).unwrap().set_selection(
         crate::mounted::MountedSelection {
             index: None,
             keys: vec![crate::mounted::UiSelectionKey::Text("b".to_owned())],
@@ -149,7 +146,7 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
     assert_eq!(state.view().value(panel1, "aria-selected"), None);
     assert!(is_green(state.style(tab1)) && is_red(state.style(tab2)));
 
-    assert!(state.set_value_at(tabs, "value", "two"));
+    assert!(state.live_node_mut(tabs).unwrap().set_value("value", "two"));
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.view().value(tab1, "aria-selected"), None);
     assert_eq!(state.view().value(tab2, "aria-selected"), Some("true"));
@@ -192,8 +189,7 @@ acacia-tab[aria-selected="true"] { color: #00ff00; }
         let r1 = st.collection_item_handle(tbl, &crate::UiSelectionKey::Integer(1), "row").unwrap();
         let r2 = st.collection_item_handle(tbl, &crate::UiSelectionKey::Integer(2), "row").unwrap();
         let tbl_idx = st.resolve(tbl).unwrap();
-        assert!(st.set_selection_at(
-            tbl_idx,
+        assert!(st.live_node_mut(tbl_idx).unwrap().set_selection(
             crate::mounted::MountedSelection {
                 index: None,
                 keys: vec![crate::UiSelectionKey::Integer(2)],

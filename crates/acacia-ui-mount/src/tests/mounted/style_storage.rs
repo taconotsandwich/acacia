@@ -52,7 +52,9 @@ fn prepared_style_writes_clear_and_descendant_damage_allocate_nothing() {
     // A writer outside the animation arrives after admission. Its new property
     // must not consume the capacity held for either future animation child.
     state
-        .write_style_at(index, longhand("height"), &pixels(20.), &[])
+        .live_node_mut(index)
+        .unwrap()
+        .write_style(longhand("height"), &pixels(20.), &[])
         .unwrap();
     for node in &mut state.nodes {
         node.dirty = DirtyFlags::empty();
@@ -65,7 +67,7 @@ fn prepared_style_writes_clear_and_descendant_damage_allocate_nothing() {
                 .unwrap();
             state.write_style_now(panel, width, &pixels(i as f32)).unwrap();
             if i == 64 {
-                state.clear_style_at(index, opacity).unwrap();
+                state.live_node_mut(index).unwrap().clear_style(opacity).unwrap();
                 state.restore_style(panel, &original).unwrap();
             }
         }
@@ -218,9 +220,17 @@ fn immediate_material_writes_reserve_update_and_restore_without_leaking() {
     let index = state.resolve(panel).unwrap();
     assert!(
         state
-            .write_material_property_at(index, "tint", Value::Vec4(glam::Vec4::ONE))
+            .live_node_mut(index)
+            .unwrap()
+            .write_material_property("tint", Value::Vec4(glam::Vec4::ONE))
             .unwrap()
     );
-    assert!(state.clear_material_property_at(index, "tint").unwrap());
+    assert!(
+        state
+            .live_node_mut(index)
+            .unwrap()
+            .clear_material_property("tint")
+            .unwrap()
+    );
     assert!(state.view().presentation(index).is_empty());
 }

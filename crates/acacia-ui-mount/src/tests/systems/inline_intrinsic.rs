@@ -29,7 +29,7 @@ fn inline_text_under_hidden_page_is_not_shaped_and_returns_when_shown() {
             .resource_mut::<UiDocumentStore>()
             .get_mut(entity)
             .unwrap();
-        state.set_visible_at(page, false);
+        state.live_node_mut(page).unwrap().set_visible(false);
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

@@ -500,7 +500,10 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         let Ok(idx) = state.resolve(element) else {
             return false;
         };
-        target_suppressed(&state.nodes[idx as usize], target)
+        state
+            .view()
+            .live_node(idx)
+            .is_some_and(|live| target_suppressed(live.state(), target))
     }
 
     fn interpolate_target(&self, target: &UiAnimTarget, from: &Value, to: &Value, progress: f32) -> Value {
@@ -529,7 +532,11 @@ impl UiPropertyBackend for MountUiPropertyBackend {
             let Ok(node_idx) = state.resolve(write.element) else {
                 continue;
             };
-            if target_suppressed(&state.nodes[node_idx as usize], &write.target) {
+            if state
+                .view()
+                .live_node(node_idx)
+                .is_none_or(|live| target_suppressed(live.state(), &write.target))
+            {
                 continue;
             }
             if write.layer == UiPropertyWriteLayer::CssAnimation && is_author_important(state, node_idx, &write.target)
@@ -537,29 +544,29 @@ impl UiPropertyBackend for MountUiPropertyBackend {
                 if let UiAnimTarget::Longhand(property) = write.target
                     && descriptor(property).is_some_and(|row| row.damage().contains(UiDamage::COMPOSITE))
                     && state.compositor_opacity.remove(&node_idx).is_some()
+                    && let Some(mut live) = state.live_node_mut(node_idx)
                 {
-                    state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+                    live.mark_local(DirtyFlags::PAINT_DIRTY);
                 }
                 continue;
             }
             match &write.target {
                 UiAnimTarget::MaterialProperty(name) => {
-                    match &write.value {
-                        Some(value) => {
-                            state.nodes[node_idx as usize]
-                                .computed_style
-                                .material_properties
-                                .insert_in_place(name, value.clone());
+                    if let Some(mut live) = state.live_node_mut(node_idx) {
+                        match &write.value {
+                            Some(value) => {
+                                live.state_mut()
+                                    .computed_style
+                                    .material_properties
+                                    .insert_in_place(name, value.clone());
+                            }
+                            None => {
+                                live.state_mut().computed_style.material_properties.remove(name);
+                            }
                         }
-                        None => {
-                            state.nodes[node_idx as usize]
-                                .computed_style
-                                .material_properties
-                                .remove(name);
+                        if write.damage {
+                            live.mark_local(DirtyFlags::PAINT_DIRTY);
                         }
-                    }
-                    if write.damage {
-                        state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
                     }
                 }
                 UiAnimTarget::Longhand(property) => {
@@ -570,7 +577,9 @@ impl UiPropertyBackend for MountUiPropertyBackend {
                     let Some(row) = descriptor(*property) else {
                         continue;
                     };
-                    row.set_keyframe_value(&mut state.nodes[node_idx as usize].computed_style, value);
+                    if let Some(mut live) = state.live_node_mut(node_idx) {
+                        row.set_keyframe_value(&mut live.state_mut().computed_style, value);
+                    }
                     let damage = row.damage();
                     if damage.contains(UiDamage::COMPOSITE)
                         && let Value::Float(multiplier) = value
@@ -582,8 +591,10 @@ impl UiPropertyBackend for MountUiPropertyBackend {
                             }
                         } else {
                             state.compositor_opacity.remove(&node_idx);
-                            if write.damage {
-                                state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+                            if write.damage
+                                && let Some(mut live) = state.live_node_mut(node_idx)
+                            {
+                                live.mark_local(DirtyFlags::PAINT_DIRTY);
                             }
                         }
                         continue;
@@ -598,8 +609,11 @@ impl UiPropertyBackend for MountUiPropertyBackend {
             let Ok(node_idx) = state.resolve(element) else {
                 continue;
             };
-            if !active_composited.contains(&node_idx) && state.compositor_opacity.remove(&node_idx).is_some() {
-                state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+            if !active_composited.contains(&node_idx)
+                && state.compositor_opacity.remove(&node_idx).is_some()
+                && let Some(mut live) = state.live_node_mut(node_idx)
+            {
+                live.mark_local(DirtyFlags::PAINT_DIRTY);
             }
         }
     }
@@ -622,13 +636,10 @@ impl UiPropertyBackend for MountUiPropertyBackend {
             let Ok(node_idx) = state.resolve(element) else {
                 continue;
             };
-            if crate::systems::motion_events::wanted_for_node(
-                state.dom(),
-                &state.nodes[node_idx as usize],
-                node_idx,
-                key.id,
-                key.phase,
-            ) {
+            let Some(live) = state.view().live_node(node_idx) else {
+                continue;
+            };
+            if crate::systems::motion_events::wanted_for_node(state.dom(), live.state(), node_idx, key.id, key.phase) {
                 crate::systems::push_ui_event(
                     stream.as_mut(),
                     canvas,
@@ -659,18 +670,22 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         let state = store.get_mut(canvas).ok_or(UiPropertyError::TargetDestroyed)?;
         let node_idx = state.resolve(element).map_err(|_| UiPropertyError::TargetDestroyed)?;
         let stored = normalize_layer_value(target, value)?;
-        if let Some(entry) = state.nodes[node_idx as usize]
-            .timeline_overrides
-            .iter_mut()
-            .find(|entry| &entry.target == target && entry.count > 0)
-        {
-            entry.value = Some(stored.clone());
-        }
-        let damage = apply_target_value(&mut state.nodes[node_idx as usize].computed_style, target, &stored)?;
+        let damage = {
+            let mut live = state.live_node_mut(node_idx).ok_or(UiPropertyError::TargetDestroyed)?;
+            let node = live.state_mut();
+            if let Some(entry) = node
+                .timeline_overrides
+                .iter_mut()
+                .find(|entry| &entry.target == target && entry.count > 0)
+            {
+                entry.value = Some(stored.clone());
+            }
+            apply_target_value(&mut node.computed_style, target, &stored)?
+        };
         if damage.contains(UiDamage::COMPOSITE) {
             state.compositor_opacity.remove(&node_idx);
-            if mark_damage {
-                state.nodes[node_idx as usize].mark(DirtyFlags::PAINT_DIRTY);
+            if mark_damage && let Some(mut live) = state.live_node_mut(node_idx) {
+                live.mark_local(DirtyFlags::PAINT_DIRTY);
             }
         } else if mark_damage {
             apply_property_damage(state, node_idx, damage);
@@ -695,38 +710,48 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         let Ok(node_idx) = state.resolve(element) else {
             return;
         };
-        let node = &mut state.nodes[node_idx as usize];
-        if active {
-            node.released_timeline_targets.retain(|released| released != target);
-            if let Some(entry) = node.timeline_overrides.iter_mut().find(|entry| &entry.target == target) {
-                entry.count += 1;
-            } else {
-                node.timeline_overrides.push(crate::mounted::TimelineStyleOverride {
-                    target: target.clone(),
-                    count: 1,
-                    value: None,
-                });
+        let removed_last = {
+            let Some(mut live) = state.live_node_mut(node_idx) else {
+                return;
+            };
+            let node = live.state_mut();
+            if active {
+                node.released_timeline_targets.retain(|released| released != target);
+                if let Some(entry) = node.timeline_overrides.iter_mut().find(|entry| &entry.target == target) {
+                    entry.count += 1;
+                } else {
+                    node.timeline_overrides.push(crate::mounted::TimelineStyleOverride {
+                        target: target.clone(),
+                        count: 1,
+                        value: None,
+                    });
+                }
+                return;
             }
-            return;
-        }
-        let Some(pos) = node.timeline_overrides.iter().position(|entry| &entry.target == target) else {
-            return;
+            let Some(pos) = node.timeline_overrides.iter().position(|entry| &entry.target == target) else {
+                return;
+            };
+            if node.timeline_overrides[pos].count > 1 {
+                node.timeline_overrides[pos].count -= 1;
+                return;
+            }
+            let removed = node.timeline_overrides.remove(pos);
+            if !node.released_timeline_targets.contains(&removed.target) {
+                node.released_timeline_targets.push(removed.target);
+            }
+            true
         };
-        if node.timeline_overrides[pos].count > 1 {
-            node.timeline_overrides[pos].count -= 1;
-            return;
+        if removed_last {
+            if let UiAnimTarget::Longhand(property) = target
+                && let Some(row) = descriptor(*property)
+                && row.damage().contains(UiDamage::COMPOSITE)
+            {
+                state.compositor_opacity.remove(&node_idx);
+            }
+            if let Some(mut live) = state.live_node_mut(node_idx) {
+                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+            }
         }
-        let removed = node.timeline_overrides.remove(pos);
-        if !node.released_timeline_targets.contains(&removed.target) {
-            node.released_timeline_targets.push(removed.target);
-        }
-        if let UiAnimTarget::Longhand(property) = target
-            && let Some(row) = descriptor(*property)
-            && row.damage().contains(UiDamage::COMPOSITE)
-        {
-            state.compositor_opacity.remove(&node_idx);
-        }
-        state.mark_dirty(node_idx, DirtyFlags::STYLE_DIRTY);
     }
 
     fn clear_timeline_overrides(&self, world: &mut World, canvas: Entity) {
@@ -736,16 +761,26 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         let Some(state) = store.get_mut(canvas) else {
             return;
         };
-        for node_idx in 0..state.nodes.len() {
-            if !state.nodes[node_idx].timeline_overrides.is_empty() {
-                let drained = std::mem::take(&mut state.nodes[node_idx].timeline_overrides);
+        let mut cursor = 0u32;
+        while let Some(node_idx) = state.next_live_index(cursor) {
+            cursor = node_idx + 1;
+            let cleared = if let Some(mut live) = state.live_node_mut(node_idx)
+                && !live.state().timeline_overrides.is_empty()
+            {
+                let node = live.state_mut();
+                let drained = std::mem::take(&mut node.timeline_overrides);
                 for entry in drained {
-                    if entry.count > 0 && !state.nodes[node_idx].released_timeline_targets.contains(&entry.target) {
-                        state.nodes[node_idx].released_timeline_targets.push(entry.target);
+                    if entry.count > 0 && !node.released_timeline_targets.contains(&entry.target) {
+                        node.released_timeline_targets.push(entry.target);
                     }
                 }
-                state.compositor_opacity.remove(&(node_idx as u32));
-                state.mark_dirty(node_idx as u32, DirtyFlags::STYLE_DIRTY);
+                live.mark_dirty(DirtyFlags::STYLE_DIRTY);
+                true
+            } else {
+                false
+            };
+            if cleared {
+                state.compositor_opacity.remove(&node_idx);
             }
         }
     }

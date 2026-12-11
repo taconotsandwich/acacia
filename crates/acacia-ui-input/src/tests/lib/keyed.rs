@@ -45,7 +45,8 @@ fn keyed_navigation_reaches_unmounted_rows_and_home_end_select_logical_keys() {
             acacia_ui_mount::presentation_selected_index(state, list),
             Ok(Some(expected))
         );
-        assert!(state.collections.projection(0).unwrap().items.len() <= 8);
+        let list_node = state.resolve(list).unwrap();
+        assert!(state.view().element_children(list_node).count() <= 8);
     }
 }
 

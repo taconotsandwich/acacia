@@ -293,7 +293,8 @@ impl UiExtensionElements<'_> {
             return Err(UiExtensionRefusal::AlreadyAttached);
         }
         let id = UiDynamicSourceId::new(instance.target_window, element.element);
-        instance.set_dynamic_image_at(node, Some(id));
+        let mut live = instance.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+        live.set_dynamic_image(Some(id));
         self.sources.register(id, format);
         Ok(id)
     }
@@ -316,8 +317,10 @@ impl UiExtensionElements<'_> {
         let Some(id) = instance.dynamic_image_at(node) else {
             return Ok(false);
         };
-        instance.set_dynamic_image_at(node, None);
-        instance.nodes[node as usize].image_placement = None;
+        if let Some(mut live) = instance.live_node_mut(node) {
+            live.set_dynamic_image(None);
+            live.state_mut().image_placement = None;
+        }
         self.sources.unregister(id);
         Ok(true)
     }

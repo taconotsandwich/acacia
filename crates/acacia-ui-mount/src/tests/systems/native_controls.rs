@@ -89,11 +89,30 @@ html, body { margin: 0; }
         let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
         for node in [summary, details] {
-            state.nodes[node as usize].dirty = acacia_ui_layout::DirtyFlags::empty();
+            state
+                .live_node_mut(node)
+                .unwrap()
+                .clear_dirty(acacia_ui_layout::DirtyFlags::all());
         }
-        assert!(state.set_value_at(details, "open", "false"));
-        assert!(state.nodes[summary as usize].dirty.contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY));
-        assert!(state.nodes[details as usize].dirty.contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY));
+        assert!(state.live_node_mut(details).unwrap().set_value("open", "false"));
+        assert!(
+            state
+                .view()
+                .live_node(summary)
+                .unwrap()
+                .state()
+                .dirty
+                .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
+        );
+        assert!(
+            state
+                .view()
+                .live_node(details)
+                .unwrap()
+                .state()
+                .dirty
+                .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
+        );
     }
     let closed = marker(&world, summary);
     assert!(closed[4].size[0] > closed[0].size[0], "a closed marker points at the content");
@@ -185,17 +204,25 @@ option::checkmark { color: #00ff00; font-size: 10px; }
     let store = world.resource_mut::<crate::mounted::UiDocumentStore>();
     let state = store.get_mut(entity).unwrap();
     for option in [a, b] {
-        state.nodes[option as usize].dirty = acacia_ui_layout::DirtyFlags::empty();
+        state
+            .live_node_mut(option)
+            .unwrap()
+            .clear_dirty(acacia_ui_layout::DirtyFlags::all());
     }
-    assert!(state.set_selection_at(
-        fancy,
-        MountedSelection {
-            index: None,
-            keys: vec![UiSelectionKey::Text("Alpha".to_owned())],
-        },
-    ));
+    assert!(state.live_node_mut(fancy).unwrap().set_selection(MountedSelection {
+        index: None,
+        keys: vec![UiSelectionKey::Text("Alpha".to_owned())],
+    }));
     assert_eq!(state.view().direct_text_content(shown).as_deref(), Some("Alpha"));
     for option in [a, b] {
-        assert!(state.nodes[option as usize].dirty.contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY));
+        assert!(
+            state
+                .view()
+                .live_node(option)
+                .unwrap()
+                .state()
+                .dirty
+                .contains(acacia_ui_layout::DirtyFlags::PAINT_DIRTY)
+        );
     }
 }

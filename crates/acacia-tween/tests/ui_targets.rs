@@ -354,17 +354,22 @@ fn ui_axis_preview_restores_the_original_longhand_and_axes_share_property_owners
 #[test]
 fn ui_percentage_capture_uses_the_box_before_rotation_and_scale() {
     let mut world = World::new();
-    let (canvas, _, second) = scene::install(&mut world);
-    {
+    let (canvas, _, _) = scene::install(&mut world);
+    let markup = scene::MARKUP.replace(
+        "translate: 25% 50%; transform-origin: 50% 50%;",
+        "translate: 25% 50%; transform-origin: 50% 50%; scale: 2 3; rotate: 90deg;",
+    );
+    let document = acacia_ui_mount::test_support::compile(&markup);
+    let second = {
         let state = world
             .get_resource_mut::<UiDocumentStore>()
             .unwrap()
             .get_mut(canvas)
             .unwrap();
-        let index = state.resolve(second).unwrap();
-        state.nodes[index as usize].computed_style.scale = acacia_ui_style::transform::Scale { x: 2., y: 3. };
-        state.nodes[index as usize].computed_style.rotate = acacia_ui_style::Angle::from_degrees(90.).unwrap();
-    }
+        acacia_ui_mount::systems::canvas_sync::replace_canvas_state_document(state, &document);
+        state.element_handle("second").unwrap()
+    };
+    scene::settle(&mut world);
     let clip = TweenClip::to(
         TweenTarget::ui_vector2(canvas, second, property("translate")).unwrap(),
         Vec2::new(150., 60.),

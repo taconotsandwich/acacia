@@ -54,14 +54,22 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
     first.hovered_node = Some(panel);
     first.nodes[panel as usize].pseudo_state.insert(PseudoState::HOVER);
     first.nodes[panel as usize].scroll_offset = [0.0, 24.0];
-    assert_eq!(first.write_text_at(label, "written"), Ok(true));
+    assert_eq!(first.live_node_mut(label).unwrap().write_text("written"), Ok(true));
     assert_eq!(
-        first.write_style_at(panel, longhand("opacity"), &number_value(0.5), &[]),
+        first
+            .live_node_mut(panel)
+            .unwrap()
+            .write_style(longhand("opacity"), &number_value(0.5), &[]),
         Ok(true)
     );
-    assert!(first.write_class_at(panel, "active", true));
-    assert!(first.write_custom_state_at(panel, intern_custom_state("expanded"), true));
-    assert!(first.set_value_at(panel, "data-open", "true"));
+    assert!(first.live_node_mut(panel).unwrap().write_class("active", true));
+    assert!(
+        first
+            .live_node_mut(panel)
+            .unwrap()
+            .write_custom_state(intern_custom_state("expanded"), true)
+    );
+    assert!(first.live_node_mut(panel).unwrap().set_value("data-open", "true"));
 
     // The other canvas mounted the same document and sees none of it.
     assert_eq!(second.hovered_node, None);
@@ -169,13 +177,13 @@ fn a_text_write_changes_the_mount_and_leaves_the_document_untouched() {
             .is_none()
     );
 
-    assert_eq!(state.write_text_at(label, "written"), Ok(true));
+    assert_eq!(state.live_node_mut(label).unwrap().write_text("written"), Ok(true));
     assert_eq!(
-        state.write_text_at(label, "written"),
+        state.live_node_mut(label).unwrap().write_text("written"),
         Ok(false),
         "writing what is already there is not a change"
     );
-    assert_eq!(state.write_text_at(empty, "grown"), Ok(true));
+    assert_eq!(state.live_node_mut(empty).unwrap().write_text("grown"), Ok(true));
 
     assert_eq!(state.direct_text_content(label).as_deref(), Some("written"));
     assert_eq!(state.direct_text_content(empty).as_deref(), Some("grown"));
@@ -223,7 +231,7 @@ fn a_written_toggle_matches_checked_while_the_document_keeps_what_was_authored()
     assert!(!state.is_checked(switch));
     assert_eq!(opacity(&state), 1.0);
 
-    assert!(state.set_value_at(switch, "checked", "true"));
+    assert!(state.live_node_mut(switch).unwrap().set_value("checked", "true"));
 
     assert!(state.is_checked(switch));
     assert_eq!(
@@ -258,7 +266,7 @@ fn a_state_a_surface_set_matches_while_the_document_authors_none() {
 
     assert_eq!(opacity(&state), 1.0);
 
-    assert!(state.write_custom_state_at(panel, expanded, true));
+    assert!(state.live_node_mut(panel).unwrap().write_custom_state(expanded, true));
     assert!(state.custom_state_at(panel, expanded));
     assert_eq!(opacity(&state), 0.5, "the rule matches the state the surface set");
     assert!(
@@ -266,7 +274,7 @@ fn a_state_a_surface_set_matches_while_the_document_authors_none() {
         "a custom state is never an authored attribute"
     );
 
-    assert!(state.write_custom_state_at(panel, expanded, false));
+    assert!(state.live_node_mut(panel).unwrap().write_custom_state(expanded, false));
     assert_eq!(opacity(&state), 1.0, "clearing the state unmatches the rule");
 }
 
@@ -281,7 +289,7 @@ fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
         node.dirty = DirtyFlags::empty();
     }
 
-    assert!(state.write_custom_state_at(panel, expanded, true));
+    assert!(state.live_node_mut(panel).unwrap().write_custom_state(expanded, true));
 
     assert!(state.nodes[panel as usize].dirty.contains(DirtyFlags::STYLE_DIRTY));
     assert!(
@@ -297,7 +305,7 @@ fn setting_a_state_restyles_the_element_and_what_inherits_from_it() {
         node.dirty = DirtyFlags::empty();
     }
     assert!(
-        !state.write_custom_state_at(panel, expanded, true),
+        !state.live_node_mut(panel).unwrap().write_custom_state(expanded, true),
         "setting a state that is already set is not a change"
     );
     assert!(state.nodes[panel as usize].dirty.is_empty());

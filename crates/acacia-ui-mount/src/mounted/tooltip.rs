@@ -58,10 +58,15 @@ impl MountedUiInstance {
     fn create_tooltip_node(&mut self, owner: u32, text: String) {
         let root = self.root();
         let hint = self.dom.nodes.len() as u32;
+        assert!(
+            owner < hint,
+            "UI tooltip owner slot {owner} must precede hint slot {hint} (root: {root}, node count: {})",
+            self.dom.nodes.len(),
+        );
         let mut dom_node = DomNode::new("div");
         dom_node.attributes.push((POPOVER.to_owned(), "hint".to_owned()));
-        dom_node.parent = Some(root);
         self.dom.nodes.push(dom_node);
+        super::live::set_parent(&mut self.dom.nodes, hint, Some(root));
         self.dom.nodes[root as usize].children.push(hint);
         let mut mounted = MountedNode::new();
         mounted.text = Some(text);
@@ -84,7 +89,7 @@ impl MountedUiInstance {
         node.text = text;
         node.visible = shown;
         self.inline_layout.invalidate_inputs(hint);
-        self.mark_dirty(
+        self.mark_dirty_slot(
             hint,
             DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
         );

@@ -21,7 +21,12 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
     let (mut world, entity) = fixture_with(&markup, 1);
     let retired = item(&canvas(&world, entity), 0);
     let node = canvas(&world, entity).resolve(retired).unwrap();
-    let layout = canvas(&world, entity).nodes[node as usize].taffy_node;
+    let layout = canvas(&world, entity)
+        .view()
+        .live_node(node)
+        .unwrap()
+        .state()
+        .taffy_node;
     acacia_ui_mount::replace_presentation_collection(state_mut(&mut world, entity), collection(), vec![]).unwrap();
     settle(&mut world);
     assert_eq!(
@@ -51,7 +56,7 @@ fn retired_copy_reactivation_restores_style_and_input_after_an_empty_frame() {
             .any(|event| matches!(event, Work::LayoutNode(_) | Work::Scaffold))
     );
     let state = canvas(&world, entity);
-    assert_eq!(state.nodes[node as usize].taffy_node, layout);
+    assert_eq!(state.view().live_node(node).unwrap().state().taffy_node, layout);
     assert_ne!(state.style(node).display, acacia_ui_style::Display::None);
     let rect = acacia_ui_mount::presentation_element_rect(&world, &state, fresh).unwrap();
     assert!(rect.width.get() > 0.0 && rect.height.get() > 0.0);

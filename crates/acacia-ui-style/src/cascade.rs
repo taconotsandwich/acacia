@@ -830,7 +830,7 @@ fn apply_declaration(
 /// leaves every answer where it was, matches nothing.
 pub fn condition_flip_readers(
     dom: &dyn DomAccess,
-    node_count: u32,
+    candidates: impl IntoIterator<Item = u32>,
     stylesheets: &[Stylesheet],
     previous: MediaEnvironment,
     current: MediaEnvironment,
@@ -854,7 +854,7 @@ pub fn condition_flip_readers(
     }
 
     let mut readers = Vec::new();
-    for index in 0..node_count {
+    for index in candidates {
         let matched = flipped
             .iter()
             .any(|rule| rule.selectors.iter().any(|selector| selector.matches(dom, index)));
@@ -875,7 +875,7 @@ pub fn condition_flip_readers(
 /// every answer where it was, matches nothing and settles there.
 pub fn container_flip_readers(
     dom: &dyn DomAccess,
-    node_count: u32,
+    candidates: impl IntoIterator<Item = u32>,
     stylesheets: &[Stylesheet],
     media: MediaEnvironment,
     previous: &dyn QueryContainers,
@@ -891,7 +891,7 @@ pub fn container_flip_readers(
     }
 
     let mut readers = Vec::new();
-    for index in 0..node_count {
+    for index in candidates {
         let flipped = conditional.iter().any(|rule| {
             rule.applies_to(previous, index) != rule.applies_to(current, index)
                 && rule.selectors.iter().any(|selector| selector.matches(dom, index))

@@ -8,7 +8,7 @@ impl MountedUiInstance {
     /// reaches every descendant through inheritance, so both fan out from the
     /// node that changed. The document is read for topology only; the flags are
     /// this instance's.
-    pub fn mark_dirty(&mut self, index: u32, flags: DirtyFlags) {
+    pub(super) fn mark_dirty_slot(&mut self, index: u32, flags: DirtyFlags) {
         if flags.intersects(DirtyFlags::LAYOUT_DIRTY) {
             self.inline_layout.invalidate_inputs(index);
             self.placements.invalidate(index);

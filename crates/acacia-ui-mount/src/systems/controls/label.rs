@@ -20,7 +20,10 @@ pub fn labeled_control(view: MountedDom<'_>, label: u32) -> Option<u32> {
         if target_id.is_empty() {
             return None;
         }
-        let target = (0..view.len() as u32).find(|&node| view.node(node).id.as_deref() == Some(target_id))?;
+        let target = view
+            .live_nodes()
+            .find(|live| live.node().id.as_deref() == Some(target_id))?
+            .index();
         return is_labelable(view, target).then_some(target);
     }
     first_labelable_descendant(view, label)
@@ -42,14 +45,16 @@ pub fn labels_for_control(view: MountedDom<'_>, control: u32) -> Vec<u32> {
     if !is_labelable(view, control) {
         return Vec::new();
     }
-    (0..view.len() as u32)
-        .filter(|&idx| {
-            view.node(idx).tag == "label"
+    view.live_nodes()
+        .filter_map(|live| {
+            let idx = live.index();
+            (live.node().tag == "label"
                 && view.is_displayed(idx)
                 && panels::shown(view, idx)
                 && split::shown(view, idx)
                 && !is_aria_hidden(view, idx)
-                && labeled_control(view, idx) == Some(control)
+                && labeled_control(view, idx) == Some(control))
+            .then_some(idx)
         })
         .collect()
 }

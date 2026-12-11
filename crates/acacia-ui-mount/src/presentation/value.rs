@@ -133,8 +133,11 @@ pub(crate) fn set_enabled_at(state: &mut MountedUiInstance, node: u32, enabled: 
     if state.is_disabled(node) != enabled {
         return false;
     }
-    state.set_value_at(node, "disabled", if enabled { "false" } else { "true" });
-    state.mark_dirty(node, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+    let Some(mut live) = state.live_node_mut(node) else {
+        return false;
+    };
+    live.set_value("disabled", if enabled { "false" } else { "true" });
+    live.mark_dirty(DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
     true
 }
 
@@ -159,5 +162,6 @@ pub fn set_presentation_visible(
     visible: bool,
 ) -> Result<bool, UiCommandError> {
     let node = element_node(state, element, UiCommandError::PropertyNotWritable)?;
-    Ok(state.set_visible_at(node, visible))
+    let mut live = state.live_node_mut(node).ok_or(crate::UiHandleRefusal::Stale)?;
+    Ok(live.set_visible(visible))
 }

@@ -12,7 +12,11 @@ pub fn parents(state: &MountedUiInstance, nodes: &mut [UiSemanticNode]) {
         if nodes[index].node != root {
             continue;
         }
-        let Some(key) = state.nodes[root as usize].item_key.as_ref() else {
+        let view_dom = state.view();
+        let Some(live_root) = view_dom.live_node(root) else {
+            continue;
+        };
+        let Some(key) = live_root.state().item_key.as_ref() else {
             continue;
         };
         let collection = state.collection_views[view].collection;

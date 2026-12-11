@@ -125,7 +125,10 @@ fn text_ranges_are_written_by_their_identifier() {
     let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
     let state = store.get(canvas).expect("the canvas is mounted");
     let node = state.resolve(field).expect("the handle is live");
-    let ranges: Vec<_> = state.nodes[node as usize]
+    let view = state.view();
+    let live = view.live_node(node).expect("the handle is live");
+    let ranges: Vec<_> = live
+        .state()
         .text_ranges
         .iter()
         .map(|range| (range.source.start, range.source.end))

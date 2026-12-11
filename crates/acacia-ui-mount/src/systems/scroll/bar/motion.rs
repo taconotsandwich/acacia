@@ -290,10 +290,16 @@ fn node_scrollbar_eases(state: &MountedUiInstance, node: u32) -> bool {
 /// is drawn differently, and say how long after `now` the next one moves.
 pub fn step(state: &mut MountedUiInstance, now: f64) -> Option<f64> {
     let mut due: Option<f64> = None;
-    for node in 0..state.nodes.len() {
-        let idx = node as u32;
+    let mut cursor = 0u32;
+    while let Some(idx) = state.next_live_index(cursor) {
+        cursor = idx + 1;
         let eases = node_scrollbar_eases(state, idx);
-        if !eases && state.nodes[node].scrollbar_motion.is_none() {
+        if !eases
+            && state
+                .view()
+                .live_node(idx)
+                .is_none_or(|live| live.state().scrollbar_motion.is_none())
+        {
             continue;
         }
         let targets = if eases {
@@ -301,7 +307,10 @@ pub fn step(state: &mut MountedUiInstance, now: f64) -> Option<f64> {
         } else {
             [None; 2]
         };
-        let mounted = &mut state.nodes[node];
+        let Some(mut live) = state.live_node_mut(idx) else {
+            continue;
+        };
+        let mounted = live.state_mut();
         let motions = mounted.scrollbar_motion.get_or_insert_with(Box::default);
         let mut changed = false;
         for (slot, target) in motions.iter_mut().zip(targets) {

@@ -132,7 +132,7 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(canvas).unwrap();
         let node = state.resolve(list).unwrap();
-        state.nodes[node as usize].scroll_offset = [0.0, 60.0];
+        acacia_ui_mount::systems::scroll::scroll_to(state, node, [0.0, 60.0]);
     }
     let before = {
         let store = world.resource::<UiDocumentStore>();
@@ -158,7 +158,12 @@ fn collection_insertion_above_the_viewport_preserves_the_visible_row() {
     let after = acacia_ui_mount::presentation_element_rect(&world, state, row).unwrap();
     assert_eq!(before, after);
     assert_eq!(
-        state.nodes[state.resolve(list).unwrap() as usize].scroll_offset,
+        state
+            .view()
+            .live_node(state.resolve(list).unwrap())
+            .unwrap()
+            .state()
+            .scroll_offset,
         [0.0, 80.0]
     );
 }

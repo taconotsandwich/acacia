@@ -6,7 +6,7 @@ use acacia_ui_text::FontSystem;
 
 use crate::action_events::{UiActionSink, UiActionSource};
 use crate::containers;
-use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
+use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
 use super::style::{UiMediaPreferences, media_for_canvas};
 use super::{mark_canvas_layout_dirty, ui_frame_context};
@@ -164,13 +164,17 @@ pub fn ui_layout_system(world: &mut World) {
             // those nodes LAYOUT_DIRTY so layout + measure rerun once the font
             // resource arrives; everything else clears.
             let font_missing = font_system.is_none();
-            for i in 0..state.node_count() {
+            let mut cursor = 0u32;
+            while let Some(idx) = state.next_live_index(cursor) {
+                cursor = idx + 1;
                 let keep_dirty = font_missing
-                    && (state.text_at(i as u32).is_some()
-                        || crate::systems::controls::control_display_text(state, i as u32).is_some());
-                let node = &mut state.nodes[i];
-                if node.dirty.intersects(DirtyFlags::LAYOUT_DIRTY) && !keep_dirty {
-                    node.dirty.remove(DirtyFlags::LAYOUT_DIRTY);
+                    && (state.text_at(idx).is_some()
+                        || crate::systems::controls::control_display_text(state, idx).is_some());
+                if !keep_dirty
+                    && let Some(mut live) = state.live_node_mut(idx)
+                    && live.state().dirty.intersects(DirtyFlags::LAYOUT_DIRTY)
+                {
+                    live.clear_dirty(DirtyFlags::LAYOUT_DIRTY);
                 }
             }
             publish_layout_end(state, stream.as_mut(), entity);
@@ -189,14 +193,14 @@ fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActio
     if stream.is_none() {
         return;
     }
-    for (node, authored) in state.dom.nodes.iter().enumerate() {
-        if !authored.on_events.contains(UiEventId::Layout, UiEventPhase::End) {
+    for live in state.live_nodes() {
+        if !live.node().on_events.contains(UiEventId::Layout, UiEventPhase::End) {
             continue;
         }
         super::push_ui_event(
             stream.as_deref_mut(),
             canvas,
-            UiActionSource::addressed(state, node as u32),
+            UiActionSource::addressed(state, live.index()),
             state.target_window,
             UiEventId::Layout.at(UiEventPhase::End),
             UiActionModifiers::EMPTY,
@@ -212,26 +216,7 @@ fn compute_canvas_layout(
     canvas_h: f32,
 ) {
     super::scroll::invalidate_extents(state);
-    let MountedUiInstance {
-        dom,
-        nodes,
-        layout_tree,
-        measure_cache,
-        visual_order,
-        generated,
-        parts,
-        popups,
-        text_fields,
-        ..
-    } = state;
-    let view = MountedDom {
-        dom,
-        nodes: &nodes[..],
-        visual_order,
-        popups,
-        text_fields,
-        parts,
-    };
+    let (view, layout_tree, measure_cache, generated) = state.layout_measure_split_mut();
     layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, id, ctx, _style| {
         measure_text_node(
             view,

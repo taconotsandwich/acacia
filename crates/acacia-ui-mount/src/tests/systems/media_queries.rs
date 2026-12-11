@@ -78,18 +78,14 @@ fn the_window_says_what_resolution_a_condition_reads() {
     let (world, entity) = input_canvas_scaled(markup, 400, 400, 1.0);
     let dense = node_index(&world, entity, "#dense");
     assert_eq!(
-        canvas(&world, entity).nodes[dense as usize]
-            .computed_style
-            .width,
+        canvas(&world, entity).style(dense).width,
         LengthPercentageAuto::Auto
     );
 
     let (world, entity) = input_canvas_scaled(markup, 800, 800, 2.0);
     let dense = node_index(&world, entity, "#dense");
     assert_eq!(
-        canvas(&world, entity).nodes[dense as usize]
-            .computed_style
-            .width,
+        canvas(&world, entity).style(dense).width,
         LengthPercentageAuto::Px(40.0),
         "a window that draws two physical pixels per layout pixel answers `2dppx`"
     );
@@ -110,9 +106,7 @@ fn the_pointer_the_application_reports_reaches_the_cascade() {
     ui_style_resolution_system(&mut world);
 
     assert_eq!(
-        canvas(&world, entity).nodes[touch as usize]
-            .computed_style
-            .width,
+        canvas(&world, entity).style(touch).width,
         LengthPercentageAuto::Px(30.0),
         "a preference stated after the first frame restyles what it decides"
     );
@@ -127,7 +121,7 @@ fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
     let (mut world, entity) = input_canvas(markup, 400, 400);
     let panel = node_index(&world, entity, "#panel");
     assert_eq!(
-        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        canvas(&world, entity).style(panel).width,
         LengthPercentageAuto::Px(10.0)
     );
 
@@ -138,7 +132,7 @@ fn color_scheme_preference_reaches_the_cascade_and_restyles_on_change() {
     ui_style_resolution_system(&mut world);
 
     assert_eq!(
-        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        canvas(&world, entity).style(panel).width,
         LengthPercentageAuto::Px(50.0)
     );
 }
@@ -156,7 +150,7 @@ fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     assert_eq!(
-        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        canvas(&world, entity).style(panel).width,
         LengthPercentageAuto::Px(50.0)
     );
 
@@ -164,7 +158,7 @@ fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     assert_eq!(
-        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        canvas(&world, entity).style(panel).width,
         LengthPercentageAuto::Px(10.0)
     );
 
@@ -173,7 +167,7 @@ fn window_theme_drives_prefers_color_scheme_and_restyles_on_change() {
     ui_frame_context_system(&mut world);
     ui_style_resolution_system(&mut world);
     assert_eq!(
-        canvas(&world, entity).nodes[panel as usize].computed_style.width,
+        canvas(&world, entity).style(panel).width,
         LengthPercentageAuto::Px(10.0)
     );
 }
@@ -216,15 +210,11 @@ fn each_window_answers_prefers_color_scheme_from_its_own_theme() {
     let primary_panel = node_index(&world, primary_entity, "#panel");
     let second_panel = node_index(&world, second_entity, "#panel");
     assert_eq!(
-        canvas(&world, primary_entity).nodes[primary_panel as usize]
-            .computed_style
-            .width,
+        canvas(&world, primary_entity).style(primary_panel).width,
         LengthPercentageAuto::Px(50.0)
     );
     assert_eq!(
-        canvas(&world, second_entity).nodes[second_panel as usize]
-            .computed_style
-            .width,
+        canvas(&world, second_entity).style(second_panel).width,
         LengthPercentageAuto::Px(10.0)
     );
 }

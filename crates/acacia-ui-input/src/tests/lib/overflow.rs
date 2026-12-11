@@ -22,21 +22,21 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relativ
     {
         let state = canvas(&world, entity);
         assert_eq!(
-            state.nodes[inner as usize].scroll_offset,
+            state.view().live_node(inner).unwrap().state().scroll_offset,
             [20.0, 0.0],
             "the horizontal wheel reaches the box that scrolls horizontally"
         );
-        assert_eq!(state.nodes[outer as usize].scroll_offset, [0.0, 0.0]);
+        assert_eq!(state.view().live_node(outer).unwrap().state().scroll_offset, [0.0, 0.0]);
     }
 
     scroll_at(&mut world, [20.0, 20.0], [0.0, -20.0]);
     let state = canvas(&world, entity);
     assert_eq!(
-        state.nodes[outer as usize].scroll_offset,
+        state.view().live_node(outer).unwrap().state().scroll_offset,
         [0.0, 20.0],
         "the vertical wheel passes the box whose vertical axis is hidden"
     );
-    assert_eq!(state.nodes[inner as usize].scroll_offset, [20.0, 0.0]);
+    assert_eq!(state.view().live_node(inner).unwrap().state().scroll_offset, [20.0, 0.0]);
 }
 
 /// Point at `position` and turn the wheel by `delta`.

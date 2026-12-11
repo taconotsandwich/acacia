@@ -35,9 +35,9 @@ fn below() -> UiPopupPlacement {
 fn opening_a_popup_records_it_and_says_that_it_did() {
     let mut state = mount();
     let (menu, bar) = (node(&state, "menu"), node(&state, "bar"));
-    for mounted in &mut state.nodes {
-        mounted.dirty = DirtyFlags::empty();
-    }
+    state.for_each_live_node_mut(|mut mounted| {
+        mounted.clear_dirty(DirtyFlags::all());
+    });
 
     assert!(
         state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain()),
@@ -56,7 +56,11 @@ fn opening_a_popup_records_it_and_says_that_it_did() {
         "and it has no position until a pass has measured it"
     );
     assert!(
-        state.nodes[menu as usize]
+        state
+            .view()
+            .live_node(menu)
+            .unwrap()
+            .state()
             .dirty
             .contains(DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY),
         "being projected is a used-value change, so the styles have to be said \
@@ -164,7 +168,7 @@ fn closing_every_popup_empties_the_layer() {
 #[test]
 fn a_node_the_document_does_not_have_is_not_a_popup() {
     let mut state = mount();
-    let missing = state.nodes.len() as u32;
+    let missing = state.node_count() as u32;
 
     assert!(!state.open_popup(missing, UiPopupAnchor::Point([0.0, 0.0]), below(), plain()));
     assert!(state.popups.is_empty());
@@ -178,7 +182,7 @@ fn an_open_popup_is_neither_copied_nor_reparented() {
         node(&state, "item"),
         node(&state, "bar"),
     );
-    let length = state.nodes.len();
+    let length = state.node_count();
     let parent = crate::test_support::fixture_dom(&state.document).nodes[menu as usize].parent;
     let children = crate::test_support::fixture_dom(&state.document).nodes[menu as usize]
         .children
@@ -187,7 +191,7 @@ fn an_open_popup_is_neither_copied_nor_reparented() {
     state.open_popup(menu, UiPopupAnchor::Element(bar), below(), plain());
 
     assert_eq!(
-        state.nodes.len(),
+        state.node_count(),
         length,
         "the document a popup is open in is the same length as one with none: \
          nothing was cloned into it"

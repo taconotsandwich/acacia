@@ -36,7 +36,7 @@ fn is_checked_treats_present_non_false_as_on() {
 #[test]
 fn a_written_checked_value_shadows_the_authored_one() {
     let mut state = mounted("input", &[("type", "checkbox"), ("checked", "false")]);
-    assert!(state.set_value_at(CONTROL, "checked", "true"));
+    assert!(state.live_node_mut(CONTROL).unwrap().set_value("checked", "true"));
     assert!(state.is_checked(CONTROL));
     assert_eq!(
         state.dom().node(CONTROL).attribute("checked"),
@@ -68,9 +68,9 @@ fn a_control_value_clamps_into_its_range() {
         &[("type", "range"), ("min", "10"), ("max", "20"), ("value", "100")],
     );
     assert_eq!(control_value(state.view(), CONTROL), 20.0);
-    state.set_value_at(CONTROL, "value", "-5");
+    state.live_node_mut(CONTROL).unwrap().set_value("value", "-5");
     assert_eq!(control_value(state.view(), CONTROL), 10.0);
-    state.set_value_at(CONTROL, "value", "15");
+    state.live_node_mut(CONTROL).unwrap().set_value("value", "15");
     assert!((slider_fraction(state.view(), CONTROL) - 0.5).abs() < 1e-6);
 }
 

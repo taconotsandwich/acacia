@@ -75,7 +75,7 @@ fn a_press_on_a_button_or_a_toggle_focuses_it_with_pointer_modality() {
     );
     {
         let state = canvas(&world, entity);
-        let button_pseudo = state.nodes[button as usize].pseudo_state;
+        let button_pseudo = state.view().live_node(button).unwrap().state().pseudo_state;
         assert!(button_pseudo.contains(PseudoState::FOCUS));
         assert!(!button_pseudo.contains(PseudoState::FOCUS_VISIBLE));
         assert!(!state.focus_visible);

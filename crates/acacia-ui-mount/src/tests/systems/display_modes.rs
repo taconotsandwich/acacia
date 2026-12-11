@@ -58,7 +58,11 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        state.write_style_at(wrap, display_prop, &block_val, &[]).unwrap();
+        state
+            .live_node_mut(wrap)
+            .unwrap()
+            .write_style(display_prop, &block_val, &[])
+            .unwrap();
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);
@@ -72,7 +76,11 @@ fn display_contents_unboxes_children_into_flex_and_grid_and_toggles_dynamically(
     {
         let store = world.resource_mut::<UiDocumentStore>();
         let state = store.get_mut(entity).unwrap();
-        state.write_style_at(wrap, display_prop, &contents_val, &[]).unwrap();
+        state
+            .live_node_mut(wrap)
+            .unwrap()
+            .write_style(display_prop, &contents_val, &[])
+            .unwrap();
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

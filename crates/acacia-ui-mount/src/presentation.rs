@@ -115,7 +115,8 @@ pub fn set_presentation_text(
     value: &str,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    state.write_text_at(node, value).map_err(Into::into)
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    live.write_text(value).map_err(Into::into)
 }
 
 /// Write one canonical longhand onto an element, as if the author had written
@@ -137,7 +138,8 @@ pub fn set_presentation_style(
     arena: &[u8],
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    state.write_style_at(node, property, value, arena).map_err(Into::into)
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    live.write_style(property, value, arena).map_err(Into::into)
 }
 
 /// Clear one canonical longhand's runtime override on an element, handing that
@@ -151,7 +153,8 @@ pub fn clear_presentation_style(
     property: UiPropertyId,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    state.clear_style_at(node, property).map_err(Into::into)
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    live.clear_style(property).map_err(Into::into)
 }
 
 /// Write one custom material property override onto an element.
@@ -162,9 +165,8 @@ pub fn set_presentation_material_property(
     value: acacia_value::Value,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    state
-        .write_material_property_at(node, property, value)
-        .map_err(Into::into)
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    live.write_material_property(property, value).map_err(Into::into)
 }
 
 /// Clear one custom material property override on an element.
@@ -174,7 +176,8 @@ pub fn clear_presentation_material_property(
     property: &str,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    state.clear_material_property_at(node, property).map_err(Into::into)
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    live.clear_material_property(property).map_err(Into::into)
 }
 
 /// Add or remove one class on an element.
@@ -187,7 +190,8 @@ pub fn set_presentation_class(
     enabled: bool,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    Ok(state.write_class_at(node, class_name, enabled))
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    Ok(live.write_class(class_name, enabled))
 }
 
 /// Set or clear one custom presentation state on an element.
@@ -206,7 +210,8 @@ pub fn set_presentation_state(
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
     let custom_state: UiStateId = acacia_ui_style::intern_custom_state(state_name);
-    Ok(state.write_custom_state_at(node, custom_state, enabled))
+    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+    Ok(live.write_custom_state(custom_state, enabled))
 }
 
 /// Whether one custom presentation state is set on an element.

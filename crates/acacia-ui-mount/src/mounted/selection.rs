@@ -13,7 +13,7 @@ impl MountedUiInstance {
     /// What is selected is what the element draws as selected and what a reader
     /// is told is selected, so a selection that changed repaints and says
     /// something else. A select's derived label changes its text layout too.
-    pub fn set_selection_at(&mut self, idx: u32, selection: MountedSelection) -> bool {
+    pub(super) fn set_selection_slot(&mut self, idx: u32, selection: MountedSelection) -> bool {
         let select = crate::systems::controls::select::is_select(self.view(), idx);
         let Ok(selection) = self.normalized_selection(idx, selection) else {
             return false;
@@ -42,25 +42,25 @@ impl MountedUiInstance {
         self.structural_readers.selection_changed(idx);
         crate::systems::controls::panels::selection_changed(self, idx);
         if select {
-            self.mark_dirty(idx, DirtyFlags::LAYOUT_DIRTY);
+            self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY);
             // An option draws its checkmark from the selection, so it repaints
             // even when no rule restyles it.
             for option in crate::systems::controls::select::options(self.view(), idx) {
-                self.mark_dirty(option, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
+                self.mark_dirty_slot(option, DirtyFlags::STYLE_DIRTY | DirtyFlags::PAINT_DIRTY);
             }
             if let Some(content) = crate::systems::controls::select::selected_content(self.view(), idx) {
                 let label = crate::systems::controls::select::selected_label(self.view(), idx);
                 // A `selectedcontent` the author filled with elements has no
                 // text to write and keeps what it holds.
-                let _ = self.write_text_at(content, &label);
+                let _ = self.write_text_slot(content, &label);
             }
         } else {
             self.sync_selection_aria(idx);
         }
-        self.mark_dirty(idx, DirtyFlags::PAINT_DIRTY);
+        self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
         let children: Vec<u32> = self.dom().element_children(idx).collect();
         for child in children {
-            self.mark_dirty(child, DirtyFlags::STYLE_DIRTY);
+            self.mark_dirty_slot(child, DirtyFlags::STYLE_DIRTY);
         }
         true
     }
@@ -92,12 +92,12 @@ impl MountedUiInstance {
 
     fn sync_aria_selected_node(&mut self, child: u32, selected: bool) {
         if selected {
-            self.set_value_at(child, "aria-selected", "true");
+            self.set_value_slot(child, "aria-selected", "true");
         } else if self.view().value(child, "aria-selected").is_some_and(|v| v != "false") {
             if self.dom.nodes[child as usize].attribute("aria-selected").is_some() {
-                self.set_value_at(child, "aria-selected", "false");
+                self.set_value_slot(child, "aria-selected", "false");
             } else {
-                self.clear_value_at(child, "aria-selected");
+                self.clear_value_slot(child, "aria-selected");
             }
         }
     }
