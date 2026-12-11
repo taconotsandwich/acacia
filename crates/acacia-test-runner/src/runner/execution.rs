@@ -1,6 +1,6 @@
 use super::case::run_case;
 use super::*;
-use crate::{TestRunReport, TestRunRequest, TestRuntime, TestTarget};
+use crate::{TestRunReport, TestRunRequest, TestRuntime, TestSuite, TestTarget};
 use acacia_test::{TestEvent, TestHost};
 
 impl TestRunner {
@@ -39,67 +39,78 @@ impl TestRunner {
         };
         event(TestEvent::RunStarted { run_id: run_id.clone() });
         let outcome = (|| {
-            if request.grant_microphone
-                && (!matches!(request.target, TestTarget::Android | TestTarget::IosSimulator)
-                    || request.device.is_none())
-            {
-                return Err(TestFailure::new(
-                    FailureKind::Capability,
-                    "microphone grants require an explicitly selected Android device or iOS simulator",
-                ));
-            }
+            validate_run_request(request)?;
             let catalog = request
                 .contracts
                 .as_deref()
                 .map(crate::coverage::read_catalog)
                 .transpose()?;
-            if matches!(request.target, TestTarget::Native | TestTarget::Web) && request.device.is_some() {
-                return Err(TestFailure::new(
-                    FailureKind::Capability,
-                    "a device selector requires an Android or iOS simulator target",
-                ));
-            }
-            if (request.target != TestTarget::Native || request.runtime != TestRuntime::Default)
-                && request.host.is_some_and(|host| host != TestHost::Player)
-            {
-                return Err(TestFailure::new(
-                    FailureKind::Capability,
-                    "platform and managed runtime selection require the Player host",
-                ));
-            }
-            let image = (self.build)(
-                &project,
-                TestBuildRequest {
-                    timeout: self.build_timeout,
-                    ..Default::default()
-                },
-                &canceled,
-            )?;
-            let tests = discover_image(&image, &project, Arc::clone(&canceled), request.gpu_adapter)?;
-            for descriptor in &tests {
+
+            let cargo_only_ids =
+                !request.ids.is_empty() && request.ids.iter().all(|id| crate::nextest::is_cargo_test_id(id));
+            let run_engine = request.suite.includes_engine() && !(request.suite == TestSuite::All && cargo_only_ids);
+            let run_cargo = request.suite.includes_cargo();
+
+            let (engine_image, engine_tests) = if run_engine {
+                let image = (self.build)(
+                    &project,
+                    TestBuildRequest {
+                        timeout: self.build_timeout,
+                        ..Default::default()
+                    },
+                    &canceled,
+                )?;
+                let tests = discover_image(&image, &project, Arc::clone(&canceled), request.gpu_adapter)?;
+                (Some(image), tests)
+            } else {
+                (None, Vec::new())
+            };
+
+            let cargo_cases = if run_cargo {
+                self.discover_cargo_cases(&project, request.suite, &canceled)?
+            } else {
+                Vec::new()
+            };
+
+            let all_descriptors: Vec<TestDescriptor> = engine_tests
+                .iter()
+                .cloned()
+                .chain(cargo_cases.iter().map(|case| case.descriptor.clone()))
+                .collect();
+            ensure_unique_identities(&all_descriptors)?;
+            for descriptor in &all_descriptors {
                 event(TestEvent::Discovered {
                     descriptor: descriptor.clone(),
                 });
             }
-            let discovered = tests.len();
-            let selected = tests
+            let discovered = all_descriptors.len();
+
+            let selected_engine = engine_tests
                 .into_iter()
                 .filter(|test| request.matches(test))
                 .collect::<Vec<_>>();
-            if selected.is_empty() {
+            let selected_cargo = cargo_cases
+                .iter()
+                .filter(|case| request.matches(&case.descriptor))
+                .collect::<Vec<_>>();
+
+            if selected_engine.is_empty() && selected_cargo.is_empty() {
                 return Err(TestFailure::new(
                     FailureKind::Setup,
                     "no project tests matched the selection",
                 ));
             }
             for id in &request.ids {
-                if !selected.iter().any(|test| test.id == *id) {
+                let found = selected_engine.iter().any(|test| test.id == *id)
+                    || selected_cargo.iter().any(|case| case.descriptor.id == *id);
+                if !found {
                     return Err(TestFailure::new(
                         FailureKind::Setup,
                         format!("selected test was not discovered: {id}"),
                     ));
                 }
             }
+
             let root = request
                 .artifact_root
                 .clone()
@@ -107,67 +118,77 @@ impl TestRunner {
                 .join(&run_id);
             std::fs::create_dir_all(&root).map_err(infrastructure)?;
             let root = root.canonicalize().map_err(infrastructure)?;
+
             let mut results = Vec::new();
             let mut player_image = None;
-            for (index, mut descriptor) in selected.into_iter().enumerate() {
-                if let Some(host) = request.host {
-                    descriptor.options.host = host;
-                } else if request.target != TestTarget::Native || request.runtime != TestRuntime::Default {
-                    descriptor.options.host = TestHost::Player;
-                }
-                if let Some(presentation) = request.presentation {
-                    descriptor.options.presentation = presentation;
-                }
-                if let Some(adapter) = request.gpu_adapter {
-                    descriptor.options.gpu_adapter = Some(adapter);
-                }
-                if request.target == TestTarget::Web && descriptor.language == acacia_test::TestLanguage::Rust {
+            if let Some(default_image) = engine_image.as_ref() {
+                for (index, mut descriptor) in selected_engine.into_iter().enumerate() {
+                    if let Some(host) = request.host {
+                        descriptor.options.host = host;
+                    } else if request.target != TestTarget::Native || request.runtime != TestRuntime::Default {
+                        descriptor.options.host = TestHost::Player;
+                    }
+                    if let Some(presentation) = request.presentation {
+                        descriptor.options.presentation = presentation;
+                    }
+                    if let Some(adapter) = request.gpu_adapter {
+                        descriptor.options.gpu_adapter = Some(adapter);
+                    }
+                    if request.target == TestTarget::Web && descriptor.language == acacia_test::TestLanguage::Rust {
+                        event(TestEvent::Started {
+                            id: descriptor.id.clone(),
+                        });
+                        let mut failure = TestFailure::new(
+                            FailureKind::Capability,
+                            "the Web test host supports managed C# cases; no native Rust test driver is available",
+                        );
+                        failure.source = Some(descriptor.source.clone());
+                        let mut result = super::case::empty_result(descriptor);
+                        result.failures.push(failure);
+                        event(TestEvent::Finished { result: result.clone() });
+                        results.push(result);
+                        continue;
+                    }
+                    let image = if descriptor.options.host == TestHost::Player {
+                        if player_image.is_none() && !canceled.load(Ordering::Acquire) {
+                            player_image = Some((self.build)(
+                                &project,
+                                TestBuildRequest {
+                                    host: TestHost::Player,
+                                    target: request.target,
+                                    runtime: request.runtime,
+                                    timeout: self.build_timeout,
+                                },
+                                &canceled,
+                            )?);
+                        }
+                        player_image.as_ref().unwrap_or(default_image)
+                    } else {
+                        default_image
+                    };
                     event(TestEvent::Started {
                         id: descriptor.id.clone(),
                     });
-                    let mut failure = TestFailure::new(
-                        FailureKind::Capability,
-                        "the Web test host supports managed C# cases; no native Rust test driver is available",
+                    let result = run_case(
+                        image,
+                        &project,
+                        descriptor,
+                        &root.join(index.to_string()),
+                        Arc::clone(&canceled),
+                        request,
+                        &mut event,
                     );
-                    failure.source = Some(descriptor.source.clone());
-                    let mut result = super::case::empty_result(descriptor);
-                    result.failures.push(failure);
                     event(TestEvent::Finished { result: result.clone() });
                     results.push(result);
-                    continue;
                 }
-                let image = if descriptor.options.host == TestHost::Player {
-                    if player_image.is_none() && !canceled.load(Ordering::Acquire) {
-                        player_image = Some((self.build)(
-                            &project,
-                            TestBuildRequest {
-                                host: TestHost::Player,
-                                target: request.target,
-                                runtime: request.runtime,
-                                timeout: self.build_timeout,
-                            },
-                            &canceled,
-                        )?);
-                    }
-                    player_image.as_ref().unwrap_or(&image)
-                } else {
-                    &image
-                };
-                event(TestEvent::Started {
-                    id: descriptor.id.clone(),
-                });
-                let result = run_case(
-                    image,
-                    &project,
-                    descriptor,
-                    &root.join(index.to_string()),
-                    Arc::clone(&canceled),
-                    request,
-                    &mut event,
-                );
-                event(TestEvent::Finished { result: result.clone() });
-                results.push(result);
             }
+
+            if !selected_cargo.is_empty() {
+                let cargo_results =
+                    self.execute_cargo_cases(&selected_cargo, &root, results.len(), &canceled, &mut event)?;
+                results.extend(cargo_results);
+            }
+
             let mut report = TestRunReport {
                 run_id: run_id.clone(),
                 discovered,
@@ -196,4 +217,82 @@ impl TestRunner {
         }
         outcome
     }
+
+    fn execute_cargo_cases(
+        &self,
+        selected: &[&crate::nextest::CargoTestCase],
+        artifact_root: &Path,
+        start_index: usize,
+        canceled: &Arc<AtomicBool>,
+        event: &mut impl FnMut(TestEvent),
+    ) -> Result<Vec<acacia_test::TestResult>, TestFailure> {
+        #[cfg(feature = "build")]
+        {
+            let deadline = TestBuildRequest {
+                timeout: self.build_timeout,
+                ..Default::default()
+            }
+            .deadline()?;
+            crate::nextest::exec::run_cargo_tests(
+                selected,
+                self.nextest_override.as_deref(),
+                artifact_root,
+                start_index,
+                deadline,
+                canceled,
+                event,
+            )
+        }
+        #[cfg(not(feature = "build"))]
+        {
+            let _ = (selected, artifact_root, start_index, canceled, event);
+            Err(TestFailure::new(
+                FailureKind::Capability,
+                "Cargo script tests require acacia-test-runner built with the `build` feature",
+            ))
+        }
+    }
+}
+
+fn validate_run_request(request: &TestRunRequest) -> Result<(), TestFailure> {
+    if request.suite == TestSuite::Cargo
+        && (request.host.is_some()
+            || request.target != TestTarget::Native
+            || request.runtime != TestRuntime::Default
+            || request.device.is_some()
+            || request.grant_microphone
+            || request.presentation.is_some()
+            || request.gpu_adapter.is_some())
+    {
+        return Err(TestFailure::new(
+            FailureKind::Capability,
+            concat!(
+                "Cargo script tests run on the native host via cargo-nextest and do not accept ",
+                "engine host, target, runtime, device, presentation, or GPU overrides"
+            ),
+        ));
+    }
+    if request.grant_microphone
+        && (!matches!(request.target, TestTarget::Android | TestTarget::IosSimulator) || request.device.is_none())
+    {
+        return Err(TestFailure::new(
+            FailureKind::Capability,
+            "microphone grants require an explicitly selected Android device or iOS simulator",
+        ));
+    }
+    if matches!(request.target, TestTarget::Native | TestTarget::Web) && request.device.is_some() {
+        return Err(TestFailure::new(
+            FailureKind::Capability,
+            "a device selector requires an Android or iOS simulator target",
+        ));
+    }
+    if (request.target != TestTarget::Native || request.runtime != TestRuntime::Default)
+        && request.host.is_some_and(|host| host != TestHost::Player)
+    {
+        return Err(TestFailure::new(
+            FailureKind::Capability,
+            "platform and managed runtime selection require the Player host",
+        ));
+    }
+    Ok(())
 }

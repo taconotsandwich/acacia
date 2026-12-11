@@ -25,7 +25,7 @@ Package: none. Zone: tooling.
 | `doctor` | `cmd_doctor`: loads the project manifest and probes `cargo`, `rustc`, `dotnet` and `git` |
 | `new_project` | `cmd_new`: scaffolds through `acacia_project::scaffold::create_project` after locating the engine DLLs |
 | `pkg` | The `acacia pkg` commands; `src/pkg/override_path.rs` prints the machine-local override file |
-| `project_test` | `acacia test`: `TestAction` over `TestRunner`; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results |
+| `project_test` | `acacia test`: `TestAction` (`--suite cargo\|engine`) over `TestRunner`; `src/project_test/output.rs` and `src/project_test/reports.rs` write human, JSON, JSON Lines and JUnit results |
 | `bake_lighting` | `BuildAction` and `cmd_bake_lighting` over `acacia-lightbake` |
 | `watch` | `Input`, `project_inputs` and `rerun_on_change` |
 | `merge_tool` | `cmd_merge_tool`: `three_way_merge` of node files for git |

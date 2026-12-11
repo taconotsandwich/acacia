@@ -3,9 +3,34 @@ use acacia_test::{TestDescriptor, TestGpuAdapter, TestHost, TestPresentation};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+/// Which project test suites `acacia test list|run` includes.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TestSuite {
+    /// Both Cargo script tests and engine `#[acacia_test]` / `[AcaciaTest]` suites.
+    #[default]
+    All,
+    /// Only Cargo `#[test]` suites in the project's declared Rust script crates.
+    Cargo,
+    /// Only engine `#[acacia_test]` / `[AcaciaTest]` suites.
+    Engine,
+}
+
+impl TestSuite {
+    pub const fn includes_cargo(self) -> bool {
+        matches!(self, Self::All | Self::Cargo)
+    }
+
+    pub const fn includes_engine(self) -> bool {
+        matches!(self, Self::All | Self::Engine)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct TestRunRequest {
     pub project: PathBuf,
+    #[serde(default)]
+    pub suite: TestSuite,
     #[serde(default)]
     pub filter: Option<String>,
     #[serde(default)]
@@ -39,6 +64,7 @@ impl TestRunRequest {
     pub fn new(project: impl Into<PathBuf>) -> Self {
         Self {
             project: project.into(),
+            suite: TestSuite::All,
             filter: None,
             tags: Vec::new(),
             ids: Vec::new(),

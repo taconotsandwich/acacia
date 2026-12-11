@@ -8,6 +8,7 @@ mod browser;
 mod coverage;
 mod device;
 mod evidence;
+pub mod nextest;
 pub use coverage::{ContractCoverage, ContractCoverageReport, contract_coverage, write_coverage_json};
 mod runner;
 mod worker;
@@ -16,7 +17,7 @@ mod report;
 pub use report::{TestRunReport, write_json, write_junit};
 mod request;
 mod target;
-pub use request::TestRunRequest;
+pub use request::{TestRunRequest, TestSuite};
 pub use target::{DEFAULT_BUILD_TIMEOUT, TestBuildRequest, TestImage, TestRuntime, TestTarget};
 
 #[cfg(test)]

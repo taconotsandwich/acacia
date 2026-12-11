@@ -22,7 +22,8 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `target`, `request` | `TestTarget`, `TestRuntime`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
+| `target`, `request` | `TestTarget`, `TestRuntime`, `TestSuite`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
+| `nextest` | Pinned `cargo-nextest` lookup (`tool`, `ACACIA_NEXTEST_PATH`, version from `.config/nextest.toml`), stable `cargo:<manifest>#<binary>#<case>` ids and JSON parsers (`protocol`), and Cargo script test discovery/execution with `--retries 0` and `--no-fail-fast` (`exec`, feature `build`) |
 | `build`, `import_worker` | `project_image`: prepares the editor import target, runs host `dev` `[build.native.<id>]` steps once per test image before compiling or publishing the editor-style play image for discovery (including before discovery on Player-filtered runs), and builds the packaged Player image for `TestHost::Player`; `import_worker`: the installed import worker an Editor case starts its project with, and `stage_import_worker` for tests |
 | `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
@@ -37,9 +38,9 @@ Package: none. Zone: tooling.
   runs. `TestRunner::new` builds with `project_image`;
   `TestRunner::with_builder` takes any builder, which the unit tests and
   the CLI's tests use.
-- `TestRunRequest`: project, filter, tags, ids, host, target, runtime,
-  device, presentation, GPU adapter, artifact root, contract catalog and
-  baseline update.
+- `TestRunRequest`: project, suite (`all`, `cargo`, `engine`), filter,
+  tags, ids, host, target, runtime, device, presentation, GPU adapter,
+  artifact root, contract catalog and baseline update.
 - `TestImage`: a built image: target, artifact, executable and bundle id.
 - `TestRunReport`: run id, discovered count, every `TestResult`, the
   artifact root and optional `ContractCoverageReport`.
@@ -47,8 +48,11 @@ Package: none. Zone: tooling.
 ## Flow
 
 1. `run` registers a run id and cancel flag, rejects invalid request
-   combinations, then builds the default image and discovers its cases
-   through a worker (`TestSessionRequest::Discover`).
+   combinations, then discovers cases from the selected suites: the engine
+   image worker (`TestSessionRequest::Discover`) when `engine` is selected,
+   and `cargo-nextest` (`nextest list --message-format json`, no doctests)
+   for declared `[native_plugins]` Rust crates when `cargo` is selected. A
+   cargo-only run never builds an engine image.
 2. Discovered ids must validate and be unique; the request selects
    cases, and an empty selection or an unknown requested id fails setup.
 3. Each case gets its own worker, spawned for the image's target. A case

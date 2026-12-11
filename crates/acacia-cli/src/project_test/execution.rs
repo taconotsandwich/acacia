@@ -18,7 +18,7 @@ pub(super) fn list(
 ) -> Result<(), CliError> {
     let request = args.selection.into_request();
     let tests = runner
-        .discover(&request.project, canceled)
+        .discover_suite(&request.project, request.suite, canceled)
         .map_err(|failure| report_failure(output, args.format, failure))?;
     let tests = select_tests(&request, tests).map_err(|failure| report_failure(output, args.format, failure))?;
     output::list(output, args.format, &tests)?;
