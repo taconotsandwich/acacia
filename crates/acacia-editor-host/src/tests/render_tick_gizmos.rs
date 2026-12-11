@@ -292,3 +292,45 @@ fn both_providers_draw_and_a_drawer_error_is_reported_once() {
     assert_eq!(errors, ["Gizmo drawer 'Game.Tools.DrawRange' failed",]);
     render.shutdown();
 }
+
+#[test]
+fn gizmo_world_transform_composes_parent_scale_and_bounds_cyclic_parents() {
+    let batches = Rc::new(RefCell::new(Vec::new()));
+    let mut gizmos = ExtensionGizmos::new(
+        &[drawer(TURRET, "Game.Tools", "DrawRange", true, true)],
+        &[ExtensionProvider::Rust],
+        Box::new(Recording {
+            batches: Rc::clone(&batches),
+            errors: Vec::new(),
+        }),
+    )
+    .expect("extension gizmos");
+
+    let mut parent = Node::new(BASE, "Scaled Base");
+    parent.position = [10.0, 0.0, 0.0];
+    parent.scale = [2.0, 2.0, 2.0];
+    let mut child = Node::new(SELECTED, "Turret");
+    child.parent_id = Some(BASE.to_owned());
+    child.position = [0.0, 3.0, 0.0];
+    child.scripts.insert(TURRET.to_owned(), turret(2.0));
+    let mut snapshot = EditorState::default().snapshot();
+    snapshot.nodes = vec![parent, child];
+    gizmos.draw(&snapshot);
+    let composed = batches.borrow()[0].targets[0].clone();
+    assert_eq!(composed.position, [10.0, 6.0, 0.0]);
+    assert_eq!(composed.scale, [2.0, 2.0, 2.0]);
+
+    batches.borrow_mut().clear();
+    let mut first = Node::new(BASE, "Cycle A");
+    first.parent_id = Some(SELECTED.to_owned());
+    first.position = [1.0, 0.0, 0.0];
+    first.scripts.insert(TURRET.to_owned(), turret(1.0));
+    let mut second = Node::new(SELECTED, "Cycle B");
+    second.parent_id = Some(BASE.to_owned());
+    second.position = [0.0, 2.0, 0.0];
+    snapshot.nodes = vec![first, second];
+    gizmos.draw(&snapshot);
+    let cyclic = batches.borrow()[0].targets[0].clone();
+    assert_eq!(cyclic.position, [1.0, 2.0, 0.0]);
+    assert_eq!(cyclic.scale, [1.0, 1.0, 1.0]);
+}
