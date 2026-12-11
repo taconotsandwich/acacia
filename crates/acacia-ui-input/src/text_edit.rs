@@ -155,6 +155,7 @@ pub(super) fn apply_text_input_frame(
     events: &[UiInputTextEvent],
     composition: &UiInputComposition,
     mut keys: TextEditKeys,
+    cancel_composition: bool,
 ) -> Option<String> {
     let before = state.direct_text_content(focused);
     for event in events {
@@ -165,6 +166,12 @@ pub(super) fn apply_text_input_frame(
             UiInputTextEvent::CompositionEnded => clear_text_composition(state, focused),
             UiInputTextEvent::CompositionStarted | UiInputTextEvent::CompositionUpdated { .. } => {}
         }
+    }
+
+    if cancel_composition {
+        clear_text_composition(state, focused);
+        let after = state.direct_text_content(focused);
+        return (after != before).then(|| after.unwrap_or_default());
     }
 
     // A composition still open is not also a time for editing keys: the

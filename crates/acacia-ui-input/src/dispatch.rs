@@ -80,10 +80,31 @@ pub(super) fn route_step(
             || port.active_device_kind() == UiInputDeviceKind::Gamepad)
             && !super::osk::is_native_touch_osk_active(world, window, port);
 
+        let popups = popup::stack(&store, canvases);
         let claimed = claimed_by_focus(&store, screens_ref, canvases, keyboard);
+        let escape_for_composition = takes_keys
+            && keyboard.cancel
+            && !claimed
+            && canvases.iter().any(|&entity| {
+                store.get(entity).is_some_and(|state| {
+                    state.focused_node.is_some_and(|focused| {
+                        control_kind(state.view(), focused) == Some(ControlKind::TextInput)
+                            && !state.is_disabled(focused)
+                            && field_input::is_composing_for_escape(state, focused, keyboard)
+                    })
+                })
+            });
+        let escape_for_popup =
+            takes_keys && keyboard.cancel && !claimed && !escape_for_composition && popups.dismisses_on_escape();
         let key_recipient = navigate::answering_canvas_with_screens(&store, screens_ref, canvases);
         let navigating = navigate::plan(&store, screens_ref, canvases, keyboard.navigation.filter(|_| !claimed));
-        let commanding = shortcut::answering_canvas(&store, screens_ref, canvases, keyboard);
+        let commanding = shortcut::answering_canvas(
+            &store,
+            screens_ref,
+            canvases,
+            keyboard,
+            escape_for_composition || escape_for_popup,
+        );
         let keys = keys::Keys {
             keyboard,
             key_recipient,
@@ -93,8 +114,8 @@ pub(super) fn route_step(
             time,
             allow_gamepad_osk,
             active_osk_canvas,
+            allow_field_escape: !escape_for_popup,
         };
-        let popups = popup::stack(&store, canvases);
         let mut presses = popup::PressWitness::default();
         let mut field_escape_consumed = false;
         let mut carried = super::scrolling::Carried::new();
@@ -334,6 +355,35 @@ pub(super) fn route_step(
             keyboard,
             takes_keys && !field_escape_consumed,
         );
+        if popup_closed_by_escape {
+            answer.any_focused_input = false;
+            answer.candidate_area = None;
+            answer.text_input_purpose = UiTextInputPurpose::default();
+            for &entity in canvases {
+                let Some(state) = store.get(entity) else {
+                    continue;
+                };
+                if let Some(focused) = state.focused_node
+                    && control_kind(state.view(), focused) == Some(ControlKind::TextInput)
+                {
+                    let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
+                    if !answer.any_focused_input {
+                        answer.text_input_purpose = crate::text_edit::element_text_input_purpose(state.view(), focused);
+                    }
+                    answer.any_focused_input = true;
+                    answer.candidate_area = answer.candidate_area.or_else(|| {
+                        text_edit::candidate_area(
+                            state,
+                            focused,
+                            scale,
+                            &frame_context.window_sizes,
+                            frame_context.authoring_preview.as_ref(),
+                            runtime_viewport,
+                        )
+                    });
+                }
+            }
+        }
         if takes_keys && keyboard.cancel && !field_escape_consumed && !popup_closed_by_escape {
             answer.cancel_unconsumed = true;
         }
