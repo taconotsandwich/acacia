@@ -257,6 +257,28 @@ enum InternalAction {
         #[arg(long)]
         path_label: Option<String>,
     },
+    /// Prepare the woven managed engine assembly and MSBuild state for Acacia.Sdk.
+    #[cfg(feature = "build")]
+    PrepareSdk {
+        #[arg(long)]
+        project: PathBuf,
+        #[arg(long, default_value = "Debug")]
+        configuration: String,
+        #[arg(long)]
+        state_dir: PathBuf,
+        #[arg(long, default_value_t = false)]
+        editor: bool,
+        #[arg(long, default_value_t = false)]
+        browser: bool,
+        #[arg(long, default_value_t = false)]
+        native_aot: bool,
+        #[arg(long, default_value_t = false)]
+        server: bool,
+        #[arg(long, default_value_t = false)]
+        test_assembly: bool,
+        #[arg(long, default_value_t = false)]
+        standalone: bool,
+    },
 }
 
 fn template_help() -> String {
@@ -577,6 +599,30 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
                 theirs,
                 path_label,
             } => cmd_merge_tool(&base, &ours, &theirs, path_label.as_deref()),
+            #[cfg(feature = "build")]
+            InternalAction::PrepareSdk {
+                project,
+                configuration,
+                state_dir,
+                editor,
+                browser,
+                native_aot,
+                server,
+                test_assembly,
+                standalone,
+            } => acacia_build::build::prepare_sdk(&acacia_build::build::SdkPrepareOptions {
+                project_dir: project,
+                configuration,
+                state_dir,
+                editor,
+                browser,
+                native_aot,
+                server,
+                test_assembly,
+                standalone,
+            })
+            .map(|_| ())
+            .map_err(Into::into),
         },
 
         Commands::Check(args) => cmd_check(args),

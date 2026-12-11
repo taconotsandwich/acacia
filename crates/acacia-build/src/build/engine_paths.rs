@@ -8,10 +8,9 @@ pub(super) fn workspace_root() -> PathBuf {
 /// the managed build tools.
 ///
 /// `acacia build` builds the IL weaver and the Roslyn source generator in
-/// `Release` before it regenerates the project's `Directory.Build.props`, so
-/// each tool's `Release` output is listed ahead of its `Debug` output: that is
-/// the copy the build itself just produced. The `Debug` entries stay for a
-/// developer who built either project by hand.
+/// `Release`, so each tool's `Release` output is listed ahead of its `Debug`
+/// output: that is the copy the build itself just produced. The `Debug` entries
+/// stay for a developer who built either project by hand.
 pub(super) fn engine_path_candidates(workspace_root: &Path) -> Vec<PathBuf> {
     vec![
         workspace_root.join("target/dotnet/bin/Acacia.Engine/Debug/net10.0"),

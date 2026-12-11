@@ -1,0 +1,393 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+
+use acacia_paths::install::InstallLayout;
+use acacia_project::{
+    manifest::ProjectManifest,
+    scaffold::{editor_dll_beside, resolve_entry_csproj},
+};
+use acacia_scripting_build::{
+    DotnetSdk, DotnetSdkControl, EngineBuildSettings, lock_engine_output_root, msbuild_property_arg,
+};
+
+use super::dotnet_command::build_failure;
+use super::managed::managed_engine_package_defines_for_build;
+use super::{CliError, workspace_root};
+
+/// Inputs for `acacia internal prepare-sdk`, invoked on demand by `Acacia.Sdk`
+/// when a caller (such as plain `dotnet build` or an IDE) did not pre-supply
+/// `AcaciaEngineAssembly`.
+#[derive(Clone, Debug)]
+pub struct SdkPrepareOptions {
+    pub project_dir: PathBuf,
+    pub configuration: String,
+    pub state_dir: PathBuf,
+    pub editor: bool,
+    pub browser: bool,
+    pub native_aot: bool,
+    pub server: bool,
+    pub test_assembly: bool,
+    pub standalone: bool,
+}
+
+/// Resolved managed build inputs written into `state_dir` for MSBuild to read.
+#[derive(Clone, Debug)]
+pub struct SdkPrepareOutput {
+    pub engine_assembly: PathBuf,
+    pub editor_assembly: Option<PathBuf>,
+    pub testing_assembly: Option<PathBuf>,
+    pub package_defines: String,
+    pub entry_project: Option<PathBuf>,
+    pub provider_layouts: Vec<PathBuf>,
+}
+
+/// Resolve project manifest metadata, ensure the woven `Acacia.Engine.dll`
+/// (and optional `Acacia.Editor.dll` / `Acacia.Testing.dll`) is ready, and
+/// write MSBuild state files into `options.state_dir`.
+pub fn prepare_sdk(options: &SdkPrepareOptions) -> Result<SdkPrepareOutput, CliError> {
+    let explicit_dir = std::env::var_os("ACACIA_ENGINE_DIR").map(PathBuf::from);
+    prepare_sdk_with_engine_dir(options, explicit_dir.as_deref())
+}
+
+pub(super) fn prepare_sdk_with_engine_dir(
+    options: &SdkPrepareOptions,
+    explicit_engine_dir: Option<&Path>,
+) -> Result<SdkPrepareOutput, CliError> {
+    let project_dir = dunce::canonicalize(&options.project_dir).unwrap_or_else(|_| options.project_dir.clone());
+    let has_manifest = !options.standalone && project_dir.join("acacia.toml").is_file();
+
+    let (package_defines, entry_project, provider_layouts) = if has_manifest {
+        let manifest = ProjectManifest::load(&project_dir)?;
+        let packages = manifest.resolve_engine_packages()?;
+        let mut defines = if options.editor {
+            acacia_engine_packages::managed_engine_package_defines(&packages)
+        } else {
+            managed_engine_package_defines_for_build(&packages, options.server)
+        };
+        if options.server {
+            defines.push_str(";ACACIA_SERVER");
+        }
+        let entry = resolve_entry_csproj(
+            &project_dir.join("assets/scripts/csharp"),
+            manifest.scripting.entry_assembly.as_deref(),
+        )
+        .ok()
+        .map(|path| dunce::canonicalize(&path).unwrap_or(path));
+        let layouts = if packages.contains("acacia-input") {
+            collect_provider_layouts(&project_dir, &manifest)?
+        } else {
+            Vec::new()
+        };
+        (defines, entry, layouts)
+    } else {
+        let defines = if options.server {
+            "ACACIA_SERVER".to_string()
+        } else {
+            String::new()
+        };
+        (defines, None, Vec::new())
+    };
+
+    let (engine_assembly, editor_assembly, testing_assembly) =
+        prepare_assemblies(options, &package_defines, explicit_engine_dir)?;
+
+    write_state_files(
+        &options.state_dir,
+        &engine_assembly,
+        editor_assembly.as_deref(),
+        testing_assembly.as_deref(),
+        &package_defines,
+        entry_project.as_deref(),
+        &provider_layouts,
+    )?;
+
+    Ok(SdkPrepareOutput {
+        engine_assembly,
+        editor_assembly,
+        testing_assembly,
+        package_defines,
+        entry_project,
+        provider_layouts,
+    })
+}
+
+fn prepare_assemblies(
+    options: &SdkPrepareOptions,
+    package_defines: &str,
+    explicit_engine_dir: Option<&Path>,
+) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), CliError> {
+    if let Some(dir) = explicit_engine_dir
+        && let Some(resolved) = resolve_prebuilt_assemblies(dir, options.editor, options.test_assembly)
+    {
+        return Ok(resolved);
+    }
+
+    if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
+        let dir = bundle.dotnet_dir();
+        if let Some(resolved) = resolve_prebuilt_assemblies(&dir, options.editor, options.test_assembly) {
+            return Ok(resolved);
+        }
+        return Err(CliError::Other(format!(
+            "installed bundle is missing Acacia.Engine.dll in {}",
+            dir.display()
+        )));
+    }
+
+    build_workspace_assemblies(options, package_defines)
+}
+
+fn resolve_prebuilt_assemblies(
+    dir: &Path,
+    need_editor: bool,
+    need_testing: bool,
+) -> Option<(PathBuf, Option<PathBuf>, Option<PathBuf>)> {
+    let engine = dir.join("Acacia.Engine.dll");
+    if !engine.is_file() {
+        return None;
+    }
+    let editor = need_editor.then(|| editor_dll_beside(&engine)).flatten();
+    let testing_path = dir.join("Acacia.Testing.dll");
+    let testing = (need_testing && testing_path.is_file()).then_some(testing_path);
+    Some((engine, editor, testing))
+}
+
+fn build_workspace_assemblies(
+    options: &SdkPrepareOptions,
+    package_defines: &str,
+) -> Result<(PathBuf, Option<PathBuf>, Option<PathBuf>), CliError> {
+    let workspace = workspace_root();
+    let engine_project = workspace.join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    if !engine_project.is_file() {
+        return Err(CliError::Other(
+            "Acacia.Engine.dll not found; install Acacia or set ACACIA_ENGINE_DIR".to_string(),
+        ));
+    }
+
+    let control = DotnetSdkControl::default();
+    let dotnet = acacia_scripting_build::ensure_pinned_dotnet_sdk(&control)?;
+    let settings = EngineBuildSettings {
+        package_defines,
+        editor: options.editor,
+        browser: options.browser,
+        native_aot: options.native_aot,
+    };
+    let output_root = settings.output_root(&workspace);
+    let _lock = lock_engine_output_root(&output_root, None, &|| false)?;
+    let msbuild_args = settings.msbuild_arguments(&output_root);
+    let configuration = if options.configuration.eq_ignore_ascii_case("Release") {
+        "Release"
+    } else {
+        "Debug"
+    };
+
+    run_incremental_dotnet_build(&dotnet, &workspace, &engine_project, configuration, &msbuild_args, &[])?;
+    let engine_dll = output_root
+        .join("bin/Acacia.Engine")
+        .join(configuration)
+        .join("net10.0/Acacia.Engine.dll");
+    if !engine_dll.is_file() {
+        return Err(CliError::Other(format!(
+            "Acacia.Engine build did not produce {}",
+            engine_dll.display()
+        )));
+    }
+
+    let editor_dll = if options.editor {
+        let editor_project = workspace.join("dotnet/Acacia/Editor/Acacia.Editor.csproj");
+        run_incremental_dotnet_build(&dotnet, &workspace, &editor_project, configuration, &msbuild_args, &[])?;
+        let dll = output_root
+            .join("bin/Acacia.Editor")
+            .join(configuration)
+            .join("net10.0/Acacia.Editor.dll");
+        if !dll.is_file() {
+            return Err(CliError::Other(format!(
+                "Acacia.Editor build did not produce {}",
+                dll.display()
+            )));
+        }
+        Some(dll)
+    } else {
+        None
+    };
+
+    let testing_dll = if options.test_assembly {
+        let testing_project = workspace.join("dotnet/Acacia/Testing/Acacia.Testing.csproj");
+        let extra = [msbuild_property_arg(
+            "AcaciaTestingEngineDll",
+            &engine_dll.to_string_lossy(),
+        )];
+        run_incremental_dotnet_build(
+            &dotnet,
+            &workspace,
+            &testing_project,
+            configuration,
+            &msbuild_args,
+            &extra,
+        )?;
+        let dll = output_root
+            .join("bin/Acacia.Testing")
+            .join(configuration)
+            .join("net10.0/Acacia.Testing.dll");
+        if !dll.is_file() {
+            return Err(CliError::Other(format!(
+                "Acacia.Testing build did not produce {}",
+                dll.display()
+            )));
+        }
+        Some(dll)
+    } else {
+        None
+    };
+
+    Ok((engine_dll, editor_dll, testing_dll))
+}
+
+fn run_incremental_dotnet_build(
+    dotnet: &DotnetSdk,
+    workspace: &Path,
+    project: &Path,
+    configuration: &str,
+    msbuild_args: &[String],
+    extra_args: &[String],
+) -> Result<(), CliError> {
+    let mut command = dotnet.command_in(workspace);
+    command
+        .arg("build")
+        .arg(project)
+        .args(["-c", configuration, "--nologo", "-v", "quiet"])
+        .args(msbuild_args)
+        .args(extra_args);
+    let output = acacia_process_supervisor::run_captured(&mut command, "prepare Acacia.Sdk engine", None, &|| false)?;
+    if !output.status.success() {
+        return Err(build_failure(&project.display().to_string(), &output));
+    }
+    Ok(())
+}
+
+fn collect_provider_layouts(project_dir: &Path, manifest: &ProjectManifest) -> Result<Vec<PathBuf>, CliError> {
+    let mut package_dirs = BTreeMap::<String, PathBuf>::new();
+    let lockfile_path = project_dir.join("packages.lock");
+    if lockfile_path.is_file() {
+        let text = std::fs::read_to_string(&lockfile_path)?;
+        if let Ok(lockfile) = acacia_pkg::lockfile::Lockfile::from_toml(&text) {
+            let checkouts = acacia_pkg::checkout::Checkout::new(project_dir);
+            for package in lockfile.packages {
+                let checkout = checkouts.checkout_dir(&package.name);
+                if checkout.is_dir() {
+                    package_dirs.insert(package.name, checkout);
+                }
+            }
+        }
+    }
+    if let Ok(overrides) = acacia_pkg::local_overrides::LocalOverrides::load(project_dir) {
+        for (name, dependency) in &manifest.packages {
+            let path = overrides
+                .get(name)
+                .map(Path::to_path_buf)
+                .or_else(|| dependency.path.as_ref().map(PathBuf::from));
+            let Some(path) = path else { continue };
+            let resolved = if path.is_absolute() {
+                path
+            } else {
+                project_dir.join(path)
+            };
+            if resolved.is_dir() {
+                package_dirs.insert(name.clone(), resolved);
+            }
+        }
+    }
+    if package_dirs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let dirs = package_dirs.into_iter().collect::<Vec<_>>();
+    let Ok(projects) = acacia_pkg::csharp::resolve_package_script_projects(&dirs) else {
+        return Ok(Vec::new());
+    };
+    let mut layouts = BTreeSet::new();
+    for project in projects {
+        let Some(parent) = project.project_path.parent() else {
+            continue;
+        };
+        let layouts_dir = parent.join("layouts");
+        if layouts_dir.is_dir() {
+            collect_acaciadata_files(&layouts_dir, &mut layouts)?;
+        }
+    }
+    Ok(layouts.into_iter().collect())
+}
+
+fn collect_acaciadata_files(dir: &Path, out: &mut BTreeSet<PathBuf>) -> Result<(), CliError> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if entry.file_type()?.is_dir() {
+            collect_acaciadata_files(&path, out)?;
+        } else if path.is_file() && path.extension().and_then(|e| e.to_str()) == Some("acaciadata") {
+            out.insert(dunce::canonicalize(&path).unwrap_or(path));
+        }
+    }
+    Ok(())
+}
+
+fn write_state_files(
+    state_dir: &Path,
+    engine_assembly: &Path,
+    editor_assembly: Option<&Path>,
+    testing_assembly: Option<&Path>,
+    package_defines: &str,
+    entry_project: Option<&Path>,
+    provider_layouts: &[PathBuf],
+) -> Result<(), CliError> {
+    std::fs::create_dir_all(state_dir)?;
+    write_single_line(
+        &state_dir.join("engine-assembly.txt"),
+        &engine_assembly.to_string_lossy(),
+    )?;
+    write_optional_line(
+        &state_dir.join("editor-assembly.txt"),
+        editor_assembly.map(|path| path.to_string_lossy()),
+    )?;
+    write_optional_line(
+        &state_dir.join("testing-assembly.txt"),
+        testing_assembly.map(|path| path.to_string_lossy()),
+    )?;
+    write_optional_line(
+        &state_dir.join("package-defines.txt"),
+        (!package_defines.is_empty()).then_some(std::borrow::Cow::Borrowed(package_defines)),
+    )?;
+    write_optional_line(
+        &state_dir.join("entry-project.txt"),
+        entry_project.map(|path| path.to_string_lossy()),
+    )?;
+    let layouts_content = provider_layouts
+        .iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("\n");
+    write_optional_line(
+        &state_dir.join("provider-layouts.txt"),
+        (!layouts_content.is_empty()).then_some(std::borrow::Cow::Owned(layouts_content)),
+    )?;
+    Ok(())
+}
+
+fn write_single_line(path: &Path, value: &str) -> Result<(), CliError> {
+    let mut bytes = value.as_bytes().to_vec();
+    bytes.push(b'\n');
+    if std::fs::read(path).ok().as_deref() != Some(bytes.as_slice()) {
+        acacia_paths::durable_fs::atomic_write(path, &bytes)?;
+    }
+    Ok(())
+}
+
+fn write_optional_line(path: &Path, value: Option<std::borrow::Cow<'_, str>>) -> Result<(), CliError> {
+    match value {
+        Some(text) if !text.is_empty() => write_single_line(path, &text),
+        _ => {
+            if path.exists() {
+                std::fs::remove_file(path)?;
+            }
+            Ok(())
+        }
+    }
+}

@@ -21,6 +21,9 @@ pub(super) struct Layout {
     /// Where the CLI is linked for the user's shell, when HOME is known and
     /// can be recorded.
     pub(super) command: Option<PathBuf>,
+    /// User-level NuGet configuration and package cache under HOME, when known.
+    pub(super) nuget_config: Option<PathBuf>,
+    pub(super) nuget_packages: Option<PathBuf>,
     pub(super) platform: TargetPlatform,
     lock: PathBuf,
 }
@@ -60,6 +63,8 @@ impl Layout {
             command: home
                 .filter(|home| home.to_str().is_some())
                 .map(|home| home.join(".local/bin").join(Tool::Cli.file_name())),
+            nuget_config: home.map(crate::nuget_source::user_nuget_config_path),
+            nuget_packages: home.map(crate::nuget_source::user_nuget_packages_dir),
             prefix,
             platform,
         })

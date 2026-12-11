@@ -81,7 +81,7 @@ impl Fixture {
         std::fs::write(root.join("acacia.toml"), "[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\"]\n").unwrap();
         std::fs::write(
             root.join("assets/scripts/csharp/Game.csproj"),
-            "<Project Sdk=\"Microsoft.NET.Sdk\" />",
+            "<Project Sdk=\"Acacia.Sdk\" />",
         )
         .unwrap();
         std::fs::write(root.join("assets/scripts/csharp/Game.cs"), "class Game {}\n").unwrap();

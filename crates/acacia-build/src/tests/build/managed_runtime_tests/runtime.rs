@@ -615,16 +615,16 @@ fn dev_csharp_build_uses_coreclr_and_builds_source_generator() {
 }
 
 #[test]
-fn ensure_source_generator_dll_honors_cancellation() {
+fn ensure_weaver_dll_honors_cancellation() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("acacia.toml"),
-        "[project]\nname = \"sg-cancel\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        "[project]\nname = \"weaver-cancel\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(dir.path(), BuildProfile::Dev, TargetPlatform::detect_host()).unwrap();
     ctx.process_cancellation = Some(std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true)));
-    let err = super::managed_source_generator::ensure_source_generator_dll(&ctx).unwrap_err();
+    let err = super::managed_weaver::ensure_weaver_dll(&ctx).unwrap_err();
     assert!(matches!(
         err,
         CliError::Process(ref proc_err) if proc_err.kind == acacia_process_supervisor::ProcessRunErrorKind::Canceled

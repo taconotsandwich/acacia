@@ -128,7 +128,7 @@ fn create_project_rejects_an_unknown_template_id() {
 }
 
 #[test]
-fn gitignore_excludes_cache_and_build_and_directory_build_props() {
+fn gitignore_excludes_cache_and_build() {
     let dir = tempfile::tempdir().unwrap();
     let project_path = dir.path().join("ignore-test");
 
@@ -137,7 +137,7 @@ fn gitignore_excludes_cache_and_build_and_directory_build_props() {
     let content = std::fs::read_to_string(project_path.join(".gitignore")).unwrap();
     assert!(content.contains("caches/"));
     assert!(content.contains("builds/"));
-    assert!(content.contains("Directory.Build.props"));
+    assert!(!content.contains("Directory.Build.props"));
 }
 
 #[test]
@@ -150,6 +150,7 @@ fn ensure_csproj_creates_when_missing() {
     assert!(path.exists());
 
     let content = std::fs::read_to_string(&path).unwrap();
+    assert!(content.starts_with("<Project Sdk=\"Acacia.Sdk\">"));
     assert!(content.contains("<RootNamespace>MyGame</RootNamespace>"));
 
     // SampleBehaviour.cs should also be created
@@ -157,8 +158,8 @@ fn ensure_csproj_creates_when_missing() {
         .join("assets/scripts/csharp/SampleBehaviour.cs")
         .exists());
     assert_eq!(
-        std::fs::read(project_path.join("global.json")).unwrap(),
-        include_bytes!("../../../../../global.json")
+        std::fs::read_to_string(project_path.join("global.json")).unwrap(),
+        pinned_project_global_json()
     );
 }
 
@@ -181,10 +182,14 @@ fn ensure_csproj_noop_when_exists() {
 
 #[test]
 fn exact_dotnet_global_json_is_accepted_without_replacement() {
-    for expected in [
-        include_bytes!("../../../../../global.json").as_slice(),
-        b"{\r\n  \"sdk\" : {\r\n    \"allowPrerelease\" : false,\r\n    \"rollForward\" : \"disable\",\r\n    \"version\" : \"10.0.403\"\r\n  }\r\n}\r\n".as_slice(),
-    ] {
+    let pinned = pinned_project_global_json();
+    let reformatted = format!(
+        "{{\r\n  \"msbuild-sdks\" : {{\r\n    \"Acacia.Sdk\" : \"{}\"\r\n  }},\r\n  \
+         \"sdk\" : {{\r\n    \"allowPrerelease\" : false,\r\n    \"rollForward\" : \"disable\",\r\n    \
+         \"version\" : \"10.0.403\"\r\n  }}\r\n}}\r\n",
+        acacia_engine_identity::ENGINE_VERSION
+    );
+    for expected in [pinned.as_bytes(), reformatted.as_bytes()] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("global.json");
         std::fs::write(&path, expected).unwrap();
@@ -209,7 +214,10 @@ fn exact_dotnet_global_json_is_accepted_without_replacement() {
 
 /// A pin another engine scaffolded: Acacia's shape and policy, `version`.
 fn engine_dotnet_sdk_pin(version: &str) -> String {
-    format!(r#"{{"sdk":{{"version":"{version}","rollForward":"disable","allowPrerelease":false}}}}"#)
+    format!(
+        r#"{{"sdk":{{"version":"{version}","rollForward":"disable","allowPrerelease":false}},"msbuild-sdks":{{"Acacia.Sdk":"{}"}}}}"#,
+        acacia_engine_identity::ENGINE_VERSION
+    )
 }
 
 fn global_json_dir_entries(dir: &std::path::Path) -> Vec<String> {

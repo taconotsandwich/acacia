@@ -141,12 +141,8 @@ impl BuildContext {
     ) -> Result<Self, CliError> {
         // Resolve the project directory to an absolute path ONCE, before any path
         // is derived from it. Every downstream path (build_dir, cache_dir,
-        // asset_dir) and every MSBuild property that carries the project dir is
-        // then absolute. A relative `--project` (including the default ".") would
-        // otherwise reach msbuild as a relative `DirectoryBuildPropsPath`, which
-        // msbuild resolves against the SDK directory instead of the project: the
-        // generated Directory.Build.props is silently not imported and the C#
-        // compile fails with CS0246.
+        // asset_dir) and every MSBuild property that carries a project path is
+        // then absolute.
         // Native build tools also consume these paths. Keep ordinary Windows
         // paths rather than the verbatim prefix returned by std::canonicalize,
         // which tools such as MSVC and NASM do not consistently accept.

@@ -73,6 +73,13 @@ pub(super) struct BundleReceipt {
 }
 
 impl BundleReceipt {
+    pub(super) fn bundle(&self, slot: &SlotLocations) -> Bundle {
+        match self.shape {
+            BundleShape::App => Bundle::macos(slot.payload_dir.join("Contents")),
+            BundleShape::Tree => Bundle::prefix(slot.payload_dir.clone()),
+        }
+    }
+
     pub(super) fn command_target(&self, slot: &SlotLocations, name: &str) -> Result<PathBuf, String> {
         let tool = command_tool(name);
         match (self.shape, tool) {

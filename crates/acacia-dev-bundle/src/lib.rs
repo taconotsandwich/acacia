@@ -5,6 +5,7 @@ mod bundle;
 pub mod dev_bundle;
 mod dev_install;
 mod install_copy;
+mod nuget_source;
 mod target_platform;
 
 pub use bundle::cmd_bundle;

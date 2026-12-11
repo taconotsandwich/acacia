@@ -262,7 +262,6 @@ fn project_info_flags_a_missing_folder_regardless_of_location() {
             force: false,
             engine_packages: packages(&["acacia-rendering2d"]),
             skip_git_init: true,
-            engine_paths: None,
         },
     )
     .unwrap();
@@ -280,7 +279,6 @@ fn project_info_flags_a_missing_folder_regardless_of_location() {
             force: false,
             engine_packages: packages(&["acacia-rendering2d"]),
             skip_git_init: true,
-            engine_paths: None,
         },
     )
     .unwrap();
@@ -304,7 +302,6 @@ fn scan_marks_project_invalid_when_editor_manifest_lacks_packages() {
             force: false,
             engine_packages: packages(&["acacia-rendering3d"]),
             skip_git_init: true,
-            engine_paths: None,
         },
     )
     .unwrap();

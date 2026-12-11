@@ -1,27 +1,27 @@
 use std::path::{Path, PathBuf};
 
+use acacia_scripting_build::{DotnetSdk, msbuild_property_arg};
+
 use super::browser_wasm::{
     clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime, stage_relinked_browser_native_assets,
 };
 use super::dotnet_command::build_failure;
 use super::dotnet_output::{DotnetOutput, browser_engine_settings};
-use super::managed::managed_engine_package_defines;
+use super::managed::{ManagedSdkBuildProps, managed_engine_package_defines};
 use super::managed_metadata::reset_metadata_assembly_list;
-use super::managed_source_generator::{
-    ensure_source_generator_dll, inject_source_generator_targets_with_extra_compile, msbuild_absolute_path,
-};
+use super::managed_source_generator::msbuild_absolute_path;
+use super::managed_testing::prepare_test_assemblies;
 use super::web_boot::{web_cache_token_for_files, write_dotnet_boot_config, write_web_managed_config};
 use super::web_bridge::write_web_bridge_artifacts;
 use super::{BuildContext, CliError, workspace_root};
 use crate::platform::BuildProfile;
-use acacia_scripting_build::msbuild_property_arg;
 
 pub(super) fn build_web_csharp_project(
     ctx: &BuildContext,
+    dotnet: &DotnetSdk,
     csproj: &Path,
     output_dir: &Path,
     metadata_assembly_list: &Path,
-    directory_build_props: &Path,
 ) -> Result<(), CliError> {
     if output_dir.exists() {
         std::fs::remove_dir_all(output_dir)?;
@@ -40,37 +40,36 @@ pub(super) fn build_web_csharp_project(
     let publish_dir = release_publish_dir.as_ref().map_or(output_dir, |dir| dir.path());
     reset_metadata_assembly_list(metadata_assembly_list)?;
 
-    ensure_source_generator_dll(ctx)?;
     let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
     let configuration = match ctx.profile {
         BuildProfile::Dev => "Debug",
         BuildProfile::Release => "Release",
     };
     let browser_engine_dll = build_browser_engine_dll(ctx, configuration)?;
-    let injected_targets = inject_source_generator_targets_with_extra_compile(
-        csproj,
-        Some(&browser_exports_cs),
-        Some(&browser_engine_dll),
-    )?;
     let package_defines = managed_engine_package_defines(ctx);
-    let test_props;
-    let directory_build_props = if ctx.test_host.is_some() {
-        test_props = super::managed_testing::prepare_test_build_props(ctx, &browser_engine_dll, &package_defines)?;
-        test_props.as_path()
+    let test_assemblies = if ctx.test_host.is_some() {
+        Some(prepare_test_assemblies(ctx, &browser_engine_dll, &package_defines)?)
     } else {
-        directory_build_props
+        None
     };
-    let directory_build_props_arg = msbuild_absolute_path(directory_build_props)?;
-    let metadata_assembly_list_arg = msbuild_absolute_path(metadata_assembly_list)?;
+    let sdk_props = ManagedSdkBuildProps {
+        engine_assembly: &browser_engine_dll,
+        entry_project: csproj,
+        package_defines: &package_defines,
+        package_script_projects: &[],
+        metadata_assembly_list,
+        test_assemblies: test_assemblies.as_ref(),
+    };
+    let sdk_args = sdk_props.msbuild_arguments()?;
     let host_js_arg = msbuild_absolute_path(&host_js)?;
     let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
+    let browser_exports_arg = msbuild_absolute_path(&browser_exports_cs)?;
 
     clean_browser_wasm_publish_cache(ctx, csproj, configuration)?;
 
-    let dotnet = super::dotnet_sdk(ctx)?;
     dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
     let dotnet_output = DotnetOutput::acquire(ctx, &browser_engine_settings(&package_defines))?;
-    let publish_output = ctx.run_command(
+    let output = ctx.run_command(
         dotnet
             .command_in(&ctx.project_dir)
             .arg("publish")
@@ -91,22 +90,19 @@ pub(super) fn build_web_csharp_project(
             .arg("-p:WasmBuildNative=true")
             .arg(format!("-p:WasmEnableThreads={}", ctx.uses_audio_worklet()))
             .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
+            .args(&sdk_args)
             .args(dotnet_output.arguments())
             .arg(msbuild_property_arg(
-                "AcaciaMetadataAssemblyList",
-                &metadata_assembly_list_arg.to_string_lossy(),
+                "AcaciaBrowserExportsFile",
+                &browser_exports_arg.to_string_lossy(),
             ))
             .arg(msbuild_property_arg(
-                "DirectoryBuildPropsPath",
-                &directory_build_props_arg.to_string_lossy(),
-            ))
-            .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c_arg.display())),
+                "AcaciaWebBridgeC",
+                &bridge_c_arg.to_string_lossy(),
+            )),
         "publish browser-wasm scripts",
-    );
+    )?;
     drop(dotnet_output);
-
-    let _ = injected_targets.cleanup();
-    let output = publish_output?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);

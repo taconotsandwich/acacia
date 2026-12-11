@@ -232,7 +232,6 @@ pub fn create_project_with_git(
             force: false,
             engine_packages: engine_packages.to_vec(),
             skip_git_init,
-            engine_paths: None,
         },
     )
     .map_err(|err| LauncherError::ProjectCreate(err.to_string()))?;
@@ -264,7 +263,6 @@ pub fn create_project_from_template(
         ScaffoldOptions {
             template_id: template_id.to_string(),
             skip_git_init,
-            engine_paths: None,
             ..Default::default()
         },
     )

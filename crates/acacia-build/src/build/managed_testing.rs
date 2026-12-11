@@ -1,12 +1,21 @@
 use std::path::{Path, PathBuf};
 
+use acacia_paths::install::InstallLayout;
+use acacia_scripting_build::{EngineBuildSettings, msbuild_property_arg};
+
 use super::context::TestBuildHost;
 use super::dotnet_command::build_failure;
 use super::dotnet_output::{DotnetOutput, game_engine_settings};
 use super::managed::step_compile_csharp;
 use super::{BuildContext, CliError, workspace_root};
 use crate::platform::{BuildProfile, TargetPlatform};
-use acacia_scripting_build::{EngineBuildSettings, msbuild_property_arg};
+
+/// Pre-built test assemblies passed to `Acacia.Sdk` via MSBuild properties when
+/// compiling project tests (`AcaciaTestAssembly=true`).
+pub(super) struct TestAssemblies {
+    pub(super) testing_dll: PathBuf,
+    pub(super) editor_dll: Option<PathBuf>,
+}
 
 /// Compile project test sources through the normal managed build and metadata
 /// pipeline. Each execution worker consumes this editor-play scripts directory.
@@ -34,30 +43,43 @@ pub fn compile_managed_project_tests(
     Ok(scripts)
 }
 
-pub(super) fn prepare_test_build_props(
+/// Resolve or compile `Acacia.Testing.dll` (and `Acacia.Editor.dll` for App-host
+/// tests) against `engine_dll` so `Acacia.Sdk` can reference them directly.
+pub(super) fn prepare_test_assemblies(
     context: &BuildContext,
     engine_dll: &Path,
     package_defines: &str,
-) -> Result<PathBuf, CliError> {
-    let sdk_dll = build_test_api_assembly(context, engine_dll, package_defines, "Testing")?;
-    let editor_dll = if context.test_host == Some(TestBuildHost::App) {
+) -> Result<TestAssemblies, CliError> {
+    let need_editor = context.test_host == Some(TestBuildHost::App);
+    if let Some(bundle) = InstallLayout::current().as_ref().and_then(InstallLayout::bundle) {
+        let dir = bundle.dotnet_dir();
+        let testing_dll = dir.join("Acacia.Testing.dll");
+        if testing_dll.is_file() {
+            let editor_dll = if need_editor {
+                let candidate = dir.join("Acacia.Editor.dll");
+                candidate.is_file().then_some(candidate)
+            } else {
+                None
+            };
+            if !need_editor || editor_dll.is_some() {
+                return Ok(TestAssemblies {
+                    testing_dll,
+                    editor_dll,
+                });
+            }
+        }
+    }
+
+    let testing_dll = build_test_api_assembly(context, engine_dll, package_defines, "Testing")?;
+    let editor_dll = if need_editor {
         Some(build_test_api_assembly(context, engine_dll, package_defines, "Editor")?)
     } else {
         None
     };
-    let directory = super::managed_msbuild::script_build_cache_dir(context);
-    std::fs::create_dir_all(&directory)?;
-    let props = directory.join("Directory.Build.props");
-    std::fs::write(
-        &props,
-        test_build_props(
-            &context.project_dir.join("Directory.Build.props"),
-            &sdk_dll,
-            editor_dll.as_deref(),
-            &directory,
-        ),
-    )?;
-    Ok(props)
+    Ok(TestAssemblies {
+        testing_dll,
+        editor_dll,
+    })
 }
 
 fn build_test_api_assembly(
@@ -105,52 +127,6 @@ fn build_test_api_assembly(
         )));
     }
     Ok(sdk_dll)
-}
-
-fn test_build_props(base: &Path, sdk: &Path, editor: Option<&Path>, output_root: &Path) -> String {
-    let base = xml_escape(&base.to_string_lossy());
-    let sdk = xml_escape(&sdk.to_string_lossy());
-    let editor = editor
-        .map(|path| {
-            format!(
-                "<Reference Include=\"Acacia.Editor\"><HintPath>{}</HintPath><Private>true</Private></Reference>",
-                xml_escape(&path.to_string_lossy())
-            )
-        })
-        .unwrap_or_default();
-    let output_root = xml_escape(&output_root.to_string_lossy());
-    format!(
-        r#"<Project>
-  <PropertyGroup>
-    <AcaciaTestAssembly>true</AcaciaTestAssembly>
-  </PropertyGroup>
-  <Import Project="{base}" />
-  <PropertyGroup>
-    <AcaciaTestEntryAssembly Condition="'$(AcaciaEntryAssembly)' == 'true'">true</AcaciaTestEntryAssembly>
-    <BaseOutputPath>{output_root}/bin/$(MSBuildProjectName)/</BaseOutputPath>
-    <BaseIntermediateOutputPath>{output_root}/obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
-  </PropertyGroup>
-  <ItemGroup>
-    <CompilerVisibleProperty Include="AcaciaTestAssembly" />
-    <CompilerVisibleProperty Include="AcaciaTestEntryAssembly" />
-    <Reference Include="Acacia.Testing">
-      <HintPath>{sdk}</HintPath>
-      <Private>true</Private>
-    </Reference>
-    {editor}
-  </ItemGroup>
-</Project>
-"#
-    )
-}
-
-fn xml_escape(value: &str) -> String {
-    value
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&apos;")
 }
 
 #[cfg(test)]

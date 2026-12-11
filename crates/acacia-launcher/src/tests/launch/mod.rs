@@ -179,7 +179,6 @@ fn launch_plan_rejects_project_unsupported_by_editor_manifest() {
             force: false,
             engine_packages: packages(&["acacia-rendering3d"]),
             skip_git_init: true,
-            engine_paths: None,
         },
     )
     .unwrap();

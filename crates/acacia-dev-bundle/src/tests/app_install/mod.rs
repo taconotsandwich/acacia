@@ -374,3 +374,31 @@ fn metadata_symlinks_fail_regular_file_check() {
     };
     assert!(error.contains("application metadata is not a regular file"), "{error}");
 }
+
+#[test]
+fn app_install_registers_and_unregisters_local_nuget_source_in_home() {
+    let root = tempfile::tempdir().unwrap();
+    let layout = home_layout(root.path(), TargetPlatform::Ubuntu);
+    let source = stage_with_cli(root.path(), TargetPlatform::Ubuntu);
+    let sdk_nupkg = source.join("lib/dotnet/nuget/Acacia.Sdk.0.1.0.nupkg");
+    fs::create_dir_all(sdk_nupkg.parent().unwrap()).unwrap();
+    fs::write(&sdk_nupkg, b"nupkg").unwrap();
+
+    let nuget_config = layout.nuget_config.as_ref().unwrap();
+    let expected_source = layout.bundle_at(&layout.payload).dotnet_sdk_source_dir();
+    let _lock = layout.lock().unwrap();
+
+    transaction::install(&source, &layout, |_| Ok(())).unwrap();
+    let installed_config = fs::read_to_string(nuget_config).unwrap();
+    assert!(
+        installed_config.contains(&format!(
+            r#"<add key="Acacia" value="{}" />"#,
+            expected_source.display()
+        )),
+        "{installed_config}"
+    );
+
+    assert!(transaction::uninstall(&layout).unwrap());
+    let uninstalled_config = fs::read_to_string(nuget_config).unwrap();
+    assert!(!uninstalled_config.contains(r#"key="Acacia""#), "{uninstalled_config}");
+}

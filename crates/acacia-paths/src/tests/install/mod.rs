@@ -56,7 +56,15 @@ fn macos_tools_sit_where_the_bundle_is_staged() {
         Path::new(helper).join("acacia-play-child")
     );
     assert_eq!(bundle.dotnet_dir(), Path::new("/A/acacia.app/Contents/lib/dotnet"));
+    assert_eq!(
+        bundle.dotnet_sdk_source_dir(),
+        Path::new("/A/acacia.app/Contents/lib/dotnet/nuget")
+    );
     assert_eq!(bundle.resources_dir(), Path::new("/A/acacia.app/Contents/Resources"));
+    assert_eq!(
+        Bundle::prefix(PathBuf::from("/A/tree")).dotnet_sdk_source_dir(),
+        Path::new("/A/tree/lib/dotnet/nuget")
+    );
 }
 
 #[test]

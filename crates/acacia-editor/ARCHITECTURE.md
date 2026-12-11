@@ -89,10 +89,11 @@ Package: `acacia-editor`. Zone: tooling.
    it as a projection. `PlayDomain::enter` runs matching host `dev`
    `[build.native.<id>]` steps before entering the play backend, so native
    outputs are staged before Play starts and never spend its IPC timeout.
-9. The editor builds the engine, source generator and weaver into the
-   roots `acacia-scripting-build` names for their settings (the engine
-   as an editor build, under the project's package defines) and holds
-   each root's lock for the run; a canceled build stops waiting for it.
+9. The editor builds managed scripts through `Acacia.Sdk` (from the
+   bundled or packed local NuGet source) after building the engine, source
+   generator and weaver into the roots `acacia-scripting-build` names for
+   their settings (holding each root's lock; a canceled build stops
+   waiting for it).
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
     intersects shared components and scripts by descriptor identity,
     collapses differing field values to `"-"`, commits multi-target

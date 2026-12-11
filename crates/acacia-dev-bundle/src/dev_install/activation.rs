@@ -32,6 +32,7 @@ pub(super) fn activate_bundle(layout: &BundleLayout, id: &BundleId, platform: In
     let old_id = read_active(layout)?;
     if old_id.as_ref() == Some(id) {
         validate_active_links(layout, &new_slot, &new_receipt)?;
+        register_slot_nuget_source(layout, &new_slot, &new_receipt)?;
         return Ok(false);
     }
     let old = old_id
@@ -64,7 +65,28 @@ pub(super) fn activate_bundle(layout: &BundleLayout, id: &BundleId, platform: In
             Err(rollback) => Err(format!("{error}; activation rollback failed: {rollback}")),
         };
     }
+    register_slot_nuget_source(layout, &new_slot, &new_receipt)?;
     Ok(true)
+}
+
+pub(super) fn register_slot_nuget_source(
+    layout: &BundleLayout,
+    slot: &SlotLocations,
+    receipt: &BundleReceipt,
+) -> Result<(), String> {
+    let Some(config_path) = &layout.nuget_config else {
+        return Ok(());
+    };
+    let sdk_source = receipt.bundle(slot).dotnet_sdk_source_dir();
+    if sdk_source.is_dir() {
+        crate::nuget_source::register_nuget_source(
+            config_path,
+            layout.nuget_packages.as_deref(),
+            &sdk_source,
+            acacia_engine_identity::ENGINE_VERSION,
+        )?;
+    }
+    Ok(())
 }
 
 pub(super) fn preflight_transition(
