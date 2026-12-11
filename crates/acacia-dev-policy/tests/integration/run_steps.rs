@@ -2,6 +2,7 @@ mod adapter;
 mod admission;
 mod android_ndk;
 mod catalog;
+mod engine_profile;
 mod environment;
 mod filters;
 mod folders;
@@ -82,7 +83,8 @@ fn runner(justfile: &Path, args: &[&str]) -> Command {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
-        .env_remove("ACACIA_CHECK_JOBS");
+        .env_remove("ACACIA_CHECK_JOBS")
+        .env_remove("ACACIA_ENGINE_PROFILE");
     command
 }
 

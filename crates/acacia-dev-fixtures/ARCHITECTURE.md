@@ -30,9 +30,10 @@ Package: none. Zone: dev.
 
 ## Key types
 
-- `Fixture`: a name, cargo arguments, a `CargoArtifactSelector` for the
-  one executable the build reports, and its `published` path.
-  `build_args` and `build_env` give the exact build its step runs.
+- `Fixture`: a name, cargo arguments, an engine-profile scope, a
+  `CargoArtifactSelector` for the one executable the build reports, and
+  its `published` path. `build_args`, `build_args_for_profile` and
+  `build_env` give the exact build its step runs.
 - `CargoArtifactSelector`: picks executables out of cargo's artifact
   messages by target name and kind, test profile or not.
 - `TargetRuntimeProbe`: `Android` or `Ios`, with the package and the
@@ -71,15 +72,22 @@ Package: none. Zone: dev.
    (`contained`).
 5. `ACACIA_CHECK_STEP_ENV` passes the chosen steps' variables (such as
    coverage's target folder) to the host lookup builds.
+6. When `ACACIA_ENGINE_PROFILE` names a narrower profile than `full`,
+   `import-worker`, `play-child` and `acacia-cli` build with
+   `--no-default-features` and
+   `acacia_engine_packages::scoped_cargo_features`; acceptance-only
+   fixtures (`controlled-play-child`, `editor-ui-driver`, `test-worker`,
+   `target-device-runner`) keep their baseline builds.
 
 ## Dependencies
 
 - `acacia-dev-support` (workspace root, exit, `require_produced`),
-  `acacia-native-libs` (ELF/Mach-O native library collection and staging
-  in `cli-workloads`), `acacia-validation` (`PROBE_BUNDLE_ID`), `serde_json`,
-  `sha2`, `tempfile`, `toml`. Feature `benchmarks` adds the engine crates
-  the examples use, among them `acacia-build`, `acacia-import`,
-  `acacia-paths`, `acacia-shader`, `acacia-project` and
+  `acacia-engine-packages` (`scoped_cargo_features` and engine package
+  resolution), `acacia-native-libs` (ELF/Mach-O native library collection
+  and staging in `cli-workloads`), `acacia-validation` (`PROBE_BUNDLE_ID`),
+  `serde_json`, `sha2`, `tempfile`, `toml`. Feature `benchmarks` adds the
+  engine crates the examples use, among them `acacia-build`,
+  `acacia-import`, `acacia-paths`, `acacia-shader`, `acacia-project` and
   `acacia-benchmark-support`.
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),
   `acacia-dev-check` (`worker_sibling`), `acacia-dev-formal` (fixture build

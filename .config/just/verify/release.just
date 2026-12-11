@@ -40,7 +40,7 @@ release-cli-minimal-build:
 
 # release default-feature CLI build
 [private, group("release")]
-[metadata("id=release.cli-default-build", "timeout=900", "host=dev-only-host", "packages=every")]
+[metadata("id=release.cli-default-build", "timeout=900", "host=dev-only-host", "packages=every", "profile=full")]
 release-cli-default-build:
     cargo build -p acacia-cli --release --locked
 
@@ -52,6 +52,6 @@ release-cli-full-build:
 
 # release editor shell build
 [private, group("release")]
-[metadata("id=release.editor-shell-build", "timeout=1800", "host=dev-only-host", "packages=every")]
+[metadata("id=release.editor-shell-build", "timeout=1800", "host=dev-only-host", "packages=every", "profile=full")]
 release-editor-shell-build:
     cargo build -p acacia-editor-app --release --locked

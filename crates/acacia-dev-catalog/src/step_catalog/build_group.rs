@@ -41,6 +41,18 @@ pub struct StepGroup {
     /// The folders it reads or writes, each as an absolute path. Every user
     /// of a folder belongs to that folder's group.
     pub folders: Vec<String>,
+    /// Rewritten command words when an engine profile narrows the step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<Vec<String>>,
+    /// Rewritten body lines to run directly instead of the recipe.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<Vec<Vec<String>>>,
+    /// Resolved environment attributes for a rewritten step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<BTreeMap<String, String>>,
+    /// Why an active engine profile leaves this step out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_reason: Option<String>,
 }
 
 /// Where a build leaves its test executables: two builds alike in all of it
@@ -111,7 +123,12 @@ pub fn build_groups(
     steps: &[CatalogStep],
     ambient: &dyn Fn(&str) -> Option<String>,
 ) -> Vec<StepGroup> {
-    let mut builds = steps
+    let active = steps
+        .iter()
+        .filter(|step| step.left_out_reason.is_none())
+        .cloned()
+        .collect::<Vec<_>>();
+    let mut builds = active
         .iter()
         .filter_map(|step| Some((step.id.as_str(), build(root, inventory, step, ambient)?)))
         .collect::<BTreeMap<_, _>>();
@@ -124,8 +141,8 @@ pub fn build_groups(
         .filter(|(_, keys)| keys.len() > 1)
         .map(|(place, _)| place.clone())
         .collect::<BTreeSet<_>>();
-    let readers = published_readers::readers(root, steps, &builds, &shared);
-    let users = steps
+    let readers = published_readers::readers(root, &active, &builds, &shared);
+    let users = active
         .iter()
         .filter_map(|step| {
             let id = step.id.as_str();
@@ -135,8 +152,8 @@ pub fn build_groups(
             Some((id, folder))
         })
         .collect();
-    let private = exclusive_folders(root, steps, users);
-    let mut folders = consumed_folders(root, steps);
+    let private = exclusive_folders(root, &active, users);
+    let mut folders = consumed_folders(root, &active);
     for (id, reader) in &readers {
         folders.entry(*id).or_default().extend(reader.folders.clone());
     }
@@ -146,6 +163,19 @@ pub fn build_groups(
     steps
         .iter()
         .filter_map(|step| {
+            if let Some(reason) = &step.left_out_reason {
+                return Some(StepGroup {
+                    id: step.id.clone(),
+                    group: None,
+                    reads: Vec::new(),
+                    list: None,
+                    folders: Vec::new(),
+                    command: None,
+                    lines: None,
+                    env: None,
+                    profile_reason: Some(reason.clone()),
+                });
+            }
             let build = builds
                 .remove(step.id.as_str())
                 .filter(|build| !shared.contains(&build.place));
@@ -159,7 +189,7 @@ pub fn build_groups(
                 .get(step.id.as_str())
                 .map(|reader| reader.groups.iter().cloned().collect::<Vec<_>>())
                 .unwrap_or_default();
-            (build.is_some() || !folders.is_empty() || !reads.is_empty()).then(|| {
+            (build.is_some() || !folders.is_empty() || !reads.is_empty() || step.rewritten).then(|| {
                 let (group, list) = build.map_or((None, None), |build| {
                     // Listing after folder removal would rebuild into the
                     // tree the folder worker just freed.
@@ -169,14 +199,40 @@ pub fn build_groups(
                         .is_some_and(|dir| folders.iter().any(|folder| root.join(dir).starts_with(folder)));
                     (Some(build.key), build.list.filter(|_| !removed_as_folder))
                 });
+                let (command, lines, env) = if step.rewritten {
+                    (
+                        Some(step.command.clone()),
+                        Some(step.lines.clone()),
+                        Some(resolved_env(root, step)),
+                    )
+                } else {
+                    (None, None, None)
+                };
                 StepGroup {
                     id: step.id.clone(),
                     group,
                     reads,
                     list,
                     folders,
+                    command,
+                    lines,
+                    env,
+                    profile_reason: None,
                 }
             })
+        })
+        .collect()
+}
+
+fn resolved_env(root: &Path, step: &CatalogStep) -> BTreeMap<String, String> {
+    step.env
+        .iter()
+        .map(|(key, value)| {
+            let value = match value {
+                EnvValue::Literal(text) => text.clone(),
+                EnvValue::Workspace(path) => root.join(path).display().to_string(),
+            };
+            (key.clone(), value)
         })
         .collect()
 }
@@ -400,7 +456,12 @@ pub fn print_build_groups() -> Result<(), String> {
     let root = acacia_dev_support::workspace_root()?;
     let steps = catalog_steps(&root)?;
     let inventory = CargoInventory::workspace(&root)?;
-    cargo_tests(&inventory, &steps).map_err(|errors| errors.join("\n"))?;
+    let active = steps
+        .iter()
+        .filter(|step| step.left_out_reason.is_none())
+        .cloned()
+        .collect::<Vec<_>>();
+    cargo_tests(&inventory, &active).map_err(|errors| errors.join("\n"))?;
     for group in build_groups(&root, &inventory, &steps, &|name| std::env::var(name).ok()) {
         let line = serde_json::to_string(&group)
             .map_err(|error| format!("serialize the group of step `{}`: {error}", group.id))?;

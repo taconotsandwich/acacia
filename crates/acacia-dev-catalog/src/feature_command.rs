@@ -61,11 +61,24 @@ pub(super) fn run(arguments: &[String]) -> Result<ExitCode, String> {
         println!("{json}");
         return Ok(ExitCode::SUCCESS);
     }
-    let status = Command::new(&expanded[0])
-        .args(&expanded[1..])
-        .status()
-        .map_err(|error| format!("run benchmark-feature command {}: {error}", expanded[0]))?;
-    Ok(ExitCode::from(
-        status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1),
-    ))
+    let commands = match acacia_dev_catalog::engine_profile::active_profile()? {
+        Some(profile) if !acacia_dev_catalog::engine_profile::is_full_profile(&profile) => {
+            let root = acacia_dev_support::workspace_root()?;
+            let inventory = acacia_dev_catalog::cargo_inventory::CargoInventory::workspace(&root)?;
+            acacia_dev_catalog::engine_profile::split_lint_command(&expanded, &inventory, &profile)
+        }
+        _ => vec![expanded],
+    };
+    for command in &commands {
+        let status = Command::new(&command[0])
+            .args(&command[1..])
+            .status()
+            .map_err(|error| format!("run benchmark-feature command {}: {error}", command[0]))?;
+        if !status.success() {
+            return Ok(ExitCode::from(
+                status.code().and_then(|code| u8::try_from(code).ok()).unwrap_or(1),
+            ));
+        }
+    }
+    Ok(ExitCode::SUCCESS)
 }

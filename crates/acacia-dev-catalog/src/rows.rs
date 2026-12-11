@@ -18,7 +18,7 @@ pub use self::{
     feature_coverage::feature_coverage_rows,
 };
 
-const USAGE: &str = "usage: acacia-dev-catalog <breadth|feature-coverage|build-groups|package-steps>";
+const USAGE: &str = "usage: acacia-dev-catalog <breadth|feature-coverage|build-groups|package-steps|engine-profile>";
 
 /// The lanes of the bins steps run, by the package whose rows build one: a
 /// step that runs a bin holds its lane, and so does every step that can
@@ -297,7 +297,7 @@ impl Row {
 struct RowLine<'a> {
     id: &'a str,
     name: &'a str,
-    command: Vec<&'a str>,
+    command: Vec<String>,
     timeout: u64,
     tiers: &'a [&'static str],
     env: BTreeMap<&'a str, String>,
@@ -309,6 +309,8 @@ struct RowLine<'a> {
     kind: Option<&'a str>,
     optional: bool,
     after: &'a [&'static str],
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile_reason: Option<String>,
 }
 
 pub fn rows(args: Vec<String>) -> Result<(), String> {
@@ -317,13 +319,29 @@ pub fn rows(args: Vec<String>) -> Result<(), String> {
     };
     let family = family(name).ok_or_else(|| USAGE.to_owned())?;
     let root = acacia_dev_support::workspace_root()?;
-    for row in family.rows(&root, &CargoInventory::workspace(&root)?)? {
-        println!("{}", json_line(&root, &row)?);
+    let inventory = CargoInventory::workspace(&root)?;
+    let profile = if family.name == "breadth" {
+        crate::engine_profile::active_profile()?
+    } else {
+        None
+    };
+    for row in family.rows(&root, &inventory)? {
+        let context = profile.as_ref().map(|profile| (&inventory, profile));
+        println!("{}", json_line_for_profile(&root, &row, context)?);
     }
     Ok(())
 }
 
+#[cfg(test)]
 fn json_line(root: &Path, row: &Row) -> Result<String, String> {
+    json_line_for_profile(root, row, None)
+}
+
+fn json_line_for_profile(
+    root: &Path,
+    row: &Row,
+    profile: Option<(&CargoInventory, &acacia_engine_packages::ResolvedEnginePackages)>,
+) -> Result<String, String> {
     let mut env = row
         .env
         .iter()
@@ -336,10 +354,23 @@ fn json_line(root: &Path, row: &Row) -> Result<String, String> {
             .ok_or_else(|| format!("{key} path is not UTF-8: {}", path.display()))?;
         env.insert(key, path.to_owned());
     }
+    let mut command = row.command().into_iter().map(str::to_owned).collect::<Vec<_>>();
+    let mut profile_reason = None;
+    if let Some((inventory, profile)) = profile {
+        match crate::engine_profile::rewrite_row_command(row.id, &command, inventory, profile) {
+            crate::engine_profile::RewriteOutcome::Unchanged => {}
+            crate::engine_profile::RewriteOutcome::Rewritten { command: rewritten, .. } => {
+                command = rewritten;
+            }
+            crate::engine_profile::RewriteOutcome::LeftOut(reason) => {
+                profile_reason = Some(reason);
+            }
+        }
+    }
     let line = RowLine {
         id: row.id,
         name: row.name,
-        command: row.command(),
+        command,
         timeout: row.timeout,
         tiers: row.tiers,
         env,
@@ -352,6 +383,7 @@ fn json_line(root: &Path, row: &Row) -> Result<String, String> {
         // Only target-device steps are optional, and no generated row needs one.
         optional: false,
         after: row.waits,
+        profile_reason,
     };
     serde_json::to_string(&line).map_err(|error| format!("serialize step `{}`: {error}", row.id))
 }

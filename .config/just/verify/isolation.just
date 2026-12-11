@@ -12,7 +12,7 @@ isolation-import-cli-default-negative-test:
 
 # import default-feature all-target check
 [private, group("feature-isolation")]
-[metadata("id=isolation.import-default-check", "timeout=600", "host=dev-only-host", "packages=every")]
+[metadata("id=isolation.import-default-check", "timeout=600", "host=dev-only-host", "packages=every", "profile=full")]
 isolation-import-default-check:
     cargo check --all-targets -p acacia-import --locked
 
@@ -24,7 +24,7 @@ isolation-editor-default-check:
 
 # editor shell default-feature all-target check
 [private, group("feature-isolation")]
-[metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=dev-only-host", "packages=every")]
+[metadata("id=isolation.editor-shell-default-check", "timeout=600", "host=dev-only-host", "packages=every", "profile=full")]
 isolation-editor-shell-default-check:
     cargo check --all-targets -p acacia-editor-app --locked
 

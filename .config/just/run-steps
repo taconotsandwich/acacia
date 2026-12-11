@@ -2,10 +2,11 @@
 # Runs the verifier steps a justfile declares:
 #
 #   run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...
-#       [--covering <path>]... [--kind <libtest|nextest|dotnet>]... [--env <name>=<value>]... [--keep-going] [--jobs <n>]
-#       [--log-dir <dir>] [--timeout <seconds>]
+#       [--covering <path>]... [--kind <libtest|nextest|dotnet>]... [--engine-profile <selector>]
+#       [--env <name>=<value>]... [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
 #   run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...
-#       [--covering <path>]... [--kind <libtest|nextest|dotnet>]... [--jobs <n>] [--json]
+#       [--covering <path>]... [--kind <libtest|nextest|dotnet>]... [--engine-profile <selector>]
+#       [--jobs <n>] [--json]
 #   run-steps <justfile> tiers
 #
 # Several tiers select the steps of any of them, each once. --skip-tier drops
@@ -61,6 +62,7 @@
 #   packages=<id>[,<id>]   the engine packages the step tests beyond its
 #                          crates' own, or every; checked by
 #                          `acacia-dev-catalog package-steps`, not here
+#   profile=full           the step runs only under the full engine profile
 #   resource=<name>[,<name>]  steps that share a resource never run at once
 # A step depends only on steps, all listed before `&&`. They are its producers:
 # they run first, at most once, and the step runs only when they passed. A
@@ -95,10 +97,10 @@ def known_needs: ["dotnet", "cargo-deny", "cargo-hack", "cargo-llvm-cov", "cargo
   "cargo-nextest", "kani", "mdbook", "miri", "node", "sccache", "chrome-for-testing",
   "env:ACACIA_VIDEO_SOAK_MEDIA", "env:ACACIA_VIDEO_QUALIFICATION_HOST"];
 def step_keys: ["id", "timeout", "host", "needs", "probe", "resource", "kind", "optional", "fixtures",
-  "packages"];
+  "packages", "profile"];
 def row_keys: ["id", "name", "command", "timeout", "tiers", "env", "unset", "host", "needs", "probe", "resource", "kind", "optional",
-  "after"];
-def member_keys: ["id", "group", "reads", "list", "folders"];
+  "after", "profile_reason"];
+def member_keys: ["id", "group", "reads", "list", "folders", "command", "lines", "env", "profile_reason"];
 def text_list: type == "array" and all(.[]; type == "string");
 def variable: test("^[A-Za-z_][A-Za-z0-9_]*$");
 def absolute_path: startswith("/") or test("^[A-Za-z]:/");
@@ -127,15 +129,20 @@ def fields($what):
       elif .fields | has($parts[0]) then .errors += ["\($what): metadata key `\($parts[0])` is given twice"]
       else .fields[$parts[0]] = ($parts[1:] | join("=")) end);
 
+def is_dotnet_body:
+  any(.body[]?; (map(strings) | join("") | sub("^@"; "")) | test("^dotnet (build|test)( |$)"));
+
 def recipe_step($steps):
   .namepath as $namepath | "recipe `\($namepath)`" as $what
   | fields($what) as $meta | $meta.fields as $m
   | [.dependencies[].recipe | resolve($namepath)] as $deps
   | {
-      id: $m.id, name: (.doc // $namepath), recipe: $namepath, command: null, family: null,
+      id: $m.id, name: (.doc // $namepath), recipe: $namepath, command: null, lines: null, family: null,
       timeout: (($m.timeout // "") | if test("^(0|[1-9][0-9]*)$") then tonumber else null end),
       tiers: ((groups + ($m.host | list | map(host_tier))) | unique), env: ([($m.fixtures | list)[] as $name | fixture_envs[$name] // {}] | add // {}), unset: [], host: ($m.host | list), probe: ($m.probe | list), needs: ($m.needs | if . == null then [] else split(",") end),
       resource: ($m.resource | list), kind: $m.kind, optional: ($m.optional == "true"),
+      profile: ($m.profile // null), profile_reason: null,
+      dotnet: ((($m.kind // "") == "dotnet") or is_dotnet_body),
       after: [$deps[] | $steps[.] // empty],
       errors: [
         $meta.errors[],
@@ -148,6 +155,8 @@ def recipe_step($steps):
         (if $m.host | list | . == [] then "\($what): host must name where the step runs, `any` if anywhere" else empty end),
         ("optional" | select($m[.] != null and ($m[.] | IN("true", "false") | not))
          | "\($what): \(.) must be true or false"),
+        ("profile" | select($m[.] != null and $m[.] != "full")
+         | "\($what): profile must be `full`"),
         ($deps[] | select($steps[.] == null)
          | "\($what): dependency `\(.)` is not a step; a step depends only on steps"),
         (if ($deps | length) <= .priors then empty
@@ -158,10 +167,12 @@ def recipe_step($steps):
 def row_step($where; $family; $groups):
   . as $row
   | {
-      id, name: (.name // .id), recipe: null, command, family: $family, timeout,
+      id, name: (.name // .id), recipe: null, command, lines: null, family: $family, timeout,
       tiers: (.tiers | if text_list then unique else . end), env: (.env // {}),
       needs: (.needs // []), unset: (.unset // []), host: (.host // []), probe: (.probe // []), resource: (.resource // []), kind,
-      optional: (.optional // false), after: (.after // []),
+      optional: (.optional // false), profile: null, profile_reason: (.profile_reason // null),
+      dotnet: ((.kind == "dotnet") or ((.command | text_list) and (.command[0] == "dotnet") and ((.command[1] == "build") or (.command[1] == "test")))),
+      after: (.after // []),
       errors: [
         ((keys - row_keys)[] | "\($where): unknown key `\(.)`"),
         (if .id | type == "string" then empty else "\($where): id must be a string" end),
@@ -183,7 +194,9 @@ def row_step($where; $family; $groups):
          | "\($where): \(.) must be an array of strings"),
         (if .kind == null or (.kind | type == "string") then empty else "\($where): kind must be a string" end),
         ("optional" | select($row[.] != null and ($row[.] | type != "boolean"))
-         | "\($where): \(.) must be true or false")
+         | "\($where): \(.) must be true or false"),
+        (if .profile_reason == null or (.profile_reason | type == "string" and . != "") then empty
+         else "\($where): profile_reason must be a non-empty string" end)
       ]
     };
 
@@ -200,7 +213,9 @@ def family_steps($rows):
 
 def member($where):
   {member: {id, group: (.group // null), reads: (.reads // [] | if text_list then unique else . end), list: (.list // null),
-    folders: (.folders // [] | if text_list then map(gsub("\\\\"; "/")) | unique else . end)},
+    folders: (.folders // [] | if text_list then map(gsub("\\\\"; "/")) | unique else . end),
+    command: (.command // null), lines: (.lines // null), env: (.env // null),
+    profile_reason: (.profile_reason // null)},
    errors: [
      ((keys - member_keys)[] | "\($where): unknown key `\(.)`"),
      (if .id | type == "string" then empty else "\($where): id must be a string" end),
@@ -213,7 +228,17 @@ def member($where):
      (if .list == null or .group != null then empty else "\($where): a list lists a group's executables" end),
      (if .folders == null or (.folders | text_list and all(.[]; gsub("\\\\"; "/") | absolute_path)) then empty
       else "\($where): folders must be an array of absolute paths" end),
-     (if .group != null or (.reads // []) != [] or (.folders // []) != [] then empty else "\($where): names no group or folder" end)
+     (if .command == null or ((.command | text_list) and (.command | length) > 0) then empty
+      else "\($where): command must be a non-empty array of strings" end),
+     (if .lines == null or ((.lines | type == "array") and (.lines | length) > 0 and all(.lines[]; text_list and length > 0)) then empty
+      else "\($where): lines must be a non-empty array of non-empty string arrays" end),
+     (if .env == null then empty
+      elif (.env | type == "object" and all(.[]; type == "string")) then
+        (.env | keys[] | select(variable | not) | "\($where): `\(.)` is not a variable name")
+      else "\($where): env must map variable names to strings" end),
+     (if .profile_reason == null or (.profile_reason | type == "string" and . != "") then empty
+      else "\($where): profile_reason must be a non-empty string" end),
+     (if .group != null or (.reads // []) != [] or (.folders // []) != [] or .command != null or .lines != null or .profile_reason != null then empty else "\($where): names no group or folder" end)
    ]};
 
 def members($rows):
@@ -248,7 +273,7 @@ def catalog($dump; $summary; $rows):
   | [$all[] | select(.errors == [])] as $valid
   | ($valid | map({key: .id, value: true}) | from_entries) as $known
   | [$entries[] | select(has("member") and .errors == []) | .member] as $members
-  | ($members | map({key: .id, value: {group, reads, list, folders}}) | from_entries) as $groups
+  | ($members | map({key: .id, value: {group, reads, list, folders, command, lines, env, profile_reason}}) | from_entries) as $groups
   | [$valid[] | "step `\(.id)`" as $what
      | (if .id | test("^[a-z0-9][a-z0-9._-]*$") then empty
         else "\($what): ids take lowercase letters, digits, `.`, `_` and `-`" end),
@@ -276,7 +301,15 @@ def catalog($dump; $summary; $rows):
        | select(any($members[]; .group == $group) | not)
        | "step `\($member.id)` reads unknown build group `\($group)`"),
       ($members | group_by(.id)[] | select(length > 1) | "step `\(.[0].id)` has \(length) build group lines")],
-     steps: [$all[] | del(.errors) | . + ($groups[.id] // {group: null, reads: [], list: null, folders: []})]};
+     steps: [$all[] | del(.errors)
+       | ($groups[.id] // {group: null, reads: [], list: null, folders: [], command: null, lines: null, env: null, profile_reason: null}) as $g
+       | . + {
+           group: $g.group, reads: $g.reads, list: $g.list, folders: $g.folders,
+           command: (if .recipe != null and $g.command != null then $g.command else .command end),
+           lines: (if .recipe != null and $g.lines != null then $g.lines else .lines end),
+           env: (if .recipe != null and $g.env != null then $g.env else .env end),
+           profile_reason: ($g.profile_reason // .profile_reason)
+         }]};
 
 # The groups a step belongs to: its build group, then its build folder's.
 def units: .group // empty, (. as $member | .reads[] | select(. != $member.group)), (.folders[] | "folder \(.)");
@@ -295,14 +328,18 @@ def order($steps; $ids):
     | [.order[] | $by_id[.]];
 
 # The ordered steps split into those that run here and those left out for
-# other hosts: a step whose gates do not all hold here, or one of whose
-# producers is left out. A producer runs only for a chosen step that runs.
-def host_split($holds; $chosen):
+# host gates, engine profile, or missing producers. A producer runs only for
+# a chosen step that runs.
+def host_split($holds; $chosen; $profile):
   reduce .[] as $step ({steps: [], left_out: [], out: {}};
     .out as $out
+    | ($step.profile_reason
+       // (if $step.profile == "full" and $profile != null and ($profile.full | not)
+           then "full only" else null end)) as $profile_reason
     | {missing_hosts: [$step.host[] | select(IN($holds[]) | not)],
-       missing_producers: [$step.after[] | select($out[.])]} as $why
-    | if $why == {missing_hosts: [], missing_producers: []} then .steps += [$step]
+       missing_producers: [$step.after[] | select($out[.])],
+       profile_reason: $profile_reason} as $why
+    | if $why == {missing_hosts: [], missing_producers: [], profile_reason: null} then .steps += [$step]
       else .left_out += [$step + $why] | .out[$step.id] = true end)
   | def needed: map({key: ., value: true}) | from_entries;
     .steps |= (reduce reverse[] as $step ({needed: ($chosen | needed), steps: []};
@@ -312,7 +349,7 @@ def host_split($holds; $chosen):
 
 # The chosen steps and their producers, split by host_split. A step of a
 # tier in $skip is not chosen, though it still runs as another's producer.
-def selection($steps; $tiers; $skip; $only; $exact; $covered; $selected_kinds; $holds; $here):
+def selection($steps; $tiers; $skip; $only; $exact; $covered; $selected_kinds; $holds; $here; $profile):
   ([$steps[].tiers[]] | unique) as $known
   | [$tiers[], $skip[] | select(. as $tier | any($known[]; . == $tier) | not) | "`\(.)`"] as $unknown
   | if $unknown != [] then
@@ -349,10 +386,16 @@ def selection($steps; $tiers; $skip; $only; $exact; $covered; $selected_kinds; $
              | select($selected_kinds == [] or (.kind | IN($selected_kinds[])))]
             as $chosen
           | if $chosen == [] then {error: "step filters selected no steps"}
-            else order($steps; [$chosen[].id]) | host_split($holds; [$chosen[].id])
+            else order($steps; [$chosen[].id]) | host_split($holds; [$chosen[].id]; $profile)
               | if .steps != [] then .chosen = [$chosen[].id]
-                else [.left_out[].missing_hosts[]] | unique
-                  | {error: "no selected step runs on \($here); they need host\(if length == 1 then "" else "s" end) \(join(", "))"}
+                else ([.left_out[].missing_hosts[]] | unique) as $hosts
+                  | ([.left_out[].profile_reason | strings] | unique) as $profiles
+                  | if $profiles == [] then
+                      {error: "no selected step runs on \($here); they need host\(if ($hosts | length) == 1 then "" else "s" end) \($hosts | join(", "))"}
+                    else
+                      [($hosts | select(. != []) | "host\(if length == 1 then "" else "s" end) \(join(", "))"), $profiles[]] as $reasons
+                      | {error: "no selected step runs here under engine profile \($profile.label // "active") (\($reasons | join("; ")))"}
+                    end
                 end
             end
         end
@@ -361,8 +404,16 @@ def selection($steps; $tiers; $skip; $only; $exact; $covered; $selected_kinds; $
 
 def tiers_label: if length == 1 then "tier \(.[0])" else "tiers \(join(", "))" end;
 
-def plan_text($tiers):
+def plan_text($tiers; $profile):
   (.steps | "\($tiers | tiers_label): \(length) step\(if length == 1 then "" else "s" end)"),
+  (if $profile != null then
+     ($profile.enabled | length) as $n
+     | if $profile.label == $profile.source then
+         "engine profile: \($profile.label) (\($n) package\(if $n == 1 then "" else "s" end): \($profile.enabled | join(", ")))"
+       else
+         "engine profile: \($profile.label) (\($profile.source); \($n) package\(if $n == 1 then "" else "s" end): \($profile.enabled | join(", ")))"
+       end
+   else empty end),
   (.steps[] | "\(.id)  \(.name)  (\([
       (if .timeout == 0 then "no timeout" else "timeout \(.timeout)s" end),
       (.host - ["any"] | select(. != []) | "host \(join(","))"),
@@ -376,9 +427,15 @@ def plan_text($tiers):
       (.reads[] | "reads build group \(.)"),
       (.folders[] | "build folder \(.)")
     ] | join("; ")))"),
-  (.left_out | select(. != []) | "left out for other hosts: \(length) step\(if length == 1 then "" else "s" end)"),
+  (.left_out | select(. != [])
+   | if $profile == null and all(.[]; .profile_reason == null) then
+       "left out for other hosts: \(length) step\(if length == 1 then "" else "s" end)"
+     else
+       "left out: \(length) step\(if length == 1 then "" else "s" end)"
+     end),
   (.left_out[] | "\(.id)  (\([
       (.missing_hosts | select(. != []) | "host \(join(","))"),
+      (.profile_reason // empty),
       (.missing_producers | select(. != []) | "after \(join(","))")
     ] | join("; ")))");
 
@@ -388,12 +445,20 @@ def feature_check:
   .recipe == null and .command[:4] == ["cargo", "run", "-p", "acacia-dev-check"]
   and .command[(.command | index("--")) + 1] == "feature-check";
 
-def script($justfile; $root; $dev_check; $env):
-  [["cd", $root], ($env | to_entries[] | ["export", "\(.key)=\(.value)"]),
-   (.unset | select(. != []) | ["unset", "-v"] + .),
-   (.env | to_entries[] | ["export", "\(.key)=\(.value)"]),
-   (if .recipe != null then ["exec", "just", "--no-deps", "--justfile", $justfile, .recipe]
-    else ["exec"] + (if feature_check and $dev_check != "" then [$dev_check] + .command[(.command | index("--")) + 1:] else .command end) end)]
+def script($justfile; $root; $dev_check; $env; $dotnet_env):
+  (if .dotnet and ($dotnet_env != {}) then $dotnet_env else {} end) as $managed
+  | [["cd", $root],
+     ($managed | to_entries[] | ["export", "\(.key)=\(.value)"]),
+     ($env | to_entries[] | ["export", "\(.key)=\(.value)"]),
+     (.unset | select(. != []) | ["unset", "-v"] + .),
+     (.env | to_entries[] | ["export", "\(.key)=\(.value)"]),
+     (if .recipe != null and .lines != null then
+        (.lines[:-1][], (["exec"] + .lines[-1]))
+      elif .recipe != null then
+        ["exec", "just", "--no-deps", "--justfile", $justfile, .recipe]
+      else
+        ["exec"] + (if feature_check and $dev_check != "" then [$dev_check] + .command[(.command | index("--")) + 1:] else .command end)
+      end)]
   | map(@sh) | join(" && ");
 
 def list_script($root): [["cd", $root], ["exec"] + .list] | map(@sh) | join(" && ");
@@ -401,7 +466,7 @@ def list_script($root): [["cd", $root], ["exec"] + .list] | map(@sh) | join(" &&
 # $env goes to the steps in $chosen, an object of their ids, and to their
 # producers as one JSON object in ACACIA_CHECK_STEP_ENV. The chosen steps'
 # lists stay empty when it is set, so their test executables stay.
-def bash_arrays($justfile; $root; $dev_check; $env; $chosen):
+def bash_arrays($justfile; $root; $dev_check; $env; $chosen; $dotnet_env):
   ([.[].id] | to_entries | map({key: .value, value: .key}) | from_entries) as $index
   | ([.[] | units] | unique) as $groups
   | ($groups | to_entries | map({key: .value, value: .key}) | from_entries) as $group_index
@@ -410,7 +475,7 @@ def bash_arrays($justfile; $root; $dev_check; $env; $chosen):
     array("resources"; .resource | join(" ")), array("kinds"; .kind // ""),
     array("optionals"; .optional),
     array("producers"; [.after[] | $index[.] | tostring] | join(" ")), array("scripts"; script($justfile; $root; $dev_check;
-      if $chosen[.id] then $env elif $env == {} then {} else {ACACIA_CHECK_STEP_ENV: ($env | tojson)} end)),
+      if $chosen[.id] then $env elif $env == {} then {} else {ACACIA_CHECK_STEP_ENV: ($env | tojson)} end; $dotnet_env)),
     array("groups"; [units | $group_index[.] | tostring] | join(" ")),
     array("lists"; if .list == null or ($chosen[.id] and $env != {}) then "" else list_script($root) end),
     "group_keys=(\($groups | map(@sh) | join(" ")))",
@@ -421,11 +486,11 @@ usage() {
     printf '%s\n' \
         'usage: run-steps <justfile> check <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...' \
         '                                 [--covering <path>]... [--kind <libtest|nextest|dotnet>]...' \
-        '                                 [--env <name>=<value>]...' \
+        '                                 [--engine-profile <selector>] [--env <name>=<value>]...' \
         '                                 [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]' \
         '       run-steps <justfile> plan <tier>... [--skip-tier <tier>]... [--only <text>]... [--step <id>]...' \
-        '                                [--covering <path>]... [--kind <libtest|nextest|dotnet>]... [--jobs <n>]' \
-        '                                [--json]' \
+        '                                [--covering <path>]... [--kind <libtest|nextest|dotnet>]...' \
+        '                                [--engine-profile <selector>] [--jobs <n>] [--json]' \
         '       run-steps <justfile> tiers' >&2
     exit 2
 }
@@ -478,6 +543,8 @@ only='[]'
 step_filters='[]'
 covering_paths='[]'
 kind_filters='[]'
+engine_profile_selector=
+engine_profile_given=0
 step_env='{}'
 skip='[]'
 keep_going=0
@@ -535,6 +602,16 @@ while [ $# -gt 0 ]; do
         shift
         ;;
     "check --kind="* | "plan --kind="*) add_kind "${1#--kind=}" ;;
+    "check --engine-profile" | "plan --engine-profile")
+        [ $# -ge 2 ] || usage
+        engine_profile_selector=$2
+        engine_profile_given=1
+        shift
+        ;;
+    "check --engine-profile="* | "plan --engine-profile="*)
+        engine_profile_selector=${1#--engine-profile=}
+        engine_profile_given=1
+        ;;
     "check --env")
         [ $# -ge 2 ] || usage
         add_env "$2"
@@ -582,6 +659,9 @@ case "$width" in
     ;;
 esac
 case "$timeout" in *[!0-9]* | 0?*) usage ;; esac
+if [ "$engine_profile_given" = 1 ] && [ -z "$engine_profile_selector" ]; then
+    die "--engine-profile must not be empty"
+fi
 export ACACIA_CHECK_JOBS=$width
 
 command -v jq >/dev/null || die "jq is not on PATH"
@@ -685,6 +765,37 @@ source_order() {
 # The catalog: all recipes in source order, private recipes included, with each rows
 # recipe's steps in its place and each groups recipe's build groups on them.
 just --justfile "$justfile" --dump --dump-format json >"$tmp/dump.json" || die "cannot read $justfile"
+
+# Resolve the engine profile once before running generators and export the
+# enabled id list as ACACIA_ENGINE_PROFILE so generators and steps share it.
+printf 'null\n' >"$tmp/engine-profile.json"
+dotnet_env='{}'
+if [ "$mode" != tiers ]; then
+    profile_recipes=$(jq --binary -r "$jq_defs"' [all_recipes | select(marked("engine-profile")) | .namepath] | join("\n")' \
+        "$tmp/dump.json") || die "cannot read the recipes of $justfile"
+    profile_recipe_count=$(printf '%s' "$profile_recipes" | awk 'NF { n++ } END { print n + 0 }')
+    if [ "$profile_recipe_count" -gt 1 ]; then
+        die "expected at most one recipe marked engine-profile=resolve in $justfile"
+    fi
+    if [ "$engine_profile_given" = 1 ] && [ "$profile_recipe_count" -ne 1 ]; then
+        die "--engine-profile needs exactly one recipe marked engine-profile=resolve in $justfile"
+    fi
+    if [ "$profile_recipe_count" -eq 1 ]; then
+        just --justfile "$justfile" "$profile_recipes" "$engine_profile_selector" "$covering_paths" \
+            >"$tmp/engine-profile.json" || die "recipe \`$profile_recipes\` failed"
+        jq --binary -e 'type == "object" and (.source | type == "string") and (.label | type == "string") and (.full | type == "boolean") and (.enabled | type == "array") and (.enabled_csv | type == "string")' \
+            "$tmp/engine-profile.json" >/dev/null || die "recipe \`$profile_recipes\` did not print a valid engine profile"
+        ACACIA_ENGINE_PROFILE=$(jq --binary -r '.enabled_csv' "$tmp/engine-profile.json") ||
+            die "cannot read the engine profile"
+        export ACACIA_ENGINE_PROFILE
+        dotnet_env=$(jq --binary -c '
+            if .full == false and ((.managed_defines // "") != "") and ((.dotnet_output_root // "") != "") then
+                {AcaciaEnginePackageDefines: .managed_defines, AcaciaDotnetOutputRoot: .dotnet_output_root}
+            else {} end
+        ' "$tmp/engine-profile.json") || die "cannot read the dotnet engine profile settings"
+    fi
+fi
+
 while IFS=$'\t' read -r file prefix; do
     source_order "$file" "${prefix:+${prefix}::}"
 done < <(jq --binary -r 'def modules: ., (.modules[]? | modules); modules | [.source, .module_path] | @tsv' "$tmp/dump.json") >"$tmp/summary.txt"
@@ -743,20 +854,39 @@ holds=
 for gate in $(jq --binary -nr "$jq_defs"' gates[]'); do
     gate_holds "$gate" && holds="$holds $gate"
 done
-jq --binary -n --slurpfile catalog "$tmp/catalog.json" --argjson tiers "$tiers" --argjson skip "$skip" --argjson only "$only" \
+jq --binary -n --slurpfile catalog "$tmp/catalog.json" --slurpfile profile "$tmp/engine-profile.json" \
+    --argjson tiers "$tiers" --argjson skip "$skip" --argjson only "$only" \
     --argjson exact "$step_filters" --slurpfile covered "$tmp/covered.json" --argjson kinds "$kind_filters" \
     --arg holds "$holds" --arg here "$host_os $host_arch" \
-    "$jq_defs"' selection($catalog[0].steps; $tiers; $skip; $only; $exact; $covered[0]; $kinds; [$holds | splits(" ") | select(. != "")]; $here)' \
+    "$jq_defs"' selection($catalog[0].steps; $tiers; $skip; $only; $exact; $covered[0]; $kinds; [$holds | splits(" ") | select(. != "")]; $here; $profile[0])' \
     >"$tmp/selection.json" || die "cannot select steps"
 error=$(jq --binary -r '.error // empty' "$tmp/selection.json")
 [ -z "$error" ] || die "$error"
 
 if [ "$mode" = plan ]; then
     if [ "$json" = 1 ]; then
-        jq --binary --argjson tiers "$tiers" --argjson only "$only" '{tiers: $tiers, only: $only, steps, left_out}' \
-            "$tmp/selection.json"
+        jq --binary --slurpfile profile "$tmp/engine-profile.json" --argjson tiers "$tiers" --argjson only "$only" '
+            def clean: map(del(.dotnet, .lines, .profile));
+            if $profile[0] != null then
+                {
+                    tiers: $tiers,
+                    only: $only,
+                    engine_profile: {
+                        source: $profile[0].source,
+                        label: $profile[0].label,
+                        full: $profile[0].full,
+                        requested: ($profile[0].requested // []),
+                        enabled: $profile[0].enabled
+                    },
+                    steps: (.steps | clean),
+                    left_out: (.left_out | clean)
+                }
+            else
+                {tiers: $tiers, only: $only, steps: (.steps | clean | map(del(.profile_reason))), left_out: (.left_out | clean | map(del(.profile_reason)))}
+            end' "$tmp/selection.json"
     else
-        jq --binary -r --argjson tiers "$tiers" "$jq_defs"' plan_text($tiers)' "$tmp/selection.json"
+        jq --binary -r --slurpfile profile "$tmp/engine-profile.json" --argjson tiers "$tiers" \
+            "$jq_defs"' plan_text($tiers; $profile[0])' "$tmp/selection.json"
     fi
     exit 0
 fi
@@ -764,13 +894,30 @@ fi
 . "${BASH_SOURCE%/*}/run-steps-environment"
 
 jq --binary -r --arg justfile "$justfile" --arg root "$root" --arg timeout "$timeout" --arg dev_check "$dev_check_bin" \
-    --argjson env "$step_env" \
+    --argjson env "$step_env" --argjson dotnet_env "$dotnet_env" \
     "$jq_defs"' (.chosen // [] | map({key: ., value: true}) | from_entries) as $chosen
       | .steps | map(if $timeout == "" then . else .timeout = ($timeout | tonumber) end)
-      | bash_arrays($justfile; $root; $dev_check; $env; $chosen)' \
+      | bash_arrays($justfile; $root; $dev_check; $env; $chosen; $dotnet_env)' \
     "$tmp/selection.json" >"$tmp/steps.sh" || die "cannot read the selected steps"
 . "$tmp/steps.sh"
 left_out=$(jq --binary '.left_out | length' "$tmp/selection.json") || die "cannot read the selected steps"
+engine_profile_prefix=
+left_out_suffix="$left_out left out for other hosts"
+if jq --binary -e 'type == "object"' "$tmp/engine-profile.json" >/dev/null 2>&1; then
+    engine_profile_prefix=$(jq --binary -r '
+        if .label == .source then "engine profile \(.label), "
+        else "engine profile \(.label) (\(.source)), " end
+    ' "$tmp/engine-profile.json") || die "cannot format the engine profile"
+    left_out_suffix=$(jq --binary -r '
+        (.left_out | length) as $n
+        | if $n == 0 then "0 left out"
+          else [
+            ([.left_out[] | select(.missing_hosts != [])] | length | select(. > 0) | "\(.) host"),
+            ([.left_out[] | .profile_reason | strings] | group_by(.)[] | "\(length) \(.[0])"),
+            ([.left_out[] | select(.missing_hosts == [] and .profile_reason == null and .missing_producers != [])] | length | select(. > 0) | "\(.) after producer")
+          ] | "\($n) left out (\(join(", ")))" end
+    ' "$tmp/selection.json") || die "cannot format the left-out summary"
+fi
 
 if [ -z "$log_dir" ]; then
     log_dir=$root/target/acacia-dev/run-steps/$(date +%Y%m%d-%H%M%S)-$$

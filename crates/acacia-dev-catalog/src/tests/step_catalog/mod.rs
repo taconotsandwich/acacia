@@ -123,6 +123,9 @@ fn a_recipe_with_an_id_is_a_step_and_its_producers_are_steps() {
                 resources: owned(&["gpu", "ui-session"]),
                 kind: Some("libtest".to_owned()),
                 packages: owned(&["acacia-audio", "acacia-ui"]),
+                profile_full: false,
+                rewritten: false,
+                left_out_reason: None,
                 env: BTreeMap::from([
                     ("FROM_HOST".to_owned(), EnvValue::Literal("this".to_owned())),
                     ("NOT_FROM_HOST".to_owned(), EnvValue::Literal("other".to_owned()),),
@@ -244,6 +247,10 @@ fn the_catalog_rejects_recipes_the_step_runner_does_not_run() {
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "probe=macos-gui,"]) }),
             "probe lists an empty kind",
+        ),
+        (
+            json!({ "a": metadata(&["id=fixture.step", "host=any", "profile=2d"]) }),
+            "profile `2d` must be `full`",
         ),
         (
             json!({ "a": metadata(&["id=fixture.step", "host=any", "probe=qemu,qemu"]) }),

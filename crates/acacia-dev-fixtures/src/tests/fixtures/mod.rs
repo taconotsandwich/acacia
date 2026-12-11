@@ -72,6 +72,7 @@ fn fixture_profiles_omit_debug_info_and_symbols() {
     let cli = Fixture {
         name: "cli",
         args: &["build", "-p", "acacia-acceptance", "--bin", "acacia"],
+        scope: ProfileScope::None,
         executable: binary("fixture CLI", &["acacia"]),
         published: "",
     };
@@ -87,5 +88,106 @@ fn fixture_profiles_omit_debug_info_and_symbols() {
             );
         }
         assert!(Command::new(executable).arg("worker").status().unwrap().success());
+    }
+}
+
+#[test]
+fn scoped_fixtures_build_with_engine_profile_and_acceptance_only_keep_current_build() {
+    let two_d = acacia_engine_packages::resolve_bundled_editor_build_profile("2d")
+        .unwrap()
+        .packages;
+    let core = acacia_engine_packages::resolve_bundled_editor_build_profile("core")
+        .unwrap()
+        .packages;
+    let full = acacia_engine_packages::resolve_bundled_editor_build_profile("full")
+        .unwrap()
+        .packages;
+
+    // Unset and full preserve the baseline args on every fixture.
+    for fixture in FIXTURES {
+        let base = fixture.build_args().into_iter().map(str::to_owned).collect::<Vec<_>>();
+        assert_eq!(fixture.build_args_for_profile(None), base, "{}", fixture.name);
+        assert_eq!(fixture.build_args_for_profile(Some(&full)), base, "{}", fixture.name);
+    }
+
+    // Acceptance-only fixtures keep their current build under narrow profiles.
+    for fixture in [
+        &CONTROLLED_PLAY_CHILD,
+        &EDITOR_UI_DRIVER,
+        &TEST_WORKER,
+        &TARGET_DEVICE_RUNNER,
+    ] {
+        let base = fixture.build_args().into_iter().map(str::to_owned).collect::<Vec<_>>();
+        assert_eq!(fixture.build_args_for_profile(Some(&two_d)), base, "{}", fixture.name);
+        assert_eq!(fixture.build_args_for_profile(Some(&core)), base, "{}", fixture.name);
+    }
+
+    // import-worker scopes acacia-import with Import context + import-worker-fixtures.
+    let worker_2d = IMPORT_WORKER.build_args_for_profile(Some(&two_d));
+    assert!(worker_2d.contains(&"--no-default-features".to_owned()));
+    let worker_feats = &worker_2d[worker_2d.iter().position(|a| a == "--features").unwrap() + 1];
+    assert!(worker_feats.split(',').any(|f| f == "acacia-rendering2d"));
+    assert!(worker_feats.split(',').any(|f| f == "import-worker-fixtures"));
+    assert!(!worker_feats.split(',').any(|f| f == "acacia-rendering3d"));
+    assert!(worker_2d.ends_with(&[
+        "--locked".to_owned(),
+        "--target-dir".to_owned(),
+        FIXTURE_TARGET.to_owned()
+    ]));
+
+    // play-child scopes acacia-play-child with PlayChild context + test-support.
+    let child_2d = PLAY_CHILD.build_args_for_profile(Some(&two_d));
+    assert!(child_2d.contains(&"--no-default-features".to_owned()));
+    let child_feats = &child_2d[child_2d.iter().position(|a| a == "--features").unwrap() + 1];
+    assert!(child_feats.split(',').any(|f| f == "play-backend"));
+    assert!(child_feats.split(',').any(|f| f == "editor-package-acacia-editor"));
+    assert!(child_feats.split(',').any(|f| f == "test-support"));
+    assert!(!child_feats.split(',').any(|f| f == "editor-package-acacia-rendering3d"));
+
+    // acacia-cli replaces `full` with the scoped Cli list + import + conditional editor + dotnet-sdk-acceptance.
+    let cli_2d = ACACIA_CLI.build_args_for_profile(Some(&two_d));
+    assert!(cli_2d.contains(&"--no-default-features".to_owned()));
+    let cli_2d_feats = &cli_2d[cli_2d.iter().position(|a| a == "--features").unwrap() + 1];
+    assert!(!cli_2d_feats.split(',').any(|f| f == "full"));
+    assert!(!cli_2d_feats.split(',').any(|f| f == "lighting"));
+    assert!(cli_2d_feats.split(',').any(|f| f == "build"));
+    assert!(cli_2d_feats.split(',').any(|f| f == "import"));
+    assert!(cli_2d_feats.split(',').any(|f| f == "editor"));
+    assert!(
+        cli_2d_feats
+            .split(',')
+            .any(|f| f == "acacia-editor-cli/import-worker-fixtures")
+    );
+    assert!(cli_2d_feats.split(',').any(|f| f == "dotnet-sdk-acceptance"));
+
+    let cli_core = ACACIA_CLI.build_args_for_profile(Some(&core));
+    let cli_core_feats = &cli_core[cli_core.iter().position(|a| a == "--features").unwrap() + 1];
+    assert!(!cli_core_feats.split(',').any(|f| f == "editor"));
+    assert!(
+        !cli_core_feats
+            .split(',')
+            .any(|f| f == "acacia-editor-cli/import-worker-fixtures")
+    );
+    assert!(cli_core_feats.split(',').any(|f| f == "import"));
+    assert!(cli_core_feats.split(',').any(|f| f == "dotnet-sdk-acceptance"));
+}
+
+#[test]
+fn parse_engine_profile_validates_ids_and_detects_full() {
+    let core = parse_engine_profile("acacia-core").unwrap();
+    assert_eq!(core.enabled(), ["acacia-core"]);
+    assert!(!is_full_profile(&core));
+
+    let phys = parse_engine_profile("acacia-physics2d").unwrap();
+    assert_eq!(phys.enabled(), ["acacia-core", "acacia-physics", "acacia-physics2d"]);
+
+    let full = acacia_engine_packages::resolve_bundled_editor_build_profile("full")
+        .unwrap()
+        .packages;
+    let roundtrip = parse_engine_profile(&full.enabled().join(",")).unwrap();
+    assert!(is_full_profile(&roundtrip));
+
+    for invalid in ["", "acacia-core,", "nope", "acacia-core,acacia-core"] {
+        assert!(parse_engine_profile(invalid).is_err(), "{invalid:?}");
     }
 }

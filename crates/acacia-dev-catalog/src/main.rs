@@ -16,6 +16,9 @@ fn main() -> ExitCode {
         [command] if command == "build-groups" => acacia_dev_catalog::step_catalog::print_build_groups(),
         [command] if command == "package-steps" => acacia_dev_catalog::package_steps::package_steps(),
         [command, paths] if command == "covering" => acacia_dev_catalog::covering::print(paths),
+        [command, selector, covering] if command == "engine-profile" => {
+            acacia_dev_catalog::engine_profile::print_engine_profile(selector, covering)
+        }
         _ => acacia_dev_catalog::rows::rows(args),
     })
 }

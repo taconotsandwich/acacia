@@ -12,10 +12,10 @@ acacia-verify skill's job (`.agents/skills/acacia-verify/SKILL.md`).
 
 ```bash
 just check [<tier>...] [--skip-tier <tier>]... [--only <text>]... [--step <id>]... [--covering <path>]... [--kind <kind>]...
-           [--env <name>=<value>]... [--keep-going] [--jobs <n>] [--log-dir <dir>] [--timeout <seconds>]
-           [--profile]
+           [--engine-profile <selector>] [--env <name>=<value>]... [--keep-going] [--jobs <n>]
+           [--log-dir <dir>] [--timeout <seconds>] [--profile]
 just plan  [<tier>...] [--skip-tier <tier>]... [--only <text>]... [--step <id>]... [--covering <path>]... [--kind <kind>]...
-           [--jobs <n>] [--json]
+           [--engine-profile <selector>] [--jobs <n>] [--json]
 just check tiers
 ```
 
@@ -62,11 +62,46 @@ gate.
 - A step's producers (the steps it depends on) are added and run first,
   once. A step runs only when its producers passed.
 
-### Host gates
+### Engine profiles
 
-Every `host=` gate of a step must hold on this machine, or the step is left
-out: `plan` lists it with the hosts it needs, and `check` counts it in the
-summary. A selection that leaves out every step is an error.
+`just check` and `just plan` scope the host crates (`acacia-editor-app`,
+`acacia-editor-cli`, `acacia-play-child`, `acacia-cli`, and `acacia-import`),
+their fixture producers, `just lint` and dotnet steps to an engine profile:
+
+- `--engine-profile <selector>` selects a bundled profile (`core`,
+  `editor-core`, `2d`, `3d`, `headless`, `full`), a comma list of `acacia-*`
+  package ids, or a profile `.toml` path (the same selectors as
+  `just packages plan`).
+- With no `--engine-profile`, the profile is derived from the change to the
+  minimum scope it needs: the `--covering` paths when given, or else the
+  branch's changed paths against `main` (merge base plus uncommitted and
+  untracked files). The derivation takes the workspace members owning those
+  paths and their transitive non-optional dependents, their owning catalog
+  packages, any package named by a `feature = "<id>"` or
+  `feature = "editor-package-<id>"` gate in a changed file, and the
+  `requires` closure. With no changed paths, or when asked with
+  `--engine-profile full`, the profile is `full`.
+- `just plan` prints the resolved profile, whether it was given or derived,
+  and the enabled packages behind it.
+- Steps at default features on a scoped host are rewritten to
+  `--no-default-features --features <scoped>,<extra>`; narrow steps whose
+  packages lie outside the profile are left out with reason
+  `outside profile`; steps marked `profile=full` are left out with reason
+  `full only` at any narrower profile. Breadth rows at default are rewritten
+  the same way; feature-coverage rows stay as they are.
+- `run-steps` exports the enabled id list in `ACACIA_ENGINE_PROFILE` to
+  generators and steps, and sets `AcaciaEnginePackageDefines` and a
+  per-profile `AcaciaDotnetOutputRoot` on dotnet steps under narrower
+  profiles.
+
+### Host gates and left-out steps
+
+Every `host=` gate of a step must hold on this machine, and the step must
+fit the active engine profile, or the step is left out: `plan`,
+`plan --json` and the `check` summary list each left-out step with its
+reason (`host <gate>`, `outside profile`, `full only`, or `after <producer>`
+when a producer is left out). A selection that leaves out every step is an
+error.
 
 | Gate | Holds on |
 |---|---|
@@ -99,7 +134,7 @@ the user asks. `--timeout` is for diagnosing one step.
   dir is `target/acacia-dev/run-steps/<date>-<time>-<pid>`, named in the
   run's first line.
 - The last line is the summary:
-  `run-steps: <n> passed, <n> failed, <n> timed out, <n> unavailable, <n> not run, <n> left out for other hosts`.
+  `run-steps: engine profile <label> (<given|derived>), <n> passed, <n> failed, <n> timed out, <n> unavailable, <n> not run, <n> left out (<reasons>)`.
 - A step exits 0 to pass and 77 when it cannot run here (unavailable).
   Unavailable fails the run, except for a step marked optional.
 - Without `--keep-going` the run stops at the first failed step; the rest
@@ -143,7 +178,7 @@ instead, with `--no-default-features` and the profile's feature list
 
 | Command | Checks |
 |---|---|
-| `just lint runtime\|editor\|dev\|cli [--quick]` | clippy with `-D warnings` over that scope; `--quick` skips dependencies |
+| `just lint runtime\|editor\|dev\|cli [--quick] [--engine-profile <selector>]` | clippy with `-D warnings` over that scope; `--quick` skips dependencies; `--engine-profile` (or `ACACIA_ENGINE_PROFILE`) scopes host crates |
 | `just lint fmt` | `cargo fmt --check` |
 | `just lint caps` | 1024 lines per file and 120 Unicode code points per line (trailing CR excluded) for `.rs`, `.cs`, `.slint`, `.wgsl`, `.h` and `.sh`; counts frozen in `.config/source-caps.tsv` must match exactly |
 | `just deps lockfiles` | the root lock and the standalone fixture and sample workspaces' own locks |

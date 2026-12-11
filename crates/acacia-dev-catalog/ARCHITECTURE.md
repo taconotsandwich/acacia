@@ -34,13 +34,14 @@ Package: none. Zone: dev.
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` of every member target; packages whose sources test a host-distinguishing cfg; GPU test sources and their host gates |
 | `package_steps` | `package_steps`, `check_step`: which engine packages a step's cargo command turns on |
 | `covering` | `covering`, `reach`, `dependents`: the steps that check a change to some paths |
+| `engine_profile` | `EngineProfilePlan`, `resolve_given_profile`, `derive_profile_from_paths`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution, change derivation, and scoped host command rewriting |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
 ## Key types
 
 - `CatalogStep`: id, tiers, host gate, probes, needs, resources, runner
-  kind, engine packages, environment, command, every line it runs, and
-  the steps it waits for.
+  kind, engine packages, full-profile flag, profile rewrite/left-out state,
+  environment, command, every line it runs, and the steps it waits for.
 - `Row`: one generated step: cargo arguments, timeout, host, tiers,
   environment, waits and a `RowKind` (a libtest row with its suites and
   `Capability`, or a feature check with its lanes).
@@ -56,8 +57,10 @@ step runner. `build-groups` prints each cargo test step's build group,
 `package-steps` checks the step package rule and writes its violations,
 `covering` prints the steps that check a change to a JSON array of
 paths for the step runner's `--covering` filter, through the
-`covering-steps` recipe, and `with-benchmark-features` runs a cargo
-command with the benchmark features of the packages it names.
+`covering-steps` recipe, `engine-profile` resolves an explicit selector
+or derives the minimum engine profile from changed paths, and
+`with-benchmark-features` runs a cargo command with the benchmark
+features and active engine profile of the packages it names.
 
 ## Invariants and decisions
 
@@ -120,11 +123,11 @@ command with the benchmark features of the packages it names.
 ## Entry points
 
 - The `acacia-dev-catalog` binary: `breadth`, `feature-coverage`,
-  `build-groups`, `package-steps`, `covering`, `with-benchmark-features`;
-  run by the `rows-breadth`, `rows-feature-coverage`, `build-groups` and
-  `covering-steps` recipes in
-  `.config/just/verify/rows.just` and by clippy recipes in
-  `.config/just/lint.just`.
+  `build-groups`, `package-steps`, `covering`, `engine-profile`,
+  `with-benchmark-features`; run by the `rows-breadth`,
+  `rows-feature-coverage`, `build-groups`, `covering-steps` and
+  `engine-profile` recipes in `.config/just/verify/rows.just` and by
+  clippy recipes in `.config/just/lint.just`.
 - Library: `catalog_steps`, `live_catalog_steps`,
   `validate_cargo_test_targets`, `breadth_rows`, `feature_coverage_rows`,
   `CargoInventory::workspace`.
