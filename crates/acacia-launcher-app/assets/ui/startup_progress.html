@@ -1,6 +1,6 @@
 <html><head></head><body>
 <template name="opening-segment">
-  <div id="segment" class="segment" acacia-bind-class="$item.weight" acacia-item-key="$key"><div id="segment-fill" class="segment-fill" acacia-bind-class="$item.state"></div></div>
+  <div id="segment" class="segment" style="--segment-weight: 1" acacia-bind-style="--segment-weight: $item.weight" acacia-item-key="$key"><div id="segment-fill" class="segment-fill" acacia-bind-class="$item.state"></div></div>
 </template>
 <template name="startup-step">
   <div id="startup-step" class="list-row list-row-dense step-row" acacia-bind-class="$item.state" acacia-item-key="$key"><div class="step-glyph"><label class="step-glyph-text" acacia-bind-text="$item.glyph" acacia-bind-hidden="$item.running"></label><div class="step-ring" acacia-bind-hidden="!$item.running"></div></div><label id="step-title" class="step-title stretch" acacia-bind-text="$item.title"></label><label id="step-elapsed" class="step-elapsed mono" acacia-bind-text="$item.elapsed"></label></div>

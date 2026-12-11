@@ -72,6 +72,16 @@ fn segment(fixture: &Fixture, index: usize, id: &str) -> acacia_ui_api::UiElemen
     fixture.item("opening-segments", &format!("segment:{index}"), id)
 }
 
+fn segment_grow_and_width(fixture: &Fixture, index: usize) -> (f32, f32) {
+    let store = fixture.app.world.resource::<UiDocumentStore>();
+    let document = store.get(fixture.canvas).unwrap();
+    let node = document.resolve(segment(fixture, index, "segment")).unwrap();
+    (
+        document.style(node).flex_grow,
+        document.layout_rect(node).unwrap().width,
+    )
+}
+
 #[test]
 fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed() {
     let mut fixture = Fixture::new();
@@ -101,6 +111,29 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
     assert!(text(&fixture, "opening-elapsed").starts_with("0:0"));
     // Without a last start there is no time left to tell.
     assert_eq!(text(&fixture, "opening-summary"), "Step 4 of 9");
+    let bar_width = {
+        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let document = store.get(fixture.canvas).unwrap();
+        let node = document.resolve(fixture.element("opening-segments")).unwrap();
+        document.layout_rect(node).unwrap().width
+    };
+    let mut widths = Vec::new();
+    for index in 0..9 {
+        let (grow, width) = segment_grow_and_width(&fixture, index);
+        assert_eq!(grow, 1.0, "segment {index} flex-grow");
+        assert!(width > 0.0, "segment {index} width {width}");
+        widths.push(width);
+    }
+    let gap_total = 8.0 * 2.0;
+    assert_eq!(widths.iter().sum::<f32>() + gap_total, bar_width);
+    let min_share = ((bar_width - gap_total) / 9.0).floor();
+    let max_share = ((bar_width - gap_total) / 9.0).ceil();
+    for (index, width) in widths.iter().enumerate() {
+        assert!(
+            *width == min_share || *width == max_share,
+            "segment {index}: {width} not in {{{min_share}, {max_share}}}"
+        );
+    }
     for (index, state) in [
         (0, "is-done"),
         (2, "is-done"),
@@ -116,7 +149,6 @@ fn an_editor_still_opening_shows_each_step_the_item_it_is_on_and_how_it_failed()
             fixture.has_class(segment(&fixture, index, "segment-fill"), state),
             "segment {index} is {state}"
         );
-        assert!(fixture.has_class(segment(&fixture, index, "segment"), "w1"));
     }
     assert_eq!(fixture.label(step_row(&fixture, 0, "step-title")), "Start editor");
     assert_eq!(fixture.label(step_row(&fixture, 4, "step-elapsed")), "");
