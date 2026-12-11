@@ -6,7 +6,7 @@ replay-protocol-unit:
 
 # editor route registry contract tests
 [private, group("replay")]
-[metadata("id=replay.route-registry-contract", "timeout=180", "host=any-dev-only-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=replay.route-registry-contract", "timeout=180", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 replay-route-registry-contract:
@@ -14,7 +14,7 @@ replay-route-registry-contract:
 
 # editor route registry architecture tests
 [private, group("replay")]
-[metadata("id=replay.route-registry-architecture", "timeout=180", "host=any-dev-only-host", "kind=nextest", "needs=cargo-nextest")]
+[metadata("id=replay.route-registry-architecture", "timeout=180", "host=dev-only-host", "kind=nextest", "needs=cargo-nextest")]
 [env("NEXTEST_PROFILE", "acacia")]
 [env("NEXTEST_USER_CONFIG_FILE", "none")]
 replay-route-registry-architecture:
