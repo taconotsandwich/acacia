@@ -125,6 +125,7 @@ pub(super) fn hydrate(
             }
         }
         target.features = cargo_target.required_features.clone();
+        target.package_features = package.features.clone();
     }
     Ok(())
 }

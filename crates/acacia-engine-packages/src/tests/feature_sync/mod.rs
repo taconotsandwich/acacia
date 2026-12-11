@@ -12,8 +12,8 @@ use super::contracts::{
 use super::*;
 use crate::features::features_of;
 use crate::{
-    cargo_features_for_package, catalog, editor_build_profile_root, generated_cargo_feature_entries_for_package,
-    package_spec,
+    cargo_feature_context_for_crate, cargo_features_for_package, catalog, editor_build_profile_root,
+    generated_cargo_feature_entries_for_package, package_spec,
 };
 
 fn workspace_root() -> PathBuf {
@@ -87,6 +87,16 @@ fn engine_package_sync_reports_are_clean_without_write() {
 #[test]
 fn generated_context_features_cover_catalog_package_surface() {
     for context in ENGINE_PACKAGE_FEATURE_CONTEXTS {
+        let crate_name = cargo_manifest::read_cargo_package_name(
+            &workspace_root().join(context.manifest),
+            &std::fs::read_to_string(workspace_root().join(context.manifest)).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            cargo_feature_context_for_crate(&crate_name),
+            Some(context.context),
+            "{crate_name}"
+        );
         let generated = generated_cargo_features_for_context(context.context)
             .into_iter()
             .map(|feature| feature.name)

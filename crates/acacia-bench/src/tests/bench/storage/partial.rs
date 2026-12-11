@@ -258,6 +258,60 @@ fn dotted_target_names_do_not_share_tool_provenance() {
 }
 
 #[test]
+fn engine_profile_change_disqualifies_comparison_only_for_scoped_target() {
+    let directory = tempfile::tempdir().unwrap();
+    let home = &crate::test_support::namespace(directory.path());
+    let scoped = Sample {
+        id: "play.pacing".into(),
+        metric: crate::test_support::metric("instructions"),
+        values: vec![1_000.0; 5],
+        ..measurement()
+    };
+    store_run(home, vec![measurement(), scoped.clone()]);
+    let path = home.join("runs/core.json");
+    let mut run: Run = read(&path).unwrap();
+    run.sample_targets.insert(scoped.id.clone(), "play-pacing".into());
+    let executable = run.artifact.directory.join("program");
+    fs::write(&executable, "retained program").unwrap();
+    run.artifact.programs = ["core", "play-pacing"]
+        .into_iter()
+        .map(|target| Program {
+            target: target.into(),
+            executable: executable.clone(),
+            arguments: Vec::new(),
+            environment: BTreeMap::new(),
+            working_directory: run.artifact.directory.clone(),
+        })
+        .collect();
+    run.artifact
+        .fingerprint
+        .insert("tool.play-pacing.engine-packages".into(), "acacia-core".into());
+    write(&path, &run).unwrap();
+    compare_all(home, "core", "source-inputs", "reviewed", Some("Baseline at core")).unwrap();
+
+    run.artifact.fingerprint.insert(
+        "tool.play-pacing.engine-packages".into(),
+        "acacia-audio,acacia-core".into(),
+    );
+    write(&path, &run).unwrap();
+    assert!(compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
+    let baseline = read_baseline(home, "core", "reviewed").unwrap();
+    assert!(
+        environment_difference(&run.artifact, &baseline.run.artifact, "play-pacing", true)
+            .unwrap()
+            .contains("tool.play-pacing.engine-packages")
+    );
+    assert_eq!(
+        environment_difference(&run.artifact, &baseline.run.artifact, "core", true),
+        None
+    );
+
+    run.artifact.fingerprint.remove("tool.play-pacing.engine-packages");
+    write(&path, &run).unwrap();
+    assert!(compare_all(home, "core", "source-inputs", "reviewed", None).unwrap());
+}
+
+#[test]
 fn failed_preparation_parent_preserves_dynamic_cases_for_comparison() {
     let temporary = tempfile::tempdir().unwrap();
     let home = &crate::test_support::namespace(temporary.path());

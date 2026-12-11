@@ -78,7 +78,7 @@ pub(super) fn execute(action: &str, args: Vec<String>) -> Result<bool, String> {
             println!("{} cases", selection.case_count());
         }
         "build" => {
-            prepare::build(&root, &selection, &options.set)?;
+            prepare::build(&root, &selection, &options.set, options.engine_profile.as_deref())?;
         }
         "run" => return runner::run(&root, &selection, &options),
         "compare" => {
@@ -113,6 +113,10 @@ fn print_help() {
     println!("  run [SET|TARGET]      Prepare current inputs, measure repeats and save the latest run.");
     println!("  compare [SET|TARGET]  Compare the latest current-source run with a named baseline.");
     println!("  help                 Show this help; COMMAND --help shows the same reference.");
+    println!();
+    println!("Build and run options:");
+    println!("  --engine-profile SEL Scope host crates to a bundled profile, package list, or .toml file;");
+    println!("                       defaults to each target's own required-features.");
     println!();
     println!("Run options:");
     println!("  --repeat N           Independent repeats, 1..30 (default 5).");

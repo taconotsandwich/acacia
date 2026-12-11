@@ -104,7 +104,8 @@ to the minimum profile derived from the change, or `full` with no change;
 see `.agents/skills/acacia-check/SKILL.md`). `just prove mutants` and
 `just coverage` take the same option and default and pass it to every plan
 and check they run (see the acacia-prove and acacia-coverage skills).
-`just bench` takes no profile: it builds what its recipes say.
+`just bench build` and `just bench run` accept `--engine-profile <selector>`
+(defaulting to each target's own required packages when omitted).
 
 Notice why `AcaciaEnginePackageDefines` is set in the environment: MSBuild
 splits unescaped `;` on `-p:Name=a;b`, so `-p:` without `%3B` escaping

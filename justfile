@@ -123,6 +123,7 @@ inspect *args:
 
 # Benchmark with list, check, build, run and compare; measurements use the shared registry and result store.
 [group("performance")]
+[env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 bench *args: (local-ready "valgrind" "libclang" "nasm")
     #!/usr/bin/env bash
     set -euo pipefail

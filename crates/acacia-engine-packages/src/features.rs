@@ -63,6 +63,28 @@ pub fn cargo_features_for_package(context: CargoFeatureContext, id: &str) -> &'s
     package_spec(id).map(|spec| features_of(context, spec)).unwrap_or(&[])
 }
 
+/// The host context whose manifest belongs to Cargo package `crate_name`, if any.
+pub fn cargo_feature_context_for_crate(crate_name: &str) -> Option<CargoFeatureContext> {
+    match crate_name {
+        "acacia-runtime" => Some(CargoFeatureContext::Runtime),
+        "acacia-import" => Some(CargoFeatureContext::Import),
+        "acacia-script-cs" => Some(CargoFeatureContext::Scripting),
+        "acacia-editor-manifest" => Some(CargoFeatureContext::EditorManifest),
+        "acacia-editor-cli" => Some(CargoFeatureContext::EditorCli),
+        "acacia-play-child" => Some(CargoFeatureContext::PlayChild),
+        "acacia-import-cli" => Some(CargoFeatureContext::ImportCli),
+        "acacia-build" => Some(CargoFeatureContext::Build),
+        "acacia-run" => Some(CargoFeatureContext::Run),
+        "acacia-test-runner" => Some(CargoFeatureContext::TestRunner),
+        "acacia-cli" => Some(CargoFeatureContext::Cli),
+        "acacia-editor-shaders" => Some(CargoFeatureContext::EditorShaders),
+        "acacia-editor-app" => Some(CargoFeatureContext::EditorApp),
+        "acacia" => Some(CargoFeatureContext::Facade),
+        "acacia-acceptance" => Some(CargoFeatureContext::Acceptance),
+        _ => None,
+    }
+}
+
 /// A package's features in a context's crate.
 pub(crate) fn features_of(context: CargoFeatureContext, spec: &'static EnginePackageSpec) -> &'static [&'static str] {
     match context {

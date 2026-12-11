@@ -103,8 +103,8 @@ Package: none. Zone: tooling.
 ## Testing
 
 - `src/tests/`: discovery, execution, build budget, cancellation,
-  evidence, coverage, browser server and device leases over fake `adb`
-  and `xcrun` scripts in `src/device/fixtures/`.
+  evidence, coverage, import worker staging, browser server and device
+  leases over fake `adb` and `xcrun` scripts in `src/device/fixtures/`.
 - `tests/integration/`, one binary: ignored project suites
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,

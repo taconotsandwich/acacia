@@ -1454,6 +1454,7 @@ name = "acacia-bench"
 version = "0.1.0"
 dependencies = [
  "acacia-dev-support",
+ "acacia-engine-packages",
  "acacia-file-lock",
  "acacia-fs",
  "cargo_metadata",

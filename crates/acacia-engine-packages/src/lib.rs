@@ -22,10 +22,10 @@ pub use catalog::{
 pub use compiled::{UncompiledPackage, emit_compiled_packages, first_uncompiled_package};
 pub use editor_build_plan::{EditorBuildPlan, resolve_editor_build_plan};
 pub use features::{
-    CargoFeatureContext, GeneratedCargoFeature, bundle_artifacts_for_packages, cargo_feature_entries_for_package,
-    cargo_features_for_package, cargo_features_for_packages, editor_cargo_features_for_package,
-    editor_cargo_features_for_packages, editor_plugin_name, editor_plugins_for_packages,
-    generated_cargo_feature_entries_for_package, generated_cargo_features_for_context,
+    CargoFeatureContext, GeneratedCargoFeature, bundle_artifacts_for_packages, cargo_feature_context_for_crate,
+    cargo_feature_entries_for_package, cargo_features_for_package, cargo_features_for_packages,
+    editor_cargo_features_for_package, editor_cargo_features_for_packages, editor_plugin_name,
+    editor_plugins_for_packages, generated_cargo_feature_entries_for_package, generated_cargo_features_for_context,
     generated_default_cargo_features_for_context, packages_enabled_by_cargo_features,
     runtime_cargo_features_for_package, scoped_cargo_features, server_runtime_cargo_features_for_package,
 };

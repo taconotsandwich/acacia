@@ -241,6 +241,9 @@ pub struct BenchmarkTarget {
     /// Derived from Cargo target `required-features`; not a registry field.
     #[serde(skip)]
     pub features: Vec<String>,
+    /// Package feature table from Cargo metadata; not a registry field.
+    #[serde(skip)]
+    pub package_features: BTreeMap<String, Vec<String>>,
     /// Cargo workload argv, empty by default; forbidden for non-Cargo runners.
     /// An exact `{cases}` argument encodes a case parameter map as JSON.
     #[serde(default)]

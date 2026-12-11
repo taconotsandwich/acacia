@@ -59,6 +59,7 @@ fn cargo_inputs_come_from_metadata_not_the_package_directory_name() {
     hydrate_workspace(directory.path(), &mut targets).unwrap();
     let target = &targets["fixture-target"];
     assert_eq!(target.features, ["parallel", "dimension-3d"]);
+    assert_eq!(target.package_features["parallel"], Vec::<String>::new());
     assert_eq!(
         Path::new(target.project.as_deref().unwrap()),
         Path::new("nested/another-directory/Cargo.toml")
@@ -72,11 +73,13 @@ fn auto_discovered_examples_refresh_derived_inputs() {
     write(&package.join("examples/fixture-example.rs"), "fn main() {}\n");
     let mut target = target("cargo-example", "example", "fixture-example");
     target.features = vec!["stale".into()];
+    target.package_features = BTreeMap::from([("stale".into(), Vec::new())]);
     target.project = Some("stale/Cargo.toml".into());
     let mut targets = one(target);
     hydrate_workspace(directory.path(), &mut targets).unwrap();
     let target = &targets["fixture-target"];
     assert!(target.features.is_empty());
+    assert!(target.package_features.is_empty());
     assert_eq!(
         Path::new(target.project.as_deref().unwrap()),
         Path::new("nested/example/Cargo.toml")

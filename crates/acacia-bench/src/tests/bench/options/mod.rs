@@ -11,6 +11,7 @@ fn defaults_select_every_case_and_five_repeats() {
     assert_eq!(options.repeat, 5);
     assert_eq!(options.baseline, None);
     assert_eq!(options.reason, None);
+    assert_eq!(options.engine_profile, None);
     assert!(!options.set_baseline);
     assert!(!options.quiet);
     assert!(!options.help);
@@ -129,5 +130,30 @@ fn subcommands_reject_unused_options() {
     }
     for action in ["list", "check", "build"] {
         assert!(BenchOptions::parse(action, strings(["--baseline=unused"])).is_err());
+    }
+}
+
+#[test]
+fn engine_profile_applies_to_build_and_run_and_requires_a_value() {
+    for action in ["build", "run"] {
+        let options = BenchOptions::parse(action, strings(["core", "--engine-profile", "2d"])).unwrap();
+        assert_eq!(options.set, "core");
+        assert_eq!(options.engine_profile.as_deref(), Some("2d"));
+
+        let trimmed = BenchOptions::parse(action, strings(["--engine-profile=  editor-core  "])).unwrap();
+        assert_eq!(trimmed.engine_profile.as_deref(), Some("editor-core"));
+
+        for empty in ["", "   "] {
+            let error = BenchOptions::parse(action, strings(["--engine-profile", empty])).unwrap_err();
+            assert!(error.contains("non-empty value"), "{action} {empty:?}: {error}");
+        }
+        assert!(BenchOptions::parse(action, strings(["--engine-profile=a", "--engine-profile=b"])).is_err());
+    }
+    for action in ["list", "check", "compare"] {
+        let error = BenchOptions::parse(action, strings(["--engine-profile", "2d"])).unwrap_err();
+        assert!(error.contains("does not use --engine-profile"), "{action}: {error}");
+
+        let help = BenchOptions::parse(action, strings(["--help", "--engine-profile", "2d"])).unwrap();
+        assert!(help.help);
     }
 }

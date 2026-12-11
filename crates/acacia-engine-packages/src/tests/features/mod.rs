@@ -1,7 +1,8 @@
 use super::{cargo_feature_env_var, packages_enabled_by_cargo_features_with};
 use crate::{
-    CargoFeatureContext, cargo_features_for_packages, generated_cargo_features_for_context,
-    generated_default_cargo_features_for_context, resolve_engine_packages, scoped_cargo_features,
+    CargoFeatureContext, cargo_feature_context_for_crate, cargo_features_for_packages,
+    generated_cargo_features_for_context, generated_default_cargo_features_for_context, resolve_engine_packages,
+    scoped_cargo_features,
 };
 
 #[test]
@@ -114,4 +115,34 @@ fn scoped_import_features_equal_its_package_features() {
         scoped_cargo_features(CargoFeatureContext::Import, &packages),
         cargo_features_for_packages(CargoFeatureContext::Import, &packages)
     );
+}
+
+#[test]
+fn crate_names_map_to_their_cargo_feature_context() {
+    for (crate_name, expected) in [
+        ("acacia-runtime", CargoFeatureContext::Runtime),
+        ("acacia-import", CargoFeatureContext::Import),
+        ("acacia-script-cs", CargoFeatureContext::Scripting),
+        ("acacia-editor-manifest", CargoFeatureContext::EditorManifest),
+        ("acacia-editor-cli", CargoFeatureContext::EditorCli),
+        ("acacia-play-child", CargoFeatureContext::PlayChild),
+        ("acacia-import-cli", CargoFeatureContext::ImportCli),
+        ("acacia-build", CargoFeatureContext::Build),
+        ("acacia-run", CargoFeatureContext::Run),
+        ("acacia-test-runner", CargoFeatureContext::TestRunner),
+        ("acacia-cli", CargoFeatureContext::Cli),
+        ("acacia-editor-shaders", CargoFeatureContext::EditorShaders),
+        ("acacia-editor-app", CargoFeatureContext::EditorApp),
+        ("acacia", CargoFeatureContext::Facade),
+        ("acacia-acceptance", CargoFeatureContext::Acceptance),
+    ] {
+        assert_eq!(
+            cargo_feature_context_for_crate(crate_name),
+            Some(expected),
+            "{crate_name}"
+        );
+    }
+    for unknown in ["", "acacia-ecs", "acacia-dev-fixtures"] {
+        assert_eq!(cargo_feature_context_for_crate(unknown), None, "{unknown}");
+    }
 }

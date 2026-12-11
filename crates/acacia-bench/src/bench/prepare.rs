@@ -1,5 +1,7 @@
 #[path = "prepare/cache.rs"]
 pub(in crate::bench) mod cache;
+#[path = "prepare/profile.rs"]
+mod profile;
 use super::{
     registry::{BenchmarkSelection, BenchmarkTarget},
     storage::{self, Artifact, Program, ProgramValue},
@@ -8,10 +10,15 @@ use acacia_bench::registry::Runner;
 use serde_json::Value;
 use std::{collections::BTreeMap, env, fs, path::Path, process::Command};
 
-pub(super) fn build(root: &Path, selection: &BenchmarkSelection, name: &str) -> Result<Artifact, String> {
+pub(super) fn build(
+    root: &Path,
+    selection: &BenchmarkSelection,
+    name: &str,
+    engine_profile: Option<&str>,
+) -> Result<Artifact, String> {
     let home = storage::namespace::Namespace::open(&storage::home()?, root, "build")?.directory;
     let _reservation = storage::retention::reserve(&home)?;
-    let artifact = build_at(root, selection, name, &home)?;
+    let artifact = build_at(root, selection, name, engine_profile, &home)?;
     storage::retention::prune(&home)?;
     if artifact
         .programs
@@ -27,8 +34,10 @@ pub(super) fn build_at(
     root: &Path,
     selection: &BenchmarkSelection,
     name: &str,
+    engine_profile: Option<&str>,
     home: &Path,
 ) -> Result<Artifact, String> {
+    let selected_profile = profile::resolve_requested(root, engine_profile)?;
     let id = storage::identity();
     let directory = home.join("artifacts").join(&id);
     fs::create_dir_all(&directory).map_err(|error| format!("prepare {}: {error}", directory.display()))?;
@@ -47,7 +56,13 @@ pub(super) fn build_at(
             capabilities: selection.capabilities.clone(),
             fixtures: selection.fixtures.clone(),
         };
-        match build_target(root, &selected, &format!("target-{}", target.id), home) {
+        match build_target(
+            root,
+            &selected,
+            &format!("target-{}", target.id),
+            selected_profile.as_ref(),
+            home,
+        ) {
             Ok(prepared) => {
                 states.insert(target.id.clone(), Some(prepared.id.clone()));
                 artifact.fingerprint.extend(prepared.fingerprint.clone());
@@ -80,10 +95,30 @@ pub(super) fn build_at(
     Ok(artifact)
 }
 
-fn build_target(root: &Path, selection: &BenchmarkSelection, name: &str, home: &Path) -> Result<Artifact, String> {
+fn build_target(
+    root: &Path,
+    selection: &BenchmarkSelection,
+    name: &str,
+    selected_profile: Option<&profile::SelectedEngineProfile>,
+    home: &Path,
+) -> Result<Artifact, String> {
+    let mut target_profiles = BTreeMap::new();
+    for target in &selection.targets {
+        if let Some(target_profile) = profile::resolve_target(target, selected_profile)? {
+            target_profiles.insert(target.id.clone(), target_profile);
+        }
+    }
     let availability = super::capabilities::preflight(root, selection)?;
     let available = super::capabilities::available_selection(selection, &availability);
-    let fingerprint = super::provenance::environment(root, &available)?;
+    let mut fingerprint = super::provenance::environment(root, &available)?;
+    for target in &available.targets {
+        if let Some(target_profile) = target_profiles.get(&target.id) {
+            fingerprint.insert(
+                format!("{}engine-packages", storage::target_prefix("tool", &target.id)),
+                target_profile.packages.enabled().join(","),
+            );
+        }
+    }
     let source = super::provenance::source(root)?;
     let key = cache::key(&source, selection, &fingerprint, &availability)?;
     let prepared_path = cache::path(home, name);
@@ -299,9 +334,12 @@ fn build_target(root: &Path, selection: &BenchmarkSelection, name: &str, home: &
         if let Some(project) = &target.project {
             command.args(["--manifest-path", project]);
         }
-        let features = cargo_features(target);
-        if !features.is_empty() {
-            command.args(["--features", &features.join(",")]);
+        let feature_args = profile::cargo_feature_args(target, target_profiles.get(&target.id));
+        if feature_args.no_default_features {
+            command.arg("--no-default-features");
+        }
+        if !feature_args.features.is_empty() {
+            command.args(["--features", &feature_args.features.join(",")]);
         }
         let output = command
             .output()

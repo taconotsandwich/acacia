@@ -34,7 +34,8 @@ pub(super) fn run(root: &Path, selection: &BenchmarkSelection, options: &BenchOp
 fn run_at(root: &Path, selection: &BenchmarkSelection, options: &BenchOptions, home: &Path) -> Result<bool, String> {
     let _storage = storage::retention::reserve(home)?;
     let key = &options.set;
-    let mut artifact = super::prepare::build_at(root, selection, &options.set, home)?;
+    let mut artifact =
+        super::prepare::build_at(root, selection, &options.set, options.engine_profile.as_deref(), home)?;
     let baseline = options
         .baseline
         .as_deref()
