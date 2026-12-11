@@ -50,9 +50,12 @@ impl Folder {
         PathBuf::from(lock)
     }
 
+    /// Whether the folder's lock comes free. run-steps' queued remover holds
+    /// it while it removes the folder and until it exits, a moment after the
+    /// folder is gone; a holder the run left behind keeps it past the wait.
     fn lock_is_free(&self) -> bool {
         Command::new("flock")
-            .args(["--nonblock", "--exclusive"])
+            .args(["--exclusive", "--wait", "30"])
             .arg(self.lock())
             .arg("true")
             .status()
