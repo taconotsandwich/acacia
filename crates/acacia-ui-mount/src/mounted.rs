@@ -30,7 +30,6 @@ pub mod project;
 mod recycle;
 mod select;
 mod selection;
-mod style_storage;
 pub(crate) mod svg_shape;
 pub use svg_shape::parse_svg_view_box;
 mod table;

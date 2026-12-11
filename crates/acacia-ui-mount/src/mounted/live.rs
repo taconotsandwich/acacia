@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::marker::PhantomData;
 
-use acacia_ui_api::{UiElementId, UiPropertyId, UiPropertyValue, UiStateId};
+use acacia_ui_api::{UiElementId, UiStateId};
 use acacia_ui_layout::{DirtyFlags, LayoutTree};
 use acacia_ui_paint::UiDynamicSourceId;
 use acacia_ui_style::{ComputedStyle, PseudoElement, PseudoState};
@@ -223,35 +223,6 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
     /// Editable control state for this node, opening a fresh entry when absent.
     pub fn text_field_mut(&mut self) -> &mut TextFieldState {
         self.access.text_fields.entry(self.index).or_default()
-    }
-
-    /// Write one canonical longhand override onto this element, reporting whether it changed.
-    pub fn write_style(
-        &mut self,
-        property: UiPropertyId,
-        value: &UiPropertyValue,
-        arena: &[u8],
-    ) -> Result<bool, UiHandleRefusal> {
-        self.access.write_style_slot(self.index, property, value, arena)
-    }
-
-    /// Clear one canonical longhand override on this element, reporting whether it changed.
-    pub fn clear_style(&mut self, property: UiPropertyId) -> Result<bool, UiHandleRefusal> {
-        self.access.clear_style_slot(self.index, property)
-    }
-
-    /// Write one custom material property override on this element, queueing a restyle.
-    pub fn write_material_property(
-        &mut self,
-        property: &str,
-        value: acacia_value::Value,
-    ) -> Result<bool, UiHandleRefusal> {
-        self.access.write_material_property_slot(self.index, property, value)
-    }
-
-    /// Clear one custom material property override on this element, queueing a restyle.
-    pub fn clear_material_property(&mut self, property: &str) -> Result<bool, UiHandleRefusal> {
-        self.access.clear_material_property_slot(self.index, property)
     }
 
     /// Reconcile the derived `::before`/`::after` box at `slot` for this element.

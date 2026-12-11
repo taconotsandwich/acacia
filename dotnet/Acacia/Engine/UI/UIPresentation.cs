@@ -169,80 +169,29 @@ public sealed partial class UiPresentation
         enabled = answer.Boolean;
         return answer.Success;
     }
-    /// <summary>
-    /// Read <paramref name="property"/> of <paramref name="element"/>. A
-    /// property that may hold nothing and does reads as <c>null</c>.
-    /// </summary>
-    public bool TryGet(UiElementId element, UiPropertyId property, out UiPropertyValue? value)
+    private bool TryGetControl(UiElementId element, uint property, out UiPropertyValue? value)
     {
-        var answer = Call(UiAbi.UiPresentationCommand.TryGet, UiAbi.UiCommandTargetProperty.Size, (_, a) => {
-            UiMessageBuilder.Element(a, UiAbi.UiCommandTargetProperty.element, element);
-            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, (uint)property);
-        });
+        var answer = Call(
+            UiAbi.UiPresentationCommand.ReadControlProperty,
+            UiAbi.UiCommandTargetProperty.Size,
+            (_, a) => {
+                UiMessageBuilder.Element(a, UiAbi.UiCommandTargetProperty.element, element);
+                UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, property);
+            });
         value = answer.Property;
         return answer.Success;
     }
-    /// <summary>Write <paramref name="property"/> of <paramref name="element"/>.</summary>
-    public bool TrySet(UiElementId element, UiPropertyId property, UiPropertyValue value) =>
-        Call(UiAbi.UiPresentationCommand.TrySet, UiAbi.UiCommandTargetValue.Size, (b, a) => {
+    private bool TrySetControl(UiElementId element, uint property, UiPropertyValue value) =>
+        Call(UiAbi.UiPresentationCommand.WriteControlProperty, UiAbi.UiCommandTargetValue.Size, (b, a) => {
             UiMessageBuilder.Element(a, UiAbi.UiCommandTargetValue.element, element);
-            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetValue.property, (uint)property);
-            b.Style(a, UiAbi.UiCommandTargetValue.value, value);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetValue.property, property);
+            b.ControlProperty(a, UiAbi.UiCommandTargetValue.value, value);
         }).Success;
-    /// <summary>
-    /// Take back what a script wrote to <paramref name="property"/>: a style
-    /// returns to what the stylesheet says, a selection holds nothing.
-    /// </summary>
-    public bool TryClear(UiElementId element, UiPropertyId property) =>
-        Call(UiAbi.UiPresentationCommand.TryClear, UiAbi.UiCommandTargetProperty.Size, (_, a) => {
+    private bool TryClearControl(UiElementId element, uint property) =>
+        Call(UiAbi.UiPresentationCommand.ClearControlProperty, UiAbi.UiCommandTargetProperty.Size, (_, a) => {
             UiMessageBuilder.Element(a, UiAbi.UiCommandTargetProperty.element, element);
-            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, (uint)property);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, property);
         }).Success;
-
-    /// <summary>
-    /// Read a custom material property on <paramref name="element"/>. Returns
-    /// <see cref="UiValue.None.Instance"/> when no override or loaded material default exists.
-    /// </summary>
-    public bool TryGetMaterialProperty(UiElementId element, string property, out UiValue value)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(property);
-        var answer = Call(
-            UiAbi.UiPresentationCommand.TryGetMaterialProperty,
-            UiAbi.UiCommandTargetMaterialProperty.Size,
-            (b, a) => {
-                UiMessageBuilder.Element(a, UiAbi.UiCommandTargetMaterialProperty.element, element);
-                b.Text(a, UiAbi.UiCommandTargetMaterialProperty.property, property);
-            });
-        value = answer.Value;
-        return answer.Success;
-    }
-
-    /// <summary>Write a custom material property override on <paramref name="element"/>.</summary>
-    public bool TrySetMaterialProperty(UiElementId element, string property, UiValue value)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(property);
-        return Call(
-            UiAbi.UiPresentationCommand.TrySetMaterialProperty,
-            UiAbi.UiCommandTargetMaterialValue.Size,
-            (b, a) => {
-                UiMessageBuilder.Element(a, UiAbi.UiCommandTargetMaterialValue.element, element);
-                b.Text(a, UiAbi.UiCommandTargetMaterialValue.property, property);
-                b.Value(a, UiAbi.UiCommandTargetMaterialValue.value, value);
-            }).Success;
-    }
-
-    /// <summary>Clear a custom material property override on <paramref name="element"/>.</summary>
-    public bool TryClearMaterialProperty(UiElementId element, string property)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(property);
-        return Call(
-            UiAbi.UiPresentationCommand.TryClearMaterialProperty,
-            UiAbi.UiCommandTargetMaterialProperty.Size,
-            (b, a) => {
-                UiMessageBuilder.Element(a, UiAbi.UiCommandTargetMaterialProperty.element, element);
-                b.Text(a, UiAbi.UiCommandTargetMaterialProperty.property, property);
-            }).Success;
-    }
 
     public UiActionBatch ReadActions(UiActionCursor cursor)
     {

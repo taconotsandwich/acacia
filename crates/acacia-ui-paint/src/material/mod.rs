@@ -93,5 +93,49 @@ pub fn property_value(loaded: &LoadedUiMaterial, property: &str) -> Option<(Mate
     Some((prop.kind, prop.default.clone()))
 }
 
+/// Resolve a texture asset ID from an authored `url("...")` key or asset UUID string.
+pub(super) fn resolve_texture_key(assets: &AssetServer, key: &str) -> Option<AssetId> {
+    if key.is_empty() || key.eq_ignore_ascii_case("none") || key.starts_with('$') {
+        return None;
+    }
+    if let Ok(handle) = assets.load_key::<acacia_image::Texture>(key) {
+        return Some(handle.id());
+    }
+    let raw_id = key
+        .split_once(':')
+        .and_then(|(scheme, rest)| scheme.eq_ignore_ascii_case("asset").then_some(rest))
+        .unwrap_or(key);
+    AssetId::from_str(raw_id).ok()
+}
+
 mod gpu;
 pub use gpu::{UiMaterialGpuCache, draw_ui_material_pass, prepare_ui_materials};
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_loader::DevelopmentCatalog;
+
+    #[test]
+    fn resolve_texture_key_handles_catalog_keys_uuids_and_sentinels() {
+        let mut server = AssetServer::new();
+        let tex_id = AssetId::new();
+        let mut catalog = DevelopmentCatalog::new();
+        catalog.register(
+            tex_id,
+            acacia_image::Texture::TYPE_NAME,
+            "green.atex",
+            Some("assets/green.png"),
+        );
+        server.add_catalog(catalog);
+
+        assert_eq!(resolve_texture_key(&server, "assets/green.png"), Some(tex_id));
+        assert_eq!(resolve_texture_key(&server, &format!("asset:{tex_id}")), Some(tex_id));
+        assert_eq!(resolve_texture_key(&server, &tex_id.to_string()), Some(tex_id));
+        assert_eq!(resolve_texture_key(&server, ""), None);
+        assert_eq!(resolve_texture_key(&server, "none"), None);
+        assert_eq!(resolve_texture_key(&server, "NONE"), None);
+        assert_eq!(resolve_texture_key(&server, "$tex"), None);
+        assert_eq!(resolve_texture_key(&server, "not-a-key-or-uuid"), None);
+    }
+}

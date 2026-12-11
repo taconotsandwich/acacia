@@ -5,7 +5,7 @@
 //! the author wrote, so a reload or a second mount of the same document starts
 //! from the authored baseline again.
 
-use acacia_ui_api::{UiElementId, UiPropertyId, UiPropertyValue, UiStateId};
+use acacia_ui_api::{UiElementId, UiStateId};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::UiDynamicSourceId;
 
@@ -476,24 +476,6 @@ impl MountedUiInstance {
     pub fn write_text(&mut self, handle: UiElementId, value: &str) -> Result<bool, UiHandleRefusal> {
         let element = self.resolve(handle)?;
         self.write_text_slot(element, value)
-    }
-
-    /// Write one canonical longhand onto the element `handle` names.
-    pub fn write_style(
-        &mut self,
-        handle: UiElementId,
-        property: UiPropertyId,
-        value: &UiPropertyValue,
-        arena: &[u8],
-    ) -> Result<bool, UiHandleRefusal> {
-        let element = self.resolve(handle)?;
-        self.write_style_slot(element, property, value, arena)
-    }
-
-    /// Clear one canonical longhand's override on the element `handle` names.
-    pub fn clear_style(&mut self, handle: UiElementId, property: UiPropertyId) -> Result<bool, UiHandleRefusal> {
-        let element = self.resolve(handle)?;
-        self.clear_style_slot(element, property)
     }
 
     /// Add or remove one class on the element `handle` names.

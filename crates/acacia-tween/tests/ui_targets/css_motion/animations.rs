@@ -147,7 +147,7 @@ fn settled_layout_animation_costs_zero_damage_on_subsequent_frames() {
 
 #[test]
 fn keyframes_discrete_flip_author_important_and_reduced_motion_reconcile() {
-    use acacia_ui_api::motion::{UiAnimTarget, UiKeyframeTrackInput, UiMotionPort};
+    use acacia_ui_api::motion::{UiKeyframeTrackInput, UiMotionPort};
 
     let mut h = UiAppHarness::new(
         r#"<html><head><style>
@@ -242,7 +242,6 @@ fn keyframes_discrete_flip_author_important_and_reduced_motion_reconcile() {
         play_state: acacia_ui_api::motion::UiPlayState::Running,
         timing: acacia_curve::Ease::Linear,
     };
-    let suppressed: &[UiAnimTarget] = &[];
     anim_host.reconcile_element_animations(
         h.world_mut(),
         canvas,
@@ -251,14 +250,6 @@ fn keyframes_discrete_flip_author_important_and_reduced_motion_reconcile() {
         true,
         &[fake_track],
     );
-    anim_host.reconcile_element_transitions(
-        h.world_mut(),
-        canvas,
-        acacia_core::ClockId::REAL,
-        box_el,
-        true,
-        suppressed,
-        &[],
-    );
+    anim_host.reconcile_element_transitions(h.world_mut(), canvas, acacia_core::ClockId::REAL, box_el, true, &[]);
     assert!(anim_host.has_moving_tracks(h.world(), canvas));
 }

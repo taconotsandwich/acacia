@@ -18,16 +18,10 @@ use crate::specified::{CssWideKeyword, Declaration, DeclarationTarget, Specified
 use crate::units;
 
 /// Where a declaration came from, in the order the cascade weighs them.
-///
-/// A presentation mutation is what a runtime surface says this element looks
-/// like now, so it outranks everything the document said about it: an author
-/// rule it would otherwise lose to, `!important` included, was written without
-/// knowing what the runtime would decide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum CascadeOrigin {
     UserAgent = 0,
     Author = 1,
-    Presentation = 2,
 }
 
 const UA_CSS: &str = r#"
@@ -235,22 +229,14 @@ struct MatchedDeclaration<'a> {
 
 impl MatchedDeclaration<'_> {
     /// What the cascade orders this declaration by, weakest first.
-    ///
-    /// A runtime override is what a surface says this element looks like now,
-    /// so it is weighed above everything the document said, `!important`
-    /// included: a rule the author wrote could not have known what the runtime
-    /// would decide. Everything the document said is ordered the way CSS orders
-    /// it.
-    fn weight(&self) -> (u8, u8, u8, u32, usize) {
+    fn weight(&self) -> (u8, u8, u32, usize) {
         let origin_rank = match (self.origin, self.important) {
-            (CascadeOrigin::Presentation, _) => 2,
             (CascadeOrigin::UserAgent, false) => 0,
             (CascadeOrigin::Author, false) => 1,
             (CascadeOrigin::Author, true) => 0,
             (CascadeOrigin::UserAgent, true) => 1,
         };
         (
-            u8::from(self.origin == CascadeOrigin::Presentation),
             u8::from(self.important),
             origin_rank,
             self.specificity,
@@ -367,12 +353,6 @@ impl StyleResolver {
         Self::collect_declarations(
             dom.inline_declarations(node_index),
             CascadeOrigin::Author,
-            &mut matched,
-            &mut order,
-        );
-        Self::collect_declarations(
-            dom.presentation_declarations(node_index),
-            CascadeOrigin::Presentation,
             &mut matched,
             &mut order,
         );

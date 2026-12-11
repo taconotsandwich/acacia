@@ -44,7 +44,7 @@ impl UiMessage<'_> {
             C::TryReplaceSelection(a) => {
                 self.string(a.text)?;
             }
-            C::TrySet(a) => self.property(a.value)?,
+            C::WriteControlProperty(a) => self.property(a.value)?,
             C::TrySetBinding(a) => self.value(a.value)?,
             C::ApplyBindings(a) => {
                 for update in self.list(a.updates)? {
@@ -93,13 +93,6 @@ impl UiMessage<'_> {
             }
             C::FindAll(a) => {
                 self.string(a.selector)?;
-            }
-            C::TryGetMaterialProperty(a) | C::TryClearMaterialProperty(a) => {
-                self.string(a.property)?;
-            }
-            C::TrySetMaterialProperty(a) => {
-                self.string(a.property)?;
-                self.value(a.value)?;
             }
             _ => {}
         }

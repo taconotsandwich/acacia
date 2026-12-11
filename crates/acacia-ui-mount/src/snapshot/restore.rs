@@ -250,7 +250,6 @@ fn apply_node(state: &mut MountedUiInstance, snapshot: &Node) -> Result<(), UiSn
         .map(|name| crate::intern_custom_state(name))
         .collect();
     node.custom_states.sort_unstable();
-    node.presentation.clone_from(&snapshot.presentation);
     node.visible = snapshot.visible;
     node.selection.clone_from(&snapshot.selection);
     node.select.active.clone_from(&snapshot.active);

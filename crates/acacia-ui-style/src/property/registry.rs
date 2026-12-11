@@ -23,15 +23,11 @@
 //! because the engine stores exactly one computed value for them: `overflow`
 //! and `transition` have no per-axis or per-part longhands.
 
-use acacia_ui_api::{
-    UiKeywordId, UiPropertyAccess, UiPropertyId, UiPropertyValue, UiPropertyValueKind, UiStateProperty,
-};
+use acacia_ui_api::{UiKeywordId, UiPropertyAccess, UiPropertyId, UiPropertyValueKind};
 use cssparser::Parser;
 
 use crate::computed::ComputedStyle;
 use crate::property::CssProperty;
-use crate::property::from_value::{TypedValue, WrittenInPlace};
-use crate::property::to_value::UiValueArena;
 use acacia_value::Value;
 
 bitflags::bitflags! {
@@ -127,32 +123,12 @@ pub struct UiGrammar {
     /// The closed keyword set this grammar accepts, in declaration order, or
     /// empty when the grammar is not a keyword set.
     keywords: &'static [&'static str],
-    /// Builds this longhand's declaration from a canonical typed value, which
-    /// is how a runtime surface writes it without composing CSS text.
-    from_value: fn(&TypedValue<'_>) -> Option<CssProperty>,
-    /// The canonical typed value that says what a declaration of this longhand
-    /// holds: the inverse of `from_value`, and `None` for a declaration no
-    /// canonical value describes.
-    to_value: for<'a> fn(&'a CssProperty) -> Option<TypedValue<'a>>,
-    /// Writes a canonical typed value over a declaration's own payload, where
-    /// the payload keeps storage that a new declaration would allocate again.
-    write_value: for<'a> fn(&mut CssProperty, &TypedValue<'a>) -> WrittenInPlace,
 }
 
 impl UiGrammar {
-    /// A grammar that is not a closed keyword set and has no typed form.
-    ///
-    /// The one row that builds its grammar this way stores a declaration no
-    /// canonical value describes, so it declares no value kinds either and the
-    /// kind gate refuses a typed write before reaching the conversion.
+    /// A grammar that is not a closed keyword set.
     pub const fn new(parse: for<'i> fn(&mut Parser<'i>) -> Result<CssProperty, ()>) -> Self {
-        Self {
-            parse,
-            keywords: &[],
-            from_value: |_| None,
-            to_value: |_| None,
-            write_value: |_, _| WrittenInPlace::Rebuild,
-        }
+        Self { parse, keywords: &[] }
     }
 }
 
@@ -162,16 +138,6 @@ pub enum UiPropertyParseError {
     InvalidValue { property: &'static str },
     #[error("trailing input after CSS property `{property}`")]
     TrailingInput { property: &'static str },
-}
-
-/// Why a canonical typed value is not a declaration of some longhand.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum UiValueRefusal {
-    /// The longhand does not take this payload kind at all.
-    WrongKind,
-    /// The longhand takes this kind, but not this value: a keyword it does not
-    /// accept, a unit the cascade cannot store, or a payload out of range.
-    UnsupportedValue,
 }
 
 /// How one longhand interpolates, and how a transition reads and writes it.
@@ -254,114 +220,26 @@ impl UiPropertyDescriptor {
             .any(|spelling| UiKeywordId::from_spelling(spelling) == keyword)
     }
 
-    /// Build this longhand's declaration from a canonical typed value.
-    ///
-    /// `arena` holds the bytes a string payload refers to; a value with no
-    /// arena-backed payload ignores it. Nothing here parses CSS: the row's
-    /// declared kinds decide which payloads are admissible, its keyword list
-    /// decides which keywords are, and its grammar's typed conversion turns
-    /// the payload into the declaration the cascade stores.
-    pub fn declaration_from_value(&self, value: &UiPropertyValue, arena: &[u8]) -> Result<CssProperty, UiValueRefusal> {
-        if !self.kinds.contains(&value.kind()) {
-            return Err(UiValueRefusal::WrongKind);
-        }
-        let typed = TypedValue::resolve(value, arena).ok_or(UiValueRefusal::UnsupportedValue)?;
-        if let TypedValue::Keyword(keyword) = typed
-            && !self.accepts_keyword(keyword)
-        {
-            return Err(UiValueRefusal::UnsupportedValue);
-        }
-        let declaration = (self.grammar.from_value)(&typed).ok_or(UiValueRefusal::UnsupportedValue)?;
-        if matches!(&declaration,
-            CssProperty::TransitionDuration(values) | CssProperty::AnimationDuration(values)
-                if values.iter().any(|seconds| *seconds < 0.0))
-        {
-            return Err(UiValueRefusal::UnsupportedValue);
-        }
-        Ok(declaration)
-    }
-
-    /// Write a canonical typed value over `declaration`, a declaration of this
-    /// longhand, keeping the storage its payload already has, and say whether
-    /// that changed it.
-    ///
-    /// `None` when the payload keeps no storage worth reusing, which leaves
-    /// `declaration` as it was: build a new one with
-    /// [`Self::declaration_from_value`] instead.
-    pub fn write_value_into(
-        &self,
-        declaration: &mut CssProperty,
-        value: &UiPropertyValue,
-        arena: &[u8],
-    ) -> Option<Result<bool, UiValueRefusal>> {
-        if declaration.id() != self.id {
-            return None;
-        }
-        if !self.kinds.contains(&value.kind()) {
-            return Some(Err(UiValueRefusal::WrongKind));
-        }
-        let Some(typed) = TypedValue::resolve(value, arena) else {
-            return Some(Err(UiValueRefusal::UnsupportedValue));
-        };
-        if let TypedValue::Keyword(keyword) = typed
-            && !self.accepts_keyword(keyword)
-        {
-            return Some(Err(UiValueRefusal::UnsupportedValue));
-        }
-        match (self.grammar.write_value)(declaration, &typed) {
-            WrittenInPlace::Written(changed) => Some(Ok(changed)),
-            WrittenInPlace::Refused => Some(Err(UiValueRefusal::UnsupportedValue)),
-            WrittenInPlace::Rebuild => None,
-        }
-    }
-
-    /// What `style` holds for this longhand, as a canonical typed value.
-    ///
-    /// The inverse of [`Self::declaration_from_value`]: a value this answers,
-    /// written back, leaves the style as it was. Anything the value refers to
-    /// is pushed into `out`. `None` where the row cannot be read at all, and
-    /// where what the style holds has no canonical form -- a transition that
-    /// names `all`, a gradient aimed at a corner -- because the typed surface
-    /// has no way to say it, in either direction.
-    pub fn value_of(&self, style: &ComputedStyle, out: &mut impl UiValueArena) -> Option<UiPropertyValue> {
-        let declaration = (self.read?)(style);
-        let value = (self.grammar.to_value)(&declaration)?.write(out)?;
-        self.kinds.contains(&value.kind()).then_some(value)
-    }
-
     /// This longhand's initial value, in the syntax its own grammar accepts.
     pub fn initial(&self) -> &'static str {
         self.initial
     }
 
     /// The canonical typed payloads this longhand's value takes.
-    ///
-    /// Empty for the few longhands whose computed value has no
-    /// [`UiPropertyValueKind`] yet; those are pinned by test so the set can only
-    /// shrink.
     pub fn value_kinds(&self) -> &'static [UiPropertyValueKind] {
         self.kinds
     }
 
     /// What may be done with this longhand from outside the cascade.
     ///
-    /// Nothing is declared twice: a longhand whose value has a canonical kind
-    /// can be written as that kind and cleared back to the cascade, and read
-    /// as it where the row can say what a computed style holds; one the row
-    /// says how to interpolate can be animated. No longhand is driven by a
-    /// binding.
+    /// Style longhands are authored in CSS and driven through CSS motion when
+    /// the row defines an animation reader.
     pub fn access(&self) -> UiPropertyAccess {
-        let mut access = UiPropertyAccess::NONE;
-        if !self.kinds.is_empty() {
-            access = access.with(UiPropertyAccess::WRITE).with(UiPropertyAccess::CLEAR);
-            if self.read.is_some() {
-                access = access.with(UiPropertyAccess::READ);
-            }
-        }
         if self.animation.is_some() {
-            access = access.with(UiPropertyAccess::ANIMATE);
+            UiPropertyAccess::ANIMATE
+        } else {
+            UiPropertyAccess::NONE
         }
-        access
     }
 
     /// The control an editor offers for this longhand.
@@ -511,67 +389,6 @@ pub fn descriptor(id: UiPropertyId) -> Option<&'static UiPropertyDescriptor> {
         .binary_search_by_key(&id.get(), |descriptor| descriptor.id.get())
         .ok()
         .map(|index| &table::DESCRIPTORS[index])
-}
-
-/// One property of an element, whichever half of the identifier space it
-/// sits in: a longhand a stylesheet declares, or element state it does not.
-#[derive(Clone, Copy)]
-pub enum UiProperty {
-    /// A canonical style longhand.
-    Style(&'static UiPropertyDescriptor),
-    /// A piece of element state.
-    State(&'static UiStateProperty),
-}
-
-impl UiProperty {
-    /// The property `id` names, or `None` when no property carries it.
-    pub fn find(id: UiPropertyId) -> Option<Self> {
-        descriptor(id)
-            .map(Self::Style)
-            .or_else(|| UiStateProperty::find(id).map(Self::State))
-    }
-
-    /// The property named `name`, or `None` when nothing is named that.
-    pub fn named(name: &str) -> Option<Self> {
-        descriptor_by_name(name).map(Self::Style).or_else(|| {
-            acacia_ui_api::STATE_PROPERTIES
-                .iter()
-                .find(|row| row.name == name)
-                .map(Self::State)
-        })
-    }
-
-    /// The property's stable identifier.
-    pub fn id(&self) -> UiPropertyId {
-        match self {
-            Self::Style(row) => row.id,
-            Self::State(row) => row.id,
-        }
-    }
-
-    /// The name an author spells the property by.
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::Style(row) => row.name,
-            Self::State(row) => row.name,
-        }
-    }
-
-    /// The value kinds the property takes.
-    pub fn value_kinds(&self) -> &'static [UiPropertyValueKind] {
-        match self {
-            Self::Style(row) => row.kinds,
-            Self::State(row) => row.kinds,
-        }
-    }
-
-    /// What may be done with the property.
-    pub fn access(&self) -> UiPropertyAccess {
-        match self {
-            Self::Style(row) => row.access(),
-            Self::State(row) => row.access,
-        }
-    }
 }
 
 /// The descriptor for the longhand named `css_name`, or `None` when the name
@@ -740,10 +557,6 @@ mod wire_tests;
 #[cfg(test)]
 #[path = "../tests/property/registry/space.rs"]
 mod space_tests;
-
-#[cfg(test)]
-#[path = "../tests/property/registry/read.rs"]
-mod read_tests;
 
 #[cfg(test)]
 #[path = "../tests/property/registry/format.rs"]

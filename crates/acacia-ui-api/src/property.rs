@@ -125,7 +125,7 @@ state_properties! {
     /// Whether the element contains keyboard focus.
     FOCUS_WITHIN = 1017, "focus-within", [Boolean], READ;
     /// The width of an SVG path stroke, in local pixels.
-    STROKE_WIDTH = 1018, "stroke-width", [Number], WRITE | BIND;
+    STROKE_WIDTH = 1018, "stroke-width", [Number], BIND;
     /// Runs of a text field's value drawn in a class of their own: a syntax
     /// colour, a composition or a spelling mark. Each names a class the
     /// document's stylesheet selects on its own, which may set the colour,

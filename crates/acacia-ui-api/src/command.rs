@@ -17,9 +17,9 @@ pub use query::{
 pub use manifest::{
     UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
     UiCommandCollectionRecords, UiCommandHitTest, UiCommandPopupAnchor, UiCommandTarget, UiCommandTargetClass,
-    UiCommandTargetMaterialProperty, UiCommandTargetMaterialValue, UiCommandTargetProperty, UiCommandTargetScroll,
-    UiCommandTargetState, UiCommandTargetStateFlag, UiCommandTargetValue, UiCommandWindow, UiCommandWindowDirection,
-    UiPresentationCommand, UiPresentationCommandData, UiPresentationCommandKind,
+    UiCommandTargetProperty, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag,
+    UiCommandTargetValue, UiCommandWindow, UiCommandWindowDirection, UiPresentationCommand, UiPresentationCommandData,
+    UiPresentationCommandKind,
 };
 
 use crate::abi::{AbiError, AbiPayload8, UiBool};

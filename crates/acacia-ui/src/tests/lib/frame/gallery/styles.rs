@@ -66,8 +66,11 @@ fn declaration(name: &str, value: &str) {
     let state = resolved(&html);
     let node = state.dom().query_selector("#sample").unwrap();
     let authored = state.style(node);
-    let declarations = acacia_ui_style::specified::presentation_declarations(name, value)
-        .unwrap_or_else(|_| panic!("gallery declaration {name}: {value} must parse"));
+    let (declarations, diagnostics) = acacia_ui_style::parse_inline_style_with_diagnostics(&format!("{name}: {value}"));
+    assert!(
+        diagnostics.is_empty() && !declarations.is_empty(),
+        "gallery declaration {name}: {value} must parse: {diagnostics:?}"
+    );
     let mut expected = ComputedStyle::default();
     for declaration in declarations {
         let computed = declaration

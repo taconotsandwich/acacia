@@ -98,42 +98,6 @@ pub fn document(markup: &str) -> crate::CompiledUiDocument {
     compile(markup)
 }
 
-// Canonical style values, built the way a caller of the presentation surface
-// builds them: as typed data naming a registry keyword or carrying a payload,
-// never as CSS text.
-
-/// The canonical value of the keyword `spelling`.
-pub fn keyword_value(spelling: &str) -> crate::UiPropertyValue {
-    crate::UiPropertyValue::new(crate::UiPropertyValueData::Keyword(acacia_ui_style::keyword_identity(
-        spelling,
-    )))
-}
-
-/// A canonical integer value.
-pub fn integer_value(value: i64) -> crate::UiPropertyValue {
-    crate::UiPropertyValue::new(crate::UiPropertyValueData::Integer(value))
-}
-
-/// A canonical number value.
-pub fn number_value(value: f64) -> crate::UiPropertyValue {
-    crate::UiPropertyValue::new(crate::UiPropertyValueData::Number(value))
-}
-
-/// A canonical length in logical pixels.
-pub fn px_value(value: f32) -> crate::UiPropertyValue {
-    length_value(acacia_ui_api::UiLengthPercentage::px(value))
-}
-
-/// A canonical length or percentage.
-pub fn length_value(value: acacia_ui_api::UiLengthPercentage) -> crate::UiPropertyValue {
-    crate::UiPropertyValue::new(crate::UiPropertyValueData::LengthPercentage(value))
-}
-
-/// A canonical linear RGBA color.
-pub fn color_value(rgba: [f32; 4]) -> crate::UiPropertyValue {
-    crate::UiPropertyValue::new(crate::UiPropertyValueData::Color(rgba))
-}
-
 mod compiled_fixture;
 pub use compiled_fixture::{dom as fixture_dom, from_dom};
 

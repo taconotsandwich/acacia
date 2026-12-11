@@ -7,7 +7,6 @@ use acacia_ui_api::UiPointerType;
 use acacia_ui_mount::UiActionQueueExt;
 use acacia_ui_mount::popup::UiPopupAnchor;
 use acacia_ui_mount::systems::*;
-use acacia_ui_mount::test_support::px_value;
 use acacia_ui_mount::test_support::systems::*;
 
 pub(crate) mod keyed;

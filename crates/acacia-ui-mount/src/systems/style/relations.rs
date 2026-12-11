@@ -130,9 +130,6 @@ impl DomAccess for TrackedDom<'_> {
     fn inline_declarations(&self, idx: u32) -> &[Declaration] {
         self.view.inline_declarations(idx)
     }
-    fn presentation_declarations(&self, idx: u32) -> &[Declaration] {
-        self.view.presentation_declarations(idx)
-    }
     fn is_checked(&self, idx: u32) -> bool {
         self.note(Read::Input(idx));
         DomAccess::is_checked(&self.view, idx)

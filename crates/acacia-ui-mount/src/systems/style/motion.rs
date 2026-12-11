@@ -11,34 +11,16 @@ use acacia_ui_style::{
 };
 
 use super::{CanvasMotionBatch, ElementMotionUpdate};
-use crate::mounted::MountedNode;
-
-pub(super) fn suppressed_targets(node: &MountedNode) -> Vec<UiAnimTarget> {
-    let mut suppressed: Vec<UiAnimTarget> = node
-        .immediate_styles
-        .iter()
-        .copied()
-        .map(UiAnimTarget::Longhand)
-        .collect();
-    for entry in &node.immediate_material_properties {
-        if entry.active_value.is_some() {
-            suppressed.push(UiAnimTarget::MaterialProperty(entry.property.clone()));
-        }
-    }
-    suppressed
-}
 
 pub(super) fn record_element_motion(
     batch: &mut CanvasMotionBatch,
     element: UiElementId,
     check_transitions: bool,
-    suppressed: Vec<UiAnimTarget>,
     transitions: Vec<UiTransitionCandidate>,
     animations: Vec<UiKeyframeTrackInput>,
 ) {
     if let Some(existing) = batch.elements.iter_mut().find(|entry| entry.element == element) {
         existing.check_transitions |= check_transitions;
-        existing.suppressed = suppressed;
         existing.animations = animations;
         for candidate in transitions {
             if let Some(prev) = existing
@@ -60,7 +42,6 @@ pub(super) fn record_element_motion(
     batch.elements.push(ElementMotionUpdate {
         element,
         check_transitions,
-        suppressed,
         transitions,
         animations,
     });
@@ -69,15 +50,11 @@ pub(super) fn record_element_motion(
 pub(super) fn collect_transition_candidates(
     old_style: &ComputedStyle,
     new_style: &ComputedStyle,
-    suppressed: &[UiAnimTarget],
 ) -> Vec<UiTransitionCandidate> {
     let mut candidates = Vec::new();
     for row in acacia_ui_style::longhands() {
         let id = row.id();
         let target = UiAnimTarget::Longhand(id);
-        if suppressed.contains(&target) {
-            continue;
-        }
         let Some(declared) = acacia_ui_style::transition_for(new_style, id) else {
             continue;
         };
@@ -101,9 +78,6 @@ pub(super) fn collect_transition_candidates(
             .collect();
         for name in names {
             let target = UiAnimTarget::MaterialProperty(name.to_owned());
-            if suppressed.contains(&target) {
-                continue;
-            }
             let Some(declared) = acacia_ui_style::transition_for_material(new_style, name) else {
                 continue;
             };

@@ -341,13 +341,10 @@ fn axis_gaps_accept_normal_lengths_and_percentages() {
 fn a_negative_axis_gap_is_refused() {
     for name in ["row-gap", "column-gap"] {
         for value in ["-4px", "-10%"] {
-            // A gap says the same thing for every element, so it is read where
-            // it is written and the surface that wrote it is told.
-            assert_eq!(
-                presentation_declarations(name, value),
-                Err(crate::specified::PresentationRefusal::UnsupportedValue),
-                "`{name}: {value}` must be refused"
-            );
+            let (decls, diagnostics) = parse_inline_style_with_diagnostics(&format!("{name}: {value}"));
+            assert!(decls.is_empty(), "`{name}: {value}` must be refused");
+            assert_eq!(diagnostics.len(), 1, "`{name}: {value}` must emit diagnostic");
+            assert_eq!(diagnostics[0].reason, CssDropReason::UnsupportedValue);
         }
     }
 }

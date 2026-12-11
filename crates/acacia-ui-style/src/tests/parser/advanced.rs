@@ -791,41 +791,4 @@ fn rejects_invalid_anchor_positioning_and_interest_delay_values() {
         assert!(!diagnostics.is_empty(), "`{prop}: {value}` must emit diagnostic");
     }
     assert_eq!(inline_longhand("position-anchor", "none").format_css(), "none");
-    assert_eq!(
-        <PositionArea as crate::property::from_value::FromStyleValue>::from_typed_value(
-            &crate::property::from_value::TypedValue::Duration(1.0),
-        ),
-        None
-    );
-    assert_eq!(
-        <PositionTryFallbacks as crate::property::from_value::FromStyleValue>::from_typed_value(
-            &crate::property::from_value::TypedValue::Duration(1.0),
-        ),
-        None
-    );
-    for value in [
-        acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
-            acacia_ui_api::UiDuration { seconds: -0.1 },
-        )),
-        acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
-            acacia_ui_api::UiDuration { seconds: f32::NAN },
-        )),
-    ] {
-        let row = crate::property::registry::descriptor_by_name("interest-delay-start").unwrap();
-        assert_eq!(
-            row.declaration_from_value(&value, &[]),
-            Err(crate::property::registry::UiValueRefusal::UnsupportedValue),
-            "`interest-delay-start` rejects {value:?}"
-        );
-    }
-    let delay_row = crate::property::registry::descriptor_by_name("interest-delay-end").unwrap();
-    assert_eq!(
-        delay_row.declaration_from_value(
-            &acacia_ui_api::UiPropertyValue::new(acacia_ui_api::UiPropertyValueData::Duration(
-                acacia_ui_api::UiDuration { seconds: 0.25 },
-            )),
-            &[],
-        ),
-        Ok(CssProperty::InterestDelayEnd(InterestDelay::Seconds(0.25)))
-    );
 }

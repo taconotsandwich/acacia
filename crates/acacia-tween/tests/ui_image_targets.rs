@@ -240,7 +240,4 @@ fn css_keyframes_pan_image_position_and_restore_authored_percentage_units() {
         h.object_position("#image"),
         (Axis::Offset(Length::Percent(50.0)), Axis::Offset(Length::Percent(50.0)))
     );
-    let node = h.node("#image");
-    let store = h.app.world.resource::<UiDocumentStore>();
-    assert!(store.get(h.canvas).unwrap().view().presentation(node).is_empty());
 }

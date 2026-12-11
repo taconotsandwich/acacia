@@ -273,8 +273,8 @@ fn shorthand_expands_in_place_so_a_later_longhand_wins() {
 }
 
 #[test]
-fn runtime_declaration_expands_a_shorthand_into_longhands() {
-    let longhands: Vec<CssProperty> = presentation_declarations("padding", "2px 4px")
+fn inline_declaration_expands_a_shorthand_into_longhands() {
+    let longhands: Vec<CssProperty> = parse_decl_list("padding", "2px 4px")
         .expect("`padding: 2px 4px` is a value the grammar accepts")
         .iter()
         .map(|d| {
@@ -298,7 +298,7 @@ fn runtime_declaration_expands_a_shorthand_into_longhands() {
 
 #[test]
 fn important_reaches_every_longhand_a_shorthand_expands_to() {
-    let declarations = presentation_declarations("margin", "1px !important")
+    let declarations = parse_decl_list("margin", "1px !important")
         .expect("`margin: 1px` is a value the grammar accepts");
     assert_eq!(declarations.len(), 4);
     assert!(declarations.iter().all(|d| d.important));
@@ -316,13 +316,10 @@ fn unparseable_shorthand_expands_to_nothing_and_is_reported_once() {
     assert_eq!(diagnostics[0].reason, CssDropReason::UnsupportedValue);
     assert_eq!(diagnostics[0].property.as_deref(), Some("margin"));
 
-    // A shorthand that says the same thing for every element is read where it
-    // is written, so the surface that wrote it is told rather than left waiting.
-    assert_eq!(
-        presentation_declarations("margin", "banana"),
-        Err(crate::specified::PresentationRefusal::UnsupportedValue),
-        "a runtime shorthand the grammar refuses writes nothing"
-    );
+    let (inline_decls, inline_diagnostics) = parse_inline_style_with_diagnostics("margin: banana");
+    assert!(inline_decls.is_empty());
+    assert_eq!(inline_diagnostics.len(), 1);
+    assert_eq!(inline_diagnostics[0].reason, CssDropReason::UnsupportedValue);
 }
 
 /// The two axis lengths a `gap` expansion writes, in the row/column order the
@@ -458,15 +455,15 @@ fn parse_overflow_rejects_a_keyword_no_axis_accepts() {
 #[test]
 fn all_shorthand_accepts_only_css_wide_keywords_and_excludes_direction() {
     for kw in ["initial", "inherit", "unset", "revert"] {
-        let decls = presentation_declarations("all", kw).expect("`all` accepts CSS-wide keywords");
+        let decls = parse_decl_list("all", kw).expect("`all` accepts CSS-wide keywords");
         let direction = crate::property::registry::longhand_id("direction").unwrap();
         assert!(decls.iter().all(|d| d.longhand() != Some(direction)));
     }
     for invalid in ["10px", "auto", "none", "ltr"] {
-        assert_eq!(
-            presentation_declarations("all", invalid),
-            Err(crate::specified::PresentationRefusal::UnsupportedValue)
-        );
+        let (decls, diagnostics) = parse_inline_style_with_diagnostics(&format!("all: {invalid}"));
+        assert!(decls.is_empty(), "`all: {invalid}` must be refused");
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].reason, CssDropReason::UnsupportedValue);
     }
 }
 

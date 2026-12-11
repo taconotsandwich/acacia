@@ -26,7 +26,7 @@ fn a_text_selection_is_written_and_read_back_by_its_identifier() {
     let (written, read, off_field, past_end) = queue(&mut world, |commands| {
         (
             commands.set_text_selection(field, 5, 1),
-            commands.get(field, UiPropertyId::TEXT_SELECTION),
+            commands.get_text_selection(field),
             commands.set_text_selection(caption, 0, 1),
             commands.set_text_selection(field, 0, 9),
         )
@@ -61,7 +61,7 @@ fn replacing_the_selection_types_over_it() {
         (
             commands.try_replace_selection(field, "y"),
             commands.try_replace_selection(caption, "y"),
-            commands.get(field, UiPropertyId::TEXT_SELECTION),
+            commands.get_text_selection(field),
         )
     });
     frame(&mut world);
@@ -91,7 +91,7 @@ fn a_text_selection_naming_a_class_is_refused() {
     let field = element(&world, canvas, "field");
     let write = batch(|writer| {
         let class = writer.push_str("kw").unwrap();
-        vec![acacia_ui_api::UiPresentationCommandData::TrySet(
+        vec![acacia_ui_api::UiPresentationCommandData::WriteControlProperty(
             acacia_ui_api::UiCommandTargetValue {
                 command: UiCommandId::new(1),
                 element: field,

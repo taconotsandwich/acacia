@@ -1013,17 +1013,12 @@
     <Compile Include="UI/UIScreenStack.cs" />
     <Compile Include="UI/UIWorldPlacement.cs" />
     <Compile Include="UI/UiAbi.g.cs" />
-    <Compile Include="UI/UiKeywordId.g.cs" />
     <Compile Include="UI/UiMessageBuilder.Collections.cs" />
     <Compile Include="UI/UiMessageBuilder.cs" />
     <Compile Include="UI/UiPresentationProperties.g.cs" />
     <Compile Include="UI/UiPropertyId.g.cs" />
-    <Compile Include="UI/UiPropertyValue.Compound.cs" />
-    <Compile Include="UI/UiPropertyValue.Paint.cs" />
-    <Compile Include="UI/UiPropertyValue.Read.cs" />
     <Compile Include="UI/UiPropertyValue.cs" />
     <Compile Include="UI/UiPropertyValueLayout.cs" />
-    <Compile Include="UI/UiStyleOperations.cs" />
     <Compile Include="UI/UiStylePrimitives.cs" />
     <Compile Include="UI/UiWire.Direct.cs" />
     <Compile Include="UI/UiWire.Property.cs" />

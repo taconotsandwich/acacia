@@ -46,7 +46,6 @@ struct TestDomNode {
     classes: Vec<String>,
     attributes: Vec<(String, String)>,
     inline_style: Vec<Declaration>,
-    presentation: Vec<Declaration>,
     pseudo_state: PseudoState,
     checked: bool,
     disabled: bool,
@@ -66,7 +65,6 @@ impl TestDom {
                 classes: Vec::new(),
                 attributes: Vec::new(),
                 inline_style: Vec::new(),
-                presentation: Vec::new(),
                 pseudo_state: PseudoState::empty(),
                 checked: false,
                 disabled: false,
@@ -98,14 +96,6 @@ impl TestDom {
 
     fn with_inline_style(mut self, style: &str) -> Self {
         self.nodes[0].inline_style = crate::parser::parse_inline_style(style);
-        self
-    }
-
-    /// Write one longhand the way a runtime style override does.
-    fn with_presentation_property(mut self, property: &str, value: &str) -> Self {
-        let written = crate::specified::presentation_declarations(property, value)
-            .expect("test override must be one the grammar accepts");
-        self.nodes[0].presentation.extend(written);
         self
     }
 
@@ -171,9 +161,6 @@ impl DomAccess for TestDom {
     }
     fn inline_declarations(&self, idx: u32) -> &[Declaration] {
         &self.nodes[idx as usize].inline_style
-    }
-    fn presentation_declarations(&self, idx: u32) -> &[Declaration] {
-        &self.nodes[idx as usize].presentation
     }
     fn is_checked(&self, idx: u32) -> bool {
         self.nodes[idx as usize].checked
@@ -417,68 +404,11 @@ fn inline_style_overrides_author_stylesheet() {
 }
 
 #[test]
-fn runtime_inline_style_property_overrides_style_attribute() {
-    let dom = TestDom::single("div")
-        .with_inline_style("width: 10px; color: red;")
-        .with_presentation_property("width", "64px");
-
-    let style = resolve_style(&dom, 0, None, &[]);
-
-    assert_eq!(style.width, LengthPercentageAuto::Px(64.0));
-    assert!(
-        (style.color.r - 1.0).abs() < 0.01,
-        "other inline style properties should remain active"
-    );
-}
-
-#[test]
 fn shorthand_expands_before_the_cascade_so_a_later_longhand_wins() {
     let sheet = parse_stylesheet(".x { margin: 4px; margin-left: 10px; }").unwrap();
     let dom = TestDom::single("div").with_class("x");
 
     let style = resolve_style(&dom, 0, None, &[sheet]);
-
-    assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
-    assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));
-}
-
-/// A runtime override is the last word the cascade hears. It outranks an author
-/// rule, an authored inline declaration, and an author declaration marked
-/// `!important` -- otherwise a surface that wrote a value could not say what it
-/// had just been told to say.
-#[test]
-fn a_runtime_override_outranks_author_declarations_important_ones_included() {
-    let sheet =
-        parse_stylesheet(".plain { width: 10px; } .loud { width: 20px !important; }").unwrap();
-
-    let plain = TestDom::single("div")
-        .with_class("plain")
-        .with_inline_style("width: 30px;")
-        .with_presentation_property("width", "64px");
-    assert_eq!(
-        resolve_style(&plain, 0, None, std::slice::from_ref(&sheet)).width,
-        LengthPercentageAuto::Px(64.0)
-    );
-
-    let loud = TestDom::single("div")
-        .with_class("loud")
-        .with_presentation_property("width", "64px");
-    assert_eq!(
-        resolve_style(&loud, 0, None, &[sheet]).width,
-        LengthPercentageAuto::Px(64.0),
-        "an important author declaration does not outrank a runtime override"
-    );
-}
-
-#[test]
-fn runtime_longhand_overrides_a_shorthand_from_the_style_attribute() {
-    // Authors write shorthands; the runtime only ever mutates longhands. The
-    // shorthand is expanded first, so the longhand overrides just its own side.
-    let dom = TestDom::single("div")
-        .with_inline_style("margin: 4px;")
-        .with_presentation_property("margin-left", "10px");
-
-    let style = resolve_style(&dom, 0, None, &[]);
 
     assert_eq!(style.margin.left, LengthPercentageAuto::Px(10.0));
     assert_eq!(style.margin.top, LengthPercentageAuto::Px(4.0));

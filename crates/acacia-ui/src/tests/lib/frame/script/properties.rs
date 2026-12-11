@@ -1,8 +1,8 @@
 // -----------------------------------------------------------------------
-// Properties: one identifier space, three commands
+// Control properties: typed access and wire-boundary validation
 // -----------------------------------------------------------------------
 
-/// What the element state rows that only a binding drove until now are held by.
+/// What the element state rows are held by.
 const STATEFUL: &str = concat!(
     r#"<html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
@@ -45,47 +45,27 @@ fn offset(x: UiLengthPercentage, y: UiLengthPercentage) -> UiPropertyValue {
     UiPropertyValue::new(UiPropertyValueData::Position2(UiPosition2 { x, y }))
 }
 
-#[test]
-fn a_longhand_is_written_read_and_cleared_by_its_identifier() {
-    let (mut world, canvas) = world(GEOMETRY);
-    let near = element(&world, canvas, "near");
-    let width = acacia_ui_style::longhand_id("width").expect("width is a canonical longhand");
-    let authored = UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(16.0));
-    let written = UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(48.0));
-
-    let (write, same_frame) = queue(&mut world, |commands| {
-        (
-            commands.set(near, width, acacia_ui_mount::test_support::px_value(48.0)),
-            commands.get(near, width),
-        )
-    });
-    frame(&mut world);
-    assert_eq!(served(&world, write), UiCommandResultValueData::None);
-    assert_eq!(
-        served_property(&world, same_frame),
-        authored,
-        "a longhand reads back as the style last resolved it, and commands \
-         apply before this frame's style pass"
-    );
-
-    let (read, clear) = queue(&mut world, |commands| {
-        (commands.get(near, width), commands.clear(near, width))
-    });
-    frame(&mut world);
-    assert_eq!(served_property(&world, read), written);
-    assert_eq!(served(&world, clear), UiCommandResultValueData::None);
-
-    let restored = queue(&mut world, |commands| commands.get(near, width));
-    frame(&mut world);
-    assert_eq!(
-        served_property(&world, restored),
-        authored,
-        "clearing hands the longhand back to what the author wrote"
-    );
+fn direct_results(
+    world: &World,
+    write: impl FnOnce(&mut acacia_ui_api::UiMessageWriter) -> Vec<acacia_ui_api::UiPresentationCommandData>,
+) -> Vec<Result<UiCommandResultValueData, UiCommandError>> {
+    let input = batch(write);
+    let answer = crate::execute_presentation_message(world, &input).expect("the batch decodes");
+    let message = acacia_ui_api::UiMessage::parse(&answer).expect("the answer is a message");
+    let root: acacia_ui_api::UiDirectResult = message.root().expect("a direct result");
+    message
+        .list(root.results)
+        .expect("results decode")
+        .into_iter()
+        .map(|result| match result.error.get() {
+            Some(error) => Err(error),
+            None => Ok(result.value.data().expect("value decodes")),
+        })
+        .collect()
 }
 
 #[test]
-fn element_state_is_written_and_read_by_its_identifier() {
+fn element_state_is_written_and_read_by_typed_commands() {
     let (mut world, canvas) = world(CONTROLS);
     let caption = element(&world, canvas, "caption");
     let switch = element(&world, canvas, "switch");
@@ -93,19 +73,17 @@ fn element_state_is_written_and_read_by_its_identifier() {
     let field = element(&world, canvas, "field");
 
     let (text, checked, level, typed, hidden) = queue(&mut world, |commands| {
-        let new = commands.text_property("new");
-        let draft = commands.text_property("draft");
-        commands.set(caption, UiPropertyId::TEXT, new);
-        commands.set(switch, UiPropertyId::CHECKED, boolean(true));
-        commands.set(volume, UiPropertyId::VALUE, number(7.0));
-        commands.set(field, UiPropertyId::VALUE, draft);
-        commands.set(caption, UiPropertyId::VISIBLE, boolean(false));
+        commands.set_text(caption, "new");
+        commands.set_checked(switch, true);
+        commands.set_number(volume, 7.0);
+        commands.set_text(field, "draft");
+        commands.set_visible(caption, false);
         (
-            commands.get(caption, UiPropertyId::TEXT),
-            commands.get(switch, UiPropertyId::CHECKED),
-            commands.get(volume, UiPropertyId::VALUE),
-            commands.get(field, UiPropertyId::VALUE),
-            commands.get(caption, UiPropertyId::VISIBLE),
+            commands.get_text(caption),
+            commands.get_checked(switch),
+            commands.get_number(volume),
+            commands.get_text(field),
+            commands.get_visible(caption),
         )
     });
     frame(&mut world);
@@ -132,41 +110,17 @@ fn element_state_is_written_and_read_by_its_identifier() {
 }
 
 #[test]
-fn a_property_write_and_the_facet_command_reach_the_same_state() {
-    let (mut world, canvas) = world(CONTROLS);
-    let switch = element(&world, canvas, "switch");
-    let caption = element(&world, canvas, "caption");
-
-    let (by_facet, by_property) = queue(&mut world, |commands| {
-        commands.set(switch, UiPropertyId::CHECKED, boolean(true));
-        commands.set_text(caption, "said");
-        (
-            commands.get_checked(switch),
-            commands.get(caption, UiPropertyId::TEXT),
-        )
-    });
-    frame(&mut world);
-
-    assert!(served_bool(&world, by_facet));
-    assert_eq!(served_property_text(&world, by_property), "said");
-}
-
-#[test]
 fn a_selection_reads_as_no_value_until_it_holds_one_and_clears_back_to_none() {
     let (mut world, canvas) = world(CONTROLS);
     let menu = element(&world, canvas, "menu");
 
     let (empty, held, cleared) = queue(&mut world, |commands| {
-        let empty = commands.get(menu, UiPropertyId::SELECTED_KEY);
+        let empty = commands.get_selected_key(menu);
         let key = commands.text_key("green");
-        commands.set(
-            menu,
-            UiPropertyId::SELECTED_KEY,
-            UiPropertyValue::new(UiPropertyValueData::CollectionKey(key)),
-        );
-        let held = commands.get(menu, UiPropertyId::SELECTED_KEY);
-        commands.clear(menu, UiPropertyId::SELECTED_KEY);
-        (empty, held, commands.get(menu, UiPropertyId::SELECTED_KEY))
+        commands.set_selected_key(menu, Some(key));
+        let held = commands.get_selected_key(menu);
+        commands.set_selected_key(menu, None);
+        (empty, held, commands.get_selected_key(menu))
     });
     frame(&mut world);
 
@@ -183,30 +137,42 @@ fn a_selection_reads_as_no_value_until_it_holds_one_and_clears_back_to_none() {
 }
 
 #[test]
-fn state_that_only_a_binding_drove_is_written_by_its_identifier() {
+fn scroll_offset_and_read_only_control_properties_honor_their_wire_contracts() {
     let (mut world, canvas) = world(STATEFUL);
     let view = element(&world, canvas, "view");
     let field = element(&world, canvas, "field");
     let px = UiLengthPercentage::px;
 
-    let (scroll, read_only, relative) = queue(&mut world, |commands| {
-        (
-            commands.set(view, UiPropertyId::SCROLL_OFFSET, offset(px(0.0), px(30.0))),
-            commands.set(field, UiPropertyId::READ_ONLY, boolean(true)),
-            commands.set(
-                view,
-                UiPropertyId::SCROLL_OFFSET,
-                offset(px(0.0), UiLengthPercentage::percent(50.0)),
-            ),
-        )
+    let scroll = queue(&mut world, |commands| {
+        commands.set_scroll_offset(view, [0.0, 30.0])
     });
     frame(&mut world);
-
     assert_eq!(served(&world, scroll), UiCommandResultValueData::None);
-    assert_eq!(served(&world, read_only), UiCommandResultValueData::None);
+
+    let wire = direct_results(&world, |_| {
+        vec![
+            acacia_ui_api::UiPresentationCommandData::WriteControlProperty(
+                acacia_ui_api::UiCommandTargetValue {
+                    command: UiCommandId::new(1),
+                    element: field,
+                    property: UiPropertyId::READ_ONLY,
+                    value: boolean(true),
+                },
+            ),
+            acacia_ui_api::UiPresentationCommandData::WriteControlProperty(
+                acacia_ui_api::UiCommandTargetValue {
+                    command: UiCommandId::new(2),
+                    element: view,
+                    property: UiPropertyId::SCROLL_OFFSET,
+                    value: offset(px(0.0), UiLengthPercentage::percent(50.0)),
+                },
+            ),
+        ]
+    });
+    assert_eq!(wire[0], Ok(UiCommandResultValueData::None));
     assert_eq!(
-        refused(&world, relative),
-        UiCommandError::WrongValueKind,
+        wire[1],
+        Err(UiCommandError::WrongValueKind),
         "a scroll distance is in local pixels; a percentage has no reference"
     );
     let store = world.resource::<UiDocumentStore>();
@@ -221,15 +187,12 @@ fn state_that_only_a_binding_drove_is_written_by_its_identifier() {
 }
 
 #[test]
-fn the_box_and_focus_are_read_by_their_identifiers() {
+fn the_box_and_focus_are_read_by_typed_commands() {
     let (mut world, canvas) = world(GEOMETRY);
     let far = element(&world, canvas, "far");
 
     let (rect, focus) = queue(&mut world, |commands| {
-        (
-            commands.get(far, UiPropertyId::RECT),
-            commands.get(far, UiPropertyId::FOCUS_WITHIN),
-        )
+        (commands.get_element_rect(far), commands.get_focus_within(far))
     });
     frame(&mut world);
 
@@ -245,7 +208,7 @@ fn the_box_and_focus_are_read_by_their_identifiers() {
 }
 
 #[test]
-fn text_ranges_are_written_by_their_identifier_and_never_read() {
+fn text_ranges_are_written_through_typed_commands_and_never_read() {
     let (mut world, canvas) = world(concat!(
         r#"<html><head><style>.kw { color: #00ff00; }</style></head><body>"#,
         r#"<input id="field" type="text" value="let x"></input>"#,
@@ -255,15 +218,11 @@ fn text_ranges_are_written_by_their_identifier_and_never_read() {
     let field = element(&world, canvas, "field");
     let caption = element(&world, canvas, "caption");
 
-    let (written, unknown, off_field, read) = queue(&mut world, |commands| {
-        let keyword = commands.ranges_property(&[(0..3, "kw")]);
-        let missing = commands.ranges_property(&[(0..3, "missing")]);
-        let elsewhere = commands.ranges_property(&[(0..1, "kw")]);
+    let (written, unknown, off_field) = queue(&mut world, |commands| {
         (
-            commands.set(field, UiPropertyId::TEXT_RANGES, keyword),
-            commands.set(field, UiPropertyId::TEXT_RANGES, missing),
-            commands.set(caption, UiPropertyId::TEXT_RANGES, elsewhere),
-            commands.get(field, UiPropertyId::TEXT_RANGES),
+            commands.set_text_ranges(field, &[(0..3, "kw")]),
+            commands.set_text_ranges(field, &[(0..3, "missing")]),
+            commands.set_text_ranges(caption, &[(0..1, "kw")]),
         )
     });
     frame(&mut world);
@@ -274,7 +233,16 @@ fn text_ranges_are_written_by_their_identifier_and_never_read() {
         refused(&world, off_field),
         UiCommandError::PropertyNotWritable
     );
-    assert_eq!(refused(&world, read), UiCommandError::PropertyNotReadable);
+    let read = direct_results(&world, |_| {
+        vec![acacia_ui_api::UiPresentationCommandData::ReadControlProperty(
+            acacia_ui_api::UiCommandTargetProperty {
+                command: UiCommandId::new(1),
+                element: field,
+                property: UiPropertyId::TEXT_RANGES,
+            },
+        )]
+    });
+    assert_eq!(read, vec![Err(UiCommandError::PropertyNotReadable)]);
     let store = world.resource::<UiDocumentStore>();
     let state = store.get(canvas).unwrap();
     let node = state.resolve(field).unwrap();
@@ -295,65 +263,84 @@ fn text_ranges_are_written_by_their_identifier_and_never_read() {
 
 #[test]
 fn a_refusal_says_which_part_of_the_request_was_wrong() {
-    let (mut world, canvas) = world(CONTROLS);
+    use acacia_ui_api::{UiCommandTargetProperty, UiCommandTargetValue, UiPresentationCommandData as Cmd};
+
+    let (world, canvas) = world(CONTROLS);
     let caption = element(&world, canvas, "caption");
     let switch = element(&world, canvas, "switch");
     let nothing = UiPropertyId::new(999_999);
-    let background = acacia_ui_style::longhand_id("background-image")
-        .expect("background-image is a canonical longhand");
+    let width = acacia_ui_style::longhand_id("width").expect("width is a canonical longhand");
 
-    let unknown = queue(&mut world, |commands| {
-        [
-            commands.get(caption, nothing),
-            commands.set(caption, nothing, boolean(true)),
-            commands.clear(caption, nothing),
+    let get = |id, element, property| {
+        Cmd::ReadControlProperty(UiCommandTargetProperty {
+            command: UiCommandId::new(id),
+            element,
+            property,
+        })
+    };
+    let set = |id, element, property, value| {
+        Cmd::WriteControlProperty(UiCommandTargetValue {
+            command: UiCommandId::new(id),
+            element,
+            property,
+            value,
+        })
+    };
+    let clear = |id, element, property| {
+        Cmd::ClearControlProperty(UiCommandTargetProperty {
+            command: UiCommandId::new(id),
+            element,
+            property,
+        })
+    };
+
+    let unknown = direct_results(&world, |_| {
+        vec![
+            get(1, caption, nothing),
+            set(2, caption, nothing, boolean(true)),
+            clear(3, caption, nothing),
+            get(4, caption, width),
+            set(5, caption, width, number(48.0)),
+            clear(6, caption, width),
         ]
     });
-    let unreadable = queue(&mut world, |commands| {
-        [
-            commands.get(caption, UiPropertyId::SCROLL_OFFSET),
-            // A style that holds no image has no typed value to answer with.
-            commands.get(caption, background),
+    let unreadable = direct_results(&world, |_| vec![get(1, caption, UiPropertyId::SCROLL_OFFSET)]);
+    let unwritable = direct_results(&world, |writer| {
+        let class = UiPropertyValue::new(UiPropertyValueData::String(writer.push_str("loud").unwrap()));
+        vec![
+            set(1, caption, UiPropertyId::FOCUS_WITHIN, boolean(true)),
+            set(2, caption, UiPropertyId::CLASS, class),
+            set(3, caption, UiPropertyId::STROKE_WIDTH, number(2.0)),
+            clear(4, caption, UiPropertyId::RECT),
+            clear(5, switch, UiPropertyId::CHECKED),
+            set(6, caption, UiPropertyId::CHECKED, boolean(true)),
         ]
     });
-    let unwritable = queue(&mut world, |commands| {
-        let class = commands.text_property("loud");
-        [
-            commands.set(caption, UiPropertyId::FOCUS_WITHIN, boolean(true)),
-            // A class is added and removed by name; only a binding sets one.
-            commands.set(caption, UiPropertyId::CLASS, class),
-            commands.clear(caption, UiPropertyId::RECT),
-            // An element is checked or it is not: there is nothing to clear to.
-            commands.clear(switch, UiPropertyId::CHECKED),
-            // The property is writable, but a label holds no checked state.
-            commands.set(caption, UiPropertyId::CHECKED, boolean(true)),
+    let wrong_kind = direct_results(&world, |_| {
+        vec![
+            set(1, switch, UiPropertyId::CHECKED, number(1.0)),
+            get(2, caption, UiPropertyId::CHECKED),
         ]
     });
-    let wrong_kind = queue(&mut world, |commands| {
-        [
-            commands.set(switch, UiPropertyId::CHECKED, number(1.0)),
-            commands.set(switch, UiPropertyId::VALUE, number(f64::NAN)),
-            commands.get(caption, UiPropertyId::CHECKED),
-        ]
-    });
-    let gone = queue(&mut world, |commands| {
-        commands.get(UiElementId::NONE, UiPropertyId::TEXT)
-    });
+    let mut world = world;
+    let nan = queue(&mut world, |commands| commands.set_number(switch, f64::NAN));
     frame(&mut world);
+    let gone = direct_results(&world, |_| vec![get(1, UiElementId::NONE, UiPropertyId::TEXT)]);
 
-    for command in unknown {
-        assert_eq!(refused(&world, command), UiCommandError::UnknownProperty);
+    for outcome in unknown {
+        assert_eq!(outcome, Err(UiCommandError::UnknownProperty));
     }
-    for command in unreadable {
-        assert_eq!(refused(&world, command), UiCommandError::PropertyNotReadable);
+    for outcome in unreadable {
+        assert_eq!(outcome, Err(UiCommandError::PropertyNotReadable));
     }
-    for command in unwritable {
-        assert_eq!(refused(&world, command), UiCommandError::PropertyNotWritable);
+    for outcome in unwritable {
+        assert_eq!(outcome, Err(UiCommandError::PropertyNotWritable));
     }
-    for command in wrong_kind {
-        assert_eq!(refused(&world, command), UiCommandError::WrongValueKind);
+    for outcome in wrong_kind {
+        assert_eq!(outcome, Err(UiCommandError::WrongValueKind));
     }
-    assert_eq!(refused(&world, gone), UiCommandError::UnknownElement);
+    assert_eq!(refused(&world, nan), UiCommandError::WrongValueKind);
+    assert_eq!(gone, vec![Err(UiCommandError::UnknownElement)]);
 }
 
 #[test]
@@ -361,7 +348,7 @@ fn a_direct_answer_owns_what_the_property_it_carries_names() {
     let (world, canvas) = world(PRESENTED);
     let note = element(&world, canvas, "note");
     let read = batch(|_| {
-        vec![acacia_ui_api::UiPresentationCommandData::TryGet(
+        vec![acacia_ui_api::UiPresentationCommandData::ReadControlProperty(
             acacia_ui_api::UiCommandTargetProperty {
                 command: UiCommandId::new(1),
                 element: note,
@@ -388,7 +375,7 @@ fn a_direct_answer_owns_what_the_property_it_carries_names() {
 }
 
 #[test]
-fn custom_material_properties_read_defaults_and_overrides_write_vectors_and_clear() {
+fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
     use acacia_core::{Asset, AssetId, AssetRef};
     use acacia_loader::{AssetServer, DevelopmentCatalog, MemoryProvider};
     use acacia_render::material::{
@@ -501,88 +488,35 @@ fn custom_material_properties_read_defaults_and_overrides_write_vectors_and_clea
 
     let html = format!(
         concat!(
-            r#"<html><body><div id="card" "#,
-            r#"style='-acacia-material: url("{key}"); width: 40px; height: 40px; "#,
-            r#"-acacia-material-tint: rgb(255, 0, 0);'></div></body></html>"#,
+            r#"<html><head><style>"#,
+            r#"#card {{ -acacia-material: url("{key}"); width: 40px; height: 40px; "#,
+            r#"-acacia-material-tint: rgb(255, 0, 0); }}"#,
+            r#"#card.boosted {{ -acacia-material-mix: 0.75; }}"#,
+            r#"</style></head><body><div id="card"></div></body></html>"#,
         ),
         key = instance_key,
     );
     let (mut world, canvas) = world(&html);
     world.insert_resource(server);
     let card = element(&world, canvas, "card");
-
-    let (initial_mix, initial_tint, initial_scale, bad_empty) = queue(&mut world, |commands| {
-        (
-            commands.get_material_property(card, "mix"),
-            commands.get_material_property(card, "tint"),
-            commands.get_material_property(card, "uv_scale"),
-            commands.set_material_property(card, "", UiValue::new(UiValueData::Number(1.0))),
-        )
-    });
-    frame(&mut world);
-
-    assert_eq!(served_value(&world, initial_mix), UiValueData::Number(0.5));
-    assert_eq!(
-        served_value(&world, initial_tint),
-        UiValueData::Color([1.0, 0.0, 0.0, 1.0])
-    );
-    assert_eq!(served_value(&world, initial_scale), UiValueData::Vec2([2.0, 3.0]));
-    assert_eq!(refused(&world, bad_empty), UiCommandError::UnknownProperty);
-
-    let (set_mix, set_vec3, set_vec4, same_frame_mix) = queue(&mut world, |commands| {
-        (
-            commands.set_material_property(card, "mix", UiValue::new(UiValueData::Number(0.9))),
-            commands.set_material_property(card, "offset", UiValue::new(UiValueData::Vec3([1.0, 2.0, 3.0]))),
-            commands.set_material_property(
-                card,
-                "bounds",
-                UiValue::new(UiValueData::Vec4([0.1, 0.2, 0.3, 0.4])),
-            ),
-            commands.get_material_property(card, "mix"),
-        )
-    });
-    frame(&mut world);
-    assert_eq!(served(&world, set_mix), UiCommandResultValueData::None);
-    assert_eq!(served(&world, set_vec3), UiCommandResultValueData::None);
-    assert_eq!(served(&world, set_vec4), UiCommandResultValueData::None);
-    assert_eq!(served_value(&world, same_frame_mix), UiValueData::Number(0.5));
-
-    let (read_mix, read_vec3, read_vec4, clear) = queue(&mut world, |commands| {
-        (
-            commands.get_material_property(card, "mix"),
-            commands.get_material_property(card, "offset"),
-            commands.get_material_property(card, "bounds"),
-            commands.clear_material_property(card, "mix"),
-        )
-    });
-    frame(&mut world);
-    assert_eq!(served_value(&world, read_mix), UiValueData::Number(0.9));
-    assert_eq!(
-        served_value(&world, read_vec3),
-        UiValueData::Vec3([1.0, 2.0, 3.0])
-    );
-    assert_eq!(
-        served_value(&world, read_vec4),
-        UiValueData::Vec4([0.1, 0.2, 0.3, 0.4])
-    );
-    assert_eq!(served(&world, clear), UiCommandResultValueData::None);
-
-    let read_restored = batch(|arena| {
-        let prop = arena.push_str("mix").expect("pushes property name");
-        vec![acacia_ui_api::UiPresentationCommandData::TryGetMaterialProperty(
-            acacia_ui_api::UiCommandTargetMaterialProperty {
-                command: UiCommandId::new(1),
-                element: card,
-                property: prop,
-            },
-        )]
-    });
-    let answer = crate::execute_presentation_message(&world, &read_restored).expect("direct batch decodes");
-    let message = acacia_ui_api::UiMessage::parse(&answer).expect("answer decodes");
-    let root: acacia_ui_api::UiDirectResult = message.root().expect("direct result");
-    let result = message.element(root.results, 0).expect("one result");
-    let UiCommandResultValueData::Value(val) = result.value.data().expect("value decodes") else {
-        panic!("expected direct UiValue result");
+    let read_prop = |world: &World, name: &str| {
+        let store = world.resource::<UiDocumentStore>();
+        let state = store.get(canvas).unwrap();
+        let node = state.resolve(card).unwrap();
+        state.material_property_in_world(node, world, name)
     };
-    assert_eq!(val.data().expect("data decodes"), UiValueData::Number(0.5));
+
+    assert_eq!(read_prop(&world, "mix"), Some(Value::Float(0.5)));
+    assert_eq!(read_prop(&world, "tint"), Some(Value::Color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0))));
+    assert_eq!(read_prop(&world, "uv_scale"), Some(Value::Vec2(glam::Vec2::new(2.0, 3.0))));
+
+    let boost = queue(&mut world, |commands| commands.set_class(card, "boosted", true));
+    frame(&mut world);
+    assert_eq!(served(&world, boost), UiCommandResultValueData::None);
+    assert_eq!(read_prop(&world, "mix"), Some(Value::Float(0.75)));
+
+    let unboost = queue(&mut world, |commands| commands.set_class(card, "boosted", false));
+    frame(&mut world);
+    assert_eq!(served(&world, unboost), UiCommandResultValueData::None);
+    assert_eq!(read_prop(&world, "mix"), Some(Value::Float(0.5)));
 }

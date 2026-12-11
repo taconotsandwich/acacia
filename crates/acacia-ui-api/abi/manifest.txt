@@ -8,7 +8,7 @@
 # file changes whenever the bytes on the wire change.
 
 schema_version 1
-types 162
+types 160
 events 45
 
 primitive u8 size=1 align=1 lifetime=inline
@@ -770,17 +770,6 @@ record UiCommandTargetProperty size=32 align=8 lifetime=inline
   field element: UiElementId offset=8 size=16 align=8 lifetime=inline
   field property: UiPropertyId offset=24 size=4 align=4 lifetime=inline
 
-record UiCommandTargetMaterialProperty size=32 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field property: UiStringRef offset=24 size=8 align=4 lifetime=arena
-
-record UiCommandTargetMaterialValue size=64 align=8 lifetime=arena
-  field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
-  field element: UiElementId offset=8 size=16 align=8 lifetime=inline
-  field property: UiStringRef offset=24 size=8 align=4 lifetime=arena
-  field value: UiValue offset=32 size=32 align=8 lifetime=arena
-
 record UiCommandWindow size=16 align=8 lifetime=inline
   field command: UiCommandId offset=0 size=8 align=8 lifetime=inline
   field window: u64 offset=8 size=8 align=8 lifetime=inline
@@ -883,9 +872,9 @@ record UiCommandFindAll size=24 align=8 lifetime=arena
   field selector: UiStringRef offset=16 size=8 align=4 lifetime=arena
 
 enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
-  variant TryGet = 0
-  variant TrySet = 1
-  variant TryClear = 2
+  variant ReadControlProperty = 0
+  variant WriteControlProperty = 1
+  variant ClearControlProperty = 2
   variant TryGetState = 3
   variant TrySetState = 4
   variant TrySetClass = 5
@@ -912,15 +901,12 @@ enum UiPresentationCommandKind size=4 align=4 repr=u32 lifetime=inline
   variant ReplaceDrawList = 26
   variant TryReplaceSelection = 27
   variant FindAll = 28
-  variant TryGetMaterialProperty = 29
-  variant TrySetMaterialProperty = 30
-  variant TryClearMaterialProperty = 31
   variant TryOpenModal = 32
 
 union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandKind payload_offset=8 payload_size=144 lifetime=arena
-  variant TryGet = 0 payload=UiCommandTargetProperty
-  variant TrySet = 1 payload=UiCommandTargetValue
-  variant TryClear = 2 payload=UiCommandTargetProperty
+  variant ReadControlProperty = 0 payload=UiCommandTargetProperty
+  variant WriteControlProperty = 1 payload=UiCommandTargetValue
+  variant ClearControlProperty = 2 payload=UiCommandTargetProperty
   variant TryGetState = 3 payload=UiCommandTargetState
   variant TrySetState = 4 payload=UiCommandTargetStateFlag
   variant TrySetClass = 5 payload=UiCommandTargetClass
@@ -947,9 +933,6 @@ union UiPresentationCommand size=152 align=8 discriminant=UiPresentationCommandK
   variant ReplaceDrawList = 26 payload=UiCommandDrawList
   variant TryReplaceSelection = 27 payload=UiCommandTargetText
   variant FindAll = 28 payload=UiCommandFindAll
-  variant TryGetMaterialProperty = 29 payload=UiCommandTargetMaterialProperty
-  variant TrySetMaterialProperty = 30 payload=UiCommandTargetMaterialValue
-  variant TryClearMaterialProperty = 31 payload=UiCommandTargetMaterialProperty
   variant TryOpenModal = 32 payload=UiCommandPopupAnchor
 
 enum UiCommandError size=4 align=4 repr=u32 lifetime=inline

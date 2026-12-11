@@ -50,7 +50,6 @@ impl UiMotionHost for TweenUiMotionHost {
         clock: ClockId,
         element: UiElementId,
         reduced_motion: bool,
-        suppressed: &[UiAnimTarget],
         candidates: &[UiTransitionCandidate],
     ) {
         world.resource_scope::<TweenRuntime, _>(|world, runtime| {
@@ -60,7 +59,6 @@ impl UiMotionHost for TweenUiMotionHost {
                 TweenClock::Clock(clock),
                 element,
                 reduced_motion,
-                suppressed,
                 candidates,
             );
         });
@@ -507,7 +505,7 @@ impl UiTrackBank {
 
     fn evaluate_element(
         &mut self,
-        world: &World,
+        _world: &World,
         backend: &dyn UiPropertyBackend,
         canvas: Entity,
         element: UiElementId,
@@ -527,33 +525,26 @@ impl UiTrackBank {
                 if delta > 0.0 && anim.play_state == UiPlayState::Running {
                     anim.elapsed_secs += delta;
                 }
-                let reports = anim.tracks.is_empty()
-                    || anim
-                        .tracks
-                        .iter()
-                        .any(|curve| !backend.is_immediate_suppressed(world, canvas, element, &curve.target));
-                if reports {
-                    let iter_now = anim.completed_iteration();
-                    let starts = !anim.begun && anim.elapsed_secs >= anim.delay_secs;
-                    if starts {
-                        anim.begun = true;
-                        anim.last_iteration = iter_now;
+                let iter_now = anim.completed_iteration();
+                let starts = !anim.begun && anim.elapsed_secs >= anim.delay_secs;
+                if starts {
+                    anim.begun = true;
+                    anim.last_iteration = iter_now;
+                    self.event_scratch
+                        .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Start)));
+                }
+                if anim.begun && !anim.ended && iter_now > anim.last_iteration {
+                    for _ in anim.last_iteration..iter_now {
                         self.event_scratch
-                            .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Start)));
+                            .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Update)));
                     }
-                    if anim.begun && !anim.ended && iter_now > anim.last_iteration {
-                        for _ in anim.last_iteration..iter_now {
-                            self.event_scratch
-                                .push((element, UiEventKey::animation(&anim.name, UiEventPhase::Update)));
-                        }
-                        anim.last_iteration = iter_now;
-                    }
-                    let ends = anim.begun && !anim.ended && !anim.running_at(anim.elapsed_secs);
-                    anim.ended |= ends;
-                    if ends {
-                        self.event_scratch
-                            .push((element, UiEventKey::animation(&anim.name, UiEventPhase::End)));
-                    }
+                    anim.last_iteration = iter_now;
+                }
+                let ends = anim.begun && !anim.ended && !anim.running_at(anim.elapsed_secs);
+                anim.ended |= ends;
+                if ends {
+                    self.event_scratch
+                        .push((element, UiEventKey::animation(&anim.name, UiEventPhase::End)));
                 }
                 let moving = anim.moving();
                 let flush = restyled || anim.needs_flush;
@@ -618,10 +609,6 @@ impl UiTrackBank {
                 if delta > 0.0 {
                     tr.elapsed_since_mount += delta;
                 }
-                let suppressed = backend.is_immediate_suppressed(world, canvas, element, &tr.target);
-                if suppressed {
-                    return tr.local_elapsed() < tr.duration_secs;
-                }
                 let local = tr.local_elapsed();
                 let begins = !tr.begun;
                 tr.begun |= begins;
@@ -668,9 +655,6 @@ impl UiTrackBank {
         }
 
         for state in &self.prop_scratch {
-            if backend.is_immediate_suppressed(world, canvas, element, &state.target) {
-                continue;
-            }
             if let Some(value) = &state.value {
                 self.write_scratch.push(UiCssPropertyWrite {
                     element,

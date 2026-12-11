@@ -2,7 +2,7 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 use acacia_core::{ClockId, Color, Entity};
 use acacia_ecs::World;
-use acacia_ui_api::motion::{UiAnimTarget, UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
+use acacia_ui_api::motion::{UiKeyframeTrackInput, UiMotionHost, UiMotionPort, UiTransitionCandidate};
 use acacia_ui_api::{UiBindingId, UiCollectionFieldId, UiCollectionId, UiCommandError, UiElementId};
 use acacia_ui_core::compiled::collection::CompiledListLayout;
 use acacia_ui_layout::DirtyFlags;
@@ -137,25 +137,6 @@ fn independent_rows_equal_writes_and_restyle_locality() {
     assert_eq!(
         canvas(&world, entity).style(r2_indent).margin.left,
         LengthPercentageAuto::Px(36.0)
-    );
-
-    // Typed Presentation override outranks inline-custom-property-fed longhand.
-    let margin_left = acacia_ui_style::longhand_id("margin-left").unwrap();
-    let px = crate::UiPropertyValue::new(crate::UiPropertyValueData::LengthPercentage(
-        acacia_ui_api::UiLengthPercentage {
-            value: 99.0,
-            unit: acacia_ui_api::UiLengthPercentageUnit::Px,
-        },
-    ));
-    state_mut(&mut world, entity)
-        .live_node_mut(r1_indent)
-        .unwrap()
-        .write_style(margin_left, &px, &[])
-        .unwrap();
-    settle(&mut world);
-    assert_eq!(
-        canvas(&world, entity).style(r1_indent).margin.left,
-        LengthPercentageAuto::Px(99.0)
     );
 }
 
@@ -538,7 +519,6 @@ fn transition_candidate_fires_only_after_first_projection_and_not_on_rebind_or_r
             _clock: ClockId,
             element: UiElementId,
             _reduced_motion: bool,
-            _suppressed: &[UiAnimTarget],
             candidates: &[UiTransitionCandidate],
         ) {
             if !candidates.is_empty() {

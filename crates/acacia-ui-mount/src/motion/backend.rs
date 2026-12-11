@@ -10,16 +10,9 @@ use acacia_value::Value;
 use super::targets::{apply_property_damage, is_author_important, restore_cascaded_longhand};
 use crate::action_events::{UiActionSink, UiActionSource};
 use crate::canvas::UICanvas;
-use crate::mounted::{MountedNode, UiDocumentStore};
+use crate::mounted::UiDocumentStore;
 
 pub struct MountUiPropertyBackend;
-
-fn target_suppressed(node: &MountedNode, target: &UiAnimTarget) -> bool {
-    match target {
-        UiAnimTarget::Longhand(id) => node.immediate_styles.contains(id),
-        UiAnimTarget::MaterialProperty(name) => node.holds_material_property(name),
-    }
-}
 
 impl UiPropertyBackend for MountUiPropertyBackend {
     fn is_element_alive(&self, world: &World, canvas: Entity, element: UiElementId) -> bool {
@@ -38,28 +31,6 @@ impl UiPropertyBackend for MountUiPropertyBackend {
         }
         let store = world.get_resource::<UiDocumentStore>()?;
         store.get(canvas).map(|state| state.clock)
-    }
-
-    fn is_immediate_suppressed(
-        &self,
-        world: &World,
-        canvas: Entity,
-        element: UiElementId,
-        target: &UiAnimTarget,
-    ) -> bool {
-        let Some(store) = world.get_resource::<UiDocumentStore>() else {
-            return false;
-        };
-        let Some(state) = store.get(canvas) else {
-            return false;
-        };
-        let Ok(idx) = state.resolve(element) else {
-            return false;
-        };
-        state
-            .view()
-            .live_node(idx)
-            .is_some_and(|live| target_suppressed(live.state(), target))
     }
 
     fn interpolate_target(&self, target: &UiAnimTarget, from: &Value, to: &Value, progress: f32) -> Value {
@@ -88,11 +59,7 @@ impl UiPropertyBackend for MountUiPropertyBackend {
             let Ok(node_idx) = state.resolve(write.element) else {
                 continue;
             };
-            if state
-                .view()
-                .live_node(node_idx)
-                .is_none_or(|live| target_suppressed(live.state(), &write.target))
-            {
+            if state.view().live_node(node_idx).is_none() {
                 continue;
             }
             if write.layer == UiPropertyWriteLayer::CssAnimation && is_author_important(state, node_idx, &write.target)

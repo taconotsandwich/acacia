@@ -16,7 +16,7 @@ fn table_fractional_columns_resize_with_the_viewport() {
     {
         let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
         let table = state.resolve(state.element_handle("table").unwrap()).unwrap();
-        super::set_inline_style_property(state, table, "width", &super::px_value(400.0));
+        assert!(state.live_node_mut(table).unwrap().write_class("wide", true));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

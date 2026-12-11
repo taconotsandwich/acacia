@@ -160,10 +160,6 @@ impl DomAccess for MountedDom<'_> {
             .unwrap_or(&self.dom.nodes[idx as usize].inline_style)
     }
 
-    fn presentation_declarations(&self, idx: u32) -> &[Declaration] {
-        &self.nodes[idx as usize].presentation
-    }
-
     fn is_checked(&self, idx: u32) -> bool {
         MountedDom::is_checked(*self, idx)
     }

@@ -71,7 +71,8 @@ fn virtual_list_relayouts_extent_changes_outside_the_visible_window() {
             }],
         )
         .unwrap();
-        super::set_inline_style_property(state, list(state), "row-gap", &super::px_value(5.0));
+        let list_node = list(state);
+        assert!(state.live_node_mut(list_node).unwrap().write_class("gapped", true));
     }
     ui_style_resolution_system(&mut world);
     ui_layout_system(&mut world);

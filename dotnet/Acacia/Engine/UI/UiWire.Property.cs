@@ -20,12 +20,13 @@ internal static partial class UiWire
     {
         var kind = (UiPropertyValueKind)ReadEnum(
             record, 0, UiAbi.UiPropertyValue.Vec4, "property value kind");
+        if (!UiPropertyValueLayout.TryPayloadBytes(kind, out int used))
+            throw Malformed($"unsupported control property value kind {kind}");
         RequireZero(record[4..UiAbi.UiPropertyValue.Payload], "property value reserved bytes");
         ReadOnlySpan<byte> wire = record[UiAbi.UiPropertyValue.Payload..];
-        int used = UiPropertyValueLayout.PayloadBytes(kind);
         RequireZero(wire[used..], "property value payload");
         byte[] payload = wire[..used].ToArray();
-        if (UiPropertyValueLayout.Of(kind, payload) is not { } layout)
+        if (UiPropertyValueLayout.Of(kind) is not { } layout)
             return UiPropertyValue.FromWire(kind, payload, null);
 
         Span<byte> reference = payload.AsSpan(layout.Reference, UiAbi.UiSliceRef.Size);

@@ -63,43 +63,21 @@ fn transition_and_animation_events_reach_engine_event_queue_respecting_listeners
         [(box_node, UiEventId::Transition, UiEventPhase::Cancel, opacity_subj)]
     );
 
-    // 3. Animation held by immediate style past its delay suppresses Start until released (bubbling to #outer);
+    // 3. Animation fires Start after its delay (bubbling to #outer);
     //    #blocked is stopped by #muted's acacia-on-stop="animationstart ..." and publishes nothing.
     h.set_class("#blocked", "on", true);
     h.set_class("#spin", "on", true);
+    assert_eq!(h.step(0.0), []);
     assert_eq!(h.step(0.1), []);
-    let spin_el = h.element("#spin");
-    let canvas = h.canvas;
-    h.world_mut()
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .write_style_now(
-            spin_el,
-            opacity_id(),
-            &UiPropertyValue::new(UiPropertyValueData::Number(0.8)),
-        )
-        .unwrap();
-    assert_eq!(h.step(0.5), []);
-    assert_close(h.opacity("#spin"), 0.8);
-
-    h.world_mut()
-        .resource_mut::<UiDocumentStore>()
-        .get_mut(canvas)
-        .unwrap()
-        .live_node_mut(spin_node)
-        .unwrap()
-        .clear_style(opacity_id())
-        .unwrap();
     assert_eq!(
-        h.step(0.1),
+        h.step(0.45),
         [
             (spin_node, UiEventId::Animation, UiEventPhase::Start, fade_subj),
             (outer_node, UiEventId::Animation, UiEventPhase::Start, fade_subj),
         ]
     );
     assert_eq!(
-        h.step(0.9),
+        h.step(1.0),
         [
             (spin_node, UiEventId::Animation, UiEventPhase::End, fade_subj),
             (outer_node, UiEventId::Animation, UiEventPhase::End, fade_subj),

@@ -9,7 +9,6 @@ mod compiled;
 
 use acacia_ui_api::{UiElementId, UiStateId};
 
-use crate::test_support::number_value;
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{
     MediaEnvironment, PseudoState, StyleContext, StyleResolver, intern_custom_state, parse_stylesheet,
@@ -21,15 +20,9 @@ mod collection;
 mod liveness;
 mod parts;
 mod select;
-mod style_storage;
 
 /// The document both mounts of these tests share.
 const MARKUP: &str = r#"<html><body><div id="panel"><span id="label">authored</span></div></body></html>"#;
-
-/// The identifier of one canonical longhand, by CSS name.
-fn longhand(css_name: &str) -> acacia_ui_api::UiPropertyId {
-    crate::longhand_id(css_name).expect("test names a canonical longhand")
-}
 
 /// The node an authored id names.
 fn node(state: &MountedUiInstance, authored_id: &str) -> u32 {
@@ -56,13 +49,6 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
     first.nodes[panel as usize].pseudo_state.insert(PseudoState::HOVER);
     first.nodes[panel as usize].scroll_offset = [0.0, 24.0];
     assert_eq!(first.live_node_mut(label).unwrap().write_text("written"), Ok(true));
-    assert_eq!(
-        first
-            .live_node_mut(panel)
-            .unwrap()
-            .write_style(longhand("opacity"), &number_value(0.5), &[]),
-        Ok(true)
-    );
     assert!(first.live_node_mut(panel).unwrap().write_class("active", true));
     assert!(
         first
@@ -77,7 +63,6 @@ fn two_mounts_of_one_document_keep_their_own_runtime_state() {
     assert_eq!(second.nodes[panel as usize].pseudo_state, PseudoState::empty());
     assert_eq!(second.nodes[panel as usize].scroll_offset, [0.0, 0.0]);
     assert_eq!(second.direct_text_content(label).as_deref(), Some("authored"));
-    assert!(second.view().presentation(panel).is_empty());
     assert!(!second.classes_at(panel).iter().any(|class| class == "active"));
     assert!(second.custom_states_at(panel).is_empty());
     assert_eq!(second.value_at(panel, "data-open"), None);

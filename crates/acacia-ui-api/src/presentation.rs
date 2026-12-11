@@ -2,12 +2,11 @@
 //! shared across Rust UI producers and editor plugins.
 
 use crate::{
-    UiActionEvent as WireActionEvent, UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange as WireCollectionChange,
+    UiActionEvent as WireActionEvent, UiBindingId, UiBindingUpdate, UiCollectionChange as WireCollectionChange,
     UiCollectionChangeData, UiCollectionFieldId, UiCollectionFieldValue, UiCollectionInsert,
     UiCollectionKey as WireCollectionKey, UiCollectionMove, UiCollectionRecord as WireCollectionRecord,
-    UiCollectionUpdate, UiKeywordId, UiLengthPercentage, UiMessage, UiMessageWriter, UiOptionCollectionKey,
-    UiPropertyValue as WirePropertyValue, UiPropertyValueData, UiSliceRef, UiStringRef, UiValue as WireValue,
-    UiValueData,
+    UiCollectionUpdate, UiMessage, UiMessageWriter, UiOptionCollectionKey, UiSliceRef, UiStringRef,
+    UiValue as WireValue, UiValueData,
 };
 
 /// A semantic UI action and its validated wire arena, borrowed for a callback.
@@ -134,39 +133,6 @@ impl UiValue {
                 WireValue::new(UiValueData::CollectionKeys(keys))
             }
         })
-    }
-}
-
-/// A typed value for one property, a style longhand or element state.
-#[derive(Clone, Debug, PartialEq)]
-pub enum UiPropertyValue {
-    Keyword(UiKeywordId),
-    Boolean(bool),
-    Integer(i64),
-    Number(f64),
-    Pixels(f32),
-    Percent(f32),
-    Color([f32; 4]),
-    Text(String),
-}
-
-impl UiPropertyValue {
-    /// Encodes this property value into `writer`.
-    pub fn write(&self, writer: &mut UiMessageWriter) -> Result<WirePropertyValue, String> {
-        Ok(WirePropertyValue::new(match self {
-            Self::Keyword(value) => UiPropertyValueData::Keyword(*value),
-            Self::Boolean(value) => UiPropertyValueData::Boolean(UiBool::new(*value)),
-            Self::Integer(value) => UiPropertyValueData::Integer(*value),
-            Self::Number(value) => UiPropertyValueData::Number(finite(*value)?),
-            Self::Pixels(value) => {
-                UiPropertyValueData::LengthPercentage(UiLengthPercentage::px(finite(f64::from(*value))? as f32))
-            }
-            Self::Percent(value) => {
-                UiPropertyValueData::LengthPercentage(UiLengthPercentage::percent(finite(f64::from(*value))? as f32))
-            }
-            Self::Color(value) => UiPropertyValueData::Color(*value),
-            Self::Text(value) => UiPropertyValueData::String(push_str(writer, value)?),
-        }))
     }
 }
 

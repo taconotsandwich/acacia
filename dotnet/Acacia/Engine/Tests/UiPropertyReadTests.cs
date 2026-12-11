@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using Acacia.Engine.Mathematics;
 using Acacia.Engine.UI;
 using Xunit;
 
@@ -21,8 +20,8 @@ public sealed class UiPropertyReadTests
         using var builder = new UiMessageBuilder();
         Span<byte> arguments = stackalloc byte[UiAbi.UiCommandTargetValue.Size];
         arguments.Clear();
-        builder.Style(arguments, UiAbi.UiCommandTargetValue.value, value);
-        ReadOnlySpan<byte> written = builder.Finish(UiAbi.UiPresentationCommand.TrySet, arguments);
+        builder.ControlProperty(arguments, UiAbi.UiCommandTargetValue.value, value);
+        ReadOnlySpan<byte> written = builder.Finish(UiAbi.UiPresentationCommand.WriteControlProperty, arguments);
 
         int result = (written.Length + 7) & ~7;
         byte[] message = new byte[result + UiAbi.UiCommandResult.Size];
@@ -73,18 +72,6 @@ public sealed class UiPropertyReadTests
         Assert.Equal(-3, integer);
         Assert.True(RoundTrip(UiPropertyValue.Boolean(true)).TryGetBoolean(out bool flag));
         Assert.True(flag);
-        Assert.True(RoundTrip(UiPropertyValue.Keyword(UiKeywordId.Absolute)).TryGetKeyword(out UiKeywordId keyword));
-        Assert.Equal(UiKeywordId.Absolute, keyword);
-        Assert.True(RoundTrip(UiPropertyValue.Percent(40)).TryGetLength(out UiLengthPercentage length));
-        Assert.Equal(UiLengthPercentage.Percent(40), length);
-        Assert.True(RoundTrip(UiPropertyValue.Angle(1.5f)).TryGetAngle(out float radians));
-        Assert.Equal(1.5f, radians);
-        Assert.True(RoundTrip(UiPropertyValue.Duration(-0.25f)).TryGetDuration(out float seconds));
-        Assert.Equal(-0.25f, seconds);
-        Assert.True(RoundTrip(UiPropertyValue.Color(1, 0.25f, 0.5f, 1)).TryGetColor(out Color color));
-        Assert.Equal(new Color(1, 0.25f, 0.5f, 1), color);
-        Assert.True(RoundTrip(UiPropertyValue.Color(new Color(1, 0.25f, 0.5f, 1))).TryGetColor(out Color structColor));
-        Assert.Equal(new Color(1, 0.25f, 0.5f, 1), structColor);
         Guid asset = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
         Assert.True(RoundTrip(UiPropertyValue.AssetId(asset)).TryGetAssetId(out Guid readAsset));
         Assert.Equal(asset, readAsset);
@@ -102,8 +89,7 @@ public sealed class UiPropertyReadTests
         Assert.Equal(0, integer);
         Assert.False(number.TryGetKeys(out var keys));
         Assert.Empty(keys);
-        // A default value says Keyword and carries nothing.
-        Assert.False(default(UiPropertyValue).TryGetKeyword(out _));
+        Assert.False(default(UiPropertyValue).TryGetBoolean(out _));
     }
 
     [Fact]
@@ -181,33 +167,16 @@ public sealed class UiPropertyReadTests
     public void AValueReadBackIsWrittenAgainByteForByte()
     {
         UiPropertyValue[] values = [
-            UiPropertyValue.Transforms([UiTransformOp.Scale(2, 3), UiTransformOp.Rotate(1)]),
-            UiPropertyValue.Transforms([
-                UiTransformOp.Perspective(400), UiTransformOp.TranslateZ(-5), UiTransformOp.Rotate3d(1, 1, 0, 0.5f),
-                UiTransformOp.Scale3d(1, 2, -1), UiTransformOp.Matrix3d([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 4, 0, 1]),
-            ]),
-            UiPropertyValue.Tracks([
-                UiTrack.Repeat(1, 2, 3), UiTrack.MinMax(3), UiTrack.FitContent(UiLengthPercentage.Percent(50)),
-                UiTrack.Length(UiLengthPercentage.Pixels(20)), UiTrack.Fraction(1),
-            ]),
-            UiPropertyValue.Shadows([new(default, default, default, default, Color.White)]),
-            UiPropertyValue.Filters([UiFilterItem.Brightness(2)]),
-            UiPropertyValue.TimingFunctions([Ease.Steps(4)]),
-            UiPropertyValue.Properties([UiPropertyId.Opacity, UiPropertyId.Color]),
-            UiPropertyValue.AnimationNames(["fade", null, "入場"]),
-            UiPropertyValue.AnimationNames([]),
-            UiPropertyValue.LinearGradient(0.5f, [
-                new(new Color(1, 0, 0, 1)),
-                new(new Color(0, 0, 0, 1), UiLengthPercentage.Percent(80)),
-            ]),
-            UiPropertyValue.ClipPolygon([UiPosition2.Pixels(0, 0), UiPosition2.Pixels(4, 0), UiPosition2.Pixels(0, 4)]),
-            UiPropertyValue.ClipCircle(UiLengthPercentage.Percent(50), UiPosition2.Pixels(1, 2)),
+            UiPropertyValue.Boolean(true),
+            UiPropertyValue.Integer(-12),
+            UiPropertyValue.Number(3.5),
+            UiPropertyValue.AssetId(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff")),
+            UiPropertyValue.Text("入場"),
+            UiPropertyValue.Position(UiPosition2.Pixels(4, 8)),
+            UiPropertyValue.Key(new(UiCollectionKeyKind.Text, 0, "alpha")),
             UiPropertyValue.Keys([new(UiCollectionKeyKind.Text, 0, "a"), new(UiCollectionKeyKind.Integer, 2, string.Empty)]),
             UiPropertyValue.Ranges([new(0, 2, "kw"), new(3, 5, string.Empty)]),
             UiPropertyValue.Range(new(4, 1, string.Empty)),
-            UiPropertyValue.Vec2(1.5f, -2.5f),
-            UiPropertyValue.Vec3(1f, 2f, 3f),
-            UiPropertyValue.Vec4(0.1f, 0.2f, 0.3f, 0.4f),
         ];
         foreach (UiPropertyValue value in values)
         {
@@ -224,6 +193,11 @@ public sealed class UiPropertyReadTests
         byte[] message = Answer(UiPropertyValue.Number(1));
         int record = Record(message);
         UiMessageBuilder.U32(message, record, UiAbi.UiPropertyValue.Vec4 + 1);
+        Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
+
+        // Non-control property value kinds are refused on the control wire surface.
+        message = Answer(UiPropertyValue.Number(1));
+        UiMessageBuilder.U32(message, record, (uint)UiPropertyValueKind.Color);
         Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
 
         message = Answer(UiPropertyValue.Number(1));
@@ -244,9 +218,9 @@ public sealed class UiPropertyReadTests
         UiMessageBuilder.U32(message, record + UiAbi.UiPropertyValue.Payload, (uint)message.Length);
         Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
 
-        message = Answer(UiPropertyValue.AnimationNames(["fade"]));
-        int names = (int)BinaryPrimitives.ReadUInt32LittleEndian(message.AsSpan(record + UiAbi.UiPropertyValue.Payload));
-        UiMessageBuilder.U32(message, names, 8);
+        message = Answer(UiPropertyValue.Ranges([new(0, 2, "kw")]));
+        int ranges = (int)BinaryPrimitives.ReadUInt32LittleEndian(message.AsSpan(record + UiAbi.UiPropertyValue.Payload));
+        UiMessageBuilder.U32(message, ranges + UiAbi.UiRange.@class, 8);
         Assert.Throws<InvalidDataException>(() => UiWire.DecodeResult(message));
     }
 }

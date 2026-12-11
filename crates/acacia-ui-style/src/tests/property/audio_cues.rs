@@ -1,14 +1,16 @@
 use acacia_core::AssetId;
 use acacia_ui_api::audio_cue::AudioCueSource;
-use acacia_ui_api::{UiEventId, UiEventPhase, UiPropertyValue, UiPropertyValueData};
+use acacia_ui_api::{UiEventId, UiEventPhase};
 
 use super::*;
 use crate::media::MediaEnvironment;
+use crate::parser::CssDropReason;
 use crate::pseudo::PseudoState;
 use crate::selector::DomAccess;
-use crate::specified::PresentationRefusal;
-use crate::specified::presentation_declarations;
-use crate::{CssProperty, StyleContext, StyleResolver, descriptor_by_name, parse_stylesheet, rebase_css_urls};
+use crate::{
+    CssProperty, StyleContext, StyleResolver, descriptor_by_name, parse_inline_style_with_diagnostics,
+    parse_stylesheet, rebase_css_urls,
+};
 
 struct SingleDom {
     tag: &'static str,
@@ -98,11 +100,10 @@ fn old_audio_cue_names_and_group_shorthands_are_unknown_properties() {
         "-acacia-audio-cue-press",
     ];
     for name in legacy {
-        assert_eq!(
-            presentation_declarations(name, "url(\"ui.wav\")"),
-            Err(PresentationRefusal::UnknownProperty),
-            "{name} must not parse"
-        );
+        let (decls, diagnostics) = parse_inline_style_with_diagnostics(&format!("{name}: url(\"ui.wav\")"));
+        assert!(decls.is_empty(), "{name} must not parse");
+        assert_eq!(diagnostics.len(), 1);
+        assert_eq!(diagnostics[0].reason, CssDropReason::UnknownProperty);
     }
 }
 
@@ -176,18 +177,6 @@ fn clearing_every_slot_returns_to_canonical_default() {
     assert_ne!(cues, AudioCues::default());
     cues.set_slot(AudioCueSlot::Click, AudioCue::NONE);
     assert_eq!(cues, AudioCues::default());
-}
-
-#[test]
-fn typed_volume_rejects_negative_values() {
-    let volume = descriptor_by_name(AUDIO_CUE_VOLUME_PROPERTY).unwrap();
-    let bad = UiPropertyValue::new(UiPropertyValueData::Number(-0.5));
-    assert!(volume.declaration_from_value(&bad, &[]).is_err());
-    let good = UiPropertyValue::new(UiPropertyValueData::Number(0.75));
-    assert_eq!(
-        volume.declaration_from_value(&good, &[]),
-        Ok(CssProperty::AudioCueVolume(0.75))
-    );
 }
 
 #[test]

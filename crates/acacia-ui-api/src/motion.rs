@@ -193,14 +193,6 @@ mod ecs_ports {
 
         fn canvas_effective_clock(&self, world: &World, canvas: Entity) -> Option<ClockId>;
 
-        fn is_immediate_suppressed(
-            &self,
-            world: &World,
-            canvas: Entity,
-            element: UiElementId,
-            target: &UiAnimTarget,
-        ) -> bool;
-
         /// Interpolate two animated values according to `target`'s CSS rules.
         fn interpolate_target(&self, target: &UiAnimTarget, from: &Value, to: &Value, progress: f32) -> Value {
             let _ = target;
@@ -241,7 +233,6 @@ mod ecs_ports {
     pub trait UiMotionHost: Send + Sync + 'static {
         fn collect_canvas_transition_elements(&self, world: &World, canvas: Entity, out: &mut Vec<UiElementId>);
 
-        #[allow(clippy::too_many_arguments)]
         fn reconcile_element_transitions(
             &self,
             world: &mut World,
@@ -249,7 +240,6 @@ mod ecs_ports {
             clock: ClockId,
             element: UiElementId,
             reduced_motion: bool,
-            suppressed: &[UiAnimTarget],
             candidates: &[UiTransitionCandidate],
         );
 

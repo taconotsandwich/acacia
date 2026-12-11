@@ -7,6 +7,7 @@ const GEOMETRY: &str = concat!(
     r#"<html><head><style>"#,
     r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }"#,
     r#"#near { position: absolute; left: 0; top: 0; width: 16px; height: 16px; }"#,
+    r#"#near.wide { width: 48px; }"#,
     r#"#far { position: absolute; left: 16px; top: 16px; width: 16px; height: 16px; }"#,
     r#"</style></head><body><div id="near"></div><div id="far"></div></body></html>"#,
 );

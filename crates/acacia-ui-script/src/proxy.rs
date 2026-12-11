@@ -244,8 +244,8 @@ impl Proxy {
             Command::TryGetDocumentInstance(args) => Reach::Answered(self.document_instance(args.canvas)),
             Command::TryFindElement(args) => Reach::Answered(self.find_element(args, arena)),
             Command::ResolveState(args) => Reach::Answered(super::query::resolve_state(arena, args)),
-            Command::TrySet(_)
-            | Command::TryClear(_)
+            Command::WriteControlProperty(_)
+            | Command::ClearControlProperty(_)
             | Command::TrySetState(_)
             | Command::TrySetClass(_)
             | Command::TryFocus(_)
@@ -260,11 +260,8 @@ impl Proxy {
             | Command::ApplyCollectionDiff(_)
             | Command::TrySetTreeExpanded(_)
             | Command::ReplaceDrawList(_)
-            | Command::TryReplaceSelection(_)
-            | Command::TrySetMaterialProperty(_)
-            | Command::TryClearMaterialProperty(_) => Reach::Recorded,
-            Command::TryGet(_)
-            | Command::TryGetMaterialProperty(_)
+            | Command::TryReplaceSelection(_) => Reach::Recorded,
+            Command::ReadControlProperty(_)
             | Command::TryGetState(_)
             | Command::MoveFocus(_)
             | Command::TryGetBinding(_)

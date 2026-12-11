@@ -5,6 +5,7 @@ use acacia_ui_api::{UiCollectionFieldId, UiCollectionId};
 pub const MARKUP: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
 table { width: 300px; height: 124px; }
+table.wide { width: 400px; }
 thead { height: 24px; }
 </style><template name="row"><tr id="row" acacia-item-key="$key" style="height: 20px">
 <td id="label" acacia-bind-text="$item.label"></td>

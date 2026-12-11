@@ -1,8 +1,8 @@
 # acacia-ui-api
 
 The language-neutral UI contract: identities, values, actions,
-commands, snapshots and style payloads that cross every UI language
-boundary, with their checked byte layout and codecs.
+control commands, bindings, snapshots and wire payloads that cross every
+UI language boundary, with their checked byte layout and codecs.
 
 Package: none. Zone: runtime.
 
@@ -16,9 +16,10 @@ Package: none. Zone: runtime.
   declarations themselves.
 - Holds the authoring inventory types and `merge_authoring_fragments`.
 - Defines the ports other systems fill without linking the UI: input
-  (`UiInputPort`), gestures, CSS motion (`UiMotionPort`, `UiPropertyPort`)
-  and audio cues (`UiAudioCuePlayer`), plus the schedule set names they
-  run in.
+  (`UiInputPort`), gestures, CSS-only motion (`UiMotionPort`,
+  `UiPropertyPort`, `UiPropertyBackend` for CSS transitions and
+  `@keyframes`) and audio cues (`UiAudioCuePlayer`), plus the schedule
+  set names they run in.
 - Owns no renderer, platform backend or document model.
 
 ## Layout
@@ -28,11 +29,11 @@ Package: none. Zone: runtime.
 | `src/abi.rs`, `src/abi/` | `AbiRecord`, `AbiType`, scalar and compound codecs, record macros |
 | `src/arena.rs`, `src/message.rs`, `src/message/` | `UiSliceRef`, `UiStringRef`, `UiMessage`, `UiMessageWriter`, limits |
 | `src/manifest.rs`, `src/manifest/` | the checked manifest text and its type registry |
-| `src/ids.rs`, `src/property.rs` | `UiElementId`, `UiPropertyId` and the other identities |
+| `src/ids.rs`, `src/property.rs` | `UiElementId`, event-visible and control `UiPropertyId`s, and the other identities |
 | `src/value.rs`, `src/option.rs` | `UiValue`, collection keys, named option records |
-| `src/style.rs`, `src/style/` | typed style payloads: lengths, gradients, filters, transforms, tracks |
+| `src/style.rs`, `src/style/` | shared wire value types and geometry/paint primitives used by controls, draw lists and CSS |
 | `src/action.rs`, `src/action/`, `src/input.rs` | semantic action records, `UI_EVENT_TABLE`, `UI_EVENT_NAMES`, `UiEventSet`, pointer facts |
-| `src/command.rs`, `src/command/` | presentation commands, queries and their results |
+| `src/command.rs`, `src/command/` | control-property, class, state, binding, collection, query and draw commands and their results |
 | `src/binding.rs`, `src/snapshot.rs`, `src/geometry.rs` | bindings, collections, snapshots, rects and hit tests |
 | `src/presentation.rs` | owned Rust-side presentation records |
 | `src/navigation.rs` | focus, scrolling, selection and popup vocabulary |
@@ -45,9 +46,11 @@ Package: none. Zone: runtime.
 - `UiActionBatch`, `UiActionEvent`, `UiActionPayload`: what happened,
   keyed by `UiEventId` and `UiEventPhase` through `UI_EVENT_TABLE`,
   with `UiEventSet` addressing `(id, phase)` pairs by bit.
-- `UiPresentationCommand` and `UiCommandResult`: what a script asks of
-  the UI and the answer.
-- `UiValue`, `UiPropertyValue`: runtime values and typed style values.
+- `UiPresentationCommand` and `UiCommandResult`: control, class, state,
+  binding, collection and query operations a script asks of the UI and
+  their answers.
+- `UiValue`, `UiPropertyValue`: runtime binding/collection values and
+  wire control-property payloads.
 - `UiAuthoringFragment`, `UiAuthoringManifest`, `UiAuthoringEntryId`:
   the authoring inventory and its merge result.
 

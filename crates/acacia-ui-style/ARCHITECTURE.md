@@ -26,7 +26,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules |
 | `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`) |
-| `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, presentation declarations, refusals |
+| `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes, compile and match |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach |
 | `src/computed.rs` | `ComputedStyle` |
@@ -49,19 +49,21 @@ Package: `acacia-ui`. Zone: runtime.
 - `CanonicalSelector`: a compiled selector matched through `DomAccess`.
 - `StyleResolver` with `StyleContext`: the cascade; `ComputedStyle` is
   its result.
-- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: what a rule or
-  a runtime presentation write says before the cascade reads it.
+- `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: what an authored
+  rule or inline `style` attribute says before the cascade reads it;
+  bound numeric inputs update custom properties in place on the element's
+  inline declarations via `Declaration::set_custom_property_number`.
 
 ## Invariants and decisions
 
-1. The registry is the only property table. A longhand is writable at
-   runtime exactly when it has a row, and the written value is checked
-   against that row's grammar. Identifiers are explicit numbers in the
-   reserved `UI_PROPERTY_BLOCKS` ranges, never declaration positions.
+1. The registry is the only property table. Identifiers are explicit
+   numbers in the reserved `UI_PROPERTY_BLOCKS` ranges, never declaration
+   positions.
 2. Shorthands have no identifier: they expand into longhands before the
-   cascade, so none is a runtime mutation target.
-3. A runtime presentation override outranks everything the document
-   says about the element, `!important` included.
+   cascade.
+3. The cascade follows CSS origin order (user-agent then author, reversed
+   under `!important`) with bound custom properties flowing through the
+   element's inline declarations.
 4. The cascade picks a winner before reading any value: a losing
    declaration is never read, and one that refuses to read leaves its
    longhand inherited or initial, with a `StyleDiagnostic` from
@@ -93,12 +95,8 @@ Package: `acacia-ui`. Zone: runtime.
     so an author restyling a control starts from a bare box.
     `base-select` keeps everything `auto` keeps and lets a select's
     options show `::checkmark`.
-11. A value written again and again keeps the storage it has.
-    `UiPropertyDescriptor::write_value_into` writes a canonical value
-    over a declaration's own payload where that payload is a one-layer
-    list, and `apply_changed` compares a row's field and writes it in
-    place, so once a layer list is stored, rewriting it allocates
-    nothing.
+11. `apply_changed` compares a row's field and writes it in place so
+    unchanged or repeated declarations keep existing storage.
 
 ## Dependencies
 

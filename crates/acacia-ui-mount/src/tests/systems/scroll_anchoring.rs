@@ -8,8 +8,8 @@ fn a_box_resting_at_its_start_holds_nothing_still() {
     // viewport shows at its top edge. Growing the box back pushes that row
     // down, and a box that held it still would scroll away from its own start
     // -- which is exactly what stops a list from growing into its own top.
-    restyle(&mut world, entity, "grower", "height", &px_value(0.0));
-    restyle(&mut world, entity, "grower", "height", &px_value(60.0));
+    restyle_class(&mut world, entity, "grower", "h0", true);
+    restyle_class(&mut world, entity, "grower", "h60", true);
     assert_eq!(
         offset_of(&world, entity, "#viewport"),
         [0.0, 0.0],

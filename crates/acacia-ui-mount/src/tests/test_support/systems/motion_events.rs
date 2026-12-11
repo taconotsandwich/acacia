@@ -5,7 +5,7 @@ use super::*;
 use crate::action_events::UiActionQueueExt;
 use acacia_core::Entity;
 use acacia_ui_api::motion::{UiPropertyBackend, UiPropertyPort};
-use acacia_ui_api::{UiActionId, UiEventKey, UiPropertyValue, UiPropertyValueData};
+use acacia_ui_api::{UiActionId, UiEventKey};
 
 pub const PAGE: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; }
@@ -120,23 +120,6 @@ pub fn listener_delivery_and_suppression() {
         ),
         [(outer, UiEventId::Animation, UiEventPhase::Start, fade())]
     );
-
-    // Immediate style suppresses via backend check.
-    let element = state(&mut world, entity).identify(outer);
-    state(&mut world, entity)
-        .write_style_now(
-            element,
-            opacity_id,
-            &UiPropertyValue::new(UiPropertyValueData::Number(0.8)),
-        )
-        .unwrap();
-    let backend: &'static dyn UiPropertyBackend = world.resource::<UiPropertyPort>().backend();
-    assert!(backend.is_immediate_suppressed(
-        &world,
-        entity,
-        element,
-        &acacia_ui_api::motion::UiAnimTarget::Longhand(opacity_id),
-    ));
 }
 
 pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
@@ -171,7 +154,6 @@ pub fn an_element_that_names_a_rule_compiles_tracks_through_the_motion_port() {
             _clock: acacia_core::ClockId,
             _element: UiElementId,
             _reduced_motion: bool,
-            _suppressed: &[UiAnimTarget],
             _candidates: &[UiTransitionCandidate],
         ) {
         }

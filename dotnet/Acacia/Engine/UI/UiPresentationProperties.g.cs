@@ -5,54 +5,73 @@ using System.Collections.Immutable;
 namespace Acacia.Engine.UI;
 
 /// <summary>
-/// Typed access to element state. Each member is one row of the engine's
-/// property registry read or written through <see cref="TryGet"/>,
-/// <see cref="TrySet"/> and <see cref="TryClear"/>; a state that may hold
-/// nothing reads as <c>null</c> and is emptied by writing <c>null</c>.
+/// Typed access to element state. Each member is one control row of the
+/// engine's state-property table; a state that may hold nothing reads as
+/// <c>null</c> and is emptied by writing <c>null</c>.
 /// </summary>
 public sealed partial class UiPresentation
 {
+    private const uint ControlText = 1000;
+    private const uint ControlValue = 1001;
+    private const uint ControlSelectedIndex = 1002;
+    private const uint ControlSelectedKeys = 1003;
+    private const uint ControlChecked = 1004;
+    private const uint ControlSelectedKey = 1005;
+    private const uint ControlEnabled = 1006;
+    private const uint ControlVisible = 1007;
+    private const uint ControlExpanded = 1008;
+    private const uint ControlReadonly = 1009;
+    private const uint ControlInputMode = 1010;
+    private const uint ControlImage = 1011;
+    private const uint ControlPath = 1013;
+    private const uint ControlKeyClaims = 1014;
+    private const uint ControlScrollOffset = 1015;
+    private const uint ControlRect = 1016;
+    private const uint ControlFocusWithin = 1017;
+    private const uint ControlTextRanges = 1050;
+    private const uint ControlTextSelection = 1051;
+
     /// <summary>Read the <c>text</c> of <paramref name="element"/>.</summary>
     public bool TryGetText(UiElementId element, out string value)
     {
         value = string.Empty;
-        return TryGet(element, UiPropertyId.Text, out UiPropertyValue? read)
+        return TryGetControl(element, ControlText, out UiPropertyValue? read)
             && read is { } held && held.TryGetText(out value);
     }
 
     /// <summary>Write the <c>text</c> of <paramref name="element"/>.</summary>
     public bool TrySetText(UiElementId element, string value) =>
-        TrySet(element, UiPropertyId.Text, UiPropertyValue.Text(value));
+        TrySetControl(element, ControlText, UiPropertyValue.Text(value));
 
     /// <summary>Read the <c>value</c> of <paramref name="element"/>.</summary>
     public bool TryGetValue(UiElementId element, out double value)
     {
         value = default;
-        return TryGet(element, UiPropertyId.Value, out UiPropertyValue? read)
+        return TryGetControl(element, ControlValue, out UiPropertyValue? read)
             && read is { } held && held.TryGetNumber(out value);
     }
 
     /// <summary>Write the <c>value</c> of <paramref name="element"/>.</summary>
     public bool TrySetValue(UiElementId element, double value) =>
-        TrySet(element, UiPropertyId.Value, UiPropertyValue.Number(value));
+        TrySetControl(element, ControlValue, UiPropertyValue.Number(value));
 
     /// <summary>Read the <c>value</c> of <paramref name="element"/>.</summary>
     public bool TryGetValue(UiElementId element, out string value)
     {
         value = string.Empty;
-        return TryGet(element, UiPropertyId.Value, out UiPropertyValue? read)
+        return TryGetControl(element, ControlValue, out UiPropertyValue? read)
             && read is { } held && held.TryGetText(out value);
     }
 
     /// <summary>Write the <c>value</c> of <paramref name="element"/>.</summary>
     public bool TrySetValue(UiElementId element, string value) =>
-        TrySet(element, UiPropertyId.Value, UiPropertyValue.Text(value));
+        TrySetControl(element, ControlValue, UiPropertyValue.Text(value));
 
     /// <summary>Read the <c>selected-index</c> of <paramref name="element"/>.</summary>
     public bool TryGetSelectedIndex(UiElementId element, out long? value)
     {
         value = null;
-        if (!TryGet(element, UiPropertyId.SelectedIndex, out UiPropertyValue? read)) return false;
+        if (!TryGetControl(element, ControlSelectedIndex, out UiPropertyValue? read)) return false;
         if (read is not { } held) return true;
         if (!held.TryGetInteger(out long present)) return false;
         value = present;
@@ -62,38 +81,38 @@ public sealed partial class UiPresentation
     /// <summary>Write the <c>selected-index</c> of <paramref name="element"/>.</summary>
     public bool TrySetSelectedIndex(UiElementId element, long? value) =>
         value is { } present
-            ? TrySet(element, UiPropertyId.SelectedIndex, UiPropertyValue.Integer(present))
-            : TryClear(element, UiPropertyId.SelectedIndex);
+            ? TrySetControl(element, ControlSelectedIndex, UiPropertyValue.Integer(present))
+            : TryClearControl(element, ControlSelectedIndex);
 
     /// <summary>Read the <c>selected-keys</c> of <paramref name="element"/>.</summary>
     public bool TryGetSelectedKeys(UiElementId element, out ImmutableArray<UiCollectionKey> value)
     {
         value = [];
-        return TryGet(element, UiPropertyId.SelectedKeys, out UiPropertyValue? read)
+        return TryGetControl(element, ControlSelectedKeys, out UiPropertyValue? read)
             && read is { } held && held.TryGetKeys(out value);
     }
 
     /// <summary>Write the <c>selected-keys</c> of <paramref name="element"/>.</summary>
     public bool TrySetSelectedKeys(UiElementId element, IReadOnlyList<UiCollectionKey> value) =>
-        TrySet(element, UiPropertyId.SelectedKeys, UiPropertyValue.Keys(value));
+        TrySetControl(element, ControlSelectedKeys, UiPropertyValue.Keys(value));
 
     /// <summary>Read the <c>checked</c> of <paramref name="element"/>.</summary>
     public bool TryGetChecked(UiElementId element, out bool value)
     {
         value = default;
-        return TryGet(element, UiPropertyId.Checked, out UiPropertyValue? read)
+        return TryGetControl(element, ControlChecked, out UiPropertyValue? read)
             && read is { } held && held.TryGetBoolean(out value);
     }
 
     /// <summary>Write the <c>checked</c> of <paramref name="element"/>.</summary>
     public bool TrySetChecked(UiElementId element, bool value) =>
-        TrySet(element, UiPropertyId.Checked, UiPropertyValue.Boolean(value));
+        TrySetControl(element, ControlChecked, UiPropertyValue.Boolean(value));
 
     /// <summary>Read the <c>selected-key</c> of <paramref name="element"/>.</summary>
     public bool TryGetSelectedKey(UiElementId element, out UiCollectionKey? value)
     {
         value = null;
-        if (!TryGet(element, UiPropertyId.SelectedKey, out UiPropertyValue? read)) return false;
+        if (!TryGetControl(element, ControlSelectedKey, out UiPropertyValue? read)) return false;
         if (read is not { } held) return true;
         if (!held.TryGetKey(out UiCollectionKey present)) return false;
         value = present;
@@ -103,66 +122,66 @@ public sealed partial class UiPresentation
     /// <summary>Write the <c>selected-key</c> of <paramref name="element"/>.</summary>
     public bool TrySetSelectedKey(UiElementId element, UiCollectionKey? value) =>
         value is { } present
-            ? TrySet(element, UiPropertyId.SelectedKey, UiPropertyValue.Key(present))
-            : TryClear(element, UiPropertyId.SelectedKey);
+            ? TrySetControl(element, ControlSelectedKey, UiPropertyValue.Key(present))
+            : TryClearControl(element, ControlSelectedKey);
 
     /// <summary>Read the <c>enabled</c> of <paramref name="element"/>.</summary>
     public bool TryGetEnabled(UiElementId element, out bool value)
     {
         value = default;
-        return TryGet(element, UiPropertyId.Enabled, out UiPropertyValue? read)
+        return TryGetControl(element, ControlEnabled, out UiPropertyValue? read)
             && read is { } held && held.TryGetBoolean(out value);
     }
 
     /// <summary>Write the <c>enabled</c> of <paramref name="element"/>.</summary>
     public bool TrySetEnabled(UiElementId element, bool value) =>
-        TrySet(element, UiPropertyId.Enabled, UiPropertyValue.Boolean(value));
+        TrySetControl(element, ControlEnabled, UiPropertyValue.Boolean(value));
 
     /// <summary>Read the <c>visible</c> of <paramref name="element"/>.</summary>
     public bool TryGetVisible(UiElementId element, out bool value)
     {
         value = default;
-        return TryGet(element, UiPropertyId.Visible, out UiPropertyValue? read)
+        return TryGetControl(element, ControlVisible, out UiPropertyValue? read)
             && read is { } held && held.TryGetBoolean(out value);
     }
 
     /// <summary>Write the <c>visible</c> of <paramref name="element"/>.</summary>
     public bool TrySetVisible(UiElementId element, bool value) =>
-        TrySet(element, UiPropertyId.Visible, UiPropertyValue.Boolean(value));
+        TrySetControl(element, ControlVisible, UiPropertyValue.Boolean(value));
 
     /// <summary>Write the <c>expanded</c> of <paramref name="element"/>.</summary>
     public bool TrySetExpanded(UiElementId element, bool value) =>
-        TrySet(element, UiPropertyId.Expanded, UiPropertyValue.Boolean(value));
+        TrySetControl(element, ControlExpanded, UiPropertyValue.Boolean(value));
 
     /// <summary>Write the <c>readonly</c> of <paramref name="element"/>.</summary>
     public bool TrySetReadonly(UiElementId element, bool value) =>
-        TrySet(element, UiPropertyId.Readonly, UiPropertyValue.Boolean(value));
+        TrySetControl(element, ControlReadonly, UiPropertyValue.Boolean(value));
 
     /// <summary>Write the <c>input-mode</c> of <paramref name="element"/>.</summary>
     public bool TrySetInputMode(UiElementId element, string value) =>
-        TrySet(element, UiPropertyId.InputMode, UiPropertyValue.Text(value));
+        TrySetControl(element, ControlInputMode, UiPropertyValue.Text(value));
 
     /// <summary>Write the <c>image</c> of <paramref name="element"/>.</summary>
     public bool TrySetImage(UiElementId element, Guid value) =>
-        TrySet(element, UiPropertyId.Image, UiPropertyValue.AssetId(value));
+        TrySetControl(element, ControlImage, UiPropertyValue.AssetId(value));
 
     /// <summary>Write the <c>path</c> of <paramref name="element"/>.</summary>
     public bool TrySetPath(UiElementId element, string value) =>
-        TrySet(element, UiPropertyId.Path, UiPropertyValue.Text(value));
+        TrySetControl(element, ControlPath, UiPropertyValue.Text(value));
 
     /// <summary>Write the <c>key-claims</c> of <paramref name="element"/>.</summary>
     public bool TrySetKeyClaims(UiElementId element, string value) =>
-        TrySet(element, UiPropertyId.KeyClaims, UiPropertyValue.Text(value));
+        TrySetControl(element, ControlKeyClaims, UiPropertyValue.Text(value));
 
     /// <summary>Write the <c>scroll-offset</c> of <paramref name="element"/>.</summary>
     public bool TrySetScrollOffset(UiElementId element, UiPosition2 value) =>
-        TrySet(element, UiPropertyId.ScrollOffset, UiPropertyValue.Position(value));
+        TrySetControl(element, ControlScrollOffset, UiPropertyValue.Position(value));
 
     /// <summary>Read the <c>rect</c> of <paramref name="element"/>.</summary>
     public bool TryGetRect(UiElementId element, out UiElementRect value)
     {
         value = default;
-        return TryGet(element, UiPropertyId.Rect, out UiPropertyValue? read)
+        return TryGetControl(element, ControlRect, out UiPropertyValue? read)
             && read is { } held && held.TryGetRect(out value);
     }
 
@@ -170,27 +189,23 @@ public sealed partial class UiPresentation
     public bool TryGetFocusWithin(UiElementId element, out bool value)
     {
         value = default;
-        return TryGet(element, UiPropertyId.FocusWithin, out UiPropertyValue? read)
+        return TryGetControl(element, ControlFocusWithin, out UiPropertyValue? read)
             && read is { } held && held.TryGetBoolean(out value);
     }
 
-    /// <summary>Write the <c>stroke-width</c> of <paramref name="element"/>.</summary>
-    public bool TrySetStrokeWidth(UiElementId element, double value) =>
-        TrySet(element, UiPropertyId.StrokeWidth, UiPropertyValue.Number(value));
-
     /// <summary>Write the <c>text-ranges</c> of <paramref name="element"/>.</summary>
     public bool TrySetTextRanges(UiElementId element, IReadOnlyList<UiTextRange> value) =>
-        TrySet(element, UiPropertyId.TextRanges, UiPropertyValue.Ranges(value));
+        TrySetControl(element, ControlTextRanges, UiPropertyValue.Ranges(value));
 
     /// <summary>Read the <c>text-selection</c> of <paramref name="element"/>.</summary>
     public bool TryGetTextSelection(UiElementId element, out UiTextRange value)
     {
         value = default;
-        return TryGet(element, UiPropertyId.TextSelection, out UiPropertyValue? read)
+        return TryGetControl(element, ControlTextSelection, out UiPropertyValue? read)
             && read is { } held && held.TryGetRange(out value);
     }
 
     /// <summary>Write the <c>text-selection</c> of <paramref name="element"/>.</summary>
     public bool TrySetTextSelection(UiElementId element, UiTextRange value) =>
-        TrySet(element, UiPropertyId.TextSelection, UiPropertyValue.Range(value));
+        TrySetControl(element, ControlTextSelection, UiPropertyValue.Range(value));
 }

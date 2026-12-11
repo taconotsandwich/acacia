@@ -212,11 +212,6 @@ impl<'a> MountedDom<'a> {
         self.nodes[idx as usize].custom_states.binary_search(&state).is_ok()
     }
 
-    /// The style overrides written onto this element at runtime.
-    pub fn presentation(self, idx: u32) -> &'a [Declaration] {
-        &self.nodes[idx as usize].presentation
-    }
-
     /// The dynamic image source attached to this element, when a package
     /// attached one.
     pub fn dynamic_image(self, idx: u32) -> Option<UiDynamicSourceId> {

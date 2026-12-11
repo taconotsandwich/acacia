@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use acacia_ui_api::{STATE_PROPERTIES, UiPropertyAccess, UiPropertyId, UiPropertyValueKind};
+use acacia_ui_api::{STATE_PROPERTIES, UiPropertyAccess, UiPropertyId, UiPropertyValueKind, UiStateProperty};
 
 use super::*;
 
@@ -78,29 +78,28 @@ fn no_name_or_identifier_is_carried_by_two_properties() {
 }
 
 #[test]
-fn a_property_is_found_by_identifier_or_name_in_either_half() {
-    let width = UiProperty::named("width").unwrap();
-    assert!(matches!(width, UiProperty::Style(_)));
-    assert_eq!(UiProperty::find(width.id()).unwrap().name(), "width");
+fn style_longhands_and_element_state_are_found_in_their_own_tables() {
+    let width = descriptor_by_name("width").unwrap();
+    assert_eq!(descriptor(width.id()).unwrap().name(), "width");
+    assert!(UiStateProperty::find(width.id()).is_none());
 
-    let text = UiProperty::find(UiPropertyId::TEXT).unwrap();
-    assert!(matches!(text, UiProperty::State(_)));
-    assert_eq!(text.name(), "text");
-    assert_eq!(UiProperty::named("text").unwrap().id(), UiPropertyId::TEXT);
-    assert_eq!(text.value_kinds(), [UiPropertyValueKind::String]);
+    let text = UiStateProperty::find(UiPropertyId::TEXT).unwrap();
+    assert_eq!(text.name, "text");
+    assert_eq!(text.kinds, [UiPropertyValueKind::String]);
+    assert!(descriptor(UiPropertyId::TEXT).is_none());
 
-    assert!(UiProperty::find(UiPropertyId::new(999)).is_none());
-    assert!(UiProperty::named("margin").is_none(), "a shorthand");
+    assert!(descriptor(UiPropertyId::new(999)).is_none());
+    assert!(UiStateProperty::find(UiPropertyId::new(999)).is_none());
+    assert!(descriptor_by_name("margin").is_none(), "a shorthand");
 }
 
 #[test]
-fn a_longhand_is_read_and_written_as_its_kinds_and_animated_as_its_row_says() {
+fn a_longhand_allows_only_animation_from_outside_the_cascade() {
     for row in longhands() {
         let access = row.access();
-        let valued = !row.value_kinds().is_empty();
-        assert_eq!(access.allows(UiPropertyAccess::READ), valued, "{}", row.name());
-        assert_eq!(access.allows(UiPropertyAccess::WRITE), valued, "{}", row.name());
-        assert_eq!(access.allows(UiPropertyAccess::CLEAR), valued, "{}", row.name());
+        assert!(!access.allows(UiPropertyAccess::READ), "{}", row.name());
+        assert!(!access.allows(UiPropertyAccess::WRITE), "{}", row.name());
+        assert!(!access.allows(UiPropertyAccess::CLEAR), "{}", row.name());
         assert_eq!(
             access.allows(UiPropertyAccess::ANIMATE),
             row.interpolation() != UiInterpolation::Discrete,
@@ -113,7 +112,7 @@ fn a_longhand_is_read_and_written_as_its_kinds_and_animated_as_its_row_says() {
 
 #[test]
 fn element_state_says_what_may_be_done_with_it() {
-    let access = |id| UiProperty::find(id).unwrap().access();
+    let access = |id| UiStateProperty::find(id).unwrap().access;
     let all = UiPropertyAccess::READ
         .with(UiPropertyAccess::WRITE)
         .with(UiPropertyAccess::BIND);

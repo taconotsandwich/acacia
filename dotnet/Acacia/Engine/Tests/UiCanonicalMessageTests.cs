@@ -16,12 +16,12 @@ public class UiCanonicalMessageTests
         UiMessageBuilder.U64(arguments, 0, 1);
         UiMessageBuilder.Element(arguments, UiAbi.UiCommandTargetValue.element, new(9, 3));
         UiMessageBuilder.U32(arguments, UiAbi.UiCommandTargetValue.property, (uint)UiPropertyId.SelectedKeys);
-        builder.Style(arguments, UiAbi.UiCommandTargetValue.value, UiPropertyValue.Keys(new[] {
+        builder.ControlProperty(arguments, UiAbi.UiCommandTargetValue.value, UiPropertyValue.Keys(new[] {
             new UiCollectionKey(UiCollectionKeyKind.Integer, 0, string.Empty),
             new UiCollectionKey(UiCollectionKeyKind.Text, 0, string.Empty),
             new UiCollectionKey(UiCollectionKeyKind.Text, 0, "typed key"),
         }));
-        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySet, arguments);
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.WriteControlProperty, arguments);
         var args = Arguments(message);
         int list = UiAbi.UiCommandTargetValue.value + UiAbi.UiPropertyValue.Payload;
         int keys = (int)U32(args, list);
@@ -60,25 +60,29 @@ public class UiCanonicalMessageTests
     }
 
     [Fact]
-    public void CompoundStyleRelocatesNestedStringsWithoutChangingItsOwnedArena()
+    public void CompoundControlValueRelocatesNestedStringsWithoutChangingItsOwnedArena()
     {
-        var style = UiPropertyValue.AnimationNames(new string?[] { "pulse", null, "fade" });
-        byte[] owned = style.Arena.ToArray();
+        var ranges = UiPropertyValue.Ranges(new UiTextRange[] {
+            new(0, 4, "keyword"),
+            new(4, 6, string.Empty),
+            new(6, 10, "string"),
+        });
+        byte[] owned = ranges.Arena.ToArray();
         for (int padding = 1; padding < 17; padding++)
         {
             using var builder = new UiMessageBuilder();
             builder.Push(new byte[padding], 1);
             byte[] args = new byte[UiAbi.UiCommandTargetValue.Size];
             UiMessageBuilder.U64(args, 0, 1);
-            builder.Style(args, UiAbi.UiCommandTargetValue.value, style);
-            ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySet, args);
+            builder.ControlProperty(args, UiAbi.UiCommandTargetValue.value, ranges);
+            ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.WriteControlProperty, args);
             int payload = UiAbi.UiCommandTargetValue.value + UiAbi.UiPropertyValue.Payload;
             int list = (int)U32(Arguments(message), payload);
             Assert.Equal(3u, U32(Arguments(message), payload + 4));
-            Assert.Equal("pulse", ReadString(message, list));
-            Assert.Equal(0u, U32(message, list + UiAbi.UiStringRef.Size));
-            Assert.Equal("fade", ReadString(message, list + 2 * UiAbi.UiStringRef.Size));
-            Assert.Equal(owned, style.Arena.ToArray());
+            Assert.Equal("keyword", ReadString(message, list + UiAbi.UiRange.@class));
+            Assert.Equal(0u, U32(message, list + UiAbi.UiRange.Size + UiAbi.UiRange.@class));
+            Assert.Equal("string", ReadString(message, list + 2 * UiAbi.UiRange.Size + UiAbi.UiRange.@class));
+            Assert.Equal(owned, ranges.Arena.ToArray());
         }
     }
 
@@ -107,26 +111,30 @@ public class UiCanonicalMessageTests
     }
 
     [Fact]
-    public void ArenaGrowthPreservesUtf8AndNestedStyleReferences()
+    public void ArenaGrowthPreservesUtf8AndNestedControlReferences()
     {
         using var builder = new UiMessageBuilder();
         string text = new string('界', 4096) + " status";
         Span<byte> reference = stackalloc byte[UiAbi.UiStringRef.Size];
         builder.Text(reference, 0, text);
-        var style = UiPropertyValue.AnimationNames(new string?[] { "pulse", null, new string('a', 4096) });
+        var ranges = UiPropertyValue.Ranges(new UiTextRange[] {
+            new(0, 5, "keyword"),
+            new(5, 6, string.Empty),
+            new(6, 4102, new string('a', 4096)),
+        });
         Span<byte> args = stackalloc byte[UiAbi.UiCommandTargetValue.Size];
         args.Clear();
         UiMessageBuilder.U64(args, 0, 1);
-        builder.Style(args, UiAbi.UiCommandTargetValue.value, style);
-        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySet, args);
+        builder.ControlProperty(args, UiAbi.UiCommandTargetValue.value, ranges);
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.WriteControlProperty, args);
         Assert.Equal(text, System.Text.Encoding.UTF8.GetString(message.Slice((int)U32(reference, 0), (int)U32(reference, 4))));
         int list = (int)U32(Arguments(message), UiAbi.UiCommandTargetValue.value + UiAbi.UiPropertyValue.Payload);
-        Assert.Equal("pulse", ReadString(message, list));
-        Assert.Equal(new string('a', 4096), ReadString(message, list + 2 * UiAbi.UiStringRef.Size));
+        Assert.Equal("keyword", ReadString(message, list + UiAbi.UiRange.@class));
+        Assert.Equal(new string('a', 4096), ReadString(message, list + 2 * UiAbi.UiRange.Size + UiAbi.UiRange.@class));
 
         using var nested = new UiMessageBuilder();
         nested.Push(new byte[message.Length * 2], 8);
-        Assert.Equal("pulse", ReadString(message, list));
+        Assert.Equal("keyword", ReadString(message, list + UiAbi.UiRange.@class));
     }
 
     private static string ReadString(ReadOnlySpan<byte> message, int reference) =>
@@ -254,20 +262,4 @@ public class UiCanonicalMessageTests
     }
     private static uint U32(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(bytes[offset..]);
     private static float F32(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadSingleLittleEndian(bytes[offset..]);
-
-    [Fact]
-    public void MaterialValueCommandsAndVectorUiValuesEncodeCanonicalLayout()
-    {
-        using var builder = new UiMessageBuilder();
-        byte[] args = new byte[UiAbi.UiCommandTargetMaterialValue.Size];
-        UiMessageBuilder.U64(args, UiAbi.UiCommandTargetMaterialValue.command, 1);
-        UiMessageBuilder.Element(args, UiAbi.UiCommandTargetMaterialValue.element, new(4, 2));
-        builder.Text(args, UiAbi.UiCommandTargetMaterialValue.property, "offset");
-        var vec3 = new System.Numerics.Vector3(1.0f, 2.0f, 3.0f);
-        builder.Value(args, UiAbi.UiCommandTargetMaterialValue.value, new UiValue.Vec3(vec3));
-        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.TrySetMaterialProperty, args);
-        var encoded = Arguments(message);
-        Assert.Equal((uint)UiValueKind.Vec3, U32(encoded, UiAbi.UiCommandTargetMaterialValue.value));
-        Assert.Equal(ValueShape.Vec3, new UiValue.Vec3(vec3).ValueShape);
-    }
 }

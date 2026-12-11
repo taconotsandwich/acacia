@@ -1,8 +1,17 @@
 use super::*;
 use crate::custom::CustomProperties;
-use crate::specified::presentation_declarations;
 use crate::units;
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
+
+/// Parse one `name: value` inline declaration list, returning `Err` if dropped.
+fn parse_decl_list(name: &str, value: &str) -> Result<Vec<Declaration>, Vec<CssDiagnostic>> {
+    let (declarations, diagnostics) = parse_inline_style_with_diagnostics(&format!("{name}: {value}"));
+    if diagnostics.is_empty() && !declarations.is_empty() {
+        Ok(declarations)
+    } else {
+        Err(diagnostics)
+    }
+}
 
 /// Every longhand the first rule of `css` declares, in cascade order.
 fn properties(css: &str) -> Vec<CssProperty> {
@@ -20,9 +29,9 @@ fn single_property(css: &str) -> CssProperty {
     props.remove(0)
 }
 
-/// The one longhand a `name: value` runtime override writes.
+/// The one longhand an inline `name: value` declaration writes.
 fn inline_longhand(name: &str, value: &str) -> CssProperty {
-    let declarations = presentation_declarations(name, value).expect("the grammar accepts this override");
+    let declarations = parse_decl_list(name, value).expect("the grammar accepts this declaration");
     let [declaration] = declarations.as_slice() else {
         panic!("expected one longhand from `{name}: {value}`");
     };

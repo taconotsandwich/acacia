@@ -181,103 +181,103 @@ impl UiPresentationCommands {
 
     /// Read an element's text.
     pub fn get_text(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::TEXT)
+        self.get_control(element, UiPropertyId::TEXT)
     }
 
     /// Write an element's text.
     pub fn set_text(&mut self, element: UiElementId, text: &str) -> UiCommandId {
-        let text = self.text_property(text);
-        self.set(element, UiPropertyId::TEXT, text)
+        let text = UiPropertyValue::new(Data::String(self.arena.push_str(text)));
+        self.set_control(element, UiPropertyId::TEXT, text)
     }
 
     /// Read an element's number.
     pub fn get_number(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::VALUE)
+        self.get_control(element, UiPropertyId::VALUE)
     }
 
     /// Write an element's number.
     pub fn set_number(&mut self, element: UiElementId, number: f64) -> UiCommandId {
-        self.set(element, UiPropertyId::VALUE, UiPropertyValue::new(Data::Number(number)))
+        self.set_control(element, UiPropertyId::VALUE, UiPropertyValue::new(Data::Number(number)))
     }
 
     /// Read whether an element is checked.
     pub fn get_checked(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::CHECKED)
+        self.get_control(element, UiPropertyId::CHECKED)
     }
 
     /// Write whether an element is checked.
     pub fn set_checked(&mut self, element: UiElementId, checked: bool) -> UiCommandId {
-        self.set(element, UiPropertyId::CHECKED, flag(checked))
+        self.set_control(element, UiPropertyId::CHECKED, flag(checked))
     }
 
     /// Read whether an element is enabled.
     pub fn get_enabled(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::ENABLED)
+        self.get_control(element, UiPropertyId::ENABLED)
     }
 
     /// Write whether an element is enabled.
     pub fn set_enabled(&mut self, element: UiElementId, enabled: bool) -> UiCommandId {
-        self.set(element, UiPropertyId::ENABLED, flag(enabled))
+        self.set_control(element, UiPropertyId::ENABLED, flag(enabled))
     }
 
     /// Read whether an element is visible.
     pub fn get_visible(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::VISIBLE)
+        self.get_control(element, UiPropertyId::VISIBLE)
     }
 
     /// Read whether an element or one of its descendants holds UI focus.
     pub fn get_focus_within(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::FOCUS_WITHIN)
+        self.get_control(element, UiPropertyId::FOCUS_WITHIN)
     }
 
     /// Write whether an element is visible.
     pub fn set_visible(&mut self, element: UiElementId, visible: bool) -> UiCommandId {
-        self.set(element, UiPropertyId::VISIBLE, flag(visible))
+        self.set_control(element, UiPropertyId::VISIBLE, flag(visible))
     }
 
     /// Read an element's selected index.
     pub fn get_selected_index(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::SELECTED_INDEX)
+        self.get_control(element, UiPropertyId::SELECTED_INDEX)
     }
 
     /// Write an element's selected index, or clear it with `None`.
     pub fn set_selected_index(&mut self, element: UiElementId, index: Option<i64>) -> UiCommandId {
         match index {
-            Some(index) => self.set(
+            Some(index) => self.set_control(
                 element,
                 UiPropertyId::SELECTED_INDEX,
                 UiPropertyValue::new(Data::Integer(index)),
             ),
-            None => self.clear(element, UiPropertyId::SELECTED_INDEX),
+            None => self.clear_control(element, UiPropertyId::SELECTED_INDEX),
         }
     }
 
     /// Read an element's selected key.
     pub fn get_selected_key(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::SELECTED_KEY)
+        self.get_control(element, UiPropertyId::SELECTED_KEY)
     }
 
     /// Write an element's selected key, or clear it with `None`.
     pub fn set_selected_key(&mut self, element: UiElementId, key: Option<UiCollectionKey>) -> UiCommandId {
         match key {
-            Some(key) => self.set(
+            Some(key) => self.set_control(
                 element,
                 UiPropertyId::SELECTED_KEY,
                 UiPropertyValue::new(Data::CollectionKey(key)),
             ),
-            None => self.clear(element, UiPropertyId::SELECTED_KEY),
+            None => self.clear_control(element, UiPropertyId::SELECTED_KEY),
         }
     }
 
     /// Read an element's selected keys.
     pub fn get_selected_keys(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::SELECTED_KEYS)
+        self.get_control(element, UiPropertyId::SELECTED_KEYS)
     }
 
     /// Write an element's selected keys.
     pub fn set_selected_keys(&mut self, element: UiElementId, keys: &[UiCollectionKey]) -> UiCommandId {
         let keys = self.arena.push_slice(keys);
-        self.set(
+        self.set_control(
             element,
             UiPropertyId::SELECTED_KEYS,
             UiPropertyValue::new(Data::CollectionKeyList(keys)),
@@ -388,7 +388,7 @@ impl UiPresentationCommands {
 
     /// Read an element's box.
     pub fn get_element_rect(&mut self, element: UiElementId) -> UiCommandId {
-        self.get(element, UiPropertyId::RECT)
+        self.get_control(element, UiPropertyId::RECT)
     }
 
     /// Bring an element into view through the ordinary ancestor scroll state.

@@ -1104,23 +1104,6 @@ internal static class UiAbi
         internal const int @element = 8;
         internal const int @property = 24;
     }
-    internal static class UiCommandTargetMaterialProperty
-    {
-        internal const int Size = 32;
-        internal const int Align = 8;
-        internal const int @command = 0;
-        internal const int @element = 8;
-        internal const int @property = 24;
-    }
-    internal static class UiCommandTargetMaterialValue
-    {
-        internal const int Size = 64;
-        internal const int Align = 8;
-        internal const int @command = 0;
-        internal const int @element = 8;
-        internal const int @property = 24;
-        internal const int @value = 32;
-    }
     internal static class UiCommandWindow
     {
         internal const int Size = 16;
@@ -1280,9 +1263,9 @@ internal static class UiAbi
     {
         internal const int Size = 4;
         internal const int Align = 4;
-        internal const uint TryGet = 0;
-        internal const uint TrySet = 1;
-        internal const uint TryClear = 2;
+        internal const uint ReadControlProperty = 0;
+        internal const uint WriteControlProperty = 1;
+        internal const uint ClearControlProperty = 2;
         internal const uint TryGetState = 3;
         internal const uint TrySetState = 4;
         internal const uint TrySetClass = 5;
@@ -1309,9 +1292,6 @@ internal static class UiAbi
         internal const uint ReplaceDrawList = 26;
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
-        internal const uint TryGetMaterialProperty = 29;
-        internal const uint TrySetMaterialProperty = 30;
-        internal const uint TryClearMaterialProperty = 31;
         internal const uint TryOpenModal = 32;
     }
     internal static class UiPresentationCommand
@@ -1319,9 +1299,9 @@ internal static class UiAbi
         internal const int Size = 152;
         internal const int Align = 8;
         internal const int Payload = 8;
-        internal const uint TryGet = 0;
-        internal const uint TrySet = 1;
-        internal const uint TryClear = 2;
+        internal const uint ReadControlProperty = 0;
+        internal const uint WriteControlProperty = 1;
+        internal const uint ClearControlProperty = 2;
         internal const uint TryGetState = 3;
         internal const uint TrySetState = 4;
         internal const uint TrySetClass = 5;
@@ -1348,9 +1328,6 @@ internal static class UiAbi
         internal const uint ReplaceDrawList = 26;
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
-        internal const uint TryGetMaterialProperty = 29;
-        internal const uint TrySetMaterialProperty = 30;
-        internal const uint TryClearMaterialProperty = 31;
         internal const uint TryOpenModal = 32;
     }
     internal static class UiCommandError
@@ -1572,7 +1549,7 @@ public enum UiCommandError : uint
 }
 
 /// <summary>Which payload a <see cref="UiPropertyValue"/> carries.</summary>
-public enum UiPropertyValueKind : uint
+internal enum UiPropertyValueKind : uint
 {
     Keyword = 0,
     Boolean = 1,

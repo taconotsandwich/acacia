@@ -5,9 +5,8 @@ use super::{
 use acacia_ecs::World;
 use acacia_events::EngineEventQueue;
 use acacia_ui_api::{
-    AbiError, AbiType, UiClipPath, UiClipPathData, UiClipPolygon, UiCommandResult, UiCommandResultValue,
-    UiCommandResultValueData, UiDirectResult, UiFilterList, UiGradient, UiMessage, UiMessageRootKind, UiMessageWriter,
-    UiPropertyValue, UiPropertyValueData, UiRange, UiSliceRef, UiTransformList,
+    AbiError, AbiType, UiCommandResult, UiCommandResultValue, UiCommandResultValueData, UiDirectResult, UiMessage,
+    UiMessageRootKind, UiMessageWriter, UiPropertyValue, UiPropertyValueData, UiRange, UiSliceRef,
 };
 use acacia_ui_mount::{
     UiDocumentStore,
@@ -108,34 +107,6 @@ fn rewrite_property(
     use UiPropertyValueData as P;
     let data = match value.data()? {
         P::String(text) => P::String(rewrite_str(text, arena, writer)?),
-        P::TrackList(list) => P::TrackList(rewrite_list(list, arena, writer)?),
-        P::TransformList(list) => P::TransformList(UiTransformList {
-            operations: rewrite_list(list.operations, arena, writer)?,
-        }),
-        P::ShadowList(list) => P::ShadowList(rewrite_list(list, arena, writer)?),
-        P::Gradient(gradient) => P::Gradient(UiGradient {
-            stops: rewrite_list(gradient.stops, arena, writer)?,
-            ..gradient
-        }),
-        P::ClipPath(clip) => match clip.data()? {
-            UiClipPathData::Polygon(polygon) => P::ClipPath(UiClipPath::new(UiClipPathData::Polygon(UiClipPolygon {
-                points: rewrite_list(polygon.points, arena, writer)?,
-                ..polygon
-            }))),
-            _ => return Ok(value),
-        },
-        P::FilterList(list) => P::FilterList(UiFilterList {
-            items: rewrite_list(list.items, arena, writer)?,
-        }),
-        P::TimingFunctionList(list) => P::TimingFunctionList(rewrite_list(list, arena, writer)?),
-        P::PropertyIdList(list) => P::PropertyIdList(rewrite_list(list, arena, writer)?),
-        P::AnimationNameList(list) => {
-            let mut names = records(list, arena)?;
-            for name in &mut names {
-                *name = rewrite_str(*name, arena, writer)?;
-            }
-            P::AnimationNameList(writer.push_list(&names)?)
-        }
         P::CollectionKey(key) => P::CollectionKey(rewrite_key(key, arena, writer)?),
         P::CollectionKeyList(keys) => P::CollectionKeyList(rewrite_keys(keys, arena, writer)?),
         P::Range(range) => P::Range(UiRange {

@@ -26,7 +26,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `commands` | `UiPresentationCommands`: typed builders over the canonical records, declared element access, a frame request |
-| `apply`, `query`, `collection`, `collection_focus`, `text_selection`, `tree`, `draw`, `property` | One frame's commands applied in order, each answered with a `UiCommandResult`; `property` serves read, write and clear by registry row |
+| `apply`, `query`, `collection`, `collection_focus`, `text_selection`, `tree`, `draw`, `property` | One frame's commands applied in order, each answered with a `UiCommandResult`; `property` serves control-property reads, writes and clears by state-property row |
 | `value`, `arena` | Wire values to mounted values and back; `UiMessageArena`, `arena_str`, `arena_slice` |
 | `project`, `snapshot` | Projecting declared elements via `LiveNode` into `UiDocumentSnapshot`s; `UiPresentationSnapshot`; `UiScriptCommandResults` between passes |
 | `action` | `UiActionEvent` with its own arena; `UiScriptActionCursor` |

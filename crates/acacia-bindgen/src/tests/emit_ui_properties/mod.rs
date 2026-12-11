@@ -4,10 +4,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use acacia_ui_api::STATE_PROPERTIES;
-use acacia_ui_style::{keyword_identity, keyword_spellings, longhands};
+use acacia_ui_api::{STATE_PROPERTIES, UiPropertyAccess};
+use acacia_ui_style::longhands;
 
-use super::{CSHARP_KEYWORD_IDS_PATH, CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, pascal_case};
+use super::{CSHARP_PROPERTY_IDS_PATH, emit_csharp_property_surfaces, is_event_control_subject, pascal_case};
 use crate::api_sources::workspace_root;
 use crate::emit_ui_property_accessors::CSHARP_PROPERTY_ACCESSORS_PATH;
 
@@ -86,39 +86,47 @@ fn check_surface(path: &Path, emitted: &str) {
     );
 }
 
-/// Every property with the name managed code spells it by: the canonical
-/// longhands, then element state.
+/// Every event-subject property with the name managed code spells it by:
+/// animatable CSS longhands plus `-acacia-material`, then control-change
+/// subjects.
 fn registry() -> Vec<(u32, String)> {
-    let style = longhands().iter().map(|row| (row.id().get(), pascal_case(row.name())));
-    let state = STATE_PROPERTIES.iter().map(|row| (row.id.get(), pascal_case(row.name)));
+    let style = longhands()
+        .iter()
+        .filter(|row| row.access().allows(UiPropertyAccess::ANIMATE) || row.name() == "-acacia-material")
+        .map(|row| (row.id().get(), pascal_case(row.name())));
+    let state = STATE_PROPERTIES
+        .iter()
+        .filter(|row| is_event_control_subject(row.id))
+        .map(|row| (row.id.get(), pascal_case(row.name)));
     style.chain(state).collect()
 }
 
-/// The enum carries the registry's identifiers, in the registry's order, and
-/// nothing else. `acacia-ui-style`'s
-/// `longhand_ids_are_pinned_so_inserting_a_property_renumbers_nothing` and
-/// `element_state_keeps_its_identifiers_and_names` pin the registry itself row
-/// for row, so this closes the loop from the managed surface back to those
-/// pinned tables; the managed half of the same lock is
-/// `UIPresentationApiValidationTests.PropertyIdsPinTheEngineNumbering`.
+/// The enum carries the reachable event-subject identifiers, in the registry's
+/// order, and nothing else.
 #[test]
 fn the_enum_carries_the_registry_identifiers() {
     let registry = registry();
-    assert!(registry.len() > STATE_PROPERTIES.len());
-    assert_eq!(members(&emitted(CSHARP_PROPERTY_IDS_PATH)), registry);
-}
-
-/// The keyword enum carries one member per spelling the registry accepts,
-/// numbered by the spelling rather than by the property, so managed code names
-/// `None` once and the engine decides which properties take it.
-#[test]
-fn the_keyword_enum_carries_one_member_per_spelling() {
-    let spellings: Vec<(u32, String)> = keyword_spellings()
-        .into_iter()
-        .map(|spelling| (keyword_identity(spelling).get(), pascal_case(spelling)))
-        .collect();
-    assert!(!spellings.is_empty());
-    assert_eq!(members(&emitted(CSHARP_KEYWORD_IDS_PATH)), spellings);
+    let emitted = members(&emitted(CSHARP_PROPERTY_IDS_PATH));
+    assert_eq!(emitted, registry);
+    assert!(emitted.contains(&(60, "Width".to_string())));
+    assert!(emitted.contains(&(150, "BackgroundColor".to_string())));
+    assert!(emitted.contains(&(153, "BackgroundPosition".to_string())));
+    assert!(emitted.contains(&(321, "AcaciaMaterial".to_string())));
+    assert!(emitted.contains(&(1000, "Text".to_string())));
+    assert!(emitted.contains(&(1001, "Value".to_string())));
+    assert!(emitted.contains(&(1002, "SelectedIndex".to_string())));
+    assert!(emitted.contains(&(1003, "SelectedKeys".to_string())));
+    assert!(emitted.contains(&(1051, "TextSelection".to_string())));
+    assert!(!emitted.iter().any(|(_, name)| matches!(
+        name.as_str(),
+        "Display"
+            | "BackgroundImage"
+            | "TransitionProperty"
+            | "AcaciaAudioCuePointerenter"
+            | "Checked"
+            | "Rect"
+            | "StrokeWidth"
+    )));
 }
 
 /// The committed file is read back as well as emitted, so an enum edited by
@@ -148,14 +156,15 @@ fn typed_accessors_follow_what_each_row_allows() {
     // A selection may hold nothing.
     assert!(has("bool TryGetSelectedIndex(UiElementId element, out long? value)"));
     assert!(has("bool TrySetSelectedIndex(UiElementId element, long? value)"));
-    assert!(has("TryClear(element, UiPropertyId.SelectedIndex)"));
+    assert!(has("TryClearControl(element, ControlSelectedIndex)"));
     // An empty list is how several keys hold nothing.
-    assert!(!has("TryClear(element, UiPropertyId.SelectedKeys)"));
+    assert!(!has("TryClearControl(element, ControlSelectedKeys)"));
     // Read-only and write-only state get one half.
     assert!(has("TryGetRect(") && !has("TrySetRect("));
     assert!(has("TrySetExpanded(") && !has("TryGetExpanded("));
-    // A class is added and removed by name, not set.
+    // Bind-only state gets no direct control accessor.
     assert!(!has("Class("));
+    assert!(!has("StrokeWidth("));
 }
 
 #[test]
