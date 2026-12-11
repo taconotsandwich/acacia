@@ -44,7 +44,6 @@ const CONTROLLED_PLAY_CHILD_FIXTURE: &str =
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ProfileScope {
     None,
-    ImportWorker,
     PlayChild,
     AcaciaCli,
 }
@@ -59,10 +58,13 @@ pub struct Fixture {
     pub published: &'static str,
 }
 
+/// Built with every package under any profile: the tests that import
+/// through it, in many crates, enable model and other import packages in
+/// their projects whatever packages their own build scopes.
 pub const IMPORT_WORKER: Fixture = Fixture {
     name: "import-worker",
     args: IMPORT_FIXTURE_WORKER_BUILD_ARGS,
-    scope: ProfileScope::ImportWorker,
+    scope: ProfileScope::None,
     executable: binary("import fixture worker", &["acacia-import-worker"]),
     published: IMPORT_FIXTURE_WORKER,
 };
@@ -193,11 +195,6 @@ impl Fixture {
         };
         let (package, bin, features) = match self.scope {
             ProfileScope::None => return self.build_args().into_iter().map(str::to_owned).collect(),
-            ProfileScope::ImportWorker => {
-                let mut features = scoped_cargo_features(CargoFeatureContext::Import, packages);
-                push_unique(&mut features, "import-worker-fixtures");
-                ("acacia-import", "acacia-import-worker", features)
-            }
             ProfileScope::PlayChild => {
                 let mut features = scoped_cargo_features(CargoFeatureContext::PlayChild, packages);
                 push_unique(&mut features, "test-support");
