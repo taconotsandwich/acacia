@@ -35,17 +35,76 @@ struct MotionView {
 
 const _: () = assert!(std::mem::size_of::<MotionView>() == 144);
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Target {
-    depth: TextureFormat,
-    samples: u32,
-    bindless: bool,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Target {
+    pub(crate) depth: TextureFormat,
+    pub(crate) samples: u32,
+    pub(crate) bindless: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MotionTargetKey<L> {
+    pub(crate) device: GpuDeviceId,
+    pub(crate) target: Target,
+    pub(crate) view_layout: L,
+    pub(crate) atlas_layout: L,
+}
+
+#[derive(Default)]
+pub(crate) enum MotionPipelineCache<K, G> {
+    #[default]
+    Empty,
+    Pending(K),
+    Ready {
+        key: K,
+        gpu: G,
+    },
+    Failed(K),
+}
+
+pub(crate) fn resolve_motion_gpu<'a, K, G>(
+    cache: &'a mut MotionPipelineCache<K, G>,
+    frame: &mut Option<u64>,
+    key: K,
+    build: impl FnOnce() -> Result<G, ShaderError>,
+) -> Result<Option<&'a G>, ShaderError>
+where
+    K: PartialEq,
+{
+    let needs_build = match cache {
+        MotionPipelineCache::Ready { key: existing, .. } => *existing != key,
+        MotionPipelineCache::Failed(existing) => {
+            if *existing == key {
+                return Ok(None);
+            }
+            true
+        }
+        MotionPipelineCache::Empty | MotionPipelineCache::Pending(_) => true,
+    };
+    if needs_build {
+        *frame = None;
+        match build() {
+            Ok(gpu) => *cache = MotionPipelineCache::Ready { key, gpu },
+            Err(error) if crate::render_resources::is_pipeline_not_ready(&error) => {
+                *cache = MotionPipelineCache::Pending(key);
+                return Ok(None);
+            }
+            Err(error) => {
+                *cache = MotionPipelineCache::Failed(key);
+                return Err(error);
+            }
+        }
+    }
+    match cache {
+        MotionPipelineCache::Ready { gpu, .. } => Ok(Some(gpu)),
+        _ => unreachable!("ready motion pipeline state set before return"),
+    }
 }
 
 #[derive(Default)]
 struct SpriteMotionState {
     frame: Option<u64>,
-    gpu: Option<MotionGpu>,
+    gpu: MotionPipelineCache<MotionTargetKey<BindGroupLayout>, MotionGpu>,
 }
 
 pub(crate) fn previous_vertex_layout() -> VertexBufferLayout {
@@ -143,21 +202,24 @@ fn draw(
         &sprites.atlas_bgl
     };
 
+    let key = MotionTargetKey {
+        device: resources.gpu.id(),
+        target,
+        view_layout: sprites.view_bgl.clone(),
+        atlas_layout: expected_atlas_layout.clone(),
+    };
     let state = history.state().get_or_default::<Mutex<SpriteMotionState>>();
     let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
-    let rebuild = state.gpu.as_ref().is_none_or(|draw| {
-        draw.target != target
-            || draw.device != resources.gpu.id()
-            || draw.view_layout != sprites.view_bgl
-            || draw.atlas_layout != *expected_atlas_layout
-    });
-    if rebuild {
-        state.gpu = Some(MotionGpu::new(resources.gpu, shaders.library(), &sprites, target)?);
-        state.frame = None;
-    }
+    let SpriteMotionState { frame, gpu } = &mut *state;
+    let Some(motion_gpu) = resolve_motion_gpu(gpu, frame, key, || {
+        MotionGpu::new(resources.gpu, shaders.library(), &sprites, target)
+    })?
+    else {
+        return Ok(());
+    };
 
-    let continuous = history.is_valid() && state.frame == history.frame_index().checked_sub(1);
-    state.frame = Some(history.frame_index());
+    let continuous = history.is_valid() && *frame == history.frame_index().checked_sub(1);
+    *frame = Some(history.frame_index());
     let matrices = MotionView {
         current: view.unjittered_view_projection.to_cols_array_2d(),
         previous: if history.is_valid() {
@@ -168,15 +230,10 @@ fn draw(
         .to_cols_array_2d(),
         flags: [u32::from(continuous), 0, 0, 0],
     };
-    let (pipeline, motion_view_bg) = match state
-        .gpu
-        .as_ref()
-        .expect("sprite motion GPU prepared")
-        .upload_view(resources.gpu, &matrices)
-    {
+    let (pipeline, motion_view_bg) = match motion_gpu.upload_view(resources.gpu, &matrices) {
         Ok(pair) => pair,
         Err(error) => {
-            state.frame = None;
+            *frame = None;
             return Err(error.into());
         }
     };
@@ -293,10 +350,6 @@ fn draw(
 }
 
 struct MotionGpu {
-    device: GpuDeviceId,
-    target: Target,
-    view_layout: BindGroupLayout,
-    atlas_layout: BindGroupLayout,
     motion_layout: BindGroupLayout,
     pipeline: RenderPipeline,
     matrices: StreamedBuffer,
@@ -356,10 +409,6 @@ impl MotionGpu {
             },
         )?;
         Ok(Self {
-            device: gpu.id(),
-            target,
-            view_layout: sprites.view_bgl.clone(),
-            atlas_layout: atlas_layout.clone(),
             motion_layout,
             pipeline,
             matrices: StreamedBuffer::new("world sprite motion view", BufferUsages::UNIFORM),

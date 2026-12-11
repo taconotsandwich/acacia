@@ -69,3 +69,211 @@ fn lazy_initialization_queries_the_sprite_target_only_during_rendering() {
     assert!(queried.load(Ordering::Relaxed));
     assert!(app.world.get_resource::<SpriteRenderResources>().is_none());
 }
+
+fn expected_variants(include_bindless: bool) -> Vec<SpritePipelineVariant> {
+    let mut variants = vec![SpritePipelineVariant::Premul, SpritePipelineVariant::Straight];
+    if include_bindless {
+        variants.push(SpritePipelineVariant::Bindless);
+    }
+    #[cfg(feature = "lighting-2d")]
+    {
+        variants.push(SpritePipelineVariant::PremulLit);
+        variants.push(SpritePipelineVariant::StraightLit);
+        if include_bindless {
+            variants.push(SpritePipelineVariant::BindlessLit);
+        }
+    }
+    variants.push(SpritePipelineVariant::Fill);
+    #[cfg(feature = "lighting-2d")]
+    variants.push(SpritePipelineVariant::FillLit);
+    variants
+}
+
+#[test]
+fn sprite_pipeline_target_queues_all_variants_and_publishes_when_ready() {
+    let target: SpritePipelineTarget = (
+        acacia_rhi::TextureFormat::Rgba16Float,
+        Some(acacia_rhi::TextureFormat::Depth32Float),
+        4,
+        SpriteTargetSpace::SceneReferred,
+    );
+    let mut cache: HashMap<SpritePipelineTarget, CachedTargetPipelines<SpritePipelineBundle<u32>>> = HashMap::new();
+    let mut errors: Vec<String> = Vec::new();
+    let mut ready_variants: Vec<SpritePipelineVariant> = Vec::new();
+
+    // First demand: every variant is pending, and every variant is queued in one pass.
+    let mut queued = Vec::new();
+    let first = resolve_cached_target(
+        &mut cache,
+        target,
+        || {
+            build_sprite_pipeline_bundle(
+                true,
+                #[cfg(feature = "lighting-2d")]
+                true,
+                |variant| {
+                    queued.push(variant);
+                    if ready_variants.contains(&variant) {
+                        Ok(queued.len() as u32)
+                    } else {
+                        Err(ShaderError::Gpu(GpuError::PipelineNotReady))
+                    }
+                },
+            )
+        },
+        |error| errors.push(error.to_string()),
+    );
+    assert!(first.is_none());
+    assert_eq!(queued, expected_variants(true));
+    assert!(errors.is_empty());
+    assert_eq!(cache.get(&target), Some(&CachedTargetPipelines::Pending));
+
+    // Partial readiness keeps the target pending without publishing or logging errors.
+    ready_variants.push(SpritePipelineVariant::Premul);
+    ready_variants.push(SpritePipelineVariant::Fill);
+    let mut second_queued = Vec::new();
+    let second = resolve_cached_target(
+        &mut cache,
+        target,
+        || {
+            build_sprite_pipeline_bundle(
+                true,
+                #[cfg(feature = "lighting-2d")]
+                true,
+                |variant| {
+                    second_queued.push(variant);
+                    if ready_variants.contains(&variant) {
+                        Ok(10)
+                    } else {
+                        Err(ShaderError::Gpu(GpuError::PipelineNotReady))
+                    }
+                },
+            )
+        },
+        |error| errors.push(error.to_string()),
+    );
+    assert!(second.is_none());
+    assert_eq!(second_queued, expected_variants(true));
+    assert!(errors.is_empty());
+    assert_eq!(cache.get(&target), Some(&CachedTargetPipelines::Pending));
+
+    // Once every variant finishes, the bundle publishes and subsequent lookups hit cache.
+    ready_variants = expected_variants(true);
+    let third = resolve_cached_target(
+        &mut cache,
+        target,
+        || {
+            build_sprite_pipeline_bundle(
+                true,
+                #[cfg(feature = "lighting-2d")]
+                true,
+                |variant| {
+                    if ready_variants.contains(&variant) {
+                        Ok(variant as u32 + 1)
+                    } else {
+                        Err(ShaderError::Gpu(GpuError::PipelineNotReady))
+                    }
+                },
+            )
+        },
+        |error| errors.push(error.to_string()),
+    );
+    let bundle = third.expect("bundle publishes once all variants are ready");
+    assert_eq!(bundle.premul, SpritePipelineVariant::Premul as u32 + 1);
+    assert_eq!(bundle.straight, SpritePipelineVariant::Straight as u32 + 1);
+    assert_eq!(bundle.bindless, Some(SpritePipelineVariant::Bindless as u32 + 1));
+    assert_eq!(bundle.fill, SpritePipelineVariant::Fill as u32 + 1);
+    assert!(errors.is_empty());
+
+    let mut rebuilt = false;
+    let fourth = resolve_cached_target(
+        &mut cache,
+        target,
+        || {
+            rebuilt = true;
+            Err(ShaderError::Gpu(GpuError::PipelineNotReady))
+        },
+        |error| errors.push(error.to_string()),
+    );
+    assert!(!rebuilt, "ready bundle must be served from cache");
+    assert_eq!(fourth, Some(bundle));
+}
+
+#[test]
+fn sprite_pipeline_target_pending_to_failed_reports_real_error_once() {
+    let target: SpritePipelineTarget = (
+        acacia_rhi::TextureFormat::Rgba8UnormSrgb,
+        None,
+        4,
+        SpriteTargetSpace::Display,
+    );
+    let mut cache: HashMap<SpritePipelineTarget, CachedTargetPipelines<SpritePipelineBundle<u32>>> = HashMap::new();
+    let mut errors: Vec<String> = Vec::new();
+
+    // First demand is pending and logs nothing.
+    let first = resolve_cached_target(
+        &mut cache,
+        target,
+        || {
+            build_sprite_pipeline_bundle(
+                false,
+                #[cfg(feature = "lighting-2d")]
+                false,
+                |_| Err(ShaderError::Gpu(GpuError::PipelineNotReady)),
+            )
+        },
+        |error| errors.push(error.to_string()),
+    );
+    assert!(first.is_none());
+    assert!(errors.is_empty());
+    assert_eq!(cache.get(&target), Some(&CachedTargetPipelines::Pending));
+
+    // A terminal error alongside pending variants fails the target and logs the real error.
+    let mut probed = Vec::new();
+    let second = resolve_cached_target(
+        &mut cache,
+        target,
+        || {
+            build_sprite_pipeline_bundle(
+                false,
+                #[cfg(feature = "lighting-2d")]
+                false,
+                |variant| {
+                    probed.push(variant);
+                    if variant == SpritePipelineVariant::Straight {
+                        Err(ShaderError::Gpu(GpuError::ShaderCompilation(
+                            "incompatible sample count".into(),
+                        )))
+                    } else {
+                        Err(ShaderError::Gpu(GpuError::PipelineNotReady))
+                    }
+                },
+            )
+        },
+        |error| errors.push(error.to_string()),
+    );
+    assert!(second.is_none());
+    assert_eq!(probed, expected_variants(false));
+    assert_eq!(errors, vec!["shader compilation failed: incompatible sample count"]);
+    assert_eq!(cache.get(&target), Some(&CachedTargetPipelines::Failed));
+
+    // Cached terminal failure stays silent and does not re-probe.
+    let mut rebuilt = false;
+    let third = resolve_cached_target(
+        &mut cache,
+        target,
+        || {
+            rebuilt = true;
+            build_sprite_pipeline_bundle(
+                false,
+                #[cfg(feature = "lighting-2d")]
+                false,
+                |_| Ok(1),
+            )
+        },
+        |error| errors.push(error.to_string()),
+    );
+    assert!(third.is_none());
+    assert!(!rebuilt, "terminal failure must stay cached");
+    assert_eq!(errors.len(), 1);
+}

@@ -96,9 +96,10 @@ pub struct SpriteRenderResources {
     /// no depth.
     pipelines: SpritePipelines,
     /// Pipelines for the other targets cameras render into, by colour and
-    /// depth format and sample count, built on first use. `None` keeps
-    /// targets they failed to build for.
-    other_targets: Mutex<HashMap<SpritePipelineTarget, Option<SpritePipelines>>>,
+    /// depth format and sample count, built on first use. Targets stay
+    /// pending while background compilation is in flight and cache terminal
+    /// failures separately.
+    other_targets: Mutex<HashMap<SpritePipelineTarget, CachedTargetPipelines<SpritePipelines>>>,
     /// Unit quad vertex buffer (slot 0). 4 `SpriteQuadVertex`s.
     pub quad_vertex_buffer: acacia_gpu::api::Buffer,
     /// Unit quad index buffer. 6 `u16`s.
@@ -315,9 +316,12 @@ impl SpriteRenderResources {
             return Some(self.pipelines.clone());
         }
         let mut targets = self.other_targets.lock().expect("sprite pipeline cache poisoned");
-        if let Some(pipelines) = targets.get(&target) {
-            return pipelines.clone();
+        match targets.get(&target) {
+            Some(CachedTargetPipelines::Ready(pipelines)) => return Some(pipelines.clone()),
+            Some(CachedTargetPipelines::Failed) => return None,
+            Some(CachedTargetPipelines::Pending) | None => {}
         }
+        let shaders = shaders?;
         let layouts = SpritePipelineLayouts {
             view: &self.view_bgl,
             atlas: &self.atlas_bgl,
@@ -329,18 +333,19 @@ impl SpriteRenderResources {
             #[cfg(feature = "lighting-2d")]
             lighting: &self.lighting_bgl,
         };
-        let pipelines = SpritePipelines::new(gpu, shaders?, layouts, color_format, sample_count, depth_format, space)
-            .inspect_err(|error| {
+        resolve_cached_target(
+            &mut targets,
+            target,
+            || SpritePipelines::new(gpu, shaders, layouts, color_format, sample_count, depth_format, space),
+            |error| {
                 tracing::error!(
                     %error,
                     ?color_format,
                     sample_count,
                     "failed to build sprite pipelines"
                 );
-            })
-            .ok();
-        targets.insert(target, pipelines.clone());
-        pipelines
+            },
+        )
     }
 
     /// True if the cached pipelines match `target_format`. The lazy-init
@@ -396,6 +401,7 @@ pub fn prepare_sprite_render_resources_system(world: &mut acacia_ecs::world::Wor
     world.insert_resource(textures);
     match resources {
         Ok(resources) => world.insert_resource(resources),
+        Err(error) if is_pipeline_not_ready(&error) => {}
         Err(error) => tracing::error!(%error, "failed to initialize sprite render resources"),
     }
 }
