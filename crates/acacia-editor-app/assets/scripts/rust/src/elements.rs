@@ -42,6 +42,9 @@ impl Elements {
         self.resolved.clear();
         for name in [
             "editor",
+            "top-bar",
+            "new-project-backdrop",
+            "command-palette-backdrop",
             "hierarchy",
             "folders",
             "assets",

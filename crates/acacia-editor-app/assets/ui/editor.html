@@ -582,7 +582,7 @@
         <div id="status-warnings" class="status-count" acacia-bind-hidden="!status-has-warnings"><img src="project://assets/ui/icons/exclamation-triangle.png"><label acacia-bind-text="status-warning-count"></label></div>
         <div id="status-errors" class="status-count error" acacia-bind-hidden="!status-has-errors"><img src="project://assets/ui/icons/x-circle.png"><label acacia-bind-text="status-error-count"></label></div>
       </div>
-      <div id="new-project-backdrop" class="modal-backdrop" acacia-bind-hidden="!new-project-open" command="--new-project-cancel" acacia-focusable="false">
+      <dialog id="new-project-backdrop" class="modal-backdrop" command="--new-project-cancel" acacia-focusable="false">
         <div id="new-project-dialog" class="dialog new-project-dialog" command="--modal-panel" acacia-focusable="false">
           <img class="dialog-icon" src="project://assets/ui/icons/folder-plus.png"><label class="panel-title">New Project</label>
           <div class="dialog-group"><label class="dialog-label">Project Name</label><input id="new-project-name" acacia-bind-value="new-project-name" acacia-bind-disabled="!new-project-editable" placeholder="project-name"></div>
@@ -591,8 +591,8 @@
           <label id="new-project-error" acacia-bind-hidden="!new-project-has-error" acacia-bind-text="new-project-error"></label>
           <div class="new-project-footer"><label id="new-project-target" acacia-bind-text="new-project-target"></label><div class="dialog-actions"><button id="new-project-cancel" class="flat-button btn-ghost" command="--new-project-cancel" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-cancel-tip"><label>Cancel</label><editor-tooltip text="Cancel" id="new-project-cancel-tip"></editor-tooltip></button><button id="new-project-confirm" class="flat-button prominent" command="--new-project-confirm" acacia-bind-disabled="!new-project-editable" acacia-focusable="false" interestfor="new-project-confirm-tip"><label>Create</label><editor-tooltip text="Create" id="new-project-confirm-tip"></editor-tooltip></button></div></div>
         </div>
-      </div>
-      <div id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" acacia-bind-hidden="!command-palette-open" command="--command-palette-cancel" acacia-focusable="false">
+      </dialog>
+      <dialog id="command-palette-backdrop" class="modal-backdrop command-palette-backdrop" command="--command-palette-cancel" acacia-focusable="false">
         <div id="command-palette-dialog" class="command-palette" command="--modal-panel" acacia-focusable="false">
           <div class="command-palette-header">
             <div class="command-palette-search"></div>
@@ -603,7 +603,7 @@
           <div id="command-palette-empty" class="command-palette-empty" acacia-bind-hidden="!command-palette-empty"><label>No matching commands, panels, nodes, or assets</label></div>
           <div class="palette-footer"><label>↑↓ navigate · ⏎ run · esc close</label><label acacia-bind-text="command-palette-count"></label></div>
         </div>
-      </div>
+      </dialog>
     </div>
     <div id="notifications" acacia-items="notifications" acacia-item-template="notification" acacia-bind-hidden="!main-window"></div>
     <div id="dock-avatar"><img src="project://assets/ui/icons/squares-2x2.png"><label acacia-bind-text="dock-avatar-title"></label></div>

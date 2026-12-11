@@ -42,8 +42,9 @@ Package: none. Zone: tooling.
   change bumps `revision`. `tell` and `tell_project` add a notice across
   the top of the project list or on one project.
 - `LauncherShell`: finds its document on its canvas, applies the action
-  events it has not seen, and publishes a `View` when the document or the
-  revision differs from the last one published.
+  events it has not seen, opens and closes the New Project `<dialog>`
+  through `open_modal` and `close_popup`, and publishes a `View` when the
+  document or the revision differs from the last one published.
 - `DeleteRequest`: the project a delete dialog asks about, its message,
   and whether it offers Remove from List, Move to Trash or both.
 - `FolderTarget`: what the folder picker chooses for: the projects

@@ -148,10 +148,10 @@ fn multi_selection_reads_multiple_nodes_and_disables_component_editing() {
 }
 
 /// The picker opens over the in-band Add Component button with its search
-/// focused. The first Escape leaves the search, the second closes the picker
-/// and clears the node selection; the close button keeps the selection.
+/// focused. Escape closes the picker in one press without clearing the node
+/// selection, and the close button keeps the selection as well.
 #[test]
-fn component_picker_escape_leaves_the_search_then_closes_and_clears_the_selection() {
+fn component_picker_escape_closes_and_keeps_the_selection() {
     let (mut app, thread, entity) = fixture();
     let selected = node(&thread);
     run_until_idle(&mut app);
@@ -159,18 +159,12 @@ fn component_picker_escape_leaves_the_search_then_closes_and_clears_the_selectio
     let filter = named(&app, entity, "component-filter");
     assert_eq!(focused(&app), Some(filter));
     escape(&mut app);
-    assert!(popup_open(&app, entity, "component-picker-popup"));
-    assert_eq!(focused(&app), None);
+    assert!(!popup_open(&app, entity, "component-picker-popup"));
     assert_eq!(
         thread.handle().read().snapshot.selected_node_ids,
         vec![selected.clone()]
     );
-    escape(&mut app);
-    assert!(!popup_open(&app, entity, "component-picker-popup"));
-    assert!(thread.handle().read().snapshot.selected_node_ids.is_empty());
 
-    let selected = node(&thread);
-    run_until_idle(&mut app);
     open_picker(&mut app, &thread, entity);
     let close = menus::point(&app, entity, "component-cancel", None);
     click_at(&mut app, close);
