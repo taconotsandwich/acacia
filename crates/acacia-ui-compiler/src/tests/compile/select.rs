@@ -73,9 +73,12 @@ fn a_select_keeps_a_leading_button_as_its_own_child_after_the_picker() {
 #[test]
 fn select_accepts_optgroup_children_and_collection_backed_optgroups() {
     let document = compile(concat!(
-        r#"<html><head><template name="choice"><option acacia-item-key="$key" acacia-bind-text="$item.label"></option></template></head><body>"#,
-        r#"<select id="pick"><optgroup label="Static"><option>Alpha</option><option value="b">Beta</option></optgroup>"#,
-        r#"<optgroup id="dyn" label="Dynamic" acacia-items="choices" acacia-item-template="choice"></optgroup></select></body></html>"#,
+        r#"<html><head><template name="choice">"#,
+        r#"<option acacia-item-key="$key" acacia-bind-text="$item.label"></option>"#,
+        r#"</template></head><body><select id="pick">"#,
+        r#"<optgroup label="Static"><option>Alpha</option><option value="b">Beta</option></optgroup>"#,
+        r#"<optgroup id="dyn" label="Dynamic" acacia-items="choices" acacia-item-template="choice">"#,
+        r#"</optgroup></select></body></html>"#,
     ))
     .unwrap();
     let select = document
