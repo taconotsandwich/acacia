@@ -24,3 +24,25 @@ fn set_ui_selection_highlight_forwards_selection_to_extensions() {
 
     assert_eq!(*recorded.lock().unwrap(), vec![Some("elem-1".to_string()), None]);
 }
+
+struct RecordingProjectionExtension(Arc<Mutex<Vec<Option<[f32; 4]>>>>);
+
+impl WorldViewExtension for RecordingProjectionExtension {
+    fn element_at(&self, context: &WorldViewContext<'_>, _point: [f32; 2]) -> Option<String> {
+        self.0.lock().unwrap().push(context.projection.rect_2d());
+        None
+    }
+}
+
+#[test]
+fn contribution_view_reports_no_2d_projection_rect() {
+    crate::initialize_editor_registry();
+    let mut view = ContributionView::new(64, 64);
+    assert_eq!(view.rect_2d(), None);
+
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    view.extensions
+        .push(Box::new(RecordingProjectionExtension(Arc::clone(&seen))));
+    assert_eq!(view.ui_document_element_at_normalized([0.5, 0.5]), None);
+    assert_eq!(*seen.lock().unwrap(), vec![None]);
+}

@@ -147,3 +147,44 @@ fn without_a_project_a_large_result_is_only_truncated() {
     assert!(job["result"].get("artifact").is_none(), "{job}");
     services.shutdown_with_host();
 }
+
+#[agentic_tool("fixture.agentic.large_image")]
+fn large_image() -> Value {
+    json!({"pngBase64": "A".repeat(6 * 1024 * 1024)})
+}
+
+#[test]
+fn retained_outcome_reserve_truncates_images_when_prior_jobs_fill_the_budget() {
+    let services = fixture();
+    for index in 0..4 {
+        let submitted = invoke(
+            &services,
+            "agentic.run",
+            json!({"operation":"fixture.agentic.large_image"}),
+        );
+        assert!(submitted.is_success(), "{submitted:?}");
+        let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
+        assert_eq!(job["status"], "succeeded", "job {index}: {job}");
+        assert_eq!(
+            job["result"]["images"].as_array().map(Vec::len),
+            Some(1),
+            "job {index} must retain its image while room remains"
+        );
+        assert!(job["result"]["value"].get("imageTruncated").is_none());
+    }
+
+    let submitted = invoke(
+        &services,
+        "agentic.run",
+        json!({"operation":"fixture.agentic.large_image"}),
+    );
+    assert!(submitted.is_success(), "{submitted:?}");
+    let job = finish(&services, serde_json::to_value(submitted.value).unwrap());
+    assert_eq!(job["status"], "succeeded", "{job}");
+    assert_eq!(
+        job["result"]["value"]["imageTruncated"], true,
+        "the reserve must bound retained images before MAX_RETAINED_BYTES is reached"
+    );
+    assert!(job["result"].get("images").is_none());
+    services.shutdown_with_host();
+}

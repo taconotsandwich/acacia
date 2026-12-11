@@ -135,3 +135,56 @@ fn view_axes_pair_with_their_opposites() {
         assert_eq!(opposite.opposite(), axis);
     }
 }
+
+#[test]
+fn frame_selection_frames_origin_when_empty_and_reports_unframeable_general_node() {
+    use std::rc::Rc;
+
+    use acacia_editor::session::EditorSession;
+    use acacia_editor::state::NodeDimension;
+
+    use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
+    use crate::test_support::world_view::TestWorldView;
+
+    crate::initialize_editor_registry();
+    let mut session = EditorSession::new();
+    assert!(session.new_world(None).is_success());
+    assert!(session.select_nodes(&[]).is_success());
+    let viewport = TestWorldView::new(64, 64);
+    let framed_origin = Rc::clone(&viewport.framed_origin);
+    let render = RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(viewport),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+        }),
+        0,
+    );
+
+    frame_selection(&mut session, &render);
+    assert_eq!(framed_origin.get(), 1);
+    assert!(
+        !session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Nothing to frame"))
+    );
+
+    let (created, general_id) = session.create_node_with_preset("General", &[], NodeDimension::General);
+    assert!(created.is_success(), "{}", created.message);
+    let general_id = general_id.expect("general node id");
+    assert!(session.select_node(&general_id).is_success());
+    render.test_views_mut().viewport.set_selection(&[general_id]);
+
+    frame_selection(&mut session, &render);
+    assert_eq!(framed_origin.get(), 1);
+    assert!(
+        session
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.message.contains("Nothing to frame"))
+    );
+    render.shutdown();
+}
