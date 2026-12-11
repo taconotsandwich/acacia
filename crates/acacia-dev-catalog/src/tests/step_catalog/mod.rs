@@ -412,8 +412,8 @@ fn only_a_narrow_profile_rewrites_the_steps() {
         "recipes": {},
     }))
     .unwrap();
-    let load = |profile: Option<&ResolvedEnginePackages>| parse(&root, &dump, &BTreeMap::new(), profile).unwrap();
-    let written = load(None);
+    let steps = |profile: Option<&ResolvedEnginePackages>| parse(&root, &dump, &BTreeMap::new(), profile).unwrap();
+    let written = steps(None);
     assert_eq!(
         written[0].command,
         owned(&["cargo", "build", "-p", "acacia-cli", "--locked"])
@@ -424,8 +424,8 @@ fn only_a_narrow_profile_rewrites_the_steps() {
             .unwrap()
             .packages
     };
-    assert_eq!(load(Some(&bundled("full"))), written);
-    let narrow = load(Some(&bundled("2d")));
+    assert_eq!(steps(Some(&bundled("full"))), written);
+    let narrow = steps(Some(&bundled("2d")));
     assert!(narrow[0].rewritten, "{:?}", narrow[0]);
     assert!(
         narrow[0].command.iter().any(|word| word == "--no-default-features"),

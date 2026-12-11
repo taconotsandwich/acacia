@@ -419,13 +419,7 @@ fn no_code_reads_a_folder_the_catalog_frees() {
     // The full catalog, whatever profile this process runs under: a narrow
     // profile only leaves steps out, which read no folder, or rescopes their
     // cargo features.
-    let steps = crate::step_catalog::parse(
-        &root,
-        &crate::step_catalog::dump::read(&root).unwrap(),
-        &crate::step_catalog::fixture_env::load().unwrap(),
-        None,
-    )
-    .unwrap();
+    let steps = crate::step_catalog::full_catalog_steps(&root).unwrap();
     let inventory = CargoInventory::workspace(&root).unwrap();
     let groups = build_groups(&root, &inventory, &steps, &|_| None);
     folder_consumers::assert_workspace_consumers(&root, &steps, &groups);

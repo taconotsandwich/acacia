@@ -218,6 +218,12 @@ fn load(root: &Path) -> Result<Vec<CatalogStep>, String> {
     parse(root, &dump::read(root)?, &fixture_env::load()?, profile.as_ref())
 }
 
+/// The steps `catalog_steps` gives under the full engine profile, whatever
+/// profile this process runs under: each step as its recipe writes it.
+pub fn full_catalog_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
+    parse(root, &dump::read(root)?, &fixture_env::load()?, None)
+}
+
 pub fn named_steps(root: &Path) -> Result<Vec<CatalogStep>, String> {
     parse_steps(root, &dump::read(root)?, false, &fixture_env::load()?, None)
 }
