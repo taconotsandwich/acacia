@@ -90,7 +90,10 @@ Package: `acacia-editor`. Zone: tooling.
 - `src/tests/`: command line, entry, emission, editor declarations, the
   service loop and its input, the play loop, backends and inspection.
 - `tests/integration/`: native snapshots and behavior and UI inspection
-  through a real `PlayChild`.
+  through a real `PlayChild`. Each inspection test builds only with its
+  package's `editor-package-<id>` feature, since its project enables that
+  package and the staged child is built with the same package features:
+  `breadth.acacia-play-child` runs them, `fast.play-child-tests` does not.
 - Steps: `breadth.acacia-play-child`, `fast.play-child-tests`,
   `editor.play-child-fixture`, `editor.project-play`,
   `coreclr.mixed-scripted-play`,
