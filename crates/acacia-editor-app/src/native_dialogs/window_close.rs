@@ -2,31 +2,25 @@ use super::*;
 use acacia_editor_host::managed_editor::WindowClosePrompt;
 use acacia_editor_host::notifications::{EditorNotification, NotificationKind};
 
-const SAVE: &str = "Save";
-const DISCARD: &str = "Discard";
-const CANCEL: &str = "Cancel";
+const BUTTONS: ThreeChoiceButtons = ThreeChoiceButtons {
+    save: "Save",
+    discard: "Discard",
+    cancel: "Cancel",
+};
 
 pub(super) fn prompt(world: &World, prompt: WindowClosePrompt) -> PendingDialog {
     let dialog = rfd::AsyncMessageDialog::new()
         .set_level(rfd::MessageLevel::Info)
         .set_title(&prompt.title)
         .set_description(&prompt.message)
-        .set_buttons(rfd::MessageButtons::YesNoCancelCustom(
-            SAVE.into(),
-            DISCARD.into(),
-            CANCEL.into(),
-        ));
+        .set_buttons(three_choice_buttons(BUTTONS));
     PendingDialog::message(DialogKind::WindowClose(prompt), world, dialog, |response| {
         DialogResponse::SaveChanges(decision(response))
     })
 }
 
 pub(super) fn decision(response: rfd::MessageDialogResult) -> SaveDecision {
-    match response {
-        rfd::MessageDialogResult::Custom(label) if label == SAVE => SaveDecision::Save,
-        rfd::MessageDialogResult::Custom(label) if label == DISCARD => SaveDecision::Discard,
-        _ => SaveDecision::Cancel,
-    }
+    three_choice_decision(BUTTONS, response)
 }
 
 pub(super) fn decide(world: &mut World, session: &SessionHandle, prompt: WindowClosePrompt, decision: SaveDecision) {
