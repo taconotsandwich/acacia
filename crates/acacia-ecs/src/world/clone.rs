@@ -37,7 +37,7 @@ impl World {
                 .component_registry
                 .get(type_id)
                 .expect("clone component selector only returns registered components");
-            (!info.clone_supported).then_some(info.name)
+            (info.clone_behavior != acacia_core::CloneBehavior::Copy).then_some(info.name)
         })
     }
 

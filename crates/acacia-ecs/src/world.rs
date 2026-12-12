@@ -9,7 +9,7 @@ use smallvec::SmallVec;
 use uuid::Uuid;
 
 use acacia_core::{
-    ArchetypeId, CloneFn, ComponentRegistry, ComponentTypeId, DropFn, Entity, EntityMeta, RemovalPolicy,
+    ArchetypeId, CloneBehavior, CloneFn, ComponentRegistry, ComponentTypeId, DropFn, Entity, EntityMeta, RemovalPolicy,
     RequiredDefaultFn, TypedComponentTypeId,
 };
 
@@ -79,7 +79,7 @@ impl ComponentRegistryMut<'_> {
     }
 
     pub fn register<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.registry.register::<T>(name);
+        let type_id = self.registry.register::<T>(name, CloneBehavior::Never);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed::<T>());
         declare_enablement::<T>(self.registry, self.archetypes, type_id);
@@ -87,7 +87,7 @@ impl ComponentRegistryMut<'_> {
     }
 
     pub fn get_or_register<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.registry.get_or_register::<T>(name);
+        let type_id = self.registry.get_or_register::<T>(name, CloneBehavior::Never);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed::<T>());
         declare_enablement::<T>(self.registry, self.archetypes, type_id);
@@ -95,7 +95,7 @@ impl ComponentRegistryMut<'_> {
     }
 
     pub fn register_clone<T: Component + Clone>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.registry.register_clone::<T>(name);
+        let type_id = self.registry.register::<T>(name, CloneBehavior::Copy);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed_clonable::<T>());
         declare_enablement::<T>(self.registry, self.archetypes, type_id);
@@ -103,12 +103,13 @@ impl ComponentRegistryMut<'_> {
     }
 
     pub fn get_or_register_clone<T: Component + Clone>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.registry.get_or_register_clone::<T>(name);
+        let type_id = self.registry.get_or_register::<T>(name, CloneBehavior::Copy);
         let registration = if self
             .registry
             .get(type_id)
             .expect("component was just registered")
-            .clone_supported
+            .clone_behavior
+            == CloneBehavior::Copy
         {
             ColumnRegistration::typed_clonable::<T>()
         } else {

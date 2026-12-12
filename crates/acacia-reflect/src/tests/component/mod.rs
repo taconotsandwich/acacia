@@ -52,7 +52,7 @@ fn component_type_id_different_types_different_ids() {
 #[test]
 fn registry_register_and_get_round_trip() {
     let mut reg = ComponentRegistry::new();
-    let id = reg.register::<Position>("Position");
+    let id = reg.register::<Position>("Position", CloneBehavior::Copy);
 
     let info = reg.get(id).expect("registered component must be retrievable");
     assert_eq!(info.name, "Position");
@@ -64,15 +64,15 @@ fn registry_register_and_get_round_trip() {
 #[should_panic(expected = "already registered")]
 fn registry_panics_on_double_register() {
     let mut reg = ComponentRegistry::new();
-    reg.register::<Position>("Position");
-    reg.register::<Position>("Position");
+    reg.register::<Position>("Position", CloneBehavior::Copy);
+    reg.register::<Position>("Position", CloneBehavior::Copy);
 }
 
 #[test]
 fn registry_get_or_register_is_idempotent() {
     let mut reg = ComponentRegistry::new();
-    let id1 = reg.get_or_register::<Velocity>("Velocity");
-    let id2 = reg.get_or_register::<Velocity>("Velocity");
+    let id1 = reg.get_or_register::<Velocity>("Velocity", CloneBehavior::Copy);
+    let id2 = reg.get_or_register::<Velocity>("Velocity", CloneBehavior::Copy);
     assert_eq!(id1, id2);
 
     // Only one entry should exist.
@@ -89,27 +89,27 @@ fn registry_get_unknown_returns_none() {
 
 #[test]
 fn component_info_no_drop_for_copy_type() {
-    let info = ComponentInfo::of::<Tag>("Tag");
+    let info = ComponentInfo::of::<Tag>("Tag", CloneBehavior::Copy);
     assert!(info.drop_fn.is_none(), "Tag needs no drop");
     assert!(!info.byte_accessible);
 }
 
 #[test]
 fn component_info_carries_no_byte_glue_for_owned_type() {
-    let info = ComponentInfo::of::<Owned>("Owned");
+    let info = ComponentInfo::of::<Owned>("Owned", CloneBehavior::Copy);
     assert!(info.drop_fn.is_none(), "typed components carry no byte glue");
     assert!(info.clone_fn.is_none(), "typed components carry no byte glue");
 }
 
 #[test]
 fn component_info_correct_layout() {
-    let info = ComponentInfo::of::<Position>("Position");
+    let info = ComponentInfo::of::<Position>("Position", CloneBehavior::Copy);
     assert_eq!(info.layout, Layout::new::<Position>());
 }
 
 #[test]
 fn component_info_zero_size_layout() {
-    let info = ComponentInfo::of::<Tag>("Tag");
+    let info = ComponentInfo::of::<Tag>("Tag", CloneBehavior::Copy);
     assert_eq!(info.layout.size(), 0);
 }
 
@@ -248,7 +248,7 @@ struct Transform3D {
 
 #[test]
 fn add_required_populates_field() {
-    let mut info = ComponentInfo::of::<Position>("Camera");
+    let mut info = ComponentInfo::of::<Position>("Camera", CloneBehavior::Copy);
     info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
 
     assert_eq!(info.required_components.len(), 1);
@@ -261,7 +261,7 @@ fn add_required_populates_field() {
 
 #[test]
 fn add_required_by_id_populates_field() {
-    let mut info = ComponentInfo::of::<Position>("Camera");
+    let mut info = ComponentInfo::of::<Position>("Camera", CloneBehavior::Copy);
     let transform_id = ComponentTypeId::of::<Transform3D>();
     info.add_required_by_id(transform_id, "Transform3D", None, RemovalPolicy::Warn);
 
@@ -273,7 +273,7 @@ fn add_required_by_id_populates_field() {
 
 #[test]
 fn default_fn_produces_the_default_value() {
-    let mut info = ComponentInfo::of::<Position>("Camera");
+    let mut info = ComponentInfo::of::<Position>("Camera", CloneBehavior::Copy);
     info.add_required::<Transform3D>("Transform3D", RemovalPolicy::Prevent);
 
     let default_fn = info.required_components[0].default_fn.as_ref().unwrap();
@@ -287,8 +287,8 @@ fn default_fn_produces_the_default_value() {
 #[test]
 fn required_by_reverse_map() {
     let mut reg = ComponentRegistry::new();
-    let transform_id = reg.register::<Transform3D>("Transform3D");
-    let camera_id = reg.register::<Position>("Camera");
+    let transform_id = reg.register::<Transform3D>("Transform3D", CloneBehavior::Copy);
+    let camera_id = reg.register::<Position>("Camera", CloneBehavior::Copy);
 
     assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
     reg.rebuild_required_by();
@@ -300,9 +300,9 @@ fn required_by_reverse_map() {
 #[test]
 fn required_by_multiple_dependents() {
     let mut reg = ComponentRegistry::new();
-    let transform_id = reg.register::<Transform3D>("Transform3D");
-    let camera_id = reg.register::<Position>("Camera");
-    let light_id = reg.register::<Velocity>("Light");
+    let transform_id = reg.register::<Transform3D>("Transform3D", CloneBehavior::Copy);
+    let camera_id = reg.register::<Position>("Camera", CloneBehavior::Copy);
+    let light_id = reg.register::<Velocity>("Light", CloneBehavior::Copy);
 
     assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
     assert!(reg.add_required_by_id(light_id, transform_id, "Transform3D", None, RemovalPolicy::Prevent,));
@@ -316,15 +316,15 @@ fn required_by_multiple_dependents() {
 
 #[test]
 fn component_info_starts_with_empty_requirements() {
-    let info = ComponentInfo::of::<Position>("Position");
+    let info = ComponentInfo::of::<Position>("Position", CloneBehavior::Copy);
     assert!(info.required_components.is_empty());
 }
 
 #[test]
 fn registry_clone_preserves_requirements() {
     let mut reg = ComponentRegistry::new();
-    let transform_id = reg.register::<Transform3D>("Transform3D");
-    let camera_id = reg.register::<Position>("Camera");
+    let transform_id = reg.register::<Transform3D>("Transform3D", CloneBehavior::Copy);
+    let camera_id = reg.register::<Position>("Camera", CloneBehavior::Copy);
 
     assert!(reg.add_required_by_id(camera_id, transform_id, "Transform3D", None, RemovalPolicy::Cascade,));
     reg.rebuild_required_by();
@@ -338,17 +338,27 @@ fn registry_clone_preserves_requirements() {
 }
 
 #[test]
-fn of_clone_marks_clone_supported() {
-    let plain = ComponentInfo::of::<Position>("Position");
-    let cloned = ComponentInfo::of_clone::<Position>("Position");
-    assert!(!plain.clone_supported);
-    assert!(cloned.clone_supported);
-    assert!(plain.clone_fn.is_none());
-    assert!(cloned.clone_fn.is_none());
+fn registration_records_the_declared_clone_behavior() {
+    let mut registry = ComponentRegistry::new();
+    let position = registry.register::<Position>("Position", CloneBehavior::Skip);
+    let velocity = registry.get_or_register::<Velocity>("Velocity", CloneBehavior::Never);
+    assert_eq!(registry.get(position).unwrap().clone_behavior, CloneBehavior::Skip);
+    assert_eq!(registry.get(velocity).unwrap().clone_behavior, CloneBehavior::Never);
+    assert_eq!(
+        ComponentInfo::of::<Tag>("Tag", CloneBehavior::SkipEntity).clone_behavior,
+        CloneBehavior::SkipEntity
+    );
 }
 
 #[test]
-fn register_by_id_marks_clone_supported_from_its_glue() {
+fn typed_registration_by_dynamic_id_is_copied() {
+    let mut registry = ComponentRegistry::new();
+    let id = registry.register_typed_by_id::<Position>(ComponentTypeId::next_dynamic(), "Script");
+    assert_eq!(registry.get(id).unwrap().clone_behavior, CloneBehavior::Copy);
+}
+
+#[test]
+fn register_by_id_copies_a_component_only_with_clone_glue() {
     let mut registry = ComponentRegistry::new();
     let without = ComponentTypeId::next_dynamic();
     registry.register_by_id(without, Layout::new::<u64>(), None, None, "Without");
@@ -357,6 +367,6 @@ fn register_by_id_marks_clone_supported_from_its_glue() {
         destination.copy_from_slice(source);
     });
     registry.register_by_id(with, Layout::new::<u64>(), None, Some(clone_fn), "With");
-    assert!(!registry.get(without).unwrap().clone_supported);
-    assert!(registry.get(with).unwrap().clone_supported);
+    assert_eq!(registry.get(without).unwrap().clone_behavior, CloneBehavior::Never);
+    assert_eq!(registry.get(with).unwrap().clone_behavior, CloneBehavior::Copy);
 }

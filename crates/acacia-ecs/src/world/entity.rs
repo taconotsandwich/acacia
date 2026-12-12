@@ -328,7 +328,7 @@ impl World {
             return type_id;
         }
 
-        let type_id = self.component_registry.register::<T>(name);
+        let type_id = self.component_registry.register::<T>(name, CloneBehavior::Never);
         self.archetypes
             .register_column(type_id, ColumnRegistration::typed::<T>());
         declare_enablement::<T>(&mut self.component_registry, &mut self.archetypes, type_id);
@@ -340,12 +340,13 @@ impl World {
     /// `ComponentTypeId` (idempotent). A type declared enableable gets its
     /// enable track here.
     pub fn register_clonable_component<T: Component + Clone>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.component_registry.get_or_register_clone::<T>(name);
+        let type_id = self.component_registry.get_or_register::<T>(name, CloneBehavior::Copy);
         let registration = if self
             .component_registry
             .get(type_id)
             .expect("component was just registered")
-            .clone_supported
+            .clone_behavior
+            == CloneBehavior::Copy
         {
             ColumnRegistration::typed_clonable::<T>()
         } else {

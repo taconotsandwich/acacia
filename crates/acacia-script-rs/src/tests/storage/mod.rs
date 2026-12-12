@@ -84,7 +84,8 @@ fn two_types_get_distinct_ids_and_filled_slots() {
     // of each script's own layout, with both drop and clone glue.
     let a_info = world.component_registry().get(a).expect("Alpha column registered");
     assert_eq!(a_info.layout.size(), core::mem::size_of::<Alpha>());
-    assert!(!a_info.byte_accessible && a_info.clone_supported);
+    assert!(!a_info.byte_accessible);
+    assert_eq!(a_info.clone_behavior, acacia_core::CloneBehavior::Copy);
     let b_info = world.component_registry().get(b).expect("Beta column registered");
     assert_eq!(b_info.layout.size(), core::mem::size_of::<Beta>());
 }

@@ -1,8 +1,8 @@
 # acacia-reflect
 
 The component type registry: process-local ids for component types, their
-layout, the byte-level clone and drop glue of dynamic components, and the
-components a component requires.
+layout and clone behaviour, the byte-level clone and drop glue of dynamic
+components, and the components a component requires.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -16,8 +16,8 @@ Package: `acacia-core`. Zone: runtime.
   world keeps, with typed and dynamic registration, enablement and the
   required-component relation in both directions.
 - Owns `DropFn` and `CloneFn`, the byte-slice glue a dynamic component
-  supplies, and `RequiredComponent`, `RequiredDefaultFn` and
-  `RemovalPolicy`.
+  supplies, `CloneBehavior`, and `RequiredComponent`,
+  `RequiredDefaultFn` and `RemovalPolicy`.
 - Holds no world and no storage: `acacia-ecs` stores component values and
   reads this registry to do it.
 
@@ -28,7 +28,7 @@ Package: `acacia-core`. Zone: runtime.
 | `component` | Re-exports the types below; the crate root re-exports them again |
 | `src/component/type_id.rs` | `ComponentTypeId`, `TypedComponentTypeId`; the global type map, the id counters and the per-thread cache |
 | `src/component/registry.rs` | `ComponentRegistry`: registration, lookup, enablement, required components |
-| `src/component/info.rs` | `ComponentInfo` (`of`, `of_clone`, `add_required`), `RemovalPolicy`, `RequiredComponent`, `RequiredDefaultFn` |
+| `src/component/info.rs` | `ComponentInfo` (`of`, `add_required`), `CloneBehavior`, `RemovalPolicy`, `RequiredComponent`, `RequiredDefaultFn` |
 | `src/component/lifecycle.rs` | `DropFn` and `CloneFn` |
 
 ## Key types
@@ -38,15 +38,19 @@ Package: `acacia-core`. Zone: runtime.
   odd id.
 - `TypedComponentTypeId<T>`: a typed handle that lets hot systems look the
   id up once and pass it back to typed ECS accessors.
-- `ComponentRegistry`: `register`, `register_clone`, `get_or_register`,
-  `get_or_register_clone` and `register_typed_by_id` for Rust types;
+- `ComponentRegistry`: `register`, `get_or_register` and
+  `register_typed_by_id` for Rust types;
   `register_by_id` and `get_or_register_by_id` for dynamic ids;
   `register_typed_enablement` and `register_dynamic_enablement`;
   `add_required`, `add_required_by_id`, `rebuild_required_by` and
   `required_by`.
 - `ComponentInfo`: name, id, layout, optional drop and clone glue,
-  `clone_supported`, `byte_accessible`, enablement and the required
+  `clone_behavior`, `byte_accessible`, enablement and the required
   components.
+- `CloneBehavior`: what cloning an entity does with a component: `Copy`
+  clones the value, `Skip` leaves the component off the copy,
+  `SkipEntity` leaves the entity that holds it out of the copy, and
+  `Never` refuses the clone.
 - `RemovalPolicy`: `Prevent` (the default) blocks removing a required
   component while a dependent is present, `Cascade` also removes the
   dependent, `Warn` logs and allows it.
@@ -67,9 +71,10 @@ Package: `acacia-core`. Zone: runtime.
    `get_or_register_by_id` asserts the layout matches a prior
    registration.
 4. Typed components carry no byte glue and are not `byte_accessible`;
-   only dynamic registrations expose their bytes. `ComponentInfo::of_clone`
-   and `register_clone` mark a type `clone_supported`, which
-   `World::snapshot` in `acacia-ecs` requires.
+   only dynamic registrations expose their bytes. A typed registration
+   records the `CloneBehavior` its caller passes; `register_typed_by_id`
+   records `Copy`; `register_by_id` records `Copy` with clone glue and
+   `Never` without it.
 5. `DropFn::call` and `CloneFn::call` assert the slice length and
    alignment against their layout.
 6. No `unsafe` code (`forbid(unsafe_code)`); the crate is `no_std` with
@@ -101,7 +106,7 @@ Package: `acacia-core`. Zone: runtime.
 - `src/tests/component/mod.rs`: id identity and thread consistency, the
   disjoint dynamic range, registration round trips and duplicate panics,
   layout and glue checks, required components and the reverse map, and
-  clone support.
+  the recorded clone behaviour.
 - `breadth.acacia-reflect`.
 
 ## Entry points

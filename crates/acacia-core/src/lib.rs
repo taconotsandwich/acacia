@@ -42,8 +42,8 @@ pub use aabb2d::Aabb2D;
 pub use aabb3d::Aabb3D;
 pub use acacia_reflect::component;
 pub use acacia_reflect::{
-    CloneFn, ComponentInfo, ComponentRegistry, ComponentTypeId, DropFn, RemovalPolicy, RequiredComponent,
-    RequiredDefaultFn, TypedComponentTypeId,
+    CloneBehavior, CloneFn, ComponentInfo, ComponentRegistry, ComponentTypeId, DropFn, RemovalPolicy,
+    RequiredComponent, RequiredDefaultFn, TypedComponentTypeId,
 };
 pub use asset_id::{Asset, AssetId, AssetIdParseError, AssetRef, AssetTypeId, Resource};
 pub use asset_resolution::{AssetReferenceResolution, resolve_asset_reference};

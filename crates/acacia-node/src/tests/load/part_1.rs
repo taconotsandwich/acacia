@@ -318,11 +318,10 @@ fn node_heap_components_clone_independently_and_remap_instance_roots_per_subtree
         acacia_core::ComponentTypeId::of::<NodeInstance>(),
         acacia_core::ComponentTypeId::of::<NodeInstanceSource>(),
     ] {
-        assert!(world
-            .component_registry()
-            .get(id)
-            .unwrap()
-            .clone_supported);
+        assert_eq!(
+            world.component_registry().get(id).unwrap().clone_behavior,
+            acacia_core::CloneBehavior::Copy
+        );
     }
 
     let fixture = spawn_node_clone_safety_fixture(&mut world, "source-first");

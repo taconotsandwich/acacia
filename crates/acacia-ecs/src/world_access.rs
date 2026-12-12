@@ -409,7 +409,7 @@ impl<'w> WorldAccess<'w> {
                     continue;
                 }
                 let info = registry.get(type_id).expect("archetype component must be registered");
-                if !info.clone_supported {
+                if info.clone_behavior != acacia_core::CloneBehavior::Copy {
                     return Some(RecursiveCloneBlocker {
                         entity,
                         component_name: info.name,
