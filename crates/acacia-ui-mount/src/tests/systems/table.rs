@@ -30,7 +30,7 @@ fn table_fractional_columns_resize_with_the_viewport() {
 }
 
 #[test]
-fn static_html_table_lays_out_sections_colspan_and_rowspan_via_grid() {
+fn static_html_table_lays_out_sections_colspan_and_rowspan_by_table_layout() {
     let markup = r#"<html><head><style>
         html, body { margin: 0; padding: 0; }
         table { width: 200px; }
@@ -89,3 +89,89 @@ fn static_html_table_lays_out_sections_colspan_and_rowspan_via_grid() {
 }
 
 use crate::test_support::systems::table::{MARKUP, fill, key, record};
+
+#[test]
+fn static_html_table_places_captions_and_rows_only_a_rowspan_covers() {
+    let markup = r#"<html><head><style>
+        html, body { margin: 0; padding: 0; }
+        table { border-spacing: 0; }
+        caption { height: 12px; }
+        td { height: 10px; }
+        #tall { width: 30px; }
+        #wide { width: 50px; }
+    </style></head><body>
+        <table id="t">
+            <caption id="cap"></caption>
+            <tr><td id="tall" rowspan="0"></td><td id="wide"></td></tr>
+            <tr><td id="x"></td></tr>
+            <tr id="only"></tr>
+        </table>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 300);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let rect = |id: &str| {
+        let handle = state.element_handle(id).unwrap();
+        state.layout_rect(state.resolve(handle).unwrap()).unwrap()
+    };
+
+    let caption = rect("cap");
+    assert_eq!((caption.y, caption.width, caption.height), (0.0, 80.0, 12.0));
+    let tall = rect("tall");
+    assert_eq!((tall.x, tall.y), (0.0, 12.0), "the grid starts below the caption");
+    assert_eq!(tall.height, 20.0, "rowspan=0 spans every row of its group");
+    let x = rect("x");
+    assert_eq!(
+        (x.x, x.y),
+        (30.0, 22.0),
+        "the second row skips the slot the tall cell holds"
+    );
+    let only = rect("only");
+    assert_eq!(
+        (only.y, only.height),
+        (32.0, 0.0),
+        "a row only a rowspan covers keeps its place"
+    );
+    assert_eq!(rect("t").height, 32.0);
+}
+
+#[test]
+fn a_static_table_tells_assistive_technology_its_caption_grid_and_each_cells_spans() {
+    let markup = r#"<html><body>
+        <table id="t">
+            <caption>Results</caption>
+            <tr id="r0"><td id="tall" rowspan="2">A</td><td id="b">B</td></tr>
+            <tr id="r1"><td id="wide" colspan="2">C</td></tr>
+        </table>
+    </body></html>"#;
+    let (mut world, entity) = input_canvas(markup, 400, 300);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+
+    let store = world.resource::<UiDocumentStore>();
+    let state = store.get(entity).unwrap();
+    let semantics = state.derive_semantics();
+    let info = |id: &str| semantics.get(state.element_handle(id).unwrap()).unwrap().table.unwrap();
+
+    let table = semantics.get(state.element_handle("t").unwrap()).unwrap();
+    assert_eq!(
+        table.name.as_deref(),
+        Some("Results"),
+        "a table is named by its caption"
+    );
+    assert_eq!((info("t").row_count, info("t").column_count), (Some(2), Some(3)));
+    assert_eq!(info("r1").row_index, Some(1));
+    let tall = info("tall");
+    assert_eq!(
+        (tall.row_index, tall.column_index, tall.row_span, tall.column_span),
+        (Some(0), Some(0), Some(2), Some(1))
+    );
+    let wide = info("wide");
+    assert_eq!(
+        (wide.row_index, wide.column_index, wide.row_span, wide.column_span),
+        (Some(1), Some(1), Some(1), Some(2))
+    );
+}

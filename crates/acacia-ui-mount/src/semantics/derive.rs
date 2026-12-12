@@ -272,8 +272,9 @@ fn aria_bool(view: MountedDom<'_>, index: u32, name: &str) -> Option<bool> {
 /// What the element is called.
 ///
 /// An authored `aria-label` always wins, followed by associated `<label>`
-/// text for labelable controls. An image falls back to its `alt` text, and
-/// roles that support naming from content gather subtree text (never exposing a
+/// text for labelable controls. An image falls back to its `alt` text, a
+/// table to its first `<caption>`'s text (HTML-AAM), and roles that support
+/// naming from content gather subtree text (never exposing a
 /// text input's or password's typed value as its name).
 fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<String> {
     if let Some(label) = authored(view, index, LABEL_ATTRIBUTE) {
@@ -296,6 +297,14 @@ fn name_of(view: MountedDom<'_>, index: u32, role: UiSemanticRole) -> Option<Str
     }
     if role == UiSemanticRole::Image {
         return authored(view, index, "alt");
+    }
+    if role == UiSemanticRole::Table
+        && let Some(&caption) = view
+            .children(index)
+            .iter()
+            .find(|&&child| view.node(child).tag == "caption")
+    {
+        return accessible_subtree_text(view, caption, None);
     }
     if matches!(view.node(index).tag.as_str(), "optgroup" | "option")
         && let Some(label) = authored(view, index, "label")

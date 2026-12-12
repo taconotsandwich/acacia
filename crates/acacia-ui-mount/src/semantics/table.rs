@@ -1,5 +1,6 @@
 use super::UiSemanticRole;
 use crate::MountedUiInstance;
+use acacia_ui_layout::TableRole;
 use acacia_window::WindowAccessibilityTableInfo;
 
 pub fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
@@ -50,11 +51,16 @@ fn has_static_table_ancestor(state: &MountedUiInstance, mut node: u32) -> bool {
 
 pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
     for table in &state.tables {
-        let view = state
+        let Some(view) = state
             .collection_views
             .iter()
-            .position(|view| view.element == table.view)?;
-        let projection = state.collections.projection(view)?;
+            .position(|view| view.element == table.view)
+        else {
+            continue;
+        };
+        let Some(projection) = state.collections.projection(view) else {
+            continue;
+        };
         if node == table.view {
             return Some(WindowAccessibilityTableInfo {
                 row_count: Some(state.collection_records(state.collection_views[view].collection)?.len() as u32 + 1),
@@ -92,5 +98,42 @@ pub fn info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityT
             }
         }
     }
-    None
+    static_info(state, node)
+}
+
+/// What a laid-out HTML table, row or cell tells assistive technology: the
+/// table's grid size, a row's index, a cell's slot and spans.
+fn static_info(state: &MountedUiInstance, node: u32) -> Option<WindowAccessibilityTableInfo> {
+    let tree = &state.layout_tree;
+    let taffy = state.view().live_node(node)?.state().taffy_node?;
+    match tree.table_box(taffy)?.role {
+        TableRole::Table(_) => {
+            let geometry = tree.table_geometry(taffy)?;
+            Some(WindowAccessibilityTableInfo {
+                row_count: Some(geometry.rows.len() as u32),
+                column_count: Some(geometry.columns.len() as u32),
+                ..Default::default()
+            })
+        }
+        TableRole::Row => {
+            let geometry = tree.table_geometry(tree.enclosing_table(taffy)?)?;
+            let row = geometry.row_nodes.iter().position(|row| *row == Some(taffy))?;
+            Some(WindowAccessibilityTableInfo {
+                row_index: Some(row as u32),
+                ..Default::default()
+            })
+        }
+        TableRole::Cell(_) => {
+            let geometry = tree.table_geometry(tree.enclosing_table(taffy)?)?;
+            let slot = geometry.cells.iter().find(|slot| slot.node == taffy)?;
+            Some(WindowAccessibilityTableInfo {
+                row_index: Some(slot.row),
+                column_index: Some(slot.column),
+                row_span: Some(slot.rows),
+                column_span: Some(slot.columns),
+                ..Default::default()
+            })
+        }
+        _ => None,
+    }
 }

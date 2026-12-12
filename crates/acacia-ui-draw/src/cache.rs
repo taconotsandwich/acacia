@@ -285,9 +285,15 @@ fn emit_cached_node_geometry(
         let own_text = acacia_ui_mount::systems::controls::is_text_input(view, idx)
             || acacia_ui_mount::systems::controls::select::is_select(view, idx);
         let shaped = shaped_text.get(&idx);
+        let table = super::table::table_paint(view, layout_tree, idx, absolute_layout, opacity);
+        let paint_style = table
+            .as_ref()
+            .and_then(|table| table.style.as_ref())
+            .unwrap_or(view.style(idx));
+        let paint_layout = table.as_ref().map_or(absolute_layout, |table| &table.layout);
         let mut geometry = emit_node_geometry_with_opacity(
-            view.style(idx),
-            absolute_layout,
+            paint_style,
+            paint_layout,
             cb_width,
             if own_text { None } else { shaped },
             opacity,
@@ -296,6 +302,9 @@ fn emit_cached_node_geometry(
             replaced,
             selected,
         );
+        if let Some(table) = table {
+            geometry.rects.extend(table.segments);
+        }
         super::path::append_path(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
         super::vector::append_vector_image(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);

@@ -361,8 +361,15 @@ fn collapsing_borders_keep_the_widest_and_hidden_suppresses_the_segment() {
     let borders = t.geometry(table).collapsed_borders.clone().expect("the borders collapse");
     // The table's 4px wins its outer edges, the cells' 6px their right
     // edge, and the hidden top of the second cell removes that segment.
-    assert_eq!(borders.vertical, vec![4.0, 2.0, 6.0]);
-    assert_eq!(borders.horizontal, vec![4.0, 0.0, 4.0, 4.0]);
+    let widths = |segments: &[CollapsedSegment]| segments.iter().map(|segment| segment.width).collect::<Vec<_>>();
+    assert_eq!(widths(&borders.vertical), vec![4.0, 2.0, 6.0]);
+    assert_eq!(widths(&borders.horizontal), vec![4.0, 0.0, 4.0, 4.0]);
+    // Each segment paints with the side that won it; a hidden one paints
+    // nothing.
+    assert_eq!(borders.vertical(0, 0).owner, Some((table, 3)));
+    assert_eq!(borders.vertical(0, 1).owner, Some((a, 1)));
+    assert_eq!(borders.vertical(0, 2).owner, Some((b, 1)));
+    assert_eq!(borders.horizontal(0, 1).owner, None);
     // Half of each border lies inside the table and its cells: 2 + 20 + 1
     // across the first cell, 1 + 20 + 3 across the second.
     let widths: Vec<f32> = t.geometry(table).columns.iter().map(|column| column[1]).collect();
@@ -446,7 +453,7 @@ fn table_box_reads_the_role_spans_and_edges_from_the_style() {
     );
     assert_eq!(
         part.border_styles,
-        [TableEdge::Hidden, TableEdge::Drawn, TableEdge::None, TableEdge::Drawn]
+        [BorderStyle::Hidden, BorderStyle::Dashed, BorderStyle::None, BorderStyle::Double]
     );
     assert!(!part.collapse);
     let block = ComputedStyle {

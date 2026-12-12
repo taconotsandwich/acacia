@@ -62,6 +62,7 @@ mod path;
 mod selection;
 mod stacking;
 mod system;
+mod table;
 mod vector;
 
 use background::emit_background_layers;

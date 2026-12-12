@@ -33,6 +33,7 @@ pub(super) struct ColumnBox {
     pub(super) parent: NodeId,
     pub(super) start: usize,
     pub(super) span: usize,
+    pub(super) is_group: bool,
 }
 
 /// A row group; `node` is `None` for the anonymous group around rows
@@ -160,6 +161,7 @@ fn add_column_group(tree: &LayoutTree, grid: &mut Grid, table: NodeId, group: No
         parent: table,
         start,
         span: grid.columns.len() - start,
+        is_group: true,
     });
 }
 
@@ -176,6 +178,7 @@ fn add_columns(tree: &LayoutTree, grid: &mut Grid, parent: NodeId, column: NodeI
         parent,
         start,
         span: span.max(1) as usize,
+        is_group: false,
     });
 }
 

@@ -129,6 +129,12 @@ fn platform_node(node: &WindowAccessibilityNode) -> Node {
         if let Some(value) = table.column_count {
             out.set_column_count(value as usize);
         }
+        if let Some(value) = table.row_span {
+            out.set_row_span(value as usize);
+        }
+        if let Some(value) = table.column_span {
+            out.set_column_span(value as usize);
+        }
         if let Some(ascending) = table.sort_ascending {
             out.set_sort_direction(if ascending {
                 accesskit::SortDirection::Ascending

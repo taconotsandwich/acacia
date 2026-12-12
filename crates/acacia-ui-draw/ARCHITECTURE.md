@@ -32,6 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/cache.rs` | per-node geometry caching, full-box `ControlPartGeometry` emission, content sources, mask and effect chains |
 | `src/geometry.rs` | node geometry emission and replay with opacity |
 | `src/background.rs`, `src/border.rs`, `src/nine_slice.rs` | backgrounds, borders, border images |
+| `src/table.rs` | table painting: the table's background and borders on its grid box, no borders of their own on rows, row groups and columns, and collapsed border segments painted by the cells in the winning side's colour |
 | `src/outline.rs`, `src/decoration.rs`, `src/glyphs.rs` | outlines, text decoration, glyph fills and strokes |
 | `src/generated_text.rs`, `src/selection.rs` | generated boxes, editor selection outline |
 | `src/path.rs`, `src/vector.rs` | SVG shape/path tessellation (`viewBox`, caps/joins) and vector `<img>` drawings |

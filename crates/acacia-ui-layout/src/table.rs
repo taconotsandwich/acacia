@@ -11,7 +11,7 @@ pub struct TableBox {
     pub role: TableRole,
     /// The box's border styles, top, right, bottom and left, which decide
     /// border conflicts in the collapsing border model.
-    pub border_styles: [TableEdge; 4],
+    pub border_styles: [BorderStyle; 4],
     /// `visibility: collapse`: a collapsed row, row group, column or
     /// column group takes no space (CSS 2.1 §17.5.5).
     pub collapse: bool,
@@ -73,17 +73,6 @@ pub enum CellAlign {
     Baseline,
 }
 
-/// What one side's `border-style` means to border conflict resolution.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TableEdge {
-    /// `none`: the side yields to every other border.
-    None,
-    /// `hidden`: the side suppresses every border it meets.
-    Hidden,
-    /// A drawn style: the side competes by its width.
-    Drawn,
-}
-
 /// The column and row counts the markup gives a box: `colspan` and
 /// `rowspan` on a cell, `span` on a column or column group.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,15 +121,10 @@ pub fn table_box(style: &ComputedStyle, spans: TableSpans) -> Option<TableBox> {
         },
         _ => return None,
     };
-    let edge = |style: BorderStyle| match style {
-        BorderStyle::None => TableEdge::None,
-        BorderStyle::Hidden => TableEdge::Hidden,
-        _ => TableEdge::Drawn,
-    };
     let sides = &style.border_style;
     Some(TableBox {
         role,
-        border_styles: [edge(sides.top), edge(sides.right), edge(sides.bottom), edge(sides.left)],
+        border_styles: [sides.top, sides.right, sides.bottom, sides.left],
         collapse: style.visibility == Visibility::Collapse,
     })
 }
@@ -156,6 +140,8 @@ pub struct TableGeometry {
     pub columns: Vec<[f32; 2]>,
     /// Each row's `[y, height]`; a collapsed row is 0 high.
     pub rows: Vec<[f32; 2]>,
+    /// Each row's node; `None` for an anonymous row.
+    pub row_nodes: Vec<Option<taffy::NodeId>>,
     pub cells: Vec<TableCellSlot>,
     /// The resolved borders of the collapsing border model.
     pub collapsed_borders: Option<CollapsedBorders>,
@@ -171,28 +157,38 @@ pub struct TableCellSlot {
     pub columns: u32,
 }
 
-/// The width of every grid line segment after border conflict resolution
-/// (CSS 2.1 §17.6.2.1).
+/// Every grid line segment after border conflict resolution (CSS 2.1
+/// §17.6.2.1).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CollapsedBorders {
     pub rows: usize,
     pub columns: usize,
     /// `(rows + 1) * columns` segments: the line above row `r`, column `c`
     /// at `r * columns + c`.
-    pub horizontal: Vec<f32>,
+    pub horizontal: Vec<CollapsedSegment>,
     /// `rows * (columns + 1)` segments: the line left of column `c`, row
     /// `r` at `r * (columns + 1) + c`.
-    pub vertical: Vec<f32>,
+    pub vertical: Vec<CollapsedSegment>,
+}
+
+/// One resolved segment: its width and the box side whose border won it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CollapsedSegment {
+    pub width: f32,
+    /// The winning box and its side (0 top, 1 right, 2 bottom, 3 left),
+    /// whose style and colour the segment paints; `None` when no border
+    /// is drawn there.
+    pub owner: Option<(taffy::NodeId, usize)>,
 }
 
 impl CollapsedBorders {
     /// The segment above row `row` in column `column`.
-    pub fn horizontal(&self, row: usize, column: usize) -> f32 {
+    pub fn horizontal(&self, row: usize, column: usize) -> CollapsedSegment {
         self.horizontal[row * self.columns + column]
     }
 
     /// The segment left of column `column` in row `row`.
-    pub fn vertical(&self, row: usize, column: usize) -> f32 {
+    pub fn vertical(&self, row: usize, column: usize) -> CollapsedSegment {
         self.vertical[row * (self.columns + 1) + column]
     }
 }

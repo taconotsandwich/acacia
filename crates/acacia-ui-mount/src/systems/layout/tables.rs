@@ -40,7 +40,7 @@ fn resolved_width(style_width: LengthPercentageAuto, table_width: f32) -> Option
 }
 
 pub fn prepare(state: &mut MountedUiInstance) {
-    super::static_tables::prepare(state);
+    super::table_boxes::sync(state);
     for table_index in 0..state.tables.len() {
         let table_view = state.tables[table_index].view;
         let Some(parent) = state.view().live_node(table_view).and_then(|n| n.state().taffy_node) else {
@@ -139,8 +139,4 @@ pub fn settle(state: &MountedUiInstance) -> bool {
         };
         (state.layout_tree.layout(parent).width - projection.table_width).abs() > 0.01
     })
-}
-
-pub(super) fn sync_wrappers(state: &mut MountedUiInstance) {
-    super::static_tables::sync_wrappers(state);
 }

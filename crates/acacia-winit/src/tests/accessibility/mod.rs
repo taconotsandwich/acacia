@@ -123,6 +123,8 @@ fn table_indices_and_sort_direction_reach_the_platform_reader() {
     cell.table = Some(acacia_window::WindowAccessibilityTableInfo {
         row_index: Some(101),
         column_index: Some(1),
+        row_span: Some(2),
+        column_span: Some(3),
         ..Default::default()
     });
     let mut header = node(3, WindowAccessibilityRole::ColumnHeader);
@@ -136,6 +138,8 @@ fn table_indices_and_sort_direction_reach_the_platform_reader() {
     assert_eq!(sent.nodes[0].1.column_count(), Some(2));
     assert_eq!(sent.nodes[1].1.row_index(), Some(101));
     assert_eq!(sent.nodes[1].1.column_index(), Some(1));
+    assert_eq!(sent.nodes[1].1.row_span(), Some(2));
+    assert_eq!(sent.nodes[1].1.column_span(), Some(3));
     assert_eq!(sent.nodes[2].1.role(), Role::ColumnHeader);
     assert_eq!(
         sent.nodes[2].1.sort_direction(),

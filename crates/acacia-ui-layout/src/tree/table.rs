@@ -7,8 +7,10 @@ mod sizing;
 
 use super::taffy_view::LayoutTreeView;
 use super::{LayoutTree, UiNodeData};
-use crate::table::{CellAlign, CollapsedBorders, TableBox, TableCellSlot, TableFormat, TableGeometry};
-use acacia_ui_style::{BorderCollapse, CaptionSide, TableLayout};
+use crate::table::{
+    CellAlign, CollapsedBorders, CollapsedSegment, TableBox, TableCellSlot, TableFormat, TableGeometry,
+};
+use acacia_ui_style::{BorderCollapse, BorderStyle, CaptionSide, TableLayout};
 use grid::{Grid, build_grid};
 use sizing::{Metric, cell_widths, distribute, fixed_widths, grow};
 use taffy::{
@@ -164,89 +166,135 @@ fn shift(tree: &LayoutTree, cell: NodeId) -> f32 {
     tree.node(cell).table.as_deref().map_or(0.0, |slot| slot.shift)
 }
 
-/// The width each side of `node` brings to border conflicts, and whether
-/// it is `hidden`.
-fn edges(tree: &LayoutTree, node: NodeId) -> [(f32, bool); 4] {
+/// One side of a box competing for a collapsed border segment.
+#[derive(Clone, Copy)]
+struct Candidate {
+    width: f32,
+    style: BorderStyle,
+    /// Cell over row over row group over column over column group over
+    /// table (CSS 2.1 §17.6.2.1, rule 4).
+    origin: u8,
+    node: NodeId,
+    side: usize,
+}
+
+impl Candidate {
+    fn rank(&self) -> (f32, u8, u8) {
+        let style = match self.style {
+            BorderStyle::Double => 4,
+            BorderStyle::Solid => 3,
+            BorderStyle::Dashed => 2,
+            BorderStyle::Dotted => 1,
+            BorderStyle::None | BorderStyle::Hidden => 0,
+        };
+        (self.width, style, self.origin)
+    }
+}
+
+/// The candidates the four sides of `node` bring, top, right, bottom and
+/// left.
+fn candidates(tree: &LayoutTree, node: NodeId, origin: u8) -> [Option<Candidate>; 4] {
     let Some(slot) = tree.node(node).table.as_deref() else {
-        return [(0.0, false); 4];
+        return [None; 4];
     };
     let declared = slot.declared_border.resolve_or_zero(None, no_calc);
     let widths = [declared.top, declared.right, declared.bottom, declared.left];
-    std::array::from_fn(|side| match slot.part.border_styles[side] {
-        crate::table::TableEdge::None => (0.0, false),
-        crate::table::TableEdge::Hidden => (0.0, true),
-        crate::table::TableEdge::Drawn => (widths[side], false),
+    std::array::from_fn(|side| {
+        Some(Candidate {
+            width: widths[side],
+            style: slot.part.border_styles[side],
+            origin,
+            node,
+            side,
+        })
     })
 }
 
+/// A segment while candidates compete: the best so far and whether a
+/// `hidden` side suppressed it.
+#[derive(Clone, Copy, Default)]
+struct Contest {
+    best: Option<Candidate>,
+    hidden: bool,
+}
+
+impl Contest {
+    /// `hidden` wins outright and `none` loses to everything; otherwise
+    /// the wider border, then the stronger style, then the nearer origin
+    /// wins, and a full tie keeps the earlier box, the cell further left
+    /// or above.
+    fn enter(&mut self, candidate: Option<Candidate>) {
+        let Some(candidate) = candidate else {
+            return;
+        };
+        match candidate.style {
+            BorderStyle::Hidden => self.hidden = true,
+            BorderStyle::None => {}
+            _ if candidate.width <= 0.0 => {}
+            _ => {
+                if self.best.is_none_or(|best| candidate.rank() > best.rank()) {
+                    self.best = Some(candidate);
+                }
+            }
+        }
+    }
+
+    fn resolve(self) -> CollapsedSegment {
+        match self.best {
+            Some(best) if !self.hidden => CollapsedSegment {
+                width: best.width,
+                owner: Some((best.node, best.side)),
+            },
+            _ => CollapsedSegment::default(),
+        }
+    }
+}
+
 /// Resolves every grid line segment of the collapsing border model (CSS
-/// 2.1 §17.6.2.1): `hidden` suppresses a segment, otherwise the widest
-/// border wins.
+/// 2.1 §17.6.2.1).
 fn collapse_borders(tree: &LayoutTree, table: NodeId, grid: &Grid) -> CollapsedBorders {
     let (rows, columns) = (grid.rows.len(), grid.columns.len());
-    let mut horizontal = vec![(0.0_f32, false); (rows + 1) * columns];
-    let mut vertical = vec![(0.0_f32, false); rows * (columns + 1)];
-    let put = |segment: &mut (f32, bool), (width, hidden): (f32, bool)| {
-        segment.0 = segment.0.max(width);
-        segment.1 |= hidden;
-    };
-    let outline = |horizontal: &mut [(f32, bool)],
-                   vertical: &mut [(f32, bool)],
-                   sides: [(f32, bool); 4],
-                   row_range: std::ops::Range<usize>,
-                   column_range: std::ops::Range<usize>| {
-        for column in column_range.clone() {
-            put(&mut horizontal[row_range.start * columns + column], sides[0]);
-            put(&mut horizontal[row_range.end * columns + column], sides[2]);
-        }
-        for row in row_range {
-            put(&mut vertical[row * (columns + 1) + column_range.start], sides[3]);
-            put(&mut vertical[row * (columns + 1) + column_range.end], sides[1]);
-        }
-    };
-    outline(&mut horizontal, &mut vertical, edges(tree, table), 0..rows, 0..columns);
+    let mut horizontal = vec![Contest::default(); (rows + 1) * columns];
+    let mut vertical = vec![Contest::default(); rows * (columns + 1)];
+    let mut outline =
+        |sides: [Option<Candidate>; 4], row_range: std::ops::Range<usize>, column_range: std::ops::Range<usize>| {
+            for column in column_range.clone() {
+                horizontal[row_range.start * columns + column].enter(sides[0]);
+                horizontal[row_range.end * columns + column].enter(sides[2]);
+            }
+            for row in row_range {
+                vertical[row * (columns + 1) + column_range.start].enter(sides[3]);
+                vertical[row * (columns + 1) + column_range.end].enter(sides[1]);
+            }
+        };
+    outline(candidates(tree, table, 0), 0..rows, 0..columns);
+    for column in &grid.column_boxes {
+        let origin = if column.is_group { 1 } else { 2 };
+        outline(
+            candidates(tree, column.node, origin),
+            0..rows,
+            column.start..column.start + column.span,
+        );
+    }
     for group in &grid.groups {
         if let Some(node) = group.node {
-            outline(
-                &mut horizontal,
-                &mut vertical,
-                edges(tree, node),
-                group.rows.clone(),
-                0..columns,
-            );
+            outline(candidates(tree, node, 3), group.rows.clone(), 0..columns);
         }
     }
     for (index, row) in grid.rows.iter().enumerate() {
         if let Some(node) = row.node {
-            outline(
-                &mut horizontal,
-                &mut vertical,
-                edges(tree, node),
-                index..index + 1,
-                0..columns,
-            );
+            outline(candidates(tree, node, 4), index..index + 1, 0..columns);
         }
-    }
-    for column in &grid.column_boxes {
-        let range = column.start..column.start + column.span;
-        outline(&mut horizontal, &mut vertical, edges(tree, column.node), 0..rows, range);
     }
     for cell in grid.cells.iter().filter(|cell| !cell.anonymous) {
         let range = cell.column..cell.column + cell.columns;
-        outline(
-            &mut horizontal,
-            &mut vertical,
-            edges(tree, cell.node),
-            cell.row..cell.row + cell.rows,
-            range,
-        );
+        outline(candidates(tree, cell.node, 5), cell.row..cell.row + cell.rows, range);
     }
-    let resolve = |(width, hidden): (f32, bool)| if hidden { 0.0 } else { width };
     CollapsedBorders {
         rows,
         columns,
-        horizontal: horizontal.into_iter().map(resolve).collect(),
-        vertical: vertical.into_iter().map(resolve).collect(),
+        horizontal: horizontal.into_iter().map(Contest::resolve).collect(),
+        vertical: vertical.into_iter().map(Contest::resolve).collect(),
     }
 }
 
@@ -259,10 +307,10 @@ fn half_borders(
 ) -> Rect<f32> {
     let widest = |iter: &mut dyn Iterator<Item = f32>| iter.fold(0.0_f32, f32::max) / 2.0;
     Rect {
-        top: widest(&mut columns.clone().map(|c| borders.horizontal(rows.start, c))),
-        bottom: widest(&mut columns.clone().map(|c| borders.horizontal(rows.end, c))),
-        left: widest(&mut rows.clone().map(|r| borders.vertical(r, columns.start))),
-        right: widest(&mut rows.map(|r| borders.vertical(r, columns.end))),
+        top: widest(&mut columns.clone().map(|c| borders.horizontal(rows.start, c).width)),
+        bottom: widest(&mut columns.clone().map(|c| borders.horizontal(rows.end, c).width)),
+        left: widest(&mut rows.clone().map(|r| borders.vertical(r, columns.start).width)),
+        right: widest(&mut rows.map(|r| borders.vertical(r, columns.end).width)),
     }
 }
 
@@ -802,6 +850,7 @@ where
         grid: [0.0, grid_y, table_width, grid_height],
         columns: column_x.iter().zip(&widths).map(|(&x, &width)| [x, width]).collect(),
         rows: row_y.iter().zip(&heights).map(|(&y, &height)| [y, height]).collect(),
+        row_nodes: grid.rows.iter().map(|row| row.node).collect(),
         cells: slots,
         collapsed_borders: borders,
     }));

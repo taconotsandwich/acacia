@@ -34,7 +34,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `tree` | `LayoutTree`, `UiNodeData`, `LayoutError`; `compute_with_measure`, rounding in root space, containing blocks and hoisted out-of-flow children |
 | `src/tree/taffy_view.rs` | `LayoutTreeView`, the `taffy` trait implementations over the tree: dispatch to block, flex, grid and table layout, caching, `calc()` resolution and top-layer deferral |
 | `src/tree/table.rs`, `src/tree/table/` | table layout: `grid` (captions, columns, row groups in display order, rows, cell slots), `sizing` (cell width bounds, automatic and fixed column widths), row heights, collapsed borders and placement |
-| `table` | `TableBox`, `TableRole`, `TableFormat`, `TableCellSpec`, `CellAlign`, `TableEdge`, `TableSpans`, `table_box`, and the `TableGeometry` a laid-out table reports |
+| `table` | `TableBox`, `TableRole`, `TableFormat`, `TableCellSpec`, `CellAlign`, `TableSpans`, `table_box`, and the `TableGeometry` (with `CollapsedBorders` and `CollapsedSegment`) a laid-out table reports |
 | `convert` | `computed_to_taffy`, `computed_to_taffy_for_element`, `computed_to_taffy_with_scrollbar`, `scrollbar_bar_thickness`, `establishes_fixed_containing_block` |
 | `calc_style` | `LayoutStyle`: a `taffy::Style` with the mixed `calc()` lengths it defers (`NodeCalc`) |
 | `order` | `VisualOrder` and `orders_children` |
@@ -56,8 +56,10 @@ Package: `acacia-ui`. Zone: runtime.
   with `LayoutTree::set_table_box` (from `table_box` over its computed
   style and its `colspan`, `rowspan` or `span`); a node marked
   `TableRole::Table` lays out its subtree by table layout and keeps a
-  `TableGeometry` (grid box, column and row tracks, cell slots, collapsed
-  border segments) for paint and accessibility.
+  `TableGeometry` (grid box, column and row tracks, row nodes, cell
+  slots, and each collapsed border segment with the box side that won
+  it) for paint and accessibility; `enclosing_table` finds a part's
+  table.
 - `VisualOrder`: the children of boxes whose visual order differs from
   source order (`order` on flex/grid containers, or explicit overrides
   such as `<details>` placing its first `<summary>` first); a box in

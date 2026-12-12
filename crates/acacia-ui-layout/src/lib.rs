@@ -13,7 +13,7 @@ pub use convert::{
 pub use dirty::DirtyFlags;
 pub use order::{VisualOrder, orders_children};
 pub use table::{
-    CellAlign, CollapsedBorders, RowGroupKind, TableBox, TableCellSlot, TableCellSpec, TableEdge, TableFormat,
+    CellAlign, CollapsedBorders, CollapsedSegment, RowGroupKind, TableBox, TableCellSlot, TableCellSpec, TableFormat,
     TableGeometry, TableRole, TableSpans, table_box,
 };
 pub use tree::{LayoutError, LayoutTree, UiNodeData};

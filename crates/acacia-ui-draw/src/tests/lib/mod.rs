@@ -58,6 +58,7 @@ include!("masks.rs");
 include!("filters.rs");
 include!("blends.rs");
 include!("gradient_background.rs");
+include!("tables.rs");
 
 use acacia_ecs::World;
 
