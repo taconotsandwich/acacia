@@ -6484,6 +6484,7 @@ dependencies = [
  "acacia-ui-mount",
  "acacia-ui-paint",
  "acacia-ui-style",
+ "acacia-ui-text",
  "acacia-window",
  "crossbeam-channel",
  "dunce",

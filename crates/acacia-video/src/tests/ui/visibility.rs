@@ -36,21 +36,28 @@ fn visibility_canvas(extra_css: &str) -> (acacia_ui_mount::MountedUiInstance, us
     (canvas, panel, screen)
 }
 
-/// Run taffy over the styles the cascade produced. The canvas arrives with a
-/// taffy tree and no computed layout at all, which is what the policy's own
-/// unlaid-document rule is about, so laying it out is opt-in here.
-fn lay_out(canvas: &mut acacia_ui_mount::MountedUiInstance) {
-    let styles: Vec<_> = canvas
-        .live_nodes()
-        .filter_map(|node| {
-            let taffy = node.state().taffy_node?;
-            Some((taffy, acacia_ui_layout::computed_to_taffy(node.style())))
-        })
-        .collect();
-    for (taffy, style) in styles {
-        canvas.layout_tree.set_style(taffy, style);
-    }
-    canvas.layout_tree.compute(960.0, 540.0);
+/// Lay the canvas out the way the engine does, on a 960 by 540 primary window
+/// and with a font system: an inline-level element such as `<video>` gets its
+/// box from a line of its inline formatting context, and there are no lines
+/// without fonts. The canvas arrives with a taffy tree and no computed layout
+/// at all, which is what the policy's own unlaid-document rule is about, so
+/// laying it out is opt-in here.
+fn lay_out(canvas: acacia_ui_mount::MountedUiInstance) -> acacia_ui_mount::MountedUiInstance {
+    let mut world = World::new();
+    world.insert_resource(WindowState {
+        width: 960,
+        height: 540,
+        ..WindowState::default()
+    });
+    world.insert_resource(acacia_ui_text::FontSystem::new());
+    world.insert_resource(UiDocumentStore::new());
+    let entity = world.spawn();
+    world.resource_mut::<UiDocumentStore>().insert(entity, canvas);
+    acacia_ui_mount::systems::layout::ui_layout_system(&mut world);
+    world
+        .resource_mut::<UiDocumentStore>()
+        .remove(entity)
+        .expect("laid-out canvas")
 }
 
 fn is_visible(canvas: &acacia_ui_mount::MountedUiInstance, index: usize) -> bool {
@@ -61,15 +68,15 @@ fn is_visible(canvas: &acacia_ui_mount::MountedUiInstance, index: usize) -> bool
 
 #[test]
 fn a_laid_out_element_with_a_box_is_visible() {
-    let (mut canvas, _panel, screen) = visibility_canvas("");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("");
+    let canvas = lay_out(canvas);
     assert!(is_visible(&canvas, screen));
 }
 
 #[test]
 fn display_none_on_the_element_hides_it() {
-    let (mut canvas, _panel, screen) = visibility_canvas("video { display: none; }");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("video { display: none; }");
+    let canvas = lay_out(canvas);
     assert!(!is_visible(&canvas, screen));
 }
 
@@ -77,8 +84,8 @@ fn display_none_on_the_element_hides_it() {
 /// about its ancestors and the walk is what finds this.
 #[test]
 fn display_none_on_an_ancestor_hides_it() {
-    let (mut canvas, _panel, screen) = visibility_canvas("#panel { display: none; }");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("#panel { display: none; }");
+    let canvas = lay_out(canvas);
     assert_eq!(
         canvas.style(screen as u32).display,
         Display::Inline,
@@ -92,15 +99,15 @@ fn display_none_on_an_ancestor_hides_it() {
 /// walk.
 #[test]
 fn visibility_hidden_hides_it() {
-    let (mut canvas, _panel, screen) = visibility_canvas("video { visibility: hidden; }");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("video { visibility: hidden; }");
+    let canvas = lay_out(canvas);
     assert!(!is_visible(&canvas, screen));
 }
 
 #[test]
 fn zero_opacity_on_the_element_hides_it() {
-    let (mut canvas, _panel, screen) = visibility_canvas("video { opacity: 0; }");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("video { opacity: 0; }");
+    let canvas = lay_out(canvas);
     assert!(!is_visible(&canvas, screen));
 }
 
@@ -109,23 +116,23 @@ fn zero_opacity_on_the_element_hides_it() {
 /// opaque. Reading it as CSS does would blank a video that is being drawn.
 #[test]
 fn zero_opacity_on_an_ancestor_does_not_hide_it() {
-    let (mut canvas, _panel, screen) = visibility_canvas("#panel { opacity: 0; }");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("#panel { opacity: 0; }");
+    let canvas = lay_out(canvas);
     assert!(is_visible(&canvas, screen));
 }
 
 #[test]
 fn an_empty_box_hides_it() {
-    let (mut canvas, _panel, screen) = visibility_canvas("video { width: 0px; height: 50px; }");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("video { width: 0px; height: 50px; }");
+    let canvas = lay_out(canvas);
     assert!(!is_visible(&canvas, screen));
 }
 
 #[test]
 fn a_box_an_overflow_hidden_ancestor_does_not_reach_is_hidden() {
-    let (mut canvas, _panel, screen) =
+    let (canvas, _panel, screen) =
         visibility_canvas("#panel { overflow: hidden; } video { position: absolute; left: 300px; top: 0px; }");
-    lay_out(&mut canvas);
+    let canvas = lay_out(canvas);
     assert!(!is_visible(&canvas, screen));
 }
 
@@ -133,23 +140,23 @@ fn a_box_an_overflow_hidden_ancestor_does_not_reach_is_hidden() {
 /// shows a zero-width sliver, which is no picture.
 #[test]
 fn a_box_flush_against_the_clip_edge_shows_nothing() {
-    let (mut canvas, _panel, screen) =
+    let (canvas, _panel, screen) =
         visibility_canvas("#panel { overflow: hidden; } video { position: absolute; left: 200px; top: 0px; }");
-    lay_out(&mut canvas);
+    let canvas = lay_out(canvas);
     assert!(!is_visible(&canvas, screen));
 
-    let (mut canvas, _panel, screen) =
+    let (canvas, _panel, screen) =
         visibility_canvas("#panel { overflow: hidden; } video { position: absolute; left: 199px; top: 0px; }");
-    lay_out(&mut canvas);
+    let canvas = lay_out(canvas);
     assert!(is_visible(&canvas, screen), "one pixel of it is on screen");
 }
 
 /// The mounted painter clips scroll containers on their used overflow axes.
 #[test]
 fn overflow_scroll_clips_offscreen_pictures() {
-    let (mut canvas, _panel, screen) =
+    let (canvas, _panel, screen) =
         visibility_canvas("#panel { overflow: scroll; } video { position: absolute; left: 300px; top: 0px; }");
-    lay_out(&mut canvas);
+    let canvas = lay_out(canvas);
     assert!(!is_visible(&canvas, screen));
 }
 
@@ -158,12 +165,12 @@ fn overflow_scroll_clips_offscreen_pictures() {
 /// panel that is itself off the canvas.
 #[test]
 fn a_box_outside_the_canvas_is_hidden() {
-    let (mut canvas, _panel, screen) = visibility_canvas("#panel { position: absolute; left: 1000px; top: 0px; }");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("#panel { position: absolute; left: 1000px; top: 0px; }");
+    let canvas = lay_out(canvas);
     assert!(!is_visible(&canvas, screen));
 
-    let (mut canvas, _panel, screen) = visibility_canvas("#panel { position: absolute; left: 900px; top: 0px; }");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("#panel { position: absolute; left: 900px; top: 0px; }");
+    let canvas = lay_out(canvas);
     assert!(is_visible(&canvas, screen), "60 pixels of it are on screen");
 }
 
@@ -182,8 +189,8 @@ fn a_document_that_has_not_been_laid_out_is_visible() {
 
 #[test]
 fn a_minimized_window_hides_the_surface() {
-    let (mut canvas, _panel, screen) = visibility_canvas("");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("");
+    let canvas = lay_out(canvas);
     let windows = Windows::from_primary(WindowState {
         minimized: true,
         ..WindowState::default()
@@ -197,8 +204,8 @@ fn a_minimized_window_hides_the_surface() {
 /// behind a chat overlay is still playing.
 #[test]
 fn an_unfocused_window_does_not_hide_the_surface() {
-    let (mut canvas, _panel, screen) = visibility_canvas("");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("");
+    let canvas = lay_out(canvas);
     let windows = Windows::from_primary(WindowState {
         focused: false,
         ..WindowState::default()
@@ -213,8 +220,8 @@ fn an_unfocused_window_does_not_hide_the_surface() {
 /// freezes a picture somebody is looking at.
 #[test]
 fn a_window_the_resource_does_not_name_is_visible() {
-    let (mut canvas, _panel, screen) = visibility_canvas("");
-    lay_out(&mut canvas);
+    let (canvas, _panel, screen) = visibility_canvas("");
+    let mut canvas = lay_out(canvas);
     canvas.target_window = WindowId(7);
     let windows = Windows::from_primary(WindowState {
         minimized: true,
