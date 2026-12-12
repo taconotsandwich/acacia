@@ -40,17 +40,25 @@ pub(super) fn node_load_operation_tick_system(world: &mut World) {
     }
 }
 
-/// Exclusive system that processes pending unloads and queued node loads
-/// additively. Runs in `Phase::PostRender`.
+/// Exclusive system that processes pending unloads, unloads every file whose
+/// roots have all died, and processes queued node loads additively. Runs in
+/// `Phase::PostRender`.
 pub(super) fn loaded_node_system(world: &mut World) {
     let mut manager = match world.remove_resource::<LoadedNodeRegistry>() {
         Some(q) => q,
         None => return,
     };
 
-    // 1. Process pending unloads: despawn each entity the file owns with its
-    // whole subtree, so whatever hangs under the file's nodes goes with them.
-    for node_id in manager.pending_unloads.drain(..) {
+    // 1. Unload the requested files and every file left with no live root,
+    // however its roots died. An unload despawns each entity the file owns
+    // with its whole subtree, so whatever hangs under the file's nodes goes
+    // with them, roots of other loaded files among them; those files are
+    // checked again after it, so the unloads chain.
+    let mut unloads = core::mem::take(&mut manager.pending_unloads);
+    queue_rootless_files(world, &mut manager, &mut unloads);
+    let mut next = 0;
+    while let Some(&node_id) = unloads.get(next) {
+        next += 1;
         let owned: Vec<Entity> = world
             .entities()
             .filter(|&entity| {
@@ -65,6 +73,7 @@ pub(super) fn loaded_node_system(world: &mut World) {
         }
 
         manager.loaded_nodes.remove(&node_id);
+        queue_rootless_files(world, &mut manager, &mut unloads);
     }
 
     process_queued_operations(world, &mut manager);
@@ -75,6 +84,18 @@ pub(super) fn loaded_node_system(world: &mut World) {
         .retain(|op| matches!(op.state(), NodeLoadOpState::Loading | NodeLoadOpState::Ready));
 
     world.insert_resource(manager);
+}
+
+/// Drop every loaded file's dead roots, and queue each file left with no live
+/// root for unloading unless it already is. A load registers a file only once
+/// its roots exist, so an entry with none alive is one whose roots died.
+fn queue_rootless_files(world: &World, manager: &mut LoadedNodeRegistry, unloads: &mut Vec<Uuid>) {
+    for loaded in manager.loaded_nodes.values_mut() {
+        loaded.root_entities.retain(|&root| world.is_alive(root));
+        if loaded.root_entities.is_empty() && !unloads.contains(&loaded.node_id) {
+            unloads.push(loaded.node_id);
+        }
+    }
 }
 
 #[cfg(feature = "std")]
