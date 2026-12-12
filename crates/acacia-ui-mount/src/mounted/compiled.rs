@@ -214,7 +214,7 @@ fn compiled_dom(compiled: &CompiledUiDocument) -> (DomTree, Vec<Option<u32>>) {
     let mut nodes = Vec::with_capacity(compiled.nodes().len());
     let mut mounted = vec![None; compiled.nodes().len()];
     push_compiled_node(compiled, compiled.root(), None, &mut nodes, &mut mounted);
-    (DomTree { nodes, root: 0 }, mounted)
+    (DomTree::from_nodes(nodes, 0), mounted)
 }
 
 pub(crate) fn push_compiled_node(
@@ -256,6 +256,8 @@ pub(crate) fn push_compiled_node(
                 dom.inline_style = element.inline_style.clone();
                 dom.on_events = element.on_events;
                 dom.stop_events = element.stop_events;
+                dom.capture_events = element.capture_events;
+                dom.capture_stop_events = element.capture_stop_events;
                 dom.is_select_picker = element.is_select_picker;
                 dom
             }

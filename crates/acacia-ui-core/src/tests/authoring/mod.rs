@@ -213,12 +213,18 @@ fn every_published_event_pair_is_named_by_its_web_event() {
         "pointerup",
         "pointercancel",
         "click",
+        "dblclick",
+        "contextmenu",
+        "wheel",
         "scroll",
         "scrollend",
         "pan",
         "pinch",
         "focus",
         "blur",
+        "focusin",
+        "focusout",
+        "input",
         "change",
         "command",
         "submit",
@@ -227,6 +233,7 @@ fn every_published_event_pair_is_named_by_its_web_event() {
         "drag",
         "dragend",
         "dragenter",
+        "dragover",
         "drop",
         "dragleave",
         "toggle",
@@ -289,7 +296,6 @@ fn every_published_event_pair_is_named_by_its_web_event() {
 fn an_event_the_table_never_publishes_or_an_old_name_has_no_name() {
     for missing in [
         "load",
-        "dragover",
         "Click",
         "",
         "hover",
@@ -357,6 +363,25 @@ fn core_entries_are_engine_owned() {
     assert_eq!(fragment.runtime_extension(), None);
     for entry in fragment.entries() {
         assert!(matches!(entry.obligation(), UiAuthoringObligation::Core { .. }));
+    }
+}
+
+#[test]
+fn capture_attributes_are_owned_by_the_core_action_scenario() {
+    let attributes = names(UiAuthoringEntryKind::Attribute);
+    assert!(attributes.iter().any(|name| name == "acacia-on-capture"));
+    assert!(attributes.iter().any(|name| name == "acacia-on-stop-capture"));
+    for (name, id, phase) in [
+        ("focusin", UiEventId::FocusIn, UiEventPhase::End),
+        ("focusout", UiEventId::FocusOut, UiEventPhase::End),
+        ("input", UiEventId::Input, UiEventPhase::End),
+        ("dblclick", UiEventId::DoubleClick, UiEventPhase::End),
+        ("contextmenu", UiEventId::ContextMenu, UiEventPhase::End),
+        ("wheel", UiEventId::Wheel, UiEventPhase::End),
+        ("dragover", UiEventId::DragOver, UiEventPhase::Update),
+        ("pointercancel", UiEventId::Press, UiEventPhase::Cancel),
+    ] {
+        assert_eq!(super::authored_event(name), Some(UiEventSet::of(id, phase)), "{name}");
     }
 }
 

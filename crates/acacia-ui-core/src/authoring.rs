@@ -196,9 +196,19 @@ pub const EVENT_LISTEN_ATTRIBUTE: &str = "acacia-on";
 /// as a space-separated list of event names.
 pub const EVENT_STOP_ATTRIBUTE: &str = "acacia-on-stop";
 
-/// Attributes the event walk reads: what an ancestor asks to hear from below,
-/// and where an event's way up ends.
-const EVENT_ATTRIBUTES: &[&str] = &[EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE];
+/// The attribute listing events an ancestor observes during capture.
+pub const EVENT_CAPTURE_ATTRIBUTE: &str = "acacia-on-capture";
+
+/// The attribute listing events an ancestor stops during capture.
+pub const EVENT_CAPTURE_STOP_ATTRIBUTE: &str = "acacia-on-stop-capture";
+
+/// Listener and stop attributes for the capture and bubble walks.
+const EVENT_ATTRIBUTES: &[&str] = &[
+    EVENT_LISTEN_ATTRIBUTE,
+    EVENT_STOP_ATTRIBUTE,
+    EVENT_CAPTURE_ATTRIBUTE,
+    EVENT_CAPTURE_STOP_ATTRIBUTE,
+];
 
 /// Attributes the control surface reads.
 const CONTROL_ATTRIBUTES: &[&str] = &[

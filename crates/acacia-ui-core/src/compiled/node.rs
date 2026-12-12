@@ -70,6 +70,10 @@ pub struct CompiledElement {
     /// The events that go no further up than this element, one bit per
     /// `(event, phase)` pair.
     pub stop_events: UiEventSet,
+    /// Events observed at this element on the way to their target.
+    pub capture_events: UiEventSet,
+    /// Events that stop at this element on the way to their target.
+    pub capture_stop_events: UiEventSet,
     /// Whether this element is the compiler-synthesized picker node inside a `<select>`.
     pub is_select_picker: bool,
     /// Element and text children, in source order.

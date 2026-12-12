@@ -403,6 +403,22 @@ pub(super) fn controls() {
 }
 
 pub(super) fn actions() {
+    let markup = concat!(
+        r#"<html><body><div id="scope" acacia-on-capture="focus" "#,
+        r#"acacia-on-stop-capture="scroll"><input></div></body></html>"#,
+    );
+    let (world, entity) = input_canvas(markup, 200, 100);
+    let state = canvas(&world, entity);
+    let scope = state.dom().node(node_index(&world, entity, "#scope"));
+    use acacia_ui_api::{UiEventId, UiEventPhase, UiEventSet};
+    assert_eq!(
+        scope.capture_events,
+        UiEventSet::of(UiEventId::Focus, UiEventPhase::Start)
+    );
+    assert_eq!(
+        scope.capture_stop_events,
+        UiEventSet::of(UiEventId::Scroll, UiEventPhase::Update)
+    );
     a_chord_stands_for_the_command_the_element_named();
     a_release_over_a_compatible_target_drops_on_it_and_then_ends();
     event_delivery::a_listening_ancestor_receives_a_copy_naming_where_it_happened();

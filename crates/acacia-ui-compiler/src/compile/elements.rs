@@ -2,7 +2,8 @@
 
 use acacia_ui_api::{UiAuthoringEntry, UiAuthoringEntryKind, UiAuthoringObligation, UiEventSet};
 use acacia_ui_core::authoring::{
-    BIND_STYLE_ATTRIBUTE, EVENT_LISTEN_ATTRIBUTE, EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
+    BIND_STYLE_ATTRIBUTE, EVENT_CAPTURE_ATTRIBUTE, EVENT_CAPTURE_STOP_ATTRIBUTE, EVENT_LISTEN_ATTRIBUTE,
+    EVENT_STOP_ATTRIBUTE, authored_event, is_author_data_attribute,
 };
 
 #[path = "select.rs"]
@@ -126,6 +127,8 @@ impl DocumentBuilder<'_> {
                     inline_style: Vec::new(),
                     on_events: UiEventSet::EMPTY,
                     stop_events: UiEventSet::EMPTY,
+                    capture_events: UiEventSet::EMPTY,
+                    capture_stop_events: UiEventSet::EMPTY,
                     is_select_picker: false,
                     children: Vec::new(),
                 }),
@@ -152,6 +155,8 @@ impl DocumentBuilder<'_> {
             node.inline_style = compiled.inline_style;
             node.on_events = compiled.on_events;
             node.stop_events = compiled.stop_events;
+            node.capture_events = compiled.capture_events;
+            node.capture_stop_events = compiled.capture_stop_events;
             node.children = children;
         }
         if let Some(text) = slot {
@@ -236,6 +241,8 @@ impl DocumentBuilder<'_> {
                 }
                 EVENT_LISTEN_ATTRIBUTE => compiled.on_events = self.compile_events(name, value, range),
                 EVENT_STOP_ATTRIBUTE => compiled.stop_events = self.compile_events(name, value, range),
+                EVENT_CAPTURE_ATTRIBUTE => compiled.capture_events = self.compile_events(name, value, range),
+                EVENT_CAPTURE_STOP_ATTRIBUTE => compiled.capture_stop_events = self.compile_events(name, value, range),
                 BIND_STYLE_ATTRIBUTE => {}
                 _ if bound_property(name).is_some() => {}
                 _ if self.manifest.entry(UiAuthoringEntryKind::Attribute, name).is_none()
@@ -373,6 +380,8 @@ struct CompiledAttributes {
     inline_style: Vec<acacia_ui_core::compiled::CompiledDeclaration>,
     on_events: UiEventSet,
     stop_events: UiEventSet,
+    capture_events: UiEventSet,
+    capture_stop_events: UiEventSet,
 }
 
 /// The writable text slot `children` form, or `None` when replacing the

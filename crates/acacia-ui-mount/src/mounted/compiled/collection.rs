@@ -81,7 +81,7 @@ pub fn item_templates(compiled: &CompiledUiDocument) -> Vec<UiItemTemplate> {
             let mut nodes: Vec<DomNode> = Vec::new();
             let mut mounted = vec![None; compiled.nodes().len()];
             push_compiled_node(compiled, template.root, None, &mut nodes, &mut mounted);
-            let dom = DomTree { nodes, root: 0 };
+            let dom = DomTree::from_nodes(nodes, 0);
             let bindings = compiled
                 .item_bindings()
                 .iter()

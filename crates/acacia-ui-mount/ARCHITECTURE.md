@@ -37,6 +37,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `UiActionSink` publishes canonical action records, carrying wheel
   facts inline through the same envelope as other events.
+- Mounted documents copy authored capture and bubble masks from the
+  compiled elements. Template projection folds its masks into the
+  document summary, which can retain bits from parked copies.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, and per-view `selection_anchor` / `set_selection_anchor`.

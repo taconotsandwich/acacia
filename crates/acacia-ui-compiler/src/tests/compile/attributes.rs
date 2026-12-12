@@ -148,6 +148,55 @@ fn acacia_on_stop_compiles_to_the_set_of_events_that_end_here() {
 }
 
 #[test]
+fn capture_attributes_compile_listener_and_stop_masks() {
+    let compiled = compile(&document(
+        "",
+        r#"<div acacia-on-capture="focusin focusout pointercancel input dblclick contextmenu wheel dragover"
+                acacia-on-stop-capture="blur"></div>"#,
+    ))
+    .expect("capture attributes compile the published web event names");
+    let element = first(&compiled);
+    let mut captured = UiEventSet::of(UiEventId::Press, UiEventPhase::Cancel)
+        | UiEventSet::of(UiEventId::DragOver, UiEventPhase::Update);
+    for event in [
+        UiEventId::FocusIn,
+        UiEventId::FocusOut,
+        UiEventId::Input,
+        UiEventId::DoubleClick,
+        UiEventId::ContextMenu,
+        UiEventId::Wheel,
+    ] {
+        captured |= UiEventSet::of(event, UiEventPhase::End);
+    }
+    assert_eq!(element.capture_events, captured);
+    assert_eq!(
+        element.capture_stop_events,
+        UiEventSet::of(UiEventId::Focus, UiEventPhase::End)
+    );
+}
+
+#[test]
+fn capture_attributes_reject_unknown_and_empty_event_lists() {
+    let errors = compile(&document(
+        "",
+        r#"<div acacia-on-capture="no-event" acacia-on-stop-capture=" "></div>"#,
+    ))
+    .expect_err("capture event lists must be nonempty and name published events");
+    assert_eq!(
+        kinds(&errors),
+        [
+            UiCompileErrorKind::UnknownEvent {
+                attribute: "acacia-on-capture".into(),
+                value: "no-event".into(),
+            },
+            UiCompileErrorKind::EmptyEventList {
+                attribute: "acacia-on-stop-capture".into(),
+            },
+        ]
+    );
+}
+
+#[test]
 fn an_element_that_names_no_event_carries_empty_sets() {
     let compiled = compile(&document("", "<div></div>")).expect("a plain element compiles");
 
