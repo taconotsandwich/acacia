@@ -5,6 +5,8 @@ use acacia_ecs::component::Component;
 use glam::{Vec2, Vec3};
 use hashbrown::HashMap;
 
+mod clone;
+
 #[test]
 fn material_defaults_and_combine_rules() {
     let mat = PhysicsMaterial::default();

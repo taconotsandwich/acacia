@@ -99,7 +99,8 @@ Package: `acacia-physics`. Zone: runtime.
 
 - `src/tests/mod.rs` covers materials, components, buffers, configuration
   and the character solver without a backend; `src/tests/inspection.rs`
-  drives the provider with both readers.
+  drives the provider with both readers; `src/tests/clone.rs` clones
+  joints and controllers with their entity references.
 - Steps: `breadth.acacia-physics-core`.
 
 ## Entry points
