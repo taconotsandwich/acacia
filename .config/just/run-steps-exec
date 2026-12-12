@@ -882,7 +882,7 @@ write_steps_json() {
         | ($group_rows | split("\n") | map(select(. != "") | split("\t"))) as $grows
         | ($selection[0].steps // []) as $steps
         | ({
-            schema: 1,
+            schema: 0,
             tiers: $run_tiers,
             only: $only,
             started_at: $queued_at,

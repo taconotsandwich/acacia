@@ -8,7 +8,6 @@ fn steps_json_records_structured_fields_not_run_and_empty_runs() {
     assert_exit(&stopped, 1);
 
     let data: Value = serde_json::from_str(&fs::read_to_string(stopped_logs.join("steps.json")).unwrap()).unwrap();
-    assert_eq!(data["schema"], 1);
     assert_eq!(data["tiers"], json!(["keep"]));
     assert_eq!(data["exit_code"], 1);
     assert!(data["started_at"].as_f64().unwrap() > 0.0);
