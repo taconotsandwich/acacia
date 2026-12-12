@@ -375,6 +375,7 @@ impl MountedUiInstance {
             super::live::set_parent(&mut self.dom.nodes, child, Some(element));
         }
         self.dom.nodes[element as usize].children = children.clone();
+        self.text_changed(element);
         for child in children {
             let mut stack = vec![child];
             while let Some(node) = stack.pop() {

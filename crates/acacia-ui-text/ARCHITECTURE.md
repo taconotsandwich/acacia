@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `font_metrics` | `FontMetricsSource`, the `ch`, `ex`, ascent, descent and line gap of a `FontSystem` snapshot |
 | `preparation`, `prepared_text`, `transform` | `prepare_inline_fragments` over `InlineFragment`s; `PreparedText` and its `PreparedRun` source mapping; `text-transform` casing |
 | `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan`; family runs and indent; buffer offsets back to each prepared text |
-| `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks; `LineOverflow`; `fitted_size` |
+| `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks, and `first_strong_direction` (bidi P2 and P3); `LineOverflow`; `fitted_size` |
 | `decoration`, `text_ranges`, `synthesis` | `DecorationRun` placed from font metrics; `ClassedRange`; synthetic bold strength |
 | `shaped_text` | `ShapedText`, `ShapedLine`, `ShapedGlyph`, `GlyphQuad`, and the raster keys a glyph paints under |
 | `atlas`, `shelf_packer` | `GlyphAtlas`, `GlyphKey`, `AtlasRegion`, `GlyphFallback`; SDF glyphs (`src/atlas/sdf.rs`) and outline emboldening (`src/atlas/embolden.rs`) |

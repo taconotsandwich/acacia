@@ -55,6 +55,8 @@ const PSEUDO_CLASSES: &[&str] = &[
     "modal",
     "placeholder-shown",
     "state",
+    "dir",
+    "lang",
 ];
 
 /// Pseudo-elements the engine gives a style of its own, in

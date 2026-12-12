@@ -96,3 +96,27 @@ fn a_collapsed_text_keeps_the_mapping_preparation_gave_it() {
         );
     }
 }
+
+/// Unicode bidirectional algorithm P2 and P3: the first character of class L,
+/// R or AL decides, and characters inside an isolate do not, whether the
+/// isolate is closed or runs to the end of the text.
+#[test]
+fn the_first_strong_character_outside_isolates_gives_the_direction() {
+    for (text, direction) in [
+        ("", None),
+        ("123 !?", None),
+        ("abc \u{05d0}", Some(Direction::Ltr)),
+        ("12 \u{05d0}bc", Some(Direction::Rtl)),
+        ("\u{0627}bc", Some(Direction::Rtl)),
+        ("\u{2067}abc\u{2069}\u{05d0}", Some(Direction::Rtl)),
+        (
+            "\u{2066}\u{2068}\u{05d0}\u{2069}x\u{2069}\u{05d1}",
+            Some(Direction::Rtl),
+        ),
+        ("\u{2069}\u{2069}\u{2068}x\u{2069}\u{05d0}", Some(Direction::Rtl)),
+        ("\u{2068}abc", None),
+        ("\u{200f}abc", Some(Direction::Rtl)),
+    ] {
+        assert_eq!(first_strong_direction(text), direction, "{text:?}");
+    }
+}

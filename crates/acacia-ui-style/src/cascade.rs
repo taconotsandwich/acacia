@@ -18,7 +18,7 @@ use crate::media::container::QueryContainers;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
 use crate::pseudo::PseudoState;
-use crate::selector::{DomAccess, PseudoElement, Specificity, StateReach};
+use crate::selector::{DomAccess, LANG_ATTRIBUTE, PseudoElement, Specificity, StateReach, stated_language};
 use crate::specified::{CssWideKeyword, Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
@@ -57,16 +57,6 @@ static APPEARANCE: LazyLock<UiPropertyId> =
 /// Inline direction settles before logical inset declarations compete with `left` and `right`.
 static DIRECTION: LazyLock<UiPropertyId> =
     LazyLock::new(|| registry::longhand_id("direction").expect("`direction` is a longhand"));
-
-/// The attribute that states the language of an element's content.
-const LANG_ATTRIBUTE: &str = "lang";
-
-/// The language a `lang` attribute states, or `None` for `lang=""`, which
-/// says the language is unknown.
-fn content_language(lang: &str) -> Option<Arc<str>> {
-    let lang = lang.trim();
-    (!lang.is_empty()).then(|| Arc::from(lang))
-}
 
 pub struct StyleResolver;
 
@@ -249,7 +239,7 @@ impl StyleResolver {
         let parent_display = blockify::layout_parent_display(dom, node_index, parent_style);
         blockify::apply_blockification(&mut style, parent_display, parent_style.is_none());
         if let Some(lang) = dom.attribute(node_index, LANG_ATTRIBUTE) {
-            style.language = content_language(lang);
+            style.language = stated_language(lang).map(Arc::from);
         }
         let is_replaced = matches!(dom.tag(node_index), "img" | "video" | "svg" | "canvas");
         if let Some(parent) = parent_style

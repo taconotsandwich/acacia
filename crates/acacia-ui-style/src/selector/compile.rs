@@ -116,7 +116,7 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
             Component::Root => Simple::Root,
             Component::Empty => Simple::Empty,
             Component::Scope => Simple::Scope,
-            Component::NonTSPseudoClass(state) => Simple::State(*state),
+            Component::NonTSPseudoClass(state) => Simple::State(state.clone()),
             Component::Nth(nth) => Simple::Nth {
                 kind: nth_kind(nth.ty),
                 a: nth.an_plus_b.0,

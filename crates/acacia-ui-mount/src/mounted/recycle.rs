@@ -194,6 +194,7 @@ impl MountedUiInstance {
             self.sync_tooltip_node(node);
             self.sync_default_summary(node);
         }
+        self.text_changed(item.root);
         item.bound.fill(None);
         item.generation = item
             .generation
@@ -225,6 +226,7 @@ impl MountedUiInstance {
             self.dom.nodes[parent as usize].children.retain(|&child| child != root);
             self.structural_readers.parent_changed(root);
             self.structural_readers.children_changed(parent);
+            self.text_changed(parent);
         }
         super::live::set_parent(&mut self.dom.nodes, root, None);
 

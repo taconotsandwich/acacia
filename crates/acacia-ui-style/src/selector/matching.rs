@@ -1,4 +1,6 @@
 use super::canonical::*;
+use super::direction::{directionality, named_direction};
+use super::language::{content_language, matches_language_range};
 use super::{DomAccess, PseudoClass, PseudoElement};
 use crate::pseudo::PseudoState;
 
@@ -330,6 +332,13 @@ impl Simple {
                 PseudoClass::Modal => dom.is_modal(node),
                 PseudoClass::PlaceholderShown => dom.is_placeholder_shown(node),
                 PseudoClass::State(state) => dom.has_custom_state(node, *state),
+                PseudoClass::Dir(direction) => {
+                    named_direction(direction).is_some_and(|named| named == directionality(dom, node))
+                }
+                PseudoClass::Lang(ranges) => {
+                    let language = content_language(dom, node);
+                    ranges.iter().any(|range| matches_language_range(language, range))
+                }
             },
         }
     }

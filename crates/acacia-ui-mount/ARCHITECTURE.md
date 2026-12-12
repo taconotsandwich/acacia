@@ -108,6 +108,8 @@ Package: `acacia-ui`. Zone: runtime.
     a changed root font size or line height only the `rem` and `rlh` readers.
 18. Interaction and select-selection writes notify the selector readers
     that observed the changed node, including subjects of relative selectors.
+    Text, `value`, `dir` and child changes notify readers of the automatic
+    direction around that text; only those whose matches flip restyle.
 19. Attribute writes consult the loaded author and UA rules' selector inputs.
     Cell span writes invalidate layout because they change table placement.
 20. Lines are laid out in the one `taffy` pass: `CanvasInline` breaks each
@@ -117,13 +119,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`,
-  `acacia-ui-layout`, `acacia-ui-text`, `acacia-ui-controls`,
-  `acacia-ui-paint`; `acacia-app`, `acacia-ecs`, `acacia-events`,
-  `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`,
-  `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`,
-  `acacia-curve`, `acacia-value`; `taffy`, `glam`, `postcard`, `serde`,
-  `tracing`, `uuid`.
+- `acacia-ui-api` (`ecs`), `acacia-ui-core`, `acacia-ui-style`, `acacia-ui-layout`,
+  `acacia-ui-text`, `acacia-ui-controls`, `acacia-ui-paint`; `acacia-app`, `acacia-ecs`,
+  `acacia-events`, `acacia-window`, `acacia-node`, `acacia-loader`, `acacia-binary`,
+  `acacia-gpu`, `acacia-rhi`, `acacia-api-desc`, `acacia-core`, `acacia-curve`,
+  `acacia-value`; `taffy`, `glam`, `postcard`, `serde`, `tracing`, `uuid`.
 - `dependency_contract` (`runtime_facing_crates_exclude_the_editor`) keeps
   out `acacia-editor`, `acacia-editor-host` and `acacia-editor-app`.
 - Dependents: `acacia-ui`, `acacia-ui-draw`, `acacia-ui-input`,

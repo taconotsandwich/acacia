@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use acacia_ui_api::UiStateId;
-use acacia_ui_style::{Declaration, DomAccess, PseudoState};
+use acacia_ui_style::{Declaration, Direction, DomAccess, PseudoState};
 
 use crate::mounted::MountedDom;
 
@@ -13,6 +13,8 @@ pub enum Read {
     Input(u32),
     Interaction(u32),
     Selection(u32),
+    /// The text inside an element, as its automatic direction reads it.
+    Text(u32),
 }
 
 #[derive(Default)]
@@ -47,6 +49,10 @@ impl RelationIndex {
 
     pub(crate) fn selection_changed(&mut self, node: u32) {
         self.changed(Read::Selection(node));
+    }
+
+    pub(crate) fn text_changed(&mut self, node: u32) {
+        self.changed(Read::Text(node));
     }
 
     pub fn replace(&mut self, reader: u32, reads: Vec<Read>) {
@@ -208,5 +214,9 @@ impl DomAccess for TrackedDom<'_> {
     }
     fn computed_display(&self, idx: u32) -> Option<acacia_ui_style::Display> {
         self.view.computed_display(idx)
+    }
+    fn auto_directionality(&self, idx: u32) -> Option<Direction> {
+        self.note(Read::Text(idx));
+        self.view.auto_directionality(idx)
     }
 }
