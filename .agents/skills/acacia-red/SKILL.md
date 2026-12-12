@@ -43,7 +43,10 @@ The same revision both passes and fails.
 
 The code is fine; the run's environment isn't.
 
-- Vendored native sources missing or stale: `just vendor`.
+- Vendored native sources missing or stale: copy the main checkout's
+  `vendor/` into the worktree, as the acacia-change skill says. `just
+  vendor` downloads from GitHub: run it only when the main checkout's copy
+  is itself missing or stale, and only with the user's approval.
 - Wrong place: a covering check that didn't run bare metal through
   `just check` isn't valid evidence, unless it is a CI run the user asked
   for. Rerun it bare metal.
