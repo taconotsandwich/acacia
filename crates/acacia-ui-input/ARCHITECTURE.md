@@ -64,10 +64,10 @@ Package: `acacia-ui`. Zone: runtime.
 2. The UI never writes window cursor commands. It claims cursor
    ownership in its report, and `cursor: auto` over anything but a
    splitter leaves the cursor to lower-priority contexts.
-3. Capture is per pointer, not per canvas: a pressed pointer reports to
-   the element it pressed until it lifts or ends in `pointercancel`. A
-   press stops at the first canvas where it reaches something, a disabled
-   control included, so no canvas behind that one binds it.
+3. Capture is per pointer, not per canvas: a pressed pointer reports to the
+   element it pressed until it lifts or ends in `pointercancel`. A press
+   stops at the first canvas where it reaches something, a scrollbar or a
+   disabled control included, so no canvas behind binds it.
 4. A pointer, a key and an accessibility client end in the same
    reducers, text selection included, so a client cannot change what an
    ordinary interaction cannot. Node ids and text run positions resolve

@@ -140,7 +140,8 @@ pub(super) fn route_step(
         let macos = cfg!(target_os = "macos");
         // Which pointers pressed on something on a canvas earlier in this
         // step. A press stops at the first canvas where it reaches something,
-        // a disabled control included, so no canvas behind is offered it.
+        // a scrollbar or a disabled control included, so no canvas behind is
+        // offered it.
         let mut stopped = vec![false; pointers.all.len()];
 
         for &entity in canvases {
@@ -205,7 +206,7 @@ pub(super) fn route_step(
                 targets = hit(state, &scrolling);
             }
             let pressed = scrolling.owners(&targets);
-            for ((stopped, frame), reached) in stopped.iter_mut().zip(&pointers.all).zip(&targets) {
+            for ((stopped, frame), reached) in stopped.iter_mut().zip(&pointers.all).zip(&pressed) {
                 *stopped |= frame.down.is_some() && reached.is_some();
             }
             popups.note_press(&mut presses, state, entity, &pointers.all, &canvas_positions, &pressed);
