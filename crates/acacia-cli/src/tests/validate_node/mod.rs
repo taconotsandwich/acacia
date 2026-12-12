@@ -2,8 +2,8 @@ use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
 
 use super::*;
 
-fn valid_node_file() -> &'static str {
-    &format!(
+fn valid_node_file() -> String {
+    format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Tree"
@@ -27,12 +27,12 @@ scale = [1.0, 1.0, 1.0]
 fn valid_file_is_accepted_without_rewriting_it() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("world.acacia");
-    let source = valid_node_file().as_bytes();
-    std::fs::write(&path, source).unwrap();
+    let source = valid_node_file();
+    std::fs::write(&path, source.as_bytes()).unwrap();
 
     cmd_validate_node(&path, None).unwrap();
 
-    assert_eq!(std::fs::read(path).unwrap(), source);
+    assert_eq!(std::fs::read(path).unwrap(), source.as_bytes());
 }
 
 #[test]
