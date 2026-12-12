@@ -6249,6 +6249,7 @@ dependencies = [
  "taffy",
  "tracing",
  "tracing-subscriber",
+ "unicode-bidi",
  "uuid",
 ]
 

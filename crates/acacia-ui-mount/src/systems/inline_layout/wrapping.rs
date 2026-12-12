@@ -131,7 +131,12 @@ pub(super) fn split_items_after_line(
     items: &[InlineItem],
     line: &ShapedLine,
 ) -> Option<(Vec<InlineItem>, Vec<InlineItem>)> {
-    let last_glyph = line.glyphs.last()?;
+    // The line ends at its last glyph in source order, which right to
+    // left text lays out first.
+    let last_glyph = line
+        .glyphs
+        .iter()
+        .max_by_key(|glyph| (glyph.metadata, glyph.source_end))?;
     let split_item = last_glyph.metadata;
     let mut head = items[..split_item].to_vec();
     let mut tail = Vec::new();
@@ -382,11 +387,11 @@ impl Formatter<'_> {
                     .is_some_and(|&(first, _)| first >= start_idx);
             let closes_here = self.owner_spans.get(&owner).is_some_and(|&(_, last)| last <= end_idx);
             if opens_here {
-                extra += edge.margin_left + edge.bp_left;
+                extra += edge.start().margin + edge.start().bp;
                 sim_opened.insert(owner);
             }
             if closes_here {
-                extra += edge.bp_right + edge.margin_right;
+                extra += edge.end().bp + edge.end().margin;
             }
         }
         extra

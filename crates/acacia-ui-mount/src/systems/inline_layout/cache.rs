@@ -57,6 +57,10 @@ struct OwnerKey {
     vertical_align: acacia_ui_style::VerticalAlign,
     position: acacia_ui_style::Position,
     inset: [acacia_ui_style::LengthPercentageAuto; 4],
+    /// Which side the box starts on, and the level it opens for its
+    /// content.
+    direction: acacia_ui_style::Direction,
+    unicode_bidi: acacia_ui_style::UnicodeBidi,
 }
 
 #[derive(Clone, PartialEq)]
@@ -92,7 +96,7 @@ impl Key {
         let dir = super::super::layout::text_direction(root_style);
         let overflow = super::super::layout::line_overflow(root_style.text_overflow, root_style.overflow().x, width);
         let read_styled = |node: u32, text: &str, style: &acacia_ui_style::ComputedStyle| {
-            super::super::layout::text_measure_key(node, 0, text, style, dir, overflow)
+            super::super::layout::text_measure_key(node, 0, text, style, style.direction, overflow)
         };
         let mut key = Self {
             width: width.to_bits(),
@@ -186,6 +190,8 @@ impl Key {
             vertical_align: style.vertical_align,
             position: style.position,
             inset: [style.inset.top, style.inset.right, style.inset.bottom, style.inset.left],
+            direction: style.direction,
+            unicode_bidi: style.unicode_bidi,
         });
     }
 }
