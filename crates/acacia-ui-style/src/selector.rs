@@ -73,8 +73,9 @@ pub trait DomAccess {
     }
 
     /// Whether the node's control is disabled, surfacing `DomNode::is_disabled`
-    /// and ancestor `<fieldset disabled>` / `<optgroup disabled>` / `<select disabled>`
-    /// inheritance to the `:disabled` selector. Defaults to `false`.
+    /// and the inheritance [`is_control_disabled`] applies (an ancestor
+    /// `<fieldset disabled>`, an option's parent `<optgroup disabled>`) to the
+    /// `:disabled` selector. Defaults to `false`.
     fn is_disabled(&self, _idx: u32) -> bool {
         false
     }
