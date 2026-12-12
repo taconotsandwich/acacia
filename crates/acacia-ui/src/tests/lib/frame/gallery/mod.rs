@@ -7,6 +7,7 @@ mod core;
 mod debugger;
 mod package;
 mod part_two;
+mod pickers;
 mod samples;
 mod selectors;
 mod styles;
@@ -20,7 +21,11 @@ struct Scenario {
 fn every_core_authoring_entry_runs_its_behavior_assertion() {
     let manifest = acacia_ui_compiler::assemble_authoring_manifest(&[]).unwrap();
     let mut executed = BTreeSet::new();
-    for scenario in claims::SCENARIOS.iter().chain(selectors::SCENARIOS) {
+    for scenario in claims::SCENARIOS
+        .iter()
+        .chain(selectors::SCENARIOS)
+        .chain(pickers::SCENARIOS)
+    {
         (scenario.assert)();
         executed.extend(scenario.entries.iter().map(|(kind, name)| (*kind, (*name).to_owned())));
     }
