@@ -1,6 +1,9 @@
 //! What a step's keys do on the canvas the window's keys are going to.
 
-use acacia_ui_api::{UiActionModifiers, UiValue};
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerId,
+    UiPointerType, UiUnitScalar, UiValue,
+};
 
 use super::super::publish::{invoke, keyboard_target, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
@@ -210,4 +213,57 @@ fn command(
         return Some(target);
     }
     None
+}
+
+/// Report `contextmenu` at the focused element when a key asked for its
+/// context menu, or at the document when nothing is focused, then raise the
+/// menu the author gave it against it. No pointer asked: the facts name none
+/// and stand at the middle of the element's box.
+pub(super) fn context_menu(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    routed: &RoutedFrame<'_>,
+    frame_context: &UiFrameContext,
+    runtime_viewport: Option<[f32; 4]>,
+    witness: &mut super::super::popup::PressWitness,
+) {
+    let target = state
+        .focused_node
+        .filter(|&node| node_accepts_input(state, node))
+        .unwrap_or_else(|| state.view().root());
+    let [window_x, window_y] = state
+        .layout_rect(target)
+        .and_then(|rect| {
+            window_position_from_canvas(
+                state,
+                [rect.x + rect.width * 0.5, rect.y + rect.height * 0.5],
+                &frame_context.window_sizes,
+                frame_context.authoring_preview.as_ref(),
+                runtime_viewport,
+            )
+        })
+        .unwrap_or_default();
+    let facts = UiPointerFacts {
+        pointer: UiPointerId::ZERO,
+        pointer_type: UiPointerType::Mouse,
+        button: UiPointerButton::None,
+        buttons: UiPointerButtons::EMPTY,
+        window_x,
+        window_y,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: UiUnitScalar::ZERO,
+        click_count: 1,
+    };
+    acacia_ui_mount::systems::push_node_event(
+        stream.as_deref_mut(),
+        state,
+        routed.canvas,
+        target,
+        routed.window,
+        UiEventId::ContextMenu.at(UiEventPhase::End),
+        routed.modifiers,
+        UiActionPayloadData::Pointer(facts),
+    );
+    super::super::popup::context_menu(state, stream, witness, routed.canvas, target, None, routed.modifiers);
 }

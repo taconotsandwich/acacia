@@ -1,6 +1,6 @@
 use acacia_editor::{presentation::assets::selected_asset, state::EditorPanelSnapshot};
 use acacia_editor_host::{file_selection::FileSelection, session_thread::SessionHandle};
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_script::UiActionEvent;
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem};
 
@@ -48,11 +48,7 @@ impl AssetActions {
                 .collection_view
                 .get()
                 .is_some_and(|view| Some(view) == elements.get("assets"));
-        if in_browser
-            && event.what() == (UiEventId::Press, UiEventPhase::Start)
-            && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer))
-                if pointer.button == UiPointerButton::Secondary)
-        {
+        if in_browser && event.what() == (UiEventId::ContextMenu, UiEventPhase::End) {
             self.target = None;
             let asset = event
                 .item_text_key()

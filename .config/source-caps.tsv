@@ -378,8 +378,6 @@ crates/acacia-dylib/src/prebuilt_library.rs	-	1
 crates/acacia-dylib/src/tests/importer_dependencies.rs	-	3
 crates/acacia-ecs/src/tests/world/observers.rs	-	1
 crates/acacia-ecs/src/world/clone.rs	-	1
-crates/acacia-editor-app/assets/scripts/rust/src/asset_structure/authoring.rs	-	1
-crates/acacia-editor-app/assets/scripts/rust/src/hierarchy.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/src/tree_input.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/asset_actions.rs	-	1
 crates/acacia-editor-app/assets/scripts/rust/tests/editor/build.rs	-	2

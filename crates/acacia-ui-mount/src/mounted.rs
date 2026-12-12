@@ -349,6 +349,9 @@ pub struct MountedUiInstance {
     pub(crate) pending_field_commit: Option<interaction::FieldCommit>,
     /// The slider a primary press is dragging, and the value it started at.
     pub slider_drag_commit: Option<interaction::SliderDragCommit>,
+    /// The element the last click on this canvas landed on, which the next
+    /// click of a streak pairs with into a `dblclick`.
+    pub last_click: Option<acacia_ui_api::UiElementId>,
     /// Nodes recycled since the last gesture sync so `acacia-input` forgets them.
     pub forgotten_gesture_nodes: Vec<u32>,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -485,6 +488,7 @@ impl MountedUiInstance {
             focused_field_commit: None,
             pending_field_commit: None,
             slider_drag_commit: None,
+            last_click: None,
             forgotten_gesture_nodes: Vec::new(),
             drag: DragState::default(),
             scrollbar_grab: None,

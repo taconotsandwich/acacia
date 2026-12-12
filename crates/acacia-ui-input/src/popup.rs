@@ -343,43 +343,14 @@ fn close(
     );
 }
 
-/// What the primary pointer is doing on one canvas, in the terms a popup
-/// trigger reads: what it is over, where it is, and what it pressed.
-#[derive(Clone, Copy)]
-pub(super) struct Pointing {
-    /// The node the pointer is over, after the modal gate had its say.
-    pub(super) hovered: Option<u32>,
-    /// The node the pointer belongs to: the one a held button pressed,
-    /// wherever the pointer has travelled since, or else the one it is over.
-    pub(super) bound: Option<u32>,
-    /// Where it is, in canvas coordinates.
-    pub(super) position: Option<[f32; 2]>,
-    /// The button it pressed this frame, if it pressed one.
-    pub(super) down: Option<UiPointerButton>,
-}
-
-/// Open the popups this frame's pointer asked for on one canvas.
-///
-/// Two gestures raise a popup without anything being told to: resting on what a
-/// tooltip explains, and pressing the secondary button on what a context menu
-/// belongs to. Both are read here, where the pointer is, and both open through
-/// the one manager -- so a tooltip and a context menu own, place and dismiss by
-/// the same rules as a popup a command opened.
-pub(super) fn triggers(
-    state: &mut MountedUiInstance,
-    mut stream: Option<&mut UiActionSink<'_>>,
-    witness: &mut PressWitness,
-    canvas: acacia_core::Entity,
-    pointing: Pointing,
-    modifiers: UiActionModifiers,
-    now: f64,
-) {
-    tooltips(state, stream.as_deref_mut(), canvas, pointing, modifiers, now);
-    context_menu(state, stream, witness, canvas, pointing, modifiers);
-}
-
 /// Show the tooltip the pointer has been resting on long enough, and take away
-/// the one it has left.
+/// the one it has left. `bound` is the node the pointer belongs to: the one a
+/// held button pressed, wherever the pointer has travelled since, or else the
+/// one it is over.
+///
+/// Resting on what a tooltip explains raises a popup without anything being
+/// told to, and it opens through the one manager -- so a tooltip owns, places
+/// and dismisses by the same rules as a popup a command opened.
 ///
 /// The wait is what makes a tooltip a tooltip: a hint that appears the instant
 /// the pointer crosses it is noise, and one that stays after the pointer has
@@ -387,15 +358,15 @@ pub(super) fn triggers(
 /// resting since -- so both are decided from it. A pointer holding what it
 /// pressed is still resting there, wherever it travels, so the hint of a
 /// control being pressed stays and nothing it is dragged over raises its own.
-fn tooltips(
+pub(super) fn tooltips(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
-    pointing: Pointing,
+    bound: Option<u32>,
     modifiers: UiActionModifiers,
     now: f64,
 ) {
-    let wanted = pointing.bound.and_then(|node| tooltip_for(state, node));
+    let wanted = bound.and_then(|node| tooltip_for(state, node));
     if let Some(hover) = state.tooltip_hover {
         if wanted == Some((hover.invoker, hover.tooltip)) {
             if let Some(active) = &mut state.tooltip_hover {
@@ -509,27 +480,24 @@ fn says_something(view: MountedDom<'_>, node: u32) -> bool {
         || view.children(node).iter().any(|&child| says_something(view, child))
 }
 
-/// Raise the context menu of what the secondary button was pressed on, where it
-/// was pressed.
+/// Raise the context menu the author gave `target`, after `contextmenu` was
+/// reported there.
 ///
-/// The menu opens at the pointer rather than against the element, because what
-/// a person asked about is the place they pressed. Only one context menu is up
-/// at a time: pressing again somewhere else replaces the one before it, which
-/// is the same menu answering about somewhere else rather than two menus
-/// disagreeing about what was asked.
-fn context_menu(
+/// A pointer raises it `at` the place it pointed, rather than against the
+/// element, because what a person asked about is the place they pointed at; a
+/// key raises it against the focused element it asked about. Only one context
+/// menu is up at a time: asking again somewhere else replaces the one before
+/// it, which is the same menu answering about somewhere else rather than two
+/// menus disagreeing about what was asked.
+pub(super) fn context_menu(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     witness: &mut PressWitness,
     canvas: acacia_core::Entity,
-    pointing: Pointing,
+    target: u32,
+    at: Option<[f32; 2]>,
     modifiers: UiActionModifiers,
 ) {
-    let (Some(UiPointerButton::Secondary), Some(target), Some(position)) =
-        (pointing.down, pointing.hovered, pointing.position)
-    else {
-        return;
-    };
     let Some(menu) = authored::context_menu_target(state, target) else {
         return;
     };
@@ -549,8 +517,12 @@ fn context_menu(
             modifiers,
         );
     }
-    let mut opening = PopupOpening::authored(state, menu, UiPopupReason::ContextPointer);
-    opening.anchor = UiPopupAnchor::Point(position);
+    let (anchor, reason) = match at {
+        Some(point) => (UiPopupAnchor::Point(point), UiPopupReason::ContextPointer),
+        None => (UiPopupAnchor::Element(target), UiPopupReason::Invoke),
+    };
+    let mut opening = PopupOpening::authored(state, menu, reason);
+    opening.anchor = anchor;
     opening.within = Some(target);
     manager::open_as(state, stream, canvas, menu, opening, modifiers);
     witness.raised = Some((canvas, menu));

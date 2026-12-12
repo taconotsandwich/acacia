@@ -48,6 +48,14 @@ pub(super) struct Aim {
     bar: Option<usize>,
 }
 
+impl Aim {
+    /// The element on this canvas the wheel landed on: the box under the
+    /// pointer, or the box whose bar it is over.
+    pub(super) fn target(&self) -> u32 {
+        self.reach[0].node
+    }
+}
+
 /// What one canvas's frame does to the boxes on it that scroll.
 pub(super) struct Scrolling<'a> {
     /// The window's popups, and the canvas this is: a bar is drawn by its box,
@@ -344,7 +352,7 @@ impl<'a> Scrolling<'a> {
 /// The wheel as a box reads it. Shift turns a vertical wheel horizontal and a
 /// horizontal one vertical, swapping the axes as Slint's Flickable does,
 /// except on macOS, where the platform reports a shifted wheel already turned.
-fn wheel_axes(wheel: [f32; 2], modifiers: UiActionModifiers, macos: bool) -> [f32; 2] {
+pub(super) fn wheel_axes(wheel: [f32; 2], modifiers: UiActionModifiers, macos: bool) -> [f32; 2] {
     if modifiers.contains(UiActionModifiers::SHIFT) && !macos {
         [wheel[1], wheel[0]]
     } else {

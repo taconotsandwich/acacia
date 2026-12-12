@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use acacia_launcher::presentation::{movable_to_trash, removable_from_list};
 use acacia_ui_api::{
     UiActionId, UiActionPayloadData, UiCommandId, UiCommandResultValueData, UiDocumentInstanceId, UiElementId,
-    UiEventId, UiEventPhase, UiPointerButton,
+    UiEventId, UiEventPhase,
 };
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnapshot};
 use acacia_window::{WindowContextMenuId, WindowContextMenuResult, WindowMenu, WindowMenuEntry, WindowMenuItem};
@@ -38,7 +38,7 @@ pub(crate) struct Menu {
     change: Option<Change>,
     /// True when `#more-actions` initiated the pending popup open.
     button_opened: bool,
-    /// Tracks secondary presses in `#projects`: `Some(true)` on a card,
+    /// Tracks context menu requests in `#projects`: `Some(true)` on a card,
     /// `Some(false)` on a section header or empty list background.
     context_card_hit: Option<bool>,
     /// Deferred popup open event processed after the frame's input batch.
@@ -66,15 +66,10 @@ impl Menu {
         }
     }
 
-    /// Follow one UI action: More opens the menu, secondary clicks on a
-    /// project card select it for the context menu, and menu commands close it.
+    /// Follow one UI action: More opens the menu, asking for the context menu
+    /// of a project card selects it, and menu commands close it.
     pub(crate) fn follow(&mut self, event: &UiActionEvent, state: &mut LauncherState) {
-        if event.what() == (UiEventId::Press, UiEventPhase::Start)
-            && matches!(
-                event.payload(),
-                Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Secondary
-            )
-        {
+        if event.what() == (UiEventId::ContextMenu, UiEventPhase::End) {
             self.button_opened = false;
             if let Some(key) = event.item_text_key() {
                 if !key.starts_with("header:") && event.authored_id() != "section-header" {

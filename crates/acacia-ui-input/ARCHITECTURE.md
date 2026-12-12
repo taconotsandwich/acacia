@@ -14,7 +14,15 @@ Package: `acacia-ui`. Zone: runtime.
   innermost-first and `pointerenter` outermost-first over the
   LCA-trimmed `hovered_chain`.
 - Binds each pressed pointer to the element it pressed, and decides
-  what a press, release, drag, wheel or pan means there.
+  what a press, release, drag, wheel or pan means there. Every second
+  click of a streak within the platform's double-click limits reports
+  `dblclick` at the deepest element both clicks landed in. `wheel`
+  reaches the element under the pointer, web-signed and in the
+  report's own unit, before any box scrolls. `contextmenu` reaches the
+  element the secondary button asked about, as it goes down or comes
+  up by the platform's convention (and a Control-click on macOS, which
+  clicks nothing), or the focused element for the ContextMenu key and
+  Shift+F10; an authored `acacia-contextmenu` opens after it.
 - Drives native controls, text fields (keys, selection, IME claims,
   clipboard), selects, trees, tables, tabs and split views. Live user
   edits emit `input`, while commits (blur before `blur`/`focusout`, Enter
@@ -41,7 +49,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
-| `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title` |
+| `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title`; the authored context menu raised after `contextmenu` |
 | `src/window.rs`, `src/cancel.rs` | cursor requests; what a window losing focus lets go of |
 | `src/platform.rs` | `ui_accessibility_action_system` |
 | `src/osk.rs`, `build.rs` | `UiOnScreenKeyboard` and its compiled layouts |

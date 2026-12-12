@@ -35,6 +35,8 @@ pub(super) struct InputStep<'a> {
     pub keyboard: &'a UiInputKeyStep,
     pub takes_keys: bool,
     pub active_device_kind: acacia_ui_api::input_port::UiInputDeviceKind,
+    /// Whether the secondary button asks for a context menu as it goes down.
+    pub context_menu_on_press: bool,
 }
 
 /// Routes ordered pointer and key steps from [`UiInputWindowFrame`] across
@@ -87,6 +89,7 @@ pub(super) fn route_window(
                 keyboard,
                 takes_keys,
                 active_device_kind: frame.active_device_kind,
+                context_menu_on_press: frame.context_menu_on_press,
             },
             port,
         )?;

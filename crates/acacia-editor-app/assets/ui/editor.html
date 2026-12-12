@@ -91,7 +91,7 @@
       <div id="inspector-card-bg" class="inspector-card-bg" acacia-bind-class="$item.card-slice"></div>
       <div id="field-header" class="inspector-section" acacia-bind-hidden="!$item.section" acacia-bind-class="$item.header">
         <div class="field-accent" acacia-bind-hidden="!$item.accent"></div>
-        <div id="field-fold" class="field-fold" command="--inspector-section" acacia-on="pointerdown" acacia-bind-class="$item.fold-class">
+        <div id="field-fold" class="field-fold" command="--inspector-section" acacia-on="contextmenu" acacia-bind-class="$item.fold-class">
           <div id="field-icon" class="field-icon" acacia-bind-hidden="!$item.icon-visible"><div id="field-icon-default" class="asset-icon field-icon-default" acacia-bind-class="$item.default-icon"></div><img id="field-icon-image" class="field-icon-image"></div>
           <label id="field-title" class="field-title" acacia-bind-class="$item.title-tone" acacia-bind-text="$item.section-title"></label>
         </div>

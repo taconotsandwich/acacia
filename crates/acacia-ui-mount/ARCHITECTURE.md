@@ -46,8 +46,9 @@ Package: `acacia-ui`. Zone: runtime.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
   copies, `hovered_chain` for ancestor enter/leave tracking,
-  `FocusedFieldCommit` / `SliderDragCommit` commit baselines, and per-view
-  `selection_anchor` / `set_selection_anchor`.
+  `FocusedFieldCommit` / `SliderDragCommit` commit baselines, the
+  `last_click` a `dblclick` pairs with, and per-view `selection_anchor` /
+  `set_selection_anchor`.
 - `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot handle, paint split.
 - `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`),
   `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.

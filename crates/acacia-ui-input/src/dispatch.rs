@@ -33,6 +33,7 @@ pub(super) fn route_step(
         keyboard,
         takes_keys,
         active_device_kind,
+        context_menu_on_press,
     } = step;
     let scale = frame_context.window_scale(window);
     let pointer = pointers.primary_frame();
@@ -152,6 +153,19 @@ pub(super) fn route_step(
             let primary_index = pointers.primary;
             let hosts = pointing.hosts(entity, primary_index);
             let aim = scrolling.aim(pointers, &targets, &canvas_positions, hosts);
+            if let Some(aim) = &aim {
+                let wheels = &pointers.wheels;
+                pointer::wheel(
+                    state,
+                    stream.as_mut(),
+                    entity,
+                    window,
+                    modifiers,
+                    aim.target(),
+                    &pointer,
+                    wheels,
+                );
+            }
             let turned = scrolling.wheel(&mut store, aim, &mut carried, pointers, modifiers, now);
             let Some(state) = store.get_mut(entity) else {
                 continue;
@@ -207,24 +221,16 @@ pub(super) fn route_step(
             };
             pointer::cross(state, stream.as_mut(), &routed, &pointer, hovering);
 
-            popup::triggers(
-                state,
-                stream.as_mut(),
-                &mut presses,
-                entity,
-                popup::Pointing {
-                    hovered: hovered_node,
-                    bound: primary.bound(),
-                    position: canvas_position,
-                    down: pointer.down,
-                },
-                modifiers,
-                now,
-            );
+            popup::tooltips(state, stream.as_mut(), entity, primary.bound(), modifiers, now);
 
             pointer::report(state, stream.as_mut(), &routed, &primary);
             if pointer::press(state, stream.as_mut(), &routed, &primary, covered) {
                 focus_holder = Some(entity);
+            }
+            let macos = cfg!(target_os = "macos");
+            let menu_button = pointer::menu_button(&pointer, modifiers, context_menu_on_press, macos);
+            if let Some(button) = menu_button.filter(|_| pointer.down.is_some()) {
+                pointer::context_menu(state, stream.as_mut(), &routed, &primary, button, &mut presses);
             }
             let extend = keyboard.edit_keys.extend;
             pointer::hold(state, stream.as_mut(), &routed, &primary, extend);
@@ -237,16 +243,25 @@ pub(super) fn route_step(
                     context: frame_context,
                     runtime_viewport,
                 });
+                // A Control-click on macOS asks for a context menu, not a click.
+                let control_click = macos && modifiers == UiActionModifiers::CONTROL;
                 pointer::release(
                     state,
                     stream.as_mut(),
                     &routed,
                     &primary,
-                    dragged == Some(pointer.pointer),
+                    dragged == Some(pointer.pointer) || control_click,
                     captures.disclosure_on(window, pointer.pointer, entity),
                     select_host.as_mut(),
                 )
             };
+            // Where menus open on release, the release that ends a press on
+            // this canvas asks, unless the press carried a drag.
+            if let Some(button) = menu_button
+                .filter(|_| pointer.up.is_some() && primary.pressed.is_some() && dragged != Some(pointer.pointer))
+            {
+                pointer::context_menu(state, stream.as_mut(), &routed, &primary, button, &mut presses);
+            }
             if active_osk_canvas == Some(entity)
                 && let Some(node) = clicked_node
                 && let Some(owner) = controls::nearest_activatable_ancestor(state.view(), node)
@@ -307,6 +322,16 @@ pub(super) fn route_step(
                 field_escape_consumed |= typed.escape_consumed;
                 if typed.navigated {
                     focus_holder = Some(entity);
+                }
+                if keyboard.context_menu && !keys.claimed && keys.key_recipient == Some(entity) {
+                    keys::context_menu(
+                        state,
+                        stream.as_mut(),
+                        &routed,
+                        frame_context,
+                        runtime_viewport,
+                        &mut presses,
+                    );
                 }
                 if let Some(osk_key) = typed.osk_key {
                     answer.osk_keys.push(osk_key);
@@ -599,6 +624,7 @@ fn recognize_canvas_gestures(
                 ) {
                     tapped_nodes.push(node);
                 }
+                pointer::double_click(state, stream.as_deref_mut(), frame, node, facts);
             }
         }
     }

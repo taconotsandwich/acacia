@@ -4,7 +4,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_script::{UiActionEvent, UiPresentationCommands};
 use acacia_window::{WindowMenu, WindowMenuEntry};
 
@@ -69,17 +69,14 @@ impl Menus {
                 return None;
             }
             // As Slint's header, the menu opens from the title, not the chevron.
-            let secondary = id == "field-fold"
-                && event.what() == (UiEventId::Press, UiEventPhase::Start)
-                && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer))
-                    if pointer.button == UiPointerButton::Secondary);
+            let asked = id == "field-fold" && event.what() == (UiEventId::ContextMenu, UiEventPhase::End);
             if id == "inspector-overrides"
                 && event.what() == (UiEventId::Command, UiEventPhase::End)
                 && snapshot.selected_is_node_instance
                 && snapshot.inspector_selection_count <= 1
             {
                 (OVERRIDES, Target::Overrides)
-            } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End)) || secondary {
+            } else if (id == "field-menu" && event.what() == (UiEventId::Command, UiEventPhase::End)) || asked {
                 let row = panel.rows.iter().find(|row| {
                     Some(row.key.as_str()) == event.item_text_key()
                         && row.editor_kind == "section-header"

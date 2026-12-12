@@ -1,12 +1,17 @@
 //! What the primary pointer does on one canvas: the boundaries it crosses,
 //! the press that focuses, what a held button drags, the release that
-//! clicks, and the cancel that ends a press without one.
+//! clicks, the cancel that ends a press without one, the gesture that asks
+//! for a context menu, and the wheel it turns.
 
-use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerType};
+use acacia_ui_api::input_port::UiInputWheel;
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiActionWheel, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerType, UiReserved32,
+};
 
 use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
-use super::super::{field_input, reduce, split};
+use super::super::{field_input, popup, reduce, scrolling, split};
 use super::*;
 
 /// This canvas's primary pointer: the one the single-pointer route follows.
@@ -325,13 +330,14 @@ pub(super) fn hold(
 /// An indirect pointer completes a click by letting go inside the control it
 /// pressed, whatever is over it there now; a direct one completes a tap,
 /// published by gesture recognition once the contact is no pan or pinch. A
-/// completed drag is no click, and a cancelled press is no release.
+/// `clickless` release, one that ended a drag or asked for a context menu,
+/// completes none, and a cancelled press is no release.
 pub(super) fn release(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
-    dragged: bool,
+    clickless: bool,
     pressed_disclosure: bool,
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
@@ -368,7 +374,7 @@ pub(super) fn release(
     }
     if button != UiPointerButton::Primary
         || !matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray)
-        || dragged
+        || clickless
     {
         return None;
     }
@@ -378,9 +384,9 @@ pub(super) fn release(
         .and_then(|point| release_click_target(state, target, point))?;
     let key = UiEventId::Click.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
-    if invoke_pointer(
+    let invoked = invoke_pointer(
         state,
-        stream,
+        stream.as_deref_mut(),
         routed.canvas,
         routed.window,
         routed.modifiers,
@@ -388,10 +394,126 @@ pub(super) fn release(
         primary.position,
         pressed_disclosure,
         select_host,
-    ) {
-        return Some(click_target);
+    );
+    double_click(state, stream, routed, click_target, facts);
+    invoked.then_some(click_target)
+}
+
+/// Report `dblclick` once the click `facts` describes completes the second
+/// click of a pair, at the deepest element both clicks of the pair landed
+/// in, and remember this click as the one the next may pair with (UI Events
+/// §4.3.3). Every even click of a streak completes a pair; the platform's
+/// double-click limits decide how long the streak runs.
+pub(super) fn double_click(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    routed: &RoutedFrame<'_>,
+    target: u32,
+    facts: UiPointerFacts,
+) {
+    let previous = state.last_click.and_then(|element| state.resolve(element).ok());
+    state.last_click = Some(state.identify(target));
+    if facts.click_count < 2 || !facts.click_count.is_multiple_of(2) {
+        return;
     }
-    None
+    let Some(node) = previous.and_then(|previous| reduce::lowest_common_ancestor(state.view(), previous, target))
+    else {
+        return;
+    };
+    let key = UiEventId::DoubleClick.at(UiEventPhase::End);
+    push_pointer(state, stream, routed, node, key, facts);
+}
+
+/// The button with which the pointer asks for a context menu this step, by
+/// the platform's convention: the secondary button as it goes down where
+/// menus open on press, and as it comes up where they open on release. On
+/// macOS a primary press with Control alone held asks too.
+pub(super) fn menu_button(
+    pointer: &UiInputPointerFrame,
+    modifiers: UiActionModifiers,
+    on_press: bool,
+    macos: bool,
+) -> Option<UiPointerButton> {
+    match (pointer.down, pointer.up) {
+        (Some(UiPointerButton::Secondary), _) if on_press => Some(UiPointerButton::Secondary),
+        (_, Some(UiPointerButton::Secondary)) if !on_press => Some(UiPointerButton::Secondary),
+        (Some(UiPointerButton::Primary), _) if macos && modifiers == UiActionModifiers::CONTROL => {
+            Some(UiPointerButton::Primary)
+        }
+        _ => None,
+    }
+}
+
+/// Report `contextmenu` on the element the pointer asked about with
+/// `button`, then raise the menu the author gave it at the pointer.
+pub(super) fn context_menu(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    routed: &RoutedFrame<'_>,
+    primary: &Primary,
+    button: UiPointerButton,
+    witness: &mut popup::PressWitness,
+) {
+    if primary.over_disabled(state.view()) {
+        return;
+    }
+    let (Some(target), Some(position)) = (primary.hovered, primary.position) else {
+        return;
+    };
+    let facts = pointer_facts(&primary.frame, button, [0.0, 0.0]);
+    let key = UiEventId::ContextMenu.at(UiEventPhase::End);
+    push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
+    popup::context_menu(
+        state,
+        stream,
+        witness,
+        routed.canvas,
+        target,
+        Some(position),
+        routed.modifiers,
+    );
+}
+
+/// Report each of the step's `wheels` as `wheel` at `target`, before any box
+/// scrolls by it, in the web's sign: a positive delta scrolls right and down.
+/// Shift turns a wheel across as it turns the scroll, and a report that
+/// moves nothing, such as the bare start or end of a trackpad gesture, is no
+/// wheel.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn wheel(
+    state: &MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    modifiers: UiActionModifiers,
+    target: u32,
+    pointer: &UiInputPointerFrame,
+    wheels: &[UiInputWheel],
+) {
+    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
+    for wheel in wheels {
+        let [x, y] = scrolling::wheel_axes(wheel.raw_delta, modifiers, cfg!(target_os = "macos"));
+        if x == 0.0 && y == 0.0 {
+            continue;
+        }
+        let payload = UiActionWheel {
+            facts,
+            delta_x: -x,
+            delta_y: -y,
+            delta_mode: wheel.delta_mode,
+            reserved: UiReserved32::ZERO,
+        };
+        acacia_ui_mount::systems::push_node_event(
+            stream.as_deref_mut(),
+            state,
+            canvas,
+            target,
+            window,
+            UiEventId::Wheel.at(UiEventPhase::End),
+            modifiers,
+            UiActionPayloadData::Wheel(payload),
+        );
+    }
 }
 
 /// End `pointer`'s press on `pressed` without a release: `pointercancel`
@@ -425,3 +547,7 @@ pub(super) fn cancel(
         facts,
     );
 }
+
+#[cfg(test)]
+#[path = "../tests/lib/dispatch/pointer.rs"]
+mod tests;
