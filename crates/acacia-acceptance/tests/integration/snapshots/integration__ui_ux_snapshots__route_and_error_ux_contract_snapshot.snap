@@ -240,10 +240,16 @@ expression: value
         "api": "Acacia.Editor.Inspection.Inspector.SetValue",
         "arguments": [
           {
-            "description": "Node id.",
+            "description": "Single target node.",
             "name": "node",
-            "required": true,
+            "required": false,
             "type": "string NodeId"
+          },
+          {
+            "description": "Multiple target nodes.",
+            "name": "nodes",
+            "required": false,
+            "type": "list<string NodeId>"
           },
           {
             "description": "Component descriptor key/name/id/display name.",
@@ -264,9 +270,11 @@ expression: value
             "type": "string | bool | number | object PropertyValue"
           }
         ],
-        "description": "Write a typed inspector property value.",
+        "description": "Write a typed inspector property value on one or more world nodes.",
         "kind": "command",
-        "notes": [],
+        "notes": [
+          "Exactly one of node or nodes is required, and every supplied node id must be a non-empty string."
+        ],
         "refresh": [
           "inspector",
           "world"

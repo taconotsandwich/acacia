@@ -1,5 +1,5 @@
 use super::{
-    args::{component_type_arg, property_path_arg},
+    args::{component_type_arg, node_targets_arg, property_path_arg},
     schema::{
         component_descriptor, is_structured_property_value, missing_component_manifest_response,
         property_value_to_edit_string, property_value_to_field_value, property_value_to_reference_type,
@@ -9,7 +9,7 @@ use super::{
 use crate::host::{command_response, request_number, string_arg};
 use crate::play::LiveNodeEdit;
 use crate::session::{EditorSession, InspectorNodeAction};
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 #[path = "values/scripts.rs"]
 mod scripts;
@@ -77,9 +77,12 @@ impl EditorSession {
         command_response(result, None)
     }
 
+    /// SetValue on `node`, or on every node of `nodes` as one undo step that
+    /// keeps the selection: each target runs its own write, with the hooks of
+    /// its component editor, and one that fails takes back the others.
     pub(super) fn inspector_set_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "node") {
-            Ok(entity) => entity,
+        let targets = match node_targets_arg(request) {
+            Ok(targets) => targets,
             Err(response) => return response,
         };
         let component = match component_type_arg(request) {
@@ -96,19 +99,54 @@ impl EditorSession {
                 format!("Route '{}' requires property value argument 'value'.", request.api),
             );
         };
-        if let Some(script) = self.inspector_script_name(&component) {
-            return self.inspector_set_script_value(&entity, &script, &path, requested_value);
+        if let [entity] = targets.as_slice() {
+            return self.inspector_set_value(entity, &component, &path, requested_value);
         }
-        let running = self.is_running_only_node(&entity);
+        let name = self
+            .inspector_script_name(&component)
+            .unwrap_or_else(|| component.clone());
+        let written = self.write_each_node(&format!("Edit {name}.{path}"), &targets, |session, entity| {
+            let response = session.inspector_set_value(entity, &component, &path, requested_value);
+            if response.error.is_some() {
+                Err(response)
+            } else {
+                Ok(response)
+            }
+        });
+        let mut written = match written {
+            Ok(written) => written,
+            Err(response) => return response,
+        };
+        let mut response = written.remove(0);
+        for hint in written.into_iter().flat_map(|written| written.refresh_hints) {
+            if !response.refresh_hints.contains(&hint) {
+                response.refresh_hints.push(hint);
+            }
+        }
+        response
+    }
+
+    /// SetValue on node `entity` alone.
+    fn inspector_set_value(
+        &mut self,
+        entity: &str,
+        component: &str,
+        path: &str,
+        requested_value: &EditorHostValue,
+    ) -> EditorHostResponse {
+        if let Some(script) = self.inspector_script_name(component) {
+            return self.inspector_set_script_value(entity, &script, path, requested_value);
+        }
+        let running = self.is_running_only_node(entity);
         let (descriptor_name, root_ty) = {
             let snapshot = self.snapshot();
-            if let Some(script) = script_of(&snapshot, &component) {
-                return self.set_script_value(&snapshot, &entity, script, &path, requested_value);
+            if let Some(script) = script_of(&snapshot, component) {
+                return self.set_script_value(&snapshot, entity, script, path, requested_value);
             }
             if !snapshot.component_manifest_available {
                 return missing_component_manifest_response();
             }
-            let Some(descriptor) = component_descriptor(&snapshot.component_descriptors, &component) else {
+            let Some(descriptor) = component_descriptor(&snapshot.component_descriptors, component) else {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!("Component '{component}' is not in the descriptor manifest."),
@@ -116,7 +154,7 @@ impl EditorSession {
             };
             // `path` may be nested (`waypoints[2].speed`); validate the root field
             // here and let the session resolve and check the remaining segments.
-            let root = path.split(['.', '[']).next().unwrap_or(path.as_str());
+            let root = path.split(['.', '[']).next().unwrap_or(path);
             let Some(field) = descriptor.fields.iter().find(|field| field.name == root) else {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
@@ -149,13 +187,13 @@ impl EditorSession {
                 }
             };
             if running {
-                let result = self.edit_running_node(&entity, named, |state| {
-                    state.set_node_component_reference_type(&entity, &descriptor_name, &path, selected_type)
+                let result = self.edit_running_node(entity, named, |state| {
+                    state.set_node_component_reference_type(entity, &descriptor_name, path, selected_type)
                 });
                 return command_response(result, None);
             }
-            let result = self.acting_on_game(&entity, named, |session| {
-                session.set_node_component_reference_type(&entity, &descriptor_name, &path, selected_type)
+            let result = self.acting_on_game(entity, named, |session| {
+                session.set_node_component_reference_type(entity, &descriptor_name, path, selected_type)
             });
             return command_response(result, None);
         }
@@ -163,16 +201,16 @@ impl EditorSession {
         // targets the request's `node` and leaves the selection alone.
         if is_structured_property_value(requested_value) {
             if running {
-                let result = self.edit_running_node(&entity, named, |state| {
-                    state.set_node_component_field_with(&entity, &descriptor_name, &path, |leaf_ty| {
-                        property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, &path)
+                let result = self.edit_running_node(entity, named, |state| {
+                    state.set_node_component_field_with(entity, &descriptor_name, path, |leaf_ty| {
+                        property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, path)
                     })
                 });
                 return command_response(result, None);
             }
-            let result = self.acting_on_game(&entity, named, |session| {
-                session.set_node_component_field_with(&entity, &descriptor_name, &path, |leaf_ty| {
-                    property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, &path)
+            let result = self.acting_on_game(entity, named, |session| {
+                session.set_node_component_field_with(entity, &descriptor_name, path, |leaf_ty| {
+                    property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, path)
                 })
             });
             return command_response(result, None);
@@ -184,14 +222,14 @@ impl EditorSession {
             }
         };
         if running {
-            let result = self.edit_running_node(&entity, named, |state| {
-                state.set_node_component_field(&entity, &descriptor_name, &path, &edit_value)
+            let result = self.edit_running_node(entity, named, |state| {
+                state.set_node_component_field(entity, &descriptor_name, path, &edit_value)
             });
             return command_response(result, None);
         }
-        self.select_node(&entity);
-        let result = self.acting_on_game(&entity, named, |session| {
-            session.set_selected_node_component_field(&descriptor_name, &path, &edit_value)
+        self.select_node(entity);
+        let result = self.acting_on_game(entity, named, |session| {
+            session.set_selected_node_component_field(&descriptor_name, path, &edit_value)
         });
         command_response(result, None)
     }

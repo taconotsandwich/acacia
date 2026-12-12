@@ -23,9 +23,10 @@ impl LinkedEditors for LinkedEditorSession {
 
     fn declarations(&self, plugins: &BTreeSet<String>) -> Result<Value, String> {
         let scope = PluginScope::only(plugins);
-        let json = acacia_script_rs::editor::document::declarations_json(&scope.declaration_values(), scope.level())
-            .map_err(|error| error.to_string())?;
-        serde_json::from_str(&json).map_err(|error| error.to_string())
+        let mut document =
+            acacia_script_rs::editor::document::declarations_from(&scope.declaration_values(), scope.level());
+        crate::inspectors::apply_multi_edit_declarations(&mut document, |plugin| scope.admits(plugin))?;
+        serde_json::to_value(&document).map_err(|error| error.to_string())
     }
 
     fn initialize(

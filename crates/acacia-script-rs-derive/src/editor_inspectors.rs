@@ -40,15 +40,17 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
     };
     let ty = &input.self_ty;
     let name = quote!(::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)));
-    let (declaration_kind, create) = if drawer {
+    let (declaration_kind, create, editor_trait) = if drawer {
         (
             quote!(FieldDrawer(::acacia_script_rs::editor::EditorFieldDrawer { attribute: #key, drawer_type: #name })),
             quote!(Drawer(::acacia_editor_rs::__private::create_field_drawer::<#ty>)),
+            quote!(::acacia_editor_rs::FieldDrawer),
         )
     } else {
         (
             quote!(ComponentEditor(::acacia_script_rs::editor::EditorComponentEditor { component_type: #key, editor_type: #name })),
             quote!(Component(::acacia_editor_rs::__private::create_component_editor::<#ty>)),
+            quote!(::acacia_editor_rs::ComponentEditor),
         )
     };
     let guard = if drawer { unique_guard(&key, ty) } else { quote!() };
@@ -59,6 +61,9 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
         static FACTORY: ::acacia_editor_rs::__private::InspectorFactory = ::acacia_editor_rs::__private::InspectorFactory {
             declaration: &__ACACIA_EDITOR_DECLARATION,
             create: ::acacia_editor_rs::__private::InspectorFactoryKind::#create,
+            supports_multi_edit: || {
+                <#ty as #editor_trait>::supports_multi_edit(&<#ty as ::core::default::Default>::default())
+            },
         };
     };
     let declaration = crate::editor::declaration_with(declaration_kind, factory);

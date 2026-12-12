@@ -156,7 +156,7 @@ async fn an_agent_sets_a_value_takes_it_back_and_keeps_it_on_disk() {
         .iter()
         .map(|argument| argument["name"].as_str().unwrap())
         .collect();
-    assert_eq!(arguments, ["node", "componentType", "path", "value"]);
+    assert_eq!(arguments, ["node", "nodes", "componentType", "path", "value"]);
 
     let lamp = create_lamp(&mut client, &project).await;
     assert_eq!(brightness(&mut client, &lamp).await, BRIGHTNESS_DEFAULT);

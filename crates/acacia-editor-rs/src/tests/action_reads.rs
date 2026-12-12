@@ -213,7 +213,7 @@ impl Reader {
             Self::SettingsPage => session.call("settingsShow", &json!("Tests/Action Reads")),
             Self::Inspector => session.call(
                 "inspectorShow",
-                &json!([{"id": "section", "node": "node", "componentType": "tests.action.reads"}]),
+                &json!([{"id": "section", "node": "node", "nodes": ["node"], "componentType": "tests.action.reads"}]),
             ),
         }
         .unwrap();
@@ -405,7 +405,8 @@ fn presentation_read_actions_passes_owner_instance_and_returns_batch_bytes() {
         .call("windowPresent", &json!({"test.action.reads.direct": 1}))
         .unwrap();
 
-    let section = json!({"id": "sec-direct", "node": "node", "componentType": "tests.action.reads.direct"});
+    let section =
+        json!({"id": "sec-direct", "node": "node", "nodes": ["node"], "componentType": "tests.action.reads.direct"});
     session.call("inspectorShow", &json!([section])).unwrap();
     session.call("inspectorPresent", &json!({"sec-direct": 1})).unwrap();
 

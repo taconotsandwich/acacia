@@ -2,8 +2,13 @@ use std::sync::Arc;
 
 use super::super::{EditorSession, file_facts::FileFacts};
 use crate::state::{
-    EditorPanelSnapshot, SectionKind, SnapshotHandle, component_descriptor_matches_name, inspector_attribute_keys,
+    EditorPanelSnapshot, InspectorField, SectionKind, SnapshotHandle, component_descriptor_matches_name,
+    inspector_attribute_keys,
 };
+
+/// The note a component editor that has not opted in to multi-edit shows
+/// above its read-only default rows while several nodes are selected.
+const MULTI_EDIT_UNSUPPORTED: &str = "Multi-object editing is not supported by this custom editor.";
 
 #[cfg(any(test, feature = "test-support"))]
 thread_local! {
@@ -103,9 +108,9 @@ impl EditorSession {
         snapshot
     }
 
-    /// Under multi-selection, custom component editors and field drawers that
-    /// have not opted in to multi-edit keep their sections or fields read-only
-    /// on the fallback default rows.
+    /// Under multi-selection, the default rows of a component editor or the
+    /// fields of a field drawer that has not opted in to multi-edit are
+    /// read-only, and such an editor's section says why.
     fn mark_custom_gui_fields_readonly_for_multi_select(&self, snapshot: &mut EditorPanelSnapshot) {
         let editors = self.extensions.component_editors();
         let mut changed = false;
@@ -125,13 +130,17 @@ impl EditorSession {
             let Some(descriptor) = descriptor else {
                 continue;
             };
-            if editors.has_editor(descriptor.key.as_str()) {
+            let key = descriptor.key.as_str();
+            if editors.has_editor(key) && !editors.editor_supports_multi_edit(key) {
                 for field in &mut section.fields {
-                    if field.editable {
-                        field.editable = false;
-                        changed = true;
-                    }
+                    field.editable = false;
                 }
+                let mut notice = InspectorField::new(section.title.clone(), MULTI_EDIT_UNSUPPORTED, "");
+                notice.component = section.component.clone();
+                notice.is_script = section.kind == SectionKind::Script;
+                // A script section opens with its header row.
+                section.fields.insert(usize::from(notice.is_script), notice);
+                changed = true;
                 continue;
             }
             for field in &mut section.fields {
@@ -143,14 +152,15 @@ impl EditorSession {
                     .split(['.', '['])
                     .next()
                     .unwrap_or(field.field_key.as_str());
-                let has_drawer = descriptor
+                let non_opted_in_drawer = descriptor
                     .fields
                     .iter()
                     .find(|candidate| candidate.name == root)
-                    .is_some_and(|candidate| {
-                        inspector_attribute_keys(candidate).any(|attribute| editors.has_field_drawer(attribute))
-                    });
-                if has_drawer {
+                    .and_then(|candidate| {
+                        inspector_attribute_keys(candidate).find(|attribute| editors.has_field_drawer(attribute))
+                    })
+                    .is_some_and(|attribute| !editors.field_drawer_supports_multi_edit(attribute));
+                if non_opted_in_drawer {
                     field.editable = false;
                     changed = true;
                 }

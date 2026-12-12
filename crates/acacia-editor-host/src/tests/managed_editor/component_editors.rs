@@ -95,6 +95,7 @@ fn frame_bounds_replies_carry_a_box_or_none() {
 fn section_layouts_become_the_guis_of_the_sections_in_order() {
     let section = |node: &str| ComponentEditorSection {
         node_id: node.into(),
+        node_ids: vec![node.into()],
         component_type: "script://GameAssembly/Game.Turret".into(),
         field: None,
     };
@@ -147,6 +148,7 @@ fn section_layouts_become_the_guis_of_the_sections_in_order() {
 fn section_requests_carry_the_field_a_drawer_draws() {
     let editor = ComponentEditorSection {
         node_id: "a".into(),
+        node_ids: vec!["a".into(), "b".into()],
         component_type: "script://GameAssembly/Game.Turret".into(),
         field: None,
     };
@@ -166,11 +168,13 @@ fn section_requests_carry_the_field_a_drawer_draws() {
             {
                 "id": "component-editor:a|script://GameAssembly/Game.Turret",
                 "node": "a",
+                "nodes": ["a", "b"],
                 "componentType": "script://GameAssembly/Game.Turret",
             },
             {
                 "id": "field-drawer:a|script://GameAssembly/Game.Turret|Range",
                 "node": "a",
+                "nodes": ["a", "b"],
                 "componentType": "script://GameAssembly/Game.Turret",
                 "field": {
                     "path": "Range",

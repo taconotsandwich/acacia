@@ -99,14 +99,16 @@ expression: document
     {
       "componentType": "script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D",
       "editorType": "AcaciaEditorHostFixture.FixtureCameraFollowEditor",
-      "level": "project"
+      "level": "project",
+      "supportsMultiEdit": false
     }
   ],
   "fieldDrawers": [
     {
       "attribute": "script://GameAssembly/AcaciaEditorHostFixture.FixtureRangeAttribute",
       "drawerType": "AcaciaEditorHostFixture.FixtureFieldDrawer",
-      "level": "project"
+      "level": "project",
+      "supportsMultiEdit": false
     }
   ],
   "buildProcessors": [

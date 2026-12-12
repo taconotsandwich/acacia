@@ -3,6 +3,22 @@ use crate::presentation::asset_inspector::node_asset_target_asset;
 use crate::presentation::assets::{asset_data_type_label, asset_icon, asset_state_label};
 use crate::presentation::hierarchy::preorder_indices;
 use crate::state::EditorPanelSnapshot;
+use std::collections::HashSet;
+
+/// The nodes the Inspector shows, primary first: every selected node while it
+/// is unlocked with several selected, else the one node it targets.
+pub(crate) fn inspected_node_ids(snapshot: &EditorPanelSnapshot) -> Vec<&str> {
+    let primary = std::iter::once(&snapshot.inspector_target_id);
+    if snapshot.inspector_selection_count <= 1 || snapshot.inspector_locked {
+        return primary.map(String::as_str).collect();
+    }
+    let mut seen = HashSet::new();
+    primary
+        .chain(&snapshot.selected_node_ids)
+        .map(String::as_str)
+        .filter(|id| seen.insert(*id))
+        .collect()
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InspectorTarget {

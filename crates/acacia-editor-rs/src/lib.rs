@@ -100,7 +100,12 @@ pub fn declarations() -> Result<String, String> {
     if !acacia_script_rs::__private::SCRIPT_RECORD_BUILDERS.is_empty() {
         return Err("An editor image cannot contain game script callbacks".into());
     }
-    acacia_script_rs::editor::document::editor_declarations_json().map_err(|error| error.to_string())
+    let mut document = acacia_script_rs::editor::document::declarations_from(
+        &acacia_script_rs::editor::EDITOR_DECLARATIONS,
+        acacia_script_manifest::editor::DeclarationLevel::Project,
+    );
+    inspectors::apply_multi_edit_declarations(&mut document, |_| true)?;
+    serde_json::to_string(&document).map_err(|error| error.to_string())
 }
 
 #[cfg(feature = "plugin")]
@@ -185,6 +190,10 @@ mod inspector_tests;
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/inspectors_edges.rs"]
 mod inspector_edge_tests;
+
+#[cfg(all(test, feature = "plugin"))]
+#[path = "tests/inspectors_multi.rs"]
+mod inspector_multi_tests;
 
 #[cfg(all(test, feature = "plugin"))]
 #[path = "tests/field_drawer_diagnostics.rs"]

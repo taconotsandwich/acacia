@@ -4,7 +4,7 @@
 //! before a field commit and `OnChanged` after an accepted one; every edit a
 //! hook makes goes into the command it gates, so one undo takes it all back.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use acacia_core::Aabb3D;
 
@@ -85,21 +85,30 @@ pub trait ComponentEditorHooks: std::fmt::Debug {
 /// The installed component editors.
 #[derive(Debug, Default)]
 pub(super) struct ComponentEditorDomain {
-    component_types: BTreeSet<String>,
+    /// Component descriptor key to whether the editor opts in to multi-edit.
+    component_types: BTreeMap<String, bool>,
     hooks: Option<Hooks>,
-    /// The descriptor keys of the inspector attributes a `FieldDrawer`
-    /// draws.
-    field_drawers: BTreeSet<String>,
+    /// Inspector attribute descriptor key to whether the drawer opts in to
+    /// multi-edit.
+    field_drawers: BTreeMap<String, bool>,
     guis: Vec<ComponentEditorGui>,
 }
 
 impl ComponentEditorDomain {
     pub(super) fn has_editor(&self, component_type: &str) -> bool {
-        self.component_types.contains(component_type)
+        self.component_types.contains_key(component_type)
+    }
+
+    pub(super) fn editor_supports_multi_edit(&self, component_type: &str) -> bool {
+        self.component_types.get(component_type).copied().unwrap_or(false)
     }
 
     pub(super) fn has_field_drawer(&self, attribute: &str) -> bool {
-        self.field_drawers.contains(attribute)
+        self.field_drawers.contains_key(attribute)
+    }
+
+    pub(super) fn field_drawer_supports_multi_edit(&self, attribute: &str) -> bool {
+        self.field_drawers.get(attribute).copied().unwrap_or(false)
     }
 
     pub(super) fn guis(&self) -> &[ComponentEditorGui] {
@@ -113,12 +122,12 @@ impl ComponentEditorDomain {
 
 impl EditorSession {
     /// Install the component types that have a `ComponentEditor<T>`, by
-    /// descriptor key, and the hooks that run them, replacing what an earlier
-    /// extension load installed. The GUIs the old editors built go with them,
-    /// so the new ones build their own.
+    /// descriptor key and multi-edit opt-in, and the hooks that run them,
+    /// replacing what an earlier extension load installed. The GUIs the old
+    /// editors built go with them, so the new ones build their own.
     pub fn replace_component_editors(
         &mut self,
-        component_types: impl IntoIterator<Item = String>,
+        component_types: impl IntoIterator<Item = (String, bool)>,
         hooks: Option<Hooks>,
     ) -> EditorCommandResult {
         let editors = self.extensions.component_editors_mut();
@@ -133,10 +142,13 @@ impl EditorSession {
     }
 
     /// Install the inspector attributes that have a `FieldDrawer`, by
-    /// descriptor key, replacing what an earlier extension load installed.
-    /// The GUIs the old drawers built go with them, so the new ones build
-    /// their own.
-    pub fn replace_field_drawers(&mut self, attributes: impl IntoIterator<Item = String>) -> EditorCommandResult {
+    /// descriptor key and multi-edit opt-in, replacing what an earlier
+    /// extension load installed. The GUIs the old drawers built go with them,
+    /// so the new ones build their own.
+    pub fn replace_field_drawers(
+        &mut self,
+        attributes: impl IntoIterator<Item = (String, bool)>,
+    ) -> EditorCommandResult {
         let editors = self.extensions.component_editors_mut();
         editors.field_drawers = attributes.into_iter().collect();
         editors.guis.clear();
@@ -152,7 +164,7 @@ impl EditorSession {
         self.extensions
             .component_editors()
             .field_drawers
-            .iter()
+            .keys()
             .cloned()
             .collect()
     }
@@ -162,7 +174,7 @@ impl EditorSession {
         self.extensions
             .component_editors()
             .component_types
-            .iter()
+            .keys()
             .cloned()
             .collect()
     }
@@ -267,7 +279,7 @@ impl EditorSession {
                 .extensions
                 .component_editors()
                 .component_types
-                .contains(&component_type)
+                .contains_key(&component_type)
             {
                 continue;
             }

@@ -15,6 +15,11 @@ fn component_editor_and_field_drawer_expand_declarations() {
     assert!(component.contains("__ACACIA_EDITOR_DECLARATION"), "{component}");
     assert!(component.contains("\"acme::Health\""), "{component}");
     assert!(component.contains("EDITOR_INSPECTOR_FACTORIES"), "{component}");
+    let asks = |ty: &str, editor: &str| format!("< {ty} as :: acacia_editor_rs :: {editor} > :: supports_multi_edit");
+    assert!(
+        component.contains(&asks("HealthEditor", "ComponentEditor")),
+        "{component}"
+    );
 
     let drawer = field_drawer(
         quote!(RangeAttr),
@@ -26,6 +31,7 @@ fn component_editor_and_field_drawer_expand_declarations() {
     assert!(!drawer.contains("compile_error"), "{drawer}");
     assert!(drawer.contains("FieldDrawer"), "{drawer}");
     assert!(drawer.contains("OneFieldDrawerPerAttributeAtThisLevel"), "{drawer}");
+    assert!(drawer.contains(&asks("RangeDrawer", "FieldDrawer")), "{drawer}");
 
     let invalid = expand(
         quote!("acme::Health"),

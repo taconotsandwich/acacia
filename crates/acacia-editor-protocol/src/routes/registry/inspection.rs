@@ -144,9 +144,10 @@ route_group! {
         api: "Acacia.Editor.Inspection.Inspector.SetValue",
         kind: Command,
         binding: crate::routes::RouteBinding::Host(crate::routes::HostRoute::Inspection(InspectionRoute::InspectionInspectorSetValue)),
-        description: "Write a typed inspector property value.",
+        description: "Write a typed inspector property value on one or more world nodes.",
         arguments: [
-            ("node", "string NodeId", true, "Node id."),
+            ("node", "string NodeId", false, "Single target node."),
+            ("nodes", "list<string NodeId>", false, "Multiple target nodes."),
             ("componentType", "string | object { stableId?: string, displayName?: string }", true, "Component descriptor key/name/id/display name."),
             ("path", "string | object { value: string }", true, "Property path."),
             ("value", "string | bool | number | object PropertyValue", true, "New property value."),
@@ -154,7 +155,7 @@ route_group! {
         result: "command result",
         requirements: [crate::routes::RouteRequirement::ActiveWorld, crate::routes::RouteRequirement::ComponentManifest],
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
-        notes: [],
+        notes: ["Exactly one of node or nodes is required, and every supplied node id must be a non-empty string."],
     }
     INSPECTION_INSPECTOR_ARRAY_EDIT => InspectionInspectorArrayEdit {
         api: "Acacia.Editor.Inspection.Inspector.ArrayEdit",
