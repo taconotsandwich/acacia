@@ -471,9 +471,58 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         assert!(up(&world, canvas, pop));
 
         let (fired, _) = commands(&mut world, "#custom");
-        assert_eq!(fired, [(pop, acacia_ui_api::UiActionId::from_name("refresh"))]);
+        assert_eq!(fired, [(pop, acacia_ui_api::UiActionId::from_name("--refresh"))]);
         let (fired, _) = commands(&mut world, "#unknown");
         assert!(fired.is_empty(), "an unknown command fires nothing: {fired:?}");
+    }
+
+    /// A `CommandEvent`'s `command` is the attribute as written (HTML
+    /// §4.10.6), so `--toggle-popover` names a custom command of its own: it
+    /// neither shares the built-in's id nor toggles the popover.
+    #[test]
+    fn a_custom_command_named_like_a_built_in_keeps_its_own_id() {
+        let html = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+[popover] { width: 50px; height: 20px; margin: 0; padding: 0; }
+</style></head><body>
+<div id="pop" popover="manual">P</div>
+<button id="built-in" command="toggle-popover" commandfor="pop"></button>
+<button id="custom" command="--toggle-popover" commandfor="pop"></button>
+</body></html>"#;
+        let (mut world, canvas) = navigation_world(html);
+        settle(&mut world);
+        let pop = node_index(&world, canvas, "#pop");
+        let fire = |world: &mut World, selector: &str| {
+            let node = node_index(world, canvas, selector);
+            {
+                let store = world.resource_mut::<UiDocumentStore>();
+                store.get_mut(canvas).unwrap().focused_node = Some(node);
+            }
+            hold_keys(world, &["Enter"]);
+            let fired: Vec<_> = {
+                let queue = world.resource::<acacia_events::EngineEventQueue>();
+                let actions = queue.current_frame_ui_actions();
+                actions
+                    .iter()
+                    .filter(|record| record.event.what() == (UiEventId::Command, UiEventPhase::End))
+                    .map(|record| match record.event.payload.data() {
+                        Ok(UiActionPayloadData::Command(command)) => (record.node, command.action),
+                        other => panic!("command carries its command, got {other:?}"),
+                    })
+                    .collect()
+            };
+            hold_keys(world, &[]);
+            settle(world);
+            fired
+        };
+
+        let custom = acacia_ui_api::UiActionId::from_name("--toggle-popover");
+        let built_in = acacia_ui_api::UiActionId::from_name("toggle-popover");
+        assert_ne!(custom, built_in);
+        assert_eq!(fire(&mut world, "#custom"), [(pop, custom)]);
+        assert!(!up(&world, canvas, pop), "a custom command runs no built-in");
+        assert_eq!(fire(&mut world, "#built-in"), [(pop, built_in)]);
+        assert!(up(&world, canvas, pop));
     }
 
     #[test]

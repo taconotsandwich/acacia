@@ -147,11 +147,11 @@ impl CommandPalette {
         if let Some(UiActionPayloadData::Command(cmd)) = event.payload()
             && event.what() == (UiEventId::Command, UiEventPhase::End)
         {
-            if cmd.action == acacia_ui_api::UiActionId::from_name("command-palette-cancel") {
+            if cmd.action == acacia_ui_api::UiActionId::from_name("--command-palette-cancel") {
                 self.close(commands.as_deref_mut());
                 return Some(PaletteEvent::Consumed);
             }
-            if cmd.action == acacia_ui_api::UiActionId::from_name("command-palette-select")
+            if cmd.action == acacia_ui_api::UiActionId::from_name("--command-palette-select")
                 && let Some(key) = event.item_text_key()
                 && let Some(target) = self.take_by_key(key, commands.as_deref_mut())
             {

@@ -126,7 +126,7 @@ fn a_bare_key_is_a_chord_of_its_own() {
     hold_keys(&mut world, &["Escape"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, quit, acacia_ui_api::UiActionId::from_name("quit"))],
+        vec![(canvas, quit, acacia_ui_api::UiActionId::from_name("--quit"))],
         "a chord that names no modifier should be what the key alone presses"
     );
 }
@@ -155,7 +155,7 @@ fn the_element_focus_is_on_answers_the_keys_before_a_chord_does() {
         vec![(
             canvas,
             letter,
-            acacia_ui_api::UiActionId::from_name("letter")
+            acacia_ui_api::UiActionId::from_name("--letter")
         )],
         "with nothing typing, the bare key should stand for its command"
     );
@@ -181,7 +181,7 @@ fn a_key_a_slider_stepped_with_is_the_sliders_and_not_a_command() {
         vec![(
             canvas,
             stepper,
-            acacia_ui_api::UiActionId::from_name("stepper")
+            acacia_ui_api::UiActionId::from_name("--stepper")
         )],
         "with nothing stepping, the arrow should stand for its command"
     );
@@ -206,7 +206,7 @@ fn a_chord_written_nearer_focus_is_the_one_the_keys_mean() {
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, outer, acacia_ui_api::UiActionId::from_name("outer"))],
+        vec![(canvas, outer, acacia_ui_api::UiActionId::from_name("--outer"))],
         "with focus outside both, the first written should answer"
     );
 
@@ -220,7 +220,7 @@ fn a_chord_written_nearer_focus_is_the_one_the_keys_mean() {
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, inner, acacia_ui_api::UiActionId::from_name("inner"))],
+        vec![(canvas, inner, acacia_ui_api::UiActionId::from_name("--inner"))],
         "the chord written where focus is should beat the one around it"
     );
 }
@@ -233,7 +233,7 @@ fn a_modal_scope_owns_the_keys_while_it_is_up() {
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, ok, acacia_ui_api::UiActionId::from_name("ok"))],
+        vec![(canvas, ok, acacia_ui_api::UiActionId::from_name("--ok"))],
         "the chord inside the dialog should be the one the keys mean"
     );
 
@@ -262,7 +262,7 @@ fn a_chord_inside_a_control_that_is_turned_off_is_not_there() {
     hold_keys(&mut world, &["ControlLeft", "KeyD"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, on, acacia_ui_api::UiActionId::from_name("on"))],
+        vec![(canvas, on, acacia_ui_api::UiActionId::from_name("--on"))],
         "a chord beside it on a control that is on should still stand"
     );
 }
@@ -301,7 +301,7 @@ fn only_the_window_holding_the_keys_answers_a_chord() {
     route_frame(&mut world);
     assert_eq!(
         commands(&world),
-        vec![(second, save, acacia_ui_api::UiActionId::from_name("save"))],
+        vec![(second, save, acacia_ui_api::UiActionId::from_name("--save"))],
         "the chord should be answered by the window the keys are going to, \
          and by nothing on the window that lost them"
     );
@@ -322,7 +322,7 @@ fn one_press_means_one_command_however_many_canvases_the_window_holds() {
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
-        vec![(front, save, acacia_ui_api::UiActionId::from_name("save"))],
+        vec![(front, save, acacia_ui_api::UiActionId::from_name("--save"))],
         "the canvas nearest the front should answer for the window, and the \
          one behind it should publish nothing"
     );
@@ -355,7 +355,7 @@ fn meta_shortcuts_preserve_the_modifier_and_field_selection_owns_its_accelerator
         [(
             entity,
             node_index(&world, entity, "#save"),
-            acacia_ui_api::UiActionId::from_name("save")
+            acacia_ui_api::UiActionId::from_name("--save")
         )]
     );
     assert_eq!(focused(&world, entity), Some(field));
@@ -392,7 +392,7 @@ fn a_released_chord_publishes_the_modifiers_held_at_its_key_press() {
     route_frame(&mut world);
     assert_eq!(
         command_action(&world),
-        Some(acacia_ui_api::UiActionId::from_name("save"))
+        Some(acacia_ui_api::UiActionId::from_name("--save"))
     );
     assert!(world
         .resource::<acacia_events::EngineEventQueue>()
@@ -465,7 +465,7 @@ button { width: 40px; height: 24px; }
     hold_keys(&mut world, &["MetaLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, save, acacia_ui_api::UiActionId::from_name("save"))]
+        vec![(canvas, save, acacia_ui_api::UiActionId::from_name("--save"))]
     );
     assert!(world
         .resource::<acacia_events::EngineEventQueue>()
@@ -484,7 +484,7 @@ button { width: 40px; height: 24px; }
         hold_keys(&mut world, pressed);
         assert_eq!(
             commands(&world),
-            vec![(canvas, expected_node, acacia_ui_api::UiActionId::from_name(action))]
+            vec![(canvas, expected_node, acacia_ui_api::UiActionId::from_name(&format!("--{action}")))]
         );
         hold_keys(&mut world, &[]);
     }
@@ -528,6 +528,6 @@ fn equal_rank_shortcuts_keep_earlier_element_in_document_order() {
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, first, acacia_ui_api::UiActionId::from_name("first"))]
+        vec![(canvas, first, acacia_ui_api::UiActionId::from_name("--first"))]
     );
 }

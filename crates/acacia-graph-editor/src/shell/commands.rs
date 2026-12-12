@@ -72,7 +72,7 @@ impl Graph {
         }
         let name = ["copy", "paste", "duplicate"]
             .into_iter()
-            .find(|name| action == UiActionId::from_name(name))?;
+            .find(|name| action == UiActionId::from_name(&format!("--{name}")))?;
         let center = [self.bounds[2] / 2.0, self.bounds[3] / 2.0];
         session.with_services(move |services| {
             let mut session = services.session().borrow_mut();

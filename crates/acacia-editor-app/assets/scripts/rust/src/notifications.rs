@@ -65,7 +65,7 @@ impl Notifications {
         let Some(UiActionPayloadData::Command(command)) = event.payload() else {
             return false;
         };
-        if command.action != UiActionId::from_name("dismiss-notification") {
+        if command.action != UiActionId::from_name("--dismiss-notification") {
             return false;
         }
         if let Some(id) = event.item_text_key().and_then(|key| key.parse().ok()) {

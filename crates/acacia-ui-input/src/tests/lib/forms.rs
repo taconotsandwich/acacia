@@ -59,7 +59,7 @@ fn a_submit_button_reports_submit_at_its_form_after_its_click() {
     let form = node_index(&world, canvas, "#signin");
     assert_eq!(
         submits(&world),
-        [(form, acacia_ui_api::UiActionId::from_name("sign-in"))]
+        [(form, acacia_ui_api::UiActionId::from_name("--sign-in"))]
     );
     let kinds = frame_kinds(&world);
     let click = kinds.iter().position(|kind| *kind == CLICK).unwrap();
@@ -83,7 +83,7 @@ fn enter_in_a_field_submits_its_form_implicitly() {
         .into_iter()
         .filter(|(node, _)| *node == signin)
         .collect();
-    assert_eq!(at_form, [(signin, acacia_ui_api::UiActionId::from_name("sign-in"))]);
+    assert_eq!(at_form, [(signin, acacia_ui_api::UiActionId::from_name("--sign-in"))]);
     assert!(
         submits(&world).iter().any(|(node, _)| *node == field),
         "the field still reports its own submit"

@@ -16,12 +16,15 @@ use acacia_ui_mount::popup::authored;
 use super::*;
 
 /// The custom `--<name>` command declared on `node` (authored or written at
-/// runtime), if any.
+/// runtime), if any. Its id is that of the whole command, `--` included, as
+/// a `CommandEvent`'s `command` is (HTML §4.10.6), so a custom command never
+/// shares an id with a built-in one of the same name.
 pub(super) fn command_action_at(view: MountedDom<'_>, node: u32) -> Option<UiActionId> {
     let command = view.value(node, "command")?.trim();
-    let action = command.strip_prefix("--")?;
-    let id = UiActionId::from_name(action);
-    (!id.is_zero()).then_some(id)
+    command
+        .strip_prefix("--")
+        .is_some_and(|name| !name.is_empty())
+        .then(|| UiActionId::from_name(command))
 }
 
 /// The pointer facts one action reports: the identity, kind and pressure the

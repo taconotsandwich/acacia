@@ -67,7 +67,12 @@ impl EditorShell {
                 return true;
             }
         }
-        if let Some(result) = self.command(acacia_ui_api::UiActionId::from_name(action), cx, session, metrics) {
+        if let Some(result) = self.command(
+            acacia_ui_api::UiActionId::from_name(&format!("--{action}")),
+            cx,
+            session,
+            metrics,
+        ) {
             self.notifications.report(cx.elapsed(), result);
             return true;
         }
@@ -168,7 +173,7 @@ impl EditorShell {
         {
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("save") {
+        if action == acacia_ui_api::UiActionId::from_name("--save") {
             // Slint posts every save's outcome as a main window toast
             // (`app/project_actions/world.rs` 58-71). The session's failure
             // already reads "Save failed: ...", so it is not prefixed again.
@@ -192,15 +197,15 @@ impl EditorShell {
             }
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("add-component") {
+        if action == acacia_ui_api::UiActionId::from_name("--add-component") {
             self.inspector.open_components();
             return Some(Ok(()));
         }
         // The inspector's asset band opens and reimports the selected asset,
         // as the asset menu's items of the same name do.
         for (name, key) in [
-            ("inspector-open-asset", "asset-open"),
-            ("inspector-reimport-asset", "asset-reimport"),
+            ("--inspector-open-asset", "asset-open"),
+            ("--inspector-reimport-asset", "asset-reimport"),
         ] {
             if action == acacia_ui_api::UiActionId::from_name(name) {
                 return Some(asset_actions::execute(key, session).map(|request| {
@@ -216,11 +221,11 @@ impl EditorShell {
         {
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("command-palette") {
+        if action == acacia_ui_api::UiActionId::from_name("--command-palette") {
             self.open_command_palette(cx, session, window);
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("open-notifications") {
+        if action == acacia_ui_api::UiActionId::from_name("--open-notifications") {
             self.notifications.clear_unread();
             if let Some(mut dock) = cx.resource_mut::<EditorDock>() {
                 dock.requests.push(dock::DockRequest {
@@ -230,7 +235,7 @@ impl EditorShell {
             }
             return Some(Ok(()));
         }
-        if action == acacia_ui_api::UiActionId::from_name("open-build") {
+        if action == acacia_ui_api::UiActionId::from_name("--open-build") {
             let snapshot = session.read();
             let capabilities = acacia_editor::project_capabilities::editor_package_capabilities_for_project(
                 std::path::Path::new(&snapshot.snapshot.project_path),

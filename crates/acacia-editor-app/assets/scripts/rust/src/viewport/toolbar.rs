@@ -24,13 +24,13 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
         return None;
     };
     let action = command.action;
-    if action == UiActionId::from_name("frame-selected") {
+    if action == UiActionId::from_name("--frame-selected") {
         return crate::authoring::execute("frame-selected", session);
     }
     let named = |prefix: &str, names: &[&str]| {
         names
             .iter()
-            .position(|name| action == UiActionId::from_name(&format!("{prefix}{name}")))
+            .position(|name| action == UiActionId::from_name(&format!("--{prefix}{name}")))
             .map(|index| index as i32)
     };
     let picked = if event.authored_id() == "declared-tool" {
@@ -38,12 +38,12 @@ pub fn handle(event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(
     } else {
         BuiltinTool::ALL
             .into_iter()
-            .find(|tool| action == UiActionId::from_name(&format!("viewport-tool-{}", tool.id())))
+            .find(|tool| action == UiActionId::from_name(&format!("--viewport-tool-{}", tool.id())))
             .map(|tool| tool.id().to_owned())
     };
     let view_index = named("viewport-view-", &VIEWS);
-    let navigation = action == UiActionId::from_name("viewport-navigation");
-    let camera_effects = action == UiActionId::from_name("viewport-camera-effects");
+    let navigation = action == UiActionId::from_name("--viewport-navigation");
+    let camera_effects = action == UiActionId::from_name("--viewport-camera-effects");
     if picked.is_none() && view_index.is_none() && !navigation && !camera_effects {
         return None;
     }

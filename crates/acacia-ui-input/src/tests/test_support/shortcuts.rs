@@ -12,7 +12,7 @@ pub fn a_chord_stands_for_the_command_the_element_named() {
     hold_keys(&mut world, &["ControlLeft", "KeyS"]);
     assert_eq!(
         commands(&world),
-        vec![(canvas, save, acacia_ui_api::UiActionId::from_name("save"))],
+        vec![(canvas, save, acacia_ui_api::UiActionId::from_name("--save"))],
         "the chord should publish the command its element names"
     );
 }

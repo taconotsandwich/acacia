@@ -224,7 +224,7 @@ fn semantic_actions_resolve_from_descendants() {
     let child = node(&state, "child");
     assert_eq!(
         action_id_for_node(state.dom(), child),
-        Some(UiActionId::from_name("play"))
+        Some(UiActionId::from_name("--play"))
     );
     assert_ne!(UiActionId::from_name("play"), UiActionId::from_name("load"));
     assert!(UiActionId::from_name("").is_zero());

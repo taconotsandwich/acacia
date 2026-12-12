@@ -103,7 +103,7 @@ impl Menu {
         let Some(UiActionPayloadData::Command(command)) = event.payload() else {
             return;
         };
-        let named = |name| command.action == UiActionId::from_name(name);
+        let named = |name: &str| command.action == UiActionId::from_name(&format!("--{name}"));
         if named("more-actions") {
             self.change = Some(Change::Open(event.source()));
             self.button_opened = true;

@@ -39,25 +39,25 @@ impl Resource for EditorPlatform {}
 
 impl EditorPlatform {
     pub fn command(&mut self, action: acacia_ui_api::UiActionId) -> bool {
-        if action == acacia_ui_api::UiActionId::from_name("import-asset") {
+        if action == acacia_ui_api::UiActionId::from_name("--import-asset") {
             if !self.dialog_open {
                 self.requests.push(PlatformRequest::ImportAsset);
             }
             return true;
         }
-        if action == acacia_ui_api::UiActionId::from_name("open-project") {
+        if action == acacia_ui_api::UiActionId::from_name("--open-project") {
             if !self.dialog_open {
                 self.requests.push(PlatformRequest::OpenProject);
             }
             return true;
         }
-        if action == acacia_ui_api::UiActionId::from_name("save-as") {
+        if action == acacia_ui_api::UiActionId::from_name("--save-as") {
             if !self.dialog_open {
                 self.requests.push(PlatformRequest::SaveWorldAs);
             }
             return true;
         }
-        if action == acacia_ui_api::UiActionId::from_name("return-to-launcher") {
+        if action == acacia_ui_api::UiActionId::from_name("--return-to-launcher") {
             if !self.dialog_open {
                 self.requests.push(PlatformRequest::ReturnToLauncher);
             }
@@ -66,12 +66,12 @@ impl EditorPlatform {
         use acacia_editor::state::NodeDimension;
         use acacia_editor_host::document_workflow::DocumentIntent;
         let Some((_, intent)) = [
-            ("new-world", DocumentIntent::New(NodeDimension::General)),
-            ("new-world-2d", DocumentIntent::New(NodeDimension::D2)),
-            ("new-world-3d", DocumentIntent::New(NodeDimension::D3)),
-            ("open-world", DocumentIntent::Open),
-            ("close-world", DocumentIntent::Close),
-            ("quit", DocumentIntent::Quit),
+            ("--new-world", DocumentIntent::New(NodeDimension::General)),
+            ("--new-world-2d", DocumentIntent::New(NodeDimension::D2)),
+            ("--new-world-3d", DocumentIntent::New(NodeDimension::D3)),
+            ("--open-world", DocumentIntent::Open),
+            ("--close-world", DocumentIntent::Close),
+            ("--quit", DocumentIntent::Quit),
         ]
         .into_iter()
         .find(|(name, _)| acacia_ui_api::UiActionId::from_name(name) == action) else {
