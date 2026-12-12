@@ -130,10 +130,10 @@ features and active engine profile of the packages it names.
 
 ## Testing
 
-- `src/tests/`: catalog pins and host labels, the live Cargo test target
-  guard, breadth and feature rows, cargo selection, inventory, source
-  modules, platform cfgs, GPU inventory and step overlap, package steps,
-  covering steps and engine-profile resolution and rewriting.
+- `src/tests/`: catalog pins, host labels, Cargo target selection, breadth
+  and feature rows, platform cfgs, GPU and gated module inventories
+  (including the play-child inspection package gates), step overlap,
+  package steps, covering steps and engine-profile rewriting.
 - Steps: `fast.dev-tests-catalog`; `fast.engine-package-sync` runs
   `package-steps`. No breadth step (`NAMED_STEP_PACKAGES`).
 

@@ -146,6 +146,8 @@ acacia-node	integration	phase_gate	+authoring
 acacia-node	integration	rust_scripting_boundary	all(+dimension-2d,+scripting)
 acacia-node	integration	transform_2d_node	+authoring
 acacia-obj	integration	mesh_feature	+mesh
+acacia-play-child	integration	behavior_inspection	+editor-package-acacia-behavior
+acacia-play-child	integration	ui_inspection	+editor-package-acacia-ui
 acacia-post	integration	froxel_coverage_property	+post3d
 acacia-post	integration	shader_registry	+shader-authoring
 acacia-post	integration	ssao_kernel_property	+post3d
