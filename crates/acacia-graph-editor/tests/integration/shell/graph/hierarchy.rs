@@ -427,14 +427,7 @@ fn a_port_drag_makes_each_transition_and_a_press_selects_and_edits_each_alone() 
 
     click_at(&mut fixture.app, points[&first]);
     let key = format!("property:{first}:{WEIGHT}");
-    let knob = item(
-        &fixture.app,
-        fixture.entity,
-        "graph-items",
-        &key,
-        "graph-property-slider-knob",
-    );
-    let point = fixture.center(knob);
+    let point = slider_thumb_center(&fixture.app, fixture.entity, &key);
     click_at(&mut fixture.app, point);
     click_at(&mut fixture.app, point);
     let input = item(

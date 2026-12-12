@@ -116,6 +116,22 @@ fn item(
         .unwrap()
 }
 
+/// The laid-out `::slider-thumb` of the graph property slider of item `key`,
+/// as `[x, y, width, height]`.
+fn slider_thumb(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 4] {
+    let slider = item(app, entity, "graph-items", key, "graph-property-slider");
+    let store = app.world.resource::<UiDocumentStore>();
+    let document = store.get(entity).unwrap();
+    let node = document.resolve(slider).unwrap();
+    let thumb = acacia_ui_mount::systems::controls::slider_thumb_rect(document, node).unwrap();
+    [thumb.x, thumb.y, thumb.width, thumb.height]
+}
+
+fn slider_thumb_center(app: &App, entity: acacia_core::Entity, key: &str) -> [f32; 2] {
+    let [x, y, width, height] = slider_thumb(app, entity, key);
+    [x + width / 2.0, y + height / 2.0]
+}
+
 fn rect(app: &App, entity: acacia_core::Entity, element: acacia_ui_api::UiElementId) -> [f32; 4] {
     let store = app.world.resource::<UiDocumentStore>();
     let rect = acacia_ui_mount::presentation_element_rect(&app.world, store.get(entity).unwrap(), element).unwrap();

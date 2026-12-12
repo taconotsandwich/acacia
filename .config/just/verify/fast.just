@@ -328,6 +328,19 @@ fast-editor-app-tests: import-fixture-worker
 fast-editor-ui-tests: import-fixture-worker editor-managed-declarations
     cargo nextest run --no-fail-fast -p acacia-editor-ui --lib --test integration --locked
 
+# graph editor panel tests mounted in the editor shell
+[private, group("fast")]
+[metadata("id=fast.graph-editor-tests", "timeout=1800", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu,dotnet-output", "kind=nextest", "needs=cargo-nextest")]
+[env("NEXTEST_PROFILE", "acacia")]
+[env("NEXTEST_USER_CONFIG_FILE", "none")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+[env("ACACIA_EDITOR_SOURCE_GENERATOR_PATH", justfile_directory() / "target/acacia-dev/editor-declarations/bin/Acacia.SourceGenerator/debug/Acacia.SourceGenerator.dll")]
+[metadata("fixtures=import-worker,editor-dotnet")]
+fast-graph-editor-tests: import-fixture-worker editor-managed-declarations
+    cargo nextest run --no-fail-fast -p acacia-graph-editor --features host,shell --test integration --locked
+
 # authored editor UI menu shortcuts routed with Command, as the macOS menu bar routes them
 [private, group("fast")]
 [metadata("id=fast.editor-ui-macos-menu-bar", "timeout=1800", "host=macos-aarch64", "kind=libtest")]

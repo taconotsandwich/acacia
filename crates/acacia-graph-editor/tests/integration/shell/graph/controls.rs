@@ -15,12 +15,7 @@ fn clicking_a_graph_slider_knob_preserves_values_between_screen_pixels() {
         .replace("value = 0.5", "value = 0.75321");
     let (_temp, mut app, thread, entity, source) = project_fixture_source(authored.as_bytes());
     let before = std::fs::read_to_string(&source).unwrap();
-    let knob = point(
-        &app,
-        entity,
-        &format!("property:{SOURCE}:factor"),
-        "graph-property-slider-knob",
-    );
+    let knob = slider_thumb_center(&app, entity, &format!("property:{SOURCE}:factor"));
     click_at(&mut app, knob);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
     viewport::keys(&mut app, &[("ArrowRight", true), ("ArrowRight", false)]);
@@ -60,14 +55,14 @@ fn graph_slider_previews_then_commits_one_undo_and_accepts_keyboard_steps() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let key = format!("property:{SOURCE}:factor");
     let before = std::fs::read_to_string(&source).unwrap();
-    let start = point(&app, entity, &key, "graph-property-slider-knob");
+    let start = slider_thumb_center(&app, entity, &key);
     let end = [start[0] + 200.0, start[1]];
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     run_until_idle(&mut app);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
-    assert!(point(&app, entity, &key, "graph-property-slider-knob")[0] > start[0] + 20.0);
+    assert!(slider_thumb_center(&app, entity, &key)[0] > start[0] + 20.0);
     pointer_frame(&mut app, end, false);
     run_until_idle(&mut app);
     assert_eq!(factor(&thread), 1.0);
@@ -89,7 +84,7 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
     let before = std::fs::read_to_string(&source).unwrap();
     let key = format!("property:{SOURCE}:factor");
     for reason in ["escape", "hide", "reload"] {
-        let start = point(&app, entity, &key, "graph-property-slider-knob");
+        let start = slider_thumb_center(&app, entity, &key);
         let end = [start[0] + 120.0, start[1]];
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
@@ -163,6 +158,36 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     wait(&mut app, 1.0);
     assert_ne!(border(&app), rejected);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
+/// `node.slint` rings a port in a 1.5 px stroke: the dot's border style is
+/// `solid`, so the ring has width, and so has the node's own border.
+#[test]
+fn graph_port_dots_and_nodes_paint_their_border_ring() {
+    let (_temp, mut app, thread, entity, _source) = project_fixture();
+    let ring = |app: &App, key: String, local: &str| {
+        let element = item(app, entity, "graph-items", &key, local);
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let style = document.style(document.resolve(element).unwrap());
+        (
+            format!("{:?}", style.border_width.left),
+            format!("{:?}", style.border_style.left),
+        )
+    };
+    for port in [INPUT, OUTPUT] {
+        assert_eq!(
+            ring(&app, format!("port:{port}"), "graph-port-dot"),
+            ("Px(1.5)".to_owned(), "Solid".to_owned()),
+            "{port}"
+        );
+    }
+    assert_eq!(
+        ring(&app, format!("node:{SOURCE}"), "graph-node"),
+        ("Px(1.0)".to_owned(), "Solid".to_owned())
+    );
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -283,7 +308,7 @@ fn graph_slider_drag_cancels_when_canvas_collapses_vertically() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
     let key = format!("property:{SOURCE}:factor");
-    let start = point(&app, entity, &key, "graph-property-slider-knob");
+    let start = slider_thumb_center(&app, entity, &key);
     let dragged = [start[0] + 120.0, start[1]];
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, dragged, true);

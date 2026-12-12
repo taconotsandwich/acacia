@@ -10,12 +10,7 @@ use super::editing::{Target, commit_value};
 use acacia_editor_ui::{collection_elements::CollectionElements, slider::Slider};
 
 pub(super) const ID: &str = "graph-property-slider";
-pub(super) const ELEMENTS: [&str; 4] = [
-    ID,
-    "graph-property-slider-host",
-    "graph-property-slider-input",
-    "graph-property-slider-knob",
-];
+pub(super) const ELEMENTS: [&str; 3] = [ID, "graph-property-slider-host", "graph-property-slider-input"];
 
 #[derive(Clone)]
 struct Active {
@@ -175,10 +170,8 @@ impl Sliders {
         let value = active.map_or(value, |active| {
             active.slider.value(&context(active.bound, &active.target.stamp()))
         });
-        let fraction = acacia_ui_controls::fraction_of_value(0.0, 1.0, value);
         let editing = active.is_some_and(|active| active.slider.editing());
         row.number("slider-value", value.into())
-            .number("slider-pct", f64::from(fraction * 100.0))
             .flag("slider-editing", editing)
             .flag("slider-sliding", !editing)
             .text(
