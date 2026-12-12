@@ -28,11 +28,11 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes, compile and match |
-| `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach |
+| `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`) |
 | `src/computed.rs` | `ComputedStyle` |
 | `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, and structural/`[style]` candidate index |
 | `src/media.rs`, `src/media/` | media and container conditions, `MediaEnvironment` |
-| `src/units.rs`, `src/calc.rs`, `src/dimension.rs`, `src/env.rs` | lengths, math functions, angles and times, safe area |
+| `src/units.rs`, `src/calc.rs`, `src/dimension.rs`, `src/env.rs` | element-dependent lengths and the `FontMetrics` they measure fonts through, math functions, angles and times, safe area |
 | `src/custom.rs`, `src/custom_state.rs` | custom properties and `:state()` names |
 | `src/animation.rs`, `src/animation/`, `src/keyframes.rs`, `src/transition.rs` | interpolation, timelines, keyframes, transitions |
 | `src/transform.rs` | the canonical transform of a subtree and its origin |
@@ -48,7 +48,8 @@ Package: `acacia-ui`. Zone: runtime.
   control.
 - `CanonicalSelector`: a compiled selector matched through `DomAccess`.
 - `StyleResolver` with `StyleContext`: the cascade; `ComputedStyle` is
-  its result.
+  its result. `StyleContext` carries the media environment, the query
+  containers and the `units::FontMetrics` that measures `ch` and `ex`.
 - `Declaration`, `SpecifiedValue`, `SpecifiedOrigin`: what an authored
   rule or inline `style` attribute says before the cascade reads it;
   bound numeric inputs update custom properties in place on the element's
@@ -100,6 +101,17 @@ Package: `acacia-ui`. Zone: runtime.
     pseudo-element parts.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
+12. Font-relative units follow CSS Values 4 § 6.1.1. The cascade reads
+    the winning `font-size`, then `font-family`, `font-weight` and
+    `font-style`, then `line-height`, before any other declaration, so
+    `em`, `ch`, `ex` and `lh` elsewhere measure the font and line height
+    the element settled on; in `font-size` they are the parent's, and so
+    is `lh` in `line-height`. `ch` and `ex` are the `0` advance and
+    x-height of the first available font, asked of
+    `StyleContext::fonts`, and half an em when the font states neither.
+    `rem` and `rlh` are the root's font size and line height, held on
+    every `ComputedStyle`, and the initial ones in the root's own
+    `font-size` and `line-height`.
 
 ## Dependencies
 

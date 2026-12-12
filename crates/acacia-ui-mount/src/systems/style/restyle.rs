@@ -225,13 +225,20 @@ fn restyle_reduced_motion_readers(state: &mut MountedUiInstance, previous: bool,
     });
 }
 
-/// Give every descendant of `node` the root font size `rem` now stands for,
-/// and mark the ones whose own winning declarations wrote `rem` for restyling.
+/// Give every descendant of `node` the root font size and line height `rem`
+/// and `rlh` now stand for, and mark the ones whose own winning declarations
+/// wrote either for restyling.
 ///
-/// The root's font size is document-wide: an element holds it to resolve the
-/// `rem` lengths written on it, so the value is carried down to all of them
-/// while only the elements that used it are read again.
-pub(super) fn restyle_root_font_size_readers(state: &mut MountedUiInstance, node: u32, root_font_size: f32) {
+/// The root's font size and line height are document-wide: an element holds
+/// them to resolve the `rem` and `rlh` lengths written on it, so the values
+/// are carried down to all of them while only the elements that used them are
+/// read again.
+pub(super) fn restyle_root_font_readers(
+    state: &mut MountedUiInstance,
+    node: u32,
+    root_font_size: f32,
+    root_line_height: f32,
+) {
     let mut slot = 0;
     while let Some(&child) = state.view().children(node).get(slot) {
         slot += 1;
@@ -241,11 +248,29 @@ pub(super) fn restyle_root_font_size_readers(state: &mut MountedUiInstance, node
         let reads_root = {
             let style = &mut live.state_mut().computed_style;
             style.root_font_size = root_font_size;
+            style.root_line_height = root_line_height;
             style.unit_dependencies.root_font()
         };
         if reads_root {
             live.mark_local(DirtyFlags::STYLE_DIRTY);
         }
-        restyle_root_font_size_readers(state, child, root_font_size);
+        restyle_root_font_readers(state, child, root_font_size, root_line_height);
     }
+}
+
+/// Measure `ch` and `ex` in `fonts` from now on, and mark every element that
+/// measured them in other fonts for restyling.
+///
+/// Which fonts are available says nothing about where an element sits, so
+/// this is a pass over the document rather than a walk down it.
+pub(crate) fn restyle_font_metric_readers(state: &mut MountedUiInstance, fonts: &acacia_ui_text::FontMetricsSource) {
+    if state.font_metrics.same_fonts(fonts) {
+        return;
+    }
+    state.font_metrics = fonts.clone();
+    state.for_each_live_node_mut(|mut node| {
+        if node.style().unit_dependencies.font_metrics() {
+            node.mark_local(DirtyFlags::STYLE_DIRTY);
+        }
+    });
 }

@@ -467,6 +467,10 @@ pub struct ComputedStyle {
     /// it is a multiple of. Inherited whole, so an element resolves `rem`
     /// without walking up to the root.
     pub root_font_size: f32,
+    /// The document root's computed line height in pixels, which every `rlh`
+    /// written under it is a multiple of. Inherited whole like
+    /// `root_font_size`.
+    pub root_line_height: f32,
     /// The language of this element's content: the nearest `lang` attribute
     /// at or above it, as written, inherited whole like `root_font_size`.
     /// `None` when no element above states one, or the nearest says
@@ -667,6 +671,7 @@ impl Default for ComputedStyle {
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,
+            root_line_height: crate::units::initial_line_height(),
             language: None,
             unit_dependencies: UnitDependencies::default(),
         }

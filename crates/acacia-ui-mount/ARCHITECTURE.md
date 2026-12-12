@@ -124,6 +124,13 @@ Package: `acacia-ui`. Zone: runtime.
     copy dropped) or park in `PooledCopy` (detached, derived state and inline
     copy dropped, layout handles stamped by scaffold epoch). A generation
     high-water mark keeps adopted ids unique across reloads.
+17. Every cascade measures `ch` and `ex` in the instance's
+    `FontMetricsSource`, so a style resolved outside the frame's style pass
+    (focus and collection commands) measures the same fonts.
+    `ui_style_resolution_system` takes the `FontSystem`'s snapshot once a
+    frame; a different one restyles only the elements whose styles
+    measured a font. A changed root font size or line height is carried
+    down and restyles only the `rem` and `rlh` readers.
 
 ## Dependencies
 

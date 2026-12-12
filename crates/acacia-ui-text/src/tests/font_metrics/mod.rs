@@ -1,0 +1,102 @@
+use super::*;
+use crate::FontSystem;
+
+/// A Noto Serif subset: 2048 units per em, an x-height of 1098 units, and no
+/// `0` among its glyphs.
+const NOTO_SERIF: &[u8] = include_bytes!("../fixtures/font-face/NotoSerif-Regular.ttf");
+
+/// What the Noto Serif subset measures: no `0` to give `ch`, an `ex` of
+/// 1098 / 2048 em.
+const NOTO_SERIF_UNITS: FontUnitMetrics = FontUnitMetrics {
+    zero_advance: None,
+    x_height: Some(1098.0 / 2048.0),
+};
+
+#[cfg(feature = "embedded-font")]
+#[test]
+fn ch_and_ex_are_the_first_available_fonts_zero_advance_and_x_height() {
+    let fonts = FontSystem::new().metrics_source();
+    // JetBrains Mono: 1000 units per em, a `0` 600 units wide and an x-height
+    // of 550 units.
+    let jetbrains_mono = FontUnitMetrics {
+        zero_advance: Some(0.6),
+        x_height: Some(0.55),
+    };
+
+    assert_eq!(
+        fonts.unit_metrics("\"JetBrains Mono\"", 400, FontStyle::Normal),
+        jetbrains_mono
+    );
+    assert_eq!(
+        fonts.unit_metrics("Missing, monospace", 400, FontStyle::Normal),
+        jetbrains_mono,
+        "the first family a face answers is the one measured"
+    );
+    assert_eq!(
+        fonts.unit_metrics("Missing", 700, FontStyle::Italic),
+        jetbrains_mono,
+        "a list nothing answers is measured in the sans-serif text falls back to"
+    );
+}
+
+#[test]
+fn a_font_that_has_no_zero_leaves_ch_unmeasured() {
+    let mut system = FontSystem::new();
+    assert!(system.register_font_data(NOTO_SERIF.to_vec()));
+
+    assert_eq!(
+        system
+            .metrics_source()
+            .unit_metrics("Missing, \"Noto Serif\", monospace", 400, FontStyle::Normal),
+        NOTO_SERIF_UNITS
+    );
+}
+
+#[test]
+fn a_family_registered_under_an_alias_is_measured_by_that_alias() {
+    let mut system = FontSystem::new();
+    assert!(system.register_font_face("Display", 400, FontStyle::Normal, NOTO_SERIF.to_vec()));
+
+    assert_eq!(
+        system.metrics_source().unit_metrics("Display", 400, FontStyle::Normal),
+        NOTO_SERIF_UNITS
+    );
+}
+
+#[test]
+fn a_source_with_no_font_measures_nothing() {
+    let nothing = FontMetricsSource::default();
+
+    assert_eq!(
+        nothing.unit_metrics("serif", 400, FontStyle::Normal),
+        FontUnitMetrics::default()
+    );
+}
+
+#[test]
+fn a_snapshot_is_the_same_until_a_face_is_added_and_keeps_its_fonts() {
+    let mut system = FontSystem::new();
+    let before = system.metrics_source();
+    assert!(before.same_fonts(&system.metrics_source()));
+    assert!(before.same_fonts(&before.clone()));
+
+    assert!(system.register_font_data(NOTO_SERIF.to_vec()));
+    let after = system.metrics_source();
+
+    assert!(!before.same_fonts(&after), "a face was added");
+    assert!(after.same_fonts(&system.metrics_source()));
+    assert_eq!(
+        after.unit_metrics("Noto Serif", 400, FontStyle::Normal),
+        NOTO_SERIF_UNITS
+    );
+    assert_ne!(
+        before.unit_metrics("Noto Serif", 400, FontStyle::Normal),
+        NOTO_SERIF_UNITS,
+        "a snapshot holds the fonts it was taken with"
+    );
+    assert_eq!(
+        after.unit_metrics("Noto Serif", 400, FontStyle::Normal),
+        NOTO_SERIF_UNITS,
+        "a measurement asked for again answers the same"
+    );
+}

@@ -259,6 +259,9 @@ pub struct MountedUiInstance {
     /// drawn on a different one reads its viewport-relative lengths and its
     /// authored media conditions again.
     pub last_style_environment: Option<acacia_ui_style::MediaEnvironment>,
+    /// The fonts `ch` and `ex` were last measured in. A different snapshot
+    /// restyles the elements that measured in it.
+    pub(crate) font_metrics: acacia_ui_text::FontMetricsSource,
     pub render_mode: crate::canvas::RenderMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas is
@@ -430,6 +433,7 @@ impl MountedUiInstance {
             needs_full_rebuild: true,
             last_layout_size: None,
             last_style_environment: None,
+            font_metrics: acacia_ui_text::FontMetricsSource::default(),
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             physical_size_scale: 1.0,

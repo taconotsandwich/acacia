@@ -42,6 +42,7 @@ pub(super) fn is_author_important(state: &MountedUiInstance, node_idx: u32, targ
         acacia_ui_style::StyleContext {
             media,
             containers: &containers,
+            fonts: &state.font_metrics,
         },
         target.longhand(),
         target.material_property(),
@@ -68,6 +69,7 @@ pub(super) fn restore_cascaded_longhand(state: &mut MountedUiInstance, node_idx:
             acacia_ui_style::StyleContext {
                 media,
                 containers: &containers,
+                fonts: &state.font_metrics,
             },
         )
     };

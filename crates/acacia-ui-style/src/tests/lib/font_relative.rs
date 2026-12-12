@@ -12,15 +12,117 @@ fn one_element(css: &str) -> ComputedStyle {
 /// The computed styles of a root element and a child under it, both matched by
 /// class, with the root resolved as the document root.
 fn root_and_child(css: &str) -> (ComputedStyle, ComputedStyle) {
+    root_and_child_in(css, &())
+}
+
+/// [`root_and_child`], with `ch` and `ex` measured in `fonts`.
+fn root_and_child_in(css: &str, fonts: &dyn crate::units::FontMetrics) -> (ComputedStyle, ComputedStyle) {
     let mut builder = TestDom::multi();
     let root = builder.add_node("div", None, &["root"], None);
     let child = builder.add_node("span", None, &["child"], Some(root));
     let dom = builder.build();
     let sheet = crate::parser::parse_stylesheet(css).expect("test css must parse");
+    let scope = StyleContext {
+        media: MediaEnvironment::default(),
+        containers: &(),
+        fonts,
+    };
 
-    let root_style = resolve_style(&dom, root, None, std::slice::from_ref(&sheet));
-    let child_style = resolve_style(&dom, child, Some(&root_style), &[sheet]);
+    let root_style = StyleResolver::resolve(&dom, root, None, std::slice::from_ref(&sheet), scope);
+    let child_style = StyleResolver::resolve(&dom, child, Some(&root_style), &[sheet], scope);
     (root_style, child_style)
+}
+
+/// Fonts in which only the family `Wide` states its metrics: a `0` that is
+/// `0.625em` wide and an x-height of `0.375em`.
+struct WideFonts;
+
+impl crate::units::FontMetrics for WideFonts {
+    fn unit_metrics(&self, family: &str, _weight: u16, _style: FontStyle) -> crate::units::FontUnitMetrics {
+        if family == "Wide" {
+            crate::units::FontUnitMetrics {
+                zero_advance: Some(0.625),
+                x_height: Some(0.375),
+            }
+        } else {
+            crate::units::FontUnitMetrics::default()
+        }
+    }
+}
+
+#[test]
+fn ch_and_ex_measure_the_elements_own_first_available_font() {
+    let (_, wide) = root_and_child_in(
+        ".root { font-size: 20px; } .child { width: 2ch; height: 2ex; font-family: Wide; }",
+        &WideFonts,
+    );
+    assert_eq!(
+        wide.width,
+        LengthPercentageAuto::Px(25.0),
+        "the font the element settles on is the one measured, wherever it is declared"
+    );
+    assert_eq!(wide.height, LengthPercentageAuto::Px(15.0));
+    assert!(wide.unit_dependencies.font_metrics());
+
+    let (_, silent) = root_and_child_in(
+        ".root { font-size: 20px; font-family: Wide; } .child { font-family: Other; width: 2ch; height: 2ex; }",
+        &WideFonts,
+    );
+    assert_eq!(
+        (silent.width, silent.height),
+        (LengthPercentageAuto::Px(20.0), LengthPercentageAuto::Px(20.0)),
+        "a font that states neither is measured at half an em"
+    );
+}
+
+#[test]
+fn an_ex_on_font_size_measures_the_parents_font() {
+    let (_, child) = root_and_child_in(
+        ".root { font-size: 16px; font-family: Wide; } .child { font-family: Other; font-size: 2ex; }",
+        &WideFonts,
+    );
+    assert_eq!(child.font_size, 12.0, "the declaration that decides the font cannot read it");
+
+    let (_, child) = root_and_child_in(
+        ".root { font-size: 16px; } .child { font-family: Wide; font-size: 2ex; width: 2ex; }",
+        &WideFonts,
+    );
+    assert_eq!(child.font_size, 16.0);
+    assert_eq!(child.width, LengthPercentageAuto::Px(12.0));
+}
+
+#[test]
+fn an_lh_length_is_the_elements_own_computed_line_height() {
+    let style = one_element(".x { width: 2lh; font-size: 10px; line-height: 3; }");
+    assert_eq!(style.width, LengthPercentageAuto::Px(60.0));
+
+    let normal = one_element(".x { font-size: 10px; width: 1lh; }");
+    assert_eq!(
+        normal.width,
+        LengthPercentageAuto::Px(crate::property::LineHeight::Normal.resolve(10.0))
+    );
+    assert!(normal.unit_dependencies.font());
+}
+
+#[test]
+fn an_lh_on_font_size_or_line_height_is_the_parents_line_height() {
+    let (_, child) = root_and_child(".root { line-height: 20px; } .child { line-height: 2lh; }");
+    assert_eq!(child.line_height, crate::property::LineHeight::Px(40.0));
+
+    let (_, child) = root_and_child(".root { line-height: 20px; } .child { font-size: 1lh; }");
+    assert_eq!(child.font_size, 20.0);
+}
+
+#[test]
+fn an_rlh_is_the_roots_line_height_and_the_initial_one_on_the_roots_own() {
+    let initial = crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE);
+    let (root, child) = root_and_child(".root { font-size: 10px; line-height: 2rlh; } .child { width: 1rlh; }");
+
+    assert_eq!(root.line_height, crate::property::LineHeight::Px(initial * 2.0));
+    assert_eq!(root.root_line_height, initial * 2.0);
+    assert_eq!(child.root_line_height, initial * 2.0, "the root's line height inherits");
+    assert_eq!(child.width, LengthPercentageAuto::Px(initial * 2.0));
+    assert!(child.unit_dependencies.root_font());
 }
 
 #[test]

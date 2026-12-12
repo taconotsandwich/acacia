@@ -3,6 +3,7 @@ mod relations;
 mod restyle;
 mod structure;
 pub(crate) use relations::RelationIndex;
+pub(crate) use restyle::restyle_font_metric_readers;
 pub(crate) use structure::restyle_structural_readers;
 
 use acacia_core::{ClockId, Entity};
@@ -18,8 +19,7 @@ use acacia_ui_style::{
 
 use motion::{collect_transition_candidates, compile_animation_inputs, record_element_motion};
 use restyle::{
-    restyle_custom_property_readers, restyle_inherited_font_size, restyle_root_font_size_readers,
-    restyle_surface_readers,
+    restyle_custom_property_readers, restyle_inherited_font_size, restyle_root_font_readers, restyle_surface_readers,
 };
 
 use crate::containers::Containers;
@@ -277,10 +277,18 @@ pub fn ui_style_resolution_system(world: &mut World) {
     {
         let frame_context = super::ui_frame_context(world);
         let resources = world.resources();
+        // `ch` and `ex` are measured in the fonts the text system holds, taken
+        // once a frame so every style resolved before the next one agrees.
+        let fonts = resources
+            .borrow::<acacia_ui_text::FontSystem>()
+            .map(|fonts| fonts.metrics_source());
         let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
             return;
         };
         for (&entity, state) in store.iter_mut() {
+            if let Some(fonts) = &fonts {
+                restyle_font_metric_readers(state, fonts);
+            }
             // A canvas whose viewport is not known yet is laid out in nothing, and
             // hundredths of nothing are nothing. The size is recorded either way,
             // so the values that read it are resolved again once it is known.
@@ -417,6 +425,7 @@ fn resolve_dirty_styles(
                     StyleContext {
                         media,
                         containers: &containers,
+                        fonts: &state.font_metrics,
                     },
                 )
             } else if let Some(details) = live.state().default_summary_owner {
@@ -451,6 +460,7 @@ fn resolve_dirty_styles(
                         StyleContext {
                             media,
                             containers: &containers,
+                            fonts: &state.font_metrics,
                         },
                     )
                 };
@@ -512,7 +522,7 @@ fn resolve_dirty_styles(
             } else {
                 Vec::new()
             };
-            let animations = compile_animation_inputs(&state.stylesheets, &computed, media);
+            let animations = compile_animation_inputs(&state.stylesheets, &computed, media, &state.font_metrics);
             record_element_motion(batch, element, check_transitions, transitions, animations);
         }
 
@@ -542,12 +552,15 @@ fn resolve_dirty_styles(
         if old_style.font_size != computed.font_size {
             restyle_inherited_font_size(state, idx);
         }
-        // The root's font size is what every `rem` in the document stands for.
-        // It reaches an element by inheritance rather than by its own
-        // declarations, so it is carried down as it is and only the elements
-        // that wrote `rem` have anything to recompute.
-        if old_style.root_font_size != computed.root_font_size {
-            restyle_root_font_size_readers(state, idx, computed.root_font_size);
+        // The root's font size and line height are what every `rem` and `rlh`
+        // in the document stand for. They reach an element by inheritance
+        // rather than by its own declarations, so they are carried down as
+        // they are and only the elements that wrote `rem` or `rlh` have
+        // anything to recompute.
+        if old_style.root_font_size != computed.root_font_size
+            || old_style.root_line_height != computed.root_line_height
+        {
+            restyle_root_font_readers(state, idx, computed.root_font_size, computed.root_line_height);
         }
 
         // Rebuild only what the change actually costs: every longhand states
@@ -705,6 +718,7 @@ fn selection_fragment_style(
         StyleContext {
             media,
             containers: &containers,
+            fonts: &state.font_metrics,
         },
     )?;
     Some(SelectionStyle {
@@ -738,6 +752,7 @@ fn placeholder_fragment_color(
         StyleContext {
             media,
             containers: &containers,
+            fonts: &state.font_metrics,
         },
     )?;
     Some(acacia_core::Color {
@@ -773,6 +788,7 @@ fn authored_pseudo_style(
         StyleContext {
             media,
             containers: &containers,
+            fonts: &state.font_metrics,
         },
     )
 }

@@ -514,6 +514,7 @@ pub fn inherited_from(parent: &ComputedStyle) -> ComputedStyle {
     // The root's font size is settled for the whole document: `rem` is worth
     // the same on every element under it, however deep.
     style.root_font_size = parent.root_font_size;
+    style.root_line_height = parent.root_line_height;
     style.language = parent.language.clone();
     style.text_align = style.text_align_spec.resolve(style.direction);
     style
