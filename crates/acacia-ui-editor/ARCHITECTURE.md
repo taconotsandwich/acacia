@@ -41,7 +41,7 @@ Package: `acacia-ui`. Zone: tooling.
 | `src/authoring_source.rs` | locating document and stylesheet sources |
 | `src/shell.rs`, `src/shell/` | the Game UI shell panel and the designer canvas hook |
 | `src/world_view.rs`, `src/world_view/` | World View assets, guides, picking, highlight, stages |
-| `src/play.rs` | the `PlayUiProvider` for UI canvases |
+| `src/play.rs` | the `PlayUiProvider` for UI canvases, handing back each document whose import does not decode as a failed load |
 | `src/live_debugger/`, `editor-assets/` | Live Debugger model and window, its page |
 
 ## Key types
