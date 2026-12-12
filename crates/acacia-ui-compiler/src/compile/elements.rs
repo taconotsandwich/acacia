@@ -14,7 +14,7 @@ use acacia_ui_core::compiled::{
     CompiledPackageElement, CompiledPackageRequirement, CompiledStringId, CompiledTextSlot, bound_property,
     writable_text_slot,
 };
-use acacia_ui_core::dom::is_inline_text_element;
+use acacia_ui_core::dom::is_inline_level_element;
 
 use crate::compile::DocumentBuilder;
 use crate::compile::component::{COMPONENT_LINK_REL, COMPONENT_TAG, ComponentDefinitions, SLOT_ATTRIBUTE, SLOT_TAG};
@@ -385,11 +385,11 @@ fn may_share_a_line(
         .and_then(|parent| source.node(parent))
         .and_then(|parent| parent.element());
     let nodes = || siblings.iter().filter_map(|sibling| source.node(*sibling));
-    parent.is_none_or(|parent| is_inline_text_element(&parent.tag) || expands(&parent.tag, components))
+    parent.is_none_or(|parent| is_inline_level_element(&parent.tag) || expands(&parent.tag, components))
         || nodes().any(|node| node.text().is_some_and(|text| !text.trim().is_empty()))
         || nodes()
             .filter_map(|node| node.element())
-            .all(|element| is_inline_text_element(&element.tag) || expands(&element.tag, components))
+            .all(|element| is_inline_level_element(&element.tag) || expands(&element.tag, components))
 }
 
 fn expands(tag: &str, components: &ComponentDefinitions) -> bool {

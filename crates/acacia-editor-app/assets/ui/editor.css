@@ -208,7 +208,7 @@ input[type="radio"].segmented-radio:checked { background-color: var(--bg-selecte
 .flat-button.prominent:disabled img { filter: none; }
 .icon-button { width: 22px; height: 22px; padding: 3px; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); pointer-events: auto; }
 .icon-button:hover { background-color: var(--bg-raised-hover); }
-.icon-button img { width: 16px; height: 16px; }
+.icon-button img { display: block; width: 16px; height: 16px; }
 
 .inspector-target { position: relative; height: 28px; flex-shrink: 0; background-color: #1e2028; border-width: 0; }
 .inspector-target.asset { height: 92px; }

@@ -100,6 +100,9 @@ Package: `acacia-ui`. Zone: runtime.
     pseudo-element parts.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
+12. Replaced media elements (`img`, `video`, `svg`, `canvas`) default to
+    `display: inline` in the UA stylesheet and stop `text-decoration`
+    propagation as atomic inline-level boxes.
 
 ## Dependencies
 

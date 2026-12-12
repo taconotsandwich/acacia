@@ -114,13 +114,14 @@ fn convert_clear(clear: Clear) -> taffy::Clear {
     }
 }
 
-fn convert_display(display: &Display) -> taffy::Display {
+fn convert_display(display: &Display, is_replaced: bool) -> taffy::Display {
     match display {
         Display::Flex | Display::InlineFlex | Display::TableRow => taffy::Display::Flex,
         Display::Grid | Display::InlineGrid => taffy::Display::Grid,
         Display::FlowRoot | Display::InlineBlock | Display::Table | Display::InlineTable | Display::TableCell => {
             taffy::Display::FlowRoot
         }
+        Display::Inline if is_replaced => taffy::Display::FlowRoot,
         Display::Block
         | Display::Inline
         | Display::ListItem
@@ -429,7 +430,7 @@ pub fn computed_to_taffy_with_scrollbar(
     };
 
     let taffy_style = taffy::Style {
-        display: convert_display(&style.display),
+        display: convert_display(&style.display, is_replaced),
         item_is_replaced: is_replaced,
         direction: convert_direction(style.direction),
         overflow: convert_overflow(overflow),

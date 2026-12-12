@@ -105,7 +105,7 @@ fn the_algorithm_version_follows_the_stored_declarations() {
     assert_ne!(before, moved);
     for key in [&committed, &before, &moved] {
         let digest = key
-            .strip_prefix("source-composition-1/declarations-")
+            .strip_prefix("source-composition-2/declarations-")
             .unwrap_or_else(|| panic!("unexpected algorithm version {key}"));
         assert_eq!(digest.len(), 16, "{key}");
         assert!(digest.bytes().all(|byte| byte.is_ascii_hexdigit()), "{key}");

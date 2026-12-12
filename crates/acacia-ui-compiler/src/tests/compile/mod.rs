@@ -464,3 +464,28 @@ fn whitespace_between_sibling_elements_survives_for_runtime_inline_layout() {
         ));
     }
 }
+
+#[test]
+fn whitespace_between_inline_replaced_siblings_is_preserved() {
+    for body in [
+        "<div><img> <img></div>",
+        "<div><svg></svg> <svg></svg></div>",
+        "<div><canvas></canvas> <canvas></canvas></div>",
+        "<div><img> <span>caption</span></div>",
+    ] {
+        let markup = format!("<html><body>{body}</body></html>");
+        let document = compile(&markup).expect("the document compiles");
+        let div = body_children(&document)[0];
+        let children = &document.element(div).unwrap().children;
+        assert_eq!(children.len(), 3, "{body}");
+        assert!(
+            matches!(document.node(children[1]).unwrap().kind, CompiledNodeKind::Text(_)),
+            "{body}"
+        );
+    }
+
+    let block_markup = "<html><body><div><div></div> <div></div></div></body></html>";
+    let block_doc = compile(block_markup).expect("the document compiles");
+    let block_div = body_children(&block_doc)[0];
+    assert_eq!(block_doc.element(block_div).unwrap().children.len(), 2);
+}

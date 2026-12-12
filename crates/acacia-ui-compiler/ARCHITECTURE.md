@@ -27,7 +27,7 @@ Package: `acacia-ui`. Zone: runtime.
 |---|---|
 | `src/source.rs`, `src/source/` | source tree, html5ever sink, component imports, resource links |
 | `src/compile.rs` | `compile_ui_document`, `compile_ui_source`, the document builder |
-| `src/compile/elements.rs`, `src/compile/binding.rs` | element identity, attributes, property and `acacia-bind-style` bindings |
+| `src/compile/elements.rs`, `src/compile/binding.rs` | element identity, inline-level whitespace preservation, attributes, property and `acacia-bind-style` bindings |
 | `src/compile/component.rs`, `src/compile/expand.rs`, `src/compile/slot.rs` | component definitions, expansion, slot projection |
 | `src/compile/template.rs`, `src/compile/table.rs` | item templates and tables |
 | `src/compile/select.rs`, `src/compile/panels.rs` | select option and optgroup popups and a select's leading `button`, `acacia-tabs` and `acacia-split-view` checks |

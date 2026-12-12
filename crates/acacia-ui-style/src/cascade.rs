@@ -53,7 +53,6 @@ dialog:modal {
 li { display: list-item; }
 details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 1.25em; }
 details:open > summary:first-of-type { list-style-type: disclosure-open; }
-img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
 kbd[acacia-input-action] { display: inline-block; }
 head, style, script, link, meta, title, template, colgroup, col { display: none; }
@@ -384,8 +383,9 @@ impl StyleResolver {
         if let Some(lang) = dom.attribute(node_index, LANG_ATTRIBUTE) {
             style.language = content_language(lang);
         }
+        let is_replaced = matches!(dom.tag(node_index), "img" | "video" | "svg" | "canvas");
         if let Some(parent) = parent_style
-            && !stops_text_decoration_propagation(&style)
+            && !stops_text_decoration_propagation(&style, is_replaced)
         {
             let has_own_line = !style.text_decoration_line.is_none();
             style.propagate_text_decoration_from(parent, has_own_line);
@@ -439,7 +439,9 @@ impl StyleResolver {
         }
         let container = scope.containers.query_container(node_index, None);
         let mut style = cascade_with_container(matched, Some(element_style), scope, container).0;
-        if matches!(slot, PseudoElement::Before | PseudoElement::After) && !stops_text_decoration_propagation(&style) {
+        if matches!(slot, PseudoElement::Before | PseudoElement::After)
+            && !stops_text_decoration_propagation(&style, false)
+        {
             let has_own_line = !style.text_decoration_line.is_none();
             style.propagate_text_decoration_from(element_style, has_own_line);
         }
@@ -745,11 +747,13 @@ fn cascade_with_container(
     (style, diagnostics)
 }
 
-fn stops_text_decoration_propagation(style: &ComputedStyle) -> bool {
-    matches!(
-        style.display,
-        Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
-    ) || style.float != Float::None
+fn stops_text_decoration_propagation(style: &ComputedStyle, is_replaced: bool) -> bool {
+    is_replaced
+        || matches!(
+            style.display,
+            Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
+        )
+        || style.float != Float::None
         || matches!(style.position, Position::Absolute | Position::Fixed)
 }
 

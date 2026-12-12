@@ -278,13 +278,6 @@ fn is_inline_display(display: Display) -> bool {
     )
 }
 
-fn is_atomic_inline_display(display: Display) -> bool {
-    matches!(
-        display,
-        Display::InlineBlock | Display::InlineFlex | Display::InlineGrid | Display::InlineTable
-    )
-}
-
 struct CollectorContext<'a> {
     tree: MountedDom<'a>,
     layout_tree: &'a LayoutTree,
@@ -613,9 +606,13 @@ impl<'a> CollectorContext<'a> {
             return;
         }
 
-        // Atomic inline-level containers (`inline-block`, `inline-flex`, `inline-grid`,
-        // `inline-table`) paint atomically in Step 5 unless blockified by flex/grid.
-        if !in_flex_grid && self.tree.node(idx).is_element() && is_atomic_inline_display(style.display) {
+        // Atomic inline-level boxes (`inline-block`, `inline-flex`, `inline-grid`,
+        // `inline-table`, and inline replaced elements) paint atomically in Step 5
+        // unless blockified by flex/grid.
+        if !in_flex_grid
+            && self.tree.node(idx).is_element()
+            && crate::systems::layout::replaced::is_atomic_inline(self.tree, idx)
+        {
             let sub = self.collect_pseudo_scope(
                 idx,
                 coordinates,

@@ -24,6 +24,16 @@ pub fn is_inline_text_element(tag: &str) -> bool {
     )
 }
 
+/// Whether `tag` is inline-level by default in HTML (phrasing text, replaced
+/// media, or inline form controls) and can share a line with adjacent siblings.
+pub fn is_inline_level_element(tag: &str) -> bool {
+    is_inline_text_element(tag)
+        || matches!(
+            tag,
+            "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress"
+        )
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DomNodeKind {
     Element,

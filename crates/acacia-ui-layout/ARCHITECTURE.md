@@ -12,8 +12,9 @@ Package: `acacia-ui`. Zone: runtime.
   node storage, per-node dirty flags, baselines and rounded geometry.
 - Owns the conversion from `ComputedStyle` to `taffy::Style`
   (`computed_to_taffy`), including the CSS rules `taffy` does not model:
-  `content-box` sizing, scrollbar gutters, `auto` overflow, and which
-  boxes contain `position: fixed` descendants.
+  `content-box` sizing, scrollbar gutters, `auto` overflow, inline
+  replaced boxes (`FlowRoot` with `item_is_replaced`), and which boxes
+  contain `position: fixed` descendants.
 - Owns the visual child order CSS `order` produces (`VisualOrder`).
 - Holds no document, no ECS, no text shaping and no painting. Leaf sizes
   come from the caller's measure closure; `acacia-ui-mount` drives the

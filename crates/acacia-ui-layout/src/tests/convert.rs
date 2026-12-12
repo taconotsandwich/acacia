@@ -1,4 +1,4 @@
-use super::computed_to_taffy;
+use super::{computed_to_taffy, computed_to_taffy_for_element};
 use acacia_ui_style::{
     AlignContent, AlignItems, ComputedStyle, GridEdge, GridPlacementSpec, GridTemplateAreas, JustifyContent,
     LengthPercentageAuto, TrackBreadth, TrackComponent, TrackSize,
@@ -109,4 +109,19 @@ fn direction_rtl_maps_to_taffy_rtl_and_reverses_flex_row_order() {
         "expected c2 at x=80 in RTL, got {}",
         l2.location.x
     );
+}
+
+#[test]
+fn replaced_inline_maps_to_flow_root_and_preserves_dimensions() {
+    let style = ComputedStyle {
+        display: acacia_ui_style::Display::Inline,
+        width: LengthPercentageAuto::Px(64.0),
+        height: LengthPercentageAuto::Px(32.0),
+        ..ComputedStyle::default()
+    };
+    let converted = computed_to_taffy_for_element(&style, true);
+    assert_eq!(converted.display, taffy::Display::FlowRoot);
+    assert!(converted.item_is_replaced);
+    assert_eq!(converted.size.width, taffy::Dimension::length(64.0));
+    assert_eq!(converted.size.height, taffy::Dimension::length(32.0));
 }
