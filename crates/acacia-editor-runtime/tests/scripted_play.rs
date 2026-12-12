@@ -128,7 +128,7 @@ public sealed partial class ProgressCounter : AcaciaScript, IAwake, IUpdate
     .unwrap();
     std::fs::write(
         project.join("assets/worlds/main.acacia"),
-        &format!(
+        format!(
             r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "ScriptedPlay"

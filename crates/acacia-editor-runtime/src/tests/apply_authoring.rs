@@ -191,7 +191,7 @@ fn scripts_in_nested_node_assets_require_compiled_output() {
     std::fs::create_dir_all(&asset_dir).unwrap();
     std::fs::write(
         asset_dir.join("scripted.acacia"),
-        &format!(
+        format!(
             r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "ScriptedAsset"
