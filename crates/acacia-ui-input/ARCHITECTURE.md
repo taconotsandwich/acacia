@@ -108,9 +108,11 @@ Package: `acacia-ui`. Zone: runtime.
     `wheel` precedes scrolling; `contextmenu` follows the release of a
     press within the drag slop; `dragenter` precedes `dragleave`; an edit
     fires `input` and its commit `change`, before `blur` or `submit`.
-14. A canceled keydown skips its step's defaults and key-produced text.
-    Independent commits still apply. Click-family defaults continue in
-    the input pass, and a canceled click restores preactivation state.
+14. Markup is a passive record listener. Authored key claims contribute to
+    gameplay input arbitration. A canceled keydown skips its step's
+    defaults and key-produced text. Independent commits still apply.
+    Click-family defaults continue in the input pass, and a canceled
+    click restores preactivation state.
 
 ## Dependencies
 

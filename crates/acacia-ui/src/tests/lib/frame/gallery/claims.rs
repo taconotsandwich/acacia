@@ -4,11 +4,11 @@ use acacia_ui_api::UiAuthoringEntryKind::{Attribute, Element};
 
 pub(super) const SCENARIOS: &[Scenario] = &[
     Scenario {
-        assert: key_claims::claimed_keys_reach_the_focused_element_without_ui_navigation,
+        assert: key_claims::key_claims_are_reported_without_stopping_ui_navigation,
         entries: &[(Attribute, "acacia-key-claims")],
     },
     Scenario {
-        assert: key_claims::bound_key_claims_toggle_navigation,
+        assert: key_claims::bound_key_claims_update_the_gameplay_report,
         entries: &[(Attribute, "acacia-bind-key-claims")],
     },
     Scenario {

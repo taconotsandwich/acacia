@@ -1296,13 +1296,6 @@ internal static class UiAbi
         internal const int @document_instance = 8;
         internal const int @selector = 16;
     }
-    internal static class UiCommandSequence
-    {
-        internal const int Size = 16;
-        internal const int Align = 8;
-        internal const int @command = 0;
-        internal const int @sequence = 8;
-    }
     internal static class UiCommandListener
     {
         internal const int Size = 56;
@@ -1378,7 +1371,6 @@ internal static class UiAbi
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
         internal const uint TryOpenModal = 32;
-        internal const uint PreventDefault = 33;
         internal const uint AddEventListener = 34;
         internal const uint RemoveEventListener = 35;
     }
@@ -1417,7 +1409,6 @@ internal static class UiAbi
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
         internal const uint TryOpenModal = 32;
-        internal const uint PreventDefault = 33;
         internal const uint AddEventListener = 34;
         internal const uint RemoveEventListener = 35;
     }

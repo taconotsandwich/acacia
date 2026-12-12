@@ -12,20 +12,15 @@ pub(crate) fn key_defaults<'a>(
     canvases: &[acacia_core::Entity],
     keyboard: &'a UiInputKeyStep,
 ) -> Cow<'a, UiInputKeyStep> {
-    let mut down = false;
-    let mut space_up = false;
-    for event in &keyboard.key_events {
-        let pending = publish_key(world, window, canvases, event);
-        if super::super::default_action::drain(world, pending) {
-            down |= event.phase == UiEventPhase::Start;
-            space_up |= event.phase == UiEventPhase::End && event.key == "Space";
-        }
-    }
-    if !down && !space_up {
+    let Some(event) = &keyboard.key_event else {
+        return Cow::Borrowed(keyboard);
+    };
+    let pending = publish_key(world, window, canvases, event);
+    if !super::super::default_action::drain(world, pending) {
         return Cow::Borrowed(keyboard);
     }
-    let mut step = if down {
-        UiInputKeyStep {
+    if event.phase == UiEventPhase::Start {
+        return Cow::Owned(UiInputKeyStep {
             pointer_sequence: keyboard.pointer_sequence,
             modifiers: keyboard.modifiers,
             text_events: keyboard
@@ -35,15 +30,11 @@ pub(crate) fn key_defaults<'a>(
                 .cloned()
                 .collect(),
             composition: keyboard.composition.clone(),
-            key_events: keyboard.key_events.clone(),
+            key_event: keyboard.key_event.clone(),
             ..UiInputKeyStep::default()
-        }
-    } else {
-        keyboard.clone()
-    };
-    if space_up {
-        step.key_events
-            .retain(|event| event.key != "Space" || event.phase != UiEventPhase::End);
+        });
+    }
+    if event.phase == UiEventPhase::End && event.key == "Space" {
         if let Some(store) = world.get_resource_mut::<UiDocumentStore>() {
             for &canvas in canvases {
                 if let Some(state) = store.get_mut(canvas) {
@@ -51,8 +42,11 @@ pub(crate) fn key_defaults<'a>(
                 }
             }
         }
+        let mut step = keyboard.clone();
+        step.key_event = None;
+        return Cow::Owned(step);
     }
-    Cow::Owned(step)
+    Cow::Borrowed(keyboard)
 }
 
 fn publish_key(

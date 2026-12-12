@@ -100,10 +100,8 @@ pub(super) fn route_step(
             && !super::osk::is_native_touch_osk_active(world, window, port);
 
         let popups = popup::stack(&store, canvases);
-        let claimed = claimed_by_focus(&store, screens_ref, canvases, keyboard);
         let escape_for_composition = takes_keys
             && keyboard.cancel
-            && !claimed
             && canvases.iter().any(|&entity| {
                 store.get(entity).is_some_and(|state| {
                     state.focused_node.is_some_and(|focused| {
@@ -113,10 +111,9 @@ pub(super) fn route_step(
                     })
                 })
             });
-        let escape_for_popup =
-            takes_keys && keyboard.cancel && !claimed && !escape_for_composition && popups.dismisses_on_escape();
+        let escape_for_popup = takes_keys && keyboard.cancel && !escape_for_composition && popups.dismisses_on_escape();
         let key_recipient = navigate::answering_canvas_with_screens(&store, screens_ref, canvases);
-        let navigating = navigate::plan(&store, screens_ref, canvases, keyboard.navigation.filter(|_| !claimed));
+        let navigating = navigate::plan(&store, screens_ref, canvases, keyboard.navigation);
         let commanding = shortcut::answering_canvas(
             &store,
             screens_ref,
@@ -127,7 +124,6 @@ pub(super) fn route_step(
         let keys = keys::Keys {
             keyboard,
             key_recipient,
-            claimed,
             navigating,
             commanding,
             time,
@@ -354,7 +350,7 @@ pub(super) fn route_step(
                 if typed.navigated {
                     focus_holder = Some(entity);
                 }
-                if keyboard.context_menu && !keys.claimed && keys.key_recipient == Some(entity) {
+                if keyboard.context_menu && keys.key_recipient == Some(entity) {
                     keys::context_menu(
                         state,
                         stream.as_mut(),
@@ -456,32 +452,6 @@ pub(super) fn route_step(
 
     answer.focus_took = focus_holder;
     Some(answer)
-}
-
-fn claimed_by_focus(
-    store: &UiDocumentStore,
-    screens: Option<&UiScreenStack>,
-    canvases: &[acacia_core::Entity],
-    keyboard: &UiInputKeyStep,
-) -> bool {
-    let Some(state) =
-        navigate::answering_canvas_with_screens(store, screens, canvases).and_then(|canvas| store.get(canvas))
-    else {
-        return false;
-    };
-    let view = state.view();
-    state.focused_node.is_some_and(|focused| {
-        focus::is_focusable(view, focused)
-            && view.value(focused, "acacia-key-claims").is_some_and(|claims| {
-                claims.split_ascii_whitespace().any(|name| {
-                    name == "*"
-                        || keyboard
-                            .pressed_keys
-                            .iter()
-                            .any(|press| press.key.eq_ignore_ascii_case(name))
-                })
-            })
-    })
 }
 
 struct StateGestureEnv<'a> {

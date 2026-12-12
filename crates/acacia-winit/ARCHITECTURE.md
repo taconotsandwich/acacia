@@ -74,7 +74,8 @@ event loop or window.
    `acacia-input` registered survives.
 3. Only the focused window with text input enabled captures text; raw
    mouse motion goes only to the focused window holding its cursor.
-   The backend marks key-produced text separately from IME commits.
+   The backend attaches key-produced text to its key press, including
+   when the physical key is unidentified, and marks IME commits separately.
 4. A close request marks the window and reports the event; if
    `WindowCloseRequests` defers it, the window stays. Otherwise closing
    the primary window exits the loop and a secondary is removed.

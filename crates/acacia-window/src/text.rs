@@ -94,7 +94,8 @@ impl WindowTextInput {
                 self.composition.preedit.clone_from(text);
                 self.composition.selection = *selection;
             }
-            WindowTextEvent::Committed(text) | WindowTextEvent::KeyText(text) => {
+            WindowTextEvent::KeyText(text) => self.committed.push_str(text),
+            WindowTextEvent::Committed(text) => {
                 // A commit consumes the preedit it was composed from, but the
                 // platform keeps the composition open for the next one.
                 self.committed.push_str(text);

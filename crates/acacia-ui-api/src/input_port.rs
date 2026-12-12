@@ -254,8 +254,8 @@ pub struct UiInputComposition {
     pub selection: Option<(usize, usize)>,
 }
 
-/// A raw key press paired with modifiers, used for matching authored
-/// `aria-keyshortcuts` attributes and `acacia-key-claims`.
+/// A raw key press paired with modifiers for matching authored
+/// `aria-keyshortcuts`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiInputKeyPress {
     pub key: String,
@@ -341,10 +341,10 @@ pub struct UiInputKeyStep {
     pub submit_is_newline: bool,
     /// Semantic `UI/Cancel` (Escape, Gamepad East, or rebound Cancel).
     pub cancel: bool,
-    /// Keys pressed this step (for authored `aria-keyshortcuts` and `acacia-key-claims`).
+    /// Keys pressed this step for matching authored `aria-keyshortcuts`.
     pub pressed_keys: Vec<UiInputKeyPress>,
-    /// Key transitions (`Start`, `End`, `Cancel`) to publish via `UiEventId::Key`.
-    pub key_events: Vec<UiInputKeyTransition>,
+    /// The key transition to dispatch before this step's defaults.
+    pub key_event: Option<UiInputKeyTransition>,
     pub submit_from_keyboard: bool,
     /// The `ContextMenu` key or `Shift+F10` asked for the focused element's
     /// context menu.

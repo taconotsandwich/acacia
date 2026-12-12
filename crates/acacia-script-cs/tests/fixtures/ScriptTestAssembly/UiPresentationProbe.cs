@@ -58,6 +58,11 @@ public static class UiPresentationProbe
         Require(_primary.TryFindElement("note", out _primaryNote), "primary note lookup");
         Require(_secondary.TryFindElement("title", out _title), "title lookup");
         Require(_secondary.TryFindElement("note", out _note), "note lookup");
+        var listener = _secondary.AddEventListener(
+            _note, UiEventId.Click, UiEventPhase.End, new(Passive: true), static evt => evt.StopPropagation())
+            ?? throw new InvalidOperationException($"register live listener: {_secondary.LastCommandError}");
+        Require(_secondary.RemoveEventListener(_note, listener), "remove live listener");
+        Require(!_secondary.RemoveEventListener(_note, listener), "removed listener is absent");
         Require(_secondary.TryFindElement("view", out _view), "collection view lookup");
         Require(_secondary.TrySetText(_note, "managed café 樹"), "UTF-8 text write");
         Require(_secondary.TryGetText(_note, out var text) && text == "managed café 樹", "owned native text result");

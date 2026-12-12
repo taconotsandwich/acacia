@@ -377,6 +377,15 @@ fn a_composition_commits_though_its_keydown_is_heard() {
     );
 
     cancel_next(&mut world, canvas, name, KEYDOWN, false);
+    key_with_text(&mut world, "KeyN", [KeyText("n".to_owned())]);
+    assert_eq!(field_text(&world, canvas, name), "");
+    assert_eq!(
+        self::canvas(&world, canvas).text_field(name).unwrap().preedit(),
+        "にほん"
+    );
+    hold_keys(&mut world, &[]);
+
+    cancel_next(&mut world, canvas, name, KEYDOWN, false);
     key_with_text(
         &mut world,
         "KeyN",
@@ -457,15 +466,13 @@ fn tab_then_printable_key_dispatches_at_the_new_focus_in_one_frame() {
 #[test]
 fn a_canceled_key_keeps_an_independent_commit_without_preedit() {
     use acacia_window::WindowTextEvent::{Committed, KeyText};
-    let (mut world, canvas) = navigation_world(PAGE);
-    let name = super::forms::focus(&mut world, canvas, "#name");
-    cancel_next(&mut world, canvas, name, KEYDOWN, false);
-    key_with_text(
-        &mut world,
-        "KeyA",
-        [Committed("あ".to_owned()), KeyText("a".to_owned())],
-    );
-    assert_eq!(field_text(&world, canvas, name), "あ");
+    for key in ["KeyA", "Unidentified"] {
+        let (mut world, canvas) = navigation_world(PAGE);
+        let name = super::forms::focus(&mut world, canvas, "#name");
+        cancel_next(&mut world, canvas, name, KEYDOWN, false);
+        key_with_text(&mut world, key, [Committed("あ".to_owned()), KeyText("a".to_owned())]);
+        assert_eq!(field_text(&world, canvas, name), "あ", "{key}");
+    }
 }
 
 #[test]

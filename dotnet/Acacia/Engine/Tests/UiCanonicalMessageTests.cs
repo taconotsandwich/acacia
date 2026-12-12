@@ -198,19 +198,23 @@ public class UiCanonicalMessageTests
     }
 
     [Fact]
-    public void PreventDefaultNamesTheActionByItsSequence()
+    public void AddEventListenerCarriesItsIdentityAndOptions()
     {
         using var builder = new UiMessageBuilder();
-        byte[] args = new byte[UiAbi.UiCommandSequence.Size];
-        UiMessageBuilder.U64(args, 0, 1);
-        UiMessageBuilder.U64(args, UiAbi.UiCommandSequence.sequence, 0x0102_0304_0506_0708);
-        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.PreventDefault, args);
+        byte[] args = new byte[UiAbi.UiCommandListener.Size];
+        UiMessageBuilder.U64(args, UiAbi.UiCommandListener.command, 1);
+        UiMessageBuilder.Element(args, UiAbi.UiCommandListener.element, new UiElementId(12, 3));
+        UiMessageBuilder.U64(args, UiAbi.UiCommandListener.listener, 17);
+        UiMessageBuilder.U32(args, UiAbi.UiCommandListener.@event, (uint)UiEventId.Key);
+        UiMessageBuilder.U32(args, UiAbi.UiCommandListener.phase, (uint)UiEventPhase.Start);
+        UiMessageBuilder.U32(args, UiAbi.UiCommandListener.host, UiAbi.UiListenerHostKind.Managed);
+        UiMessageBuilder.U32(args, UiAbi.UiCommandListener.options + UiAbi.UiListenerOptions.once, 1);
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.AddEventListener, args);
         int command = (int)U32(message, 32 + UiAbi.UiPresentationCommands.commands);
-        Assert.Equal(UiAbi.UiPresentationCommand.PreventDefault, U32(message, command));
+        Assert.Equal(UiAbi.UiPresentationCommand.AddEventListener, U32(message, command));
         var encoded = Arguments(message);
-        Assert.Equal(
-            0x0102_0304_0506_0708ul,
-            BinaryPrimitives.ReadUInt64LittleEndian(encoded[UiAbi.UiCommandSequence.sequence..]));
+        Assert.Equal(17UL, BinaryPrimitives.ReadUInt64LittleEndian(encoded[UiAbi.UiCommandListener.listener..]));
+        Assert.Equal(1U, U32(encoded, UiAbi.UiCommandListener.options + UiAbi.UiListenerOptions.once));
     }
 
     [Fact]

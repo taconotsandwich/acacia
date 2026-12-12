@@ -49,7 +49,7 @@ Package: `acacia-ui`. Zone: runtime.
   an `Event`, with the producing canvas and a copy of every byte its
   payload names. Scripts can read the dispatch phase, the property
   edited by input and change actions, and whether the action is
-  cancelable. A synchronous `UiEvent` controls the default during dispatch.
+  cancelable. Authored event attributes deliver passive records. A synchronous `UiEvent` controls the default during dispatch.
 - `UiPresentationProxy`: thread-confined; answers what it can without the
   world and records writes for the owning thread.
 

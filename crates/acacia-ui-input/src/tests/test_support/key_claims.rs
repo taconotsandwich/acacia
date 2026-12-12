@@ -2,71 +2,35 @@ use super::*;
 use acacia_ui_api::UiBindingId;
 use acacia_ui_mount::UiBindingValue;
 
-pub fn claimed_keys_reach_the_focused_element_without_ui_navigation() {
-    for (key, shift) in [
-        ("ArrowLeft", false),
-        ("ArrowRight", false),
-        ("ArrowUp", false),
-        ("ArrowDown", false),
-        ("Tab", false),
-        ("Tab", true),
-        ("Home", false),
-        ("End", false),
-        ("PageUp", false),
-        ("PageDown", false),
-        ("Enter", false),
-        ("Space", false),
-    ] {
-        let (mut world, canvas) = navigation_world(PAGE);
-        let target = node_index(&world, canvas, "#target");
-        let scroll = node_index(&world, canvas, "#scroll");
-        let element = self::canvas(&world, canvas).identify(target);
-        let before_scroll = if matches!(key, "Home" | "PageUp") {
-            [0.0, 20.0]
-        } else {
-            [0.0; 2]
-        };
-        {
-            let store = world.resource_mut::<UiDocumentStore>();
-            let state = store.get_mut(canvas).unwrap();
-            acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
-            acacia_ui_mount::systems::scroll::scroll_to(state, scroll, before_scroll);
-        }
-        let held = if shift { vec!["ShiftLeft", key] } else { vec![key] };
-        hold_keys(&mut world, &held);
-        assert_eq!(focused(&world, canvas), Some(target), "{key}, shift={shift}");
-        assert_eq!(
-            self::canvas(&world, canvas)
-                .view()
-                .live_node(scroll)
-                .unwrap()
-                .state()
-                .scroll_offset,
-            before_scroll,
-            "{key}"
-        );
-        assert!(
-            !frame_kinds(&world).contains(&(UiEventId::Command, UiEventPhase::End)),
-            "{key}"
-        );
-        let frames = world.resource::<acacia_window::WindowInputFrames>();
-        assert!(
-            frames
-                .get(PRIMARY_WINDOW_ID)
-                .unwrap()
-                .key_transitions()
-                .iter()
-                .any(|edge| edge.pressed && edge.control_path == format!("Keyboard/{key}")),
-            "the focused consumer still receives {key}"
-        );
-    }
+pub fn key_claims_are_reported_without_stopping_ui_navigation() {
+    let (mut world, canvas) = navigation_world(PAGE);
+    world.insert_resource(UiInputPort::default());
+    let target = node_index(&world, canvas, "#target");
+    let element = self::canvas(&world, canvas).identify(target);
+    let store = world.resource_mut::<UiDocumentStore>();
+    acacia_ui_mount::try_presentation_focus(store.get_mut(canvas).unwrap(), None, canvas, element).unwrap();
+    assert_eq!(report(&mut world), (true, Vec::new()));
+
+    tap_key(&mut world, &[], "Tab");
+    assert_eq!(focused(&world, canvas), Some(node_index(&world, canvas, "#right")));
 }
 
-pub fn bound_key_claims_toggle_navigation() {
+fn report(world: &mut World) -> (bool, Vec<String>) {
+    crate::publish_ui_context_claims(world);
+    let port = world.resource::<UiInputPort>();
+    let report = port
+        .reports
+        .iter()
+        .find(|report| report.window == PRIMARY_WINDOW_ID.0)
+        .unwrap();
+    (report.claims_all_keys, report.claimed_keys.clone())
+}
+
+pub fn bound_key_claims_update_the_gameplay_report() {
     let html = PAGE.replace("acacia-key-claims=\"*\"", "acacia-bind-key-claims=\"claim\"");
     let (mut world, canvas) = navigation_world(&html);
+    world.insert_resource(UiInputPort::default());
     let target = node_index(&world, canvas, "#target");
-    let left = node_index(&world, canvas, "#left");
     for keys in ["*", "", "ArrowLeft", ""] {
         {
             let store = world.resource_mut::<UiDocumentStore>();
@@ -80,12 +44,8 @@ pub fn bound_key_claims_toggle_navigation() {
             )
             .unwrap();
         }
-        tap_key(&mut world, &[], "ArrowLeft");
-        assert_eq!(
-            focused(&world, canvas),
-            Some(if keys.is_empty() { left } else { target }),
-            "claim={keys:?}"
-        );
+        let named = (keys == "ArrowLeft").then(|| keys.to_owned()).into_iter().collect();
+        assert_eq!(report(&mut world), (keys == "*", named), "claim={keys:?}");
     }
 }
 

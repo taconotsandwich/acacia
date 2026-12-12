@@ -19,8 +19,6 @@ pub(super) struct Keys<'k> {
     pub(super) keyboard: &'k UiInputKeyStep,
     /// The one canvas on this window receiving semantic `UiEventId::Key` events.
     pub(super) key_recipient: Option<acacia_core::Entity>,
-    /// The focused element reserves this key for its consumer.
-    pub(super) claimed: bool,
     /// The focus step, and the one canvas that answers for it.
     pub(super) navigating: Option<navigate::Navigation>,
     /// The chord's command: the canvas that answers for it, the element it
@@ -67,12 +65,6 @@ pub(super) fn route(
     let (entity, window, modifiers) = (routed.canvas, routed.window, routed.modifiers);
     let keyboard = keys.keyboard;
     let mut typed = Typed::default();
-
-    if keys.claimed {
-        command(state, stream, routed, keys, host.select_host.as_mut());
-        typed.escape_consumed = true;
-        return typed;
-    }
 
     // Native text editing: apply committed text exactly once, keep IME
     // preedit outside the DOM value, and edit by grapheme boundaries.
@@ -188,7 +180,6 @@ fn command(
         invoke(state, stream, entity, window, command_modifiers, target, select_host);
         return Some(target);
     } else if keys.commanding.is_none()
-        && !keys.claimed
         && let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard)
     {
         let click = clicks_when_activated(state.view(), target);

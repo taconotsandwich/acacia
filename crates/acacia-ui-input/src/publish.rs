@@ -45,9 +45,9 @@ pub(super) fn keyboard_target(
     keyboard: &UiInputKeyStep,
 ) -> Option<(u32, UiActionModifiers)> {
     let space_released = keyboard
-        .key_events
-        .iter()
-        .any(|key| key.key == "Space" && key.phase == UiEventPhase::End);
+        .key_event
+        .as_ref()
+        .is_some_and(|key| key.key == "Space" && key.phase == UiEventPhase::End);
     if space_released
         && let Some(armed) = state.space_activation.take()
         && state.focused_node == Some(armed)

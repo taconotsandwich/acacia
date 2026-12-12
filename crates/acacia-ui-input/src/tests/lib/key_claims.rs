@@ -2,13 +2,13 @@ use super::*;
 use crate::test_support::key_claims::*;
 
 #[test]
-pub(crate) fn claimed_keys_reach_the_focused_element_without_ui_navigation() {
-    crate::test_support::key_claims::claimed_keys_reach_the_focused_element_without_ui_navigation();
+pub(crate) fn key_claims_are_reported_without_stopping_ui_navigation() {
+    crate::test_support::key_claims::key_claims_are_reported_without_stopping_ui_navigation();
 }
 
 #[test]
-pub(crate) fn bound_key_claims_toggle_navigation() {
-    crate::test_support::key_claims::bound_key_claims_toggle_navigation();
+pub(crate) fn bound_key_claims_update_the_gameplay_report() {
+    crate::test_support::key_claims::bound_key_claims_update_the_gameplay_report();
 }
 
 #[test]
@@ -54,25 +54,6 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
         }
         assert_eq!(commanded, [!on_release, on_release], "{key}");
     }
-}
-
-#[test]
-fn a_key_claim_only_keeps_the_keys_it_names() {
-    let html = PAGE.replace("acacia-key-claims=\"*\"", "acacia-key-claims=\"arrowleft Tab\"");
-    let (mut world, canvas) = navigation_world(&html);
-    let target = node_index(&world, canvas, "#target");
-    {
-        let store = world.resource_mut::<UiDocumentStore>();
-        let state = store.get_mut(canvas).unwrap();
-        let element = state.identify(target);
-        acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
-    }
-    for (held, key) in [(&[][..], "ArrowLeft"), (&["ShiftLeft"][..], "Tab")] {
-        tap_key(&mut world, held, key);
-        assert_eq!(focused(&world, canvas), Some(target), "{key}");
-    }
-    tap_key(&mut world, &[], "ArrowRight");
-    assert_eq!(focused(&world, canvas), Some(node_index(&world, canvas, "#right")));
 }
 
 #[test]

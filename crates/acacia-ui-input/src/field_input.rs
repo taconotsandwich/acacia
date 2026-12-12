@@ -16,7 +16,7 @@ pub(super) fn is_composing_for_escape(state: &MountedUiInstance, focused: u32, k
     let committed_all = keyboard
         .text_events
         .iter()
-        .any(|event| matches!(event, UiInputTextEvent::Committed(_) | UiInputTextEvent::KeyText(_)))
+        .any(|event| matches!(event, UiInputTextEvent::Committed(_)))
         && !keyboard
             .text_events
             .iter()

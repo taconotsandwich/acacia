@@ -191,7 +191,7 @@ pub(super) fn build_key_steps_common(
         #[cfg(not(feature = "action-maps"))]
         let blocked = false;
         if !blocked {
-            step.key_events.push(UiInputKeyTransition {
+            step.key_event = Some(UiInputKeyTransition {
                 key: key.to_owned(),
                 phase,
                 modifiers: modifiers_from_feed(modifiers),
@@ -416,7 +416,7 @@ fn build_single_key_step(
         submit_is_newline,
         cancel,
         pressed_keys,
-        key_events: Vec::new(),
+        key_event: None,
         context_menu: !blocked_by_higher_context && asks_for_context_menu(key, facts),
     }
 }

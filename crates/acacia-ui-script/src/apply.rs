@@ -185,7 +185,6 @@ fn apply_one(
                 |state| Ok(state.remove_event_listener(args)),
             ))
         }
-        Command::PreventDefault(_) => Err(UiCommandError::TransactionRejected),
         Command::TryScrollIntoView(args) => {
             let canvas = owner(store, args.element)?;
             let state = store.get_mut(canvas).ok_or(UiCommandError::UnknownElement)?;
