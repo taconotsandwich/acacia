@@ -44,6 +44,70 @@ fn paused_play_advances_only_on_step() {
 }
 
 #[test]
+fn a_poll_carries_what_the_running_game_failed_to_decode_once() {
+    let mut served = Served::start(TickingBackend {
+        frame_rate: Some(1000),
+        fail_to_decode_on_frame: Some(2),
+        ..TickingBackend::default()
+    });
+    served.enter();
+
+    served.set_run_mode(PlayRunMode::Running);
+    let seen = served.poll_until(|progress| progress.frame >= 3);
+    served.set_run_mode(PlayRunMode::Paused);
+    let after = served.poll();
+
+    let failed: Vec<_> = seen
+        .iter()
+        .chain([&after])
+        .flat_map(|progress| &progress.failed_loads)
+        .collect();
+    assert_eq!(failed, [&failed_load(2)], "a failed load reaches the editor once");
+    served.finish();
+}
+
+#[test]
+fn a_step_answer_carries_what_the_loop_failed_to_decode_before_it() {
+    let mut backend = TickingBackend {
+        fail_to_decode_on_frame: Some(1),
+        ..TickingBackend::default()
+    };
+    let mut play_loop = crate::play_loop::PlayLoop::new(None);
+    let entered = play_loop.handle(
+        Request::Enter {
+            world: acacia_editor_play::backend_contract::minimal_world(),
+            project_root: "/projects/demo".into(),
+        },
+        &mut backend,
+    );
+    assert!(matches!(entered, Response::Step(Ok(_))), "{entered:?}");
+
+    play_loop.handle(
+        Request::SetRunMode {
+            mode: PlayRunMode::Running,
+        },
+        &mut backend,
+    );
+    play_loop.tick_if_due(&mut backend);
+    play_loop.handle(
+        Request::SetRunMode {
+            mode: PlayRunMode::Paused,
+        },
+        &mut backend,
+    );
+    backend.fail_to_decode_on_frame = Some(2);
+
+    match play_loop.handle(Request::Step { frames: 1 }, &mut backend) {
+        Response::Step(Ok(result)) => assert_eq!(
+            result.failed_loads,
+            [failed_load(1), failed_load(2)],
+            "the tick's failed load comes first, then the step's own"
+        ),
+        other => panic!("expected the step result, got {other:?}"),
+    }
+}
+
+#[test]
 fn a_script_panic_stops_ticking_and_surfaces_through_poll() {
     let mut served = Served::start(TickingBackend {
         frame_rate: Some(1000),

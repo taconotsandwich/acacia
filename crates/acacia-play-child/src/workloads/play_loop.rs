@@ -10,8 +10,8 @@ use std::time::{Duration, Instant};
 use acacia_editor_play::backend_contract::minimal_world;
 use acacia_editor_play::ipc::{self, Request, RequestEnvelope, Response, ResponseEnvelope};
 use acacia_editor_play::{
-    PlayCursor, PlayError, PlayInput, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode, PlayStepResult,
-    PlayTextInput, PlayViewport,
+    PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayLog, PlayModeBackend, PlayProgress, PlayRunMode,
+    PlayStepResult, PlayTextInput, PlayViewport,
 };
 use acacia_node::NodeFile;
 
@@ -36,6 +36,8 @@ pub(crate) struct TickingBackend {
     pub(crate) cursor: PlayCursor,
     /// The text input the game asks its window for.
     pub(crate) text_input: PlayTextInput,
+    /// The frame that fails to decode an imported asset.
+    pub(crate) fail_to_decode_on_frame: Option<u64>,
 }
 
 impl PlayModeBackend for TickingBackend {
@@ -49,6 +51,7 @@ impl PlayModeBackend for TickingBackend {
         Ok(PlayStepResult {
             frame: 0,
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
 
@@ -58,6 +61,7 @@ impl PlayModeBackend for TickingBackend {
         }
         self.steps.push(frames);
         let mut logs = Vec::new();
+        let mut failed_loads = Vec::new();
         for _ in 0..frames {
             let frame = self.frame + 1;
             if self.panic_on_frame == Some(frame) {
@@ -66,10 +70,14 @@ impl PlayModeBackend for TickingBackend {
             }
             self.frame = frame;
             logs.push(PlayLog::info(format!("frame {frame}")));
+            if self.fail_to_decode_on_frame == Some(frame) {
+                failed_loads.push(failed_load(frame));
+            }
         }
         Ok(PlayStepResult {
             frame: self.frame,
             logs,
+            failed_loads,
         })
     }
 
@@ -110,6 +118,15 @@ impl PlayModeBackend for TickingBackend {
     /// that locks its cursor again at once does.
     fn send_input(&mut self, _input: PlayInput) -> Result<(), PlayError> {
         Ok(())
+    }
+}
+
+/// The imported asset a [`TickingBackend`] fails to decode on `frame`.
+pub(crate) fn failed_load(frame: u64) -> PlayFailedLoad {
+    PlayFailedLoad {
+        asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
+        object_sha256: "ab".repeat(32),
+        message: format!("the document does not decode on frame {frame}"),
     }
 }
 

@@ -55,6 +55,7 @@ impl crate::play::PlayModeBackend for Backend {
         Ok(crate::play::PlayStepResult {
             frame: 0,
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
     fn step(&mut self, frames: u32) -> Result<crate::play::PlayStepResult, PlayError> {
@@ -67,6 +68,7 @@ impl crate::play::PlayModeBackend for Backend {
         Ok(crate::play::PlayStepResult {
             frame: u64::from(frames),
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
     fn exit(&mut self) -> Result<(), PlayError> {

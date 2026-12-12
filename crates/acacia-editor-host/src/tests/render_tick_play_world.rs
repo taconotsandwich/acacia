@@ -119,6 +119,7 @@ impl PlayModeBackend for Looping {
         Ok(PlayStepResult {
             frame: u64::from(frames),
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
 

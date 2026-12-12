@@ -18,7 +18,8 @@ Package: `acacia-editor`. Zone: tooling.
 - Serves play mode: decodes each request, runs it against the backend
   (`protocol::handle`) and writes one answer per line (`serve::run`).
 - Ticks a running game at the player's frame rate between host calls
-  (`PlayLoop`), holding logs until the next answer that carries them.
+  (`PlayLoop`), holding logs and failed loads until the next answer that
+  carries them.
 - Links the package editor runtime crates into the backend through
   `package_editors`, and adds the editor-owned inspection providers
   (`acacia-zone-editor`) to it.
@@ -32,7 +33,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `emit` | `emit_script_manifests`, `emit_editor_declarations`, `EmitError`; `src/emit/editor_declarations.rs` |
 | `serve` | The service loop and its reader thread |
 | `protocol` | `handle`: the exhaustive dispatch from `Request` to the backend |
-| `play_loop` | `PlayLoop`: run mode, progress and pending logs |
+| `play_loop` | `PlayLoop`: run mode, progress, pending logs and failed loads |
 | `package_editors` | Generated `register` calls and `LINKED_PACKAGES` |
 | `workloads` | Benchmark workloads behind `benchmarks` |
 | `src/main.rs` | The binary: calls `main` |

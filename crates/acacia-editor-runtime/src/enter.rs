@@ -342,6 +342,10 @@ impl RuntimePlayBackend {
         if let Some(session) = self.session.as_mut() {
             logs.extend(logs::drain_session_logs(session));
         }
-        Ok(PlayStepResult { frame: 0, logs })
+        Ok(PlayStepResult {
+            frame: 0,
+            logs,
+            failed_loads: Vec::new(),
+        })
     }
 }

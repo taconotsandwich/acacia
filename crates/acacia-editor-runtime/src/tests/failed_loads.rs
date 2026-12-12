@@ -11,7 +11,11 @@ use acacia_ecs::World;
 use acacia_editor_play::PlayFailedLoad;
 use acacia_loader::{AssetError, AssetEvent};
 
+use crate::RuntimePlayBackend;
 use crate::failed_loads::{FailedLoads, ServedImports, served_decode_failures};
+use acacia_editor_play::PlayModeBackend;
+
+use super::{no_package_project, node_world_at};
 
 /// Publish one text asset in `project`'s editor import, and answer it with
 /// the object its import holds.
@@ -128,4 +132,32 @@ fn a_noted_object_is_handed_over_once() {
         loads.take().is_empty(),
         "an object noted before is not handed over again"
     );
+}
+
+#[test]
+fn a_step_hands_over_what_its_frames_failed_to_decode_once() {
+    let project = no_package_project();
+    let mut backend = RuntimePlayBackend::new(&[]);
+    backend.enter(&node_world_at(10.0), project.path()).unwrap();
+    let (id, object) = served_text(project.path());
+    let session = backend.session.as_mut().unwrap();
+    let world = &mut session.app.world;
+    world.insert_resource(ServedImports(Arc::new(
+        ProjectImportStore::open(project.path()).unwrap(),
+    )));
+    world.send_event(failed(id, AssetError::Deserialize("bad header".to_owned())));
+
+    let stepped = backend.step(2).unwrap();
+    let again = backend.step(1).unwrap();
+
+    assert_eq!(
+        stepped.failed_loads,
+        [PlayFailedLoad {
+            asset_id: id,
+            object_sha256: object.to_string(),
+            message: "deserialization error: bad header".to_owned(),
+        }],
+        "the step that ran the frame hands its failed load over"
+    );
+    assert!(again.failed_loads.is_empty(), "a failed load is handed over once");
 }

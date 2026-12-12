@@ -7,7 +7,8 @@
 //! cache key does not change when the shape of compiled data does, so those
 //! bytes can be an older engine's. After each frame the session notes such a
 //! failure of a served asset, once per object, with the object it read, and
-//! the editor takes the notes through `PlayModeBackend::take_failed_loads`.
+//! the step that ran the frames hands the notes to the editor in
+//! `PlayStepResult::failed_loads`.
 
 use std::collections::HashSet;
 use std::sync::Arc;

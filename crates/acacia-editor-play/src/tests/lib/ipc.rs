@@ -38,7 +38,7 @@ const ERROR_CASES: [fn() -> PlayError; 6] = [
 
 /// Every response variant that carries a `Result`, so one loop can drive each
 /// error through each of them.
-const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 10] = [
+const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 9] = [
     |error| Response::Ack(Err(error)),
     |error| Response::Step(Err(error)),
     |error| Response::Snapshot(Err(error)),
@@ -48,7 +48,6 @@ const FALLIBLE_RESPONSES: [fn(PlayError) -> Response; 10] = [
     |error| Response::BakeNavmesh(Err(error)),
     |error| Response::ReloadScripts(Err(error)),
     |error| Response::NodeIds(Err(error)),
-    |error| Response::FailedLoads(Err(error)),
 ];
 
 fn assert_single_line(frame: &str) {
@@ -145,8 +144,7 @@ fn error_of(response: Response) -> PlayError {
         | Response::NodeIds(Err(error))
         | Response::RenderFrame(Err(error))
         | Response::BakeNavmesh(Err(error))
-        | Response::ReloadScripts(Err(error))
-        | Response::FailedLoads(Err(error)) => error,
+        | Response::ReloadScripts(Err(error)) => error,
         other => panic!("expected a failed response, got {other:?}"),
     }
 }
@@ -352,13 +350,10 @@ fn navmesh_bake_request_round_trips_geometry_and_parameters() {
 #[test]
 fn argumentless_requests_round_trip_to_their_own_variant() {
     type RequestCase = (Request, fn(&Request) -> bool);
-    let cases: [RequestCase; 9] = [
+    let cases: [RequestCase; 8] = [
         (Request::Exit, |request| matches!(request, Request::Exit)),
         (Request::RefreshImports, |request| {
             matches!(request, Request::RefreshImports)
-        }),
-        (Request::TakeFailedLoads, |request| {
-            matches!(request, Request::TakeFailedLoads)
         }),
         (Request::Snapshot, |request| matches!(request, Request::Snapshot)),
         (Request::UiCanvasSnapshots, |request| {
@@ -392,6 +387,15 @@ fn every_error_round_trips_through_every_fallible_response() {
     }
 }
 
+/// An imported asset a game failed to decode.
+fn failed_load() -> crate::PlayFailedLoad {
+    crate::PlayFailedLoad {
+        asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
+        object_sha256: "ab".repeat(32),
+        message: "the document does not decode".to_owned(),
+    }
+}
+
 #[test]
 fn successful_ack_and_step_responses_round_trip() {
     match round_trip_response(Response::Ack(Ok(()))) {
@@ -406,10 +410,16 @@ fn successful_ack_and_step_responses_round_trip() {
             PlayLog::new(PlayLogLevel::Warn, "slow frame", "physics"),
             PlayLog::new(PlayLogLevel::Error, "script failed", "scripts"),
         ],
+        failed_loads: vec![failed_load()],
     };
     match round_trip_response(Response::Step(Ok(result))) {
         Response::Step(Ok(decoded)) => {
             assert_eq!(decoded.frame, 120);
+            assert_eq!(
+                decoded.failed_loads,
+                [failed_load()],
+                "what the frames failed to decode rides the step"
+            );
             let levels: Vec<PlayLogLevel> = decoded.logs.iter().map(|log| log.level).collect();
             assert_eq!(levels, [PlayLogLevel::Info, PlayLogLevel::Warn, PlayLogLevel::Error]);
             assert_eq!(decoded.logs[2].message, "script failed");
@@ -435,16 +445,6 @@ fn snapshot_response_round_trips_a_node_file() {
 
 #[test]
 fn observation_responses_round_trip() {
-    let failed = crate::PlayFailedLoad {
-        asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
-        object_sha256: "ab".repeat(32),
-        message: "the document does not decode".to_owned(),
-    };
-    match round_trip_response(Response::FailedLoads(Ok(vec![failed.clone()]))) {
-        Response::FailedLoads(Ok(decoded)) => assert_eq!(decoded, [failed]),
-        other => panic!("expected failed loads, got {other:?}"),
-    }
-
     match round_trip_response(Response::UiCanvasSnapshots(Ok(vec![ui_snapshot()]))) {
         Response::UiCanvasSnapshots(Ok(decoded)) => assert_eq!(decoded, [ui_snapshot()]),
         other => panic!("expected ui snapshots, got {other:?}"),
@@ -467,14 +467,22 @@ fn observation_responses_round_trip() {
     };
     let progress = PlayProgress {
         cursor: Some(cursor),
+        failed_loads: vec![failed_load()],
         ..PlayProgress::default()
     };
     match round_trip_response(Response::Progress(Ok(progress))) {
-        Response::Progress(Ok(decoded)) => assert_eq!(
-            decoded.cursor,
-            Some(cursor),
-            "the game's whole cursor, shape and all, reaches the editor"
-        ),
+        Response::Progress(Ok(decoded)) => {
+            assert_eq!(
+                decoded.cursor,
+                Some(cursor),
+                "the game's whole cursor, shape and all, reaches the editor"
+            );
+            assert_eq!(
+                decoded.failed_loads,
+                [failed_load()],
+                "what the loop failed to decode rides the poll"
+            );
+        }
         other => panic!("expected progress, got {other:?}"),
     }
 

@@ -137,6 +137,7 @@ impl PlayDomain {
         self.frame = result.frame;
         logs.extend(self.sharing.take_report());
         logs.extend(result.logs);
+        self.failed_loads.extend(result.failed_loads);
         // The session mapped its ring as it entered.
         self.unlink_ring();
         // A backend with a loop of its own enters paused, and the next step
@@ -280,6 +281,7 @@ impl PlayDomain {
                 Ok(progress) => {
                     self.frame = progress.frame;
                     self.game_window.report(&progress);
+                    self.failed_loads.extend(progress.failed_loads);
                     let outcome = progress
                         .runtime_error
                         .map_or(Ok(()), |error| Err(PlayError::backend(error)));
@@ -291,6 +293,7 @@ impl PlayDomain {
             match backend.step(frames) {
                 Ok(result) => {
                     self.frame = result.frame;
+                    self.failed_loads.extend(result.failed_loads);
                     // A backend with a loop of its own reports what its game
                     // asks its window for in its polls, as it changes.
                     if self.own_loop.is_none() {
@@ -306,13 +309,6 @@ impl PlayDomain {
         if let Some(frames) = &mut self.frames {
             frames.settle();
         }
-        // The game's failed loads are taken after each step, so the editor
-        // imports them again from source while Play runs.
-        let outcome = outcome.and_then(|()| {
-            let backend = self.backend.as_mut().expect("backend checked above");
-            self.failed_loads.extend(backend.take_failed_loads()?);
-            Ok(())
-        });
         let outcome = self
             .finish_step(outcome, resume_state)
             .map_err(|error| format!("Play failed: {error}"));

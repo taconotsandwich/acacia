@@ -76,8 +76,9 @@ Package: `acacia-editor`. Zone: tooling.
    the play child enables it.
 8. A controlled clock is installed only while play is inactive.
 9. After each frame a session notes the served assets whose load failed
-   to decode, with the object it read, once per object; the editor takes
-   them (`take_failed_loads`) to import them again from source.
+   to decode, with the object it read, once per object; the step that ran
+   the frame hands them to the editor (`PlayStepResult::failed_loads`) to
+   import them again from source.
 
 ## Dependencies
 

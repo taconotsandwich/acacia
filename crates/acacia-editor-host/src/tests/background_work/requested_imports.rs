@@ -177,6 +177,7 @@ impl PlayModeBackend for FailingGame {
         Ok(PlayStepResult {
             frame: u64::from(frames),
             logs: Vec::new(),
+            failed_loads: std::mem::take(&mut self.failed),
         })
     }
 
@@ -187,10 +188,6 @@ impl PlayModeBackend for FailingGame {
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
         self.world.clone().ok_or(PlayError::NotActive)
-    }
-
-    fn take_failed_loads(&mut self) -> Result<Vec<PlayFailedLoad>, PlayError> {
-        Ok(std::mem::take(&mut self.failed))
     }
 
     fn is_active(&self) -> bool {

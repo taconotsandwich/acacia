@@ -47,6 +47,7 @@ impl PlayModeBackend for RecordingBackend {
         Ok(PlayStepResult {
             frame: 0,
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
 
@@ -57,6 +58,7 @@ impl PlayModeBackend for RecordingBackend {
         Ok(PlayStepResult {
             frame: u64::from(frames),
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
 

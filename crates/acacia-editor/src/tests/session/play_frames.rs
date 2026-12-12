@@ -110,6 +110,7 @@ impl PlayModeBackend for PresentingBackend {
         Ok(PlayStepResult {
             frame: u64::from(frames),
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
 

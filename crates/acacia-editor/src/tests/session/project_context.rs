@@ -65,7 +65,11 @@ impl PlayModeBackend for ReplacementBackend {
         } else {
             Vec::new()
         };
-        Ok(PlayStepResult { frame: 0, logs })
+        Ok(PlayStepResult {
+            frame: 0,
+            logs,
+            failed_loads: Vec::new(),
+        })
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
@@ -75,6 +79,7 @@ impl PlayModeBackend for ReplacementBackend {
         Ok(PlayStepResult {
             frame: u64::from(frames),
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
 

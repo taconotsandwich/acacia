@@ -143,6 +143,7 @@ impl PlayModeBackend for LogPlayBackend {
         Ok(PlayStepResult {
             frame: self.stepped_frames as u64,
             logs: self.step_logs.clone(),
+            failed_loads: Vec::new(),
         })
     }
 

@@ -59,6 +59,7 @@ impl PlayModeBackend for RecordingBackend {
         Ok(PlayStepResult {
             frame: 0,
             logs: vec![PlayLog::info("entered")],
+            failed_loads: Vec::new(),
         })
     }
 
@@ -67,6 +68,7 @@ impl PlayModeBackend for RecordingBackend {
         Ok(PlayStepResult {
             frame: u64::from(frames) * 10,
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
 
@@ -201,15 +203,6 @@ impl PlayModeBackend for RecordingBackend {
     fn refresh_imports(&mut self) -> Result<(), PlayError> {
         self.record("refresh_imports()");
         Ok(())
-    }
-
-    fn take_failed_loads(&mut self) -> Result<Vec<acacia_editor_play::PlayFailedLoad>, PlayError> {
-        self.record("take_failed_loads()");
-        Ok(vec![acacia_editor_play::PlayFailedLoad {
-            asset_id: acacia_core::AssetId::from_stable_name("assets/ui/hud.html"),
-            object_sha256: "ab".repeat(32),
-            message: "the document does not decode".to_owned(),
-        }])
     }
 
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {

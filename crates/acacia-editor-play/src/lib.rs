@@ -218,6 +218,9 @@ pub struct PlayStepResult {
     pub frame: u64,
     /// Logs produced during this call, in order.
     pub logs: Vec<PlayLog>,
+    /// The imported assets this call's frames failed to decode, each object
+    /// once a session, for the editor to import again from source.
+    pub failed_loads: Vec<PlayFailedLoad>,
 }
 
 /// Whether a session's own loop advances the game.
@@ -252,6 +255,10 @@ pub struct PlayProgress {
     /// The text input the game asks its window for, when it changed since
     /// the last poll.
     pub text_input: Option<PlayTextInput>,
+    /// The imported assets the game failed to decode since the last poll,
+    /// each object once a session, for the editor to import again from
+    /// source.
+    pub failed_loads: Vec<PlayFailedLoad>,
 }
 
 /// An imported asset a play session read from the project's import and

@@ -89,8 +89,8 @@ Package: `acacia-editor`. Zone: tooling.
    it as a projection. `PlayDomain::enter` runs matching host `dev`
    `[build.native.<id>]` steps before entering the play backend, so native
    outputs are staged before Play starts and never spend its IPC timeout.
-   Each step takes the loads the game failed to decode, which the host
-   hands to its import service (`take_play_failed_loads`).
+   Each step and poll result brings the loads the game failed to decode,
+   which the host hands to its import service (`take_play_failed_loads`).
 9. The editor builds managed scripts through `Acacia.Sdk` (from the
    bundled or packed local NuGet source) after building the engine, source
    generator and weaver into the roots `acacia-scripting-build` names for

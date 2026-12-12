@@ -159,7 +159,6 @@ fn every_method() -> Vec<Request> {
             ids: vec![minimal_node().id],
         },
         Request::RefreshImports,
-        Request::TakeFailedLoads,
         Request::Shutdown,
     ]
 }
@@ -192,7 +191,6 @@ fn every_method_reaches_the_backend_with_its_arguments() {
             "delete_nodes([00000000-0000-0000-00c0-ffee00000002])",
             "duplicate_nodes([00000000-0000-0000-00c0-ffee00000002])",
             "refresh_imports()",
-            "take_failed_loads()",
         ],
         "every mutating call must arrive once, in order, with its arguments"
     );
@@ -209,7 +207,7 @@ fn every_method_answers_on_the_wire_with_its_result() {
 
     let envelopes = drive(every_method(), &mut backend);
 
-    assert_eq!(envelopes.len(), 28, "one answer per request, shutdown included");
+    assert_eq!(envelopes.len(), 27, "one answer per request, shutdown included");
     for (index, envelope) in envelopes.iter().enumerate() {
         assert_eq!(
             envelope.id,
@@ -332,13 +330,6 @@ fn every_method_answers_on_the_wire_with_its_result() {
     }
     expect_ack(&answers[25]);
     match &answers[26] {
-        Response::FailedLoads(Ok(failed)) => {
-            assert_eq!(failed.len(), 1, "the session's failed loads must cross the wire");
-            assert_eq!(failed[0].object_sha256, "ab".repeat(32));
-        }
-        other => panic!("expected the failed loads, got {other:?}"),
-    }
-    match &answers[27] {
         Response::ShutdownAck => {}
         other => panic!("expected a shutdown acknowledgement, got {other:?}"),
     }
@@ -402,14 +393,13 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
                 ids: vec![minimal_node().id],
             },
             Request::RefreshImports,
-            Request::TakeFailedLoads,
         ],
         &mut backend,
     );
 
     let answers: Vec<Response> = envelopes.into_iter().map(|envelope| envelope.response).collect();
 
-    assert_eq!(answers.len(), 18, "every defaulted method must be answered");
+    assert_eq!(answers.len(), 17, "every defaulted method must be answered");
     match &answers[0] {
         Response::UiCanvasSnapshots(Ok(canvases)) => {
             assert!(canvases.is_empty(), "the defaulted canvas list is empty, not an error")
@@ -428,18 +418,12 @@ fn defaulted_methods_cross_the_wire_as_their_default_bodies() {
         Response::CameraStatus(None) => {}
         other => panic!("expected no camera status, got {other:?}"),
     }
-    for answer in answers[1..11].iter().chain(&answers[14..17]) {
+    for answer in answers[1..11].iter().chain(&answers[14..]) {
         let message = expect_backend_error(answer);
         assert!(
             message.contains("this play backend does not"),
             "a defaulted body must report its own refusal, got {message:?}"
         );
-    }
-    match &answers[17] {
-        Response::FailedLoads(Ok(failed)) => {
-            assert!(failed.is_empty(), "a backend that serves no import fails no load")
-        }
-        other => panic!("expected no failed loads, got {other:?}"),
     }
 }
 

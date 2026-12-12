@@ -225,10 +225,6 @@ impl PlayModeBackend for PlayChild {
         self.proxy_mut()?.refresh_imports()
     }
 
-    fn take_failed_loads(&mut self) -> Result<Vec<crate::PlayFailedLoad>, PlayError> {
-        self.proxy_mut()?.take_failed_loads()
-    }
-
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         if let Some(child) = &mut self.child {
             child.set_present(present.clone())?;
