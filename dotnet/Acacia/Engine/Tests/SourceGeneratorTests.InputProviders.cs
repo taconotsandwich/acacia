@@ -28,7 +28,7 @@ public partial class Pad : ProviderBase
 public partial class Pad { }
 """;
         var compilation = CSharpCompilation.Create("ProviderAssembly", new[] { CSharpSyntaxTree.ParseText(code, cancellationToken: TestContext.Current.CancellationToken) },
-            ProviderReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+            PlatformReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
         var options = new Dictionary<string, string> { ["build_property.AcaciaGameAssembly"] = "true" };
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator(), new DataAssetGenerator().AsSourceGenerator() },
             optionsProvider: new TestAnalyzerConfigOptionsProvider(options));
@@ -77,7 +77,7 @@ public partial class Pad { }
     public void ProviderRegistrationReportsUnconstructibleTypes(string declaration, bool invalid)
     {
         var compilation = CSharpCompilation.Create("ProviderConstruction",
-            new[] { CSharpSyntaxTree.ParseText("using Acacia.Engine; " + declaration, cancellationToken: TestContext.Current.CancellationToken) }, ProviderReferences(),
+            new[] { CSharpSyntaxTree.ParseText("using Acacia.Engine; " + declaration, cancellationToken: TestContext.Current.CancellationToken) }, PlatformReferences(),
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
             optionsProvider: new TestAnalyzerConfigOptionsProvider(new Dictionary<string, string> { ["build_property.AcaciaGameAssembly"] = "true" }));
@@ -92,11 +92,11 @@ public partial class Pad { }
     {
         var library = CSharpCompilation.Create("UnwovenProvider",
             new[] { CSharpSyntaxTree.ParseText("public class Pad : Acacia.Engine.InputDeviceProvider { protected override void Start(Acacia.Engine.InputProviderContext c) {} }", cancellationToken: TestContext.Current.CancellationToken) },
-            ProviderReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            PlatformReferences(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         using var image = new MemoryStream();
         var emitted = library.Emit(image, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(emitted.Success, string.Join("\n", emitted.Diagnostics));
-        var compilation = CSharpCompilation.Create("ProviderEntry", references: ProviderReferences().Append(MetadataReference.CreateFromImage(image.ToArray())),
+        var compilation = CSharpCompilation.Create("ProviderEntry", references: PlatformReferences().Append(MetadataReference.CreateFromImage(image.ToArray())),
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() },
             optionsProvider: new TestAnalyzerConfigOptionsProvider(new Dictionary<string, string>

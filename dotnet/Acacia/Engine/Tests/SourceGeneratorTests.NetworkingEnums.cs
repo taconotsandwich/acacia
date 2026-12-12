@@ -20,7 +20,6 @@ using System;
 using System.Collections.Generic;
 using Acacia.Engine;
 using Acacia.Engine.Networking;
-using Acacia.SourceGenerator;
 
 namespace Game
 {

@@ -52,19 +52,7 @@ namespace Game
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
         Assert.DoesNotContain(output.GetDiagnostics(TestContext.Current.CancellationToken), d => d.Severity == DiagnosticSeverity.Error);
 
-        // The tick, then the frame's members by name: Fixed, Jump, Move, Throttle.
-        var writer = new PostcardWriter(64);
-        writer.WriteU32(300);
-        writer.WriteBool(false);
-        writer.WriteI32(0);
-        writer.WriteBool(false);
-        writer.WriteBool(true);
-        writer.WriteI32(2);
-        writer.WriteBool(true);
-        writer.WriteF32(1f);
-        writer.WriteF32(-0.5f);
-        writer.WriteF32(0.25f);
-        byte[] payload = writer.ToArray();
+        byte[] payload = GameplayFramePayload();
 
         var context = new AssemblyLoadContext(nameof(GameplayFrameIsAValidServerRpcParameter), isCollectible: true);
         try
@@ -146,6 +134,108 @@ namespace Game
         Diagnostic unsupported = Assert.Single(diagnostics, d => d.Id == "ACASER001");
         Assert.Contains("Parameter 'frame' on '", unsupported.GetMessage(), StringComparison.Ordinal);
         Assert.DoesNotContain(output.SyntaxTrees, tree => tree.ToString().Contains("SendSubmitInput"));
+    }
+
+    private const string ServerFrameRpcScript = """
+using System;
+using Acacia.Engine;
+using Acacia.Engine.Networking;
+using Demo;
+
+namespace Game
+{
+    public sealed partial class Pilot : AcaciaScript
+    {
+        public PlayerControls.GameplayFrame Last { get; private set; }
+
+        [ServerRpc(Predict = true)]
+        private void SubmitInput(PlayerControls.GameplayFrame frame) => Last = frame;
+    }
+
+    public static class ServerHost
+    {
+        public static string Receive(ulong methodId, byte[] arguments)
+        {
+            var pilot = new Pilot();
+            ((IGeneratedScriptMethods)pilot).InvokeScriptMethod(methodId, arguments);
+            PlayerControls.GameplayFrame frame = pilot.Last;
+            return FormattableString.Invariant(
+                $"{frame.Tick}|{frame.Fixed.PressCount}|{frame.Jump}|{frame.Move}|{frame.Throttle}");
+        }
+    }
+}
+""";
+
+    [Fact]
+    public void ServerBuildCompilesAndReceivesAFrameRpcWithoutTheControls()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        string enginePath = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Server", "Acacia.Engine.dll");
+        var serverBuild = new CSharpParseOptions(preprocessorSymbols: ["ACACIA_SERVER"]);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "ServerFrameRpcTest",
+            [CSharpSyntaxTree.ParseText(ServerFrameRpcScript, serverBuild, cancellationToken: cancellationToken)],
+            [.. TrustedPlatformReferences.Framework, MetadataReference.CreateFromFile(enginePath)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+        Assert.Null(compilation.GetTypeByMetadataName("Acacia.Engine.InputUser"));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [new InputActionsGenerator().AsSourceGenerator(), new NetworkingGenerator().AsSourceGenerator()],
+            additionalTexts:
+                [new InMemoryAdditionalText("/project/Assets/Input/PlayerControls.acaciadata", FixedStepAsset)],
+            parseOptions: serverBuild,
+            optionsProvider: new TestAnalyzerConfigOptionsProvider(new Dictionary<string, string>
+            {
+                ["build_property.RootNamespace"] = "Demo",
+            }));
+        driver.RunGeneratorsAndUpdateCompilation(
+            compilation, out Compilation output, out ImmutableArray<Diagnostic> diagnostics, cancellationToken);
+
+        Assert.Empty(diagnostics);
+        Assert.DoesNotContain(output.GetDiagnostics(cancellationToken), d => d.Severity != DiagnosticSeverity.Hidden);
+        // The asset's name holds its frames alone: no user, maps, actions or handlers.
+        INamedTypeSymbol frames =
+            Assert.IsAssignableFrom<INamedTypeSymbol>(output.GetTypeByMetadataName("Demo.PlayerControls"));
+        Assert.True(frames.IsStatic);
+        Assert.Equal("GameplayFrame", Assert.Single(frames.GetMembers()).Name);
+        // Client and server agree on the RPC, so a client's frame reaches the server.
+        Compilation client = RunInputAndNetworkingGenerators(FrameRpcScript, FixedStepAsset, out _);
+        Assert.Equal(RpcSignature(client), RpcSignature(output));
+
+        var load = new AssemblyLoadContext(
+            nameof(ServerBuildCompilesAndReceivesAFrameRpcWithoutTheControls), isCollectible: true);
+        try
+        {
+            load.LoadFromAssemblyPath(enginePath);
+            Assembly assembly = load.LoadFromStream(new MemoryStream(EmitImage(output)));
+            byte[] arguments = NetworkingIntegrationTests.RpcArguments(GameplayFramePayload());
+            object? received = assembly.GetType("Game.ServerHost", throwOnError: true)!.GetMethod("Receive")!
+                .Invoke(null, [XxHash3.HashUtf8(FrameRpcPath), arguments]);
+            Assert.Equal(
+                "300|0|InputButtonState(IsPressed: True, PressCount: 2, WasReleased: True)|<1, -0.5>|0.25", received);
+        }
+        finally
+        {
+            load.Unload();
+        }
+    }
+
+    /// A GameplayFrame of FixedStepAsset as an RPC argument: the tick, then the frame's members by name:
+    /// Fixed, Jump, Move, Throttle.
+    private static byte[] GameplayFramePayload()
+    {
+        var writer = new PostcardWriter(64);
+        writer.WriteU32(300);
+        writer.WriteBool(false);
+        writer.WriteI32(0);
+        writer.WriteBool(false);
+        writer.WriteBool(true);
+        writer.WriteI32(2);
+        writer.WriteBool(true);
+        writer.WriteF32(1f);
+        writer.WriteF32(-0.5f);
+        writer.WriteF32(0.25f);
+        return writer.ToArray();
     }
 
     /// Runs the input and networking generators together, as a build does:

@@ -100,7 +100,10 @@ namespace Game
     }
 
     private static readonly MetadataReference[] PlatformReferenceSet =
-        [.. TrustedPlatformReferences.All, MetadataReference.CreateFromFile(typeof(AcaciaHttp).Assembly.Location)];
+    [
+        .. TrustedPlatformReferences.Framework,
+        MetadataReference.CreateFromFile(typeof(AcaciaHttp).Assembly.Location),
+    ];
 
     private static MetadataReference[] PlatformReferences() => PlatformReferenceSet;
 }

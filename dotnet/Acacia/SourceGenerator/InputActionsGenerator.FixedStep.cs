@@ -94,7 +94,16 @@ namespace Acacia.SourceGenerator
             return action.ValueType == "Button" ? "InputButtonState" : ValueTypeToManagedType(action.ValueType);
         }
 
-        /// <summary>The frame struct and its handler delegate, nested in the controls struct.</summary>
+        /// <summary>The handler delegate of the map's FixedStep event, nested in the controls struct.</summary>
+        private static void EmitFixedStepHandler(StringBuilder sb, string mapName)
+        {
+            string frame = mapName.TrimStart('@') + "Frame";
+            sb.AppendLine();
+            sb.AppendLine($"        /// <summary>Handles one fixed step of the {GeneratorStrings.EscapeXml(mapName)} map.</summary>");
+            sb.AppendLine($"        public delegate void {frame}Handler(in {frame} frame);");
+        }
+
+        /// <summary>The frame struct, nested in the type named after the asset.</summary>
         private static void EmitFixedStepFrame(
             StringBuilder sb,
             InputActionMapInfo asset,
@@ -104,9 +113,6 @@ namespace Acacia.SourceGenerator
         {
             List<InputActionInfo> ordered = FrameOrder(actions);
             string frame = mapName.TrimStart('@') + "Frame";
-            sb.AppendLine();
-            sb.AppendLine($"        /// <summary>Handles one fixed step of the {GeneratorStrings.EscapeXml(mapName)} map.</summary>");
-            sb.AppendLine($"        public delegate void {frame}Handler(in {frame} frame);");
             sb.AppendLine();
             sb.AppendLine($"        /// <summary>One fixed step of the {GeneratorStrings.EscapeXml(mapName)} map for one user: the step's tick, then each action over the step.</summary>");
             sb.AppendLine("        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]");

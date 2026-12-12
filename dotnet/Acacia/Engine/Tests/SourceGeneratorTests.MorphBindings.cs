@@ -229,6 +229,17 @@ class_name = "SharedMorphs"
         Assert.Single(result.GeneratedSources);
     }
 
+    [Fact]
+    public void MorphBindingsGenerator_ServerBuildWithoutItsPackagesSkipsDescriptors()
+    {
+        GeneratorRunResult result = RunServerBuildWithoutEngine(
+            new MorphBindingsGenerator().AsSourceGenerator(),
+            "type = \"acacia.animation3d.morphbinding\"\nclass_name = \"Face\"");
+
+        Assert.Empty(result.GeneratedSources);
+        Assert.Empty(result.Diagnostics);
+    }
+
     private static void AssertInvalidMorphDescriptor(string descriptor, string expectedMessage)
     {
         GeneratorRunResult result = RunMorphGenerator(

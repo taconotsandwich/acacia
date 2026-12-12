@@ -451,10 +451,7 @@ public partial class SourceGeneratorTests
         MetadataReference.CreateFromFile(typeof(AcaciaScript).Assembly.Location);
 
     private static MetadataReference[] PlatformReferences() =>
-        [.. TrustedPlatformReferences.All, EngineReference];
-
-    private static MetadataReference[] ProviderReferences() => PlatformReferences()
-        .Where(reference => reference.Display != typeof(SourceGeneratorTests).Assembly.Location).ToArray();
+        [.. TrustedPlatformReferences.Framework, EngineReference];
 
     private static string ReferenceDescriptorJson(
         string declaredType,
@@ -491,12 +488,12 @@ public partial class SourceGeneratorTests
         return Assert.IsType<string>(literal.Token.Value);
     }
 
-    // BCL references only, with every real Acacia.* assembly filtered out so a
+    // The framework references alone, without the real Acacia.Engine, so a
     // test can supply its OWN minimal "Acacia.Engine" (with a single unambiguous
     // AcaciaScript) as an emitted image reference. Ambiguous AcaciaScript
     // definitions would make Compilation.GetTypeByMetadataName return null.
     private static List<MetadataReference> CoreReferencesWithoutEngine() =>
-        [.. TrustedPlatformReferences.WithoutAcacia()];
+        [.. TrustedPlatformReferences.Framework];
 
     // A minimal stand-in for Acacia.Engine that defines exactly one public
     // AcaciaScript base. Assembly name is "Acacia.Engine" so the generator's

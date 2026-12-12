@@ -184,7 +184,7 @@ namespace Acacia.Engine.Tweening
         CSharpCompilation compilation = CSharpCompilation.Create(
             "TweenBindingDiagnosticTest",
             trees,
-            TrustedPlatformReferences.All,
+            TrustedPlatformReferences.Framework,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new TweenBindingGenerator());
