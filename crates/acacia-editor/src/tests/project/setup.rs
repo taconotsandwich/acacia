@@ -199,7 +199,7 @@ fn source_reconciliation_rejects_untyped_acaciadata() {
         .to_string();
 
     assert!(error.contains("assets/data/untyped.acaciadata"));
-    assert!(error.contains("missing its v1 type header"));
+    assert!(error.contains("missing its type header"));
     assert!(acacia_asset::ProjectImportStore::open(dir.path())
         .unwrap()
         .registry()
