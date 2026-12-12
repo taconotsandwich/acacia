@@ -102,7 +102,10 @@ Package: `acacia-ui`. Zone: runtime.
 6. A shortcut publishes the same command as activating its element. A
    chord naming a modifier or key no device reports matches nothing.
 7. A drop target accepts only the kinds its `acacia-drop` lists, split on
-   ASCII whitespace as HTML splits a set of space-separated tokens.
+   ASCII whitespace as HTML splits a set of space-separated tokens. A
+   drag reports `drag` at its source, then `dragenter` at the target it
+   reaches before `dragleave` at the one it left, then `dragover` at the
+   target it is held over as it arrives and as it moves there.
 8. A clipboard read is a request answered on a later frame; a window
    losing focus stops composing and drops a pending paste, and its
    pointers stay held until release or cancel.

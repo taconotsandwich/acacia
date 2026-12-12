@@ -336,3 +336,99 @@ fn a_canvas_follows_one_drag_at_a_time() {
         "the drag in flight keeps following its source"
     );
 }
+
+/// A drag source and two drop targets side by side, the near one inside a
+/// control so a test can make it stop accepting input mid-drag.
+const TARGETS_DOC: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; position: relative; }
+#source { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
+#holder { position: absolute; left: 100px; top: 0; width: 60px; height: 60px; }
+#near { position: absolute; left: 0; top: 0; width: 60px; height: 60px; }
+#far { position: absolute; left: 160px; top: 0; width: 60px; height: 60px; }
+</style></head><body><div id="source" acacia-drag="card"></div>
+<button id="holder"><div id="near" acacia-drop="card"></div></button>
+<div id="far" acacia-drop="card"></div></body></html>"#;
+
+/// Where in this frame's actions the first of `kind` is.
+fn drag_order(world: &World, kind: (UiEventId, UiEventPhase)) -> usize {
+    let kinds = frame_kinds(world);
+    kinds
+        .iter()
+        .position(|seen| *seen == kind)
+        .unwrap_or_else(|| panic!("{kind:?} expected in {kinds:?}"))
+}
+
+#[test]
+fn the_next_target_hears_the_drag_arrive_before_the_last_hears_it_leave() {
+    let (mut world, entity) = input_canvas(TARGETS_DOC, 240, 200);
+    let (near, far) = (node_index(&world, entity, "#near"), node_index(&world, entity, "#far"));
+    start_drag(&mut world);
+    drag_frame(&mut world, [130.0, 30.0], true);
+    assert_eq!(addressed(&world, (UiEventId::DragOver, UiEventPhase::Start)), [(entity, near)]);
+
+    drag_frame(&mut world, [190.0, 30.0], true);
+    assert_eq!(addressed(&world, (UiEventId::DragOver, UiEventPhase::Start)), [(entity, far)]);
+    assert_eq!(addressed(&world, (UiEventId::DragOver, UiEventPhase::Cancel)), [(entity, near)]);
+    assert!(
+        drag_order(&world, (UiEventId::DragOver, UiEventPhase::Start))
+            < drag_order(&world, (UiEventId::DragOver, UiEventPhase::Cancel)),
+        "dragenter comes before dragleave"
+    );
+}
+
+#[test]
+fn the_target_a_held_drag_is_over_hears_dragover_as_it_arrives_and_moves() {
+    let (mut world, entity) = input_canvas(TARGETS_DOC, 240, 200);
+    let (source, near) = (node_index(&world, entity, "#source"), node_index(&world, entity, "#near"));
+    let dragover = (UiEventId::DragOver, UiEventPhase::Update);
+    start_drag(&mut world);
+    drag_frame(&mut world, [130.0, 30.0], true);
+    assert!(drag_order(&world, (UiEventId::DragOver, UiEventPhase::Start)) < drag_order(&world, dragover));
+
+    drag_frame(&mut world, [135.0, 32.0], true);
+    assert_eq!(addressed(&world, (UiEventId::Drag, UiEventPhase::Update)), [(entity, source)]);
+    assert_eq!(addressed(&world, dragover), [(entity, near)]);
+    assert!(
+        drag_order(&world, (UiEventId::Drag, UiEventPhase::Update)) < drag_order(&world, dragover),
+        "the source hears the drag move before the target hears it over"
+    );
+    let (_, over) = drag_action(&world, dragover);
+    assert_eq!(over.target.get(), Some(canvas(&world, entity).identify(near)));
+    assert_eq!([over.facts.delta_x, over.facts.delta_y], [5.0, 2.0]);
+
+    drag_frame(&mut world, [135.0, 32.0], true);
+    assert!(addressed(&world, dragover).is_empty(), "a drag at rest reports nothing");
+    assert!(addressed(&world, (UiEventId::Drag, UiEventPhase::Update)).is_empty());
+
+    drag_frame(&mut world, [135.0, 32.0], false);
+    assert!(addressed(&world, dragover).is_empty(), "a release drops instead");
+    assert_eq!(addressed(&world, (UiEventId::DragOver, UiEventPhase::End)), [(entity, near)]);
+}
+
+#[test]
+fn a_drag_over_nothing_hears_no_dragover() {
+    let (mut world, _) = input_canvas(TARGETS_DOC, 240, 200);
+    start_drag(&mut world);
+    drag_frame(&mut world, [40.0, 130.0], true);
+    assert!(addressed(&world, (UiEventId::DragOver, UiEventPhase::Update)).is_empty());
+}
+
+#[test]
+fn a_target_that_stops_accepting_input_still_hears_the_drag_leave() {
+    let (mut world, entity) = input_canvas(TARGETS_DOC, 240, 200);
+    let (holder, near) = (node_index(&world, entity, "#holder"), node_index(&world, entity, "#near"));
+    start_drag(&mut world);
+    drag_frame(&mut world, [130.0, 30.0], true);
+
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .live_node_mut(holder)
+        .unwrap()
+        .set_value("disabled", "true");
+    drag_frame(&mut world, [130.0, 30.0], true);
+
+    assert_eq!(addressed(&world, (UiEventId::DragOver, UiEventPhase::Cancel)), [(entity, near)]);
+    assert!(addressed(&world, (UiEventId::DragOver, UiEventPhase::Update)).is_empty());
+}

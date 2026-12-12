@@ -80,22 +80,14 @@ pub(super) fn recognize(
         cancel(state, stream, frame, source, target, facts);
         return None;
     };
-    let resting = pointer_facts(&pointer, UiPointerButton::None, [0.0, 0.0]);
-    let target = retarget(state, stream.as_deref_mut(), frame, &pointer, source, target);
-    state.drag = DragState::Dragging {
-        source,
-        target,
-        facts: resting,
-    };
-    if !pointer.any_held {
-        finish(state, stream, frame, &pointer, source, target);
-        return Some(pointer.pointer);
-    }
-    // The travel that recognized the drag is the slop, not movement the source
-    // should follow, so the frame a drag opens on reports no movement.
+    let moved = pointer_facts(&pointer, UiPointerButton::None, pointer.delta);
+    // The source hears the drag move before any target hears it arrive, as
+    // the drag-and-drop processing model fires `drag` ahead of the target
+    // update. The travel that recognized the drag is the slop, not movement
+    // the source should follow, so the frame a drag opens on reports none.
     if !started && pointer.delta != [0.0, 0.0] {
         publish(
-            stream,
+            stream.as_deref_mut(),
             frame,
             state,
             Report {
@@ -103,7 +95,35 @@ pub(super) fn recognize(
                 key: UiEventId::Drag.at(UiEventPhase::Update),
                 source,
                 target,
-                facts: pointer_facts(&pointer, UiPointerButton::None, pointer.delta),
+                facts: moved,
+            },
+        );
+    }
+    let previous = target;
+    let target = retarget(state, stream.as_deref_mut(), frame, &pointer, source, previous);
+    state.drag = DragState::Dragging {
+        source,
+        target,
+        facts: pointer_facts(&pointer, UiPointerButton::None, [0.0, 0.0]),
+    };
+    if !pointer.any_held {
+        finish(state, stream, frame, &pointer, source, target);
+        return Some(pointer.pointer);
+    }
+    // The target a held drag is over hears `dragover` as the drag arrives
+    // and on every frame the pointer moves over it. A drag at rest reports
+    // nothing, so it never keeps a frame loop that waits for input awake.
+    if let Some(current) = target.filter(|_| target != previous || pointer.delta != [0.0, 0.0]) {
+        publish(
+            stream,
+            frame,
+            state,
+            Report {
+                addressee: current,
+                key: UiEventId::DragOver.at(UiEventPhase::Update),
+                source,
+                target: Some(current),
+                facts: moved,
             },
         );
     }
@@ -185,6 +205,10 @@ fn start(
 
 /// Move the drag onto the compatible drop target under the pointer, reporting
 /// each boundary it crosses. Answers the target it is over now.
+///
+/// The target the drag arrives at hears `dragenter` before the one it left
+/// hears `dragleave`, as the drag-and-drop processing model orders them. A
+/// target that stopped accepting input still hears the drag left it.
 fn retarget(
     state: &MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
@@ -201,13 +225,11 @@ fn retarget(
         return previous;
     }
     let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
-    for (addressee, key) in [
-        (previous, UiEventId::DragOver.at(UiEventPhase::Cancel)),
-        (next, UiEventId::DragOver.at(UiEventPhase::Start)),
-    ] {
-        let Some(addressee) = addressee.filter(|&node| node_accepts_input(state, node)) else {
-            continue;
-        };
+    let enter = next.map(|node| (node, UiEventId::DragOver.at(UiEventPhase::Start)));
+    let leave = previous
+        .filter(|&node| is_addressable(state, node))
+        .map(|node| (node, UiEventId::DragOver.at(UiEventPhase::Cancel)));
+    for (addressee, key) in enter.into_iter().chain(leave) {
         publish(
             stream.as_deref_mut(),
             frame,
