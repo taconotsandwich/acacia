@@ -83,6 +83,11 @@ impl NodeDimension {
 /// file. An entity survives the unload only when neither it nor an ancestor
 /// belongs to the file.
 ///
+/// A file whose roots all die, with an unload of another file or with any
+/// destroyed parent, is unloaded too: each run of the loaded-node system drops
+/// dead roots from [`LoadedNode::root_entities`] and unloads a file left with
+/// none.
+///
 /// A clone copies it: a copy of a loaded node belongs to the same file and
 /// goes when the file unloads. A copy is never a loaded root, since
 /// [`LoadedNode::root_entities`] lists only the entities the load spawned.
@@ -95,6 +100,8 @@ pub struct LoadedNode {
     pub node_id: Uuid,
     pub name: String,
     pub path: String,
+    /// The roots the load spawned. Each run of the loaded-node system drops
+    /// the ones no longer alive.
     pub root_entities: Vec<Entity>,
 }
 

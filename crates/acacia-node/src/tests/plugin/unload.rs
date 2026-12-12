@@ -134,3 +134,76 @@ fn a_copy_of_a_loaded_root_is_not_a_loaded_root() {
     assert!(is_node_entity(&world, copy));
     assert_eq!(loaded_node_id_for_root(&world, copy), None);
 }
+
+/// An unload that takes every root of another file leaves nothing of that
+/// file to keep a record of, so the other file is unloaded too: its entry goes
+/// and so does any node of it that was parented elsewhere, with whatever that
+/// node in turn takes.
+#[test]
+fn an_unload_that_takes_every_root_of_another_file_unloads_that_file() {
+    let mut world = node_world();
+    let file = load_file(&mut world);
+    let other = load_file(&mut world);
+    let third = load_file(&mut world);
+    let holder = runtime_node(&mut world);
+    world.set_parent(other.root, file.root);
+    world.set_parent(other.child, holder);
+    world.set_parent(third.root, other.child);
+
+    unload(&mut world, file.id);
+
+    assert!(world.resource::<LoadedNodeRegistry>().loaded_nodes().is_empty());
+    for entity in [other.root, other.child, third.root, third.child] {
+        assert!(!world.is_alive(entity));
+    }
+    assert!(world.is_alive(holder));
+}
+
+/// An unload that takes some roots of another file drops those roots from its
+/// entry and leaves the file, with its live roots, loaded.
+#[test]
+fn an_unload_leaves_another_file_its_live_roots() {
+    let mut world = node_world();
+    let file = load_file(&mut world);
+    let other = load_file(&mut world);
+    let kept = runtime_node(&mut world);
+    world.add_component(kept, LoadedNodeOwner(other.id));
+    world.resource_mut::<LoadedNodeRegistry>().register_node(LoadedNode {
+        node_id: other.id,
+        name: "Two roots".into(),
+        path: "two-roots.acacia".into(),
+        root_entities: vec![other.root, kept],
+    });
+    world.set_parent(other.root, file.root);
+
+    unload(&mut world, file.id);
+
+    let roots = world
+        .resource::<LoadedNodeRegistry>()
+        .get_node(other.id)
+        .map(|loaded| loaded.root_entities.clone());
+    assert_eq!(roots, Some(vec![kept]));
+    assert!(world.is_alive(kept));
+    assert_eq!(loaded_node_id_for_root(&world, kept), Some(other.id));
+}
+
+/// A file whose last root dies some other way, here with a destroyed parent,
+/// is unloaded on the next run of the system, with no unload requested
+/// anywhere: its entry goes and so does its node parented elsewhere.
+#[test]
+fn a_file_whose_last_root_dies_with_its_parent_is_unloaded() {
+    let mut world = node_world();
+    let file = load_file(&mut world);
+    let parent = runtime_node(&mut world);
+    let holder = runtime_node(&mut world);
+    world.set_parent(file.root, parent);
+    world.set_parent(file.child, holder);
+    world.despawn_recursive(parent);
+    assert!(!world.is_alive(file.root));
+
+    loaded_node_system(&mut world);
+
+    assert!(!world.resource::<LoadedNodeRegistry>().is_loaded(file.id));
+    assert!(!world.is_alive(file.child));
+    assert!(world.is_alive(holder));
+}
