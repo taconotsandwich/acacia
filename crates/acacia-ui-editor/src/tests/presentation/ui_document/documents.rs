@@ -361,7 +361,7 @@ fn asset_structure_reads_selected_node_asset_source() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(
         &asset_path,
-        &format!(
+        format!(
             r#"[node_file]
 id = "11111111-1111-4111-8111-111111111111"
 name = "Card"
@@ -423,7 +423,7 @@ fn asset_structure_inspector_rows_author_node_asset_fields() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(
         &asset_path,
-        &format!(
+        format!(
             r#"[node_file]
 id = "11111111-1111-4111-8111-111111111111"
 name = "Card"
