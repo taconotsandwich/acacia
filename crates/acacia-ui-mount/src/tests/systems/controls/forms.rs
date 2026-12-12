@@ -114,3 +114,79 @@ fn a_reset_restores_what_each_control_was_written_with() {
         "a form already as written does not change"
     );
 }
+
+/// HTML §4.10.18.3: a `form` attribute names a control's form wherever the
+/// control is written, and names none when no `<form>` has that id; a form's
+/// default button, radio groups and reset follow the owner it gives.
+#[test]
+fn a_form_attribute_names_the_form_a_control_belongs_to() {
+    let page = r#"<html><body>
+<form id="left">
+  <input id="inside" value="i"><input id="away" form="right" value="a">
+  <input id="lost" form="nowhere"><input id="not-a-form" form="note">
+</form>
+<p id="note">Note</p>
+<form id="right"><input id="kept"></form>
+<input id="out" form="left" value="o">
+<input id="r1" type="radio" name="g" form="right" checked>
+<input id="r2" type="radio" name="g" form="right">
+<input id="r3" type="radio" name="g">
+<button id="send" form="right">Send</button>
+</body></html>"#;
+    let (mut world, canvas) = navigation_world(page);
+    let store = world.resource_mut::<UiDocumentStore>();
+    let state = store.get_mut(canvas).unwrap();
+    let id =
+        |state: &crate::mounted::MountedUiInstance, selector: &str| state.find_authored_node(selector).expect(selector);
+    let [left, right, inside, away, lost, not_a_form, kept, out, r1, r2, r3, send] = [
+        "left",
+        "right",
+        "inside",
+        "away",
+        "lost",
+        "not-a-form",
+        "kept",
+        "out",
+        "r1",
+        "r2",
+        "r3",
+        "send",
+    ]
+    .map(|selector| id(state, selector));
+    let view = state.view();
+    assert_eq!(form::owner(view, inside), Some(left));
+    assert_eq!(form::owner(view, away), Some(right));
+    assert_eq!(form::owner(view, out), Some(left));
+    assert_eq!(form::owner(view, lost), None, "an id no element has names no form");
+    assert_eq!(
+        form::owner(view, not_a_form),
+        None,
+        "an id of something else names no form"
+    );
+    assert_eq!(
+        form::implicit_submission(view, kept),
+        Some(ImplicitSubmission::Activate(send)),
+        "the default button may stand outside its form"
+    );
+
+    assert!(crate::systems::controls::set_checked(state, r2, true));
+    assert!(!state.is_checked(r1), "radios a form attribute joins are one group");
+    assert!(crate::systems::controls::set_checked(state, r3, true));
+    assert!(
+        state.is_checked(r2),
+        "a radio with no form owner is in a group of its own"
+    );
+
+    for (field, typed) in [(inside, "x"), (away, "y"), (out, "z")] {
+        state.live_node_mut(field).unwrap().write_text(typed).unwrap();
+    }
+    assert!(form::reset(state, left));
+    assert_eq!(state.direct_text_content(inside).as_deref(), Some("i"));
+    assert_eq!(state.direct_text_content(out).as_deref(), Some("o"));
+    assert_eq!(
+        state.direct_text_content(away).as_deref(),
+        Some("y"),
+        "a control another form owns is not reset"
+    );
+}
+

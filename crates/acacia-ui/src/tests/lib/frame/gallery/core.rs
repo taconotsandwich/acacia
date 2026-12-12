@@ -360,6 +360,7 @@ pub(super) fn accessibility() {
 }
 
 pub(super) fn controls() {
+    a_form_attribute_names_the_form_a_control_belongs_to();
     authored_control_appearance_keeps_toggle_input_and_checked_children();
     authored_control_appearance_keeps_slider_drag_and_keys_inside_its_content_track();
     authored_control_appearance_preserves_text_caret_and_selection();
@@ -791,4 +792,27 @@ pub(super) fn widgets() {
     split_views::pointer_grab_preserves_its_offset_clamps_and_does_not_collapse_on_release();
     split_views::keyboard_steps_collapse_restore_and_binding_share_the_same_state();
     split_views::vertical_split_orientation_and_actions_are_reported_to_accessibility();
+}
+
+/// HTML §4.10.18.3: a `form` attribute names the form a control belongs to
+/// wherever the control is written.
+fn a_form_attribute_names_the_form_a_control_belongs_to() {
+    let (world, entity) = input_canvas(
+        concat!(
+            r#"<html><body><form id="a"><input id="inside" form="b"></form>"#,
+            r#"<form id="b"></form><input id="outside" form="a"></body></html>"#,
+        ),
+        200,
+        100,
+    );
+    let [a, b, inside, outside] = ["#a", "#b", "#inside", "#outside"].map(|id| node_index(&world, entity, id));
+    let state = canvas(&world, entity);
+    assert_eq!(
+        acacia_ui_mount::systems::controls::form::owner(state.view(), inside),
+        Some(b)
+    );
+    assert_eq!(
+        acacia_ui_mount::systems::controls::form::owner(state.view(), outside),
+        Some(a)
+    );
 }
