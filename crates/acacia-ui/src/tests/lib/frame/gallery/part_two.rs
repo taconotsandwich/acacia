@@ -293,6 +293,7 @@ fn part_two_gallery_screen_flow_and_input_prompt() {
         }],
         active_device_kind: UiInputDeviceKind::Gamepad,
         active_scheme: Some("PlayStation".to_owned()),
+        context_menu_on_press: false,
     }];
     acacia_ui_input::ui_input_system(&mut app.world);
 
@@ -350,6 +351,7 @@ fn part_two_gallery_on_screen_keyboard_and_keyboard_inset_env() {
         }],
         active_device_kind: UiInputDeviceKind::Gamepad,
         active_scheme: Some("Xbox".to_owned()),
+        context_menu_on_press: false,
     }];
     acacia_ui_input::ui_input_system(&mut app.world);
     assert_eq!(

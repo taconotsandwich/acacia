@@ -8,6 +8,7 @@ use super::input::{touch_pointer_id, touch_window_events};
 
 mod frame_timing;
 mod monitor;
+mod pointer_conventions;
 mod wheel_and_leave;
 
 #[test]

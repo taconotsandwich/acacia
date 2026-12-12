@@ -200,78 +200,80 @@ fn later_modifiers_do_not_turn_an_earlier_letter_into_an_accelerator() {
     assert_eq!(frame.pressed_keys[0].modifiers, UiActionModifiers::EMPTY);
 }
 
-#[test]
-fn ui_port_populates_multi_tap_click_count_within_delay_and_slop() {
+/// A window feed whose mouse presses (`pressed`) or releases the primary
+/// button at `pos`.
+fn click_feed(pos: [f32; 2], pressed: bool) -> acacia_input_core::window_feed::WindowFramesFeed {
     use acacia_input_core::window_feed::{
         FeedPointer, FeedPointerButton, FeedPointerKind, FeedPointerSample, FeedPointerTransition, WindowFramesFeed,
     };
-    use acacia_ui_api::input_port::UiInputPort;
-
-    let mut input = crate::plugin::InputResource::new();
-    let mut port = UiInputPort::default();
-
-    let feed_click = |pos: [f32; 2], pressed: bool| -> WindowFramesFeed {
-        let mut feed = WindowFramesFeed::default();
-        feed.windows.push(WindowFeedFrame {
-            window: 0,
-            scale_factor: 1.0,
-            focused: true,
-            focus_lost: false,
-            keyboard_modifiers: FeedKeyModifiers::default(),
-            current_modifiers: FeedKeyModifiers::default(),
-            key_transitions: Vec::new(),
-            key_presses: Vec::new(),
-            text_events: Vec::new(),
-            text_pointer_sequences: Vec::new(),
-            composition: FeedComposition::default(),
-            pointers: vec![FeedPointer {
-                id: 0,
-                kind: FeedPointerKind::Mouse,
-                frame_start: FeedPointerSample {
-                    position: pos,
-                    buttons_mask: if pressed { 0 } else { 1 },
-                    ..Default::default()
-                },
-                transitions: vec![FeedPointerTransition {
-                    sequence: 0,
-                    button: FeedPointerButton::Left,
-                    pressed,
-                    sample: FeedPointerSample {
-                        position: pos,
-                        buttons_mask: if pressed { 1 } else { 0 },
-                        ..Default::default()
-                    },
-                }],
+    let mut feed = WindowFramesFeed::default();
+    feed.windows.push(WindowFeedFrame {
+        window: 0,
+        scale_factor: 1.0,
+        focused: true,
+        focus_lost: false,
+        keyboard_modifiers: FeedKeyModifiers::default(),
+        current_modifiers: FeedKeyModifiers::default(),
+        key_transitions: Vec::new(),
+        key_presses: Vec::new(),
+        text_events: Vec::new(),
+        text_pointer_sequences: Vec::new(),
+        composition: FeedComposition::default(),
+        pointers: vec![FeedPointer {
+            id: 0,
+            kind: FeedPointerKind::Mouse,
+            frame_start: FeedPointerSample {
+                position: pos,
+                buttons_mask: if pressed { 0 } else { 1 },
+                ..Default::default()
+            },
+            transitions: vec![FeedPointerTransition {
+                sequence: 0,
+                button: FeedPointerButton::Left,
+                pressed,
                 sample: FeedPointerSample {
                     position: pos,
                     buttons_mask: if pressed { 1 } else { 0 },
                     ..Default::default()
                 },
-                wheels: Vec::new(),
             }],
-        });
-        feed
-    };
+            sample: FeedPointerSample {
+                position: pos,
+                buttons_mask: if pressed { 1 } else { 0 },
+                ..Default::default()
+            },
+            wheels: Vec::new(),
+        }],
+    });
+    feed
+}
+
+#[test]
+fn ui_port_populates_multi_tap_click_count_within_delay_and_slop() {
+    use acacia_ui_api::input_port::UiInputPort;
+
+    let mut input = crate::plugin::InputResource::new();
+    let mut port = UiInputPort::default();
 
     // Click 1
     input.poll_tick(0.05).unwrap();
-    input.sync_ui_port(Some(&feed_click([20.0, 20.0], true)), &mut port);
+    input.sync_ui_port(Some(&click_feed([20.0, 20.0], true)), &mut port);
     assert_eq!(port.frames[0].pointer_steps[0].all[0].click_count, 1);
     input.poll_tick(0.05).unwrap();
-    input.sync_ui_port(Some(&feed_click([20.0, 20.0], false)), &mut port);
+    input.sync_ui_port(Some(&click_feed([20.0, 20.0], false)), &mut port);
     assert_eq!(port.frames[0].pointer_steps[0].all[0].click_count, 1);
 
     // Click 2 within delay & slop -> click_count == 2
     input.poll_tick(0.15).unwrap();
-    input.sync_ui_port(Some(&feed_click([22.0, 21.0], true)), &mut port);
+    input.sync_ui_port(Some(&click_feed([22.0, 21.0], true)), &mut port);
     assert_eq!(port.frames[0].pointer_steps[0].all[0].click_count, 2);
     input.poll_tick(0.05).unwrap();
-    input.sync_ui_port(Some(&feed_click([22.0, 21.0], false)), &mut port);
+    input.sync_ui_port(Some(&click_feed([22.0, 21.0], false)), &mut port);
     assert_eq!(port.frames[0].pointer_steps[0].all[0].click_count, 2);
 
     // Click 3 after delay > 0.5s -> resets to 1
     input.poll_tick(0.75).unwrap();
-    input.sync_ui_port(Some(&feed_click([22.0, 21.0], true)), &mut port);
+    input.sync_ui_port(Some(&click_feed([22.0, 21.0], true)), &mut port);
     assert_eq!(port.frames[0].pointer_steps[0].all[0].click_count, 1);
 }
 
@@ -478,3 +480,105 @@ path = "Keyboard/Space"
 include!("contexts.rs");
 
 mod contracts;
+
+#[test]
+fn the_context_menu_key_or_shift_f10_alone_asks_for_a_context_menu() {
+    for macos in [false, true] {
+        assert!(keys(&["ContextMenu"], macos).context_menu);
+        assert!(keys(&["ShiftLeft", "F10"], macos).context_menu);
+        assert!(!keys(&["F10"], macos).context_menu, "F10 alone opens the menu bar");
+        assert!(!keys(&["ShiftLeft", "ContextMenu"], macos).context_menu);
+        for modifier in ["ControlLeft", "AltLeft", "MetaLeft"] {
+            assert!(!keys(&["ShiftLeft", modifier, "F10"], macos).context_menu);
+            assert!(!keys(&[modifier, "ContextMenu"], macos).context_menu);
+        }
+        assert!(!keys(&["KeyM"], macos).context_menu);
+    }
+}
+
+#[test]
+fn a_wheel_report_keeps_its_unit_and_its_own_count() {
+    use acacia_input_core::window_feed::{
+        FeedPointer, FeedPointerKind, FeedPointerSample, FeedWheel, FeedWheelPhase, FeedWheelUnit, WindowFramesFeed,
+    };
+    use acacia_ui_api::input::UiWheelDeltaMode;
+    use acacia_ui_api::input_port::UiInputPort;
+
+    let mut input = crate::plugin::InputResource::new();
+    let mut port = UiInputPort::default();
+    let mut feed = WindowFramesFeed::default();
+    let mut frame = FeedBuilder::default().finish();
+    frame.scale_factor = 2.0;
+    frame.pointers.push(FeedPointer {
+        id: 0,
+        kind: FeedPointerKind::Mouse,
+        frame_start: FeedPointerSample::default(),
+        transitions: Vec::new(),
+        sample: FeedPointerSample::default(),
+        wheels: vec![
+            FeedWheel {
+                unit: FeedWheelUnit::Lines,
+                phase: FeedWheelPhase::Moved,
+                delta: [0.0, -2.0],
+            },
+            FeedWheel {
+                unit: FeedWheelUnit::Pixels,
+                phase: FeedWheelPhase::Moved,
+                delta: [8.0, 4.0],
+            },
+        ],
+    });
+    feed.windows.push(frame);
+    input.sync_ui_port(Some(&feed), &mut port);
+
+    let wheels = &port.frames[0].pointer_steps.last().unwrap().wheels;
+    assert_eq!(wheels.len(), 2);
+    assert_eq!(wheels[0].delta_mode, UiWheelDeltaMode::Line);
+    assert_eq!(wheels[0].raw_delta, [0.0, -2.0], "a line report counts lines");
+    assert_eq!(wheels[0].travel, [0.0, -120.0]);
+    assert_eq!(wheels[1].delta_mode, UiWheelDeltaMode::Pixel);
+    assert_eq!(
+        wheels[1].raw_delta,
+        [4.0, 2.0],
+        "a pixel report counts the window's logical pixels"
+    );
+    assert_eq!(wheels[1].travel, [4.0, 2.0]);
+}
+
+#[test]
+fn the_window_feed_carries_the_platform_click_limits_and_menu_convention() {
+    use acacia_input_core::window_feed::{FeedDoubleClick, WindowFramesFeed};
+    use acacia_ui_api::input_port::UiInputPort;
+
+    assert!(WindowFramesFeed::default().context_menu_on_press);
+    for on_press in [false, true] {
+        let mut input = crate::plugin::InputResource::new();
+        let mut port = UiInputPort::default();
+        let mut feed = WindowFramesFeed {
+            context_menu_on_press: on_press,
+            ..WindowFramesFeed::default()
+        };
+        feed.windows.push(FeedBuilder::default().finish());
+        input.sync_ui_port(Some(&feed), &mut port);
+        assert_eq!(port.frames[0].context_menu_on_press, on_press);
+    }
+
+    // Two clicks 0.8 seconds apart chain under a 0.9 second setting, where
+    // the half-second default would not.
+    let mut input = crate::plugin::InputResource::new();
+    let mut port = UiInputPort::default();
+    let slow = |pos, pressed| WindowFramesFeed {
+        double_click: FeedDoubleClick {
+            interval_secs: 0.9,
+            slop_logical: 5.0,
+        },
+        ..click_feed(pos, pressed)
+    };
+    input.poll_tick(0.05).unwrap();
+    input.sync_ui_port(Some(&slow([20.0, 20.0], true)), &mut port);
+    input.poll_tick(0.05).unwrap();
+    input.sync_ui_port(Some(&slow([20.0, 20.0], false)), &mut port);
+    input.poll_tick(0.8).unwrap();
+    input.sync_ui_port(Some(&slow([20.0, 20.0], true)), &mut port);
+    assert_eq!(port.frames[0].pointer_steps[0].all[0].click_count, 2);
+}

@@ -148,18 +148,43 @@ pub struct WindowFeedFrame {
     pub pointers: Vec<FeedPointer>,
 }
 
+/// The platform's double-click limits: the longest gap between two clicks,
+/// and the farthest the pointer may drift from the first, that still make
+/// one streak.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FeedDoubleClick {
+    pub interval_secs: f64,
+    /// In logical window pixels.
+    pub slop_logical: f32,
+}
+
+impl Default for FeedDoubleClick {
+    fn default() -> Self {
+        Self {
+            interval_secs: 0.5,
+            slop_logical: 5.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct WindowFramesFeed {
     pub windows: Vec<WindowFeedFrame>,
     pub macos_accelerators: bool,
+    pub double_click: FeedDoubleClick,
+    /// Whether the secondary button opens a context menu as it goes down,
+    /// as on macOS and Linux desktops, rather than as it comes up, as on
+    /// Windows. A feed no backend set opens it as it goes down.
+    pub context_menu_on_press: bool,
 }
 
-#[allow(clippy::derivable_impls, reason = "macos_accelerators defaults to true on macOS")]
 impl Default for WindowFramesFeed {
     fn default() -> Self {
         Self {
             windows: Vec::new(),
             macos_accelerators: cfg!(target_os = "macos"),
+            double_click: FeedDoubleClick::default(),
+            context_menu_on_press: true,
         }
     }
 }

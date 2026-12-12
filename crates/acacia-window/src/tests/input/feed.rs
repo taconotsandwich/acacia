@@ -64,3 +64,35 @@ fn the_feed_carries_each_window_frame_with_its_scale_and_held_buttons() {
         assert_eq!(frame.pointers[0].sample.buttons_mask, mask, "after pressing {held:?}");
     }
 }
+
+#[test]
+fn the_feed_carries_the_platform_pointer_conventions() {
+    let mut frames = frames_with(&[moved(PRIMARY_WINDOW_ID, 4.0, 6.0)]);
+    assert_eq!(frames.double_click(), crate::WindowDoubleClickConfig::default());
+    assert!(frames.context_menu_on_press());
+    let config = crate::WindowDoubleClickConfig {
+        interval_secs: 0.9,
+        slop_logical: 2.0,
+    };
+    frames.set_double_click(config);
+    frames.set_context_menu_on_press(false);
+    assert_eq!(frames.double_click(), config);
+    assert!(!frames.context_menu_on_press());
+
+    let carried = |world: &acacia_ecs::World| {
+        let feed = world.resource::<WindowFramesFeed>();
+        let limits = feed.double_click;
+        (limits.interval_secs, limits.slop_logical, feed.context_menu_on_press)
+    };
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(frames.clone());
+    sync_window_input_feed(&mut world);
+    assert_eq!(carried(&world), (0.9, 2.0, false));
+
+    // A feed that already exists takes them too.
+    frames.set_double_click(crate::WindowDoubleClickConfig::default());
+    frames.set_context_menu_on_press(true);
+    world.insert_resource(frames);
+    sync_window_input_feed(&mut world);
+    assert_eq!(carried(&world), (0.5, 5.0, true));
+}

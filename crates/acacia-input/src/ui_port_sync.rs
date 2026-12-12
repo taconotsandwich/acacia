@@ -11,14 +11,14 @@ use std::sync::Arc;
 use acacia_input_core::InputProvider;
 use acacia_input_core::cursor::{CursorIcon, CursorRequest, CursorState, WindowCursorImage};
 use acacia_input_core::window_feed::{
-    FeedPointer, FeedPointerButton, FeedPointerKind, FeedPointerSample, FeedWheelPhase, WindowFeedFrame,
+    FeedPointer, FeedPointerButton, FeedPointerKind, FeedPointerSample, FeedWheelPhase, FeedWheelUnit, WindowFeedFrame,
     WindowFramesFeed,
 };
 use acacia_ui_api::abi::UiUnitScalar;
 use acacia_ui_api::ids::UiPointerId;
 #[cfg(feature = "action-maps")]
 use acacia_ui_api::input::UiActionModifiers;
-use acacia_ui_api::input::{UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerType};
+use acacia_ui_api::input::{UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerType, UiWheelDeltaMode};
 use acacia_ui_api::input_port::{
     UiCursorRequest, UiInputKeyStep, UiInputPointerFrame, UiInputPointerStep, UiInputPort, UiInputRay, UiInputWheel,
     UiInputWheelPhase, UiInputWindowFrame, UiWindowReport,
@@ -147,6 +147,16 @@ fn wheel_from_feed(wheel: &acacia_input_core::window_feed::FeedWheel, scale: f32
             FeedWheelPhase::Cancelled => UiInputWheelPhase::Cancelled,
         },
         travel: wheel.travel(scale),
+        // A pixel report counts in physical pixels; the web counts it in the
+        // page's own, which are logical window pixels here.
+        raw_delta: match wheel.unit {
+            FeedWheelUnit::Lines => wheel.delta,
+            FeedWheelUnit::Pixels => wheel.travel(scale),
+        },
+        delta_mode: match wheel.unit {
+            FeedWheelUnit::Lines => UiWheelDeltaMode::Line,
+            FeedWheelUnit::Pixels => UiWheelDeltaMode::Pixel,
+        },
     }
 }
 
@@ -477,6 +487,8 @@ impl InputResource {
         port.frames.clear();
 
         if let Some(feed) = feed {
+            self.multi_tap
+                .set_thresholds(feed.double_click.interval_secs, feed.double_click.slop_logical);
             for win in &feed.windows {
                 self.known_cursor_windows.insert(win.window);
                 if let Ok(mut rec) = self.gestures.lock() {
@@ -502,6 +514,7 @@ impl InputResource {
         port.set_prompts(active_scheme.clone(), active_device_kind, prompts);
 
         let macos = feed.map_or(cfg!(target_os = "macos"), |f| f.macos_accelerators);
+        let context_menu_on_press = feed.is_none_or(|f| f.context_menu_on_press);
         let feed_windows: &[WindowFeedFrame] = feed.map_or(&[], |f| f.windows.as_slice());
 
         #[cfg(feature = "action-maps")]
@@ -532,6 +545,7 @@ impl InputResource {
                 key_steps,
                 active_device_kind,
                 active_scheme: active_scheme.clone(),
+                context_menu_on_press,
             });
         }
 
@@ -565,6 +579,7 @@ impl InputResource {
                 key_steps: vec![step],
                 active_device_kind,
                 active_scheme: active_scheme.clone(),
+                context_menu_on_press,
             });
         }
     }

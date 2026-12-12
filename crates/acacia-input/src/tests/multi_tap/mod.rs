@@ -167,3 +167,36 @@ fn dragging_or_long_hold_invalidates_multi_tap() {
         1
     );
 }
+
+#[test]
+fn the_platform_thresholds_decide_what_chains() {
+    let click = |tracker: &mut PointerMultiTapTracker, time: f64, position: [f32; 2]| {
+        step(tracker, time, position, Some(FeedPointerButton::Left), None, true);
+        step(
+            tracker,
+            time + 0.01,
+            position,
+            None,
+            Some(FeedPointerButton::Left),
+            false,
+        )
+    };
+
+    let mut slow = PointerMultiTapTracker::default();
+    slow.set_thresholds(0.9, 5.0);
+    click(&mut slow, 0.0, [10.0, 10.0]);
+    assert_eq!(
+        click(&mut slow, 0.8, [10.0, 10.0]),
+        2,
+        "a longer interval chains a slower click"
+    );
+
+    let mut tight = PointerMultiTapTracker::default();
+    tight.set_thresholds(0.5, 1.0);
+    click(&mut tight, 0.0, [10.0, 10.0]);
+    assert_eq!(
+        click(&mut tight, 0.1, [12.0, 10.0]),
+        1,
+        "a smaller slop breaks a drifted click"
+    );
+}

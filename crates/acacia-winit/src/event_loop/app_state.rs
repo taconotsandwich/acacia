@@ -358,8 +358,15 @@ impl AcaciaApp {
             drained.append(&mut events.queue);
         }
 
+        let scale_factor = self
+            .app
+            .world
+            .get_resource::<WindowState>()
+            .map_or(1.0, |state| state.scale_factor);
         if let Some(frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
             frames.begin_frame();
+            frames.set_double_click(pointer_conventions::platform_double_click(scale_factor));
+            frames.set_context_menu_on_press(pointer_conventions::CONTEXT_MENU_ON_PRESS);
             for event in &drained {
                 frames.ingest(event);
             }

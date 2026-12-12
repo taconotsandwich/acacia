@@ -28,7 +28,7 @@ Package: `acacia-input`. Zone: runtime.
 | `context`, `accessibility`, `users`, `intent_log`, `snapshot` | `ContextStack`; accessibility modes; per-user state; the `IntentLog`; `FrameInput` capture and inject |
 | `rebind`, `fixed`, `controls` | Interactive rebinding and overrides; fixed-step frame history; the handle types `#[controls]` emits |
 | `injection` | `InputQueue`, the handle to a queued provider that play sessions and tests fill from `PendingInput`; injected-control validators |
-| `gesture`, `multi_tap`, `ui_port_sync`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition; click counts; the `UiInputPort` bridge; the default "UI" map; keys a text claim keeps |
+| `gesture`, `multi_tap`, `ui_port_sync`, `ui_actions`, `text_edit_keys` | Tap, pan and pinch recognition; click counts within the platform's double-click limits; the `UiInputPort` bridge (wheel units, the context-menu key, and whether a secondary press or release opens a menu); the default "UI" map; keys a text claim keeps |
 | `provider_gilrs`, `provider_conformance` | `GilrsProvider`; descriptor checks any provider can run |
 
 ## Key types

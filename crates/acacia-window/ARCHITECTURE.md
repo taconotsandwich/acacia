@@ -61,7 +61,9 @@ Package: `acacia-window`. Zone: runtime.
 The backend appends `WindowEvent`s as the platform reports them. At the
 frame boundary it calls `WindowInputFrames::begin_frame`, then `ingest`
 for each drained event. Systems read the frames (`sync_window_input_feed`
-copies them with each window's scale into `WindowFramesFeed` for
+copies them with each window's scale, and the platform's
+`WindowDoubleClickConfig` and context-menu convention the backend sets,
+into `WindowFramesFeed` for
 `acacia-input`), queue `WindowCommand`s, and the backend applies the
 queue after the frame presents. Hosts without a platform window drive
 the same frames through `drive_pointer`, `drive_ray_pointer` and

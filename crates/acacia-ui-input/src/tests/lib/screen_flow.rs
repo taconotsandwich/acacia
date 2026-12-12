@@ -76,6 +76,7 @@ fn screen_stack_routes_cancel_back_navigation_blocks_underlying_canvas_and_resto
             key_steps: vec![step],
             active_device_kind: UiInputDeviceKind::Gamepad,
             active_scheme: Some("Xbox".to_owned()),
+            context_menu_on_press: false,
         }];
         ui_input_system(world);
     };

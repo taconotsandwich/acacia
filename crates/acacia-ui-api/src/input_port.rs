@@ -31,7 +31,9 @@ use acacia_ecs::Resource;
 use crate::abi::UiUnitScalar;
 use crate::action::{UiActionPinch, UiEventPhase};
 use crate::ids::UiPointerId;
-use crate::input::{UiActionModifiers, UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType};
+use crate::input::{
+    UiActionModifiers, UiCursorIcon, UiPointerButton, UiPointerButtons, UiPointerFacts, UiPointerType, UiWheelDeltaMode,
+};
 use crate::navigation::UiFocusDirection;
 
 /// Three-dimensional pointer ray in world space (for world-space / XR canvases).
@@ -50,11 +52,16 @@ pub enum UiInputWheelPhase {
     Cancelled,
 }
 
-/// One wheel report in logical window pixels.
+/// One wheel report: how far it scrolls, and what the platform reported.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct UiInputWheel {
     pub phase: UiInputWheelPhase,
+    /// Logical window pixels the report scrolls; a positive value moves the
+    /// content under the pointer right and down.
     pub travel: [f32; 2],
+    /// The report counted in `delta_mode` units, with the sign of `travel`.
+    pub raw_delta: [f32; 2],
+    pub delta_mode: UiWheelDeltaMode,
 }
 
 /// One pointer's facts for a single routed input step, in logical window units.
@@ -328,6 +335,9 @@ pub struct UiInputKeyStep {
     /// Key transitions (`Start`, `End`, `Cancel`) to publish via `UiEventId::Key`.
     pub key_events: Vec<UiInputKeyTransition>,
     pub submit_from_keyboard: bool,
+    /// The `ContextMenu` key or `Shift+F10` asked for the focused element's
+    /// context menu.
+    pub context_menu: bool,
 }
 
 /// Complete per-window input snapshot built by `acacia-input` for UI routing.
@@ -342,6 +352,9 @@ pub struct UiInputWindowFrame {
     pub key_steps: Vec<UiInputKeyStep>,
     pub active_device_kind: UiInputDeviceKind,
     pub active_scheme: Option<String>,
+    /// Whether the secondary button opens a context menu as it goes down, as
+    /// on macOS and Linux desktops, rather than as it comes up, as on Windows.
+    pub context_menu_on_press: bool,
 }
 
 /// Per-contact input handed from UI hit-testing into `acacia-input`'s shared

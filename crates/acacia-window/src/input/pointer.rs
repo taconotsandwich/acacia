@@ -203,6 +203,26 @@ impl WindowWheel {
     }
 }
 
+/// The platform's double-click limits: the longest gap between two clicks,
+/// and the farthest the pointer may drift from the first, that still make
+/// one streak.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct WindowDoubleClickConfig {
+    pub interval_secs: f64,
+    /// In logical window pixels.
+    pub slop_logical: f32,
+}
+
+impl Default for WindowDoubleClickConfig {
+    /// Half a second and five pixels, where the platform does not say.
+    fn default() -> Self {
+        Self {
+            interval_secs: 0.5,
+            slop_logical: 5.0,
+        }
+    }
+}
+
 /// Retained facts for one pointer on one window.
 ///
 /// `position`, `buttons` and whether the pointer is outside survive across

@@ -39,9 +39,9 @@ pub use cursor::{
     sync_input_cursor_commands, take_input_cursor_appearance_commands, take_input_cursor_request,
 };
 pub use input::{
-    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowInputFrame, WindowInputFrames,
-    WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay, WindowPointerSample,
-    WindowWheel, WindowWheelPhase, WindowWheelUnit, sync_window_input_feed,
+    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowInputFrame,
+    WindowInputFrames, WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay,
+    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit, sync_window_input_feed,
 };
 pub use menu::{
     WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu, WindowMenuEntry,
