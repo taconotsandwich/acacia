@@ -35,7 +35,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `protocol` | `handle`: the exhaustive dispatch from `Request` to the backend |
 | `play_loop` | `PlayLoop`: run mode, progress, pending logs and failed loads |
 | `package_editors` | Generated `register` calls and `LINKED_PACKAGES` |
-| `workloads` | Benchmark workloads behind `benchmarks` |
+| `workloads` | Benchmark workloads and the Play loop fixture shared with unit tests |
 | `src/main.rs` | The binary: calls `main` |
 
 ## Key types
