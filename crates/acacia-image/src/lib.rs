@@ -12,7 +12,7 @@ pub use decode::{ImageDecodeError, decode_image};
 pub use pixel_format::ImageFormat;
 
 pub const ATEX_MAGIC: &[u8; 4] = b"ATEX";
-pub const ATEX_V1: u32 = 1;
+pub const ATEX_VERSION: u32 = 0;
 const ATEX_HEADER_LEN: usize = 24;
 
 // ---------------------------------------------------------------------------
@@ -183,9 +183,9 @@ fn load_atex(bytes: &[u8]) -> Result<Texture, AssetError> {
 
     let mut offset = 4;
     let version = read_u32(bytes, &mut offset)?;
-    if version != ATEX_V1 {
+    if version != ATEX_VERSION {
         return Err(AssetError::Deserialize(format!(
-            "unsupported ATEX version {version}; expected v1"
+            "unsupported ATEX version {version}; expected {ATEX_VERSION}"
         )));
     }
 

@@ -6,7 +6,7 @@ fn atex(format: ImageFormat, width: u32, height: u32, fill: u8) -> Vec<u8> {
     let len = format.data_len_for_extent(width, height);
     let mut bytes = Vec::new();
     bytes.extend_from_slice(ATEX_MAGIC);
-    bytes.extend_from_slice(&crate::ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&crate::ATEX_VERSION.to_le_bytes());
     bytes.extend_from_slice(&width.to_le_bytes());
     bytes.extend_from_slice(&height.to_le_bytes());
     bytes.extend_from_slice(&format.stable_id().to_le_bytes());
