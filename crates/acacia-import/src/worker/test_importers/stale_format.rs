@@ -14,7 +14,8 @@ use super::{PACKAGE_STALE_FORMAT, source_metadata};
 /// shape changes with the engine while the identity stays.
 ///
 /// `root.fmt` reads the published object of `leaf.fmt` and refuses one in
-/// another format; a source holding `broken` fails on its own. Each execution
+/// another format; a source holding `broken` fails on its own, and one
+/// holding `block` never answers, so its request times out. Each execution
 /// appends the source's file name to `stale-format-runs`.
 pub(super) struct StaleFormatImporter;
 
@@ -51,9 +52,14 @@ impl Importer for StaleFormatImporter {
             .append(true)
             .open(project.join("stale-format-runs"))?
             .write_all(format!("{name}\n").as_bytes())?;
+        let source = fs::read(request.source_path())?;
+        if contains(&source, b"block") {
+            loop {
+                std::thread::park();
+            }
+        }
         let format = fs::read_to_string(project.join("stale-format")).unwrap_or_else(|_| "v1".to_string());
         let format = format.trim();
-        let source = fs::read(request.source_path())?;
         let mut payload = format!("{format}:").into_bytes();
         payload.extend_from_slice(&source);
         let mut dependencies = Vec::new();
@@ -71,7 +77,7 @@ impl Importer for StaleFormatImporter {
             payload.extend_from_slice(&bytes);
             dependencies.push(leaf);
         }
-        if source.windows(b"broken".len()).any(|window| window == b"broken") {
+        if contains(&source, b"broken") {
             return Err(AssetRegistryError::Import(format!("{name} is broken")));
         }
         let output_path = request.output_path(request.asset_id());
@@ -86,6 +92,10 @@ impl Importer for StaleFormatImporter {
             dependencies,
         ))
     }
+}
+
+fn contains(source: &[u8], word: &[u8]) -> bool {
+    source.windows(word.len()).any(|window| window == word)
 }
 
 fn file_name(source_path: &str) -> Result<&str, AssetRegistryError> {
