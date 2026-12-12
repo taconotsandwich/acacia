@@ -32,6 +32,14 @@ impl PartStyles {
             .unwrap_or_else(PseudoState::empty)
     }
 
+    /// Every owner currently holding a non-empty interaction state for `slot`.
+    pub fn owners_with_state(&self, slot: PseudoElement) -> Vec<u32> {
+        self.states
+            .keys()
+            .filter_map(|&(owner, part)| (part == slot).then_some(owner))
+            .collect()
+    }
+
     /// Update the interaction state of `(owner, slot)`, returning `true` when it
     /// changed.
     pub fn set_state(&mut self, owner: u32, slot: PseudoElement, state: PseudoState) -> bool {

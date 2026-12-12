@@ -232,10 +232,23 @@ fn semantic_actions_resolve_from_descendants() {
     let unprefixed = mounted(concat!(
         r#"<html><body><div command="show-modal"><span id="builtin"></span></div>"#,
         r#"<div data"#,
-        r#"-action="play"><span id="legacy"></span></div></body></html>"#,
+        r#"-action="play"><span id="legacy"></span></div>"#,
+        r#"<div command="--outer"><button id="plain-btn"><span id="in-plain"></span></button>"#,
+        r#"<button id="pop-btn" command="show-popover" commandfor="pop"><span id="in-pop"></span></button></div>"#,
+        r#"<div id="pop" popover="auto"></div></body></html>"#,
     ));
     assert_eq!(action_id_for_node(unprefixed.dom(), node(&unprefixed, "builtin")), None);
     assert_eq!(action_id_for_node(unprefixed.dom(), node(&unprefixed, "legacy")), None);
+    assert_eq!(
+        action_id_for_node(unprefixed.dom(), node(&unprefixed, "in-plain")),
+        None,
+        "a plain button stops command resolution instead of leaking to an outer command"
+    );
+    assert_eq!(
+        action_id_for_node(unprefixed.dom(), node(&unprefixed, "in-pop")),
+        None,
+        "a built-in command button stops resolution instead of leaking to an outer custom command"
+    );
 }
 
 #[test]

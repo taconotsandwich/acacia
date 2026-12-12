@@ -328,3 +328,205 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
     assert_ne!(focused(&world, entity), Some(dis_chk));
     assert!(!canvas(&world, entity).is_checked(dis_chk));
 }
+
+#[test]
+fn label_propagates_hover_active_and_checks_radios_and_indeterminate_checkboxes() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 300px; height: 200px; }
+#r1-lbl { position: absolute; left: 0; top: 0; width: 100px; height: 20px; display: flex; }
+#r2-lbl { position: absolute; left: 0; top: 30px; width: 100px; height: 20px; display: flex; }
+#ind-lbl { position: absolute; left: 0; top: 60px; width: 100px; height: 20px; display: flex; }
+input { width: 16px; height: 16px; }
+</style></head><body>
+  <label id="r1-lbl"><input id="r1" type="radio" name="g" value="one" checked><span>One</span></label>
+  <label id="r2-lbl"><input id="r2" type="radio" name="g" value="two"><span>Two</span></label>
+  <label id="ind-lbl"><input id="ind" type="checkbox" checked="mixed"><span>Mixed</span></label>
+</body></html>"#;
+    let (mut world, entity) = navigation_world(doc);
+    let r1 = node_index(&world, entity, "#r1");
+    let r2 = node_index(&world, entity, "#r2");
+    let ind = node_index(&world, entity, "#ind");
+
+    // Hovering and pressing the label propagates :hover and :active to its radio.
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [50.0, 40.0], &[]);
+    assert!(
+        canvas(&world, entity)
+            .view()
+            .live_node(r2)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::HOVER)
+    );
+    press_at(&mut world, [50.0, 40.0]);
+    assert!(
+        canvas(&world, entity)
+            .view()
+            .live_node(r2)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::ACTIVE)
+    );
+    release_at(&mut world, [50.0, 40.0]);
+    assert!(canvas(&world, entity).is_checked(r2));
+    assert!(!canvas(&world, entity).is_checked(r1));
+    assert_eq!(focused(&world, entity), Some(r2));
+
+    // Clicking an indeterminate checkbox via its label clears :indeterminate and checks it.
+    assert!(canvas(&world, entity).view().is_indeterminate(ind));
+    assert!(!canvas(&world, entity).is_checked(ind));
+    click_at(&mut world, [50.0, 70.0]);
+    assert!(!canvas(&world, entity).view().is_indeterminate(ind));
+    assert!(canvas(&world, entity).is_checked(ind));
+}
+
+#[test]
+fn clicking_children_of_buttons_and_command_invokers_activates_nearest_ancestor() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
+#outer { position: absolute; left: 0; top: 0; width: 400px; height: 200px; }
+#go { position: absolute; left: 0; top: 0; width: 100px; height: 30px; display: flex; }
+#go-icon, #go-lbl { width: 40px; height: 30px; }
+#open-pop { position: absolute; left: 0; top: 40px; width: 100px; height: 30px; display: flex; }
+#pop-lbl { width: 80px; height: 30px; }
+#plain { position: absolute; left: 0; top: 80px; width: 100px; height: 30px; display: flex; }
+#plain-lbl { width: 80px; height: 30px; }
+#custom-for { position: absolute; left: 0; top: 120px; width: 100px; height: 30px; display: flex; }
+#custom-lbl { width: 80px; height: 30px; }
+#disabled-btn { position: absolute; left: 120px; top: 0; width: 100px; height: 30px; display: flex; }
+#disabled-lbl { width: 80px; height: 30px; }
+#det { position: absolute; left: 120px; top: 40px; width: 120px; height: 40px; }
+#sum { display: flex; width: 120px; height: 30px; }
+#in-sum { width: 60px; height: 30px; display: flex; }
+#in-sum-lbl { width: 50px; height: 30px; }
+#pop { width: 60px; height: 20px; }
+</style></head><body>
+  <div id="outer" command="--outer">
+    <button id="go" command="--go" acacia-on="click">
+      <div id="go-icon"></div><label id="go-lbl">Go</label>
+    </button>
+    <button id="open-pop" command="show-popover" commandfor="pop">
+      <label id="pop-lbl">Open</label>
+    </button>
+    <button id="plain"><label id="plain-lbl">Plain</label></button>
+    <button id="custom-for" command="--refresh" commandfor="panel">
+      <label id="custom-lbl">Refresh</label>
+    </button>
+    <button id="disabled-btn" command="--nope" disabled>
+      <label id="disabled-lbl">Off</label>
+    </button>
+    <details id="det">
+      <summary id="sum">
+        <button id="in-sum" command="--inner"><label id="in-sum-lbl">Inner</label></button>
+      </summary>
+    </details>
+  </div>
+  <div id="panel"></div>
+  <div id="pop" popover="manual">Pop</div>
+</body></html>"#;
+    let (mut world, entity) = navigation_world(doc);
+    let go = node_index(&world, entity, "#go");
+    let go_icon = node_index(&world, entity, "#go-icon");
+    let pop = node_index(&world, entity, "#pop");
+    let panel = node_index(&world, entity, "#panel");
+    let disabled_btn = node_index(&world, entity, "#disabled-btn");
+    let det = node_index(&world, entity, "#det");
+    let in_sum = node_index(&world, entity, "#in-sum");
+
+    // 1. Pressing child sets :active on the button; releasing clicks child, bubbles to button, and runs --go.
+    press_at(&mut world, [20.0, 15.0]);
+    assert!(
+        canvas(&world, entity)
+            .view()
+            .live_node(go)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::ACTIVE),
+        ":active propagates from pressed child to button"
+    );
+    release_at(&mut world, [20.0, 15.0]);
+    assert!(
+        !canvas(&world, entity)
+            .view()
+            .live_node(go)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::ACTIVE)
+    );
+    assert_eq!(
+        addressed(&world, (UiEventId::Click, UiEventPhase::End)),
+        vec![(entity, go_icon), (entity, go)],
+        "click targets the child and bubbles to the listening button"
+    );
+    let commands: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
+        .into_iter()
+        .filter(|r| r.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .map(|r| match r.event.payload.data().unwrap() {
+            acacia_ui_api::UiActionPayloadData::Command(cmd) => (r.node, cmd.action),
+            other => panic!("expected command payload, got {other:?}"),
+        })
+        .collect();
+    assert_eq!(commands, vec![(go, acacia_ui_api::UiActionId::from_name("go"))]);
+
+    // 2. Pressing one child and releasing on a sibling child inside the same button still activates it.
+    press_at(&mut world, [20.0, 15.0]);
+    release_at(&mut world, [60.0, 15.0]);
+    assert_eq!(
+        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        vec![(entity, go)]
+    );
+
+    // 3. Clicking child of command="show-popover" commandfor="pop" opens popover without firing --outer.
+    click_at(&mut world, [30.0, 55.0]);
+    assert!(canvas(&world, entity).popups.is_open(pop));
+    assert!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).is_empty());
+
+    // 4. Clicking child of a plain button stops at the button and does not leak to --outer.
+    click_at(&mut world, [30.0, 95.0]);
+    assert!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).is_empty());
+
+    // 5. Clicking child of command="--refresh" commandfor="panel" dispatches --refresh on #panel.
+    click_at(&mut world, [30.0, 135.0]);
+    let target_cmds: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
+        .into_iter()
+        .filter(|r| r.event.what() == (UiEventId::Command, UiEventPhase::End))
+        .map(|r| match r.event.payload.data().unwrap() {
+            acacia_ui_api::UiActionPayloadData::Command(cmd) => (r.node, cmd.action),
+            other => panic!("expected command payload, got {other:?}"),
+        })
+        .collect();
+    assert_eq!(
+        target_cmds,
+        vec![(panel, acacia_ui_api::UiActionId::from_name("refresh"))]
+    );
+
+    // 6. Clicking child of a disabled button suppresses :active, Click, and Command.
+    press_at(&mut world, [150.0, 15.0]);
+    assert!(
+        !canvas(&world, entity)
+            .view()
+            .live_node(disabled_btn)
+            .unwrap()
+            .state()
+            .pseudo_state
+            .contains(acacia_ui_style::PseudoState::ACTIVE)
+    );
+    release_at(&mut world, [150.0, 15.0]);
+    assert!(addressed(&world, (UiEventId::Click, UiEventPhase::End)).is_empty());
+    assert!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).is_empty());
+
+    // 7. Clicking child of a button inside <summary> runs the button's command without toggling <details>.
+    click_at(&mut world, [140.0, 55.0]);
+    assert_eq!(
+        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        vec![(entity, in_sum)]
+    );
+    assert!(canvas(&world, entity).view().value(det, "open").is_none());
+}

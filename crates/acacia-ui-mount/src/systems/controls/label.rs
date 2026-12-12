@@ -76,7 +76,7 @@ fn is_aria_hidden(view: MountedDom<'_>, idx: u32) -> bool {
 pub fn activatable_target(view: MountedDom<'_>, start: u32) -> Option<u32> {
     let mut current = Some(start);
     while let Some(idx) = current {
-        if control_kind(view, idx).is_some() || view.node(idx).attribute("command").is_some() {
+        if control_kind(view, idx).is_some() || super::has_command_attribute(view, idx) {
             return None;
         }
         if view.node(idx).tag == "label" {

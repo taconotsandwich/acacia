@@ -13,6 +13,9 @@ fn parse_value_f32(view: MountedDom<'_>, idx: u32, name: &str, default: f32) -> 
 /// and `0.0..=1.0` otherwise. A `max` below `min` collapses to a zero-width
 /// range.
 pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
+    if super::progress::is_progress(view, idx) {
+        return (0.0, super::progress::max(view, idx));
+    }
     let (default_min, default_max) = if super::field_variant::is_numeric(view, idx) {
         (-f32::MAX, f32::MAX)
     } else if super::control_kind(view, idx) == Some(super::ControlKind::Slider) {
@@ -32,8 +35,12 @@ pub(crate) fn control_range(view: MountedDom<'_>, idx: u32) -> (f32, f32) {
 
 /// An attribute-driven control's current value, clamped into its range. Absent
 /// `value` reads as the midpoint `(min + max) * 0.5` for `<input type="range">`,
-/// `0.5` for split views, `0.0` for numeric text inputs, and `min` otherwise.
+/// `0.5` for split views, `0.0` for numeric text inputs and indeterminate
+/// `<progress>`, and `min` otherwise.
 pub fn control_value(view: MountedDom<'_>, idx: u32) -> f32 {
+    if super::progress::is_progress(view, idx) {
+        return super::progress::value(view, idx).unwrap_or(0.0);
+    }
     let (min, max) = control_range(view, idx);
     if super::split::is_split(view, idx) && !super::split::expanded(view, idx) {
         return 0.0;
@@ -95,11 +102,17 @@ fn control_step(view: MountedDom<'_>, idx: u32) -> Option<f32> {
 pub fn set_slider_value_from_pointer(state: &mut MountedUiInstance, idx: u32, pointer_x: f32) -> Option<f32> {
     let rect = absolute_layout_rect(state, idx)?;
     let node = state.view().live_node(idx)?.state().taffy_node?;
-    let rect = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
+    let content = crate::systems::coordinates::content_rect(&state.layout_tree, node, rect);
     let view = state.view();
+    let track = super::parts::slider_track_rect(view, idx, &content);
+    let mapped_x = if view.style(idx).direction == acacia_ui_style::Direction::Rtl {
+        2.0 * track.x + track.width - pointer_x
+    } else {
+        pointer_x
+    };
     let (min, max) = control_range(view, idx);
     let step = control_step(view, idx);
-    let value = acacia_ui_controls::value_from_pointer(pointer_x, rect.x, rect.width, 0.0, min, max, step);
+    let value = acacia_ui_controls::value_from_pointer(mapped_x, track.x, track.width, 0.0, min, max, step);
     write_control_value(state, idx, value)
 }
 

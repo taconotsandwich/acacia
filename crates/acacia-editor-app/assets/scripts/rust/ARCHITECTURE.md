@@ -93,11 +93,13 @@ Package: `acacia-editor`. Zone: tooling.
 9. A click that closes a menu by clicking away does nothing else, unless
    it lands on a menu bar trigger.
 10. Continuous presentation values — dock and panel geometry, popup sizes,
-    slider fractions, color swatch channels, component-GUI heights, task
-    progress, profiler bars and span indents, asset browser/preview
-    geometry, tree depths (`--depth`) and inspector foldout depths
-    (`--foldout-depth`) — are published as numeric bindings or collection
-    fields bound with `acacia-bind-style`; finite states and pointer
+    color swatch channels, component-GUI heights, profiler bars and span
+    indents, asset browser/preview geometry, tree depths (`--depth`) and
+    inspector foldout depths (`--foldout-depth`) — are published as numeric
+    bindings or collection fields bound with `acacia-bind-style`; range
+    inputs and task `<progress>` elements bind their numeric values
+    directly with `acacia-bind-value` and style `::slider-track`,
+    `::slider-fill` and `::slider-thumb`; finite states and pointer
     cursors use classes.
 
 ## Dependencies

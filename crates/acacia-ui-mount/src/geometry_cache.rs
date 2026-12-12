@@ -92,6 +92,16 @@ impl TextEffect {
     }
 }
 
+/// Cached full-box geometry of one styled control pseudo-element part
+/// (`::slider-track`, `::slider-fill`, `::slider-thumb`, `::checkmark`),
+/// emitted and replayed in part order after the owner's own box.
+#[derive(Debug, Clone)]
+pub struct ControlPartGeometry {
+    pub style: Box<acacia_ui_style::ComputedStyle>,
+    pub layout: acacia_core::Rect,
+    pub geometry: Box<NodeGeometry>,
+}
+
 /// Cached rendered geometry for a single DOM node.
 ///
 /// Stores the instances emitted by `paint_node` so that unchanged nodes can
@@ -116,6 +126,10 @@ pub struct NodeGeometry {
     /// Native control chrome painted after image-backed box art but before
     /// text, so toggles/sliders/carets stay visible over backgrounds.
     pub control_rects: Vec<UiRectInstance>,
+    /// Full-box styled control pseudo-element parts (`::slider-track`,
+    /// `::slider-fill`, `::slider-thumb`, `::checkmark`) painted in part order
+    /// after the owner's own box.
+    pub control_parts: Vec<ControlPartGeometry>,
     pub text: Vec<UiTextInstance>,
     pub text_effects: Vec<TextEffect>,
     pub text_baselines: HashMap<usize, f32>,
@@ -172,6 +186,7 @@ impl NodeGeometry {
         self.background_layers.append(&mut other.background_layers);
         self.nine_slices.append(&mut other.nine_slices);
         self.control_rects.append(&mut other.control_rects);
+        self.control_parts.append(&mut other.control_parts);
         self.text.append(&mut other.text);
         self.text_effects
             .extend(other.text_effects.into_iter().map(|cast| TextEffect {
@@ -261,6 +276,15 @@ impl NodeGeometry {
                 r
             })
             .collect();
+        let control_parts = self
+            .control_parts
+            .iter()
+            .map(|part| ControlPartGeometry {
+                style: part.style.clone(),
+                layout: part.layout,
+                geometry: Box::new(part.geometry.replay_with_opacity(opacity)),
+            })
+            .collect();
         let text = self
             .text
             .iter()
@@ -331,6 +355,7 @@ impl NodeGeometry {
             background_layers,
             nine_slices,
             control_rects,
+            control_parts,
             text,
             text_effects: self
                 .text_effects

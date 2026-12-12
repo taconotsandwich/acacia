@@ -438,6 +438,30 @@ pub(super) fn prepare_node_geometry(
             text_input_paint,
             emitted_at,
         );
+        for part in acacia_ui_mount::systems::controls::control_part_boxes(
+            view,
+            idx,
+            &absolute_layout,
+            &text_layout,
+            emitted_at,
+        ) {
+            let part_geo = emit_node_geometry_with_opacity(
+                &part.style,
+                &part.layout,
+                text_layout.width,
+                None,
+                part.opacity,
+                TextPositioning::Flow,
+                None,
+                ReplacedImage::None,
+                None,
+            );
+            geometry.control_parts.push(ControlPartGeometry {
+                style: Box::new(part.style),
+                layout: part.layout,
+                geometry: Box::new(part_geo),
+            });
+        }
         acacia_ui_mount::systems::controls::split::append(
             view,
             layout_tree,

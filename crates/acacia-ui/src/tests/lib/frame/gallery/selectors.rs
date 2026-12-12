@@ -429,14 +429,18 @@ fn a_slider_and_a_progress_bar_draw_their_parts() {
     ui_paint_system(&mut world);
     let state = canvas(&world, entity);
     let colored = |node: u32, want: [f32; 4]| {
-        state
-            .geometry_cache
-            .get(node)
-            .unwrap()
-            .control_rects
+        let geo = state.geometry_cache.get(node).unwrap();
+        geo.control_rects
             .iter()
             .filter(|rect| near(rect.color, want))
             .map(|rect| rect.size)
+            .chain(
+                geo.control_parts
+                    .iter()
+                    .flat_map(|part| &part.geometry.rects)
+                    .filter(|rect| near(rect.color, want))
+                    .map(|rect| rect.size),
+            )
             .collect::<Vec<_>>()
     };
     let red = [1.0, 0.0, 0.0, 1.0];

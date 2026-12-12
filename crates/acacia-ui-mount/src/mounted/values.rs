@@ -256,7 +256,7 @@ impl MountedUiInstance {
         crate::systems::controls::panels::value_changed(self, idx, name);
         crate::systems::controls::split::value_changed(self, idx, name);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
-        if name == "indeterminate"
+        if (self.dom().nodes[idx as usize].tag == "progress" && matches!(name, "value" | "max"))
             || (self.dom().nodes[idx as usize].tag == "path" && matches!(name, "d" | "stroke-width"))
             || (self.dom().nodes[idx as usize].tag == "img" && name == "src")
             || (self.dom().nodes[idx as usize].tag == "video" && matches!(name, "src" | "poster"))
@@ -273,7 +273,6 @@ impl MountedUiInstance {
         if matches!(
             name,
             "checked"
-                | "indeterminate"
                 | "disabled"
                 | "readonly"
                 | "open"
@@ -314,6 +313,9 @@ impl MountedUiInstance {
         values.remove(pos);
         self.structural_readers.input_changed(idx);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
+        if self.dom().nodes[idx as usize].tag == "progress" && matches!(name, "value" | "max") {
+            self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
+        }
         self.apply_svg_attribute_invalidation(idx, name);
         if name == crate::popup::authored::TITLE {
             self.sync_tooltip_node(idx);
@@ -321,7 +323,6 @@ impl MountedUiInstance {
         if matches!(
             name,
             "checked"
-                | "indeterminate"
                 | "disabled"
                 | "readonly"
                 | "open"

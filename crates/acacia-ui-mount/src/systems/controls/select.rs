@@ -482,7 +482,8 @@ pub(crate) fn append_checkmark(
     let Some(select) = option_owner(view, option) else {
         return;
     };
-    if view.style(select).appearance != Appearance::BaseSelect || !view.is_selected(option) {
+    if !matches!(view.style(select).appearance, Appearance::BaseSelect | Appearance::Base) || !view.is_selected(option)
+    {
         return;
     }
     let own = view.style(option);

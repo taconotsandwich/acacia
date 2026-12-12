@@ -2,10 +2,9 @@
 //!
 //! Work either reports how far along it is or reports only that it is under
 //! way, and those are the two things a bar can draw. Which of them an element
-//! shows is decided here, from the range and value it holds, so the painter and
-//! the semantic tree describe the same bar.
+//! shows is decided here, from its `max` and optional `value`, so the painter
+//! and the semantic tree describe the same bar.
 
-use crate::range::normalize;
 use crate::slider::fraction_of_value;
 
 /// What a progress bar shows right now.
@@ -19,17 +18,17 @@ pub enum ProgressDisplay {
     Indeterminate,
 }
 
-/// What a bar holding `value` in `min..=max` shows.
+/// What a `<progress>` element holding `value` in `0.0..=max` shows.
 ///
-/// An element the author marked indeterminate shows that whatever else it
-/// holds, because a value it was told not to believe is not a fraction. A range
-/// that spans nothing fills nothing, which is the same answer a slider gives.
-pub fn progress_display(min: f32, max: f32, value: f32, indeterminate: bool) -> ProgressDisplay {
-    if indeterminate {
+/// Per HTML, a progress bar is indeterminate whenever it has no valid finite
+/// `value`; `max` defaults to `1.0` when non-positive or non-finite, and a
+/// determinate `value` clamps to `0.0..=max`.
+pub fn progress_display(max: f32, value: Option<f32>) -> ProgressDisplay {
+    let Some(value) = value.filter(|v| v.is_finite()) else {
         return ProgressDisplay::Indeterminate;
-    }
-    let (min, max) = normalize(min, max);
-    ProgressDisplay::Determinate(fraction_of_value(min, max, value))
+    };
+    let effective_max = if max.is_finite() && max > 0.0 { max } else { 1.0 };
+    ProgressDisplay::Determinate(fraction_of_value(0.0, effective_max, value))
 }
 
 #[cfg(test)]

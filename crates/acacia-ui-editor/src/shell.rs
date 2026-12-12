@@ -116,7 +116,9 @@ impl ShellPanel for GameUi {
         _: [f32; 4],
         session: &SessionHandle,
     ) -> Option<Result<(), String>> {
-        if event.what() != (UiEventId::Command, UiEventPhase::End) {
+        if event.what() != (UiEventId::Change, UiEventPhase::End)
+            || event.changed() != Some(acacia_ui_api::UiPropertyId::VALUE)
+        {
             return None;
         }
         let mode = match event.authored_id() {
@@ -382,15 +384,11 @@ impl ShellPanel for GameUi {
             UiDocumentPreviewMode::Camera2D,
             UiDocumentPreviewMode::World2D,
         ] {
-            acacia_editor_ui::presentation::text(
+            acacia_editor_ui::presentation::flag(
                 commands,
                 document,
                 &format!("preview-mode-{}", mode.key()),
-                if snapshot.presentation.ui_preview_mode == mode {
-                    "active"
-                } else {
-                    ""
-                },
+                snapshot.presentation.ui_preview_mode == mode,
             );
         }
     }

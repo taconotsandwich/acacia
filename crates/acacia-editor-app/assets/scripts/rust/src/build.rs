@@ -4,7 +4,7 @@ use acacia_editor::{
     state::EditorPanelSnapshot,
 };
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiEventId, UiEventPhase};
+use acacia_ui_api::{UiActionId, UiDocumentInstanceId, UiEventId, UiEventPhase, UiPropertyId};
 use acacia_ui_script::{
     UiActionEvent, UiCollectionRow, UiCollectionRows, UiPresentationCommands, UiPresentationSnapshot,
 };
@@ -32,8 +32,14 @@ impl Build {
         snapshot: Option<&UiPresentationSnapshot>,
     ) -> Option<Result<(), String>> {
         let release = match (event.authored_id(), event.what()) {
-            ("build-dev", (UiEventId::Command, UiEventPhase::End)) => Some(false),
-            ("build-release", (UiEventId::Command, UiEventPhase::End)) => Some(true),
+            ("build-dev", (UiEventId::Change, UiEventPhase::End)) if event.changed() == Some(UiPropertyId::VALUE) => {
+                Some(false)
+            }
+            ("build-release", (UiEventId::Change, UiEventPhase::End))
+                if event.changed() == Some(UiPropertyId::VALUE) =>
+            {
+                Some(true)
+            }
             ("build-target", (UiEventId::Command, UiEventPhase::End)) => {
                 self.list.ask(event, snapshot);
                 return Some(Ok(()));
@@ -124,16 +130,18 @@ impl Build {
                 "Platform output"
             },
         );
+        flag(commands, document, "build-dev", !panel.release);
+        flag(commands, document, "build-release", panel.release);
         text(
             commands,
             document,
-            "build-dev",
+            "build-dev-class",
             if panel.release { "" } else { "active" },
         );
         text(
             commands,
             document,
-            "build-release",
+            "build-release-class",
             if panel.release { "active" } else { "" },
         );
         text(commands, document, "build-error", &panel.error);

@@ -178,13 +178,23 @@ pub fn action_owner_for_node(dom: &DomTree, node_index: u32) -> Option<(u32, UiA
     let mut current = Some(node_index);
     while let Some(index) = current {
         let node = dom.nodes.get(index as usize)?;
-        if let Some(command) = node.attribute("command")
-            && let Some(action) = command.trim().strip_prefix("--")
-        {
-            let id = UiActionId::from_name(action);
-            if !id.is_zero() {
-                return Some((index, id));
+        if let Some(command) = node.attribute("command") {
+            let trimmed = command.trim();
+            if let Some(action) = trimmed.strip_prefix("--") {
+                let id = UiActionId::from_name(action);
+                if !id.is_zero() {
+                    return Some((index, id));
+                }
             }
+            if !trimmed.is_empty() {
+                return None;
+            }
+        }
+        if node.attribute("commandfor").is_some_and(|v| !v.trim().is_empty()) {
+            return None;
+        }
+        if node.tag == "button" && !node.parent.is_some_and(|p| dom.nodes[p as usize].tag == "select") {
+            return None;
         }
         current = node.parent;
     }

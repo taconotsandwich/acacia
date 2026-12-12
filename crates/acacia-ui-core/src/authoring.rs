@@ -207,7 +207,6 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "min",
     "max",
     "step",
-    "indeterminate",
     "aria-orientation",
     "inputmode",
     SELECTION_MODE_ATTRIBUTE,

@@ -15,18 +15,16 @@ use acacia_ui_script::{UiActionEvent, UiPresentationCommands, UiPresentationSnap
 
 use crate::collection_elements::CollectionElements;
 
-/// The slider's id in the row template; its fill and knob add `-fill` and
-/// `-knob`.
+/// The slider's id in the row template.
 pub const ID: &str = "field-range";
 
 #[derive(Clone, Default)]
 pub struct Ranges {
     drag: Option<Drag>,
-    /// The fill and knob of each shown slider, as `fill:<row>` and
-    /// `knob:<row>`.
+    /// The shown range input of each row, keyed as `slider:<row>`.
     parts: CollectionElements,
-    /// Where each shown slider's knob sat when last measured, by row key.
-    knobs: BTreeMap<String, [f32; 4]>,
+    /// Where each shown slider sat when last measured, by row key.
+    sliders: BTreeMap<String, [f32; 4]>,
 }
 
 #[derive(Clone)]
@@ -80,18 +78,18 @@ impl Ranges {
 
     pub fn clear(&mut self, commands: &mut UiPresentationCommands) {
         self.parts.clear(commands);
-        self.knobs.clear();
+        self.sliders.clear();
         self.drag = None;
     }
 
-    /// Reads where each shown knob sits, for a press to tell the knob from
+    /// Reads where each shown slider sits, so a press can tell its thumb from
     /// the track.
     pub fn measure(&mut self, snapshot: &UiPresentationSnapshot) {
-        self.knobs = self
+        self.sliders = self
             .parts
             .iter()
             .filter_map(|(slot, element)| {
-                let key = slot.strip_prefix("knob:")?;
+                let key = slot.strip_prefix("slider:")?;
                 let rect = snapshot
                     .element(element)
                     .filter(|record| record.visible.get())?
@@ -148,8 +146,12 @@ impl Ranges {
                 if pointer.button == UiPointerButton::Primary =>
             {
                 let point = [pointer.window_x, pointer.window_y];
-                let on_knob = self.knobs.get(&row.key).is_some_and(|[x, y, width, height]| {
-                    (*x..=x + width).contains(&point[0]) && (*y..=y + height).contains(&point[1])
+                let on_knob = self.sliders.get(&row.key).is_some_and(|[sx, sy, sw, sh]| {
+                    let track_x = sx + 6.0;
+                    let track_w = (sw - 12.0).max(0.0);
+                    let x = track_x + track_w * context.value - 6.0;
+                    let y = sy + sh * 0.5 - 6.0;
+                    (x..=x + 12.0).contains(&point[0]) && (y..=y + 12.0).contains(&point[1])
                 });
                 let mut edit = ValueEdit::default();
                 edit.transition(ValueEvent::Begin(context.value), &context);
@@ -184,8 +186,8 @@ impl Ranges {
             .map(|drag| (drag.key.as_str(), drag.edit.preview))
     }
 
-    /// Looks up the knob of each slider in `rows`, the rows shown now, so
-    /// pointer presses can tell the knob from the track.
+    /// Looks up each slider in `rows`, the rows shown now, so pointer presses
+    /// can tell the thumb from the track.
     pub fn publish(
         &mut self,
         commands: &mut UiPresentationCommands,
@@ -200,18 +202,12 @@ impl Ranges {
             .collect();
         if let Some(view) = view {
             for key in &keys {
-                self.parts.request(
-                    commands,
-                    view,
-                    format!("knob:{key}"),
-                    key,
-                    &format!("{ID}-knob"),
-                    refresh,
-                );
+                self.parts
+                    .request(commands, view, format!("slider:{key}"), key, ID, refresh);
             }
         }
         self.parts.retain(commands, |slot, _| {
-            slot.strip_prefix("knob:").is_some_and(|key| keys.contains(&key))
+            slot.strip_prefix("slider:").is_some_and(|key| keys.contains(&key))
         });
     }
 }

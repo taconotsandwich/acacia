@@ -184,6 +184,7 @@ macro_rules! rows_box_and_stacking {
                 "auto" => Appearance::Auto,
                 "none" => Appearance::None,
                 "base-select" => Appearance::BaseSelect,
+                "base" => Appearance::Base,
             }),
             initial "none",
             kinds [Keyword], editor control::KEYWORD, damage PAINT;

@@ -248,7 +248,8 @@ pub(super) fn route_step(
             };
             if active_osk_canvas == Some(entity)
                 && let Some(node) = clicked_node
-                && let Some(osk_key) = state.view().value(node, "acacia-osk-key")
+                && let Some(owner) = controls::nearest_activatable_ancestor(state.view(), node)
+                && let Some(osk_key) = state.view().value(owner, "acacia-osk-key")
             {
                 answer.osk_keys.push(osk_key.to_owned());
             }
@@ -272,7 +273,9 @@ pub(super) fn route_step(
             };
             if active_osk_canvas == Some(entity) {
                 for node in tapped_nodes {
-                    if let Some(osk_key) = state.view().value(node, "acacia-osk-key") {
+                    if let Some(owner) = controls::nearest_activatable_ancestor(state.view(), node)
+                        && let Some(osk_key) = state.view().value(owner, "acacia-osk-key")
+                    {
                         answer.osk_keys.push(osk_key.to_owned());
                     }
                 }
@@ -311,11 +314,9 @@ pub(super) fn route_step(
             }
 
             let bar_owner = scrolling.owner_hover(state, pointers.primary, pointer.pointer);
-            reduce::refresh_pseudo_states(
-                state,
-                hovered_node.or(host_hover).or(bar_owner),
-                primary.pressed.filter(|_| pointer.any_held),
-            );
+            let held_pressed = primary.pressed.filter(|_| pointer.any_held);
+            reduce::refresh_pseudo_states(state, hovered_node.or(host_hover).or(bar_owner), held_pressed);
+            reduce::refresh_slider_thumb_part_states(state, hovered_node, held_pressed, canvas_position);
 
             scrolling.pan(state, panned, now);
             answer.hover_stale |= scrolling.publish(state, stream.as_mut(), entity, window, modifiers);

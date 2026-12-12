@@ -106,6 +106,8 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UiActionEvent) {
             if let (Ok(UiValueData::Boolean(checked)), "create-git") = (value.data(), event.authored_id()) {
                 state.controller.set_git_init(checked.get());
                 state.revision += 1;
+            } else if event.authored_id() == "template-radio" {
+                run(state, "template", event.item_text_key());
             }
         }
         Some(UiActionPayloadData::Value(_))
