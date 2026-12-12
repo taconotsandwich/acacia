@@ -180,6 +180,9 @@ pub fn open_as(
     // A popup raised where a pointer was belongs to whatever the pointer was
     // in, so an anchor of no element still finds the popup it hangs off.
     let owner = opening.within.and_then(|node| state.innermost_popup(node));
+    if !state.popups.is_open(node) && authored::is_auto_popover(state.view(), node) {
+        hide_other_auto_popovers(state, stream.as_deref_mut(), canvas, node, owner, modifiers);
+    }
     if !state.open_popup_owned(node, opening.anchor, opening.placement, opening.behavior, owner) {
         return false;
     }
@@ -204,6 +207,51 @@ pub fn open_as(
         }),
     );
     true
+}
+
+/// Close every open auto popover that is not an ancestor of `node`, which is
+/// what showing an auto popover does first (HTML §6.12.2, "hide all popovers
+/// until" its topmost popover ancestor). Its ancestors are the popups it is
+/// written inside and the one it is opened from, `owner`, with each of their
+/// owners in turn. Manual and hint popovers, dialogs and menus stay.
+fn hide_other_auto_popovers(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: Entity,
+    node: u32,
+    owner: Option<u32>,
+    modifiers: UiActionModifiers,
+) {
+    let written_in = state
+        .view()
+        .parent(node)
+        .and_then(|parent| state.innermost_popup(parent));
+    let mut ancestors = Vec::new();
+    for start in [owner, written_in] {
+        let mut current = start;
+        while let Some(popup) = current.filter(|popup| !ancestors.contains(popup)) {
+            ancestors.push(popup);
+            current = state.popups.entry(popup).and_then(|open| open.owner);
+        }
+    }
+    let others: Vec<u32> = state
+        .popups
+        .iter()
+        .map(|open| open.node)
+        .filter(|&open| !ancestors.contains(&open) && authored::is_auto_popover(state.view(), open))
+        .collect();
+    for other in others {
+        if state.popups.is_open(other) {
+            close(
+                state,
+                stream.as_deref_mut(),
+                canvas,
+                other,
+                UiPopupReason::Replaced,
+                modifiers,
+            );
+        }
+    }
 }
 
 /// Close one popup and everything it opened, saying why each went.

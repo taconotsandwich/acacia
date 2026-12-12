@@ -17,6 +17,24 @@ fn open(world: &World, canvas: acacia_core::Entity, selector: &str) -> bool {
     up(world, canvas, node_index(world, canvas, selector))
 }
 
+/// Interest follows keyboard focus as it follows the pointer: a control Tab
+/// lands on shows its `interestfor` hint, and the hint goes when focus moves
+/// on to the next control, which shows its own.
+#[test]
+fn keyboard_focus_shows_the_hint_its_interestfor_names() {
+    let (mut world, canvas) = world();
+    let away = [300.0, 300.0];
+    rest(&mut world, away);
+    tab_key(&mut world);
+    assert_eq!(focused(&world, canvas), Some(node_index(&world, canvas, "#move")));
+    rest(&mut world, away);
+    assert!(open(&world, canvas, "#move-tip"));
+    tab_key(&mut world);
+    rest(&mut world, away);
+    assert!(!open(&world, canvas, "#move-tip"));
+    assert!(open(&world, canvas, "#play-tip"));
+}
+
 /// A hint is as wide as its words and 8px of room either side, 24px tall,
 /// centred 5px under the control it is written in, and its caret hangs off
 /// its top edge at the control's middle.

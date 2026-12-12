@@ -418,6 +418,64 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         assert!(!up(&world, canvas, req_dlg));
     }
 
+    /// HTML §4.10.6: a built-in command fires `command` at its target, naming
+    /// the command, before the target opens; a custom one fires only its own.
+    #[test]
+    fn a_built_in_command_fires_command_at_its_target_before_it_runs() {
+        const COMMAND: (UiEventId, UiEventPhase) = (UiEventId::Command, UiEventPhase::End);
+        let html = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+[popover] { width: 50px; height: 20px; margin: 0; padding: 0; }
+</style></head><body>
+<div id="pop" popover="manual">P</div>
+<button id="show-pop" command="show-popover" commandfor="pop"></button>
+<button id="custom" command="--refresh" commandfor="pop"></button>
+<button id="unknown" command="explode" commandfor="pop"></button>
+</body></html>"#;
+        let (mut world, canvas) = navigation_world(html);
+        settle(&mut world);
+        let pop = node_index(&world, canvas, "#pop");
+        let commands = |world: &mut World, selector: &str| {
+            let node = node_index(world, canvas, selector);
+            {
+                let store = world.resource_mut::<UiDocumentStore>();
+                store.get_mut(canvas).unwrap().focused_node = Some(node);
+            }
+            hold_keys(world, &["Enter"]);
+            let fired: Vec<_> = {
+                let queue = world.resource::<acacia_events::EngineEventQueue>();
+                let actions = queue.current_frame_ui_actions();
+                actions
+                    .iter()
+                    .filter(|record| record.event.what() == COMMAND)
+                    .map(|record| match record.event.payload.data() {
+                        Ok(UiActionPayloadData::Command(command)) => (record.node, command.action),
+                        other => panic!("command carries its command, got {other:?}"),
+                    })
+                    .collect()
+            };
+            let kinds = frame_kinds(world);
+            hold_keys(world, &[]);
+            settle(world);
+            (fired, kinds)
+        };
+
+        let (fired, kinds) = commands(&mut world, "#show-pop");
+        assert_eq!(fired, [(pop, acacia_ui_api::UiActionId::from_name("show-popover"))]);
+        let command = kinds.iter().position(|kind| *kind == COMMAND).unwrap();
+        let opened = kinds
+            .iter()
+            .position(|kind| *kind == (UiEventId::Popup, UiEventPhase::Start))
+            .unwrap();
+        assert!(command < opened, "{kinds:?}");
+        assert!(up(&world, canvas, pop));
+
+        let (fired, _) = commands(&mut world, "#custom");
+        assert_eq!(fired, [(pop, acacia_ui_api::UiActionId::from_name("refresh"))]);
+        let (fired, _) = commands(&mut world, "#unknown");
+        assert!(fired.is_empty(), "an unknown command fires nothing: {fired:?}");
+    }
+
     #[test]
     fn modal_dialog_backdrop_targets_dialog_and_closedby_any_light_dismisses_outside_box() {
         let html = r#"<html><head><style>

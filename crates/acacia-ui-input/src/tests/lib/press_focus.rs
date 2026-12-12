@@ -524,10 +524,14 @@ html, body { margin: 0; padding: 0; width: 400px; height: 300px; }
         vec![(entity, go)]
     );
 
-    // 3. Clicking child of command="show-popover" commandfor="pop" opens popover without firing --outer.
+    // 3. Clicking child of command="show-popover" commandfor="pop" opens popover without firing --outer;
+    // the only command is the built-in's, at #pop.
     click_at(&mut world, [30.0, 55.0]);
     assert!(canvas(&world, entity).popups.is_open(pop));
-    assert!(addressed(&world, (UiEventId::Command, UiEventPhase::End)).is_empty());
+    assert_eq!(
+        addressed(&world, (UiEventId::Command, UiEventPhase::End)),
+        vec![(entity, pop)]
+    );
 
     // 4. Clicking child of a plain button stops at the button and does not leak to --outer.
     click_at(&mut world, [30.0, 95.0]);
