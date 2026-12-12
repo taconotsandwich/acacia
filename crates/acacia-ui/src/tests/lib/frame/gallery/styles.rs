@@ -78,8 +78,9 @@ fn declaration(name: &str, value: &str) {
         diagnostics.is_empty() && !declarations.is_empty(),
         "gallery declaration {name}: {value} must parse: {diagnostics:?}"
     );
+    let (companions, _) = acacia_ui_style::parse_inline_style_with_diagnostics(companion);
     let mut expected = ComputedStyle::default();
-    for declaration in declarations {
+    for declaration in companions.into_iter().chain(declarations) {
         let computed = declaration
             .value
             .compute(&Default::default(), &Default::default())
@@ -87,6 +88,7 @@ fn declaration(name: &str, value: &str) {
         let descriptor = acacia_ui_style::property::registry::descriptor_of(&computed.value);
         descriptor.apply(&mut expected, &computed.value);
     }
+    settle_line_widths(&mut expected);
     if let Some(descriptor) = descriptor_by_name(name) {
         assert!(
             !descriptor.changed(&expected, authored),
@@ -103,6 +105,27 @@ fn declaration(name: &str, value: &str) {
                 descriptor.name()
             );
         }
+    }
+}
+
+/// A border side's computed width is zero where its style draws nothing (CSS
+/// Backgrounds 3 § 3.3), and so is the outline's (CSS Basic UI 4 § 4.2): the
+/// width an author wrote, or the initial `medium`, takes no space until a
+/// style draws it.
+fn settle_line_widths(style: &mut ComputedStyle) {
+    let sides = [
+        (style.border_style.top, &mut style.border_width.top),
+        (style.border_style.right, &mut style.border_width.right),
+        (style.border_style.bottom, &mut style.border_width.bottom),
+        (style.border_style.left, &mut style.border_width.left),
+    ];
+    for (side_style, width) in sides {
+        if !side_style.draws() {
+            *width = acacia_ui_style::LengthPercentage::Px(0.0);
+        }
+    }
+    if !style.outline_style.draws() {
+        style.outline_width = 0.0;
     }
 }
 

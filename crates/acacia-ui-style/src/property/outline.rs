@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// CSS `outline-style`: how an outline is drawn, and whether it is drawn.
 ///
-/// The initial value is `none`, which is also what makes `outline-width` a used
+/// The initial value is `none`, which also makes the computed `outline-width`
 /// zero: an outline nobody asked for takes no ink and no space. CSS names five
 /// more styles (`double`, `groove`, `ridge`, `inset`, `outset`); they are absent
 /// rather than aliased, so an author who writes one is told the value was not
