@@ -1,3 +1,5 @@
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use super::*;
 
 fn project_without_ui() -> tempfile::TempDir {
@@ -86,7 +88,7 @@ fn player_without_ui_still_rejects_a_game_document_binding() {
     write_project_registry(
         root,
         &format!(
-            r#"schema = 1
+            r#"schema = {FIXTURE_REGISTRY_SCHEMA}
 [[assets]]
 id = "{id}"
 path = "assets/ui/hud.html"

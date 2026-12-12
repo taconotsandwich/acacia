@@ -2,7 +2,7 @@ use alloc::sync::Arc;
 use std::collections::HashMap;
 use std::path::{Component, Path, PathBuf};
 
-use acacia_asset::AssetGroupV1;
+use acacia_asset::AssetGroup;
 use acacia_core::AssetId;
 
 use crate::catalog::{CatalogEntry, GroupDescriptor};
@@ -18,11 +18,11 @@ fn extract_group_entry_bytes(
     data: &[u8],
     source: &str,
 ) -> Result<Vec<u8>, AssetError> {
-    let asset_group = AssetGroupV1::from_bytes(data)
-        .map_err(|error| AssetError::Provider(format!("invalid asset group V1 {source}: {error}")))?;
+    let asset_group = AssetGroup::from_bytes(data)
+        .map_err(|error| AssetError::Provider(format!("invalid asset group {source}: {error}")))?;
     if asset_group.compression() != group.compression {
         return Err(AssetError::Provider(format!(
-            "asset group V1 {source} uses {:?} compression, catalog requires {:?}",
+            "asset group {source} uses {:?} compression, catalog requires {:?}",
             asset_group.compression(),
             group.compression
         )));
@@ -30,7 +30,7 @@ fn extract_group_entry_bytes(
 
     let record = asset_group
         .record(entry.asset_id)
-        .ok_or_else(|| AssetError::Provider(format!("asset group V1 {source} has no record for {}", entry.asset_id)))?;
+        .ok_or_else(|| AssetError::Provider(format!("asset group {source} has no record for {}", entry.asset_id)))?;
     if record.offset != entry.offset {
         return Err(AssetError::Provider(format!(
             "record for {} in {source} has offset {}, catalog says {}",
@@ -46,7 +46,7 @@ fn extract_group_entry_bytes(
 
     let encoded = asset_group.encoded_asset(entry.asset_id).ok_or_else(|| {
         AssetError::Provider(format!(
-            "asset group V1 {source} payload for {} is unavailable",
+            "asset group {source} payload for {} is unavailable",
             entry.asset_id
         ))
     })?;

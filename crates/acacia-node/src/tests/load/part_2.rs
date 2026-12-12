@@ -5,11 +5,11 @@ fn scripting_off_rejects_reference_tables_instead_of_dropping_them() {
     let error = load_node(
         &mut world,
         &setup_registry(),
-        r#"
+        &format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "References"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -20,7 +20,7 @@ dimension = "general"
 [node.refs.1]
 type_id = "1"
 fixed = []
-"#,
+"#),
     )
     .unwrap_err();
     assert!(matches!(error, NodeError::ReferenceTable { .. }));
@@ -115,7 +115,7 @@ fn reference_node_toml(refs: &str) -> String {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "References"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -538,7 +538,7 @@ fn missing_type_node_file() -> crate::file::NodeFile {
         header: crate::file::NodeHeader {
             id: Uuid::from_u128(1),
             name: "Missing reference types".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: crate::file::NodeSettings::default(),
         },
         nodes: vec![crate::file::NodeData {

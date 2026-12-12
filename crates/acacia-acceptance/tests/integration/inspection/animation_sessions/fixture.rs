@@ -82,7 +82,8 @@ fn descriptor(skeleton: AssetId, idle: AssetId, jump: AssetId) -> AnimationGraph
 /// publishes a primary output with its subassets.
 fn publish(root: &Path, source: AssetId, outputs: &[(AssetId, Option<&str>, &str, Vec<u8>)]) {
     let target = ImportTarget::editor();
-    let mut registry = String::from("schema = 1\n");
+    let schema = acacia_asset::REGISTRY_SCHEMA;
+    let mut registry = format!("schema = {schema}\n");
     for (asset, subasset, type_name, _) in outputs {
         let path = match subasset {
             Some(subasset) => format!("{SOURCE}#{subasset}"),

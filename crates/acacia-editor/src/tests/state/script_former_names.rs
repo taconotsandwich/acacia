@@ -220,7 +220,7 @@ fn instance_script_layers_under_former_keys_preview_and_save_under_the_current_k
     node.overrides = Some(
         toml::from_str(&format!(
             r#"
-schema = 1
+schema = {schema}
 [scripts."{MOVER}"]
 pace = 9.0
 [nodes."{child}".scripts."{MOVER}"]
@@ -233,6 +233,7 @@ dimension = "general"
 pace = 4.0
 "#,
             child = Uuid::from_u128(0x702),
+            schema = acacia_node::node_instance::OVERRIDE_SCHEMA,
         ))
         .unwrap(),
     );

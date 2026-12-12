@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 include!("fixtures.rs");
 include!("frame_demand.rs");
 include!("entity_evaluation.rs");

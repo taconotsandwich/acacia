@@ -52,7 +52,8 @@ fn compile_doc(markup: &str) -> acacia_loader::Handle<CompiledUiDocument> {
 }
 
 fn build_catalog(entries: &[(&str, AssetId, &str)]) -> TomlCatalog {
-    let mut toml = String::from("schema = 1\n");
+    let schema = acacia_loader::catalog::TOML_CATALOG_SCHEMA;
+    let mut toml = format!("schema = {schema}\n");
     for (key, id, type_name) in entries {
         toml.push_str(&format!(
             "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"{type_name}\"\n\

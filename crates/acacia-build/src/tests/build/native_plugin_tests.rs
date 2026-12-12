@@ -288,10 +288,10 @@ enabled = ["acacia-import-gltf"]
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/main.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "World"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000030"
@@ -304,15 +304,15 @@ instance = "assets/hero.glb#node.acacia"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#,
+"#),
     )
     .unwrap();
 
     let imported_node = acacia_node::parse_node_file(
-        r#"[node_file]
+        &format!(r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000a1"
 name = "Hero"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000b1"
@@ -324,7 +324,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#,
+"#),
     )
     .unwrap();
     let imported_bytes = acacia_node::binary::write_binary(&imported_node).unwrap();

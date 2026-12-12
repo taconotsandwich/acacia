@@ -1,3 +1,5 @@
+use acacia_benchmark_support::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -184,7 +186,7 @@ fn fixture(script: &str, victim: bool) -> String {
         r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "Conformance"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "10000000-0000-0000-0000-000000000002"
 name = "gameplay"

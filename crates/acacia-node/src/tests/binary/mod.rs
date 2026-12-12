@@ -18,7 +18,7 @@ pub(super) fn make_test_tree() -> NodeFile {
         header: NodeHeader {
             id: node_file_id,
             name: "TestTree".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![
@@ -234,7 +234,7 @@ fn empty_node_round_trip() {
         header: NodeHeader {
             id: Uuid::parse_str("11111111-0000-0000-0000-000000000000").unwrap(),
             name: "Empty".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![],
@@ -258,7 +258,7 @@ fn node_with_instance_and_overrides_round_trip() {
         header: NodeHeader {
             id: Uuid::parse_str("dddddddd-0000-0000-0000-000000000000").unwrap(),
             name: "InstanceTree".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -300,7 +300,7 @@ fn node_with_scripts_round_trip() {
         header: NodeHeader {
             id: Uuid::parse_str("eeeeeeee-0000-0000-0000-000000000000").unwrap(),
             name: "ScriptTree".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -337,7 +337,7 @@ fn node_with_2d_transform_round_trip() {
         header: NodeHeader {
             id: Uuid::parse_str("99999999-0000-0000-0000-000000000000").unwrap(),
             name: "TwoDTree".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -375,7 +375,7 @@ fn node_with_both_2d_and_3d_transform_rejected() {
         header: NodeHeader {
             id: Uuid::parse_str("88888888-0000-0000-0000-000000000000").unwrap(),
             name: "InvalidTwoDTree".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -418,7 +418,7 @@ fn transformless_3d_node_preserves_dimension() {
         header: NodeHeader {
             id: Uuid::parse_str("77777777-0000-0000-0000-000000000000").unwrap(),
             name: "TransformlessRoot".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -457,7 +457,7 @@ fn single_root_tree(dimension: &str) -> NodeFile {
         header: NodeHeader {
             id: Uuid::parse_str("66666666-0000-0000-0000-000000000000").unwrap(),
             name: "DimTree".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -543,7 +543,7 @@ fn scaffolded_3d_root_with_children_survives_round_trip() {
         header: NodeHeader {
             id: Uuid::parse_str("55555555-0000-0000-0000-000000000000").unwrap(),
             name: "main".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![
@@ -580,15 +580,17 @@ fn scaffolded_3d_root_with_children_survives_round_trip() {
 #[test]
 fn unsupported_outer_or_node_file_format_version_rejected() {
     let mut data = write_binary(&make_test_tree()).unwrap();
-    data[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let version = u32::from_le_bytes(data[4..8].try_into().unwrap());
+    data[4..8].copy_from_slice(&(version + 1).to_le_bytes());
     let err = read_binary(&data).expect_err("unsupported pack must be rejected");
     assert!(matches!(err, NodeError::BinaryDe(_)));
 
     let mut tree = make_test_tree();
-    tree.header.format_version = u32::MAX;
+    let unsupported = crate::NODE_FILE_FORMAT + 1;
+    tree.header.format_version = unsupported;
     assert!(matches!(
         write_binary(&tree),
-        Err(NodeError::UnknownFormatVersion(value)) if value == u32::MAX
+        Err(NodeError::UnknownFormatVersion(value)) if value == unsupported
     ));
 }
 

@@ -137,7 +137,7 @@ fn imported_fragment_node_file() -> NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(0x800),
             name: "crate".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![
@@ -278,7 +278,7 @@ fn canonical_fragment_override_round_trips_in_canonical_encoding() {
         header: NodeHeader {
             id: Uuid::from_u128(0xBBB),
             name: "world".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![state.nodes[0].to_node_data().unwrap()],

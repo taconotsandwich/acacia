@@ -46,7 +46,7 @@ Package: `acacia-editor`. Zone: dev.
    set, waits at most `INSPECT_TIMEOUT`, and prints `PASS` or `FAIL`
    with the child's stderr.
 4. The child calls `open_in_process` and dispatches the play-mode
-   requests; `validate_snapshot` requires node file format version 1 and
+   requests; `validate_snapshot` requires the current node file format and
    a non-empty node list.
 
 ## Invariants and decisions

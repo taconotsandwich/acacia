@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -16,7 +18,9 @@ use crate::tilemap3d::{
 
 fn mesh_server(meshes: &[AssetId]) -> AssetServer {
     let bytes = encode_mesh(&cube_mesh()).unwrap();
-    let mut catalog = String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n");
+    let mut catalog = format!(
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n"
+    );
     let mut provider = MemoryProvider::new();
     for (index, id) in meshes.iter().enumerate() {
         catalog.push_str(&format!(

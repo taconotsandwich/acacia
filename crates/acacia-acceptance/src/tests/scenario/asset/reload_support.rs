@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use std::collections::BTreeSet;
 
 use acacia_core::{Asset, AssetId, Resource};
@@ -29,7 +31,7 @@ pub(super) fn reload_id() -> AssetId {
 pub(super) fn reload_catalog(id: AssetId, key: &str, type_name: &str) -> TomlCatalog {
     TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

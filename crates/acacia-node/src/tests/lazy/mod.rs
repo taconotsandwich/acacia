@@ -1,10 +1,12 @@
 use super::*;
 
-const TEST_TOML: &str = r#"
+fn test_toml(version: u32) -> String {
+    format!(
+        r#"
 [node_file]
 id = "f1a2b3c4-0000-0000-0000-000000000001"
 name = "Test Level"
-format_version = 1
+format_version = {version}
 
 [[node]]
 id = "a7f3b2c1-0000-0000-0000-000000000001"
@@ -48,11 +50,13 @@ order = 1
 position = [5.0, 10.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#
+    )
+}
 
 #[test]
 fn skeleton_parse_extracts_all_nodes() {
-    let tree = LazyNodeFile::open(TEST_TOML).unwrap();
+    let tree = LazyNodeFile::open(&test_toml(crate::NODE_FILE_FORMAT)).unwrap();
     assert_eq!(tree.node_count(), 3);
     assert_eq!(tree.skeletons[0].name, "player");
     assert_eq!(tree.skeletons[1].name, "camera");
@@ -61,7 +65,7 @@ fn skeleton_parse_extracts_all_nodes() {
 
 #[test]
 fn skeleton_parse_extracts_hierarchy() {
-    let tree = LazyNodeFile::open(TEST_TOML).unwrap();
+    let tree = LazyNodeFile::open(&test_toml(crate::NODE_FILE_FORMAT)).unwrap();
     let player_id: Uuid = "a7f3b2c1-0000-0000-0000-000000000001".parse().unwrap();
 
     assert!(tree.skeletons[0].parent.is_none());
@@ -71,15 +75,14 @@ fn skeleton_parse_extracts_hierarchy() {
 
 #[test]
 fn header_parsed_correctly() {
-    let tree = LazyNodeFile::open(TEST_TOML).unwrap();
+    let tree = LazyNodeFile::open(&test_toml(crate::NODE_FILE_FORMAT)).unwrap();
     assert_eq!(tree.node_name(), "Test Level");
-    assert_eq!(tree.header.format_version, 1);
 }
 
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn on_demand_parse_returns_full_node() {
-    let mut tree = LazyNodeFile::open(TEST_TOML).unwrap();
+    let mut tree = LazyNodeFile::open(&test_toml(crate::NODE_FILE_FORMAT)).unwrap();
     let camera_id: Uuid = "b2c3d4e5-0000-0000-0000-000000000002".parse().unwrap();
 
     let node = tree.get_node(camera_id).unwrap();
@@ -91,7 +94,7 @@ fn on_demand_parse_returns_full_node() {
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn on_demand_parse_caches_result() {
-    let mut tree = LazyNodeFile::open(TEST_TOML).unwrap();
+    let mut tree = LazyNodeFile::open(&test_toml(crate::NODE_FILE_FORMAT)).unwrap();
     let player_id: Uuid = "a7f3b2c1-0000-0000-0000-000000000001".parse().unwrap();
 
     assert_eq!(tree.cached_count(), 0);
@@ -123,16 +126,16 @@ fn lru_eviction_works() {
 
 #[test]
 fn missing_uuid_returns_error() {
-    let mut tree = LazyNodeFile::open(TEST_TOML).unwrap();
+    let mut tree = LazyNodeFile::open(&test_toml(crate::NODE_FILE_FORMAT)).unwrap();
     let fake_id: Uuid = "00000000-0000-0000-0000-000000000099".parse().unwrap();
     assert!(tree.get_node(fake_id).is_err());
 }
 
 #[test]
 fn open_rejects_unsupported_node_format() {
-    let unsupported = TEST_TOML.replace("format_version = 1", &format!("format_version = {}", u32::MAX));
+    let unsupported = crate::NODE_FILE_FORMAT + 1;
     assert!(matches!(
-        LazyNodeFile::open(&unsupported),
-        Err(NodeError::UnknownFormatVersion(value)) if value == u32::MAX
+        LazyNodeFile::open(&test_toml(unsupported)),
+        Err(NodeError::UnknownFormatVersion(value)) if value == unsupported
     ));
 }

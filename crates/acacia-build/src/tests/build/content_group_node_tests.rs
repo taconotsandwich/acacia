@@ -6,7 +6,7 @@
 #[cfg(feature = "acacia-rendering")]
 fn read_group_asset(path: &std::path::Path, asset_id: AssetId) -> (Vec<AssetId>, Vec<u8>) {
     let bytes = std::fs::read(path).unwrap();
-    let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
+    let group = acacia_asset::AssetGroup::from_bytes(&bytes).unwrap();
     let ids = group
         .records()
         .iter()
@@ -31,7 +31,7 @@ fn authored_camera_node(zoom: f64) -> acacia_node::NodeFile {
         r#"[node_file]
 id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
 name = "main"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"

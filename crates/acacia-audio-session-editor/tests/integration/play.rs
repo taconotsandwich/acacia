@@ -15,17 +15,22 @@ mod live;
 mod output;
 mod reflect_document;
 
-const WORLD: &str = r#"[node_file]
+fn world() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "AudioLive"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c8"
 name = "Root"
 dimension = "3d"
 order = 0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn output_turn() -> MutexGuard<'static, ()> {
     static OUTPUT: Mutex<()> = Mutex::new(());
@@ -49,7 +54,7 @@ fn audio_project() -> tempfile::TempDir {
 fn play(project: &Path) -> RuntimePlayBackend {
     crate::initialize_editor_registry();
     let mut backend = RuntimePlayBackend::new(&["acacia-audio"]);
-    let world: NodeFile = toml::from_str(WORLD).unwrap();
+    let world: NodeFile = toml::from_str(&world()).unwrap();
     backend.enter(&world, project).unwrap();
     backend
 }

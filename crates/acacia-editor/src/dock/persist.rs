@@ -100,7 +100,7 @@ pub fn load(
     validate_layout_file(&file, availability, managed).ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            format!("dock layout {} violates v1 invariants", path.display()),
+            format!("dock layout {} violates the layout invariants", path.display()),
         )
     })?;
     Ok(Some(RestoredLayout {

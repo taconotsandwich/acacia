@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId, Resource};
 use acacia_loader::{AssetError, AssetEvent, AssetLoader, LoadContext, Text, TomlCatalog};
@@ -237,7 +239,7 @@ fn reload_id() -> Result<AssetId, String> {
 fn reload_catalog(id: AssetId, key: &str, type_name: &str) -> Result<TomlCatalog, String> {
     TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

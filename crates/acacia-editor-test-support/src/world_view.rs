@@ -24,7 +24,7 @@ pub fn test_world(nodes: Vec<NodeData>) -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "World".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes,

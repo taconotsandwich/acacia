@@ -8,7 +8,7 @@ fn unload_label_removes_cached_handles() {
     let id2 = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -84,7 +84,7 @@ fn unload_label_keeps_external_readers_without_phantom_cache_entries() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -147,7 +147,7 @@ fn unload_label_does_not_affect_other_labels() {
     let id2 = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -224,7 +224,7 @@ fn unload_label_skips_in_flight_loads() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -289,7 +289,7 @@ fn unload_label_sync_loaded_assets() {
     let id3 = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

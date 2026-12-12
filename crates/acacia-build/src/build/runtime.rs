@@ -14,7 +14,7 @@ use crate::platform::{BuildProfile, TargetPlatform};
 use super::{BuildContext, CliError, node_capabilities::PackedNodeCapabilities, workspace_root};
 
 pub(super) const RUNTIME_BUILD_RECEIPT: &str = "runtime-build.toml";
-pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 1;
+pub(super) const RUNTIME_BUILD_RECEIPT_VERSION: u32 = 0;
 
 #[derive(Debug, Eq, PartialEq, serde::Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]

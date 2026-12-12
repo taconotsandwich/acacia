@@ -1,3 +1,5 @@
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use super::*;
 use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImporterActionIdentity,
@@ -12,7 +14,7 @@ fn canonicalize_file_expands_imported_model_fragment_instance() {
     let target = ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-        "schema = 1\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
+        "schema = {FIXTURE_REGISTRY_SCHEMA}\n\n[[assets]]\nid = \"{source_id}\"\npath = \"assets/hero.glb\"\nkey = \"project://assets/hero.glb\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"assets/hero.glb#node.acacia\"\nkey = \"project://assets/hero.glb#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();

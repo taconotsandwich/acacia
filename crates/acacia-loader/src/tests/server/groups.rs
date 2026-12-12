@@ -8,7 +8,7 @@ fn load_label_returns_group_handle() {
     let id2 = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -60,7 +60,7 @@ fn load_label_includes_failed_handle_when_dependency_start_errors() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -102,7 +102,7 @@ fn load_group_includes_failed_handle_when_dependency_start_errors() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -142,7 +142,7 @@ fn load_label_reports_failed_existing_handle_type_mismatch() {
     let id = AssetId::new();
     let base_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -162,7 +162,7 @@ keys = ["project://assets/asset.txt"]
     .unwrap();
     let override_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 2
@@ -211,7 +211,7 @@ fn load_group_reports_failed_existing_handle_type_mismatch() {
     let id = AssetId::new();
     let base_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -231,7 +231,7 @@ keys = ["project://assets/asset.txt"]
     .unwrap();
     let override_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 2
@@ -279,7 +279,7 @@ fn load_by_key_untyped_rejects_existing_handle_type_mismatch() {
     let id = AssetId::new();
     let base_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -299,7 +299,7 @@ keys = ["project://assets/asset.txt"]
     .unwrap();
     let override_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 2
@@ -348,7 +348,7 @@ fn load_by_id_untyped_loads_from_catalog() {
     let id = AssetId::new();
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -405,7 +405,7 @@ fn load_label_reuses_existing_handles() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -445,7 +445,7 @@ fn load_group_loads_by_group_id() {
     let id3 = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -510,7 +510,7 @@ fn preload_sets_critical_priority() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

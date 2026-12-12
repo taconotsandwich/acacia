@@ -5,7 +5,7 @@ expression: toml_str
 [node_file]
 id = "10000000-0000-0000-0000-000000000000"
 name = "CanonicalTree"
-format_version = 1
+format_version = 0
 
 [node_file.settings]
 

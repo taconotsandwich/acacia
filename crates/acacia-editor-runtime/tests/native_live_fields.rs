@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_ecs::LocalTransform3D;
 use acacia_editor_play::{LiveNodeEdit, PlayModeBackend};
 use acacia_editor_runtime::{ControlledClock, RuntimePlayBackend};
@@ -61,7 +63,7 @@ fn fixture() -> (tempfile::TempDir, NodeFile, RuntimePlayBackend) {
 [node_file]
 id = "10000000-0000-4000-8000-000000000001"
 name = "Native fields"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "20000000-0000-4000-8000-000000000001"

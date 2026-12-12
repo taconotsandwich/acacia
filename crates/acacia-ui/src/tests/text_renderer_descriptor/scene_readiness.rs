@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_app::App;
 use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
@@ -38,7 +40,7 @@ fn a_standalone_text_scene_settles_its_font_registry_before_activation() {
         r#"[node_file]
 id = "{}"
 name = "World text"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "{}"
 name = "Text"

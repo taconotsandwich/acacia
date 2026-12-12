@@ -1,3 +1,5 @@
+use crate::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_core::PackCompression;
 
 use super::*;
@@ -7,7 +9,7 @@ fn sample_toml() -> String {
     let id2 = AssetId::new();
     format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -131,7 +133,7 @@ fn composable_catalog_override() {
     let id = AssetId::new();
     let toml1 = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[entries]]
 asset_id = "{id}"
@@ -145,7 +147,7 @@ keys = ["project://assets/hero"]
     );
     let toml2 = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[entries]]
 asset_id = "{id}"
@@ -204,7 +206,7 @@ fn toml_catalog_rejects_duplicate_asset_ids() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[entries]]
 asset_id = "{id}"
@@ -239,7 +241,7 @@ fn toml_catalog_rejects_duplicate_keys() {
     let id2 = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[entries]]
 asset_id = "{id1}"
@@ -273,7 +275,7 @@ fn toml_catalog_resolves_only_exact_canonical_key() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[entries]]
 asset_id = "{id}"
@@ -304,7 +306,7 @@ fn toml_catalog_rejects_noncanonical_keys() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[entries]]
 asset_id = "{id}"
@@ -321,8 +323,9 @@ keys = ["assets/ui/crosshair.png"]
 
 #[test]
 fn toml_catalog_rejects_duplicate_group_ids() {
-    let toml_str = r#"
-schema = 1
+    let toml_str = &*format!(
+        r#"
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -333,7 +336,8 @@ compression = "none"
 id = 1
 file = "b.bin"
 compression = "none"
-"#;
+"#
+    );
 
     let err = match TomlCatalog::from_toml(toml_str) {
         Ok(_) => panic!("duplicate group id should be rejected"),

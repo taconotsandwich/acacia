@@ -236,7 +236,7 @@ impl EditorState {
         let baseline_table = baseline_owners
             .get(owner.name())
             .and_then(acacia_binary::Value::as_table);
-        let mut overrides = v1_override_delta(self.nodes[root_index].overrides.as_ref(), &meta.instance_root_id)?;
+        let mut overrides = read_override_delta(self.nodes[root_index].overrides.as_ref(), &meta.instance_root_id)?;
         match next_table.get(root_field) {
             Some(value) if baseline_table.and_then(|table| table.get(root_field)) != Some(value) => {
                 set_override_owner_field(

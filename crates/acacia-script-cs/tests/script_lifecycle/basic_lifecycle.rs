@@ -131,7 +131,7 @@ fn serialized_asset_ref_nodeasset_loads_and_instantiates() {
         r#"[node_file]
 id = "{tree_id}"
 name = "Serialized Prefab"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_id}"

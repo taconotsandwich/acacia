@@ -106,7 +106,7 @@ fn a_typed_importer_refusal_names_its_source_field_in_the_failure() {
     let source_path = assets.join("material.acaciadata");
     std::fs::write(
         &source_path,
-        "type = \"acacia.material.materialshader\"\nschema = 2\n\
+        "type = \"acacia.material.materialshader\"\n\
          shader = \"project://assets/missing.wgsl\"\n",
     )
     .unwrap();

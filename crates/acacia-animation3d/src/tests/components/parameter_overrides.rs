@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use crate::graph::descriptor::ParameterKind;
 use crate::graph::node::{AnimationGraph, GraphNode};
@@ -208,7 +210,7 @@ fn a_graph_is_pending_only_while_it_can_still_arrive() {
 
     let mut cataloged = AssetServer::new();
     let catalog = format!(
-        "schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
          [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\n\
          content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
          keys = [\"project://assets/graph.acaciadata\"]\n",

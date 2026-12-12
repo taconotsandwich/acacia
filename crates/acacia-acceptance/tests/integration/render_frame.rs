@@ -7,6 +7,8 @@
 //! cargo test -p acacia-acceptance --features package-parity --test integration -- render_frame::
 //! ```
 
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use std::sync::{Mutex, MutexGuard};
 
 use acacia_editor_play::PlayModeBackend;
@@ -37,10 +39,12 @@ mod game_view_water;
 #[path = "render_frame/shared_frames.rs"]
 mod shared_frames;
 
-const CAMERA_SCENE: &str = r#"[node_file]
+fn camera_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "RenderTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c1"
@@ -54,7 +58,10 @@ ClearColorR = 0.05
 ClearColorG = 0.55
 ClearColorB = 0.65
 ClearColorA = 1.0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 // A camera plus an animated node, written the way the editor saves a scene:
 // components keyed by stable descriptor id rather than by name. Canonicalization
@@ -62,10 +69,12 @@ ClearColorA = 1.0
 // (267c3952-600c-59c9-a66a-1cdf91bddbbb) reaches the world loader as-is and the
 // load fails with "unknown component" unless the project's
 // `acacia-animation3d` engine package registered it first.
-const ANIMATED_SCENE: &str = r#"[node_file]
+fn animated_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ae"
 name = "AnimatedTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000e1"
@@ -94,14 +103,19 @@ dimension = "3d"
 [node.components.267c3952-600c-59c9-a66a-1cdf91bddbbb.fields]
 17ed646f-2c2e-5b4e-b8c7-55108950a3ee = 1.0
 2003feab-64c3-541d-b854-4d0debbbe0cc = 0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 const UI_DOCUMENT_ID: &str = "11111111-1111-4111-8111-111111111111";
 
-const UI_SCENE: &str = r#"[node_file]
+fn ui_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ad"
 name = "UiOverlayTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000f2"
@@ -122,7 +136,10 @@ PixelsPerUnit = 100.0
 WorldSize = [1.0, 1.0]
 DepthTest = true
 FaceCamera = false
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 // Every `render_frame` call in this binary builds its own app stack: a fresh
 // graphics instance, an adapter enumeration, and pipelines, all torn down again
@@ -233,7 +250,7 @@ fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
 #[test]
 fn render_camera_clear_to_image() {
     crate::initialize_editor_registry();
-    let world: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse world");
+    let world: NodeFile = toml::from_str(&camera_scene()).expect("parse world");
     let project = scratch_project(RENDER_3D);
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     let out = std::env::temp_dir().join("acacia-render-test-camera.png");
@@ -296,7 +313,7 @@ fn compiled_ui_document(markup: &str) -> Vec<u8> {
 #[test]
 fn render_ui_canvas_overlay_to_image() {
     crate::initialize_editor_registry();
-    let world: NodeFile = toml::from_str(UI_SCENE).expect("parse UI world");
+    let world: NodeFile = toml::from_str(&ui_scene()).expect("parse UI world");
     let project = scratch_project(&["acacia-rendering", "acacia-ui"]);
     let ui_dir = project.path().join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
@@ -305,7 +322,7 @@ fn render_ui_canvas_overlay_to_image() {
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).expect("begin project import write");
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        r#"schema = 1
+        r#"schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "{UI_DOCUMENT_ID}"
@@ -391,7 +408,7 @@ importer_id = "ui-document"
 #[test]
 fn render_animated_scene_installs_project_engine_packages() {
     crate::initialize_editor_registry();
-    let world: NodeFile = toml::from_str(ANIMATED_SCENE).expect("parse animated world");
+    let world: NodeFile = toml::from_str(&animated_scene()).expect("parse animated world");
     let project = scratch_project(&["acacia-rendering", "acacia-rendering3d", "acacia-animation3d"]);
 
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);

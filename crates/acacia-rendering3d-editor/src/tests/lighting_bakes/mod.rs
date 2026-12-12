@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 use acacia_editor::state::EditorState;
 use acacia_light3d::{LightingBakeProfile, ProbeVolumeData};
@@ -10,10 +12,11 @@ fn saved() -> (tempfile::TempDir, EditorSession) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::create_dir(project.path().join("assets")).unwrap();
-    let source = r#"[node_file]
+    let source = &*format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-000000000071"
 name = "Scene"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "00000000-0000-0000-0000-000000000072"
 name = "Probes"
@@ -36,7 +39,8 @@ casts_shadows = true
 contact_shadows = false
 angular_diameter = 0.53
 shadow_resolution = 1024
-"#;
+"#
+    );
     std::fs::write(project.path().join("assets/scene.acacia"), source).unwrap();
     let mut state = EditorState::default();
     state.set_project("Lighting", project.path().to_string_lossy(), "Ready");

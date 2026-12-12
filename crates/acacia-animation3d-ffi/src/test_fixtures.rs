@@ -3,6 +3,8 @@
 //! with `test-fixtures`, which `.config/just/managed-native-ffi` and the engine
 //! test project turn on, so no shipped runtime exports it.
 
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use std::cell::RefCell;
 
 use acacia_animation2d::{AnimationPlugin2D, PlaybackDirection, SpriteAnimationClip};
@@ -50,7 +52,7 @@ fn app_world(app: &mut App) -> &mut World {
 /// The key's extension picks between loaders of one asset type.
 fn catalog_asset(server: &mut AssetServer, id: AssetId, type_name: &str, extension: &str) {
     let catalog = format!(
-        "schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
          [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{type_name}\"\n\
          content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
          keys = [\"project://assets/{id}.{extension}\"]\n"

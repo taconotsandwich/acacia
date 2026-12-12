@@ -20,7 +20,19 @@ fn packs_acacia_source_and_tags_node() {
     let asset_dir = temp();
     let cache_dir = temp();
     let source = asset_dir.join("player.acacia");
-    let toml = b"[node_file]\nid = \"00000000-0000-0000-0000-000000000000\"\nname = \"fixture\"\nformat_version = 1\n\n[[node]]\nid = \"00000000-0000-0000-0000-000000000001\"\nname = \"Root\"\ndimension = \"2d\"\n";
+    let toml = format!(
+        r#"[node_file]
+id = "00000000-0000-0000-0000-000000000000"
+name = "fixture"
+format_version = {node_format}
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Root"
+dimension = "2d"
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    );
     fs::write(&source, toml).expect("write source");
 
     let ctx = make_ctx(&cache_dir, &source);

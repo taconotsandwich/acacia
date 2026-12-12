@@ -1,3 +1,5 @@
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use super::*;
 
 #[test]
@@ -35,7 +37,7 @@ fn a_reference_to_an_imported_source_outside_the_batch_fails_the_plan() {
     let source = AssetId::new();
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "{source}"

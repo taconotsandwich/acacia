@@ -2,6 +2,8 @@
 //! capture of a world whose camera clears to the sky is the frame the built
 //! player renders of it, byte for byte, and that frame is the sky.
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_core::AssetId;
 use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::gpu_or_skip;
@@ -61,7 +63,7 @@ fn sky_world() -> NodeFile {
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ca"
 name = "SkyParity"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c1"

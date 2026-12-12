@@ -279,7 +279,7 @@ fn test_animation_evaluate_autoloads_catalog_graph() {
     let graph = make_simple_graph();
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

@@ -6,7 +6,7 @@ const AUDIO_EVENT: &str = "type = \"acacia.audio.audioevent\"\nname = \"step\"\n
 #[test]
 fn an_audio_data_asset_points_at_the_audio_editor_instead_of_editing() {
     let (temp, mut state, service, asset_id, _file) = project_with_data_asset(
-        Some(DATA_MANIFEST_FIXTURE),
+        Some(&data_manifest_fixture()),
         "assets/audio/step.acaciadata",
         AUDIO_EVENT,
     );

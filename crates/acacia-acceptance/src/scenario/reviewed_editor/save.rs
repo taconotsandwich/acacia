@@ -4,7 +4,7 @@ use acacia_editor::session::{EditorCommandResult, EditorRefreshHint};
 use crate::{ScenarioScope, scenario::read_bounded_regular_file};
 
 use super::{
-    fixture::{CAMERA_ID, EXPECTED_SAVED_WORLD, WORLD_PATH},
+    fixture::{CAMERA_ID, WORLD_PATH, expected_saved_world},
     projection::{
         SessionProjection, capture_session, initial_projection, qualify_plain_success, qualify_project_root,
         renamed_projection, reopened_saved_projection, saved_projection,
@@ -106,7 +106,7 @@ impl SaveState {
             .initial_bytes
             .as_ref()
             .map_err(|error| format!("read initial editor world: {error}"))?;
-        if initial_bytes == EXPECTED_SAVED_WORLD.as_bytes() {
+        if initial_bytes == expected_saved_world().as_bytes() {
             return Err("initial fixture already equals the reviewed saved bytes".to_owned());
         }
         let result = self.result()?;
@@ -120,11 +120,11 @@ impl SaveState {
             .saved_bytes
             .as_ref()
             .map_err(|error| format!("read saved editor world: {error}"))?;
-        if saved != EXPECTED_SAVED_WORLD.as_bytes() {
+        if saved != expected_saved_world().as_bytes() {
             return Err(format!(
                 "saved world digest {} differs from reviewed canonical digest {}",
                 hash_bytes(saved),
-                hash_bytes(EXPECTED_SAVED_WORLD.as_bytes())
+                hash_bytes(expected_saved_world().as_bytes())
             ));
         }
         let reopened = result

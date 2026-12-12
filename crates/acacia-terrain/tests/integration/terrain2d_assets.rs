@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_core::Aabb2D;
 use std::time::{Duration, Instant};
 
@@ -142,8 +144,9 @@ fn profile_dependency_graph_loads_headless_and_builds_the_mesh() {
             profile_bytes,
         ),
     ];
-    let mut catalog =
-        String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"terrain.bin\"\ncompression = \"none\"\n\n");
+    let mut catalog = format!(
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n\n[[groups]]\nid = 1\nfile = \"terrain.bin\"\ncompression = \"none\"\n\n"
+    );
     let mut provider = MemoryProvider::new();
     for (id, type_name, key, bytes) in assets {
         catalog.push_str(&catalog_entry(id, type_name, key, &bytes));

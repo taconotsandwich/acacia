@@ -206,11 +206,13 @@ fn headless_host_world_asset_and_console_routes_workflow() {
     assert_eq!(gain, 0.5);
 }
 
-pub(super) const EMITTER_PREFAB_TOML: &str = r#"
+pub(super) fn emitter_prefab_toml() -> String {
+    format!(
+        r#"
 [node_file]
 id = "11111111-1111-1111-1111-111111111111"
 name = "emitter"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "22222222-2222-2222-2222-222222222222"
@@ -219,4 +221,7 @@ dimension = "general"
 
 [node.components.HeadlessEmitter]
 gain = 1.5
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}

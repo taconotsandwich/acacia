@@ -297,7 +297,7 @@ fn project_save_boundary_sweeps_preexisting_orphan_cycle_before_writing() {
     let header = NodeHeader {
         id: Uuid::new_v4(),
         name: "main".to_string(),
-        format_version: 1,
+        format_version: acacia_node::NODE_FILE_FORMAT,
         settings: NodeSettings::default(),
     };
     state.set_world_document("assets/worlds/main.acacia", &header);
@@ -324,7 +324,7 @@ pub(super) fn graph_reference_node_asset_file(node: &Node) -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "graph_reference_asset".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![node.to_node_data().unwrap()],

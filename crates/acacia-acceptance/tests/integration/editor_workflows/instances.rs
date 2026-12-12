@@ -17,7 +17,7 @@ fn headless_node_instance_override_workflow() {
     let node_asset_rel = "assets/node_assets/emitter.acacia";
     let node_asset_path = project_dir.join(node_asset_rel);
     std::fs::create_dir_all(node_asset_path.parent().unwrap()).unwrap();
-    std::fs::write(&node_asset_path, EMITTER_PREFAB_TOML).unwrap();
+    std::fs::write(&node_asset_path, emitter_prefab_toml()).unwrap();
 
     let root_id = host.session.snapshot().nodes[0].id.clone();
     let instantiated = host.dispatch(

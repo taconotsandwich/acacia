@@ -2,7 +2,7 @@
 
 use acacia_editor::viewport::ViewportSurfaceKind;
 
-use acacia_image::{ATEX_MAGIC, ATEX_V1, ImageFormat, Texture};
+use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat, Texture};
 use acacia_loader::AssetServer;
 
 use super::*;
@@ -10,7 +10,7 @@ use super::*;
 /// A one-texel cubemap face of `rgba`, loaded the way an imported texture is.
 pub fn face(r: &ViewportRenderer, rgba: [u8; 4]) -> AssetId {
     let mut atex = ATEX_MAGIC.to_vec();
-    for word in [ATEX_V1, 1, 1, ImageFormat::Rgba8.stable_id(), 1, 4] {
+    for word in [ATEX_VERSION, 1, 1, ImageFormat::Rgba8.stable_id(), 1, 4] {
         atex.extend_from_slice(&word.to_le_bytes());
     }
     atex.extend_from_slice(&rgba);

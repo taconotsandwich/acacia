@@ -1,5 +1,5 @@
 use crate::lighting::direct::scene::LitScene;
-use acacia_asset::encode_asset_group_v1;
+use acacia_asset::encode_asset_group;
 use acacia_core::{Asset, AssetId, PackCompression};
 use acacia_ecs::{Entity, GlobalTransform3D};
 use acacia_light3d::{ReflectionProbe, ReflectionProbeData};
@@ -97,7 +97,7 @@ pub(super) fn install_packed_assets<T: Asset>(
     let scene_id = AssetId::new();
     let ids: Vec<_> = payloads.iter().map(|_| AssetId::new()).collect();
     let inputs: Vec<_> = ids.iter().copied().zip(payloads.iter().map(Vec::as_slice)).collect();
-    let encoded = encode_asset_group_v1(PackCompression::None, &inputs).unwrap();
+    let encoded = encode_asset_group(PackCompression::None, &inputs).unwrap();
     let group = GroupDescriptor {
         id: GroupId(group_id),
         file: format!("lighting-{group_id}.bin"),

@@ -1,6 +1,8 @@
 //! The read-only rows a selected node asset's structure shows for the
 //! components and scripts of its selected node.
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use crate::presentation::asset_inspector::node_asset_inspector_rows;
 use crate::state::AssetEntry;
 use acacia_api_desc::ComponentCategory;
@@ -20,7 +22,7 @@ fn asset_structure_rows_fold_their_groups_and_sections() {
             r#"[node_file]
 id = "11111111-1111-4111-8111-111111111111"
 name = "Card"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{NODE}"

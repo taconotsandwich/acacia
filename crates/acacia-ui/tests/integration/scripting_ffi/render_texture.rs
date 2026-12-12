@@ -172,7 +172,7 @@ fn an_image_decoded_on_a_gpu_is_shown_at_once() {
     // A 1x1 RGBA8 ATEX texture.
     let mut image = acacia_image::ATEX_MAGIC.to_vec();
     for word in [
-        acacia_image::ATEX_V1,
+        acacia_image::ATEX_VERSION,
         1,
         1,
         acacia_image::ImageFormat::Rgba8.stable_id(),

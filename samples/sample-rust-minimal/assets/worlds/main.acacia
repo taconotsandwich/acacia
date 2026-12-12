@@ -1,7 +1,7 @@
 [node_file]
 id = "aeee1520-40a8-4dfc-99b0-c397a7d2789e"
 name = "main"
-format_version = 1
+format_version = 0
 
 [[node]]
 id = "febd67eb-aa32-4fc5-85fe-faea31130695"

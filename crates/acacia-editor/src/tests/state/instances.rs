@@ -18,7 +18,7 @@ fn editor_node_asset_expansion_matches_engine() {
         header: NodeHeader {
             id: Uuid::from_u128(0xAAA),
             name: "world".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![instance.to_node_data().unwrap()],

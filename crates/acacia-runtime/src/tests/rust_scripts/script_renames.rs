@@ -1,6 +1,8 @@
 //! A Rust script renamed with `#[script(formerly_named(..))]` keeps every scene
 //! that still stores it under one of its former names.
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::WorldAccess;
 use acacia_script_fields::PendingScriptFields;
@@ -27,7 +29,7 @@ fn load_and_attach(scripts: &str) -> (App, uuid::Uuid) {
         r#"[node_file]
 id = "{}"
 name = "World"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "{node}"
 name = "Mover"

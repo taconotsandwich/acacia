@@ -6,7 +6,7 @@ fn attach_world_document(state: &mut EditorState) {
     let header = NodeHeader {
         id: Uuid::new_v4(),
         name: "main".to_string(),
-        format_version: 1,
+        format_version: acacia_node::NODE_FILE_FORMAT,
         settings: NodeSettings::default(),
     };
     state.set_world_document("assets/worlds/main.acacia", &header);

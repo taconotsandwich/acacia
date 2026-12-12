@@ -1,3 +1,5 @@
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use super::*;
 
 #[test]
@@ -172,7 +174,7 @@ fn plain_3d_node_file(name: &str) -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: name.to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -207,7 +209,7 @@ fn publish_imported_node_subasset(project: &Path, model_path: &str, source: &Nod
     let target = ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-        "schema = 1\n\n[[assets]]\nid = \"{source_id}\"\npath = \"{model_path}\"\nkey = \"project://{model_path}\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{model_path}#node.acacia\"\nkey = \"project://{model_path}#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
+        "schema = {FIXTURE_REGISTRY_SCHEMA}\n\n[[assets]]\nid = \"{source_id}\"\npath = \"{model_path}\"\nkey = \"project://{model_path}\"\ntype_name = \"acacia.asset.model\"\n\n[assets.importer]\nimporter_id = \"test-model\"\n\n[assets.importer.settings]\n\n[[assets]]\nid = \"{subasset_id}\"\npath = \"{model_path}#node.acacia\"\nkey = \"project://{model_path}#node.acacia\"\ntype_name = \"acacia.node.nodeasset\"\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();

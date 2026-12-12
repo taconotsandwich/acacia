@@ -409,7 +409,7 @@ fn initial_model() -> ModelProjection {
     ModelProjection {
         world_id: WORLD_ID.to_owned(),
         world_name: "main".to_owned(),
-        format_version: 1,
+        format_version: acacia_node::NODE_FILE_FORMAT,
         setting_keys: Vec::new(),
         nodes: vec![
             three_d_node(WORLD_ROOT_ID, "World", true, None, 0, [0.0, 0.0, 0.0]),

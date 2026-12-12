@@ -10,7 +10,7 @@ fn single_root(name: &str, dimension: &str) -> (uuid::Uuid, NodeFile) {
         header: NodeHeader {
             id: uuid::Uuid::new_v4(),
             name: "World".into(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![NodeData {

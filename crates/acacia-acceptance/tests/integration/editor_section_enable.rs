@@ -110,7 +110,7 @@ fn project_state() -> EditorState {
         &NodeHeader {
             id: Uuid::new_v4(),
             name: "main".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
     );

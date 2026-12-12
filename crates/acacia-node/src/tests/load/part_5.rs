@@ -28,7 +28,7 @@ fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map()
         header: crate::file::NodeHeader {
             id: Uuid::from_u128(0x710),
             name: "scripted".into(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![NodeData {
@@ -55,7 +55,7 @@ fn load_node_with_resolver_accepts_native_scripted_instances_without_field_map()
 [node_file]
 id = "00000000-0000-0000-0000-000000000712"
 name = "world"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{instance_id}"
@@ -67,7 +67,7 @@ instance = "node_asset://scripted"
 position = [0.0, 0.0, 0.0]
 
 [node.overrides]
-schema = 1
+schema = {OVERRIDE_SCHEMA}
 
 [node.overrides.scripts."game::Enemy"]
 speed = 9
@@ -124,11 +124,11 @@ fn fully_qualified_descriptor_key_loads_without_short_alias_fallback() {
     );
     registry.register_with_component_descriptor::<Speed>("Speed", descriptor);
     let mut world = setup_world();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Descriptor Key"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -143,7 +143,7 @@ scale = [1.0, 1.0, 1.0]
 
 [node.components."acacia.node.Speed"]
 value = 2.5
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str).expect("descriptor key loads");
     let entity = result.all_entities[0];
@@ -158,11 +158,11 @@ value = 2.5
 fn unregistered_short_component_alias_is_rejected() {
     let registry = setup_registry();
     let mut world = setup_world();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Alias Rejection"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -177,7 +177,7 @@ scale = [1.0, 1.0, 1.0]
 
 [node.components.SpeedAlias]
 value = 2.5
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -395,11 +395,11 @@ fn round_trip_identity() {
 fn missing_parent_errors_without_spawning() {
     let registry = setup_registry();
     let missing_parent = "00000000-0000-0000-0000-fffffffffff0";
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Missing Parent Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -412,7 +412,7 @@ parent = "00000000-0000-0000-0000-fffffffffff0"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str);
@@ -428,11 +428,11 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn non_finite_transform_errors_without_spawning() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Invalid Transform Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -444,7 +444,7 @@ dimension = "3d"
 position = [nan, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str);
@@ -461,11 +461,11 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn zero_length_rotation_errors_without_spawning() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Invalid Rotation Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -477,7 +477,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 0.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str);

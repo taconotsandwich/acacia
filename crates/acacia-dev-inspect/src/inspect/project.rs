@@ -4,7 +4,7 @@ use std::path::Path;
 
 use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue, routes::api};
 
-const NODE_FILE_FORMAT_VERSION: u64 = 1;
+const NODE_FILE_FORMAT_VERSION: u64 = 0;
 
 fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), String> {
     match &response.error {

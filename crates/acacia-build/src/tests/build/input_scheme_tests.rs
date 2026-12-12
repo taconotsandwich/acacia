@@ -36,7 +36,7 @@ path = "Keyboard/Space"
             "controls.bin",
             &payload,
         );
-        write_project_registry(root, &format!("schema=1\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
+        write_project_registry(root, &format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
         write_settings_file(
             root,
             "settings/project/input.acaciadata",
@@ -102,7 +102,7 @@ path = "Keyboard/Space"
         "controls.bin",
         &payload,
     );
-    write_project_registry(root, &format!("schema=1\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
+    write_project_registry(root, &format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n[[assets]]\nid=\"{id}\"\npath=\"assets/controls.acaciadata\"\nkey=\"project://assets/controls.acaciadata\"\ntype_name=\"InputActionMapAsset\"\n[assets.importer]\nimporter_id=\"acaciadata\"\n[assets.importer.settings]\n"));
     write_settings_file(
         root,
         "settings/project/input.acaciadata",

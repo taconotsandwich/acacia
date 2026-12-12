@@ -17,7 +17,8 @@ pub mod counting_alloc;
 pub use counting_alloc::{ThreadCountingAllocator, allocations_during, bytes_allocated_during};
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
-const NODE_FILE_FORMAT: i64 = 1;
+/// The node file format a benchmark startup world must use.
+pub const NODE_FILE_FORMAT: i64 = 0;
 
 #[macro_export]
 macro_rules! criterion_case {
@@ -166,7 +167,10 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, String> {
         .and_then(|header| header.get("format_version"))
         .and_then(toml::Value::as_integer);
     if format_version != Some(NODE_FILE_FORMAT) {
-        return Err(format!("{} must use node-file format v1", startup_path.display()));
+        return Err(format!(
+            "{} must use node-file format {NODE_FILE_FORMAT}",
+            startup_path.display()
+        ));
     }
     Ok(workload_seed(id, [&manifest_text, &registry_text, &world_text]))
 }

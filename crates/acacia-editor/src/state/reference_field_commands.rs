@@ -19,9 +19,8 @@ use super::field_path::{
 };
 use super::field_values::{invalid_component_input, invalid_script_field};
 use super::node_instance_overrides::{
-    prune_overrides, remove_override_owner, remove_override_owner_field, remove_override_refs,
+    prune_overrides, read_override_delta, remove_override_owner, remove_override_owner_field, remove_override_refs,
     set_override_owner_field, set_override_owner_removed, set_override_owner_table, set_override_refs,
-    v1_override_delta,
 };
 use super::node_instances::ExpansionMeta;
 use super::script_field_defaults::{canonical_script_field_path, materialize_script_path, rename_former_script_keys};

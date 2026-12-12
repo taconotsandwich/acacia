@@ -19,11 +19,11 @@ fn sample_save_state() -> SaveState {
                 vec![EditorRefreshHint::World, EditorRefreshHint::Console],
             ),
             saved: Ok(saved_projection()),
-            saved_bytes: Ok(EXPECTED_SAVED_WORLD.as_bytes().to_vec()),
+            saved_bytes: Ok(expected_saved_world().as_bytes().to_vec()),
             reopen_error: None,
             reopened_root: Ok(()),
             reopened: Ok(reopened_saved_projection()),
-            reopened_bytes: Ok(EXPECTED_SAVED_WORLD.as_bytes().to_vec()),
+            reopened_bytes: Ok(expected_saved_world().as_bytes().to_vec()),
         }),
     }
 }
@@ -33,7 +33,7 @@ fn qualify_saved_bytes_rejects_unchanged_initial_and_mismatched_saved_bytes() {
     let mut valid = sample_save_state();
     valid.qualify_saved_bytes().unwrap();
 
-    valid.initial_bytes = Ok(EXPECTED_SAVED_WORLD.as_bytes().to_vec());
+    valid.initial_bytes = Ok(expected_saved_world().as_bytes().to_vec());
     assert!(valid.qualify_saved_bytes().unwrap_err().contains("already equals"));
 
     let mut wrong_saved = sample_save_state();

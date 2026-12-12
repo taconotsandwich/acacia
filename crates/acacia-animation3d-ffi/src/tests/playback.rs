@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_animation3d::ParameterLayout;
 use acacia_animation3d::montage::{BlendParams, Montage, MontageSection, SlotReplacement};
 use acacia_binary::typed_payload;
@@ -77,7 +79,7 @@ fn scene_of(asset: Montage) -> Scene {
     let mut server = AssetServer::new();
     server.register_loader(acacia_animation3d::montage::MontageLoader);
     let catalog = format!(
-        "schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
          [[entries]]\nasset_id = \"{id}\"\ntype_name = \"acacia.animation3d.montage\"\n\
          content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
          keys = [\"project://assets/montage.acaciadata\"]\n"

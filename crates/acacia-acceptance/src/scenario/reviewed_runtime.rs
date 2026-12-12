@@ -16,11 +16,13 @@ use partition::PartitionResult;
 const WORLD_PATH: &str = "assets/worlds/main.acacia";
 const FALLING_BODY: &str = "FallingBody";
 const ZERO_GRAVITY_BODY: &str = "ZeroGravityBody";
-const EXPECTED_RUNTIME_WORLD: &str = r#"
+fn expected_runtime_world() -> String {
+    format!(
+        r#"
 [node_file]
 id = "3eab85aa-baf0-48e5-95ad-65d7f8816ed7"
 name = "main"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "0c1ce500-786f-49e8-b572-728ac98b2c3f"
@@ -31,7 +33,10 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum RuntimeScenario {
@@ -402,7 +407,7 @@ fn require_frame(actual: u64, expected: u64) -> Result<(), String> {
 }
 
 fn reviewed_runtime_projection() -> Result<RuntimeNodeFileProjection, String> {
-    let world = parse_node_file(EXPECTED_RUNTIME_WORLD)
+    let world = parse_node_file(&expected_runtime_world())
         .map_err(|error| format!("parse reviewed runtime projection: {error}"))?;
     project_complete_node_file(&world)
 }

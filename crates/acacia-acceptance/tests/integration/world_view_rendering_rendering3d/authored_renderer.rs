@@ -35,8 +35,9 @@ enabled = ["acacia-rendering3d"]
             "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
         )
     };
+    let schema = acacia_asset::REGISTRY_SCHEMA;
     let registry = AssetRegistry::from_toml(&format!(
-        "schema = 1\n{}{}",
+        "schema = {schema}\n{}{}",
         asset_entry(
             RENDERER_ASSET_ID,
             "assets/rendering/default_renderer.acaciadata",

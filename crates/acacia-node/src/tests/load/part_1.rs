@@ -163,7 +163,7 @@ fn loaded_name_clones_mutates_and_drops_independently() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Name Clone"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"

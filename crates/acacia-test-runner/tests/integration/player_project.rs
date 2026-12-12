@@ -1,3 +1,5 @@
+use acacia_benchmark_support::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -175,16 +177,18 @@ startup_world = "assets/worlds/startup.acacia"
     .unwrap();
     fs::write(
         project.join("assets/worlds/startup.acacia"),
-        r#"[node_file]
+        &format!(
+            r#"[node_file]
 id = "20000000-0000-0000-0000-000000000001"
 name = "Packed startup"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "20000000-0000-0000-0000-000000000002"
 name = "packed startup"
 dimension = "general"
 [node.scripts."player_conformance::Gameplay"]
-"#,
+"#
+        ),
     )
     .unwrap();
 }

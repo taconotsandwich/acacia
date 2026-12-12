@@ -12,11 +12,13 @@ use crate::{
 const FRAME_COUNT: u32 = 3;
 const FIXTURE_NAME: &str = "sample-core";
 const WORLD_PATH: &str = "assets/worlds/main.acacia";
-const EXPECTED_RUNTIME_WORLD: &str = r#"
+fn expected_runtime_world() -> String {
+    format!(
+        r#"
 [node_file]
 id = "3eab85aa-baf0-48e5-95ad-65d7f8816ed7"
 name = "main"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "0c1ce500-786f-49e8-b572-728ac98b2c3f"
@@ -27,7 +29,10 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum LifecycleState {
@@ -42,7 +47,7 @@ fn runtime_play_lifecycle_preserves_the_reviewed_public_projection() {
     let source_identity = scope.plan().fixture().clone();
     let authored_source = read_and_parse(&source_identity.source_path.join(WORLD_PATH));
     let authored_projection = project_complete_node_file(&authored_source).unwrap();
-    let expected_runtime = parse_node_file(EXPECTED_RUNTIME_WORLD).unwrap();
+    let expected_runtime = parse_node_file(&expected_runtime_world()).unwrap();
     let reviewed_runtime_projection = project_complete_node_file(&expected_runtime).unwrap();
     assert_reviewed_core_roots(&authored_source);
     assert_reviewed_core_roots(&expected_runtime);

@@ -296,7 +296,7 @@ fn import_file_derives_subasset_identity_from_source_and_fragment() {
 
     let registry_toml = format!(
         r#"
-schema = 1
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "{source_id}"

@@ -138,7 +138,7 @@ fn node_plugin_registers_node_asset_loader() {
         r#"[node_file]
 id = "{node_file_id}"
 name = "Plugin Asset"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_id}"
@@ -266,7 +266,7 @@ fn minimal_node_file(name: &str) -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: name.to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![NodeData {
@@ -354,7 +354,7 @@ fn parsed_world_load_allows_multiple_roots_and_preserves_ids() {
     app.add_plugin(NodePlugin);
 
     let mut tree = minimal_node_file("Two Roots");
-    tree.header.format_version = 1;
+    tree.header.format_version = crate::NODE_FILE_FORMAT;
     tree.nodes[0].dimension = Some(NodeDimension::D3.as_serialized_key().to_string().into());
     let first_root_id = tree.nodes[0].id;
     let second_root_id = Uuid::new_v4();
@@ -449,7 +449,7 @@ fn node_asset_refs_are_collected_from_stable_component_fields() {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "Asset Refs".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![node],
@@ -505,7 +505,7 @@ fn node_asset_refs_can_use_component_owned_collector() {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "Custom Asset Refs".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![node],

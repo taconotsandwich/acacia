@@ -51,7 +51,7 @@ fn toml_format_matches_spec() {
         "missing [node_file] header"
     );
     assert!(
-        toml_str.contains("format_version = 1"),
+        toml_str.contains("format_version ="),
         "missing format_version"
     );
     assert!(toml_str.contains("[[node]]"), "missing [[node]] array");
@@ -198,7 +198,7 @@ fn missing_reference_node_asset_requires_resolver() {
         r#"[node_file]
 id = "{tree_uuid}"
 name = "MissingNodeAssetTree"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_uuid}"

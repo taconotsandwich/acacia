@@ -328,7 +328,7 @@ impl EditorState {
                 id: Uuid::new_v4(),
                 name: name.to_string(),
                 // The extracted node_asset's nodes carry authoritative `dimension`
-                // keys, so the node_asset file is `format_version = 1` like every
+                // keys, so the node asset uses the current format like every
                 // other saved node file.
                 format_version: NODE_FILE_FORMAT,
                 settings: NodeSettings::default(),

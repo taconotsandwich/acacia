@@ -84,14 +84,14 @@ fn authored_and_imported_sources_use_their_exact_representations() {
     std::fs::create_dir_all(project.path().join("assets/worlds")).unwrap();
     std::fs::write(
         project.path().join("assets/worlds/authored.acacia"),
-        "[node_file]\nformat_version = 1\n",
+        "[node_file]\nname = \"authored\"\n",
     )
     .unwrap();
     let (_, store) = write_imported_node(project.path(), b"packed-node", "acacia.node.nodeasset");
 
     assert_eq!(
         resolve_node_instance_source(project.path(), &store, &target(), "assets/worlds/authored.acacia",).unwrap(),
-        ResolvedNodeInstanceSource::AuthoredToml("[node_file]\nformat_version = 1\n".to_owned())
+        ResolvedNodeInstanceSource::AuthoredToml("[node_file]\nname = \"authored\"\n".to_owned())
     );
     assert_eq!(
         resolve_node_instance_source(project.path(), &store, &target(), "assets/hero.model#node.acacia",).unwrap(),

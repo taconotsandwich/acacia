@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::{
     acacia_node_asset_instantiate, acacia_node_asset_load_ref, acacia_node_asset_root_dimension,
     acacia_node_asset_unload,
@@ -18,7 +20,7 @@ fn one_node_toml(asset_id: uuid::Uuid, node_id: uuid::Uuid) -> String {
         r#"[node_file]
 id = "{asset_id}"
 name = "Test Node"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_id}"
@@ -38,7 +40,7 @@ fn general_root_toml(asset_id: uuid::Uuid, node_id: uuid::Uuid) -> String {
         r#"[node_file]
 id = "{asset_id}"
 name = "General Node"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_id}"

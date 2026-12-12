@@ -17,11 +17,11 @@ fn dimension_key_is_authoritative_and_sets_components() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world_2d();
 
-    let toml_3d = r#"
+    let toml_3d = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000a1"
 name = "StrictThree"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000b1"
@@ -32,12 +32,12 @@ dimension = "3d"
 position = [1.0, 2.0, 3.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
-    let toml_2d = r#"
+"#);
+    let toml_2d = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000a2"
 name = "StrictTwo"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000b2"
@@ -48,18 +48,18 @@ dimension = "2d"
 position = [4.0, 5.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
-    let toml_general = r#"
+"#);
+    let toml_general = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000a3"
 name = "StrictGeneral"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000b3"
 name = "RootGeneral"
 dimension = "general"
-"#;
+"#);
 
     load_node(&mut world, &registry, toml_3d).unwrap();
     load_node(&mut world, &registry, toml_2d).unwrap();
@@ -105,11 +105,11 @@ dimension = "general"
 #[cfg(feature = "dimension-3d")]
 #[test]
 fn missing_dimension_rejected() {
-    let toml = r#"
+    let toml = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000c1"
 name = "StrictNoDim"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d1"
@@ -119,7 +119,7 @@ name = "Root"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
     let result = parse_node_file(toml);
     assert!(
         matches!(
@@ -137,17 +137,17 @@ scale = [1.0, 1.0, 1.0]
 /// mishandled.
 #[test]
 fn unknown_dimension_string_rejected() {
-    let toml = r#"
+    let toml = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000c2"
 name = "StrictBadDim"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d2"
 name = "Root"
 dimension = "invalid"
-"#;
+"#);
     let result = parse_node_file(toml);
     assert!(
         matches!(
@@ -163,26 +163,27 @@ dimension = "invalid"
 /// An unsupported `format_version` is rejected with a clear error.
 #[test]
 fn unknown_format_version_rejected() {
-    let toml = r#"
+    const UNSUPPORTED: u32 = crate::NODE_FILE_FORMAT + 1;
+    let toml = &format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000c3"
 name = "UnsupportedVersion"
-format_version = 4294967295
+format_version = {UNSUPPORTED}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d3"
 name = "Root"
 dimension = "3d"
-"#;
+"#);
     let result = parse_node_file(toml);
     assert!(
-        matches!(result, Err(NodeError::UnknownFormatVersion(u32::MAX))),
-        "expected UnknownFormatVersion(u32::MAX), got {:?}",
+        matches!(result, Err(NodeError::UnknownFormatVersion(UNSUPPORTED))),
+        "expected UnknownFormatVersion(UNSUPPORTED), got {:?}",
         result
     );
     assert_eq!(
         result.unwrap_err().to_string(),
-        format!("node file: unsupported version {}; expected 1", u32::MAX)
+        format!("node file: unsupported version {UNSUPPORTED}; expected {}", crate::NODE_FILE_FORMAT)
     );
     assert_load_rejected_without_spawning(toml);
 }
@@ -219,7 +220,7 @@ fn dimension_transform_disagreement_rejected() {
 [node_file]
 id = "00000000-0000-0000-0000-0000000000c4"
 name = "StrictMismatch"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d4"
@@ -244,11 +245,11 @@ dimension = "{dim}"
 #[test]
 fn strict_edge_violations_rejected() {
     // 2D under 3D.
-    let toml_2d_under_3d = r#"
+    let toml_2d_under_3d = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000e1"
 name = "Edge2DUnder3D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000f1"
@@ -270,14 +271,14 @@ dimension = "2d"
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
+"#);
 
     // 3D under 2D.
-    let toml_3d_under_2d = r#"
+    let toml_3d_under_2d = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000e2"
 name = "Edge3DUnder2D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000f3"
@@ -299,7 +300,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     for toml in [toml_2d_under_3d, toml_3d_under_2d] {
         let result = parse_node_file(toml);
@@ -321,11 +322,11 @@ fn general_under_any_parent_allowed() {
     let registry = NodeComponentRegistry::new();
 
     // General under 3D.
-    let toml_general_under_3d = r#"
+    let toml_general_under_3d = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000e10"
 name = "GeneralUnder3D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000f10"
@@ -342,14 +343,14 @@ id = "00000000-0000-0000-0000-000000000f11"
 name = "ChildGeneral"
 parent = "00000000-0000-0000-0000-000000000f10"
 dimension = "general"
-"#;
+"#);
 
     // General under general.
-    let toml_general_under_general = r#"
+    let toml_general_under_general = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000e20"
 name = "GeneralUnderGeneral"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000f20"
@@ -361,7 +362,7 @@ id = "00000000-0000-0000-0000-000000000f21"
 name = "ChildGeneral"
 parent = "00000000-0000-0000-0000-000000000f20"
 dimension = "general"
-"#;
+"#);
 
     let mut world = setup_world();
     load_node(&mut world, &registry, toml_general_under_3d).expect("general under 3D must load");
@@ -402,17 +403,17 @@ dimension = "general"
 fn instantiate_root_transform_on_general_root_rejected() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
-    let toml = r#"
+    let toml = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "GeneralRoot"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000ba"
 name = "Root"
 dimension = "general"
-"#;
+"#);
     let result = instantiate_node_asset(
         &mut world,
         &registry,
@@ -441,11 +442,11 @@ dimension = "general"
 fn instantiate_root_transform_on_2d_root_rejected() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world_2d();
-    let toml = r#"
+    let toml = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000ab"
 name = "TwoDRoot"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000bb"
@@ -456,7 +457,7 @@ dimension = "2d"
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
+"#);
     let result = instantiate_node_asset(
         &mut world,
         &registry,
@@ -485,11 +486,11 @@ scale = [1.0, 1.0]
 fn instantiate_root_transform_on_3d_root_applies() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
-    let toml = r#"
+    let toml = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000ac"
 name = "ThreeDRoot"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000bc"
@@ -500,7 +501,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
     let result = instantiate_node_asset(
         &mut world,
         &registry,

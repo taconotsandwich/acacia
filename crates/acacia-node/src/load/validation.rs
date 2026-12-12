@@ -351,7 +351,7 @@ fn explicit_transform_3d_ids(toml_str: &str) -> HashSet<Uuid> {
 }
 
 /// Resolve every node's authoritative [`NodeDimension`] from a parsed file.
-/// `format_version = 1` is the only accepted format. The per-node `dimension`
+/// `NODE_FILE_FORMAT` is the only accepted format. The per-node `dimension`
 /// key is required and authoritative. A missing key, an unknown value, or a key
 /// that disagrees with the node's transform tables is a parse error naming the
 /// node. Every format version other than 1 is rejected.

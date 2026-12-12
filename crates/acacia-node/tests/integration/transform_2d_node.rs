@@ -6,6 +6,8 @@
 //! - 3D child under 2D parent -> `InvalidDimensionEdge`
 //! - Pure 2D parent + 2D child -> loads cleanly, both spawned with LocalTransform2D
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_ecs::World;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_ecs::transform3d::LocalTransform3D;
@@ -24,11 +26,12 @@ fn fresh_world() -> World {
 
 #[test]
 fn conflicting_transforms_on_same_node_rejected() {
-    let toml = r#"
+    let toml = &*format!(
+        r#"
 [node_file]
 id = "11111111-0000-0000-0000-000000000001"
 name = "Conflict"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "22222222-0000-0000-0000-000000000001"
@@ -43,7 +46,8 @@ scale = [1.0, 1.0, 1.0]
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
+"#
+    );
     let mut world = fresh_world();
     let registry = registry();
     let result = load_node(&mut world, &registry, toml);
@@ -56,11 +60,12 @@ scale = [1.0, 1.0]
 
 #[test]
 fn mixed_dim_3d_parent_2d_child_rejected() {
-    let toml = r#"
+    let toml = &*format!(
+        r#"
 [node_file]
 id = "11111111-0000-0000-0000-000000000010"
 name = "MixedDim3DTo2D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "aaaaaaaa-0000-0000-0000-000000000001"
@@ -82,7 +87,8 @@ dimension = "2d"
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
+"#
+    );
     let mut world = fresh_world();
     let registry = registry();
     let result = load_node(&mut world, &registry, toml);
@@ -95,11 +101,12 @@ scale = [1.0, 1.0]
 
 #[test]
 fn mixed_dim_2d_parent_3d_child_rejected() {
-    let toml = r#"
+    let toml = &*format!(
+        r#"
 [node_file]
 id = "11111111-0000-0000-0000-000000000020"
 name = "MixedDim2D3D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "cccccccc-0000-0000-0000-000000000001"
@@ -121,7 +128,8 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#
+    );
     let mut world = fresh_world();
     let registry = registry();
     let result = load_node(&mut world, &registry, toml);
@@ -134,11 +142,12 @@ scale = [1.0, 1.0, 1.0]
 
 #[test]
 fn pure_2d_hierarchy_loads_cleanly() {
-    let toml = r#"
+    let toml = &*format!(
+        r#"
 [node_file]
 id = "11111111-0000-0000-0000-000000000030"
 name = "Pure2D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "eeeeeeee-0000-0000-0000-000000000001"
@@ -160,7 +169,8 @@ dimension = "2d"
 position = [5.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
+"#
+    );
     let mut world = fresh_world();
     let registry = registry();
     let result = load_node(&mut world, &registry, toml).expect("pure 2D file should load");
@@ -197,11 +207,12 @@ scale = [1.0, 1.0]
 fn pure_3d_hierarchy_still_works_after_2d_changes() {
     // Regression test: making transform_2d optional must not break existing
     // 3D-only files.
-    let toml = r#"
+    let toml = &*format!(
+        r#"
 [node_file]
 id = "11111111-0000-0000-0000-000000000040"
 name = "Pure3D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "11112222-0000-0000-0000-000000000001"
@@ -212,7 +223,8 @@ dimension = "3d"
 position = [1.0, 2.0, 3.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#
+    );
     let mut world = fresh_world();
     let registry = registry();
     let result = load_node(&mut world, &registry, toml).expect("pure 3D file should load");

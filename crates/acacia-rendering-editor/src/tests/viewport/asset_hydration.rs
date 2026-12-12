@@ -75,7 +75,7 @@ pub fn material_artifact(source: &str) -> Vec<u8> {
 pub fn texture_artifact_1x1(pixel: [u8; 4]) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ATEX");
-    bytes.extend_from_slice(&acacia_image::ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&acacia_image::ATEX_VERSION.to_le_bytes());
     bytes.extend_from_slice(&1u32.to_le_bytes());
     bytes.extend_from_slice(&1u32.to_le_bytes());
     bytes.extend_from_slice(&acacia_image::ImageFormat::Rgba8.stable_id().to_le_bytes());
@@ -101,7 +101,7 @@ pub fn world_with_material_renderer(material_id: AssetId) -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "World".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![NodeData {

@@ -257,7 +257,7 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(0x2001),
             name: "PhotometricExposure".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![

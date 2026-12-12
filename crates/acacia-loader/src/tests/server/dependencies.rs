@@ -30,8 +30,9 @@ impl AssetLoader for DepTextLoader {
 }
 
 fn make_dep_catalog(entries: &[(AssetId, &str, &[AssetId])]) -> (String, MemoryProvider) {
-    let mut toml = String::from(
-        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n",
+    let mut toml = format!(
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n\n[[groups]]\n\
+         id = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n"
     );
     let mut provider = MemoryProvider::new();
     for (id, content, deps) in entries {
@@ -155,7 +156,7 @@ fn dependency_with_unregistered_catalog_type_fails_parent() {
     let parent_bytes = format!("parent|{child_id}");
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -211,7 +212,7 @@ fn dependency_with_unregistered_type_does_not_fall_back_to_extension() {
     let parent_bytes = format!("parent|{child_id}");
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -328,7 +329,7 @@ fn catalog_dependencies_delay_parent_until_loaded() {
     let child_id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -480,7 +481,7 @@ fn dep_failure_cascades_to_parent() {
     // Parent depends on child, but child has no data in provider -> fails.
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

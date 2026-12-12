@@ -190,7 +190,7 @@ pub fn canonical_crate_fragment(
         header: NodeHeader {
             id: Uuid::from_u128(0x800),
             name: "crate".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![

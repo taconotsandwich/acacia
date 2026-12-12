@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 
 fn make_tree(name: &str, node_name: &str, value: &str) -> String {
@@ -5,7 +7,7 @@ fn make_tree(name: &str, node_name: &str, value: &str) -> String {
         r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "{name}"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"

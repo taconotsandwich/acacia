@@ -24,10 +24,12 @@ mod imported_fbx;
 // A camera looking down -Z at a box at the origin. The box references a mesh and
 // material that do not exist on disk; `render_frame` stands in a placeholder
 // cube, so this exercises geometry rendering through the route.
-const CUBE_SCENE: &str = r#"[node_file]
+fn cube_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ab"
 name = "CubeTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d0"
@@ -67,7 +69,10 @@ Mesh = "00000000-0000-0000-0000-0000000000f0"
 
 [node.components.MeshRenderer3D]
 Material = "00000000-0000-0000-0000-0000000000f1"
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 // Every `render_frame` call builds its own app stack: a fresh graphics
 // instance, an adapter enumeration, and pipelines, all torn down again before
@@ -148,7 +153,7 @@ fn skip_if_no_gpu(err: &acacia_editor_play::PlayError) -> bool {
 #[test]
 fn render_cube_geometry_to_image() {
     crate::initialize_editor_registry();
-    let world: NodeFile = toml::from_str(CUBE_SCENE).expect("parse world");
+    let world: NodeFile = toml::from_str(&cube_scene()).expect("parse world");
     let project = scratch_project(RENDER_3D);
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post"]);
     let out = std::env::temp_dir().join("acacia-render-test-cube.png");

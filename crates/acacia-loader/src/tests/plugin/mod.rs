@@ -1,6 +1,6 @@
 use super::*;
 use acacia_app::{App, FrameDemand, FrameRenderMode, FrameUpdateMode, FrameWork};
-use acacia_asset::encode_asset_group_v1;
+use acacia_asset::encode_asset_group;
 use acacia_core::{Asset, AssetId, PackCompression, Resource};
 
 use crate::binary_catalog::{BinaryCatalog, generate_catalog};
@@ -100,7 +100,7 @@ fn player_plugin_decodes_text_from_a_packed_group() {
     let asset_id = AssetId::new();
     let payload = b"packed text";
     let encoded =
-        encode_asset_group_v1(PackCompression::None, &[(asset_id, payload.as_slice())]).expect("encode packed group");
+        encode_asset_group(PackCompression::None, &[(asset_id, payload.as_slice())]).expect("encode packed group");
     let record = &encoded.records()[0];
     let group = GroupDescriptor {
         id: GroupId(0),

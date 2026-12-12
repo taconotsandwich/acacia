@@ -198,7 +198,7 @@ impl Node {
         // Emit at most one transform table, matching the node's kind: a 3D node
         // carries `transform_3d`, a 2D node carries `transform_2d` only, and a
         // general node carries neither. The `dimension` key is always written so
-        // the serialized file is `format_version = 1` authoritative.
+        // the serialized file's node header remains authoritative.
         let dimension = self.dimension;
         let transform_3d = match dimension {
             NodeDimension::D3 => Some(TransformData3D {

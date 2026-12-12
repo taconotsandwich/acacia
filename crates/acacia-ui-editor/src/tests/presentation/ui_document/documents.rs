@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 use crate::authoring_source::{read_css_asset_source, read_ui_document_outline};
 use crate::presentation::asset_inspector::css_asset_inspector_rows;
@@ -359,10 +361,11 @@ fn asset_structure_reads_selected_node_asset_source() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(
         &asset_path,
-        r#"[node_file]
+        &format!(
+            r#"[node_file]
 id = "11111111-1111-4111-8111-111111111111"
 name = "Card"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "22222222-2222-4222-8222-222222222222"
@@ -376,7 +379,8 @@ name = "Title"
 order = 0
 parent = "22222222-2222-4222-8222-222222222222"
 dimension = "general"
-"#,
+"#
+        ),
     )
     .unwrap();
 
@@ -419,10 +423,11 @@ fn asset_structure_inspector_rows_author_node_asset_fields() {
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(
         &asset_path,
-        r#"[node_file]
+        &format!(
+            r#"[node_file]
 id = "11111111-1111-4111-8111-111111111111"
 name = "Card"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "22222222-2222-4222-8222-222222222222"
@@ -435,7 +440,8 @@ Value = 42.0
 
 [node.scripts."Game.CardLogic"]
 Power = 9
-"#,
+"#
+        ),
     )
     .unwrap();
 

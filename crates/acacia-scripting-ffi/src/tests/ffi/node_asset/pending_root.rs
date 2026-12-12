@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::{acacia_node_asset_instantiate, identity_transform, load_handle, spawn_options};
 use crate::ffi::entity_ext::{acacia_entity_get_render_layers, acacia_entity_set_render_layers};
 use crate::ffi::node::{
@@ -27,7 +29,7 @@ fn load_root_with_child(world: &mut World, root_extra: &str) -> u64 {
         r#"[node_file]
 id = "{asset}"
 name = "Pending Root"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{root}"

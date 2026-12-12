@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_app::MinimalPlugins;
 use acacia_ecs::WorldAccess;
 use acacia_node::{NodeError, NodeFile, NodeInstanceResolver, ScriptSchemas};
@@ -33,7 +35,7 @@ fn a_prefab_override_stored_under_a_former_key_sets_the_renamed_field() {
         r#"[node_file]
 id = "{}"
 name = "Prefab"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "{}"
 name = "Probe"
@@ -51,18 +53,19 @@ title = "from the prefab"
         r#"[node_file]
 id = "{}"
 name = "World"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "{instance}"
 name = "Placed"
 dimension = "general"
 instance = "prefab.acacia"
 [node.overrides]
-schema = 1
+schema = {schema}
 [node.overrides.scripts."acacia_runtime::RenamedPrefabProbe"]
 old_level = 9
 "#,
-        uuid::Uuid::new_v4()
+        uuid::Uuid::new_v4(),
+        schema = acacia_node::node_instance::OVERRIDE_SCHEMA
     ))
     .unwrap();
 

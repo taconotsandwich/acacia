@@ -9,7 +9,7 @@ fn edit_node_asset_node_field_journaled_rewrites_node_file() {
         header: NodeHeader {
             id: Uuid::from_u128(0x1111),
             name: "Card".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -74,7 +74,7 @@ fn edit_node_asset_node_field_rejects_noncanonical_registry_type() {
         header: NodeHeader {
             id: Uuid::from_u128(0x1111),
             name: "Card".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {

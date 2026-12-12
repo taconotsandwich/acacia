@@ -139,7 +139,8 @@ fn build_toml_catalog_string(
     groups: &[acacia_loader::catalog::GroupDescriptor],
     entries: &[acacia_loader::catalog::CatalogEntry],
 ) -> String {
-    let mut out = String::from("schema = 1\n\n");
+    let schema = acacia_loader::catalog::TOML_CATALOG_SCHEMA;
+    let mut out = format!("schema = {schema}\n\n");
     for g in groups {
         out.push_str(&format!(
             "[[groups]]\nid = {}\nfile = \"{}\"\ncompression = \"none\"\n\n",

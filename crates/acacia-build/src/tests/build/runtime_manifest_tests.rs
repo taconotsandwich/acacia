@@ -64,11 +64,11 @@ startup_world = "assets/worlds/levels/start.acacia"
     .unwrap();
     std::fs::write(
         project_dir.join("assets/worlds/levels/start.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "start"
-format_version = 1
-"#,
+format_version = {NODE_FORMAT}
+"#),
     )
     .unwrap();
 
@@ -153,11 +153,11 @@ startup_world = "assets/scenes/main.runtime.acacia"
     .unwrap();
     std::fs::write(
         project_dir.join("assets/scenes/main.runtime.acacia"),
-        r#"[node_file]
+        format!(r#"[node_file]
 id = "00000000-0000-0000-0000-000000000011"
 name = "main-runtime"
-format_version = 1
-"#,
+format_version = {NODE_FORMAT}
+"#),
     )
     .unwrap();
 

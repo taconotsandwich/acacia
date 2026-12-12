@@ -1,3 +1,5 @@
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Barrier, Mutex};
 use std::time::{Duration, Instant};
@@ -82,8 +84,8 @@ fn pipeline_validation_mode_controls_unbound_importer_bindings() {
     std::fs::create_dir(&asset_dir).expect("create asset directory");
     std::fs::write(asset_dir.join("hero.png"), b"disabled importer source").expect("write disabled importer source");
     let mut write = ProjectImportStore::begin_write(&project_root).expect("begin import store");
-    *write.registry_mut() = AssetRegistry::from_toml(
-        r#"schema = 1
+    *write.registry_mut() = AssetRegistry::from_toml(&format!(
+        r#"schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "11111111-2222-4333-8444-555555555555"
@@ -95,8 +97,8 @@ type_name = "acacia.image.texture"
 importer_id = "image"
 
 [assets.importer.settings]
-"#,
-    )
+"#
+    ))
     .expect("parse disabled importer registry");
     write.commit().expect("commit disabled importer binding");
 

@@ -11,7 +11,7 @@ fn strict_header() -> crate::file::NodeHeader {
     crate::file::NodeHeader {
         id: Uuid::from_u128(0xAB),
         name: "source".to_string(),
-        format_version: 1,
+        format_version: crate::NODE_FILE_FORMAT,
         settings: Default::default(),
     }
 }

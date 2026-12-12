@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 
 #[test]
@@ -252,10 +254,11 @@ fn zones_are_owned_by_the_packages_that_enable_their_dimension() {
 #[test]
 fn validate_enabled_packages_gates_on_owner_availability() {
     let authoring = authoring_components();
-    let authored = r#"[node_file]
+    let authored = &*format!(
+        r#"[node_file]
 id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
 name = "main"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
@@ -275,7 +278,8 @@ BackgroundG = 0.10
 BackgroundB = 0.14
 BackgroundA = 1.0
 Priority = 0
-"#;
+"#
+    );
     let node_file = acacia_node::parse_node_file(authored).unwrap();
     let (canonical, issues) = acacia_node::canonicalize_node_components(&node_file, &authoring.registry);
     assert!(issues.is_empty(), "unexpected canonicalize issues: {issues:?}");

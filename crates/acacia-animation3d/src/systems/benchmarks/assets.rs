@@ -1,10 +1,14 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use serde::Serialize;
 
 pub(crate) fn add_asset_catalog(server: &mut AssetServer, entries: &[(&str, AssetId, &str)]) {
-    let mut catalog = String::from("schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n");
+    let mut catalog = format!(
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n"
+    );
     for (index, (key, id, type_name)) in entries.iter().enumerate() {
         catalog.push_str(&format!(
             "[[entries]]\nasset_id = \"{id}\"\ntype_name = \"{type_name}\"\n\

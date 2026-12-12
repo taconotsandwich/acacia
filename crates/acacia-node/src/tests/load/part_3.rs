@@ -478,7 +478,7 @@ fn instance_reference_override_is_swept_after_expansion() {
         header: crate::file::NodeHeader {
             id: Uuid::from_u128(0x700),
             name: "Instance references".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: crate::file::NodeSettings::default(),
         },
         nodes: vec![crate::file::NodeData {

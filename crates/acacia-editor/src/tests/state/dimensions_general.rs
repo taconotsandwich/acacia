@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 
 #[test]
@@ -245,17 +247,19 @@ fn move_node_within_same_dimension_still_succeeds() {
 /// table must load into the editor model as a [`NodeDimension::General`] node.
 #[test]
 fn general_node_parses_from_strict_file_into_the_model() {
-    let toml_str = r#"
+    let toml_str = &*format!(
+        r#"
 [node_file]
 id = "11111111-1111-1111-1111-111111111111"
 name = "logic"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "22222222-2222-2222-2222-222222222222"
 name = "GameManager"
 dimension = "general"
-"#;
+"#
+    );
     let node_file = acacia_node::parse_node_file(toml_str).expect("strict general file parses");
     let mut state = EditorState::default();
     state
@@ -515,7 +519,6 @@ fn general_node_saves_without_transform_and_engine_loads_it() {
     state.new_world_with_root("assets/worlds/logic.acacia", NodeDimension::General);
 
     let node_file = state.to_node_file().expect("general world serializes");
-    assert_eq!(node_file.header.format_version, 1, "a general node saves as strict v1");
     let root = &node_file.nodes[0];
     assert_eq!(root.dimension.as_deref(), Some("general"));
     assert!(

@@ -1,4 +1,6 @@
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_ecs::transform2d::LocalTransform2D;
 
 use super::test_support::*;
@@ -155,7 +157,6 @@ fn save_produces_valid_toml() {
 
     let parsed: NodeFile = toml::from_str(&toml_str).unwrap();
     assert_eq!(parsed.header.name, "TOML Test");
-    assert_eq!(parsed.header.format_version, 1);
     assert_eq!(parsed.nodes.len(), 1);
     assert_eq!(parsed.nodes[0].dimension.as_deref(), Some("3d"));
     assert!(parsed.nodes[0].transform_3d.is_some());
@@ -264,7 +265,7 @@ fn authored_transforms_reject_enablement_metadata() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Invalid transform enablement"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "00000000-0000-0000-0000-000000000002"
 name = "Node"

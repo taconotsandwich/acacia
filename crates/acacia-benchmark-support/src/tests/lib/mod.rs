@@ -76,7 +76,9 @@ fn accepts_registry_selected_sample_ids_without_an_allowlist() {
 }
 
 const MANIFEST: &str = "[build]\nstartup_world = \"worlds/main.world\"\n";
-const WORLD: &str = "[node_file]\nformat_version = 1\n";
+fn world_source(version: i64) -> String {
+    format!("[node_file]\nformat_version = {version}\n")
+}
 
 /// A sample project the way `acacia-bench` stages one: a manifest, a startup
 /// world and an active import generation, in a directory named after its id.
@@ -98,12 +100,12 @@ fn canonical_temp_dir() -> (tempfile::TempDir, PathBuf) {
 #[test]
 fn a_staged_sample_seeds_its_workload_from_its_project_files() {
     let (_directory, parent) = canonical_temp_dir();
-    let root = write_sample(&parent, "sample-core", WORLD);
+    let root = write_sample(&parent, "sample-core", &world_source(NODE_FILE_FORMAT));
     let registry = ProjectImportStore::open(&root).unwrap().registry().to_toml().unwrap();
 
     let seed = validate_sample("sample-core", &root).unwrap();
 
-    let texts = [MANIFEST.to_string(), registry, WORLD.to_string()];
+    let texts = [MANIFEST.to_string(), registry, world_source(NODE_FILE_FORMAT)];
     assert_eq!(seed, workload_seed("sample-core", &texts));
 }
 
@@ -120,7 +122,7 @@ fn an_absolute_path_is_checked_on_disk() {
 #[test]
 fn a_sample_must_be_named_by_its_canonical_directory() {
     let (_directory, parent) = canonical_temp_dir();
-    let root = write_sample(&parent, "sample-core", WORLD);
+    let root = write_sample(&parent, "sample-core", &world_source(NODE_FILE_FORMAT));
     let indirect = parent.join("worlds").join("..").join("sample-core");
     fs::create_dir(parent.join("worlds")).unwrap();
     let error = validate_sample("sample-core", &indirect).unwrap_err();
@@ -136,11 +138,14 @@ fn a_sample_must_be_named_by_its_canonical_directory() {
 }
 
 #[test]
-fn a_startup_world_must_be_node_file_v1() {
+fn a_startup_world_must_use_the_node_file_format() {
     let (_directory, parent) = canonical_temp_dir();
-    let root = write_sample(&parent, "sample-core", "[node_file]\nformat_version = 2\n");
+    let root = write_sample(&parent, "sample-core", &world_source(NODE_FILE_FORMAT + 1));
     let error = validate_sample("sample-core", &root).unwrap_err();
-    assert!(error.ends_with("must use node-file format v1"), "{error}");
+    assert!(
+        error.ends_with(&format!("must use node-file format {NODE_FILE_FORMAT}")),
+        "{error}"
+    );
 }
 
 #[test]

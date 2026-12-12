@@ -109,7 +109,7 @@ fn load_rejects_catalog_type_mismatch_without_inserting_handle() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[entries]]
 asset_id = "{id}"
@@ -147,7 +147,7 @@ fn has_catalog_entry_reports_catalog_membership_without_loading() {
     let missing = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[entries]]
 asset_id = "{id}"
@@ -179,7 +179,7 @@ fn catalog_type_names_include_particle_effect_catalog_key() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -218,7 +218,7 @@ fn same_asset_type_loaders_are_selected_by_extension() {
     let b_id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -276,7 +276,7 @@ fn same_asset_type_loader_rejects_unknown_catalog_extension() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -314,7 +314,7 @@ fn catalog_type_selects_the_only_registered_loader_for_a_primary_asset() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -349,7 +349,7 @@ fn extensionless_imported_fragment_uses_the_only_registered_loader() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -383,7 +383,7 @@ fn extensionless_imported_fragment_rejects_ambiguous_loaders() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -421,7 +421,7 @@ fn imported_fragment_uses_its_exact_registered_loader_suffix() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -455,7 +455,7 @@ fn reload_uses_original_extension_loader_for_same_asset_type() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -491,7 +491,7 @@ fn reload_uses_current_catalog_extension_after_catalog_override() {
     let id = AssetId::new();
     let base_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -511,7 +511,7 @@ keys = ["project://assets/asset.a"]
     .unwrap();
     let override_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 2
@@ -548,7 +548,7 @@ fn reload_rejects_catalog_override_type_mismatch() {
     let id = AssetId::new();
     let base_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -568,7 +568,7 @@ keys = ["project://assets/asset.txt"]
     .unwrap();
     let override_catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 2

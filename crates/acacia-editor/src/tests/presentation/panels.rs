@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use crate::presentation::asset_structure::AssetStructurePanel;
 use crate::presentation::inspector::InspectorPanel;
 use crate::presentation::preview::AssetPreviewSelection;
@@ -83,10 +85,11 @@ fn locked_node_asset_ignores_another_assets_structure_selection() {
     std::fs::create_dir_all(temp.path().join("assets")).unwrap();
     std::fs::write(
         temp.path().join("assets/a.acacia"),
-        r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "11111111-1111-4111-8111-111111111111"
 name = "A"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "22222222-2222-4222-8222-222222222222"
 name = "Root"
@@ -96,7 +99,8 @@ id = "33333333-3333-4333-8333-333333333333"
 name = "Child"
 parent = "22222222-2222-4222-8222-222222222222"
 dimension = "general"
-"#,
+"#
+        ),
     )
     .unwrap();
     let mut state = EditorState::default();

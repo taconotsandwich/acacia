@@ -12,7 +12,7 @@ fn import_preserves_preassigned_asset_ids() {
         project_dir,
         &format!(
             r#"
-schema = 1
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "{fixed_id}"
@@ -346,10 +346,10 @@ enabled = ["acacia-rendering3d", "acacia-physics3d"]
     .unwrap();
 
     std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
-    let node_asset_toml = r#"[node_file]
+    let node_asset_toml = &*format!(r#"[node_file]
 id = "00000000-0000-0000-0000-000000000101"
 name = "enemy-grunt"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000110"
@@ -365,17 +365,17 @@ scale = [1.0, 1.0, 1.0]
 [node.components.PointLight3D]
 intensity = 1.0
 range = 10.0
-"#;
+"#);
     std::fs::write(
         project_dir.join("assets/node-assets/enemy_grunt.acacia"),
         node_asset_toml,
     )
     .unwrap();
 
-    let tree_toml = r#"[node_file]
+    let tree_toml = &*format!(r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "complex-tree"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [node_file.settings]
 
@@ -423,11 +423,11 @@ rotation = [0.0, 0.7071, 0.0, 0.7071]
 scale = [1.0, 1.0, 1.0]
 
 [node.overrides]
-schema = 1
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [node.overrides.components.PointLight3D]
 intensity = 50.0
-"#;
+"#);
     std::fs::write(project_dir.join("assets/worlds/complex.acacia"), tree_toml).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();

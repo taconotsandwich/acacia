@@ -44,7 +44,7 @@ fn save_project_world_rejects_escaped_world_document_path() {
     let header = NodeHeader {
         id: Uuid::new_v4(),
         name: "Escaped World".to_string(),
-        format_version: 1,
+        format_version: acacia_node::NODE_FILE_FORMAT,
         settings: NodeSettings::default(),
     };
     state.set_world_document("../outside.acacia", &header);
@@ -75,7 +75,7 @@ fn save_project_world_rejects_symlink_world_document_path() {
     let header = NodeHeader {
         id: Uuid::new_v4(),
         name: "Escaped World".to_string(),
-        format_version: 1,
+        format_version: acacia_node::NODE_FILE_FORMAT,
         settings: NodeSettings::default(),
     };
     state.set_world_document("assets/worlds/outside-link.acacia", &header);
@@ -135,7 +135,10 @@ fn refresh_project_assets_registers_node_sources_with_canonical_type() {
     std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
     std::fs::write(
         project_dir.join("assets/node-assets/card.acacia"),
-        "[node_file]\nid = \"11111111-1111-4111-8111-111111111111\"\nname = \"Card\"\nformat_version = 1\n",
+        format!(
+            "[node_file]\nid = \"11111111-1111-4111-8111-111111111111\"\nname = \"Card\"\nformat_version = {}\n",
+            acacia_node::NODE_FILE_FORMAT
+        ),
     )
     .unwrap();
 

@@ -1,3 +1,5 @@
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+
 include!("setup.rs");
 include!("ownership.rs");
 

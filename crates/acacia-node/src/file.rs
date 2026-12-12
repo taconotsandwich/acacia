@@ -248,7 +248,7 @@ mod canonical_u64_string {
 }
 
 /// The sole supported `.acacia` node-file format.
-pub const NODE_FILE_FORMAT: u32 = 1;
+pub const NODE_FILE_FORMAT: u32 = 0;
 
 /// Top-level node file structure mapping to the `.acacia` TOML format.
 #[derive(Debug, Clone, PartialEq)]

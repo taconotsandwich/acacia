@@ -104,7 +104,7 @@ fn make_simple_graph() -> AnimationGraph {
 fn add_test_graph_catalog(server: &mut AssetServer, graph_id: AssetId) {
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

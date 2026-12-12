@@ -102,7 +102,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         header: NodeHeader {
             id: Uuid::from_u128(0x900),
             name: "animated".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![
@@ -140,7 +140,7 @@ fn canonical_fragment_hydrates_and_refreshes_animation_subassets() {
         header: NodeHeader {
             id: Uuid::from_u128(0xAAB),
             name: "main".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![node_3d(0x1, "Root", None, acacia_binary::Table::new()), instance],

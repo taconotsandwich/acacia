@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use crate::scenario::reviewed_native_scripts::lifecycle_worker;
 
 #[test]
@@ -26,19 +28,19 @@ fn runtime_play_install_initializes_editor_registry_for_worker_tests() {
         scenario_root.path(),
     )
     .unwrap();
-    let authored = acacia_node::parse_node_file(
+    let authored = acacia_node::parse_node_file(&format!(
         r#"
 [node_file]
 id = "11000000-0000-0000-0000-000000000000"
 name = "worker-registry-test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "11000000-0000-0000-0000-000000000001"
 name = "Root"
 dimension = "3d"
-"#,
-    )
+"#
+    ))
     .unwrap();
     adapter
         .enter(&authored)

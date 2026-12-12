@@ -102,7 +102,7 @@ fn test_evaluate_single_entity_autoloads_catalog_clip() {
     };
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

@@ -1,3 +1,5 @@
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use crate::{
     NodeComponentDescriptor, NodeComponentRegistry, NodeFile, NodePlugin, canonicalize_node_components,
     load_node_async, load_node_file_into_world, load_node_file_into_world_with_sources,
@@ -191,7 +193,7 @@ fn scene(app: &App, asset: AssetId) -> NodeFile {
 [node_file]
 id = "{}"
 name = "Ready scene"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "{}"
 name = "Reference"
