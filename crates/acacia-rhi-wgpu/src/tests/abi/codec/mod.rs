@@ -46,10 +46,11 @@ fn codec_round_trips_canonical_abi() {
 #[test]
 fn decoder_rejects_unsupported_version() {
     let mut encoded = encode_wgpu_backend_abi(&fixture()).unwrap();
-    encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let unsupported = VERSION + 1;
+    encoded[4..8].copy_from_slice(&unsupported.to_le_bytes());
     assert_eq!(
         decode_wgpu_backend_abi(&encoded).unwrap_err().to_string(),
-        format!("wgpu shader ABI: unsupported version {}; expected 1", u32::MAX)
+        format!("wgpu shader ABI: unsupported version {unsupported}; expected {VERSION}")
     );
 }
 

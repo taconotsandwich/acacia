@@ -15,20 +15,20 @@ use crate::byte_codec::Writer;
 use crate::byte_codec::{CodecError, Reader};
 
 const MAGIC: &[u8; 4] = b"ACSL";
-const VERSION: u32 = 1;
+const VERSION: u32 = 0;
 const STORED: u8 = 0;
 const LZ4: u8 = 1;
 /// An LZ4 block never yields more than 255 output bytes per input byte, so a
 /// declared body length above this is a bad stream rather than a big library.
 const MAX_LZ4_EXPANSION: usize = 255;
 
-/// The bytes an empty library encodes to: `ACSL`, version 1 as a little-endian
+/// The bytes an empty library encodes to: `ACSL`, the library version as a little-endian
 /// u32, `STORED`, a body length of 8, a zero blob count and a zero variant count.
 /// `crates/acacia-runtime/build.rs` hand-copies them for the fallback library
 /// it bakes when `ACACIA_SHADER_LIBRARY_PATH` is unset, so they stay readable
 /// without the `authoring` feature that gates the encoder.
 pub const EMPTY_SHADER_LIBRARY: &[u8; 25] =
-    b"ACSL\x01\x00\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+    b"ACSL\x00\x00\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid baked shader library: {reason}")]

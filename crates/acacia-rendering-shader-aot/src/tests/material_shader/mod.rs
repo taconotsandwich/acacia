@@ -56,7 +56,7 @@ fn fs_surface(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
 
 fn descriptor() -> MaterialShaderDescriptor {
     serde_json::from_value(serde_json::json!({
-        "schema": 2,
+        "schema": acacia_render::material::MATERIAL_SHADER_SCHEMA,
         "shader": SHADER_ID,
         "properties": [
             {
@@ -245,7 +245,7 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
         acacia_shader_aot::UI_MATERIAL_SHADER_IMPORT
     );
     let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
-        "schema": 2,
+        "schema": acacia_render::material::MATERIAL_SHADER_SCHEMA,
         "shader": SHADER_ID,
         "properties": [
             {
@@ -339,7 +339,7 @@ fn every_public_shader_include_passes_the_reserved_binding_check() {
             relative
         );
         let descriptor: MaterialShaderDescriptor = serde_json::from_value(serde_json::json!({
-            "schema": 2,
+            "schema": acacia_render::material::MATERIAL_SHADER_SCHEMA,
             "shader": SHADER_ID,
             "properties": [],
             "samplers": [],

@@ -20,7 +20,7 @@ use acacia_gpu::{
 use acacia_rhi::TextureSampleClass;
 
 const MAGIC: &[u8; 4] = b"ACSA";
-const VERSION: u32 = 1;
+pub(super) const VERSION: u32 = 0;
 
 #[cfg(any(feature = "authoring", test))]
 pub(super) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {

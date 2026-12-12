@@ -120,17 +120,15 @@ fn rejects_an_unsupported_version() {
         ShaderLibrary::from_packages([(VariantKey::new("one", BTreeSet::new()), package(Arc::from(*b"shader")))])
             .unwrap();
     let mut encoded = library.encode().unwrap();
-    assert_eq!(&encoded[4..8], &VERSION.to_le_bytes());
-    encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let version = VERSION;
+    let unsupported = version + 1;
+    encoded[4..8].copy_from_slice(&unsupported.to_le_bytes());
     let Err(error) = ShaderLibrary::decode(&encoded) else {
         panic!("the decoder accepted a container it must reject");
     };
     assert_eq!(
         error.to_string(),
-        format!(
-            "invalid baked shader library: shader library: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("invalid baked shader library: shader library: unsupported version {unsupported}; expected {version}")
     );
 }
 

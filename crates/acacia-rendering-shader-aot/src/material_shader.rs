@@ -488,7 +488,7 @@ fn descriptor_digest(
     let encoded = serde_json::to_vec(descriptor)
         .map_err(|error| format!("material shader descriptor serialization failed: {error}"))?;
     let mut hasher = Sha256::new();
-    acacia_shader_aot::sha256_hash_field(&mut hasher, b"acacia-material-shader-descriptor-v1");
+    acacia_shader_aot::sha256_hash_field(&mut hasher, b"acacia-material-shader-descriptor");
     acacia_shader_aot::sha256_hash_field(&mut hasher, &abi_digest);
     acacia_shader_aot::sha256_hash_field(&mut hasher, &interface_digest);
     acacia_shader_aot::sha256_hash_field(&mut hasher, &encoded);

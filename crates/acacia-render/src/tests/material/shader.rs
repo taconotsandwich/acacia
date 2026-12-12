@@ -16,7 +16,7 @@ fn streaming_binding_signature_preserves_the_existing_wire_hash() {
                 )
             })
             .collect();
-        let mut bytes = Vec::from(b"Acacia.ProjectMaterial:v1\0".as_slice());
+        let mut bytes = Vec::from(b"Acacia.ProjectMaterial\0".as_slice());
         for property in &properties {
             bytes.extend_from_slice(property.kind_name().as_bytes());
             bytes.push(b':');
@@ -34,7 +34,7 @@ fn streaming_binding_signature_preserves_the_existing_wire_hash() {
 fn authored_descriptor_decodes_typed_properties_samplers_and_passes() {
     let source = r#"
 type = "acacia.material.materialshader"
-schema = 2
+schema = {schema}
 shader = "11111111-1111-1111-1111-111111111111"
 
 [[properties]]
@@ -61,7 +61,8 @@ vertex_entry = "vs_surface"
 fragment_entry = "fs_surface"
 cull = "back"
 "#;
-    let value = toml::from_str::<acacia_binary::Value>(source).unwrap();
+    let source = source.replace("{schema}", &MATERIAL_SHADER_SCHEMA.to_string());
+    let value = toml::from_str::<acacia_binary::Value>(&source).unwrap();
     let descriptor: MaterialShaderDescriptor = acacia_binary::from_value(value).unwrap();
 
     assert_eq!(descriptor.schema, MATERIAL_SHADER_SCHEMA);

@@ -116,7 +116,7 @@ fn write_words(words: &mut [u32], offset: u32, values: &[u32]) -> Result<(), Str
 
 fn value_digest(shader: &MaterialShader, uniform_words: &[u32], textures: &[MaterialInstanceTexture]) -> [u8; 32] {
     let mut hasher = Sha256::new();
-    acacia_shader_aot::sha256_hash_field(&mut hasher, b"acacia-material-instance-values-v1");
+    acacia_shader_aot::sha256_hash_field(&mut hasher, b"acacia-material-instance-values");
     acacia_shader_aot::sha256_hash_field(&mut hasher, &shader.descriptor_digest);
     for word in uniform_words {
         acacia_shader_aot::sha256_hash_field(&mut hasher, &word.to_le_bytes());

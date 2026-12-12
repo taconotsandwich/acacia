@@ -13,7 +13,7 @@ use io::Reader;
 use io::Writer;
 
 const MAGIC: &[u8; 4] = b"ASHA";
-const VERSION: u32 = 1;
+const VERSION: u32 = 0;
 const ENTRY_MINIMUM_SIZE: usize = 56;
 const BINDING_SIZE: usize = 16;
 const SIZED_BINDING_SIZE: usize = 8;

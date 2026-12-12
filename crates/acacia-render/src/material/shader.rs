@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use super::TextureSampler;
 
-pub const MATERIAL_SHADER_SCHEMA: u32 = 2;
-const PROJECT_MATERIAL_BINDING_DOMAIN: &[u8] = b"Acacia.ProjectMaterial:v1\0";
+pub const MATERIAL_SHADER_SCHEMA: u32 = 0;
+const PROJECT_MATERIAL_BINDING_DOMAIN: &[u8] = b"Acacia.ProjectMaterial\0";
 
 pub fn material_property_key(name: &str) -> u64 {
     xxhash_rust::xxh64::xxh64(name.as_bytes(), 0)

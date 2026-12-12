@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::MaterialShader;
 
-pub const MATERIAL_INSTANCE_SCHEMA: u32 = 2;
+pub const MATERIAL_INSTANCE_SCHEMA: u32 = 0;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialInstanceDescriptor {

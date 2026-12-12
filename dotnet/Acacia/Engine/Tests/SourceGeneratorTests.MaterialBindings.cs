@@ -15,7 +15,6 @@ public partial class SourceGeneratorTests
         const string asset = """
 type = "acacia.material.materialshader"
 managed_type = "Game.Rendering.CharacterSurfaceMaterial"
-schema = 2
 shader = "d73c6760-7ca4-4c69-af7e-e2f41d078127"
 
 [[properties]]
@@ -46,7 +45,7 @@ sampler = "main_sampler"
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
         string source = generated.SourceText.ToString();
         ulong signature = XxHash64.Hash(Encoding.UTF8.GetBytes(
-            "Acacia.ProjectMaterial:v1\0color:base_color\0float:rim_width\0vec3:light_direction\0texture:albedo_texture\0"));
+            "Acacia.ProjectMaterial\0color:base_color\0float:rim_width\0vec3:light_direction\0texture:albedo_texture\0"));
 
         Assert.Contains("namespace Game.Rendering;", source);
         Assert.Contains("public sealed class CharacterSurfaceMaterial : ProjectMaterial", source);

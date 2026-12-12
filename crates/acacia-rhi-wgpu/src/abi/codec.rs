@@ -5,7 +5,7 @@ use acacia_rhi::{ShaderAbiCore, ShaderAbiEntry, ShaderEntryPointId, ShaderStage,
 use super::{WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap};
 
 const MAGIC: &[u8; 4] = b"WGPA";
-const VERSION: u32 = 1;
+const VERSION: u32 = 0;
 /// The major version of the wgpu crate the workspace pins, not an acacia format version.
 const WGPU_API_MAJOR: u16 = 30;
 

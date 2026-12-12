@@ -83,12 +83,12 @@ pub(super) fn prepare_composed_variants(
 pub fn prepare_variant(variant: acacia_shader::ComposedVariant) -> Result<PreparedVariant, String> {
     let (module, info) = parse_and_validate(&variant.wgsl)?;
     let interface_digest = digest_nonzero([
-        b"acacia-shader-interface-v1".as_slice(),
+        b"acacia-shader-interface".as_slice(),
         variant.set_name.as_bytes(),
         variant.wgsl.as_bytes(),
     ]);
     let namespace_digest = digest_nonzero([
-        b"acacia-shader-namespace-v1".as_slice(),
+        b"acacia-shader-namespace".as_slice(),
         variant.set_name.as_bytes(),
         defines_bytes(&variant.defines).as_slice(),
     ]);
