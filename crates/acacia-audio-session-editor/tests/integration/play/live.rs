@@ -8,11 +8,10 @@ use acacia_audio::{
     is_stale_audio_runtime_error,
 };
 use acacia_editor_play::PlayModeBackend;
-use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_editor_runtime::{RuntimePlayBackend, test_support::write_test_manifest};
 use acacia_inspection::{InspectionRequest, InspectionTransport, InspectionUnavailable, PlaySessionId};
-use acacia_node::NodeFile;
 
-use super::{WORLD, audio_project, output_turn, play, write_manifest};
+use super::{audio_project, output_turn, play, world};
 
 const CAPTURES_DIR: &str = "audio_captures";
 
@@ -110,8 +109,7 @@ fn each_play_is_a_new_session_and_refuses_stale_session_or_runtime() {
     let (first_runtime, _) = capture(&mut backend, first_session).unwrap();
     backend.exit().unwrap();
 
-    let world: NodeFile = toml::from_str(WORLD).unwrap();
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(&world(), project.path()).unwrap();
     let second_session = backend.inspection_session().unwrap();
     assert_ne!(second_session, first_session);
     let (second_runtime, _) = capture(&mut backend, second_session).unwrap();
@@ -150,11 +148,10 @@ fn each_play_is_a_new_session_and_refuses_stale_session_or_runtime() {
 #[test]
 fn a_project_without_the_audio_package_serves_no_audio_domain() {
     let project = tempfile::tempdir().unwrap();
-    write_manifest(project.path(), "");
+    write_test_manifest(project.path(), &[], "");
     crate::initialize_editor_registry();
     let mut backend = RuntimePlayBackend::new(&[]);
-    let world: NodeFile = toml::from_str(WORLD).unwrap();
-    backend.enter(&world, project.path()).unwrap();
+    backend.enter(&world(), project.path()).unwrap();
     let session = backend.inspection_session().unwrap();
     let reply = backend.capture(InspectionRequest {
         session,

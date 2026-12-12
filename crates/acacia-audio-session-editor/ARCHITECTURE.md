@@ -131,9 +131,9 @@ Package: `acacia-audio`. Zone: tooling.
   `Assets` serves the asset routes. The authoring, mixer and media editor
   crates include the file with `#[path]`; `lib.rs` names this crate
   `acacia_audio_session_editor` in tests so its paths resolve here too.
-- `tests/integration/`: `play` (`runtime`) runs Play sessions with the
-  audio package, `tween_preview` (`tweening`), and the ignored
-  `live_play_child`, which needs a built play child.
+- `tests/integration/`: `play` (`runtime`), `tween_preview` (`tweening`),
+  and the ignored `live_play_child`, which needs a built Play child. Play
+  fixtures publish an empty editor import manifest for their scratch projects.
 - Steps: `breadth.acacia-audio-session-editor`,
   `breadth.acacia-audio-session-editor.doc`,
   `breadth.acacia-audio-session-editor.integration`, `editor.audio-live-play`

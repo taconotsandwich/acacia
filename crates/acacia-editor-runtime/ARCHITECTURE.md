@@ -114,6 +114,9 @@ Package: `acacia-editor`. Zone: tooling.
   hydration and hooks, the loaded world's ownership, stepping, world
   diffs, live authoring, script reloads, native plugins, offscreen render,
   camera status, inspection and logs.
+- The test project that hosts the script scheduler carries a published
+  editor-target import manifest, including when an authoring case edits a
+  separate copy of its fixture project.
 - `tests/scripted_play.rs`, `tests/native_live_fields.rs`,
   `tests/editor_play_native_payload.rs`, `tests/presenter_linked.rs`,
   `tests/integration/`.
