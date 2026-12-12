@@ -32119,70 +32119,70 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(NetLibName, EntryPoint = "acacia_net_quic_connect_webpki_authenticated_v1")]
+    [LibraryImport(NetLibName, EntryPoint = "acacia_net_quic_connect_webpki_authenticated")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_quic_connect_webpki_authenticated_v1_native(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn);
+    private static partial uint acacia_net_quic_connect_webpki_authenticated_native(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn);
 
-    internal static uint acacia_net_quic_connect_webpki_authenticated_v1(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn)
+    internal static uint acacia_net_quic_connect_webpki_authenticated(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_quic_connect_webpki_authenticated_v1_native(addr_ptr, addr_len, server_name_ptr, server_name_len, credentials_ptr, credentials_len, out_conn);
+            return acacia_net_quic_connect_webpki_authenticated_native(addr_ptr, addr_len, server_name_ptr, server_name_len, credentials_ptr, credentials_len, out_conn);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_quic_connect_webpki_authenticated_v1_native(addr_ptr, addr_len, server_name_ptr, server_name_len, credentials_ptr, credentials_len, out_conn);
+            return acacia_net_quic_connect_webpki_authenticated_native(addr_ptr, addr_len, server_name_ptr, server_name_len, credentials_ptr, credentials_len, out_conn);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_net_quic_connect_webpki_authenticated_v1", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_net_quic_connect_webpki_authenticated", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(NetLibName, EntryPoint = "acacia_net_quic_connect_custom_roots_authenticated_v1")]
+    [LibraryImport(NetLibName, EntryPoint = "acacia_net_quic_connect_custom_roots_authenticated")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_quic_connect_custom_roots_authenticated_v1_native(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr roots, int root_count, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn);
+    private static partial uint acacia_net_quic_connect_custom_roots_authenticated_native(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr roots, int root_count, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn);
 
-    internal static uint acacia_net_quic_connect_custom_roots_authenticated_v1(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr roots, int root_count, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn)
+    internal static uint acacia_net_quic_connect_custom_roots_authenticated(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr roots, int root_count, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_quic_connect_custom_roots_authenticated_v1_native(addr_ptr, addr_len, server_name_ptr, server_name_len, roots, root_count, credentials_ptr, credentials_len, out_conn);
+            return acacia_net_quic_connect_custom_roots_authenticated_native(addr_ptr, addr_len, server_name_ptr, server_name_len, roots, root_count, credentials_ptr, credentials_len, out_conn);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_quic_connect_custom_roots_authenticated_v1_native(addr_ptr, addr_len, server_name_ptr, server_name_len, roots, root_count, credentials_ptr, credentials_len, out_conn);
+            return acacia_net_quic_connect_custom_roots_authenticated_native(addr_ptr, addr_len, server_name_ptr, server_name_len, roots, root_count, credentials_ptr, credentials_len, out_conn);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_net_quic_connect_custom_roots_authenticated_v1", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_net_quic_connect_custom_roots_authenticated", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(NetLibName, EntryPoint = "acacia_net_quic_connect_pinned_certificate_authenticated_v1")]
+    [LibraryImport(NetLibName, EntryPoint = "acacia_net_quic_connect_pinned_certificate_authenticated")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_quic_connect_pinned_certificate_authenticated_v1_native(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr certificate_ptr, int certificate_len, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn);
+    private static partial uint acacia_net_quic_connect_pinned_certificate_authenticated_native(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr certificate_ptr, int certificate_len, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn);
 
-    internal static uint acacia_net_quic_connect_pinned_certificate_authenticated_v1(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr certificate_ptr, int certificate_len, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn)
+    internal static uint acacia_net_quic_connect_pinned_certificate_authenticated(IntPtr addr_ptr, int addr_len, IntPtr server_name_ptr, int server_name_len, IntPtr certificate_ptr, int certificate_len, IntPtr credentials_ptr, int credentials_len, IntPtr out_conn)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_quic_connect_pinned_certificate_authenticated_v1_native(addr_ptr, addr_len, server_name_ptr, server_name_len, certificate_ptr, certificate_len, credentials_ptr, credentials_len, out_conn);
+            return acacia_net_quic_connect_pinned_certificate_authenticated_native(addr_ptr, addr_len, server_name_ptr, server_name_len, certificate_ptr, certificate_len, credentials_ptr, credentials_len, out_conn);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_quic_connect_pinned_certificate_authenticated_v1_native(addr_ptr, addr_len, server_name_ptr, server_name_len, certificate_ptr, certificate_len, credentials_ptr, credentials_len, out_conn);
+            return acacia_net_quic_connect_pinned_certificate_authenticated_native(addr_ptr, addr_len, server_name_ptr, server_name_len, certificate_ptr, certificate_len, credentials_ptr, credentials_len, out_conn);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_net_quic_connect_pinned_certificate_authenticated_v1", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_net_quic_connect_pinned_certificate_authenticated", __ffiStart);
         }
     }
 
@@ -32211,47 +32211,47 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(NetLibName, EntryPoint = "acacia_net_managed_validator_revoke_v1")]
+    [LibraryImport(NetLibName, EntryPoint = "acacia_net_managed_validator_revoke")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_managed_validator_revoke_v1_native(ulong validator_lease);
+    private static partial uint acacia_net_managed_validator_revoke_native(ulong validator_lease);
 
-    internal static uint acacia_net_managed_validator_revoke_v1(ulong validator_lease)
+    internal static uint acacia_net_managed_validator_revoke(ulong validator_lease)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_managed_validator_revoke_v1_native(validator_lease);
+            return acacia_net_managed_validator_revoke_native(validator_lease);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_managed_validator_revoke_v1_native(validator_lease);
+            return acacia_net_managed_validator_revoke_native(validator_lease);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_managed_validator_revoke_v1", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_net_managed_validator_revoke", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(NetLibName, EntryPoint = "acacia_net_authenticated_identity_v1")]
+    [LibraryImport(NetLibName, EntryPoint = "acacia_net_authenticated_identity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_authenticated_identity_v1_native(ulong conn, IntPtr out_identity);
+    private static partial uint acacia_net_authenticated_identity_native(ulong conn, IntPtr out_identity);
 
-    internal static uint acacia_net_authenticated_identity_v1(ulong conn, IntPtr out_identity)
+    internal static uint acacia_net_authenticated_identity(ulong conn, IntPtr out_identity)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_authenticated_identity_v1_native(conn, out_identity);
+            return acacia_net_authenticated_identity_native(conn, out_identity);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_authenticated_identity_v1_native(conn, out_identity);
+            return acacia_net_authenticated_identity_native(conn, out_identity);
         }
         finally
         {
-            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_net_authenticated_identity_v1", __ffiStart);
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_net_authenticated_identity", __ffiStart);
         }
     }
 
@@ -32520,24 +32520,24 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
-    [LibraryImport(NetLibName, EntryPoint = "acacia_net_standalone_create_quic_server_authenticated_v1")]
+    [LibraryImport(NetLibName, EntryPoint = "acacia_net_standalone_create_quic_server_authenticated")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial uint acacia_net_standalone_create_quic_server_authenticated_v1_native(IntPtr addr_ptr, int addr_len, IntPtr certificates, int certificate_count, IntPtr private_key_ptr, int private_key_len, IntPtr validator, IntPtr validator_context, IntPtr out_server);
+    private static partial uint acacia_net_standalone_create_quic_server_authenticated_native(IntPtr addr_ptr, int addr_len, IntPtr certificates, int certificate_count, IntPtr private_key_ptr, int private_key_len, IntPtr validator, IntPtr validator_context, IntPtr out_server);
 
-    internal static uint acacia_net_standalone_create_quic_server_authenticated_v1(IntPtr addr_ptr, int addr_len, IntPtr certificates, int certificate_count, IntPtr private_key_ptr, int private_key_len, IntPtr validator, IntPtr validator_context, IntPtr out_server)
+    internal static uint acacia_net_standalone_create_quic_server_authenticated(IntPtr addr_ptr, int addr_len, IntPtr certificates, int certificate_count, IntPtr private_key_ptr, int private_key_len, IntPtr validator, IntPtr validator_context, IntPtr out_server)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_net_standalone_create_quic_server_authenticated_v1_native(addr_ptr, addr_len, certificates, certificate_count, private_key_ptr, private_key_len, validator, validator_context, out_server);
+            return acacia_net_standalone_create_quic_server_authenticated_native(addr_ptr, addr_len, certificates, certificate_count, private_key_ptr, private_key_len, validator, validator_context, out_server);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_net_standalone_create_quic_server_authenticated_v1_native(addr_ptr, addr_len, certificates, certificate_count, private_key_ptr, private_key_len, validator, validator_context, out_server);
+            return acacia_net_standalone_create_quic_server_authenticated_native(addr_ptr, addr_len, certificates, certificate_count, private_key_ptr, private_key_len, validator, validator_context, out_server);
         }
         finally
         {
-            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_net_standalone_create_quic_server_authenticated_v1", __ffiStart);
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_net_standalone_create_quic_server_authenticated", __ffiStart);
         }
     }
 

@@ -98,7 +98,7 @@ output names. It never writes. `--plugin-api` writes one plugin's
 7. Timeline schema errors abort before timeline C# is written, so
    `TrackBinders.g.cs` never follows a bad schema; warnings only print.
 8. The JS bridge rejects a managed browser bootstrap whose ABI is not
-   `WEB_MANAGED_ABI_V1`; `acacia-build` stamps the same constant into
+   `WEB_MANAGED_ABI_VERSION`; `acacia-build` stamps the same constant into
    the bootstrap it writes.
 9. A plugin's C, C# and Rust bindings all come from its one API file.
 

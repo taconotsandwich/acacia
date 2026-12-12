@@ -7,7 +7,7 @@ pub(super) use super::super::limits::{
 };
 
 pub const PACKET_MAGIC: u32 = 0x5053_4341;
-pub const PACKET_ABI_V1: u16 = 1;
+pub const PACKET_ABI_VERSION: u16 = 0;
 pub const PACKET_HEADER_BYTES: usize = 64;
 pub const PACKET_ALIGNMENT: usize = 8;
 

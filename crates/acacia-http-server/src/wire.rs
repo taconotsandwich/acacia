@@ -1,9 +1,9 @@
 use crate::HttpRequest;
 
 pub const HTTP_REQUEST_FRAME_MAGIC: [u8; 4] = *b"AHRQ";
-pub const HTTP_REQUEST_FRAME_V1: u16 = 1;
+pub const HTTP_REQUEST_FRAME_VERSION: u16 = 0;
 pub const HTTP_RESPONSE_HEADER_FRAME_MAGIC: [u8; 4] = *b"AHRS";
-pub const HTTP_RESPONSE_HEADER_FRAME_V1: u16 = 1;
+pub const HTTP_RESPONSE_HEADER_FRAME_VERSION: u16 = 0;
 const FIXED_HEADER_LEN: usize = 64;
 
 pub(crate) fn encoded_request_len(request: &HttpRequest) -> usize {
@@ -42,7 +42,7 @@ pub(crate) fn encode_request(request: &HttpRequest, output: &mut [u8]) -> usize 
     let remote = request.remote_addr.to_string();
     let mut writer = Writer::new(output);
     writer.bytes(&HTTP_REQUEST_FRAME_MAGIC);
-    writer.u16(HTTP_REQUEST_FRAME_V1);
+    writer.u16(HTTP_REQUEST_FRAME_VERSION);
     writer.u8(request.execution as u8);
     writer.u8(0);
     writer.u64(request.generation);

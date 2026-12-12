@@ -84,11 +84,13 @@ public sealed class ScriptPacketWireTests
     public void HeaderOfAnotherAbiVersionIsRefused()
     {
         byte[] packet = BuildErrorResponse(68, 64, 4);
-        packet[4] = 0xFF;
-        packet[5] = 0xFF;
+        const ushort unsupported = ScriptPacketWire.AbiVersion + 1;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(packet.AsSpan(4, 2), unsupported);
 
         var error = Assert.Throws<InvalidDataException>(() => ScriptPacketWire.ReadHeader(packet));
-        Assert.Equal($"Script packet ABI: unsupported version {ushort.MaxValue}; expected 1.", error.Message);
+        Assert.Equal(
+            $"Script packet ABI: unsupported version {unsupported}; expected {ScriptPacketWire.AbiVersion}.",
+            error.Message);
     }
 
     private static byte[] BuildErrorResponse(

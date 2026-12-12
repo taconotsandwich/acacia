@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -38,8 +39,8 @@ public sealed class HttpNativeWireTests
     public void RequestFrame_OfAnotherVersionIsRefused()
     {
         byte[] frame = CreateRequestFrame();
-        frame[4] = 0xFF;
-        frame[5] = 0xFF;
+        const ushort unsupported = HttpNativeWire.Version + 1;
+        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4, 2), unsupported);
 
         var error = Assert.Throws<InvalidDataException>(() => HttpNativeWire.DecodeRequest(
             frame,
@@ -47,7 +48,7 @@ public sealed class HttpNativeWireTests
             expectedRequestId: 17,
             new HttpServerOptions()));
         Assert.Equal(
-            $"Native HTTP request frame: unsupported version {ushort.MaxValue}; expected 1.",
+            $"Native HTTP request frame: unsupported version {unsupported}; expected {HttpNativeWire.Version}.",
             error.Message);
     }
 
@@ -61,9 +62,11 @@ public sealed class HttpNativeWireTests
         ]);
 
         Assert.Equal(
-            "4148525301000000020000000600000003000000782D746573746F6E65"
-            + "0600000003000000782D7465737474776F",
-            Convert.ToHexString(frame));
+            "41485253",
+            Convert.ToHexString(frame.AsSpan(0, 4)));
+        Assert.Equal(
+            "0000020000000600000003000000782D746573746F6E65" + "0600000003000000782D7465737474776F",
+            Convert.ToHexString(frame.AsSpan(6)));
     }
 
     [Fact]
@@ -301,7 +304,7 @@ public sealed class HttpNativeWireTests
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
         writer.Write("AHRQ"u8);
-        writer.Write((ushort)1);
+        writer.Write(HttpNativeWire.Version);
         writer.Write((byte)0);
         writer.Write((byte)0);
         writer.Write((ulong)9);

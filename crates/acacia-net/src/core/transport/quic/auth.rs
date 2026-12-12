@@ -14,7 +14,7 @@ pub(super) async fn authenticate_quic_client(
             u16::try_from(ticket.len()).map_err(|_| "join ticket exceeds authentication frame length".to_string())?;
         let mut header = [0u8; AUTH_REQUEST_HEADER_BYTES];
         header[..4].copy_from_slice(&AUTH_PROTOCOL_MAGIC.to_be_bytes());
-        header[4] = AUTH_PROTOCOL_V1;
+        header[4] = AUTH_PROTOCOL_VERSION;
         header[5] = JOIN_TICKET_CREDENTIAL_KIND;
         header[6..].copy_from_slice(&ticket_len.to_be_bytes());
         send.write_all(&header)
@@ -36,7 +36,7 @@ pub(super) async fn authenticate_quic_client(
             .await
             .map_err(|error| format!("authentication response has trailing bytes: {error}"))?;
         if u32::from_be_bytes(ack[..4].try_into().expect("fixed auth ack")) != AUTH_PROTOCOL_MAGIC
-            || ack[4] != AUTH_PROTOCOL_V1
+            || ack[4] != AUTH_PROTOCOL_VERSION
         {
             return Err("invalid authentication response".into());
         }
@@ -67,7 +67,7 @@ pub(super) async fn authenticate_quic_server(
             .await
             .map_err(|error| format!("read authentication header: {error}"))?;
         if u32::from_be_bytes(header[..4].try_into().expect("fixed auth header")) != AUTH_PROTOCOL_MAGIC
-            || header[4] != AUTH_PROTOCOL_V1
+            || header[4] != AUTH_PROTOCOL_VERSION
             || header[5] != JOIN_TICKET_CREDENTIAL_KIND
         {
             let _ = write_auth_ack(&mut send, AUTH_ACK_REJECTED).await;
@@ -117,7 +117,7 @@ pub(super) async fn authenticate_quic_server(
 async fn write_auth_ack(send: &mut quinn::SendStream, status: u8) -> Result<(), String> {
     let mut ack = [0u8; AUTH_ACK_BYTES];
     ack[..4].copy_from_slice(&AUTH_PROTOCOL_MAGIC.to_be_bytes());
-    ack[4] = AUTH_PROTOCOL_V1;
+    ack[4] = AUTH_PROTOCOL_VERSION;
     ack[5] = status;
     send.write_all(&ack)
         .await

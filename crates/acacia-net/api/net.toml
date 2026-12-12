@@ -447,7 +447,7 @@ params = []
 # ---------------------------------------------------------------------------
 
 [[functions]]
-name = "acacia_net_authenticated_abi_v1"
+name = "acacia_net_authenticated_abi"
 returns = "u32"
 library = "acacia_net"
 targets = "native"
@@ -474,7 +474,7 @@ targets = "native"
 params = []
 
 [[functions]]
-name = "acacia_net_quic_connect_webpki_authenticated_v1"
+name = "acacia_net_quic_connect_webpki_authenticated"
 returns = "u32"
 library = "acacia_net"
 targets = "native"
@@ -489,7 +489,7 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_net_quic_connect_custom_roots_authenticated_v1"
+name = "acacia_net_quic_connect_custom_roots_authenticated"
 returns = "u32"
 library = "acacia_net"
 targets = "native"
@@ -506,7 +506,7 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_net_quic_connect_pinned_certificate_authenticated_v1"
+name = "acacia_net_quic_connect_pinned_certificate_authenticated"
 returns = "u32"
 library = "acacia_net"
 targets = "native"
@@ -539,14 +539,14 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_net_managed_validator_revoke_v1"
+name = "acacia_net_managed_validator_revoke"
 returns = "u32"
 library = "acacia_net"
 targets = "native"
 params = [{ name = "validator_lease", type = "u64" }]
 
 [[functions]]
-name = "acacia_net_authenticated_identity_v1"
+name = "acacia_net_authenticated_identity"
 returns = "u32"
 library = "acacia_net"
 targets = "native"
@@ -684,7 +684,7 @@ targets = "native"
 params = [{ name = "out_handle", type = "*mut u64" }]
 
 [[functions]]
-name = "acacia_net_standalone_create_quic_server_authenticated_v1"
+name = "acacia_net_standalone_create_quic_server_authenticated"
 returns = "u32"
 library = "acacia_net"
 targets = "native"

@@ -1,7 +1,7 @@
 use super::runtime::ScriptingError;
 
 /// Managed ABI version, carried in the low 16 bits of the handshake.
-pub const MANAGED_ABI_V1: i32 = 1;
+pub const MANAGED_ABI_VERSION: i32 = 0;
 
 /// The half of the handshake that carries the version.
 pub const MANAGED_ABI_VERSION_MASK: i32 = 0xffff;
@@ -42,9 +42,9 @@ impl ManagedHostKind {
 /// bootstrap; here they are one named error naming the rebuild that fixes them.
 pub(crate) fn validate_managed_abi(actual: i32, host: ManagedHostKind) -> Result<(), ScriptingError> {
     let version = actual & MANAGED_ABI_VERSION_MASK;
-    if version != MANAGED_ABI_V1 {
+    if version != MANAGED_ABI_VERSION {
         return Err(ScriptingError::ManagedLoadFailed(format!(
-            "managed ABI version mismatch: expected v1, got {version}"
+            "managed ABI version mismatch: expected {MANAGED_ABI_VERSION}, got {version}"
         )));
     }
     let capabilities = actual & !MANAGED_ABI_VERSION_MASK;

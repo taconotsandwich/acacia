@@ -29,11 +29,13 @@ const PROJECT_MANIFEST_LIMIT: usize = 4096;
 #[cfg(test)]
 pub(super) const SCRIPTED_CHILD_ID: &str = "11000000-0000-0000-0000-000000000002";
 #[cfg(test)]
-pub(super) const LIFECYCLE_WORLD: &str = r#"
+pub(super) fn lifecycle_world() -> String {
+    format!(
+        r#"
 [node_file]
 id = "11000000-0000-0000-0000-000000000000"
 name = "native-script-lifecycle"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "11000000-0000-0000-0000-000000000001"
@@ -47,7 +49,10 @@ parent = "11000000-0000-0000-0000-000000000001"
 dimension = "3d"
 
 [node.scripts."acacia_acceptance_native_script_probe::LifecycleProbe"]
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 #[derive(Debug)]
 pub(super) enum LifecycleExecution {
@@ -193,11 +198,11 @@ fn read_strict_result(
         fixture.worker_sha256.as_ref(),
         "acceptance test worker",
     )?;
-    if artifact.abi_marker != acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1 {
+    if artifact.abi_marker != acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION {
         return Err(format!(
             "native worker ABI marker {:#010x} is not reviewed {:#010x}",
             artifact.abi_marker,
-            acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
+            acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION
         ));
     }
     Ok(artifact)

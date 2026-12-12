@@ -28,7 +28,7 @@ Package: `acacia-networking`. Zone: runtime.
 | `src/core/runtime.rs`, `src/core/runtime/` | The network driver and its bounded command, inbox and event queues |
 | `src/core/transport/` | `TransportConfig`: QUIC (quinn, rustls), WebSocket, listeners, loopback, faulty loopback |
 | `codec`, `message`, `channel`, `sender` | `FrameHeader` and postcard payloads; `MessageTypeId`, `NetMessage`, `NetInbox`; `ChannelKind`; `Sender` |
-| `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT v1 tickets (HMAC-SHA256, replay cache) |
+| `src/core/auth.rs`, `join_ticket` | `AuthHandler`, `NetworkCredentials`; ACJT tickets (HMAC-SHA256, replay cache) |
 | `authority` | `NetworkOwner`, `NetworkAuthorityScope`, `NetworkValidator`, `AuthorityPlugin` (`net_validate`) |
 | `interest` | `InterestPlugin`, `InterestTracker`: spatial-grid relevancy and per-client spawn and despawn (`net_interest`) |
 | `replication` | The typed path: `ReplicatedTypeId`, ticks, acks, `ReplicationPlugin` (`net_sync`), `ReplicationApplied` |

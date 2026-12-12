@@ -190,7 +190,7 @@ pub(super) fn call_quic_host_authenticated(
     // SAFETY: all input pointers and the certificate descriptor match live slices for their
     // checked lengths through the synchronous call.
     unsafe {
-        ffi::acacia_net_quic_host_authenticated_v1(
+        ffi::acacia_net_quic_host_authenticated(
             input_ptr(address),
             ffi_len(address.len()),
             &certificate,
@@ -216,7 +216,7 @@ pub(super) fn call_quic_connect_pinned_certificate_authenticated(
     // SAFETY: all byte pointers are null only when paired with zero or point to their live
     // slices for exactly the checked lengths through the call.
     unsafe {
-        ffi::acacia_net_quic_connect_pinned_certificate_authenticated_v1(
+        ffi::acacia_net_quic_connect_pinned_certificate_authenticated(
             input_ptr(address),
             ffi_len(address.len()),
             input_ptr(server_name),
@@ -236,7 +236,7 @@ pub(super) fn call_quic_listen_with_overlong_address(address: &[u8], validator_l
     // SAFETY: the deliberately oversized address length is rejected before the entry point
     // reads `address`; absent credentials are null-plus-zero.
     unsafe {
-        ffi::acacia_net_quic_listen_authenticated_v1(
+        ffi::acacia_net_quic_listen_authenticated(
             input_ptr(address),
             OVER_CAP_LEN,
             std::ptr::null(),

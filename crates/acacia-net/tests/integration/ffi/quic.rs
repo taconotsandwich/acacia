@@ -35,7 +35,7 @@ fn quic_host_ffi_starts_host_without_self_dial() {
             let stop_status = ffi::acacia_net_stop();
             assert_eq!(stop_status, StatusCode::Ok as u32, "{}", read_error());
             assert_eq!(
-                ffi::acacia_net_managed_validator_revoke_v1(validator_lease),
+                ffi::acacia_net_managed_validator_revoke(validator_lease),
                 StatusCode::Ok as u32
             );
         })

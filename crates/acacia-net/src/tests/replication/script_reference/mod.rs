@@ -263,7 +263,8 @@ fn client_rejection_leaves_the_staged_table_unchanged() {
     )
     .unwrap();
     let mut malformed = attachment.bytes().to_vec();
-    malformed[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    const UNSUPPORTED: u16 = NETWORK_REFERENCE_ATTACHMENT_VERSION + 1;
+    malformed[4..6].copy_from_slice(&UNSUPPORTED.to_le_bytes());
     let malformed = ScriptReferenceAttachment::try_new(malformed).unwrap();
 
     let mut destination = ScriptReferenceTable::new(Arc::clone(&reference_schema));
@@ -279,7 +280,9 @@ fn client_rejection_leaves_the_staged_table_unchanged() {
             &mut destination,
             &mut NetworkReferenceMap::default(),
         ),
-        Err(ScriptReferenceCompositionError::UnsupportedAttachmentVersion(u16::MAX))
+        Err(ScriptReferenceCompositionError::UnsupportedAttachmentVersion(
+            UNSUPPORTED
+        ))
     ));
     assert_eq!(destination.len(), 1);
     assert_eq!(destination.revision(), revision);

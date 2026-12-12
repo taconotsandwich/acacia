@@ -5,14 +5,14 @@ use crate::core::net::ConnectionId;
 
 use super::support::{bad_arg, map_net_error, status_invalid, status_ok, with_net};
 use super::{
-    AUTHENTICATED_ABI_V1, FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState, FfiSessionStatus,
+    AUTHENTICATED_ABI, FfiAuthenticatedIdentity, FfiNetStats, FfiSessionRole, FfiSessionState, FfiSessionStatus,
     net_status,
 };
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_net_authenticated_abi_v1() -> u32 {
-    AUTHENTICATED_ABI_V1
+pub extern "C" fn acacia_net_authenticated_abi() -> u32 {
+    AUTHENTICATED_ABI
 }
 
 /// Stop the active endpoint and wait up to one second for socket teardown.
@@ -76,10 +76,7 @@ pub extern "C" fn acacia_net_session_stats(out_stats: Out<'_, FfiNetStats>) -> u
 /// atomic from managed code's perspective.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_net_authenticated_identity_v1(
-    conn: u64,
-    out_identity: Out<'_, FfiAuthenticatedIdentity>,
-) -> u32 {
+pub extern "C" fn acacia_net_authenticated_identity(conn: u64, out_identity: Out<'_, FfiAuthenticatedIdentity>) -> u32 {
     if out_identity.is_null() {
         return bad_arg("out_identity", ArgError::Null { len: None });
     }

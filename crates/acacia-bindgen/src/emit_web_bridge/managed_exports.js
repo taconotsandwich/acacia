@@ -23,8 +23,8 @@ async function resolveManagedExports(exportsRoot, module) {
       (value === 0 && index !== entries.length))) {
     throw new Error("Invalid Acacia managed browser entry points");
   }
-  if (addresses[0] !== ACACIA_MANAGED_ABI_V1) {
-    throw new Error(`Acacia managed browser ABI mismatch: expected v1, got ${addresses[0]}`);
+  if (addresses[0] !== ACACIA_MANAGED_ABI_VERSION) {
+    throw new Error(`Acacia managed browser ABI mismatch: expected ${ACACIA_MANAGED_ABI_VERSION}, got ${addresses[0]}`);
   }
   const resolved = {};
   for (let index = 0; index < entries.length; index++) {

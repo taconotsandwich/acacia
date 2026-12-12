@@ -19,7 +19,7 @@ use crate::{
 };
 
 extern "C" fn native_ffi_marker() -> u32 {
-    acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
+    acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -47,7 +47,13 @@ fn reviewed_managed_scenarios_record_the_exact_catalog_evidence() {
     assert_eq!(
         abi.observations,
         BTreeMap::from([
-            ("handshake.abi-marker".to_owned(), ObservationValue::U64(65_537),),
+            (
+                "handshake.abi-marker".to_owned(),
+                ObservationValue::U64(
+                    (acacia_script_cs::hosting::abi::MANAGED_ABI_VERSION
+                        | acacia_script_cs::hosting::abi::MANAGED_ABI_EDITOR_CAPABILITY) as u64
+                ),
+            ),
             (
                 "session.readiness".to_owned(),
                 text(
@@ -231,7 +237,7 @@ fn capability_decision(execution_id: ScenarioExecutionId) -> CapabilityExecution
         CapabilityProbeFacts::NativeFfi {
             library_path: executable,
             loaded_symbol: "acacia_ffi_get_abi_version".to_owned(),
-            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION,
         },
         native_ffi_marker,
     )

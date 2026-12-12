@@ -334,7 +334,7 @@ fn native_ffi_probe_from_lookup(
         }
     };
     let abi_marker = marker();
-    let expected = acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1;
+    let expected = acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION;
     if abi_marker != expected {
         return ConcreteProbeResult::Failed {
             reason: format!(

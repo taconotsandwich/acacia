@@ -38,7 +38,7 @@ pub const SCRIPT_REFERENCE_GRAPH_LIMITS: DetachedReferenceGraphLimits = Detached
 );
 
 const NETWORK_REFERENCE_ATTACHMENT_MAGIC: [u8; 4] = *b"ACNA";
-const NETWORK_REFERENCE_ATTACHMENT_V1: u16 = 1;
+const NETWORK_REFERENCE_ATTACHMENT_VERSION: u16 = 0;
 const NETWORK_REFERENCE_ATTACHMENT_HEADER_BYTES: usize = 16;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -271,7 +271,7 @@ pub enum ScriptReferenceCompositionError {
     MissingNetworkReferenceId { source_id: ReferenceId },
     #[error("network reference attachment has invalid magic")]
     InvalidAttachmentMagic,
-    #[error("network reference attachment: unsupported version {0}; expected {NETWORK_REFERENCE_ATTACHMENT_V1}")]
+    #[error("network reference attachment: unsupported version {0}; expected {NETWORK_REFERENCE_ATTACHMENT_VERSION}")]
     UnsupportedAttachmentVersion(u16),
     #[error("network reference attachment flags {0:#06x} are unsupported")]
     UnsupportedAttachmentFlags(u16),

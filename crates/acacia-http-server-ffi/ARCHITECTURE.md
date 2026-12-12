@@ -16,7 +16,7 @@ Package: `acacia-http-server`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `register`, `ACACIA_HTTP_SERVER_ABI_V1`, `http_status`, the `#[repr(C)]` `Ffi*` mirrors, the `domain_ffi_exports!` table |
+| `src/lib.rs` | `register`, `ACACIA_HTTP_SERVER_ABI`, `http_status`, the `#[repr(C)]` `Ffi*` mirrors, the `domain_ffi_exports!` table |
 | `lifecycle`, `request` | The exports: pump callback, routes, start, stop, status; probe, copy, complete, aborted drain |
 | `response`, `support` | `decode_response_headers` (the `AHRS` frame); `with_server`, `map_error`, `bounded_len`, `text_len` |
 | `pump` | `ManagedHttpPump` and the `http_managed_pump` system in `EarlyUpdate` |

@@ -14,7 +14,8 @@ pub use server::{
     HttpStartInfo, HttpStats, RequestAborted, RequestProbe, install_start_admission,
 };
 pub use wire::{
-    HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_V1,
+    HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_VERSION, HTTP_RESPONSE_HEADER_FRAME_MAGIC,
+    HTTP_RESPONSE_HEADER_FRAME_VERSION,
 };
 
 pub use bytes::Bytes;

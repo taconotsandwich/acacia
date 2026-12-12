@@ -38,7 +38,7 @@ fn gpu_lease() -> CapabilityProbeLease {
 }
 
 extern "C" fn matching_marker() -> u32 {
-    acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
+    acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION
 }
 
 fn native_ffi_lease() -> CapabilityProbeLease {
@@ -47,7 +47,7 @@ fn native_ffi_lease() -> CapabilityProbeLease {
         CapabilityProbeFacts::NativeFfi {
             library_path: std::env::temp_dir().join("acacia-acceptance-host"),
             loaded_symbol: "acacia_ffi_main_program_marker".to_owned(),
-            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION,
         },
         matching_marker,
     )
@@ -205,7 +205,7 @@ fn native_ffi_accessor_preserves_pointer_identity_across_lease_clones() {
 
     drop(lease);
     drop(cloned);
-    assert_eq!(first(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
+    assert_eq!(first(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION);
 }
 
 #[test]

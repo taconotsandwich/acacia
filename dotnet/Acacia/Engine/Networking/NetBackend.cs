@@ -79,7 +79,7 @@ internal sealed class NativeNetBackendLifecycle : INativeNetBackendLifecycle
 
     public void RevokeValidator(ulong validatorLease)
     {
-        uint status = NativeMethods.acacia_net_managed_validator_revoke_v1(validatorLease);
-        NetStatus.ThrowIfError(status, "acacia_net_managed_validator_revoke_v1");
+        uint status = NativeMethods.acacia_net_managed_validator_revoke(validatorLease);
+        NetStatus.ThrowIfError(status, "acacia_net_managed_validator_revoke");
     }
 }

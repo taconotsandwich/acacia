@@ -18,7 +18,7 @@ use crate::{
 const WORKER_TIMEOUT: Duration = Duration::from_secs(600);
 
 extern "C" fn native_ffi_marker() -> u32 {
-    acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
+    acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION
 }
 
 fn fixture_workspace() -> FixtureWorkspace {
@@ -49,7 +49,7 @@ fn capability_decision() -> CapabilityExecutionDecision {
         CapabilityProbeFacts::NativeFfi {
             library_path: executable,
             loaded_symbol: "acacia_ffi_get_abi_version".to_owned(),
-            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION,
         },
         native_ffi_marker,
     )

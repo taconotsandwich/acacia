@@ -1,4 +1,4 @@
-//! ACJT v1 join-ticket verification.
+//! ACJT join-ticket verification.
 //!
 //! The ticket is a short-lived, server-audience-bound bearer credential. It
 //! is deliberately fixed-format so the Rust transport and managed HTTP/
@@ -21,7 +21,7 @@ mod issuer;
 pub use issuer::{IssuedJoinTicket, JoinTicketIssueError, JoinTicketIssuer};
 
 pub const JOIN_TICKET_MAGIC: u32 = 0x4143_4A54;
-pub const JOIN_TICKET_V1: u8 = 1;
+pub const JOIN_TICKET_VERSION: u8 = 0;
 pub const JOIN_TICKET_KEY_BYTES: usize = 32;
 pub const JOIN_TICKET_NONCE_BYTES: usize = 16;
 pub const JOIN_TICKET_SUBJECT_BYTES: usize = 16;
@@ -342,7 +342,7 @@ fn verify_ticket(
     if !(MIN_JOIN_TICKET_BYTES..=MAX_JOIN_TICKET_BYTES).contains(&ticket.len()) {
         return Err(JoinTicketValidationError::InvalidLength);
     }
-    if read_u32(ticket, 0) != Some(JOIN_TICKET_MAGIC) || ticket.get(4).copied() != Some(JOIN_TICKET_V1) {
+    if read_u32(ticket, 0) != Some(JOIN_TICKET_MAGIC) || ticket.get(4).copied() != Some(JOIN_TICKET_VERSION) {
         return Err(JoinTicketValidationError::InvalidHeader);
     }
     let audience_len =
@@ -420,7 +420,7 @@ pub(crate) fn decode_validated_ticket_identity(ticket: &[u8]) -> Result<JoinTick
     if !(MIN_JOIN_TICKET_BYTES..=MAX_JOIN_TICKET_BYTES).contains(&ticket.len()) {
         return Err(JoinTicketValidationError::InvalidLength);
     }
-    if read_u32(ticket, 0) != Some(JOIN_TICKET_MAGIC) || ticket.get(4).copied() != Some(JOIN_TICKET_V1) {
+    if read_u32(ticket, 0) != Some(JOIN_TICKET_MAGIC) || ticket.get(4).copied() != Some(JOIN_TICKET_VERSION) {
         return Err(JoinTicketValidationError::InvalidHeader);
     }
 
@@ -491,7 +491,7 @@ pub(crate) fn encode_ticket(
     let unsigned_len = JOIN_TICKET_PREFIX_BYTES + audience.len() + claims.len();
     let mut ticket = vec![0; unsigned_len + JOIN_TICKET_TAG_BYTES];
     ticket[0..4].copy_from_slice(&JOIN_TICKET_MAGIC.to_be_bytes());
-    ticket[4] = JOIN_TICKET_V1;
+    ticket[4] = JOIN_TICKET_VERSION;
     ticket[KEY_ID_OFFSET..KEY_ID_OFFSET + 4].copy_from_slice(&key.key_id().to_be_bytes());
     ticket[ISSUED_AT_OFFSET..ISSUED_AT_OFFSET + 8].copy_from_slice(&issued_at.to_be_bytes());
     ticket[EXPIRES_AT_OFFSET..EXPIRES_AT_OFFSET + 8].copy_from_slice(&expires_at.to_be_bytes());

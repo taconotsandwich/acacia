@@ -4,7 +4,7 @@ use thiserror::Error;
 
 use super::super::schema::SchemaHandshakeError;
 use super::catalog::ScriptFieldStorage;
-use super::snapshot::SCRIPT_SNAPSHOT_V1;
+use super::snapshot::SCRIPT_SNAPSHOT_VERSION;
 use super::{MAX_SCRIPT_FIELDS_PER_SNAPSHOT, MAX_SCRIPT_REFERENCE_ATTACHMENT_BYTES, MAX_SCRIPT_SNAPSHOT_BYTES};
 
 pub(super) fn nonzero_u64(value: u64, field: &'static str) -> Result<NonZeroU64, ScriptReplicationError> {
@@ -57,7 +57,7 @@ pub enum ScriptReplicationError {
     NonCanonicalSnapshotOrder { index: usize },
     #[error("invalid script snapshot magic")]
     InvalidSnapshotMagic,
-    #[error("script snapshot: unsupported version {version}; expected {SCRIPT_SNAPSHOT_V1}")]
+    #[error("script snapshot: unsupported version {version}; expected {SCRIPT_SNAPSHOT_VERSION}")]
     UnsupportedSnapshotVersion { version: u16 },
     #[error("script snapshot flags contain reserved bits: {flags:#06x}")]
     ReservedSnapshotFlags { flags: u16 },

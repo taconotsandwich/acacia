@@ -60,7 +60,7 @@ namespace Acacia.Engine
 "#
     .replace(
         "__ACACIA_MANAGED_ABI_V1__",
-        &acacia_bindgen::WEB_MANAGED_ABI_V1.to_string(),
+        &acacia_bindgen::WEB_MANAGED_ABI_VERSION.to_string(),
     )
     .replace(
         "__ACACIA_TEST_ENTRY__",

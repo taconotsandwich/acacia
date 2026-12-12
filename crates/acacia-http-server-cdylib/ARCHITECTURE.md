@@ -45,8 +45,8 @@ Package: `acacia-http-server`. Zone: runtime.
 ## Testing
 
 - `src/tests/lib/mod.rs`: `retains_the_http_abi` calls the retain
-  function and checks `acacia_http_server_abi_v1` against
-  `ACACIA_HTTP_SERVER_ABI_V1`.
+  function and checks `acacia_http_server_abi` against
+  `ACACIA_HTTP_SERVER_ABI`.
 - Steps: `breadth.acacia-http-server-cdylib`; `fast.managed-native-ffi`,
   `net.managed-native-ffi` and `tween.managed-native-ffi` build and stage
   it.

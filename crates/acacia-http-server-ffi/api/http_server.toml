@@ -95,7 +95,7 @@ fields = [
 ]
 
 [[functions]]
-name = "acacia_http_server_abi_v1"
+name = "acacia_http_server_abi"
 returns = "u32"
 skip_csharp = true
 params = []

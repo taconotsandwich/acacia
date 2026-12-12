@@ -73,7 +73,7 @@ pub fn emit_web_bridge_js(model: &ApiModel) -> String {
     out.push_str(include_str!("fixed_arena.js"));
     out.push_str(&WEB_BRIDGE_JS_RUNTIME.replace(
         "__ACACIA_MANAGED_ABI_V1__",
-        &crate::WEB_MANAGED_ABI_V1.to_string(),
+        &crate::WEB_MANAGED_ABI_VERSION.to_string(),
     ));
     out
 }

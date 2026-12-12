@@ -1,4 +1,4 @@
-const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_V1 = __ACACIA_MANAGED_ABI_V1__;
+const WEB_BRIDGE_JS_RUNTIME: &str = r#"const ACACIA_MANAGED_ABI_VERSION = __ACACIA_MANAGED_ABI_VERSION__;
 
 export function installAcaciaWebBridge(rust) {
   const bridge = new AcaciaWebBridge(rust);

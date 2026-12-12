@@ -5,7 +5,8 @@ use crate::{ObservationUnit, ObservationValue};
 /// them. Derived here from the reviewed handshake definition rather than read
 /// from the production constants: the fixture engine assembly is built with
 /// `AcaciaEditor=true`, so it must advertise the editor capability.
-const REVIEWED_MANAGED_ABI: i32 = 65_537;
+const REVIEWED_MANAGED_ABI: i32 =
+    acacia_script_cs::hosting::abi::MANAGED_ABI_VERSION | acacia_script_cs::hosting::abi::MANAGED_ABI_EDITOR_CAPABILITY;
 const ENGINE_ASSEMBLY_ROLE: &str = "engine-assembly";
 const ENGINE_ASSEMBLY_PATH: &str = "managed-artifacts/bin/ManagedRuntimeFixture/release/Acacia.Engine.dll";
 

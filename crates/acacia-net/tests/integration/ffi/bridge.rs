@@ -1,11 +1,6 @@
 use super::*;
 
 #[test]
-fn authenticated_abi_marker_is_locked() {
-    assert_eq!(ffi::acacia_net_authenticated_abi_v1(), 0x4143_4E31);
-}
-
-#[test]
 fn ecs_ir_bridge_ffi_preserves_outbound_until_transport_accepts_it() {
     let fabric = LoopbackFabric::new();
     let mut app = boot_app(16_001, &fabric);

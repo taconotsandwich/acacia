@@ -159,7 +159,7 @@ fn built_editor_engine_reports_the_editor_managed_abi_handshake() {
 
     assert_eq!(
         get_version(),
-        MANAGED_ABI_V1 | MANAGED_ABI_EDITOR_CAPABILITY
+        MANAGED_ABI_VERSION | MANAGED_ABI_EDITOR_CAPABILITY
     );
 }
 

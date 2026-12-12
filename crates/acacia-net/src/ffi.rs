@@ -98,22 +98,21 @@ pub use messaging::{
 };
 #[cfg(feature = "quic")]
 pub use quic::{
-    acacia_net_quic_connect_custom_roots_authenticated_v1, acacia_net_quic_connect_pinned_certificate_authenticated_v1,
-    acacia_net_quic_connect_webpki_authenticated_v1, acacia_net_quic_generate_local_development_identity,
-    acacia_net_quic_host_authenticated_v1, acacia_net_quic_listen_authenticated_v1,
+    acacia_net_quic_connect_custom_roots_authenticated, acacia_net_quic_connect_pinned_certificate_authenticated,
+    acacia_net_quic_connect_webpki_authenticated, acacia_net_quic_generate_local_development_identity,
+    acacia_net_quic_host_authenticated, acacia_net_quic_listen_authenticated,
 };
 pub use session::{
-    acacia_net_authenticated_abi_v1, acacia_net_authenticated_identity_v1, acacia_net_connections,
-    acacia_net_disconnect, acacia_net_local_client_id, acacia_net_session_stats, acacia_net_session_status,
-    acacia_net_stop,
+    acacia_net_authenticated_abi, acacia_net_authenticated_identity, acacia_net_connections, acacia_net_disconnect,
+    acacia_net_local_client_id, acacia_net_session_stats, acacia_net_session_status, acacia_net_stop,
 };
 #[cfg(feature = "quic")]
-pub use standalone::{FfiStandaloneQuicServer, acacia_net_standalone_create_quic_server_authenticated_v1};
+pub use standalone::{FfiStandaloneQuicServer, acacia_net_standalone_create_quic_server_authenticated};
 pub use standalone::{
     acacia_net_standalone_create, acacia_net_standalone_destroy, acacia_net_standalone_tick, register,
 };
 #[cfg(any(feature = "quic", feature = "websocket"))]
-pub use validator::acacia_net_managed_validator_revoke_v1;
+pub use validator::acacia_net_managed_validator_revoke;
 
 #[cfg(test)]
 use standalone::{
@@ -516,7 +515,7 @@ pub mod net_status {
     pub const WorldUnavailable: u32 = 111;
 }
 
-pub const AUTHENTICATED_ABI_V1: u32 = 0x4143_4E31;
+pub const AUTHENTICATED_ABI: u32 = 0;
 
 #[cfg(any(feature = "quic", feature = "websocket"))]
 // SAFETY: The managed owner must keep the callback and context alive through

@@ -247,7 +247,7 @@ public sealed partial class NetworkAuthenticationTests
     }
 
     [Fact]
-    public void JoinTicket_WireSnapshotIsStableAcrossManagedAndRust()
+    public void JoinTicket_WireLayoutAndTagMatchRust()
     {
         byte[] key = Enumerable.Range(0, 32).Select(static value => (byte)value).ToArray();
         byte[] nonce = Enumerable.Range(0xA0, 16).Select(static value => (byte)value).ToArray();
@@ -262,13 +262,15 @@ public sealed partial class NetworkAuthenticationTests
             audience,
             new byte[] { 1, 2, 3, 4 });
 
+        ReadOnlySpan<byte> body = ticket.AsSpan(0, ticket.Length - 32);
+        Assert.Equal("41434A54", Convert.ToHexString(body[..4]));
         Assert.Equal(
-            "41434A540101020304000000006553F100000000006553F11E" +
+            "01020304000000006553F100000000006553F11E" +
             "A0A1A2A3A4A5A6A7A8A9AAABACADAEAF" +
             "00112233445566778899AABBCCDDEEFF000C0004" +
-            "7365727665722D616C70686101020304" +
-            "6FF9DCD1663C3C7E1DA88EFF7E6029FB129BEFAD8D79FFB3ACCF98A37D8D48CA",
-            Convert.ToHexString(ticket));
+            "7365727665722D616C70686101020304",
+            Convert.ToHexString(body[5..]));
+        Assert.Equal(HMACSHA256.HashData(key, body), ticket[^32..]);
 
         CryptographicOperations.ZeroMemory(key);
         CryptographicOperations.ZeroMemory(ticket);

@@ -124,7 +124,7 @@ pub(crate) fn stop_and_destroy_all_standalone_sessions(timeout: Duration) -> Res
 ///
 /// `inout_handle` holds zero or a live session ID
 /// returned by `acacia_net_standalone_create` or
-/// `acacia_net_standalone_create_quic_server_authenticated_v1` on the current
+/// `acacia_net_standalone_create_quic_server_authenticated` on the current
 /// thread. When native ownership is consumed, the callee writes zero.
 ///
 /// Teardown succeeds only on the creator thread. Unknown, stale, random, and

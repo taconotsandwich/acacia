@@ -11,7 +11,7 @@ namespace Acacia.Engine;
 public static class ManagedAbi
 {
     /// <summary>Version of the managed ABI this build speaks.</summary>
-    public const int Version = 1;
+    public const int Version = 0;
 
     /// <summary>
     /// Set by a build compiled with <c>-p:AcaciaEditor=true</c>, which carries

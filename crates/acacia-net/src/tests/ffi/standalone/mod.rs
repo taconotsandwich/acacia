@@ -3,9 +3,9 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 
 use super::super::support::status_ok;
 use super::super::tests::{STANDALONE_TEST_GATE, reset_standalone_test_state};
-use super::super::{FfiByteSlice, acacia_net_managed_validator_revoke_v1};
+use super::super::{FfiByteSlice, acacia_net_managed_validator_revoke};
 use super::{
-    FfiStandaloneQuicServer, STANDALONE_SESSIONS, acacia_net_standalone_create_quic_server_authenticated_v1,
+    FfiStandaloneQuicServer, STANDALONE_SESSIONS, acacia_net_standalone_create_quic_server_authenticated,
     acacia_net_standalone_destroy,
 };
 use crate::QuicLocalDevelopmentIdentity;
@@ -30,7 +30,7 @@ fn create_quic_server(
     // SAFETY: every pointer has its exact checked length, all buffers outlive the synchronous
     // call, and `accept_validator` does not dereference its opaque context or ticket.
     unsafe {
-        acacia_net_standalone_create_quic_server_authenticated_v1(
+        acacia_net_standalone_create_quic_server_authenticated(
             address.as_ptr(),
             address_len,
             &certificate_slice,
@@ -65,10 +65,7 @@ fn quic_server_reports_handle_and_lease_in_one_struct() {
     assert_ne!(server.validator_lease, 0);
     assert_eq!(acacia_net_standalone_destroy(Some(&mut server.handle)), status_ok());
     assert_eq!(server.handle, 0);
-    assert_eq!(
-        acacia_net_managed_validator_revoke_v1(server.validator_lease),
-        status_ok()
-    );
+    assert_eq!(acacia_net_managed_validator_revoke(server.validator_lease), status_ok());
     reset_standalone_test_state();
 }
 
@@ -91,7 +88,7 @@ fn quic_server_failed_listen_destroys_the_session_and_zeroes_the_struct() {
 fn quic_server_rejects_a_null_out_struct() {
     // SAFETY: the null output is rejected before any input is read.
     let status = unsafe {
-        acacia_net_standalone_create_quic_server_authenticated_v1(
+        acacia_net_standalone_create_quic_server_authenticated(
             std::ptr::null(),
             0,
             std::ptr::null(),

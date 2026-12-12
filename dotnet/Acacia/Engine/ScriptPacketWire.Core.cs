@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 internal static partial class ScriptPacketWire
 {
     internal const uint Magic = 0x50534341;
-    internal const ushort AbiV1 = 1;
+    internal const ushort AbiVersion = 0;
     internal const ushort HeaderSize = 64;
     internal const int OwnerKeySize = 48;
     internal const int FetchQuerySize = 64;
@@ -68,7 +68,7 @@ internal static partial class ScriptPacketWire
         RequireDestination(destination, HeaderSize, nameof(destination));
         destination[..HeaderSize].Clear();
         BinaryPrimitives.WriteUInt32LittleEndian(destination, Magic);
-        BinaryPrimitives.WriteUInt16LittleEndian(destination[4..], AbiV1);
+        BinaryPrimitives.WriteUInt16LittleEndian(destination[4..], AbiVersion);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[6..], HeaderSize);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[8..], (ushort)header.Opcode);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[10..], (ushort)header.Flags);
@@ -91,8 +91,8 @@ internal static partial class ScriptPacketWire
         if (BinaryPrimitives.ReadUInt32LittleEndian(packet) != Magic)
             throw new InvalidDataException("Script packet magic does not match ACSP.");
         ushort abi = BinaryPrimitives.ReadUInt16LittleEndian(packet[4..]);
-        if (abi != AbiV1)
-            throw new InvalidDataException($"Script packet ABI: unsupported version {abi}; expected {AbiV1}.");
+        if (abi != AbiVersion)
+            throw new InvalidDataException($"Script packet ABI: unsupported version {abi}; expected {AbiVersion}.");
         if (BinaryPrimitives.ReadUInt16LittleEndian(packet[6..]) != HeaderSize)
             throw new InvalidDataException("Script packet header size is not canonical.");
 

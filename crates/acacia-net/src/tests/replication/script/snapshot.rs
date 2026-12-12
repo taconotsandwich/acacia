@@ -93,15 +93,17 @@ fn decoder_rejects_noncanonical_or_malformed_envelopes() {
     );
 
     let mut unsupported_version = encoded.clone();
-    unsupported_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let version = super::super::snapshot::SCRIPT_SNAPSHOT_VERSION;
+    let unsupported = version + 1;
+    unsupported_version[4..6].copy_from_slice(&unsupported.to_le_bytes());
     let error = decode_script_snapshot(&unsupported_version).unwrap_err();
     assert_eq!(
         error,
-        ScriptReplicationError::UnsupportedSnapshotVersion { version: u16::MAX }
+        ScriptReplicationError::UnsupportedSnapshotVersion { version: unsupported }
     );
     assert_eq!(
         error.to_string(),
-        "script snapshot: unsupported version 65535; expected 1"
+        format!("script snapshot: unsupported version {unsupported}; expected {version}")
     );
 
     let mut trailing = encoded.clone();
