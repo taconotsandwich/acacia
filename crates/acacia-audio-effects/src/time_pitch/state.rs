@@ -32,7 +32,7 @@ pub struct TimePitchState<
     positions: P,
 }
 
-const FORMAT: u32 = 0x41545001;
+const FORMAT: u32 = 0;
 
 struct Vocoders<'a>(&'a [Vocoder]);
 
