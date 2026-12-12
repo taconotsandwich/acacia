@@ -122,8 +122,7 @@ public sealed partial class WeaverTests
         bool withUnprovenExternalCall = false,
         bool withUninspectableSameModuleCall = false)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier4-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier4-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();

@@ -154,8 +154,7 @@ public sealed partial class WeaverTests
         byte? manifestElementTag = null,
         bool withCompoundIndexers = false)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier4-list-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier4-list-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();

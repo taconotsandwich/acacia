@@ -1,6 +1,5 @@
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::path::Path;
 
 use super::{
     count_runtime_marshalling_declarations, scan_blittable_types, validate_import_marshalling,
@@ -29,16 +28,13 @@ fn marshalling_errors(source: &str) -> Vec<String> {
     validate_import_marshalling(Path::new(""), &imports, &declared_types())
 }
 
-fn engine_fixture(sources: &[(&str, &str)]) -> PathBuf {
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    let root = std::env::temp_dir().join(format!(
-        "acacia-managed-abi-contract-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = std::fs::remove_dir_all(&root);
+fn engine_fixture(sources: &[(&str, &str)]) -> tempfile::TempDir {
+    let root = tempfile::Builder::new()
+        .prefix("acacia-managed-abi-contract-")
+        .tempdir()
+        .expect("create fixture root");
     for (relative, source) in sources {
-        let path = root.join("dotnet/Acacia/Engine").join(relative);
+        let path = root.path().join("dotnet/Acacia/Engine").join(relative);
         std::fs::create_dir_all(path.parent().expect("fixture path has a parent")).expect("create fixture directory");
         std::fs::write(&path, source).expect("write fixture source");
     }
@@ -65,10 +61,10 @@ fn runtime_marshalling_validator_requires_exactly_one_engine_declaration() {
     );
 
     let declared = engine_fixture(&[("AssemblyInfo.cs", "[assembly: DisableRuntimeMarshalling]\n")]);
-    assert!(validate_runtime_marshalling_disabled(&declared).is_empty());
+    assert!(validate_runtime_marshalling_disabled(declared.path()).is_empty());
 
     let missing = engine_fixture(&[("Acacia.cs", "internal sealed class Acacia { }\n")]);
-    let errors = validate_runtime_marshalling_disabled(&missing);
+    let errors = validate_runtime_marshalling_disabled(missing.path());
     assert!(
         errors
             .iter()
@@ -80,7 +76,7 @@ fn runtime_marshalling_validator_requires_exactly_one_engine_declaration() {
         ("AssemblyInfo.cs", "[assembly: DisableRuntimeMarshalling]\n"),
         ("Acacia.cs", "[assembly: DisableRuntimeMarshalling]\n"),
     ]);
-    let errors = validate_runtime_marshalling_disabled(&duplicated);
+    let errors = validate_runtime_marshalling_disabled(duplicated.path());
     assert!(
         errors
             .iter()
@@ -89,7 +85,7 @@ fn runtime_marshalling_validator_requires_exactly_one_engine_declaration() {
     );
 
     let uncompiled = engine_fixture(&[("Tests/AssemblyInfo.cs", "[assembly: DisableRuntimeMarshalling]\n")]);
-    let errors = validate_runtime_marshalling_disabled(&uncompiled);
+    let errors = validate_runtime_marshalling_disabled(uncompiled.path());
     assert!(
         errors
             .iter()
@@ -98,7 +94,7 @@ fn runtime_marshalling_validator_requires_exactly_one_engine_declaration() {
     );
 
     let absent = engine_fixture(&[]);
-    let errors = validate_runtime_marshalling_disabled(&absent);
+    let errors = validate_runtime_marshalling_disabled(absent.path());
     assert!(
         errors
             .iter()

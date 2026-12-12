@@ -13,9 +13,7 @@ public sealed partial class WeaverTests
         byte dictionaryValueTag = 11,
         byte setElementTag = 11)
     {
-        var dir = Path.Combine(
-            Path.GetTempPath(), "acacia-weaver-tier47-math-collections-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier47-math-collections-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();

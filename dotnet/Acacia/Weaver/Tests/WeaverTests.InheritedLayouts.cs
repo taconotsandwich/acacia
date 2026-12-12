@@ -82,8 +82,7 @@ public sealed partial class WeaverTests
 
     private static string NewInheritedFixtureDirectory()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-inherited-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        string dir = ScratchDirectory.Create("acacia-weaver-inherited-");
         // The engine sits next to the game assemblies, as in a real game output.
         File.Copy(
             Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),

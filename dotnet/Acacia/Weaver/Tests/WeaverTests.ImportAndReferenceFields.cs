@@ -43,7 +43,7 @@ public sealed partial class WeaverTests
         var staged = StageFixture();
         Assert.Null(Weaver.Inspect(staged));
 
-        var cacheDir = Path.Combine(Path.GetTempPath(), "acacia-import-cache-" + Guid.NewGuid().ToString("N"));
+        var cacheDir = ScratchDirectory.Create("acacia-import-cache-");
         var originalsOut = Path.Combine(cacheDir, "originals.txt");
         var wovensOut = Path.Combine(cacheDir, "wovens.txt");
 
@@ -96,7 +96,7 @@ public sealed partial class WeaverTests
         var engineDll = Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll");
         var coreLib = Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "System.Private.CoreLib.dll");
 
-        var cacheDir = Path.Combine(Path.GetTempPath(), "acacia-import-skip-" + Guid.NewGuid().ToString("N"));
+        var cacheDir = ScratchDirectory.Create("acacia-import-skip-");
         var originalsOut = Path.Combine(cacheDir, "originals.txt");
         var wovensOut = Path.Combine(cacheDir, "wovens.txt");
 
@@ -135,9 +135,7 @@ public sealed partial class WeaverTests
                 assembly.MainModule.TypeSystem.Object));
             assembly.Write(staged);
         }
-        string cacheDir = Path.Combine(
-            Path.GetTempPath(),
-            "acacia-import-source-generated-" + Guid.NewGuid().ToString("N"));
+        string cacheDir = ScratchDirectory.Create("acacia-import-source-generated-");
         string originalsOut = Path.Combine(cacheDir, "originals.txt");
         string wovensOut = Path.Combine(cacheDir, "wovens.txt");
         string metadataOut = Path.Combine(cacheDir, "metadata.txt");

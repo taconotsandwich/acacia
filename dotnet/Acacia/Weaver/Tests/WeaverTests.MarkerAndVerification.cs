@@ -439,8 +439,7 @@ public sealed partial class WeaverTests
 
     private static string StageFixture()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-test-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-test-");
         var dll = Path.Combine(dir, "TestFixtures.dll");
         File.Copy(FixtureDll, dll);
         if (File.Exists(FixturePdb))
@@ -553,8 +552,7 @@ public sealed partial class WeaverTests
         // directory, so two different temp directories would differ for that
         // reason alone. Holding the path constant isolates the weaver's own
         // determinism (MVID preserved, no wall-clock stamp).
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-det-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-det-");
         var dll = Path.Combine(dir, "TestFixtures.dll");
         var pdb = Path.Combine(dir, "TestFixtures.pdb");
 

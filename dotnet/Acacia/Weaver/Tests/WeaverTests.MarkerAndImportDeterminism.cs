@@ -86,8 +86,7 @@ public sealed partial class WeaverTests
         // Weave a fresh copy of the same synthesized assembly at one fixed path
         // twice, a clock second apart; the byte images must match (MVID and PE
         // timestamp preserved, no wall-clock stamp).
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-self-det-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-self-det-");
         var dll = Path.Combine(dir, "Acacia.Engine.dll");
 
         var first = WeaveFreshSelfDefinedAt(dll);
@@ -123,8 +122,7 @@ public sealed partial class WeaverTests
 
     private static string BuildSelfDefinedAssembly()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-self-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-self-");
         var dll = Path.Combine(dir, "Acacia.Engine.dll");
         WriteSelfDefinedAssembly(dll);
         return dll;
@@ -564,8 +562,7 @@ public sealed partial class WeaverTests
     [Fact]
     public void Import_weave_is_deterministic_across_runs()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-import-det-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-import-det-");
         var dll = Path.Combine(dir, "TestFixtures.dll");
         var pdb = Path.Combine(dir, "TestFixtures.pdb");
 
