@@ -30,7 +30,7 @@ use acacia_ui_mount::presentation::{
     set_presentation_selected_key, set_presentation_selected_keys, set_presentation_text, set_presentation_text_ranges,
     set_presentation_text_selection, set_presentation_visible, try_presentation_set_scroll_offset,
 };
-use acacia_ui_mount::systems::controls::{ControlKind, control_kind};
+use acacia_ui_mount::systems::controls::{ControlKind, control_kind, picker};
 
 /// The control-property row `property` names, when it allows `wanted`.
 ///
@@ -85,6 +85,10 @@ fn state_value(
             // that has a value holds a number.
             UiPropertyId::VALUE if is_text_input(state, element_of(state, element)?) => {
                 Data::String(out.push_str(&presentation_text(state, element)?))
+            }
+            // An input that picks its value holds it as the string it picked.
+            UiPropertyId::VALUE if picker::picks_for(state.view(), element_of(state, element)?) => {
+                Data::String(out.push_str(picker::value(state.view(), element_of(state, element)?)))
             }
             UiPropertyId::VALUE => Data::Number(presentation_number(state, element)?),
             UiPropertyId::CHECKED => Data::Boolean(UiBool::new(presentation_checked(state, element)?)),
@@ -187,7 +191,11 @@ fn set_state(
     write(store, element, |state| match (property, &value) {
         (UiPropertyId::TEXT, UiBindingValue::Value(Value::String(text))) => set_presentation_text(state, element, text),
         (UiPropertyId::VALUE, UiBindingValue::Value(Value::String(text))) => {
-            if !is_text_input(state, element_of(state, element)?) {
+            let node = element_of(state, element)?;
+            if picker::picks_for(state.view(), node) {
+                return Ok(picker::set_value(state, node, text));
+            }
+            if !is_text_input(state, node) {
                 return Err(UiCommandError::WrongValueKind);
             }
             set_presentation_text(state, element, text)

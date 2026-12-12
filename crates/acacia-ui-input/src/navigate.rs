@@ -29,7 +29,7 @@ pub(super) fn answers_directions(view: MountedDom<'_>, focused: Option<u32>) -> 
                     | ControlKind::Select
                     | ControlKind::Option
             )
-        )
+        ) || super::picker::claims_arrows(view, node)
     })
 }
 

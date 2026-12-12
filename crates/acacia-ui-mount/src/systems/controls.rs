@@ -17,6 +17,7 @@
 //! authored control templates, while pseudo-class rules can customize those
 //! states.
 
+pub mod color;
 pub mod field;
 pub mod field_edit;
 pub mod field_scroll;
@@ -34,6 +35,7 @@ pub(crate) use field::{
 pub mod label;
 mod number;
 pub mod parts;
+pub mod picker;
 pub mod progress;
 pub mod select;
 pub(crate) use number::control_range;
@@ -115,6 +117,8 @@ pub enum ControlKind {
     Tab,
     Disclosure,
     SplitView,
+    /// `<input type=color>`.
+    Color,
 }
 
 impl ControlKind {
@@ -141,6 +145,8 @@ fn input_control_kind(input_type: Option<&str>) -> Option<ControlKind> {
         Some(ControlKind::Slider)
     } else if is("button") || is("submit") || is("reset") {
         Some(ControlKind::Button)
+    } else if is("color") {
+        Some(ControlKind::Color)
     } else {
         Some(ControlKind::TextInput)
     }

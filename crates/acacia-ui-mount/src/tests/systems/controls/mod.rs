@@ -1,5 +1,6 @@
 use super::*;
 
+mod color_inputs;
 mod field_lines;
 mod forms;
 mod radio_groups;

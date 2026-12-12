@@ -1,0 +1,340 @@
+//! The popup a color or date-like input picks its value in.
+//!
+//! A browser shows these inputs' pickers in a window of its own; the engine
+//! draws one popup per canvas instead. At most one input picks at a time, so
+//! the first input to open it makes it and each later opening points it at
+//! the input that asked, after closing it for the one before. It is an
+//! internal `popover="auto"` node under the document root, so it is laid out,
+//! placed against its input, light-dismissed and closed by Escape like any
+//! other auto popover, and like a `title` hint it raises no `toggle` an
+//! author could listen for.
+//!
+//! Its box is styled as the owning input's `::-acacia-picker`. What it holds
+//! is the runtime's own, in sections made the first time an input needs
+//! them: the user-agent picker sheet styles them, and an author reaches them
+//! through the box around them, by what it inherits.
+
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiEventKey, UiLengthPercentage, UiPopupAlignment, UiPopupPlacement,
+    UiPopupReason, UiPopupSide, UiPropertyId, UiValue,
+};
+
+use crate::action_events::{UiActionSink, UiActionSource};
+use crate::mounted::{MountedDom, MountedUiInstance};
+use crate::popup::UiPopupAnchor;
+use crate::systems::popup::PopupOpening;
+
+use super::{ControlKind, color, control_kind};
+
+/// The attribute a picker node names what it is in.
+pub const PART: &str = crate::mounted::picker::PART;
+
+/// One kind of thing the popup holds, made once and shown for the inputs
+/// that pick with it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PickerSection {
+    /// The colour area, hue strip, alpha strip and value of a color input.
+    Color,
+}
+
+impl PickerSection {
+    fn part(self) -> &'static str {
+        match self {
+            PickerSection::Color => "color",
+        }
+    }
+}
+
+/// The canvas's input picker: its popup, the sections made in it, and what
+/// the input it is open for is in the middle of.
+#[derive(Debug)]
+pub struct InputPicker {
+    host: u32,
+    owner: Option<u32>,
+    sections: Vec<(PickerSection, Vec<u32>)>,
+    /// The value the owner held when the popup opened for it, which a
+    /// cancelled pick goes back to and a committed one is compared with.
+    opened_value: String,
+    pub(crate) color: color::ColorSession,
+}
+
+impl InputPicker {
+    /// The popup node.
+    pub fn host(&self) -> u32 {
+        self.host
+    }
+
+    /// The input the popup was last opened for.
+    pub fn owner(&self) -> Option<u32> {
+        self.owner
+    }
+
+    /// The nodes of `section`, in the order it made them, or none before it
+    /// is made.
+    pub fn section(&self, section: PickerSection) -> &[u32] {
+        self.sections
+            .iter()
+            .find(|(made, _)| *made == section)
+            .map_or(&[], |(_, nodes)| nodes.as_slice())
+    }
+}
+
+/// Whether `input` is a control this popup picks for.
+pub fn picks_for(view: MountedDom<'_>, input: u32) -> bool {
+    control_kind(view, input) == Some(ControlKind::Color)
+}
+
+/// The value of `input`, an input this popup picks for.
+pub fn value(view: MountedDom<'_>, input: u32) -> &str {
+    view.value(input, color::VALUE).unwrap_or_default()
+}
+
+/// Write `text` as `input`'s value from a script, sanitized as the input
+/// sanitizes what it is given, reporting whether the value changed. An open
+/// popup shows the value written.
+pub fn set_value(state: &mut MountedUiInstance, input: u32, text: &str) -> bool {
+    let changed = write_value(state, input, text);
+    if changed && is_open_for(state.view(), input) && control_kind(state.view(), input) == Some(ControlKind::Color) {
+        color::picker_opened(state, input);
+    }
+    changed
+}
+
+/// The input the popup is open for, if it is open.
+pub fn open_owner(state: &MountedUiInstance) -> Option<u32> {
+    let picker = state.input_picker.as_ref()?;
+    picker.owner.filter(|_| state.popups.is_open(picker.host))
+}
+
+/// Whether the popup is open for `input`.
+pub fn is_open_for(view: MountedDom<'_>, input: u32) -> bool {
+    view.popups
+        .iter()
+        .any(|open| view.is_picker_node(open.node) && open.anchor == UiPopupAnchor::Element(input))
+}
+
+/// The picker node at or above `node` that names its part, with the part.
+pub fn part_at(view: MountedDom<'_>, node: u32) -> Option<(u32, &str)> {
+    let mut current = Some(node);
+    while let Some(at) = current.filter(|&at| view.is_picker_node(at)) {
+        if let Some(part) = view.value(at, PART) {
+            return Some((at, part));
+        }
+        current = view.parent(at);
+    }
+    None
+}
+
+/// Open the popup for `input`, closing it for any other input first.
+/// Answers whether it opened.
+pub fn open(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    input: u32,
+    modifiers: UiActionModifiers,
+) -> bool {
+    if !picks_for(state.view(), input) || state.is_disabled(input) || is_open_for(state.view(), input) {
+        return false;
+    }
+    if let Some(host) = state.input_picker.as_ref().map(InputPicker::host)
+        && state.popups.is_open(host)
+    {
+        crate::systems::popup::close(
+            state,
+            stream.as_deref_mut(),
+            canvas,
+            host,
+            UiPopupReason::Replaced,
+            modifiers,
+        );
+    }
+    let host = match state.input_picker.as_ref() {
+        Some(picker) => picker.host,
+        None => {
+            let host = state.push_picker_node(None, "picker");
+            state.input_picker = Some(InputPicker {
+                host,
+                owner: None,
+                sections: Vec::new(),
+                opened_value: String::new(),
+                color: color::ColorSession::default(),
+            });
+            host
+        }
+    };
+    let opened_value = state.view().value(input, color::VALUE).unwrap_or_default().to_owned();
+    {
+        let picker = state.input_picker.as_mut().expect("the picker was just made");
+        picker.owner = Some(input);
+        picker.opened_value = opened_value;
+    }
+    let wanted = match control_kind(state.view(), input) {
+        Some(ControlKind::Color) => PickerSection::Color,
+        _ => return false,
+    };
+    ensure_section(state, wanted);
+    let sections: Vec<(PickerSection, u32)> = state
+        .input_picker
+        .as_ref()
+        .map(|picker| {
+            picker
+                .sections
+                .iter()
+                .map(|(section, nodes)| (*section, nodes[0]))
+                .collect()
+        })
+        .unwrap_or_default();
+    for (section, node) in sections {
+        state.set_picker_shown(node, section == wanted);
+    }
+    match wanted {
+        PickerSection::Color => color::picker_opened(state, input),
+    }
+    state.restyle_picker(host);
+    let mut opening = PopupOpening::authored(state, host, UiPopupReason::Invoke);
+    opening.anchor = UiPopupAnchor::Element(input);
+    opening.within = Some(input);
+    if !state.view().live_node(host).is_some_and(|live| live.state().styled) {
+        opening.placement = UiPopupPlacement {
+            side: UiPopupSide::Bottom,
+            alignment: UiPopupAlignment::Start,
+            offset: UiLengthPercentage::px(2.0),
+        };
+    }
+    crate::systems::popup::open_as(state, stream, canvas, host, opening, modifiers)
+}
+
+/// Close the popup for whichever input it is open for, for `reason`.
+pub fn close(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    reason: UiPopupReason,
+    modifiers: UiActionModifiers,
+) -> bool {
+    let Some(host) = state.input_picker.as_ref().map(InputPicker::host) else {
+        return false;
+    };
+    state.popups.is_open(host) && crate::systems::popup::close(state, stream, canvas, host, reason, modifiers)
+}
+
+/// What closing the popup does to the input it was open for: a cancelled
+/// pick puts back the value it opened with, and any other close commits
+/// what was picked, which is `change` when it differs from that value.
+/// `asked` is the popup the close was asked of, which went for `reason`;
+/// the popup goes with it when it was opened from there.
+pub(crate) fn closed(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    asked: u32,
+    closed: &[u32],
+    reason: UiPopupReason,
+    modifiers: UiActionModifiers,
+) {
+    let Some(picker) = state.input_picker.as_mut() else {
+        return;
+    };
+    if !closed.contains(&picker.host) {
+        return;
+    }
+    let reason = if asked == picker.host {
+        reason
+    } else {
+        UiPopupReason::OwnerUnmounted
+    };
+    picker.color.grab = None;
+    let Some(input) = picker.owner.take() else {
+        return;
+    };
+    let opened = std::mem::take(&mut picker.opened_value);
+    let current = state.view().value(input, color::VALUE).unwrap_or_default().to_owned();
+    if current == opened {
+        return;
+    }
+    if matches!(reason, UiPopupReason::Cancel | UiPopupReason::Escape) {
+        if write_value(state, input, &opened) {
+            push_value_event(
+                stream,
+                state,
+                canvas,
+                input,
+                UiEventKey::input(UiPropertyId::VALUE),
+                modifiers,
+            );
+        }
+    } else {
+        push_value_event(
+            stream,
+            state,
+            canvas,
+            input,
+            UiEventKey::change(UiPropertyId::VALUE),
+            modifiers,
+        );
+    }
+}
+
+/// Write what the user picked as `input`'s value, reporting whether it
+/// changed. The value is the input's own, which no attribute write
+/// sanitizes again.
+pub(crate) fn write_value(state: &mut MountedUiInstance, input: u32, value: &str) -> bool {
+    let changed = state
+        .live_node_mut(input)
+        .is_some_and(|mut live| live.set_value(color::VALUE, value));
+    if changed && let Some(mut live) = state.live_node_mut(input) {
+        live.mark_dirty(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
+    }
+    changed
+}
+
+/// Publish `input`'s value as `key`: `input` while the user picks, `change`
+/// once the pick is committed.
+pub fn push_value_event(
+    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUiInstance,
+    canvas: acacia_core::Entity,
+    input: u32,
+    key: UiEventKey,
+    modifiers: UiActionModifiers,
+) {
+    let Some(stream) = stream else {
+        return;
+    };
+    let value = state.view().value(input, color::VALUE).unwrap_or_default();
+    let Some(text) = stream.push_text(value) else {
+        return;
+    };
+    crate::systems::push_ui_event(
+        Some(stream),
+        canvas,
+        UiActionSource::new(state, input),
+        state.target_window,
+        key,
+        modifiers,
+        UiActionPayloadData::Value(UiValue::text(text)),
+    );
+}
+
+/// Make `section` in the popup the first time an input needs it.
+fn ensure_section(state: &mut MountedUiInstance, section: PickerSection) {
+    let Some(host) = state.input_picker.as_ref().map(InputPicker::host) else {
+        return;
+    };
+    if state
+        .input_picker
+        .as_ref()
+        .is_some_and(|picker| !picker.section(section).is_empty())
+    {
+        return;
+    }
+    let root = state.push_picker_node(Some(host), section.part());
+    let mut nodes = vec![root];
+    match section {
+        PickerSection::Color => color::build_section(state, root, &mut nodes),
+    }
+    if let Some(picker) = state.input_picker.as_mut() {
+        picker.sections.push((section, nodes));
+    }
+}

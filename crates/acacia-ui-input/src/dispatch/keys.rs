@@ -13,7 +13,7 @@ use super::super::publish::{
 };
 use super::super::routing::RoutedFrame;
 use super::super::scrolling::Scrolling;
-use super::super::{collection, field_input, navigate, panels, select, split};
+use super::super::{collection, field_input, navigate, panels, picker, select, split};
 use super::*;
 
 /// What the window's keys are addressed to this step, decided once for the
@@ -144,6 +144,7 @@ pub(super) fn route(
         now,
         host.select_host.as_mut(),
     );
+    picker::keyboard(state, stream.as_deref_mut(), entity, keyboard);
 
     let jumped = collection::jump(state, stream.as_deref_mut(), entity, modifiers, step);
     if !jumped {

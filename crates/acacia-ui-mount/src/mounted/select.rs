@@ -96,12 +96,15 @@ impl MountedUiInstance {
 
 impl<'a> MountedDom<'a> {
     /// `idx`'s element children as selectors count them: every one but the
-    /// internal hint popovers `title` adds and default `<summary>` nodes,
-    /// which no author wrote.
+    /// internal hint popovers `title` adds, default `<summary>` nodes and an
+    /// input picker's popup, which no author wrote.
     fn authored_element_children(self, idx: u32) -> impl Iterator<Item = u32> + 'a {
         let nodes = self.nodes;
+        let in_picker = nodes[idx as usize].in_picker;
         self.dom.element_children(idx).filter(move |&child| {
-            nodes[child as usize].tooltip_owner.is_none() && nodes[child as usize].default_summary_owner.is_none()
+            nodes[child as usize].tooltip_owner.is_none()
+                && nodes[child as usize].default_summary_owner.is_none()
+                && (in_picker || !nodes[child as usize].in_picker)
         })
     }
 
@@ -129,6 +132,7 @@ impl<'a> MountedDom<'a> {
         self.dom.nodes[node as usize].is_text()
             || (state.tooltip_owner.is_none()
                 && state.default_summary_owner.is_none()
+                && !state.in_picker
                 && !crate::systems::controls::is_text_input(self, node)
                 && participates_in_auto_directionality(&self, node))
     }
@@ -173,7 +177,8 @@ impl DomAccess for MountedDom<'_> {
             || self.dom.nodes[idx as usize].children.iter().any(|child| {
                 (self.dom.nodes[*child as usize].is_element()
                     && self.nodes[*child as usize].tooltip_owner.is_none()
-                    && self.nodes[*child as usize].default_summary_owner.is_none())
+                    && self.nodes[*child as usize].default_summary_owner.is_none()
+                    && !self.nodes[*child as usize].in_picker)
                     || MountedDom::text(*self, *child).is_some_and(|text| !text.is_empty())
             })
     }

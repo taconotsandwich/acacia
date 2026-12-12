@@ -301,7 +301,8 @@ impl<'a> Scrolling<'a> {
                     | ControlKind::Select
                     | ControlKind::Option
             )
-        ) && !state.is_disabled(focused);
+        ) && !state.is_disabled(focused)
+            || super::picker::claims_arrows(state.view(), focused);
         if !stepped_control {
             self.moved.extend(scroll::step(state, focused, op));
         }

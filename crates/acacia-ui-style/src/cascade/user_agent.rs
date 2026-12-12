@@ -135,6 +135,14 @@ input[type="checkbox"], input[type="radio"], input[type="range"] {
     background-color: transparent;
     cursor: default;
 }
+input[type="color" i] {
+    box-sizing: border-box;
+    width: 50px;
+    height: 27px;
+    padding: 1px 2px;
+    background-color: #efefef;
+    cursor: default;
+}
 "#;
 
 pub(super) static UA_STYLESHEET: LazyLock<Stylesheet> =
@@ -165,6 +173,85 @@ const UA_TOOLTIP_CSS: &str = r#"
 
 pub(super) static UA_TOOLTIP_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_TOOLTIP_CSS).expect("UA tooltip stylesheet must parse"));
+
+/// The popup a color or date-like input picks its value in, styled as the
+/// input's `::-acacia-picker`.
+const UA_PICKER_CSS: &str = r#"
+*::-acacia-picker {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 12px;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block;
+    margin: 2px 0;
+    padding: 8px;
+    font-size: 13px;
+    line-height: 1.2;
+    color: #1c1d24;
+    background-color: #ffffff;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #767676;
+    border-radius: 4px;
+    cursor: default;
+    user-select: none;
+}
+"#;
+
+pub(super) static UA_PICKER_STYLESHEET: LazyLock<Stylesheet> =
+    LazyLock::new(|| crate::parser::parse_stylesheet(UA_PICKER_CSS).expect("UA picker stylesheet must parse"));
+
+/// What an input's picker holds: the colour area and its strips, the
+/// calendar, the month grid and the time columns. Only the runtime's own
+/// nodes inside a picker are matched against it.
+const UA_PICKER_PARTS_CSS: &str = r#"
+[part="color"], [part="calendar"], [part="months"] { order: 0; }
+[part="time"] { order: 1; }
+[part="color"] { display: flex; flex-direction: column; gap: 8px; width: 200px; }
+[part="area"] {
+    position: relative;
+    height: 150px;
+    border-radius: 2px;
+    background-image: linear-gradient(to top, #000000, rgba(0, 0, 0, 0)),
+        linear-gradient(to right, #ffffff, rgba(255, 255, 255, 0));
+}
+[part="hue"], [part="alpha"] { position: relative; height: 12px; border-radius: 6px; }
+[part="hue"] {
+    background-image: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+}
+[part="area-thumb"], [part="strip-thumb"] {
+    position: absolute;
+    box-sizing: border-box;
+    border-width: 2px;
+    border-style: solid;
+    border-color: #ffffff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+[part="area-thumb"] { width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 6px; }
+[part="strip-thumb"] { top: -2px; width: 8px; height: 16px; margin-left: -4px; border-radius: 3px; }
+[part="value"] { font-family: monospace; text-align: center; }
+[part="calendar"], [part="months"] { display: flex; flex-direction: column; gap: 4px; }
+[part="header"] { display: flex; flex-direction: row; align-items: center; justify-content: space-between; }
+[part="title"] { font-weight: 700; }
+[part="nav"] { padding: 2px 8px; border-radius: 4px; }
+[part="grid"] { display: grid; grid-template-columns: repeat(7, 28px); }
+[part="grid"][data-weeks] { grid-template-columns: repeat(8, 28px); }
+[part="grid"]:not([data-weeks]) > [part="week"] { display: none; }
+[part="month-grid"] { display: grid; grid-template-columns: repeat(3, 56px); gap: 2px; }
+[part="weekday"], [part="week"] { padding: 4px 0; text-align: center; font-size: 11px; color: #6b6e7a; }
+[part="day"], [part="month"], [part="time-cell"] { padding: 4px 0; text-align: center; border-radius: 4px; }
+[part="day"][data-outside] { color: #9a9ca5; }
+[part="time"] { display: flex; flex-direction: row; gap: 4px; }
+[part="column"] { display: flex; flex-direction: column; width: 40px; height: 196px; overflow-y: auto; }
+[aria-disabled="true"] { color: #c4c5cc; }
+[aria-selected="true"] { color: #ffffff; background-color: #2f6fed; }
+[data-active] { outline-width: 2px; outline-style: solid; outline-color: #2f6fed; outline-offset: -2px; }
+"#;
+
+pub(super) static UA_PICKER_PARTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
+    crate::parser::parse_stylesheet(UA_PICKER_PARTS_CSS).expect("UA picker parts stylesheet must parse")
+});
 
 pub(super) fn ua_stylesheets() -> [&'static Stylesheet; 2] {
     [&*UA_STYLESHEET, &*UA_CONTROL_DEFAULTS_STYLESHEET]

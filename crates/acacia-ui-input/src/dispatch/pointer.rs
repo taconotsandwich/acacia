@@ -13,7 +13,7 @@ use acacia_ui_mount::mounted::interaction::PointerActivation;
 
 use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
-use super::super::{default_action, field_input, popup, reduce, scrolling, split};
+use super::super::{default_action, field_input, picker, popup, reduce, scrolling, split};
 use super::*;
 
 /// This canvas's primary pointer: the one the single-pointer route follows.
@@ -280,6 +280,17 @@ pub(super) fn hold(
     else {
         return;
     };
+    if picker::hold(
+        state,
+        stream.as_deref_mut(),
+        routed.canvas,
+        routed.modifiers,
+        pointer,
+        pressed,
+        primary.position,
+    ) {
+        return;
+    }
     let control = nearest_interactive_control(state.view(), pressed);
     let kind = control.and_then(|control| control_kind(state.view(), control));
 
@@ -344,6 +355,7 @@ pub(super) fn release(
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
     let pointer = &primary.frame;
+    picker::release(state, pointer);
     if let Some(button) = pointer.cancel {
         cancel(state, stream, routed, pointer, button, primary.pressed);
         return None;

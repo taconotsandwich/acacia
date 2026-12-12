@@ -201,6 +201,8 @@ impl NonTSPseudoClass for PseudoClass {
 /// and `::details-content` the body a `details` shows below its summary.
 /// `::picker(select)` styles a select's picker, `::picker-icon` the arrow its
 /// button draws, and `::checkmark` the mark a selected option shows.
+/// `::-acacia-picker` styles the popup a color or date-like input picks in,
+/// and `::color-swatch` the colour a color input shows.
 /// `::slider-track`, `::slider-fill` and `::slider-thumb` style the pieces a
 /// range input draws, the first two also those of a `progress`.
 /// What they share is the only thing this type is for: each is addressed through
@@ -249,11 +251,16 @@ pub enum PseudoElement {
     SliderFill,
     /// The handle a range input is dragged by.
     SliderThumb,
+    /// The popup a color or date-like input picks its value in, written
+    /// `::-acacia-picker`. Like a select's picker it is a box of its own.
+    InputPicker,
+    /// The colour a color input shows (CSS Forms 1).
+    ColorSwatch,
 }
 
 impl PseudoElement {
     /// Every pseudo-element, in the order they are named above.
-    pub const ALL: [PseudoElement; 19] = [
+    pub const ALL: [PseudoElement; 21] = [
         PseudoElement::Before,
         PseudoElement::After,
         PseudoElement::Selection,
@@ -273,6 +280,8 @@ impl PseudoElement {
         PseudoElement::SliderTrack,
         PseudoElement::SliderFill,
         PseudoElement::SliderThumb,
+        PseudoElement::InputPicker,
+        PseudoElement::ColorSwatch,
     ];
 
     /// The pseudo-elements that are derived boxes, in the order their boxes
@@ -294,6 +303,7 @@ impl PseudoElement {
         PseudoElement::SliderTrack,
         PseudoElement::SliderFill,
         PseudoElement::SliderThumb,
+        PseudoElement::ColorSwatch,
     ];
 
     /// Where this slot's box sits among its owner's children, or `None` when
@@ -319,7 +329,9 @@ impl PseudoElement {
             | PseudoElement::Checkmark
             | PseudoElement::SliderTrack
             | PseudoElement::SliderFill
-            | PseudoElement::SliderThumb => None,
+            | PseudoElement::SliderThumb
+            | PseudoElement::InputPicker
+            | PseudoElement::ColorSwatch => None,
         }
     }
 
@@ -345,6 +357,8 @@ impl PseudoElement {
             PseudoElement::SliderTrack => "::slider-track",
             PseudoElement::SliderFill => "::slider-fill",
             PseudoElement::SliderThumb => "::slider-thumb",
+            PseudoElement::InputPicker => "::-acacia-picker",
+            PseudoElement::ColorSwatch => "::color-swatch",
         }
     }
 }
@@ -473,6 +487,8 @@ impl<'i> parser::Parser<'i> for SelectorParser {
             "slider-track" => Ok(PseudoElement::SliderTrack),
             "slider-fill" => Ok(PseudoElement::SliderFill),
             "slider-thumb" => Ok(PseudoElement::SliderThumb),
+            "-acacia-picker" => Ok(PseudoElement::InputPicker),
+            "color-swatch" => Ok(PseudoElement::ColorSwatch),
             _ => Err(cssparser::ParseError::custom(
                 selectors::parser::SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
             )),

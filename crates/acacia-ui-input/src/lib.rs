@@ -49,6 +49,7 @@ mod hit_test;
 mod navigate;
 pub mod osk;
 mod panels;
+mod picker;
 mod platform;
 mod popup;
 mod publish;

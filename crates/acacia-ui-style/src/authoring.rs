@@ -85,6 +85,8 @@ const PSEUDO_ELEMENTS: &[&str] = &[
     "slider-track",
     "slider-fill",
     "slider-thumb",
+    "-acacia-picker",
+    "color-swatch",
 ];
 
 /// Every style surface an author may write.

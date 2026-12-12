@@ -83,7 +83,14 @@ impl MountedUiInstance {
         let owner_or_node = self
             .nodes
             .get(node as usize)
-            .and_then(|entry| entry.tooltip_owner.or(entry.default_summary_owner))
+            .and_then(|entry| {
+                entry.tooltip_owner.or(entry.default_summary_owner).or_else(|| {
+                    entry
+                        .in_picker
+                        .then(|| self.input_picker.as_ref().and_then(|picker| picker.owner()))
+                        .flatten()
+                })
+            })
             .unwrap_or(node);
         let generation = if (owner_or_node as usize) < self.authored_children.len() {
             self.generation

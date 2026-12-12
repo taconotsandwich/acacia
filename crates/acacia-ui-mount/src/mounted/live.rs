@@ -345,6 +345,7 @@ impl<'a> LiveNode<'a, &'a mut MountedUiInstance> {
             if crate::systems::controls::select::is_select(self.access.view(), node) {
                 crate::systems::controls::select::initialize_one(self.access, node);
             }
+            crate::systems::controls::color::initialize_one(self.access, node);
             self.access.refresh_svg_shape_path(node);
             self.access.sync_tooltip_node(node);
             self.access.sync_default_summary(node);

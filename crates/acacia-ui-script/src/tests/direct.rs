@@ -119,3 +119,43 @@ fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
     assert_eq!(results[2].error.get(), Some(UiCommandError::UnknownProperty));
     assert_eq!(results[3].error.get(), Some(UiCommandError::PropertyNotWritable));
 }
+
+#[test]
+fn a_color_input_reads_and_takes_its_value_as_a_colour_string() {
+    let (world, canvas) = world(r##"<html><body><input type="color" id="tint" value="#00FF00"></body></html>"##);
+    let tint = element(&world, canvas, "tint");
+    let read = |world: &World| {
+        let (answer, value) = direct_read(world, tint, UiPropertyId::VALUE);
+        let UiPropertyValueData::String(text) = value else {
+            panic!("a color input's value reads as a string, got {value:?}");
+        };
+        let message = UiMessage::parse(&answer).expect("the answer is a message");
+        message.string(text).expect("the text is in the answer").to_owned()
+    };
+    assert_eq!(read(&world), "#00ff00", "the value it was written with, sanitized");
+
+    let run = batch(|writer| {
+        let text = writer.push_str("rgb(0 0 255)").unwrap();
+        vec![
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(1),
+                element: tint,
+                property: UiPropertyId::VALUE,
+                value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+            }),
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(2),
+                element: tint,
+                property: UiPropertyId::VALUE,
+                value: UiPropertyValue::new(UiPropertyValueData::Number(0.5)),
+            }),
+        ]
+    });
+    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let message = UiMessage::parse(&answer).expect("the answer is a message");
+    let root: UiDirectResult = message.root().expect("a direct result");
+    let results: Vec<_> = message.list(root.results).expect("results decode");
+    assert_eq!(results[0].error.get(), None);
+    assert!(results[1].error.get().is_some(), "a colour is no number");
+    assert_eq!(read(&world), "#0000ff");
+}

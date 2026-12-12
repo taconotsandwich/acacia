@@ -415,11 +415,47 @@ fn resolve_dirty_styles(
                 .and_then(|pi| view.live_node(pi))
                 .map(|parent| parent.style());
 
-            let mut computed = if let (Some(owner), Some(owner_style)) = (tooltip_owner, parent_style) {
+            let picker_owner = state
+                .input_picker
+                .as_ref()
+                .filter(|picker| picker.host() == idx)
+                .and_then(|picker| picker.owner())
+                .and_then(|owner| view.live_node(owner).map(|live| (owner, live.style())));
+            let mut computed = if let Some((owner, owner_style)) = picker_owner {
+                // The popup an input picks in is that input's `::-acacia-picker`.
                 let containers = Containers::stored(view);
-                StyleResolver::resolve_tooltip(
+                StyleResolver::resolve_owned_box(
                     &view,
                     owner,
+                    PseudoElement::InputPicker,
+                    owner_style,
+                    &state.stylesheets,
+                    StyleContext {
+                        media,
+                        containers: &containers,
+                        fonts: &state.font_metrics,
+                    },
+                )
+            } else if live.state().in_picker && live.node().is_element() {
+                // What the popup holds is the runtime's own: only the
+                // user-agent picker sheet styles it.
+                let containers = Containers::stored(view);
+                StyleResolver::resolve_picker_part(
+                    &view,
+                    idx,
+                    parent_style.unwrap_or(&acacia_ui_style::ComputedStyle::default()),
+                    StyleContext {
+                        media,
+                        containers: &containers,
+                        fonts: &state.font_metrics,
+                    },
+                )
+            } else if let (Some(owner), Some(owner_style)) = (tooltip_owner, parent_style) {
+                let containers = Containers::stored(view);
+                StyleResolver::resolve_owned_box(
+                    &view,
+                    owner,
+                    PseudoElement::Tooltip,
                     owner_style,
                     &state.stylesheets,
                     StyleContext {

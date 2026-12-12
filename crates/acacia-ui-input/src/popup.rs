@@ -199,7 +199,8 @@ impl PopupStack {
                 }
                 return true;
             }
-            (frame.takes_presses && frame.anchor.is_some_and(|anchor| focus::contains(view, anchor, node)))
+            ((frame.takes_presses || view.is_picker_node(frame.node))
+                && frame.anchor.is_some_and(|anchor| focus::contains(view, anchor, node)))
                 || controls::select::popup_owner(view, frame.node)
                     .is_some_and(|select| focus::contains(view, select, node))
         })

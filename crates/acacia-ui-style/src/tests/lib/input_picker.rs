@@ -1,0 +1,123 @@
+#[test]
+fn an_input_picker_layers_author_rules_over_its_user_agent_box() {
+    let sheet = parse_stylesheet(
+        r#"
+        input::-acacia-picker { background-color: #112233; padding: 3px; }
+        "#,
+    )
+    .unwrap();
+    let dom = TestDom::single("input");
+    let input_style = StyleResolver::resolve(
+        &dom,
+        0,
+        None,
+        std::slice::from_ref(&sheet),
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    let resolve = |sheets: &[crate::Stylesheet]| {
+        StyleResolver::resolve_owned_box(
+            &dom,
+            0,
+            PseudoElement::InputPicker,
+            &input_style,
+            sheets,
+            StyleContext::on(MediaEnvironment::default()),
+        )
+    };
+    let authored = resolve(std::slice::from_ref(&sheet));
+    assert!((authored.background_color.r - (0x11 as f32 / 255.0)).abs() < 1e-3);
+    assert_eq!(authored.padding.top, LengthPercentage::Px(3.0));
+
+    let default = resolve(&[]);
+    assert_eq!(default.display, crate::Display::Flex);
+    assert_eq!(default.padding.top, LengthPercentage::Px(8.0));
+    assert!((default.background_color.r - 1.0).abs() < 1e-4, "a white box by default");
+    assert_eq!(
+        default.position_area,
+        crate::PositionArea::Area {
+            side: crate::PositionSide::Bottom,
+            alignment: crate::PositionAlignment::Start,
+        }
+    );
+}
+
+#[test]
+fn what_a_picker_holds_is_styled_by_the_user_agent_alone() {
+    let area = TestDom::single("div").with_attribute("part", "area");
+    let parent = ComputedStyle {
+        color: acacia_core::Color::new(0.0, 0.0, 1.0, 1.0),
+        ..ComputedStyle::default()
+    };
+    let style = StyleResolver::resolve_picker_part(&area, 0, &parent, StyleContext::on(MediaEnvironment::default()));
+    assert_eq!(style.height, LengthPercentageAuto::Px(150.0));
+    assert!((style.color.b - 1.0).abs() < 1e-5, "it inherits from the box around it");
+
+    let placed = TestDom::single("div")
+        .with_attribute("part", "area-thumb")
+        .with_inline_style("left: 25%; top: 40%");
+    let thumb = StyleResolver::resolve_picker_part(&placed, 0, &parent, StyleContext::on(MediaEnvironment::default()));
+    assert_eq!(thumb.position, crate::Position::Absolute);
+    assert_eq!(thumb.inset.left, LengthPercentageAuto::Percent(25.0));
+    assert_eq!(thumb.width, LengthPercentageAuto::Px(12.0));
+
+    let chosen = TestDom::single("div")
+        .with_attribute("part", "day")
+        .with_attribute("aria-selected", "true");
+    let day = StyleResolver::resolve_picker_part(&chosen, 0, &parent, StyleContext::on(MediaEnvironment::default()));
+    assert!((day.background_color.b - (0xed as f32 / 255.0)).abs() < 1e-3);
+}
+
+#[test]
+fn the_picker_and_the_color_swatch_are_pseudo_elements_an_author_can_name() {
+    let sheet = parse_stylesheet(
+        r#"
+        input::color-swatch { border-radius: 4px; }
+        "#,
+    )
+    .unwrap();
+    let swatch = StyleResolver::resolve_pseudo_element(
+        &TestDom::single("input"),
+        0,
+        PseudoElement::ColorSwatch,
+        PseudoState::empty(),
+        &ComputedStyle::default(),
+        std::slice::from_ref(&sheet),
+        StyleContext::on(MediaEnvironment::default()),
+    )
+    .expect("::color-swatch must resolve");
+    assert_eq!(swatch.border_radius.top_left, LengthPercentage::Px(4.0));
+    assert_eq!(PseudoElement::InputPicker.css_name(), "::-acacia-picker");
+    assert_eq!(PseudoElement::ColorSwatch.css_name(), "::color-swatch");
+    assert!(PseudoElement::PARTS.contains(&PseudoElement::ColorSwatch));
+    assert!(!PseudoElement::PARTS.contains(&PseudoElement::InputPicker));
+}
+
+#[test]
+fn a_wide_color_keeps_what_srgb_cannot_hold() {
+    let red = crate::parse_wide_color("#ff0000").unwrap();
+    assert_eq!(red.alpha, 1.0);
+    let p3 = red.display_p3();
+    for (got, want) in p3.iter().zip([0.917_488, 0.200_287, 0.138_561]) {
+        assert!((got - want).abs() < 1e-6, "sRGB red in display-p3: {p3:?}");
+    }
+
+    let wide = crate::parse_wide_color("color(display-p3 1 0 0 / 0.5)").unwrap();
+    assert_eq!(wide.alpha, 0.5);
+    let srgb = wide.srgb();
+    assert!(srgb[0] > 1.0 && srgb[1] < 0.0, "outside sRGB, unclipped: {srgb:?}");
+    let back = wide.display_p3();
+    for (got, want) in back.iter().zip([1.0, 0.0, 0.0]) {
+        assert!((got - want).abs() < 1e-12, "the round trip lands where it was: {back:?}");
+    }
+
+    let linear = crate::parse_wide_color("color(srgb-linear 0.5 0.5 0.5)").unwrap();
+    assert_eq!(linear.linear_srgb, [0.5; 3]);
+    let named = crate::parse_wide_color("  rebeccapurple ").unwrap();
+    assert!((named.srgb()[0] - 0x66 as f64 / 255.0).abs() < 1e-6);
+    let xyz = crate::parse_wide_color("color(xyz-d50 0.9642 1 0.8251)").unwrap();
+    assert!(xyz.srgb().iter().all(|component| (component - 1.0).abs() < 1e-3), "D50 white is white");
+
+    for text in ["", "nonsense", "currentcolor", "#ff0000 extra", "color(rec2100 1 0 0)"] {
+        assert_eq!(crate::parse_wide_color(text), None, "{text:?} is no colour");
+    }
+}

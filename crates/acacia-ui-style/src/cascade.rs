@@ -7,7 +7,10 @@ mod structure;
 mod user_agent;
 pub use blockify::blockify_display;
 pub use structure::{StructuralMatches, structural_matches};
-use user_agent::{UA_CONTROL_DEFAULTS_STYLESHEET, UA_STYLESHEET, UA_TOOLTIP_STYLESHEET, ua_stylesheets};
+use user_agent::{
+    UA_CONTROL_DEFAULTS_STYLESHEET, UA_PICKER_PARTS_STYLESHEET, UA_PICKER_STYLESHEET, UA_STYLESHEET,
+    UA_TOOLTIP_STYLESHEET, ua_stylesheets,
+};
 
 use acacia_ui_api::UiPropertyId;
 
@@ -318,37 +321,38 @@ impl StyleResolver {
         Some(style)
     }
 
-    /// Resolve an element's `::-acacia-tooltip` hint box, layering any matching
-    /// author rules over user-agent defaults and inheriting from `element_style`.
-    pub fn resolve_tooltip(
+    /// Resolve a box the runtime hangs off an element and styles as one of
+    /// its pseudo-elements: the `::-acacia-tooltip` hint and the
+    /// `::-acacia-picker` popup. Matching author rules layer over the
+    /// user-agent defaults for `slot`, and the box inherits from
+    /// `element_style`, the element it belongs to.
+    pub fn resolve_owned_box(
         dom: &dyn DomAccess,
         node_index: u32,
+        slot: PseudoElement,
         element_style: &ComputedStyle,
         stylesheets: &[Stylesheet],
         scope: StyleContext<'_>,
     ) -> ComputedStyle {
         let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
         let mut order = 0usize;
-
-        Self::collect_matches(
-            &UA_TOOLTIP_STYLESHEET,
-            CascadeOrigin::UserAgent,
-            false,
-            dom,
-            node_index,
-            Some((PseudoElement::Tooltip, PseudoState::empty())),
-            scope,
-            &mut matched,
-            &mut order,
-        );
-        for stylesheet in stylesheets {
+        let defaults = match slot {
+            PseudoElement::Tooltip => Some(&*UA_TOOLTIP_STYLESHEET),
+            PseudoElement::InputPicker => Some(&*UA_PICKER_STYLESHEET),
+            _ => None,
+        };
+        let origins = defaults
+            .map(|sheet| (sheet, CascadeOrigin::UserAgent))
+            .into_iter()
+            .chain(stylesheets.iter().map(|sheet| (sheet, CascadeOrigin::Author)));
+        for (stylesheet, origin) in origins {
             Self::collect_matches(
                 stylesheet,
-                CascadeOrigin::Author,
+                origin,
                 false,
                 dom,
                 node_index,
-                Some((PseudoElement::Tooltip, PseudoState::empty())),
+                Some((slot, PseudoState::empty())),
                 scope,
                 &mut matched,
                 &mut order,
@@ -356,6 +360,47 @@ impl StyleResolver {
         }
         let container = scope.containers.query_container(node_index, None);
         cascade_with_container(matched, Some(element_style), scope, container).0
+    }
+
+    /// Resolve one node inside an input's picker popup. What the popup holds
+    /// is the runtime's own, as a browser's picker is: only the user-agent
+    /// sheets reach it, never an author rule, and it inherits from the node
+    /// it sits in, so an author styles it through the `::-acacia-picker` box
+    /// around it. Declarations the runtime writes on the node itself, such
+    /// as where a thumb stands, apply last.
+    pub fn resolve_picker_part(
+        dom: &dyn DomAccess,
+        node_index: u32,
+        parent_style: &ComputedStyle,
+        scope: StyleContext<'_>,
+    ) -> ComputedStyle {
+        let mut matched: Vec<MatchedDeclaration<'_>> = Vec::new();
+        let mut order = 0usize;
+        for stylesheet in [&*UA_STYLESHEET, &*UA_PICKER_PARTS_STYLESHEET] {
+            Self::collect_matches(
+                stylesheet,
+                CascadeOrigin::UserAgent,
+                false,
+                dom,
+                node_index,
+                None,
+                scope,
+                &mut matched,
+                &mut order,
+            );
+        }
+        Self::collect_declarations(
+            dom.inline_declarations(node_index),
+            CascadeOrigin::Author,
+            &mut matched,
+            &mut order,
+        );
+        let container = scope.containers.query_container(node_index, None);
+        let mut style = cascade_with_container(matched, Some(parent_style), scope, container).0;
+        let parent_display = blockify::layout_parent_display(dom, node_index, Some(parent_style));
+        blockify::apply_blockification(&mut style, parent_display, false);
+        style.content = GeneratedContent::Normal;
+        style
     }
 
     /// Collect every declaration in one stylesheet that reaches what is being
