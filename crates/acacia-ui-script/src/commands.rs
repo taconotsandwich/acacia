@@ -6,11 +6,11 @@ use acacia_ecs::Resource;
 use acacia_ui_api::{
     UiBindingId, UiBindingUpdate, UiBool, UiCollectionChange, UiCollectionFieldValue, UiCollectionId, UiCollectionKey,
     UiCollectionRecord, UiCommandBinding, UiCommandBindingUpdates, UiCommandBindingValue, UiCommandCollectionChanges,
-    UiCommandCollectionRecords, UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandTarget,
-    UiCommandTargetClass, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag, UiCommandWindow,
-    UiCommandWindowDirection, UiDocumentInstanceId, UiElementId, UiFocusDirection, UiOptionCollectionKey,
-    UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiPropertyValue, UiPropertyValueData as Data,
-    UiScrollAlignment, UiStateId, UiValue,
+    UiCommandCollectionRecords, UiCommandHitTest, UiCommandId, UiCommandPopupAnchor, UiCommandSequence,
+    UiCommandTarget, UiCommandTargetClass, UiCommandTargetScroll, UiCommandTargetState, UiCommandTargetStateFlag,
+    UiCommandWindow, UiCommandWindowDirection, UiDocumentInstanceId, UiElementId, UiFocusDirection,
+    UiOptionCollectionKey, UiPresentationCommand, UiPresentationCommandData, UiPropertyId, UiPropertyValue,
+    UiPropertyValueData as Data, UiScrollAlignment, UiStateId, UiValue,
 };
 
 use super::arena::UiMessageArena;
@@ -357,6 +357,22 @@ impl UiPresentationCommands {
     /// Close a popup, and everything it opened.
     pub fn close_popup(&mut self, popup: UiElementId) -> UiCommandId {
         self.target(popup, UiPresentationCommandData::TryClosePopup)
+    }
+
+    /// Cancel what the cancelable `action` would go on to do, as a listener's
+    /// `preventDefault()` does. Only an action an element listens to (it
+    /// names the event in `acacia-on` or `acacia-on-capture`) holds its
+    /// default for this frame's scripts; the result says whether this
+    /// canceled one.
+    pub fn prevent_default(&mut self, action: &super::action::UiActionEvent) -> UiCommandId {
+        let command = self.claim();
+        self.push(
+            command,
+            UiPresentationCommandData::PreventDefault(UiCommandSequence {
+                command,
+                sequence: action.action.sequence,
+            }),
+        )
     }
 
     /// Move focus to an element.

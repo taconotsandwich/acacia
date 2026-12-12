@@ -46,8 +46,9 @@ Package: `acacia-ui`. Zone: runtime.
   commands it retired, read through accessors over its arena.
 - `UiActionEvent`: the canonical `acacia-ui-api` action record wrapped as
   an `Event`, with the producing canvas and a copy of every byte its
-  payload names. Scripts can read the dispatch phase and the property
-  edited by input and change actions.
+  payload names. Scripts can read the dispatch phase, the property
+  edited by input and change actions, and whether the action is
+  cancelable; `UiPresentationCommands::prevent_default` cancels it.
 - `UiPresentationProxy`: thread-confined; answers what it can without the
   world and records writes for the owning thread.
 
@@ -92,7 +93,11 @@ Package: `acacia-ui`. Zone: runtime.
    `acacia-ui-mount`'s `routing_order` gives, topmost first and a mounted
    canvas just ahead of its host: focus clears and moves, and a hit test
    lands, on the canvas a click there would reach.
-7. The crate forbids `unsafe` code.
+7. `PreventDefault` cancels the held default of the action it names by
+   sequence and answers whether it did; an action nothing holds (not
+   cancelable, not listened to, or already run) cancels nothing. The
+   proxy records it like any write, so it lands with its batch.
+8. The crate forbids `unsafe` code.
 
 ## Dependencies
 

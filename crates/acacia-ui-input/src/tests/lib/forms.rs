@@ -25,7 +25,7 @@ input, button { display: block; width: 60px; height: 20px; }
 </div>
 </body></html>"#;
 
-fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
+pub(super) fn focus(world: &mut World, canvas: acacia_core::Entity, selector: &str) -> u32 {
     let node = node_index(world, canvas, selector);
     let store = world.resource_mut::<UiDocumentStore>();
     let state = store.get_mut(canvas).unwrap();

@@ -123,9 +123,10 @@ fn emit_event_table(text: &mut String) {
     text.push_str("            default: payload = 0; return false;\n        }\n    }\n");
 }
 
-/// `UiEventIdExtensions`: the twins of `UiEventId::bubbles` and
-/// `UiEventId::composed`, one case per row of the event table that
-/// answers true, so a pair the UI does not publish answers false.
+/// `UiEventIdExtensions`: the twins of `UiEventId::bubbles`,
+/// `UiEventId::composed` and `UiEventId::cancelable`, one case per row of
+/// the event table that answers true, so a pair the UI does not publish
+/// answers false.
 fn emit_event_propagation(text: &mut String) {
     text.push_str(concat!(
         "\n/// <summary>How a published UI event travels, from the engine's event table.</summary>\n",
@@ -134,6 +135,8 @@ fn emit_event_propagation(text: &mut String) {
     emit_event_flag(text, "Bubbles", "bubbles", |row| row.bubbles);
     text.push('\n');
     emit_event_flag(text, "Composed", "is composed", |row| row.composed);
+    text.push('\n');
+    emit_event_flag(text, "Cancelable", "is cancelable", |row| row.cancelable);
     text.push_str("}\n");
 }
 

@@ -631,25 +631,39 @@ fn recognize_canvas_gestures(
                 disclosure,
                 facts,
             } => {
+                let key = UiEventId::Click.at(UiEventPhase::End);
+                let from = super::default_action::cursor(stream.as_deref());
                 push_ui_event(
                     stream.as_deref_mut(),
                     frame.canvas,
                     UiActionSource::new(state, node),
                     frame.window,
-                    UiEventId::Click.at(UiEventPhase::End),
+                    key,
                     frame.modifiers,
                     UiActionPayloadData::Pointer(facts),
                 );
-                if invoke_pointer(
+                let activation = acacia_ui_mount::mounted::interaction::PointerActivation {
+                    position: frame.position(facts.pointer),
+                    pressed_disclosure: disclosure,
+                };
+                if let Some(records) = super::default_action::listened(state, stream.as_deref(), node, key, from) {
+                    super::default_action::hold_activation(
+                        state,
+                        vec![records],
+                        frame.modifiers,
+                        node,
+                        Some(activation),
+                    );
+                } else if invoke_pointer(
                     state,
                     stream.as_deref_mut(),
                     frame.canvas,
                     frame.window,
                     frame.modifiers,
                     node,
-                    frame.position(facts.pointer),
-                    disclosure,
+                    activation,
                     select_host.as_deref_mut(),
+                    false,
                 ) {
                     tapped_nodes.push(node);
                 }

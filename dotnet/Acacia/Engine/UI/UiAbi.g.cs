@@ -1296,6 +1296,13 @@ internal static class UiAbi
         internal const int @document_instance = 8;
         internal const int @selector = 16;
     }
+    internal static class UiCommandSequence
+    {
+        internal const int Size = 16;
+        internal const int Align = 8;
+        internal const int @command = 0;
+        internal const int @sequence = 8;
+    }
     internal static class UiPresentationCommandKind
     {
         internal const int Size = 4;
@@ -1330,6 +1337,7 @@ internal static class UiAbi
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
         internal const uint TryOpenModal = 32;
+        internal const uint PreventDefault = 33;
     }
     internal static class UiPresentationCommand
     {
@@ -1366,6 +1374,7 @@ internal static class UiAbi
         internal const uint TryReplaceSelection = 27;
         internal const uint FindAll = 28;
         internal const uint TryOpenModal = 32;
+        internal const uint PreventDefault = 33;
     }
     internal static class UiCommandError
     {
@@ -1810,6 +1819,18 @@ public static class UiEventIdExtensions
         (UiEventId.Wheel, UiEventPhase.End) => true,
         (UiEventId.FocusIn, UiEventPhase.End) => true,
         (UiEventId.FocusOut, UiEventPhase.End) => true,
+        _ => false,
+    };
+
+    /// <summary>Whether the published event at <paramref name="phase"/> is cancelable.</summary>
+    public static bool Cancelable(this UiEventId id, UiEventPhase phase) => (id, phase) switch
+    {
+        (UiEventId.Click, UiEventPhase.End) => true,
+        (UiEventId.Command, UiEventPhase.End) => true,
+        (UiEventId.Submit, UiEventPhase.End) => true,
+        (UiEventId.Key, UiEventPhase.Start) => true,
+        (UiEventId.Key, UiEventPhase.End) => true,
+        (UiEventId.Reset, UiEventPhase.End) => true,
         _ => false,
     };
 }

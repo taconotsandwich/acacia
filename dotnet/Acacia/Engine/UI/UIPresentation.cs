@@ -193,6 +193,23 @@ public sealed partial class UiPresentation
             UiMessageBuilder.U32(a, UiAbi.UiCommandTargetProperty.property, property);
         }).Success;
 
+    /// <summary>
+    /// Cancel what the cancelable <paramref name="action"/> would go on to do,
+    /// as a listener's <c>preventDefault()</c> does. Only an action an element
+    /// listens to (it names the event in <c>acacia-on</c> or
+    /// <c>acacia-on-capture</c>) holds its default for this frame's scripts.
+    /// Answers whether this canceled one; a presentation another thread
+    /// records for its owner answers false, and the cancel lands with the
+    /// recorded batch.
+    /// </summary>
+    public bool PreventDefault(UiActionEvent action)
+    {
+        ArgumentNullException.ThrowIfNull(action);
+        var answer = Call(UiAbi.UiPresentationCommand.PreventDefault, UiAbi.UiCommandSequence.Size,
+            (_, a) => UiMessageBuilder.U64(a, UiAbi.UiCommandSequence.sequence, action.Sequence));
+        return answer.Success && answer.Boolean;
+    }
+
     public UiActionBatch ReadActions(UiActionCursor cursor)
     {
         EnsurePresented();

@@ -113,6 +113,9 @@ pub struct UiEventRow {
     pub bubbles: bool,
     /// Whether the event is composed according to its DOM event type.
     pub composed: bool,
+    /// Whether a listener can cancel what the event would go on to do, as
+    /// its DOM event type can (DOM §2.10, the canceled flag).
+    pub cancelable: bool,
 }
 
 const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -> UiEventRow {
@@ -132,12 +135,17 @@ const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -
             _
         ) | (Id::Hover, Phase::Start | Phase::End)
     );
+    let cancelable = matches!(
+        (id, phase),
+        (Id::Click | Id::Submit | Id::Reset | Id::Command, Phase::End) | (Id::Key, Phase::Start | Phase::End)
+    );
     UiEventRow {
         id,
         phase,
         payload,
         bubbles,
         composed,
+        cancelable,
     }
 }
 
@@ -467,6 +475,15 @@ impl UiEventId {
     pub const fn composed(self, phase: UiEventPhase) -> bool {
         match self.payload_kind(phase) {
             Some(payload) => row(self, phase, payload).composed,
+            None => false,
+        }
+    }
+
+    /// Whether a listener can cancel the published event at this phase:
+    /// `click`, `submit`, `reset`, `command`, `keydown` and `keyup`.
+    pub const fn cancelable(self, phase: UiEventPhase) -> bool {
+        match self.payload_kind(phase) {
+            Some(payload) => row(self, phase, payload).cancelable,
             None => false,
         }
     }

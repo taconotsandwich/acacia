@@ -20,6 +20,7 @@ include!("cursor.rs");
 include!("cursor_picture.rs");
 include!("window_routing.rs");
 mod context_menu;
+mod default_actions;
 mod double_click;
 pub(crate) mod event_delivery;
 mod forms;

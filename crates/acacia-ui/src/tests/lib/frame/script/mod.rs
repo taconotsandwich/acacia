@@ -24,8 +24,8 @@ use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode};
 use acacia_ui_script::test_support::*;
 use acacia_ui_script::*;
 use {
-    acacia_ui_input::test_support::step_ui_input, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
+    acacia_ui_input::test_support::step_ui_input, acacia_ui_input::ui_default_action_system,
+    acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::canvas_sync::UICanvasBuildConfig,
     acacia_ui_mount::systems::canvas_sync::build_canvas_state_from_doc,
     acacia_ui_mount::systems::layout::ui_layout_system, acacia_ui_mount::systems::style::ui_style_resolution_system,
     acacia_ui_mount::systems::text::ui_text_shaping_system, acacia_ui_mount::systems::ui_frame_context_system,
@@ -51,6 +51,7 @@ include!("visibility.rs");
 include!("properties.rs");
 include!("text_selection.rs");
 include!("query.rs");
+include!("prevent_default.rs");
 
 /// One canvas mounting `html` in a world wired the way the plugin wires one:
 /// the presentation resources present, the action event registered, and one
@@ -149,6 +150,12 @@ fn add_canvas(world: &mut World, html: &str, sort_order: i16) -> Entity {
 /// marked between the pass that publishes actions and the pass that reads the
 /// command queue.
 fn frame(world: &mut World) {
+    frame_with(world, |_| {});
+}
+
+/// [`frame`], running `script` where a script's `Update` runs: after the
+/// frame's actions are published and before the commands it writes apply.
+fn frame_with(world: &mut World, script: impl FnOnce(&mut World)) {
     world.swap_events();
     world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
     ui_selection_actions_flush_system(world);
@@ -157,7 +164,9 @@ fn frame(world: &mut World) {
     ui_script_action_publish_system(world);
     // A script's `Update` runs here: it reads the actions just published and
     // writes into the queue the next pass takes.
+    script(world);
     ui_script_command_system(world);
+    ui_default_action_system(world);
     acacia_ui_mount::systems::popup::ui_popup_state_system(world);
     ui_style_resolution_system(world);
     ui_layout_system(world);

@@ -33,6 +33,7 @@ pub(super) fn keyboard(
     window: WindowId,
     mut frames: Option<&mut acacia_window::WindowInputFrames>,
     commands: Option<&mut acacia_window::WindowCommands>,
+    keys_heard: &[std::ops::Range<u64>],
 ) -> bool {
     let mut escape_consumed = false;
     let modifiers = keyboard.modifiers;
@@ -166,12 +167,30 @@ pub(super) fn keyboard(
                 }
             } else {
                 // Enter commits a single-line field, and Control+Enter a
-                // multi-line one: `change` first, then `submit`.
+                // multi-line one: `change` first, then `submit`. Submitting
+                // the form is the default of the key and of that `submit`,
+                // held while a listener of either may cancel it.
                 field_variant::finish_number(state, focused);
                 commit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                let from = super::default_action::cursor(stream.as_deref());
                 submit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
                 if !field_variant::is_multiline(state.view(), focused) {
-                    submit_implicitly(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                    let key = UiEventId::Submit.at(UiEventPhase::End);
+                    let mut heard = keys_heard.to_vec();
+                    heard.extend(super::default_action::listened(
+                        state,
+                        stream.as_deref(),
+                        focused,
+                        key,
+                        from,
+                    ));
+                    if heard.is_empty() {
+                        submit_implicitly(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                    } else {
+                        let field = state.identify(focused);
+                        let action = acacia_ui_mount::mounted::interaction::DefaultAction::ImplicitSubmit { field };
+                        super::default_action::hold(state, heard, modifiers, action);
+                    }
                 }
                 number_handled = true;
             }
@@ -284,18 +303,17 @@ fn submit(
 /// §4.10.21.2): through its default button, which hears a synthetic `click`
 /// as a key activation does, or straight away when the form has no submit
 /// button and this is its only field.
-fn submit_implicitly(
+pub(super) fn submit_implicitly(
     state: &mut MountedUiInstance,
     focused: u32,
-    mut stream: Option<&mut UiActionSink<'_>>,
+    stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
 ) {
     match controls::form::implicit_submission(state.view(), focused) {
         Some(controls::form::ImplicitSubmission::Activate(button)) => {
-            super::publish::push_keyboard_click(state, stream.as_deref_mut(), canvas, window, modifiers, button);
-            super::publish::invoke(state, stream, canvas, window, modifiers, button, None);
+            super::publish::activate_by_keys(state, stream, canvas, window, modifiers, button, true, None);
         }
         Some(controls::form::ImplicitSubmission::Submit(form)) => {
             super::publish::push_form_submit(

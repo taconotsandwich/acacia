@@ -31,6 +31,7 @@ use acacia_ui_api::{
 
 use acacia_ui_style::Visibility;
 
+use acacia_ui_mount::mounted::interaction::DefaultAction;
 use acacia_ui_mount::popup::{TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag, authored};
 use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
 use acacia_ui_mount::systems::window_hit::{UiModalReach, window_popups};
@@ -532,7 +533,9 @@ const BUILT_IN_COMMANDS: [&str; 6] = [
 
 /// Executes built-in invoker commands (`show-modal`, `close`, `request-close`,
 /// `show-popover`, `hide-popover`, `toggle-popover`) targeting `commandfor`
-/// on the nearest activatable ancestor of `target`.
+/// on the nearest activatable ancestor of `target`. The command waits while
+/// a listener of the `command` it fires may cancel it. Answers whether
+/// `target` invoked one.
 pub(super) fn invoke_command(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
@@ -559,23 +562,47 @@ pub(super) fn invoke_command(
     if !BUILT_IN_COMMANDS.contains(&command.as_str()) {
         return false;
     }
-    // The target hears `command` before the built-in runs (HTML §4.10.6, the
-    // `command` attribute's activation behaviour). Events reach scripts after
-    // the frame, so nothing can cancel the built-in.
-    let source = UiActionSource::new(state, popup);
+    // The target hears `command` before the built-in runs, and a listener
+    // that cancels it stops the built-in (HTML §4.10.6, the `command`
+    // attribute's activation behaviour).
+    let key = UiEventId::Command.at(UiEventPhase::End);
+    let from = super::default_action::cursor(stream.as_deref());
     push_ui_event(
         stream.as_deref_mut(),
         canvas,
-        source,
+        UiActionSource::new(state, popup),
         state.target_window,
-        UiEventId::Command.at(UiEventPhase::End),
+        key,
         modifiers,
         UiActionPayloadData::Command(UiActionCommand {
             action: UiActionId::from_name(&command),
             argument: UiOptionValue::none(),
         }),
     );
-    match command.as_str() {
+    if let Some(records) = super::default_action::listened(state, stream.as_deref(), popup, key, from) {
+        let action = DefaultAction::RunCommand {
+            invoker: state.identify(invoker),
+            target: state.identify(popup),
+            command,
+        };
+        super::default_action::hold(state, vec![records], modifiers, action);
+        return true;
+    }
+    run_command(state, stream, canvas, modifiers, invoker, popup, &command)
+}
+
+/// Run the built-in `command` that `invoker` names at `popup`, answering
+/// whether it is one.
+pub(super) fn run_command(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    modifiers: UiActionModifiers,
+    invoker: u32,
+    popup: u32,
+    command: &str,
+) -> bool {
+    match command {
         "show-modal" => {
             open_invoked(state, stream, canvas, invoker, popup, true, modifiers);
             true
@@ -665,11 +692,11 @@ pub(super) fn submit_or_cancel(
     let Some((key, reason)) = submission(state, popup, owner) else {
         return false;
     };
-    let source = UiActionSource::new(state, popup);
+    let from = super::default_action::cursor(stream.as_deref());
     push_ui_event(
         stream.as_deref_mut(),
         canvas,
-        source,
+        UiActionSource::new(state, popup),
         state.target_window,
         key,
         modifiers,
@@ -680,7 +707,24 @@ pub(super) fn submit_or_cancel(
             argument: UiOptionValue::none(),
         }),
     );
+    // A submission a listener may cancel closes the popup once it has not.
+    if let Some(records) = super::default_action::listened(state, stream.as_deref(), popup, key, from) {
+        let popup = state.identify(popup);
+        super::default_action::hold(state, vec![records], modifiers, DefaultAction::SubmitPopup { popup });
+        return true;
+    }
     manager::close(state, stream, canvas, popup, reason, modifiers)
+}
+
+/// Close `popup` as a submission does, once no listener canceled it.
+pub(super) fn close_submitted(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    popup: u32,
+    modifiers: UiActionModifiers,
+) {
+    manager::close(state, stream, canvas, popup, UiPopupReason::Submit, modifiers);
 }
 
 /// What invoking `target` means to the popup it sits in, when it means

@@ -32,8 +32,8 @@ use acacia_ui_script::{
 use {
     acacia_ui_draw::ui_paint_system, acacia_ui_input::UiOnScreenKeyboard, acacia_ui_input::UiPointerCapture,
     acacia_ui_input::publish_ui_context_claims, acacia_ui_input::ui_accessibility_action_system,
-    acacia_ui_input::ui_input_system, acacia_ui_mount::systems::UiFrameContext,
-    acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
+    acacia_ui_input::ui_default_action_system, acacia_ui_input::ui_input_system,
+    acacia_ui_mount::systems::UiFrameContext, acacia_ui_mount::systems::accessibility::ui_accessibility_publish_system,
     acacia_ui_mount::systems::canvas_sync::ui_canvas_sync_system, acacia_ui_mount::systems::layout::ui_layout_system,
     acacia_ui_mount::systems::motion::ui_motion_frame_system,
     acacia_ui_mount::systems::popup::ui_popup_placement_system, acacia_ui_mount::systems::popup::ui_popup_state_system,
@@ -264,6 +264,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // before anything reads the frame's style: a script's write is part of the
     // frame it was written on, not of the frame after it.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_script_command_system);
+    // A cancelable event's default waited for the scripts that listen to it;
+    // the cancels they wrote are applied now, so what is left runs before
+    // anything reads the frame's popups or style.
+    app.add_exclusive_system_to_set(Phase::LateUpdate, UI_PRE_STYLE_SET, ui_default_action_system);
     // What a document says is open is what is open. It is settled before the
     // frame's style resolves, so a popup that opened is laid out and drawn on
     // the frame that opened it and a closed one leaves the flow at once.

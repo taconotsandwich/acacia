@@ -5,7 +5,7 @@
 //! the tree that holds it is the mounted instance. The state lives here, beside
 //! the instance that stores it; what it means stays with input.
 
-use acacia_ui_api::{UiElementId, UiPointerFacts, UiPointerId};
+use acacia_ui_api::{UiActionModifiers, UiElementId, UiPointerFacts, UiPointerId};
 use acacia_ui_text::TextSelection;
 
 /// What one canvas's drag is doing.
@@ -96,4 +96,93 @@ pub struct SliderDragCommit {
     pub control: u32,
     pub pointer: UiPointerId,
     pub initial_value: f32,
+}
+
+/// What a cancelable event goes on to do, held until the scripts that hear
+/// it have had their frame.
+///
+/// DOM dispatch runs an event's listeners before its default action, and
+/// skips the default when a listener canceled the event (DOM §2.9, §2.10).
+/// Listeners here are scripts, which run in `Update` after input published
+/// the event, so a default a listener could cancel waits on the canvas for
+/// them instead of running where the event was published.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeldDefault {
+    /// The sequences of the records the events this default follows were
+    /// published under. A cancel naming any of them cancels it.
+    pub events: Vec<std::ops::Range<u64>>,
+    /// Whether a listener canceled it.
+    pub canceled: bool,
+    /// The modifier keys its events carried.
+    pub modifiers: UiActionModifiers,
+    /// What it does when no listener canceled it.
+    pub action: DefaultAction,
+}
+
+/// A default action a listener can cancel.
+#[derive(Clone, Debug, PartialEq)]
+pub enum DefaultAction {
+    /// A click's activation behaviour: invoke `target` as the click would.
+    Activate {
+        target: UiElementId,
+        /// The clicking pointer; none for a click keys made.
+        pointer: Option<PointerActivation>,
+        /// The checkedness the click changed as it was dispatched, which a
+        /// cancel puts back.
+        pre_activation: Option<PreActivation>,
+    },
+    /// Activate the focused element keys activate (`keydown`'s default, or
+    /// `keyup`'s for Space): a `click` at it when HTML fires one, then its
+    /// activation behaviour.
+    KeyActivate { target: UiElementId, click: bool },
+    /// Submit a field's form implicitly (HTML §4.10.21.2), the default of
+    /// Enter in the field.
+    ImplicitSubmit { field: UiElementId },
+    /// Close the popup a button inside it submitted.
+    SubmitPopup { popup: UiElementId },
+    /// Reset a form (HTML §4.10.21.4).
+    ResetForm { form: UiElementId },
+    /// Run a built-in command (HTML §4.10.6) that `invoker` names at `target`.
+    RunCommand {
+        invoker: UiElementId,
+        target: UiElementId,
+        command: String,
+    },
+}
+
+/// Where a click's pointer stood when it activated an element.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PointerActivation {
+    /// Where the pointer was on the canvas, when it was on it.
+    pub position: Option<[f32; 2]>,
+    /// Whether its press began on a tree row's disclosure.
+    pub pressed_disclosure: bool,
+}
+
+/// The checkedness a click changes before its listeners hear it, and puts
+/// back when one cancels it (HTML §4.10.5.5, legacy-pre-activation and
+/// legacy-canceled-activation behaviour).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PreActivation {
+    /// A checkbox the click flipped, and whether it was checked before.
+    Toggle { control: UiElementId, was_checked: bool },
+    /// A radio the click checked, and the member of its group that was
+    /// checked before, if one was.
+    Radio {
+        control: UiElementId,
+        previous: Option<UiElementId>,
+    },
+}
+
+impl super::MountedUiInstance {
+    /// Cancel the held default whose events published the record `sequence`,
+    /// as a listener's `preventDefault()` does. Answers whether that canceled
+    /// a default: a record no held default follows, or one whose default was
+    /// already canceled, cancels nothing.
+    pub fn prevent_default(&mut self, sequence: u64) -> bool {
+        self.held_defaults
+            .iter_mut()
+            .find(|held| held.events.iter().any(|events| events.contains(&sequence)))
+            .is_some_and(|held| !std::mem::replace(&mut held.canceled, true))
+    }
 }

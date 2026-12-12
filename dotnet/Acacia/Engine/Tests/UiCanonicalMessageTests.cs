@@ -198,6 +198,22 @@ public class UiCanonicalMessageTests
     }
 
     [Fact]
+    public void PreventDefaultNamesTheActionByItsSequence()
+    {
+        using var builder = new UiMessageBuilder();
+        byte[] args = new byte[UiAbi.UiCommandSequence.Size];
+        UiMessageBuilder.U64(args, 0, 1);
+        UiMessageBuilder.U64(args, UiAbi.UiCommandSequence.sequence, 0x0102_0304_0506_0708);
+        ReadOnlySpan<byte> message = builder.Finish(UiAbi.UiPresentationCommand.PreventDefault, args);
+        int command = (int)U32(message, 32 + UiAbi.UiPresentationCommands.commands);
+        Assert.Equal(UiAbi.UiPresentationCommand.PreventDefault, U32(message, command));
+        var encoded = Arguments(message);
+        Assert.Equal(
+            0x0102_0304_0506_0708ul,
+            BinaryPrimitives.ReadUInt64LittleEndian(encoded[UiAbi.UiCommandSequence.sequence..]));
+    }
+
+    [Fact]
     public void DirectResultReadsAnElementListInDocumentOrder()
     {
         byte[] message = ElementsMessage(new UiElementId(9, 2), new UiElementId(5, 1));

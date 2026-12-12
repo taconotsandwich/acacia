@@ -287,6 +287,30 @@ fn dom_event_flags_follow_the_web_event_types() {
     assert!(!UiEventId::Load.composed(UiEventPhase::End));
 }
 
+/// The events whose default a listener may cancel are the web's `click`,
+/// `submit`, `reset`, `command`, `keydown` and `keyup`; a key's cancel
+/// record, a dialog's `cancel` and every other pair are not.
+#[test]
+fn a_listener_can_cancel_a_click_a_submit_a_reset_a_command_and_a_key() {
+    use UiEventPhase::{End, Start};
+    let cancelable = [
+        (UiEventId::Click, End),
+        (UiEventId::Submit, End),
+        (UiEventId::Reset, End),
+        (UiEventId::Command, End),
+        (UiEventId::Key, Start),
+        (UiEventId::Key, End),
+    ];
+    for row in UI_EVENT_TABLE {
+        let expected = cancelable.contains(&(row.id, row.phase));
+        assert_eq!(row.cancelable, expected, "{:?} {:?}", row.id, row.phase);
+        assert_eq!(row.id.cancelable(row.phase), expected);
+    }
+    assert!(!UiEventId::Key.cancelable(UiEventPhase::Cancel));
+    assert!(!UiEventId::Submit.cancelable(UiEventPhase::Cancel));
+    assert!(!UiEventId::Click.cancelable(Start), "a pair the UI never publishes");
+}
+
 #[test]
 fn an_action_id_is_stable_and_reserves_zero_for_no_action() {
     assert_eq!(UiActionId::from_name(""), UiActionId::ZERO);

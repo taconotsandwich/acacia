@@ -5,7 +5,8 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// <see cref="UiEventIdExtensions"/> answers from the engine's event table,
-/// as <c>UiEventId::bubbles</c> and <c>UiEventId::composed</c> do in Rust.
+/// as <c>UiEventId::bubbles</c>, <c>UiEventId::composed</c> and
+/// <c>UiEventId::cancelable</c> do in Rust.
 /// </summary>
 public class UiEventIdTests
 {
@@ -28,6 +29,25 @@ public class UiEventIdTests
         Assert.Equal(composed, id.Composed(phase));
     }
 
+    [Theory]
+    [InlineData(UiEventId.Click, UiEventPhase.End, true)]
+    [InlineData(UiEventId.Submit, UiEventPhase.End, true)]
+    [InlineData(UiEventId.Submit, UiEventPhase.Cancel, false)]
+    [InlineData(UiEventId.Reset, UiEventPhase.End, true)]
+    [InlineData(UiEventId.Command, UiEventPhase.End, true)]
+    [InlineData(UiEventId.Key, UiEventPhase.Start, true)]
+    [InlineData(UiEventId.Key, UiEventPhase.End, true)]
+    [InlineData(UiEventId.Key, UiEventPhase.Cancel, false)]
+    [InlineData(UiEventId.Change, UiEventPhase.End, false)]
+    [InlineData(UiEventId.ContextMenu, UiEventPhase.End, false)]
+    public void AListenerCancelsOnlyWhatTheEngineHoldsForIt(UiEventId id, UiEventPhase phase, bool cancelable)
+    {
+        Assert.Equal(cancelable, id.Cancelable(phase));
+        var action = new UiActionEvent(1, 2, 0, default, id, phase, UiActionModifiers.None,
+            new UiActionPayload.None(), "", null, null);
+        Assert.Equal(cancelable, action.Cancelable);
+    }
+
     [Fact]
     public void APairTheUiNeverPublishesNeitherBubblesNorComposes()
     {
@@ -43,6 +63,7 @@ public class UiEventIdTests
                 unpublished++;
                 Assert.False(id.Bubbles(phase), $"{id} {phase}");
                 Assert.False(id.Composed(phase), $"{id} {phase}");
+                Assert.False(id.Cancelable(phase), $"{id} {phase}");
             }
         }
         Assert.True(unpublished > 0);

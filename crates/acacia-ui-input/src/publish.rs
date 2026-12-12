@@ -11,6 +11,7 @@ use acacia_ui_api::{
     UiActionCommand, UiActionId, UiActionModifiers, UiActionPayloadData, UiOptionValue, UiPointerButton,
     UiPointerFacts, UiValue, UiValueData,
 };
+use acacia_ui_mount::mounted::interaction::{DefaultAction, PointerActivation};
 use acacia_ui_mount::popup::authored;
 
 use super::*;
@@ -103,11 +104,12 @@ fn activatable_by_keys(state: &MountedUiInstance, target: u32) -> bool {
 
 /// What a submit or reset button with a form owner does to that form (HTML
 /// §4.10.6): a submit button reports `submit` at the form, naming the
-/// button's own command when it has one, and a reset button puts the form's
-/// controls back as they were written. Answers whether `button` was one.
+/// button's own command when it has one, and a reset button reports `reset`
+/// there and, unless a listener cancels it, puts the form's controls back as
+/// they were written. Answers whether `button` was one.
 fn submit_or_reset_form(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -118,8 +120,18 @@ fn submit_or_reset_form(
         return false;
     };
     if controls::form::is_reset_button(view, button) {
-        push_form_reset(state, stream, canvas, window, modifiers, form);
-        controls::form::reset(state, form);
+        let from = default_action::cursor(stream.as_deref());
+        push_form_reset(state, stream.as_deref_mut(), canvas, window, modifiers, form);
+        let key = UiEventId::Reset.at(UiEventPhase::End);
+        match default_action::listened(state, stream.as_deref(), form, key, from) {
+            Some(records) => {
+                let form = state.identify(form);
+                default_action::hold(state, vec![records], modifiers, DefaultAction::ResetForm { form });
+            }
+            None => {
+                controls::form::reset(state, form);
+            }
+        }
         return true;
     }
     if !controls::form::is_submit_button(view, button) {
@@ -178,7 +190,7 @@ fn push_form_reset(
 /// Report `click` at `target` for an activation by keys. HTML fires it as a
 /// synthetic click: no pointer and no button, at no position, with a
 /// `detail` (click count) of 0.
-pub(super) fn push_keyboard_click(
+fn push_keyboard_click(
     state: &MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
@@ -210,6 +222,32 @@ pub(super) fn push_keyboard_click(
     );
 }
 
+/// Activate `target` as keys do: report a synthetic `click` at it when HTML
+/// fires one, then run its activation behaviour, or hold it while a listener
+/// of that `click` may cancel it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn activate_by_keys(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    target: u32,
+    click: bool,
+    select_host: Option<&mut super::select::SelectMenuHost<'_>>,
+) {
+    if click {
+        let from = default_action::cursor(stream.as_deref());
+        push_keyboard_click(state, stream.as_deref_mut(), canvas, window, modifiers, target);
+        let key = UiEventId::Click.at(UiEventPhase::End);
+        if let Some(records) = default_action::listened(state, stream.as_deref(), target, key, from) {
+            default_action::hold_activation(state, vec![records], modifiers, target, None);
+            return;
+        }
+    }
+    invoke(state, stream, canvas, window, modifiers, target, select_host);
+}
+
 fn invoke_text_input(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
@@ -238,6 +276,17 @@ fn invoke_text_input(
     }
 }
 
+/// Whether a pointer click at `target` goes on to activate it, rather than
+/// stopping at a split's divider or a tree row's disclosure.
+pub(super) fn pointer_reaches_activation(state: &MountedUiInstance, target: u32, pointer: PointerActivation) -> bool {
+    !controls::split::is_split(state.view(), target)
+        && !pointer.pressed_disclosure
+        && pointer
+            .position
+            .and_then(|point| super::tree::disclosure(state, target, point))
+            .is_none()
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn invoke_pointer(
     state: &mut MountedUiInstance,
@@ -246,10 +295,14 @@ pub(super) fn invoke_pointer(
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
     target: u32,
-    position: Option<[f32; 2]>,
-    pressed_disclosure: bool,
+    pointer: PointerActivation,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
+    pre_activated: bool,
 ) -> bool {
+    let PointerActivation {
+        position,
+        pressed_disclosure,
+    } = pointer;
     if controls::split::is_split(state.view(), target) {
         return false;
     }
@@ -276,12 +329,37 @@ pub(super) fn invoke_pointer(
         );
         return true;
     }
-    invoke(state, stream, canvas, window, modifiers, target, select_host);
+    activate(
+        state,
+        stream,
+        canvas,
+        window,
+        modifiers,
+        target,
+        select_host,
+        pre_activated,
+    );
     true
 }
 
 /// Apply the shared control and popup behavior for pointer, keyboard, and accessibility invocation.
 pub(super) fn invoke(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    target: u32,
+    select_host: Option<&mut super::select::SelectMenuHost<'_>>,
+) {
+    activate(state, stream, canvas, window, modifiers, target, select_host, false);
+}
+
+/// [`invoke`], for a click whose checkbox or radio was `pre_activated`: its
+/// checkedness already changed as the click was dispatched, so activating it
+/// reports that change instead of making it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn activate(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
@@ -289,6 +367,7 @@ pub(super) fn invoke(
     modifiers: UiActionModifiers,
     target: u32,
     select_host: Option<&mut super::select::SelectMenuHost<'_>>,
+    pre_activated: bool,
 ) {
     let activatable = controls::nearest_activatable_ancestor(state.view(), target);
     if activatable.is_some_and(|owner| is_within_disabled_control(state.view(), owner)) {
@@ -377,7 +456,11 @@ pub(super) fn invoke(
     match control_kind(state.view(), control) {
         // Native toggle: invoking a two-state control flips it.
         Some(ControlKind::Toggle) => {
-            let checked = controls::toggle_checked(state, control);
+            let checked = if pre_activated {
+                state.is_checked(control)
+            } else {
+                controls::toggle_checked(state, control)
+            };
             let source = UiActionSource::new(state, control);
             push_ui_event(
                 stream.as_deref_mut(),
@@ -401,6 +484,10 @@ pub(super) fn invoke(
         // Native radio: invoking one takes the group from whichever member had
         // it. What changed is the group's one value, so that is what is
         // published -- once, however many members the reduction turned off.
+        Some(ControlKind::Radio) if pre_activated => {
+            let value = state.view().value(control, "value").unwrap_or("on").to_owned();
+            report_radio(state, stream, canvas, window, modifiers, control, &value);
+        }
         Some(ControlKind::Radio) => select_radio(state, stream, canvas, window, modifiers, control),
         Some(ControlKind::Tab | ControlKind::Disclosure | ControlKind::SplitView) => {
             if let Some((owner, value)) = controls::panels::invoke(state, control) {
@@ -470,10 +557,24 @@ fn select_radio(
     let Some((group, value)) = controls::select_radio(state, control) else {
         return;
     };
+    report_radio(state, stream, canvas, window, modifiers, group, &value);
+}
+
+/// Publish the value a radio group took when `group` was checked: `input`,
+/// then `change`, once however many members went off.
+fn report_radio(
+    state: &MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    group: u32,
+    value: &str,
+) {
     let Some(stream) = stream else {
         return;
     };
-    let Some(text) = stream.push_text(&value) else {
+    let Some(text) = stream.push_text(value) else {
         return;
     };
     let source = UiActionSource::new(state, group);

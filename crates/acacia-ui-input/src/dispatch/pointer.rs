@@ -9,9 +9,11 @@ use acacia_ui_api::{
     UiPointerType, UiReserved32,
 };
 
+use acacia_ui_mount::mounted::interaction::PointerActivation;
+
 use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
-use super::super::{field_input, popup, reduce, scrolling, split};
+use super::super::{default_action, field_input, popup, reduce, scrolling, split};
 use super::*;
 
 /// This canvas's primary pointer: the one the single-pointer route follows.
@@ -389,24 +391,39 @@ pub(super) fn release(
         .filter(|_| primary.hovered.is_some())
         .and_then(|point| release_click_target(state, target, point))?;
     let key = UiEventId::Click.at(UiEventPhase::End);
+    let from = default_action::cursor(stream.as_deref());
     push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
     // A label's activation is a click at its control (HTML §4.10.4), so the
     // control hears the click it is about to act on, with this pointer's
     // facts as browsers forward them.
-    if let Some(control) = controls::label::activatable_target(state.view(), click_target) {
+    let labelled = controls::label::activatable_target(state.view(), click_target);
+    if let Some(control) = labelled {
         push_pointer(state, stream.as_deref_mut(), routed, control, key, facts);
     }
-    let invoked = invoke_pointer(
-        state,
-        stream.as_deref_mut(),
-        routed.canvas,
-        routed.window,
-        routed.modifiers,
-        click_target,
-        primary.position,
+    let activation = PointerActivation {
+        position: primary.position,
         pressed_disclosure,
-        select_host,
-    );
+    };
+    let listened = default_action::listened(state, stream.as_deref(), click_target, key, from).or_else(|| {
+        labelled.and_then(|control| default_action::listened(state, stream.as_deref(), control, key, from))
+    });
+    let invoked = match listened {
+        Some(records) => {
+            default_action::hold_activation(state, vec![records], routed.modifiers, click_target, Some(activation));
+            false
+        }
+        None => invoke_pointer(
+            state,
+            stream.as_deref_mut(),
+            routed.canvas,
+            routed.window,
+            routed.modifiers,
+            click_target,
+            activation,
+            select_host,
+            false,
+        ),
+    };
     double_click(state, stream, routed, click_target, facts);
     invoked.then_some(click_target)
 }
