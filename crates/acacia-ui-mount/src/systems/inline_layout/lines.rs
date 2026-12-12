@@ -1,5 +1,5 @@
 use acacia_core::Rect;
-use acacia_ui_style::{Display, PseudoElement, TextAlign, VerticalAlign};
+use acacia_ui_style::{Display, PseudoElement, RangeClass, TextAlign, VerticalAlign};
 use acacia_ui_text::{FontSystem, ShapedGlyph, ShapedLine, ShapedText, decoration};
 use std::collections::HashMap;
 
@@ -391,6 +391,9 @@ impl LineResolver<'_> {
 
         let mut shape_lines: HashMap<(u32, usize), NodeShapeLine> = HashMap::new();
         for mut placed in self.glyphs {
+            if let Some(range) = generated_range(&placed.owners) {
+                placed.glyph.metadata = range;
+            }
             let rel = chain_relative_offset(self.state, self.root, placed.node, basis_w, basis_h);
             placed.baseline += rel[1];
             placed.glyph.layout_x += rel[0];
@@ -457,6 +460,7 @@ impl LineResolver<'_> {
                     .map(super::format::shaped_line_width)
                     .fold(0.0f32, f32::max);
                 let height = lines.last().map_or(0.0, |line| line.top + line.line_height);
+                let ranges = generated_ranges(self.state, node, &lines);
                 (
                     node,
                     ShapedText {
@@ -465,7 +469,7 @@ impl LineResolver<'_> {
                         height,
                         stroke_width: 0.0,
                         sdf: false,
-                        ranges: Vec::new(),
+                        ranges,
                     },
                 )
             })
@@ -592,4 +596,41 @@ fn justify_inline_line(
             Entry::Empty(idx, _) => empty_fragments[idx].rect.x += shift,
         }
     }
+}
+
+/// The range a glyph of a `::before` or `::after` run is marked with, which
+/// is its slot's place in [`PseudoElement::BOXES`] plus one: the run is
+/// shaped into its owner's text, and drawn in its own colour.
+fn generated_range(owners: &[BoxKey]) -> Option<usize> {
+    owners.iter().rev().find_map(|key| match key {
+        BoxKey::Generated { slot, .. } => PseudoElement::BOXES
+            .iter()
+            .position(|box_slot| box_slot == slot)
+            .map(|index| index + 1),
+        BoxKey::Element(_) => None,
+    })
+}
+
+/// The classes the glyphs [`generated_range`] marked in `node`'s text are
+/// drawn in, one per derived box slot: each the colour of `node`'s inline
+/// pseudo-element in that slot. None when no glyph is marked.
+fn generated_ranges(state: &MountedUiInstance, node: u32, lines: &[ShapedLine]) -> Vec<RangeClass> {
+    let marked = lines
+        .iter()
+        .flat_map(|line| &line.glyphs)
+        .any(|glyph| glyph.metadata != 0);
+    if !marked {
+        return Vec::new();
+    }
+    PseudoElement::BOXES
+        .iter()
+        .map(|&slot| RangeClass {
+            color: state
+                .inline_layout
+                .inline_pseudos
+                .get(&(node, slot))
+                .map(|style| style.color),
+            ..RangeClass::default()
+        })
+        .collect()
 }

@@ -1,6 +1,7 @@
 //! Generated content laid out in its element's lines forms an inline box of
 //! its own (CSS 2.1 §12.1): it takes its own edges and vertical alignment,
-//! breaks across lines like any inline box, and hits as its element.
+//! breaks across lines like any inline box, is drawn in its own colour, and
+//! hits as its element.
 
 use acacia_ui_style::PseudoElement;
 
@@ -138,5 +139,48 @@ fn a_point_on_generated_content_hits_its_element() {
         hit_test_canvas_at(&state, in_padding),
         Some(node_index(&world, entity, "#tag")),
         "a box that takes no pointer events is passed through"
+    );
+}
+
+#[test]
+fn generated_content_is_drawn_in_its_own_colour() {
+    let (world, entity) = input_canvas(
+        "<style>
+            html, body { margin: 0; }
+            #line { width: 300px; font-size: 16px; line-height: 20px; color: #0000ff; }
+            #line::before { content: \"ab\"; color: #ff0000; }
+            #line::after { content: \"c\"; }
+        </style>
+        <div id=\"line\">xy</div>",
+        320,
+        100,
+    );
+    let line = node_index(&world, entity, "#line");
+    let state = canvas(&world, entity);
+    let shaped = state.shaped_text.get(&line).expect("the line's boxes shape as its own");
+    let red = acacia_core::Color::new(1.0, 0.0, 0.0, 1.0);
+    let blue = state.style(line).color;
+    let colours: Vec<_> = shaped
+        .lines
+        .iter()
+        .flat_map(|line| &line.glyphs)
+        .map(|glyph| {
+            glyph
+                .metadata
+                .checked_sub(1)
+                .and_then(|index| shaped.ranges.get(index))
+                .and_then(|class| class.color)
+                .unwrap_or(blue)
+        })
+        .collect();
+    assert_eq!(
+        colours,
+        [red, red, blue],
+        "`::before` in its own colour, and an `::after` that sets none in the element's"
+    );
+    let text = state.view().children(line)[0];
+    assert!(
+        state.shaped_text.get(&text).expect("the text shapes").ranges.is_empty(),
+        "the element's text is its own colour"
     );
 }
