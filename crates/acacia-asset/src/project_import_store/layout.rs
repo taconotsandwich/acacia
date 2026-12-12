@@ -52,7 +52,6 @@ pub(super) struct StoreLayout {
     /// resolves here, whichever tree `root` names.
     pub(super) live_root: PathBuf,
     pub(super) baseline_root: PathBuf,
-    pub(super) live_objects_stale: bool,
 }
 
 impl StoreLayout {
@@ -82,7 +81,6 @@ impl StoreLayout {
             root: live_root.clone(),
             live_root,
             baseline_root,
-            live_objects_stale: false,
         })
     }
 
@@ -98,8 +96,10 @@ impl StoreLayout {
     /// the baseline.
     pub(super) fn baseline(&self) -> Self {
         Self {
+            project_root: self.project_root.clone(),
             root: self.baseline_root.clone(),
-            ..self.clone()
+            live_root: self.live_root.clone(),
+            baseline_root: self.baseline_root.clone(),
         }
     }
 

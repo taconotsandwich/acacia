@@ -8,6 +8,7 @@ use crate::AssetRegistryError;
 
 use super::layout::{StoreLayout, optional_metadata, sync_directory};
 use super::process_gate::{GateReadGuard, GateWriteGuard, gate_for_root};
+use super::read::read_head;
 use super::{ProjectImportStore, ProjectImportWrite};
 
 pub struct ProjectImportWriteFence {
@@ -42,7 +43,7 @@ impl ProjectImportWriteFence {
         layout.create_root()?;
         let lock_path = layout.lock();
         let process_gate = gate_for_root(&layout.live_root).write(&lock_path)?;
-        let lease = match FileLock::try_lock(open_lock_file(&lock_path)?) {
+        let lease = match FileLock::try_lock(open_lock_file(&layout)?) {
             Ok(lease) => lease,
             Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
@@ -55,6 +56,7 @@ impl ProjectImportWriteFence {
             }
         };
         validate_open_lock_identity(&lock_path, lease.file())?;
+        read_head(&layout)?;
         let pending = marker_exists(&layout)?;
         Ok(Self {
             inner: Arc::new(ExclusiveFenceInner {
@@ -155,7 +157,7 @@ impl ProjectImportFenceGuard {
             return Ok(None);
         }
         let lock_path = layout.lock();
-        let lease = match FileLock::try_lock_shared(open_lock_file(&lock_path)?) {
+        let lease = match FileLock::try_lock_shared(open_lock_file(layout)?) {
             Ok(lease) => lease,
             Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
@@ -191,7 +193,7 @@ impl ProjectImportFenceGuard {
     pub(super) fn acquire_writer(layout: &StoreLayout) -> Result<Self, AssetRegistryError> {
         let process_gate = gate_for_root(&layout.live_root).write(&layout.lock())?;
         let lock_path = layout.lock();
-        let lease = match FileLock::try_lock(open_lock_file(&lock_path)?) {
+        let lease = match FileLock::try_lock(open_lock_file(layout)?) {
             Ok(lease) => lease,
             Err(TryLockError::WouldBlock(_)) => {
                 return Err(AssetRegistryError::ImportWriteFenceBusy { path: lock_path });
@@ -216,8 +218,13 @@ impl ProjectImportFenceGuard {
     }
 }
 
-fn open_lock_file(path: &Path) -> Result<File, AssetRegistryError> {
-    open_lock_file_with_hook(path, || {})
+fn open_lock_file(layout: &StoreLayout) -> Result<File, AssetRegistryError> {
+    let path = layout.lock();
+    if optional_metadata(&path)?.is_none() {
+        // Refuse a foreign store before creating a lock file in it.
+        read_head(layout)?;
+    }
+    open_lock_file_with_hook(&path, || {})
 }
 
 fn open_lock_file_with_hook(path: &Path, after_open: impl FnOnce()) -> Result<File, AssetRegistryError> {

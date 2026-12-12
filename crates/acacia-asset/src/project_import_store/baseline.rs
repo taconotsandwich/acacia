@@ -10,7 +10,7 @@ use super::layout::{
     GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory, is_ignorable_os_metadata,
     optional_metadata, sync_directory,
 };
-use super::read::{Head, load_generation, load_head};
+use super::read::{load_generation, load_head, read_head};
 use super::schema::HeadFile;
 use super::secure_fs::{FileAccess, open_confined_regular_file};
 use super::transaction::write_exclusive;
@@ -47,7 +47,7 @@ impl PublishedBaseline {
 /// reach them. A publish stopped anywhere in between leaves at worst a
 /// generation nothing points at, never a HEAD pointing at nothing.
 pub(super) fn publish(layout: &StoreLayout) -> Result<PublishedBaseline, AssetRegistryError> {
-    let Head::Current(head) = load_head(layout)? else {
+    let Some(head) = load_head(layout)? else {
         return Err(AssetRegistryError::Import(format!(
             "project import store {} has no generation to publish",
             layout.live_root.display()
@@ -56,6 +56,7 @@ pub(super) fn publish(layout: &StoreLayout) -> Result<PublishedBaseline, AssetRe
     let generation_sha256 = head.generation_sha256;
     let live = load_generation(layout, &generation_sha256)?;
     let baseline = layout.baseline();
+    read_head(&baseline)?;
     let staging = Staging::create(layout)?;
 
     let staged_generation = staging.root.join(generation_sha256.as_str());
