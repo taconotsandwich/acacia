@@ -58,7 +58,7 @@ impl Importer for StaleFormatImporter {
                 std::thread::park();
             }
         }
-        let format = fs::read_to_string(project.join("stale-format")).unwrap_or_else(|_| "v1".to_string());
+        let format = fs::read_to_string(project.join("stale-format")).unwrap_or_else(|_| "initial".to_string());
         let format = format.trim();
         let mut payload = format!("{format}:").into_bytes();
         payload.extend_from_slice(&source);

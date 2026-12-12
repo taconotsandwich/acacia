@@ -1,5 +1,5 @@
 /// A service over `leaf.fmt`, `lone.fmt` and `root.fmt`, which reads the
-/// leaf's object, with all three imported and committed in format `v1`.
+/// leaf's object, with all three imported and committed in format `initial`.
 fn stale_format_service(project_root: &Path, cache_retry: ImportCacheRetry) -> ProjectImportService {
     let asset_dir = project_root.join("assets");
     std::fs::create_dir(&asset_dir).expect("create asset directory");
@@ -25,7 +25,7 @@ fn stale_format_service(project_root: &Path, cache_retry: ImportCacheRetry) -> P
         cache_retry,
     )
     .expect("start project import service");
-    service.import_all().expect("import in format v1");
+    service.import_all().expect("import in format initial");
     std::fs::remove_file(project_root.join("stale-format-runs")).expect("clear the run log");
     service
 }
@@ -73,7 +73,7 @@ fn failed_load_imports_its_source_again_with_the_sources_depending_on_it() {
     let project = tempfile::tempdir().expect("project tempdir");
     let project_root = project.path().canonicalize().expect("canonical project root");
     let service = stale_format_service(&project_root, ImportCacheRetry::Once);
-    std::fs::write(project_root.join("stale-format"), b"v2").expect("switch format");
+    std::fs::write(project_root.join("stale-format"), b"changed").expect("switch format");
     let failed = failed_load(&project_root, "leaf.fmt");
 
     let crate::FailedLoadRetry::Reimported { outcomes } = service.retry_failed_load(&failed).expect("retry the load")
@@ -87,9 +87,9 @@ fn failed_load_imports_its_source_again_with_the_sources_depending_on_it() {
         .map(|outcome| outcome.source_path.as_str())
         .collect::<Vec<_>>();
     assert_eq!(executed, ["leaf.fmt", "root.fmt"]);
-    assert_eq!(published_object(&project_root, "leaf.fmt").2, b"v2:leaf");
-    assert_eq!(published_object(&project_root, "root.fmt").2, b"v2:root<v2:leaf");
-    assert_eq!(published_object(&project_root, "lone.fmt").2, b"v1:lone");
+    assert_eq!(published_object(&project_root, "leaf.fmt").2, b"changed:leaf");
+    assert_eq!(published_object(&project_root, "root.fmt").2, b"changed:root<changed:leaf");
+    assert_eq!(published_object(&project_root, "lone.fmt").2, b"initial:lone");
     assert_eq!(
         service.retry_failed_load(&failed).expect("report the old object again"),
         crate::FailedLoadRetry::Changed
@@ -136,7 +136,7 @@ fn failed_load_with_retry_off_clears_nothing() {
     let project = tempfile::tempdir().expect("project tempdir");
     let project_root = project.path().canonicalize().expect("canonical project root");
     let service = stale_format_service(&project_root, ImportCacheRetry::Off);
-    std::fs::write(project_root.join("stale-format"), b"v2").expect("switch format");
+    std::fs::write(project_root.join("stale-format"), b"changed").expect("switch format");
     let failed = failed_load(&project_root, "leaf.fmt");
     let generation = head_generation(&project_root);
 

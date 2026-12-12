@@ -172,7 +172,7 @@ fn configured_cache_store_beside_a_stale_entry_fails_when_retry_is_off() {
 
 /// A project of `leaf.fmt`, `lone.fmt`, `root.fmt`, which reads the leaf's
 /// object, and `twin.fmt`, whose object is the leaf's, imported and
-/// committed in format `v1`.
+/// committed in format `initial`.
 fn stale_format_project() -> (crate::test_dir::TestDir, PathBuf) {
     let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root").to_path_buf();
@@ -181,8 +181,8 @@ fn stale_format_project() -> (crate::test_dir::TestDir, PathBuf) {
     fs::write(asset_dir.join("root.fmt"), b"root").expect("write root");
     fs::write(asset_dir.join("twin.fmt"), b"leaf").expect("write twin");
     let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, StaleFormatImporter);
-    pipeline.import_all().expect("import in format v1");
-    pipeline.save_state().expect("commit format v1");
+    pipeline.import_all().expect("import in format initial");
+    pipeline.save_state().expect("commit format initial");
     fs::remove_file(project_root.join("stale-format-runs")).expect("clear the run log");
     (asset_dir, project_root)
 }
@@ -232,7 +232,7 @@ fn committed_record(project_root: &std::path::Path, name: &str) -> acacia_asset:
 #[test]
 fn dependency_written_in_an_older_format_is_imported_again_once() {
     let (asset_dir, project_root) = stale_format_project();
-    fs::write(project_root.join("stale-format"), b"v2").expect("switch format");
+    fs::write(project_root.join("stale-format"), b"changed").expect("switch format");
     fs::write(asset_dir.join("root.fmt"), b"root edited").expect("edit root");
     let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, StaleFormatImporter);
     let untouched = ["lone.fmt", "twin.fmt"].map(|name| committed_record(&project_root, name));
@@ -243,20 +243,20 @@ fn dependency_written_in_an_older_format_is_imported_again_once() {
     assert!(action_executed(&outcomes, "leaf.fmt"));
     assert!(action_executed(&outcomes, "root.fmt"));
     assert!(!action_executed(&outcomes, "lone.fmt"));
-    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v2:leaf");
+    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"changed:leaf");
     assert_eq!(
         published_bytes(&pipeline, "root.fmt"),
-        b"v2:root edited<v2:leaf"
+        b"changed:root edited<changed:leaf"
     );
     assert_eq!(
         ["lone.fmt", "twin.fmt"].map(|name| published_record(&pipeline, name)),
         untouched,
         "a source no failure read keeps its entry"
     );
-    assert_eq!(published_bytes(&pipeline, "lone.fmt"), b"v1:lone");
+    assert_eq!(published_bytes(&pipeline, "lone.fmt"), b"initial:lone");
     assert_eq!(
         published_bytes(&pipeline, "twin.fmt"),
-        b"v1:leaf",
+        b"initial:leaf",
         "an object the cleared entry shared stays"
     );
     let retried = &pipeline.last_report().retried;
@@ -270,7 +270,7 @@ fn dependency_written_in_an_older_format_is_imported_again_once() {
     assert!(
         retried
             .iter()
-            .all(|retried| retried.first_attempt.message().contains("leaf object is not in format v2"))
+            .all(|retried| retried.first_attempt.message().contains("leaf object is not in format changed"))
     );
 
 }
@@ -278,17 +278,17 @@ fn dependency_written_in_an_older_format_is_imported_again_once() {
 #[test]
 fn dependency_written_in_an_older_format_fails_when_retry_is_off() {
     let (asset_dir, project_root) = stale_format_project();
-    fs::write(project_root.join("stale-format"), b"v2").expect("switch format");
+    fs::write(project_root.join("stale-format"), b"changed").expect("switch format");
     fs::write(asset_dir.join("root.fmt"), b"root edited").expect("edit root");
     let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, StaleFormatImporter)
         .with_cache_retry(ImportCacheRetry::Off);
 
     let error = pipeline.import_all().expect_err("the stale leaf fails its reader");
 
-    assert!(error.message().contains("leaf object is not in format v2"));
+    assert!(error.message().contains("leaf object is not in format changed"));
     assert!(error.first_attempt().is_none());
     assert_eq!(stale_format_runs(&project_root), ["root.fmt"]);
-    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v1:leaf");
+    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"initial:leaf");
 
 }
 
@@ -306,7 +306,7 @@ fn source_failing_on_its_own_runs_twice_and_reports_both_attempts() {
     assert!(first.message().contains("root.fmt is broken"));
     assert!(first.first_attempt().is_none());
     assert!(error.to_string().contains("its import cache was cleared"));
-    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v1:leaf");
+    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"initial:leaf");
 
 }
 
@@ -338,7 +338,7 @@ fn dependency_reader_timing_out_runs_once() {
     );
     assert!(error.first_attempt().is_none(), "nothing was cleared and retried");
     assert_eq!(stale_format_runs(&project_root), ["root.fmt"]);
-    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v1:leaf");
+    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"initial:leaf");
 
 }
 
