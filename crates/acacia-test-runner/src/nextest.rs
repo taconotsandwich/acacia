@@ -3,6 +3,7 @@
 
 #[cfg(feature = "build")]
 pub(crate) mod exec;
+mod install;
 pub mod protocol;
 pub mod tool;
 

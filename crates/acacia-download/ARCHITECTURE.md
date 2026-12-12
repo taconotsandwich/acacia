@@ -38,6 +38,7 @@ Package: none. Zone: tooling.
 - `acacia-process-supervisor` supplies deadline and cancellation checks.
 - `ureq`, `sha2`, `flate2`, `tar` and `zip` supply HTTP, hashing and decoding.
 - `acacia-scripting-build` uses SHA-512 and disallows redirects.
+  `acacia-test-runner` uses SHA-256 and allows HTTPS release redirects.
 
 ## Testing
 

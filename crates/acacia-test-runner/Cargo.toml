@@ -233,6 +233,7 @@ acacia-build = { path = "../acacia-build", default-features = false, optional = 
 acacia-import = { path = "../acacia-import", default-features = false, optional = true }
 acacia-project = { path = "../acacia-project", optional = true }
 acacia-chrome-for-testing = { path = "../acacia-chrome-for-testing" }
+acacia-download = { path = "../acacia-download" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-paths = { path = "../acacia-paths" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }

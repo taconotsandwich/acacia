@@ -1,0 +1,213 @@
+use super::*;
+
+#[test]
+fn host_archives_use_the_repo_version_and_digest_pins() {
+    let version = parse_pinned_version(NEXTEST_CONFIG).unwrap();
+    for (os, arch, key, target) in [
+        ("macos", "aarch64", "macos-universal", "universal-apple-darwin"),
+        ("macos", "x86_64", "macos-universal", "universal-apple-darwin"),
+        ("linux", "x86_64", "linux-x64", "x86_64-unknown-linux-musl"),
+        ("linux", "aarch64", "linux-arm64", "aarch64-unknown-linux-musl"),
+        ("windows", "x86_64", "windows-x64", "x86_64-pc-windows-msvc"),
+        ("windows", "aarch64", "windows-arm64", "aarch64-pc-windows-msvc"),
+    ] {
+        let host = HostArchive::for_host(os, arch).unwrap();
+        assert_eq!(
+            host.sha256,
+            pin_value(DEV_TOOLS_CONFIG, &format!("cargo-nextest-{key}-sha256")).unwrap()
+        );
+        assert_eq!(
+            host.url,
+            format!(
+                "https://github.com/nextest-rs/nextest/releases/download/\
+                 cargo-nextest-{version}/cargo-nextest-{version}-{target}.tar.gz"
+            )
+        );
+    }
+}
+
+#[test]
+fn missing_host_pin_names_the_override() {
+    let error = resolve_with(
+        ResolutionInputs::default(),
+        HostArchive::for_host("freebsd", "x86_64"),
+        &InstallControl::default(),
+    )
+    .unwrap_err();
+    assert!(matches!(error, NextestToolError::UnsupportedHost { .. }));
+    assert!(error.to_string().contains("freebsd/x86_64"));
+    assert!(error.to_string().contains(NEXTEST_PATH_ENV));
+}
+
+#[cfg(unix)]
+mod unix {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::sync::Barrier;
+    use std::time::Duration;
+
+    use super::*;
+
+    const ARCHIVE: &[u8] = include_bytes!("fixtures/cargo-nextest.tar.gz");
+    const DIGEST: &str = "80528c282350db8ed7899fe17c93aec85dc544f9eff9cb428cc20aedf13db9ce";
+    const WRONG_DIGEST: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+
+    fn fixture(listener: &TcpListener, sha256: &'static str) -> HostArchive {
+        HostArchive {
+            url: format!("http://{}/cargo-nextest.tar.gz", listener.local_addr().unwrap()),
+            sha256,
+            allow_loopback_http: true,
+            cache_key: "fixture",
+        }
+    }
+
+    fn serve_archive(listener: TcpListener) {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+        let mut request = BufReader::new(&mut stream);
+        let mut line = String::new();
+        assert!(request.read_line(&mut line).unwrap() > 0);
+        assert_eq!(line, "GET /cargo-nextest.tar.gz HTTP/1.1\r\n");
+        loop {
+            line.clear();
+            assert!(request.read_line(&mut line).unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+        }
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            ARCHIVE.len()
+        )
+        .unwrap();
+        stream.write_all(ARCHIVE).unwrap();
+    }
+
+    fn resolve_fixture(
+        paths: &AcaciaPaths,
+        host: HostArchive,
+        offline: bool,
+    ) -> Result<PinnedNextest, NextestToolError> {
+        resolve_with(
+            ResolutionInputs {
+                cache_paths: Some(paths),
+                offline,
+                ..Default::default()
+            },
+            Ok(host),
+            &InstallControl {
+                deadline: Some(Instant::now() + Duration::from_secs(10)),
+                canceled: None,
+            },
+        )
+    }
+
+    #[test]
+    fn digest_mismatch_does_not_publish_any_binary() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = AcaciaPaths::from_root(temp.path());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let host = fixture(&listener, WRONG_DIGEST);
+        let binary = host.binary_path(&paths, pinned_version());
+        let error = std::thread::scope(|scope| {
+            let server = scope.spawn(move || serve_archive(listener));
+            let error = resolve_fixture(&paths, host, false).unwrap_err();
+            server.join().unwrap();
+            error
+        });
+        assert!(matches!(error, NextestToolError::InstallFailed(_)));
+        assert!(
+            error
+                .to_string()
+                .contains(&format!("SHA-256 mismatch: expected {WRONG_DIGEST}, found {DIGEST}"))
+        );
+        assert!(!binary.exists());
+        let files: Vec<_> = std::fs::read_dir(binary.parent().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        assert_eq!(files, [OsString::from("install.lock")]);
+    }
+
+    #[test]
+    fn concurrent_install_publishes_one_binary_and_reuses_it_offline() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = AcaciaPaths::from_root(temp.path());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let [first, second, offline] = std::array::from_fn(|_| fixture(&listener, DIGEST));
+        let binary = first.binary_path(&paths, pinned_version());
+        let abandoned = binary.parent().unwrap().join(".nextest-install-abandoned");
+        std::fs::create_dir_all(&abandoned).unwrap();
+        std::fs::write(abandoned.join("incomplete"), b"partial").unwrap();
+        let start = Barrier::new(2);
+        std::thread::scope(|scope| {
+            let server = scope.spawn(move || serve_archive(listener));
+            let worker = scope.spawn(|| {
+                start.wait();
+                resolve_fixture(&paths, first, false).unwrap()
+            });
+            start.wait();
+            let other = resolve_fixture(&paths, second, false).unwrap();
+            assert_eq!(worker.join().unwrap(), other);
+            assert_eq!(other.executable(), binary.canonicalize().unwrap());
+            assert_eq!(other.version(), pinned_version());
+            server.join().unwrap();
+        });
+        assert_eq!(
+            resolve_fixture(&paths, offline, true).unwrap().executable(),
+            binary.canonicalize().unwrap()
+        );
+        assert!(!abandoned.exists());
+    }
+
+    #[test]
+    fn offline_cache_miss_reports_the_override_without_contacting_the_source() {
+        let temp = tempfile::tempdir().unwrap();
+        let paths = AcaciaPaths::from_root(temp.path());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let error = resolve_fixture(&paths, fixture(&listener, DIGEST), true).unwrap_err();
+        assert!(error.to_string().contains("CARGO_NET_OFFLINE"));
+        assert!(error.to_string().contains(NEXTEST_PATH_ENV));
+        listener.set_nonblocking(true).unwrap();
+        assert_eq!(listener.accept().unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+    }
+
+    #[test]
+    fn resolver_enforces_exact_versions_and_override_precedence() {
+        let temp = tempfile::tempdir().unwrap();
+        let good = temp.path().join("good-nextest");
+        acacia_fs::test_support::write_executable(&good, "#!/bin/sh\necho 'cargo-nextest 0.9.151 (abc)'\n");
+        let wrong = temp.path().join("wrong-nextest");
+        acacia_fs::test_support::write_executable(&wrong, "#!/bin/sh\necho 'cargo-nextest 0.9.99 (old)'\n");
+
+        let run = |inputs| resolve_with(inputs, HostArchive::current(), &InstallControl::default());
+        let resolved = run(ResolutionInputs {
+            explicit_override: Some(&good),
+            env_override: Some(wrong.as_os_str().to_owned()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(resolved.version(), "0.9.151");
+        let resolved = run(ResolutionInputs {
+            env_override: Some(good.as_os_str().to_owned()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(resolved.executable(), good.canonicalize().unwrap());
+        let error = run(ResolutionInputs {
+            explicit_override: Some(&wrong),
+            cargo_bin: Some(&good),
+            ..Default::default()
+        })
+        .unwrap_err();
+        assert!(matches!(error, NextestToolError::Misconfigured(ref reason) if reason.contains("0.9.99")));
+        let resolved = run(ResolutionInputs {
+            sibling: Some(&wrong),
+            cargo_bin: Some(&good),
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(resolved.executable(), good.canonicalize().unwrap());
+    }
+}

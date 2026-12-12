@@ -5588,6 +5588,7 @@ dependencies = [
  "acacia-benchmark-support",
  "acacia-build",
  "acacia-chrome-for-testing",
+ "acacia-download",
  "acacia-file-lock",
  "acacia-fs",
  "acacia-gpu-test-support",
