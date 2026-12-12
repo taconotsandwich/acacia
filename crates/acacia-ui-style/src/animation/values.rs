@@ -49,6 +49,23 @@ impl Animatable for f32 {
     }
 }
 
+/// A pair of lengths in pixels, such as `border-spacing`'s horizontal and
+/// vertical spacing, each interpolated as a length.
+impl Animatable for [f32; 2] {
+    fn to_animatable(&self) -> Option<Value> {
+        self.iter()
+            .all(|length| length.is_finite())
+            .then(|| Value::Vec2(Vec2::new(self[0], self[1])))
+    }
+
+    fn with_animatable(&self, value: &Value) -> Self {
+        match value {
+            Value::Vec2(pair) => [pair.x, pair.y],
+            _ => *self,
+        }
+    }
+}
+
 impl Animatable for Color {
     fn to_animatable(&self) -> Option<Value> {
         // UI style animations blend resolved CSS sRGB channels directly (linear-in-sRGB),

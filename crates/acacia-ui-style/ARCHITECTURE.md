@@ -25,7 +25,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules |
-| `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 and the CSS 2.1 §17 table longhands in 570-589) |
+| `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes, compile and match |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`) |
@@ -107,9 +107,9 @@ Package: `acacia-ui`. Zone: runtime.
 15. `cascade::blockify` blockifies (CSS Display 3 § 2.7) the root,
     out-of-flow and floated boxes and flex/grid children, `::before` and
     `::after` too, through `display: contents` (`computed_display`).
-16. Tables follow the HTML UA sheet. `border-collapse`, `border-spacing`,
-    `caption-side` and `empty-cells` inherit, `table-layout` does not;
-    `visibility: collapse` acts as `hidden` outside table tracks.
+16. Tables follow the HTML UA sheet. `border-collapse`, `border-spacing`
+    (animating), `caption-side` and `empty-cells` inherit, `table-layout`
+    does not; `visibility: collapse` acts as `hidden` outside table tracks.
 17. Option selectors read disabled state from the option and its parent
     optgroup. The select's disabled state controls its own matching.
 18. Specificity compares independent ID, class and type counts in order.
