@@ -445,11 +445,14 @@ fn a_slider_and_a_progress_bar_draw_their_parts() {
     };
     let red = [1.0, 0.0, 0.0, 1.0];
     let green = [0.0, 1.0, 0.0, 1.0];
-    for (node, fraction) in [(slider, 0.25), (progress, 0.75)] {
+    // The slider fills up to its 6px thumb's centre, which travels 3..97 of
+    // the 100px track; the bar has no thumb and fills its fraction.
+    for (node, fill_width) in [(slider, 3.0 + 94.0 * 0.25), (progress, 100.0 * 0.75)] {
         let track = colored(node, red);
         let fill = colored(node, green);
         assert_eq!((track.len(), fill.len()), (1, 1));
-        assert!((fill[0][0] - track[0][0] * fraction).abs() < 0.5);
+        assert_eq!(track[0][0], 100.0);
+        assert!((fill[0][0] - fill_width).abs() < 0.5, "{fill:?}");
     }
     assert_eq!(colored(slider, [0.0, 0.0, 1.0, 1.0]), vec![[6.0, 6.0]]);
     assert!(colored(progress, [0.0, 0.0, 1.0, 1.0]).is_empty());

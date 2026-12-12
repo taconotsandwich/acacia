@@ -6,7 +6,9 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
     let (mut world, entity) = input_canvas(doc, 200, 200);
     let s = node_index(&world, entity, "#s");
 
-    pointer_frame(&mut world, [75.0, 5.0], &["LeftButton"]);
+    // The 20px thumb's centre travels 10..90 along the 100px track, so 75%
+    // of its travel is x = 70.
+    pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
     let value: f32 = canvas(&world, entity)
         .value_at(s, "value")
         .expect("value written")
@@ -14,7 +16,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
         .unwrap();
     assert!(
         (value - 75.0).abs() < 1e-3,
-        "click at 75% of the track should set value ~75, got {value}"
+        "click at 75% of the thumb's travel should set value ~75, got {value}"
     );
 }
 

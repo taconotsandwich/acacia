@@ -51,7 +51,7 @@
     <div class="game-toolbar">
       <button id="game-profile" class="game-combo" command="--game-profile" acacia-focusable="false" interestfor="game-profile-tip"><label id="game-profile-value" acacia-bind-text="game-profile-label"></label><img src="project://assets/ui/icons/chevron-down.png"><editor-tooltip text="Choose Game View preview profile" id="game-profile-tip"></editor-tooltip></button>
       <button id="game-scale-fit" class="flat-button game-scale-label" command="--game-scale-fit" acacia-focusable="false" aria-label="Fit Game View" interestfor="game-scale-fit-tip"><label acacia-bind-text="game-scale-label"></label><editor-tooltip text="Scale in physical pixels. Click to fit; middle-drag or Shift+wheel to pan." id="game-scale-fit-tip"></editor-tooltip></button>
-      <div class="slider-host game-scale"><input id="game-scale" type="range" class="flat-slider" min="0" max="1" acacia-bind-value="game-scale" aria-label="Game View scale"></div>
+      <div class="slider-host game-scale"><input id="game-scale" type="range" class="flat-slider" min="0" max="1" step="any" acacia-bind-value="game-scale" aria-label="Game View scale"></div>
       <div class="game-separator"></div>
       <label class="flat-toggle-wrap" interestfor="game-stats-tip"><input id="game-stats" type="checkbox" class="flat-toggle" acacia-bind-checked="game-stats" acacia-focusable="false" aria-label="Show camera stats"><img src="project://assets/ui/icons/chart-bar.png"><editor-tooltip text="Show camera stats" id="game-stats-tip"></editor-tooltip></label>
       <label id="game-cursor-hint" acacia-bind-hidden="!game-cursor-hint">Shift+Esc releases the cursor</label>

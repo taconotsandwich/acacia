@@ -146,7 +146,7 @@
         <label id="field-name" class="field-name" acacia-bind-text="$item.name" interestfor="field-name-tip"></label>
         <editor-bound-tooltip text="$item.name-tooltip" style="position-area: bottom span-right;" id="field-name-tip"></editor-bound-tooltip>
         <div id="field-swatch" class="field-swatch" acacia-bind-class="$item.swatch-class" acacia-bind-hidden="!$item.color" style="--r: 0; --g: 0; --b: 0; --a: 0" acacia-bind-style="--r: $item.swatch-r; --g: $item.swatch-g; --b: $item.swatch-b; --a: $item.swatch-a"></div>
-        <div class="slider-host field-range" acacia-bind-hidden="!$item.range"><input id="field-range" type="range" class="flat-slider" min="0" max="1" acacia-bind-value="$item.range-value" acacia-bind-disabled="!$item.editable" aria-label="Value within its range"></div>
+        <div class="slider-host field-range" acacia-bind-hidden="!$item.range"><input id="field-range" type="range" class="flat-slider" min="0" max="1" step="any" acacia-bind-value="$item.range-value" acacia-bind-disabled="!$item.editable" aria-label="Value within its range"></div>
         <input id="field-value" class="field-value" acacia-bind-class="$item.value-tone" acacia-bind-hidden="!$item.scalar" acacia-bind-readonly="$item.readonly" acacia-bind-inputmode="$item.inputmode" acacia-bind-value="$item.value">
         <label id="field-fixed" class="field-value field-fixed" acacia-bind-hidden="!$item.fixed" acacia-bind-text="$item.value" interestfor="field-fixed-tip"></label>
         <editor-bound-tooltip text="$item.value-tooltip" style="position-area: bottom span-right;" id="field-fixed-tip"></editor-bound-tooltip>

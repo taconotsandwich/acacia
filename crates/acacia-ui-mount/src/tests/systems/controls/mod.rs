@@ -107,6 +107,43 @@ fn a_number_field_without_bounds_keeps_a_value_below_zero() {
     assert_eq!(control_value(state.view(), CONTROL), -5.0);
 }
 
+/// HTML §4.10.5.1.13: a range input steps by 1 unless `step` says
+/// otherwise, `step="any"` allows every value, and the value lands on the
+/// nearest step from `min` that is not past `max`, the larger of two equally
+/// near; its default, the midpoint, lands there too.
+#[test]
+fn a_range_input_value_lands_on_its_step() {
+    for (attrs, value) in [
+        (&[("min", "0"), ("max", "5")][..], 3.0),
+        (&[("min", "0"), ("max", "5"), ("value", "2.4")][..], 2.0),
+        (&[("min", "0"), ("max", "5"), ("step", "any")][..], 2.5),
+        (&[("min", "0"), ("max", "5"), ("step", "-1"), ("value", "1.5")][..], 2.0),
+        (&[("min", "1"), ("max", "10"), ("step", "3"), ("value", "10")][..], 10.0),
+        (&[("min", "0"), ("max", "10"), ("step", "3"), ("value", "10")][..], 9.0),
+        (
+            &[("min", "0"), ("max", "1"), ("step", "0.25"), ("value", "0.6")][..],
+            0.5,
+        ),
+    ] {
+        let mut all = vec![("type", "range")];
+        all.extend_from_slice(attrs);
+        let state = mounted("input", &all);
+        assert_eq!(control_value(state.view(), CONTROL), value, "{attrs:?}");
+    }
+    let mut state = mounted(
+        "input",
+        &[("type", "range"), ("min", "0"), ("max", "10"), ("step", "3")],
+    );
+    assert_eq!(set_control_value(&mut state, CONTROL, 7.4), Some(6.0));
+    assert_eq!(state.view().value(CONTROL, "value"), Some("6"));
+    let mut number = mounted("input", &[("type", "number"), ("step", "3")]);
+    assert_eq!(
+        set_control_value(&mut number, CONTROL, 7.4),
+        Some(7.4),
+        "a number field is not snapped to its step"
+    );
+}
+
 #[test]
 fn a_control_value_clamps_into_its_range() {
     let mut state = mounted(

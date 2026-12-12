@@ -225,7 +225,8 @@ fn the_element_holding_a_pointer_hears_the_travel_its_release_arrives_with() {
     );
 }
 
-/// A 100px slider across the top of the canvas, at half its range.
+/// A 100px slider across the top of the canvas, at half its range. Its 20px
+/// thumb's centre travels 10..90, so a value `v` sits at x = 10 + 0.8 * v.
 const HALF_SLIDER: &str = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; display: flex; }
 #s { width: 100px; height: 10px; }
@@ -246,7 +247,7 @@ fn a_held_slider_lands_where_the_release_happened() {
 
     pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
     // A fast burst of moves and then the release, all in one frame.
-    pointer_frame(&mut world, [90.0, 5.0], &[]);
+    pointer_frame(&mut world, [82.0, 5.0], &[]);
 
     let value = slider_value(&world, entity, slider);
     assert!(
@@ -261,8 +262,8 @@ fn a_release_without_travel_leaves_a_held_slider_where_it_is() {
     let slider = node_index(&world, entity, "#s");
 
     pointer_frame(&mut world, [50.0, 5.0], &["LeftButton"]);
-    pointer_frame(&mut world, [70.0, 5.0], &["LeftButton"]);
-    pointer_frame(&mut world, [70.0, 5.0], &[]);
+    pointer_frame(&mut world, [66.0, 5.0], &["LeftButton"]);
+    pointer_frame(&mut world, [66.0, 5.0], &[]);
     let value = slider_value(&world, entity, slider);
     assert!((value - 70.0).abs() < 1e-3, "got {value}");
 
@@ -287,15 +288,15 @@ fn a_held_slider_follows_a_whole_burst_of_moves_that_ends_in_its_release() {
         }
         let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
         frames.begin_frame();
-        for x in [50.0, 58.0, 66.0, 74.0, 82.0, 90.0, 96.0] {
+        for x in [50.0, 58.0, 66.0, 74.0, 82.0, 86.0] {
             frames.drive_pointer(PRIMARY_WINDOW_ID, [x, 5.0], &["LeftButton"]);
         }
-        frames.drive_pointer(PRIMARY_WINDOW_ID, [96.0, 5.0], &[]);
+        frames.drive_pointer(PRIMARY_WINDOW_ID, [86.0, 5.0], &[]);
         interaction_frame(&mut world);
 
         let value = slider_value(&world, entity, slider);
         assert!(
-            (value - 96.0).abs() < 1e-3,
+            (value - 95.0).abs() < 1e-3,
             "pressed in a frame of its own: {press_alone}; the knob should end where \
              the burst let go, got {value}"
         );

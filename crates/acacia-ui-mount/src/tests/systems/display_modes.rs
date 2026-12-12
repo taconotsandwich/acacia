@@ -247,16 +247,21 @@ fn base_range_input_lays_out_centered_track_fill_thumb_and_rtl_direction() {
     let base_parts = crate::systems::controls::control_part_boxes(state.view(), base, &rect, &rect, 1.0);
     assert_eq!(base_parts.len(), 3, "base range paints default track, fill, and thumb");
     assert!(base_parts[0].layout.height < rect.height, "base track is thinner than box");
-    assert_close(base_parts[1].layout.width, 25.0, "base fill matches value fraction");
+    // The 12px thumb's centre travels 6..94, so 25% puts it at 28 and the
+    // fill runs to it.
+    assert_close(base_parts[1].layout.width, 28.0, "base fill reaches the thumb's centre");
     assert_close(base_parts[2].layout.width, 12.0, "base thumb defaults to 12px");
+    assert_close(base_parts[2].layout.x, 22.0, "base thumb stays inside the track");
 
     let rtl_parts = crate::systems::controls::control_part_boxes(state.view(), rtl, &rect, &rect, 1.0);
     assert_eq!(rtl_parts.len(), 3);
     assert_close(rtl_parts[0].layout.x, 10.0, "narrower track centres horizontally");
     assert_close(rtl_parts[0].layout.width, 80.0, "explicit track width is honoured");
-    assert_close(rtl_parts[1].layout.width, 20.0, "25% of 80px track");
-    assert_close(rtl_parts[1].layout.x, 70.0, "rtl fill anchors to track end");
-    assert_close(rtl_parts[2].layout.x, 64.0, "rtl thumb centres at track end minus fill");
+    // On the 80px track the thumb's centre travels 16..84 from the right, so
+    // 25% puts it at 67 and the fill runs from it to the track's end.
+    assert_close(rtl_parts[1].layout.width, 23.0, "rtl fill reaches the thumb's centre");
+    assert_close(rtl_parts[1].layout.x, 67.0, "rtl fill anchors to track end");
+    assert_close(rtl_parts[2].layout.x, 61.0, "rtl thumb centres 25% along its travel from the end");
 }
 
 #[test]

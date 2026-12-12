@@ -46,23 +46,28 @@ pub fn fraction_from_pointer(pointer: f32, track_start: f32, track_len: f32, kno
     }
 }
 
-/// Parse an authored `step` attribute: `"any"` (case-insensitive) or omitted,
-/// invalid, or non-positive values yield `None` (continuous pointer drag and
-/// percentage keyboard steps); a finite positive number yields `Some(step)`.
-pub fn parse_step(raw: Option<&str>) -> Option<f32> {
-    let raw = raw?.trim();
+/// Parse an authored `step` attribute into the allowed value step (HTML
+/// §4.10.5.3.8): `"any"` (ASCII case-insensitive) allows every value and
+/// yields `None`; a finite positive number yields `Some(step)`; an omitted,
+/// invalid or non-positive step yields `default`, the control's default step.
+pub fn parse_step(raw: Option<&str>, default: Option<f32>) -> Option<f32> {
+    let Some(raw) = raw.map(str::trim) else {
+        return default;
+    };
     if raw.eq_ignore_ascii_case("any") {
         return None;
     }
-    crate::parse_value(raw).filter(|&step| step > 0.0)
+    crate::parse_value(raw).filter(|&step| step > 0.0).or(default)
 }
 
 fn normalize_zero(value: f32) -> f32 {
     if value == 0.0 { 0.0 } else { value }
 }
 
-/// Snap `raw` to `min + round((raw - min) / step) * step`, clamped to
-/// `[min, max]`. Non-finite or non-positive `step` clamps without snapping.
+/// `raw` clamped into `[min, max]` and moved to the nearest `min + k * step`
+/// that is not above `max`; of two equally near, the larger (HTML
+/// §4.10.5.1.13, step mismatch). A step longer than the span leaves `min`.
+/// Non-finite or non-positive `step` clamps without snapping.
 pub fn snap_step(raw: f32, min: f32, max: f32, step: f32) -> f32 {
     let (min, max) = normalize(min, max);
     if !raw.is_finite() {
@@ -70,15 +75,22 @@ pub fn snap_step(raw: f32, min: f32, max: f32, step: f32) -> f32 {
     }
     let min_f64 = f64::from(min);
     let max_f64 = f64::from(max);
-    let raw_f64 = f64::from(raw);
+    let clamped = f64::from(raw).clamp(min_f64, max_f64);
     let step_f64 = f64::from(step);
-    let snapped = if step_f64.is_finite() && step_f64 > 0.0 {
-        let index = ((raw_f64 - min_f64) / step_f64).round();
-        min_f64 + index * step_f64
-    } else {
-        raw_f64
-    };
-    normalize_zero(snapped.clamp(min_f64, max_f64) as f32)
+    if !(step_f64.is_finite() && step_f64 > 0.0) {
+        return normalize_zero(clamped as f32);
+    }
+    // `f32` steps such as 0.1 are not exact, so a step that lands within a
+    // rounding error past `max` is `max` itself rather than one step over.
+    let past_max = |index: f64| min_f64 + index * step_f64 - max_f64 > step_f64 * 1e-6;
+    let mut index = ((clamped - min_f64) / step_f64).round();
+    if past_max(index) {
+        index = ((max_f64 - min_f64) / step_f64).floor();
+        if past_max(index) {
+            index -= 1.0;
+        }
+    }
+    normalize_zero((min_f64 + index.max(0.0) * step_f64).clamp(min_f64, max_f64) as f32)
 }
 
 /// Pointer position mapped straight to a clamped value: `fraction_from_pointer`
@@ -104,9 +116,10 @@ pub fn value_from_pointer(
 
 /// Keyboard step: when a finite positive `step` is present,
 /// `Increment`/`Decrement` move +/-`step` and `PageIncrement`/`PageDecrement`
-/// move +/-`10 * step`; otherwise they move +/-1% and +/-10% of the span.
-/// `Home`/`End` jump to the bounds. `f64` intermediates; the result is clamped
-/// into the normalized range and a degenerate span yields `min`.
+/// move +/-`10 * step`, landing on a step as `snap_step` does; otherwise they
+/// move +/-1% and +/-10% of the span. `Home`/`End` jump to the bounds, or to
+/// the last step before `max`. `f64` intermediates; the result is clamped into
+/// the normalized range and a degenerate span yields `min`.
 pub fn step_value(value: f32, min: f32, max: f32, step: Option<f32>, op: StepOp) -> f32 {
     let (min, max) = normalize(min, max);
     let min_f64 = f64::from(min);
@@ -116,7 +129,8 @@ pub fn step_value(value: f32, min: f32, max: f32, step: Option<f32>, op: StepOp)
         return normalize_zero(min);
     }
     let value = if value.is_finite() { f64::from(value) } else { min_f64 };
-    let (single, page) = match step.filter(|&s| s.is_finite() && s > 0.0).map(f64::from) {
+    let step = step.filter(|&s| s.is_finite() && s > 0.0);
+    let (single, page) = match step.map(f64::from) {
         Some(step) => (step, step * 10.0),
         None => (span * 0.01, span * 0.10),
     };
@@ -128,7 +142,11 @@ pub fn step_value(value: f32, min: f32, max: f32, step: Option<f32>, op: StepOp)
         StepOp::Home => min_f64,
         StepOp::End => max_f64,
     };
-    normalize_zero(stepped.clamp(min_f64, max_f64) as f32)
+    let clamped = stepped.clamp(min_f64, max_f64) as f32;
+    match step {
+        Some(step) => snap_step(clamped, min, max, step),
+        None => normalize_zero(clamped),
+    }
 }
 
 #[cfg(test)]

@@ -19,7 +19,7 @@ input.slider-input { position: absolute; left: 0; top: 0; width: 100%; height: 1
     <acacia-param name="editing"></acacia-param>
     <acacia-param name="draft"></acacia-param>
     <div id="$id-host" class="slider-host">
-      <input id="$id" type="range" class="flat-slider" min="$minimum" max="$maximum" acacia-bind-value="$binding" acacia-bind-hidden="!$sliding" aria-label="$label">
+      <input id="$id" type="range" class="flat-slider" min="$minimum" max="$maximum" step="any" acacia-bind-value="$binding" acacia-bind-hidden="!$sliding" aria-label="$label">
       <input id="$id-input" class="slider-input" acacia-bind-hidden="!$editing" acacia-bind-value="$draft" aria-label="$label">
     </div>
   </acacia-component>
