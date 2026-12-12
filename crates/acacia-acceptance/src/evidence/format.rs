@@ -16,4 +16,4 @@ pub(crate) use wire::{
     QualificationObservationContract, QualificationRun, QualificationScenario,
 };
 
-pub const FINAL_MARKER: &str = "ACACIA_ACCEPTANCE_FINAL_V1";
+pub const FINAL_MARKER: &str = "ACACIA_ACCEPTANCE_FINAL";
