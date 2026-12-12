@@ -1,4 +1,5 @@
 use acacia_ui_style::{Direction, UnicodeBidi};
+use swash::text::{BidiClass, Codepoint};
 
 use crate::prepared_text::{PreparedText, PreparedTextBuilder};
 
@@ -6,6 +7,26 @@ use crate::prepared_text::{PreparedText, PreparedTextBuilder};
 const LEFT_TO_RIGHT_MARK: char = '\u{200e}';
 /// U+200F RIGHT-TO-LEFT MARK: its right-to-left counterpart.
 const RIGHT_TO_LEFT_MARK: char = '\u{200f}';
+
+/// The direction the first strong character of `text` gives it, by the
+/// Unicode bidirectional algorithm's rules P2 and P3: the first character of
+/// class L, R or AL that no isolate encloses. `None` when there is none.
+///
+/// This is how an element with `dir="auto"` finds its direction in its text
+/// (HTML "auto directionality").
+pub fn first_strong_direction(text: &str) -> Option<Direction> {
+    let mut isolates = 0usize;
+    for character in text.chars() {
+        match character.bidi_class() {
+            BidiClass::LRI | BidiClass::RLI | BidiClass::FSI => isolates += 1,
+            BidiClass::PDI => isolates = isolates.saturating_sub(1),
+            BidiClass::L if isolates == 0 => return Some(Direction::Ltr),
+            BidiClass::R | BidiClass::AL if isolates == 0 => return Some(Direction::Rtl),
+            _ => {}
+        }
+    }
+    None
+}
 
 /// Whether `character` is one of the synthetic bidirectional marks or controls
 /// inserted during preparation.
