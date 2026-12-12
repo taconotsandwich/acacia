@@ -255,7 +255,7 @@ impl MountedUiInstance {
             Some(slot) => slot.1 = value.to_owned(),
             None => values.push((name.to_owned(), value.to_owned())),
         }
-        self.structural_readers.input_changed(idx);
+        self.invalidate_attribute(idx, name);
         crate::systems::controls::panels::value_changed(self, idx, name, was_details_open);
         crate::systems::controls::split::value_changed(self, idx, name);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
@@ -269,25 +269,6 @@ impl MountedUiInstance {
         self.apply_svg_attribute_invalidation(idx, name);
         if name == crate::popup::authored::TITLE {
             self.sync_tooltip_node(idx);
-        }
-        // These values are the ones selectors, selection-key comparisons or the
-        // inherited content language read, so writing one restyles the element
-        // and everything under it.
-        if matches!(
-            name,
-            "checked"
-                | "disabled"
-                | "readonly"
-                | "open"
-                | "popover"
-                | "placeholder"
-                | "value"
-                | "min"
-                | "max"
-                | "aria-selected"
-                | "lang"
-        ) {
-            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
         }
         if name == "value"
             && let Some(parent) = self.dom.nodes[idx as usize].parent
@@ -314,7 +295,7 @@ impl MountedUiInstance {
             return false;
         };
         values.remove(pos);
-        self.structural_readers.input_changed(idx);
+        self.invalidate_attribute(idx, name);
         self.nodes[idx as usize].dirty.insert(DirtyFlags::SEMANTICS_DIRTY);
         if self.dom().nodes[idx as usize].tag == "progress" && matches!(name, "value" | "max") {
             self.mark_dirty_slot(idx, DirtyFlags::PAINT_DIRTY);
@@ -323,26 +304,20 @@ impl MountedUiInstance {
         if name == crate::popup::authored::TITLE {
             self.sync_tooltip_node(idx);
         }
-        if matches!(
-            name,
-            "checked"
-                | "disabled"
-                | "readonly"
-                | "open"
-                | "popover"
-                | "placeholder"
-                | "value"
-                | "min"
-                | "max"
-                | "aria-selected"
-                | "lang"
-        ) {
-            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
-        }
         if let Some(select) = select_owner {
             self.notify_select_option_attribute(idx, select, name, had_enabled);
         }
         true
+    }
+
+    fn invalidate_attribute(&mut self, idx: u32, name: &str) {
+        if acacia_ui_style::cascade::attribute_affects_style(&self.stylesheets, name) {
+            self.structural_readers.input_changed(idx);
+            self.mark_dirty_slot(idx, DirtyFlags::STYLE_DIRTY);
+        }
+        if matches!(name, "colspan" | "rowspan") && matches!(self.dom.nodes[idx as usize].tag.as_str(), "td" | "th") {
+            self.mark_dirty_slot(idx, DirtyFlags::LAYOUT_DIRTY);
+        }
     }
 
     fn notify_select_option_attribute(&mut self, idx: u32, select: u32, name: &str, had_enabled: bool) {

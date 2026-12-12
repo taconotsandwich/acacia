@@ -99,6 +99,20 @@ impl ToCss for PseudoClass {
 use crate::pseudo::PseudoState;
 
 impl PseudoClass {
+    pub(super) fn attribute_inputs(self) -> &'static [&'static str] {
+        match self {
+            Self::Checked => &["checked", "value"],
+            Self::Indeterminate => &["checked", "value", "max"],
+            Self::Disabled | Self::Enabled => &["disabled"],
+            Self::ReadOnly | Self::ReadWrite => &["type", "readonly", "disabled"],
+            Self::InRange | Self::OutOfRange => &["type", "value", "min", "max"],
+            Self::Open => &["open"],
+            Self::PopoverOpen => &["popover"],
+            Self::PlaceholderShown => &["placeholder", "type", "value"],
+            _ => &[],
+        }
+    }
+
     /// The interaction state this class reads, for the classes the input pass
     /// answers rather than the tree.
     pub(super) fn interaction(self) -> Option<PseudoState> {

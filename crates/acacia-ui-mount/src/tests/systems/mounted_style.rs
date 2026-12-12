@@ -70,6 +70,41 @@ fn has_restyles_relational_subjects_when_a_descendant_or_sibling_changes_state()
     }
 }
 
+#[test]
+fn changed_attributes_restyle_subjects_siblings_descendants_and_ua_rules() {
+    let mut state = resolved(
+        r#"<html><head><style>
+          #subject:has([data-mode=on]) { opacity: 0.5; }
+          [data-mode=on][aria-selected=true] + #after { opacity: 0.25; }
+          [data-mode=on] span { opacity: 0.75; }
+        </style></head><body>
+          <div id="subject">
+            <div id="trigger"><span id="child"></span></div>
+            <div id="after"></div>
+          </div>
+          <div id="outside"></div>
+        </body></html>"#,
+    );
+    let selectors = ["#subject", "#trigger", "#child", "#after", "#outside"];
+    let [subject, trigger, child, after, outside] = selectors.map(|query| state.dom().query_selector(query).unwrap());
+    let mut node = state.live_node_mut(trigger).unwrap();
+    for (name, value) in [("data-mode", "on"), ("aria-selected", "true"), ("dir", "rtl"), ("lang", "ar")] {
+        assert!(node.set_value(name, value));
+    }
+    assert!(state.live_node_mut(outside).unwrap().set_value("hidden", ""));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!([subject, child, after].map(|node| state.style(node).opacity), [0.5, 0.75, 0.25]);
+    assert_eq!(state.style(child).direction, acacia_ui_style::Direction::Rtl);
+    assert_eq!(state.style(child).language.as_deref(), Some("ar"));
+    assert_eq!(state.style(outside).display, acacia_ui_style::Display::None);
+
+    assert!(state.live_node_mut(trigger).unwrap().set_value("data-mode", "off"));
+    assert!(state.live_node_mut(outside).unwrap().set_value("hidden", "false"));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!([subject, child, after].map(|node| state.style(node).opacity), [1.0; 3]);
+    assert_eq!(state.style(outside).display, acacia_ui_style::Display::Block);
+}
+
 /// An external stylesheet arrives long after the mount, and matches whatever it
 /// matches: the restyle it triggers reaches nodes no narrow invalidation path
 /// would have known to mark.

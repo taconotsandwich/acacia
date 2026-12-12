@@ -148,17 +148,36 @@ impl CanonicalSelector {
     /// Whether this selector reads any element's `style` attribute, including
     /// inside functional pseudo-classes.
     pub fn reads_style_attribute(&self) -> bool {
-        self.compounds.iter().any(|compound| {
-            compound.simple.iter().any(|simple| match simple {
-                Simple::Attribute { name, .. } => name.eq_ignore_ascii_case("style"),
+        let mut reads = false;
+        self.visit_attribute_reads(&mut |name| reads |= name == "style");
+        reads
+    }
+
+    pub(crate) fn visit_attribute_reads(&self, visit: &mut impl FnMut(&str)) {
+        for simple in self.compounds.iter().flat_map(|compound| &compound.simple) {
+            match simple {
+                Simple::Attribute { name, .. } => visit(name),
+                Simple::State(state) => {
+                    for name in state.attribute_inputs() {
+                        visit(name);
+                    }
+                }
                 Simple::Not(selectors)
                 | Simple::Is(selectors)
                 | Simple::Where(selectors)
-                | Simple::NthOf { of: selectors, .. } => selectors.iter().any(Self::reads_style_attribute),
-                Simple::Has(rels) => rels.iter().any(|rel| rel.selector.reads_style_attribute()),
-                _ => false,
-            })
-        })
+                | Simple::NthOf { of: selectors, .. } => {
+                    for selector in selectors {
+                        selector.visit_attribute_reads(visit);
+                    }
+                }
+                Simple::Has(rels) => {
+                    for rel in rels {
+                        rel.selector.visit_attribute_reads(visit);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 
     /// One necessary condition on the element itself, never on an ancestor
@@ -247,7 +266,11 @@ impl CanonicalSelector {
                         {
                             return Err("invalid :has() selector");
                         }
-                        nested.iter().map(|rel| rel.selector.specificity()).max().unwrap_or_default()
+                        nested
+                            .iter()
+                            .map(|rel| rel.selector.specificity())
+                            .max()
+                            .unwrap_or_default()
                     }
                     Simple::NthOf { of, .. } => {
                         if of.is_empty() || of.iter().any(|selector| selector.pseudo.is_some()) {

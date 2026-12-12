@@ -30,7 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes, compile and match |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach |
 | `src/computed.rs` | `ComputedStyle` |
-| `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, and structural/`[style]` candidate index |
+| `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, attribute reads and relational candidate index |
 | `src/media.rs`, `src/media/` | media and container conditions, `MediaEnvironment` |
 | `src/units.rs`, `src/calc.rs`, `src/dimension.rs`, `src/env.rs` | lengths, math functions, angles and times, safe area |
 | `src/custom.rs`, `src/custom_state.rs` | custom properties and `:state()` names |

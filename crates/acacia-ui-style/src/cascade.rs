@@ -57,7 +57,7 @@ img, video, svg, canvas,
 progress, button, input, select, textarea { display: inline-block; }
 kbd[acacia-input-action] { display: inline-block; }
 head, style, script, link, meta, title, template, colgroup, col { display: none; }
-[hidden] { display: none; }
+[hidden]:not([hidden="false"]) { display: none; }
 
 body { margin: 8px; }
 h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; }
@@ -781,6 +781,15 @@ fn custom_environment<'a>(
         .map(|(name, _)| (*name).to_owned())
         .collect();
     (environment, reads, declares)
+}
+
+/// Whether an attribute feeds the cascade or a selector in the UA or author stylesheets.
+pub fn attribute_affects_style(stylesheets: &[Stylesheet], name: &str) -> bool {
+    name == LANG_ATTRIBUTE
+        || ua_stylesheets()
+            .into_iter()
+            .chain(stylesheets)
+            .any(|sheet| sheet.rules.reads_attribute(name))
 }
 
 /// Whether any rule in these stylesheets is written for one pseudo-element.

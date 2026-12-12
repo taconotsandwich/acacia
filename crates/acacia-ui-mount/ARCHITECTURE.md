@@ -102,6 +102,8 @@ Package: `acacia-ui`. Zone: runtime.
     adopted ids unique across reloads.
 17. Interaction and select-selection writes notify the selector readers
     that observed the changed node, including subjects of relative selectors.
+18. Attribute writes consult the loaded author and UA rules' selector inputs.
+    Cell span writes invalidate layout because they change table placement.
 
 ## Dependencies
 
