@@ -1,10 +1,10 @@
 use super::*;
-use acacia_script_manifest::FieldContainer;
+use acacia_script_manifest::{FieldContainer, SCRIPT_ABI_REVISION};
 
 fn document(kind: &str) -> ScriptManifestJson {
     ScriptManifestJson {
         schema: acacia_script_manifest::SCRIPT_MANIFEST_JSON_SCHEMA,
-        abi_revision: 1,
+        abi_revision: SCRIPT_ABI_REVISION,
         scripts: Vec::new(),
         data: vec![DataJson {
             name: "Project.Art.Palette".into(),

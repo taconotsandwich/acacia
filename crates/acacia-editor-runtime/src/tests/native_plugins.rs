@@ -487,13 +487,15 @@ fn refreshing_reports_an_unreadable_script_manifest() {
     let document = published_document(project.path(), &plugin_dir);
     std::fs::create_dir_all(document.parent().unwrap()).unwrap();
 
-    for (case, contents) in [
-        (
-            "stale",
-            r#"{"schema":4294967295,"abi_revision":1,"scripts":[],"data":[]}"#,
-        ),
-        ("malformed", "{ not a manifest"),
-    ] {
+    let stale = serde_json::json!({
+        "schema": acacia_script_manifest::SCRIPT_MANIFEST_JSON_SCHEMA + 1,
+        "abi_revision": acacia_script_manifest::SCRIPT_ABI_REVISION,
+        "scripts": [],
+        "data": [],
+        "zone_schemas": [],
+    })
+    .to_string();
+    for (case, contents) in [("stale", stale.as_str()), ("malformed", "{ not a manifest")] {
         std::fs::write(&document, contents).unwrap();
 
         let error = refresh_native_script_manifest(project.path())

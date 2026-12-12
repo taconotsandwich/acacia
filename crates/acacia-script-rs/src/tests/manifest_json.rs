@@ -15,9 +15,9 @@ use super::{document_script_reference_fields, render_manifest_from_registries};
 use crate::__private::{AuthoredFieldError, AuthoredScriptFields, DeserializeFields};
 use crate::callbacks::Update;
 use crate::ctx::ScriptCtx;
-use crate::registry::records::SCRIPT_ABI_REVISION;
 use crate::registry::{NativeDataRegistry, NativeScriptRegistry};
 use crate::test_support::{record, registry_of};
+use acacia_script_manifest::SCRIPT_ABI_REVISION;
 
 /// Give a fixture the trivial (no authored `#[field]`s) deserialize impl.
 macro_rules! nofields {

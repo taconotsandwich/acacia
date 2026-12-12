@@ -30,12 +30,12 @@ use alloc::vec::Vec;
 use acacia_binary::Value;
 use acacia_script_fields::ScriptReferenceFieldRegistry;
 use acacia_script_manifest::{
-    DataJson, FieldAttributeJson, FieldJson, FieldKind, LayoutClaimJson, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
-    ScriptManifestJson, ZoneSchemaJson,
+    DataJson, FieldAttributeJson, FieldJson, FieldKind, LayoutClaimJson, SCRIPT_ABI_REVISION,
+    SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson, ZoneSchemaJson,
 };
 
 use crate::access::AccessAxis;
-use crate::registry::records::{FieldAttribute, InspectorArgument, InspectorValue, SCRIPT_ABI_REVISION};
+use crate::registry::records::{FieldAttribute, InspectorArgument, InspectorValue};
 use crate::registry::{
     DataTypeEntry, DeclaredLayoutClaim, NativeDataRegistry, NativeScriptRegistry, ScriptFieldInfo, ScriptTypeEntry,
     node_ref_field,

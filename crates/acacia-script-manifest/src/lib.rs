@@ -33,6 +33,9 @@ use serde::{Deserialize, Serialize};
 #[cfg(feature = "json")]
 pub const SCRIPT_MANIFEST_JSON_SCHEMA: u32 = 0;
 
+/// The supported revision of a native script image's ABI.
+pub const SCRIPT_ABI_REVISION: u32 = 0;
+
 /// One native `#[derive(ZoneOverride)]` schema declared by a linked crate.
 #[cfg(feature = "json")]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
