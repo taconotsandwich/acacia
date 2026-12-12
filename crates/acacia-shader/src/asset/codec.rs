@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
 use super::{Shader, ShaderCodecError};
-use crate::VariantKey;
 #[cfg(any(feature = "authoring", test))]
 use crate::byte_codec::Writer;
 use crate::byte_codec::{CodecError, Reader};
+use crate::{SHADER_ASSET_VERSION, VariantKey};
 
 impl CodecError for ShaderCodecError {
     fn from_codec_message(reason: String) -> Self {
@@ -20,13 +20,12 @@ use acacia_gpu::{
 use acacia_rhi::TextureSampleClass;
 
 const MAGIC: &[u8; 4] = b"ACSA";
-pub(super) const VERSION: u32 = 0;
 
 #[cfg(any(feature = "authoring", test))]
 pub(super) fn encode(asset: &Shader) -> Result<Vec<u8>, ShaderCodecError> {
     let mut writer = Writer::<ShaderCodecError>::default();
     writer.bytes(MAGIC);
-    writer.u32(VERSION);
+    writer.u32(SHADER_ASSET_VERSION);
     writer.string(&asset.key.shader, "shader key")?;
     writer.count(asset.key.defines.len(), "define count")?;
     for define in &asset.key.defines {
@@ -54,9 +53,9 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Shader, ShaderCodecError> {
         return Err(ShaderCodecError::new("magic is not ACSA"));
     }
     let version = reader.u32("version")?;
-    if version != VERSION {
+    if version != SHADER_ASSET_VERSION {
         return Err(ShaderCodecError::new(format!(
-            "shader asset: unsupported version {version}; expected {VERSION}"
+            "shader asset: unsupported version {version}; expected {SHADER_ASSET_VERSION}"
         )));
     }
 
