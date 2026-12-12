@@ -3,11 +3,8 @@
 //! first-row widths (CSS 2.1 §17.5.2.1).
 
 use super::grid::Grid;
-use super::{LayoutTree, LayoutTreeView, UiNodeData, input, length, no_calc, percent};
-use taffy::{
-    AvailableSpace, BoxSizing, LayoutInput, LayoutOutput, LayoutPartialTree, NodeId, RequestedAxis, ResolveOrZero,
-    RunMode, SizingMode,
-};
+use super::{InlineLayoutDelegate, LayoutTree, LayoutTreeView, input, length, no_calc, percent};
+use taffy::{AvailableSpace, BoxSizing, LayoutPartialTree, NodeId, RequestedAxis, ResolveOrZero, RunMode, SizingMode};
 
 /// A column's (or row's) size bounds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -38,9 +35,9 @@ pub(super) fn grow(tracks: &mut [Metric], need: f32, field: impl Fn(&mut Metric)
 /// The border-box widths a cell asks of the columns it spans: its
 /// min-content width at least its `min-width`, and its max-content width
 /// or the length its `width` names.
-pub(super) fn cell_widths<M>(view: &mut LayoutTreeView<'_, M>, cell: NodeId, anonymous: bool) -> Metric
+pub(super) fn cell_widths<D>(view: &mut LayoutTreeView<'_, D>, cell: NodeId, anonymous: bool) -> Metric
 where
-    M: FnMut(LayoutInput, NodeId, Option<&mut UiNodeData>, &taffy::Style) -> LayoutOutput,
+    D: InlineLayoutDelegate + ?Sized,
 {
     let sizing = if anonymous {
         SizingMode::InherentSize

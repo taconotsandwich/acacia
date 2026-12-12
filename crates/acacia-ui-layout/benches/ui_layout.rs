@@ -1,14 +1,18 @@
 //! Instruction counts for laying out inline formatting contexts and tables.
 //!
 //! Text is modelled by word widths, so the counts measure layout, not
-//! shaping. A paragraph's lines are broken by `format`; a text leaf (a table
-//! cell's text, an inline-block's label) reports the size its words take at
-//! the width it is offered.
+//! shaping. A paragraph's lines are broken by `format`, which the layout
+//! calls through an inline layout delegate; a text leaf (a table cell's
+//! text, an inline-block's label) reports the size its words take at the
+//! width it is offered.
 
+use std::collections::HashMap;
 use std::hint::black_box;
 
 use acacia_benchmark_support::criterion_parameterized_cases;
-use acacia_ui_layout::{LayoutTree, TableSpans, computed_to_taffy, table_box};
+use acacia_ui_layout::{
+    InlineContext, InlineLayoutDelegate, InlineOutput, LayoutTree, TableSpans, UiNodeData, computed_to_taffy, table_box,
+};
 use acacia_ui_style::{
     BorderCollapse, BorderStyle, ComputedStyle, Display, LengthPercentage, LengthPercentageAuto, Sides, TableLayout,
 };
@@ -87,11 +91,14 @@ struct Formatted {
     width: f32,
     height: f32,
     baseline: f32,
+    /// Where each atomic box sits: its start and its line's top.
+    atomics: Vec<[f32; 2]>,
 }
 
 /// Break `items` into lines `width` wide, with atomic boxes at `sizes`.
 fn format(items: &[Item], width: f32, sizes: &[[f32; 2]]) -> Formatted {
     let (mut x, mut widest, mut line_top, mut line_height) = (0.0_f32, 0.0_f32, 0.0_f32, LINE_HEIGHT);
+    let mut atomics = vec![[0.0; 2]; sizes.len()];
     for item in items {
         let (advance, height) = match *item {
             Item::Word(word) => (word, LINE_HEIGHT),
@@ -102,14 +109,20 @@ fn format(items: &[Item], width: f32, sizes: &[[f32; 2]]) -> Formatted {
             Item::Space => continue,
             Item::Atomic(index) => (sizes[index][0], sizes[index][1] + LINE_HEIGHT - ASCENT),
         };
-        if x > 0.0 && x + SPACE + advance > width {
+        let start = if x > 0.0 && x + SPACE + advance > width {
             line_top += line_height;
             line_height = LINE_HEIGHT;
             x = advance;
+            0.0
         } else if x > 0.0 {
             x += SPACE + advance;
+            x - advance
         } else {
             x = advance;
+            0.0
+        };
+        if let Item::Atomic(index) = *item {
+            atomics[index] = [start, line_top];
         }
         line_height = line_height.max(height);
         widest = widest.max(x);
@@ -118,43 +131,62 @@ fn format(items: &[Item], width: f32, sizes: &[[f32; 2]]) -> Formatted {
         width: widest,
         height: line_top + line_height,
         baseline: ASCENT,
+        atomics,
     }
 }
 
 struct Paragraph {
-    context: NodeId,
     items: Vec<Item>,
     atomics: Vec<NodeId>,
-    height: f32,
+}
+
+/// The paragraphs of a document by the node their lines are laid out in,
+/// which formats them when the layout asks.
+struct Paragraphs(HashMap<NodeId, Paragraph>);
+
+impl InlineLayoutDelegate for Paragraphs {
+    fn measure(
+        &mut self,
+        known: Size<Option<f32>>,
+        available: Size<AvailableSpace>,
+        _: NodeId,
+        data: Option<&mut UiNodeData>,
+        _: &taffy::Style,
+    ) -> Size<f32> {
+        measure_text(data.map_or(0, |data| data.dom_index), known, available)
+    }
+
+    fn layout_inline(&mut self, context: &mut InlineContext<'_, '_, '_>) -> InlineOutput {
+        let Some(paragraph) = self.0.remove(&context.node()) else {
+            return InlineOutput::default();
+        };
+        let line_width = context.width().line_width();
+        let laid_out: Vec<_> = paragraph
+            .atomics
+            .iter()
+            .map(|&atomic| context.layout_atomic(self, atomic, line_width))
+            .collect();
+        let sizes: Vec<_> = laid_out.iter().map(|atomic| atomic.size).collect();
+        let formatted = format(&paragraph.items, line_width, &sizes);
+        if context.performs_layout() {
+            for ((&atomic, size), at) in paragraph.atomics.iter().zip(&sizes).zip(&formatted.atomics) {
+                context.place_atomic(atomic, *at, *size);
+            }
+        }
+        self.0.insert(context.node(), paragraph);
+        InlineOutput {
+            width: formatted.width,
+            height: formatted.height,
+            first_baseline: Some(formatted.baseline),
+            last_baseline: Some(formatted.height - LINE_HEIGHT + formatted.baseline),
+        }
+    }
 }
 
 struct InlineDocument {
     tree: LayoutTree,
-    paragraphs: Vec<Paragraph>,
-}
-
-/// The anonymous box a paragraph's lines are laid out in: a wrapping row
-/// sized to the lines it was last formatted into.
-fn context_style(height: f32, width: f32) -> taffy::Style {
-    taffy::Style {
-        display: taffy::Display::Flex,
-        flex_direction: taffy::FlexDirection::Row,
-        flex_wrap: taffy::FlexWrap::Wrap,
-        align_items: taffy::AlignItems::FLEX_START,
-        size: Size {
-            width: taffy::Dimension::length(width.max(0.0)),
-            height: taffy::Dimension::length(height.max(0.0)),
-        },
-        min_size: Size {
-            width: taffy::LengthPercentageAuto::percent(1.0),
-            height: taffy::LengthPercentageAuto::auto(),
-        },
-        max_size: Size {
-            width: taffy::LengthPercentageAuto::percent(1.0),
-            height: taffy::LengthPercentageAuto::auto(),
-        },
-        ..taffy::Style::default()
-    }
+    first: NodeId,
+    paragraphs: Paragraphs,
 }
 
 /// `count` paragraphs of about forty words each, with two bordered spans,
@@ -166,7 +198,8 @@ fn inline_document(count: usize) -> InlineDocument {
     let mut tree = LayoutTree::new();
     let root = tree.add_node(computed_to_taffy(&block(Display::Block)), 0);
     tree.set_root(root);
-    let mut paragraphs = Vec::with_capacity(count);
+    let mut paragraphs = HashMap::with_capacity(count);
+    let mut first = None;
     for paragraph in 0..count {
         let host = tree.add_node(
             computed_to_taffy(&ComputedStyle {
@@ -180,8 +213,10 @@ fn inline_document(count: usize) -> InlineDocument {
             0,
         );
         tree.add_child(root, host);
-        let context = tree.add_node(context_style(0.0, 0.0), 0);
+        let context = tree.add_node(computed_to_taffy(&block(Display::Block)), 0);
+        tree.set_inline_context(context, true);
         tree.add_child(host, context);
+        first.get_or_insert(context);
         let image = ComputedStyle {
             display: Display::InlineBlock,
             width: LengthPercentageAuto::Px(16.0),
@@ -218,12 +253,7 @@ fn inline_document(count: usize) -> InlineDocument {
                 items.push(Item::Close(3.0));
             }
         }
-        paragraphs.push(Paragraph {
-            context,
-            items,
-            atomics,
-            height: 0.0,
-        });
+        paragraphs.insert(context, Paragraph { items, atomics });
         let space = tree.add_node(
             taffy::Style {
                 display: taffy::Display::None,
@@ -233,7 +263,8 @@ fn inline_document(count: usize) -> InlineDocument {
         );
         tree.add_child(root, space);
         if paragraph % 4 == 3 {
-            let context = tree.add_node(context_style(0.0, 0.0), 0);
+            let context = tree.add_node(computed_to_taffy(&block(Display::Block)), 0);
+            tree.set_inline_context(context, true);
             tree.add_child(root, context);
             let mut items = Vec::new();
             for span in 0..3 {
@@ -244,12 +275,13 @@ fn inline_document(count: usize) -> InlineDocument {
                 items.push(Item::Word(word_width(3, span)));
                 items.push(Item::Close(0.0));
             }
-            paragraphs.push(Paragraph {
+            paragraphs.insert(
                 context,
-                items,
-                atomics: Vec::new(),
-                height: 0.0,
-            });
+                Paragraph {
+                    items,
+                    atomics: Vec::new(),
+                },
+            );
             let space = tree.add_node(
                 taffy::Style {
                     display: taffy::Display::None,
@@ -260,56 +292,17 @@ fn inline_document(count: usize) -> InlineDocument {
             tree.add_child(root, space);
         }
     }
-    InlineDocument { tree, paragraphs }
+    InlineDocument {
+        tree,
+        first: first.expect("a document has a paragraph"),
+        paragraphs: Paragraphs(paragraphs),
+    }
 }
 
 fn measure(tree: &mut LayoutTree, width: f32) {
     tree.compute_with_measure(width, VIEWPORT_HEIGHT, |known, available, _, data, _| {
         measure_text(data.map_or(0, |data| data.dom_index), known, available)
     });
-}
-
-/// Lay the document out the way inline contexts are laid out beside the box
-/// tree: each paragraph is formatted at its max-content width, the tree is
-/// laid out, and every paragraph is formatted again at the width it got until
-/// no paragraph's height or baseline moves.
-fn lay_out_inline(document: &mut InlineDocument, width: f32) {
-    let InlineDocument { tree, paragraphs } = document;
-    for paragraph in paragraphs.iter_mut() {
-        let sizes = atomic_sizes(tree, &paragraph.atomics);
-        let natural = format(&paragraph.items, f32::INFINITY, &sizes);
-        tree.set_style(paragraph.context, context_style(paragraph.height, natural.width.ceil()));
-    }
-    measure(tree, width);
-    for _ in 0..=paragraphs.len() {
-        let mut changed = false;
-        for paragraph in paragraphs.iter_mut() {
-            let laid_out = tree.layout(paragraph.context).width;
-            let line_width = if laid_out > 0.0 { laid_out } else { width };
-            let sizes = atomic_sizes(tree, &paragraph.atomics);
-            let formatted = format(&paragraph.items, line_width, &sizes);
-            if (paragraph.height - formatted.height).abs() > f32::EPSILON {
-                paragraph.height = formatted.height;
-                changed = true;
-            }
-            tree.set_style(paragraph.context, context_style(paragraph.height, laid_out));
-            changed |= tree.set_explicit_baseline(paragraph.context, Some(formatted.baseline));
-        }
-        if !changed {
-            break;
-        }
-        measure(tree, width);
-    }
-}
-
-fn atomic_sizes(tree: &LayoutTree, atomics: &[NodeId]) -> Vec<[f32; 2]> {
-    atomics
-        .iter()
-        .map(|&atomic| {
-            let rect = tree.layout(atomic);
-            [rect.width, rect.height]
-        })
-        .collect()
 }
 
 fn inline_cases(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
@@ -326,8 +319,10 @@ fn inline_cases(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
             b.iter_batched(
                 || inline_document(count),
                 |mut document| {
-                    lay_out_inline(&mut document, width);
-                    black_box(document.tree.layout(document.paragraphs[0].context));
+                    document
+                        .tree
+                        .compute_with_inline(width, VIEWPORT_HEIGHT, &mut document.paragraphs);
+                    black_box(document.tree.layout(document.first));
                 },
                 BatchSize::SmallInput,
             );
