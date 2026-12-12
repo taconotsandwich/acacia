@@ -41,6 +41,14 @@ fn sources() -> ManagedSourceCatalog {
                     group(&[&["acacia-timeline"]], &["TimelineTests.cs"]),
                 ],
             },
+            ManagedProjectSources {
+                project: "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj".to_owned(),
+                excluded_directories: Vec::new(),
+                groups: vec![
+                    group(&[], &["CommonEditorTests.cs"]),
+                    group(&[&["acacia-ui"]], &["UiEditorTests.cs"]),
+                ],
+            },
         ],
     }
 }
@@ -63,6 +71,14 @@ fn reach_reads_the_groups_that_own_a_path() {
     assert_eq!(
         at("dotnet/Acacia/Engine/Tests/TimelineTests.cs"),
         packages(&["acacia-timeline"])
+    );
+    assert_eq!(
+        at("dotnet/Acacia/Editor/Tests/CommonEditorTests.cs"),
+        packages(&["acacia-editor"])
+    );
+    assert_eq!(
+        at("dotnet/Acacia/Editor/Tests/UiEditorTests.cs"),
+        packages(&["acacia-editor", "acacia-ui"])
     );
     assert_eq!(at("dotnet/Acacia/Engine/Tests/Unmapped.cs"), Reach::Full);
     assert_eq!(at("dotnet/Acacia/Engine/Navigation/Common.cs.bak"), Reach::Full);
@@ -108,6 +124,17 @@ fn derive_profile_from_paths_reads_csharp_paths_from_the_managed_catalog() {
     let common_test = derive("dotnet/Acacia/Engine/Tests/AcaciaHttpCollection.cs");
     assert_eq!(common_test.label, "core");
     assert_eq!(common_test.enabled, ["acacia-core"]);
+
+    let editor_test = derive("dotnet/Acacia/Editor/Tests/EditorApiSurfaceTests.Terrain2DSurfaces.cs");
+    assert_eq!(editor_test.label, "derived");
+    assert!(editor_test.enabled.contains(&"acacia-editor".to_owned()));
+    assert!(editor_test.enabled.contains(&"acacia-terrain2d".to_owned()));
+    assert!(!editor_test.enabled.contains(&"acacia-tilemap3d".to_owned()));
+
+    let common_editor_test = derive("dotnet/Acacia/Editor/Tests/ManagedBuildProcessorsTests.cs");
+    assert_eq!(common_editor_test.label, "derived");
+    assert!(common_editor_test.enabled.contains(&"acacia-editor".to_owned()));
+    assert!(!common_editor_test.full);
 
     for unmapped in [
         "dotnet/Acacia/Weaver/Weaver.cs",

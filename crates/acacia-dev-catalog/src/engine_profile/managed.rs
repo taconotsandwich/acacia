@@ -8,7 +8,7 @@ use std::{
 };
 
 use acacia_engine_packages::{
-    catalog, managed_engine_package_define,
+    EDITOR_CORE_PACKAGE, catalog, managed_engine_package_define,
     managed_sources::{ManagedSourceCatalog, PROJECTS},
     package_spec,
 };
@@ -16,8 +16,10 @@ use acacia_engine_packages::{
 /// What a change to one C# path reaches.
 #[derive(Debug, Eq, PartialEq)]
 pub enum Reach {
-    /// The packages its catalog groups name: none for a common file of a
-    /// test project, whose tests run under every profile.
+    /// The packages its catalog groups name, and the editor package for a
+    /// file of a test project inside the editor's folder, which builds
+    /// against the editor: none for a common file of another test project,
+    /// whose tests run under every profile.
     Packages(BTreeSet<&'static str>),
     /// Every package: a common engine or editor file, which every package
     /// builds on, or a file the catalog does not map.
@@ -27,18 +29,23 @@ pub enum Reach {
 /// What a change to `path`, relative to the workspace root, reaches through
 /// the groups of `sources` that own it.
 pub fn reach(sources: &ManagedSourceCatalog, path: &Path) -> Reach {
+    let editor = Path::new(PROJECTS[1]).parent().unwrap_or(Path::new(""));
     let mut packages = BTreeSet::new();
     let mut mapped = false;
     for project in &sources.projects {
         let folder = Path::new(&project.project).parent().unwrap_or(Path::new(""));
+        let assembly = PROJECTS.contains(&project.project.as_str());
         for group in &project.groups {
             if !group.files.iter().any(|file| normalized(&folder.join(file)) == path) {
                 continue;
             }
-            if group.requirements.is_empty() && PROJECTS.contains(&project.project.as_str()) {
+            if group.requirements.is_empty() && assembly {
                 return Reach::Full;
             }
             mapped = true;
+            if !assembly && folder.starts_with(editor) {
+                packages.insert(EDITOR_CORE_PACKAGE);
+            }
             packages.extend(
                 group
                     .requirements
