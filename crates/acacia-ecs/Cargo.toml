@@ -2,6 +2,7 @@
 name = "acacia-ecs"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 publish = false
 # The bench targets are declared explicitly below. ecs_bench is split across
 # sibling modules in benches/, and auto-discovery would otherwise turn each of

@@ -2,6 +2,7 @@
 name = "acacia-net"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 publish = false
 
 # This crate keeps the `rlib` surface for workspace consumers, while
