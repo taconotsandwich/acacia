@@ -16,7 +16,7 @@ use super::element_of;
 use crate::action_events::UiActionSink;
 use crate::systems::controls::field_edit;
 use crate::systems::controls::is_text_input;
-use crate::systems::push_text_changed;
+use crate::systems::push_text_input;
 use crate::{MountedUiInstance, UiActionSource};
 
 /// The anchor and the focus of a text field's selection.
@@ -106,7 +106,7 @@ pub fn try_presentation_replace_selection(
         return Ok(false);
     };
     if let Some(stream) = stream {
-        push_text_changed(
+        push_text_input(
             stream,
             canvas,
             UiActionSource::new(state, node),

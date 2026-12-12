@@ -41,7 +41,13 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
         Ok(true)
     );
     assert_eq!(state.focused_node, Some(first));
-    assert_eq!(published(&queue), vec![(UiEventId::Focus, UiEventPhase::Start)]);
+    assert_eq!(
+        published(&queue),
+        vec![
+            (UiEventId::Focus, UiEventPhase::Start),
+            (UiEventId::FocusIn, UiEventPhase::End),
+        ]
+    );
 
     // Asking for the focus an element already holds changes nothing, so
     // nothing more is published.
@@ -54,7 +60,13 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
         ),
         Ok(false)
     );
-    assert_eq!(published(&queue), vec![(UiEventId::Focus, UiEventPhase::Start)]);
+    assert_eq!(
+        published(&queue),
+        vec![
+            (UiEventId::Focus, UiEventPhase::Start),
+            (UiEventId::FocusIn, UiEventPhase::End),
+        ]
+    );
 
     assert_eq!(
         try_presentation_focus(
@@ -70,10 +82,13 @@ fn focus_lands_on_the_control_and_publishes_one_blur_and_one_focus() {
         published(&queue),
         vec![
             (UiEventId::Focus, UiEventPhase::Start),
+            (UiEventId::FocusIn, UiEventPhase::End),
             (UiEventId::Focus, UiEventPhase::End),
+            (UiEventId::FocusOut, UiEventPhase::End),
             (UiEventId::Focus, UiEventPhase::Start),
+            (UiEventId::FocusIn, UiEventPhase::End),
         ],
-        "moving focus blurs where it was before it focuses where it went"
+        "moving focus emits blur and focusout where it was before focus and focusin where it went"
     );
 }
 
@@ -130,7 +145,13 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
         focus_canvas()
     ));
     assert_eq!(state.focused_node, None);
-    assert_eq!(published(&queue), vec![(UiEventId::Focus, UiEventPhase::End)]);
+    assert_eq!(
+        published(&queue),
+        vec![
+            (UiEventId::Focus, UiEventPhase::End),
+            (UiEventId::FocusOut, UiEventPhase::End),
+        ]
+    );
 
     assert!(
         !clear_presentation_focus(
@@ -140,7 +161,13 @@ fn clearing_focus_publishes_one_blur_and_is_idempotent() {
         ),
         "a document with no focus is already clear"
     );
-    assert_eq!(published(&queue), vec![(UiEventId::Focus, UiEventPhase::End)]);
+    assert_eq!(
+        published(&queue),
+        vec![
+            (UiEventId::Focus, UiEventPhase::End),
+            (UiEventId::FocusOut, UiEventPhase::End),
+        ]
+    );
 }
 
 #[test]

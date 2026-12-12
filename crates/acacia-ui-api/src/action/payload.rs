@@ -5,9 +5,9 @@
 //! new therefore adds a row to the event table and leaves this union alone; a
 //! shape is appended here only when no existing one can carry the facts.
 
-use crate::abi::{AbiError, AbiPayload8};
+use crate::abi::{AbiError, AbiPayload8, UiReserved32};
 use crate::ids::{UiActionId, UiElementId};
-use crate::input::UiPointerFacts;
+use crate::input::{UiPointerFacts, UiWheelDeltaMode};
 use crate::navigation::UiPopupReason;
 use crate::option::{UiOptionElementId, UiOptionValue};
 use crate::value::UiValue;
@@ -98,6 +98,22 @@ crate::abi_record! {
     }
 }
 
+crate::abi_record! {
+    /// A wheel movement and the pointer at which it occurred.
+    pub struct UiActionWheel {
+        /// Pointer at the wheel event target.
+        pub facts: UiPointerFacts,
+        /// Horizontal delta, positive toward the right.
+        pub delta_x: f32,
+        /// Vertical delta, positive toward the bottom.
+        pub delta_y: f32,
+        /// Unit of both deltas.
+        pub delta_mode: UiWheelDeltaMode,
+        /// Must be zero.
+        pub reserved: UiReserved32,
+    }
+}
+
 crate::abi_union! {
     /// Everything one semantic action reports beyond its envelope.
     pub struct UiActionPayload {
@@ -127,6 +143,8 @@ crate::abi_union! {
             Drag = 8 (drag: UiActionDrag),
             /// A popup opening or closing.
             Popup = 9 (popup: UiActionPopup),
+            /// Wheel deltas in their input units.
+            Wheel = 10 (wheel: UiActionWheel),
         }
     }
 }

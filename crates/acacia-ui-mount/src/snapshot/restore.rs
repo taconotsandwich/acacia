@@ -69,6 +69,18 @@ pub fn restore(previous: &mut MountedUiInstance, snapshot: Snapshot) -> Result<(
         .as_ref()
         .map(|id| address::resolve(&state, id))
         .transpose()?;
+    if let Some(target) = state.hovered_node {
+        let mut chain = Vec::new();
+        let mut current = Some(target);
+        while let Some(node) = current {
+            if !state.dom().nodes[node as usize].is_select_picker {
+                chain.push((node, state.identify(node)));
+            }
+            current = state.dom().nodes[node as usize].parent;
+        }
+        chain.reverse();
+        state.hovered_chain = chain;
+    }
     state.focus_visible = snapshot.focus_visible;
     state.focus_modality = match snapshot.focus_modality {
         FocusModality::Pointer => UiFocusModality::Pointer,

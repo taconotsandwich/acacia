@@ -100,7 +100,7 @@ impl TweenControls {
             return Some(Err("The tween changed. Use the refreshed controls.".into()));
         };
         if matches!(id, "offset" | "time") {
-            if event.what() == (UiEventId::Change, UiEventPhase::End) {
+            if event.what() == (UiEventId::Input, UiEventPhase::End) {
                 let value = event.text()?.to_owned();
                 if id == "offset" {
                     self.offset = value;

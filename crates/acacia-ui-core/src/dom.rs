@@ -27,6 +27,10 @@ pub struct DomNode {
     /// The events that go no further up than this element, one bit per
     /// `(event, phase)` pair.
     pub stop_events: UiEventSet,
+    /// Events observed at this element on the way to their target.
+    pub capture_events: UiEventSet,
+    /// Events that stop at this element on the way to their target.
+    pub capture_stop_events: UiEventSet,
     /// Whether this element is the compiler-synthesized picker node inside a `<select>`.
     pub is_select_picker: bool,
     pub parent: Option<u32>,
@@ -46,6 +50,8 @@ impl DomNode {
             inline_style: Vec::new(),
             on_events: UiEventSet::EMPTY,
             stop_events: UiEventSet::EMPTY,
+            capture_events: UiEventSet::EMPTY,
+            capture_stop_events: UiEventSet::EMPTY,
             is_select_picker: false,
             parent: None,
             children: Vec::new(),
@@ -91,15 +97,38 @@ impl DomNode {
 pub struct DomTree {
     pub nodes: Vec<DomNode>,
     pub root: u32,
+    /// Union of the target and bubble listener masks.
+    pub any_on_events: UiEventSet,
+    /// Union of the target and bubble stop masks.
+    pub any_stop_events: UiEventSet,
+    /// Union of the capture listener masks.
+    pub any_capture_events: UiEventSet,
+    /// Union of the capture stop masks.
+    pub any_capture_stop_events: UiEventSet,
 }
 
 impl DomTree {
     pub fn new() -> Self {
-        let root_node = DomNode::new("html");
-        Self {
-            nodes: vec![root_node],
-            root: 0,
+        Self::from_nodes(vec![DomNode::new("html")], 0)
+    }
+
+    /// Take an authored tree and summarize its listener masks.
+    pub fn from_nodes(nodes: Vec<DomNode>, root: u32) -> Self {
+        let mut tree = Self {
+            nodes,
+            root,
+            any_on_events: UiEventSet::EMPTY,
+            any_stop_events: UiEventSet::EMPTY,
+            any_capture_events: UiEventSet::EMPTY,
+            any_capture_stop_events: UiEventSet::EMPTY,
+        };
+        for node in &tree.nodes {
+            tree.any_on_events |= node.on_events;
+            tree.any_stop_events |= node.stop_events;
+            tree.any_capture_events |= node.capture_events;
+            tree.any_capture_stop_events |= node.capture_stop_events;
         }
+        tree
     }
 
     pub fn add_node(&mut self, parent: u32, tag: &str) -> u32 {
@@ -203,6 +232,10 @@ fn node_content_matches(left: &DomNode, right: &DomNode) -> bool {
         && left.local_id == right.local_id
         && left.attributes == right.attributes
         && left.inline_style == right.inline_style
+        && left.on_events == right.on_events
+        && left.stop_events == right.stop_events
+        && left.capture_events == right.capture_events
+        && left.capture_stop_events == right.capture_stop_events
         && left.is_select_picker == right.is_select_picker
         && left.parent == right.parent
         && left.children == right.children

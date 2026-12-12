@@ -107,9 +107,10 @@ pub fn panels_for(data_type: &str) -> Vec<&'static PanelRegistration> {
     panels
 }
 
-/// The text an action carries, when it is a field's text changing.
+/// The text an action carries, when it is a field's live text edit.
 pub fn action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, String> {
-    if action.event.changed() != Some(UiPropertyId::TEXT) {
+    if action.event.what() != (UiEventId::Input, UiEventPhase::End) || action.event.subject != UiPropertyId::TEXT.get()
+    {
         return Ok(None);
     }
     let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data() else {

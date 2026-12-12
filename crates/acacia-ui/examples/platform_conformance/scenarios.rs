@@ -71,7 +71,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         !fixture
             .actions()
             .iter()
-            .any(|record| record.event.changed() == Some(UiPropertyId::TEXT))
+            .any(|record| record.event.edited() == Some(UiPropertyId::TEXT))
     );
     fixture.frame(&[]);
     assert_eq!(fixture.state().composition().unwrap().preedit, "候");
@@ -88,7 +88,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         fixture
             .actions()
             .iter()
-            .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
+            .filter(|record| record.event.edited() == Some(UiPropertyId::TEXT))
             .count(),
         1
     );
@@ -142,7 +142,7 @@ pub fn text_and_clipboard(fixture: &mut Fixture) {
         fixture
             .actions()
             .iter()
-            .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
+            .filter(|record| record.event.edited() == Some(UiPropertyId::TEXT))
             .count(),
         1
     );

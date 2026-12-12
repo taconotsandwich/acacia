@@ -21,6 +21,7 @@ use acacia_value::{Value, ValueShape};
 use super::value::set_enabled_at;
 use crate::MountedUiInstance;
 use crate::mounted::{MountedSelection, UiSelectionKey};
+use crate::systems::controls::field_edit::sync_committed_baseline;
 use crate::systems::controls::{ControlKind, control_kind, set_checked, set_control_value};
 
 /// One value a binding slot carries.
@@ -395,17 +396,23 @@ pub fn drive(
             }
             // The element was proved to hold a writable slot, so the write
             // cannot be refused here.
-            state
+            let changed = state
                 .live_node_mut(element)
                 .and_then(|mut live| live.write_text(text).ok())
-                .unwrap_or(false)
+                .unwrap_or(false);
+            // What the program writes is the committed value (HTML: setting
+            // `value` resets what a later `change` is measured against).
+            sync_committed_baseline(state, element);
+            changed
         }
         (UiPropertyId::EXPANDED, UiBindingValue::Value(Value::Bool(expanded))) => {
             crate::systems::controls::panels::set_expanded(state, element, *expanded)
         }
         (UiPropertyId::VALUE, UiBindingValue::Value(Value::Float(number))) => {
             let value = number.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
-            set_control_value(state, element, value).is_some()
+            let changed = set_control_value(state, element, value).is_some();
+            sync_committed_baseline(state, element);
+            changed
         }
         (UiPropertyId::CHECKED, UiBindingValue::Value(Value::Bool(checked))) => set_checked(state, element, *checked),
         (UiPropertyId::VISIBLE, UiBindingValue::Value(Value::Bool(visible))) => state

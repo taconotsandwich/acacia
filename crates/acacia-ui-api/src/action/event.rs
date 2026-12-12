@@ -53,6 +53,18 @@ crate::abi_enum! {
         /// A resource the element shows finished loading. Reserved: no row
         /// publishes it yet.
         Load = 18,
+        /// The user edited a control value.
+        Input = 19,
+        /// A pointer completed a double-click.
+        DoubleClick = 20,
+        /// The user invoked a context menu.
+        ContextMenu = 21,
+        /// A wheel or trackpad moved.
+        Wheel = 22,
+        /// Focus arrived at an element and bubbles.
+        FocusIn = 23,
+        /// Focus left an element and bubbles.
+        FocusOut = 24,
     }
 }
 
@@ -73,6 +85,18 @@ crate::abi_enum! {
     }
 }
 
+crate::abi_enum! {
+    /// Which part of DOM dispatch delivered an action.
+    pub enum UiDispatchPhase {
+        /// An ancestor received the action on the way to its target.
+        Capture = 0,
+        /// The target received the action.
+        Target = 1,
+        /// An ancestor received the action on the way back from its target.
+        Bubble = 2,
+    }
+}
+
 /// One row of the event table: a pair the UI publishes and the payload shape
 /// that pair carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,10 +107,36 @@ pub struct UiEventRow {
     pub phase: UiEventPhase,
     /// The one payload shape the pair carries.
     pub payload: UiActionPayloadKind,
+    /// Whether the action propagates from its target to its ancestors.
+    pub bubbles: bool,
+    /// Whether the event is composed according to its DOM event type.
+    pub composed: bool,
 }
 
 const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -> UiEventRow {
-    UiEventRow { id, phase, payload }
+    use UiEventId as Id;
+    use UiEventPhase as Phase;
+
+    let bubbles = !matches!(
+        (id, phase),
+        (Id::Mount | Id::Scroll | Id::Focus | Id::Popup | Id::Layout, _)
+            | (Id::Hover, Phase::Start | Phase::End)
+            | (Id::Submit, Phase::Cancel)
+    );
+    let composed = !matches!(
+        (id, phase),
+        (
+            Id::Mount | Id::Scroll | Id::Change | Id::Submit | Id::Popup | Id::Layout,
+            _
+        ) | (Id::Hover, Phase::Start | Phase::End)
+    );
+    UiEventRow {
+        id,
+        phase,
+        payload,
+        bubbles,
+        composed,
+    }
 }
 
 const fn ui_event_id_from_offset(offset: u8) -> Option<UiEventId> {
@@ -110,6 +160,12 @@ const fn ui_event_id_from_offset(offset: u8) -> Option<UiEventId> {
         16 => Some(UiEventId::Animation),
         17 => Some(UiEventId::Layout),
         18 => Some(UiEventId::Load),
+        19 => Some(UiEventId::Input),
+        20 => Some(UiEventId::DoubleClick),
+        21 => Some(UiEventId::ContextMenu),
+        22 => Some(UiEventId::Wheel),
+        23 => Some(UiEventId::FocusIn),
+        24 => Some(UiEventId::FocusOut),
         _ => None,
     }
 }
@@ -135,6 +191,7 @@ const fn ui_payload_from_engine(kind: acacia_events::EventPayloadKind) -> Option
         acacia_events::EventPayloadKind::UiCommand => Some(UiActionPayloadKind::Command),
         acacia_events::EventPayloadKind::UiDrag => Some(UiActionPayloadKind::Drag),
         acacia_events::EventPayloadKind::UiPopup => Some(UiActionPayloadKind::Popup),
+        acacia_events::EventPayloadKind::UiWheel => Some(UiActionPayloadKind::Wheel),
         _ => None,
     }
 }
@@ -231,6 +288,7 @@ pub const UI_EVENT_NAMES: &[UiEventNameRow] = &[
     name_row("dragend", UiEventId::Drag, UiEventPhase::End),
     name_row("dragend", UiEventId::Drag, UiEventPhase::Cancel),
     name_row("dragenter", UiEventId::DragOver, UiEventPhase::Start),
+    name_row("dragover", UiEventId::DragOver, UiEventPhase::Update),
     name_row("drop", UiEventId::DragOver, UiEventPhase::End),
     name_row("dragleave", UiEventId::DragOver, UiEventPhase::Cancel),
     name_row("toggle", UiEventId::Popup, UiEventPhase::Start),
@@ -246,6 +304,12 @@ pub const UI_EVENT_NAMES: &[UiEventNameRow] = &[
     name_row("animationend", UiEventId::Animation, UiEventPhase::End),
     name_row("animationcancel", UiEventId::Animation, UiEventPhase::Cancel),
     name_row("layout", UiEventId::Layout, UiEventPhase::End),
+    name_row("input", UiEventId::Input, UiEventPhase::End),
+    name_row("dblclick", UiEventId::DoubleClick, UiEventPhase::End),
+    name_row("contextmenu", UiEventId::ContextMenu, UiEventPhase::End),
+    name_row("wheel", UiEventId::Wheel, UiEventPhase::End),
+    name_row("focusin", UiEventId::FocusIn, UiEventPhase::End),
+    name_row("focusout", UiEventId::FocusOut, UiEventPhase::End),
 ];
 
 /// A set of `(UiEventId, UiEventPhase)` pairs, with bit `id * 4 + phase`.
@@ -312,7 +376,7 @@ impl core::ops::BitOrAssign for UiEventSet {
 }
 
 const _: () = {
-    assert!((UiEventId::Load as u32) * 4 + (UiEventPhase::Cancel as u32) < 128);
+    assert!((UiEventId::FocusOut as u32) * 4 + (UiEventPhase::Cancel as u32) < 128);
 };
 
 /// What one action reports: an event, the stage of it, and what it names.
@@ -327,7 +391,16 @@ pub struct UiEventKey {
 }
 
 impl UiEventKey {
-    /// The change of `property`.
+    /// The live edit of a property.
+    pub const fn input(property: UiPropertyId) -> Self {
+        Self {
+            id: UiEventId::Input,
+            phase: UiEventPhase::End,
+            subject: property.get(),
+        }
+    }
+
+    /// The change of a property.
     pub const fn change(property: UiPropertyId) -> Self {
         Self {
             id: UiEventId::Change,
@@ -375,6 +448,22 @@ impl UiEventId {
             id: self,
             phase,
             subject: 0,
+        }
+    }
+
+    /// Whether the published event at this phase bubbles.
+    pub const fn bubbles(self, phase: UiEventPhase) -> bool {
+        match self.payload_kind(phase) {
+            Some(payload) => row(self, phase, payload).bubbles,
+            None => false,
+        }
+    }
+
+    /// Whether the published event at this phase is composed.
+    pub const fn composed(self, phase: UiEventPhase) -> bool {
+        match self.payload_kind(phase) {
+            Some(payload) => row(self, phase, payload).composed,
+            None => false,
         }
     }
 

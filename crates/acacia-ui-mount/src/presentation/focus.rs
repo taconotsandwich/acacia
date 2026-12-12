@@ -147,6 +147,14 @@ pub fn move_presentation_focus(
     if previous.as_ref().map(|source| source.element) == Some(element) {
         return None;
     }
+    let mut stream = stream;
+    crate::systems::focus::flush_field_commit(
+        state,
+        stream.as_deref_mut(),
+        canvas,
+        state.target_window,
+        UiActionModifiers::EMPTY,
+    );
     push_focus_change(
         stream,
         canvas,
@@ -161,7 +169,7 @@ pub fn move_presentation_focus(
 /// Seat focus and publish the blur/focus pair the move produced.
 fn seat(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: Entity,
     target: Option<u32>,
 ) -> bool {
@@ -169,6 +177,7 @@ fn seat(
         return false;
     };
     let window = state.target_window;
+    crate::systems::focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, UiActionModifiers::EMPTY);
     push_focus_change(
         stream,
         canvas,

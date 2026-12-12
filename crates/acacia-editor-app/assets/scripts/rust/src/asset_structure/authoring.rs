@@ -1,6 +1,6 @@
 use acacia_editor::{presentation::asset_structure::AssetStructurePanel, state::EditorPanelSnapshot};
 use acacia_editor_host::session_thread::SessionHandle;
-use acacia_ui_api::{UiActionPayloadData, UiEventId, UiEventPhase, UiPointerButton};
+use acacia_ui_api::{UiEventId, UiEventPhase};
 use acacia_ui_script::UiActionEvent;
 
 use crate::{actions, elements::Elements};
@@ -32,8 +32,7 @@ impl Authoring {
                 .collection_view
                 .get()
                 .is_some_and(|view| Some(view) == elements.get("asset-structure")))
-            && event.what() == (UiEventId::Press, UiEventPhase::Start)
-            && matches!(event.payload(), Some(UiActionPayloadData::Pointer(pointer)) if pointer.button == UiPointerButton::Secondary)
+            && event.what() == (UiEventId::ContextMenu, UiEventPhase::End)
         {
             self.target = None;
             let snapshot = session.read().snapshot;

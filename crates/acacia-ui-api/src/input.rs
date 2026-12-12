@@ -98,6 +98,18 @@ crate::abi_enum! {
     }
 }
 
+crate::abi_enum! {
+    /// Unit of the horizontal and vertical wheel deltas.
+    pub enum UiWheelDeltaMode {
+        /// Logical pixels.
+        Pixel = 0,
+        /// Lines.
+        Line = 1,
+        /// Pages.
+        Page = 2,
+    }
+}
+
 crate::abi_record! {
     /// Everything a pointer action reports about the pointer that caused it.
     ///

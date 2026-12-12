@@ -151,6 +151,7 @@ pub(super) fn jump(
     seat_focus(state, Some(target), UiFocusModality::Keyboard);
     let next = UiActionSource::new(state, target);
     if previous.as_ref().map(|source| source.element) != Some(next.element) {
+        focus::flush_field_commit(state, stream.as_deref_mut(), canvas, state.target_window, modifiers);
         push_focus_change(
             stream.as_deref_mut(),
             canvas,

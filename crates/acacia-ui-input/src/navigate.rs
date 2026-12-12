@@ -158,6 +158,7 @@ pub(super) fn apply(
     if is_sequential(step) && control_kind(state.view(), target) == Some(ControlKind::TextInput) {
         field_edit::apply_op(state, target, TextFieldOp::SelectAll);
     }
+    focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
     push_focus_change(
         stream.as_deref_mut(),
         canvas,

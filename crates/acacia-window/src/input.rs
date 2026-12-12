@@ -23,8 +23,8 @@ use crate::{PointerButton, WindowCommand, WindowCommands, WindowEvent, WindowEve
 mod pointer;
 
 pub use pointer::{
-    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowPointer, WindowPointerRay,
-    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
+    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowPointer,
+    WindowPointerRay, WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit,
 };
 
 /// One key edge reported inside the frame, in arrival order.
@@ -318,6 +318,12 @@ impl WindowInputFrame {
                     left.leave(*ends_press, &mut self.pointer_sequence);
                 }
             }
+            WindowEventKind::PointerCancel { pointer, kind } => {
+                // Nor has one it never saw pressed anything to cancel.
+                if let Some(cancelled) = self.pointers.get_mut(pointer) {
+                    cancelled.cancel(*kind, &mut self.pointer_sequence);
+                }
+            }
             WindowEventKind::MouseMotion { delta_x, delta_y } => self
                 .pointer_mut(PointerId::MOUSE, PointerKind::Mouse)
                 .add_motion([*delta_x, *delta_y]),
@@ -410,6 +416,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::PointerRayMoved { .. }
         | WindowEventKind::PointerWheel { .. }
         | WindowEventKind::PointerLeft { .. }
+        | WindowEventKind::PointerCancel { .. }
         | WindowEventKind::MouseMotion { .. }
         | WindowEventKind::Text(_)
         | WindowEventKind::Clipboard(_) => true,
@@ -422,6 +429,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
 pub struct WindowInputFrames {
     frames: BTreeMap<WindowId, WindowInputFrame>,
     next_clipboard_request: u64,
+    double_click: WindowDoubleClickConfig,
 }
 
 impl Resource for WindowInputFrames {}
@@ -435,6 +443,16 @@ impl WindowInputFrames {
         }
     }
 
+    /// The platform's double-click limits, which every window shares.
+    pub fn double_click(&self) -> WindowDoubleClickConfig {
+        self.double_click
+    }
+
+    /// Take the platform's double-click limits, as the backend reads them.
+    pub fn set_double_click(&mut self, config: WindowDoubleClickConfig) {
+        self.double_click = config;
+    }
+
     /// Fold one backend event into its own window's frame. No other window sees
     /// it. Events that carry no input fact never materialize a frame, so a
     /// window that only resized or closed keeps none.
@@ -444,10 +462,11 @@ impl WindowInputFrames {
         }
         // A clipboard answer only means something to the window that asked, and
         // asking already built that window's frame. A pointer can only leave a
-        // window it was reported on. Neither materializes a frame.
+        // window, or have its press cancelled there, once it was reported on
+        // it. None of these materializes a frame.
         if matches!(
             event.kind,
-            WindowEventKind::Clipboard(_) | WindowEventKind::PointerLeft { .. }
+            WindowEventKind::Clipboard(_) | WindowEventKind::PointerLeft { .. } | WindowEventKind::PointerCancel { .. }
         ) {
             if let Some(frame) = self.frames.get_mut(&event.id) {
                 frame.ingest(&event.kind);
@@ -716,6 +735,10 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
         WindowTextEvent::CompositionEnded => FeedTextEvent::CompositionEnded,
     };
 
+    let double_click = FeedDoubleClick {
+        interval_secs: frames.double_click().interval_secs,
+        slop_logical: frames.double_click().slop_logical,
+    };
     let out_windows: Vec<WindowFeedFrame> = frames
         .iter()
         .map(|(window_id, frame)| WindowFeedFrame {
@@ -766,6 +789,7 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
                             sequence: edge.sequence,
                             button: convert_button(edge.button),
                             pressed: edge.pressed,
+                            canceled: edge.canceled,
                             sample: convert_sample(edge.sample),
                         })
                         .collect(),
@@ -798,9 +822,11 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
 
     if let Some(feed) = world.get_resource_mut::<WindowFramesFeed>() {
         feed.windows = out_windows;
+        feed.double_click = double_click;
     } else {
         world.insert_resource(WindowFramesFeed {
             windows: out_windows,
+            double_click,
             ..WindowFramesFeed::default()
         });
     }

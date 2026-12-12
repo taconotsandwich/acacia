@@ -3,7 +3,7 @@ use acacia_ui_mount::UiActionQueueExt;
 // to another window, and a press held through it stays held, so the capture,
 // drag, pan or pinch it drives completes on the release the platform reports
 // here, as Slint keeps a press through `set_active(false)`. Only a press that
-// is outside the window as well ends there, over nothing.
+// is outside the window as well ends there, cancelled over nothing.
 
 use super::*;
 use acacia_ui_style::PseudoState;

@@ -110,6 +110,8 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Testing
 
+- The authoring gallery mounts capture and capture-stop attributes and
+  checks that their event masks reach the document.
 - `src/tests/plugin/`: commands, audio cues, render-only worlds.
 - `src/tests/text_renderer_descriptor/`: the `UICanvas` and
   `TextRenderer` codecs, the canvas field checks and scene readiness.

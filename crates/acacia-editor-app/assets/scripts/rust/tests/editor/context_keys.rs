@@ -115,28 +115,24 @@ fn a_release_over_a_bar_menu_item_activates_it_after_300_ms() {
     thread.stop().unwrap();
 }
 
-/// The same rule for a context menu, with the button that raised it.
+/// A context menu opens as the secondary button comes up, so the press that
+/// raised it has let go before any of its items is under the pointer: the
+/// press alone raises nothing, and an item is then chosen by a click of its
+/// own.
 #[test]
-fn a_release_over_a_context_menu_item_activates_it_after_300_ms() {
+fn a_context_menu_opens_as_the_secondary_button_comes_up() {
     let (mut app, thread, entity) = fixture();
     let (first, _) = hierarchy::roots(&thread);
     run_until_idle(&mut app);
     let row = hierarchy::source(&app, entity, &first, "hierarchy-row");
     let at = hierarchy::center(&app, entity, row.element);
     held(&mut app, at, &["RightButton"]);
+    assert!(!hierarchy::menu_open(&app, entity), "the press alone raises nothing");
+    held(&mut app, at, &[]);
     assert!(hierarchy::menu_open(&app, entity));
     let duplicate = menus::point(&app, entity, "hierarchy-menu", Some("hierarchy-duplicate"));
     let before = nodes(&thread);
-    held(&mut app, duplicate, &["RightButton"]);
-    held(&mut app, duplicate, &[]);
-    assert_eq!(nodes(&thread), before, "too soon after the menu opened");
-    assert!(hierarchy::menu_open(&app, entity));
-    key(&mut app, "Escape");
-
-    held(&mut app, at, &["RightButton"]);
-    held(&mut app, duplicate, &["RightButton"]);
-    wait(&mut app, 0.4);
-    held(&mut app, duplicate, &[]);
+    click_at(&mut app, duplicate);
     assert_eq!(nodes(&thread), before + 1);
     assert!(!hierarchy::menu_open(&app, entity));
     app.shutdown().unwrap();

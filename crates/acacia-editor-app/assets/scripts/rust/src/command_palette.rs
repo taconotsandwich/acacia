@@ -126,7 +126,10 @@ impl CommandPalette {
             self.close(commands.as_deref_mut());
             return Some(PaletteEvent::Consumed);
         }
-        if id == "command-palette-input" && event.changed() == Some(UiPropertyId::TEXT) {
+        if id == "command-palette-input"
+            && event.what() == (UiEventId::Input, UiEventPhase::End)
+            && event.subject() == UiPropertyId::TEXT.get()
+        {
             if let Some(text) = event.text() {
                 self.query = text.to_owned();
                 self.selected = 0;

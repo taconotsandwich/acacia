@@ -1,12 +1,17 @@
 //! What the primary pointer does on one canvas: the boundaries it crosses,
-//! the press that focuses, what a held button drags, and the release that
-//! clicks.
+//! the press that focuses, what a held button drags, the release that
+//! clicks, the cancel that ends a press without one, the gesture that asks
+//! for a context menu, and the wheel it turns.
 
-use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerType};
+use acacia_ui_api::input_port::UiInputWheel;
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiActionWheel, UiPointerButton, UiPointerButtons, UiPointerFacts,
+    UiPointerType, UiReserved32,
+};
 
-use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed};
+use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
-use super::super::{field_input, reduce, split};
+use super::super::{field_input, popup, reduce, scrolling, split};
 use super::*;
 
 /// This canvas's primary pointer: the one the single-pointer route follows.
@@ -44,10 +49,11 @@ fn push_pointer(
     key: UiEventKey,
     facts: acacia_ui_api::UiPointerFacts,
 ) {
-    push_ui_event(
+    acacia_ui_mount::systems::push_node_event(
         stream,
+        state,
         routed.canvas,
-        UiActionSource::new(state, node),
+        node,
         routed.window,
         key,
         routed.modifiers,
@@ -55,8 +61,9 @@ fn push_pointer(
     );
 }
 
-/// Report the boundary the pointer crossed: out of what it was over and into
-/// what it is over now.
+/// Report the boundaries the pointer crossed: `pointerleave` innermost-first
+/// for each left ancestor below the lowest common ancestor, then `pointerenter`
+/// outermost-first for each entered ancestor (Pointer Events Level 3 §5.2.6/8).
 pub(super) fn cross(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
@@ -64,19 +71,47 @@ pub(super) fn cross(
     pointer: &UiInputPointerFrame,
     hovering: Option<u32>,
 ) {
-    if state.hovered_node == hovering {
+    let synced = match hovering {
+        Some(node) => state
+            .hovered_chain
+            .last()
+            .is_some_and(|&(last, id)| last == node && state.resolve(id) == Ok(node)),
+        None => state.hovered_chain.is_empty(),
+    };
+    if state.hovered_node == hovering && synced {
         return;
     }
-    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
-    if let Some(previous) = state.hovered_node {
-        let key = UiEventId::Hover.at(UiEventPhase::End);
-        push_pointer(state, stream.as_deref_mut(), routed, previous, key, facts);
+    let mut next_chain = Vec::new();
+    if let Some(target) = hovering {
+        let view = state.view();
+        let mut current = Some(target);
+        while let Some(node) = current {
+            if !view.node(node).is_select_picker {
+                next_chain.push((node, state.identify(node)));
+            }
+            current = view.parent(node);
+        }
+        next_chain.reverse();
     }
-    if let Some(current) = hovering {
-        let key = UiEventId::Hover.at(UiEventPhase::Start);
-        push_pointer(state, stream, routed, current, key, facts);
+    let common = state
+        .hovered_chain
+        .iter()
+        .zip(&next_chain)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
+    let leave_key = UiEventId::Hover.at(UiEventPhase::End);
+    for &(node, id) in state.hovered_chain[common..].iter().rev() {
+        if state.resolve(id) == Ok(node) {
+            push_pointer(state, stream.as_deref_mut(), routed, node, leave_key, facts);
+        }
+    }
+    let enter_key = UiEventId::Hover.at(UiEventPhase::Start);
+    for &(node, _) in &next_chain[common..] {
+        push_pointer(state, stream.as_deref_mut(), routed, node, enter_key, facts);
     }
     state.hovered_node = hovering;
+    state.hovered_chain = next_chain;
 }
 
 /// Report the motion and the press the pointer made.
@@ -139,6 +174,13 @@ pub(super) fn press(
                     && let Some(previous) = focus::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
                 {
                     focused = true;
+                    focus::flush_field_commit(
+                        state,
+                        stream.as_deref_mut(),
+                        routed.canvas,
+                        routed.window,
+                        routed.modifiers,
+                    );
                     push_focus_change(
                         stream.as_deref_mut(),
                         routed.canvas,
@@ -154,6 +196,13 @@ pub(super) fn press(
                 if pointer.down == Some(UiPointerButton::Primary) && !covered && focus::may_take(state.view(), None) {
                     focused = true;
                     if let Some(Some(previous)) = focus::seat_focus(state, None, focus::UiFocusModality::Pointer) {
+                        focus::flush_field_commit(
+                            state,
+                            stream.as_deref_mut(),
+                            routed.canvas,
+                            routed.window,
+                            routed.modifiers,
+                        );
                         push_focus_change(
                             stream.as_deref_mut(),
                             routed.canvas,
@@ -197,15 +246,28 @@ pub(super) fn hold(
     extend: bool,
 ) {
     for ((frame, target), position) in routed.pointers.iter().zip(routed.targets).zip(routed.positions) {
-        if let Some((owner, value)) = split::pointer(state, frame, *target, *position) {
-            push_number_changed(
-                stream.as_deref_mut(),
-                routed.canvas,
-                UiActionSource::new(state, owner),
-                routed.window,
-                routed.modifiers,
-                value,
-            );
+        match split::pointer(state, frame, *target, *position) {
+            Some(split::SplitPointerEvent::Drag(owner, value)) => {
+                push_number_input(
+                    stream.as_deref_mut(),
+                    routed.canvas,
+                    UiActionSource::new(state, owner),
+                    routed.window,
+                    routed.modifiers,
+                    value,
+                );
+            }
+            Some(split::SplitPointerEvent::Commit(owner, value)) => {
+                push_number_changed(
+                    stream.as_deref_mut(),
+                    routed.canvas,
+                    UiActionSource::new(state, owner),
+                    routed.window,
+                    routed.modifiers,
+                    value,
+                );
+            }
+            None => {}
         }
     }
 
@@ -220,23 +282,31 @@ pub(super) fn hold(
     let kind = control.and_then(|control| control_kind(state.view(), control));
 
     // Native slider drag: after a press on (or within) a slider, the press and each
-    // move while the primary button is held track the pointer across the rail, as
-    // Slint's slider follows `moved`; a pointer at rest leaves a written value alone.
+    // move while the primary button is held track the pointer across the rail, emitting
+    // live `input` events; `change` fires on release if the final value differs.
     let press = pointer.down == Some(UiPointerButton::Primary);
     let moved = pointer.delta != [0.0, 0.0];
     if (press || moved)
         && pointer.buttons.contains(UiPointerButtons::PRIMARY)
         && let (Some(slider), Some(ControlKind::Slider), Some(position)) = (control, kind, primary.position)
-        && let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0])
     {
-        push_number_changed(
-            stream,
-            routed.canvas,
-            UiActionSource::new(state, slider),
-            routed.window,
-            routed.modifiers,
-            value,
-        );
+        if press {
+            state.slider_drag_commit = Some(acacia_ui_mount::mounted::interaction::SliderDragCommit {
+                control: slider,
+                pointer: pointer.pointer,
+                initial_value: controls::control_value(state.view(), slider),
+            });
+        }
+        if let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0]) {
+            push_number_input(
+                stream,
+                routed.canvas,
+                UiActionSource::new(state, slider),
+                routed.window,
+                routed.modifiers,
+                value,
+            );
+        }
     }
 
     // Native text caret placement: the press that lands on a field seats
@@ -260,17 +330,32 @@ pub(super) fn hold(
 /// An indirect pointer completes a click by letting go inside the control it
 /// pressed, whatever is over it there now; a direct one completes a tap,
 /// published by gesture recognition once the contact is no pan or pinch. A
-/// completed drag is no click.
+/// `clickless` release, one that ended a drag or asked for a context menu,
+/// completes none, and a cancelled press is no release.
 pub(super) fn release(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     primary: &Primary,
-    dragged: bool,
+    clickless: bool,
     pressed_disclosure: bool,
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
     let pointer = &primary.frame;
+    if let Some(button) = pointer.cancel {
+        cancel(state, stream, routed, pointer, button, primary.pressed);
+        return None;
+    }
+    // Letting the primary button go ends the slider drag this pointer began,
+    // even where the slider can no longer report it, so no later release
+    // commits it.
+    let slider_drag = if pointer.up == Some(UiPointerButton::Primary) {
+        state
+            .slider_drag_commit
+            .take_if(|commit| commit.pointer == pointer.pointer)
+    } else {
+        None
+    };
     let (Some(button), Some(target)) = (pointer.up, primary.pressed) else {
         return None;
     };
@@ -280,9 +365,22 @@ pub(super) fn release(
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
     let key = UiEventId::Press.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
+    if let Some(commit) = slider_drag {
+        let current = controls::control_value(state.view(), commit.control);
+        if current != commit.initial_value {
+            push_number_changed(
+                stream.as_deref_mut(),
+                routed.canvas,
+                UiActionSource::new(state, commit.control),
+                routed.window,
+                routed.modifiers,
+                current,
+            );
+        }
+    }
     if button != UiPointerButton::Primary
         || !matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray)
-        || dragged
+        || clickless
     {
         return None;
     }
@@ -292,9 +390,9 @@ pub(super) fn release(
         .and_then(|point| release_click_target(state, target, point))?;
     let key = UiEventId::Click.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, click_target, key, facts);
-    if invoke_pointer(
+    let invoked = invoke_pointer(
         state,
-        stream,
+        stream.as_deref_mut(),
         routed.canvas,
         routed.window,
         routed.modifiers,
@@ -302,8 +400,155 @@ pub(super) fn release(
         primary.position,
         pressed_disclosure,
         select_host,
-    ) {
-        return Some(click_target);
-    }
-    None
+    );
+    double_click(state, stream, routed, click_target, facts);
+    invoked.then_some(click_target)
 }
+
+/// Report `dblclick` once the click `facts` describes completes the second
+/// click of a pair, at the deepest element both clicks of the pair landed
+/// in, and remember this click as the one the next may pair with (UI Events
+/// §4.3.3). Every even click of a streak completes a pair; the platform's
+/// double-click limits decide how long the streak runs.
+pub(super) fn double_click(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    routed: &RoutedFrame<'_>,
+    target: u32,
+    facts: UiPointerFacts,
+) {
+    let previous = state.last_click.and_then(|element| state.resolve(element).ok());
+    state.last_click = Some(state.identify(target));
+    if facts.click_count < 2 || !facts.click_count.is_multiple_of(2) {
+        return;
+    }
+    let Some(node) = previous.and_then(|previous| reduce::lowest_common_ancestor(state.view(), previous, target))
+    else {
+        return;
+    };
+    let key = UiEventId::DoubleClick.at(UiEventPhase::End);
+    push_pointer(state, stream, routed, node, key, facts);
+}
+
+/// The button whose press asks for a context menu, which its release opens
+/// on every platform: the secondary button, and on macOS the primary button
+/// pressed with Control alone held.
+pub(super) fn menu_button(
+    pointer: &UiInputPointerFrame,
+    modifiers: UiActionModifiers,
+    macos: bool,
+) -> Option<UiPointerButton> {
+    match pointer.down? {
+        UiPointerButton::Secondary => Some(UiPointerButton::Secondary),
+        UiPointerButton::Primary if macos && modifiers == UiActionModifiers::CONTROL => Some(UiPointerButton::Primary),
+        _ => None,
+    }
+}
+
+/// Report `contextmenu` on the element the pointer asked about with
+/// `button`, then raise the menu the author gave it at the pointer.
+pub(super) fn context_menu(
+    state: &mut MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    routed: &RoutedFrame<'_>,
+    primary: &Primary,
+    button: UiPointerButton,
+    witness: &mut popup::PressWitness,
+) {
+    if primary.over_disabled(state.view()) {
+        return;
+    }
+    let (Some(target), Some(position)) = (primary.hovered, primary.position) else {
+        return;
+    };
+    let facts = pointer_facts(&primary.frame, button, [0.0, 0.0]);
+    let key = UiEventId::ContextMenu.at(UiEventPhase::End);
+    push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
+    popup::context_menu(
+        state,
+        stream,
+        witness,
+        routed.canvas,
+        target,
+        Some(position),
+        routed.modifiers,
+    );
+}
+
+/// Report each of the step's `wheels` as `wheel` at `target`, before any box
+/// scrolls by it, in the web's sign: a positive delta scrolls right and down.
+/// Shift turns a wheel across as it turns the scroll, and a report that
+/// moves nothing, such as the bare start or end of a trackpad gesture, is no
+/// wheel.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn wheel(
+    state: &MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    modifiers: UiActionModifiers,
+    target: u32,
+    pointer: &UiInputPointerFrame,
+    wheels: &[UiInputWheel],
+) {
+    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
+    for wheel in wheels {
+        let [x, y] = scrolling::wheel_axes(wheel.raw_delta, modifiers, cfg!(target_os = "macos"));
+        if x == 0.0 && y == 0.0 {
+            continue;
+        }
+        let payload = UiActionWheel {
+            facts,
+            delta_x: -x,
+            delta_y: -y,
+            delta_mode: wheel.delta_mode,
+            reserved: UiReserved32::ZERO,
+        };
+        acacia_ui_mount::systems::push_node_event(
+            stream.as_deref_mut(),
+            state,
+            canvas,
+            target,
+            window,
+            UiEventId::Wheel.at(UiEventPhase::End),
+            modifiers,
+            UiActionPayloadData::Wheel(payload),
+        );
+    }
+}
+
+/// End `pointer`'s press on `pressed` without a release: `pointercancel`
+/// takes the place of `pointerup` and the click, and the slider the pointer
+/// was dragging keeps the value it reached without committing it.
+pub(super) fn cancel(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    routed: &RoutedFrame<'_>,
+    pointer: &UiInputPointerFrame,
+    button: UiPointerButton,
+    pressed: Option<u32>,
+) {
+    if state
+        .slider_drag_commit
+        .as_ref()
+        .is_some_and(|commit| commit.pointer == pointer.pointer)
+    {
+        state.slider_drag_commit = None;
+    }
+    let Some(target) = pressed.filter(|&target| !is_within_disabled_control(state.view(), target)) else {
+        return;
+    };
+    let facts = pointer_facts(pointer, button, [0.0, 0.0]);
+    push_pointer(
+        state,
+        stream,
+        routed,
+        target,
+        UiEventId::Press.at(UiEventPhase::Cancel),
+        facts,
+    );
+}
+
+#[cfg(test)]
+#[path = "../tests/lib/dispatch/pointer.rs"]
+mod tests;

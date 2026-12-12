@@ -382,6 +382,23 @@ fn build_single_key_step(
         cancel,
         pressed_keys,
         key_events: Vec::new(),
+        context_menu: !blocked_by_higher_context && asks_for_context_menu(key, facts),
+    }
+}
+
+/// The keyboard's context-menu gestures every platform shares: the
+/// `ContextMenu` key alone, or `Shift+F10`.
+fn asks_for_context_menu(key: Option<&str>, facts: FeedKeyModifiers) -> bool {
+    let FeedKeyModifiers {
+        control,
+        shift,
+        alt,
+        meta,
+    } = facts;
+    match key {
+        Some("ContextMenu") => !(control || shift || alt || meta),
+        Some("F10") => shift && !(control || alt || meta),
+        _ => false,
     }
 }
 

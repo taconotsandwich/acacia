@@ -361,15 +361,25 @@ fn commit_draft_to_target(world: &mut World, window: WindowId, session: &ActiveO
     let mut stream_queue = resources.borrow_mut::<acacia_events::EngineEventQueue>();
     let mut stream = stream_queue.as_deref_mut().map(UiActionSink::new);
     if let Some(sink) = stream.as_mut() {
+        let source = UiActionSource::new(state, control);
+        acacia_ui_mount::systems::push_text_input(
+            sink,
+            session.target_canvas,
+            source.clone(),
+            window,
+            UiActionModifiers::EMPTY,
+            &final_text,
+        );
         push_text_changed(
             sink,
             session.target_canvas,
-            UiActionSource::new(state, control),
+            source,
             window,
             UiActionModifiers::EMPTY,
             &final_text,
         );
     }
+    field_edit::sync_committed_baseline(state, control);
     push_ui_event(
         stream.as_mut(),
         session.target_canvas,

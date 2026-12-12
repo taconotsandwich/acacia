@@ -51,6 +51,8 @@ impl DocumentBuilder<'_> {
                     inline_style: Vec::new(),
                     on_events: acacia_ui_api::UiEventSet::EMPTY,
                     stop_events: acacia_ui_api::UiEventSet::EMPTY,
+                    capture_events: acacia_ui_api::UiEventSet::EMPTY,
+                    capture_stop_events: acacia_ui_api::UiEventSet::EMPTY,
                     is_select_picker: true,
                     children: Vec::new(),
                 }),

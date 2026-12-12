@@ -18,11 +18,15 @@
 //! ring belongs to focus a person navigated to rather than to focus a pointer
 //! put somewhere, so the two are never the same field.
 
-use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiOptionElementId};
+use acacia_ui_api::{
+    UiActionModifiers, UiActionPayloadData, UiEventId, UiEventKey, UiEventPhase, UiOptionElementId, UiPropertyId,
+    UiValue, UiValueData,
+};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_style::{Display, Visibility};
 
 use crate::action_events::{UiActionSink, UiActionSource};
+use crate::mounted::interaction::FieldCommit;
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 use super::controls::{self, ControlKind, control_kind, field_edit, is_within_disabled_control};
@@ -294,6 +298,9 @@ pub(crate) fn hand_focus(
         return logical_changed.then_some(target);
     }
     state.focus_modality = modality;
+    // A commit no caller published went with the focus move that made it,
+    // unpublished like that move's blur.
+    state.pending_field_commit = None;
     if let Some(previous) = state.focused_node {
         // Whatever was being typed there is finished, and nothing stays
         // selected in a field that is not focused unless focus is coming back
@@ -317,6 +324,7 @@ pub(crate) fn hand_focus(
         } else {
             field_edit::blur_field(state, next);
         }
+        field_edit::capture_focused_commit(state, next);
         if let Some(mut live) = state.live_node_mut(next) {
             live.mark_dirty(DirtyFlags::PAINT_DIRTY);
         }
@@ -331,6 +339,48 @@ pub(crate) fn hand_focus(
         modality != UiFocusModality::Pointer || control_kind(state.view(), node) == Some(ControlKind::TextInput)
     });
     Some(previous)
+}
+
+/// Publish the commit the field focus just left made, as `change`, ahead of
+/// the `blur` and `focusout` the caller publishes next (HTML: a dirty text
+/// control fires `change` before it loses focus).
+pub fn flush_field_commit(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+) {
+    if let Some(commit) = state.pending_field_commit.take() {
+        push_field_commit(stream, canvas, window, modifiers, commit);
+    }
+}
+
+/// Publish a text field's commit: `change` of its text, then of its number.
+pub fn push_field_commit(
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    commit: FieldCommit,
+) {
+    let Some(sink) = stream else {
+        return;
+    };
+    if let Some(text) = &commit.text {
+        crate::systems::push_text_changed(sink, canvas, commit.source.clone(), window, modifiers, text);
+    }
+    if let Some(number) = commit.number {
+        push_ui_event(
+            Some(sink),
+            canvas,
+            commit.source,
+            window,
+            UiEventKey::change(UiPropertyId::VALUE),
+            modifiers,
+            UiActionPayloadData::Value(UiValue::new(UiValueData::Number(f64::from(number)))),
+        );
+    }
 }
 
 /// Publish the blur/focus pair one focus move produces. Each side names the
@@ -356,20 +406,38 @@ pub fn push_focus_change(
         push_ui_event(
             stream.as_deref_mut(),
             canvas,
-            previous,
+            previous.clone(),
             window,
             UiEventId::Focus.at(UiEventPhase::End),
+            modifiers,
+            UiActionPayloadData::Focus(next_element),
+        );
+        push_ui_event(
+            stream.as_deref_mut(),
+            canvas,
+            previous,
+            window,
+            UiEventId::FocusOut.at(UiEventPhase::End),
             modifiers,
             UiActionPayloadData::Focus(next_element),
         );
     }
     if let Some(next) = next {
         push_ui_event(
+            stream.as_deref_mut(),
+            canvas,
+            next.clone(),
+            window,
+            UiEventId::Focus.at(UiEventPhase::Start),
+            modifiers,
+            UiActionPayloadData::Focus(previous_element),
+        );
+        push_ui_event(
             stream,
             canvas,
             next,
             window,
-            UiEventId::Focus.at(UiEventPhase::Start),
+            UiEventId::FocusIn.at(UiEventPhase::End),
             modifiers,
             UiActionPayloadData::Focus(previous_element),
         );

@@ -1,7 +1,7 @@
 //! Unified UI semantic action codec and helpers over [`EngineEventQueue`].
 //!
 //! UI actions are stored directly inside [`EngineEventQueue`] under the `0x0500`
-//! UI domain block (`0x0500..=0x0512`). This module provides zero-retention
+//! UI domain block (`0x0500..=0x05FF`). This module provides zero-retention
 //! staging helpers (`UiActionSink`) and non-draining cursor/codec helpers
 //! (`UiActionQueueExt`, `action_batch`) without maintaining any secondary
 //! stream resource in the ECS world.
@@ -14,9 +14,9 @@ use acacia_events::{
 use acacia_ui_api::{
     AbiError, AbiType, UI_ABI_MAX_ACTION_COUNT, UiActionBatch, UiActionCommand, UiActionCursor, UiActionCursorOverrun,
     UiActionDrag, UiActionEvent, UiActionModifiers, UiActionPayload, UiActionPayloadData, UiActionReadError,
-    UiActionReadErrorData, UiCollectionKey, UiElementId, UiEventKey, UiEventPhase, UiEventSet, UiMessageRootKind,
-    UiMessageWriter, UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId, UiOptionValue, UiSliceRef,
-    UiStringRef, UiValue, UiValueData,
+    UiActionReadErrorData, UiCollectionKey, UiDispatchPhase, UiElementId, UiEventKey, UiEventPhase, UiEventSet,
+    UiMessageRootKind, UiMessageWriter, UiOptionActionReadError, UiOptionCollectionKey, UiOptionElementId,
+    UiOptionValue, UiSliceRef, UiStringRef, UiValue, UiValueData,
 };
 
 /// How many frames of events the unified queue retains (re-exported for UI tests).
@@ -46,10 +46,12 @@ pub struct UiActionSource {
     pub listeners: Vec<UiActionListener>,
 }
 
-/// An ancestor on the way up from the element an action happened at.
-#[derive(Clone, Debug)]
+/// An ancestor on the path between the root and the element an action happened at.
+#[derive(Clone, Debug, Default)]
 pub struct UiActionListener {
     pub hears: UiEventSet,
+    pub hears_capture: UiEventSet,
+    pub capture_stop: UiEventSet,
     pub source: UiActionSource,
 }
 
@@ -81,6 +83,8 @@ pub struct UiActionWindow {
 pub struct UiActionSink<'a> {
     queue: &'a mut EngineEventQueue,
     staging: Vec<u8>,
+    scratch_ancestors: Vec<u32>,
+    scratch_arena: Vec<u8>,
 }
 
 impl<'a> UiActionSink<'a> {
@@ -88,6 +92,8 @@ impl<'a> UiActionSink<'a> {
         Self {
             queue,
             staging: Vec::new(),
+            scratch_ancestors: Vec::new(),
+            scratch_arena: Vec::new(),
         }
     }
 
@@ -156,19 +162,161 @@ impl<'a> UiActionSink<'a> {
             payload,
             origin: source.element,
         };
-        if !deliver_to_queue(self.queue, &source, &action, &self.staging) {
+        // Phase 1: capture (outermost ancestor to parent of target).
+        for listener in source.listeners.iter().rev() {
+            if listener.hears_capture.contains(key.id, key.phase)
+                && !deliver_source_to_queue(
+                    self.queue,
+                    &mut self.scratch_arena,
+                    &listener.source,
+                    &action,
+                    UiDispatchPhase::Capture,
+                    &self.staging,
+                )
+            {
+                return false;
+            }
+            if listener.capture_stop.contains(key.id, key.phase) {
+                return true;
+            }
+        }
+        // Phase 2: target.
+        if !deliver_source_to_queue(
+            self.queue,
+            &mut self.scratch_arena,
+            &source,
+            &action,
+            UiDispatchPhase::Target,
+            &self.staging,
+        ) {
             return false;
         }
-        if source.stop.contains(key.id, key.phase) {
+        if source.stop.contains(key.id, key.phase) || !key.id.bubbles(key.phase) {
             return true;
         }
+        // Phase 3: bubble (parent to outermost ancestor).
         for listener in &source.listeners {
             if listener.hears.contains(key.id, key.phase)
-                && !deliver_to_queue(self.queue, &listener.source, &action, &self.staging)
+                && !deliver_source_to_queue(
+                    self.queue,
+                    &mut self.scratch_arena,
+                    &listener.source,
+                    &action,
+                    UiDispatchPhase::Bubble,
+                    &self.staging,
+                )
             {
                 break;
             }
             if listener.source.stop.contains(key.id, key.phase) {
+                break;
+            }
+        }
+        true
+    }
+
+    /// Dispatch one action directly from `instance` without cloning ancestor
+    /// snapshots, reusing scratch buffers across pushes in the frame.
+    #[allow(clippy::too_many_arguments)]
+    pub fn push_node(
+        &mut self,
+        instance: &crate::mounted::MountedUiInstance,
+        canvas: Entity,
+        node: u32,
+        window: u64,
+        key: UiEventKey,
+        modifiers: UiActionModifiers,
+        payload: UiActionPayload,
+    ) -> bool {
+        let dom = instance.dom();
+        let origin = instance.identify(node);
+        let action = UiAction {
+            canvas,
+            window,
+            key,
+            modifiers,
+            payload,
+            origin,
+        };
+        let bubbles = key.id.bubbles(key.phase);
+        let need_capture = dom.any_capture_events.contains(key.id, key.phase)
+            || dom.any_capture_stop_events.contains(key.id, key.phase);
+        let need_bubble = bubbles
+            && (dom.any_on_events.contains(key.id, key.phase) || dom.any_stop_events.contains(key.id, key.phase));
+
+        self.scratch_ancestors.clear();
+        if need_capture || need_bubble {
+            let view = instance.view();
+            let mut ancestor = view.live_node(node).and_then(|live| live.parent());
+            while let Some(index) = ancestor {
+                let Some(live) = view.live_node(index) else {
+                    break;
+                };
+                if !live.node().is_select_picker {
+                    self.scratch_ancestors.push(index);
+                }
+                ancestor = live.parent();
+            }
+        }
+
+        // Phase 1: capture (outermost ancestor to parent of target).
+        if need_capture {
+            for i in (0..self.scratch_ancestors.len()).rev() {
+                let index = self.scratch_ancestors[i];
+                let authored = &dom.nodes[index as usize];
+                if authored.capture_events.contains(key.id, key.phase)
+                    && !deliver_node_to_queue(
+                        self.queue,
+                        &mut self.scratch_arena,
+                        instance,
+                        index,
+                        &action,
+                        UiDispatchPhase::Capture,
+                        &self.staging,
+                    )
+                {
+                    return false;
+                }
+                if authored.capture_stop_events.contains(key.id, key.phase) {
+                    return true;
+                }
+            }
+        }
+
+        // Phase 2: target.
+        if !deliver_node_to_queue(
+            self.queue,
+            &mut self.scratch_arena,
+            instance,
+            node,
+            &action,
+            UiDispatchPhase::Target,
+            &self.staging,
+        ) {
+            return false;
+        }
+        if !need_bubble || dom.nodes[node as usize].stop_events.contains(key.id, key.phase) {
+            return true;
+        }
+
+        // Phase 3: bubble (parent to outermost ancestor).
+        for i in 0..self.scratch_ancestors.len() {
+            let index = self.scratch_ancestors[i];
+            let authored = &dom.nodes[index as usize];
+            if authored.on_events.contains(key.id, key.phase)
+                && !deliver_node_to_queue(
+                    self.queue,
+                    &mut self.scratch_arena,
+                    instance,
+                    index,
+                    &action,
+                    UiDispatchPhase::Bubble,
+                    &self.staging,
+                )
+            {
+                break;
+            }
+            if authored.stop_events.contains(key.id, key.phase) {
                 break;
             }
         }
@@ -362,7 +510,67 @@ struct UiAction {
     origin: UiElementId,
 }
 
-fn deliver_to_queue(queue: &mut EngineEventQueue, source: &UiActionSource, action: &UiAction, staging: &[u8]) -> bool {
+struct BorrowedSource<'a> {
+    node: u32,
+    element: UiElementId,
+    authored_id: &'a str,
+    collection: Option<(UiElementId, &'a crate::UiSelectionKey)>,
+}
+
+fn deliver_source_to_queue(
+    queue: &mut EngineEventQueue,
+    scratch_arena: &mut Vec<u8>,
+    source: &UiActionSource,
+    action: &UiAction,
+    dispatch_phase: UiDispatchPhase,
+    staging: &[u8],
+) -> bool {
+    let target = BorrowedSource {
+        node: source.node,
+        element: source.element,
+        authored_id: &source.authored_id,
+        collection: source.collection.as_ref().map(|(view, key)| (*view, key)),
+    };
+    deliver_borrowed_to_queue(queue, scratch_arena, target, action, dispatch_phase, staging)
+}
+
+fn deliver_node_to_queue(
+    queue: &mut EngineEventQueue,
+    scratch_arena: &mut Vec<u8>,
+    instance: &crate::mounted::MountedUiInstance,
+    node: u32,
+    action: &UiAction,
+    dispatch_phase: UiDispatchPhase,
+    staging: &[u8],
+) -> bool {
+    let view = instance.view();
+    let authored = view.node(node);
+    let collection = instance.projected_item(node).and_then(|(view_idx, item)| {
+        let projection = instance.collections.projection(view_idx)?;
+        let root = projection.mounted[item].1.root;
+        Some((
+            instance.identify(instance.collection_views[view_idx].element),
+            view.live_node(root)?.state().item_key.as_ref()?,
+        ))
+    });
+    let authored_id = authored.local_id.as_deref().or(authored.id.as_deref()).unwrap_or("");
+    let target = BorrowedSource {
+        node,
+        element: instance.identify(node),
+        authored_id,
+        collection,
+    };
+    deliver_borrowed_to_queue(queue, scratch_arena, target, action, dispatch_phase, staging)
+}
+
+fn deliver_borrowed_to_queue(
+    queue: &mut EngineEventQueue,
+    scratch_arena: &mut Vec<u8>,
+    source: BorrowedSource<'_>,
+    action: &UiAction,
+    dispatch_phase: UiDispatchPhase,
+    staging: &[u8],
+) -> bool {
     if queue.open_records_len() >= UI_ABI_MAX_ACTION_COUNT as usize {
         return false;
     }
@@ -378,70 +586,78 @@ fn deliver_to_queue(queue: &mut EngineEventQueue, source: &UiActionSource, actio
         return false;
     };
 
-    let mut arena = LocalArena::default();
-    let Some(authored_id) = arena.push_str(&source.authored_id) else {
-        return false;
+    scratch_arena.clear();
+    let mut arena = LocalArena {
+        bytes: std::mem::take(scratch_arena),
     };
-    let (collection_view, collection_key) = match &source.collection {
-        Some((view, key)) => {
-            let key = match key {
-                crate::UiSelectionKey::Integer(value) => UiCollectionKey::integer(*value),
-                crate::UiSelectionKey::Text(value) => {
-                    let Some(text) = arena.push_str(value) else {
-                        return false;
-                    };
-                    UiCollectionKey::text(text)
-                }
-            };
-            (UiOptionElementId::some(*view), UiOptionCollectionKey::some(key))
+    let result = (|| -> bool {
+        let Some(authored_id) = arena.push_str(source.authored_id) else {
+            return false;
+        };
+        let (collection_view, collection_key) = match source.collection {
+            Some((view, key)) => {
+                let key = match key {
+                    crate::UiSelectionKey::Integer(value) => UiCollectionKey::integer(*value),
+                    crate::UiSelectionKey::Text(value) => {
+                        let Some(text) = arena.push_str(value) else {
+                            return false;
+                        };
+                        UiCollectionKey::text(text)
+                    }
+                };
+                (UiOptionElementId::some(view), UiOptionCollectionKey::some(key))
+            }
+            None => (UiOptionElementId::none(), UiOptionCollectionKey::none()),
+        };
+        let Some(payload) = copy_payload(action.payload, staging, &mut arena) else {
+            return false;
+        };
+
+        let mut event = base_event;
+        event.origin = action.origin;
+        event.authored_id = authored_id;
+        event.collection_view = collection_view;
+        event.collection_key = collection_key;
+        event.payload = payload;
+        event.dispatch_phase = dispatch_phase;
+
+        const EVENT_BYTES: usize = <UiActionEvent as AbiType>::ABI_SIZE as usize;
+        if queue.open_arena_len() + EVENT_BYTES + arena.bytes.len() > UI_ACTION_FRAME_ARENA_BYTES {
+            return false;
         }
-        None => (UiOptionElementId::none(), UiOptionCollectionKey::none()),
-    };
-    let Some(payload) = copy_payload(action.payload, staging, &mut arena) else {
-        return false;
-    };
+        if !encodes(&event) {
+            return false;
+        }
 
-    let mut event = base_event;
-    event.origin = action.origin;
-    event.authored_id = authored_id;
-    event.collection_view = collection_view;
-    event.collection_key = collection_key;
-    event.payload = payload;
+        let mut draft = EventDraft::new(
+            EventId(EventBlock::UI + action.key.id as u16),
+            ui_phase_to_engine_phase(action.key.phase),
+        );
+        if let Some(row) = acacia_events::lookup_event_row(draft.id, draft.phase) {
+            draft.value_shape = Some(row.shape);
+        } else {
+            return false;
+        }
+        draft.source_entity = action.canvas;
+        draft.source_id = source.element.slot;
+        draft.target_id = action.origin.slot;
+        draft.subject_u64 = u64::from(action.key.subject);
+        draft.u64_aux = action.window;
+        draft.u32_0 = action.key.subject;
+        draft.u32_1 = action.modifiers.bits();
+        draft.u32_2 = source.node;
+        draft.u32_3 = source.element.generation;
 
-    const EVENT_BYTES: usize = <UiActionEvent as AbiType>::ABI_SIZE as usize;
-    if queue.open_arena_len() + EVENT_BYTES + arena.bytes.len() > UI_ACTION_FRAME_ARENA_BYTES {
-        return false;
-    }
-    if !encodes(&event) {
-        return false;
-    }
-
-    let mut draft = EventDraft::new(
-        EventId(EventBlock::UI + action.key.id as u16),
-        ui_phase_to_engine_phase(action.key.phase),
-    );
-    if let Some(row) = acacia_events::lookup_event_row(draft.id, draft.phase) {
-        draft.value_shape = Some(row.shape);
-    } else {
-        return false;
-    }
-    draft.source_entity = action.canvas;
-    draft.source_id = source.element.slot;
-    draft.target_id = action.origin.slot;
-    draft.subject_u64 = u64::from(action.key.subject);
-    draft.u64_aux = action.window;
-    draft.u32_0 = action.key.subject;
-    draft.u32_1 = action.modifiers.bits();
-    draft.u32_2 = source.node;
-    draft.u32_3 = source.element.generation;
-
-    let mut event_bytes = [0u8; EVENT_BYTES];
-    event.abi_write(&mut event_bytes);
-    queue
-        .push_with_arena(draft, |writer| {
-            writer.write_bytes(&event_bytes) && writer.write_bytes(&arena.bytes)
-        })
-        .is_some()
+        let mut event_bytes = [0u8; EVENT_BYTES];
+        event.abi_write(&mut event_bytes);
+        queue
+            .push_with_arena(draft, |writer| {
+                writer.write_bytes(&event_bytes) && writer.write_bytes(&arena.bytes)
+            })
+            .is_some()
+    })();
+    *scratch_arena = arena.bytes;
+    result
 }
 
 const fn ui_phase_to_engine_phase(phase: UiEventPhase) -> EventPhase {
@@ -576,7 +792,8 @@ fn copy_payload(payload: UiActionPayload, source: &[u8], out: &mut LocalArena) -
         | UiActionPayloadData::Scroll(_)
         | UiActionPayloadData::Pinch(_)
         | UiActionPayloadData::Focus(_)
-        | UiActionPayloadData::Popup(_) => return Some(payload),
+        | UiActionPayloadData::Popup(_)
+        | UiActionPayloadData::Wheel(_) => return Some(payload),
     };
     Some(UiActionPayload::new(data))
 }
@@ -661,7 +878,8 @@ fn rewrite_payload(
         | UiActionPayloadData::Scroll(_)
         | UiActionPayloadData::Pinch(_)
         | UiActionPayloadData::Focus(_)
-        | UiActionPayloadData::Popup(_) => return Ok(payload),
+        | UiActionPayloadData::Popup(_)
+        | UiActionPayloadData::Wheel(_) => return Ok(payload),
     };
     Ok(UiActionPayload::new(data))
 }

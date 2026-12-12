@@ -30,6 +30,13 @@ pub fn flush(state: &mut MountedUiInstance, stream: &mut UiActionSink<'_>, canva
     {
         return;
     }
+    super::focus::flush_field_commit(
+        state,
+        Some(stream),
+        canvas,
+        state.target_window,
+        UiActionModifiers::EMPTY,
+    );
     super::focus::push_focus_change(
         Some(stream),
         canvas,

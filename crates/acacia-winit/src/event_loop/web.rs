@@ -17,7 +17,7 @@ use super::AcaciaEvent;
 use super::frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size, positive_f64, web_render_scale};
 use super::input::{
     SharedInputQueue, TouchKind, allocate_touch_slot, dom_key_code_to_control_name, emit_touch_control_events,
-    pointer_button_name, queue_input,
+    pointer_button_name, queue_input, touch_window_events, web_window_pointer_events, web_window_pointer_position,
 };
 
 /// The animation-frame closure, shared with itself so each frame can request
@@ -113,8 +113,11 @@ pub(super) struct WebCanvasMetrics {
     pub(super) scale_factor: f64,
 }
 
+/// The contact holding each finger slot: its pointer id, and whether it is
+/// a finger, which the window also follows as a touch pointer. A pen holds a
+/// slot for gameplay only, as winit reports it to the window as the mouse.
 #[cfg(target_arch = "wasm32")]
-type TouchSlots = Rc<RefCell<[Option<i32>; MAX_FINGERS]>>;
+type TouchSlots = Rc<RefCell<[Option<(i32, bool)>; MAX_FINGERS]>>;
 
 #[cfg(target_arch = "wasm32")]
 type TouchPositions = Rc<RefCell<[[f32; 2]; MAX_FINGERS]>>;
@@ -122,14 +125,16 @@ type TouchPositions = Rc<RefCell<[[f32; 2]; MAX_FINGERS]>>;
 #[cfg(target_arch = "wasm32")]
 type HeldControls = Rc<RefCell<BTreeSet<&'static str>>>;
 
-/// What the four pointer listeners share: a touch contact keeps the same
-/// finger slot from `pointerdown` through `pointerup`, and a cancel releases
-/// the buttons an earlier press held.
+/// What the four pointer listeners and the blur listener share: a touch
+/// contact keeps the same finger slot from `pointerdown` through
+/// `pointerup`, and a cancel or a blur releases the buttons an earlier press
+/// held and ends the window's press.
 #[cfg(target_arch = "wasm32")]
 #[derive(Clone)]
 struct PointerShared {
     input_queue: SharedInputQueue,
     window: Arc<Window>,
+    event_proxy: EventLoopProxy<AcaciaEvent>,
     touch_slots: TouchSlots,
     touch_positions: TouchPositions,
     pressed_buttons: HeldControls,
@@ -141,6 +146,7 @@ impl WebInputBridge {
         canvas: &web_sys::HtmlCanvasElement,
         input_queue: SharedInputQueue,
         window: Arc<Window>,
+        event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
         let mut listeners = Vec::new();
         // Slot table shared across the four pointer listeners so a touch contact
@@ -154,6 +160,7 @@ impl WebInputBridge {
         let pointer = PointerShared {
             input_queue: input_queue.clone(),
             window: window.clone(),
+            event_proxy,
             touch_slots: touch_slots.clone(),
             touch_positions: touch_positions.clone(),
             pressed_buttons: pressed_buttons.clone(),
@@ -205,16 +212,7 @@ impl WebInputBridge {
             &mut listeners,
         );
         install_prevent_default_listener(canvas, "contextmenu", &mut listeners);
-        install_blur_listener(
-            canvas,
-            input_queue,
-            window,
-            touch_slots,
-            touch_positions,
-            pressed_buttons,
-            pressed_keys,
-            &mut listeners,
-        );
+        install_blur_listener(canvas, pointer, pressed_keys, &mut listeners);
 
         Self { _listeners: listeners }
     }
@@ -241,6 +239,7 @@ fn install_pointer_listener(
     let PointerShared {
         input_queue,
         window,
+        event_proxy,
         touch_slots,
         touch_positions,
         pressed_buttons,
@@ -257,7 +256,14 @@ fn install_pointer_listener(
             let _ = canvas_for_event.set_pointer_capture(pointer.pointer_id());
         }
         let position = canvas_pointer_position(&canvas_for_event, pointer);
-        let is_touch = matches!(pointer.pointer_type().as_str(), "touch" | "pen");
+        let pointer_type = pointer.pointer_type();
+        let is_touch = matches!(pointer_type.as_str(), "touch" | "pen");
+        let kind = match dispatch {
+            PointerDispatch::Press => TouchKind::Began,
+            PointerDispatch::Position => TouchKind::Moved,
+            PointerDispatch::Release => TouchKind::Ended,
+            PointerDispatch::Cancel => TouchKind::Canceled,
+        };
 
         // The primary pointer (of any kind) drives the mouse cursor, mirroring
         // the browser's own mouse-event synthesis so that mouse-only content
@@ -290,15 +296,11 @@ fn install_pointer_listener(
         // Every touch/pen contact — primary or not — additionally drives its own
         // finger slot, so multi-touch gestures (pinch, two-finger pan) reach the
         // input system instead of being collapsed onto the single mouse cursor.
-        if is_touch {
-            let kind = match dispatch {
-                PointerDispatch::Press => TouchKind::Began,
-                PointerDispatch::Position => TouchKind::Moved,
-                PointerDispatch::Release => TouchKind::Ended,
-                PointerDispatch::Cancel => TouchKind::Canceled,
-            };
+        let slot = if is_touch {
             let mut slots = touch_slots.borrow_mut();
-            if let Some(slot) = allocate_touch_slot(&mut slots[..], pointer.pointer_id(), kind == TouchKind::Began) {
+            let contact = (pointer.pointer_id(), pointer_type == "touch");
+            let slot = allocate_touch_slot(&mut slots[..], contact, kind == TouchKind::Began);
+            if let Some(slot) = slot {
                 let pressure = Some(pointer.pressure());
                 let previous_position = touch_positions.borrow()[slot];
                 touch_positions.borrow_mut()[slot] = position;
@@ -316,6 +318,17 @@ fn install_pointer_listener(
                     slots[slot] = None;
                 }
             }
+            slot
+        } else {
+            None
+        };
+
+        // winit reports no finger and no mouse's or pen's cancel: without
+        // these a finger would press nothing in the UI, and a cancelled
+        // mouse or pen press would wait for a release that never comes.
+        let window_position = window_pointer_position(pointer);
+        for event in web_window_pointer_events(&pointer_type, kind, slot, window_position, Some(pointer.pressure())) {
+            let _ = event_proxy.send_event(AcaciaEvent::WebPointer(event));
         }
 
         if matches!(dispatch, PointerDispatch::Release | PointerDispatch::Cancel) {
@@ -384,17 +397,20 @@ fn install_prevent_default_listener(
 }
 
 #[cfg(target_arch = "wasm32")]
-#[allow(clippy::too_many_arguments)]
 fn install_blur_listener(
     canvas: &web_sys::HtmlCanvasElement,
-    input_queue: SharedInputQueue,
-    render_window: Arc<Window>,
-    touch_slots: TouchSlots,
-    touch_positions: TouchPositions,
-    pressed_buttons: HeldControls,
+    shared: PointerShared,
     pressed_keys: HeldControls,
     listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
 ) {
+    let PointerShared {
+        input_queue,
+        window: render_window,
+        event_proxy,
+        touch_slots,
+        touch_positions,
+        pressed_buttons,
+    } = shared;
     let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
         for key in std::mem::take(&mut *pressed_keys.borrow_mut()) {
             queue_input(&input_queue, format!("Keyboard/{key}"), ActionValue::Bool(false));
@@ -409,11 +425,11 @@ fn install_blur_listener(
             slots
                 .iter()
                 .enumerate()
-                .filter_map(|(slot, pointer)| pointer.map(|_| (slot, positions[slot])))
+                .filter_map(|(slot, contact)| contact.map(|(_, finger)| (slot, finger, positions[slot])))
                 .collect::<Vec<_>>()
         };
         *touch_slots.borrow_mut() = [None; MAX_FINGERS];
-        for (slot, position) in active_touches {
+        for (slot, finger, position) in active_touches {
             emit_touch_control_events(
                 slot,
                 TouchKind::Canceled,
@@ -424,6 +440,13 @@ fn install_blur_listener(
                     queue_input(&input_queue, control_path, value);
                 },
             );
+            // The contact's later release finds no slot, so the window's
+            // touch pointer ends here as well.
+            if finger {
+                for event in touch_window_events(slot, TouchKind::Canceled, position, Some(0.0)) {
+                    let _ = event_proxy.send_event(AcaciaEvent::WebPointer(event));
+                }
+            }
         }
         render_window.request_redraw();
     });
@@ -447,6 +470,31 @@ fn install_blur_listener(
     if installed {
         listeners.push(listener);
     }
+}
+
+/// Where `event` lands in the window, as winit places the mouse: its CSS
+/// offset in the canvas, read as the fraction winit reads, times
+/// `devicePixelRatio`.
+#[cfg(target_arch = "wasm32")]
+fn window_pointer_position(event: &web_sys::PointerEvent) -> [f32; 2] {
+    use wasm_bindgen::prelude::wasm_bindgen;
+
+    #[wasm_bindgen]
+    extern "C" {
+        /// A mouse event's fractional `offsetX` and `offsetY`, which
+        /// `web_sys` reads as whole pixels.
+        type PointerOffset;
+
+        #[wasm_bindgen(method, getter, js_name = offsetX)]
+        fn offset_x(this: &PointerOffset) -> f64;
+
+        #[wasm_bindgen(method, getter, js_name = offsetY)]
+        fn offset_y(this: &PointerOffset) -> f64;
+    }
+
+    let offset: &PointerOffset = event.unchecked_ref();
+    let device_pixel_ratio = web_sys::window().map_or(1.0, |window| window.device_pixel_ratio());
+    web_window_pointer_position([offset.offset_x(), offset.offset_y()], device_pixel_ratio)
 }
 
 #[cfg(target_arch = "wasm32")]

@@ -122,8 +122,8 @@ impl Ranges {
                 self.drag = None;
                 None
             }
-            ((UiEventId::Change, UiEventPhase::End), Some(UiActionPayloadData::Value(value)), drag)
-                if event.changed() == Some(UiPropertyId::VALUE) =>
+            ((UiEventId::Input, UiEventPhase::End), Some(UiActionPayloadData::Value(value)), drag)
+                if event.subject() == UiPropertyId::VALUE.get() =>
             {
                 let Ok(UiValueData::Number(value)) = value.data() else {
                     return None;

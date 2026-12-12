@@ -14,10 +14,9 @@ Package: `acacia-ui`. Zone: runtime.
 - Binds each pressed pointer to the element it pressed, and decides
   what a press, release, drag, wheel or pan means there.
 - Drives native controls, text fields (keys, selection, IME claims,
-  clipboard), selects, trees, tables, tabs and split views. A select
-  with `appearance: auto` and no `multiple` opens the OS picker through
-  `WindowMenus` where menus are native, and its authored picker
-  elsewhere.
+  clipboard), selects, trees, tables, tabs and split views. A select with
+  `appearance: auto` and no `multiple` opens the OS picker through
+  `WindowMenus` where menus are native, its authored picker elsewhere.
 - Publishes semantic actions and reports focus, text input, modal state
   and cursor requests back onto the port as `UiWindowReport`s.
 - Carries out platform accessibility requests through the same
@@ -31,13 +30,13 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/system.rs` | `ui_input_system`, `publish_ui_context_claims` |
 | `src/routing.rs`, `src/dispatch.rs` | one window's ordered steps across its canvases |
 | `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
-| `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to |
+| `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor while `click` targets the clicked child and bubbles |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
-| `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title` |
+| `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title`; the authored context menu raised after `contextmenu` |
 | `src/window.rs`, `src/cancel.rs` | cursor requests; what a window losing focus lets go of |
 | `src/platform.rs` | `ui_accessibility_action_system` |
 | `src/osk.rs`, `build.rs` | `UiOnScreenKeyboard` and its compiled layouts |
@@ -67,15 +66,14 @@ Package: `acacia-ui`. Zone: runtime.
 2. The UI never writes window cursor commands. It claims cursor
    ownership in its report, and `cursor: auto` over anything but a
    splitter leaves the cursor to lower-priority contexts.
-3. Capture is per pointer, not per canvas: what a pressed pointer
-   reports goes to the element it pressed until it lifts.
+3. Capture is per pointer, not per canvas: a pressed pointer reports to
+   the element it pressed until it lifts or ends in `pointercancel`.
 4. A pointer, a key and an accessibility client end in the same
-   reducers (including text selection and replacing selected text), so
-   a client cannot change what an ordinary interaction cannot. Platform
-   accessibility node ids and text run positions resolve through
-   `acacia-ui-mount`'s opaque table to full `UiElementId` handles, so
-   recycled rows resolve by their own generation; retired ids, inert
-   nodes and a modal popup's background take no request.
+   reducers, text selection included, so a client cannot change what an
+   ordinary interaction cannot. Node ids and text run positions resolve
+   through `acacia-ui-mount`'s opaque table to generation-checked
+   `UiElementId` handles; retired ids, inert nodes and a modal popup's
+   background take no request.
 5. The modal rule is read in one place: a menu takes the press that
    closes it and never takes hover; a modal dialog takes everything on
    every canvas of its window, with presses on its `::backdrop` targeting
@@ -89,7 +87,7 @@ Package: `acacia-ui`. Zone: runtime.
    ASCII whitespace as HTML splits a set of space-separated tokens.
 8. A clipboard read is a request answered on a later frame; a window
    losing focus stops composing and drops a pending paste, and its
-   pointers stay held until release.
+   pointers stay held until release or cancel.
 9. Scroll offsets are asked of `acacia-ui-mount`'s scroll module; this
    crate has no scroll policy of its own.
 10. The on-screen keyboard opens only when a controller activates an
@@ -102,11 +100,15 @@ Package: `acacia-ui`. Zone: runtime.
     by id in `EarlyUpdate`, before scripts drain a window's other
     context results: a choice selects the option and publishes `change`,
     and a dismissal only clears the select's active option.
-12. Collection shift-range selection rules live in `src/collection.rs`,
-    while the selection anchor is stored on `MountedUiInstance`
-    (`selection_anchor` and `set_selection_anchor`). Input passes walk
-    and mutate mounted nodes through `LiveNode`. Interaction pseudo-state
-    writes notify relational selector readers through the same handle.
+12. Shift-range selection rules live in `src/collection.rs`; the anchor
+    lives on `MountedUiInstance` (`selection_anchor`). Input passes walk
+    and mutate mounted nodes through `LiveNode`, whose interaction
+    pseudo-state writes notify relational selector readers.
+13. Events keep the browser's order: hover leaves innermost-first and
+    enters outermost-first; `dblclick` takes the platform's click limits;
+    `wheel` precedes scrolling; `contextmenu` follows the release of a
+    press within the drag slop; `dragenter` precedes `dragleave`; an edit
+    fires `input` and its commit `change`, before `blur` or `submit`.
 
 ## Dependencies
 
@@ -134,11 +136,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 - `src/tests/lib/`: one file per interaction (pointer capture, hover,
   focus scopes, key order and repeat, text input, IME, clipboard,
-  scrolling, popups, drag, shortcuts, on-screen keyboard and more).
-  `mounted_wheel.rs` builds a canvas mounted at a host element from
-  `UICanvas` and `UICanvasMount` components, without paint;
-  `select_keys.rs` and `split_drag.rs` drive a closed select and a split
-  view's separator.
+  scrolling, popups, drag, shortcuts, on-screen keyboard and more);
+  `mounted_wheel.rs` mounts a canvas at a host element without paint;
+  `select_keys.rs` and `split_drag.rs` drive a select and a splitter.
 - What this crate routes is tested here and not only through `acacia-ui`,
   so the crate's mutation sample is caught by its own tests.
 - Step: `breadth.acacia-ui-input`.

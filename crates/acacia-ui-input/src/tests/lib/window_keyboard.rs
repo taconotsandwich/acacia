@@ -69,7 +69,7 @@ fn keyboard_text_and_composition_are_owned_by_the_reporting_window() {
             .resource::<acacia_events::EngineEventQueue>()
             .current_frame_ui_actions()
             .iter()
-            .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
+            .filter(|record| record.event.edited() == Some(UiPropertyId::TEXT))
             .map(|record| record.canvas)
             .collect::<Vec<_>>(),
         [secondary]

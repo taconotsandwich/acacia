@@ -8,14 +8,15 @@ mod event;
 mod payload;
 
 pub use event::{
-    UI_EVENT_NAMES, UI_EVENT_TABLE, UiEventId, UiEventKey, UiEventNameRow, UiEventPhase, UiEventRow, UiEventSet,
+    UI_EVENT_NAMES, UI_EVENT_TABLE, UiDispatchPhase, UiEventId, UiEventKey, UiEventNameRow, UiEventPhase, UiEventRow,
+    UiEventSet,
 };
 pub use payload::{
     UiActionCommand, UiActionDrag, UiActionMount, UiActionPayload, UiActionPayloadData, UiActionPayloadKind,
-    UiActionPinch, UiActionPopup, UiActionScroll,
+    UiActionPinch, UiActionPopup, UiActionScroll, UiActionWheel,
 };
 
-use crate::abi::{AbiError, AbiPayload8, AbiType};
+use crate::abi::{AbiError, AbiPayload8, AbiType, UiReserved32};
 use crate::arena::{UiSliceRef, UiStringRef};
 use crate::ids::{UiActionCursor, UiElementId, UiPropertyId};
 use crate::input::UiActionModifiers;
@@ -57,6 +58,10 @@ crate::abi_record! {
         pub collection_view: UiOptionElementId,
         /// Stable row key at publication time, before the row can be recycled.
         pub collection_key: UiOptionCollectionKey,
+        /// How this action reached its source during dispatch.
+        pub dispatch_phase: UiDispatchPhase,
+        /// Must be zero.
+        pub reserved: UiReserved32,
     }
     validate(this) {
         if this.collection_view.is_present() != this.collection_key.is_present() {
@@ -114,12 +119,19 @@ impl UiActionEvent {
             authored_id: UiStringRef::EMPTY,
             collection_view: UiOptionElementId::none(),
             collection_key: UiOptionCollectionKey::none(),
+            dispatch_phase: UiDispatchPhase::Target,
+            reserved: UiReserved32::ZERO,
         })
     }
 
     /// The event this action reports and the stage of it.
     pub const fn what(&self) -> (UiEventId, UiEventPhase) {
         (self.event, self.phase)
+    }
+
+    /// The property edited by an input or a change action.
+    pub fn edited(&self) -> Option<UiPropertyId> {
+        matches!(self.event, UiEventId::Input | UiEventId::Change).then(|| UiPropertyId::new(self.subject))
     }
 
     /// The property this action reports a change of, when it reports one.

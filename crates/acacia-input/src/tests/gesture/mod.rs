@@ -29,6 +29,7 @@ fn touch_frame(id: u64, pos: [f32; 2], delta: [f32; 2], held: bool, down: bool) 
         any_held: held,
         down: down.then_some(UiPointerButton::Primary),
         up: (!held && !down).then_some(UiPointerButton::Primary),
+        cancel: None,
         buttons: if held {
             UiPointerButtons::PRIMARY
         } else {
@@ -151,6 +152,7 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
                 sequence: 0,
                 button: FeedPointerButton::Left,
                 pressed: true,
+                canceled: false,
                 sample: sample(end, 1),
             }]
         } else {
@@ -183,7 +185,138 @@ fn gameplay_pan_and_pinch_share_the_same_recognizer() {
         ],
     );
     let gf = rec.gameplay_frame(1).unwrap();
-    assert!(gf.pinches.iter().any(|p| p.phase == GesturePhase::Started));
+    assert!(
+        gf.pinches
+            .iter()
+            .any(|p| p.phase == GesturePhase::Started && p.pointers == [1, 2])
+    );
+
+    // The platform cancelling one contact cancels the pinch it was in, and
+    // still names the contacts that pinched.
+    let mut cancelled = touch(2, [64.0, 10.0], [64.0, 10.0], false, false);
+    cancelled.transitions.push(FeedPointerTransition {
+        sequence: 1,
+        button: FeedPointerButton::Left,
+        pressed: false,
+        canceled: true,
+        sample: sample([64.0, 10.0], 0),
+    });
+    rec.recognize_gameplay(1, 1.0, &[touch(1, [10.0, 10.0], [10.0, 10.0], true, false), cancelled]);
+    let gf = rec.gameplay_frame(1).unwrap();
+    assert_eq!(
+        gf.pinches.iter().map(|p| (p.phase, p.pointers)).collect::<Vec<_>>(),
+        vec![(GesturePhase::Canceled, [1, 2])]
+    );
+}
+
+/// The same contact, its press cancelled by the platform this step.
+fn cancelled_frame(id: u64, pos: [f32; 2]) -> UiInputPointerFrame {
+    UiInputPointerFrame {
+        up: None,
+        cancel: Some(UiPointerButton::Primary),
+        away: true,
+        ..touch_frame(id, pos, [0.0, 0.0], false, false)
+    }
+}
+
+#[test]
+fn a_cancelled_contact_cancels_its_pan_and_taps_nothing() {
+    let env = DummyEnv {
+        accepted: true,
+        lands: true,
+    };
+    let mut rec = GestureRecognizer::new();
+    rec.recognize_ui(
+        3,
+        &[touch_frame(1, [20.0, 20.0], [0.0, 0.0], true, true)],
+        &[contact(1, 5, [20.0, 20.0], true, true)],
+        &env,
+    );
+    let out = rec.recognize_ui(3, &[cancelled_frame(1, [20.0, 20.0])], &[], &env);
+    assert!(
+        out.events.is_empty(),
+        "a cancelled press is no tap, got {:?}",
+        out.events
+    );
+
+    rec.recognize_ui(
+        3,
+        &[touch_frame(2, [50.0, 50.0], [0.0, 0.0], true, true)],
+        &[contact(2, 7, [50.0, 50.0], true, true)],
+        &env,
+    );
+    rec.recognize_ui(3, &[touch_frame(2, [70.0, 50.0], [20.0, 0.0], true, false)], &[], &env);
+    let out = rec.recognize_ui(3, &[cancelled_frame(2, [70.0, 50.0])], &[], &env);
+    assert!(matches!(
+        out.events.as_slice(),
+        [UiGestureEvent::Pan {
+            phase: UiEventPhase::Cancel,
+            node: 7,
+            ..
+        }]
+    ));
+    assert_eq!(out.panned, UiPanned::Nothing, "a cancelled pan flings nothing");
+}
+
+#[test]
+fn a_pinch_names_its_contacts_and_ends_cancelled_when_one_is_cancelled() {
+    let env = DummyEnv {
+        accepted: true,
+        lands: true,
+    };
+    let mut rec = GestureRecognizer::new();
+    rec.recognize_ui(
+        4,
+        &[
+            touch_frame(1, [40.0, 40.0], [0.0, 0.0], true, true),
+            touch_frame(2, [80.0, 40.0], [0.0, 0.0], true, true),
+        ],
+        &[
+            contact(1, 6, [40.0, 40.0], true, true),
+            contact(2, 6, [80.0, 40.0], true, true),
+        ],
+        &env,
+    );
+    let out = rec.recognize_ui(
+        4,
+        &[
+            touch_frame(1, [20.0, 40.0], [-20.0, 0.0], true, false),
+            touch_frame(2, [100.0, 40.0], [20.0, 0.0], true, false),
+        ],
+        &[],
+        &env,
+    );
+    let pinch_pointers = [UiPointerId::new(1), UiPointerId::new(2)];
+    assert!(out.events.iter().any(|event| matches!(
+        event,
+        UiGestureEvent::Pinch {
+            phase: UiEventPhase::Start,
+            pointers,
+            ..
+        } if *pointers == pinch_pointers
+    )));
+    let out = rec.recognize_ui(
+        4,
+        &[
+            touch_frame(1, [20.0, 40.0], [0.0, 0.0], true, false),
+            cancelled_frame(2, [100.0, 40.0]),
+        ],
+        &[],
+        &env,
+    );
+    assert!(
+        matches!(
+            out.events.as_slice(),
+            [UiGestureEvent::Pinch {
+                phase: UiEventPhase::Cancel,
+                node: 6,
+                pointers,
+                ..
+            }] if *pointers == pinch_pointers
+        ),
+        "got {:?}",
+        out.events
+    );
 }
 
 #[test]

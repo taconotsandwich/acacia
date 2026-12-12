@@ -15,7 +15,8 @@ Package: `acacia-ui`. Zone: runtime.
   document (`load_ui_source`, `resolve_ui_source`).
 - Compiles elements, identities, bindings, components, slots, item
   templates, tables, select popups and inline CSS into compiled parts,
-  and reports every problem as `UiCompileErrors`.
+  and reports every problem as `UiCompileErrors`. Authored event
+  attributes compile to listener and stop masks for capture and bubbling.
 - Describes a document for the editor (`describe_ui_document`): its
   elements, attributes, bindings, components and packages.
 - Assembles the authoring manifest from the engine's fragments and the

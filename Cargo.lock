@@ -6738,6 +6738,7 @@ dependencies = [
  "accesskit",
  "accesskit_winit",
  "copypasta",
+ "jni 0.22.4",
  "muda",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -6757,6 +6758,7 @@ dependencies = [
  "winit",
  "x11-dl",
  "xkbcommon-dl",
+ "zbus",
 ]
 
 [[package]]

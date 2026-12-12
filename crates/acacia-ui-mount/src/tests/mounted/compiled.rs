@@ -102,6 +102,8 @@ fn fixture() -> Fixture {
                     inline_style: Vec::new(),
                     on_events: UiEventSet::EMPTY,
                     stop_events: UiEventSet::EMPTY,
+                    capture_events: UiEventSet::EMPTY,
+                    capture_stop_events: UiEventSet::EMPTY,
                     is_select_picker: false,
                     children: vec![PANEL],
                 }),
@@ -121,6 +123,8 @@ fn fixture() -> Fixture {
                     inline_style: declarations("color: red"),
                     on_events: UiEventSet::of(UiEventId::Click, UiEventPhase::End),
                     stop_events: UiEventSet::of(UiEventId::Scroll, UiEventPhase::End),
+                    capture_events: UiEventSet::of(UiEventId::Focus, UiEventPhase::Start),
+                    capture_stop_events: UiEventSet::of(UiEventId::Hover, UiEventPhase::End),
                     is_select_picker: false,
                     children: vec![TEXT],
                 }),
@@ -258,6 +262,18 @@ fn the_projected_dom_carries_the_identity_the_compiler_resolved() {
     assert_eq!(panel.attributes.len(), 1);
     assert_eq!(panel.on_events, UiEventSet::of(UiEventId::Click, UiEventPhase::End));
     assert_eq!(panel.stop_events, UiEventSet::of(UiEventId::Scroll, UiEventPhase::End));
+    assert_eq!(
+        panel.capture_events,
+        UiEventSet::of(UiEventId::Focus, UiEventPhase::Start)
+    );
+    assert_eq!(
+        panel.capture_stop_events,
+        UiEventSet::of(UiEventId::Hover, UiEventPhase::End)
+    );
+    assert_eq!(projected.dom.any_on_events, panel.on_events);
+    assert_eq!(projected.dom.any_stop_events, panel.stop_events);
+    assert_eq!(projected.dom.any_capture_events, panel.capture_events);
+    assert_eq!(projected.dom.any_capture_stop_events, panel.capture_stop_events);
     assert_eq!(projected.dom.node(2).text(), Some("hi"));
     assert_eq!(projected.dom.nodes[1].children, vec![2]);
     assert_eq!(projected.dom.nodes[2].parent, Some(1));

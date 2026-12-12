@@ -298,6 +298,33 @@ pub fn push_ui_event(
     stream.push(canvas, source, window.0, key, modifiers, UiActionPayload::new(payload));
 }
 
+/// Publish one semantic action directly from `state`, avoiding ancestor
+/// snapshots on hot per-frame paths.
+#[allow(clippy::too_many_arguments)]
+pub fn push_node_event(
+    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUiInstance,
+    canvas: acacia_core::Entity,
+    node: u32,
+    window: WindowId,
+    key: UiEventKey,
+    modifiers: UiActionModifiers,
+    payload: UiActionPayloadData,
+) {
+    let Some(stream) = stream else {
+        return;
+    };
+    stream.push_node(
+        state,
+        canvas,
+        node,
+        window.0,
+        key,
+        modifiers,
+        UiActionPayload::new(payload),
+    );
+}
+
 /// Publish what the box `node` took from a scroll, and leave it unsettled
 /// until it says it came to rest.
 ///
@@ -316,10 +343,11 @@ pub fn push_scroll(
     modifiers: UiActionModifiers,
     delta: [f32; 2],
 ) {
-    push_ui_event(
+    push_node_event(
         stream,
+        state,
         canvas,
-        UiActionSource::new(state, node),
+        node,
         window,
         UiEventId::Scroll.at(UiEventPhase::Update),
         modifiers,
@@ -331,9 +359,34 @@ pub fn push_scroll(
     scroll::wheel::rest::moved(state, node);
 }
 
-/// Publish a control's new text. The text is copied into the producing frame's
-/// arena; a frame whose arena is full publishes no action rather than one
-/// naming bytes it does not hold.
+/// Publish a control's live text edit (`input`). The text is copied into the
+/// producing frame's arena; a frame whose arena is full publishes no action
+/// rather than one naming bytes it does not hold.
+pub fn push_text_input(
+    stream: &mut UiActionSink<'_>,
+    canvas: acacia_core::Entity,
+    source: UiActionSource,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    text: &str,
+) {
+    let Some(text) = stream.push_text(text) else {
+        return;
+    };
+    push_ui_event(
+        Some(stream),
+        canvas,
+        source,
+        window,
+        UiEventKey::input(UiPropertyId::TEXT),
+        modifiers,
+        UiActionPayloadData::Value(UiValue::text(text)),
+    );
+}
+
+/// Publish a control's committed text (`change`). The text is copied into the
+/// producing frame's arena; a frame whose arena is full publishes no action
+/// rather than one naming bytes it does not hold.
 pub fn push_text_changed(
     stream: &mut UiActionSink<'_>,
     canvas: acacia_core::Entity,
@@ -384,9 +437,16 @@ impl UiActionSource {
                 break;
             };
             let authored = live.node();
-            if !authored.on_events.is_empty() || !authored.stop_events.is_empty() {
+            if !authored.is_select_picker
+                && (!authored.on_events.is_empty()
+                    || !authored.stop_events.is_empty()
+                    || !authored.capture_events.is_empty()
+                    || !authored.capture_stop_events.is_empty())
+            {
                 source.listeners.push(UiActionListener {
                     hears: authored.on_events,
+                    hears_capture: authored.capture_events,
+                    capture_stop: authored.capture_stop_events,
                     source: Self::addressed(instance, index),
                 });
             }

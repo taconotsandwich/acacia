@@ -41,7 +41,7 @@ impl Drafts {
                 let value = event.text()?.to_owned();
                 self.held.insert(key, (value.clone(), value));
             }
-            (UiEventId::Change, UiEventPhase::End) => {
+            (UiEventId::Input, UiEventPhase::End) => {
                 self.held.entry(key).or_default().1 = event.text()?.to_owned();
             }
             (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {

@@ -129,7 +129,11 @@ impl Viewport {
         }
         match event.what() {
             (UiEventId::Hover, UiEventPhase::Start) => self.hovered = Some((view, event.window(), event.source())),
-            (UiEventId::Hover, UiEventPhase::End) => self.hovered = None,
+            (UiEventId::Hover, UiEventPhase::End) => {
+                if self.hovered.is_some_and(|(_, _, source)| source == event.source()) {
+                    self.hovered = None;
+                }
+            }
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start) => {
                 self.focus(view, event, owner?.clone(), session);
                 self.hovered = Some((view, event.window(), event.source()));

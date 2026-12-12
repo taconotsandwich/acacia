@@ -388,7 +388,10 @@ impl Inspector {
         let id = event.authored_id();
         let text_field =
             matches!(id, "inspector-name" | "inspector-labels" | "field-value") || id.starts_with("field-channel-");
-        if event.changed() == Some(UiPropertyId::TEXT) && text_field {
+        if event.what() == (UiEventId::Input, UiEventPhase::End)
+            && event.subject() == UiPropertyId::TEXT.get()
+            && text_field
+        {
             let edit = if id == "inspector-name" {
                 Edit::Name(self.panel.as_ref()?.target.stamp.clone())
             } else if id == "inspector-labels" {

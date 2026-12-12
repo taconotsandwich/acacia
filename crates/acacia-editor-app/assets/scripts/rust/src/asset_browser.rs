@@ -153,8 +153,8 @@ impl AssetBrowser {
                     ));
                 }
             }
-            ("asset-filter", (UiEventId::Change, UiEventPhase::End), _)
-                if event.changed() == Some(UiPropertyId::TEXT) =>
+            ("asset-filter", (UiEventId::Input, UiEventPhase::End), _)
+                if event.subject() == UiPropertyId::TEXT.get() =>
             {
                 let text = event.text()?.to_owned();
                 session.with_session(move |session| session.presentation_mut().assets.filter = text)?;

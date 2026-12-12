@@ -67,4 +67,33 @@ pub struct SplitGrab {
     pub pointer: UiPointerId,
     pub element: UiElementId,
     pub offset: f32,
+    pub initial_value: f32,
+}
+
+/// What the focused text field held when it last committed, which its next
+/// `change` is measured against.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FocusedFieldCommit {
+    pub control: u32,
+    pub committed_text: String,
+    pub committed_number: Option<f32>,
+}
+
+/// A text field's commit: the text and the number that differ from its last
+/// one, each published as `change`.
+#[derive(Clone, Debug)]
+pub struct FieldCommit {
+    pub control: u32,
+    pub source: crate::UiActionSource,
+    pub text: Option<String>,
+    pub number: Option<f32>,
+}
+
+/// The value a range slider held when a primary press started dragging it;
+/// the release publishes `change` only when the drag moved it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SliderDragCommit {
+    pub control: u32,
+    pub pointer: UiPointerId,
+    pub initial_value: f32,
 }

@@ -51,8 +51,10 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 - `RawDeviceState`: keyboard, mouse, gamepad, touch and generic control
   state for the current frame; `begin_frame` clears the per-frame edges.
 - `WindowFramesFeed`: a window-neutral snapshot of each window's pointer,
-  wheel, key and text events. `acacia-window` writes it and `acacia-input`
-  reads it.
+  wheel, key and text events (a pointer edge says whether the platform
+  cancelled the press), with the platform's double-click limits
+  (`FeedDoubleClick`). `acacia-window` writes it and `acacia-input` reads
+  it.
 - `CursorState`: the cursor each window should show. `acacia-input`
   writes the requests and the window backend drains and applies them.
 

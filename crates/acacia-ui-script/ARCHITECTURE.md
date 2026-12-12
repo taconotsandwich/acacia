@@ -46,7 +46,8 @@ Package: `acacia-ui`. Zone: runtime.
   commands it retired, read through accessors over its arena.
 - `UiActionEvent`: the canonical `acacia-ui-api` action record wrapped as
   an `Event`, with the producing canvas and a copy of every byte its
-  payload names.
+  payload names. Scripts can read the dispatch phase and the property
+  edited by input and change actions.
 - `UiPresentationProxy`: thread-confined; answers what it can without the
   world and records writes for the owning thread.
 

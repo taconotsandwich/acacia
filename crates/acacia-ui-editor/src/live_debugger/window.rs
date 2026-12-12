@@ -208,7 +208,8 @@ fn is_click(action: &UiActionEvent<'_>) -> bool {
 }
 
 fn read_action_text(action: &UiActionEvent<'_>) -> Result<Option<String>, String> {
-    if action.event.changed() != Some(UiPropertyId::TEXT) {
+    if action.event.what() != (UiEventId::Input, UiEventPhase::End) || action.event.subject != UiPropertyId::TEXT.get()
+    {
         return Ok(None);
     }
     let Ok(UiActionPayloadData::Value(value)) = action.event.payload.data() else {

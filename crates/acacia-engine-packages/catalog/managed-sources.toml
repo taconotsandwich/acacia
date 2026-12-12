@@ -2190,6 +2190,7 @@ files = [
   "UIPresentationApiValidationTests.cs",
   "UIScreenStackTests.cs",
   "UiCanonicalMessageTests.cs",
+  "UiEventIdTests.cs",
   "UiPropertyReadTests.cs",
   "UiPropertyValueTests.cs",
 ]

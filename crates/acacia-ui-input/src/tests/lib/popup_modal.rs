@@ -181,7 +181,7 @@ fn a_press_away_from_a_menu_closes_it_and_passes_through() {
 }
 
 #[test]
-fn a_secondary_press_away_from_a_menu_closes_it_and_opens_the_new_context_menu() {
+fn a_secondary_press_away_from_a_menu_closes_it_and_its_release_opens_the_new_context_menu() {
     let (mut world, canvas) = navigation_world(MODAL_DOC);
     let context = node_index(&world, canvas, "#context");
     let menu = raise(
@@ -197,9 +197,11 @@ fn a_secondary_press_away_from_a_menu_closes_it_and_opens_the_new_context_menu()
         !up(&world, canvas, menu),
         "a right press away from a non-modal menu closes it"
     );
+    assert!(!up(&world, canvas, context), "the press alone opens nothing");
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, AT_OPENER, &[]);
     assert!(
         up(&world, canvas, context),
-        "and opens the context menu for what was right-clicked underneath"
+        "its release opens the context menu for what was right-clicked underneath"
     );
 }
 

@@ -8,6 +8,7 @@ use super::input::{touch_pointer_id, touch_window_events};
 
 mod frame_timing;
 mod monitor;
+mod pointer_conventions;
 mod wheel_and_leave;
 
 #[test]
@@ -604,18 +605,16 @@ fn a_touch_contact_is_its_own_window_pointer() {
     // A move only relocates the contact; the press it already reported stands.
     assert_eq!(touch_window_events(1, TouchKind::Moved, [13.0, 35.0], None).len(), 1);
 
-    // Ending reports the last position and releases; a cancel only releases,
-    // because a canceled contact's location says nothing.
+    // Ending reports the last position and releases; a cancel only cancels,
+    // because a canceled contact's location says nothing and it never let go.
     let ended = touch_window_events(1, TouchKind::Ended, [13.0, 35.0], Some(0.25));
     assert_eq!(ended.len(), 2);
     let canceled = touch_window_events(1, TouchKind::Canceled, [13.0, 35.0], Some(0.25));
     assert_eq!(
         canceled,
-        vec![acacia_window::WindowEventKind::PointerButton {
+        vec![acacia_window::WindowEventKind::PointerCancel {
             pointer: acacia_window::PointerId(2),
             kind: acacia_window::PointerKind::Touch,
-            button: acacia_window::PointerButton::Left,
-            pressed: false,
         }]
     );
 }

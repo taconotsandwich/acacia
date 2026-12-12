@@ -1,4 +1,5 @@
 use acacia_ui_api::manifest::{AbiShape, types};
+use acacia_ui_api::{AbiVariantDesc, UiEventRow};
 use std::fmt::Write;
 
 pub fn emit() -> String {
@@ -63,6 +64,16 @@ pub fn emit() -> String {
     for (visibility, name, summary) in [
         ("public", "UiEventId", "What a semantic UI action is about."),
         ("public", "UiEventPhase", "Which stage of an event an action reports."),
+        (
+            "public",
+            "UiDispatchPhase",
+            "Which part of DOM dispatch delivered an action.",
+        ),
+        (
+            "public",
+            "UiWheelDeltaMode",
+            "Unit of the horizontal and vertical wheel deltas.",
+        ),
         ("public", "UiCommandError", "Why the UI refused a command."),
         (
             "internal",
@@ -89,6 +100,7 @@ pub fn emit() -> String {
         "UiPointerButtons",
         "Every pointer button held down when an action occurred.",
     );
+    emit_event_propagation(&mut text);
     text
 }
 
@@ -111,8 +123,55 @@ fn emit_event_table(text: &mut String) {
     text.push_str("            default: payload = 0; return false;\n        }\n    }\n");
 }
 
-/// One manifest enum as a C# enum with `visibility`.
-fn emit_enum(text: &mut String, visibility: &str, name: &str, summary: &str) {
+/// `UiEventIdExtensions`: the twins of `UiEventId::bubbles` and
+/// `UiEventId::composed`, one case per row of the event table that
+/// answers true, so a pair the UI does not publish answers false.
+fn emit_event_propagation(text: &mut String) {
+    text.push_str(concat!(
+        "\n/// <summary>How a published UI event travels, from the engine's event table.</summary>\n",
+        "public static class UiEventIdExtensions\n{\n",
+    ));
+    emit_event_flag(text, "Bubbles", "bubbles", |row| row.bubbles);
+    text.push('\n');
+    emit_event_flag(text, "Composed", "is composed", |row| row.composed);
+    text.push_str("}\n");
+}
+
+/// One `UiEventId` extension method, `method`, saying whether the published
+/// event at a phase `does`: true for the event table rows `answers` picks.
+fn emit_event_flag(text: &mut String, method: &str, does: &str, answers: fn(&UiEventRow) -> bool) {
+    let name = |variants: &[AbiVariantDesc], value: u32| {
+        variants
+            .iter()
+            .find(|variant| variant.discriminant == value)
+            .map(|variant| variant.name)
+            .unwrap_or_else(|| panic!("the manifest names value {value}"))
+    };
+    let (ids, phases) = (enum_variants("UiEventId"), enum_variants("UiEventPhase"));
+    writeln!(
+        text,
+        "    /// <summary>Whether the published event at <paramref name=\"phase\"/> {does}.</summary>"
+    )
+    .unwrap();
+    writeln!(
+        text,
+        "    public static bool {method}(this UiEventId id, UiEventPhase phase) => (id, phase) switch\n    {{"
+    )
+    .unwrap();
+    for row in acacia_ui_api::UI_EVENT_TABLE.iter().filter(|row| answers(row)) {
+        writeln!(
+            text,
+            "        (UiEventId.{}, UiEventPhase.{}) => true,",
+            name(ids, row.id.to_u32()),
+            name(phases, row.phase.to_u32())
+        )
+        .unwrap();
+    }
+    text.push_str("        _ => false,\n    };\n");
+}
+
+/// The variants of one manifest enum.
+fn enum_variants(name: &str) -> &'static [AbiVariantDesc] {
     let entry = types()
         .into_iter()
         .find(|entry| entry.name == name)
@@ -120,6 +179,12 @@ fn emit_enum(text: &mut String, visibility: &str, name: &str, summary: &str) {
     let AbiShape::Enum { variants, .. } = entry.shape else {
         panic!("{name} is an enum");
     };
+    variants
+}
+
+/// One manifest enum as a C# enum with `visibility`.
+fn emit_enum(text: &mut String, visibility: &str, name: &str, summary: &str) {
+    let variants = enum_variants(name);
     writeln!(
         text,
         "\n/// <summary>{summary}</summary>\n{visibility} enum {name} : uint\n{{"

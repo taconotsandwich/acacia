@@ -193,7 +193,7 @@ impl IkPanel {
     ) -> Option<Result<(), String>> {
         let current = stamp(view);
         match event.what() {
-            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Change, UiEventPhase::End) => {
+            (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Input, UiEventPhase::End) => {
                 let typed = event.text().unwrap_or_default().to_owned();
                 self.drafts.insert(path, (current, typed));
                 Some(Ok(()))

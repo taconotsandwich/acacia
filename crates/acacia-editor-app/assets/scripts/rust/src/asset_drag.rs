@@ -146,8 +146,12 @@ impl AssetDrag {
                 );
                 Some(Ok(()))
             }
+            // The next target hears the drag arrive before this one hears it
+            // leave, so leaving darkens only the target still lit.
             (UiEventId::DragOver, UiEventPhase::Cancel) => {
-                self.hover(None);
+                if self.hover == Some(event.source()) {
+                    self.hover(None);
+                }
                 Some(Ok(()))
             }
             (UiEventId::Drag, UiEventPhase::End) | (UiEventId::Drag, UiEventPhase::Cancel) => {

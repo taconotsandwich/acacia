@@ -61,7 +61,8 @@ Package: `acacia-window`. Zone: runtime.
 The backend appends `WindowEvent`s as the platform reports them. At the
 frame boundary it calls `WindowInputFrames::begin_frame`, then `ingest`
 for each drained event. Systems read the frames (`sync_window_input_feed`
-copies them with each window's scale into `WindowFramesFeed` for
+copies them with each window's scale, and the platform's
+`WindowDoubleClickConfig` the backend sets, into `WindowFramesFeed` for
 `acacia-input`), queue `WindowCommand`s, and the backend applies the
 queue after the frame presents. Hosts without a platform window drive
 the same frames through `drive_pointer`, `drive_ray_pointer` and
@@ -78,7 +79,9 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 3. `begin_frame` drops edges and accumulations and keeps held state.
 4. Focus loss releases held keys in the same frame, as key transitions
    with `focus_lost_cancel`. A held pointer press stays held, since the
-   platform reports its release, unless the pointer left the window.
+   platform reports its release, unless the pointer left the window,
+   which cancels it as `PointerCancel` does: its button edges are
+   `canceled`, never releases.
 5. Clipboard requests stay pending on the asking window's frame until
    answered; focus loss abandons them, and request ids are unique across
    windows.

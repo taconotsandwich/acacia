@@ -89,14 +89,14 @@ fn answer_clipboard(
     interaction_frame(world);
 }
 
-/// How many text changes were published since `cursor`.
+/// How many text edits (`input` or `change`) were published since `cursor`.
 fn text_changes(world: &World, cursor: u64) -> usize {
     world
         .resource::<acacia_events::EngineEventQueue>()
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
-        .filter(|record| record.event.changed() == Some(UiPropertyId::TEXT))
+        .filter(|record| record.event.edited() == Some(UiPropertyId::TEXT))
         .count()
 }
 

@@ -303,6 +303,9 @@ pub struct MountedUiInstance {
     /// pointer is holding is not here: a press binds a pointer rather than a
     /// canvas, so `UiPointerCapture` keys it by the pointer that took it.
     pub hovered_node: Option<u32>,
+    /// Root-to-deepest ancestor chain currently hovered, paired with each
+    /// element's identity so recycled rows do not emit stale `pointerleave`s.
+    pub hovered_chain: Vec<(u32, acacia_ui_api::UiElementId)>,
     /// DOM node index of the control that currently holds keyboard focus, or
     /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
     /// One window's focus is one element, so a canvas taking it takes it from
@@ -339,6 +342,16 @@ pub struct MountedUiInstance {
     /// The focused field someone has typed into, which keeps that text in
     /// front of them until focus leaves it.
     pub(crate) typed_field: Option<TypedField>,
+    /// What the focused text field last committed.
+    pub(crate) focused_field_commit: Option<interaction::FocusedFieldCommit>,
+    /// The commit a field made as focus left it, published as `change` ahead
+    /// of the `blur` and `focusout` of the same move.
+    pub(crate) pending_field_commit: Option<interaction::FieldCommit>,
+    /// The slider a primary press is dragging, and the value it started at.
+    pub slider_drag_commit: Option<interaction::SliderDragCommit>,
+    /// The element the last click on this canvas landed on, which the next
+    /// click of a streak pairs with into a `dblclick`.
+    pub last_click: Option<acacia_ui_api::UiElementId>,
     /// Nodes recycled since the last gesture sync so `acacia-input` forgets them.
     pub forgotten_gesture_nodes: Vec<u32>,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -459,6 +472,7 @@ impl MountedUiInstance {
             generated: generated::GeneratedBoxes::default(),
             parts: parts::PartStyles::default(),
             hovered_node: None,
+            hovered_chain: Vec::new(),
             focused_node: None,
             logical_focus: None,
             pending_selections: Vec::new(),
@@ -471,6 +485,10 @@ impl MountedUiInstance {
             text_fields: HashMap::new(),
             pending_paste: None,
             typed_field: None,
+            focused_field_commit: None,
+            pending_field_commit: None,
+            slider_drag_commit: None,
+            last_click: None,
             forgotten_gesture_nodes: Vec::new(),
             drag: DragState::default(),
             scrollbar_grab: None,

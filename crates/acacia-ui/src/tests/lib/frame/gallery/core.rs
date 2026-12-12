@@ -403,6 +403,22 @@ pub(super) fn controls() {
 }
 
 pub(super) fn actions() {
+    let markup = concat!(
+        r#"<html><body><div id="scope" acacia-on-capture="focus" "#,
+        r#"acacia-on-stop-capture="scroll"><input></div></body></html>"#,
+    );
+    let (world, entity) = input_canvas(markup, 200, 100);
+    let state = canvas(&world, entity);
+    let scope = state.dom().node(node_index(&world, entity, "#scope"));
+    use acacia_ui_api::{UiEventId, UiEventPhase, UiEventSet};
+    assert_eq!(
+        scope.capture_events,
+        UiEventSet::of(UiEventId::Focus, UiEventPhase::Start)
+    );
+    assert_eq!(
+        scope.capture_stop_events,
+        UiEventSet::of(UiEventId::Scroll, UiEventPhase::Update)
+    );
     a_chord_stands_for_the_command_the_element_named();
     a_release_over_a_compatible_target_drops_on_it_and_then_ends();
     event_delivery::a_listening_ancestor_receives_a_copy_naming_where_it_happened();
@@ -436,7 +452,7 @@ pub(super) fn focus() {
 
 pub(super) fn popups() {
     acacia_ui_input::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it();
-    acacia_ui_input::test_support::popup_authored::context_press_opens_at_the_pointer_without_dismissing_its_own_menu();
+    acacia_ui_input::test_support::popup_authored::context_click_opens_at_the_pointer_without_dismissing_its_own_menu();
     acacia_ui_input::test_support::popup_authored::authored_dialog_submission_closes_and_restores_focus();
     an_open_popup_is_placed_against_the_anchor_it_was_given();
     escape_closes_the_topmost_popup_that_asked_for_it();

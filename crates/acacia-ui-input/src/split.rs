@@ -3,14 +3,37 @@ use acacia_ui_mount::mounted::MountedUiInstance;
 use acacia_ui_mount::mounted::interaction::SplitGrab;
 use acacia_ui_mount::systems::controls::split;
 
+pub(super) enum SplitPointerEvent {
+    Drag(u32, f32),
+    Commit(u32, f32),
+}
+
 pub(super) fn pointer(
     state: &mut MountedUiInstance,
     frame: &UiInputPointerFrame,
     target: Option<u32>,
     point: Option<[f32; 2]>,
-) -> Option<(u32, f32)> {
+) -> Option<SplitPointerEvent> {
     if frame.down.is_some() || !frame.any_held {
-        state.split_grabs.retain(|grab| grab.pointer != frame.pointer);
+        let mut released_grab = None;
+        state.split_grabs.retain(|grab| {
+            if grab.pointer != frame.pointer {
+                return true;
+            }
+            // A cancelled press lets go of the handle without committing.
+            if !frame.any_held && frame.down.is_none() && frame.cancel.is_none() {
+                released_grab = Some(*grab);
+            }
+            false
+        });
+        if let Some(grab) = released_grab
+            && let Ok(owner) = state.resolve(grab.element)
+        {
+            let current = super::controls::control_value(state.view(), owner);
+            if current != grab.initial_value {
+                return Some(SplitPointerEvent::Commit(owner, current));
+            }
+        }
     }
     let point = point?;
     if frame.down == Some(acacia_ui_api::UiPointerButton::Primary) {
@@ -31,10 +54,12 @@ pub(super) fn pointer(
                 && local[1] <= rect[1] + rect[3]
             {
                 let axis = split::axis(state.view(), owner);
+                let initial_value = super::controls::control_value(state.view(), owner);
                 state.split_grabs.push(SplitGrab {
                     pointer: frame.pointer,
                     element: state.identify(owner),
                     offset: local[axis] - rect[axis],
+                    initial_value,
                 });
             }
         }
@@ -69,7 +94,7 @@ pub(super) fn pointer(
     }
     let origin = [coordinates.border_box.x + first.x, coordinates.border_box.y + first.y][axis];
     let value = (local[axis] - grab.offset - origin) / length;
-    split::set_value(state, owner, value).map(|value| (owner, value))
+    split::set_value(state, owner, value).map(|value| SplitPointerEvent::Drag(owner, value))
 }
 
 pub(super) fn keyboard(state: &mut MountedUiInstance, keyboard: &UiInputKeyStep) -> Option<(u32, f32)> {

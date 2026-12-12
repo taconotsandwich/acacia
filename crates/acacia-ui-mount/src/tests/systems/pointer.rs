@@ -4,10 +4,7 @@ fn canvas_state_layout_root_follows_dom_root() {
     child.parent = Some(1);
     let mut body = crate::DomNode::new("body");
     body.children.push(0);
-    let dom = DomTree {
-        nodes: vec![child, body],
-        root: 1,
-    };
+    let dom = DomTree::from_nodes(vec![child, body], 1);
     let document = crate::test_support::from_dom(dom, Vec::new());
 
     let state = build_canvas_state_from_doc(

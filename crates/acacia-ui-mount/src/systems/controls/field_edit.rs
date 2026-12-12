@@ -8,8 +8,9 @@
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::{TextFieldChange, TextFieldOp, TextFieldState, TextSelection};
 
+use crate::action_events::UiActionSource;
 use crate::mounted::MountedUiInstance;
-use crate::mounted::interaction::{PendingTextSelection, TypedField};
+use crate::mounted::interaction::{FieldCommit, FocusedFieldCommit, PendingTextSelection, TypedField};
 
 /// Ask `control` for one thing and carry out what it answers.
 ///
@@ -121,8 +122,77 @@ pub(crate) fn set_aside_field(state: &mut MountedUiInstance, control: u32) {
     leave_field(state, control, TextFieldState::set_aside);
 }
 
+/// Record what `control` holds as it gains focus: the value its first
+/// `change` is measured against.
+pub(crate) fn capture_focused_commit(state: &mut MountedUiInstance, control: u32) {
+    if super::control_kind(state.view(), control) != Some(super::ControlKind::TextInput) {
+        return;
+    }
+    let (committed_text, committed_number) = field_value(state, control);
+    state.focused_field_commit = Some(FocusedFieldCommit {
+        control,
+        committed_text,
+        committed_number,
+    });
+}
+
+/// Take what `control` holds now as committed, when it is the focused field,
+/// so a write that publishes its own `change` (or none, being programmatic)
+/// leaves nothing for the next commit to report.
+pub fn sync_committed_baseline(state: &mut MountedUiInstance, control: u32) {
+    if state
+        .focused_field_commit
+        .as_ref()
+        .is_some_and(|commit| commit.control == control)
+    {
+        capture_focused_commit(state, control);
+    }
+}
+
+/// Commit the focused field `control`: what it holds that differs from its
+/// last commit becomes the new commit and is returned for publishing as
+/// `change` (HTML: a text control commits on Enter and on losing focus).
+pub fn commit_focused_field(state: &mut MountedUiInstance, control: u32) -> Option<FieldCommit> {
+    if !state
+        .focused_field_commit
+        .as_ref()
+        .is_some_and(|commit| commit.control == control)
+    {
+        return None;
+    }
+    let (text, number) = field_value(state, control);
+    let baseline = state.focused_field_commit.as_mut()?;
+    let text_changed = text != baseline.committed_text;
+    let number_changed = number != baseline.committed_number;
+    if !text_changed && !number_changed {
+        return None;
+    }
+    baseline.committed_text.clone_from(&text);
+    baseline.committed_number = number;
+    Some(FieldCommit {
+        control,
+        source: UiActionSource::new(state, control),
+        text: text_changed.then_some(text),
+        number: number.filter(|_| number_changed),
+    })
+}
+
+/// The text `control` holds, and its number when it is a numeric field.
+fn field_value(state: &MountedUiInstance, control: u32) -> (String, Option<f32>) {
+    let text = state.direct_text_content(control).unwrap_or_default();
+    let number =
+        super::field_variant::is_numeric(state.view(), control).then(|| super::control_value(state.view(), control));
+    (text, number)
+}
+
 fn leave_field(state: &mut MountedUiInstance, control: u32, leave: fn(&mut TextFieldState) -> TextFieldChange) {
     super::field_variant::finish_number(state, control);
+    // The commit is read before bound text queued while typing is written
+    // back, so the `change` a blur publishes carries what was typed.
+    if let Some(commit) = commit_focused_field(state, control) {
+        state.pending_field_commit = Some(commit);
+    }
+    state.focused_field_commit.take_if(|commit| commit.control == control);
     if let Some(TypedField { bound: Some(text), .. }) = state.typed_field.take_if(|typed| typed.control == control)
         && let Some(mut live) = state.live_node_mut(control)
     {

@@ -71,6 +71,7 @@ impl AcaciaApp {
                     &canvas,
                     self.input_queue.clone(),
                     window.clone(),
+                    self.event_proxy.clone(),
                 ));
             }
             self.web_frame_pump = Some(WebFramePump::start(
@@ -102,6 +103,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             event_loop.exit();
             return;
         }
+        self.pointer_conventions.refresh(event_loop);
         // winit reports aggregate UIApplication notifications on iOS. Only the
         // scene delegate owns that platform's window/surface lifecycle.
         #[cfg(target_os = "ios")]
@@ -305,6 +307,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 if !focused {
                     self.keyboard_modifiers.remove(&id);
                 }
+                // The user can change a setting only in another app, which
+                // had focus meanwhile.
+                if focused {
+                    self.pointer_conventions.refresh(event_loop);
+                }
                 #[cfg(all(target_os = "linux", feature = "x11"))]
                 if focused && let Some(labels) = &self.key_labels {
                     labels.window_focused(&self.input_queue);
@@ -423,9 +430,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.request_web_redraw();
             }
 
-            // Native touch (iOS/Android). The web build routes touch through the
-            // canvas pointer listeners in `WebInputBridge` instead, so this arm
-            // is compiled out there to avoid double-reporting the same contact.
+            // Native touch (iOS/Android). The web build routes touch, to
+            // gameplay and the window alike, through the canvas pointer
+            // listeners in `WebInputBridge` instead, so this arm is compiled
+            // out there to avoid double-reporting the same contact.
             #[cfg(not(target_arch = "wasm32"))]
             WindowEvent::Touch(touch) => {
                 let kind = match touch.phase {
@@ -539,6 +547,16 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         window.request_redraw();
                     }
                 }
+            }
+            #[cfg(target_os = "linux")]
+            AcaciaEvent::DoubleClickInterval(interval) => {
+                self.pointer_conventions.set_portal_interval(interval);
+                self.pointer_conventions.refresh(_event_loop);
+            }
+            #[cfg(target_arch = "wasm32")]
+            AcaciaEvent::WebPointer(event) => {
+                self.push_window_event(PRIMARY_WINDOW_ID, event);
+                self.request_web_redraw();
             }
             #[cfg(feature = "accessibility")]
             AcaciaEvent::Accessibility(event) => self.on_accessibility_event(event),

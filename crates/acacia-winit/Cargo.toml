@@ -41,6 +41,7 @@ pollster = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { workspace = true, default-features = false, features = ["android-native-activity", "rwh_06"] }
+jni = "=0.22.4"
 
 [target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
 objc2 = "=0.6.5"
@@ -61,6 +62,9 @@ xkbcommon-dl = { version = "=0.4.2", optional = true }
 # On Wayland the keymap comes over winit's own display, on a second queue.
 wayland-backend = { version = "=0.3.17", features = ["client_system"], optional = true }
 wayland-client = { version = "=0.31.15", optional = true }
+# GNOME keeps its pointer settings where a Wayland client reads them only
+# through the desktop's settings portal, over the session bus.
+zbus = { version = "5.19.0", default-features = false, features = ["async-io"] }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 copypasta = { version = "=0.10.2", default-features = false }

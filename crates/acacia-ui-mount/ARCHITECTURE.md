@@ -35,9 +35,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
+- `UiActionSink`: capture, target and bubble dispatch of `acacia-on` events.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
-  copies, and per-view `selection_anchor` / `set_selection_anchor`.
+  copies, hover chain, commit baselines, last click and selection anchors.
 - `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot handle, paint split.
 - `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`),
   `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.
@@ -48,8 +49,7 @@ Package: `acacia-ui`. Zone: runtime.
    extensions, script commands, popup state, prompts and CSS loads run.
 2. `ui_style_resolution_system`, then fonts, `ui_layout_system`,
    `ui_text_shaping_system` and `ui_popup_placement_system`.
-3. Post-cursor: semantics, accessibility publish, audio cues and
-   `ui_motion_frame_system`.
+3. Post-cursor: semantics, accessibility, audio cues, `ui_motion_frame_system`.
 4. `PreRender`: `ui_surface_layout_system` and `ui_element_image_system`
    run before `acacia-ui-draw` paints.
 

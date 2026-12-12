@@ -54,8 +54,8 @@ impl ScaleControl {
                         .unwrap_or_else(|| Err("Editor session has stopped".into())),
                 );
             }
-            ("game-scale", (UiEventId::Change, UiEventPhase::End), Some(UiActionPayloadData::Value(value)))
-                if event.changed() == Some(UiPropertyId::VALUE) =>
+            ("game-scale", (UiEventId::Input, UiEventPhase::End), Some(UiActionPayloadData::Value(value)))
+                if event.subject() == UiPropertyId::VALUE.get() =>
             {
                 let Ok(UiValueData::Number(value)) = value.data() else {
                     return None;

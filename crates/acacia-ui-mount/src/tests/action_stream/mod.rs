@@ -346,6 +346,7 @@ fn a_copy_for_a_listening_ancestor_reads_back_whole() {
                     authored_id: "form".to_owned(),
                     ..Default::default()
                 },
+                ..Default::default()
             }],
             ..Default::default()
         },
@@ -464,5 +465,192 @@ fn canvas_mount_and_unmount_target_body_authored_id_for_html_documents() {
     assert_eq!(
         message_end.string(events_end[0].authored_id).expect("authored id"),
         "point-overlay"
+    );
+}
+
+fn mounted(html: &str) -> crate::MountedUiInstance {
+    let doc = crate::test_support::document(html);
+    let canvas = crate::canvas::UICanvas {
+        document: acacia_loader::Handle::new(acacia_core::AssetId::new()),
+        mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+        scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
+        sort_layer: 0,
+        sort_order: 0,
+        target_camera: None,
+        world_placement: None,
+        reference_resolution: [200.0, 200.0],
+        screen_match_mode: crate::canvas::CanvasScreenMatchMode::MatchWidthOrHeight,
+        match_width_or_height: 0.5,
+        pixels_per_unit: 100.0,
+        world_size: [1.0, 1.0],
+        depth_test: false,
+        face_camera: false,
+        clock: None,
+    };
+    crate::systems::build_canvas_state_from_doc(&doc, None, crate::systems::UICanvasBuildConfig::from_canvas(&canvas))
+}
+
+#[test]
+fn push_node_enforces_capture_target_bubble_and_non_bubbling_rules() {
+    let html = concat!(
+        r#"<html><body>"#,
+        r#"<div id="outer" acacia-on-capture="click scroll" acacia-on="click scroll">"#,
+        r#"<div id="middle" acacia-on-capture="click scroll" acacia-on="click scroll">"#,
+        r#"<div id="inner"></div></div></div></body></html>"#,
+    );
+    let state = mounted(html);
+    let [outer, middle, inner] = ["#outer", "#middle", "#inner"].map(|sel| {
+        state
+            .dom()
+            .nodes
+            .iter()
+            .position(|node| node.id.as_deref() == Some(&sel[1..]))
+            .unwrap() as u32
+    });
+    let mut queue = EngineEventQueue::new();
+    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+
+    // Bubbling click: Capture(outer) -> Capture(middle) -> Target(inner) -> Bubble(middle) -> Bubble(outer).
+    assert!(sink.push_node(
+        &state,
+        canvas_entity(),
+        inner,
+        0,
+        UiEventId::Click.at(UiEventPhase::End),
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0))),
+    ));
+    let clicks: Vec<_> = queue
+        .current_frame_ui_actions()
+        .into_iter()
+        .map(|rec| (rec.node, rec.event.dispatch_phase, rec.event.origin))
+        .collect();
+    let origin = state.identify(inner);
+    assert_eq!(
+        clicks,
+        [
+            (outer, acacia_ui_api::UiDispatchPhase::Capture, origin),
+            (middle, acacia_ui_api::UiDispatchPhase::Capture, origin),
+            (inner, acacia_ui_api::UiDispatchPhase::Target, origin),
+            (middle, acacia_ui_api::UiDispatchPhase::Bubble, origin),
+            (outer, acacia_ui_api::UiDispatchPhase::Bubble, origin),
+        ]
+    );
+
+    // Non-bubbling scroll: Capture(outer) -> Capture(middle) -> Target(inner); NO bubble!
+    queue.begin_frame();
+    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    assert!(sink.push_node(
+        &state,
+        canvas_entity(),
+        inner,
+        0,
+        UiEventId::Scroll.at(UiEventPhase::Update),
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Scroll(acacia_ui_api::UiActionScroll {
+            delta_x: 0.0,
+            delta_y: 12.0,
+        })),
+    ));
+    let scrolls: Vec<_> = queue
+        .current_frame_ui_actions()
+        .into_iter()
+        .map(|rec| (rec.node, rec.event.dispatch_phase))
+        .collect();
+    assert_eq!(
+        scrolls,
+        [
+            (outer, acacia_ui_api::UiDispatchPhase::Capture),
+            (middle, acacia_ui_api::UiDispatchPhase::Capture),
+            (inner, acacia_ui_api::UiDispatchPhase::Target),
+        ]
+    );
+
+    // Capture stop at outer halts before middle, target, and bubble.
+    let stopped_html = concat!(
+        r#"<html><body>"#,
+        r#"<div id="outer" acacia-on-capture="click" acacia-on-stop-capture="click">"#,
+        r#"<div id="middle" acacia-on-capture="click" acacia-on="click">"#,
+        r#"<div id="inner"></div></div></div></body></html>"#,
+    );
+    let stopped_state = mounted(stopped_html);
+    let [outer, inner] = ["#outer", "#inner"].map(|sel| {
+        stopped_state
+            .dom()
+            .nodes
+            .iter()
+            .position(|node| node.id.as_deref() == Some(&sel[1..]))
+            .unwrap() as u32
+    });
+    queue.begin_frame();
+    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    assert!(sink.push_node(
+        &stopped_state,
+        canvas_entity(),
+        inner,
+        0,
+        UiEventId::Click.at(UiEventPhase::End),
+        UiActionModifiers::EMPTY,
+        UiActionPayload::new(UiActionPayloadData::Pointer(facts(0.0, 0.0))),
+    ));
+    let stopped: Vec<_> = queue
+        .current_frame_ui_actions()
+        .into_iter()
+        .map(|rec| (rec.node, rec.event.dispatch_phase))
+        .collect();
+    assert_eq!(stopped, [(outer, acacia_ui_api::UiDispatchPhase::Capture)]);
+}
+
+#[test]
+fn focus_change_emits_blur_focusout_focus_focusin_in_web_order_and_bubbles_only_in_out() {
+    let html = concat!(
+        r#"<html><body>"#,
+        r#"<div id="form" acacia-on="focus blur focusin focusout">"#,
+        r#"<input id="a"><input id="b">"#,
+        r#"</div></body></html>"#,
+    );
+    let state = mounted(html);
+    let [form, a, b] = ["#form", "#a", "#b"].map(|sel| {
+        state
+            .dom()
+            .nodes
+            .iter()
+            .position(|node| node.id.as_deref() == Some(&sel[1..]))
+            .unwrap() as u32
+    });
+    let (a_id, b_id) = (state.identify(a), state.identify(b));
+    let mut queue = EngineEventQueue::new();
+    let mut sink = crate::action_events::UiActionSink::new(&mut queue);
+    crate::systems::focus::push_focus_change(
+        Some(&mut sink),
+        canvas_entity(),
+        acacia_window::PRIMARY_WINDOW_ID,
+        UiActionModifiers::EMPTY,
+        Some(crate::UiActionSource::new(&state, a)),
+        Some(crate::UiActionSource::new(&state, b)),
+    );
+    let actions: Vec<_> = queue
+        .current_frame_ui_actions()
+        .into_iter()
+        .map(|rec| {
+            let related = match rec.event.payload.data().unwrap() {
+                UiActionPayloadData::Focus(rel) => rel.get(),
+                other => panic!("expected focus payload, got {other:?}"),
+            };
+            (rec.node, rec.event.what(), rec.event.dispatch_phase, related)
+        })
+        .collect();
+    use acacia_ui_api::UiDispatchPhase as DP;
+    assert_eq!(
+        actions,
+        [
+            (a, (UiEventId::Focus, UiEventPhase::End), DP::Target, Some(b_id)),
+            (a, (UiEventId::FocusOut, UiEventPhase::End), DP::Target, Some(b_id)),
+            (form, (UiEventId::FocusOut, UiEventPhase::End), DP::Bubble, Some(b_id)),
+            (b, (UiEventId::Focus, UiEventPhase::Start), DP::Target, Some(a_id)),
+            (b, (UiEventId::FocusIn, UiEventPhase::End), DP::Target, Some(a_id)),
+            (form, (UiEventId::FocusIn, UiEventPhase::End), DP::Bubble, Some(a_id)),
+        ]
     );
 }

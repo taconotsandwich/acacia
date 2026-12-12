@@ -265,9 +265,9 @@ impl AudioPanel for ConsolePanel {
 
     fn action(&mut self, host: &mut PanelHost<'_>, action: UiActionEvent<'_>) -> Result<(), String> {
         let id = action.authored_id()?.to_string();
-        let changed = action.event.changed();
+        let subject = action.event.subject;
         match action.event.what() {
-            (UiEventId::Change, UiEventPhase::End) if changed == Some(UiPropertyId::TEXT) => {
+            (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::TEXT.get() => {
                 let text = action_text(&action)?.unwrap_or_default();
                 match id.as_str() {
                     BUS => self.bus = text,
@@ -276,7 +276,7 @@ impl AudioPanel for ConsolePanel {
                 }
                 self.present(host)
             }
-            (UiEventId::Change, UiEventPhase::End) if changed == Some(UiPropertyId::VALUE) => {
+            (UiEventId::Input, UiEventPhase::End) if subject == UiPropertyId::VALUE.get() => {
                 let strip = match id.as_str() {
                     BUS_FADER => self.bus_strip(),
                     VCA_FADER => self.vca_strip(),

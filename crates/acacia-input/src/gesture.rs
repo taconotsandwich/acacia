@@ -137,6 +137,8 @@ struct PointerSample {
     position: Option<[f32; 2]>,
     delta: [f32; 2],
     any_held: bool,
+    /// The platform cancelled the contact's press this step.
+    canceled: bool,
     buttons: UiPointerButtons,
     pressure: UiUnitScalar,
     click_count: u32,
@@ -323,7 +325,8 @@ impl SurfaceGestures {
             .pointers
             .map(|ptr| self.contact(ptr).filter(|_| is_held(samples, ptr)));
         let [Some(first), Some(second)] = held else {
-            let phase = if env.accepts_input(pinch.node) {
+            let canceled = pinch.pointers.iter().any(|&ptr| is_canceled(samples, ptr));
+            let phase = if env.accepts_input(pinch.node) && !canceled {
                 UiEventPhase::End
             } else {
                 UiEventPhase::Cancel
@@ -359,6 +362,7 @@ impl SurfaceGestures {
             events.push(UiGestureEvent::Pinch {
                 phase: UiEventPhase::Start,
                 node: pinch.node,
+                pointers: pinch.pointers.map(UiPointerId::new),
                 pinch: reported,
             });
             return;
@@ -376,6 +380,7 @@ impl SurfaceGestures {
         events.push(UiGestureEvent::Pinch {
             phase: UiEventPhase::Update,
             node: pinch.node,
+            pointers: pinch.pointers.map(UiPointerId::new),
             pinch: reported,
         });
     }
@@ -415,6 +420,7 @@ impl SurfaceGestures {
             events.push(UiGestureEvent::Pinch {
                 phase,
                 node: pinch.node,
+                pointers: pinch.pointers.map(UiPointerId::new),
                 pinch: pinch.reported,
             });
         }
@@ -431,6 +437,11 @@ impl SurfaceGestures {
             return UiPanned::Nothing;
         };
         if !env.accepts_input(pan.node) {
+            self.finish_pan(UiEventPhase::Cancel, events);
+            return UiPanned::Nothing;
+        }
+        if is_canceled(samples, pan.pointer) {
+            // A cancelled contact never let go, so nothing flings.
             self.finish_pan(UiEventPhase::Cancel, events);
             return UiPanned::Nothing;
         }
@@ -504,7 +515,11 @@ impl SurfaceGestures {
             if contact.role != ContactRole::Undecided || length(contact.travel()) > TAP_SLOP {
                 continue;
             }
-            let Some(pos) = find_sample(samples, contact.pointer).and_then(|sample| sample.position) else {
+            // A cancelled contact taps nothing.
+            let Some(pos) = find_sample(samples, contact.pointer)
+                .filter(|sample| !sample.canceled)
+                .and_then(|sample| sample.position)
+            else {
                 continue;
             };
             if !env.release_lands(contact.node, pos) || !env.accepts_input(contact.node) {
@@ -548,6 +563,7 @@ impl GestureRecognizer {
                 position: (!p.away).then_some(p.position),
                 delta: p.delta,
                 any_held: p.any_held,
+                canceled: p.cancel.is_some(),
                 buttons: p.buttons,
                 pressure: p.pressure,
                 click_count: p.click_count,
@@ -628,6 +644,7 @@ impl GestureRecognizer {
                 position: (!pointer.sample.outside).then_some(pos),
                 delta,
                 any_held: held,
+                canceled: !held && pointer.transitions.iter().any(|edge| edge.canceled),
                 buttons: ui_buttons_from_mask(pointer.sample.buttons_mask),
                 pressure: ui_pressure(pointer.sample.pressure),
                 click_count: 1,
@@ -657,15 +674,12 @@ impl GestureRecognizer {
                         delta: [facts.delta_x, facts.delta_y],
                     });
                 }
-                UiGestureEvent::Pinch { phase, pinch, .. } => {
-                    let pointers = self
-                        .surfaces
-                        .get(&surface_key)
-                        .and_then(|s| s.pinch)
-                        .map_or([0, 0], |p| p.pointers);
+                UiGestureEvent::Pinch {
+                    phase, pointers, pinch, ..
+                } => {
                     frame.pinches.push(GameplayPinch {
                         phase: phase.into(),
-                        pointers,
+                        pointers: pointers.map(UiPointerId::get),
                         center: [pinch.center_x, pinch.center_y],
                         scale: pinch.scale,
                         rotation_radians: pinch.rotation_radians,
@@ -768,6 +782,10 @@ fn find_sample(samples: &[PointerSample], pointer: u64) -> Option<PointerSample>
 
 fn is_held(samples: &[PointerSample], pointer: u64) -> bool {
     find_sample(samples, pointer).is_some_and(|s| s.any_held)
+}
+
+fn is_canceled(samples: &[PointerSample], pointer: u64) -> bool {
+    find_sample(samples, pointer).is_some_and(|s| s.canceled)
 }
 
 fn pair_geometry(first: Contact, second: Contact) -> (f32, f32, [f32; 2]) {

@@ -215,6 +215,14 @@ internal static class UiAbi
         internal const uint RowResize = 16;
         internal const uint Hidden = 17;
     }
+    internal static class UiWheelDeltaMode
+    {
+        internal const int Size = 4;
+        internal const int Align = 4;
+        internal const uint Pixel = 0;
+        internal const uint Line = 1;
+        internal const uint Page = 2;
+    }
     internal static class UiPointerFacts
     {
         internal const int Size = 48;
@@ -902,6 +910,16 @@ internal static class UiAbi
         internal const int @popup = 0;
         internal const int @reason = 16;
     }
+    internal static class UiActionWheel
+    {
+        internal const int Size = 64;
+        internal const int Align = 8;
+        internal const int @facts = 0;
+        internal const int @delta_x = 48;
+        internal const int @delta_y = 52;
+        internal const int @delta_mode = 56;
+        internal const int @reserved = 60;
+    }
     internal static class UiActionPayloadKind
     {
         internal const int Size = 4;
@@ -916,6 +934,7 @@ internal static class UiAbi
         internal const uint Command = 7;
         internal const uint Drag = 8;
         internal const uint Popup = 9;
+        internal const uint Wheel = 10;
     }
     internal static class UiActionPayload
     {
@@ -932,6 +951,7 @@ internal static class UiAbi
         internal const uint Command = 7;
         internal const uint Drag = 8;
         internal const uint Popup = 9;
+        internal const uint Wheel = 10;
     }
     internal static class UiEventId
     {
@@ -956,6 +976,12 @@ internal static class UiAbi
         internal const uint Animation = 16;
         internal const uint Layout = 17;
         internal const uint Load = 18;
+        internal const uint Input = 19;
+        internal const uint DoubleClick = 20;
+        internal const uint ContextMenu = 21;
+        internal const uint Wheel = 22;
+        internal const uint FocusIn = 23;
+        internal const uint FocusOut = 24;
     }
     internal static class UiEventPhase
     {
@@ -966,9 +992,17 @@ internal static class UiAbi
         internal const uint End = 2;
         internal const uint Cancel = 3;
     }
+    internal static class UiDispatchPhase
+    {
+        internal const int Size = 4;
+        internal const int Align = 4;
+        internal const uint Capture = 0;
+        internal const uint Target = 1;
+        internal const uint Bubble = 2;
+    }
     internal static class UiActionEvent
     {
-        internal const int Size = 264;
+        internal const int Size = 272;
         internal const int Align = 8;
         internal const int @frame = 0;
         internal const int @sequence = 8;
@@ -983,6 +1017,8 @@ internal static class UiAbi
         internal const int @authored_id = 200;
         internal const int @collection_view = 208;
         internal const int @collection_key = 232;
+        internal const int @dispatch_phase = 264;
+        internal const int @reserved = 268;
     }
     internal static class UiActionCursorOverrun
     {
@@ -1482,6 +1518,7 @@ internal static class UiAbi
             case (11, 2): payload = 8; return true;
             case (11, 3): payload = 8; return true;
             case (12, 0): payload = 8; return true;
+            case (12, 1): payload = 8; return true;
             case (12, 2): payload = 8; return true;
             case (12, 3): payload = 8; return true;
             case (13, 0): payload = 9; return true;
@@ -1497,6 +1534,12 @@ internal static class UiAbi
             case (16, 2): payload = 0; return true;
             case (16, 3): payload = 0; return true;
             case (17, 2): payload = 0; return true;
+            case (19, 2): payload = 6; return true;
+            case (20, 2): payload = 2; return true;
+            case (21, 2): payload = 2; return true;
+            case (22, 2): payload = 10; return true;
+            case (23, 2): payload = 5; return true;
+            case (24, 2): payload = 5; return true;
             default: payload = 0; return false;
         }
     }
@@ -1524,6 +1567,12 @@ public enum UiEventId : uint
     Animation = 16,
     Layout = 17,
     Load = 18,
+    Input = 19,
+    DoubleClick = 20,
+    ContextMenu = 21,
+    Wheel = 22,
+    FocusIn = 23,
+    FocusOut = 24,
 }
 
 /// <summary>Which stage of an event an action reports.</summary>
@@ -1533,6 +1582,22 @@ public enum UiEventPhase : uint
     Update = 1,
     End = 2,
     Cancel = 3,
+}
+
+/// <summary>Which part of DOM dispatch delivered an action.</summary>
+public enum UiDispatchPhase : uint
+{
+    Capture = 0,
+    Target = 1,
+    Bubble = 2,
+}
+
+/// <summary>Unit of the horizontal and vertical wheel deltas.</summary>
+public enum UiWheelDeltaMode : uint
+{
+    Pixel = 0,
+    Line = 1,
+    Page = 2,
 }
 
 /// <summary>Why the UI refused a command.</summary>
@@ -1647,4 +1712,100 @@ public enum UiPointerButtons : uint
     Auxiliary = 1u << 2,
     Back = 1u << 3,
     Forward = 1u << 4,
+}
+
+/// <summary>How a published UI event travels, from the engine's event table.</summary>
+public static class UiEventIdExtensions
+{
+    /// <summary>Whether the published event at <paramref name="phase"/> bubbles.</summary>
+    public static bool Bubbles(this UiEventId id, UiEventPhase phase) => (id, phase) switch
+    {
+        (UiEventId.Hover, UiEventPhase.Update) => true,
+        (UiEventId.Press, UiEventPhase.Start) => true,
+        (UiEventId.Press, UiEventPhase.End) => true,
+        (UiEventId.Press, UiEventPhase.Cancel) => true,
+        (UiEventId.Click, UiEventPhase.End) => true,
+        (UiEventId.Pan, UiEventPhase.Start) => true,
+        (UiEventId.Pan, UiEventPhase.Update) => true,
+        (UiEventId.Pan, UiEventPhase.End) => true,
+        (UiEventId.Pan, UiEventPhase.Cancel) => true,
+        (UiEventId.Pinch, UiEventPhase.Start) => true,
+        (UiEventId.Pinch, UiEventPhase.Update) => true,
+        (UiEventId.Pinch, UiEventPhase.End) => true,
+        (UiEventId.Pinch, UiEventPhase.Cancel) => true,
+        (UiEventId.Change, UiEventPhase.End) => true,
+        (UiEventId.Command, UiEventPhase.End) => true,
+        (UiEventId.Submit, UiEventPhase.End) => true,
+        (UiEventId.Drag, UiEventPhase.Start) => true,
+        (UiEventId.Drag, UiEventPhase.Update) => true,
+        (UiEventId.Drag, UiEventPhase.End) => true,
+        (UiEventId.Drag, UiEventPhase.Cancel) => true,
+        (UiEventId.DragOver, UiEventPhase.Start) => true,
+        (UiEventId.DragOver, UiEventPhase.Update) => true,
+        (UiEventId.DragOver, UiEventPhase.End) => true,
+        (UiEventId.DragOver, UiEventPhase.Cancel) => true,
+        (UiEventId.Key, UiEventPhase.Start) => true,
+        (UiEventId.Key, UiEventPhase.End) => true,
+        (UiEventId.Key, UiEventPhase.Cancel) => true,
+        (UiEventId.Transition, UiEventPhase.Start) => true,
+        (UiEventId.Transition, UiEventPhase.End) => true,
+        (UiEventId.Transition, UiEventPhase.Cancel) => true,
+        (UiEventId.Animation, UiEventPhase.Start) => true,
+        (UiEventId.Animation, UiEventPhase.Update) => true,
+        (UiEventId.Animation, UiEventPhase.End) => true,
+        (UiEventId.Animation, UiEventPhase.Cancel) => true,
+        (UiEventId.Input, UiEventPhase.End) => true,
+        (UiEventId.DoubleClick, UiEventPhase.End) => true,
+        (UiEventId.ContextMenu, UiEventPhase.End) => true,
+        (UiEventId.Wheel, UiEventPhase.End) => true,
+        (UiEventId.FocusIn, UiEventPhase.End) => true,
+        (UiEventId.FocusOut, UiEventPhase.End) => true,
+        _ => false,
+    };
+
+    /// <summary>Whether the published event at <paramref name="phase"/> is composed.</summary>
+    public static bool Composed(this UiEventId id, UiEventPhase phase) => (id, phase) switch
+    {
+        (UiEventId.Hover, UiEventPhase.Update) => true,
+        (UiEventId.Press, UiEventPhase.Start) => true,
+        (UiEventId.Press, UiEventPhase.End) => true,
+        (UiEventId.Press, UiEventPhase.Cancel) => true,
+        (UiEventId.Click, UiEventPhase.End) => true,
+        (UiEventId.Pan, UiEventPhase.Start) => true,
+        (UiEventId.Pan, UiEventPhase.Update) => true,
+        (UiEventId.Pan, UiEventPhase.End) => true,
+        (UiEventId.Pan, UiEventPhase.Cancel) => true,
+        (UiEventId.Pinch, UiEventPhase.Start) => true,
+        (UiEventId.Pinch, UiEventPhase.Update) => true,
+        (UiEventId.Pinch, UiEventPhase.End) => true,
+        (UiEventId.Pinch, UiEventPhase.Cancel) => true,
+        (UiEventId.Focus, UiEventPhase.Start) => true,
+        (UiEventId.Focus, UiEventPhase.End) => true,
+        (UiEventId.Command, UiEventPhase.End) => true,
+        (UiEventId.Drag, UiEventPhase.Start) => true,
+        (UiEventId.Drag, UiEventPhase.Update) => true,
+        (UiEventId.Drag, UiEventPhase.End) => true,
+        (UiEventId.Drag, UiEventPhase.Cancel) => true,
+        (UiEventId.DragOver, UiEventPhase.Start) => true,
+        (UiEventId.DragOver, UiEventPhase.Update) => true,
+        (UiEventId.DragOver, UiEventPhase.End) => true,
+        (UiEventId.DragOver, UiEventPhase.Cancel) => true,
+        (UiEventId.Key, UiEventPhase.Start) => true,
+        (UiEventId.Key, UiEventPhase.End) => true,
+        (UiEventId.Key, UiEventPhase.Cancel) => true,
+        (UiEventId.Transition, UiEventPhase.Start) => true,
+        (UiEventId.Transition, UiEventPhase.End) => true,
+        (UiEventId.Transition, UiEventPhase.Cancel) => true,
+        (UiEventId.Animation, UiEventPhase.Start) => true,
+        (UiEventId.Animation, UiEventPhase.Update) => true,
+        (UiEventId.Animation, UiEventPhase.End) => true,
+        (UiEventId.Animation, UiEventPhase.Cancel) => true,
+        (UiEventId.Input, UiEventPhase.End) => true,
+        (UiEventId.DoubleClick, UiEventPhase.End) => true,
+        (UiEventId.ContextMenu, UiEventPhase.End) => true,
+        (UiEventId.Wheel, UiEventPhase.End) => true,
+        (UiEventId.FocusIn, UiEventPhase.End) => true,
+        (UiEventId.FocusOut, UiEventPhase.End) => true,
+        _ => false,
+    };
 }

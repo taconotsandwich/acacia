@@ -60,6 +60,19 @@ impl PointerMultiTapTracker {
         }
     }
 
+    /// Takes the platform's double-click limits, `tap_delay` in seconds and
+    /// `slop` in logical pixels, for every streak from here on.
+    pub fn set_thresholds(&mut self, tap_delay: f64, slop: f32) {
+        self.tap_delay = tap_delay.max(0.0);
+        self.slop = slop.max(0.0);
+    }
+
+    /// Forgets the streak of `pointer` on `window`: a cancelled press counts
+    /// toward no multi-tap, and the next press starts a new streak.
+    pub fn cancel_pointer(&mut self, window: u64, pointer: u64) {
+        self.pointers.remove(&(window, pointer));
+    }
+
     /// Resets all multi-tap streaks belonging to `window` (for example on focus loss).
     pub fn reset_window(&mut self, window: u64) {
         self.pointers.retain(|&(win, _), _| win != window);

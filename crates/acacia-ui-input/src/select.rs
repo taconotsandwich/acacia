@@ -403,7 +403,7 @@ fn changed(
     select: u32,
     modifiers: acacia_ui_api::UiActionModifiers,
 ) {
-    acacia_ui_mount::systems::selection_actions::publish(
+    acacia_ui_mount::systems::selection_actions::publish_select(
         state,
         stream,
         canvas,

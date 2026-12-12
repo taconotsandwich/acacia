@@ -36,6 +36,14 @@ pub fn try_presentation_collection_focus(
     let next = crate::UiActionSource::new(state, target);
     let element = next.element;
     if previous.as_ref().map(|source| source.element) != Some(element) {
+        let mut stream = stream;
+        crate::systems::focus::flush_field_commit(
+            state,
+            stream.as_deref_mut(),
+            canvas,
+            state.target_window,
+            acacia_ui_api::UiActionModifiers::EMPTY,
+        );
         crate::systems::focus::push_focus_change(
             stream,
             canvas,

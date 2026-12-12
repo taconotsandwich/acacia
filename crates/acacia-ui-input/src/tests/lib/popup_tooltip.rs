@@ -163,6 +163,7 @@ fn raising_a_menu_puts_the_tooltip_away() {
     rest(&mut world, [290.0, 30.0]);
     assert!(open(&world, canvas, "#lid-tip"));
     point(&mut world, [290.0, 30.0], &["RightButton"]);
+    rest(&mut world, [290.0, 30.0]);
     assert!(open(&world, canvas, "#menu"));
     assert!(!open(&world, canvas, "#lid-tip"));
     point(&mut world, [390.0, 150.0], &["LeftButton"]);

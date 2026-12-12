@@ -86,6 +86,14 @@ enum AcaciaEvent {
     Clipboard(AcaciaWindowId, WindowClipboardResult),
     #[cfg(not(target_arch = "wasm32"))]
     SurfaceReady(AcaciaWindowId),
+    /// Pointer input a canvas listener read for the primary window, which
+    /// winit does not report.
+    #[cfg(target_arch = "wasm32")]
+    WebPointer(WindowEventKind),
+    /// The desktop's settings portal stated its double-click interval, in
+    /// seconds; None when it states none.
+    #[cfg(target_os = "linux")]
+    DoubleClickInterval(Option<f64>),
     /// A platform accessibility client woke up, or asked something of a window.
     #[cfg(feature = "accessibility")]
     Accessibility(AccessKitEvent),
@@ -114,6 +122,7 @@ mod ios_scene;
 mod key_labels;
 mod menu;
 mod monitor;
+mod pointer_conventions;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
@@ -296,6 +305,9 @@ struct AcaciaApp {
     /// gains focus, and Wayland when the compositor sends a new keymap.
     #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
     key_labels: Option<key_labels::linux::LinuxKeyLabels>,
+    /// Where the platform keeps its double-click limits, and the limits it
+    /// stated when the app last started, resumed or gained focus.
+    pointer_conventions: pointer_conventions::PointerConventions,
 }
 
 #[cfg(feature = "accessibility")]

@@ -6,9 +6,7 @@ use acacia_input_core::key_labels::KeyLabels;
 use acacia_input_core::provider::{ControlInfo, DeviceInfo, InputProvider, QueuedInputEvent, RawInputEvent};
 use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
 use acacia_input_core::types::{ActionValue, ControlBindingKind};
-#[cfg(any(not(target_arch = "wasm32"), test))]
-use acacia_window::PointerButton;
-use acacia_window::{PointerId, PointerKind, WindowEventKind, WindowWheelPhase, WindowWheelUnit};
+use acacia_window::{PointerButton, PointerId, PointerKind, WindowEventKind, WindowWheelPhase, WindowWheelUnit};
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{KeyCode, ModifiersState};
 
@@ -479,7 +477,6 @@ pub(super) fn emit_touch_control_events(
 /// The window pointer identity of one finger slot. Slot 0 is not the mouse:
 /// [`PointerId::MOUSE`] is reserved, so contacts number from one and a
 /// touch never collapses onto the cursor.
-#[cfg(any(not(target_arch = "wasm32"), test))]
 pub(super) fn touch_pointer_id(slot: usize) -> PointerId {
     PointerId(slot as u64 + 1)
 }
@@ -489,9 +486,9 @@ pub(super) fn touch_pointer_id(slot: usize) -> PointerId {
 ///
 /// A contact is a pointer with its own identity: it reports where it is and
 /// what force it carries, and its life as a press begins and ends with the
-/// contact. A canceled contact is already gone, so it only releases -- its last
-/// location says nothing about where the finger went.
-#[cfg(any(not(target_arch = "wasm32"), test))]
+/// contact. A canceled contact is already gone, so it only cancels its press --
+/// its last location says nothing about where the finger went, and it never
+/// let go.
 pub(super) fn touch_window_events(
     slot: usize,
     kind: TouchKind,
@@ -518,8 +515,50 @@ pub(super) fn touch_window_events(
         TouchKind::Began => vec![moved, contact(true)],
         TouchKind::Moved => vec![moved],
         TouchKind::Ended => vec![moved, contact(false)],
-        TouchKind::Canceled => vec![contact(false)],
+        TouchKind::Canceled => vec![WindowEventKind::PointerCancel {
+            pointer,
+            kind: PointerKind::Touch,
+        }],
     }
+}
+
+/// Where a browser pointer event at CSS `offset` in the canvas lands in the
+/// window: the offset times `device_pixel_ratio`, where winit places the
+/// mouse, whatever scale the canvas renders at. A finger and the mouse at
+/// one spot then press the same element there.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(super) fn web_window_pointer_position(offset: [f64; 2], device_pixel_ratio: f64) -> [f32; 2] {
+    [
+        (offset[0] * device_pixel_ratio) as f32,
+        (offset[1] * device_pixel_ratio) as f32,
+    ]
+}
+
+/// The window events for one browser pointer event of a `pointer_type`
+/// pointer in `phase` at window `position`, which winit leaves out.
+///
+/// winit reports no finger on the web, so a finger holding finger slot
+/// `slot` is the window's touch pointer of that slot, as a native contact
+/// is. winit reports a mouse's and a pen's presses as the mouse's but not
+/// their cancel, which ends the mouse's press.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(super) fn web_window_pointer_events(
+    pointer_type: &str,
+    phase: TouchKind,
+    slot: Option<usize>,
+    position: [f32; 2],
+    pressure: Option<f32>,
+) -> Vec<WindowEventKind> {
+    if pointer_type == "touch" {
+        return slot.map_or_else(Vec::new, |slot| touch_window_events(slot, phase, position, pressure));
+    }
+    if phase == TouchKind::Canceled {
+        return vec![WindowEventKind::PointerCancel {
+            pointer: PointerId::MOUSE,
+            kind: PointerKind::Mouse,
+        }];
+    }
+    Vec::new()
 }
 
 /// Translate one winit wheel report into the window event the frame retains.

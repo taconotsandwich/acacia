@@ -498,7 +498,10 @@ pub(super) fn handle(
         *picker = None;
         return Some(result);
     }
-    if matches!(id, "picker-filter" | "component-filter") && event.changed() == Some(UiPropertyId::TEXT) {
+    if matches!(id, "picker-filter" | "component-filter")
+        && event.what() == (UiEventId::Input, UiEventPhase::End)
+        && event.subject() == UiPropertyId::TEXT.get()
+    {
         current.view.filter = event.text()?.to_owned();
         return Some(Ok(()));
     }

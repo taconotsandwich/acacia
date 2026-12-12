@@ -2,6 +2,7 @@
 //! happened on: what each pointer is over, what the primary pointer does
 //! there, and what the keys do.
 
+use acacia_ui_api::UiPointerButton;
 use acacia_ui_api::input_port::{UiInputDeviceKind, UiTextInputPurpose};
 use acacia_ui_mount::screen_flow::UiScreenStack;
 
@@ -119,6 +120,8 @@ pub(super) fn route_step(
         let mut presses = popup::PressWitness::default();
         let mut field_escape_consumed = false;
         let mut carried = super::scrolling::Carried::new();
+        captures.travel(window, &pointers.all);
+        let macos = cfg!(target_os = "macos");
 
         for &entity in canvases {
             let covered = focus::settle::covered_with_screens(&store, screens_ref, entity);
@@ -151,6 +154,19 @@ pub(super) fn route_step(
             let primary_index = pointers.primary;
             let hosts = pointing.hosts(entity, primary_index);
             let aim = scrolling.aim(pointers, &targets, &canvas_positions, hosts);
+            if let Some(aim) = &aim {
+                let wheels = &pointers.wheels;
+                pointer::wheel(
+                    state,
+                    stream.as_mut(),
+                    entity,
+                    window,
+                    modifiers,
+                    aim.target(),
+                    &pointer,
+                    wheels,
+                );
+            }
             let turned = scrolling.wheel(&mut store, aim, &mut carried, pointers, modifiers, now);
             let Some(state) = store.get_mut(entity) else {
                 continue;
@@ -185,17 +201,14 @@ pub(super) fn route_step(
                     continue;
                 };
                 if !is_within_disabled_control(state.view(), target) {
-                    captures.take(
-                        window,
-                        frame.pointer,
-                        entity,
-                        target,
-                        state.identify(target),
-                        routed
+                    let press = super::capture::Press {
+                        disclosure: routed
                             .position(frame.pointer)
                             .and_then(|point| super::tree::disclosure(state, target, point))
                             .is_some(),
-                    );
+                        menu: pointer::menu_button(frame, keyboard.modifiers, macos),
+                    };
+                    captures.take(window, frame, entity, target, state.identify(target), press);
                 }
             }
             let primary = pointer::Primary {
@@ -206,20 +219,7 @@ pub(super) fn route_step(
             };
             pointer::cross(state, stream.as_mut(), &routed, &pointer, hovering);
 
-            popup::triggers(
-                state,
-                stream.as_mut(),
-                &mut presses,
-                entity,
-                popup::Pointing {
-                    hovered: hovered_node,
-                    bound: primary.bound(),
-                    position: canvas_position,
-                    down: pointer.down,
-                },
-                modifiers,
-                now,
-            );
+            popup::tooltips(state, stream.as_mut(), entity, primary.bound(), modifiers, now);
 
             pointer::report(state, stream.as_mut(), &routed, &primary);
             if pointer::press(state, stream.as_mut(), &routed, &primary, covered) {
@@ -230,6 +230,7 @@ pub(super) fn route_step(
 
             let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
             let dragged = drag::recognize(state, stream.as_mut(), &routed, port);
+            let menu = captures.menu_on(window, pointer.pointer, entity);
             let clicked_node = {
                 let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
                     menus,
@@ -241,11 +242,20 @@ pub(super) fn route_step(
                     stream.as_mut(),
                     &routed,
                     &primary,
-                    dragged == Some(pointer.pointer),
+                    dragged == Some(pointer.pointer)
+                        || captures.asks_instead_of_clicking(window, pointer.pointer, entity),
                     captures.disclosure_on(window, pointer.pointer, entity),
                     select_host.as_mut(),
                 )
             };
+            // The release of a press that asked for a context menu opens it,
+            // after the press ends, unless the pointer travelled past the drag
+            // slop in between: that press moved something, such as a camera.
+            if let Some((button, true)) = menu
+                && pointer.up == Some(button)
+            {
+                pointer::context_menu(state, stream.as_mut(), &routed, &primary, button, &mut presses);
+            }
             if active_osk_canvas == Some(entity)
                 && let Some(node) = clicked_node
                 && let Some(owner) = controls::nearest_activatable_ancestor(state.view(), node)
@@ -266,7 +276,11 @@ pub(super) fn route_step(
                     stream.as_mut(),
                     &routed,
                     port,
-                    dragged,
+                    Contacts {
+                        dragged,
+                        primary: pointer.pointer,
+                        captures: &mut captures,
+                    },
                     &mut tapped_nodes,
                     select_host.as_mut(),
                 )
@@ -303,6 +317,16 @@ pub(super) fn route_step(
                 if typed.navigated {
                     focus_holder = Some(entity);
                 }
+                if keyboard.context_menu && !keys.claimed && keys.key_recipient == Some(entity) {
+                    keys::context_menu(
+                        state,
+                        stream.as_mut(),
+                        &routed,
+                        frame_context,
+                        runtime_viewport,
+                        &mut presses,
+                    );
+                }
                 if let Some(osk_key) = typed.osk_key {
                     answer.osk_keys.push(osk_key);
                 }
@@ -314,7 +338,10 @@ pub(super) fn route_step(
             }
 
             let bar_owner = scrolling.owner_hover(state, pointers.primary, pointer.pointer);
-            let held_pressed = primary.pressed.filter(|_| pointer.any_held);
+            // Read the capture again: a gesture may have taken the press over.
+            let held_pressed = captures
+                .node_on(window, pointer.pointer, entity)
+                .filter(|_| pointer.any_held);
             reduce::refresh_pseudo_states(state, hovered_node.or(host_hover).or(bar_owner), held_pressed);
             reduce::refresh_slider_thumb_part_states(state, hovered_node, held_pressed, canvas_position);
 
@@ -439,15 +466,57 @@ impl UiGestureEnv for StateGestureEnv<'_> {
     }
 }
 
+/// Who holds the contacts gesture recognition reads: the pointer a drag
+/// consumed, the step's primary pointer, and the presses each pointer holds.
+struct Contacts<'a> {
+    dragged: Option<UiPointerId>,
+    primary: UiPointerId,
+    captures: &'a mut UiPointerCapture,
+}
+
+impl Contacts<'_> {
+    /// A pan or pinch that starts takes its contacts' presses over. Each one
+    /// ends as cancelled before the gesture starts, so the element a contact
+    /// pressed hears `pointercancel` in place of the `pointerup` and tap its
+    /// lift would have made. Only the primary pointer reports presses, so
+    /// only its press reports the cancel.
+    fn take_over(
+        &mut self,
+        state: &mut MountedUiInstance,
+        mut stream: Option<&mut UiActionSink<'_>>,
+        frame: &RoutedFrame<'_>,
+        taken: &[UiPointerId],
+    ) {
+        for &id in taken {
+            let pressed = self.captures.node_on(frame.window, id, frame.canvas);
+            self.captures.cancel(frame.window, id);
+            if id != self.primary {
+                continue;
+            }
+            if let Some(contact) = frame.pointers.iter().find(|contact| contact.pointer == id) {
+                pointer::cancel(
+                    state,
+                    stream.as_deref_mut(),
+                    frame,
+                    contact,
+                    UiPointerButton::Primary,
+                    pressed,
+                );
+            }
+        }
+    }
+}
+
 fn recognize_canvas_gestures(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     port: &mut UiInputPort,
-    dragged: Option<UiPointerId>,
+    mut contacts_held: Contacts<'_>,
     tapped_nodes: &mut Vec<u32>,
     mut select_host: Option<&mut select::SelectMenuHost<'_>>,
 ) -> UiPanned {
+    let dragged = contacts_held.dragged;
     let mut contacts = Vec::new();
     for pointer in frame.pointers {
         if matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray) || pointer.down.is_none() {
@@ -489,7 +558,15 @@ fn recognize_canvas_gestures(
 
     for event in output.events {
         match event {
-            UiGestureEvent::Pinch { phase, node, pinch } => {
+            UiGestureEvent::Pinch {
+                phase,
+                node,
+                pointers,
+                pinch,
+            } => {
+                if phase == UiEventPhase::Start {
+                    contacts_held.take_over(state, stream.as_deref_mut(), frame, &pointers);
+                }
                 push_ui_event(
                     stream.as_deref_mut(),
                     frame.canvas,
@@ -501,6 +578,9 @@ fn recognize_canvas_gestures(
                 );
             }
             UiGestureEvent::Pan { phase, node, facts } => {
+                if phase == UiEventPhase::Start {
+                    contacts_held.take_over(state, stream.as_deref_mut(), frame, &[facts.pointer]);
+                }
                 push_ui_event(
                     stream.as_deref_mut(),
                     frame.canvas,
@@ -538,6 +618,7 @@ fn recognize_canvas_gestures(
                 ) {
                     tapped_nodes.push(node);
                 }
+                pointer::double_click(state, stream.as_deref_mut(), frame, node, facts);
             }
         }
     }

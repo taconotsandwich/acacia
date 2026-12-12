@@ -175,7 +175,7 @@ impl Details {
         let id = event.authored_id();
         match id {
             "timeline-track-type" => {
-                if event.what() == (UiEventId::Change, UiEventPhase::End) {
+                if event.what() == (UiEventId::Input, UiEventPhase::End) {
                     self.track_type = event.text()?.to_owned();
                 }
                 return Some(Ok(()));
@@ -201,7 +201,7 @@ impl Details {
             }
             "timeline-first-key-value" => {
                 match event.what() {
-                    (UiEventId::Change, UiEventPhase::End) => {
+                    (UiEventId::Input, UiEventPhase::End) => {
                         self.first_key = event.text()?.to_owned();
                         self.window = Some(event.window());
                     }
@@ -231,7 +231,7 @@ impl Details {
             // A field holds a draft from the first keystroke, so one only
             // visited edits nothing.
             (UiEventId::Focus, UiEventPhase::Start) => return Some(Ok(())),
-            (UiEventId::Change, UiEventPhase::End) => {
+            (UiEventId::Input, UiEventPhase::End) => {
                 let value = event.text()?.to_owned();
                 let stamp = self.stamp.clone();
                 self.drafts.entry(field).or_insert_with(|| (String::new(), stamp)).0 = value;

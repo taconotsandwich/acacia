@@ -15,7 +15,7 @@ public class UIActionBatchDecoderTests
 {
     private const int HeaderBytes = 32;
     private const int BatchBytes = 56;
-    private const int EventBytes = 264;
+    private const int EventBytes = 272;
     private const int ArenaStart = HeaderBytes + BatchBytes;
 
     [Fact]
@@ -202,6 +202,37 @@ public class UIActionBatchDecoderTests
     }
 
     [Fact]
+    public void WheelCarriesItsUnitsAndDispatchPhase()
+    {
+        byte[] record = ActionRecord(1, 1, UiEventId.Wheel, UiEventPhase.End, UiActionPayloadKind.Wheel, data =>
+        {
+            WriteF32(data, 48, -2.0f);
+            WriteF32(data, 52, 3.0f);
+            WriteU32(data, 56, (uint)UiWheelDeltaMode.Line);
+        });
+        WriteU32(record, 264, (uint)UiDispatchPhase.Bubble);
+        UiActionEvent action = UiActionBatch.Decode(Message(1, 2, [record], [])).Events[0];
+        var wheel = Assert.IsType<UiActionPayload.Wheel>(action.Payload);
+        Assert.Equal(UiDispatchPhase.Bubble, action.DispatchPhase);
+        Assert.Equal(new Vector2(-2.0f, 3.0f), wheel.Delta);
+        Assert.Equal(UiWheelDeltaMode.Line, wheel.DeltaMode);
+        Assert.Null(action.Edited);
+    }
+
+    [Theory]
+    [InlineData(128, 0x7f800000u)]
+    [InlineData(136, 3u)]
+    [InlineData(140, 1u)]
+    [InlineData(264, 3u)]
+    [InlineData(268, 1u)]
+    public void InvalidWheelRecordsAreRejected(int offset, uint value)
+    {
+        byte[] record = ActionRecord(1, 1, UiEventId.Wheel, UiEventPhase.End, UiActionPayloadKind.Wheel, _ => { });
+        WriteU32(record, offset, value);
+        Assert.Throws<InvalidDataException>(() => UiActionBatch.Decode(Message(1, 2, [record], [])));
+    }
+
+    [Fact]
     public void MessagesOfAnotherSchemaVersionAreRejected()
     {
         byte[] message = Message(0, 0, Array.Empty<byte[]>(), Array.Empty<byte>());
@@ -231,6 +262,7 @@ public class UIActionBatchDecoderTests
         WriteU32(record, 56, (uint)@event);
         WriteU32(record, 60, (uint)phase);
         WriteU32(record, 72, (uint)payloadKind);
+        WriteU32(record, 264, (uint)UiDispatchPhase.Target);
         byte[] payload = new byte[120];
         writePayload(payload);
         payload.CopyTo(record, 80);

@@ -46,6 +46,8 @@ pub struct FeedPointerTransition {
     pub sequence: usize,
     pub button: FeedPointerButton,
     pub pressed: bool,
+    /// The press ended without the pointer letting go.
+    pub canceled: bool,
     pub sample: FeedPointerSample,
 }
 
@@ -148,10 +150,30 @@ pub struct WindowFeedFrame {
     pub pointers: Vec<FeedPointer>,
 }
 
+/// The platform's double-click limits: the longest gap between two clicks,
+/// and the farthest the pointer may drift from the first, that still make
+/// one streak.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct FeedDoubleClick {
+    pub interval_secs: f64,
+    /// In logical window pixels.
+    pub slop_logical: f32,
+}
+
+impl Default for FeedDoubleClick {
+    fn default() -> Self {
+        Self {
+            interval_secs: 0.5,
+            slop_logical: 5.0,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct WindowFramesFeed {
     pub windows: Vec<WindowFeedFrame>,
     pub macos_accelerators: bool,
+    pub double_click: FeedDoubleClick,
 }
 
 #[allow(clippy::derivable_impls, reason = "macos_accelerators defaults to true on macOS")]
@@ -160,6 +182,7 @@ impl Default for WindowFramesFeed {
         Self {
             windows: Vec::new(),
             macos_accelerators: cfg!(target_os = "macos"),
+            double_click: FeedDoubleClick::default(),
         }
     }
 }

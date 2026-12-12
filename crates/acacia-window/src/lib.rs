@@ -39,9 +39,9 @@ pub use cursor::{
     sync_input_cursor_commands, take_input_cursor_appearance_commands, take_input_cursor_request,
 };
 pub use input::{
-    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowInputFrame, WindowInputFrames,
-    WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay, WindowPointerSample,
-    WindowWheel, WindowWheelPhase, WindowWheelUnit, sync_window_input_feed,
+    PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowInputFrame,
+    WindowInputFrames, WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay,
+    WindowPointerSample, WindowWheel, WindowWheelPhase, WindowWheelUnit, sync_window_input_feed,
 };
 pub use menu::{
     WindowContextMenuId, WindowContextMenuRequest, WindowContextMenuResult, WindowMenu, WindowMenuEntry,
@@ -188,6 +188,14 @@ pub enum WindowEventKind {
     PointerLeft {
         pointer: PointerId,
         ends_press: bool,
+    },
+    /// The platform took the pointer's press away before it lifted, as when
+    /// a touch turns into a system gesture. Every button it held lets go as
+    /// cancelled rather than released, and a touch or pen contact is over
+    /// nothing from then on.
+    PointerCancel {
+        pointer: PointerId,
+        kind: PointerKind,
     },
     /// Raw motion of the mouse, in the device's own units, as the platform
     /// reports it apart from the cursor. The backend reports it only to the

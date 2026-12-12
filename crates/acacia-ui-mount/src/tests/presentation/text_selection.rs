@@ -110,12 +110,18 @@ fn replacing_the_selection_types_over_it_and_publishes_the_text() {
     );
     assert_eq!(presentation_text(&state, field).unwrap(), "aeeb");
     assert_eq!(presentation_text_selection(&state, field), Ok((3, 3)));
-    let changes: Vec<_> = queue
+    let edits: Vec<_> = queue
         .ui_actions()
         .iter()
-        .filter_map(|record| record.event.changed())
+        .map(|record| (record.event.what(), record.event.edited()))
         .collect();
-    assert_eq!(changes, [acacia_ui_api::UiPropertyId::TEXT]);
+    assert_eq!(
+        edits,
+        [(
+            (UiEventId::Input, UiEventPhase::End),
+            Some(acacia_ui_api::UiPropertyId::TEXT)
+        )]
+    );
     assert!(
         state
             .pending_text_selections

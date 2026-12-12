@@ -167,9 +167,12 @@ internal static partial class UiWire
         ReadOnlySpan<byte> record)
     {
         UiEventId @event = (UiEventId)ReadEnum(
-            record, UiAbi.UiActionEvent.@event, (uint)UiEventId.Load, "action event");
+            record, UiAbi.UiActionEvent.@event, (uint)UiEventId.FocusOut, "action event");
         UiEventPhase phase = (UiEventPhase)ReadEnum(
             record, UiAbi.UiActionEvent.phase, (uint)UiEventPhase.Cancel, "action phase");
+        var dispatchPhase = (UiDispatchPhase)ReadEnum(
+            record, UiAbi.UiActionEvent.dispatch_phase, (uint)UiDispatchPhase.Bubble, "dispatch phase");
+        RequireZero(record.Slice(UiAbi.UiActionEvent.reserved, 4), "action record");
         UiActionModifiers modifiers = (UiActionModifiers)ReadMask(
             record, UiAbi.UiActionEvent.modifiers, 0b1111u, "action modifiers");
         UiActionPayload payload = ReadPayload(
@@ -207,6 +210,7 @@ internal static partial class UiWire
         {
             Origin = ReadElementId(record.Slice(UiAbi.UiActionEvent.origin, ElementIdBytes)),
             Subject = ReadU32(record, UiAbi.UiActionEvent.subject),
+            DispatchPhase = dispatchPhase,
         };
     }
 
@@ -223,6 +227,7 @@ internal static partial class UiWire
         UiActionPayloadKind.Command => UiAbi.UiActionCommand.Size,
         UiActionPayloadKind.Drag => UiAbi.UiActionDrag.Size,
         UiActionPayloadKind.Popup => UiAbi.UiActionPopup.Size,
+        UiActionPayloadKind.Wheel => UiAbi.UiActionWheel.Size,
         _ => throw Malformed($"unknown action payload kind {(uint)kind}"),
     };
 
@@ -236,7 +241,7 @@ internal static partial class UiWire
         var payloadKind = (UiActionPayloadKind)ReadEnum(
             union,
             0,
-            (uint)UiActionPayloadKind.Popup,
+            (uint)UiActionPayloadKind.Wheel,
             "action payload kind");
         if (!UiAbi.TryEventPayload((uint)@event, (uint)phase, out uint expected))
             throw Malformed($"no {@event} {phase} action is published");
@@ -260,11 +265,25 @@ internal static partial class UiWire
                 message, envelope, data.Slice(0, UiAbi.UiActionCommand.Size)),
             UiActionPayloadKind.Drag => ReadDrag(
                 message, envelope, data.Slice(0, UiAbi.UiActionDrag.Size)),
-            _ => new UiActionPayload.Popup(
+            UiActionPayloadKind.Wheel => ReadWheel(data),
+            UiActionPayloadKind.Popup => new UiActionPayload.Popup(
                 ReadElementId(data.Slice(UiAbi.UiActionPopup.popup, ElementIdBytes)),
                 (UiPopupReason)ReadEnum(
                     data, UiAbi.UiActionPopup.reason, (uint)UiPopupReason.Replaced, "popup reason")),
+            _ => throw Malformed($"unknown action payload kind {(uint)payloadKind}"),
         };
+    }
+
+    private static UiActionPayload ReadWheel(ReadOnlySpan<byte> data)
+    {
+        RequireZero(data.Slice(UiAbi.UiActionWheel.reserved, 4), "wheel payload");
+        return new UiActionPayload.Wheel(
+            ReadPointerFacts(data.Slice(UiAbi.UiActionWheel.facts, PointerFactsBytes)),
+            new Vector2(
+                ReadF32(data, UiAbi.UiActionWheel.delta_x, "wheel delta"),
+                ReadF32(data, UiAbi.UiActionWheel.delta_y, "wheel delta")),
+            (UiWheelDeltaMode)ReadEnum(
+                data, UiAbi.UiActionWheel.delta_mode, (uint)UiWheelDeltaMode.Page, "wheel delta mode"));
     }
 
     private static UiActionPayload ReadPinch(ReadOnlySpan<byte> data)

@@ -78,7 +78,10 @@ impl Projects {
             return true;
         }
         match event.payload() {
-            Some(UiActionPayloadData::Value(_)) if event.changed() == Some(UiPropertyId::TEXT) => {
+            Some(UiActionPayloadData::Value(_))
+                if event.what() == (UiEventId::Input, UiEventPhase::End)
+                    && event.subject() == UiPropertyId::TEXT.get() =>
+            {
                 let Some(field) = event.authored_id().strip_prefix("new-project-") else {
                     return false;
                 };

@@ -26,6 +26,7 @@ fn pointer_edges_use_logical_positions_and_displacements() {
             sequence: 0,
             button: FeedPointerButton::Left,
             pressed: true,
+            canceled: false,
             sample: end,
         }],
         sample: end,
