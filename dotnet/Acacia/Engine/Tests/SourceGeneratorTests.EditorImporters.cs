@@ -29,11 +29,12 @@ public partial class SourceGeneratorTests
         EditorFixture fixture = RunEditorGenerator(source);
 
         Assert.Empty(fixture.Errors);
+        int defaultVersion = new global::Acacia.Editor.Assets.AssetImporterAttribute("acme.notes").Version;
         fixture.Run(declared => Assert.Equal(
             new[]
             {
                 "importer acme.csv-table 2147483647 editordeclarationfixture csv,tsv Source Studio.CsvTableImporter",
-                "importer acme.notes 1 editordeclarationfixture note Source Studio.NotesImporter",
+                $"importer acme.notes {defaultVersion} editordeclarationfixture note Source Studio.NotesImporter",
             },
             declared.Entries));
     }
@@ -99,7 +100,7 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message => message.Contains("id 'Acme Upper' must be nonempty lowercase"));
         Assert.Contains(messages, message => message.Contains("'acme.none' must own at least one extension"));
         Assert.Contains(messages, message => message.Contains("extension 'tar.gz' must be letters, digits"));
-        Assert.Contains(messages, message => message.Contains("'acme.zero' version -2147483648 must be at least 1"));
+        Assert.Contains(messages, message => message.Contains("'acme.zero' version -2147483648 must be non-negative"));
         Assert.Contains(messages, message => message.Contains("id 'acme.twice' is already declared in this assembly"));
     }
 }

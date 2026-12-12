@@ -14,7 +14,7 @@ public sealed class AssetImporterAttribute : Attribute
     public string Id { get; }
 
     /// <summary>The importer's algorithm version, starting at 1.</summary>
-    public int Version { get; set; } = 1;
+    public int Version { get; set; }
 
     /// <summary>The source file extensions the importer owns, with or without the leading dot.</summary>
     public string[] Extensions { get; set; } = Array.Empty<string>();
