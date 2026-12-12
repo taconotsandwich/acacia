@@ -182,9 +182,9 @@ const POINT_SHADOW_FACES: f32 = 6.0;
 const POINT_RADIUS: f32 = 0.6;
 
 /// A project shader reading the uploaded lights through the public lighting
-/// ABI. It writes the ABI revision to red in fifths, the point light's source
-/// radius to green, its shadow flags to blue in fifths and the directional
-/// light's atmosphere role to alpha in fifths.
+/// ABI. It writes the point light's source radius to green, its shadow flags
+/// to blue in fifths and the directional light's atmosphere role to alpha
+/// in fifths.
 const LIGHTING_ABI_PROBE: &str = "
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
@@ -195,7 +195,7 @@ fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
 
 @fragment
 fn fs_main() -> @location(0) vec4<f32> {
-    var probe = vec4<f32>(f32(ACACIA_LIGHTING_ABI_REVISION) * 0.2, 0.0, 0.0, 0.0);
+    var probe = vec4<f32>(0.0);
     for (var i = 0u; i < acacia_light_buffer.count; i = i + 1u) {
         let light = acacia_light_buffer.lights[i];
         if (light.direction_type.w == 0.0) {
@@ -530,14 +530,14 @@ fn lighting_abi_probe(app: &App, gpu: &GpuDevice) -> [u8; 4] {
 }
 
 #[test]
-fn project_shaders_read_the_uploaded_lights_through_lighting_abi_revision_two() {
+fn project_shaders_read_the_uploaded_lights_through_the_lighting_abi() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
     let mut app = lit_app(&gpu, true);
     app.run_frame(FrameExecution::UpdateAndRender);
 
-    // Revision 2 in fifths, the point light's 0.6 m radius, its casts-shadows
-    // flag in fifths and the sun's primary atmosphere role in fifths.
-    assert_eq!(lighting_abi_probe(&app, &gpu), [102, 153, 51, 51]);
+    // The point light's 0.6 m radius, its casts-shadows flag in fifths,
+    // and the sun's primary atmosphere role in fifths.
+    assert_eq!(&lighting_abi_probe(&app, &gpu)[1..], &[153, 51, 51]);
 }

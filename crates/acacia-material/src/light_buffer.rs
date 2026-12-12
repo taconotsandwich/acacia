@@ -20,9 +20,8 @@ pub const LIGHT_PARAM_NONE: u32 = u32::MAX;
 /// Buffer size: 16-byte header + MAX_LIGHTS_3D lights.
 const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64;
 
-/// GPU-side light data, lighting ABI revision 2. Must match `GpuLight3D` in
-/// `light/types.wgsl` and `AcaciaGpuLight` in `public/render/lighting.wgsl`.
-/// The first 64 bytes are revision 1 unchanged.
+/// GPU-side light data. Must match `GpuLight3D` in `light/types.wgsl` and
+/// `AcaciaGpuLight` in `public/render/lighting.wgsl`.
 ///
 /// Each field is a vec4 for GPU alignment:
 /// - `position_range`: xyz = world position (centre for area lights),

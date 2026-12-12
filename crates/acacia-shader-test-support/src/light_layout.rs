@@ -4,7 +4,7 @@ use acacia_shader::{ShaderVariantSet, validate_variant_set};
 
 pub const LIGHT_RECORD_SIZE: u32 = 96;
 
-/// `(member name, byte offset)` of `GpuLight3D` v2.
+/// `(member name, byte offset)` of `GpuLight3D`.
 const LIGHT_MEMBERS: &[(&str, u32)] = &[
     ("position_range", 0),
     ("direction_type", 16),

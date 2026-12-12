@@ -4,7 +4,7 @@ const LIGHT_FLAG_CASTS_SHADOWS: u32 = 1u;
 const LIGHT_FLAG_CONTACT_SHADOWS: u32 = 2u;
 const LIGHT_PARAM_NONE: u32 = 0xffffffffu;
 
-// Lighting ABI revision 2 (96 bytes). Types: 0 directional, 1 point,
+// Lighting ABI (96 bytes). Types: 0 directional, 1 point,
 // 2 spot, 3 rect, 4 disc. Rect and disc lights face direction_type.xyz,
 // reach as far as their power lights a surface with 0.1 lux, and carry
 // luminance (nits) in color_intensity.w.
