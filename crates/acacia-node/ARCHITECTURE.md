@@ -3,8 +3,7 @@
 Node files, the engine's scene and prefab format: the `NodeFile` model,
 its packed binary form, the component registry that decodes each
 component by descriptor id, loading and instancing into a `World`, node
-instance expansion, and `NodePlugin` with asynchronous loads. TOML
-parsing, saving, merging and canonical form exist with `authoring`.
+instance expansion, and `NodePlugin` with asynchronous loads.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -22,8 +21,8 @@ Package: `acacia-core`. Zone: runtime.
   `NodeLoadPolicy`, `NodeDimension` and the dimension edge rule.
 - Owns node instance expansion: `expand_all_instances`, overrides and
   the script references inside expanded subtrees.
-- Owns `NodePlugin`, `LoadedNodeRegistry`, `NodeLoadOperation`,
-  `load_node_async`, `unload_node` and `ScenePreparers`.
+- Owns `NodePlugin`, `LoadedNodeRegistry`, `load_registered_node_file`,
+  `NodeLoadOperation`, `load_node_async`, `unload_node`, `ScenePreparers`.
 - With `authoring`: `parse_node_file`, `save_node`, `three_way_merge`,
   `canonicalize_node_components` and `LazyNodeFile`.
 
@@ -91,13 +90,16 @@ decodes each component through the registry, and runs the
    or `scripting`, a file carrying those tables is refused.
 7. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
    without `std`.
-8. Ownership follows the hierarchy: `World::set_parent` runs the
-   `on_set_parent` hook of `NodeGuardHooks`, giving the moved subtree its
-   new parent's `LoadedNodeOwner` or none; a node moved to the root keeps
-   its own. Unloading a file despawns each entity it owns with its
-   subtree; each `loaded_node_system` run drops roots that died or left
-   the file and unloads a file left with none. A copy made at the root
-   keeps its source's owner, and no copy is a loaded root.
+8. `load_registered_node_file`, which the player, Play, asynchronous
+   loads and the console use, tags each spawned entity with the file's
+   `LoadedNodeOwner` and records its roots. Ownership follows the
+   hierarchy: `World::set_parent` runs the `on_set_parent` hook of
+   `NodeGuardHooks`, giving the moved subtree its new parent's owner or
+   none; a node moved to the root keeps its own. Unloading a file
+   despawns each entity it owns with its subtree; each
+   `loaded_node_system` run drops roots that died or left the file and
+   unloads a file left with none. A copy made at the root keeps its
+   source's owner, and no copy is a loaded root.
 
 ## Dependencies
 
@@ -117,8 +119,7 @@ decodes each component through the registry, and runs the
 
 ## Features
 
-- `std` (default): `load_node_async`, scene asset readiness and the
-  asset server.
+- `std` (default): `load_node_async`, scene readiness, the asset server.
 - `console` (default): the `node.load` console command.
 - `scripting`: script table decoding; off, files with script tables are
   refused. `managed-scripting` (default) adds C# script fields.
@@ -137,14 +138,13 @@ decodes each component through the registry, and runs the
   `tests/fixtures/node_component/`, run only by
   `quality.node-component-diagnostics`.
 - `breadth.acacia-node` runs with `authoring`. Feature isolation:
-  `isolation.node-featureless-tests`,
-  `isolation.node-scripting-only-tests`,
+  `isolation.node-featureless-tests`, `isolation.node-scripting-only-tests`,
   `isolation.node-file-users-unified-check`. `net.node-spawn` and
   `net.native-node-spawn` run the load and native script tests.
 
 ## Entry points
 
-- `NodePlugin`, `load_node_async`, `unload_node`.
+- `NodePlugin`, `load_registered_node_file`, `load_node_async`, `unload_node`.
 - `load_node_file_into_world` and `instantiate_node_file`.
 - `#[derive(NodeComponent)]` and `NodeComponentRegistry`.
 - With `authoring`: `parse_node_file`, `save_node`, `three_way_merge`.

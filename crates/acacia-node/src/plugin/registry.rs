@@ -105,6 +105,7 @@ pub struct LoadedNodeOwner(pub Uuid);
 pub struct LoadedNode {
     pub node_id: Uuid,
     pub name: String,
+    /// The file the load read, or empty for a world handed over in memory.
     pub path: String,
     /// The roots the load spawned. Each run of the loaded-node system drops
     /// the ones that died or no longer belong to the file.

@@ -16,16 +16,11 @@ use uuid::Uuid;
 
 use crate::error::NodeError;
 use crate::file::{COMPONENT_FIELDS_FIELD, NodeFile, try_decode_component_payload};
-#[cfg(feature = "std")]
 use crate::load::NodeLoadResult;
 use crate::operation::NodeLoadOpState;
 #[cfg(feature = "std")]
 use crate::operation::NodeLoadOperation;
-#[cfg(feature = "std")]
-use crate::plugin::registry::LoadedNode;
-use crate::plugin::registry::{LoadedNodeOwner, LoadedNodeRegistry};
-#[cfg(feature = "std")]
-use crate::plugin::runtime::mark_node_entities;
+use crate::plugin::registry::{LoadedNode, LoadedNodeOwner, LoadedNodeRegistry};
 use crate::registry::NodeComponentRegistry;
 
 /// System that ticks all active node load operations each frame, advancing state
@@ -76,15 +71,15 @@ pub(super) fn loaded_node_system(world: &mut World) {
         manager.loaded_nodes.remove(&node_id);
         queue_rootless_files(world, &mut manager, &mut unloads);
     }
+    world.insert_resource(manager);
 
-    process_queued_operations(world, &mut manager);
+    process_queued_operations(world);
 
     // 3. Clean up completed/cancelled/failed operations.
-    manager
+    world
+        .resource_mut::<LoadedNodeRegistry>()
         .operations
         .retain(|op| matches!(op.state(), NodeLoadOpState::Loading | NodeLoadOpState::Ready));
-
-    world.insert_resource(manager);
 }
 
 /// Drop every root a loaded file no longer has, dead or owned by another file
@@ -134,61 +129,69 @@ pub(super) fn take_parent_owner(world: &mut World, child: Entity) {
     }
 }
 
+/// Load `node_file` into `world` as a loaded file the world's
+/// [`LoadedNodeRegistry`] records under `path`: every entity the load spawns
+/// carries the file's [`LoadedNodeOwner`] and its roots become the entry's
+/// roots, so [`unload_node`] and the loaded-node system unload it. The
+/// player's startup node, Play, asynchronous loads and the console load
+/// through it. `path` names the file the bytes came from, or is empty for a
+/// world handed over in memory.
+///
+/// A file already loaded fails with [`NodeError::DuplicateNodeId`] and
+/// spawns nothing.
+pub fn load_registered_node_file(
+    world: &mut World,
+    path: &str,
+    node_file: &NodeFile,
+) -> Result<NodeLoadResult, NodeError> {
+    let node_id = node_file.header.id;
+    if world.resource::<LoadedNodeRegistry>().is_loaded(node_id) {
+        return Err(NodeError::DuplicateNodeId(node_id));
+    }
+
+    let load = super::world_io::load_node_file_into_world(world, node_file)?;
+    world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
+    for &entity in &load.all_entities {
+        world.add_component(entity, LoadedNodeOwner(load.node_id));
+    }
+    world.resource_mut::<LoadedNodeRegistry>().register_node(LoadedNode {
+        node_id: load.node_id,
+        name: load.node_name.clone(),
+        path: path.to_string(),
+        root_entities: load.root_entities.clone(),
+    });
+    Ok(load)
+}
+
 #[cfg(feature = "std")]
-fn process_queued_operations(world: &mut World, manager: &mut LoadedNodeRegistry) {
+fn process_queued_operations(world: &mut World) {
     // Process ALL queued operations additively (not last-one-wins).
-    let queued_indices: Vec<usize> = manager
+    let queued: Vec<NodeLoadOperation> = world
+        .resource::<LoadedNodeRegistry>()
         .operations
         .iter()
-        .enumerate()
-        .filter(|(_, op)| op.state() == NodeLoadOpState::Queued)
-        .map(|(i, _)| i)
+        .filter(|op| op.state() == NodeLoadOpState::Queued)
+        .cloned()
         .collect();
 
-    for idx in queued_indices {
-        let node_path = manager.operations[idx].node_path().to_string();
-
-        let result = (|| -> Result<NodeLoadResult, NodeError> {
-            let bytes = std::fs::read(&node_path)?;
-            let node_file = crate::binary::read_binary(&bytes)?;
-
-            let node_id = node_file.header.id;
-            if manager.is_loaded(node_id) {
-                return Err(NodeError::DuplicateNodeId(node_id));
-            }
-
-            super::world_io::load_node_file_into_world(world, &node_file)
-        })();
-
+    for op in queued {
+        let node_path = op.node_path().to_string();
+        let result = std::fs::read(&node_path)
+            .map_err(NodeError::from)
+            .and_then(|bytes| crate::binary::read_binary(&bytes))
+            .and_then(|node_file| load_registered_node_file(world, &node_path, &node_file));
         match result {
-            Ok(load_result) => {
-                // Attach LoadedNodeOwner to all spawned entities.
-                mark_node_entities(world, &load_result.all_entities);
-                world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
-                for &entity in &load_result.all_entities {
-                    world.add_component(entity, LoadedNodeOwner(load_result.node_id));
-                }
-
-                manager.operations[idx].set_node_id(load_result.node_id);
-
-                manager.register_node(LoadedNode {
-                    node_id: load_result.node_id,
-                    name: load_result.node_name,
-                    path: node_path,
-                    root_entities: load_result.root_entities,
-                });
-
-                manager.operations[idx].mark_complete();
+            Ok(load) => {
+                op.set_node_id(load.node_id);
+                op.mark_complete();
             }
-            Err(_e) => {
-                manager.operations[idx].mark_failed();
-            }
+            Err(_) => op.mark_failed(),
         }
     }
 }
 
 #[cfg(not(feature = "std"))]
-fn process_queued_operations(_world: &mut World, _manager: &mut LoadedNodeRegistry) {}
+fn process_queued_operations(_world: &mut World) {}
 
 /// One asset id a node file references, with the authoring location that
 /// spelled it.

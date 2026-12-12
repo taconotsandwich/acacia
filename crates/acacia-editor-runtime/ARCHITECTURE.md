@@ -78,6 +78,9 @@ Package: `acacia-editor`. Zone: tooling.
 9. After each frame a session notes the served assets whose load failed
    to decode, with the object it read, once per object; the editor takes
    them (`take_failed_loads`) to import them again from source.
+10. The world loads through `load_registered_node_file`, as a built
+    player's startup node does: its nodes carry the file's
+    `LoadedNodeOwner`, and it unloads like any loaded file.
 
 ## Dependencies
 
@@ -103,9 +106,9 @@ Package: `acacia-editor`. Zone: tooling.
 ## Testing
 
 - `src/tests/`: the backend contract and backend equivalence, entry
-  hydration and hooks, stepping, world diffs, live authoring, script
-  reloads, native plugins, offscreen render, camera status, inspection and
-  logs.
+  hydration and hooks, the loaded world's ownership, stepping, world
+  diffs, live authoring, script reloads, native plugins, offscreen render,
+  camera status, inspection and logs.
 - `tests/scripted_play.rs`, `tests/native_live_fields.rs`,
   `tests/editor_play_native_payload.rs`, `tests/presenter_linked.rs`,
   `tests/integration/`.
