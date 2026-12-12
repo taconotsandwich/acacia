@@ -445,3 +445,42 @@ fn clears_generated_colliders_when_tilemap_becomes_empty() {
     assert!(collider_children(&world, e).is_empty());
     assert!(world.get_component::<TilemapColliderState>(e).is_none());
 }
+
+#[test]
+fn a_cloned_tilemap_builds_its_own_collider_children() {
+    let mut world = setup_world();
+    let (tileset, _) = loaded_tileset(UVec2::new(16, 16), vec![def_full()]);
+    let tilemap = spawn_tilemap(&mut world, vec![TileCell::new(0); 4], UVec2::new(2, 2), tileset);
+    world.add_component(tilemap, make_static_body());
+    let decoration = world.spawn();
+    world.add_component(decoration, LocalTransform2D::default());
+    world.set_parent(decoration, tilemap);
+    generate_tilemap_colliders_system(&mut world);
+    let original_colliders = collider_children(&world, tilemap);
+    assert_eq!(original_colliders.len(), 1);
+
+    let copy = world
+        .clone_entity_recursive(tilemap, None)
+        .expect("live tilemap clones");
+
+    assert!(
+        collider_children(&world, copy).is_empty(),
+        "the copy leaves generated children out"
+    );
+    assert!(world.get_component::<TilemapColliderState>(copy).is_none());
+    assert_eq!(world.collect_descendants(copy).len(), 1, "the authored child is copied");
+
+    generate_tilemap_colliders_system(&mut world);
+
+    let copy_colliders = collider_children(&world, copy);
+    assert_eq!(copy_colliders.len(), 1);
+    assert_ne!(copy_colliders, original_colliders);
+    assert_eq!(
+        world
+            .get_component::<TilemapColliderChild>(copy_colliders[0])
+            .unwrap()
+            .tilemap,
+        copy
+    );
+    assert_eq!(collider_children(&world, tilemap), original_colliders);
+}

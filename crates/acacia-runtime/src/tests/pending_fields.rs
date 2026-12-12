@@ -51,7 +51,7 @@ fn clone_during_pending_window_round_trips_fields_to_attach_pass() {
     world.insert_resource(acacia_scripting_core::ScriptTypeMap::new());
     install_test_script_dispatch_scope(&mut world);
 
-    // Register WITH clone glue, then stage authored fields on the source.
+    // Register the copied type, then stage authored fields on the source.
     acacia_script_fields::PendingScriptFields::register(&mut world);
     let source = world.spawn();
     let mut pending = acacia_script_fields::PendingScriptFields::default();

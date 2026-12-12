@@ -217,7 +217,7 @@ fn validation_dry_runs_every_payload_before_structural_apply() {
 #[test]
 fn validation_rejects_component_removal_conflicts() {
     let mut world = empty_world(component_replication_registry());
-    world.register_clonable_component::<ComponentReplica>("ComponentReplica");
+    world.register_component::<ComponentReplica>("ComponentReplica");
     let peer = ConnectionId(4);
     let id = network_id(1);
     let entity = world.spawn();
@@ -256,7 +256,7 @@ fn validation_rejects_component_removal_conflicts() {
 #[cfg(feature = "script-replication")]
 fn component_domain_release_preserves_ecs_ir_state_until_final_lease() {
     let mut world = empty_world(component_replication_registry());
-    world.register_clonable_component::<ComponentReplica>("ComponentReplica");
+    world.register_component::<ComponentReplica>("ComponentReplica");
     ScriptReferenceTable::register(&mut world);
     let field_map = FieldMapResource::from_entries(Vec::new());
     let reference_schema = field_map.reference_schema();

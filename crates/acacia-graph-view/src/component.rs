@@ -1,4 +1,4 @@
-use acacia_ecs::Component;
+use acacia_ecs::{Component, ComponentClone};
 use acacia_loader::Handle;
 
 use crate::{GraphView, GraphViewState};
@@ -7,6 +7,7 @@ use crate::{GraphView, GraphViewState};
 ///
 /// It owns only an immutable asset handle and transient presentation state.
 /// There is deliberately no authoring document or topology edit surface.
+#[derive(Clone)]
 pub struct GraphViewer {
     asset: Handle<GraphView>,
     state: GraphViewState,
@@ -36,6 +37,8 @@ impl GraphViewer {
 }
 
 impl Component for GraphViewer {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         "GraphViewer"
     }

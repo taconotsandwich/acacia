@@ -24,6 +24,8 @@ use script_command_queue_allocation::measure_allocations;
 struct RetainedTransform([u64; 4]);
 
 impl Component for RetainedTransform {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "RetainedTransform"
     }
@@ -33,6 +35,8 @@ impl Component for RetainedTransform {
 struct RetainedVelocity([u64; 2]);
 
 impl Component for RetainedVelocity {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "RetainedVelocity"
     }
@@ -42,6 +46,8 @@ impl Component for RetainedVelocity {
 struct RetainedHealth(u64);
 
 impl Component for RetainedHealth {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "RetainedHealth"
     }
@@ -51,6 +57,8 @@ impl Component for RetainedHealth {
 struct RetainedTeam(u32);
 
 impl Component for RetainedTeam {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "RetainedTeam"
     }
@@ -60,6 +68,8 @@ impl Component for RetainedTeam {
 struct StructuralMarker;
 
 impl Component for StructuralMarker {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "StructuralMarker"
     }

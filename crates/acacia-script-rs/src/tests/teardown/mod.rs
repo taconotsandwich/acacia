@@ -217,6 +217,7 @@ fn destroy_via_script_ctx_flushes_teardown_exactly_once() {
 }
 
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct UnclonablePrototypeComponent;
 
 #[derive(Default, Clone)]
@@ -266,7 +267,7 @@ fn node_destroy_reports_teardown_instantiate_preflight_failure() {
     assert_eq!(INSTANTIATE_FAILURE.with(Cell::get), Some(StatusCode::InvalidArgument));
     let error = acacia_scripting_core::error_buffer::peek_last_error();
     assert!(error.contains("UnclonablePrototypeComponent"));
-    assert!(error.contains("World::register_clonable_component"));
+    assert!(error.contains("refuses to be copied"), "{error}");
     assert!(world.is_alive(prototype));
     assert!(world.is_alive(blocker_child));
     assert!(!world.is_alive(doomed));

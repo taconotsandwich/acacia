@@ -139,6 +139,8 @@ impl State {
 #[derive(Clone, Default)]
 struct Left(State);
 impl Component for Left {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "behavior_tests::Left"
     }
@@ -151,6 +153,8 @@ impl Behavior for Left {
 #[derive(Clone, Default)]
 struct Right(State);
 impl Component for Right {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "behavior_tests::Right"
     }
@@ -162,6 +166,8 @@ impl Behavior for Right {
 }
 struct Secret;
 impl Component for Secret {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
     fn name() -> &'static str {
         "behavior_tests::Secret"
     }

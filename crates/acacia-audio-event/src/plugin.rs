@@ -159,11 +159,19 @@ impl Plugin for AudioPluginWithoutOutput {
 
 fn build_audio_plugin(app: &mut App, output_mode: RuntimeOwnership) {
     #[cfg(feature = "dimension-3d")]
-    app.world.register_component::<AudioSource3D>("AudioSource3D");
+    {
+        let source = app.world.register_component::<AudioSource3D>("AudioSource3D");
+        app.world
+            .register_clone_observer_once(source, clear_cloned_voices::<AudioSource3D>);
+    }
     #[cfg(feature = "dimension-3d")]
     app.world.register_component::<AudioListener3D>("AudioListener3D");
     #[cfg(feature = "dimension-2d")]
-    app.world.register_component::<AudioSource2D>("AudioSource2D");
+    {
+        let source = app.world.register_component::<AudioSource2D>("AudioSource2D");
+        app.world
+            .register_clone_observer_once(source, clear_cloned_voices::<AudioSource2D>);
+    }
     #[cfg(feature = "dimension-2d")]
     app.world.register_component::<AudioListener2D>("AudioListener2D");
     #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -518,6 +526,18 @@ pub fn stop_active_audio_voices(world: &mut acacia_ecs::World) -> usize {
     spatial_systems::remove_source_instances(world, &stopped);
 
     stopped.len()
+}
+
+/// A cloned audio source starts without voices. The voices it was copied
+/// with stay the original's, so stopping the copy cannot stop or free them.
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
+fn clear_cloned_voices<T>(world: &mut acacia_ecs::World, _source: acacia_core::Entity, cloned: acacia_core::Entity)
+where
+    T: acacia_ecs::Component + std::ops::DerefMut<Target = acacia_audio_mixer::components::AudioSourceSettings>,
+{
+    if let Some(source) = world.get_component_mut::<T>(cloned) {
+        source.instances.clear();
+    }
 }
 
 fn stop_voice_once(state: &mut AudioState, attempted: &mut HashSet<VoiceId>, voice_id: VoiceId) -> bool {

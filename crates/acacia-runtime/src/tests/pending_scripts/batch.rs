@@ -330,6 +330,8 @@ fn pending_batch_response_releases_every_handle_after_partial_bind_fatal() {
 struct Listener;
 
 impl acacia_ecs::Component for Listener {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
     fn name() -> &'static str {
         "Listener"
     }

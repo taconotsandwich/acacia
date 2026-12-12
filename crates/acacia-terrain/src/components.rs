@@ -307,7 +307,11 @@ impl TileState {
 /// system reads it to do a partial `write_texture` covering only the
 /// affected sub-rectangle, then clears the field. `None` means no
 /// pending GPU upload.
+///
+/// A clone of the terrain leaves its tile entities out; the copy's streaming
+/// spawns its own.
 #[derive(Debug, Clone, Component)]
+#[component(clone = skip_entity)]
 pub struct TerrainTile {
     /// Tile grid coordinate `(col, row)` into the parent terrain.
     pub coord: UVec2,

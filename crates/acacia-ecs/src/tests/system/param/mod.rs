@@ -16,9 +16,11 @@ static ACTIVE_SCAN_MATCH_CHECKS: AtomicUsize = AtomicUsize::new(0);
 static CACHED_SOURCE_MATCH_CHECKS: AtomicUsize = AtomicUsize::new(0);
 
 #[derive(acacia_derive::Component)]
+#[component(clone = never)]
 struct Rare(u32);
 
 #[derive(crate::Component)]
+#[component(clone = never)]
 struct Historical<const N: usize>;
 
 struct ActiveScanCountingFilter;

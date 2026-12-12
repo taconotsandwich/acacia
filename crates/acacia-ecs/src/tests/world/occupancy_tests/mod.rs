@@ -13,8 +13,8 @@ struct OccupancyA(u32);
 struct OccupancyB(u32);
 
 fn register_components(world: &mut World) {
-    world.register_clonable_component::<OccupancyA>("OccupancyA");
-    world.register_clonable_component::<OccupancyB>("OccupancyB");
+    world.register_component::<OccupancyA>("OccupancyA");
+    world.register_component::<OccupancyB>("OccupancyB");
 }
 
 fn assert_active_matches_nonempty(world: &World) {

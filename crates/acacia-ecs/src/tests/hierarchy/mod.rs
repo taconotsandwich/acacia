@@ -5,6 +5,7 @@ use crate::disable::Disabled;
 use crate::world::ComponentHook;
 use acacia_core::{ComponentTypeId, RemovalPolicy};
 
+mod clone_declarations;
 mod transform_clone;
 
 #[derive(Debug, Clone, Copy, crate::Component)]
@@ -575,7 +576,7 @@ struct Tag(u32);
 #[test]
 fn clone_recursive_into_roots_at_reserved_entity() {
     let mut world = setup_world();
-    world.register_clonable_component::<Tag>("Tag");
+    world.register_component::<Tag>("Tag");
 
     // A prototype: root plus one child, each carrying a Tag value.
     let proto = world.spawn();

@@ -16,6 +16,7 @@ fn setup_node_world() -> World {
 }
 
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct UnclonableNodeComponent;
 
 /// Create a 3D node through the FFI export under test, asserting it succeeds.
@@ -29,7 +30,7 @@ fn add_loaded_graph(world: &mut World) -> (FfiEntity, FfiEntity, uuid::Uuid) {
     world.set_parent(child, root);
 
     let node_id = uuid::Uuid::new_v4();
-    world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
+    world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
     world.add_component(root, LoadedNodeOwner(node_id));
     world.add_component(child, LoadedNodeOwner(node_id));
     world
@@ -162,7 +163,7 @@ fn node_clone_rejects_unclonable_nested_component_without_mutating_world() {
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(out, FfiEntity(0));
     assert!(error.contains("UnclonableNodeComponent"));
-    assert!(error.contains("World::register_clonable_component"));
+    assert!(error.contains("refuses to be copied"), "{error}");
     assert_eq!(world.entities().collect::<Vec<_>>(), before_entities);
     assert_eq!(world.structural_epoch(), before_epoch);
 }

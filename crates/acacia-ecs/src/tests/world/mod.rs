@@ -8,6 +8,8 @@ struct Position {
 }
 
 impl crate::component::Component for Position {
+    const CLONE: crate::component::ComponentClone<Self> = crate::component::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Position"
     }
@@ -27,9 +29,9 @@ struct Health {
 
 fn world_with_components() -> World {
     let mut world = World::new();
-    world.register_clonable_component::<Position>("Position");
-    world.register_clonable_component::<Velocity>("Velocity");
-    world.register_clonable_component::<Health>("Health");
+    world.register_component::<Position>("Position");
+    world.register_component::<Velocity>("Velocity");
+    world.register_component::<Health>("Health");
     world
 }
 

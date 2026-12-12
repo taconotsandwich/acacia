@@ -79,42 +79,17 @@ impl ComponentRegistryMut<'_> {
     }
 
     pub fn register<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.registry.register::<T>(name);
+        let type_id = self.registry.register::<T>(name, T::CLONE.behavior());
         self.archetypes
-            .register_column(type_id, ColumnRegistration::typed::<T>());
+            .register_column(type_id, ColumnRegistration::component::<T>());
         declare_enablement::<T>(self.registry, self.archetypes, type_id);
         type_id
     }
 
     pub fn get_or_register<T: Component>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.registry.get_or_register::<T>(name);
+        let type_id = self.registry.get_or_register::<T>(name, T::CLONE.behavior());
         self.archetypes
-            .register_column(type_id, ColumnRegistration::typed::<T>());
-        declare_enablement::<T>(self.registry, self.archetypes, type_id);
-        type_id
-    }
-
-    pub fn register_clone<T: Component + Clone>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.registry.register_clone::<T>(name);
-        self.archetypes
-            .register_column(type_id, ColumnRegistration::typed_clonable::<T>());
-        declare_enablement::<T>(self.registry, self.archetypes, type_id);
-        type_id
-    }
-
-    pub fn get_or_register_clone<T: Component + Clone>(&mut self, name: &'static str) -> ComponentTypeId {
-        let type_id = self.registry.get_or_register_clone::<T>(name);
-        let registration = if self
-            .registry
-            .get(type_id)
-            .expect("component was just registered")
-            .clone_supported
-        {
-            ColumnRegistration::typed_clonable::<T>()
-        } else {
-            ColumnRegistration::typed::<T>()
-        };
-        self.archetypes.register_column(type_id, registration);
+            .register_column(type_id, ColumnRegistration::component::<T>());
         declare_enablement::<T>(self.registry, self.archetypes, type_id);
         type_id
     }

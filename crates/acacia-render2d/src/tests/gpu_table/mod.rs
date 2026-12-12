@@ -5,6 +5,7 @@ use acacia_core::{Aabb2D, Asset, Color};
 use acacia_ecs::Component;
 
 #[derive(Component)]
+#[component(clone = never)]
 struct OverrideMarker(Option<Handle<Sprite>>);
 
 fn resolve_override(world: &World, entity: Entity) -> Option<Handle<Sprite>> {

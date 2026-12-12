@@ -39,6 +39,8 @@ struct Lens {
 }
 
 impl Component for Lens {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
     fn name() -> &'static str {
         "Lens"
     }

@@ -5,7 +5,7 @@ use acacia_animation2d::{
 use acacia_app::Time;
 use acacia_core::{Asset, Resource};
 use acacia_ecs::system::param::{Query, Res};
-use acacia_ecs::{Active, Component};
+use acacia_ecs::{Active, Component, ComponentClone};
 use acacia_loader::Handle;
 
 use crate::{TileData, Tilemap2D};
@@ -154,6 +154,8 @@ pub struct TilemapAnimator {
 }
 
 impl Component for TilemapAnimator {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         "TilemapAnimator"
     }

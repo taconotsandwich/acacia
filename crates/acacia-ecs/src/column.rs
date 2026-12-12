@@ -2,11 +2,13 @@ use alloc::{boxed::Box, sync::Arc, vec::Vec};
 use core::any::type_name;
 use core::any::{Any, TypeId};
 use core::mem;
+use core::ops::Range;
 
 use acacia_core::__private::panic::{AssertUnwindSafe, catch_unwind, panicking, resume_unwind};
-use acacia_core::{CloneFn, ComponentTypeId, DropFn};
+use acacia_core::{CloneFn, ComponentTypeId, DropFn, Entity};
 
 use crate::borrow::{Borrow, BorrowCell, BorrowMut};
+use crate::component::Component;
 use crate::owned_value::OwnedValue;
 
 mod byte;
@@ -315,6 +317,7 @@ enum ColumnFactory {
 }
 type ColumnCloner = fn(&OwnedColumn) -> OwnedColumn;
 type RowCloner = fn(&OwnedColumn, usize) -> OwnedValue;
+type RowEntityMapper = fn(&mut OwnedColumn, Range<usize>, &dyn Fn(Entity) -> Entity);
 
 #[derive(Clone)]
 pub(crate) struct ColumnRegistration {
@@ -323,6 +326,7 @@ pub(crate) struct ColumnRegistration {
     factory: ColumnFactory,
     cloner: Option<ColumnCloner>,
     row_cloner: Option<RowCloner>,
+    entity_mapper: Option<RowEntityMapper>,
 }
 
 impl ColumnRegistration {
@@ -333,16 +337,32 @@ impl ColumnRegistration {
             factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: None,
             row_cloner: None,
+            entity_mapper: None,
         }
     }
 
     pub(crate) fn typed_clonable<T: Clone + Send + Sync + 'static>() -> Self {
         Self {
-            enableable: false,
-            kind: ColumnKind::Typed(TypeId::of::<T>()),
-            factory: ColumnFactory::Typed(new_typed_column::<T>),
             cloner: Some(clone_typed_column::<T>),
             row_cloner: Some(clone_typed_row::<T>),
+            ..Self::typed::<T>()
+        }
+    }
+
+    /// The column of a Rust component, with the clone glue its
+    /// [`Component::CLONE`] declaration asks for: copy glue for a copied
+    /// component, plus an entity mapper when the copy redirects entities.
+    pub(crate) fn component<T: Component>() -> Self {
+        if T::CLONE.copy_fn().is_none() {
+            return Self::typed::<T>();
+        }
+        Self {
+            cloner: Some(clone_component_column::<T>),
+            row_cloner: Some(clone_component_row::<T>),
+            entity_mapper: T::CLONE
+                .map_entities_fn()
+                .map(|_| map_component_entities::<T> as RowEntityMapper),
+            ..Self::typed::<T>()
         }
     }
 
@@ -367,6 +387,7 @@ impl ColumnRegistration {
             })),
             cloner,
             row_cloner,
+            entity_mapper: None,
         }
     }
 
@@ -386,11 +407,23 @@ impl ColumnRegistration {
     }
 
     pub(crate) fn clone_column(&self, column: &OwnedColumn) -> OwnedColumn {
-        self.cloner.expect("component column was not registered as clonable")(column)
+        self.cloner.expect("component column has no copy glue")(column)
     }
 
     pub(crate) fn clone_row(&self, column: &OwnedColumn, row: usize) -> Option<OwnedValue> {
         self.row_cloner.map(|cloner| cloner(column, row))
+    }
+
+    /// Whether a copy of this component holds entities a clone redirects.
+    pub(crate) fn maps_entities(&self) -> bool {
+        self.entity_mapper.is_some()
+    }
+
+    /// Redirect the entities that `rows` of `column` hold through `map`.
+    pub(crate) fn map_entities(&self, column: &mut OwnedColumn, rows: Range<usize>, map: &dyn Fn(Entity) -> Entity) {
+        if let Some(mapper) = self.entity_mapper {
+            mapper(column, rows, map);
+        }
     }
 }
 
@@ -399,6 +432,14 @@ fn new_typed_column<T: Send + Sync + 'static>(type_id: ComponentTypeId) -> Owned
 }
 
 fn clone_typed_column<T: Clone + Send + Sync + 'static>(column: &OwnedColumn) -> OwnedColumn {
+    copy_typed_column(column, T::clone)
+}
+
+fn clone_component_column<T: Component>(column: &OwnedColumn) -> OwnedColumn {
+    copy_typed_column(column, component_copy_fn::<T>())
+}
+
+fn copy_typed_column<T: Send + Sync + 'static>(column: &OwnedColumn, copy: fn(&T) -> T) -> OwnedColumn {
     let column = column
         .get()
         .as_any()
@@ -407,9 +448,15 @@ fn clone_typed_column<T: Clone + Send + Sync + 'static>(column: &OwnedColumn) ->
     let mut cloned = TypedColumn::new(column.type_id);
     cloned.values.reserve(column.values.len());
     for value in &column.values {
-        cloned.push(value.clone());
+        cloned.push(copy(value));
     }
     OwnedColumn::new(Box::new(cloned))
+}
+
+fn component_copy_fn<T: Component>() -> fn(&T) -> T {
+    T::CLONE
+        .copy_fn()
+        .expect("only a component declared copy registers copy glue")
 }
 
 fn clone_raw_column(column: &OwnedColumn) -> OwnedColumn {
@@ -422,12 +469,34 @@ fn clone_raw_column(column: &OwnedColumn) -> OwnedColumn {
 }
 
 fn clone_typed_row<T: Clone + Send + Sync + 'static>(column: &OwnedColumn, row: usize) -> OwnedValue {
+    copy_typed_row(column, row, T::clone)
+}
+
+fn clone_component_row<T: Component>(column: &OwnedColumn, row: usize) -> OwnedValue {
+    copy_typed_row(column, row, component_copy_fn::<T>())
+}
+
+fn copy_typed_row<T: Send + Sync + 'static>(column: &OwnedColumn, row: usize, copy: fn(&T) -> T) -> OwnedValue {
     let values = column
         .get()
         .as_any()
         .downcast_ref::<TypedColumn<T>>()
         .expect("typed row clone registration did not match storage");
-    OwnedValue::typed(values.as_slice()[row].clone())
+    OwnedValue::typed(copy(&values.as_slice()[row]))
+}
+
+fn map_component_entities<T: Component>(column: &mut OwnedColumn, rows: Range<usize>, map: &dyn Fn(Entity) -> Entity) {
+    let map_entities = T::CLONE
+        .map_entities_fn()
+        .expect("only a component that maps entities registers an entity mapper");
+    let column = column
+        .get_mut()
+        .as_any_mut()
+        .downcast_mut::<TypedColumn<T>>()
+        .expect("typed entity mapper registration did not match storage");
+    for value in &mut column.as_mut_slice()[rows] {
+        map_entities(value, map);
+    }
 }
 
 fn clone_raw_row(column: &OwnedColumn, row: usize) -> OwnedValue {

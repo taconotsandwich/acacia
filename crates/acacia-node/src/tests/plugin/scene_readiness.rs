@@ -40,6 +40,7 @@ impl AssetLoader for SceneDataLoader {
 }
 
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct Reference;
 
 fn app(root: AssetId, child: AssetId, failed: bool) -> App {

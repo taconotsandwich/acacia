@@ -81,8 +81,10 @@ mod test_support;
 
 /// Marker attached to every child entity spawned by
 /// [`generate_tilemap_colliders_system`]. Identifies who to despawn when the
-/// owning chunk regenerates.
+/// owning chunk regenerates. A clone of the tilemap leaves these children
+/// out; the copy generates its own.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
+#[component(clone = skip_entity)]
 pub struct TilemapColliderChild {
     pub tilemap: Entity,
     pub chunk: TilemapCollisionChunk,

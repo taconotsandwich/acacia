@@ -1,0 +1,7 @@
+error[E0046]: not all trait items implemented, missing: `CLONE`
+ --> tests/fixtures/component/fail/hand_written_without_clone_declaration.rs:5:1
+  |
+5 | impl Component for Undeclared {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `CLONE` in implementation
+  |
+  = help: implement the missing item: `const CLONE: ComponentClone<Self> = /* value */;`

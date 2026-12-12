@@ -9,7 +9,9 @@ Package: `acacia-core`. Zone: runtime.
 
 - `#[derive(Component)]` implements `Component` of `acacia-ecs`;
   `#[component(enableable)]` also sets `ENABLEABLE` and implements
-  `EnableableComponent`.
+  `EnableableComponent`. `#[component(clone = ...)]` picks the
+  `ComponentClone` constructor of `CLONE`, copy by default; fields marked
+  `#[entities]` get a `MapEntities` impl and a mapping copy.
 - `#[derive(NodeComponent)]` implements `NodeComponent` of `acacia-node`
   (descriptor, codec, default and `node_component_registration`).
 - `#[derive(ZoneOverride)]` implements `ZoneOverride` of `acacia-zone`
@@ -21,7 +23,8 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The macro entry points and the whole `Component` derive |
+| `src/lib.rs` | The macro entry points |
+| `component` | The `Component` derive: declarations, entity marks, the `Entity` check |
 | `node_component` | `attrs` (container and field options, parsed with `darling`), `naming` (display names), `codegen` |
 | `zone_override`, `native_export` | The `ZoneOverride` and `native_export` expansions |
 
@@ -39,6 +42,9 @@ None.
 3. `ZoneOverride` requires a struct with named fields, a `type_name` and
    a `resolve_mode` of `Ordered` or `Normalized`.
 4. No `unsafe` code in the macros (`forbid(unsafe_code)`).
+5. A copied component with an unmarked field whose type names `Entity`
+   does not compile. The check is lexical, so a field of a nested type
+   that holds entities is marked by hand.
 
 ## Dependencies
 
@@ -51,8 +57,9 @@ None.
 
 ## Testing
 
-- `src/tests/`: `native_export` expansion and `node_component` parsing;
-  `tests/integration/main.rs`: a generic `Component` derive.
+- `src/tests/`: `component` expansion and errors, `native_export`
+  expansion and `node_component` parsing; `tests/integration/main.rs`:
+  `Component` derives against a stand-in `acacia_ecs`.
 - `breadth.acacia-derive`.
 
 ## Entry points

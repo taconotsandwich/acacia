@@ -60,6 +60,8 @@ pub(super) struct Position {
     pub x: f32,
 }
 impl Component for Position {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Position"
     }
@@ -71,6 +73,8 @@ pub(super) struct Velocity {
     pub v: f32,
 }
 impl Component for Velocity {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Velocity"
     }
@@ -82,6 +86,8 @@ pub(super) struct Health {
     pub value: i32,
 }
 impl Component for Health {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Health"
     }

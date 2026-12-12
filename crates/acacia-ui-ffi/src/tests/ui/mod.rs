@@ -9,6 +9,7 @@ mod screen_flow;
 mod text_renderer;
 
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct TestCameraTarget;
 
 fn is_test_camera_target(world: &World, target: acacia_core::Entity) -> bool {

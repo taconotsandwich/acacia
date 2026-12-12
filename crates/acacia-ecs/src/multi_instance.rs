@@ -235,6 +235,25 @@ impl MultiInstanceMap {
         count
     }
 
+    /// Redirect the entities that `entity`'s extra instances of `base_id`
+    /// hold through `map`.
+    pub(crate) fn map_extras_entities(
+        &mut self,
+        entity: Entity,
+        base_id: ComponentTypeId,
+        map: &dyn Fn(Entity) -> Entity,
+    ) {
+        let Some(extras) = self.storage.get_mut(&(entity, base_id)) else {
+            return;
+        };
+        let registration = self
+            .registered
+            .get(&base_id)
+            .expect("stored multi-instance column has no registration");
+        let rows = 0..extras.values.len();
+        registration.map_entities(&mut extras.values, rows, map);
+    }
+
     /// Remove all extra instances for an entity (called on despawn). Column
     /// drop handles each stored value.
     pub fn remove_entity(&mut self, entity: Entity) {
@@ -292,7 +311,7 @@ impl MultiInstanceMap {
     ///
     /// # Panics
     ///
-    /// Panics if any column was not registered as clonable.
+    /// Panics if any column has no copy glue.
     pub fn clone_deep(&self) -> Self {
         let mut cloned = Self {
             storage: HashMap::new(),

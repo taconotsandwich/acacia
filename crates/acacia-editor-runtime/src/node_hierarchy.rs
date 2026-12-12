@@ -14,10 +14,7 @@ pub(super) fn duplicate(world: &mut World, ids: &[Uuid]) -> Result<Vec<Uuid>, Pl
     let roots = selected_roots(world, ids)?;
     for &root in &roots {
         if let Some(blocker) = world.recursive_clone_blocker(root) {
-            return Err(PlayError::backend(format!(
-                "cannot duplicate component '{}' without clone glue",
-                blocker.component_name
-            )));
+            return Err(PlayError::backend(format!("cannot duplicate node: {blocker}")));
         }
     }
     let mut copies = Vec::new();

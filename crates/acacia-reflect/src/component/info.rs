@@ -36,6 +36,24 @@ pub struct RequiredComponent {
 pub type RequiredDefaultFn = Arc<dyn Fn() -> Box<dyn Any + Send + Sync> + Send + Sync>;
 
 // ---------------------------------------------------------------------------
+// Clone behaviour
+// ---------------------------------------------------------------------------
+
+/// What cloning an entity does with one of its components.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloneBehavior {
+    /// The copy gets a clone of the value.
+    Copy,
+    /// The copy does not get the component.
+    Skip,
+    /// The copy leaves out the entity that holds the component, with its
+    /// subtree; cloning that entity itself is refused.
+    SkipEntity,
+    /// Cloning a subtree that holds the component is refused.
+    Never,
+}
+
+// ---------------------------------------------------------------------------
 // ComponentInfo
 // ---------------------------------------------------------------------------
 
@@ -53,9 +71,9 @@ pub struct ComponentInfo {
     /// Byte clone glue for byte-accessible registrations. Typed components
     /// always set this to `None`.
     pub clone_fn: Option<CloneFn>,
-    /// Whether a whole row can be cloned. Typed components set this through
-    /// `of_clone`/`register_clone`; byte components set it with clone glue.
-    pub clone_supported: bool,
+    /// What cloning an entity does with this component. A byte component
+    /// is copied when it has clone glue and refused without it.
+    pub clone_behavior: CloneBehavior,
     pub name: &'static str,
     /// Whether callers may copy this component's complete byte representation.
     /// This is enabled only for components registered through the dynamic path.
@@ -69,30 +87,20 @@ impl ComponentInfo {
         self.enableable
     }
 
-    /// Build a `ComponentInfo` from the concrete type `T`.
-    ///
-    /// `clone_fn` is set to `None`; use `of_clone` when `T: Clone`.
-    pub fn of<T: Send + Sync + 'static>(name: &'static str) -> Self {
+    /// Build a `ComponentInfo` from the concrete type `T` and the clone
+    /// behaviour it declares. Typed components carry no byte glue.
+    pub fn of<T: Send + Sync + 'static>(name: &'static str, clone_behavior: CloneBehavior) -> Self {
         ComponentInfo {
             enableable: false,
             type_id: ComponentTypeId::of::<T>(),
             layout: Layout::new::<T>(),
             drop_fn: None,
             clone_fn: None,
-            clone_supported: false,
+            clone_behavior,
             name,
             byte_accessible: false,
             required_components: Vec::new(),
         }
-    }
-
-    /// Build a `ComponentInfo` for a `Clone + Send + Sync + 'static` type.
-    ///
-    /// Identical to `of` but marks the typed component as clonable.
-    pub fn of_clone<T: Clone + Send + Sync + 'static>(name: &'static str) -> Self {
-        let mut info = Self::of::<T>(name);
-        info.clone_supported = true;
-        info
     }
 
     /// Declare that this component requires `R` with a default value.

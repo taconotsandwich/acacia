@@ -2,9 +2,8 @@
 
 The entity-component-system core: `World` with its archetype tables,
 queries under an activity policy, function systems, deferred commands,
-events, and the phased `Schedule` with its sequential and parallel
-executors, plus the hierarchy, activity, tag, layer and transform
-components built on them.
+events and the phased `Schedule` with its executors, plus the
+hierarchy, activity, tag, layer and transform components built on them.
 
 Package: `acacia-core`. Zone: runtime.
 
@@ -48,6 +47,8 @@ Package: `acacia-core`. Zone: runtime.
 
 - `World`: the store. Entity generations start at 1 and rise on despawn,
   so a stale `Entity` reads as absent.
+- `Component`: its `CLONE` (`ComponentClone`) says what a clone does with
+  the type; `MapEntities` visits the entities a copy redirects.
 - `WorldAccess`: the capability systems receive to project their declared
   access without holding the world exclusively.
 - `Query`: rows matching a `WorldQuery` and filter under an
@@ -106,6 +107,10 @@ each barrier; otherwise systems run in order on the calling thread.
 10. When a node's `Parent` and a `Children` list disagree, a pass that
     walks the list's owner places the node under it, once; a pass that
     reaches only the node places it from `Parent`.
+11. A clone follows each component's `CLONE`; never anywhere in the
+    subtree, or skip_entity on the root, refuses it. Once every copy
+    exists, entities the copies hold that point inside the subtree are
+    redirected to their copies. `snapshot` copies only copy components.
 
 ## Dependencies
 
@@ -113,21 +118,17 @@ each barrier; otherwise systems run in order on the calling thread.
   `acacia-derive`, `acacia-profiler` with `profiler`. External: `glam`,
   `hashbrown`, `serde`, `smallvec`, `tracing`, `uuid`; `rayon` with
   `parallel`; `web-time` on `wasm32`.
-- `acacia-ui-api` depends on it optionally; `dependency_contract` limits
-  that crate's first-party closure to `acacia-api-desc`, `acacia-binary`,
-  `acacia-core`, `acacia-curve`, `acacia-derive`, `acacia-ecs`,
-  `acacia-events`, `acacia-profiler`, `acacia-reflect` and `acacia-value`.
+- `acacia-ui-api` depends on it optionally, within the first-party
+  closure `dependency_contract` allows.
 - Dependents: about 150 crates, among them `acacia-app`, `acacia-node`,
   `acacia-render`, `acacia-events` (`ecs`) and `acacia-runtime`.
 
 ## Features
 
 - `std` (default): timing clock (`web-time` on `wasm32`) and `std` deps.
-- `parallel`: `rayon` phase executor, `ReadyExecutor` dispatch and
-  parallel queries; `acacia-render` and `acacia-runtime` forward it.
+- `parallel`: `rayon` executors and parallel queries.
 - `authoring`: `acacia-binary` authoring support.
-- `profiler`: per-system timings and worker spans drained on the schedule
-  thread via `take_frame_timings`.
+- `profiler`: per-system timings drained via `take_frame_timings`.
 - `dimension-2d`, `dimension-3d`: the 2D and 3D transform modules.
 
 ## Testing
@@ -136,6 +137,7 @@ each barrier; otherwise systems run in order on the calling thread.
   `acacia-benchmark-support`; `formal_safety_tests` with `parallel`.
 - `tests/integration/main.rs`: change detection, phase gating (`insta`),
   and 2D transforms (`dimension-2d`).
+- `tests/component_diagnostics.rs`: trybuild clone-diagnostic cases.
 - `fast.ecs-tests` runs with `dimension-2d` (`NAMED_STEP_PACKAGES`).
 - `formal.reachability.ecs-schedule`,
   `formal.reachability.ecs-transform-scale` and
@@ -144,6 +146,5 @@ each barrier; otherwise systems run in order on the calling thread.
 
 ## Entry points
 
-- `World::new`, `Schedule::new`, `Schedule::add_system` and `run_frame`.
-- `Query`, `Commands`, `Res` and `ResMut` as system parameters.
-- The `Component` derive, re-exported from `acacia-derive`.
+- `World::new`, `Schedule::new`, `Schedule::add_system`, `run_frame`;
+  `Query`, `Commands`, `Res`, `ResMut`; the `Component` derive.

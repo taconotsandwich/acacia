@@ -1,7 +1,7 @@
 use alloc::vec::Vec;
 use core::alloc::Layout;
 
-use super::{CloneFn, ComponentInfo, ComponentTypeId, DropFn, RemovalPolicy, RequiredDefaultFn};
+use super::{CloneBehavior, CloneFn, ComponentInfo, ComponentTypeId, DropFn, RemovalPolicy, RequiredDefaultFn};
 use crate::collections::HashMap;
 
 // ---------------------------------------------------------------------------
@@ -29,14 +29,18 @@ impl ComponentRegistry {
         }
     }
 
-    /// Register component type `T` under `name` and return its
-    /// `ComponentTypeId`.
+    /// Register component type `T` under `name` with the clone behaviour it
+    /// declares and return its `ComponentTypeId`.
     ///
     /// # Panics
     ///
     /// Panics if `T` has already been registered with this registry.
-    pub fn register<T: Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
-        let info = ComponentInfo::of::<T>(name);
+    pub fn register<T: Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+        clone_behavior: CloneBehavior,
+    ) -> ComponentTypeId {
+        let info = ComponentInfo::of::<T>(name, clone_behavior);
         let id = info.type_id;
 
         if self.by_type.contains_key(&id) {
@@ -96,7 +100,11 @@ impl ComponentRegistry {
             type_id: id,
             layout,
             drop_fn,
-            clone_supported: clone_fn.is_some(),
+            clone_behavior: if clone_fn.is_some() {
+                CloneBehavior::Copy
+            } else {
+                CloneBehavior::Never
+            },
             clone_fn,
             name,
             byte_accessible: true,
@@ -117,7 +125,7 @@ impl ComponentRegistry {
             "component type '{name}' (id={}) is already registered",
             id.0
         );
-        let mut info = ComponentInfo::of_clone::<T>(name);
+        let mut info = ComponentInfo::of::<T>(name, CloneBehavior::Copy);
         info.type_id = id;
         let index = self.infos.len();
         self.infos.push(info);
@@ -199,12 +207,16 @@ impl ComponentRegistry {
 
     /// Register `T` if it has not been registered yet; otherwise return the
     /// existing id. Safe to call multiple times with the same type.
-    pub fn get_or_register<T: Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
+    pub fn get_or_register<T: Send + Sync + 'static>(
+        &mut self,
+        name: &'static str,
+        clone_behavior: CloneBehavior,
+    ) -> ComponentTypeId {
         let id = ComponentTypeId::of::<T>();
         if self.by_type.contains_key(&id) {
             return id;
         }
-        self.register::<T>(name)
+        self.register::<T>(name, clone_behavior)
     }
 
     /// Register a component under a dynamic id if not already registered;
@@ -237,37 +249,6 @@ impl ComponentRegistry {
             return id;
         }
         self.register_by_id(id, layout, drop_fn, clone_fn, name)
-    }
-
-    /// Register a `Clone + Send + Sync + 'static` component type, storing a
-    /// `clone_fn` so that `World::snapshot()` can deep-clone its columns.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `T` has already been registered with this registry.
-    pub fn register_clone<T: Clone + Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
-        let info = ComponentInfo::of_clone::<T>(name);
-        let id = info.type_id;
-
-        if self.by_type.contains_key(&id) {
-            panic!("component type '{}' (id={}) is already registered", name, id.0);
-        }
-
-        let index = self.infos.len();
-        self.infos.push(info);
-        self.by_type.insert(id, index);
-        id
-    }
-
-    /// Register a `Clone + Send + Sync + 'static` component type if not already
-    /// registered; otherwise return the existing id. Safe to call multiple
-    /// times.
-    pub fn get_or_register_clone<T: Clone + Send + Sync + 'static>(&mut self, name: &'static str) -> ComponentTypeId {
-        let id = ComponentTypeId::of::<T>();
-        if self.by_type.contains_key(&id) {
-            return id;
-        }
-        self.register_clone::<T>(name)
     }
 
     /// Rebuild the `required_by` reverse map from all registered components.

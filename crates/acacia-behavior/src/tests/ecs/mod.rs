@@ -54,8 +54,7 @@ fn tick_phase_is_stable_for_an_owner_and_spreads_a_crowd() {
 fn leaf_can_mutate_ecs_between_suspended_vm_steps() {
     let mut app = App::new();
     BehaviorPlugin.build(&mut app);
-    app.world
-        .register_clonable_component::<LeafSideEffect>("LeafSideEffect");
+    app.world.register_component::<LeafSideEffect>("LeafSideEffect");
     let entity = app.world.spawn();
     let mut runtimes = BehaviorRuntimeSet::default();
     let id = runtimes.insert(BehaviorInstance::new(BehaviorOwner::new(entity, 2, 3), condition_vm()));

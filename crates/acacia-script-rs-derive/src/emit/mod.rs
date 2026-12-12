@@ -74,6 +74,11 @@ pub fn script(input: &ScriptInput) -> TokenStream {
         impl ::acacia_script_rs::__private::Component for #ident {
             const ENABLEABLE: bool = true;
 
+            // A script is `Clone` (its bound assertions require it), so a clone
+            // copies it.
+            const CLONE: ::acacia_script_rs::__private::ComponentClone<Self> =
+                ::acacia_script_rs::__private::ComponentClone::copy();
+
             fn name() -> &'static ::core::primitive::str {
                 #name
             }

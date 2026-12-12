@@ -376,7 +376,7 @@ fn release_cpu_children<V: SimVec, E: ParticleEvents>(
 
 /// Run a GPU emitter's timeline for this frame and record its steps for the
 /// GPU executor (see [`crate::gpu::GpuFramePlan`]).
-fn plan_gpu_step<C: ParticleSystemComponent + ?Sized>(
+fn plan_gpu_step<C: ParticleSystemComponent>(
     system: &mut C,
     effect: &CompiledEffect,
     dt: f32,

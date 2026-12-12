@@ -74,6 +74,8 @@ fn get_component_projects_typed_storage() {
     #[derive(Debug, PartialEq)]
     struct Position(i32);
     impl crate::Component for Position {
+        const CLONE: crate::ComponentClone<Self> = crate::ComponentClone::never();
+
         fn name() -> &'static str {
             "Position"
         }
@@ -99,6 +101,8 @@ fn component_row_mut_projects_mutable_storage() {
     #[derive(Debug, PartialEq)]
     struct Position(i32);
     impl crate::Component for Position {
+        const CLONE: crate::ComponentClone<Self> = crate::ComponentClone::never();
+
         fn name() -> &'static str {
             "Position"
         }
@@ -131,6 +135,8 @@ fn component_row_mut_projects_mutable_storage() {
 fn inner_debug_access_scope_restores_outer_access() {
     struct Position;
     impl crate::Component for Position {
+        const CLONE: crate::ComponentClone<Self> = crate::ComponentClone::never();
+
         fn name() -> &'static str {
             "Position"
         }
@@ -156,6 +162,8 @@ fn inner_debug_access_scope_restores_outer_access() {
 struct Health(i32);
 
 impl crate::Component for Health {
+    const CLONE: crate::ComponentClone<Self> = crate::ComponentClone::never();
+
     fn name() -> &'static str {
         "Health"
     }
@@ -165,6 +173,8 @@ impl crate::Component for Health {
 struct Armor(i32);
 
 impl crate::Component for Armor {
+    const CLONE: crate::ComponentClone<Self> = crate::ComponentClone::never();
+
     fn name() -> &'static str {
         "Armor"
     }

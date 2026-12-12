@@ -8,9 +8,11 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
 #[derive(acacia_derive::Component)]
+#[component(clone = never)]
 struct BundleMarker;
 
 #[derive(acacia_derive::Component)]
+#[component(clone = never)]
 struct RequiredValue(u32);
 
 impl Default for RequiredValue {
@@ -20,9 +22,11 @@ impl Default for RequiredValue {
 }
 
 #[derive(acacia_derive::Component)]
+#[component(clone = never)]
 struct RequiresValue;
 
 #[derive(acacia_derive::Component)]
+#[component(clone = never)]
 struct DropTracked {
     drops: Arc<AtomicUsize>,
     value: u32,
@@ -50,9 +54,11 @@ impl Drop for UnwindDropValue {
 }
 
 #[derive(acacia_derive::Component)]
+#[component(clone = never)]
 struct UnwindDropA(UnwindDropValue);
 
 #[derive(acacia_derive::Component)]
+#[component(clone = never)]
 struct UnwindDropB(UnwindDropValue);
 
 mod basic;

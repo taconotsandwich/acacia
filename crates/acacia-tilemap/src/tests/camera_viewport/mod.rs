@@ -8,6 +8,7 @@ use glam::Vec2;
 use super::camera_viewport;
 
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct DifferentCameraArchetype;
 
 fn camera(priority: i32) -> Camera2D {

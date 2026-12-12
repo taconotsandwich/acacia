@@ -1,0 +1,5 @@
+error: `Follow` holds an `Entity` in field `target`, so a plain copy would keep pointing at the original's target. Mark the field #[entities] so a clone redirects it, or declare #[component(clone = skip)], #[component(clone = skip_entity)] or #[component(clone = never)]
+ --> tests/fixtures/component/fail/unmarked_entity_field.rs:5:5
+  |
+5 |     target: Option<Entity>,
+  |     ^^^^^^

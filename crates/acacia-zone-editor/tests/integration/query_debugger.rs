@@ -357,6 +357,8 @@ fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() 
         zone_layers: u32,
     }
     impl acacia_ecs::Component for AnchorComp {
+        const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
         fn name() -> &'static str {
             "CameraAnchor"
         }
@@ -367,6 +369,8 @@ fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() 
         zone_layers: u32,
     }
     impl acacia_ecs::Component for DummyZone2D {
+        const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::never();
+
         fn name() -> &'static str {
             "Zone2D"
         }

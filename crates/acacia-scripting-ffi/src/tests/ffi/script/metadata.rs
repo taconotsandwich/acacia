@@ -195,6 +195,7 @@ fn attach_with_required_component_present_succeeds() {
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+#[component(clone = never)]
 struct TestListener {
     volume: f32,
 }

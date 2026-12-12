@@ -332,6 +332,7 @@ fn collect_applies_ysort_marker() {
 /// `acacia-animation2d`'s `Animator2D`). Marks the entities whose effective
 /// sprite the registered contributor resolves.
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct StubOverride;
 
 /// Sprite the stub contributor resolves to, so the `fn`-pointer resolver can

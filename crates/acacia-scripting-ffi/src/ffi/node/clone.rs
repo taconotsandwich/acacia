@@ -102,10 +102,7 @@ pub extern "C" fn acacia_node_clone(
         }
 
         if let Some(blocker) = world.recursive_clone_blocker(source) {
-            set_last_error(&format!(
-                "cannot clone component '{}' on entity {:?} without clone glue; register it with World::register_clonable_component",
-                blocker.component_name, blocker.entity
-            ));
+            set_last_error(&format!("cannot clone node: {blocker}"));
             return StatusCode::InvalidArgument;
         }
 

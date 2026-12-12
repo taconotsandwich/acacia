@@ -213,3 +213,5 @@ fn test_pose_output_new() {
     let pose_zero = PoseOutput::new(0);
     assert!(pose_zero.local_transforms.is_empty());
 }
+
+mod clone;

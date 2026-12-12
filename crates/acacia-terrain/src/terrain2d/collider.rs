@@ -6,7 +6,10 @@ use glam::Vec2;
 use super::mesh::{mitre, outer_normal};
 use super::{Terrain2D, outline};
 
+/// Marks a terrain whose unsupported collider was reported. A clone leaves it
+/// off, so the copy reports its own.
 #[derive(Component)]
+#[component(clone = skip)]
 pub(super) struct ShapeColliderWarning;
 
 pub fn sync_terrain2d_collider_system(world: &mut World) {

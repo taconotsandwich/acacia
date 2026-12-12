@@ -42,14 +42,14 @@ fn canonical_field_blob(
 fn setup_world() -> World {
     let mut world = World::new();
     #[cfg(feature = "dimension-3d")]
-    world.register_clonable_component::<LocalTransform3D>("LocalTransform3D");
+    world.register_component::<LocalTransform3D>("LocalTransform3D");
     #[cfg(feature = "dimension-3d")]
-    world.register_clonable_component::<GlobalTransform3D>("GlobalTransform3D");
-    world.register_clonable_component::<NodeDimension>("NodeDimension");
+    world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+    world.register_component::<NodeDimension>("NodeDimension");
     world.register_component::<Parent>("Parent");
     world.register_component::<Children>("Children");
-    world.register_clonable_component::<Health>("Health");
-    world.register_clonable_component::<Speed>("Speed");
+    world.register_component::<Health>("Health");
+    world.register_component::<Speed>("Speed");
     world
 }
 
@@ -318,11 +318,10 @@ fn node_heap_components_clone_independently_and_remap_instance_roots_per_subtree
         acacia_core::ComponentTypeId::of::<NodeInstance>(),
         acacia_core::ComponentTypeId::of::<NodeInstanceSource>(),
     ] {
-        assert!(world
-            .component_registry()
-            .get(id)
-            .unwrap()
-            .clone_supported);
+        assert_eq!(
+            world.component_registry().get(id).unwrap().clone_behavior,
+            acacia_core::CloneBehavior::Copy
+        );
     }
 
     let fixture = spawn_node_clone_safety_fixture(&mut world, "source-first");

@@ -41,7 +41,10 @@ impl MeshInputs {
     }
 }
 
+/// The mesh built from a `Terrain2D`. A clone leaves it off, so the copy
+/// builds its own.
 #[derive(Debug, Clone, Component)]
+#[component(clone = skip)]
 pub struct ShapeMeshCache {
     pub mesh: ShapeMesh,
     pub revision: u64,

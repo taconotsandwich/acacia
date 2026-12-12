@@ -228,7 +228,8 @@ impl CoreCommand {
     }
 }
 
-/// Validate that a recursive clone can run without missing component clone glue.
+/// Validate that a recursive clone can run: no component in the subtree
+/// refuses to be copied.
 pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> StatusCode {
     if !world.is_alive(source) {
         let error = format!("cannot clone dead source entity {source:?}");
@@ -240,10 +241,7 @@ pub fn preflight_recursive_clone(world: &acacia_ecs::World, source: Entity) -> S
         return StatusCode::Ok;
     };
 
-    let error = format!(
-        "cannot clone component '{}' on entity {:?} without clone glue; register it with World::register_clonable_component",
-        blocker.component_name, blocker.entity
-    );
+    let error = format!("cannot clone node: {blocker}");
     record_command_failure(StatusCode::InvalidArgument, error);
     StatusCode::InvalidArgument
 }
@@ -260,10 +258,7 @@ pub fn preflight_recursive_clone_cell(world: acacia_ecs::WorldAccess<'_>, source
     let Some(blocker) = world.recursive_clone_blocker(source) else {
         return StatusCode::Ok;
     };
-    let error = format!(
-        "cannot clone component '{}' on entity {:?} without clone glue; register it with World::register_clonable_component",
-        blocker.component_name, blocker.entity
-    );
+    let error = format!("cannot clone node: {blocker}");
     record_command_failure(StatusCode::InvalidArgument, error);
     StatusCode::InvalidArgument
 }

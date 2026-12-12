@@ -119,7 +119,7 @@ fn snapshot_encoding_matches_acbs_v1_layout() {
 #[test]
 fn owner_cleanup_removes_exact_instances_and_empty_component() {
     let mut world = World::new();
-    world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
+    world.register_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
     let entity = world.spawn();
     let first_owner = BehaviorOwner::new(entity, 10, 20);
     let second_owner = BehaviorOwner::new(entity, 10, 21);
@@ -402,7 +402,7 @@ fn null_empty_values_reach_the_vm_like_live_empty_values() {
 /// Attaches a live script to a new entity of `world`, returning the entity,
 /// its FFI handle, the script type and the attachment identity.
 fn attach_script(world: &mut World) -> (Entity, FfiEntity, ScriptTypeId, u64) {
-    world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
+    world.register_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
     let entity = world.spawn();
     let ffi_entity = FfiEntity::from(entity);
     let script_type_id = ScriptTypeId(41);

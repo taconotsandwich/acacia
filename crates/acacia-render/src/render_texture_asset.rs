@@ -3,7 +3,7 @@ use std::{collections::HashMap, marker::PhantomData, sync::Arc};
 use acacia_app::App;
 use acacia_binary::{Table, Value};
 use acacia_core::{Asset, AssetId, AssetRef};
-use acacia_ecs::{Active, Component, Entity, IncludeInactive, Phase, Resource, World};
+use acacia_ecs::{Active, Component, ComponentClone, Entity, IncludeInactive, Phase, Resource, World};
 use acacia_gpu::{RenderTexture, RenderTextureFormat, RenderTextureRegistry};
 use acacia_loader::{
     AssetError, AssetServer, Handle,
@@ -96,7 +96,21 @@ struct TargetBinding<C: Component> {
     camera: PhantomData<fn() -> C>,
 }
 
+/// A copied camera keeps its target texture, so its binding is copied with
+/// it.
+impl<C: Component> Clone for TargetBinding<C> {
+    fn clone(&self) -> Self {
+        Self {
+            reference: self.reference,
+            last_handle: self.last_handle,
+            camera: PhantomData,
+        }
+    }
+}
+
 impl<C: Component> Component for TargetBinding<C> {
+    const CLONE: ComponentClone<Self> = ComponentClone::copy();
+
     fn name() -> &'static str {
         core::any::type_name::<Self>()
     }

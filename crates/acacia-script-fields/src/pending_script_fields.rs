@@ -24,6 +24,8 @@ pub struct PendingScriptFields {
 }
 
 impl acacia_ecs::Component for PendingScriptFields {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         PENDING_SCRIPT_FIELDS_COMPONENT_NAME
     }
@@ -127,22 +129,13 @@ impl PendingScriptFields {
         self.scripts.is_empty()
     }
 
-    /// Register `PendingScriptFields` on `world` with deep-clone glue.
+    /// Register `PendingScriptFields` on `world` under its shared name.
     ///
-    /// This component owns a `HashMap<String, Vec<u8>>`, so it must be
-    /// registered with a real clone function. Cloning an entity that still
-    /// carries `PendingScriptFields` -- the window between spawn/instantiate and
-    /// the first attach pass -- would otherwise raw-memcpy the map and alias its
-    /// owning pointers: a double-free when both entities drop, or shared
-    /// mutation. Registering the clone glue makes the clone deep-copy the map
-    /// into independent storage instead.
-    ///
-    /// Registration is idempotent, but the *first* registration for a type id
-    /// fixes its clone glue and a later plain registration does not upgrade it.
-    /// Every site that may register this component therefore routes through here
-    /// so the glue is guaranteed regardless of which site runs first.
+    /// The type is declared copy, so cloning an entity that still carries it --
+    /// the window between spawn/instantiate and the first attach pass --
+    /// deep-copies the map into independent storage through `Clone`.
     pub fn register(world: &mut World) -> ComponentTypeId {
-        world.register_clonable_component::<PendingScriptFields>(PENDING_SCRIPT_FIELDS_COMPONENT_NAME)
+        world.register_component::<PendingScriptFields>(PENDING_SCRIPT_FIELDS_COMPONENT_NAME)
     }
 }
 

@@ -40,7 +40,10 @@ impl ColliderDependencies {
     }
 }
 
+/// What a tilemap's collider children were built from. A clone leaves it off,
+/// so the copy generates its own children.
 #[derive(Debug, Clone, Component)]
+#[component(clone = skip)]
 pub struct TilemapColliderState {
     tilemap_revision: u64,
     dependencies: ColliderDependencies,

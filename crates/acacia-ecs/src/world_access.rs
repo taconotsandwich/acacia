@@ -388,7 +388,8 @@ impl<'w> WorldAccess<'w> {
         self.world.lookup_by_id(id)
     }
 
-    /// Validate a recursive clone using only shared storage projections.
+    /// Validate a recursive clone using only shared storage projections, with
+    /// the rules of [`World::recursive_clone_blocker`].
     pub fn recursive_clone_blocker(&self, source: Entity) -> Option<RecursiveCloneBlocker> {
         let archetypes = self.world.archetypes();
         let registry = self.world.component_registry();
@@ -401,20 +402,25 @@ impl<'w> WorldAccess<'w> {
                 continue;
             };
             let table = archetypes.get(archetype_id);
-            for &type_id in table.component_types() {
-                if type_id == ComponentTypeId::of::<crate::hierarchy::Parent>()
-                    || type_id == ComponentTypeId::of::<Children>()
-                    || table.get_owned_column(type_id).is_none()
-                {
-                    continue;
-                }
-                let info = registry.get(type_id).expect("archetype component must be registered");
-                if !info.clone_supported {
-                    return Some(RecursiveCloneBlocker {
-                        entity,
-                        component_name: info.name,
-                    });
-                }
+            let behaviors = || {
+                table.component_types().iter().filter_map(|&type_id| {
+                    table
+                        .get_owned_column(type_id)
+                        .map(|_| registry.get(type_id).expect("archetype component must be registered"))
+                })
+            };
+            if entity != source && behaviors().any(|info| info.clone_behavior == acacia_core::CloneBehavior::SkipEntity)
+            {
+                continue;
+            }
+            if let Some(info) = behaviors().find(|info| {
+                info.clone_behavior != acacia_core::CloneBehavior::Copy
+                    && info.clone_behavior != acacia_core::CloneBehavior::Skip
+            }) {
+                return Some(RecursiveCloneBlocker {
+                    entity,
+                    component_name: info.name,
+                });
             }
 
             if let Some(children) = table.borrow_typed_slice::<Children>() {

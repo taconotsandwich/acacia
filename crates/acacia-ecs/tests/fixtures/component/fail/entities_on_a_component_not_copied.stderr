@@ -1,0 +1,5 @@
+error: #[entities] redirects the entities of a copy, and this component is not copied
+ --> tests/fixtures/component/fail/entities_on_a_component_not_copied.rs:6:5
+  |
+6 |     #[entities]
+  |     ^^^^^^^^^^^

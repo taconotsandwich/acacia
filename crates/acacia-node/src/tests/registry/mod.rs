@@ -155,6 +155,7 @@ fn register_without_default_has_none() {
 }
 
 #[derive(Deserialize, Default, acacia_ecs::Component)]
+#[component(clone = never)]
 struct FailingSerialize;
 
 impl Serialize for FailingSerialize {

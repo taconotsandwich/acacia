@@ -29,6 +29,8 @@ const SCRIPT: &str = "test_game::Prober";
 struct Bump(u32);
 
 impl Component for Bump {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Bump"
     }

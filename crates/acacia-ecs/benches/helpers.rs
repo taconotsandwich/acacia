@@ -11,6 +11,8 @@ pub(crate) struct Position {
 }
 
 impl Component for Position {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Position"
     }
@@ -25,6 +27,8 @@ pub(crate) struct Velocity {
 }
 
 impl Component for Velocity {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Velocity"
     }
@@ -35,6 +39,8 @@ impl Component for Velocity {
 pub(crate) struct Health(pub(crate) u32);
 
 impl Component for Health {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Health"
     }
@@ -45,6 +51,8 @@ impl Component for Health {
 pub(crate) struct Team(pub(crate) u32);
 
 impl Component for Team {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Team"
     }
@@ -82,6 +90,8 @@ pub(crate) fn world_with_positions_and_velocities(rows: u32, sample_bias: u32) -
 pub(crate) struct MarkA;
 
 impl Component for MarkA {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "MarkA"
     }
@@ -90,6 +100,8 @@ impl Component for MarkA {
 pub(crate) struct MarkB;
 
 impl Component for MarkB {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "MarkB"
     }
@@ -98,6 +110,8 @@ impl Component for MarkB {
 pub(crate) struct MarkC;
 
 impl Component for MarkC {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "MarkC"
     }
@@ -106,6 +120,8 @@ impl Component for MarkC {
 pub(crate) struct MarkD;
 
 impl Component for MarkD {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "MarkD"
     }
@@ -114,6 +130,8 @@ impl Component for MarkD {
 pub(crate) struct MarkE;
 
 impl Component for MarkE {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "MarkE"
     }
@@ -122,6 +140,8 @@ impl Component for MarkE {
 pub(crate) struct MarkF;
 
 impl Component for MarkF {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "MarkF"
     }
@@ -162,6 +182,8 @@ pub(crate) fn world_with_hierarchy_activity(rows: u32, active_groups_per_16: u32
 pub(crate) struct MarkG;
 
 impl Component for MarkG {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "MarkG"
     }
@@ -170,6 +192,8 @@ impl Component for MarkG {
 pub(crate) struct MarkH;
 
 impl Component for MarkH {
+    const CLONE: acacia_ecs::component::ComponentClone<Self> = acacia_ecs::component::ComponentClone::never();
+
     fn name() -> &'static str {
         "MarkH"
     }

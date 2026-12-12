@@ -19,6 +19,8 @@ use crate::mask::Callback;
 #[derive(Default, Clone)]
 struct Position;
 impl Component for Position {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Position"
     }
@@ -27,6 +29,8 @@ impl Component for Position {
 #[derive(Default, Clone)]
 struct Velocity;
 impl Component for Velocity {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "Velocity"
     }

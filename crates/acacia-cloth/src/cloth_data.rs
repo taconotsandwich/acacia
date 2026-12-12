@@ -1,5 +1,5 @@
 use acacia_core::{AssetId, Entity};
-use acacia_ecs::Component;
+use acacia_ecs::{Component, MapEntities};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -116,6 +116,13 @@ pub struct ClothCapsuleCollider {
     pub radius: f32,
 }
 
+/// A cloned cloth follows the copy of a collider entity the clone copied.
+impl MapEntities for ClothCapsuleCollider {
+    fn map_entities(&mut self, map: &dyn Fn(Entity) -> Entity) {
+        self.entity = map(self.entity);
+    }
+}
+
 /// A sphere the cloth is skinned against, referenced the same way a
 /// [`ClothCapsuleCollider`] is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -126,6 +133,13 @@ pub struct ClothSphereCollider {
     pub center: Vec3,
     /// Radius, in the referenced entity's local space.
     pub radius: f32,
+}
+
+/// A cloned cloth follows the copy of a collider entity the clone copied.
+impl MapEntities for ClothSphereCollider {
+    fn map_entities(&mut self, map: &dyn Fn(Entity) -> Entity) {
+        self.entity = map(self.entity);
+    }
 }
 
 /// Main cloth simulation component.
@@ -201,10 +215,12 @@ pub struct ClothData {
     /// generational index into one running world and means nothing in a
     /// document.
     #[serde(skip)]
+    #[entities]
     pub capsule_colliders: Vec<ClothCapsuleCollider>,
     /// Spheres the cloth is skinned against, referenced the same way
     /// [`Self::capsule_colliders`] are.
     #[serde(skip)]
+    #[entities]
     pub sphere_colliders: Vec<ClothSphereCollider>,
 
     /// World-space capsules the contact stage reads, rebuilt from
@@ -228,9 +244,11 @@ pub struct ClothData {
     pub previous_resolved_spheres: Vec<SphereColliderDef>,
     /// Active capsule references aligned with [`Self::resolved_capsules`].
     #[serde(skip)]
+    #[entities]
     pub resolved_capsule_sources: Vec<ClothCapsuleCollider>,
     /// Active sphere references aligned with [`Self::resolved_spheres`].
     #[serde(skip)]
+    #[entities]
     pub resolved_sphere_sources: Vec<ClothSphereCollider>,
 }
 

@@ -96,7 +96,7 @@ pub use crate::reference::NodeRef;
 // carries the same `name() -> &str` seam engine components use; `ScriptCtx`'s
 // typed component access resolves that name to the host-issued id without ever
 // running `ComponentTypeId::of` plugin-side. See [`crate::ctx`].
-pub use acacia_ecs::{Component, EnableableComponent};
+pub use acacia_ecs::{Component, ComponentClone, EnableableComponent};
 
 // The engine asset traits, re-exported so the `#[data]` expansion can emit
 // `Resource` and `Asset` impls naming only `acacia-script-rs`. A data type is a

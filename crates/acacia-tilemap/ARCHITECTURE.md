@@ -71,13 +71,13 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: runtime.
    match by layout identity); `TilemapRenderResources` rebuilds on layout
    or target format changes.
 3. Hydration applies each tile-data asset once (`TilemapHydrationState`,
-   `Tilemap3DHydrationState`), keeping runtime edits until the handle
-   names another asset.
+   `Tilemap3DHydrationState`), keeping edits until the handle changes.
 4. 2D collision dirties per 64x64 chunk (`TILEMAP_COLLISION_CHUNK_SIZE`)
    and greedy-merges inside a chunk. 3D batches and colliders rebuild only
    chunks whose revision changed.
-5. Colliders are opt-in (require `Rigidbody2D` or `Rigidbody3D`). A loading
-   tileset or mesh keeps existing colliders.
+5. Colliders are opt-in (require `Rigidbody2D` or `Rigidbody3D`); a loading
+   tileset or mesh keeps them. A clone leaves collider children and their
+   state out (`skip_entity`, `skip`), so the copy builds its own.
 6. Tile animation rewrites only UV and geometry lookup tables, keyed by
    `animation_step` on `Time::total_secs`; cell grids and colliders skip it.
 7. Resident grids write in full on first upload, changed bounds (all rows

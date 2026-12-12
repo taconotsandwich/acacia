@@ -2,7 +2,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::Resource;
-use acacia_ecs::component::{Component, EnableableComponent};
+use acacia_ecs::component::{Component, ComponentClone, EnableableComponent, MapEntities};
 use bitflags::bitflags;
 use hashbrown::HashMap;
 use serde::{Deserialize, Serialize};
@@ -77,12 +77,22 @@ impl<V: PhysicsVector> Default for CharacterController<V> {
 impl<V: PhysicsVector> Component for CharacterController<V> {
     const ENABLEABLE: bool = true;
 
+    const CLONE: ComponentClone<Self> = ComponentClone::copy_mapping_entities();
+
     fn name() -> &'static str {
         V::CHARACTER_CONTROLLER_NAME
     }
 }
 
 impl<V: PhysicsVector> EnableableComponent for CharacterController<V> {}
+
+/// A clone redirects the ground the controller stands on, when the clone
+/// copies it too.
+impl<V: PhysicsVector> MapEntities for CharacterController<V> {
+    fn map_entities(&mut self, map: &dyn Fn(Entity) -> Entity) {
+        self.ground_entity.map_entities(map);
+    }
+}
 
 /// Per-frame queued character displacements aggregated before motion resolution.
 pub struct CharacterMotionBuffer<V: PhysicsVector> {

@@ -109,7 +109,7 @@ fn process_queued_operations(world: &mut World, manager: &mut LoadedNodeRegistry
             Ok(load_result) => {
                 // Attach LoadedNodeOwner to all spawned entities.
                 mark_node_entities(world, &load_result.all_entities);
-                world.register_clonable_component::<LoadedNodeOwner>("LoadedNodeOwner");
+                world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
                 for &entity in &load_result.all_entities {
                     world.add_component(entity, LoadedNodeOwner(load_result.node_id));
                 }

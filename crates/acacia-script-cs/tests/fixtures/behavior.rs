@@ -54,7 +54,7 @@ impl Brain {
         insert_dispatcher(&mut world, proxy_dispatcher(runtime, assembly_dll));
         world.insert_resource(ScriptTypeMap::new());
         world.insert_resource(FieldMapResource::from_entries(woven_field_map_entries(assembly_dll)));
-        world.register_clonable_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
+        world.register_component::<BehaviorRuntimeSet>("BehaviorRuntimeSet");
         world.insert_resource(TimeResource::default());
 
         let entity = world.spawn();

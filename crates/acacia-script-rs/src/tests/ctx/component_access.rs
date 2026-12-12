@@ -5,6 +5,8 @@ use super::*;
 #[derive(Default, Clone)]
 struct Marker;
 impl Component for Marker {
+    const CLONE: acacia_ecs::ComponentClone<Self> = acacia_ecs::ComponentClone::copy();
+
     fn name() -> &'static str {
         "test_game::Marker"
     }

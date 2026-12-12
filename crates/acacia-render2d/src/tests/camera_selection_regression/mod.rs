@@ -15,6 +15,7 @@ use crate::sprite_asset::{Sprite, TextureAtlas};
 use crate::view_uniform::sprite_view_data;
 
 #[derive(acacia_ecs::Component)]
+#[component(clone = never)]
 struct DifferentCameraArchetype;
 
 struct CameraFixture {

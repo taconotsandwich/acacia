@@ -84,8 +84,8 @@ Package: `acacia-behavior`. Zone: runtime.
    actions because the owner is gone and returns the `TaskExit` of every
    active task.
 6. `BehaviorInstanceId` is generational, so a stale id cannot reach a
-   reused slot. `BehaviorPlugin` removes `BehaviorRuntimeSet` from a
-   cloned entity, so a clone never shares a brain.
+   reused slot. `BehaviorRuntimeSet` is declared `clone = skip`, so a
+   clone never shares a brain.
 7. The binary format is strict: `ACBG` magic, version 2 only, no trailing
    bytes, depth limits, no reference cycles. `BehaviorGraphCompiler`
    reads its own output back through `BehaviorGraph::from_runtime_bytes`

@@ -10,7 +10,10 @@ use crate::replication::{InboundEntityDomain, InboundEntityLeaseState, NetworkEn
 use super::EcsIrClientApplyError;
 use super::plan::{EntityTarget, SpawnLeasePlan};
 
+/// The ownership lease of an inbound replicated entity. A clone leaves it off:
+/// the copy is not the replicated entity.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, acacia_ecs::Component)]
+#[component(clone = skip)]
 struct OwnerLease {
     peer: ConnectionId,
     previous: Option<ConnectionId>,

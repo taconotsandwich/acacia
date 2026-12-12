@@ -36,7 +36,10 @@ pub struct ReleasedOwner {
     pub exits: Vec<TaskExit>,
 }
 
+/// The behaviour instances running on an entity. A clone leaves them off the
+/// copy, which starts its own.
 #[derive(Clone, Debug, Default, acacia_ecs::Component)]
+#[component(clone = skip)]
 pub struct BehaviorRuntimeSet {
     slots: Vec<Slot>,
     free: Vec<usize>,

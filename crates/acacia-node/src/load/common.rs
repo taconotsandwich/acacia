@@ -77,7 +77,7 @@ fn attach_node_transform_and_name(
         }
     }
 
-    world.register_clonable_component::<NodeDimension>("NodeDimension");
+    world.register_component::<NodeDimension>("NodeDimension");
     world.add_component(entity, dimension);
     attach_node_transform(world, node, entity, dimension, is_root, root_placement)?;
 
@@ -115,7 +115,7 @@ fn attach_node_transform(
                         local_transform_2d_from_data(node.id, &t2)?
                     }
                 };
-                world.register_clonable_component::<LocalTransform2D>("LocalTransform2D");
+                world.register_component::<LocalTransform2D>("LocalTransform2D");
                 world.add_component(entity, local_2d);
             }
             #[cfg(not(feature = "dimension-2d"))]
@@ -138,7 +138,7 @@ fn attach_node_transform(
                         local_transform_from_data(node.id, &t3)?
                     }
                 };
-                world.register_clonable_component::<LocalTransform3D>("LocalTransform3D");
+                world.register_component::<LocalTransform3D>("LocalTransform3D");
                 world.add_component(entity, local_transform);
             }
             #[cfg(not(feature = "dimension-3d"))]
