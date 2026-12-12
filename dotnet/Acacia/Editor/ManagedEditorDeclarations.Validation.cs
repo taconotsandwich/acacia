@@ -207,7 +207,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     private static void ValidateEnum<TEnum>(TEnum value, string label)
         where TEnum : struct, Enum
     {
-        if (!Enum.IsDefined(value))
+        if (!EnumGuards.IsDefined(value))
         {
             throw new ArgumentException($"{label} value '{value}' is not defined.");
         }
