@@ -162,6 +162,13 @@ pub(crate) fn input_button_label<'a>(view: MountedDom<'a>, idx: u32) -> Option<&
     Some(view.value(idx, "value").unwrap_or(default)).filter(|label| !label.is_empty())
 }
 
+/// Whether `idx` is a link: an `<a>` with an `href` (HTML §4.6.1). A link
+/// takes focus and activates on Enter, and nothing here navigates: activation
+/// reports `click` for whatever handles it.
+pub fn is_link(view: MountedDom<'_>, idx: u32) -> bool {
+    view.node(idx).tag == "a" && view.value(idx, "href").is_some()
+}
+
 /// Classify a mounted node as an interactive control, or `None` for a plain
 /// element.
 pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {

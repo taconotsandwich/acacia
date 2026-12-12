@@ -191,3 +191,25 @@ fn sortable_header_and_item_key_parent_rules_gate_focusability() {
     assert!(!crate::systems::focus::is_focusable(view, div_sort));
     assert!(!crate::systems::focus::is_focusable(view, item_outside));
 }
+
+/// HTML §6.6.3: an `a` with an `href` is a link and takes focus; an `a`
+/// without one is a plain element and does not, nor does an `href` on
+/// anything but an `a`.
+#[test]
+fn a_link_takes_focus_and_an_anchor_without_an_href_does_not() {
+    let doc = r#"<html><body>
+<a id="link" href="next.html">Next</a>
+<a id="empty" href="">Here</a>
+<a id="plain">Plain</a>
+<div id="div" href="next.html">Div</div>
+</body></html>"#;
+    let (world, canvas) = navigation_world(doc);
+    let store = world.resource::<crate::UiDocumentStore>();
+    let state = store.get(canvas).unwrap();
+    let view = state.view();
+    for (selector, link) in [("#link", true), ("#empty", true), ("#plain", false), ("#div", false)] {
+        let node = node_index(&world, canvas, selector);
+        assert_eq!(crate::systems::controls::is_link(view, node), link, "{selector}");
+        assert_eq!(crate::systems::focus::is_focusable(view, node), link, "{selector}");
+    }
+}
