@@ -232,6 +232,7 @@
     <Compile Include="AudioTapeTests.cs" />
     <Compile Include="AudioTimeStretchTests.cs" />
     <Compile Include="AudioVoiceMonitorTests.cs" />
+    <Compile Include="EnumGuardsTests.cs" />
     <Compile Include="MidiBankTests.cs" />
     <Compile Include="MidiDeviceTests.cs" />
     <Compile Include="MidiFileTests.cs" />
