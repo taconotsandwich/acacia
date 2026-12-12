@@ -96,9 +96,9 @@ measure the bundle. The import service shuts down after node packing.
 8. A managed engine build passes the `EngineBuildSettings` root as
    `AcaciaDotnetOutputRoot` and holds its `.lock` (`DotnetOutput`); only
    the plain editor build of the whole engine uses `target/dotnet`.
-9. `compile_managed_project_tests` uses the editor's assembly list and
-   weaver output paths from `acacia-paths`, so an editor session opens
-   the managed outputs of an App-host test build.
+9. App-host test builds compile project scripts with the editor-flavor
+   settings and reference `Acacia.Editor.dll`. Their assembly list and
+   weaver outputs use the editor paths from `acacia-paths`.
 
 ## Dependencies
 
