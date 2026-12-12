@@ -24,7 +24,14 @@ impl MountedUiInstance {
     /// What this mount means, derived from its nodes and the state on them.
     pub fn derive_semantics(&self) -> UiSemanticTree {
         let mut nodes = Vec::new();
-        visit(self, self.root(), None, &mut nodes);
+        let view = self.view();
+        // HTML makes everything outside a modal dialog inert, and inert nodes
+        // leave the accessibility tree: an open modal popup is the whole tree,
+        // unless an ancestor hides it.
+        let root = crate::systems::focus::modal_popup(view).unwrap_or_else(|| self.root());
+        if !std::iter::successors(view.parent(root), |&node| view.parent(node)).any(|node| is_aria_hidden(view, node)) {
+            visit(self, root, None, &mut nodes);
+        }
         tree_parents(self, &mut nodes);
         let included: Vec<_> = nodes.iter().map(|node| node.id).collect();
         for node in &mut nodes {

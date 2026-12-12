@@ -12,7 +12,7 @@
 
 mod text;
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -262,6 +262,12 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
     let Some(mut store) = resources.borrow_mut::<UiDocumentStore>() else {
         return;
     };
+    let screens = resources.borrow::<crate::screen_flow::UiScreenStack>();
+    let covered: HashSet<_> = store
+        .iter()
+        .map(|(&entity, _)| entity)
+        .filter(|&entity| crate::systems::focus::settle::covered_with_screens(&store, screens.as_deref(), entity))
+        .collect();
     let (canvases, ids) = store.accessibility_parts_mut();
     ids.retire_stale(canvases);
 
@@ -271,7 +277,9 @@ pub fn ui_accessibility_publish_system(world: &mut World) {
         .map(|&window| (window, window_tree(window, &frame_context)))
         .collect();
     for (&entity, state) in canvases.iter() {
-        if let Some(tree) = windows.get_mut(&state.target_window) {
+        if !covered.contains(&entity)
+            && let Some(tree) = windows.get_mut(&state.target_window)
+        {
             append_canvas(tree, entity, state, &frame_context, ids);
         }
     }

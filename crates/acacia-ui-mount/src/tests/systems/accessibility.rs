@@ -382,3 +382,40 @@ fn html_aam_dialog_role_and_modality_follow_popup_state() {
     let menu = publish(&mut world).unwrap();
     assert!(!stated(&menu, dialog_id).modal);
 }
+
+#[test]
+fn a_modal_popup_leaves_its_background_out_of_the_tree() {
+    use crate::popup::{UiPopupAnchor, UiPopupBehavior};
+
+    let (mut world, entity) = accessible_canvas(
+        r#"<button id="background">Behind</button><dialog id="dialog" open><button id="inside">OK</button></dialog>"#,
+        200, 100, 1.0,
+    );
+    let node = node_index(&world, entity, "#dialog");
+    let open = |world: &mut World, behavior| {
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().open_popup(
+            node,
+            UiPopupAnchor::Point([0.0, 0.0]),
+            acacia_ui_api::UiPopupPlacement {
+                side: acacia_ui_api::UiPopupSide::Bottom,
+                alignment: acacia_ui_api::UiPopupAlignment::Start,
+                offset: acacia_ui_api::UiLengthPercentage::ZERO,
+            },
+            behavior,
+        );
+    };
+    open(&mut world, UiPopupBehavior::menu());
+    publish(&mut world).unwrap();
+    let dialog_id = platform_id(&world, entity, "dialog");
+    let background_id = platform_id(&world, entity, "background");
+    let inside_id = platform_id(&world, entity, "inside");
+
+    open(&mut world, UiPopupBehavior::modal());
+    let modal = publish(&mut world).unwrap();
+    assert_eq!(stated(&modal, dialog_id).children, [inside_id]);
+    assert!(modal.removed.contains(&background_id));
+
+    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().close_popup(node);
+    let closed = publish(&mut world).unwrap();
+    assert_eq!(stated(&closed, background_id).role, WindowAccessibilityRole::Button);
+}

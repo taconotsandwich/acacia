@@ -570,3 +570,41 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         "onX\nYwo"
     );
 }
+
+#[test]
+fn an_already_published_background_control_cannot_be_invoked_after_modal_promotion() {
+    use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+    use acacia_ui_mount::popup::{UiPopupAnchor, UiPopupBehavior};
+
+    let (mut world, entity) = accessible_canvas(
+        r#"<input id="background" type="checkbox"><dialog id="dialog"></dialog>"#,
+        200,
+        100,
+        1.0,
+    );
+    let dialog = node_index(&world, entity, "#dialog");
+    let open = |world: &mut World, behavior| {
+        world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().open_popup(
+            dialog,
+            UiPopupAnchor::Point([0.0, 0.0]),
+            UiPopupPlacement {
+                side: UiPopupSide::Bottom,
+                alignment: UiPopupAlignment::Start,
+                offset: UiLengthPercentage::ZERO,
+            },
+            behavior,
+        );
+    };
+    open(&mut world, UiPopupBehavior::menu());
+    publish(&mut world).unwrap();
+    let id = platform_id(&world, entity, "background");
+
+    open(&mut world, UiPopupBehavior::modal());
+    ask(&mut world, id, WindowAccessibilityRequest::Invoke);
+    world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap().close_popup(dialog);
+    assert!(publish(&mut world).unwrap().changed.iter().all(|node| node.id != id));
+
+    ask(&mut world, id, WindowAccessibilityRequest::Invoke);
+    let update = publish(&mut world).unwrap();
+    assert_eq!(stated(&update, id).value, WindowAccessibilityValue::Toggle(true));
+}

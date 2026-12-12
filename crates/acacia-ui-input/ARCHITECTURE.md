@@ -75,7 +75,7 @@ Package: `acacia-ui`. Zone: runtime.
    accessibility node ids and text run positions resolve through
    `acacia-ui-mount`'s opaque table to full `UiElementId` handles, so
    recycled rows resolve by their own generation and retired ids do
-   nothing.
+   nothing. Requests against a modal popup's background also do nothing.
 5. The modal rule is read in one place: a menu takes the press that
    closes it and never takes hover; a modal dialog takes everything on
    every canvas of its window, with presses on its `::backdrop` targeting
