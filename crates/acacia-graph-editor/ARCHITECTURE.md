@@ -108,6 +108,7 @@ Package: `acacia-graph`. Zone: tooling.
   schema lifecycle across extension reloads; with `shell`, the mounted
   panel's drags, sliders, fields, menus, navigation and zoom.
 - Steps: `breadth.acacia-graph-editor` (features `host`, `shell`);
+  `fast.graph-editor-tests` (the integration tests, with `host`, `shell`);
   `animation.transactions.graph`,
   `animation.preview.graph-replacement.document` and
   `animation.preview.close.graph`;
