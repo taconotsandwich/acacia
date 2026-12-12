@@ -2,11 +2,12 @@ use acacia_window::{
     PRIMARY_WINDOW_ID, PointerButton, PointerId, PointerKind, WindowEvent, WindowEventKind, WindowInputFrames,
     WindowWheelPhase, WindowWheelUnit,
 };
-use winit::dpi::PhysicalPosition;
+use winit::dpi::{LogicalPosition, PhysicalPosition};
 use winit::event::{MouseScrollDelta, TouchPhase};
 
 use super::super::input::{
-    TouchKind, pointer_left_window_event, touch_window_events, web_window_pointer_events, wheel_window_event,
+    TouchKind, pointer_left_window_event, touch_window_events, web_window_pointer_events, web_window_pointer_position,
+    wheel_window_event,
 };
 
 fn frames_with(kinds: Vec<WindowEventKind>) -> WindowInputFrames {
@@ -223,4 +224,42 @@ fn a_browser_finger_is_the_window_touch_pointer_of_its_finger_slot() {
     assert!(finger.pressed_this_frame(PointerButton::Left));
     assert!(finger.released_this_frame(PointerButton::Left));
     assert!(finger.buttons().is_empty());
+}
+
+#[test]
+fn a_browser_finger_lands_where_winit_places_the_mouse_at_any_render_scale() {
+    let device_pixel_ratio = 2.0;
+    let offset = [100.5, 50.25];
+    // winit places the mouse at the CSS offset times devicePixelRatio, and
+    // the event loop turns its cursor move into this window event.
+    let mouse: PhysicalPosition<f64> = LogicalPosition::new(offset[0], offset[1]).to_physical(device_pixel_ratio);
+    let mouse_moved = WindowEventKind::PointerMoved {
+        pointer: PointerId::MOUSE,
+        kind: PointerKind::Mouse,
+        x: mouse.x as f32,
+        y: mouse.y as f32,
+        pressure: None,
+    };
+    // Canvases rendering at fewer and at more backing pixels per CSS pixel
+    // than devicePixelRatio: the finger's window position never follows
+    // the backing pixels the bridge hands gameplay.
+    for render_scale in [0.5, 1.0, 3.0] {
+        let backing = [(offset[0] * render_scale) as f32, (offset[1] * render_scale) as f32];
+        let finger_at = web_window_pointer_position(offset, device_pixel_ratio);
+        assert_eq!(finger_at, [201.0, 100.5]);
+        assert_ne!(finger_at, backing);
+
+        let mut events = vec![mouse_moved.clone()];
+        events.extend(web_window_pointer_events(
+            "touch",
+            TouchKind::Began,
+            Some(0),
+            finger_at,
+            Some(0.5),
+        ));
+        let frames = frames_with(events);
+        let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary window");
+        let position = |pointer| frame.pointer(pointer).expect("pointer").position();
+        assert_eq!(position(PointerId(1)), position(PointerId::MOUSE));
+    }
 }

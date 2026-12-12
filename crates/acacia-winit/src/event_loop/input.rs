@@ -522,8 +522,20 @@ pub(super) fn touch_window_events(
     }
 }
 
+/// Where a browser pointer event at CSS `offset` in the canvas lands in the
+/// window: the offset times `device_pixel_ratio`, where winit places the
+/// mouse, whatever scale the canvas renders at. A finger and the mouse at
+/// one spot then press the same element there.
+#[cfg(any(target_arch = "wasm32", test))]
+pub(super) fn web_window_pointer_position(offset: [f64; 2], device_pixel_ratio: f64) -> [f32; 2] {
+    [
+        (offset[0] * device_pixel_ratio) as f32,
+        (offset[1] * device_pixel_ratio) as f32,
+    ]
+}
+
 /// The window events for one browser pointer event of a `pointer_type`
-/// pointer in `phase`, which winit leaves out.
+/// pointer in `phase` at window `position`, which winit leaves out.
 ///
 /// winit reports no finger on the web, so a finger holding finger slot
 /// `slot` is the window's touch pointer of that slot, as a native contact

@@ -17,7 +17,7 @@ use super::AcaciaEvent;
 use super::frame_timing::{canvas_scale_factor_from_extents, physical_canvas_size, positive_f64, web_render_scale};
 use super::input::{
     SharedInputQueue, TouchKind, allocate_touch_slot, dom_key_code_to_control_name, emit_touch_control_events,
-    pointer_button_name, queue_input, touch_window_events, web_window_pointer_events,
+    pointer_button_name, queue_input, touch_window_events, web_window_pointer_events, web_window_pointer_position,
 };
 
 /// The animation-frame closure, shared with itself so each frame can request
@@ -326,7 +326,8 @@ fn install_pointer_listener(
         // winit reports no finger and no mouse's or pen's cancel: without
         // these a finger would press nothing in the UI, and a cancelled
         // mouse or pen press would wait for a release that never comes.
-        for event in web_window_pointer_events(&pointer_type, kind, slot, position, Some(pointer.pressure())) {
+        let window_position = window_pointer_position(pointer);
+        for event in web_window_pointer_events(&pointer_type, kind, slot, window_position, Some(pointer.pressure())) {
             let _ = event_proxy.send_event(AcaciaEvent::WebPointer(event));
         }
 
@@ -469,6 +470,31 @@ fn install_blur_listener(
     if installed {
         listeners.push(listener);
     }
+}
+
+/// Where `event` lands in the window, as winit places the mouse: its CSS
+/// offset in the canvas, read as the fraction winit reads, times
+/// `devicePixelRatio`.
+#[cfg(target_arch = "wasm32")]
+fn window_pointer_position(event: &web_sys::PointerEvent) -> [f32; 2] {
+    use wasm_bindgen::prelude::wasm_bindgen;
+
+    #[wasm_bindgen]
+    extern "C" {
+        /// A mouse event's fractional `offsetX` and `offsetY`, which
+        /// `web_sys` reads as whole pixels.
+        type PointerOffset;
+
+        #[wasm_bindgen(method, getter, js_name = offsetX)]
+        fn offset_x(this: &PointerOffset) -> f64;
+
+        #[wasm_bindgen(method, getter, js_name = offsetY)]
+        fn offset_y(this: &PointerOffset) -> f64;
+    }
+
+    let offset: &PointerOffset = event.unchecked_ref();
+    let device_pixel_ratio = web_sys::window().map_or(1.0, |window| window.device_pixel_ratio());
+    web_window_pointer_position([offset.offset_x(), offset.offset_y()], device_pixel_ratio)
 }
 
 #[cfg(target_arch = "wasm32")]

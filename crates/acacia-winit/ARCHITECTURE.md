@@ -92,7 +92,8 @@ event loop or window.
     a mouse or pen, which winit leaves out.
 11. A finger is its own touch pointer on every platform. On the web the
     canvas bridge reports each finger to the window, which winit does
-    not, from `pointerdown` through `pointerup` or `pointercancel`.
+    not, from `pointerdown` through `pointerup` or `pointercancel`, at
+    the window position winit gives the mouse at the same spot.
 
 ## Dependencies
 
