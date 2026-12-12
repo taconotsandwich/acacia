@@ -28,6 +28,7 @@ public sealed partial class UiPresentation
     private const uint ControlScrollOffset = 1015;
     private const uint ControlRect = 1016;
     private const uint ControlFocusWithin = 1017;
+    private const uint ControlValueAsNumber = 1019;
     private const uint ControlTextRanges = 1050;
     private const uint ControlTextSelection = 1051;
 
@@ -192,6 +193,23 @@ public sealed partial class UiPresentation
         return TryGetControl(element, ControlFocusWithin, out UiPropertyValue? read)
             && read is { } held && held.TryGetBoolean(out value);
     }
+
+    /// <summary>Read the <c>value-as-number</c> of <paramref name="element"/>.</summary>
+    public bool TryGetValueAsNumber(UiElementId element, out double? value)
+    {
+        value = null;
+        if (!TryGetControl(element, ControlValueAsNumber, out UiPropertyValue? read)) return false;
+        if (read is not { } held) return true;
+        if (!held.TryGetNumber(out double present)) return false;
+        value = present;
+        return true;
+    }
+
+    /// <summary>Write the <c>value-as-number</c> of <paramref name="element"/>.</summary>
+    public bool TrySetValueAsNumber(UiElementId element, double? value) =>
+        value is { } present
+            ? TrySetControl(element, ControlValueAsNumber, UiPropertyValue.Number(present))
+            : TryClearControl(element, ControlValueAsNumber);
 
     /// <summary>Write the <c>text-ranges</c> of <paramref name="element"/>.</summary>
     public bool TrySetTextRanges(UiElementId element, IReadOnlyList<UiTextRange> value) =>

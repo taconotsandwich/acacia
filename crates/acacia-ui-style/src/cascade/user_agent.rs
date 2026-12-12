@@ -143,6 +143,12 @@ input[type="color" i] {
     background-color: #efefef;
     cursor: default;
 }
+input[type="date" i], input[type="month" i], input[type="week" i], input[type="time" i],
+input[type="datetime-local" i] {
+    padding-right: 22px;
+    white-space: pre;
+    cursor: default;
+}
 "#;
 
 pub(super) static UA_STYLESHEET: LazyLock<Stylesheet> =
@@ -203,7 +209,7 @@ pub(super) static UA_PICKER_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_PICKER_CSS).expect("UA picker stylesheet must parse"));
 
 /// What an input's picker holds: the colour area and its strips, the
-/// calendar, the month grid and the time columns. Only the runtime's own
+/// calendar, the month grid and the hour, minute and second grids. Only the runtime's own
 /// nodes inside a picker are matched against it.
 const UA_PICKER_PARTS_CSS: &str = r#"
 [part="color"], [part="calendar"], [part="months"] { order: 0; }
@@ -242,8 +248,10 @@ const UA_PICKER_PARTS_CSS: &str = r#"
 [part="weekday"], [part="week"] { padding: 4px 0; text-align: center; font-size: 11px; color: #6b6e7a; }
 [part="day"], [part="month"], [part="time-cell"] { padding: 4px 0; text-align: center; border-radius: 4px; }
 [part="day"][data-outside] { color: #9a9ca5; }
-[part="time"] { display: flex; flex-direction: row; gap: 4px; }
-[part="column"] { display: flex; flex-direction: column; width: 40px; height: 196px; overflow-y: auto; }
+[part="time"] { display: flex; flex-direction: row; gap: 8px; }
+[part="hours"], [part="minutes"], [part="seconds"] { display: grid; gap: 2px; align-content: start; }
+[part="hours"] { grid-template-columns: repeat(4, 28px); }
+[part="minutes"], [part="seconds"] { grid-template-columns: repeat(6, 28px); }
 [aria-disabled="true"] { color: #c4c5cc; }
 [aria-selected="true"] { color: #ffffff; background-color: #2f6fed; }
 [data-active] { outline-width: 2px; outline-style: solid; outline-color: #2f6fed; outline-offset: -2px; }

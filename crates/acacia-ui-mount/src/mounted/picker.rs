@@ -11,9 +11,10 @@
 use acacia_ui_core::dom::DomNode;
 use acacia_ui_layout::DirtyFlags;
 
-use super::MountedUiInstance;
 use super::node::MountedNode;
+use super::{MountedDom, MountedUiInstance};
 use crate::popup::authored::POPOVER;
+use crate::systems::controls::date_field::DateField;
 
 /// The attribute a picker node names what it is in.
 pub(crate) const PART: &str = "part";
@@ -78,6 +79,29 @@ impl MountedUiInstance {
         }
     }
 
+    /// Set or take away an attribute of a picker node, which is how a cell
+    /// says it is selected, disabled or where the keyboard is. Only the
+    /// user-agent picker sheet reads these, so the node restyles itself.
+    pub(crate) fn set_picker_attribute(&mut self, node: u32, name: &str, value: Option<&str>) {
+        let changed = match value {
+            Some(value) => self.set_value_slot(node, name, value),
+            None => self.clear_value_slot(node, name),
+        };
+        if changed {
+            self.mark_dirty_slot(node, DirtyFlags::STYLE_DIRTY);
+        }
+    }
+
+    /// The segments date-like input `input` shows.
+    pub(crate) fn date_field(&self, input: u32) -> Option<&DateField> {
+        self.nodes[input as usize].date_field.as_deref()
+    }
+
+    /// Hold `field` as the segments `input` shows.
+    pub(crate) fn set_date_field(&mut self, input: u32, field: Option<DateField>) {
+        self.nodes[input as usize].date_field = field.map(Box::new);
+    }
+
     /// Show or hide a picker node.
     pub(crate) fn set_picker_shown(&mut self, node: u32, shown: bool) {
         self.set_visible_slot(node, shown);
@@ -92,5 +116,12 @@ impl MountedUiInstance {
             self.mark_dirty_slot(node, DirtyFlags::STYLE_DIRTY);
             stack.extend_from_slice(&self.dom.nodes[node as usize].children);
         }
+    }
+}
+
+impl<'a> MountedDom<'a> {
+    /// The segments date-like input `input` shows, once it shows any.
+    pub fn date_field(self, input: u32) -> Option<&'a DateField> {
+        self.nodes[input as usize].date_field.as_deref()
     }
 }

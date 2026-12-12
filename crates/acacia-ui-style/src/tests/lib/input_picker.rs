@@ -121,3 +121,28 @@ fn a_wide_color_keeps_what_srgb_cannot_hold() {
         assert_eq!(crate::parse_wide_color(text), None, "{text:?} is no colour");
     }
 }
+
+#[test]
+fn a_date_like_input_keeps_room_for_its_icon_and_a_time_picks_in_grids() {
+    for input_type in ["date", "Month", "week", "time", "datetime-local"] {
+        let dom = TestDom::single("input").with_attribute("type", input_type);
+        let style = StyleResolver::resolve(&dom, 0, None, &[], StyleContext::on(MediaEnvironment::default()));
+        assert_eq!(style.padding.right, LengthPercentage::Px(22.0), "{input_type}");
+        assert_eq!(style.white_space, crate::WhiteSpace::Pre, "{input_type}");
+    }
+    let text = TestDom::single("input").with_attribute("type", "text");
+    let style = StyleResolver::resolve(&text, 0, None, &[], StyleContext::on(MediaEnvironment::default()));
+    assert_ne!(style.padding.right, LengthPercentage::Px(22.0));
+
+    let parent = ComputedStyle::default();
+    let part = |name: &str| {
+        let dom = TestDom::single("div").with_attribute("part", name);
+        StyleResolver::resolve_picker_part(&dom, 0, &parent, StyleContext::on(MediaEnvironment::default()))
+    };
+    assert_eq!(part("time").display, crate::Display::Flex);
+    for column in ["hours", "minutes", "seconds"] {
+        assert_eq!(part(column).display, crate::Display::Grid, "{column}");
+    }
+    assert_ne!(part("hours").grid_template_columns, part("minutes").grid_template_columns);
+    assert_eq!(part("minutes").grid_template_columns, part("seconds").grid_template_columns);
+}

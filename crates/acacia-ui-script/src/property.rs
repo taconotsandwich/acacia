@@ -25,10 +25,11 @@ use acacia_ui_mount::presentation::binding::{drive, writable};
 use acacia_ui_mount::presentation::{
     UiBindingValue, element_of, presentation_checked, presentation_element_rect, presentation_enabled,
     presentation_focus_within, presentation_number, presentation_selected_index, presentation_selected_key,
-    presentation_selected_keys, presentation_text, presentation_text_selection, presentation_visible,
-    set_presentation_checked, set_presentation_enabled, set_presentation_number, set_presentation_selected_index,
-    set_presentation_selected_key, set_presentation_selected_keys, set_presentation_text, set_presentation_text_ranges,
-    set_presentation_text_selection, set_presentation_visible, try_presentation_set_scroll_offset,
+    presentation_selected_keys, presentation_text, presentation_text_selection, presentation_value_as_number,
+    presentation_visible, set_presentation_checked, set_presentation_enabled, set_presentation_number,
+    set_presentation_selected_index, set_presentation_selected_key, set_presentation_selected_keys,
+    set_presentation_text, set_presentation_text_ranges, set_presentation_text_selection,
+    set_presentation_value_as_number, set_presentation_visible, try_presentation_set_scroll_offset,
 };
 use acacia_ui_mount::systems::controls::{ControlKind, control_kind, picker};
 
@@ -91,6 +92,10 @@ fn state_value(
                 Data::String(out.push_str(picker::value(state.view(), element_of(state, element)?)))
             }
             UiPropertyId::VALUE => Data::Number(presentation_number(state, element)?),
+            UiPropertyId::VALUE_AS_NUMBER => match presentation_value_as_number(state, element)? {
+                Some(number) => Data::Number(number),
+                None => return Ok(None),
+            },
             UiPropertyId::CHECKED => Data::Boolean(UiBool::new(presentation_checked(state, element)?)),
             UiPropertyId::ENABLED => Data::Boolean(UiBool::new(presentation_enabled(state, element)?)),
             UiPropertyId::VISIBLE => Data::Boolean(UiBool::new(presentation_visible(state, element)?)),
@@ -203,6 +208,9 @@ fn set_state(
         (UiPropertyId::VALUE, UiBindingValue::Value(Value::Float(number))) => {
             set_presentation_number(state, element, *number)
         }
+        (UiPropertyId::VALUE_AS_NUMBER, UiBindingValue::Value(Value::Float(number))) => {
+            set_presentation_value_as_number(state, element, Some(*number))
+        }
         (UiPropertyId::CHECKED, UiBindingValue::Value(Value::Bool(checked))) => {
             set_presentation_checked(state, element, *checked)
         }
@@ -249,6 +257,7 @@ pub(super) fn clear(
         UiPropertyId::SELECTED_INDEX => set_presentation_selected_index(state, element, None),
         UiPropertyId::SELECTED_KEY => set_presentation_selected_key(state, element, None),
         UiPropertyId::SELECTED_KEYS => set_presentation_selected_keys(state, element, &[]),
+        UiPropertyId::VALUE_AS_NUMBER => set_presentation_value_as_number(state, element, None),
         // A row that allows clearing and is not named above was added to
         // the registry without a way to empty it.
         _ => Err(UiCommandError::PropertyNotWritable),

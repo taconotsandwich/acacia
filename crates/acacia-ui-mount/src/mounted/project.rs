@@ -303,7 +303,7 @@ impl MountedUiInstance {
                             if crate::systems::controls::select::is_select(self.view(), node) {
                                 crate::systems::controls::select::initialize_one(self, node);
                             }
-                            crate::systems::controls::color::initialize_one(self, node);
+                            crate::systems::controls::picker::initialize_one(self, node);
                             self.sync_default_summary(node);
                         }
                         item

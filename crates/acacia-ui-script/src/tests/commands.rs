@@ -51,6 +51,54 @@ fn row(commands: &mut UiPresentationCommands, key: i64, label: &str) -> UiCollec
 }
 
 #[test]
+fn a_date_input_reads_and_takes_its_value_as_a_number_and_clearing_it_empties_it() {
+    let (mut world, canvas) = world(concat!(
+        r#"<html><body><input type="date" id="day" value="1970-01-03">"#,
+        r#"<input type="range" id="level" value="20"><div id="card"></div></body></html>"#,
+    ));
+    let [day, level, card] = ["day", "level", "card"].map(|id| element(&world, canvas, id));
+    const DAY: f64 = 86_400_000.0;
+
+    let held = |world: &World| {
+        let store = world.resource::<acacia_ui_mount::mounted::UiDocumentStore>();
+        let state = store.get(canvas).expect("the canvas is mounted");
+        let node = acacia_ui_mount::presentation::element_of(state, day).expect("the input is mounted");
+        acacia_ui_mount::systems::controls::picker::value(state.view(), node).to_owned()
+    };
+    let (read, write) = queue(&mut world, |commands| {
+        (
+            commands.get_value_as_number(day),
+            commands.set_value_as_number(day, Some(DAY * 4.5)),
+        )
+    });
+    frame(&mut world);
+    assert_eq!(served_property(&world, read), UiPropertyValueData::Number(2.0 * DAY));
+    assert_eq!(served(&world, write), UiCommandResultValueData::None);
+    assert_eq!(held(&world), "1970-01-05", "a date is the day its number falls in");
+
+    let (emptied, cleared, range, plain, unwritable) = queue(&mut world, |commands| {
+        (
+            commands.set_value_as_number(day, None),
+            commands.get_value_as_number(day),
+            commands.get_value_as_number(level),
+            commands.get_value_as_number(card),
+            commands.set_value_as_number(card, Some(1.0)),
+        )
+    });
+    frame(&mut world);
+    assert_eq!(served(&world, emptied), UiCommandResultValueData::None);
+    assert_eq!(held(&world), "");
+    assert_eq!(
+        served(&world, cleared),
+        UiCommandResultValueData::None,
+        "an empty date holds no number"
+    );
+    assert_eq!(served_property(&world, range), UiPropertyValueData::Number(20.0));
+    assert_eq!(refused(&world, plain), UiCommandError::WrongValueKind);
+    assert_eq!(refused(&world, unwritable), UiCommandError::PropertyNotWritable);
+}
+
+#[test]
 fn a_write_is_applied_before_the_read_behind_it_and_both_are_answered() {
     let (mut world, canvas) = world(CONTROLS);
     let caption = element(&world, canvas, "caption");

@@ -200,6 +200,24 @@ impl UiPresentationCommands {
         self.set_control(element, UiPropertyId::VALUE, UiPropertyValue::new(Data::Number(number)))
     }
 
+    /// Read an input's value as a number, answered with no value while it
+    /// holds none.
+    pub fn get_value_as_number(&mut self, element: UiElementId) -> UiCommandId {
+        self.get_control(element, UiPropertyId::VALUE_AS_NUMBER)
+    }
+
+    /// Write an input's value as a number, or empty it with `None`.
+    pub fn set_value_as_number(&mut self, element: UiElementId, number: Option<f64>) -> UiCommandId {
+        match number {
+            Some(number) => self.set_control(
+                element,
+                UiPropertyId::VALUE_AS_NUMBER,
+                UiPropertyValue::new(Data::Number(number)),
+            ),
+            None => self.clear_control(element, UiPropertyId::VALUE_AS_NUMBER),
+        }
+    }
+
     /// Read whether an element is checked.
     pub fn get_checked(&mut self, element: UiElementId) -> UiCommandId {
         self.get_control(element, UiPropertyId::CHECKED)

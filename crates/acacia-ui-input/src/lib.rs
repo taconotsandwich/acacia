@@ -41,6 +41,7 @@ mod cancel;
 mod capture;
 mod clipboard;
 mod collection;
+mod date_field;
 mod default_action;
 mod dispatch;
 mod drag;

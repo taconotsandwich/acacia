@@ -24,7 +24,8 @@ use crate::mounted::{MountedDom, MountedUiInstance};
 use crate::popup::UiPopupAnchor;
 use crate::systems::popup::PopupOpening;
 
-use super::{ControlKind, color, control_kind};
+use super::date_time::{self, DateKind};
+use super::{ControlKind, calendar, color, control_kind, date_field};
 
 /// The attribute a picker node names what it is in.
 pub const PART: &str = crate::mounted::picker::PART;
@@ -35,12 +36,22 @@ pub const PART: &str = crate::mounted::picker::PART;
 pub enum PickerSection {
     /// The colour area, hue strip, alpha strip and value of a color input.
     Color,
+    /// The calendar of a month a date, week or local date and time is
+    /// picked in.
+    Calendar,
+    /// The months of a year a month is picked in.
+    Months,
+    /// The hours, minutes and seconds a time is picked in.
+    Clock,
 }
 
 impl PickerSection {
     fn part(self) -> &'static str {
         match self {
             PickerSection::Color => "color",
+            PickerSection::Calendar => "calendar",
+            PickerSection::Months => "months",
+            PickerSection::Clock => "time",
         }
     }
 }
@@ -56,6 +67,7 @@ pub struct InputPicker {
     /// cancelled pick goes back to and a committed one is compared with.
     opened_value: String,
     pub(crate) color: color::ColorSession,
+    pub(crate) date: calendar::DateSession,
 }
 
 impl InputPicker {
@@ -81,7 +93,10 @@ impl InputPicker {
 
 /// Whether `input` is a control this popup picks for.
 pub fn picks_for(view: MountedDom<'_>, input: u32) -> bool {
-    control_kind(view, input) == Some(ControlKind::Color)
+    matches!(
+        control_kind(view, input),
+        Some(ControlKind::Color | ControlKind::DateTime)
+    )
 }
 
 /// The value of `input`, an input this popup picks for.
@@ -94,10 +109,49 @@ pub fn value(view: MountedDom<'_>, input: u32) -> &str {
 /// popup shows the value written.
 pub fn set_value(state: &mut MountedUiInstance, input: u32, text: &str) -> bool {
     let changed = write_value(state, input, text);
-    if changed && is_open_for(state.view(), input) && control_kind(state.view(), input) == Some(ControlKind::Color) {
-        color::picker_opened(state, input);
+    if changed && is_open_for(state.view(), input) {
+        match control_kind(state.view(), input) {
+            Some(ControlKind::Color) => color::picker_opened(state, input),
+            Some(ControlKind::DateTime) => calendar::picker_opened(state, input),
+            _ => {}
+        }
     }
     changed
+}
+
+/// What a write of `value` to `input`'s `name` stores instead, when `input`
+/// is an input this popup picks for being given a value: the value its type
+/// sanitizes it to.
+pub(crate) fn sanitize_write(view: MountedDom<'_>, input: u32, name: &str, value: &str) -> Option<String> {
+    color::sanitize_write(view, input, name, value).or_else(|| date_time::sanitize_write(view, input, name, value))
+}
+
+/// Bring `input`'s value and face up to date after `name` was written, or
+/// taken away when `cleared`. A value written to a color input was already
+/// sanitized on its way in.
+pub(crate) fn attribute_written(state: &mut MountedUiInstance, input: u32, name: &str, cleared: bool) {
+    if cleared || name != color::VALUE {
+        color::mode_changed(state, input, name);
+    }
+    date_field::attribute_changed(state, input, name);
+}
+
+/// Bring every picking input's value to what its type sanitizes it to, and
+/// show each date-like input's face.
+pub(crate) fn initialize(state: &mut MountedUiInstance) {
+    for input in 0..state.node_count() as u32 {
+        initialize_one(state, input);
+    }
+}
+
+/// Bring `input`'s value, when it picks with this popup, to what its type
+/// sanitizes it to, and show its face.
+pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
+    match control_kind(state.view(), input) {
+        Some(ControlKind::Color) => color::initialize_one(state, input),
+        Some(ControlKind::DateTime) => date_field::initialize_one(state, input),
+        _ => {}
+    }
 }
 
 /// The input the popup is open for, if it is open.
@@ -159,6 +213,7 @@ pub fn open(
                 sections: Vec::new(),
                 opened_value: String::new(),
                 color: color::ColorSession::default(),
+                date: calendar::DateSession::default(),
             });
             host
         }
@@ -169,11 +224,13 @@ pub fn open(
         picker.owner = Some(input);
         picker.opened_value = opened_value;
     }
-    let wanted = match control_kind(state.view(), input) {
-        Some(ControlKind::Color) => PickerSection::Color,
-        _ => return false,
+    let wanted: &[PickerSection] = match DateKind::of(state.view(), input) {
+        Some(kind) => calendar::sections(kind),
+        None => &[PickerSection::Color],
     };
-    ensure_section(state, wanted);
+    for &section in wanted {
+        ensure_section(state, section);
+    }
     let sections: Vec<(PickerSection, u32)> = state
         .input_picker
         .as_ref()
@@ -186,10 +243,12 @@ pub fn open(
         })
         .unwrap_or_default();
     for (section, node) in sections {
-        state.set_picker_shown(node, section == wanted);
+        state.set_picker_shown(node, wanted.contains(&section));
     }
-    match wanted {
-        PickerSection::Color => color::picker_opened(state, input),
+    if control_kind(state.view(), input) == Some(ControlKind::Color) {
+        color::picker_opened(state, input);
+    } else {
+        calendar::picker_opened(state, input);
     }
     state.restyle_picker(host);
     let mut opening = PopupOpening::authored(state, host, UiPopupReason::Invoke);
@@ -219,9 +278,11 @@ pub fn close(
     state.popups.is_open(host) && crate::systems::popup::close(state, stream, canvas, host, reason, modifiers)
 }
 
-/// What closing the popup does to the input it was open for: a cancelled
-/// pick puts back the value it opened with, and any other close commits
-/// what was picked, which is `change` when it differs from that value.
+/// What closing the popup does to the input it was open for. A color
+/// input's picks are committed as the popup closes: a cancelled pick puts
+/// back the value it opened with, and any other close commits what was
+/// picked, which is `change` when it differs from that value. A date-like
+/// input committed each pick as it was made.
 /// `asked` is the popup the close was asked of, which went for `reason`;
 /// the popup goes with it when it was opened from there.
 pub(crate) fn closed(
@@ -250,7 +311,7 @@ pub(crate) fn closed(
     };
     let opened = std::mem::take(&mut picker.opened_value);
     let current = state.view().value(input, color::VALUE).unwrap_or_default().to_owned();
-    if current == opened {
+    if current == opened || control_kind(state.view(), input) != Some(ControlKind::Color) {
         return;
     }
     if matches!(reason, UiPopupReason::Cancel | UiPopupReason::Escape) {
@@ -276,9 +337,8 @@ pub(crate) fn closed(
     }
 }
 
-/// Write what the user picked as `input`'s value, reporting whether it
-/// changed. The value is the input's own, which no attribute write
-/// sanitizes again.
+/// Write `value` as `input`'s value, sanitized as its type sanitizes every
+/// value it is given, reporting whether it changed.
 pub(crate) fn write_value(state: &mut MountedUiInstance, input: u32, value: &str) -> bool {
     let changed = state
         .live_node_mut(input)
@@ -333,6 +393,9 @@ fn ensure_section(state: &mut MountedUiInstance, section: PickerSection) {
     let mut nodes = vec![root];
     match section {
         PickerSection::Color => color::build_section(state, root, &mut nodes),
+        PickerSection::Calendar | PickerSection::Months | PickerSection::Clock => {
+            calendar::build(state, section, root, &mut nodes);
+        }
     }
     if let Some(picker) = state.input_picker.as_mut() {
         picker.sections.push((section, nodes));

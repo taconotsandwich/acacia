@@ -152,6 +152,14 @@ impl CompiledBindingSurface<'_> {
                 "progress" | "acacia-split-view" => Some(Kind::Number),
                 _ => None,
             },
+            // HTML gives `valueAsNumber` to the inputs whose value reads as
+            // a number.
+            UiPropertyId::VALUE_AS_NUMBER => (tag == "input"
+                && matches!(
+                    self.input_type.map(str::to_ascii_lowercase).as_deref(),
+                    Some("number" | "range" | "date" | "month" | "week" | "time" | "datetime-local")
+                ))
+            .then_some(Kind::Number),
             UiPropertyId::CHECKED => (tag == "input"
                 && matches!(
                     self.input_type.map(str::to_ascii_lowercase).as_deref(),

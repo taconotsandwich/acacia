@@ -5,6 +5,7 @@ entry 009c61ca-da86-5b4c-b7aa-41b456cdb893 property outline-offset acacia-ui-sty
 entry 00fb8669-375a-52c7-bae3-b0bae95c533e element sup acacia-ui-core.element.sup coverage=ui_document_text
 entry 0104bd66-2553-5770-b5a7-e6c7ebd0e028 attribute cy acacia-ui-core.attribute.cy coverage=ui_document_images
 entry 01b56f27-c200-5336-8e79-7f0d0ebcce8f property scroll-snap-align acacia-ui-style.property.scroll-snap-align coverage=ui_style_cascade
+entry 01e06f18-4bcd-5fe1-a156-3c4769db8021 attribute acacia-bind-value-as-number acacia-ui-core.attribute.acacia-bind-value-as-number coverage=ui_bindings
 entry 01ec8ddd-373f-5664-b9e3-0745e2f60a25 property grid-row-end acacia-ui-style.property.grid-row-end coverage=ui_style_cascade
 entry 02183c1e-3751-526b-9ebd-e2884b9d3b68 keyword inline-size acacia-ui-style.keyword.inline-size coverage=ui_style_cascade
 entry 022ab1d4-af34-5dea-b163-9c70c05728d0 property -acacia-audio-cue-change acacia-ui-style.property.-acacia-audio-cue-change coverage=ui_style_cascade

@@ -198,7 +198,7 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
         Some(ControlKind::Toggle) => return UiSemanticRole::CheckBox,
         Some(ControlKind::Radio) => return UiSemanticRole::Radio,
         Some(ControlKind::Slider) => return UiSemanticRole::Slider,
-        Some(ControlKind::TextInput) => return UiSemanticRole::TextInput,
+        Some(ControlKind::TextInput | ControlKind::DateTime) => return UiSemanticRole::TextInput,
         Some(ControlKind::Select) => return UiSemanticRole::ComboBox,
         Some(ControlKind::Option) => return UiSemanticRole::Option,
         Some(ControlKind::Tab) => return UiSemanticRole::Tab,

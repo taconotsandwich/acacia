@@ -296,6 +296,7 @@ pub fn writable(state: &MountedUiInstance, element: u32, target: CompiledBinding
                 || crate::systems::controls::progress::is_progress(view, element)
                 || crate::systems::controls::picker::picks_for(view, element)
         }
+        UiPropertyId::VALUE_AS_NUMBER => super::value_number::offers_value_as_number(view, element),
         UiPropertyId::CHECKED => control.is_some_and(ControlKind::is_two_state),
         UiPropertyId::READ_ONLY | UiPropertyId::INPUT_MODE => control == Some(ControlKind::TextInput),
         UiPropertyId::EXPANDED => matches!(live.node().tag.as_str(), "details" | "acacia-split-view"),
@@ -419,6 +420,9 @@ pub fn drive(
             let changed = set_control_value(state, element, value).is_some();
             sync_committed_baseline(state, element);
             changed
+        }
+        (UiPropertyId::VALUE_AS_NUMBER, UiBindingValue::Value(Value::Float(number))) => {
+            super::value_number::set_value_as_number_at(state, element, Some(*number))
         }
         (UiPropertyId::CHECKED, UiBindingValue::Value(Value::Bool(checked))) => set_checked(state, element, *checked),
         (UiPropertyId::VISIBLE, UiBindingValue::Value(Value::Bool(visible))) => state

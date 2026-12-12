@@ -25,6 +25,7 @@ mod double_click;
 pub(crate) mod event_delivery;
 mod forms;
 mod input_change;
+mod input_dates;
 mod input_pickers;
 mod input_port;
 pub(crate) mod key_claims;

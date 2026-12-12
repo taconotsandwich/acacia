@@ -84,16 +84,40 @@ fn a_surface_offers_what_its_tag_and_input_type_hold() {
     );
     assert_eq!(surface("input", Some("Checkbox")).kind_of(UiPropertyId::VALUE), None);
     assert_eq!(surface("textarea", None).kind_of(UiPropertyId::VALUE), Some(Text));
+    assert_eq!(surface("input", Some("date")).kind_of(UiPropertyId::VALUE), Some(Text));
+    for input_type in ["number", "Range", "date", "month", "week", "time", "datetime-local"] {
+        assert_eq!(
+            surface("input", Some(input_type)).kind_of(UiPropertyId::VALUE_AS_NUMBER),
+            Some(Number),
+            "{input_type}"
+        );
+    }
+    for (tag, input_type) in [("input", None), ("input", Some("color")), ("progress", None)] {
+        assert_eq!(
+            surface(tag, input_type).kind_of(UiPropertyId::VALUE_AS_NUMBER),
+            None,
+            "{tag} {input_type:?}"
+        );
+    }
 }
 
 #[test]
 fn a_binding_attribute_names_the_property_it_binds_and_nothing_else_does() {
     use crate::compiled::{binding_attribute, bound_property};
 
-    for property in [UiPropertyId::TEXT, UiPropertyId::CHECKED, UiPropertyId::EXPANDED] {
+    for property in [
+        UiPropertyId::TEXT,
+        UiPropertyId::CHECKED,
+        UiPropertyId::EXPANDED,
+        UiPropertyId::VALUE_AS_NUMBER,
+    ] {
         let attribute = binding_attribute(property).expect("the property is bindable");
         assert_eq!(bound_property(attribute), Some(property), "{attribute}");
     }
+    assert_eq!(
+        binding_attribute(UiPropertyId::VALUE_AS_NUMBER),
+        Some("acacia-bind-value-as-number")
+    );
     assert_eq!(bound_property("data-score"), None);
     assert_eq!(bound_property(""), None);
 }

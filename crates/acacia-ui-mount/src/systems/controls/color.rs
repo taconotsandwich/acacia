@@ -177,13 +177,6 @@ pub(crate) fn mode_changed(state: &mut MountedUiInstance, input: u32, name: &str
     }
 }
 
-/// Bring every color input's value to what its attributes serialize it to.
-pub(crate) fn initialize(state: &mut MountedUiInstance) {
-    for input in 0..state.node_count() as u32 {
-        initialize_one(state, input);
-    }
-}
-
 /// Bring `input`'s value, when it is a color input, to what its attributes
 /// serialize it to.
 pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {

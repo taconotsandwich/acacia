@@ -1,8 +1,10 @@
-//! What input does to an input picker: activating a color input opens and
-//! closes its picker, a pointer drags across its colour area and strips, and
-//! the keyboard steps the colour while the picker is open. Each change the
-//! user makes is `input` at the input; the picker publishes `change` when
-//! it closes on a pick that differs from what the input opened with.
+//! What input does to an input picker: activating a color or date-like
+//! input opens and closes its picker, a pointer drags across a colour area
+//! and strips, and the keyboard steps the colour while the picker is open.
+//! Each change the user makes to a colour is `input` at the input; the
+//! picker publishes `change` when it closes on a pick that differs from what
+//! the input opened with. What a date-like input does with its picker and
+//! its segments is in [`super::date_field`].
 
 use acacia_ui_api::input_port::{UiInputKeyStep, UiInputPointerFrame, UiInputStepOp};
 use acacia_ui_api::{
@@ -12,7 +14,7 @@ use acacia_ui_api::{
 use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance};
 use acacia_ui_mount::systems::controls::color::{self, ColorNudge};
-use acacia_ui_mount::systems::controls::{nearest_interactive_control, picker};
+use acacia_ui_mount::systems::controls::{ControlKind, control_kind, nearest_interactive_control, picker};
 
 /// How far one arrow key moves saturation or value.
 const ARROW_STEP: f32 = 0.01;
@@ -30,6 +32,7 @@ pub(super) fn invoke(
 ) -> bool {
     let view = state.view();
     if view.is_picker_node(target) {
+        super::date_field::click(state, stream, canvas, modifiers, target);
         return true;
     }
     let Some(input) = nearest_interactive_control(view, target).filter(|&input| picker::picks_for(view, input)) else {
@@ -44,9 +47,10 @@ pub(super) fn invoke(
 }
 
 /// Whether arrow keys belong to `focused` rather than to focus navigation:
-/// they do while its picker is open.
+/// they do while its picker is open, and a date-like input steps its
+/// segments with them.
 pub(super) fn claims_arrows(view: MountedDom<'_>, focused: u32) -> bool {
-    picker::is_open_for(view, focused)
+    picker::is_open_for(view, focused) || control_kind(view, focused) == Some(ControlKind::DateTime)
 }
 
 /// Drag in the open picker with the held primary pointer: a press on the
@@ -105,6 +109,12 @@ pub(super) fn keyboard(
     canvas: acacia_core::Entity,
     keyboard: &UiInputKeyStep,
 ) {
+    if let Some(focused) = state.focused_node
+        && control_kind(state.view(), focused) == Some(ControlKind::DateTime)
+    {
+        super::date_field::keyboard(state, stream, canvas, focused, keyboard);
+        return;
+    }
     let Some(input) = picker::open_owner(state).filter(|&input| state.focused_node == Some(input)) else {
         return;
     };
