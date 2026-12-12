@@ -327,3 +327,60 @@ fn bound_class_splits_whitespace_tokens_and_diffs_updates() {
     );
     assert_eq!(classes(&state, frame), ["base"]);
 }
+
+#[test]
+fn a_bound_write_to_the_focused_field_is_its_committed_value() {
+    fn focus_on(
+        state: &mut MountedUiInstance,
+        queue: &mut acacia_events::EngineEventQueue,
+        target: UiElementId,
+    ) {
+        let mut sink = crate::action_events::UiActionSink::new(queue);
+        assert_eq!(
+            try_presentation_focus(state, Some(&mut sink), focus_canvas(), target),
+            Ok(true)
+        );
+    }
+    fn changes(queue: &acacia_events::EngineEventQueue) -> usize {
+        published(queue)
+            .into_iter()
+            .filter(|&what| what == (UiEventId::Change, UiEventPhase::End))
+            .count()
+    }
+    let mut state = mounted(concat!(
+        r#"<html><body>"#,
+        r#"<input id="who" acacia-bind-value="name">"#,
+        r#"<input id="count" type="number" min="0" max="100" value="5" acacia-bind-value="quantity">"#,
+        r#"<button id="away">Away</button>"#,
+        r#"</body></html>"#,
+    ));
+    let away = handle(&state, "away");
+    for (field, name, value) in [
+        ("who", "name", UiBindingValue::text("ada".to_owned())),
+        ("count", "quantity", UiBindingValue::number(7.0)),
+    ] {
+        let mut queue = acacia_events::EngineEventQueue::new();
+        let control = handle(&state, field);
+        focus_on(&mut state, &mut queue, control);
+        assert_eq!(write(&mut state, name, value), Ok(true));
+        focus_on(&mut state, &mut queue, away);
+        assert_eq!(
+            changes(&queue),
+            0,
+            "{field}: what a binding wrote is no change when focus leaves"
+        );
+    }
+
+    // An edit of its own after the binding wrote is what leaving reports.
+    let mut queue = acacia_events::EngineEventQueue::new();
+    let who = node(&state, "who");
+    let who_handle = handle(&state, "who");
+    focus_on(&mut state, &mut queue, who_handle);
+    crate::systems::controls::field_edit::edit(
+        &mut state,
+        who,
+        acacia_ui_text::TextFieldOp::Commit("!"),
+    );
+    focus_on(&mut state, &mut queue, away);
+    assert_eq!(changes(&queue), 1);
+}
