@@ -5,17 +5,17 @@
 //! answers the requests that are about the loop itself -- the run mode and the
 //! progress since the last poll, with the world the editor shows riding on
 //! it -- and passes every other request to the backend. Whatever the game reports between two answers, the logs a tick
-//! produced and the refusal of a one-way input above all, waits here until the
-//! next answer that carries logs, so nothing the game says is lost and nothing
-//! is said twice.
+//! produced, the imports it failed to decode and the refusal of a one-way input
+//! above all, waits here until the next answer that carries logs, so nothing
+//! the game says is lost and nothing is said twice.
 
 use std::time::{Duration, Instant};
 
 use acacia_editor_play::frame_handles::FrameHandleReceiver;
 use acacia_editor_play::ipc::{Request, Response};
 use acacia_editor_play::{
-    PlayCursor, PlayError, PlayInput, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress, PlayRunMode, PlayTextInput,
-    PlayWorldQuery,
+    PlayCursor, PlayError, PlayFailedLoad, PlayInput, PlayLog, PlayLogLevel, PlayModeBackend, PlayProgress,
+    PlayRunMode, PlayTextInput, PlayWorldQuery,
 };
 
 use crate::protocol;
@@ -28,6 +28,7 @@ pub(crate) struct PlayLoop {
     mode: PlayRunMode,
     frame: u64,
     logs: Vec<PlayLog>,
+    failed_loads: Vec<PlayFailedLoad>,
     runtime_error: Option<String>,
     /// The camera status the last poll reported, so a poll reports it only
     /// when it changed.
@@ -94,6 +95,7 @@ impl PlayLoop {
                 if let Response::Step(Ok(result)) = &mut response {
                     self.frame = result.frame;
                     result.logs.splice(0..0, self.logs.drain(..));
+                    result.failed_loads.splice(0..0, self.failed_loads.drain(..));
                 }
                 response
             }
@@ -139,6 +141,7 @@ impl PlayLoop {
             Ok(result) => {
                 self.frame = result.frame;
                 self.logs.extend(result.logs);
+                self.failed_loads.extend(result.failed_loads);
             }
             Err(error) => {
                 self.set_mode(PlayRunMode::Paused);
@@ -179,6 +182,7 @@ impl PlayLoop {
             camera_status,
             cursor,
             text_input,
+            failed_loads: std::mem::take(&mut self.failed_loads),
         }
     }
 }

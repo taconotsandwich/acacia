@@ -185,9 +185,11 @@ impl WorldView3d for Editor3dView {
         preview_markers::spawn(world, markers)
     }
 
-    fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Option<(Vec<Vec3>, Vec<u32>)> {
-        let mesh = acacia_mesh::MeshLoader.load(bytes, &mut LoadContext::new(id)).ok()?;
-        Some((mesh.positions.into_iter().map(Vec3::from).collect(), mesh.indices))
+    fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Result<(Vec<Vec3>, Vec<u32>), String> {
+        let mesh = acacia_mesh::MeshLoader
+            .load(bytes, &mut LoadContext::new(id))
+            .map_err(|error| error.to_string())?;
+        Ok((mesh.positions.into_iter().map(Vec3::from).collect(), mesh.indices))
     }
 
     fn clear_hydrated_materials(&self, world: &mut World) {
@@ -195,7 +197,7 @@ impl WorldView3d for Editor3dView {
     }
 
     fn hydrate_meshes(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>) {
-        acacia_world_hydrate::hydrate_mesh_assets(world, |id| store.read_or_record(id, error));
+        acacia_world_hydrate::hydrate_mesh_assets(world, &store.artifacts(error, &HashSet::new()));
     }
 
     fn hydrate_materials(
@@ -205,13 +207,8 @@ impl WorldView3d for Editor3dView {
         removed: &HashSet<AssetId>,
         error: &RefCell<Option<String>>,
     ) -> usize {
-        let read = |id: AssetId| {
-            if removed.contains(&id) {
-                return None;
-            }
-            store.read_or_record(id, error)
-        };
-        acacia_world_hydrate::hydrate_material_assets(world, read, read)
+        let artifacts = store.artifacts(error, removed);
+        acacia_world_hydrate::hydrate_material_assets(world, &artifacts, &artifacts)
     }
 
     fn mesh_lod_ids(&self, world: &World, meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
@@ -231,7 +228,7 @@ impl WorldView3d for Editor3dView {
         changed: &HashSet<AssetId>,
         error: &RefCell<Option<String>>,
     ) -> usize {
-        acacia_world_hydrate::rehydrate_mesh_assets(world, changed, |id| store.read_or_record(id, error))
+        acacia_world_hydrate::rehydrate_mesh_assets(world, changed, &store.artifacts(error, &HashSet::new()))
     }
 
     fn remove_meshes(&self, world: &mut World, removed: &HashSet<AssetId>) -> usize {

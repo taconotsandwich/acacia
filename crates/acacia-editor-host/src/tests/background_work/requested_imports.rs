@@ -1,11 +1,16 @@
 use super::build_imports::Fixture;
-use acacia_asset::{ImportTarget, ProjectImportStore, Sha256Digest};
+use crate::test_support::world_view::TestWorldView;
+use crate::world_view::extensions::WorldViewImportStore;
+use acacia_asset::{FailedLoad, ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_editor::play::{PlayError, PlayFailedLoad, PlayModeBackend, PlayStepResult, PlayViewport};
 use acacia_editor::session::{EditorJobId, EditorJobSnapshot, EditorJobStatus};
-use acacia_import::FailedLoad;
+use acacia_loader::{ArtifactReader, AssetError, AssetEvent};
 use acacia_node::NodeFile;
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::path::Path;
+use std::sync::Arc;
 
 impl Fixture {
     fn request_import(&self, source: &str) -> EditorJobId {
@@ -177,6 +182,7 @@ impl PlayModeBackend for FailingGame {
         Ok(PlayStepResult {
             frame: u64::from(frames),
             logs: Vec::new(),
+            failed_loads: std::mem::take(&mut self.failed),
         })
     }
 
@@ -187,10 +193,6 @@ impl PlayModeBackend for FailingGame {
 
     fn snapshot(&self) -> Result<NodeFile, PlayError> {
         self.world.clone().ok_or(PlayError::NotActive)
-    }
-
-    fn take_failed_loads(&mut self) -> Result<Vec<PlayFailedLoad>, PlayError> {
-        Ok(std::mem::take(&mut self.failed))
     }
 
     fn is_active(&self) -> bool {
@@ -238,5 +240,93 @@ fn a_load_a_running_game_failed_to_decode_is_imported_again_from_source() {
     let retry = fixture.finished(retry.id);
     assert_eq!(retry.status, EditorJobStatus::Succeeded, "{}", retry.message);
     assert_ne!(fixture.published_digest(id), stale, "the source was imported again");
+    fixture.background.shutdown();
+}
+
+#[test]
+fn a_load_the_editor_reports_again_and_again_is_imported_again_once() {
+    let fixture = Fixture::new();
+    let imported = fixture.finished(fixture.request_import("assets/hero.txt"));
+    assert_eq!(imported.status, EditorJobStatus::Succeeded, "{}", imported.message);
+    let (id, stale) = fixture.make_output_stale("assets/hero.txt", b"written by an older engine");
+    let report = || {
+        fixture.session.borrow().editor_state().report_failed_load(FailedLoad {
+            asset_id: id,
+            object_sha256: stale.clone(),
+            message: "deserialization error: bad header".to_owned(),
+        });
+    };
+    let label = format!("Import asset {id} again from source");
+    let retries = || {
+        fixture
+            .session
+            .borrow()
+            .jobs()
+            .into_iter()
+            .filter(|job| job.label == label)
+            .map(|job| job.id)
+            .collect::<Vec<_>>()
+    };
+
+    report();
+    report();
+    fixture.tick();
+    let asked = retries();
+    assert_eq!(asked.len(), 1, "two reports in one frame ask once");
+    let retry = fixture.finished(asked[0]);
+    assert_eq!(retry.status, EditorJobStatus::Succeeded, "{}", retry.message);
+    assert_ne!(fixture.published_digest(id), stale, "the source was imported again");
+
+    report();
+    fixture.tick();
+    assert_eq!(retries(), asked, "a later report of the same object asks no more");
+    assert!(fixture.session.borrow_mut().take_failed_loads().is_empty());
+    fixture.background.shutdown();
+}
+
+#[test]
+fn an_output_a_world_view_failed_to_decode_is_imported_again_from_source() {
+    let fixture = Fixture::new();
+    let imported = fixture.finished(fixture.request_import("assets/hero.txt"));
+    assert_eq!(imported.status, EditorJobStatus::Succeeded, "{}", imported.message);
+    let (id, stale) = fixture.make_output_stale("assets/hero.txt", b"written by an older engine");
+    let root = fixture.temp.path();
+    let imports = WorldViewImportStore::new(
+        root.to_path_buf(),
+        Arc::new(ProjectImportStore::open(root).unwrap()),
+        ImportTarget::editor(),
+    );
+    let mut view = TestWorldView::new(1, 1);
+    view.import_store = Some(imports.clone());
+    fixture.render.test_views_mut().viewport = Box::new(view);
+    let unreadable = RefCell::new(None);
+    let removed = HashSet::new();
+    let artifacts = imports.artifacts(&unreadable, &removed);
+
+    assert_eq!(artifacts.read(id).as_deref(), Some(&b"written by an older engine"[..]));
+    artifacts.undecodable(id, "deserialization error: bad header".to_owned());
+    imports.report_decode_failures(&[AssetEvent::Failed {
+        id,
+        error: Arc::new(AssetError::Deserialize("bad header".to_owned())),
+    }]);
+    fixture.tick();
+
+    let label = format!("Import asset {id} again from source");
+    let retries: Vec<_> = fixture
+        .session
+        .borrow()
+        .jobs()
+        .into_iter()
+        .filter(|job| job.label == label)
+        .collect();
+    assert_eq!(
+        retries.len(),
+        1,
+        "the view's failed loads ask once for an import from source"
+    );
+    let retry = fixture.finished(retries[0].id);
+    assert_eq!(retry.status, EditorJobStatus::Succeeded, "{}", retry.message);
+    assert_ne!(fixture.published_digest(id), stale, "the source was imported again");
+    assert_eq!(unreadable.take(), None, "every output read");
     fixture.background.shutdown();
 }

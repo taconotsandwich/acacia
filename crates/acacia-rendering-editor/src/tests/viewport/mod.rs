@@ -223,8 +223,8 @@ pub(super) fn install_test_view_3d(
         ) -> Vec<Entity> {
             Vec::new()
         }
-        fn decode_mesh(&self, _bytes: &[u8], _id: AssetId) -> Option<(Vec<Vec3>, Vec<u32>)> {
-            None
+        fn decode_mesh(&self, _bytes: &[u8], _id: AssetId) -> Result<(Vec<Vec3>, Vec<u32>), String> {
+            Err("this view decodes no meshes".to_owned())
         }
         fn clear_hydrated_materials(&self, _world: &mut acacia_ecs::World) {}
         fn hydrate_meshes(

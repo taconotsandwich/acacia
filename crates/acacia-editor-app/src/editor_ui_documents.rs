@@ -8,10 +8,9 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore};
+use acacia_asset::{AssetRegistry, FailedLoad, ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use acacia_editor_host::editor_services::EditorServices;
-use acacia_import::FailedLoad;
 use acacia_ui_core::CompiledUiDocument;
 
 /// Why an editor UI document did not load: the message a window shows and,
@@ -33,6 +32,15 @@ impl From<String> for LoadFailure {
 }
 
 impl LoadFailure {
+    /// The failure of the output the editor target publishes for `id`, whose
+    /// bytes do not decode.
+    fn undecodable(store: &ProjectImportStore, id: AssetId, message: String) -> Self {
+        Self {
+            undecodable: store.failed_load(&ImportTarget::editor(), id, message.clone()),
+            message,
+        }
+    }
+
     /// The message a window shows, once an output that does not decode is
     /// queued to be imported again from source. The reimport moves the
     /// document's revision on, so the window loads it again.
@@ -66,18 +74,11 @@ fn read_editor_ui_document(
         .map_err(|error| format!("cannot read UI document '{}': {error}", entry.path()))?
         .ok_or_else(|| format!("UI document '{}' has not been imported", entry.path()))?;
     let document = CompiledUiDocument::from_bytes(&bytes).map_err(|error| {
-        let message = format!("UI document '{}' does not decode: {error}", entry.path());
-        LoadFailure {
-            undecodable: store
-                .manifest(&ImportTarget::editor())
-                .and_then(|manifest| manifest.output(id))
-                .map(|output| FailedLoad {
-                    asset_id: id,
-                    object_sha256: output.object_sha256.clone(),
-                    message: message.clone(),
-                }),
-            message,
-        }
+        LoadFailure::undecodable(
+            &store,
+            id,
+            format!("UI document '{}' does not decode: {error}", entry.path()),
+        )
     })?;
     let stylesheets = linked_stylesheets(store.registry(), entry.path(), &document);
     let parsed_stylesheets = if load_stylesheets {
@@ -97,7 +98,7 @@ type LinkedEditorUiDocument = (
 fn load_linked_stylesheets(
     store: &ProjectImportStore,
     stylesheets: &[Option<AssetId>],
-) -> Result<Vec<Option<acacia_ui_style::Stylesheet>>, String> {
+) -> Result<Vec<Option<acacia_ui_style::Stylesheet>>, LoadFailure> {
     let mut loaded = Vec::new();
     for css_id in stylesheets {
         let Some(css_id) = css_id else {
@@ -111,8 +112,13 @@ fn load_linked_stylesheets(
             loaded.push(None);
             continue;
         };
-        let css =
-            String::from_utf8(bytes).map_err(|error| format!("linked stylesheet '{css_id}' is not UTF-8: {error}"))?;
+        let css = String::from_utf8(bytes).map_err(|error| {
+            LoadFailure::undecodable(
+                store,
+                *css_id,
+                format!("linked stylesheet '{css_id}' is not UTF-8: {error}"),
+            )
+        })?;
         let (stylesheet, _) = acacia_ui_style::parse_stylesheet_with_diagnostics(&css);
         loaded.push(Some(stylesheet));
     }

@@ -35,7 +35,12 @@ impl PreviewHooks for PoseMaskEditor {
             return PreviewDisposition::TearDown;
         }
         if let Some((root, target)) = pose_preview_source(session) {
-            self.set_skeleton(read_pose_skeleton(&graph.document, &root, &target));
+            self.set_skeleton(read_pose_skeleton(
+                session.editor_state(),
+                &graph.document,
+                &root,
+                &target,
+            ));
         }
         PreviewDisposition::Keep
     }
@@ -117,7 +122,7 @@ impl PoseMaskEditing for EditorSession {
         if let Some((owner, _)) = self.preview::<PoseMaskEditor>() {
             self.close_preview(owner);
         }
-        let skeleton = read_pose_skeleton(&graph.document, &root, &target);
+        let skeleton = read_pose_skeleton(self.editor_state(), &graph.document, &root, &target);
         self.open_preview(
             "pose-mask",
             PreviewSubject::Asset(graph.asset_id),

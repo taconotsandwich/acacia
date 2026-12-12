@@ -74,8 +74,9 @@ pub trait WorldView3d {
     /// drop them; whether anything changed.
     fn sync_camera_effects(&mut self, world: &mut World, follow: bool) -> bool;
     fn spawn_preview_markers(&self, world: &mut World, markers: &PreviewMarkers) -> Vec<Entity>;
-    /// Positions and triangle indices of a mesh asset.
-    fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Option<(Vec<Vec3>, Vec<u32>)>;
+    /// Positions and triangle indices of a mesh asset, or why its bytes do
+    /// not decode.
+    fn decode_mesh(&self, bytes: &[u8], id: AssetId) -> Result<(Vec<Vec3>, Vec<u32>), String>;
     fn clear_hydrated_materials(&self, world: &mut World);
     fn hydrate_meshes(&self, world: &mut World, store: &WorldViewImportStore, error: &RefCell<Option<String>>);
     /// Hydrate the world's materials, reading none of `removed`.

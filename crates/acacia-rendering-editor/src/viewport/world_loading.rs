@@ -39,11 +39,7 @@ impl ViewportRenderer {
                 )
             })?;
         acacia_loader::development::mount_project_imports(server, store.clone(), target.clone())?;
-        self.import_store = Some(WorldViewImportStore {
-            project_root,
-            store,
-            target,
-        });
+        self.import_store = Some(WorldViewImportStore::new(project_root, store, target));
         self.tool_meshes.clear();
         Ok(())
     }
@@ -92,24 +88,29 @@ impl ViewportRenderer {
     ) -> Result<(), String> {
         self.refresh_import_store_snapshot()?;
         self.skipped_runtime_nodes.clear();
+        let mut failed_loads = Vec::new();
         let canonical = {
             let registry = self
                 .app
                 .world
                 .get_resource::<NodeComponentRegistry>()
                 .ok_or("node component registry is not registered")?;
-            let (canonical, _warnings) =
-                if node_file.nodes.iter().any(|node| node.instance.is_some()) {
-                    let project_root = self
-                        .project_root
-                        .as_deref()
-                        .ok_or("project root is required to load node instances")?;
-                    canonicalize_project_node_file(node_file, &registry, false, project_root)?
-                } else {
-                    canonicalize_node_file(node_file, &registry, false)
-                };
-            canonical
+            if node_file.nodes.iter().any(|node| node.instance.is_some()) {
+                let project_root = self
+                    .project_root
+                    .as_deref()
+                    .ok_or("project root is required to load node instances")?;
+                canonicalize_project_node_file(node_file, &registry, false, project_root, &mut failed_loads)
+            } else {
+                Ok(canonicalize_node_file(node_file, &registry, false))
+            }
         };
+        if let Some(store) = self.import_store.as_ref() {
+            for failed in failed_loads {
+                store.report_failed_load(failed);
+            }
+        }
+        let (canonical, _warnings) = canonical?;
         let result = load_node_file_into_world_with_sources(&mut self.app.world, &canonical)
             .map_err(|err| format!("world load failed: {err}"))?;
         // Remember which entity came from which authoring node so a viewport pick

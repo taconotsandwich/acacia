@@ -416,14 +416,31 @@ pub fn tally_world_view_asset_handle<A: acacia_core::Asset>(
     }
 }
 
+/// The World View's import generation and target, and the loads of its
+/// outputs that did not decode, kept for the editor to import them again from
+/// source. Clones share those loads.
 #[derive(Clone)]
 pub struct WorldViewImportStore {
     pub project_root: std::path::PathBuf,
     pub store: std::sync::Arc<acacia_asset::ProjectImportStore>,
     pub target: acacia_asset::ImportTarget,
+    failed_loads: std::sync::Arc<std::sync::Mutex<Vec<acacia_asset::FailedLoad>>>,
 }
 
 impl WorldViewImportStore {
+    pub fn new(
+        project_root: std::path::PathBuf,
+        store: std::sync::Arc<acacia_asset::ProjectImportStore>,
+        target: acacia_asset::ImportTarget,
+    ) -> Self {
+        Self {
+            project_root,
+            store,
+            target,
+            failed_loads: std::sync::Arc::default(),
+        }
+    }
+
     pub fn read(&self, id: AssetId) -> Result<Option<Vec<u8>>, acacia_asset::AssetRegistryError> {
         self.store.read_output(&self.target, id)
     }
@@ -436,5 +453,73 @@ impl WorldViewImportStore {
                 None
             }
         }
+    }
+
+    /// The outputs a hydrator reads, `error` recording the first that cannot
+    /// be read and the ids in `removed` reading none. One that does not
+    /// decode is kept as a failed load.
+    pub fn artifacts<'a>(
+        &'a self,
+        error: &'a std::cell::RefCell<Option<String>>,
+        removed: &'a HashSet<AssetId>,
+    ) -> impl acacia_loader::ArtifactReader + 'a {
+        WorldViewArtifacts {
+            store: self,
+            error,
+            removed,
+        }
+    }
+
+    /// Keep the output of `id` as a failed load: its bytes do not decode, for
+    /// the reason in `message`.
+    pub fn report_undecodable(&self, id: AssetId, message: impl Into<String>) {
+        if let Some(failed) = self.store.failed_load(&self.target, id, message) {
+            self.report_failed_load(failed);
+        }
+    }
+
+    /// Keep the loads among `events` whose output of this store did not
+    /// decode.
+    pub fn report_decode_failures<'a>(&self, events: impl IntoIterator<Item = &'a acacia_loader::AssetEvent>) {
+        for failed in acacia_loader::development::decode_failures(events, &self.store, &self.target) {
+            self.report_failed_load(failed);
+        }
+    }
+
+    /// Keep `failed`, a load of this store's output that did not decode.
+    pub fn report_failed_load(&self, failed: acacia_asset::FailedLoad) {
+        self.failed_loads
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(failed);
+    }
+
+    /// The failed loads kept since the last call.
+    pub fn take_failed_loads(&self) -> Vec<acacia_asset::FailedLoad> {
+        std::mem::take(
+            &mut *self
+                .failed_loads
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+        )
+    }
+}
+
+struct WorldViewArtifacts<'a> {
+    store: &'a WorldViewImportStore,
+    error: &'a std::cell::RefCell<Option<String>>,
+    removed: &'a HashSet<AssetId>,
+}
+
+impl acacia_loader::ArtifactReader for WorldViewArtifacts<'_> {
+    fn read(&self, id: AssetId) -> Option<Vec<u8>> {
+        if self.removed.contains(&id) {
+            return None;
+        }
+        self.store.read_or_record(id, self.error)
+    }
+
+    fn undecodable(&self, id: AssetId, message: String) {
+        self.store.report_undecodable(id, message);
     }
 }

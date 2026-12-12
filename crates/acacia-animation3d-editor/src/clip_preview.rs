@@ -16,7 +16,7 @@ use acacia_animation3d::{
     AnimationClip3D, BoneTransform, ClipTrackStorage, ClipTracks, LoopMode, PoseBuffer, Skeleton,
 };
 use acacia_core::{Asset, AssetId};
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::{AssetError, AssetServer, Handle};
 use glam::{Mat4, Vec3};
 
 use acacia_editor::state::SkeletonPoseView;
@@ -162,24 +162,27 @@ impl fmt::Debug for ClipPreviewPlayer {
 
 impl ClipPreviewPlayer {
     /// Load the clip, every segment it streams from, and its skeleton into a
-    /// server of its own. `read` answers an asset's imported bytes. A clip
-    /// without a usable skeleton still loads: its curves and events can be
-    /// inspected, and the pose says what is missing.
+    /// server of its own. `read` answers an asset's imported bytes, and
+    /// `undecodable` hears of each whose bytes do not decode, with the
+    /// message the load fails with. A clip without a usable skeleton still
+    /// loads: its curves and events can be inspected, and the pose says what
+    /// is missing.
     pub fn load(
         clip_id: AssetId,
         skeleton_choice: Option<AssetId>,
         read: &mut dyn FnMut(AssetId, &'static str) -> Result<Vec<u8>, String>,
+        undecodable: &mut dyn FnMut(AssetId, &str),
     ) -> Result<Self, String> {
         let mut server = AssetServer::new();
         server.register_loader(AnimationClipLoader3D);
         server.register_loader(ClipSegmentLoader);
         server.register_loader(SkeletonLoader);
-        let (clip_handle, clip) = load_asset::<AnimationClip3D>(&server, clip_id, read)?;
+        let (clip_handle, clip) = load_asset::<AnimationClip3D>(&server, clip_id, read, undecodable)?;
         let mut segments = Vec::new();
         let mut segment_handles = Vec::new();
         if let ClipTrackStorage::Segmented(index) = &clip.tracks {
             for reference in index.segments() {
-                let (handle, segment) = load_asset::<ClipSegment>(&server, reference.id, read)?;
+                let (handle, segment) = load_asset::<ClipSegment>(&server, reference.id, read, undecodable)?;
                 segment_handles.push(handle);
                 segments.push(segment);
             }
@@ -191,7 +194,7 @@ impl ClipPreviewPlayer {
                 Err("This clip names no skeleton. Choose a preview skeleton.".to_string()),
             )
         } else {
-            match load_asset::<Skeleton>(&server, skeleton_id, read) {
+            match load_asset::<Skeleton>(&server, skeleton_id, read, undecodable) {
                 Ok((handle, skeleton)) => (Some(handle), Ok(skeleton)),
                 Err(error) => (None, Err(error)),
             }
@@ -349,11 +352,18 @@ fn load_asset<T: Asset>(
     server: &AssetServer,
     id: AssetId,
     read: &mut dyn FnMut(AssetId, &'static str) -> Result<Vec<u8>, String>,
+    undecodable: &mut dyn FnMut(AssetId, &str),
 ) -> Result<(Handle<T>, Arc<T>), String> {
     let bytes = read(id, T::TYPE_NAME)?;
     let handle = server.load_from_bytes::<T>(id, &bytes);
     let asset = handle.get().ok_or_else(|| match handle.error() {
-        Some(error) => format!("Cannot load {} {id}: {error}", T::TYPE_NAME),
+        Some(error) => {
+            let message = format!("Cannot load {} {id}: {error}", T::TYPE_NAME);
+            if matches!(*error, AssetError::Deserialize(_)) {
+                undecodable(id, &message);
+            }
+            message
+        }
         None => format!("Cannot load {} {id}.", T::TYPE_NAME),
     })?;
     Ok((handle, asset))

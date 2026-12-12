@@ -17,10 +17,13 @@ use acacia_animation3d::{Animator3D, AnimatorDebug3D, AnimatorDebugSnapshot, Ske
 use acacia_asset::{ImportTarget, ProjectImportStore};
 use acacia_core::playback::PlaybackHandle;
 use acacia_core::{AssetId, Entity};
+use acacia_editor::state::EditorState;
 use acacia_loader::development::mount_project_imports;
 use acacia_loader::{AssetServer, Handle};
 use glam::{Mat4, Vec3};
 use uuid::Uuid;
+
+use crate::project::draft::report_load_failures;
 
 /// The graph domain a preview runs.
 pub use acacia_animation3d::graph::ANIMATION_GRAPH_DOMAIN_KEY;
@@ -126,14 +129,16 @@ impl std::fmt::Debug for PoseGraphPreview {
 }
 
 impl PoseGraphPreview {
-    pub(crate) fn open(asset_id: AssetId, root: &Path, target: &ImportTarget) -> Self {
+    /// A preview of the graph `asset_id`; `state` hears of each imported
+    /// output its loads find undecodable.
+    pub(crate) fn open(state: &EditorState, asset_id: AssetId, root: &Path, target: &ImportTarget) -> Self {
         let mut preview = Self {
             asset_id,
             run: None,
             status: String::new(),
             revision: 0,
         };
-        preview.reload(root, target);
+        preview.reload(state, root, target);
         preview
     }
 
@@ -141,8 +146,8 @@ impl PoseGraphPreview {
         self.asset_id
     }
 
-    pub(crate) fn reload(&mut self, root: &Path, target: &ImportTarget) {
-        match PoseRun::open(self.asset_id, root, target) {
+    pub(crate) fn reload(&mut self, state: &EditorState, root: &Path, target: &ImportTarget) {
+        match PoseRun::open(state, self.asset_id, root, target) {
             Ok(mut run) => {
                 self.status = "Ready.".into();
                 if let Some(previous) = self.run.take() {
@@ -227,8 +232,8 @@ struct PoseRun {
 }
 
 impl PoseRun {
-    fn open(asset_id: AssetId, root: &Path, target: &ImportTarget) -> Result<Self, String> {
-        let store = ProjectImportStore::open(root).map_err(|error| error.to_string())?;
+    fn open(state: &EditorState, asset_id: AssetId, root: &Path, target: &ImportTarget) -> Result<Self, String> {
+        let store = Arc::new(ProjectImportStore::open(root).map_err(|error| error.to_string())?);
         if store
             .manifest(target)
             .and_then(|manifest| manifest.output(asset_id))
@@ -238,9 +243,10 @@ impl PoseRun {
         }
         let mut server = AssetServer::new();
         register_animation_loaders(&mut server);
-        mount_project_imports(&mut server, Arc::new(store), target.clone()).map_err(|error| error.to_string())?;
+        mount_project_imports(&mut server, Arc::clone(&store), target.clone()).map_err(|error| error.to_string())?;
         let handle = server.load::<AnimationGraph>(asset_id);
         settle(&server);
+        report_load_failures(state, &server, &store, target);
         let graph = handle.get().ok_or_else(|| match handle.error() {
             Some(error) => format!("This graph's imported artifact does not load: {error}"),
             None => "This graph's imported artifact does not load.".to_string(),
@@ -250,6 +256,7 @@ impl PoseRun {
         }
         let skeleton = server.load::<Skeleton>(graph.skeleton_id);
         settle(&server);
+        report_load_failures(state, &server, &store, target);
         let skeleton = skeleton
             .get()
             .ok_or("This graph's skeleton has no imported artifact.")?;

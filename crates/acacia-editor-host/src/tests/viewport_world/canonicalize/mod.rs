@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::{AssetRegistry, ImportRecord, ManifestOutput, ProjectImportStore, hash_bytes};
+use acacia_asset::{AssetRegistry, ImportRecord, ManifestOutput, ProjectImportStore, Sha256Digest, hash_bytes};
 use acacia_core::AssetId;
 use acacia_node::{NodeData, NodeHeader, NodeSettings, TransformData3D};
 use uuid::Uuid;
@@ -107,7 +107,9 @@ fn fragment_instance_world(instance_name: &str, fragment: &str) -> NodeFile {
     world
 }
 
-fn write_fragment_store(project_root: &Path, source_id: AssetId, id: AssetId, bytes: &[u8]) {
+/// Publish `bytes` as the node fragment `id` of the model `source_id`, and
+/// answer the object they are stored as.
+fn write_fragment_store(project_root: &Path, source_id: AssetId, id: AssetId, bytes: &[u8]) -> Sha256Digest {
     let target = ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project_root).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
@@ -157,7 +159,7 @@ fn write_fragment_store(project_root: &Path, source_id: AssetId, id: AssetId, by
                     asset_id: id,
                     subasset: Some("node.acacia".to_string()),
                     type_name: "acacia.node.nodeasset".to_string(),
-                    object_sha256,
+                    object_sha256: object_sha256.clone(),
                     dependencies: Vec::new(),
                 },
             ],
@@ -165,6 +167,7 @@ fn write_fragment_store(project_root: &Path, source_id: AssetId, id: AssetId, by
         .unwrap();
     write.publish_savepoint(prepared).unwrap();
     write.commit().unwrap();
+    object_sha256
 }
 
 /// A model's `#`-fragment sub-asset lives in the project import store, never
@@ -184,8 +187,10 @@ fn canonicalize_expands_imported_model_fragment_instance() {
 
     let world = fragment_instance_world("PlacedHero", "assets/hero.glb#node.acacia");
     let registry = NodeComponentRegistry::new();
-    let (out, _warnings) = canonicalize_project_node_file(&world, &registry, false, project.path())
+    let mut failed_loads = Vec::new();
+    let (out, _warnings) = canonicalize_project_node_file(&world, &registry, false, project.path(), &mut failed_loads)
         .expect("imported-model fragment instance must expand");
+    assert!(failed_loads.is_empty(), "{failed_loads:?}");
     let placed = out
         .nodes
         .iter()
@@ -194,5 +199,31 @@ fn canonicalize_expands_imported_model_fragment_instance() {
     assert!(
         placed.instance.is_none(),
         "expansion clears the resolved instance reference"
+    );
+}
+
+#[test]
+fn an_imported_fragment_instance_that_does_not_decode_fails_and_names_its_object() {
+    let project = tempfile::tempdir().unwrap();
+    let source_id = AssetId::new();
+    let subasset_id = AssetId::subasset(source_id, "node.acacia");
+    let object = write_fragment_store(project.path(), source_id, subasset_id, b"written by an older engine");
+    let world = fragment_instance_world("PlacedHero", "assets/hero.glb#node.acacia");
+    let mut failed_loads = Vec::new();
+
+    let expanded = canonicalize_project_node_file(
+        &world,
+        &NodeComponentRegistry::new(),
+        false,
+        project.path(),
+        &mut failed_loads,
+    );
+
+    let error = expanded.expect_err("an instance that does not decode fails the expansion");
+    assert!(error.starts_with("node instance expansion failed: "), "{error}");
+    assert_eq!(failed_loads.len(), 1, "{failed_loads:?}");
+    assert_eq!(
+        (failed_loads[0].asset_id, &failed_loads[0].object_sha256),
+        (subasset_id, &object)
     );
 }

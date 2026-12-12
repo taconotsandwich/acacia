@@ -2,11 +2,14 @@ use std::collections::{HashMap, HashSet};
 
 use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
-use acacia_loader::{AssetLoader, Handle, LoadContext};
+use acacia_loader::{ArtifactReader, AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
 use acacia_render3d::components::MeshFilter3D;
 
-pub fn hydrate_mesh_assets(world: &mut World, resolve: impl Fn(AssetId) -> Option<Vec<u8>>) -> usize {
+/// Load the mesh of each `MeshFilter3D` not loaded yet from what `artifacts`
+/// reads, with its LOD subassets, and answer how many loaded. A mesh that does
+/// not decode is handed back to `artifacts` and stays unloaded.
+pub fn hydrate_mesh_assets(world: &mut World, artifacts: &dyn ArtifactReader) -> usize {
     let mut pending = Vec::new();
     world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
         let id = filter.mesh.id();
@@ -17,10 +20,10 @@ pub fn hydrate_mesh_assets(world: &mut World, resolve: impl Fn(AssetId) -> Optio
 
     let mut loaded = 0;
     for (entity, asset_id) in pending {
-        let Some(mesh) = decode_mesh(asset_id, &resolve) else {
+        let Some(mesh) = decode_mesh(asset_id, artifacts) else {
             continue;
         };
-        let lod_meshes = hydrate_lod_handles(asset_id, &mesh, &resolve);
+        let lod_meshes = hydrate_lod_handles(asset_id, &mesh, artifacts);
         if let Some(filter) = world.get_component_mut::<MeshFilter3D>(entity) {
             if replace_mesh_handle(&mut filter.mesh, asset_id, mesh) {
                 loaded += 1;
@@ -31,11 +34,10 @@ pub fn hydrate_mesh_assets(world: &mut World, resolve: impl Fn(AssetId) -> Optio
     loaded
 }
 
-pub fn rehydrate_mesh_assets(
-    world: &mut World,
-    changed: &HashSet<AssetId>,
-    resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> usize {
+/// Load again the meshes in `changed`, and the LOD subassets among them, from
+/// what `artifacts` reads, and answer how many loaded. One that no longer
+/// reads or decodes goes missing.
+pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, artifacts: &dyn ArtifactReader) -> usize {
     let mut targets = Vec::new();
     world.for_each_instance::<MeshFilter3D>(IncludeInactive, |entity, filter| {
         let base_id = filter.mesh.id();
@@ -55,7 +57,7 @@ pub fn rehydrate_mesh_assets(
         let refreshed_base = base_changed.then(|| {
             decoded
                 .entry(asset_id)
-                .or_insert_with(|| decode_mesh(asset_id, &resolve))
+                .or_insert_with(|| decode_mesh(asset_id, artifacts))
                 .clone()
         });
 
@@ -83,9 +85,9 @@ pub fn rehydrate_mesh_assets(
         }
         let changed_lod_loaded = mesh.lods.iter().enumerate().any(|(index, _)| {
             let id = AssetId::subasset(asset_id, &format!("lod/{index}"));
-            changed.contains(&id) && decode_mesh(id, &resolve).is_some()
+            changed.contains(&id) && decode_mesh(id, artifacts).is_some()
         });
-        filter.lod_meshes = hydrate_lod_handles(asset_id, &mesh, &resolve);
+        filter.lod_meshes = hydrate_lod_handles(asset_id, &mesh, artifacts);
         if !base_changed && changed_lod_loaded {
             loaded += 1;
         }
@@ -130,23 +132,23 @@ pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usiz
     removed_handles
 }
 
-fn decode_mesh(asset_id: AssetId, resolve: &impl Fn(AssetId) -> Option<Vec<u8>>) -> Option<Mesh> {
-    let bytes = resolve(asset_id)?;
+fn decode_mesh(asset_id: AssetId, artifacts: &dyn ArtifactReader) -> Option<Mesh> {
+    let bytes = artifacts.read(asset_id)?;
     let mut ctx = LoadContext::new(asset_id);
-    MeshLoader.load(&bytes, &mut ctx).ok()
+    MeshLoader
+        .load(&bytes, &mut ctx)
+        .inspect_err(|error| artifacts.undecodable(asset_id, error.to_string()))
+        .ok()
 }
 
-fn hydrate_lod_handles(
-    base_id: AssetId,
-    base: &Mesh,
-    resolve: &impl Fn(AssetId) -> Option<Vec<u8>>,
-) -> Vec<Handle<Mesh>> {
+fn hydrate_lod_handles(base_id: AssetId, base: &Mesh, artifacts: &dyn ArtifactReader) -> Vec<Handle<Mesh>> {
     base.lods
         .iter()
         .enumerate()
         .map(|(index, level)| {
             let id = AssetId::subasset(base_id, &format!("lod/{index}"));
-            let mesh = decode_mesh(id, resolve).or_else(|| (level.mesh.vertex_count() > 0).then(|| level.mesh.clone()));
+            let mesh =
+                decode_mesh(id, artifacts).or_else(|| (level.mesh.vertex_count() > 0).then(|| level.mesh.clone()));
             match mesh {
                 Some(mesh) => loaded_mesh_handle(id, mesh),
                 None => Handle::new(id),

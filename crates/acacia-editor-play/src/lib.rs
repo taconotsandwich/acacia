@@ -218,6 +218,9 @@ pub struct PlayStepResult {
     pub frame: u64,
     /// Logs produced during this call, in order.
     pub logs: Vec<PlayLog>,
+    /// The imported assets this call's frames failed to decode, each object
+    /// once a session, for the editor to import again from source.
+    pub failed_loads: Vec<PlayFailedLoad>,
 }
 
 /// Whether a session's own loop advances the game.
@@ -252,6 +255,10 @@ pub struct PlayProgress {
     /// The text input the game asks its window for, when it changed since
     /// the last poll.
     pub text_input: Option<PlayTextInput>,
+    /// The imported assets the game failed to decode since the last poll,
+    /// each object once a session, for the editor to import again from
+    /// source.
+    pub failed_loads: Vec<PlayFailedLoad>,
 }
 
 /// An imported asset a play session read from the project's import and
@@ -293,6 +300,9 @@ pub struct RenderedFrame {
     pub non_blank: bool,
     /// Mean luminance in `0.0..=1.0` — a cheap "did anything light up" signal.
     pub mean_luma: f32,
+    /// The imported assets the frame's world failed to decode, for the
+    /// editor to import them again from source.
+    pub failed_loads: Vec<PlayFailedLoad>,
 }
 
 /// Non-blank flag + mean luminance (`0.0..=1.0`) of a tightly packed RGBA8 buffer.
@@ -373,6 +383,11 @@ pub enum PlayError {
     /// A host shows the session's frames through a ring in memory instead.
     #[error("the play session cannot share frame textures: {0}")]
     FramesNotShared(String),
+    /// An imported asset the session needed does not decode, as when an
+    /// older engine wrote it under the same import action. It names the
+    /// object it read, for the host to import it again from source.
+    #[error("{message}")]
+    Undecodable { message: String, load: PlayFailedLoad },
     #[error("{0}")]
     Backend(String),
 }

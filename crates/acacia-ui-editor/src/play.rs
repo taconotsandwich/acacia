@@ -40,7 +40,11 @@ fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayErro
     Ok(snapshots)
 }
 
-fn hydrate_documents(world: &mut World, project_root: &Path) -> Result<usize, acacia_asset::AssetRegistryError> {
+fn hydrate_documents(
+    world: &mut World,
+    project_root: &Path,
+    failed_loads: &mut Vec<acacia_asset::FailedLoad>,
+) -> Result<usize, acacia_asset::AssetRegistryError> {
     let mut pending = HashSet::new();
     world.for_each_instance::<acacia_ui_mount::UICanvas>(IncludeInactive, |_entity, canvas| {
         let id = canvas.document.id();
@@ -64,7 +68,11 @@ fn hydrate_documents(world: &mut World, project_root: &Path) -> Result<usize, ac
         let mut ctx = LoadContext::new(asset_id);
         let document = match loader.load(&bytes, &mut ctx) {
             Ok(document) => document,
-            Err(_) => continue,
+            Err(error) => {
+                let message = format!("UI document {asset_id} does not decode: {error}");
+                failed_loads.extend(store.failed_load(&target, asset_id, message));
+                continue;
+            }
         };
         let Some(assets) = world.get_resource_mut::<acacia_ui_mount::UiDocumentAssets>() else {
             continue;

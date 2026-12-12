@@ -10,7 +10,7 @@ use crate::provider::AssetProvider;
 #[cfg(feature = "authoring")]
 mod project_import;
 #[cfg(feature = "authoring")]
-pub use project_import::mount_project_imports;
+pub use project_import::{decode_failures, mount_project_imports};
 
 // ---------------------------------------------------------------------------
 // DevelopmentCatalog

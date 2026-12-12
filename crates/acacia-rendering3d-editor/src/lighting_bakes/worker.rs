@@ -8,6 +8,8 @@ use uuid::Uuid;
 pub(super) enum Failure {
     Cancelled,
     Failed(String),
+    /// An imported output the bake read does not decode.
+    Undecodable(acacia_asset::FailedLoad),
 }
 
 pub(super) enum Publication {
@@ -26,6 +28,7 @@ pub(super) fn trace(
             acacia_lightbake::bake_scene_lighting(&input.project, &input.scene, &profile, &control).map_err(|error| {
                 match error {
                     SceneBakeError::Cancelled => Failure::Cancelled,
+                    SceneBakeError::Undecodable(failed) => Failure::Undecodable(failed),
                     error => Failure::Failed(error.to_string()),
                 }
             })

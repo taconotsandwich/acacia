@@ -6,7 +6,12 @@ use acacia_asset::{
 use acacia_core::Asset;
 
 fn imported_mesh(project: &Path) -> AssetId {
-    let bytes = acacia_mesh::encode_mesh(&mesh()).unwrap();
+    publish_mesh_output(project, &acacia_mesh::encode_mesh(&mesh()).unwrap()).0
+}
+
+/// Publish `bytes` as the imported output of an authored mesh, and answer its
+/// id and the digest of the object.
+fn publish_mesh_output(project: &Path, bytes: &[u8]) -> (AssetId, acacia_asset::Sha256Digest) {
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     let id = write
         .registry_mut()
@@ -15,14 +20,14 @@ fn imported_mesh(project: &Path) -> AssetId {
     let target = ImportTarget::default();
     let savepoint = write.begin_savepoint().unwrap();
     let path = savepoint.output_dir().join("receiver.bin");
-    std::fs::write(&path, &bytes).unwrap();
+    std::fs::write(&path, bytes).unwrap();
     let prepared = savepoint.prepare(&[path]).unwrap();
     let digest = prepared.outputs().next().unwrap().object_sha256().to_owned();
     let action = ImportActionIdentity::new(
         ImportPrimaryInput::new(
             id,
             AssetKey::project("assets/receiver.mesh").unwrap(),
-            hash_bytes(&bytes),
+            hash_bytes(bytes),
         )
         .unwrap(),
         Vec::new(),
@@ -48,14 +53,14 @@ fn imported_mesh(project: &Path) -> AssetId {
                 asset_id: id,
                 subasset: None,
                 type_name: Mesh::TYPE_NAME.into(),
-                object_sha256: digest,
+                object_sha256: digest.clone(),
                 dependencies: Vec::new(),
             }],
         })
         .unwrap();
     write.publish_savepoint(prepared).unwrap();
     write.commit().unwrap();
-    id
+    (id, digest)
 }
 
 #[test]
@@ -125,5 +130,58 @@ LightmapScale = 2.0
             .unwrap()
             .lightmaps
             .is_empty()
+    );
+}
+
+#[test]
+fn a_mesh_whose_imported_output_does_not_decode_stops_the_bake_naming_its_object() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mesh_id, digest) = publish_mesh_output(folder.path(), b"written by an older engine");
+    let path = folder.path().join("room.acacia");
+    let source = format!(
+        r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "room"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Receiver"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.MeshFilter3D]
+Mesh = "{mesh_id}"
+
+[node.components.MeshRenderer3D]
+GlobalIllumination = "Lightmap"
+LightmapScale = 1.0
+"#
+    );
+    std::fs::write(&path, source).unwrap();
+
+    let result = crate::bake_scene_lighting(
+        folder.path(),
+        &path,
+        &LightingBakeProfile::default(),
+        &crate::BakeControl::default(),
+    );
+
+    let Err(SceneBakeError::Undecodable(failed)) = result else {
+        panic!("a mesh that does not decode stops the bake, got {result:?}");
+    };
+    assert_eq!((failed.asset_id, failed.object_sha256), (mesh_id, digest));
+    assert!(
+        failed
+            .message
+            .starts_with(&format!("the imported output of asset {mesh_id} does not decode: ")),
+        "{}",
+        failed.message
     );
 }

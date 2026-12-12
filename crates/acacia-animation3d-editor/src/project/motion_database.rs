@@ -72,12 +72,12 @@ pub(crate) fn create_motion_database_asset(
 
 /// A clip plays through a map from the skeleton the map converts from.
 pub(crate) fn read_motion_database_retarget(
-    project: &Path,
+    state: &EditorState,
     target: &ImportTarget,
     map: AssetId,
 ) -> Result<MotionDatabaseRetarget, MotionDatabaseAuthoringError> {
-    let store = ProjectImportStore::open(project).map_err(EditorProjectError::from)?;
-    let imported: RetargetMap = read_imported(&store, target, map)?;
+    let store = ProjectImportStore::open(Path::new(state.project_path())).map_err(EditorProjectError::from)?;
+    let imported: RetargetMap = read_imported(state, &store, target, map)?;
     Ok(MotionDatabaseRetarget {
         map,
         source_skeleton: imported.source_skeleton(),
@@ -89,17 +89,17 @@ pub(crate) fn read_motion_database_retarget(
 /// own builder, so what previews is what applies. The import stays the final
 /// authority, since applying runs it.
 pub(crate) fn check_motion_database(
-    project: &Path,
+    state: &EditorState,
     target: &ImportTarget,
     document: &MotionDatabaseDocument,
 ) -> Result<MotionDatabaseCheck, MotionDatabaseAuthoringError> {
     use MotionDatabaseSubject::{Clip, Config, Skeleton as SkeletonRow};
     let source = document.source();
-    let store = ProjectImportStore::open(project).map_err(EditorProjectError::from)?;
+    let store = ProjectImportStore::open(Path::new(state.project_path())).map_err(EditorProjectError::from)?;
     let mut server = preview_server();
     server.register_loader(MotionDatabaseLoader);
     let mut check = MotionDatabaseCheck::default();
-    let skeleton = match read_skeleton(&mut server, &store, target, source.skeleton) {
+    let skeleton = match read_skeleton(state, &mut server, &store, target, source.skeleton) {
         Ok(skeleton) => {
             check.bones = bones(&skeleton);
             check_config(source, &skeleton, &mut check.diagnostics);
@@ -117,7 +117,7 @@ pub(crate) fn check_motion_database(
     }
     let mut clips = Vec::with_capacity(source.clips.len());
     for (index, entry) in source.clips.iter().enumerate() {
-        match check_clip(&mut server, &store, target, source.skeleton, *entry) {
+        match check_clip(state, &mut server, &store, target, source.skeleton, *entry) {
             Ok(loaded) => clips.push((entry.clip_source(), loaded)),
             Err(error) => check.diagnostics.push(diagnostic(Clip(index), error)),
         }
@@ -135,13 +135,21 @@ pub(crate) fn check_motion_database(
 }
 
 fn read_skeleton(
+    state: &EditorState,
     server: &mut AssetServer,
     store: &ProjectImportStore,
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<Skeleton, MotionDatabaseAuthoringError> {
-    let skeleton = read_imported(store, target, id)?;
-    load_imported::<Skeleton, _>(server, store, target, id, MotionDatabaseAuthoringError::Incompatible)?;
+    let skeleton = read_imported(state, store, target, id)?;
+    load_imported::<Skeleton, _>(
+        state,
+        server,
+        store,
+        target,
+        id,
+        MotionDatabaseAuthoringError::Incompatible,
+    )?;
     Ok(skeleton)
 }
 
@@ -168,6 +176,7 @@ fn check_config(source: &MotionDatabaseSource, skeleton: &Skeleton, diagnostics:
 /// What the importer asks of a clip before baking it. The server keeps what the
 /// clip reads, for the preview to play the bake with.
 fn check_clip(
+    state: &EditorState,
     server: &mut AssetServer,
     store: &ProjectImportStore,
     target: &ImportTarget,
@@ -175,17 +184,17 @@ fn check_clip(
     entry: MotionDatabaseClip,
 ) -> Result<LoadedClipSource<'static>, MotionDatabaseAuthoringError> {
     use MotionDatabaseAuthoringError::Incompatible;
-    let clip: AnimationClip3D = read_imported(store, target, entry.clip_id)?;
+    let clip: AnimationClip3D = read_imported(state, store, target, entry.clip_id)?;
     if clip.tracks.resident().is_err() {
         return Err(Incompatible(format!(
             "clip {} streams its curves in segments; disable streaming on clips baked into a motion database",
             entry.clip_id
         )));
     }
-    load_imported::<AnimationClip3D, _>(server, store, target, entry.clip_id, Incompatible)?;
+    load_imported::<AnimationClip3D, _>(state, server, store, target, entry.clip_id, Incompatible)?;
     let retarget = match entry.retarget {
         Some(retarget) => {
-            let map: RetargetMap = read_imported(store, target, retarget.map)?;
+            let map: RetargetMap = read_imported(state, store, target, retarget.map)?;
             if map.source_skeleton() != retarget.source_skeleton {
                 return Err(Incompatible(format!(
                     "retarget map {} converts from skeleton {}, not the authored source skeleton {}",
@@ -194,9 +203,9 @@ fn check_clip(
                     retarget.source_skeleton
                 )));
             }
-            let from = read_skeleton(server, store, target, retarget.source_skeleton)?;
-            read_skeleton(server, store, target, map.target_skeleton())?;
-            load_imported::<RetargetMap, _>(server, store, target, retarget.map, Incompatible)?;
+            let from = read_skeleton(state, server, store, target, retarget.source_skeleton)?;
+            read_skeleton(state, server, store, target, map.target_skeleton())?;
+            load_imported::<RetargetMap, _>(state, server, store, target, retarget.map, Incompatible)?;
             Some((Arc::new(map), Arc::new(from)))
         }
         None => None,
@@ -242,11 +251,12 @@ fn bones(skeleton: &Skeleton) -> Vec<MotionDatabaseBone> {
 }
 
 fn read_imported<T: Asset + serde::de::DeserializeOwned>(
+    state: &EditorState,
     store: &ProjectImportStore,
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<T, MotionDatabaseAuthoringError> {
-    read_imported_asset(store, target, id, MotionDatabaseAuthoringError::Incompatible)
+    read_imported_asset(state, store, target, id, MotionDatabaseAuthoringError::Incompatible)
 }
 
 /// Journaled like any asset edit, and refused if the source moved on from the
@@ -259,8 +269,8 @@ pub(crate) fn commit_motion_database_edit(
     saved_bytes: &[u8],
     candidate: &MotionDatabaseDocument,
 ) -> Result<AssetFilesystemOperation, MotionDatabaseAuthoringError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let check = check_motion_database(&project_dir, service.target(), candidate)?;
+    open_project_dir_from_state(state)?;
+    let check = check_motion_database(state, service.target(), candidate)?;
     if let Some(problem) = check.diagnostics.into_iter().next() {
         return Err(MotionDatabaseAuthoringError::Incompatible(problem.message));
     }

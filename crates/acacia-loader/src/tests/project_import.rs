@@ -170,3 +170,49 @@ fn mounted_imports_are_served_behind_a_players_data_directory() {
         b"imported data"
     );
 }
+
+#[test]
+fn decode_failures_name_the_published_object_of_each_load_that_did_not_decode() {
+    let project = tempfile::tempdir().unwrap();
+    let target = ImportTarget::default();
+    let (id, store) = publish(project.path(), &target, b"written by an older engine");
+    let unpublished = AssetId::new();
+    let deserialize = |message: &str| alloc::sync::Arc::new(AssetError::Deserialize(message.to_owned()));
+    let events = [
+        AssetEvent::Failed {
+            id,
+            error: deserialize("bad header"),
+        },
+        AssetEvent::ReloadFailed {
+            id,
+            error: deserialize("bad footer"),
+        },
+        AssetEvent::Failed {
+            id,
+            error: alloc::sync::Arc::new(AssetError::NotFound(id.to_string())),
+        },
+        AssetEvent::Failed {
+            id: unpublished,
+            error: deserialize("bad header"),
+        },
+    ];
+
+    let failed = decode_failures(&events, &store, &target);
+
+    let object_sha256 = hash_bytes(b"written by an older engine");
+    assert_eq!(
+        failed,
+        [
+            FailedLoad {
+                asset_id: id,
+                object_sha256: object_sha256.clone(),
+                message: AssetError::Deserialize("bad header".to_owned()).to_string(),
+            },
+            FailedLoad {
+                asset_id: id,
+                object_sha256,
+                message: AssetError::Deserialize("bad footer".to_owned()).to_string(),
+            },
+        ]
+    );
+}

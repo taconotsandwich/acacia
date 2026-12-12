@@ -168,7 +168,7 @@ fn check_draft(session: &EditorSession, draft: &RetargetEditorSession) -> DraftC
         .map_err(RetargetAuthoringError::from)
         .and_then(|service| {
             RetargetMapDocument::check_saved_source(draft.saved_bytes(), &std::fs::read(draft.source_path())?)?;
-            project::read_retarget_skeletons(Path::new(session.project_path()), service.target(), draft.document())
+            project::read_retarget_skeletons(session.editor_state(), service.target(), draft.document())
         });
     let (validation, source, target) = match result {
         Ok((source, target)) => match (project::inspect_skeleton(&source), project::inspect_skeleton(&target)) {
@@ -205,12 +205,7 @@ fn read_draft_preview(
         .project_import_service()
         .map_err(RetargetAuthoringError::from)
         .and_then(|service| {
-            project::read_retarget_preview(
-                Path::new(session.project_path()),
-                service.target(),
-                draft.document(),
-                clip_id,
-            )
+            project::read_retarget_preview(session.editor_state(), service.target(), draft.document(), clip_id)
         })
 }
 

@@ -67,7 +67,7 @@ pub use group_handle::GroupHandle;
 pub use handle::{Handle, UntypedHandle};
 #[cfg(feature = "hot-reload")]
 pub use hot_reload::{HotReloadRequest, hot_reload_system};
-pub use loader::{AssetLoader, Bytes, BytesLoader, LoadContext, Text, TextLoader};
+pub use loader::{ArtifactReader, AssetLoader, Bytes, BytesLoader, LoadContext, Text, TextLoader};
 #[cfg(feature = "std")]
 pub use plugin::AssetLoaderPlugin;
 #[cfg(all(feature = "std", not(target_arch = "wasm32")))]

@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_artifacts::Artifacts;
 use acacia_mesh::{cube_mesh, encode_mesh, encode_mesh_with_lod_refs, plane_mesh, sphere_mesh};
 use std::cell::RefCell;
 
@@ -26,7 +27,7 @@ fn hydrates_and_reloads_external_lod_subassets() {
     );
 
     assert_eq!(
-        hydrate_mesh_assets(&mut world, |id| cache.borrow().get(&id).cloned()),
+        hydrate_mesh_assets(&mut world, &Artifacts::new(|id| cache.borrow().get(&id).cloned())),
         1
     );
     let filter = world.get_component::<MeshFilter3D>(entity).unwrap();
@@ -41,7 +42,11 @@ fn hydrates_and_reloads_external_lod_subassets() {
     cache.borrow_mut().insert(lod_id, encode_mesh(&second_lod).unwrap());
     let changed = HashSet::from([base_id, lod_id]);
     assert_eq!(
-        rehydrate_mesh_assets(&mut world, &changed, |id| { cache.borrow().get(&id).cloned() }),
+        rehydrate_mesh_assets(
+            &mut world,
+            &changed,
+            &Artifacts::new(|id| { cache.borrow().get(&id).cloned() })
+        ),
         1
     );
 
@@ -51,4 +56,35 @@ fn hydrates_and_reloads_external_lod_subassets() {
         filter.lod_meshes[0].get().unwrap().vertex_count(),
         second_lod.vertex_count()
     );
+}
+
+#[test]
+fn a_mesh_that_does_not_decode_is_handed_back_and_stays_unloaded() {
+    let mesh_id = AssetId::new();
+    let mut world = World::new();
+    world.register_component::<MeshFilter3D>("MeshFilter3D");
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        MeshFilter3D {
+            mesh: Handle::new(mesh_id),
+            lod_meshes: Vec::new(),
+        },
+    );
+    let artifacts = Artifacts::new(|id| (id == mesh_id).then(|| b"written by an older engine".to_vec()));
+
+    assert_eq!(hydrate_mesh_assets(&mut world, &artifacts), 0);
+    assert_eq!(artifacts.undecodable(), [mesh_id]);
+    assert!(
+        world
+            .get_component::<MeshFilter3D>(entity)
+            .unwrap()
+            .mesh
+            .get()
+            .is_none()
+    );
+
+    let changed = HashSet::from([mesh_id]);
+    assert_eq!(rehydrate_mesh_assets(&mut world, &changed, &artifacts), 0);
+    assert_eq!(artifacts.undecodable(), [mesh_id, mesh_id], "a reload hears it again");
 }

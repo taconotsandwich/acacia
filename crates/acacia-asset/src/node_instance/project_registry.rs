@@ -1,7 +1,7 @@
 use std::io;
 use std::path::PathBuf;
 
-use crate::{ImportTarget, ProjectImportStore};
+use crate::{FailedLoad, ImportTarget, ProjectImportStore};
 
 use super::{ResolvedNodeInstanceSource, resolve_node_instance_source};
 
@@ -37,6 +37,13 @@ impl ProjectNodeInstanceSourceResolver {
 
     pub fn store(&self) -> &ProjectImportStore {
         &self.store
+    }
+
+    /// The failed load of the imported node output `source_path` names,
+    /// which `message` reports, or `None` when no published output backs it.
+    pub fn failed_load(&self, source_path: &str, message: impl Into<String>) -> Option<FailedLoad> {
+        let asset_id = self.store.registry().lookup_by_path(source_path)?.id();
+        self.store.failed_load(&self.target, asset_id, message)
     }
 }
 

@@ -58,7 +58,6 @@ pub fn handle(
         Request::DuplicateNodes { ids } => Response::NodeIds(backend.duplicate_nodes(&ids)),
         Request::ReloadScripts { project_root } => Response::ReloadScripts(backend.reload_scripts(&project_root)),
         Request::RefreshImports => Response::Ack(backend.refresh_imports()),
-        Request::TakeFailedLoads => Response::FailedLoads(backend.take_failed_loads()),
         Request::SetPresent { present } => Response::Ack(backend.set_present(present)),
         Request::ShareFrameSlots { descriptor } => Response::Ack(share_frame_slots(descriptor, backend, frames)),
         Request::SetRunMode { mode } => Response::Ack(backend.set_run_mode(mode)),

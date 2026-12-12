@@ -5,6 +5,8 @@ use glam::{Mat4, Vec3};
 
 use acacia_editor::state::{EditorState, SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView};
 
+use super::draft::report_undecodable;
+
 /// The imported skeleton `id`, for what solves against it.
 #[cfg(feature = "graph")]
 pub(crate) fn read_imported_skeleton(
@@ -23,7 +25,11 @@ pub(crate) fn read_imported_skeleton(
         .read_output(target, id)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "Skeleton output is unavailable. Reimport the asset.".to_string())?;
-    acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| format!("Cannot decode skeleton {id}: {error}"))
+    acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
+        let message = format!("Cannot decode skeleton {id}: {error}");
+        report_undecodable(state, &store, target, id, &message);
+        message
+    })
 }
 
 pub(crate) fn selected_skeleton_view(
@@ -77,8 +83,11 @@ pub(crate) fn skeleton_view_for_asset(
             .read_output(target, id)
             .map_err(|error| error.to_string())?
             .ok_or_else(|| "Skeleton output is unavailable. Reimport the asset.".to_string())?;
-        let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(&bytes)
-            .map_err(|error| format!("Cannot decode skeleton {}: {error}", asset.path))?;
+        let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
+            let message = format!("Cannot decode skeleton {}: {error}", asset.path);
+            report_undecodable(state, &store, target, id, &message);
+            message
+        })?;
         inspect_skeleton(&skeleton)
     })();
     Some(view)

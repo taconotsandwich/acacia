@@ -32,7 +32,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 | `ik`, `fbik`, `inertialization`, `motion_matching`, `retarget`, `ragdoll` | Two-bone and chain IK, full-body IK, inertialized transitions, `MotionDatabase` with `MotionMatchAsyncQueries`, `RetargetMap`, `RagdollMapping` and `RagdollControl` |
 | `systems`, `state_codec` | Evaluation, cadence, bone and view LOD, controller outputs, presentation history, root motion, sockets, render sync, physics coupling, frame demand, `AnimationSnapshot`; `benchmarks` workloads; canonical checkpoint encoding |
 | `runtime_plugin`, `plugin`, `node_descriptors` | `AnimationRuntimePlugin`, `AnimationPlugin3D` (`runtime-render`), node component descriptors |
-| `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world |
+| `inspection`, `debug`, `hydrate` | `AnimatorInspectionProvider`, `AnimationPreview`; `AnimatorDebug3D`; loading import-store artifacts into an editor world through an `ArtifactReader`, which hears of each that does not decode |
 
 ## Key types
 
@@ -90,7 +90,7 @@ Package: `acacia-animation3d`. Zone: runtime.
 8. Checkpoints are canonical (`state_codec`), and restoring against
    another compiled graph fails whole (`AnimationStateError::GraphMismatch`).
 9. Inspection only reads; `AnimationPreview` runs a graph in a world of
-   its own that moves only when stepped.
+   its own, stepped by its owner, who drains its asset events.
 10. Only frame-clock animators without ragdoll or root motion skip
     evaluations (`AnimationEvaluationCadence`); fixed-clock animators
     evaluate every tick.

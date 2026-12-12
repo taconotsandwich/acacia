@@ -115,6 +115,7 @@ impl EditorState {
             &mut self.node_asset_sources,
             self.component_manifest.as_ref(),
             &self.script_behaviors,
+            &self.failed_loads,
         ) {
             Ok(expansion) => (expansion.nodes, expansion.meta),
             Err(_) => (authored.to_vec(), HashMap::new()),

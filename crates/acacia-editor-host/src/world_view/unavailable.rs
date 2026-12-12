@@ -99,6 +99,10 @@ impl WorldView for UnavailableWorldView {
         Ok(())
     }
 
+    fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad> {
+        Vec::new()
+    }
+
     fn refresh_imported_assets(
         &mut self,
         _changed: &[AssetId],

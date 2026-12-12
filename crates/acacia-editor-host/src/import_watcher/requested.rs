@@ -1,7 +1,8 @@
+use acacia_asset::FailedLoad;
 use acacia_editor::session::{
     EditorJobId, EditorJobKind, EditorJobOperation, EditorJobRequest, EditorRefreshHint, EditorSession,
 };
-use acacia_import::{FailedLoad, ImportBatchCancellation, ImportOptions};
+use acacia_import::{ImportBatchCancellation, ImportOptions};
 
 use super::events::asset_file_name;
 use super::flight::ImportFlight;

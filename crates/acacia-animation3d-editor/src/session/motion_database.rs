@@ -149,7 +149,7 @@ fn read_draft_check(
 ) -> Result<MotionDatabaseCheck, MotionDatabaseAuthoringError> {
     let service = session.project_import_service()?;
     MotionDatabaseDocument::check_saved_source(draft.saved_bytes(), &std::fs::read(draft.source_path())?)?;
-    project::check_motion_database(Path::new(session.project_path()), service.target(), draft.document())
+    project::check_motion_database(session.editor_state(), service.target(), draft.document())
 }
 
 /// The motion database editor: its draft, the draft's preview, and applying it to the source.
@@ -276,5 +276,5 @@ fn read_motion_database_retarget(
     map: AssetId,
 ) -> Result<crate::motion_database_authoring::MotionDatabaseRetarget, MotionDatabaseAuthoringError> {
     let service = session.project_import_service()?;
-    project::read_motion_database_retarget(Path::new(session.project_path()), service.target(), map)
+    project::read_motion_database_retarget(session.editor_state(), service.target(), map)
 }

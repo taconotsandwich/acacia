@@ -215,6 +215,10 @@ impl WorldView for ViewportRenderer {
         })
     }
 
+    fn take_failed_loads(&mut self) -> Vec<acacia_asset::FailedLoad> {
+        ViewportRenderer::take_failed_loads(self)
+    }
+
     fn reload_runtime_world(&mut self, world: &NodeFile) -> Result<(), String> {
         drive_world_view!(self, { ViewportRenderer::reload_runtime_world(self, world) })
     }

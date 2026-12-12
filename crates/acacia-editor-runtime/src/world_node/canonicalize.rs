@@ -16,7 +16,8 @@ use acacia_script_fields::field_map::FieldMapResource;
 /// an imported subasset reference (`<source>#<fragment>`, the form the model
 /// importer publishes), which is not a file on disk. Only the project's import
 /// registry resolves both, so every play-mode expansion of a project world goes
-/// through here.
+/// through here. An imported instance that does not decode fails the expansion
+/// with [`PlayError::Undecodable`], naming the object to import again.
 pub(crate) fn expand_project_instances(
     node_file: &NodeFile,
     field_map: Option<&FieldMapResource>,
@@ -29,8 +30,16 @@ pub(crate) fn expand_project_instances(
         field_map,
         script_fields,
     };
-    expand_all_instances_with_schemas(node_file.clone(), &mut resolver, schemas)
-        .map_err(|err| PlayError::backend(format!("node instance expansion failed: {err}")))
+    expand_all_instances_with_schemas(node_file.clone(), &mut resolver, schemas).map_err(|err| {
+        let message = format!("node instance expansion failed: {err}");
+        match resolver.take_failed_loads().into_iter().next() {
+            Some(failed) => PlayError::Undecodable {
+                message,
+                load: crate::failed_loads::play_failed_load(failed),
+            },
+            None => PlayError::backend(message),
+        }
+    })
 }
 
 /// Rewrite an authoring [`NodeFile`] so its component tables are keyed by

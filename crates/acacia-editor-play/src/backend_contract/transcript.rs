@@ -269,12 +269,6 @@ impl<B: PlayModeBackend> PlayModeBackend for Recording<B> {
         result
     }
 
-    fn take_failed_loads(&mut self) -> Result<Vec<crate::PlayFailedLoad>, PlayError> {
-        let result = self.backend.take_failed_loads();
-        self.note("take_failed_loads()".to_owned(), payload(&result));
-        result
-    }
-
     fn set_present(&mut self, present: PresentTarget) -> Result<(), PlayError> {
         let call = format!(
             "set_present({}x{} @ {})",
@@ -405,6 +399,7 @@ fn failure(error: &PlayError) -> String {
         PlayError::NativePluginNotBuilt { .. } => "native-plugin-not-built",
         PlayError::NativeScriptsNotBuilt { .. } => "native-scripts-not-built",
         PlayError::FramesNotShared(_) => "frames-not-shared",
+        PlayError::Undecodable { .. } => "undecodable",
         PlayError::Backend(_) => "backend",
     };
     format!("error {kind}: {error}")

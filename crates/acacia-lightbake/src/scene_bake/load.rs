@@ -5,10 +5,13 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use acacia_app::App;
-use acacia_asset::{ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
+use acacia_asset::{
+    FailedLoad, ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource,
+};
 use acacia_core::AssetId;
 use acacia_ecs::Entity;
 use acacia_light3d::LightPlugin3D;
+use acacia_loader::ArtifactReader;
 use acacia_material::MaterialStore;
 use acacia_node::{
     NodeComponentRegistry, NodeError, NodeFile, NodeInstanceResolver, NodePlugin, canonicalize_node_components,
@@ -50,7 +53,11 @@ pub(crate) fn load_scene(project: &Path, scene: &Path) -> Result<LoadedScene, Sc
     })?;
     let file = acacia_node::parse_node_file(&source).map_err(load_error("scene"))?;
     let mut resolver = ProjectResolver::open(project)?;
-    let (expanded, instances) = expand_all_instances(file, &mut resolver).map_err(load_error("node instance"))?;
+    let (expanded, instances) =
+        expand_all_instances(file, &mut resolver).map_err(|error| match resolver.undecodable.take() {
+            Some(failed) => SceneBakeError::Undecodable(failed),
+            None => load_error("node instance")(error),
+        })?;
     let mut app = bake_app();
     let (canonical, issues) = {
         let registry = app.world.resource::<NodeComponentRegistry>();
@@ -81,35 +88,76 @@ pub(crate) fn load_scene(project: &Path, scene: &Path) -> Result<LoadedScene, Sc
 }
 
 /// Give mesh renderers their imported meshes and materials. Textures stay
-/// unloaded: the bake reads base colours only.
+/// unloaded: the bake reads base colours only. A mesh or material that does
+/// not decode fails the load, since the bake would leave it out.
 fn hydrate(app: &mut App, store: &ProjectImportStore) -> Result<(), SceneBakeError> {
-    let target = ImportTarget::default();
-    let failure = RefCell::new(None);
-    let read = |id: AssetId| match store.read_output(&target, id) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            failure.borrow_mut().get_or_insert(error.to_string());
-            None
-        }
+    let artifacts = BakeArtifacts {
+        store,
+        target: ImportTarget::default(),
+        failure: RefCell::new(None),
+        undecodable: RefCell::new(None),
     };
-    acacia_world_hydrate::hydrate_mesh_assets(&mut app.world, read);
-    acacia_world_hydrate::hydrate_material_assets(&mut app.world, read, |_| None);
-    match failure.into_inner() {
-        Some(error) => Err(SceneBakeError::Load(format!(
+    acacia_world_hydrate::hydrate_mesh_assets(&mut app.world, &artifacts);
+    acacia_world_hydrate::hydrate_material_assets(&mut app.world, &artifacts, &NoTextures);
+    if let Some(error) = artifacts.failure.into_inner() {
+        return Err(SceneBakeError::Load(format!(
             "failed to read the project's imports: {error}"
-        ))),
+        )));
+    }
+    match artifacts.undecodable.into_inner() {
+        Some(failed) => Err(SceneBakeError::Undecodable(failed)),
         None => Ok(()),
     }
+}
+
+/// The imported meshes and materials of a bake, with the first that cannot be
+/// read and the first that does not decode.
+struct BakeArtifacts<'a> {
+    store: &'a ProjectImportStore,
+    target: ImportTarget,
+    failure: RefCell<Option<String>>,
+    undecodable: RefCell<Option<FailedLoad>>,
+}
+
+impl ArtifactReader for BakeArtifacts<'_> {
+    fn read(&self, id: AssetId) -> Option<Vec<u8>> {
+        self.store.read_output(&self.target, id).unwrap_or_else(|error| {
+            self.failure.borrow_mut().get_or_insert(error.to_string());
+            None
+        })
+    }
+
+    fn undecodable(&self, id: AssetId, message: String) {
+        let message = format!("the imported output of asset {id} does not decode: {message}");
+        let failed = self.store.failed_load(&self.target, id, message);
+        let mut undecodable = self.undecodable.borrow_mut();
+        if undecodable.is_none() {
+            *undecodable = failed;
+        }
+    }
+}
+
+/// No textures: the bake reads none.
+struct NoTextures;
+
+impl ArtifactReader for NoTextures {
+    fn read(&self, _id: AssetId) -> Option<Vec<u8>> {
+        None
+    }
+
+    fn undecodable(&self, _id: AssetId, _message: String) {}
 }
 
 fn load_error(what: &'static str) -> impl Fn(NodeError) -> SceneBakeError {
     move |error| SceneBakeError::Load(format!("{what} load failed: {error}"))
 }
 
-/// Resolves node instances against the project's imports.
+/// Resolves node instances against the project's imports, keeping the
+/// imported instance that did not decode.
 struct ProjectResolver {
     source: ProjectNodeInstanceSourceResolver,
     cache: HashMap<String, NodeFile>,
+    undecodable: Option<FailedLoad>,
 }
 
 impl ProjectResolver {
@@ -123,6 +171,7 @@ impl ProjectResolver {
         Ok(Self {
             source,
             cache: HashMap::new(),
+            undecodable: None,
         })
     }
 }
@@ -134,7 +183,12 @@ impl NodeInstanceResolver for ProjectResolver {
         }
         let file = match self.source.resolve(path).map_err(NodeError::Io)? {
             ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
-            ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
+            ResolvedNodeInstanceSource::ImportedPacked(bytes) => {
+                acacia_node::binary::read_binary(&bytes).inspect_err(|error| {
+                    let message = format!("node instance load failed: {error}");
+                    self.undecodable = self.source.failed_load(path, message);
+                })?
+            }
         };
         self.cache.insert(path.to_string(), file.clone());
         Ok(file)

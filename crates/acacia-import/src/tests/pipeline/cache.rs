@@ -10,6 +10,7 @@ struct MemoryActionCacheState {
     fetches: usize,
     stores: usize,
     fail_fetch: bool,
+    fetch_unavailable: bool,
     fail_store: bool,
     mismatched_result: bool,
     fetch_misses: bool,
@@ -25,6 +26,17 @@ impl MemoryActionCache {
         Self {
             state: std::sync::Mutex::new(MemoryActionCacheState {
                 fail_fetch: true,
+                ..MemoryActionCacheState::default()
+            }),
+        }
+    }
+
+    /// A cache whose server answers every fetch with a 503, a transport
+    /// failure that says nothing about the content of its entries.
+    fn unavailable_fetch() -> Self {
+        Self {
+            state: std::sync::Mutex::new(MemoryActionCacheState {
+                fetch_unavailable: true,
                 ..MemoryActionCacheState::default()
             }),
         }
@@ -84,6 +96,12 @@ impl crate::action_cache::ActionCacheTransport for MemoryActionCache {
                 return Err(crate::action_cache::ActionCacheError::InvalidRecord(
                     "forced fetch failure".to_string(),
                 ));
+            }
+            if state.fetch_unavailable {
+                return Err(crate::action_cache::ActionCacheError::UnexpectedStatus {
+                    operation: "fetch",
+                    status: 503,
+                });
             }
             if state.fetch_misses {
                 return Ok(None);

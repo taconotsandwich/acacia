@@ -78,13 +78,15 @@ Package: `acacia-rendering3d`. Zone: tooling.
    and `CameraEffectAvailability` turns lens effects off when none is
    followed.
 4. The World View and offscreen worlds both hydrate through
-   `acacia-world-hydrate`. Offscreen, a renderer whose mesh cannot
-   resolve gets a placeholder cube and loses `SkinnedMeshRenderer3D`,
-   which would drop it; a missing material becomes an unlit placeholder.
+   `acacia-world-hydrate`, handing undecodable outputs to their reader.
+   Offscreen, a renderer whose mesh cannot resolve gets a placeholder
+   cube and loses `SkinnedMeshRenderer3D`, which would drop it; a
+   missing material becomes an unlit placeholder.
 5. One lighting bake runs at a time. A bake whose saved world stops
    matching its `Input` is retired before publication, worker panics
-   become failures, and publication refuses a world source or import
-   store generation that changed.
+   become failures, an undecodable input fails the job and is reported
+   for import from source, and publication refuses a world source or
+   import store generation that changed.
 6. Picking tests rays against the world bounds of loaded meshes and never
    picks the grid overlay.
 7. Thumbnail framing stays finite: inverted, zero-size or non-finite
@@ -119,8 +121,7 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 ## Features
 
-- `runtime`: camera status and imported asset hydration, for the editor
-  runtime.
+- `runtime`: camera status and imported asset hydration for the editor runtime.
 - `host`: lighting bakes and their profile schema, world transforms,
   thumbnails, model meshes and primitive meshes.
 - `world-view`: the World View, with `host`; turns on

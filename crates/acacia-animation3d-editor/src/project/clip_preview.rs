@@ -5,6 +5,7 @@ use acacia_core::AssetId;
 use acacia_curve::Curve;
 
 use super::animation::push_event_lanes;
+use super::draft::report_undecodable;
 use crate::clip_preview::ClipPreviewPlayer;
 use acacia_editor::state::{AnimationKeyView, AnimationLaneView, AnimationPanelView, AssetEntry, EditorState};
 
@@ -19,27 +20,34 @@ pub(crate) fn read_clip_preview(
     skeleton_choice: Option<AssetId>,
 ) -> Result<ClipPreviewPlayer, String> {
     let store = ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
-    ClipPreviewPlayer::load(clip_id, skeleton_choice, &mut |id, type_name| {
-        let output = store
-            .manifest(target)
-            .and_then(|manifest| manifest.output(id))
-            .ok_or_else(|| {
-                format!(
-                    "Asset {id} has no imported output for {}. Reimport it for the editor target.",
-                    target.cache_key()
-                )
-            })?;
-        if output.type_name != type_name {
-            return Err(format!(
-                "Expected {type_name}, found {} in the imported output of {id}.",
-                output.type_name
-            ));
-        }
-        store
-            .read_output(target, id)
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| format!("The imported output of {id} is unavailable. Reimport it."))
-    })
+    ClipPreviewPlayer::load(
+        clip_id,
+        skeleton_choice,
+        &mut |id, type_name| {
+            let output = store
+                .manifest(target)
+                .and_then(|manifest| manifest.output(id))
+                .ok_or_else(|| {
+                    format!(
+                        "Asset {id} has no imported output for {}. Reimport it for the editor target.",
+                        target.cache_key()
+                    )
+                })?;
+            if output.type_name != type_name {
+                return Err(format!(
+                    "Expected {type_name}, found {} in the imported output of {id}.",
+                    output.type_name
+                ));
+            }
+            store
+                .read_output(target, id)
+                .map_err(|error| error.to_string())?
+                .ok_or_else(|| format!("The imported output of {id} is unavailable. Reimport it."))
+        },
+        &mut |id, message| {
+            report_undecodable(state, &store, target, id, message);
+        },
+    )
 }
 
 type CurveKeys = Vec<(f32, String)>;

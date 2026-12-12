@@ -142,7 +142,7 @@ fn read_draft_player(
 ) -> Result<MontagePlayer, MontageAuthoringError> {
     let service = session.project_import_service()?;
     MontageDocument::check_saved_source(draft.saved_bytes(), &std::fs::read(draft.source_path())?)?;
-    project::read_montage_player(Path::new(session.project_path()), service.target(), draft.document())
+    project::read_montage_player(session.editor_state(), service.target(), draft.document())
 }
 
 /// The montage editor: its draft, the draft's preview, and applying it to the source.

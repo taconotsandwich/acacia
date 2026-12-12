@@ -52,9 +52,9 @@ fn published_object(project_root: &Path, name: &str) -> (AssetId, Sha256Digest, 
     (id, digest, std::fs::read(path).expect("read published object"))
 }
 
-fn failed_load(project_root: &Path, name: &str) -> crate::FailedLoad {
+fn failed_load(project_root: &Path, name: &str) -> acacia_asset::FailedLoad {
     let (asset_id, object_sha256, _) = published_object(project_root, name);
-    crate::FailedLoad {
+    acacia_asset::FailedLoad {
         asset_id,
         object_sha256,
         message: "compiled data does not decode".to_string(),

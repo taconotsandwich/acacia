@@ -60,6 +60,22 @@ pub trait AssetLoader: Send + Sync + 'static {
 }
 
 // ---------------------------------------------------------------------------
+// ArtifactReader trait
+// ---------------------------------------------------------------------------
+
+/// The imported artifacts of code that decodes them itself, outside an
+/// `AssetServer`, such as an editor world filling its handles straight from
+/// the project's import store.
+pub trait ArtifactReader {
+    /// The bytes imported for `id`, or `None` when there are none to read.
+    fn read(&self, id: AssetId) -> Option<Vec<u8>>;
+
+    /// The bytes [`read`](Self::read) answered for `id` do not decode, for
+    /// the reason in `message`.
+    fn undecodable(&self, id: AssetId, message: String);
+}
+
+// ---------------------------------------------------------------------------
 // Built-in byte/text assets
 // ---------------------------------------------------------------------------
 

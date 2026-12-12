@@ -96,6 +96,7 @@ impl PlayModeBackend for StatefulFakeBackend {
                 world.nodes.len(),
                 project_root.display(),
             ))],
+            failed_loads: Vec::new(),
         })
     }
 
@@ -105,6 +106,7 @@ impl PlayModeBackend for StatefulFakeBackend {
         Ok(PlayStepResult {
             frame: session.frame,
             logs: Vec::new(),
+            failed_loads: Vec::new(),
         })
     }
 
@@ -182,6 +184,7 @@ fn stepping_contract_rejects_a_backend_whose_frame_counter_stalls() {
             Ok(PlayStepResult {
                 frame: 0,
                 logs: Vec::new(),
+                failed_loads: Vec::new(),
             })
         }
 
@@ -222,6 +225,7 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
             Ok(PlayStepResult {
                 frame: 0,
                 logs: Vec::new(),
+                failed_loads: Vec::new(),
             })
         }
 
@@ -229,6 +233,7 @@ fn recording_forwards_ui_snapshots_deletes_and_loaded_scripts() {
             Ok(PlayStepResult {
                 frame: u64::from(frames),
                 logs: Vec::new(),
+                failed_loads: Vec::new(),
             })
         }
 

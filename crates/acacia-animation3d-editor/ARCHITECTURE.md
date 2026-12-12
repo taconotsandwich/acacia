@@ -78,6 +78,10 @@ Package: `acacia-animation3d`. Zone: tooling.
    in a world of its own, so its timing and results are the runtime's.
 8. Commands name the selection or stamp they were made against; a stale
    one is discarded.
+9. Every read of an imported output, by a preview, an inspection or an
+   authoring check, reports one that does not decode to the editor state
+   (`report_failed_load`), so it is imported again from source, and
+   still fails as before.
 
 ## Dependencies
 
@@ -104,7 +108,8 @@ Package: `acacia-animation3d`. Zone: tooling.
 - `shell`: the editor shell panels; turned on by `acacia-editor-app`.
 - `world-view`: the World View stage and hydration; `rendering3d` adds
   `AnimationPlugin3D` there instead of `AnimationRuntimePlugin`.
-- `runtime`: the imported-asset hydrator, linked by `acacia-play-child`.
+- `runtime`: the imported-asset hydrator, over `acacia-loader`'s
+  `ArtifactReader`, linked by `acacia-play-child`.
 
 ## Testing
 

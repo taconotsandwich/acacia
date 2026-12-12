@@ -315,6 +315,17 @@ impl RenderCoordinator {
         Ok(())
     }
 
+    /// The loads of imported outputs the views failed to decode since the
+    /// last call, for the editor to import them again from source.
+    pub fn take_failed_loads(&self) -> Vec<acacia_asset::FailedLoad> {
+        self.views_mut(|views| {
+            let mut failed = views.viewport.take_failed_loads();
+            failed.extend(views.asset_preview.take_failed_loads());
+            failed.extend(views.game_view.take_failed_loads());
+            failed
+        })
+    }
+
     pub fn reset_asset_preview_and_request_all(&self, frames: u8) {
         let mut state = self.state_mut();
         state.active_asset_preview = None;

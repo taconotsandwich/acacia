@@ -1,9 +1,31 @@
 use alloc::sync::Arc;
 
-use acacia_asset::{AssetRegistryError, ImportTarget, ProjectImportStore};
+use acacia_asset::{AssetRegistryError, FailedLoad, ImportTarget, ProjectImportStore};
 
 use super::DevelopmentCatalog;
-use crate::{AssetError, AssetProvider, AssetServer, CatalogEntry, GroupDescriptor};
+use crate::{AssetError, AssetEvent, AssetProvider, AssetServer, CatalogEntry, GroupDescriptor};
+
+/// The loads among `events` whose bytes did not decode, each with the
+/// published output `store` holds for it in `target`'s manifest, for the
+/// import service to import again from source. A cached output an older
+/// engine wrote under the same import action fails this way.
+pub fn decode_failures<'a>(
+    events: impl IntoIterator<Item = &'a AssetEvent>,
+    store: &ProjectImportStore,
+    target: &ImportTarget,
+) -> Vec<FailedLoad> {
+    events
+        .into_iter()
+        .filter_map(|event| match event {
+            AssetEvent::Failed { id, error } | AssetEvent::ReloadFailed { id, error }
+                if matches!(**error, AssetError::Deserialize(_)) =>
+            {
+                store.failed_load(target, *id, error.to_string())
+            }
+            _ => None,
+        })
+        .collect()
+}
 
 /// Mount one published import snapshot and target. It remains pinned until the
 /// caller explicitly mounts another snapshot. Replacing a mount updates tracked

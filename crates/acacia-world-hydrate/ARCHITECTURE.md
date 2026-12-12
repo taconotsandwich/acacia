@@ -13,7 +13,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
 - Reloads and unloads meshes and their LOD subassets when imports change
   or disappear, and removes the materials it inserted.
 - Reads no files and knows no import store: every byte comes through a
-  caller-supplied `resolve` closure.
+  caller's `acacia_loader::ArtifactReader`, which hears of each artifact
+  that does not decode.
 
 ## Layout
 
@@ -35,7 +36,7 @@ None.
    from the `MaterialStore`, picks `PbrMaterialLoader`,
    `StylizedMaterialLoader` or the unlit `MaterialLoader` from the
    artifact's `type` key, inserts it, and loads its texture dependencies
-   through `resolve_texture`.
+   through the texture reader.
 
 ## Invariants and decisions
 
@@ -45,6 +46,9 @@ None.
    loader makes its own handle per slot; bytes decode once per id. A
    missing or undecodable texture leaves the handle unloaded, and the
    renderer keeps its white fallback.
+5. A mesh, material or texture whose bytes do not decode stays unloaded
+   and goes back to the reader (`ArtifactReader::undecodable`), which may
+   ask for its import again from source.
 3. Materials already in the store are left untouched, and a
    `DirectHydratedMaterialIds` resource records which ids this crate
    inserted, so clearing them never removes materials a program inserted

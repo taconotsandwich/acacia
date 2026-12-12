@@ -26,6 +26,31 @@ fn configured_cache_fetch_failure_clears_the_entry_and_imports_from_source() {
 }
 
 #[test]
+fn configured_cache_fetch_transport_failure_fails_without_a_retry() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().expect("project root").to_path_buf();
+    let source = asset_dir.join("offline.txt");
+    fs::write(&source, b"imports from source").expect("write source");
+    let action_cache = std::sync::Arc::new(MemoryActionCache::unavailable_fetch());
+    let mut pipeline = pipeline_with_action_cache(&asset_dir, &project_root, action_cache.clone());
+
+    let error = pipeline
+        .import_file(&source)
+        .expect_err("an unreachable cache fails the action");
+
+    assert_eq!(
+        error.kind(),
+        acacia_import_protocol::ImportFailureKind::StoreRejected
+    );
+    assert!(error.message().contains("unexpected HTTP status 503"), "{error}");
+    assert!(error.first_attempt().is_none(), "nothing was cleared and retried");
+    assert_eq!(action_cache.counts(), (1, 0));
+    assert!(pipeline.manifest().is_empty());
+
+    fs::remove_dir_all(&project_root).ok();
+}
+
+#[test]
 fn configured_cache_mismatched_hit_clears_the_entry_and_imports_from_source() {
     let asset_dir = make_temp_dir();
     let project_root = asset_dir.parent().expect("project root").to_path_buf();
@@ -289,6 +314,39 @@ fn source_failing_on_its_own_runs_twice_and_reports_both_attempts() {
     assert!(first.message().contains("root.fmt is broken"));
     assert!(first.first_attempt().is_none());
     assert!(error.to_string().contains("its import cache was cleared"));
+    assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v1:leaf");
+
+    fs::remove_dir_all(&project_root).ok();
+}
+
+#[test]
+fn dependency_reader_timing_out_runs_once() {
+    let (asset_dir, project_root) = stale_format_project();
+    fs::write(asset_dir.join("root.fmt"), b"root block").expect("block root");
+    let config = crate::worker::WorkerPoolConfig::new(
+        std::num::NonZeroUsize::MIN,
+        std::time::Duration::from_secs(5),
+        std::time::Duration::from_secs(5),
+        std::time::Duration::from_secs(2),
+        std::time::Duration::from_secs(1),
+    )
+    .expect("pool config");
+    let mut pipeline = pipeline_with_packages_and_config(
+        &asset_dir,
+        &project_root,
+        acacia_asset::ImportTarget::default(),
+        [StaleFormatImporter.package()],
+        config,
+    );
+
+    let error = pipeline.import_all().expect_err("a blocked import times out");
+
+    assert_eq!(
+        error.kind(),
+        acacia_import_protocol::ImportFailureKind::TimedOut
+    );
+    assert!(error.first_attempt().is_none(), "nothing was cleared and retried");
+    assert_eq!(stale_format_runs(&project_root), ["root.fmt"]);
     assert_eq!(published_bytes(&pipeline, "leaf.fmt"), b"v1:leaf");
 
     fs::remove_dir_all(&project_root).ok();

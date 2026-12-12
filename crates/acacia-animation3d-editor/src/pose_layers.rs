@@ -13,7 +13,7 @@ use acacia_graph::{EdgeId, GraphCommand, GraphDocument, GraphEdge, GraphEndpoint
 
 use crate::pose_preview::{PoseMaskBone, PoseMaskView, PosePreviewFrame};
 use crate::project::inspect_skeleton;
-use acacia_editor::state::SkeletonPoseView;
+use acacia_editor::state::{EditorState, SkeletonPoseView};
 use acacia_graph_editor::graph_authoring::GraphEditorSnapshot;
 
 /// What a row of the stack does to the pose beneath it.
@@ -209,6 +209,7 @@ pub(crate) fn mask_weights(node: &GraphNode) -> Vec<f64> {
 
 /// The skeleton `document` is authored for, as its build imported it.
 pub(crate) fn read_pose_skeleton(
+    state: &EditorState,
     document: &GraphDocument,
     root: &Path,
     target: &ImportTarget,
@@ -226,8 +227,11 @@ pub(crate) fn read_pose_skeleton(
         .read_output(target, id)
         .map_err(|error| error.to_string())?
         .ok_or("This graph's skeleton has no imported artifact.")?;
-    let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(&bytes)
-        .map_err(|error| format!("This graph's skeleton does not load: {error}"))?;
+    let skeleton: Skeleton = acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
+        let message = format!("This graph's skeleton does not load: {error}");
+        crate::project::draft::report_undecodable(state, &store, target, id, &message);
+        message
+    })?;
     inspect_skeleton(&skeleton)
 }
 

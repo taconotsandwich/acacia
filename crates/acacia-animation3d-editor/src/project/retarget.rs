@@ -11,7 +11,7 @@ use acacia_editor::state::EditorState;
 
 use super::draft::{
     editable_source_path as draft_editable_source_path, open_draft_source, read_imported as read_imported_asset,
-    read_imported_bytes,
+    read_imported_bytes, report_undecodable,
 };
 use acacia_editor::project::{
     AssetFilesystemOperation, EditorProjectError, SourceRewrite, open_project_dir_from_state,
@@ -46,35 +46,36 @@ fn editable_source_path(project: &Path, source: &str) -> Result<PathBuf, Retarge
 }
 
 pub(crate) fn read_retarget_skeletons(
-    project: &Path,
+    state: &EditorState,
     target: &ImportTarget,
     document: &RetargetMapDocument,
 ) -> Result<(Skeleton, Skeleton), RetargetAuthoringError> {
-    let store = ProjectImportStore::open(project).map_err(EditorProjectError::from)?;
-    read_skeleton_pair(&store, target, document)
+    let store = ProjectImportStore::open(Path::new(state.project_path())).map_err(EditorProjectError::from)?;
+    read_skeleton_pair(state, &store, target, document)
 }
 
 fn read_skeleton_pair(
+    state: &EditorState,
     store: &ProjectImportStore,
     target: &ImportTarget,
     document: &RetargetMapDocument,
 ) -> Result<(Skeleton, Skeleton), RetargetAuthoringError> {
     Ok((
-        read_imported(store, target, document.descriptor().source_skeleton)?,
-        read_imported(store, target, document.descriptor().target_skeleton)?,
+        read_imported(state, store, target, document.descriptor().source_skeleton)?,
+        read_imported(state, store, target, document.descriptor().target_skeleton)?,
     ))
 }
 
 pub(crate) fn read_retarget_preview(
-    project: &Path,
+    state: &EditorState,
     target: &ImportTarget,
     document: &RetargetMapDocument,
     clip_id: AssetId,
 ) -> Result<RetargetMotionPreview, RetargetAuthoringError> {
     // All dependencies come from one committed generation and the active target.
-    let store = ProjectImportStore::open(project).map_err(EditorProjectError::from)?;
-    let (source, destination) = read_skeleton_pair(&store, target, document)?;
-    let clip: AnimationClip3D = read_imported(&store, target, clip_id)?;
+    let store = ProjectImportStore::open(Path::new(state.project_path())).map_err(EditorProjectError::from)?;
+    let (source, destination) = read_skeleton_pair(state, &store, target, document)?;
+    let clip: AnimationClip3D = read_imported(state, &store, target, clip_id)?;
     let mut segments = Vec::new();
     if let ClipTrackStorage::Segmented(index) = &clip.tracks {
         for reference in index.segments() {
@@ -83,16 +84,19 @@ pub(crate) fn read_retarget_preview(
             segments.push((reference.id, bytes));
         }
     }
-    RetargetMotionPreview::new(document, source, destination, clip)?.with_segments(segments)
+    RetargetMotionPreview::new(document, source, destination, clip)?.with_segments(segments, |id, message| {
+        report_undecodable(state, &store, target, id, message);
+    })
 }
 
 /// The bytes of an imported asset, checked to be of the type it is asked for.
 fn read_imported<T: Asset + serde::de::DeserializeOwned>(
+    state: &EditorState,
     store: &ProjectImportStore,
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<T, RetargetAuthoringError> {
-    read_imported_asset(store, target, id, RetargetAuthoringError::Source)
+    read_imported_asset(state, store, target, id, RetargetAuthoringError::Source)
 }
 
 pub(crate) fn commit_retarget_map_edit(
@@ -104,7 +108,7 @@ pub(crate) fn commit_retarget_map_edit(
     candidate: &RetargetMapDocument,
 ) -> Result<AssetFilesystemOperation, RetargetAuthoringError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let (source, target) = read_retarget_skeletons(&project_dir, service.target(), candidate)?;
+    let (source, target) = read_retarget_skeletons(state, service.target(), candidate)?;
     candidate.validate(&source, &target)?;
     let mut transaction = service.begin().map_err(EditorProjectError::from)?;
     let before_generation_sha256 = transaction

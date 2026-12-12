@@ -14,7 +14,9 @@ pub struct PlayUiProvider {
     pub canvas_snapshots: fn(&World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError>,
     /// Load the documents the canvases of `world` name and lack from the
     /// import store of the project at the path, and say how many loaded.
-    pub hydrate_documents: fn(&mut World, &Path) -> Result<usize, acacia_asset::AssetRegistryError>,
+    /// The loads whose imported bytes do not decode join the failed loads.
+    pub hydrate_documents:
+        fn(&mut World, &Path, &mut Vec<acacia_asset::FailedLoad>) -> Result<usize, acacia_asset::AssetRegistryError>,
 }
 
 pub(super) fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot>, PlayError> {
@@ -25,14 +27,22 @@ pub(super) fn canvas_snapshots(world: &World) -> Result<Vec<PlayUiCanvasSnapshot
     Ok(snapshots)
 }
 
+/// Load the documents the canvases of `world` lack, and note in the world's
+/// failed loads those that do not decode.
 pub(super) fn hydrate_documents(world: &mut World, project_root: &Path) -> Result<usize, PlayError> {
     let mut loaded = 0;
+    let mut failed_loads = Vec::new();
     for provider in acacia_editor_protocol::editor_registry().entries::<PlayUiProvider>() {
-        loaded += (provider.hydrate_documents)(world, project_root).map_err(|error| {
+        loaded += (provider.hydrate_documents)(world, project_root, &mut failed_loads).map_err(|error| {
             PlayError::backend(format!(
                 "failed to hydrate UI documents from the import manifest: {error}"
             ))
         })?;
     }
+    let failed_loads = failed_loads
+        .into_iter()
+        .map(super::failed_loads::play_failed_load)
+        .collect();
+    super::failed_loads::note(world, failed_loads);
     Ok(loaded)
 }

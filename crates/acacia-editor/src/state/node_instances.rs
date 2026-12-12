@@ -11,6 +11,7 @@ use acacia_node::{
 };
 use acacia_script_fields::field_map::{FieldMapResource, load_named_field_map};
 
+use super::failed_loads::FailedLoadQueue;
 use super::script_field_defaults::rename_former_script_layer_keys;
 use super::{EditorStateError, Node, ScriptBehaviorEntry};
 
@@ -106,6 +107,9 @@ struct EditorResolver<'a> {
     cache: &'a mut HashMap<String, NodeFile>,
     field_map: Option<&'a FieldMapResource>,
     script_behaviors: &'a [ScriptBehaviorEntry],
+    /// Where an imported node output that does not decode is reported, for
+    /// the import service to import it again from source.
+    failed_loads: &'a FailedLoadQueue,
 }
 
 pub(super) fn resolve_node_asset(
@@ -113,6 +117,7 @@ pub(super) fn resolve_node_asset(
     cache: &mut HashMap<String, NodeFile>,
     source_path: &str,
     script_behaviors: &[ScriptBehaviorEntry],
+    failed_loads: &FailedLoadQueue,
 ) -> Result<NodeFile, NodeError> {
     let field_map = load_editor_field_map(project_path)?;
     let source_resolver = open_editor_source_resolver(project_path)?;
@@ -121,6 +126,7 @@ pub(super) fn resolve_node_asset(
         cache,
         field_map: field_map.as_ref(),
         script_behaviors,
+        failed_loads,
     };
     resolver.resolve(source_path)
 }
@@ -133,7 +139,12 @@ impl NodeInstanceResolver for EditorResolver<'_> {
             let source = source_resolver.resolve(source_path).map_err(NodeError::Io)?;
             match source {
                 ResolvedNodeInstanceSource::AuthoredToml(source) => acacia_node::parse_node_file(&source)?,
-                ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)?,
+                ResolvedNodeInstanceSource::ImportedPacked(bytes) => acacia_node::binary::read_binary(&bytes)
+                    .inspect_err(|error| {
+                        if let Some(failed) = source_resolver.failed_load(source_path, error.to_string()) {
+                            self.failed_loads.push(failed);
+                        }
+                    })?,
             }
         } else {
             return Err(NodeError::Io(std::io::Error::new(
@@ -302,6 +313,7 @@ pub(super) fn build_expansion(
     cache: &mut HashMap<String, NodeFile>,
     manifest: Option<&DescriptorManifest>,
     script_behaviors: &[ScriptBehaviorEntry],
+    failed_loads: &FailedLoadQueue,
 ) -> Result<Expansion, NodeError> {
     if authored.iter().all(|node| node.instance.is_none()) {
         return Ok(Expansion {
@@ -350,6 +362,7 @@ pub(super) fn build_expansion(
                 cache: &mut *cache,
                 field_map: field_map.as_ref(),
                 script_behaviors,
+                failed_loads,
             };
             match resolver.resolve(&path) {
                 Ok(node_asset) => node_asset,
@@ -375,6 +388,7 @@ pub(super) fn build_expansion(
                 cache: &mut *cache,
                 field_map: field_map.as_ref(),
                 script_behaviors,
+                failed_loads,
             };
             let mut guard = HashSet::new();
             match expand_instance(&node_data, &node_asset, &mut resolver, &mut guard) {

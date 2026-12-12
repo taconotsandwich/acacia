@@ -29,7 +29,7 @@ mod transaction;
 pub use transaction::ProjectImportTransaction;
 
 mod failed_load;
-pub use failed_load::{FailedLoad, FailedLoadRetry};
+pub use failed_load::FailedLoadRetry;
 mod preparation;
 pub use preparation::ImportPreparationControl;
 mod reload;

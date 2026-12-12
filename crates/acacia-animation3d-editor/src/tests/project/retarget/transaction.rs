@@ -99,8 +99,13 @@ fn real_worker_apply_undo_redo_restores_exact_source_and_compiled_generations() 
         after.read_output(fixture.service.target(), fixture.id).unwrap()
     );
     assert_eq!(std::fs::read(&fixture.path).unwrap(), candidate.source_bytes());
-    let mut preview =
-        read_retarget_preview(&fixture.root, fixture.service.target(), &candidate, fixture.source_clip).unwrap();
+    let mut preview = read_retarget_preview(
+        &fixture.state,
+        fixture.service.target(),
+        &candidate,
+        fixture.source_clip,
+    )
+    .unwrap();
     let pose = preview.sample(0.5).unwrap();
     assert!((pose.source.model_matrices[1][13] - 1.5).abs() < 1e-5);
     assert!((pose.target.model_matrices[1][13] - 3.0).abs() < 1e-5);

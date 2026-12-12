@@ -3,7 +3,8 @@
 //! the World View.
 
 use acacia_ecs::World;
-use acacia_editor_runtime::imported_assets::{ImportedAssetHydrator, ReadArtifact};
+use acacia_editor_runtime::imported_assets::ImportedAssetHydrator;
+use acacia_loader::ArtifactReader;
 
 const ANIMATION3D: ImportedAssetHydrator = ImportedAssetHydrator {
     package: "acacia-animation3d",
@@ -18,6 +19,6 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 /// Hydrate the world's imported animation handles, through the same code the
 /// World View hydrates with.
-fn hydrate(world: &mut World, resolve: &ReadArtifact<'_>) -> usize {
-    acacia_animation3d::hydrate::hydrate_animation_assets(world, resolve)
+fn hydrate(world: &mut World, artifacts: &dyn ArtifactReader) -> usize {
+    acacia_animation3d::hydrate::hydrate_animation_assets(world, artifacts)
 }

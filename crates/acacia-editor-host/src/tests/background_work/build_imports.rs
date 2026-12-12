@@ -93,7 +93,7 @@ pub(super) struct Fixture {
     pub(super) temp: tempfile::TempDir,
     pub(super) session: RefCell<EditorSession>,
     pub(super) background: BackgroundWorkCoordinator,
-    render: RenderCoordinator,
+    pub(super) render: RenderCoordinator,
     thumbnails: ThumbnailCache<image::RgbaImage>,
 }
 

@@ -4,8 +4,8 @@
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{IncludeInactive, World};
-use acacia_editor_runtime::imported_assets::{ImportedAssetHydrator, ReadArtifact};
-use acacia_loader::Handle;
+use acacia_editor_runtime::imported_assets::ImportedAssetHydrator;
+use acacia_loader::{ArtifactReader, Handle};
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, cube_mesh};
 use acacia_render3d::SkinnedMeshRenderer3D;
@@ -24,9 +24,9 @@ pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
 
 /// Hydrate the world's imported mesh and material handles, through the crate
 /// the World View hydrates with.
-fn hydrate(world: &mut World, resolve: &ReadArtifact<'_>) -> usize {
-    acacia_world_hydrate::hydrate_mesh_assets(world, resolve)
-        + acacia_world_hydrate::hydrate_material_assets(world, resolve, resolve)
+fn hydrate(world: &mut World, artifacts: &dyn ArtifactReader) -> usize {
+    acacia_world_hydrate::hydrate_mesh_assets(world, artifacts)
+        + acacia_world_hydrate::hydrate_material_assets(world, artifacts, artifacts)
 }
 
 /// Give every unresolved mesh renderer a placeholder cube and default material

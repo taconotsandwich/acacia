@@ -10,10 +10,11 @@ Package: `acacia-editor`. Zone: tooling.
 ## Responsibilities
 
 - Defines `PlayModeBackend`: enter, step, exit, snapshot, poll, render,
-  live node edits, script reloads, import refreshes and the imported
-  loads that failed to decode (`PlayFailedLoad`), input, inspection and
-  navmesh bakes, with `PlaySessionState` as the lifecycle the editor
-  session owns.
+  live node edits, script reloads, import refreshes, input, inspection
+  and navmesh bakes, with `PlaySessionState` as the lifecycle the editor
+  session owns. Each step and poll result, and each rendered frame,
+  carries the imported loads the world failed to decode
+  (`PlayFailedLoad`), as a refusal does (`PlayError::Undecodable`).
 - Carries each trait call as one `RequestEnvelope` and one
   `ResponseEnvelope` of compact JSON per line (`ipc`), so the wire lives
   here rather than in the child.

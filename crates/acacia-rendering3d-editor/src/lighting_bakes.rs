@@ -275,6 +275,11 @@ impl LightingBakeJobs for LightingBakes {
                     Err(Failure::Failed(error)) => {
                         session.fail_job(active.id, EditorCommandErrorKind::Unknown, error);
                     }
+                    Err(Failure::Undecodable(failed)) => {
+                        let message = failed.message.clone();
+                        session.editor_state().report_failed_load(failed);
+                        session.fail_job(active.id, EditorCommandErrorKind::Unknown, message);
+                    }
                 }
             }
             return vec![
