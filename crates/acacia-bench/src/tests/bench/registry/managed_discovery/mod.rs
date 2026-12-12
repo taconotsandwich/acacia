@@ -91,7 +91,6 @@ fn full_registry_check_rejects_unregistered_managed_classes_and_renamed_cases() 
         root.join("benchmarks.toml"),
         crate::test_support::registry_text(
             r#"
-                schema_version = 1
                 sets = ["managed"]
                 [[targets]]
                 id = "managed-case"

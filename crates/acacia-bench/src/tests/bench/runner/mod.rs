@@ -3,7 +3,6 @@ use super::*;
 fn target() -> BenchmarkTarget {
     crate::test_support::registry(
         r#"
-schema_version = 1
 sets = ["core"]
 [[targets]]
 id = "target"

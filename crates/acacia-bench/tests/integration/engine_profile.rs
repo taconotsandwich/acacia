@@ -95,8 +95,8 @@ fn main() {
     .unwrap();
     fs::write(
         root.join("benchmarks.toml"),
-        r#"schema_version = 1
-sets = ["editor"]
+        crate::test_support::registry_text(
+            r#"sets = ["editor"]
 [metrics.count]
 meaning = "counter"
 scale = 1.0
@@ -112,6 +112,8 @@ example = "play-pacing"
 cases = ["play.pacing"]
 metric = "count"
 "#,
+        )
+        .unwrap(),
     )
     .unwrap();
 

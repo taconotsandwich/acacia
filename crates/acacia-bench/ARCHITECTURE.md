@@ -107,4 +107,5 @@ the latest current-source run against a named baseline and, with
 
 - The `acacia-bench` binary behind `just bench`: `list`, `check`,
   `build`, `run`, `compare`.
-- Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`.
+- Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`,
+  `registry::BENCHMARK_MANIFEST_SCHEMA`.

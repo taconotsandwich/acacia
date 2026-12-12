@@ -136,7 +136,6 @@ with open(os.environ["ACACIA_BENCH_OUTPUT"], "a") as output:
     }
     let mut registry = crate::test_support::registry(
         r#"
-            schema_version = 1
             sets = ["context-set"]
             [[targets]]
             id = "device"

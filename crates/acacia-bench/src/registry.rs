@@ -163,14 +163,15 @@ pub struct Fixture {
     /// Workload environment variable receiving the retained helper's path.
     pub environment: String,
 }
-const BENCHMARK_MANIFEST_SCHEMA_V1: u32 = 1;
+/// Schema version of the benchmark registry.
+pub const BENCHMARK_MANIFEST_SCHEMA: u32 = 0;
 
 /// Top-level registry: classification and policy live together so `bench check`
 /// can verify workload discovery without running the measurements.
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct RegistryFile {
-    /// Required schema version; only `1` is accepted.
+    /// Required schema version of the registry.
     schema_version: u32,
     /// Metric ID to policy definition; empty by default. Every referenced metric,
     /// including the default `instructions`, must be declared here.
@@ -365,9 +366,9 @@ impl BenchmarkRegistry {
 
     pub fn parse(text: &str) -> Result<Self, String> {
         let file: RegistryFile = toml::from_str(text).map_err(|err| format!("parse benchmarks.toml: {err}"))?;
-        if file.schema_version != BENCHMARK_MANIFEST_SCHEMA_V1 {
+        if file.schema_version != BENCHMARK_MANIFEST_SCHEMA {
             return Err(format!(
-                "benchmark registry: unsupported version {}; expected {BENCHMARK_MANIFEST_SCHEMA_V1}",
+                "benchmark registry: unsupported version {}; expected {BENCHMARK_MANIFEST_SCHEMA}",
                 file.schema_version
             ));
         }

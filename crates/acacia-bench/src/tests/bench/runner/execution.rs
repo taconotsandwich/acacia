@@ -19,7 +19,6 @@ fn setup() -> (tempfile::TempDir, BenchmarkTarget) {
     fs::copy(fixture, root.join("workload.py")).unwrap();
     let target = crate::test_support::registry(
         r#"
-schema_version = 1
 sets = ["external-set"]
 [[targets]]
 id = "external"

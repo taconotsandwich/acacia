@@ -45,7 +45,6 @@ fn records_keep_units_and_reject_device_changes() {
 fn native_counter_aliases_do_not_change_other_targets_default_outputs() {
     let registry = crate::test_support::registry(
         r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="counter"
@@ -103,7 +102,6 @@ metric="count"
 fn native_counters_use_their_case_prefix_metric_override() {
     let mut target = crate::test_support::registry(
         r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="counter"
@@ -152,7 +150,6 @@ metric="count"
 fn native_counter_case_aliases_use_the_selected_metric_scale() {
     let mut target = crate::test_support::registry(
         r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="counter"
@@ -193,7 +190,6 @@ metric="count"
 fn workload_written_values_use_the_same_metric_scale_as_counters() {
     let mut target = crate::test_support::registry(
         r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="workload"
@@ -222,7 +218,6 @@ metric="count"
 fn only_managed_callgrind_checks_file_backed_code_for_self_modification() {
     let registry = crate::test_support::registry(
         r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="managed"
@@ -260,7 +255,6 @@ cases=["native.case"]
 fn callgrind_never_inherits_debuginfod_urls() {
     let registry = crate::test_support::registry(
         r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="native"
@@ -286,7 +280,6 @@ fn reduce_time_observations_distinguishes_passing_values_from_minimum_breaches()
     let metric = crate::test_support::metric("nanoseconds");
     let mut target = crate::test_support::registry(
         r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="timed"

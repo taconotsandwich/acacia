@@ -327,8 +327,8 @@ fn main() {}
     );
     write_file(
         &root.join("benchmarks.toml"),
-        r#"schema_version = 1
-sets = ["editor"]
+        &crate::test_support::registry_text(
+            r#"sets = ["editor"]
 [metrics.count]
 meaning = "counter"
 scale = 1.0
@@ -360,6 +360,8 @@ example = "plain"
 cases = ["ecs.plain"]
 metric = "count"
 "#,
+        )
+        .unwrap(),
     );
 
     let registry = BenchmarkRegistry::load(root).unwrap();

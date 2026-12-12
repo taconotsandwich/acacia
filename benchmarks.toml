@@ -1,5 +1,5 @@
 # Registry schema: crates/acacia-bench/src/registry.rs and registry/{metric,cases}.rs.
-schema_version = 1
+schema_version = 0
 sets = ["audio", "build", "ci-infrastructure", "cli", "core", "editor", "gpu", "import", "loader", "network", "scripting-cs", "scripting-rs", "terrain", "tilemap", "video", "web"]
 
 targets = [

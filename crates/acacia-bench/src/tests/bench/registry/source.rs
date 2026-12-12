@@ -3,7 +3,6 @@ use super::*;
 fn target(runner: Runner) -> BenchmarkTarget {
     let mut registry = crate::test_support::registry(
         r#"
-schema_version = 1
 sets = ["fixture-set"]
 [[targets]]
 id = "fixture-target"
@@ -265,7 +264,6 @@ fn counter_reports_require_case_size_and_a_declared_counter_field() {
 fn custom_counter_fields_come_only_from_the_toml_metric_definition() {
     let registry = crate::test_support::registry(
         r#"
-schema_version = 1
 sets = ["fixture"]
 [metrics.event-total]
 unit = "events"

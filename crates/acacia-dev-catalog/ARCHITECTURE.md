@@ -133,7 +133,7 @@ features and active engine profile of the packages it names.
 
 - `src/tests/`: catalog pins, host labels, Cargo target selection, breadth
   and feature rows, platform cfgs, GPU and gated module inventories, step
-  overlap, package steps, covering, engine-profile derivation and rewriting.
+  overlap, package steps, covering, engine profiles and registry coverage.
 - Steps: `fast.dev-tests-catalog`; `fast.engine-package-sync` runs
   `package-steps`. No breadth step (`NAMED_STEP_PACKAGES`).
 
