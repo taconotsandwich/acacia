@@ -2,8 +2,8 @@
 //! names for it, and a listener that cancels it stops it (DOM §2.10): a
 //! click's activation, with the checkedness its checkbox or radio took as
 //! it was dispatched put back (HTML §4.10.5.5), a reset, a built-in command,
-//! a popup's submission, what a key activates or submits, and what
-//! assistive technology's click activates.
+//! a popup's submission, what a key activates, submits, types or edits, and
+//! what assistive technology's click activates.
 
 use super::*;
 
@@ -283,6 +283,96 @@ fn a_canceled_keydown_in_a_field_does_not_submit_its_form() {
     let nodes = |what| -> Vec<u32> { records(&world, from, what).into_iter().map(|(node, _)| node).collect() };
     assert_eq!(nodes(CLICK), [go]);
     assert_eq!(nodes(SUBMIT), [name, signin]);
+}
+
+/// Route one frame in which the window reports `text` and then `key` going
+/// down: the text is what that key typed.
+fn key_with_text(world: &mut World, key: &str, text: impl IntoIterator<Item = acacia_window::WindowTextEvent>) {
+    let frames = world.resource_mut::<acacia_window::WindowInputFrames>();
+    frames.begin_frame();
+    frames.drive_pointer(PRIMARY_WINDOW_ID, AWAY_FROM_EVERYTHING, &[]);
+    for event in text {
+        window_text(world, PRIMARY_WINDOW_ID, event);
+    }
+    window_keys(world, PRIMARY_WINDOW_ID, &[key]);
+    route_frame(world);
+}
+
+/// The text a key types and the edit it makes are its keydown's default: a
+/// field whose keydown a listener canceled types and deletes nothing and
+/// reports no input. Let through, they land once the listener had its frame.
+#[test]
+fn a_canceled_keydown_types_and_deletes_nothing() {
+    use acacia_window::WindowTextEvent::Committed;
+    let (mut world, canvas) = navigation_world(PAGE);
+    let name = super::forms::focus(&mut world, canvas, "#name");
+
+    let from = cursor(&world);
+    key_with_text(&mut world, "KeyA", [Committed("a".to_owned())]);
+    assert_eq!(
+        field_text(&world, canvas, name),
+        "",
+        "the text waits for the key's listener"
+    );
+    let key = heard(&world, from, KEYDOWN, name);
+    assert!(prevent(&mut world, canvas, key));
+    ui_default_action_system(&mut world);
+    hold_keys(&mut world, &[]);
+    assert_eq!(field_text(&world, canvas, name), "");
+    assert!(reported(&world, from).is_empty());
+
+    let from = cursor(&world);
+    key_with_text(&mut world, "KeyB", [Committed("b".to_owned())]);
+    ui_default_action_system(&mut world);
+    hold_keys(&mut world, &[]);
+    assert_eq!(field_text(&world, canvas, name), "b");
+    assert_eq!(reported(&world, from), [(name, UiEventId::Input)]);
+
+    let from = cursor(&world);
+    hold_keys(&mut world, &["Backspace"]);
+    let key = heard(&world, from, KEYDOWN, name);
+    assert!(prevent(&mut world, canvas, key));
+    ui_default_action_system(&mut world);
+    hold_keys(&mut world, &[]);
+    assert_eq!(
+        field_text(&world, canvas, name),
+        "b",
+        "a canceled Backspace deletes nothing"
+    );
+
+    hold_keys(&mut world, &["Backspace"]);
+    ui_default_action_system(&mut world);
+    hold_keys(&mut world, &[]);
+    assert_eq!(field_text(&world, canvas, name), "");
+}
+
+/// What an IME composition commits is no key's to cancel: it lands at once,
+/// though a listened key goes down with it, and nothing waits for that key.
+#[test]
+fn a_composition_commits_though_its_keydown_is_heard() {
+    use acacia_window::WindowTextEvent::{Committed, CompositionEnded, CompositionUpdated};
+    let (mut world, canvas) = navigation_world(PAGE);
+    let name = super::forms::focus(&mut world, canvas, "#name");
+    let composing = CompositionUpdated {
+        text: "にほん".to_owned(),
+        selection: None,
+    };
+    key_with_text(&mut world, "KeyN", [composing]);
+    hold_keys(&mut world, &[]);
+    assert_eq!(
+        field_text(&world, canvas, name),
+        "",
+        "a preedit is not the field's text"
+    );
+
+    let from = cursor(&world);
+    key_with_text(&mut world, "KeyN", [Committed("日本".to_owned()), CompositionEnded]);
+    assert_eq!(field_text(&world, canvas, name), "日本");
+    let key = heard(&world, from, KEYDOWN, name);
+    assert!(!prevent(&mut world, canvas, key), "the key holds nothing to cancel");
+    ui_default_action_system(&mut world);
+    hold_keys(&mut world, &[]);
+    assert_eq!(field_text(&world, canvas, name), "日本");
 }
 
 /// An invoke from assistive technology is a click, as a browser makes one:

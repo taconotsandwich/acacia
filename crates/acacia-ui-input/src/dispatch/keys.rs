@@ -7,12 +7,13 @@ use acacia_ui_api::{
 
 use acacia_ui_mount::mounted::interaction::DefaultAction;
 
+use super::super::default_action::{self, KeysHeard};
 use super::super::publish::{
     activate_without_pointer, clicks_when_activated, invoke, keyboard_target, push_number_changed, push_number_input,
 };
 use super::super::routing::RoutedFrame;
 use super::super::scrolling::Scrolling;
-use super::super::{collection, default_action, field_input, navigate, panels, select, split};
+use super::super::{collection, field_input, navigate, panels, select, split};
 use super::*;
 
 /// What the window's keys are addressed to this step, decided once for the
@@ -73,7 +74,7 @@ pub(super) fn route(
     let keys_heard = if keys.key_recipient == Some(entity) && !keyboard.key_events.is_empty() {
         publish_key_events(state, stream.as_deref_mut(), entity, window, &keyboard.key_events)
     } else {
-        Vec::new()
+        KeysHeard::default()
     };
 
     if keys.claimed {
@@ -176,8 +177,8 @@ fn publish_key_events(
     canvas: acacia_core::Entity,
     window: WindowId,
     events: &[acacia_ui_api::input_port::UiInputKeyTransition],
-) -> Vec<std::ops::Range<u64>> {
-    let mut heard = Vec::new();
+) -> KeysHeard {
+    let mut heard = KeysHeard::default();
     let target = state
         .focused_node
         .filter(|&node| node_accepts_input(state, node))
@@ -204,7 +205,12 @@ fn publish_key_events(
             event.modifiers,
             UiActionPayloadData::Value(UiValue::text(text)),
         );
-        heard.extend(default_action::listened(state, stream.as_deref(), target, key, from));
+        if let Some(records) = default_action::listened(state, stream.as_deref(), target, key, from) {
+            if event.phase == UiEventPhase::Start {
+                heard.down.push(records.clone());
+            }
+            heard.all.push(records);
+        }
     }
     heard
 }
@@ -217,7 +223,7 @@ fn command(
     stream: Option<&mut UiActionSink<'_>>,
     routed: &RoutedFrame<'_>,
     keys: &Keys<'_>,
-    keys_heard: &[std::ops::Range<u64>],
+    keys_heard: &KeysHeard,
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
     let (entity, window) = (routed.canvas, routed.window);
@@ -229,7 +235,7 @@ fn command(
         && let Some((target, key_modifiers)) = keyboard_target(state, keys.keyboard)
     {
         let click = clicks_when_activated(state.view(), target);
-        if keys_heard.is_empty() {
+        if keys_heard.all.is_empty() {
             activate_without_pointer(state, stream, entity, window, key_modifiers, target, click, select_host);
         } else {
             let target_id = state.identify(target);
@@ -237,7 +243,7 @@ fn command(
                 target: target_id,
                 click,
             };
-            default_action::hold(state, keys_heard.to_vec(), key_modifiers, action);
+            default_action::hold(state, keys_heard.all.clone(), key_modifiers, action);
         }
         return Some(target);
     }

@@ -25,6 +25,18 @@ use acacia_ui_mount::mounted::interaction::{DefaultAction, HeldDefault, PointerA
 
 use super::*;
 
+/// The records of the `keydown`s and `keyup`s one input step published that
+/// a listener may cancel.
+#[derive(Default)]
+pub(super) struct KeysHeard {
+    /// Every one of them: what the step's keys activate or submit waits on
+    /// any of them.
+    pub(super) all: Vec<Range<u64>>,
+    /// The `keydown`s alone, whose default is also the text the step's key
+    /// types and the edits it makes.
+    pub(super) down: Vec<Range<u64>>,
+}
+
 /// The stream's next sequence: the one the next record pushed takes.
 pub(super) fn cursor(stream: Option<&UiActionSink<'_>>) -> u64 {
     stream.map_or(0, |stream| stream.queue().ui_next_cursor())
@@ -51,12 +63,27 @@ pub(super) fn hold(
     modifiers: UiActionModifiers,
     action: DefaultAction,
 ) {
-    state.held_defaults.push(HeldDefault {
+    let index = state.held_defaults.len();
+    hold_at(state, index, events, modifiers, action);
+}
+
+/// [`hold`], ahead of the defaults held from `index` on: a default runs
+/// after every default held before it, so one that must run first is held
+/// where it belongs.
+pub(super) fn hold_at(
+    state: &mut MountedUiInstance,
+    index: usize,
+    events: Vec<Range<u64>>,
+    modifiers: UiActionModifiers,
+    action: DefaultAction,
+) {
+    let held = HeldDefault {
         events,
         canceled: false,
         modifiers,
         action,
-    });
+    };
+    state.held_defaults.insert(index, held);
 }
 
 /// Hold the activation behaviour of a click at `target`, after changing the
@@ -255,6 +282,9 @@ fn run(
                 return;
             };
             publish::activate_without_pointer(state, stream, canvas, window, modifiers, target, click, select_host);
+        }
+        DefaultAction::TypeText { text, edits } => {
+            field_input::type_into_focus(state, stream, canvas, window, modifiers, &text, edits);
         }
         DefaultAction::ImplicitSubmit { field } => {
             if let Some(field) = resolve(state, field) {

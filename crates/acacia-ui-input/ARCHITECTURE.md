@@ -27,7 +27,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
 | `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor (a custom command's id hashes it with its `--`) while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button reports `reset` at it and then resets it, and Enter in a single-line field submits implicitly |
-| `src/default_action.rs` | `ui_default_action_system`; holding a cancelable event's default (a click's activation, with its checkbox or radio changed as it is dispatched, a reset, a built-in command, a popup's submission, what keys activate or submit, what assistive technology's click activates) and running it, or putting the click's change back when canceled |
+| `src/default_action.rs` | `ui_default_action_system`; holding a cancelable event's default (a click's activation, with its checkbox or radio changed as it is dispatched, a reset, a built-in command, a popup's submission, what keys activate, submit, type or edit, what assistive technology's click activates) and running it, or putting the click's change back when canceled |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
@@ -112,8 +112,9 @@ Package: `acacia-ui`. Zone: runtime.
     `acacia-on` or `acacia-on-capture`, the one way to register a listener; it runs in that frame's
     `LateUpdate`, after the cancels scripts wrote. A hop to a further listened cancelable event waits one
     more frame; a hop nothing listens to runs at once. A canceled click puts back the checkedness its
-    checkbox or radio took as it was dispatched (HTML §4.10.5.5, legacy-canceled-activation). An invoke
-    from assistive technology is a click, as a key's activation is.
+    checkbox or radio took as it was dispatched (HTML §4.10.5.5, legacy-canceled-activation). A `keydown`'s
+    default holds the text its key types and the edits it makes, never what an IME composition commits;
+    an invoke from assistive technology is a click, as a key's activation is.
 
 ## Dependencies
 

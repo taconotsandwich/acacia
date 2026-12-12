@@ -139,6 +139,14 @@ pub enum DefaultAction {
     /// Submit a field's form implicitly (HTML §4.10.21.2), the default of
     /// Enter in the field.
     ImplicitSubmit { field: UiElementId },
+    /// Type `text` and make `edits` in the text field focused when it runs,
+    /// the default of the `keydown` of a key that types or edits: browsers
+    /// type into the element focused once that `keydown`'s listeners ran.
+    /// What an IME composition commits is no key's default, and never held.
+    TypeText {
+        text: String,
+        edits: acacia_ui_text::TextEditKeys,
+    },
     /// Close the popup a button inside it submitted.
     SubmitPopup { popup: UiElementId },
     /// Reset a form (HTML §4.10.21.4).
