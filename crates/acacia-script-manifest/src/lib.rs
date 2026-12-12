@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 
 /// The document schema this build renders and reads.
 #[cfg(feature = "json")]
-pub const SCRIPT_MANIFEST_JSON_SCHEMA: u32 = 1;
+pub const SCRIPT_MANIFEST_JSON_SCHEMA: u32 = 0;
 
 /// One native `#[derive(ZoneOverride)]` schema declared by a linked crate.
 #[cfg(feature = "json")]
