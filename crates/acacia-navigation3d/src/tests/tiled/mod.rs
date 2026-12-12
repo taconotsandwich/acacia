@@ -79,7 +79,7 @@ fn read_tile_rejects_bad_magic() {
 
 #[test]
 fn read_tile_requires_supported_version_and_complete_coverage() {
-    const UNSUPPORTED_VERSION: u32 = u32::MAX;
+    const UNSUPPORTED_VERSION: u32 = super::TILED_NAVIGATION_VERSION + 1;
     let tile = NavMeshTile::empty(TileCoord::new(0, 0), (Vec3::ZERO, Vec3::ZERO));
     let mut wrong_version = write_tile(&tile);
     wrong_version[4..8].copy_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());

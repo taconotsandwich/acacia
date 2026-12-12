@@ -150,13 +150,13 @@ impl NavMeshTile {
 ///   mesh_bytes         [u8; mesh_bytes_len]  (ANAV v1 blob)
 /// ```
 const TILE_MAGIC: [u8; 4] = *b"ATIL";
-const TILED_NAVIGATION_V1: u32 = 1;
+const TILED_NAVIGATION_VERSION: u32 = 0;
 
 /// Serialize a tile to its envelope bytes.
 pub fn write_tile(tile: &NavMeshTile) -> Vec<u8> {
     let mut buf: Vec<u8> = Vec::new();
     buf.extend_from_slice(&TILE_MAGIC);
-    buf.extend_from_slice(&TILED_NAVIGATION_V1.to_le_bytes());
+    buf.extend_from_slice(&TILED_NAVIGATION_VERSION.to_le_bytes());
     buf.extend_from_slice(&tile.coord.x.to_le_bytes());
     buf.extend_from_slice(&tile.coord.z.to_le_bytes());
     write_vec3(&mut buf, tile.tile_aabb.0);
@@ -212,7 +212,7 @@ pub fn read_tile(bytes: &[u8]) -> Result<NavMeshTile, TileDeserializeError> {
         return Err(TileDeserializeError::BadMagic);
     }
     let version = cursor.read_u32()?;
-    if version != TILED_NAVIGATION_V1 {
+    if version != TILED_NAVIGATION_VERSION {
         return Err(TileDeserializeError::UnsupportedVersion(version));
     }
     let coord_x = cursor.read_i32()?;

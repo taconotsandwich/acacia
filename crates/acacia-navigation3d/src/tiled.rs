@@ -47,7 +47,7 @@
 //! ## ANAV container choice
 //!
 //! Per-tile ANAV blobs (one blob per tile coord). Each tile is a valid
-//! standalone [`NavMesh3D`] under the sole v1 format, so we serialize it
+//! standalone [`NavMesh3D`] in the navmesh format, so we serialize it
 //! verbatim and add a tiny wrapper [`TileEnvelope`] header that records the
 //! tile's coord and world bounds. Streaming layers (engines, asset systems)
 //! can store tiles in whatever container suits them (directory of files,

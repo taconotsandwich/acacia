@@ -498,7 +498,7 @@ fn bake_tiled_with_area_modifier_preserves_area_ids() {
 
 /// Off-mesh link whose endpoints both lie inside the same tile must end up in
 /// that tile's mesh; a link straddling two tiles ends up in whichever tile
-/// `NavMeshTile::from_navmesh` assigns to it (per the v1 contract, off-mesh
+/// `NavMeshTile::from_navmesh` assigns to it (per the tiled format, off-mesh
 /// links are not split per-tile, so we observe the actual behavior and lock
 /// it in as the expected outcome).
 #[test]

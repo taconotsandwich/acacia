@@ -36,7 +36,7 @@ pub use off_mesh_link::{OffMeshLink, OffMeshLinkData};
 pub type NavPath3D = acacia_navigation::path::NavPath<glam::Vec3>;
 pub use query::{NavMeshHit3D, NavMeshQuery3D, NavMeshRaycastResult3D};
 pub use resources::{Avoidance3D, NavigationWorld3D, PathHandle3D};
-pub use serialize::{MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh};
+pub use serialize::{MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_navmesh, write_navmesh};
 pub use systems::nav_debug_draw_navmesh_3d;
 pub use tiled::{
     NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh, TiledNavMeshQuery, TiledPoly, read_tile,
