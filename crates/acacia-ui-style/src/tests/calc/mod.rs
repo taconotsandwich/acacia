@@ -81,21 +81,120 @@ fn terms_of_different_dimensions_have_no_sum() {
 }
 
 #[test]
-fn multiplication_scales_by_a_number_only() {
+fn a_product_multiplies_the_types_of_its_operands() {
     assert_eq!(value("calc(4px * 2)"), Ok(Value::Px(8.0)));
     assert_eq!(value("calc(2 * 4px)"), Ok(Value::Px(8.0)));
     assert_eq!(
         value("calc(2px * 3px)"),
         Err(MathError::Dimension),
-        "there is no area in CSS"
+        "a length squared is no type a whole value has"
+    );
+    assert_eq!(
+        value("calc(2px * 3px / 1px)"),
+        Ok(Value::Px(6.0)),
+        "only the whole expression must come out as one simple type"
     );
 }
 
 #[test]
-fn division_divides_by_a_number_only() {
+fn a_quotient_divides_the_types_of_its_operands() {
     assert_eq!(value("calc(10px / 2)"), Ok(Value::Px(5.0)));
-    assert_eq!(value("calc(10 / 2px)"), Err(MathError::Dimension));
-    assert_eq!(value("calc(10px / 2px)"), Err(MathError::Dimension));
+    assert_eq!(
+        value("calc(10px / 2px)"),
+        Ok(Value::Number(5.0)),
+        "a length over a length is a number"
+    );
+    assert_eq!(value("calc(90deg / 45deg)"), Ok(Value::Number(2.0)));
+    assert_eq!(value("calc(1s / 500ms)"), Ok(Value::Number(2.0)));
+    assert_eq!(value("calc(50% / 25%)"), Ok(Value::Number(2.0)));
+    assert_eq!(value("calc(10px * 10px / 5px)"), Ok(Value::Px(20.0)));
+    assert_eq!(value("calc(1px * 4 / 2px * 3deg)"), Ok(Value::Deg(6.0)));
+    assert_eq!(
+        value("calc(10 / 2px)"),
+        Err(MathError::Dimension),
+        "a length to the minus first power is no type a whole value has"
+    );
+    assert_eq!(value("calc(10px / 2px + 1px)"), Err(MathError::Dimension));
+    assert_eq!(value("calc(10px / 0px)"), Err(MathError::DivideByZero));
+}
+
+#[test]
+fn a_percentage_is_its_own_type_where_nothing_resolves_it() {
+    assert_eq!(value("calc(50% * 2px / 1px)"), Ok(Value::Percent(100.0)));
+    assert_eq!(
+        value("calc(50% * 2px)"),
+        Err(MathError::Dimension),
+        "a percentage times a length is neither until a percentage is a length"
+    );
+}
+
+/// The `<length-percentage>` the math function `css` writes.
+fn length(css: &str) -> Result<LengthResult, ()> {
+    parse_length(&mut Parser::new(css))
+}
+
+/// The pixels the `<length-percentage>` `css` writes takes of `basis`.
+fn length_at(css: &str, basis: f32) -> f32 {
+    match length(css).unwrap_or_else(|()| panic!("{css} must be a length")) {
+        LengthResult::Px(px) => px,
+        LengthResult::Percent(pct) => basis * pct / 100.0,
+        LengthResult::Mixed(calc) => calc.evaluate(basis),
+    }
+}
+
+#[test]
+fn a_length_may_pass_through_any_type_on_the_way() {
+    assert_eq!(length("calc(10px * 10px / 5px)"), Ok(LengthResult::Px(20.0)));
+    assert_eq!(length("calc(10px / 2px * 3px)"), Ok(LengthResult::Px(15.0)));
+    assert_eq!(length("calc(1px * 2deg / 1deg)"), Ok(LengthResult::Px(2.0)));
+    assert_eq!(length("calc(100% / 4)"), Ok(LengthResult::Percent(25.0)));
+    assert_eq!(length("calc(50% * 2)"), Ok(LengthResult::Percent(100.0)));
+    assert_eq!(length("min(50%, 20%)"), Ok(LengthResult::Percent(20.0)));
+    assert_eq!(length("clamp(10%, 50%, 20%)"), Ok(LengthResult::Percent(20.0)));
+    assert_eq!(length("calc(10px / 2px)"), Err(()), "a number is not a length");
+    assert_eq!(length("calc(10px * 10px)"), Err(()));
+    assert_eq!(length("calc(10px / 0)"), Err(()));
+    assert_eq!(length("calc(10px / (1px - 1px))"), Err(()));
+}
+
+#[test]
+fn a_percentage_is_the_length_it_resolves_against_in_a_length() {
+    assert_eq!(length_at("calc(50% * 2px / 1px)", 200.0), 200.0);
+    assert_eq!(length_at("calc(10px * 10px / 50%)", 200.0), 1.0);
+    assert_eq!(
+        length_at("calc(10px * 10px * 10px / (50% * 2px))", 100.0),
+        10.0,
+        "a divisor that is a product stays one operand"
+    );
+    assert_eq!(length_at("calc(100% - 20px)", 200.0), 180.0);
+    assert_eq!(length_at("calc((100% - 20px) / 2)", 200.0), 90.0);
+    assert_eq!(
+        length("calc(50% / 1px)"),
+        Err(()),
+        "a percentage over a length is a number"
+    );
+    assert_eq!(length("calc(50% * 1deg)"), Err(()));
+}
+
+#[test]
+fn a_length_that_waits_for_its_basis_writes_itself_back_as_written() {
+    for css in [
+        "calc(50% * 2px / 1px)",
+        "calc(10px * 10px * 10px / (50% * 2px))",
+        "calc(100% / (1 + 50% / 1px))",
+        "calc(50% * 1s / 2s + 3px)",
+    ] {
+        let Ok(LengthResult::Mixed(calc)) = length(css) else {
+            panic!("{css} waits for a percentage basis");
+        };
+        assert_eq!(calc.format_css(), css);
+        let mut reread = Parser::new(css);
+        assert_eq!(
+            parse_length(&mut reread),
+            Ok(LengthResult::Mixed(calc)),
+            "{css} reads back as the same expression"
+        );
+    }
 }
 
 #[test]

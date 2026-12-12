@@ -112,6 +112,12 @@ Package: `acacia-ui`. Zone: runtime.
     `rem` and `rlh` are the root's font size and line height, held on
     every `ComputedStyle`, and the initial ones in the root's own
     `font-size` and `line-height`.
+13. Math functions are typed as CSS Values 4 § 10.7 types them: `*` and
+    `/` multiply and divide the operands' types, every other operator
+    takes terms of one type, and only the whole function must be one
+    simple type. In a `<length-percentage>` a percentage is typed as a
+    length; what needs a percentage basis stays an interned `LengthCalc`
+    tree, and everything else folds where it is parsed.
 
 ## Dependencies
 

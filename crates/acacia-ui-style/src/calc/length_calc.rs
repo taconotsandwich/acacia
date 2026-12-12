@@ -16,6 +16,13 @@ pub struct CalcId(NonZeroU32);
 
 /// Unevaluated length-percentage arithmetic tree retained when pixels and
 /// percentages cannot fold until layout supplies a percentage basis.
+///
+/// Each node computes a magnitude: a length in pixels, a percentage as the
+/// pixels it takes of the basis, an angle in degrees, a time in seconds, and
+/// a product or quotient as the product or quotient of its operands'. The
+/// tree as a whole is a length; its subtrees may be of any type the
+/// expression's arithmetic passed through, such as `50% * 2px` in
+/// `calc(50% * 2px / 1px)`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum LengthCalc {
     Px(f32),
@@ -31,27 +38,62 @@ pub enum LengthCalc {
         val: Box<LengthCalc>,
         max: Box<LengthCalc>,
     },
+    /// A plain number.
+    Number(f32),
+    /// An angle in degrees.
+    Deg(f32),
+    /// A time in seconds.
+    Seconds(f32),
+    /// A product whose operands are both more than a plain number.
+    Product(Box<LengthCalc>, Box<LengthCalc>),
+    /// A quotient whose divisor is more than a plain number.
+    Quotient(Box<LengthCalc>, Box<LengthCalc>),
 }
 
 impl LengthCalc {
     /// Evaluate against `basis` (the percentage reference length in pixels).
+    /// A result that is not a finite number is zero.
     pub fn evaluate(&self, basis: f32) -> f32 {
-        let raw = match self {
-            Self::Px(px) => *px,
-            Self::Percent(pct) => basis * pct / 100.0,
-            Self::Sum(a, b) => a.evaluate(basis) + b.evaluate(basis),
-            Self::Difference(a, b) => a.evaluate(basis) - b.evaluate(basis),
-            Self::Scale(a, factor) => a.evaluate(basis) * *factor,
-            Self::Divide(a, divisor) => a.evaluate(basis) / *divisor,
-            Self::Min(a, b) => a.evaluate(basis).min(b.evaluate(basis)),
-            Self::Max(a, b) => a.evaluate(basis).max(b.evaluate(basis)),
-            Self::Clamp { min, val, max } => {
-                let lo = min.evaluate(basis);
-                let hi = max.evaluate(basis);
-                val.evaluate(basis).min(hi).max(lo)
-            }
-        };
+        let raw = self.magnitude(basis);
         if raw.is_finite() { raw } else { 0.0 }
+    }
+
+    /// The magnitude this node computes against `basis`, finite or not.
+    pub(crate) fn magnitude(&self, basis: f32) -> f32 {
+        match self {
+            Self::Px(value) | Self::Number(value) | Self::Deg(value) | Self::Seconds(value) => *value,
+            Self::Percent(pct) => basis * pct / 100.0,
+            Self::Sum(a, b) => a.magnitude(basis) + b.magnitude(basis),
+            Self::Difference(a, b) => a.magnitude(basis) - b.magnitude(basis),
+            Self::Scale(a, factor) => a.magnitude(basis) * *factor,
+            Self::Divide(a, divisor) => a.magnitude(basis) / *divisor,
+            Self::Product(a, b) => a.magnitude(basis) * b.magnitude(basis),
+            Self::Quotient(a, b) => a.magnitude(basis) / b.magnitude(basis),
+            Self::Min(a, b) => a.magnitude(basis).min(b.magnitude(basis)),
+            Self::Max(a, b) => a.magnitude(basis).max(b.magnitude(basis)),
+            Self::Clamp { min, val, max } => {
+                let lo = min.magnitude(basis);
+                let hi = max.magnitude(basis);
+                val.magnitude(basis).min(hi).max(lo)
+            }
+        }
+    }
+
+    /// Whether a percentage is anywhere in this tree, so its magnitude waits
+    /// for a basis.
+    pub(crate) fn reads_percentage(&self) -> bool {
+        match self {
+            Self::Percent(_) => true,
+            Self::Px(_) | Self::Number(_) | Self::Deg(_) | Self::Seconds(_) => false,
+            Self::Scale(a, _) | Self::Divide(a, _) => a.reads_percentage(),
+            Self::Sum(a, b)
+            | Self::Difference(a, b)
+            | Self::Product(a, b)
+            | Self::Quotient(a, b)
+            | Self::Min(a, b)
+            | Self::Max(a, b) => a.reads_percentage() || b.reads_percentage(),
+            Self::Clamp { min, val, max } => min.reads_percentage() || val.reads_percentage() || max.reads_percentage(),
+        }
     }
 
     fn key(&self) -> CalcKey {
@@ -69,6 +111,11 @@ impl LengthCalc {
                 val: Box::new(val.key()),
                 max: Box::new(max.key()),
             },
+            Self::Number(v) => CalcKey::Number(norm_bits(*v)),
+            Self::Deg(v) => CalcKey::Deg(norm_bits(*v)),
+            Self::Seconds(v) => CalcKey::Seconds(norm_bits(*v)),
+            Self::Product(a, b) => CalcKey::Product(Box::new(a.key()), Box::new(b.key())),
+            Self::Quotient(a, b) => CalcKey::Quotient(Box::new(a.key()), Box::new(b.key())),
         }
     }
 
@@ -90,6 +137,9 @@ impl LengthCalc {
         match self {
             Self::Px(px) => format!("{}px", fmt_num(*px)),
             Self::Percent(pct) => format!("{}%", fmt_num(*pct)),
+            Self::Number(number) => fmt_num(*number),
+            Self::Deg(deg) => format!("{}deg", fmt_num(*deg)),
+            Self::Seconds(seconds) => format!("{}s", fmt_num(*seconds)),
             Self::Sum(a, b) => {
                 let s = format!("{} + {}", a.format_inner(false), b.format_inner(false));
                 if wrap_additive { format!("({s})") } else { s }
@@ -101,6 +151,20 @@ impl LengthCalc {
             }
             Self::Scale(a, factor) => format!("{} * {}", a.format_inner(true), fmt_num(*factor)),
             Self::Divide(a, divisor) => format!("{} / {}", a.format_inner(true), fmt_num(*divisor)),
+            Self::Product(a, b) => format!("{} * {}", a.format_inner(true), b.format_inner(true)),
+            // A divisor that is itself a product or quotient is one operand
+            // only inside parentheses: `a / (b * c)` is not `a / b * c`.
+            Self::Quotient(a, b) => {
+                let divisor = if matches!(
+                    **b,
+                    Self::Scale(..) | Self::Divide(..) | Self::Product(..) | Self::Quotient(..)
+                ) {
+                    format!("({})", b.format_inner(false))
+                } else {
+                    b.format_inner(true)
+                };
+                format!("{} / {}", a.format_inner(true), divisor)
+            }
             Self::Min(a, b) => format!("min({}, {})", a.format_inner(false), b.format_inner(false)),
             Self::Max(a, b) => format!("max({}, {})", a.format_inner(false), b.format_inner(false)),
             Self::Clamp { min, val, max } => format!(
@@ -143,6 +207,11 @@ enum CalcKey {
         val: Box<CalcKey>,
         max: Box<CalcKey>,
     },
+    Number(u32),
+    Deg(u32),
+    Seconds(u32),
+    Product(Box<CalcKey>, Box<CalcKey>),
+    Quotient(Box<CalcKey>, Box<CalcKey>),
 }
 
 #[derive(Default)]

@@ -2,9 +2,14 @@
 //!
 //! A math function parses into an expression tree whose leaves carry the
 //! dimension they were written with, and the tree is evaluated in that typed
-//! form. Pure same-dimension expressions fold immediately (`px`, `%`, number,
-//! angle, time), while mixed pixel and percentage length expressions are
-//! interned as [`CalcId`] handles and evaluated against layout percentage bases.
+//! form (CSS Values 4 § 10.7): `+`, `-`, `min()`, `max()` and `clamp()` take
+//! terms of one type, `*` adds the powers of its operands' types and `/`
+//! subtracts them, so `calc(10px / 2px)` is the number 5 and
+//! `calc(10px * 10px / 5px)` a length. Only the whole function must come out
+//! as one simple type. Expressions without percentages fold immediately
+//! (`px`, `%`, number, angle, time), while length expressions that need a
+//! percentage basis are interned as [`CalcId`] handles and evaluated against
+//! layout percentage bases.
 
 mod length_calc;
 
@@ -37,47 +42,120 @@ pub enum Value {
 }
 
 impl Value {
-    /// The magnitude, without its dimension.
-    fn scalar(self) -> f32 {
-        match self {
-            Self::Number(value) | Self::Px(value) | Self::Percent(value) | Self::Deg(value) | Self::Seconds(value) => {
-                value
-            }
-        }
-    }
-
-    /// The same dimension, carrying `scalar` instead.
-    fn carrying(self, scalar: f32) -> Self {
-        match self {
-            Self::Number(_) => Self::Number(scalar),
-            Self::Px(_) => Self::Px(scalar),
-            Self::Percent(_) => Self::Percent(scalar),
-            Self::Deg(_) => Self::Deg(scalar),
-            Self::Seconds(_) => Self::Seconds(scalar),
-        }
-    }
-
-    /// Whether two values are of one dimension, and so can be added, compared,
-    /// or chosen between.
-    fn shares_dimension_with(self, other: Self) -> bool {
-        std::mem::discriminant(&self) == std::mem::discriminant(&other)
-    }
-
-    /// The value itself, unless its arithmetic left the finite numbers.
-    fn finite(self) -> Result<Self, MathError> {
-        self.scalar().is_finite().then_some(self).ok_or(MathError::NotFinite)
+    /// The magnitude and type of this value.
+    fn typed(self) -> Typed {
+        let (scalar, ty) = match self {
+            Self::Number(value) => (value, CalcType::NUMBER),
+            Self::Px(value) => (value, CalcType::LENGTH),
+            Self::Percent(value) => (value, CalcType::PERCENT),
+            Self::Deg(value) => (value, CalcType::ANGLE),
+            Self::Seconds(value) => (value, CalcType::TIME),
+        };
+        Typed { scalar, ty }
     }
 }
 
 /// Why a math expression has no value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MathError {
-    /// Operands whose dimensions do not combine, such as `10px + 5`.
+    /// Operands whose types do not combine, such as `10px + 5`, or a whole
+    /// expression that is no one simple type, such as `calc(2px * 3px)`.
     Dimension,
     /// A divisor that is zero.
     DivideByZero,
     /// A result that is not a finite number.
     NotFinite,
+}
+
+/// The type of a math expression (CSS Values 4 § 10.7.1): the power each
+/// base type is raised to in it. A number has none, `10px` is a length to the
+/// first power and `10px * 10px` to the second.
+///
+/// A percentage is a base type of its own where nothing resolves it, and the
+/// length it stands for where it resolves against one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct CalcType {
+    length: i8,
+    angle: i8,
+    time: i8,
+    percent: i8,
+}
+
+impl CalcType {
+    const NUMBER: Self = Self {
+        length: 0,
+        angle: 0,
+        time: 0,
+        percent: 0,
+    };
+    const LENGTH: Self = Self {
+        length: 1,
+        ..Self::NUMBER
+    };
+    const ANGLE: Self = Self {
+        angle: 1,
+        ..Self::NUMBER
+    };
+    const TIME: Self = Self {
+        time: 1,
+        ..Self::NUMBER
+    };
+    const PERCENT: Self = Self {
+        percent: 1,
+        ..Self::NUMBER
+    };
+
+    /// The type of a product of `self` and `other`, or of a quotient when
+    /// `other` is the divisor's type raised to the minus first power.
+    fn product(self, other: Self, sign: i8) -> Result<Self, MathError> {
+        let power = |left: i8, right: i8| {
+            right
+                .checked_mul(sign)
+                .and_then(|right| left.checked_add(right))
+                .ok_or(MathError::Dimension)
+        };
+        Ok(Self {
+            length: power(self.length, other.length)?,
+            angle: power(self.angle, other.angle)?,
+            time: power(self.time, other.time)?,
+            percent: power(self.percent, other.percent)?,
+        })
+    }
+
+    /// The type of a sum, `min()`, `max()` or `clamp()` of terms of `self` and
+    /// `other`, which must be the same.
+    fn matching(self, other: Self) -> Result<Self, MathError> {
+        (self == other).then_some(self).ok_or(MathError::Dimension)
+    }
+}
+
+/// A value part way through evaluation: its magnitude, and a type that may
+/// be any product of powers.
+#[derive(Debug, Clone, Copy)]
+struct Typed {
+    scalar: f32,
+    ty: CalcType,
+}
+
+impl Typed {
+    /// The value this is, once nothing is left to combine it with: only a
+    /// number, a length, a percentage, an angle or a time is one.
+    fn value(self) -> Result<Value, MathError> {
+        let Self { scalar, ty } = self;
+        match ty {
+            CalcType::NUMBER => Ok(Value::Number(scalar)),
+            CalcType::LENGTH => Ok(Value::Px(scalar)),
+            CalcType::PERCENT => Ok(Value::Percent(scalar)),
+            CalcType::ANGLE => Ok(Value::Deg(scalar)),
+            CalcType::TIME => Ok(Value::Seconds(scalar)),
+            _ => Err(MathError::Dimension),
+        }
+    }
+
+    /// The value itself, unless its arithmetic left the finite numbers.
+    fn finite(self) -> Result<Self, MathError> {
+        self.scalar.is_finite().then_some(self).ok_or(MathError::NotFinite)
+    }
 }
 
 /// One node of a parsed math expression.
@@ -91,20 +169,20 @@ pub enum Expression {
     /// A number, a length, a percentage, an angle, or a time written in the
     /// expression.
     Leaf(Value),
-    /// `left + right`, of one dimension.
+    /// `left + right`, of one type.
     Sum(Box<Expression>, Box<Expression>),
-    /// `left - right`, of one dimension.
+    /// `left - right`, of one type.
     Difference(Box<Expression>, Box<Expression>),
-    /// `left * right`, where one side is a number.
+    /// `left * right`, whose type multiplies theirs.
     Product(Box<Expression>, Box<Expression>),
-    /// `left / right`, where the divisor is a nonzero number.
+    /// `left / right`, whose type divides theirs, by a nonzero divisor.
     Quotient(Box<Expression>, Box<Expression>),
-    /// The smaller of two arguments of one dimension.
+    /// The smaller of two arguments of one type.
     Minimum(Box<Expression>, Box<Expression>),
-    /// The larger of two arguments of one dimension.
+    /// The larger of two arguments of one type.
     Maximum(Box<Expression>, Box<Expression>),
     /// `clamp(minimum, value, maximum)`: the middle of three arguments of one
-    /// dimension.
+    /// type.
     Clamped {
         /// The lower bound, which wins over both of the others.
         minimum: Box<Expression>,
@@ -118,17 +196,35 @@ pub enum Expression {
 impl Expression {
     /// The one value this expression has, or why it has none.
     pub fn evaluate(&self) -> Result<Value, MathError> {
-        let value = match self {
-            Self::Leaf(value) => *value,
-            Self::Sum(left, right) => added(left.evaluate()?, right.evaluate()?)?,
-            Self::Difference(left, right) => {
-                let right = right.evaluate()?;
-                added(left.evaluate()?, right.carrying(-right.scalar()))?
+        self.typed()?.value()
+    }
+
+    /// The magnitude and type of this subexpression, whatever product of
+    /// powers that type is.
+    fn typed(&self) -> Result<Typed, MathError> {
+        let typed = match self {
+            Self::Leaf(value) => value.typed(),
+            Self::Sum(left, right) => additive(left.typed()?, right.typed()?, |a, b| a + b)?,
+            Self::Difference(left, right) => additive(left.typed()?, right.typed()?, |a, b| a - b)?,
+            Self::Product(left, right) => {
+                let (left, right) = (left.typed()?, right.typed()?);
+                Typed {
+                    scalar: left.scalar * right.scalar,
+                    ty: left.ty.product(right.ty, 1)?,
+                }
             }
-            Self::Product(left, right) => multiplied(left.evaluate()?, right.evaluate()?)?,
-            Self::Quotient(left, right) => divided(left.evaluate()?, right.evaluate()?)?,
-            Self::Minimum(left, right) => chosen(left.evaluate()?, right.evaluate()?, f32::min)?,
-            Self::Maximum(left, right) => chosen(left.evaluate()?, right.evaluate()?, f32::max)?,
+            Self::Quotient(left, right) => {
+                let (left, right) = (left.typed()?, right.typed()?);
+                if right.scalar == 0.0 {
+                    return Err(MathError::DivideByZero);
+                }
+                Typed {
+                    scalar: left.scalar / right.scalar,
+                    ty: left.ty.product(right.ty, -1)?,
+                }
+            }
+            Self::Minimum(left, right) => additive(left.typed()?, right.typed()?, f32::min)?,
+            Self::Maximum(left, right) => additive(left.typed()?, right.typed()?, f32::max)?,
             // `clamp(a, b, c)` is `max(a, min(b, c))`, so the lower bound wins
             // when the two bounds cross.
             Self::Clamped {
@@ -136,47 +232,20 @@ impl Expression {
                 value,
                 maximum,
             } => {
-                let bounded = chosen(value.evaluate()?, maximum.evaluate()?, f32::min)?;
-                chosen(minimum.evaluate()?, bounded, f32::max)?
+                let bounded = additive(value.typed()?, maximum.typed()?, f32::min)?;
+                additive(minimum.typed()?, bounded, f32::max)?
             }
         };
-        value.finite()
+        typed.finite()
     }
 }
 
-fn added(left: Value, right: Value) -> Result<Value, MathError> {
-    left.shares_dimension_with(right)
-        .then(|| left.carrying(left.scalar() + right.scalar()))
-        .ok_or(MathError::Dimension)
-}
-
-/// Multiplication scales a value by a number: two lengths have no product,
-/// because there is no area in CSS.
-fn multiplied(left: Value, right: Value) -> Result<Value, MathError> {
-    match (left, right) {
-        (Value::Number(factor), scaled) | (scaled, Value::Number(factor)) => {
-            Ok(scaled.carrying(scaled.scalar() * factor))
-        }
-        _ => Err(MathError::Dimension),
-    }
-}
-
-/// Division divides by a number and keeps the dividend's dimension: `10px / 2`
-/// is a length, and `10 / 2px` is nothing.
-fn divided(left: Value, right: Value) -> Result<Value, MathError> {
-    let Value::Number(divisor) = right else {
-        return Err(MathError::Dimension);
-    };
-    if divisor == 0.0 {
-        return Err(MathError::DivideByZero);
-    }
-    Ok(left.carrying(left.scalar() / divisor))
-}
-
-fn chosen(left: Value, right: Value, pick: fn(f32, f32) -> f32) -> Result<Value, MathError> {
-    left.shares_dimension_with(right)
-        .then(|| left.carrying(pick(left.scalar(), right.scalar())))
-        .ok_or(MathError::Dimension)
+/// Two terms of one type combined into one of the same type.
+fn additive(left: Typed, right: Typed, combine: fn(f32, f32) -> f32) -> Result<Typed, MathError> {
+    Ok(Typed {
+        scalar: combine(left.scalar, right.scalar),
+        ty: left.ty.matching(right.ty)?,
+    })
 }
 
 /// The value of the math function written here, or `Err` when there is no whole
@@ -186,150 +255,181 @@ pub(crate) fn parse<'i>(input: &mut Parser<'i>) -> Result<Value, ()> {
     input.try_parse(|input| parse_expression(input)?.evaluate().map_err(|_| ()))
 }
 
-/// Parse a math function as a `<length-percentage>`, retaining mixed `px` and
-/// `%` combinations as [`LengthResult::Mixed`] while folding pure constants.
+/// Parse a math function as a `<length-percentage>`, retaining expressions
+/// that need a percentage basis as [`LengthResult::Mixed`] while folding the
+/// rest.
 pub(crate) fn parse_length<'i>(input: &mut Parser<'i>) -> Result<LengthResult, ()> {
     input.try_parse(|input| {
-        let expr = parse_expression(input)?;
-        match eval_length(&expr).map_err(|_| ())? {
-            EvalLength::Px(px) => Ok(LengthResult::Px(px)),
-            EvalLength::Percent(pct) => Ok(LengthResult::Percent(pct)),
-            EvalLength::Mixed(calc) => Ok(LengthResult::Mixed(length_calc::intern_calc(calc))),
-            EvalLength::Number(_) => Err(()),
+        let term = length_term(&parse_expression(input)?).map_err(|_| ())?;
+        if term.ty != CalcType::LENGTH {
+            return Err(());
         }
+        Ok(match term.calc {
+            LengthCalc::Px(px) => LengthResult::Px(px),
+            LengthCalc::Percent(pct) => LengthResult::Percent(pct),
+            calc => LengthResult::Mixed(length_calc::intern_calc(calc)),
+        })
     })
 }
 
-enum EvalLength {
-    Number(f32),
-    Px(f32),
-    Percent(f32),
-    Mixed(LengthCalc),
+/// One subexpression of a `<length-percentage>` math function: the tree
+/// that computes its magnitude once a percentage basis is known, and its
+/// type, in which a percentage is the length it resolves against.
+///
+/// A subexpression without a percentage in it is folded into the one leaf it
+/// evaluates to whenever its type is a simple one, so only what has to wait
+/// for layout stays a tree.
+struct LengthTerm {
+    calc: LengthCalc,
+    ty: CalcType,
 }
 
-impl EvalLength {
-    fn into_calc(self) -> Result<LengthCalc, MathError> {
-        match self {
-            Self::Px(px) => Ok(LengthCalc::Px(px)),
-            Self::Percent(pct) => Ok(LengthCalc::Percent(pct)),
-            Self::Mixed(calc) => Ok(calc),
-            Self::Number(_) => Err(MathError::Dimension),
+impl LengthTerm {
+    fn new(calc: LengthCalc, ty: CalcType) -> Result<Self, MathError> {
+        if calc.reads_percentage() {
+            return Ok(Self { calc, ty });
+        }
+        let scalar = calc.magnitude(0.0);
+        if !scalar.is_finite() {
+            return Err(MathError::NotFinite);
+        }
+        let calc = match ty {
+            CalcType::NUMBER => LengthCalc::Number(scalar),
+            CalcType::LENGTH => LengthCalc::Px(scalar),
+            CalcType::ANGLE => LengthCalc::Deg(scalar),
+            CalcType::TIME => LengthCalc::Seconds(scalar),
+            _ => calc,
+        };
+        Ok(Self { calc, ty })
+    }
+
+    /// The leaf `value` is.
+    fn leaf(value: Value) -> Result<Self, MathError> {
+        value.typed().finite()?;
+        let (calc, ty) = match value {
+            Value::Number(v) => (LengthCalc::Number(v), CalcType::NUMBER),
+            Value::Px(v) => (LengthCalc::Px(v), CalcType::LENGTH),
+            Value::Percent(v) => (LengthCalc::Percent(v), CalcType::LENGTH),
+            Value::Deg(v) => (LengthCalc::Deg(v), CalcType::ANGLE),
+            Value::Seconds(v) => (LengthCalc::Seconds(v), CalcType::TIME),
+        };
+        Self::new(calc, ty)
+    }
+
+    /// The percentage this term is and nothing else, if it is one.
+    fn percent(&self) -> Option<f32> {
+        match self.calc {
+            LengthCalc::Percent(pct) => Some(pct),
+            _ => None,
+        }
+    }
+
+    /// The number this term is, if it is a plain one.
+    fn number(&self) -> Option<f32> {
+        match self.calc {
+            LengthCalc::Number(number) => Some(number),
+            _ => None,
         }
     }
 }
 
-fn eval_length(expr: &Expression) -> Result<EvalLength, MathError> {
+fn length_term(expr: &Expression) -> Result<LengthTerm, MathError> {
     match expr {
-        Expression::Leaf(value) => match *value {
-            Value::Number(v) if v.is_finite() => Ok(EvalLength::Number(v)),
-            Value::Px(v) if v.is_finite() => Ok(EvalLength::Px(v)),
-            Value::Percent(v) if v.is_finite() => Ok(EvalLength::Percent(v)),
-            Value::Deg(_) | Value::Seconds(_) => Err(MathError::Dimension),
-            _ => Err(MathError::NotFinite),
-        },
-        Expression::Sum(left, right) => combine_additive(eval_length(left)?, eval_length(right)?, true),
-        Expression::Difference(left, right) => combine_additive(eval_length(left)?, eval_length(right)?, false),
-        Expression::Product(left, right) => combine_scale(eval_length(left)?, eval_length(right)?),
-        Expression::Quotient(left, right) => combine_divide(eval_length(left)?, eval_length(right)?),
-        Expression::Minimum(left, right) => combine_minmax(eval_length(left)?, eval_length(right)?, true),
-        Expression::Maximum(left, right) => combine_minmax(eval_length(left)?, eval_length(right)?, false),
+        Expression::Leaf(value) => LengthTerm::leaf(*value),
+        Expression::Sum(left, right) => {
+            length_additive(length_term(left)?, length_term(right)?, |a, b| a + b, LengthCalc::Sum)
+        }
+        Expression::Difference(left, right) => length_additive(
+            length_term(left)?,
+            length_term(right)?,
+            |a, b| a - b,
+            LengthCalc::Difference,
+        ),
+        Expression::Product(left, right) => length_product(length_term(left)?, length_term(right)?),
+        Expression::Quotient(left, right) => length_quotient(length_term(left)?, length_term(right)?),
+        Expression::Minimum(left, right) => {
+            length_additive(length_term(left)?, length_term(right)?, f32::min, LengthCalc::Min)
+        }
+        Expression::Maximum(left, right) => {
+            length_additive(length_term(left)?, length_term(right)?, f32::max, LengthCalc::Max)
+        }
         Expression::Clamped {
             minimum,
             value,
             maximum,
         } => {
-            let min_v = eval_length(minimum)?;
-            let val_v = eval_length(value)?;
-            let max_v = eval_length(maximum)?;
-            match (min_v, val_v, max_v) {
-                (EvalLength::Number(lo), EvalLength::Number(v), EvalLength::Number(hi)) => {
-                    check_finite(v.min(hi).max(lo)).map(EvalLength::Number)
-                }
-                (EvalLength::Px(lo), EvalLength::Px(v), EvalLength::Px(hi)) => {
-                    check_finite(v.min(hi).max(lo)).map(EvalLength::Px)
-                }
-                (EvalLength::Percent(lo), EvalLength::Percent(v), EvalLength::Percent(hi)) => {
-                    check_finite(v.min(hi).max(lo)).map(EvalLength::Percent)
-                }
-                (lo, v, hi) => Ok(EvalLength::Mixed(LengthCalc::Clamp {
-                    min: Box::new(lo.into_calc()?),
-                    val: Box::new(v.into_calc()?),
-                    max: Box::new(hi.into_calc()?),
-                })),
+            let (min, val, max) = (length_term(minimum)?, length_term(value)?, length_term(maximum)?);
+            let ty = min.ty.matching(val.ty)?.matching(max.ty)?;
+            if let (Some(lo), Some(v), Some(hi)) = (min.percent(), val.percent(), max.percent()) {
+                return finite_percent(v.min(hi).max(lo));
             }
+            LengthTerm::new(
+                LengthCalc::Clamp {
+                    min: Box::new(min.calc),
+                    val: Box::new(val.calc),
+                    max: Box::new(max.calc),
+                },
+                ty,
+            )
         }
     }
 }
 
-fn check_finite(v: f32) -> Result<f32, MathError> {
-    v.is_finite().then_some(v).ok_or(MathError::NotFinite)
-}
-
-fn combine_additive(left: EvalLength, right: EvalLength, add: bool) -> Result<EvalLength, MathError> {
-    let apply = |a: f32, b: f32| if add { a + b } else { a - b };
-    match (left, right) {
-        (EvalLength::Number(a), EvalLength::Number(b)) => check_finite(apply(a, b)).map(EvalLength::Number),
-        (EvalLength::Px(a), EvalLength::Px(b)) => check_finite(apply(a, b)).map(EvalLength::Px),
-        (EvalLength::Percent(a), EvalLength::Percent(b)) => check_finite(apply(a, b)).map(EvalLength::Percent),
-        (a, b) => {
-            let lc = Box::new(a.into_calc()?);
-            let rc = Box::new(b.into_calc()?);
-            Ok(EvalLength::Mixed(if add {
-                LengthCalc::Sum(lc, rc)
-            } else {
-                LengthCalc::Difference(lc, rc)
-            }))
-        }
+/// A sum, difference, `min()` or `max()` of two terms of one type. Two
+/// percentages fold into one, as two terms without percentages do.
+fn length_additive(
+    left: LengthTerm,
+    right: LengthTerm,
+    combine: fn(f32, f32) -> f32,
+    node: fn(Box<LengthCalc>, Box<LengthCalc>) -> LengthCalc,
+) -> Result<LengthTerm, MathError> {
+    let ty = left.ty.matching(right.ty)?;
+    if let (Some(a), Some(b)) = (left.percent(), right.percent()) {
+        return finite_percent(combine(a, b));
     }
+    LengthTerm::new(node(Box::new(left.calc), Box::new(right.calc)), ty)
 }
 
-fn combine_scale(left: EvalLength, right: EvalLength) -> Result<EvalLength, MathError> {
-    match (left, right) {
-        (EvalLength::Number(a), EvalLength::Number(b)) => check_finite(a * b).map(EvalLength::Number),
-        (EvalLength::Number(factor), EvalLength::Px(px)) | (EvalLength::Px(px), EvalLength::Number(factor)) => {
-            check_finite(px * factor).map(EvalLength::Px)
+/// A product, scaling by a plain number where one side is one.
+fn length_product(left: LengthTerm, right: LengthTerm) -> Result<LengthTerm, MathError> {
+    let ty = left.ty.product(right.ty, 1)?;
+    let (scaled, factor) = match (left.number(), right.number()) {
+        (Some(factor), _) => (right, factor),
+        (None, Some(factor)) => (left, factor),
+        (None, None) => {
+            return LengthTerm::new(LengthCalc::Product(Box::new(left.calc), Box::new(right.calc)), ty);
         }
-        (EvalLength::Number(factor), EvalLength::Percent(pct))
-        | (EvalLength::Percent(pct), EvalLength::Number(factor)) => check_finite(pct * factor).map(EvalLength::Percent),
-        (EvalLength::Number(factor), EvalLength::Mixed(expr))
-        | (EvalLength::Mixed(expr), EvalLength::Number(factor)) => {
-            Ok(EvalLength::Mixed(LengthCalc::Scale(Box::new(expr), factor)))
-        }
-        _ => Err(MathError::Dimension),
-    }
-}
-
-fn combine_divide(left: EvalLength, right: EvalLength) -> Result<EvalLength, MathError> {
-    let EvalLength::Number(divisor) = right else {
-        return Err(MathError::Dimension);
     };
-    if divisor == 0.0 {
+    if let Some(pct) = scaled.percent() {
+        return finite_percent(pct * factor);
+    }
+    LengthTerm::new(LengthCalc::Scale(Box::new(scaled.calc), factor), ty)
+}
+
+/// A quotient, dividing by a plain number where the divisor is one. A divisor
+/// that is zero where it is written has no quotient.
+fn length_quotient(left: LengthTerm, right: LengthTerm) -> Result<LengthTerm, MathError> {
+    let ty = left.ty.product(right.ty, -1)?;
+    if !right.calc.reads_percentage() && right.calc.magnitude(0.0) == 0.0 {
         return Err(MathError::DivideByZero);
     }
-    match left {
-        EvalLength::Number(a) => check_finite(a / divisor).map(EvalLength::Number),
-        EvalLength::Px(a) => check_finite(a / divisor).map(EvalLength::Px),
-        EvalLength::Percent(a) => check_finite(a / divisor).map(EvalLength::Percent),
-        EvalLength::Mixed(expr) => Ok(EvalLength::Mixed(LengthCalc::Divide(Box::new(expr), divisor))),
+    if let Some(divisor) = right.number() {
+        if let Some(pct) = left.percent() {
+            return finite_percent(pct / divisor);
+        }
+        return LengthTerm::new(LengthCalc::Divide(Box::new(left.calc), divisor), ty);
     }
+    LengthTerm::new(LengthCalc::Quotient(Box::new(left.calc), Box::new(right.calc)), ty)
 }
 
-fn combine_minmax(left: EvalLength, right: EvalLength, is_min: bool) -> Result<EvalLength, MathError> {
-    let pick = |a: f32, b: f32| if is_min { a.min(b) } else { a.max(b) };
-    match (left, right) {
-        (EvalLength::Number(a), EvalLength::Number(b)) => check_finite(pick(a, b)).map(EvalLength::Number),
-        (EvalLength::Px(a), EvalLength::Px(b)) => check_finite(pick(a, b)).map(EvalLength::Px),
-        (EvalLength::Percent(a), EvalLength::Percent(b)) => check_finite(pick(a, b)).map(EvalLength::Percent),
-        (a, b) => {
-            let lc = Box::new(a.into_calc()?);
-            let rc = Box::new(b.into_calc()?);
-            Ok(EvalLength::Mixed(if is_min {
-                LengthCalc::Min(lc, rc)
-            } else {
-                LengthCalc::Max(lc, rc)
-            }))
-        }
-    }
+/// The percentage `pct`, a length where it resolves against one.
+fn finite_percent(pct: f32) -> Result<LengthTerm, MathError> {
+    pct.is_finite()
+        .then_some(LengthTerm {
+            calc: LengthCalc::Percent(pct),
+            ty: CalcType::LENGTH,
+        })
+        .ok_or(MathError::NotFinite)
 }
 
 /// The expression tree of the math function written here, unevaluated. The
