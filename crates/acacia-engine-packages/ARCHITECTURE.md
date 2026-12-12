@@ -12,7 +12,9 @@ Package: none. Zone: tooling.
 - Owns `catalog/packages.toml` (packages, their `requires`, owned crates,
   editor crates and the feature names and entries of every context),
   `catalog/managed-sources.toml` (which C# files each package selection
-  compiles) and the editor build profiles in `profiles/editor/`.
+  compiles, in the engine and editor assemblies and in the C# test
+  projects built against them) and the editor build profiles in
+  `profiles/editor/`.
 - Resolves a package selection into its `requires` closure, and turns it
   into Cargo features, managed defines, editor plugins and bundle
   artifacts for each host crate.

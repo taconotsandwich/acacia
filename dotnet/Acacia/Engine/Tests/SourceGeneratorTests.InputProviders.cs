@@ -104,8 +104,4 @@ public partial class Pad { }
         driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics, TestContext.Current.CancellationToken);
         Assert.Contains("UnwovenProvider", Assert.Single(diagnostics, item => item.Id == "ACACIA006").GetMessage());
     }
-
-    private static MetadataReference[] ProviderReferences() => PlatformReferences()
-        .Where(reference => reference.Display != typeof(SourceGeneratorTests).Assembly.Location).ToArray();
-
 }

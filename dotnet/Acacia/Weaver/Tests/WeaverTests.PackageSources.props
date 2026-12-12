@@ -1,0 +1,50 @@
+<Project>
+  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ImportSafetyTests.FacadesAndData.cs" />
+    <Compile Include="ImportSafetyTests.cs" />
+    <Compile Include="LifecycleDescriptorFixtureBuilder.cs" />
+    <Compile Include="LifecycleDescriptorFixtureScenarios.cs" />
+    <Compile Include="LifecycleDescriptorPassTests.cs" />
+    <Compile Include="ManagedTypeResolutionTests.cs" />
+    <Compile Include="ShippedMetadataTests.BehaviorTasks.cs" />
+    <Compile Include="ShippedMetadataTests.ContractsAndIdentity.cs" />
+    <Compile Include="ShippedMetadataTests.Fixtures.cs" />
+    <Compile Include="ShippedMetadataTests.ForeignReferences.cs" />
+    <Compile Include="ShippedMetadataTests.MergeAndCli.cs" />
+    <Compile Include="ShippedMetadataTests.ZoneSchemas.cs" />
+    <Compile Include="ShippedMetadataTests.cs" />
+    <Compile Include="WeaverTests.AggregateFixtures.cs" />
+    <Compile Include="WeaverTests.AggregateMutationAndReferenceShell.cs" />
+    <Compile Include="WeaverTests.ArraySafety.cs" />
+    <Compile Include="WeaverTests.DictionaryValidation.cs" />
+    <Compile Include="WeaverTests.ExpressionTrees.cs" />
+    <Compile Include="WeaverTests.FixtureNames.cs" />
+    <Compile Include="WeaverTests.GenericReferences.cs" />
+    <Compile Include="WeaverTests.IlVerify.cs" />
+    <Compile Include="WeaverTests.IlVerifyPolicyTests.cs" />
+    <Compile Include="WeaverTests.ImportAndReferenceFields.cs" />
+    <Compile Include="WeaverTests.InheritedLayouts.cs" />
+    <Compile Include="WeaverTests.ListValidation.cs" />
+    <Compile Include="WeaverTests.ListWeaving.cs" />
+    <Compile Include="WeaverTests.MarkerAndImportDeterminism.cs" />
+    <Compile Include="WeaverTests.MarkerAndVerification.cs" />
+    <Compile Include="WeaverTests.MathCollectionFixtures.cs" />
+    <Compile Include="WeaverTests.MathCollectionsAndAggregateRuntime.cs" />
+    <Compile Include="WeaverTests.ReferenceArraySnapshots.cs" />
+    <Compile Include="WeaverTests.ReferenceCollections.cs" />
+    <Compile Include="WeaverTests.ReferenceFieldsAndArraySafety.cs" />
+    <Compile Include="WeaverTests.ScalarAndReferenceFixtures.cs" />
+    <Compile Include="WeaverTests.StructElementReferenceReads.cs" />
+    <Compile Include="WeaverTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="WeaverTests.CollectionFixtures.cs" />
+    <Compile Include="WeaverTests.DictionarySetCollections.cs" />
+    <Compile Include="WeaverTests.ReferenceArrays.cs" />
+    <Compile Include="WeaverTests.ReferenceFields.cs" />
+  </ItemGroup>
+</Project>

@@ -13,6 +13,30 @@ pub const PROJECTS: [&str; 2] = [
     "dotnet/Acacia/Engine/Acacia.Engine.csproj",
     "dotnet/Acacia/Editor/Acacia.Editor.csproj",
 ];
+/// Every project the catalog splits by package, with the name of its sync
+/// report: the assemblies in [`PROJECTS`], then the test projects built
+/// against them, which a narrowed engine build compiles only the tests of
+/// its packages from.
+const MANAGED_PROJECTS: [(&str, &str); 6] = [
+    (PROJECTS[0], "managed-engine-sources"),
+    (PROJECTS[1], "managed-editor-sources"),
+    (
+        "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
+        "managed-engine-test-sources",
+    ),
+    (
+        "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
+        "managed-editor-test-sources",
+    ),
+    (
+        "dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj",
+        "managed-testing-test-sources",
+    ),
+    (
+        "dotnet/Acacia/Weaver/Tests/WeaverTests.csproj",
+        "managed-weaver-test-sources",
+    ),
+];
 /// Compile item metadata naming the engine packages that own a source's
 /// editor surfaces; the editor's source generator reads it.
 const EDITOR_OWNER_METADATA: &str = "AcaciaEnginePackages";
@@ -102,7 +126,9 @@ impl ManagedSourceCatalog {
             }
         }
         for project in &catalog.projects {
-            if !PROJECTS.contains(&project.project.as_str()) || !projects.insert(project.project.as_str()) {
+            if !MANAGED_PROJECTS.iter().any(|(known, _)| *known == project.project)
+                || !projects.insert(project.project.as_str())
+            {
                 return Err(format!("unknown or repeated managed project {}", project.project));
             }
             let mut files = BTreeSet::new();
@@ -136,8 +162,8 @@ impl ManagedSourceCatalog {
                 }
             }
         }
-        if projects != PROJECTS.into_iter().collect() {
-            return Err("managed source catalog must cover Engine and Editor".to_string());
+        if projects != MANAGED_PROJECTS.iter().map(|(project, _)| *project).collect() {
+            return Err("managed source catalog must cover every managed project".to_string());
         }
         Ok(catalog)
     }
@@ -326,12 +352,13 @@ pub fn sync_reports(root: &Path, write: bool) -> Result<Vec<EnginePackageSyncRep
         if drift && !write {
             mismatches.push("managed source rules differ; run just packages sync --write".into());
         }
+        let name = MANAGED_PROJECTS
+            .iter()
+            .find(|(known, _)| *known == project.project)
+            .map(|(_, name)| *name)
+            .expect("the catalog parse admits only managed projects");
         reports.push(EnginePackageSyncReport {
-            name: if project.project == PROJECTS[0] {
-                "managed-engine-sources"
-            } else {
-                "managed-editor-sources"
-            },
+            name,
             manifest: path,
             mismatches,
             updated: write && drift,

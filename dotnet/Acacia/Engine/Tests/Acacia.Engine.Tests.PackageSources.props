@@ -1,0 +1,671 @@
+<Project>
+  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Aabb2DTests.cs" />
+    <Compile Include="Aabb3DTests.cs" />
+    <Compile Include="AcaciaHttpCollection.cs" />
+    <Compile Include="AggregateRootWriteBatchTests.cs" />
+    <Compile Include="AnimationCurveValidationTests.cs" />
+    <Compile Include="AnimationCurveVectorColorTests.cs" />
+    <Compile Include="ApplicationApiTests.cs" />
+    <Compile Include="AssemblyInfo.cs" />
+    <Compile Include="AssetKeyTests.cs" />
+    <Compile Include="AsyncTests.cs" />
+    <Compile Include="BoundsIntTests.cs" />
+    <Compile Include="CollectionsFfiAvailability.cs" />
+    <Compile Include="CollisionFilterTests.cs" />
+    <Compile Include="ColorTests.cs" />
+    <Compile Include="DataAssetReferenceTypes.cs" />
+    <Compile Include="DebugProfilerApiValidationTests.cs" />
+    <Compile Include="DetachedScriptHarness.cs" />
+    <Compile Include="EaseEvaluatorTests.cs" />
+    <Compile Include="EngineAccessExceptionTests.cs" />
+    <Compile Include="EntityFrameCacheTests.cs" />
+    <Compile Include="FfiMetricsTests.cs" />
+    <Compile Include="InterfaceMisuseDiagnosticTests.cs" />
+    <Compile Include="LifecycleAmbientStateTests.cs" />
+    <Compile Include="ManagedHandleLifecycleTests.cs" />
+    <Compile Include="ManagedServiceStartGateTests.cs" />
+    <Compile Include="ManagedSha256Tests.cs" />
+    <Compile Include="MarshalHelperTests.cs" />
+    <Compile Include="MasterSaveTypes.cs" />
+    <Compile Include="NativeFfiFixture.cs" />
+    <Compile Include="NativeFfiRequirement.cs" />
+    <Compile Include="NativeFfiRequirementTests.cs" />
+    <Compile Include="NativeFfiRuntimeProbe.cs" />
+    <Compile Include="NativePluginFixture.cs" />
+    <Compile Include="NativePluginPInvokeTests.cs" />
+    <Compile Include="NativeTestFixtures.Animation.cs" />
+    <Compile Include="NativeTestFixtures.cs" />
+    <Compile Include="NodeBatchApiTests.cs" />
+    <Compile Include="NodeTests.cs" />
+    <Compile Include="ParityZoneOverride.cs" />
+    <Compile Include="PlaneFrustumTests.cs" />
+    <Compile Include="PlayModeEnterOmissionTests.cs" />
+    <Compile Include="PluginErrorTests.cs" />
+    <Compile Include="RectIntTests.cs" />
+    <Compile Include="ReloadLenientTests.cs" />
+    <Compile Include="ReloadSnapshotTests.cs" />
+    <Compile Include="ReloadTests.cs" />
+    <Compile Include="ScriptBindContainmentTests.cs" />
+    <Compile Include="ScriptCollectionCodecTests.cs" />
+    <Compile Include="ScriptCollectionLiveViewTests.Fakes.cs" />
+    <Compile Include="ScriptCollectionLiveViewTests.cs" />
+    <Compile Include="ScriptDispatchPacketTests.FailureHandling.cs" />
+    <Compile Include="ScriptDispatchPacketTests.LifecycleControl.cs" />
+    <Compile Include="ScriptDispatchPacketTests.Methods.cs" />
+    <Compile Include="ScriptDispatchPacketTests.PacketBuilders.cs" />
+    <Compile Include="ScriptDispatchPacketTests.cs" />
+    <Compile Include="ScriptForeignReferenceTests.cs" />
+    <Compile Include="ScriptImplicitWriteBatchTests.BoundaryResets.cs" />
+    <Compile Include="ScriptImplicitWriteBatchTests.Exchange.cs" />
+    <Compile Include="ScriptImplicitWriteBatchTests.FixedBlob.cs" />
+    <Compile Include="ScriptImplicitWriteBatchTests.References.cs" />
+    <Compile Include="ScriptImplicitWriteBatchTests.ResolutionConflicts.cs" />
+    <Compile Include="ScriptImplicitWriteBatchTests.SameValueWrites.cs" />
+    <Compile Include="ScriptImplicitWriteBatchTests.cs" />
+    <Compile Include="ScriptLifecycleDescriptorTests.cs" />
+    <Compile Include="ScriptOwnerCacheEpochTests.Eviction.cs" />
+    <Compile Include="ScriptOwnerCacheEpochTests.cs" />
+    <Compile Include="ScriptPacketDataPlaneCollection.cs" />
+    <Compile Include="ScriptPacketWireTests.cs" />
+    <Compile Include="ScriptReferenceFactoryRegistrationTests.cs" />
+    <Compile Include="ScriptReferenceGraphCaptureTests.cs" />
+    <Compile Include="ScriptReferenceHandleInstallTests.Retirement.cs" />
+    <Compile Include="ScriptReferenceHandleInstallTests.cs" />
+    <Compile Include="ScriptReferenceTransactionPacketTests.Exchange.cs" />
+    <Compile Include="ScriptReferenceTransactionPacketTests.FailuresAndLifecycle.cs" />
+    <Compile Include="ScriptReferenceTransactionPacketTests.Fixtures.cs" />
+    <Compile Include="ScriptReferenceTransactionPacketTests.cs" />
+    <Compile Include="ScriptRuntimeFieldMapTests.cs" />
+    <Compile Include="ScriptTransactionDigestTests.cs" />
+    <Compile Include="SerializationFixtures.cs" />
+    <Compile Include="SerializationGoldenTests.Reader.cs" />
+    <Compile Include="SerializationGoldenTests.RustTree.cs" />
+    <Compile Include="SerializationGoldenTests.Tags.cs" />
+    <Compile Include="SerializationGoldenTests.TreeHelpers.cs" />
+    <Compile Include="SerializationGoldenTests.cs" />
+    <Compile Include="SourceGeneratorTests.Agentic.cs" />
+    <Compile Include="SourceGeneratorTests.AggregateInheritance.cs" />
+    <Compile Include="SourceGeneratorTests.ClosedGenericAggregate.cs" />
+    <Compile Include="SourceGeneratorTests.ComponentEditors.cs" />
+    <Compile Include="SourceGeneratorTests.CrossAssemblyReference.cs" />
+    <Compile Include="SourceGeneratorTests.CrossAssemblyReferenceStorage.cs" />
+    <Compile Include="SourceGeneratorTests.DataAssetDiagnostics.cs" />
+    <Compile Include="SourceGeneratorTests.DataAssetReferences.cs" />
+    <Compile Include="SourceGeneratorTests.DiagnosticCatalog.cs" />
+    <Compile Include="SourceGeneratorTests.EditorDeclarations.cs" />
+    <Compile Include="SourceGeneratorTests.EditorFixture.cs" />
+    <Compile Include="SourceGeneratorTests.EditorGizmos.cs" />
+    <Compile Include="SourceGeneratorTests.EditorIcons.cs" />
+    <Compile Include="SourceGeneratorTests.EditorImporters.cs" />
+    <Compile Include="SourceGeneratorTests.EditorProcessors.cs" />
+    <Compile Include="SourceGeneratorTests.EditorShortcuts.cs" />
+    <Compile Include="SourceGeneratorTests.EditorWindows.cs" />
+    <Compile Include="SourceGeneratorTests.EngineTypeMetadata.cs" />
+    <Compile Include="SourceGeneratorTests.EnumFields.cs" />
+    <Compile Include="SourceGeneratorTests.ExecutionOrder.cs" />
+    <Compile Include="SourceGeneratorTests.FieldDrawers.cs" />
+    <Compile Include="SourceGeneratorTests.FieldInclusion.cs" />
+    <Compile Include="SourceGeneratorTests.FormerNameDiagnostics.cs" />
+    <Compile Include="SourceGeneratorTests.FormerScriptNames.cs" />
+    <Compile Include="SourceGeneratorTests.IdentityAndManifests.cs" />
+    <Compile Include="SourceGeneratorTests.InspectorAttributes.cs" />
+    <Compile Include="SourceGeneratorTests.MangledNames.cs" />
+    <Compile Include="SourceGeneratorTests.NativeFormerNames.cs" />
+    <Compile Include="SourceGeneratorTests.ScriptMethods.cs" />
+    <Compile Include="SourceGeneratorTests.SharedHelpers.cs" />
+    <Compile Include="SourceGeneratorTests.TypeIdPins.cs" />
+    <Compile Include="SourceGeneratorTests.WindowSerialization.cs" />
+    <Compile Include="SourceGeneratorTests.ZoneOverrides.cs" />
+    <Compile Include="TagQueryTests.cs" />
+    <Compile Include="TestDataAssets.cs" />
+    <Compile Include="TestDataPayload.cs" />
+    <Compile Include="TestEvent.cs" />
+    <Compile Include="TimelineFfiAvailability.cs" />
+    <Compile Include="Transform2DPoseTests.cs" />
+    <Compile Include="TransformBatchApiTests.cs" />
+    <Compile Include="TransformFrameCacheTests.cs" />
+    <Compile Include="TreeScriptRootTests.cs" />
+    <Compile Include="TreeSerializerTests.Callbacks.cs" />
+    <Compile Include="TreeSerializerTests.Collections.cs" />
+    <Compile Include="TreeSerializerTests.FormerNames.cs" />
+    <Compile Include="TreeSerializerTests.Reads.cs" />
+    <Compile Include="TreeSerializerTests.References.cs" />
+    <Compile Include="TreeSerializerTests.Types.cs" />
+    <Compile Include="TreeSerializerTests.Versions.cs" />
+    <Compile Include="TrustedPlatformReferences.cs" />
+    <Compile Include="UnifiedComponentLookupTests.cs" />
+    <Compile Include="Vector3IntTests.cs" />
+    <Compile Include="VideoFfiAvailability.cs" />
+    <Compile Include="Zone2DTests.cs" />
+    <Compile Include="Zone3DTests.cs" />
+    <Compile Include="ZoneGeometryTests.cs" />
+    <Compile Include="ZoneOverrideRuntimeTests.World.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
+    <Compile Include="AnimationTaskBindingTests.cs" />
+    <Compile Include="AnimationTaskTestSupport.cs" />
+    <Compile Include="PlaybackTaskTests.cs" />
+    <Compile Include="PoseParameterTaskTests.cs" />
+    <Compile Include="PoseTaskTests.cs" />
+    <Compile Include="SpriteTaskTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
+    <Compile Include="SourceGeneratorTests.RegistrationAndPersistence.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
+    <Compile Include="AnimationApiNamingTests.cs" />
+    <Compile Include="AnimationGraphApiTests.cs" />
+    <Compile Include="AnimationNativeWorld.cs" />
+    <Compile Include="AnimationRuntimeTests.cs" />
+    <Compile Include="SpritePlaybackTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="EventTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="SourceGeneratorTests.MorphBindings.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D;'))))">
+    <Compile Include="AnimationBoneLookupTests.cs" />
+    <Compile Include="AnimationCheckpointTests.cs" />
+    <Compile Include="AnimationPlaybackTests.cs" />
+    <Compile Include="AnimationRetargetApiTests.cs" />
+    <Compile Include="AnimationSoftReachTests.cs" />
+    <Compile Include="Animator3DLodTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
+    <Compile Include="ComponentEnablementTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="NativeComponentCacheTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
+    <Compile Include="TweenAudioTargetTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO;'))))">
+    <Compile Include="AudioAmbisonicsTests.cs" />
+    <Compile Include="AudioAnalysisTests.cs" />
+    <Compile Include="AudioApiTests.cs" />
+    <Compile Include="AudioAutomationTests.cs" />
+    <Compile Include="AudioBackendTests.cs" />
+    <Compile Include="AudioBankTests.cs" />
+    <Compile Include="AudioCaptureTests.cs" />
+    <Compile Include="AudioChannelLayoutTests.cs" />
+    <Compile Include="AudioClipAnalysisTests.cs" />
+    <Compile Include="AudioClipAssetTests.cs" />
+    <Compile Include="AudioCommandCaptureTests.cs" />
+    <Compile Include="AudioCommandReplayResultsTests.cs" />
+    <Compile Include="AudioConcurrencyTests.cs" />
+    <Compile Include="AudioDeviceListChangeTests.cs" />
+    <Compile Include="AudioDevicesTests.cs" />
+    <Compile Include="AudioEffectParameterTests.cs" />
+    <Compile Include="AudioEventApiTests.cs" />
+    <Compile Include="AudioEventDispatcherTests.cs" />
+    <Compile Include="AudioFileRecordingTests.cs" />
+    <Compile Include="AudioGranularTests.cs" />
+    <Compile Include="AudioInputTests.cs" />
+    <Compile Include="AudioInspectionTests.cs" />
+    <Compile Include="AudioListenerTests.cs" />
+    <Compile Include="AudioLiveUpdateTests.cs" />
+    <Compile Include="AudioModulationTests.cs" />
+    <Compile Include="AudioOscillatorTests.cs" />
+    <Compile Include="AudioOutputTests.cs" />
+    <Compile Include="AudioPcmStreamTests.cs" />
+    <Compile Include="AudioPcmTests.cs" />
+    <Compile Include="AudioPlayOptionsTests.cs" />
+    <Compile Include="AudioPresetTests.cs" />
+    <Compile Include="AudioProcessorTests.cs" />
+    <Compile Include="AudioRecordingTests.cs" />
+    <Compile Include="AudioScheduleTests.cs" />
+    <Compile Include="AudioSnapshotApiTests.cs" />
+    <Compile Include="AudioSourceGraphCompositionTests.cs" />
+    <Compile Include="AudioSourceGraphPlaybackTests.cs" />
+    <Compile Include="AudioSourceGraphTests.cs" />
+    <Compile Include="AudioSpatializerTests.cs" />
+    <Compile Include="AudioStreamBufferTests.cs" />
+    <Compile Include="AudioStreamBufferingTests.cs" />
+    <Compile Include="AudioTapeTests.cs" />
+    <Compile Include="AudioTimeStretchTests.cs" />
+    <Compile Include="AudioVoiceMonitorTests.cs" />
+    <Compile Include="MidiBankTests.cs" />
+    <Compile Include="MidiDeviceTests.cs" />
+    <Compile Include="MidiFileTests.cs" />
+    <Compile Include="MidiSamplerTests.cs" />
+    <Compile Include="MidiTests.cs" />
+    <Compile Include="NativeErrorsTests.cs" />
+    <Compile Include="SourceGeneratorTests.AudioBuses.cs" />
+    <Compile Include="ZoneOverrideRuntimeTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="Tier1FieldWeaveTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="AgentBrainAuthoringTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR;'))))">
+    <Compile Include="AgentBrainFixtures.cs" />
+    <Compile Include="AgentBrainSemanticTests.cs" />
+    <Compile Include="BehaviorAlternationTests.cs" />
+    <Compile Include="BehaviorApiValidationTests.cs" />
+    <Compile Include="BehaviorClockAndFeedbackTests.cs" />
+    <Compile Include="BehaviorDebugTests.cs" />
+    <Compile Include="BehaviorFsmParityTests.cs" />
+    <Compile Include="BehaviorFsmSnapshotTests.cs" />
+    <Compile Include="BehaviorLifecycleTests.cs" />
+    <Compile Include="BehaviorParallelRegionsTests.cs" />
+    <Compile Include="BehaviorSwapAndDeterminismTests.cs" />
+    <Compile Include="BehaviorTaskBindingTests.cs" />
+    <Compile Include="BehaviorTaskConfigTests.cs" />
+    <Compile Include="BehaviorTaskFixtures.cs" />
+    <Compile Include="BehaviorTaskGeneratorTests.cs" />
+    <Compile Include="BehaviorTaskLifecycleTests.cs" />
+    <Compile Include="BehaviorTreeTests.cs" />
+    <Compile Include="LeafBindingDiagnosticTests.cs" />
+    <Compile Include="LeafBindingTests.cs" />
+    <Compile Include="ManagedBehaviorOracle.BehaviorTree.cs" />
+    <Compile Include="ManagedBehaviorOracle.Clock.cs" />
+    <Compile Include="ManagedBehaviorOracle.Decorators.cs" />
+    <Compile Include="ManagedBehaviorOracle.Fsm.cs" />
+    <Compile Include="ManagedBehaviorOracle.Leaves.cs" />
+    <Compile Include="ManagedBehaviorOracle.cs" />
+    <Compile Include="ManagedBrainDriver.cs" />
+    <Compile Include="SourceGeneratorTests.InheritedFields.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="SourceGeneratorTests.BuiltInScriptIcons.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="Cinemachine/CinemachineApiValidationTests.cs" />
+    <Compile Include="Cinemachine/CinemachineRegistrationTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))))">
+    <Compile Include="Cinemachine/CameraBlend2DTests.cs" />
+    <Compile Include="Cinemachine/CameraBrain2DResolveTests.cs" />
+    <Compile Include="Cinemachine/CameraState2DTests.cs" />
+    <Compile Include="Cinemachine/VirtualCamera2DRegistryTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CAMERAS;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="Cinemachine/BlendTraceSnapshotTests.cs" />
+    <Compile Include="Cinemachine/CameraBlendTests.cs" />
+    <Compile Include="Cinemachine/CameraBrainDutchTests.cs" />
+    <Compile Include="Cinemachine/CameraBrainResolveTests.cs" />
+    <Compile Include="Cinemachine/CameraChannelTests.cs" />
+    <Compile Include="Cinemachine/CameraStateTests.cs" />
+    <Compile Include="Cinemachine/SplineMathTests.cs" />
+    <Compile Include="Cinemachine/VirtualCameraRegistryTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="RenderingApiValidationTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS;'))))">
+    <Compile Include="CollectionsBvhTreeTests.cs" />
+    <Compile Include="CollectionsKdTreeTests.cs" />
+    <Compile Include="CollectionsRingBufferTests.cs" />
+    <Compile Include="CollectionsSpatialMapTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_POST;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
+    <Compile Include="MeshCollider3DTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
+    <Compile Include="AtmosphereMediumTests.cs" />
+    <Compile Include="EnvironmentApiValidationTests.cs" />
+    <Compile Include="VolumetricCloudsTests.cs" />
+    <Compile Include="VolumetricFogTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="SourceGeneratorTests.EditorPluginContext.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER;'))))">
+    <Compile Include="HttpFoundationTests.Fixtures.cs" />
+    <Compile Include="HttpFoundationTests.Lifecycle.cs" />
+    <Compile Include="HttpFoundationTests.OutboundAndWorldQueue.cs" />
+    <Compile Include="HttpFoundationTests.cs" />
+    <Compile Include="HttpGeneratorTests.cs" />
+    <Compile Include="HttpNativeWireTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
+    <Compile Include="SourceGeneratorTests.GeneratorSnapshots.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
+    <Compile Include="SourceGeneratorTests.InputDiagnostics.cs" />
+    <Compile Include="SourceGeneratorTests.InputFixedStep.cs" />
+    <Compile Include="SourceGeneratorTests.InputFrameRpc.cs" />
+    <Compile Include="SourceGeneratorTests.SerializationGoldens.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="ProjectSettingsTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
+    <Compile Include="InputBindingTests.Lifetime.cs" />
+    <Compile Include="InputBindingTests.cs" />
+    <Compile Include="InputProviderTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="DataAssetTests.Fixtures.cs" />
+    <Compile Include="DataAssetTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="TextInputSessionTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
+    <Compile Include="InputActionContextTests.cs" />
+    <Compile Include="InputActionEventTests.cs" />
+    <Compile Include="InputActionHandleTests.cs" />
+    <Compile Include="InputActionProviderTests.cs" />
+    <Compile Include="InputCallbackDispatcherTests.cs" />
+    <Compile Include="InputContextTests.cs" />
+    <Compile Include="InputControlPathTests.cs" />
+    <Compile Include="InputDebuggerTests.cs" />
+    <Compile Include="InputDevicesTests.cs" />
+    <Compile Include="InputDispatcherPlayExitTests.cs" />
+    <Compile Include="InputFixedStepTests.cs" />
+    <Compile Include="InputHandlerOwnershipTests.cs" />
+    <Compile Include="InputKeyHashTests.cs" />
+    <Compile Include="InputLocalUserTests.cs" />
+    <Compile Include="InputRumbleTests.cs" />
+    <Compile Include="InputSchemeBatchTests.cs" />
+    <Compile Include="InputTouchTests.cs" />
+    <Compile Include="InputTraceTests.cs" />
+    <Compile Include="InputValueTests.cs" />
+    <Compile Include="KeyTableTests.cs" />
+    <Compile Include="NativeInputWorld.cs" />
+    <Compile Include="SchemeChangedDispatcherTests.cs" />
+    <Compile Include="SourceGeneratorTests.ControlSchemes.cs" />
+    <Compile Include="SourceGeneratorTests.InputControls.cs" />
+    <Compile Include="SourceGeneratorTests.InputHandles.cs" />
+    <Compile Include="SourceGeneratorTests.InputMapIdentity.cs" />
+    <Compile Include="SourceGeneratorTests.InputProviders.cs" />
+    <Compile Include="SourceGeneratorTests.ProviderLayouts.cs" />
+    <Compile Include="SourceGeneratorTests.ReferenceValidationAndHashes.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D;'))))">
+    <Compile Include="Light2DLayoutTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;'))))">
+    <Compile Include="NavMeshTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D;'))))">
+    <Compile Include="NavMeshBuilder2DTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D;'))))">
+    <Compile Include="NavMeshBuilderTests.cs" />
+    <Compile Include="NavMeshDebugTests.cs" />
+    <Compile Include="NavMeshStressTests.cs" />
+    <Compile Include="TiledNavMeshTests.cs" />
+    <Compile Include="TiledStreamingScenarioTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
+    <Compile Include="SourceGeneratorTests.PersistenceAndAggregates.cs" />
+    <Compile Include="SourceGeneratorTests.TypeIdShapes.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="LayoutTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING;'))))">
+    <Compile Include="NativeNetworkHarness.cs" />
+    <Compile Include="NetTypeRegistryUnloadTests.cs" />
+    <Compile Include="NetworkAbiTests.cs" />
+    <Compile Include="NetworkAuthenticationTests.TransportIntegration.cs" />
+    <Compile Include="NetworkAuthenticationTests.cs" />
+    <Compile Include="NetworkPlayExitTests.cs" />
+    <Compile Include="NetworkingIntegrationTests.ApiAndTeardown.cs" />
+    <Compile Include="NetworkingIntegrationTests.CapacityAndFairness.cs" />
+    <Compile Include="NetworkingIntegrationTests.EcsBridge.cs" />
+    <Compile Include="NetworkingIntegrationTests.Identity.cs" />
+    <Compile Include="NetworkingIntegrationTests.Listeners.cs" />
+    <Compile Include="NetworkingIntegrationTests.NativeWire.cs" />
+    <Compile Include="NetworkingIntegrationTests.RoutingAndThreading.cs" />
+    <Compile Include="NetworkingIntegrationTests.ScriptRpc.cs" />
+    <Compile Include="NetworkingIntegrationTests.StateAndBudgets.cs" />
+    <Compile Include="NetworkingIntegrationTests.TestBackends.cs" />
+    <Compile Include="NetworkingIntegrationTests.WebSocketAndHost.cs" />
+    <Compile Include="NetworkingIntegrationTests.cs" />
+    <Compile Include="NetworkingWireFormTests.NetSerializable.cs" />
+    <Compile Include="NetworkingWireFormTests.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingAndRuntime.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingCustom.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingEnums.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingGenerics.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingIdentity.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingRecursion.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingReferences.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingSequences.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingSignatures.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingStructs.cs" />
+    <Compile Include="SourceGeneratorTests.NetworkingValues.cs" />
+    <Compile Include="SourceGeneratorTests.ReplicatedNetSerializable.cs" />
+    <Compile Include="SourceGeneratorTests.ScriptRpc.cs" />
+    <Compile Include="SourceGeneratorTests.cs" />
+    <Compile Include="Support/ManagedWebSocketCloseWorkload.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))))">
+    <Compile Include="ParticleApiValidationTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D;'))))">
+    <Compile Include="ParticleApiSurfaceTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
+    <Compile Include="PersistenceTests.cs" />
+    <Compile Include="SerializationGoldenTests.Persistence.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PERSISTENCE;'))))">
+    <Compile Include="SaveReferenceOrderTests.cs" />
+    <Compile Include="SerializationGoldenTests.MasterSave.cs" />
+    <Compile Include="SerializationGoldenTests.SlotFiles.cs" />
+    <Compile Include="SourceGeneratorTests.ConstructorRule.cs" />
+    <Compile Include="SourceGeneratorTests.PersistenceRoots.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="ProjectSettingsTests.EnumNames.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
+    <Compile Include="PhysicsApiTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D;'))))">
+    <Compile Include="ScriptDispatchPacketTests.ControlOrdering.cs" />
+    <Compile Include="ScriptReferenceTransactionPacketTests.Physics3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="DataValueReaderAssetRefTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))))">
+    <Compile Include="GizmosApiTests.cs" />
+    <Compile Include="GraphicsRuntimeInfoTests.cs" />
+    <Compile Include="ScreenCaptureTests.cs" />
+    <Compile Include="SerializationGoldenTests.Tree.cs" />
+    <Compile Include="SourceGeneratorTests.TreeCodecs.cs" />
+    <Compile Include="SourceGeneratorTests.TreeScriptRoots.cs" />
+    <Compile Include="TextureFromImageTests.cs" />
+    <Compile Include="TreeLeafSet.cs" />
+    <Compile Include="TreeSerializerTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="ProjectSettingsTests.RendererFeatures.Validation.cs" />
+    <Compile Include="ProjectSettingsTests.RendererFeatures.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
+    <Compile Include="TweenCameraTargetTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="AcaciaRenderPipelineDefaultTests.cs" />
+    <Compile Include="CameraOutputApiTests.cs" />
+    <Compile Include="ZoneQueryRuntimeTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="ProjectSettingsTests.Renderer2D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="ContactShadowOverrideTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
+    <Compile Include="TweenMaterialTargetTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D;'))))">
+    <Compile Include="AreaLightApiTests.cs" />
+    <Compile Include="AssetRefTests.cs" />
+    <Compile Include="AtmosphereLightTests.cs" />
+    <Compile Include="CameraEffectOverrideTests.cs" />
+    <Compile Include="DiffusionProfileApiTests.cs" />
+    <Compile Include="EnvironmentEffectsTests.cs" />
+    <Compile Include="LightmapDataTests.cs" />
+    <Compile Include="LightmapUvImportSettingsTests.cs" />
+    <Compile Include="MeshApiTests.cs" />
+    <Compile Include="PbrLobeApiTests.cs" />
+    <Compile Include="ProbeVolumeTests.cs" />
+    <Compile Include="ReferenceFieldSerializationTests.cs" />
+    <Compile Include="ReflectionProbeTests.cs" />
+    <Compile Include="RendererGlobalIlluminationTests.cs" />
+    <Compile Include="SkyFeatureTests.cs" />
+    <Compile Include="SourceGeneratorTests.Collections.cs" />
+    <Compile Include="SourceGeneratorTests.DefaultsAndReferences.cs" />
+    <Compile Include="SourceGeneratorTests.EditorTools.cs" />
+    <Compile Include="SourceGeneratorTests.MaterialBindings.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))))">
+    <Compile Include="Terrain2DTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
+    <Compile Include="TerrainApiValidationTests.cs" />
+    <Compile Include="TerrainEditorTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;'))))">
+    <Compile Include="TileDataTests.cs" />
+    <Compile Include="Tilemap2DApiTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))))">
+    <Compile Include="CellOrientationTests.cs" />
+    <Compile Include="TileData3DTests.cs" />
+    <Compile Include="Tilemap3DApiTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE;'))))">
+    <Compile Include="AnimationCurveTests.cs" />
+    <Compile Include="AnimationPropertyGeneratorTests.cs" />
+    <Compile Include="AnimationPropertyGeneratorTryReadTests.cs" />
+    <Compile Include="AudioMixerSettingsTests.cs" />
+    <Compile Include="BinaryValueReaderTests.cs" />
+    <Compile Include="DataAssetTests.References.cs" />
+    <Compile Include="DataBridgeDiagnosticTests.cs" />
+    <Compile Include="DataBridgeRegistrationTests.cs" />
+    <Compile Include="DataValueReaderScalarTests.cs" />
+    <Compile Include="DataValueReaderTests.cs" />
+    <Compile Include="GlobalUsings.cs" />
+    <Compile Include="MethodCallBinderTests.cs" />
+    <Compile Include="ProjectSettingsTests.DataAssets.cs" />
+    <Compile Include="ProjectSettingsTests.NativeKeys.cs" />
+    <Compile Include="RuntimeReferenceApiValidationTests.cs" />
+    <Compile Include="SourceGeneratorTests.EngineScripts.cs" />
+    <Compile Include="TestDataPayload.Toml.cs" />
+    <Compile Include="TimelineAnimationOverrideTests.cs" />
+    <Compile Include="TimelineAudioClipTests.cs" />
+    <Compile Include="TimelineAudioTrackBinderTests.cs" />
+    <Compile Include="TimelineAuthoredDocuments.cs" />
+    <Compile Include="TimelineAutoRegistrationTests.cs" />
+    <Compile Include="TimelineBinderTests.cs" />
+    <Compile Include="TimelineBlendCoordinatorTests.cs" />
+    <Compile Include="TimelineBlendFlushTests.cs" />
+    <Compile Include="TimelineBlendOwnershipTests.cs" />
+    <Compile Include="TimelineCallbackFailureTests.cs" />
+    <Compile Include="TimelineCheckpointTests.cs" />
+    <Compile Include="TimelineClipBuilderRegistryTests.cs" />
+    <Compile Include="TimelineClipLifecycleTests.cs" />
+    <Compile Include="TimelineClipRestoreTests.cs" />
+    <Compile Include="TimelineContinuousBlendTests.cs" />
+    <Compile Include="TimelineDataModelTests.cs" />
+    <Compile Include="TimelineDiscreteBlendTests.cs" />
+    <Compile Include="TimelineDiscreteKeyLoadTests.cs" />
+    <Compile Include="TimelineDiscretePropertyTrackTests.cs" />
+    <Compile Include="TimelineEditorDocumentTests.cs" />
+    <Compile Include="TimelineExtrapolationTests.cs" />
+    <Compile Include="TimelineFailureModeTests.cs" />
+    <Compile Include="TimelineHotReloadTests.cs" />
+    <Compile Include="TimelineIntegrationTests.cs" />
+    <Compile Include="TimelineLiveEngineTests.cs" />
+    <Compile Include="TimelinePlayerAuthoringTests.cs" />
+    <Compile Include="TimelinePlayerExtrapolationTests.cs" />
+    <Compile Include="TimelinePlayerIsolationTests.cs" />
+    <Compile Include="TimelinePlayerTests.cs" />
+    <Compile Include="TimelinePropertyRestoreTests.cs" />
+    <Compile Include="TimelinePropertyTrackTests.cs" />
+    <Compile Include="TimelinePropertyTrackUnloadTests.cs" />
+    <Compile Include="TimelineReplayTests.cs" />
+    <Compile Include="TimelineRuntimeLoadTests.cs" />
+    <Compile Include="TimelineSamplerTests.cs" />
+    <Compile Include="TimelineSnapshotTests.cs" />
+    <Compile Include="TimelineStoreBinder.cs" />
+    <Compile Include="TimelineTestHelpers.cs" />
+    <Compile Include="TimelineTestPlayers.cs" />
+    <Compile Include="TimelineTomlLoaderTests.MarkersAndEnums.cs" />
+    <Compile Include="TimelineTomlLoaderTests.Validation.cs" />
+    <Compile Include="TimelineTomlLoaderTests.cs" />
+    <Compile Include="TimelineTomlTextTests.cs" />
+    <Compile Include="TimelineValidatorTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="TweenUiTargetTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TWEENING;'))))">
+    <Compile Include="EcsPlayExitTests.cs" />
+    <Compile Include="TweenAllocationTests.cs" />
+    <Compile Include="TweenApiTests.cs" />
+    <Compile Include="TweenBindingTests.cs" />
+    <Compile Include="TweenCallbackDeliveryTests.cs" />
+    <Compile Include="TweenCancellationTests.cs" />
+    <Compile Include="TweenCapacityTests.cs" />
+    <Compile Include="TweenDiagnosticsTests.cs" />
+    <Compile Include="TweenDispatchReportTests.cs" />
+    <Compile Include="TweenEffectTests.cs" />
+    <Compile Include="TweenErrorTests.cs" />
+    <Compile Include="TweenGroupRepeatTests.cs" />
+    <Compile Include="TweenHandleContractTests.cs" />
+    <Compile Include="TweenHostDispatchTests.cs" />
+    <Compile Include="TweenIdentityTests.cs" />
+    <Compile Include="TweenIntegrationContractTests.cs" />
+    <Compile Include="TweenNativeLifecycleTests.cs" />
+    <Compile Include="TweenNativeTimelineTests.Channels.cs" />
+    <Compile Include="TweenNativeTimelineTests.Curves.cs" />
+    <Compile Include="TweenNativeTimelineTests.Helpers.cs" />
+    <Compile Include="TweenNativeTimelineTests.Seek.cs" />
+    <Compile Include="TweenNativeTimelineTests.cs" />
+    <Compile Include="TweenNotificationOrderTests.cs" />
+    <Compile Include="TweenOutputTests.cs" />
+    <Compile Include="TweenOwnershipTests.cs" />
+    <Compile Include="TweenPreparedClipTests.cs" />
+    <Compile Include="TweenPreviewTests.cs" />
+    <Compile Include="TweenRepeatTests.cs" />
+    <Compile Include="TweenResetReportTests.cs" />
+    <Compile Include="TweenSequenceEasingTests.cs" />
+    <Compile Include="TweenSequenceTests.cs" />
+    <Compile Include="TweenSerializationTests.cs" />
+    <Compile Include="TweenTypedBindingTests.cs" />
+    <Compile Include="TweenWaitAssertions.cs" />
+    <Compile Include="TweenWaitRetirementTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="AssetCatalogTypeIdentityTests.cs" />
+    <Compile Include="TextRendererApiTests.cs" />
+    <Compile Include="TypeHierarchyTests.cs" />
+    <Compile Include="UIActionBatchDecoderTests.cs" />
+    <Compile Include="UICanvasImageTests.cs" />
+    <Compile Include="UICanvasMountTests.cs" />
+    <Compile Include="UIPresentationApiValidationTests.cs" />
+    <Compile Include="UIScreenStackTests.cs" />
+    <Compile Include="UiCanonicalMessageTests.cs" />
+    <Compile Include="UiPropertyReadTests.cs" />
+    <Compile Include="UiPropertyValueTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO;'))))">
+    <Compile Include="VideoApiTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WATER;'))))">
+    <Compile Include="WaterApiValidationTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW;'))))">
+    <Compile Include="AppRuntimeApiValidationTests.cs" />
+    <Compile Include="WindowSizingTests.cs" />
+  </ItemGroup>
+</Project>

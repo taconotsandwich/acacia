@@ -272,4 +272,23 @@ class_name = "SharedMorphs"
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out output, out _);
         return Assert.Single(driver.GetRunResult().Results);
     }
+
+    [Fact]
+    public void SharedHelpers_MorphTargetNameWithLineSeparatorCompiles()
+    {
+        string descriptor = LapwingHeadDescriptor.Replace(
+            "vrc.v_ih", "vrc.v" + LineSeparator + "ih", StringComparison.Ordinal);
+
+        GeneratorRunResult result = RunMorphGenerator(
+            "Lapwing.Game",
+            out Compilation output,
+            new InMemoryAdditionalText("/tmp/LapwingHead.acaciadata", descriptor));
+
+        Assert.Empty(result.Diagnostics);
+        string source = Assert.Single(result.GeneratedSources).SourceText.ToString();
+        Assert.DoesNotContain(LineSeparator, source);
+        Assert.DoesNotContain(
+            output.GetDiagnostics(TestContext.Current.CancellationToken),
+            diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
+    }
 }

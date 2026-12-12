@@ -535,31 +535,4 @@ public sealed partial class WeaverTests
             error.Message);
         Assert.Contains("Rebuild from an unweaved original", error.Message);
     }
-
-    [Theory]
-    [InlineData(CollectionFixtureFlaw.DictionaryLdflda, "managed address")]
-    [InlineData(CollectionFixtureFlaw.SetLdflda, "managed address")]
-    [InlineData(CollectionFixtureFlaw.ConcreteDictionarySink, "concrete Dictionary")]
-    [InlineData(CollectionFixtureFlaw.ConcreteProjectionSink, "Keys")]
-    [InlineData(CollectionFixtureFlaw.CollectionsMarshal, "CollectionsMarshal")]
-    [InlineData(CollectionFixtureFlaw.CustomComparer, "custom comparer")]
-    [InlineData(CollectionFixtureFlaw.UnsupportedMember, "no live-view equivalent")]
-    [InlineData(CollectionFixtureFlaw.ObjectSink, "concrete Dictionary")]
-    [InlineData(CollectionFixtureFlaw.ReferenceEqualsNull, "System.Object::ReferenceEquals")]
-    [InlineData(CollectionFixtureFlaw.GetType, "System.Object::GetType")]
-    [InlineData(CollectionFixtureFlaw.SetObjectSink, "concrete HashSet")]
-    [InlineData(CollectionFixtureFlaw.MixedProjectionProducer, "mixed or non-woven projection producers")]
-    [InlineData(CollectionFixtureFlaw.MixedDictionaryEnumeratorProducer, "mixed or non-woven collection producers")]
-    [InlineData(CollectionFixtureFlaw.MixedSetEnumeratorProducer, "mixed or non-woven collection producers")]
-    [InlineData(CollectionFixtureFlaw.MixedCompoundDictionaryLocal, "concrete Dictionary")]
-    [InlineData(CollectionFixtureFlaw.CompoundDictionaryLocalAddress, "concrete Dictionary")]
-    public void Tier45_collection_misuse_is_rejected_loudly(
-        CollectionFixtureFlaw flaw, string expected)
-    {
-        var dll = BuildTier45CollectionFixtureAssembly(flaw: flaw);
-        var error = Assert.Throws<WeaverException>(
-            () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
-        Assert.Contains(expected, error.Message);
-        Assert.Contains(CollectionScriptFqn, error.Message);
-    }
 }

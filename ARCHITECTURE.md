@@ -82,9 +82,9 @@ importers such as `acacia-import-gltf` are `tooling`; the
 `acacia-platform-*` packages are `platform`, over `acacia-platform-build`.
 A project enables packages in `acacia.toml` (`[engine.packages] enabled`),
 and resolution adds their `requires`. `managed-sources.toml`, beside it,
-assigns every C# source of `Acacia.Engine` and `Acacia.Editor` to the
-packages it needs; code within a file is guarded by
-`ACACIA_ENGINE_PACKAGE_*` defines.
+assigns every C# source of `Acacia.Engine`, `Acacia.Editor` and the C#
+test projects built against them to the packages it needs; code within a
+file is guarded by `ACACIA_ENGINE_PACKAGE_*` defines.
 
 Only the composition roots name every package. `just packages sync --write`
 generates what they say about packages from the two catalogs:
@@ -95,7 +95,7 @@ generates what they say about packages from the two catalogs:
 | Registration of each package's editor crates | `src/package_editors.rs` in `acacia-editor-app`, `acacia-editor-cli` and `acacia-play-child` |
 | Registration of each package's `-ffi` crate | `crates/acacia-script-cs/src/package_ffi.rs` |
 | Linked packages and their shaders for acceptance | `crates/acacia-acceptance/src/linked_packages.rs`, `crates/acacia-acceptance/tests/integration/package_shaders.rs` |
-| The C# sources of each package | `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props` |
+| The C# sources of each package | `dotnet/Acacia/{Engine,Editor}/Acacia.{Engine,Editor}.PackageSources.props`, and a `.PackageSources.props` beside each C# test project |
 
 The editor engine profiles (`core`, `editor-core`, `2d`, `3d`, `headless`,
 `full`) are TOML files in `crates/acacia-engine-packages/profiles/editor/`.

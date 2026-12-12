@@ -297,20 +297,4 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain("Secret", source, StringComparison.Ordinal);
         Assert.DoesNotContain("Cache", source, StringComparison.Ordinal);
     }
-
-    private static GeneratorRunResult RunTreeCodecGenerator(
-        string userCode,
-        out Compilation outputCompilation,
-        out ImmutableArray<Diagnostic> diagnostics)
-    {
-        CSharpCompilation compilation = CSharpCompilation.Create(
-            "TreeCodecGeneratorTest",
-            new[] { CSharpSyntaxTree.ParseText(userCode) },
-            PlatformReferences(),
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
-
-        GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() });
-        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
-        return Assert.Single(driver.GetRunResult().Results);
-    }
 }

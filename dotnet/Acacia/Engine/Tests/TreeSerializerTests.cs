@@ -295,11 +295,4 @@ public partial class TreeSerializerTests
             new Dictionary<string, object> { ["damageType"] = "Lightning", ["power"] = 9L },
         },
     };
-
-    private static T Read<T>(Dictionary<string, object> table, TreeLoadMode mode) =>
-        TreeSerializer.Read<T>(BinaryValueWriter.EncodeTable(table), mode);
-
-    private static Dictionary<string, object> Null() => new() { ["$null"] = true };
-
-    private static void AssertNull(object node) => Assert.Equal(Null(), node);
 }

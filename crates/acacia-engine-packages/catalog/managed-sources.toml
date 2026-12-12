@@ -1342,3 +1342,1037 @@ files = [
   "Tilemap3D/Tilemap3DPaintTool.Boxes.cs",
   "Tilemap3D/Tilemap3DPaletteOverlay.cs",
 ]
+
+[[projects]]
+project = "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj"
+excluded_directories = ["bin", "obj"]
+
+[[projects.groups]]
+requirements = []
+files = [
+  "Aabb2DTests.cs",
+  "Aabb3DTests.cs",
+  "AcaciaHttpCollection.cs",
+  "AggregateRootWriteBatchTests.cs",
+  "AnimationCurveValidationTests.cs",
+  "AnimationCurveVectorColorTests.cs",
+  "ApplicationApiTests.cs",
+  "AssemblyInfo.cs",
+  "AssetKeyTests.cs",
+  "AsyncTests.cs",
+  "BoundsIntTests.cs",
+  "CollectionsFfiAvailability.cs",
+  "CollisionFilterTests.cs",
+  "ColorTests.cs",
+  "DataAssetReferenceTypes.cs",
+  "DebugProfilerApiValidationTests.cs",
+  "DetachedScriptHarness.cs",
+  "EaseEvaluatorTests.cs",
+  "EngineAccessExceptionTests.cs",
+  "EntityFrameCacheTests.cs",
+  "FfiMetricsTests.cs",
+  "InterfaceMisuseDiagnosticTests.cs",
+  "LifecycleAmbientStateTests.cs",
+  "ManagedHandleLifecycleTests.cs",
+  "ManagedServiceStartGateTests.cs",
+  "ManagedSha256Tests.cs",
+  "MarshalHelperTests.cs",
+  "MasterSaveTypes.cs",
+  "NativeFfiFixture.cs",
+  "NativeFfiRequirement.cs",
+  "NativeFfiRequirementTests.cs",
+  "NativeFfiRuntimeProbe.cs",
+  "NativePluginFixture.cs",
+  "NativePluginPInvokeTests.cs",
+  "NativeTestFixtures.Animation.cs",
+  "NativeTestFixtures.cs",
+  "NodeBatchApiTests.cs",
+  "NodeTests.cs",
+  "ParityZoneOverride.cs",
+  "PlaneFrustumTests.cs",
+  "PlayModeEnterOmissionTests.cs",
+  "PluginErrorTests.cs",
+  "RectIntTests.cs",
+  "ReloadLenientTests.cs",
+  "ReloadSnapshotTests.cs",
+  "ReloadTests.cs",
+  "ScriptBindContainmentTests.cs",
+  "ScriptCollectionCodecTests.cs",
+  "ScriptCollectionLiveViewTests.Fakes.cs",
+  "ScriptCollectionLiveViewTests.cs",
+  "ScriptDispatchPacketTests.FailureHandling.cs",
+  "ScriptDispatchPacketTests.LifecycleControl.cs",
+  "ScriptDispatchPacketTests.Methods.cs",
+  "ScriptDispatchPacketTests.PacketBuilders.cs",
+  "ScriptDispatchPacketTests.cs",
+  "ScriptForeignReferenceTests.cs",
+  "ScriptImplicitWriteBatchTests.BoundaryResets.cs",
+  "ScriptImplicitWriteBatchTests.Exchange.cs",
+  "ScriptImplicitWriteBatchTests.FixedBlob.cs",
+  "ScriptImplicitWriteBatchTests.References.cs",
+  "ScriptImplicitWriteBatchTests.ResolutionConflicts.cs",
+  "ScriptImplicitWriteBatchTests.SameValueWrites.cs",
+  "ScriptImplicitWriteBatchTests.cs",
+  "ScriptLifecycleDescriptorTests.cs",
+  "ScriptOwnerCacheEpochTests.Eviction.cs",
+  "ScriptOwnerCacheEpochTests.cs",
+  "ScriptPacketDataPlaneCollection.cs",
+  "ScriptPacketWireTests.cs",
+  "ScriptReferenceFactoryRegistrationTests.cs",
+  "ScriptReferenceGraphCaptureTests.cs",
+  "ScriptReferenceHandleInstallTests.Retirement.cs",
+  "ScriptReferenceHandleInstallTests.cs",
+  "ScriptReferenceTransactionPacketTests.Exchange.cs",
+  "ScriptReferenceTransactionPacketTests.FailuresAndLifecycle.cs",
+  "ScriptReferenceTransactionPacketTests.Fixtures.cs",
+  "ScriptReferenceTransactionPacketTests.cs",
+  "ScriptRuntimeFieldMapTests.cs",
+  "ScriptTransactionDigestTests.cs",
+  "SerializationFixtures.cs",
+  "SerializationGoldenTests.Reader.cs",
+  "SerializationGoldenTests.RustTree.cs",
+  "SerializationGoldenTests.Tags.cs",
+  "SerializationGoldenTests.TreeHelpers.cs",
+  "SerializationGoldenTests.cs",
+  "SourceGeneratorTests.Agentic.cs",
+  "SourceGeneratorTests.AggregateInheritance.cs",
+  "SourceGeneratorTests.ClosedGenericAggregate.cs",
+  "SourceGeneratorTests.ComponentEditors.cs",
+  "SourceGeneratorTests.CrossAssemblyReference.cs",
+  "SourceGeneratorTests.CrossAssemblyReferenceStorage.cs",
+  "SourceGeneratorTests.DataAssetDiagnostics.cs",
+  "SourceGeneratorTests.DataAssetReferences.cs",
+  "SourceGeneratorTests.DiagnosticCatalog.cs",
+  "SourceGeneratorTests.EditorDeclarations.cs",
+  "SourceGeneratorTests.EditorFixture.cs",
+  "SourceGeneratorTests.EditorGizmos.cs",
+  "SourceGeneratorTests.EditorIcons.cs",
+  "SourceGeneratorTests.EditorImporters.cs",
+  "SourceGeneratorTests.EditorProcessors.cs",
+  "SourceGeneratorTests.EditorShortcuts.cs",
+  "SourceGeneratorTests.EditorWindows.cs",
+  "SourceGeneratorTests.EngineTypeMetadata.cs",
+  "SourceGeneratorTests.EnumFields.cs",
+  "SourceGeneratorTests.ExecutionOrder.cs",
+  "SourceGeneratorTests.FieldDrawers.cs",
+  "SourceGeneratorTests.FieldInclusion.cs",
+  "SourceGeneratorTests.FormerNameDiagnostics.cs",
+  "SourceGeneratorTests.FormerScriptNames.cs",
+  "SourceGeneratorTests.IdentityAndManifests.cs",
+  "SourceGeneratorTests.InspectorAttributes.cs",
+  "SourceGeneratorTests.MangledNames.cs",
+  "SourceGeneratorTests.NativeFormerNames.cs",
+  "SourceGeneratorTests.ScriptMethods.cs",
+  "SourceGeneratorTests.SharedHelpers.cs",
+  "SourceGeneratorTests.TypeIdPins.cs",
+  "SourceGeneratorTests.WindowSerialization.cs",
+  "SourceGeneratorTests.ZoneOverrides.cs",
+  "TagQueryTests.cs",
+  "TestDataAssets.cs",
+  "TestDataPayload.cs",
+  "TestEvent.cs",
+  "TimelineFfiAvailability.cs",
+  "Transform2DPoseTests.cs",
+  "TransformBatchApiTests.cs",
+  "TransformFrameCacheTests.cs",
+  "TreeScriptRootTests.cs",
+  "TreeSerializerTests.Callbacks.cs",
+  "TreeSerializerTests.Collections.cs",
+  "TreeSerializerTests.FormerNames.cs",
+  "TreeSerializerTests.Reads.cs",
+  "TreeSerializerTests.References.cs",
+  "TreeSerializerTests.Types.cs",
+  "TreeSerializerTests.Versions.cs",
+  "TrustedPlatformReferences.cs",
+  "UnifiedComponentLookupTests.cs",
+  "Vector3IntTests.cs",
+  "VideoFfiAvailability.cs",
+  "Zone2DTests.cs",
+  "Zone3DTests.cs",
+  "ZoneGeometryTests.cs",
+  "ZoneOverrideRuntimeTests.World.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"], ["acacia-animation3d"], ["acacia-behavior"]]
+files = [
+  "AnimationTaskBindingTests.cs",
+  "AnimationTaskTestSupport.cs",
+  "PlaybackTaskTests.cs",
+  "PoseParameterTaskTests.cs",
+  "PoseTaskTests.cs",
+  "SpriteTaskTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"], ["acacia-animation3d"], ["acacia-navigation3d"], ["acacia-particles2d"], ["acacia-particles3d"], ["acacia-persistence"], ["acacia-physics2d"], ["acacia-physics3d"]]
+files = [
+  "SourceGeneratorTests.RegistrationAndPersistence.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"], ["acacia-animation3d"]]
+files = [
+  "AnimationApiNamingTests.cs",
+  "AnimationGraphApiTests.cs",
+  "AnimationNativeWorld.cs",
+  "AnimationRuntimeTests.cs",
+  "SpritePlaybackTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation2d"], ["acacia-particles2d"], ["acacia-particles3d"], ["acacia-physics2d"], ["acacia-physics3d"], ["acacia-timeline"]]
+files = [
+  "EventTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation3d"], ["acacia-rendering3d"]]
+files = [
+  "SourceGeneratorTests.MorphBindings.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-animation3d"]]
+files = [
+  "AnimationBoneLookupTests.cs",
+  "AnimationCheckpointTests.cs",
+  "AnimationPlaybackTests.cs",
+  "AnimationRetargetApiTests.cs",
+  "AnimationSoftReachTests.cs",
+  "Animator3DLodTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-audio"], ["acacia-physics2d"], ["acacia-physics3d"], ["acacia-rendering2d"], ["acacia-terrain3d"]]
+files = [
+  "ComponentEnablementTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-audio"], ["acacia-physics2d"], ["acacia-physics3d"], ["acacia-rendering3d"]]
+files = [
+  "NativeComponentCacheTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-audio"], ["acacia-tweening"]]
+files = [
+  "TweenAudioTargetTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-audio"]]
+files = [
+  "AudioAmbisonicsTests.cs",
+  "AudioAnalysisTests.cs",
+  "AudioApiTests.cs",
+  "AudioAutomationTests.cs",
+  "AudioBackendTests.cs",
+  "AudioBankTests.cs",
+  "AudioCaptureTests.cs",
+  "AudioChannelLayoutTests.cs",
+  "AudioClipAnalysisTests.cs",
+  "AudioClipAssetTests.cs",
+  "AudioCommandCaptureTests.cs",
+  "AudioCommandReplayResultsTests.cs",
+  "AudioConcurrencyTests.cs",
+  "AudioDeviceListChangeTests.cs",
+  "AudioDevicesTests.cs",
+  "AudioEffectParameterTests.cs",
+  "AudioEventApiTests.cs",
+  "AudioEventDispatcherTests.cs",
+  "AudioFileRecordingTests.cs",
+  "AudioGranularTests.cs",
+  "AudioInputTests.cs",
+  "AudioInspectionTests.cs",
+  "AudioListenerTests.cs",
+  "AudioLiveUpdateTests.cs",
+  "AudioModulationTests.cs",
+  "AudioOscillatorTests.cs",
+  "AudioOutputTests.cs",
+  "AudioPcmStreamTests.cs",
+  "AudioPcmTests.cs",
+  "AudioPlayOptionsTests.cs",
+  "AudioPresetTests.cs",
+  "AudioProcessorTests.cs",
+  "AudioRecordingTests.cs",
+  "AudioScheduleTests.cs",
+  "AudioSnapshotApiTests.cs",
+  "AudioSourceGraphCompositionTests.cs",
+  "AudioSourceGraphPlaybackTests.cs",
+  "AudioSourceGraphTests.cs",
+  "AudioSpatializerTests.cs",
+  "AudioStreamBufferTests.cs",
+  "AudioStreamBufferingTests.cs",
+  "AudioTapeTests.cs",
+  "AudioTimeStretchTests.cs",
+  "AudioVoiceMonitorTests.cs",
+  "MidiBankTests.cs",
+  "MidiDeviceTests.cs",
+  "MidiFileTests.cs",
+  "MidiSamplerTests.cs",
+  "MidiTests.cs",
+  "NativeErrorsTests.cs",
+  "SourceGeneratorTests.AudioBuses.cs",
+  "ZoneOverrideRuntimeTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-behavior"], ["acacia-cameras"], ["acacia-rendering3d"], ["acacia-timeline"]]
+files = [
+  "Tier1FieldWeaveTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-behavior"], ["acacia-timeline"]]
+files = [
+  "AgentBrainAuthoringTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-behavior"]]
+files = [
+  "AgentBrainFixtures.cs",
+  "AgentBrainSemanticTests.cs",
+  "BehaviorAlternationTests.cs",
+  "BehaviorApiValidationTests.cs",
+  "BehaviorClockAndFeedbackTests.cs",
+  "BehaviorDebugTests.cs",
+  "BehaviorFsmParityTests.cs",
+  "BehaviorFsmSnapshotTests.cs",
+  "BehaviorLifecycleTests.cs",
+  "BehaviorParallelRegionsTests.cs",
+  "BehaviorSwapAndDeterminismTests.cs",
+  "BehaviorTaskBindingTests.cs",
+  "BehaviorTaskConfigTests.cs",
+  "BehaviorTaskFixtures.cs",
+  "BehaviorTaskGeneratorTests.cs",
+  "BehaviorTaskLifecycleTests.cs",
+  "BehaviorTreeTests.cs",
+  "LeafBindingDiagnosticTests.cs",
+  "LeafBindingTests.cs",
+  "ManagedBehaviorOracle.BehaviorTree.cs",
+  "ManagedBehaviorOracle.Clock.cs",
+  "ManagedBehaviorOracle.Decorators.cs",
+  "ManagedBehaviorOracle.Fsm.cs",
+  "ManagedBehaviorOracle.Leaves.cs",
+  "ManagedBehaviorOracle.cs",
+  "ManagedBrainDriver.cs",
+  "SourceGeneratorTests.InheritedFields.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cameras", "acacia-timeline"], ["acacia-rendering2d", "acacia-rendering3d", "acacia-timeline"]]
+files = [
+  "SourceGeneratorTests.BuiltInScriptIcons.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cameras"], ["acacia-rendering2d"], ["acacia-rendering3d"]]
+files = [
+  "Cinemachine/CinemachineApiValidationTests.cs",
+  "Cinemachine/CinemachineRegistrationTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cameras"], ["acacia-rendering2d"]]
+files = [
+  "Cinemachine/CameraBlend2DTests.cs",
+  "Cinemachine/CameraBrain2DResolveTests.cs",
+  "Cinemachine/CameraState2DTests.cs",
+  "Cinemachine/VirtualCamera2DRegistryTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cameras"], ["acacia-rendering3d"]]
+files = [
+  "Cinemachine/BlendTraceSnapshotTests.cs",
+  "Cinemachine/CameraBlendTests.cs",
+  "Cinemachine/CameraBrainDutchTests.cs",
+  "Cinemachine/CameraBrainResolveTests.cs",
+  "Cinemachine/CameraChannelTests.cs",
+  "Cinemachine/CameraStateTests.cs",
+  "Cinemachine/SplineMathTests.cs",
+  "Cinemachine/VirtualCameraRegistryTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cloth"], ["acacia-compute"], ["acacia-lighting2d"], ["acacia-ui"]]
+files = [
+  "RenderingApiValidationTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-collections"]]
+files = [
+  "CollectionsBvhTreeTests.cs",
+  "CollectionsKdTreeTests.cs",
+  "CollectionsRingBufferTests.cs",
+  "CollectionsSpatialMapTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-compute", "acacia-post", "acacia-rendering", "acacia-rendering2d", "acacia-rendering3d"], ["acacia-physics3d"]]
+files = [
+  "MeshCollider3DTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-environment3d"]]
+files = [
+  "AtmosphereMediumTests.cs",
+  "EnvironmentApiValidationTests.cs",
+  "VolumetricCloudsTests.cs",
+  "VolumetricFogTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-http", "acacia-http-server"], ["acacia-networking"], ["acacia-persistence"], ["acacia-timeline"]]
+files = [
+  "SourceGeneratorTests.EditorPluginContext.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-http-server"]]
+files = [
+  "HttpFoundationTests.Fixtures.cs",
+  "HttpFoundationTests.Lifecycle.cs",
+  "HttpFoundationTests.OutboundAndWorldQueue.cs",
+  "HttpFoundationTests.cs",
+  "HttpGeneratorTests.cs",
+  "HttpNativeWireTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"], ["acacia-networking"], ["acacia-persistence"], ["acacia-rendering"]]
+files = [
+  "SourceGeneratorTests.GeneratorSnapshots.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"], ["acacia-networking"]]
+files = [
+  "SourceGeneratorTests.InputDiagnostics.cs",
+  "SourceGeneratorTests.InputFixedStep.cs",
+  "SourceGeneratorTests.InputFrameRpc.cs",
+  "SourceGeneratorTests.SerializationGoldens.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"], ["acacia-physics2d"], ["acacia-physics3d"], ["acacia-rendering2d"], ["acacia-terrain3d"], ["acacia-timeline"]]
+files = [
+  "ProjectSettingsTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"], ["acacia-rendering"]]
+files = [
+  "InputBindingTests.Lifetime.cs",
+  "InputBindingTests.cs",
+  "InputProviderTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"], ["acacia-timeline"]]
+files = [
+  "DataAssetTests.Fixtures.cs",
+  "DataAssetTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"], ["acacia-window"]]
+files = [
+  "TextInputSessionTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"]]
+files = [
+  "InputActionContextTests.cs",
+  "InputActionEventTests.cs",
+  "InputActionHandleTests.cs",
+  "InputActionProviderTests.cs",
+  "InputCallbackDispatcherTests.cs",
+  "InputContextTests.cs",
+  "InputControlPathTests.cs",
+  "InputDebuggerTests.cs",
+  "InputDevicesTests.cs",
+  "InputDispatcherPlayExitTests.cs",
+  "InputFixedStepTests.cs",
+  "InputHandlerOwnershipTests.cs",
+  "InputKeyHashTests.cs",
+  "InputLocalUserTests.cs",
+  "InputRumbleTests.cs",
+  "InputSchemeBatchTests.cs",
+  "InputTouchTests.cs",
+  "InputTraceTests.cs",
+  "InputValueTests.cs",
+  "KeyTableTests.cs",
+  "NativeInputWorld.cs",
+  "SchemeChangedDispatcherTests.cs",
+  "SourceGeneratorTests.ControlSchemes.cs",
+  "SourceGeneratorTests.InputControls.cs",
+  "SourceGeneratorTests.InputHandles.cs",
+  "SourceGeneratorTests.InputMapIdentity.cs",
+  "SourceGeneratorTests.InputProviders.cs",
+  "SourceGeneratorTests.ProviderLayouts.cs",
+  "SourceGeneratorTests.ReferenceValidationAndHashes.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-lighting2d"]]
+files = [
+  "Light2DLayoutTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-navigation2d"], ["acacia-navigation3d"]]
+files = [
+  "NavMeshTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-navigation2d"]]
+files = [
+  "NavMeshBuilder2DTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-navigation3d"]]
+files = [
+  "NavMeshBuilderTests.cs",
+  "NavMeshDebugTests.cs",
+  "NavMeshStressTests.cs",
+  "TiledNavMeshTests.cs",
+  "TiledStreamingScenarioTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-networking"], ["acacia-persistence"]]
+files = [
+  "SourceGeneratorTests.PersistenceAndAggregates.cs",
+  "SourceGeneratorTests.TypeIdShapes.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-networking"], ["acacia-rendering2d"], ["acacia-rendering3d"]]
+files = [
+  "LayoutTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-networking"]]
+files = [
+  "NativeNetworkHarness.cs",
+  "NetTypeRegistryUnloadTests.cs",
+  "NetworkAbiTests.cs",
+  "NetworkAuthenticationTests.TransportIntegration.cs",
+  "NetworkAuthenticationTests.cs",
+  "NetworkPlayExitTests.cs",
+  "NetworkingIntegrationTests.ApiAndTeardown.cs",
+  "NetworkingIntegrationTests.CapacityAndFairness.cs",
+  "NetworkingIntegrationTests.EcsBridge.cs",
+  "NetworkingIntegrationTests.Identity.cs",
+  "NetworkingIntegrationTests.Listeners.cs",
+  "NetworkingIntegrationTests.NativeWire.cs",
+  "NetworkingIntegrationTests.RoutingAndThreading.cs",
+  "NetworkingIntegrationTests.ScriptRpc.cs",
+  "NetworkingIntegrationTests.StateAndBudgets.cs",
+  "NetworkingIntegrationTests.TestBackends.cs",
+  "NetworkingIntegrationTests.WebSocketAndHost.cs",
+  "NetworkingIntegrationTests.cs",
+  "NetworkingWireFormTests.NetSerializable.cs",
+  "NetworkingWireFormTests.cs",
+  "SourceGeneratorTests.NetworkingAndRuntime.cs",
+  "SourceGeneratorTests.NetworkingCustom.cs",
+  "SourceGeneratorTests.NetworkingEnums.cs",
+  "SourceGeneratorTests.NetworkingGenerics.cs",
+  "SourceGeneratorTests.NetworkingIdentity.cs",
+  "SourceGeneratorTests.NetworkingRecursion.cs",
+  "SourceGeneratorTests.NetworkingReferences.cs",
+  "SourceGeneratorTests.NetworkingSequences.cs",
+  "SourceGeneratorTests.NetworkingSignatures.cs",
+  "SourceGeneratorTests.NetworkingStructs.cs",
+  "SourceGeneratorTests.NetworkingValues.cs",
+  "SourceGeneratorTests.ReplicatedNetSerializable.cs",
+  "SourceGeneratorTests.ScriptRpc.cs",
+  "SourceGeneratorTests.cs",
+  "Support/ManagedWebSocketCloseWorkload.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-particles2d"], ["acacia-particles3d"]]
+files = [
+  "ParticleApiValidationTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-particles3d"]]
+files = [
+  "ParticleApiSurfaceTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-persistence"], ["acacia-rendering"]]
+files = [
+  "PersistenceTests.cs",
+  "SerializationGoldenTests.Persistence.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-persistence"]]
+files = [
+  "SaveReferenceOrderTests.cs",
+  "SerializationGoldenTests.MasterSave.cs",
+  "SerializationGoldenTests.SlotFiles.cs",
+  "SourceGeneratorTests.ConstructorRule.cs",
+  "SourceGeneratorTests.PersistenceRoots.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-physics2d"], ["acacia-physics3d"], ["acacia-timeline"], ["acacia-window"]]
+files = [
+  "ProjectSettingsTests.EnumNames.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-physics2d"], ["acacia-physics3d"]]
+files = [
+  "PhysicsApiTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-physics3d"]]
+files = [
+  "ScriptDispatchPacketTests.ControlOrdering.cs",
+  "ScriptReferenceTransactionPacketTests.Physics3D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering"], ["acacia-timeline"]]
+files = [
+  "DataValueReaderAssetRefTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering"]]
+files = [
+  "GizmosApiTests.cs",
+  "GraphicsRuntimeInfoTests.cs",
+  "ScreenCaptureTests.cs",
+  "SerializationGoldenTests.Tree.cs",
+  "SourceGeneratorTests.TreeCodecs.cs",
+  "SourceGeneratorTests.TreeScriptRoots.cs",
+  "TextureFromImageTests.cs",
+  "TreeLeafSet.cs",
+  "TreeSerializerTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering2d"], ["acacia-rendering3d"], ["acacia-timeline"]]
+files = [
+  "ProjectSettingsTests.RendererFeatures.Validation.cs",
+  "ProjectSettingsTests.RendererFeatures.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering2d"], ["acacia-rendering3d"], ["acacia-tweening"]]
+files = [
+  "TweenCameraTargetTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering2d"], ["acacia-rendering3d"]]
+files = [
+  "AcaciaRenderPipelineDefaultTests.cs",
+  "CameraOutputApiTests.cs",
+  "ZoneQueryRuntimeTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering2d"], ["acacia-timeline"]]
+files = [
+  "ProjectSettingsTests.Renderer2D.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering3d"], ["acacia-timeline"]]
+files = [
+  "ContactShadowOverrideTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering3d"], ["acacia-tweening"]]
+files = [
+  "TweenMaterialTargetTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering3d"]]
+files = [
+  "AreaLightApiTests.cs",
+  "AssetRefTests.cs",
+  "AtmosphereLightTests.cs",
+  "CameraEffectOverrideTests.cs",
+  "DiffusionProfileApiTests.cs",
+  "EnvironmentEffectsTests.cs",
+  "LightmapDataTests.cs",
+  "LightmapUvImportSettingsTests.cs",
+  "MeshApiTests.cs",
+  "PbrLobeApiTests.cs",
+  "ProbeVolumeTests.cs",
+  "ReferenceFieldSerializationTests.cs",
+  "ReflectionProbeTests.cs",
+  "RendererGlobalIlluminationTests.cs",
+  "SkyFeatureTests.cs",
+  "SourceGeneratorTests.Collections.cs",
+  "SourceGeneratorTests.DefaultsAndReferences.cs",
+  "SourceGeneratorTests.EditorTools.cs",
+  "SourceGeneratorTests.MaterialBindings.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain2d"]]
+files = [
+  "Terrain2DTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain3d"]]
+files = [
+  "TerrainApiValidationTests.cs",
+  "TerrainEditorTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap"]]
+files = [
+  "TileDataTests.cs",
+  "Tilemap2DApiTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap3d"]]
+files = [
+  "CellOrientationTests.cs",
+  "TileData3DTests.cs",
+  "Tilemap3DApiTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-timeline"]]
+files = [
+  "AnimationCurveTests.cs",
+  "AnimationPropertyGeneratorTests.cs",
+  "AnimationPropertyGeneratorTryReadTests.cs",
+  "AudioMixerSettingsTests.cs",
+  "BinaryValueReaderTests.cs",
+  "DataAssetTests.References.cs",
+  "DataBridgeDiagnosticTests.cs",
+  "DataBridgeRegistrationTests.cs",
+  "DataValueReaderScalarTests.cs",
+  "DataValueReaderTests.cs",
+  "GlobalUsings.cs",
+  "MethodCallBinderTests.cs",
+  "ProjectSettingsTests.DataAssets.cs",
+  "ProjectSettingsTests.NativeKeys.cs",
+  "RuntimeReferenceApiValidationTests.cs",
+  "SourceGeneratorTests.EngineScripts.cs",
+  "TestDataPayload.Toml.cs",
+  "TimelineAnimationOverrideTests.cs",
+  "TimelineAudioClipTests.cs",
+  "TimelineAudioTrackBinderTests.cs",
+  "TimelineAuthoredDocuments.cs",
+  "TimelineAutoRegistrationTests.cs",
+  "TimelineBinderTests.cs",
+  "TimelineBlendCoordinatorTests.cs",
+  "TimelineBlendFlushTests.cs",
+  "TimelineBlendOwnershipTests.cs",
+  "TimelineCallbackFailureTests.cs",
+  "TimelineCheckpointTests.cs",
+  "TimelineClipBuilderRegistryTests.cs",
+  "TimelineClipLifecycleTests.cs",
+  "TimelineClipRestoreTests.cs",
+  "TimelineContinuousBlendTests.cs",
+  "TimelineDataModelTests.cs",
+  "TimelineDiscreteBlendTests.cs",
+  "TimelineDiscreteKeyLoadTests.cs",
+  "TimelineDiscretePropertyTrackTests.cs",
+  "TimelineEditorDocumentTests.cs",
+  "TimelineExtrapolationTests.cs",
+  "TimelineFailureModeTests.cs",
+  "TimelineHotReloadTests.cs",
+  "TimelineIntegrationTests.cs",
+  "TimelineLiveEngineTests.cs",
+  "TimelinePlayerAuthoringTests.cs",
+  "TimelinePlayerExtrapolationTests.cs",
+  "TimelinePlayerIsolationTests.cs",
+  "TimelinePlayerTests.cs",
+  "TimelinePropertyRestoreTests.cs",
+  "TimelinePropertyTrackTests.cs",
+  "TimelinePropertyTrackUnloadTests.cs",
+  "TimelineReplayTests.cs",
+  "TimelineRuntimeLoadTests.cs",
+  "TimelineSamplerTests.cs",
+  "TimelineSnapshotTests.cs",
+  "TimelineStoreBinder.cs",
+  "TimelineTestHelpers.cs",
+  "TimelineTestPlayers.cs",
+  "TimelineTomlLoaderTests.MarkersAndEnums.cs",
+  "TimelineTomlLoaderTests.Validation.cs",
+  "TimelineTomlLoaderTests.cs",
+  "TimelineTomlTextTests.cs",
+  "TimelineValidatorTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tweening"], ["acacia-ui"]]
+files = [
+  "TweenUiTargetTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tweening"]]
+files = [
+  "EcsPlayExitTests.cs",
+  "TweenAllocationTests.cs",
+  "TweenApiTests.cs",
+  "TweenBindingTests.cs",
+  "TweenCallbackDeliveryTests.cs",
+  "TweenCancellationTests.cs",
+  "TweenCapacityTests.cs",
+  "TweenDiagnosticsTests.cs",
+  "TweenDispatchReportTests.cs",
+  "TweenEffectTests.cs",
+  "TweenErrorTests.cs",
+  "TweenGroupRepeatTests.cs",
+  "TweenHandleContractTests.cs",
+  "TweenHostDispatchTests.cs",
+  "TweenIdentityTests.cs",
+  "TweenIntegrationContractTests.cs",
+  "TweenNativeLifecycleTests.cs",
+  "TweenNativeTimelineTests.Channels.cs",
+  "TweenNativeTimelineTests.Curves.cs",
+  "TweenNativeTimelineTests.Helpers.cs",
+  "TweenNativeTimelineTests.Seek.cs",
+  "TweenNativeTimelineTests.cs",
+  "TweenNotificationOrderTests.cs",
+  "TweenOutputTests.cs",
+  "TweenOwnershipTests.cs",
+  "TweenPreparedClipTests.cs",
+  "TweenPreviewTests.cs",
+  "TweenRepeatTests.cs",
+  "TweenResetReportTests.cs",
+  "TweenSequenceEasingTests.cs",
+  "TweenSequenceTests.cs",
+  "TweenSerializationTests.cs",
+  "TweenTypedBindingTests.cs",
+  "TweenWaitAssertions.cs",
+  "TweenWaitRetirementTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-ui"]]
+files = [
+  "AssetCatalogTypeIdentityTests.cs",
+  "TextRendererApiTests.cs",
+  "TypeHierarchyTests.cs",
+  "UIActionBatchDecoderTests.cs",
+  "UICanvasImageTests.cs",
+  "UICanvasMountTests.cs",
+  "UIPresentationApiValidationTests.cs",
+  "UIScreenStackTests.cs",
+  "UiCanonicalMessageTests.cs",
+  "UiPropertyReadTests.cs",
+  "UiPropertyValueTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-video"]]
+files = [
+  "VideoApiTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-water"]]
+files = [
+  "WaterApiValidationTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-window"]]
+files = [
+  "AppRuntimeApiValidationTests.cs",
+  "WindowSizingTests.cs",
+]
+
+[[projects]]
+project = "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj"
+excluded_directories = ["bin", "obj"]
+
+[[projects.groups]]
+requirements = []
+files = [
+  "ManagedAssetPostprocessorsTests.cs",
+  "ManagedBuildProcessorsTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-cameras"], ["acacia-rendering2d"], ["acacia-ui"]]
+files = [
+  "EditorApiSurfaceTests.ComponentEditors.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-persistence"]]
+files = [
+  "EditorApiSurfaceTests.Persistence.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering3d"], ["acacia-ui"]]
+files = [
+  "EditorApiSurfaceTests.Tools.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain2d"], ["acacia-ui"]]
+files = [
+  "AuthoredValueDecodingTests.cs",
+  "EditorApiSurfaceTests.ShapeOutline.cs",
+  "EditorApiSurfaceTests.Terrain2DSurfaces.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-terrain2d"], ["acacia-tilemap3d"], ["acacia-ui"]]
+files = [
+  "EditorApiSurfaceTests.Terrain2DAndTilemap3DSurfaces.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap3d"], ["acacia-ui"]]
+files = [
+  "Tilemap3DToolTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-ui"]]
+files = [
+  "AgenticToolTests.cs",
+  "DiagnosticEventTests.cs",
+  "EditorActionReadCallersTests.cs",
+  "EditorActionReadsTests.cs",
+  "EditorApiSurfaceTests.Declarations.cs",
+  "EditorApiSurfaceTests.EditorGui.cs",
+  "EditorApiSurfaceTests.EnginePackages.cs",
+  "EditorApiSurfaceTests.FieldDrawers.cs",
+  "EditorApiSurfaceTests.Fixtures.cs",
+  "EditorApiSurfaceTests.Gizmos.cs",
+  "EditorApiSurfaceTests.HostAndFacade.cs",
+  "EditorApiSurfaceTests.Input.cs",
+  "EditorApiSurfaceTests.InspectorGui.cs",
+  "EditorApiSurfaceTests.MultiEdit.cs",
+  "EditorApiSurfaceTests.Parity.cs",
+  "EditorApiSurfaceTests.PluginsAndSurface.cs",
+  "EditorApiSurfaceTests.SectionEnable.cs",
+  "EditorApiSurfaceTests.SnapSettings.cs",
+  "EditorApiSurfaceTests.WindowLifecycle.cs",
+  "EditorApiSurfaceTests.cs",
+  "EditorAssetsTests.cs",
+  "EditorCodeUnloadWatchTests.cs",
+  "EditorEventsTests.cs",
+  "EditorMenuDeclarationsTests.cs",
+  "EditorPluginLiveHostTests.cs",
+  "EditorShortcutChordTests.cs",
+  "EditorStartupSnapshotTests.cs",
+  "EditorUndoTests.cs",
+  "EditorWindowStateProvidersTests.cs",
+  "EditorWindowStateStoreTests.cs",
+  "EditorWindowTreeStateTests.cs",
+]
+
+[[projects]]
+project = "dotnet/Acacia/Testing/Tests/Acacia.Testing.Tests.csproj"
+excluded_directories = ["bin", "obj"]
+
+[[projects.groups]]
+requirements = []
+files = [
+  "AssertionTests.cs",
+  "CommandTests.cs",
+  "EngineEventLoopCollection.cs",
+  "TestDispatcherTests.cs",
+  "TestEventProbeTests.cs",
+  "TestExecutionTests.cs",
+  "TestRegistrationGeneratorTests.cs",
+  "TestSnapshotTests.cs",
+  "TestUiTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-input"]]
+files = [
+  "InputCommandTests.cs",
+  "InputRecordingTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-ui"]]
+files = [
+  "TestEditorTransportTests.cs",
+]
+
+[[projects]]
+project = "dotnet/Acacia/Weaver/Tests/WeaverTests.csproj"
+excluded_directories = ["bin", "obj"]
+
+[[projects.groups]]
+requirements = []
+files = [
+  "ImportSafetyTests.FacadesAndData.cs",
+  "ImportSafetyTests.cs",
+  "LifecycleDescriptorFixtureBuilder.cs",
+  "LifecycleDescriptorFixtureScenarios.cs",
+  "LifecycleDescriptorPassTests.cs",
+  "ManagedTypeResolutionTests.cs",
+  "ShippedMetadataTests.BehaviorTasks.cs",
+  "ShippedMetadataTests.ContractsAndIdentity.cs",
+  "ShippedMetadataTests.Fixtures.cs",
+  "ShippedMetadataTests.ForeignReferences.cs",
+  "ShippedMetadataTests.MergeAndCli.cs",
+  "ShippedMetadataTests.ZoneSchemas.cs",
+  "ShippedMetadataTests.cs",
+  "WeaverTests.AggregateFixtures.cs",
+  "WeaverTests.AggregateMutationAndReferenceShell.cs",
+  "WeaverTests.ArraySafety.cs",
+  "WeaverTests.DictionaryValidation.cs",
+  "WeaverTests.ExpressionTrees.cs",
+  "WeaverTests.FixtureNames.cs",
+  "WeaverTests.GenericReferences.cs",
+  "WeaverTests.IlVerify.cs",
+  "WeaverTests.IlVerifyPolicyTests.cs",
+  "WeaverTests.ImportAndReferenceFields.cs",
+  "WeaverTests.InheritedLayouts.cs",
+  "WeaverTests.ListValidation.cs",
+  "WeaverTests.ListWeaving.cs",
+  "WeaverTests.MarkerAndImportDeterminism.cs",
+  "WeaverTests.MarkerAndVerification.cs",
+  "WeaverTests.MathCollectionFixtures.cs",
+  "WeaverTests.MathCollectionsAndAggregateRuntime.cs",
+  "WeaverTests.ReferenceArraySnapshots.cs",
+  "WeaverTests.ReferenceCollections.cs",
+  "WeaverTests.ReferenceFieldsAndArraySafety.cs",
+  "WeaverTests.ScalarAndReferenceFixtures.cs",
+  "WeaverTests.StructElementReferenceReads.cs",
+  "WeaverTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-rendering3d"]]
+files = [
+  "WeaverTests.CollectionFixtures.cs",
+  "WeaverTests.DictionarySetCollections.cs",
+  "WeaverTests.ReferenceArrays.cs",
+  "WeaverTests.ReferenceFields.cs",
+]

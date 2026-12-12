@@ -3,9 +3,9 @@ use super::*;
 fn fixture() -> ManagedSourceCatalog {
     ManagedSourceCatalog {
         generated_types: Vec::new(),
-        projects: PROJECTS
+        projects: MANAGED_PROJECTS
             .iter()
-            .map(|project| ManagedProjectSources {
+            .map(|(project, _)| ManagedProjectSources {
                 project: (*project).to_string(),
                 excluded_directories: vec!["obj".into(), "bin".into(), "Tests".into()],
                 groups: vec![
@@ -59,6 +59,12 @@ fn invalid_ownership_cannot_be_generated() {
     catalog.projects[0].groups[1].files = vec!["../Outside.cs".into()];
     assert!(ManagedSourceCatalog::parse(&encode(&catalog)).is_err());
     catalog.projects[0].groups[1].files = vec!["../Shared/XxHash64.cs".into()];
+    let mut without_tests = catalog.clone();
+    without_tests.projects.pop();
+    assert_eq!(
+        ManagedSourceCatalog::parse(&encode(&without_tests)).unwrap_err(),
+        "managed source catalog must cover every managed project"
+    );
     let parsed = ManagedSourceCatalog::parse(&encode(&catalog)).unwrap();
     let props = parsed.projects[0].generated_props();
     assert!(props.contains("<Compile Include=\"../Shared/XxHash64.cs\" Link=\"Shared/XxHash64.cs\" />"));
@@ -94,7 +100,7 @@ fn new_files_and_removed_files_break_the_inventory_contract() {
     let result = catalog.inventory_mismatches(&root);
     std::fs::remove_dir_all(root).unwrap();
     let failures = result.unwrap();
-    assert_eq!(failures.len(), 4);
+    assert_eq!(failures.len(), 2 * MANAGED_PROJECTS.len());
     assert!(
         failures
             .iter()
@@ -152,6 +158,35 @@ fn networking_sources_are_selected_only_with_the_networking_package() {
     let with_networking = engine.selected_files(&packages);
     assert!(networking.is_subset(&with_networking));
     assert!(without_networking.is_subset(&with_networking));
+}
+
+#[test]
+fn engine_tests_are_selected_only_with_the_packages_they_test() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    let catalog = ManagedSourceCatalog::load(root).unwrap();
+    let tests = catalog
+        .projects
+        .iter()
+        .find(|project| project.project == MANAGED_PROJECTS[2].0)
+        .unwrap();
+    let core = BTreeSet::from(["acacia-core".to_string()]);
+    let timeline = crate::resolve_engine_packages(["acacia-timeline"])
+        .unwrap()
+        .enabled()
+        .iter()
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    let common = tests.selected_files(&core);
+    assert!(common.contains("SourceGeneratorTests.AggregateInheritance.cs"));
+    assert!(!common.contains("TimelineTomlTextTests.cs"));
+    let with_timeline = tests.selected_files(&timeline);
+    assert!(with_timeline.contains("TimelineTomlTextTests.cs"));
+    assert!(common.is_subset(&with_timeline));
+    assert!(!tests.generated_props().contains(EDITOR_OWNER_METADATA));
 }
 
 #[test]

@@ -1,0 +1,24 @@
+<Project>
+  <!-- Generated from catalog/managed-sources.toml by the package sync command. -->
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="AssertionTests.cs" />
+    <Compile Include="CommandTests.cs" />
+    <Compile Include="EngineEventLoopCollection.cs" />
+    <Compile Include="TestDispatcherTests.cs" />
+    <Compile Include="TestEventProbeTests.cs" />
+    <Compile Include="TestExecutionTests.cs" />
+    <Compile Include="TestRegistrationGeneratorTests.cs" />
+    <Compile Include="TestSnapshotTests.cs" />
+    <Compile Include="TestUiTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_INPUT;'))))">
+    <Compile Include="InputCommandTests.cs" />
+    <Compile Include="InputRecordingTests.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="TestEditorTransportTests.cs" />
+  </ItemGroup>
+</Project>

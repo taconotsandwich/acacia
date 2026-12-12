@@ -123,4 +123,29 @@ managed_type = "Game.namespace.SurfaceMaterial"
             out diagnostics);
         return Assert.Single(driver.GetRunResult().Results);
     }
+
+    [Fact]
+    public void MangledNames_MaterialHintNamesStayDistinct()
+    {
+        const string first = """
+            type = "acacia.material.materialshader"
+            managed_type = "A.B_C"
+            """;
+        const string second = """
+            type = "acacia.material.materialshader"
+            managed_type = "A_B.C"
+            """;
+
+        GeneratorRunResult result = RunMaterialGenerator(
+            new InMemoryAdditionalText("/tmp/first.acaciadata", first),
+            new InMemoryAdditionalText("/tmp/second.acaciadata", second),
+            out Compilation output,
+            out _);
+
+        Assert.Null(result.Exception);
+        Assert.Equal(2, result.GeneratedSources.Length);
+        Assert.DoesNotContain(
+            output.GetDiagnostics(TestContext.Current.CancellationToken),
+            d => d.Severity == DiagnosticSeverity.Error);
+    }
 }

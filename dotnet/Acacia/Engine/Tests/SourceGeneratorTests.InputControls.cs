@@ -104,4 +104,16 @@ internal static class Consumer
         generatorDiagnostics = diagnostics;
         return output;
     }
+
+    private const string DiagnosticKeyboardLayout = """
+type = "InputDeviceLayoutAsset"
+name = "Keyboard"
+controls = [
+    { name = "Space", value = "button", usages = ["Submit"] },
+    { name = "KeyW", value = "button" },
+    { name = "KeyS", value = "button" },
+    { name = "KeyA", value = "button" },
+    { name = "KeyD", value = "button" },
+]
+""";
 }

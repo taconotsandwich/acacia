@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Acacia.SourceGenerator;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -446,10 +448,13 @@ public partial class SourceGeneratorTests
     }
 
     private static readonly MetadataReference EngineReference =
-        MetadataReference.CreateFromFile(typeof(InputAction).Assembly.Location);
+        MetadataReference.CreateFromFile(typeof(AcaciaScript).Assembly.Location);
 
     private static MetadataReference[] PlatformReferences() =>
         [.. TrustedPlatformReferences.All, EngineReference];
+
+    private static MetadataReference[] ProviderReferences() => PlatformReferences()
+        .Where(reference => reference.Display != typeof(SourceGeneratorTests).Assembly.Location).ToArray();
 
     private static string ReferenceDescriptorJson(
         string declaredType,
@@ -526,5 +531,98 @@ public partial class SourceGeneratorTests
             string.Join(System.Environment.NewLine, emit.Diagnostics.Select(d => d.ToString())));
         stream.Seek(0, SeekOrigin.Begin);
         return MetadataReference.CreateFromStream(stream);
+    }
+
+    /// <summary>
+    /// The keys the reload tree of <paramref name="script"/> (fully qualified, with
+    /// <c>global::</c>) stores, read from the tree codecs generated over
+    /// <paramref name="behaviourOutput"/>.
+    /// </summary>
+    private static string[] ReloadTreeKeys(Compilation behaviourOutput, string script)
+    {
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() })
+            .RunGeneratorsAndUpdateCompilation(behaviourOutput, out _, out _, TestContext.Current.CancellationToken);
+        string codec = Assert.Single(Assert.Single(driver.GetRunResult().Results).GeneratedSources)
+            .SourceText.ToString();
+        Match root = Regex.Match(codec, @"TreeSerializer\.Register<" + Regex.Escape(script) + @">\(W_(\d+),");
+        Assert.True(root.Success, $"No tree codec root for {script}.");
+        Match keys = Regex.Match(
+            codec, @"\bK_" + root.Groups[1].Value + @" = (?:Array\.Empty<string>\(\)|\{(?<keys>[^}]*)\});");
+        Assert.True(keys.Success, $"No key array for {script}.");
+        return Regex.Matches(keys.Groups["keys"].Value, "\"([^\"]*)\"")
+            .Select(match => match.Groups[1].Value).ToArray();
+    }
+
+    private static GeneratorRunResult RunTreeCodecGenerator(
+        string userCode,
+        out Compilation outputCompilation,
+        out ImmutableArray<Diagnostic> diagnostics)
+    {
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "TreeCodecGeneratorTest",
+            new[] { CSharpSyntaxTree.ParseText(userCode) },
+            PlatformReferences(),
+            new CSharpCompilationOptions(
+                OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { new TreeCodecGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
+        return Assert.Single(driver.GetRunResult().Results);
+    }
+
+    private static void AssertNoErrors(ImmutableArray<Diagnostic> diagnostics, Compilation output)
+    {
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(
+            output.GetDiagnostics(TestContext.Current.CancellationToken),
+            d => d.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>
+    /// Runs <paramref name="generator"/> on <paramref name="userCode"/> that references an
+    /// assembly built from <paramref name="librarySource"/>. The library is referenced as a
+    /// compilation, the way the IDE references a project, so its internal members are
+    /// visible to the generator without being accessible to the consumer.
+    /// </summary>
+    private static GeneratorRunResult RunGeneratorWithLibrary(
+        IIncrementalGenerator generator,
+        string librarySource,
+        string userCode,
+        out Compilation outputCompilation,
+        out ImmutableArray<Diagnostic> diagnostics)
+    {
+        CSharpCompilation library = CSharpCompilation.Create(
+            "ExternalLibrary",
+            new[] { CSharpSyntaxTree.ParseText(librarySource) },
+            PlatformReferences(),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        Assert.DoesNotContain(
+            library.GetDiagnostics(TestContext.Current.CancellationToken),
+            d => d.Severity == DiagnosticSeverity.Error);
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "LibraryConsumer",
+            new[] { CSharpSyntaxTree.ParseText(userCode) },
+            PlatformReferences().Append(library.ToMetadataReference()),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary).WithAllowUnsafe(true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
+        return Assert.Single(driver.GetRunResult().Results);
+    }
+
+    private static void AssertRunSnapshot(
+        string generator,
+        IEnumerable<string> hints,
+        IEnumerable<Diagnostic> diagnostics)
+    {
+        var text = new StringBuilder("hints:\n");
+        foreach (string hint in hints.Order(StringComparer.Ordinal))
+            text.Append("  ").Append(hint).Append('\n');
+        text.Append("diagnostics:\n");
+        foreach (string line in diagnostics
+                     .Select(d => $"{d.Id} {d.Severity}: {d.GetMessage(CultureInfo.InvariantCulture)}")
+                     .Order(StringComparer.Ordinal))
+            text.Append("  ").Append(line).Append('\n');
+        SerializationFixtures.AssertSnapshot(Path.Combine(generator, "_run.txt"), text.ToString());
     }
 }

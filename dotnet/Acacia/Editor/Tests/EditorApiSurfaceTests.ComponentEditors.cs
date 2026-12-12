@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Windows;
 using Acacia.Engine;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Mathematics;
@@ -48,6 +49,122 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(new[] { new ComponentFieldEdit("Offset", "0,0") }, changed.Edits);
             Assert.Empty(Run(ComponentEditorRequest.ChangedHook, "Offset", 1, 2, 0).Edits);
         });
+    }
+
+    [Fact]
+    public void ComponentEditor_BuildsItsInspectorGuiPerSection()
+    {
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            new[] { typeof(InspectorGuiTurretEditor).Assembly.Location });
+        session.Invoke(() =>
+        {
+            string Edited(Type editor) => Assert.Single(
+                session.Declarations.ComponentEditors,
+                declaration => declaration.EditorType == editor.FullName).ComponentType;
+            ComponentEditorSection Section(string id, Type editor) => new(id, "node", ["node"], Edited(editor));
+            var turret = Section("turret", typeof(InspectorGuiTurretEditor));
+            var camera = Section("camera", typeof(CameraFollowTestEditor));
+            var broken = Section("broken", typeof(InspectorGuiBrokenEditor));
+
+            var shown = session.ComponentEditors.Show(new[] { turret, camera, broken });
+            Assert.Equal(
+                new (string, string?, string?)[]
+                {
+                    ("turret", "Editor/Turret.html", ComponentEditorGuiLayout.AfterDocument),
+                    ("camera", null, ComponentEditorGuiLayout.BeforeDocument),
+                    ("broken", null, ComponentEditorGuiLayout.BeforeDocument),
+                },
+                shown.Select(layout => (layout.Id, layout.Document, layout.DefaultFields)));
+            Assert.Equal(3, shown.Select(layout => layout.Instance).Distinct().Count());
+
+            var again = session.ComponentEditors.Show(new[] { turret, camera, broken });
+            Assert.Equal(shown, again);
+
+            session.ComponentEditors.Show(new[] { camera });
+            var reshown = Assert.Single(session.ComponentEditors.Show(new[] { turret }));
+            Assert.NotEqual(shown[0].Instance, reshown.Instance);
+
+            // The editor that built both GUIs is the one its hooks run on.
+            var added = session.ComponentEditors.Run(new ComponentEditorRequest(
+                ComponentEditorRequest.AddedHook,
+                turret.ComponentType,
+                null,
+                new JsonObject { ["Range"] = 0f }));
+            Assert.Equal(new[] { new ComponentFieldEdit("Range", "2") }, added.Edits);
+        });
+    }
+
+    [Fact]
+    public void EditorPluginBootstrap_LoadsExplicitPluginAndDisablesIt()
+    {
+        System.Reflection.Assembly? pluginAssembly = null;
+        int Counter(Type fixture, string property) =>
+            (int)pluginAssembly!.GetType(fixture.FullName!)!.GetProperty(property)!.GetValue(null)!;
+
+        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            new[] { typeof(StartupPlugin).Assembly.Location }))
+        {
+            session.Invoke(() =>
+            {
+                pluginAssembly = session.BuildProcessorTypes
+                    .Single(type => type.FullName == typeof(SampleBuildProcessor).FullName).Assembly;
+                Assert.NotSame(typeof(StartupPlugin).Assembly, pluginAssembly);
+                Assert.True(pluginAssembly.IsCollectible);
+                Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.EnableCount)));
+                Assert.Equal(0, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
+                Assert.Contains(session.Declarations.Commands, command => command.Id == StartupPlugin.CommandId);
+                Assert.Contains(session.Declarations.MenuItems, menu => menu.CommandId == StartupPlugin.CommandId);
+                Assert.Contains(
+                    session.Declarations.Shortcuts, shortcut => shortcut.CommandId == StartupPlugin.CommandId);
+                Assert.Contains(session.Declarations.Windows, window => window.Id == StartupPlugin.WindowId);
+                Assert.Contains(
+                    session.Declarations.NodeCreations, creation => creation.Id == StartupPlugin.CreateNodeId);
+                Assert.Contains(session.Declarations.Tools, tool => tool.Id == StartupPlugin.ToolId);
+                Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
+                Assert.Contains(
+                    session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
+                Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
+                Assert.Contains(
+                    session.Declarations.ComponentEditors,
+                    editor => editor.EditorType == typeof(CameraFollowTestEditor).FullName);
+                Assert.Contains(
+                    session.Declarations.BuildProcessors,
+                    processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
+
+                EditorCommands.Execute(StartupPlugin.CommandId);
+                Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.CommandCount)));
+
+                session.Windows.OpenById(StartupPlugin.WindowId);
+                Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
+                EditorWindowRegistry.Close(StartupPlugin.WindowId);
+                Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
+
+                const string build = """
+                    {"target":"macos","label":"macOS","profile":"dev","outputPath":"","startupNodeAsset":"","aot":false}
+                    """;
+                Assert.Empty(session.RunBuildProcessors($$"""{"stage":"preprocess","build":{{build}}}"""));
+                Assert.Empty(session.RunBuildProcessors(
+                    $$"""{"stage":"postprocess","build":{{build}}""" +
+                    $$""","result":"succeeded","durationMs":125,"errors":[]}"""));
+                Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PreprocessCalls)));
+                Assert.Equal(1, Counter(typeof(SampleBuildProcessor), nameof(SampleBuildProcessor.PostprocessCalls)));
+
+                Assert.Contains(
+                    session.AssetPostprocessorTypes,
+                    type => type.FullName == typeof(SampleAssetPostprocessor).FullName);
+                Assert.Empty(session.RunAssetPostprocessors(
+                    $$"""[{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/""" +
+                    """first.test","oldPath":null},""" +
+                    $$"""{"kind":"imported","asset":"{{AssetId.New()}}","path":"assets/""" +
+                    """second.test","oldPath":null}]"""));
+                Assert.Equal(
+                    2, Counter(typeof(SampleAssetPostprocessor), nameof(SampleAssetPostprocessor.ImportedCount)));
+            });
+        }
+
+        Assert.Equal(1, Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCount)));
+        Assert.True(Counter(typeof(StartupPlugin), nameof(StartupPlugin.DisableCommandCount)) > 0);
+        Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.GetRegisteredCommands());
     }
 
     [Fact]
@@ -207,5 +324,42 @@ public sealed class FramedTestEditor : ComponentEditor<FramedTestScript>
         }
 
         return Aabb3D.FromCenterSize(new Vector3(0, size.Y / 2, 0), size);
+    }
+
+    [Fact]
+    public void ComponentEditorRegistry_DeclaresWhichEditorsAndDrawersSupportMultiEdit()
+    {
+        var registry = ComponentEditorRegistry.Create(
+            new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<ComponentEditorEntry> Editors)[]
+            {
+                (ComponentEditorLevel.Project, "Project",
+                [
+                    new("multi", "MultiEdit", () => new MultiEditTestEditor()),
+                    new("single", "Single", () => new CameraFollowTestEditor()),
+                ]),
+            },
+            new (ComponentEditorLevel Level, string Assembly, IReadOnlyList<FieldDrawerEntry> Drawers)[]
+            {
+                (ComponentEditorLevel.Project, "Project",
+                [
+                    new("multi", "MultiEdit", () => new MultiEditTestDrawer()),
+                    new("single", "Single", () => new SliderTestDrawer()),
+                ]),
+            });
+
+        Assert.Equal(
+            new[]
+            {
+                new ComponentEditorDeclaration("multi", "MultiEdit", "project", true),
+                new ComponentEditorDeclaration("single", "Single", "project", false),
+            },
+            registry.Declarations);
+        Assert.Equal(
+            new[]
+            {
+                new FieldDrawerDeclaration("multi", "MultiEdit", "project", true),
+                new FieldDrawerDeclaration("single", "Single", "project", false),
+            },
+            registry.FieldDrawerDeclarations);
     }
 }

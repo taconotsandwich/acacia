@@ -7,11 +7,6 @@ using Xunit;
 
 namespace Acacia.Engine.Tests;
 
-public struct TestEvent
-{
-    public int Value;
-}
-
 public struct OtherEvent
 {
     public string Name;

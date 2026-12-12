@@ -31,8 +31,10 @@ Package: none. Zone: dev.
   `--manifest-out`, and `--format` (`EditorBuildPlanFormat`: JSON or
   shell assignments).
 - `ContractInput`: every catalog package with its define and
-  requirements, every managed source file with the packages it needs,
-  and the generated types, serialized as the .NET checker's input.
+  requirements, every source file of the engine and editor assemblies
+  with the packages it needs, and the generated types, serialized as the
+  .NET checker's input. The C# test projects the catalog also maps build
+  against those assemblies, so they are not part of the input.
 
 ## Flow
 
