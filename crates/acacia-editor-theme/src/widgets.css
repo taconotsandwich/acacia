@@ -114,6 +114,21 @@
     background-color: var(--bg-hover);
 }
 
+summary.subpanel-header {
+    display: list-item;
+    padding: 0 8px 0 22px;
+    line-height: 24px;
+}
+
+summary.subpanel-header:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+}
+
+summary.subpanel-header::marker {
+    color: var(--text-2);
+}
+
 .subpanel-title {
     flex: 1;
     min-width: 0;

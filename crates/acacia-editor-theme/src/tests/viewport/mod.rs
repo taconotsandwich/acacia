@@ -27,7 +27,7 @@ fn viewport_color_tokens_are_opaque_unique_and_written_as_css() {
         );
     }
     assert_eq!(VIEWPORT_THEME_CSS.matches("--").count(), VIEWPORT_COLOR_TOKENS.len());
-    assert!(VIEWPORT_THEME_CSS.starts_with("html, body {"));
+    assert!(VIEWPORT_THEME_CSS.starts_with(":root {"));
 }
 
 #[test]

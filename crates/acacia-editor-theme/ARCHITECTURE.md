@@ -45,7 +45,7 @@ Package: none. Zone: tooling.
 - `COLOR_TOKENS`, `LENGTH_TOKENS`, `STRING_TOKENS`: each token paired
   with its kebab-case style name (`panel-bg`, `tab-height`, `ui-font`).
 - `THEME_CSS`: the custom properties (`--bg-panel`, `--accent`, `--r-md`
-  and more) on `html, body`, then `src/widgets.css`: the
+  and more) on `:root`, then `src/widgets.css`: the
   `::-acacia-scrollbar` parts and the widget classes (`.btn`, `.field`,
   `.segmented`, `.subpanel`, `.prop-row`, `.chip`, `.toast`, ...) written
   against those properties. `PACKAGE_BASE_CSS` is `THEME_CSS` followed by
@@ -93,8 +93,9 @@ Package: none. Zone: tooling.
 - `src/tests/lib/mod.rs` checks name uniqueness, the style-identifier
   rules, that the tables are non-empty, that `TEXT_COLUMN` derives from
   `CONTENT_INSET`, the surface ramp and the radii, that `THEME_CSS`
-  carries the accent, that `PACKAGE_BASE_CSS` starts with it and names no
-  unsupported selector such as `:root`, that the widget classes and
+  carries the accent, that `PACKAGE_BASE_CSS` starts with it, that its
+  tokens sit on `:root`, that no non-standard `-webkit-` names appear,
+  that the widget classes and
   scrollbar parts are present, that every custom property the stylesheets
   read is defined, and that the generated `theme.css` and font copies in
   `acacia-editor-app` and `acacia-launcher-app` match their source.

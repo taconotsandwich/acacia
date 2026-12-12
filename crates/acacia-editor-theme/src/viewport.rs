@@ -13,8 +13,8 @@ macro_rules! viewport_colors {
         /// Each viewport color token paired with its style name.
         pub const VIEWPORT_COLOR_TOKENS: [(&str, Rgba8); 4] = [$(($name, $konst)),*];
 
-        /// The viewport color tokens as CSS custom properties on `html, body`.
-        pub const VIEWPORT_THEME_CSS: &str = concat!("html, body {\n", $("    --", $name, ": ", $hex, ";\n",)* "}\n");
+        /// The viewport color tokens as CSS custom properties on `:root`.
+        pub const VIEWPORT_THEME_CSS: &str = concat!(":root {\n", $("    --", $name, ": ", $hex, ";\n",)* "}\n");
     };
 }
 
