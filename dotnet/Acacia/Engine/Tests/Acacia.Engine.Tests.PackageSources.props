@@ -655,6 +655,7 @@
     <Compile Include="UIPresentationApiValidationTests.cs" />
     <Compile Include="UIScreenStackTests.cs" />
     <Compile Include="UiCanonicalMessageTests.cs" />
+    <Compile Include="UiEventIdTests.cs" />
     <Compile Include="UiPropertyReadTests.cs" />
     <Compile Include="UiPropertyValueTests.cs" />
   </ItemGroup>

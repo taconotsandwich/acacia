@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 | `emit_c_header` | `acacia.h` |
 | `emit_web_bridge` | The browser bridge in C and JS (`emit_web_bridge_c`, `emit_web_bridge_js`), assembled from the Rust, C and JS files under `src/emit_web_bridge/` |
 | `emit_timeline`, `timeline_loader`, `timeline_validate` | Timeline track C# from `api/timeline/timeline.toml` |
-| `emit_ui_contract`, `emit_ui_properties`, `emit_ui_property_accessors` | `UiAbi.g.cs` from `acacia-ui-api`; UI property ids and typed accessors from `acacia-ui-style` |
+| `emit_ui_contract`, `emit_ui_properties`, `emit_ui_property_accessors` | `UiAbi.g.cs` from `acacia-ui-api`: ABI layouts, enums, and the event table's payloads and `UiEventIdExtensions` (`Bubbles`, `Composed`); UI property ids and typed accessors from `acacia-ui-style` |
 | `emit_editor_routes` | Managed editor route constants from `RouteId`s |
 | `emit_plugin` | `PluginBindings` from one plugin API file |
 | `audio_bus_gen` | `load_audio_bus_config`, `next_available_project_bus_id`, `AudioBusEntry` |
