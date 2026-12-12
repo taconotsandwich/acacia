@@ -41,8 +41,9 @@ namespace Acacia.SourceGenerator
                 static (compilation, _) =>
                     compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.ProjectMaterial") is not null
                     && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering.MaterialAsset") is not null);
-            context.RegisterSourceOutput(descriptors.Collect().Combine(hasMaterialApi),
-                static (production, input) => Emit(production, input.Left, input.Right));
+            context.RegisterSourceOutput(
+                descriptors.Collect().Combine(hasMaterialApi).Combine(ServerBuild.Provider(context)),
+                static (production, input) => Emit(production, input.Left.Left, input.Left.Right, input.Right));
         }
 
         private static ParseResult Parse(string path, string? text)
@@ -144,8 +145,15 @@ namespace Acacia.SourceGenerator
         private static void Emit(
             SourceProductionContext context,
             ImmutableArray<ParseResult> results,
-            bool hasMaterialApi)
+            bool hasMaterialApi,
+            bool serverBuild)
         {
+            // A server engine leaves out acacia-rendering3d, so its materials are client content.
+            if (serverBuild && !hasMaterialApi)
+            {
+                return;
+            }
+
             var descriptors = new Dictionary<string, Descriptor>(StringComparer.Ordinal);
             foreach (ParseResult result in results)
             {

@@ -44,8 +44,14 @@ namespace Acacia.SourceGenerator
                 compilation.GetTypeByMetadataName("Acacia.Engine.Animation3D.ImportedMorphBinding") is not null
                 && compilation.GetTypeByMetadataName("Acacia.Engine.Rendering3D.SkinnedMeshRenderer3D") is not null);
             context.RegisterSourceOutput(
-                descriptors.Collect().Combine(projectNamespace).Combine(hasMorphApi),
-                static (production, input) => Emit(production, input.Left.Left, input.Left.Right, input.Right));
+                descriptors.Collect().Combine(projectNamespace).Combine(hasMorphApi)
+                    .Combine(ServerBuild.Provider(context)),
+                static (production, input) => Emit(
+                    production,
+                    input.Left.Left.Left,
+                    input.Left.Left.Right,
+                    input.Left.Right,
+                    input.Right));
         }
 
         private static ParseResult Parse(string path, string? text)
@@ -120,8 +126,15 @@ namespace Acacia.SourceGenerator
             SourceProductionContext context,
             ImmutableArray<ParseResult> results,
             string projectNamespace,
-            bool hasMorphApi)
+            bool hasMorphApi,
+            bool serverBuild)
         {
+            // A server engine leaves out acacia-rendering3d, so its morph bindings are client content.
+            if (serverBuild && !hasMorphApi)
+            {
+                return;
+            }
+
             var descriptors = new Dictionary<string, Descriptor>(StringComparer.Ordinal);
             foreach (ParseResult result in results)
             {

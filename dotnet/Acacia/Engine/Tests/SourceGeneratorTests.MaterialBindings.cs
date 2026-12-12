@@ -95,6 +95,33 @@ managed_type = "Game.namespace.SurfaceMaterial"
         Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Id == "ACACIA301");
     }
 
+    [Fact]
+    public void MaterialBindingsGenerator_ServerBuildWithoutRenderingSkipsDescriptors()
+    {
+        GeneratorRunResult result = RunServerBuildWithoutEngine(
+            new MaterialBindingsGenerator().AsSourceGenerator(),
+            "type = \"acacia.material.materialshader\"\nmanaged_type = \"Game.Surface\"");
+
+        Assert.Empty(result.GeneratedSources);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    // A server build's compilation without Acacia.Engine, standing in for a server engine assembly
+    // that leaves out the descriptor's package.
+    private static GeneratorRunResult RunServerBuildWithoutEngine(ISourceGenerator generator, string descriptor)
+    {
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "ServerBuildDescriptorTest",
+            references: TrustedPlatformReferences.Framework,
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            [generator],
+            additionalTexts: [new InMemoryAdditionalText("/project/Descriptor.acaciadata", descriptor)],
+            parseOptions: new CSharpParseOptions(preprocessorSymbols: ["ACACIA_SERVER"]));
+        driver = driver.RunGenerators(compilation, TestContext.Current.CancellationToken);
+        return Assert.Single(driver.GetRunResult().Results);
+    }
+
     private static GeneratorRunResult RunMaterialGenerator(
         InMemoryAdditionalText additionalText,
         out Compilation output,

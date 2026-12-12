@@ -245,7 +245,12 @@ into a headless build. With `server`:
 - the build imports with `ImportRole::Server` into a `server` folder under
   the target's build folder, bakes no shader library, stages no
   client-only settings (`PROVIDER_OWNED_SETTINGS` in `acacia-build`), and
-  turns on a native plugin's own `server` feature when it declares one.
+  turns on a native plugin's own `server` feature when it declares one;
+- the build compiles the game's C# with `ACACIA_SERVER` defined, against
+  an engine assembly holding only the managed sources of the server's
+  packages. The material and morph binding generators then pass over
+  their descriptors, which every other build without
+  `acacia-rendering3d` reports as `ACACIA301` and `ACACIA401`.
 
 `containers/server/` packages a release server as a container image;
 `containers/kubernetes/conformance` checks its deployment lifecycle.
