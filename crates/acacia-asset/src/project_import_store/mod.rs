@@ -47,6 +47,7 @@ pub struct FailedLoad {
 pub struct ProjectImportStore {
     root: PathBuf,
     objects_root: PathBuf,
+    live_objects_stale: bool,
     generation_sha256: Option<Sha256Digest>,
     registry: AssetRegistry,
     manifests: BTreeMap<String, ImportManifest>,
@@ -124,9 +125,8 @@ impl ProjectImportStore {
     /// Whether the tracked baseline, rather than the machine-local store, is
     /// what this generation was read from.
     ///
-    /// True means the project has never been imported on this machine: the
-    /// registry and manifests are real, and not one of the objects they name
-    /// exists yet.
+    /// The baseline supplies the registry and manifests. The objects they
+    /// name are available only in a usable machine-local store.
     pub fn is_baseline(&self) -> bool {
         self.root != self.objects_root
     }
@@ -171,7 +171,10 @@ impl ProjectImportStore {
         let Some(output) = manifest.output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::validated_output_path(&self.objects_root, output)?))
+        Ok(Some(read::validated_output_path(
+            self.readable_objects_root()?,
+            output,
+        )?))
     }
 
     pub fn read_output(&self, target: &ImportTarget, asset_id: AssetId) -> Result<Option<Vec<u8>>, AssetRegistryError> {
@@ -181,7 +184,7 @@ impl ProjectImportStore {
         let Some(output) = manifest.output(asset_id) else {
             return Ok(None);
         };
-        Ok(Some(read::read_output_bytes(&self.objects_root, output)?))
+        Ok(Some(read::read_output_bytes(self.readable_objects_root()?, output)?))
     }
 
     /// The failed load of the output `target`'s manifest publishes for
@@ -201,19 +204,29 @@ impl ProjectImportStore {
     }
 
     pub fn record_outputs_are_valid(&self, record: &ImportRecord) -> Result<bool, AssetRegistryError> {
+        if self.live_objects_stale {
+            return Ok(false);
+        }
         read::record_outputs_are_valid(&self.objects_root, record)
     }
 
-    pub(crate) fn from_parts(
-        root: PathBuf,
-        objects_root: PathBuf,
+    fn readable_objects_root(&self) -> Result<&Path, AssetRegistryError> {
+        if self.live_objects_stale {
+            return Err(std::io::Error::from(std::io::ErrorKind::NotFound).into());
+        }
+        Ok(&self.objects_root)
+    }
+
+    fn from_parts(
+        layout: &layout::StoreLayout,
         generation_sha256: Option<Sha256Digest>,
         registry: AssetRegistry,
         manifests: BTreeMap<String, ImportManifest>,
     ) -> Self {
         Self {
-            root,
-            objects_root,
+            root: layout.root.clone(),
+            objects_root: layout.live_root.clone(),
+            live_objects_stale: layout.live_objects_stale,
             generation_sha256,
             registry,
             manifests,

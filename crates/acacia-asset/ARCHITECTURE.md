@@ -78,12 +78,12 @@ runs the same three actions behind `ImporterRequest` and
 
 ## Invariants and decisions
 
-1. Each project keeps two trees: the machine-local store under its
-   caches folder, where every write, object, lock and staging entry
-   lives, and the tracked baseline in its imports folder, which the
-   store only reads. A project never imported on this machine boots
-   from the baseline, and `publish_baseline` is the only way a
-   generation reaches it.
+1. The machine-local import tree holds writes, objects, locks and staging.
+   The tracked baseline supplies the generation when the live HEAD is
+   missing or foreign. A foreign baseline also reads as absent. The
+   writer discards stale live files under its lease and readers ignore
+   their objects. Current-format corruption is an error. Only
+   `publish_baseline` writes the tracked baseline.
 2. A generation is immutable and content-addressed; HEAD moves by an
    atomic replace, so readers see the old or the complete one. A failed
    commit restores HEAD and removes its published generation.

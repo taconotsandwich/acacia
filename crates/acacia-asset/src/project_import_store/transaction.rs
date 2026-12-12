@@ -16,11 +16,12 @@ use crate::{
 use super::ProjectImportStore;
 use super::fence::{ExclusiveFenceInner, ProjectImportFenceGuard};
 use super::layout::{
-    GENERATION_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, create_confined_directory, optional_metadata,
-    require_confined_directory, sync_directory,
+    GENERATION_FILE, HEAD_FILE, LOCK_FILE, MANIFESTS_DIR, REGISTRY_FILE, StoreLayout, WRITE_FENCE_MARKER_FILE,
+    create_confined_directory, optional_metadata, require_confined_directory, sync_directory,
 };
 use super::read::{
-    baseline_selects, load_current, load_exact, load_generation, validate_output_reference, validated_output_path,
+    Head, baseline_selects, load_current, load_exact, load_generation, load_head, load_selected,
+    validate_output_reference, validated_output_path,
 };
 use super::schema::{GenerationFile, GenerationManifest, HeadFile};
 use super::secure_fs::{
@@ -179,6 +180,27 @@ struct ProjectImportGenerationPlan {
     generation_sha256: Sha256Digest,
 }
 
+fn discard_stale_live_tree(layout: &StoreLayout) -> Result<(), AssetRegistryError> {
+    for entry in std::fs::read_dir(&layout.live_root)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        // The lock inode and recovery marker must survive while the lease is held.
+        if name == LOCK_FILE || name == WRITE_FENCE_MARKER_FILE || name == HEAD_FILE {
+            continue;
+        }
+        if entry.file_type()?.is_dir() {
+            std::fs::remove_dir_all(entry.path())?;
+        } else {
+            std::fs::remove_file(entry.path())?;
+        }
+    }
+    // Keep the stale HEAD until the discarded entries are durably gone, so an
+    // interrupted reset cannot expose the old files as a store with no HEAD.
+    sync_directory(&layout.live_root)?;
+    std::fs::remove_file(layout.head())?;
+    sync_directory(&layout.live_root)
+}
+
 impl ProjectImportWrite {
     pub(super) fn begin(project_root: &Path) -> Result<Self, AssetRegistryError> {
         let layout = StoreLayout::resolve(project_root)?;
@@ -193,7 +215,12 @@ impl ProjectImportWrite {
     }
 
     fn begin_locked(layout: StoreLayout, write_fence: ProjectImportFenceGuard) -> Result<Self, AssetRegistryError> {
-        let snapshot = load_current(&layout)?;
+        let head = load_head(&layout)?;
+        let stale = matches!(head, Head::Stale);
+        let snapshot = load_selected(&layout, head)?;
+        if stale {
+            discard_stale_live_tree(&layout)?;
+        }
         let base_generation_sha256 = snapshot.generation_sha256.clone();
         let transaction_id = AssetId::new().to_string();
         create_confined_directory(&layout.project_root, &layout.staging())?;

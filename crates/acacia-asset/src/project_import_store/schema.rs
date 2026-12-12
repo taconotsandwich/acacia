@@ -35,15 +35,24 @@ impl HeadFile {
         }
     }
 
-    pub(super) fn parse(source: &str) -> Result<Self, AssetRegistryError> {
+    pub(super) fn parse(source: &str) -> Result<Option<Self>, AssetRegistryError> {
+        #[derive(Deserialize)]
+        struct HeadSchema {
+            schema: u32,
+        }
+
+        // A foreign HEAD only needs to identify its format.
+        if toml::from_str::<HeadSchema>(source)?.schema != STORE_SCHEMA {
+            return Ok(None);
+        }
+
         let head: Self = toml::from_str(source)?;
-        check_schema("project import HEAD", head.schema)?;
         if toml::to_string(&head)? != source {
             return Err(AssetRegistryError::Import(
                 "project import HEAD is not canonical".to_owned(),
             ));
         }
-        Ok(head)
+        Ok(Some(head))
     }
 
     pub(super) fn canonical_bytes(&self) -> Result<Vec<u8>, AssetRegistryError> {
