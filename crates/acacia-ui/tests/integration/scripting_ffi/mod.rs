@@ -390,6 +390,9 @@ fn presentation_actions_read_sees_this_frame_input_from_update() {
         kinds(&reads[1]),
         vec![
             (UiEventId::Mount, UiEventPhase::Start),
+            // `pointerenter` on html, body and the action element.
+            (UiEventId::Hover, UiEventPhase::Start),
+            (UiEventId::Hover, UiEventPhase::Start),
             (UiEventId::Hover, UiEventPhase::Start),
             (UiEventId::Hover, UiEventPhase::Update),
             (UiEventId::Press, UiEventPhase::Start),

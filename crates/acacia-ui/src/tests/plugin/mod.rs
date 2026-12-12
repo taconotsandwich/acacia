@@ -156,11 +156,13 @@ fn assert_action_probe_sequence(app: &mut App, canvas: Entity) {
         probe.frames[1],
         vec![
             (UiEventId::Hover, UiEventPhase::Start),
+            (UiEventId::Hover, UiEventPhase::Start),
+            (UiEventId::Hover, UiEventPhase::Start),
             (UiEventId::Hover, UiEventPhase::Update),
             (UiEventId::Press, UiEventPhase::Start)
         ],
-        "the press frame must publish enter, the motion that caused it, and \
-         down before gameplay Update"
+        "the press frame must publish enter on html, body and the element, \
+         the motion that caused it, and down before gameplay Update"
     );
     assert_eq!(
         probe.frames[2],
