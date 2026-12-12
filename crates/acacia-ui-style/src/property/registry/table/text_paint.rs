@@ -43,7 +43,12 @@ macro_rules! rows_text_paint {
             grammar grammar!(parse_text_shadow => CssProperty::TextShadow),
             initial "none",
             inherit yes,
-            animate Shadow,
+            animate Shadow with (
+                |style| $crate::animation::text_shadow_to_animatable(style.text_shadow, Some(style.color)),
+                |style, value| {
+                    style.text_shadow = $crate::animation::Animatable::with_animatable(&style.text_shadow, value);
+                }
+            ),
             kinds [ShadowList], editor control::TEXT, damage PAINT;
 
         // The size a text is shaped at decides how wide and tall it is, so a

@@ -17,6 +17,7 @@ fn padded_box(sizing: BoxSizing) -> (Rect, Rect) {
         height: LengthPercentageAuto::Px(50.0),
         padding: Sides::all(LengthPercentage::Px(10.0)),
         border_width: Sides::all(LengthPercentage::Px(5.0)),
+        border_style: Sides::all(BorderStyle::Solid),
         box_sizing: sizing,
         ..Default::default()
     };
@@ -69,6 +70,7 @@ fn constrained_width(sizing: BoxSizing, style: ComputedStyle) -> f32 {
         display: Display::Flex,
         padding: Sides::all(LengthPercentage::Px(10.0)),
         border_width: Sides::all(LengthPercentage::Px(5.0)),
+        border_style: Sides::all(BorderStyle::Solid),
         box_sizing: sizing,
         ..style
     };
@@ -149,6 +151,7 @@ fn an_aspect_ratio_shapes_the_box_box_sizing_names() {
         width: LengthPercentageAuto::Px(100.0),
         padding: Sides::all(LengthPercentage::Px(10.0)),
         border_width: Sides::all(LengthPercentage::Px(5.0)),
+        border_style: Sides::all(BorderStyle::Solid),
         aspect_ratio: Some(1.0),
         ..Default::default()
     };
@@ -196,4 +199,29 @@ fn the_two_longhands_are_the_only_source_of_a_sizing_mode_or_ratio() {
     });
     assert_eq!(set.box_sizing, taffy::BoxSizing::BorderBox);
     assert_eq!(set.aspect_ratio, Some(2.5));
+}
+
+#[test]
+fn border_style_none_or_hidden_contributes_zero_layout_border() {
+    let mut tree = LayoutTree::new();
+    let box_node = tree.add_node(
+        computed_to_taffy(&ComputedStyle {
+            display: Display::Block,
+            width: LengthPercentageAuto::Px(100.0),
+            height: LengthPercentageAuto::Px(50.0),
+            border_width: Sides::all(LengthPercentage::Px(10.0)),
+            border_style: Sides {
+                top: BorderStyle::None,
+                right: BorderStyle::Hidden,
+                bottom: BorderStyle::Solid,
+                left: BorderStyle::Dashed,
+            },
+            ..Default::default()
+        }),
+        0,
+    );
+    tree.compute(400.0, 200.0);
+    let rect = tree.layout(box_node);
+    // Only left (10px) and bottom (10px) draw; top (none) and right (hidden) are 0.
+    assert_eq!((rect.width, rect.height), (110.0, 60.0));
 }

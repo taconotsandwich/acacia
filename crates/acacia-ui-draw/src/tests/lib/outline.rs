@@ -57,10 +57,17 @@ fn a_box_nobody_outlined_draws_no_ring() {
     assert!(painted_rects(&painted_outline("")).is_empty());
     assert!(painted_rects(&painted_outline("outline-width: 4px;")).is_empty());
     assert!(painted_rects(&painted_outline("outline: 4px none red;")).is_empty());
-    assert!(
-        painted_rects(&painted_outline("outline: solid red;")).is_empty(),
-        "a styled outline nobody gave a width is no outline"
-    );
+}
+
+/// An outline whose width is omitted uses the CSS initial width `medium` (3px)
+/// (CSS Basic UI 4 § 3.2).
+#[test]
+fn an_outline_without_a_width_defaults_to_medium() {
+    let ring = the_ring("outline: solid red;");
+    assert_eq!(ring.position, [7.0, 7.0]);
+    assert_eq!(ring.size, [46.0, 26.0]);
+    assert_eq!(ring.border_widths, [3.0; 4]);
+    assert_eq!(ring.color, [1.0, 0.0, 0.0, 1.0]);
 }
 
 /// The ring hugs the border box: its inner edge is the box's outer edge, and

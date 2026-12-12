@@ -100,6 +100,10 @@ Package: `acacia-ui`. Zone: runtime.
     in `PooledCopy` (fresh generation, `styled = false`, derived state and
     inline copy dropped, epoch-stamped handles); a high-water mark keeps
     adopted ids unique across reloads.
+17. Every cascade measures `ch` and `ex` in the instance's
+    `FontMetricsSource`, so styles resolved outside the style pass agree.
+    A new `FontSystem` snapshot restyles only font-measuring elements, and
+    a changed root font size or line height only the `rem` and `rlh` readers.
 
 ## Dependencies
 

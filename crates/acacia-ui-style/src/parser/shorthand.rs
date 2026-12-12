@@ -367,7 +367,7 @@ fn expand_all<'i>(input: &mut Parser<'i>) -> Result<Vec<CssProperty>, ()> {
     if ident.eq_ignore_ascii_case("initial") {
         return Ok(crate::property::registry::longhands()
             .iter()
-            .filter(|descriptor| descriptor.name() != "direction")
+            .filter(|descriptor| !matches!(descriptor.name(), "direction" | "unicode-bidi"))
             .map(|descriptor| descriptor.initial_property())
             .collect());
     }

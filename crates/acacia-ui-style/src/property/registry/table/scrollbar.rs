@@ -14,7 +14,6 @@ macro_rules! rows_scrollbar {
                 "none" => ScrollbarWidth::None,
             }),
             initial "auto",
-            inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage LAYOUT | PAINT;
 
         304, "scrollbar-color", ScrollbarColor -> scrollbar_color,

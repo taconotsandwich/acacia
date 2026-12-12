@@ -241,9 +241,10 @@ pub struct ComputedStyle {
     /// CSS `appearance`: whether native controls paint their default parts.
     /// Not inherited, so an authored container does not restyle nested controls.
     pub appearance: Appearance,
-    /// CSS `user-select`. Inherited, so refusing selection over a panel
-    /// refuses it over everything the panel holds, and the element the pointer
-    /// pressed states the whole answer.
+    /// CSS `user-select`. Not inherited (CSS Basic UI 4 § 6.1): the element
+    /// the pointer pressed states the whole answer, and `auto` on a field,
+    /// which is editable, selects its text even inside a panel that refuses
+    /// selection.
     pub user_select: UserSelect,
     /// CSS `visibility`. Inherited: a `Hidden` element occupies layout space
     /// but paints nothing and is not hit-testable, while a `Visible` descendant
@@ -467,6 +468,10 @@ pub struct ComputedStyle {
     /// it is a multiple of. Inherited whole, so an element resolves `rem`
     /// without walking up to the root.
     pub root_font_size: f32,
+    /// The document root's computed line height in pixels, which every `rlh`
+    /// written under it is a multiple of. Inherited whole like
+    /// `root_font_size`.
+    pub root_line_height: f32,
     /// The language of this element's content: the nearest `lang` attribute
     /// at or above it, as written, inherited whole like `root_font_size`.
     /// `None` when no element above states one, or the nearest says
@@ -513,7 +518,7 @@ impl Default for ComputedStyle {
 
             margin: Sides::all(LengthPercentageAuto::Px(0.0)),
             padding: Sides::all(LengthPercentage::Px(0.0)),
-            border_width: Sides::all(LengthPercentage::Px(0.0)),
+            border_width: Sides::all(LengthPercentage::Px(3.0)),
             border_style: Sides::all(BorderStyle::None),
 
             color: Color::BLACK,
@@ -614,7 +619,7 @@ impl Default for ComputedStyle {
             border_image: BorderImage::default(),
 
             content: GeneratedContent::Normal,
-            outline_width: 0.0,
+            outline_width: 3.0,
             outline_color: ColorOrCurrent::CurrentColor,
             outline_style: OutlineStyle::None,
             outline_offset: 0.0,
@@ -667,6 +672,7 @@ impl Default for ComputedStyle {
             custom_properties: CustomProperties::none(),
             custom_dependencies: CustomDependencies::none(),
             root_font_size: INITIAL_FONT_SIZE,
+            root_line_height: crate::units::initial_line_height(),
             language: None,
             unit_dependencies: UnitDependencies::default(),
         }
@@ -691,6 +697,27 @@ impl ComputedStyle {
     /// answer rather than from the two fields separately.
     pub fn overflow(&self) -> OverflowAxes {
         OverflowAxes::used(self.overflow_x, self.overflow_y)
+    }
+
+    /// Zero computed border widths on sides whose `border-*-style` is `none`
+    /// or `hidden` (CSS Backgrounds and Borders 3 § 3.3) and `outline_width`
+    /// when `outline_style` is `none` (CSS Basic UI 4 § 3.2).
+    pub(crate) fn collapse_unstyled_line_widths(&mut self) {
+        if !self.border_style.top.draws() {
+            self.border_width.top = LengthPercentage::Px(0.0);
+        }
+        if !self.border_style.right.draws() {
+            self.border_width.right = LengthPercentage::Px(0.0);
+        }
+        if !self.border_style.bottom.draws() {
+            self.border_width.bottom = LengthPercentage::Px(0.0);
+        }
+        if !self.border_style.left.draws() {
+            self.border_width.left = LengthPercentage::Px(0.0);
+        }
+        if self.outline_style == OutlineStyle::None {
+            self.outline_width = 0.0;
+        }
     }
 
     /// Resolve any border sides still tracking `currentcolor` to `self.color`.

@@ -88,6 +88,48 @@ fn parses_background_position_axes_and_edge_offsets() {
                 y: BackgroundPositionAxis::End(LengthPercentage::Percent(20.0)),
             },
         ),
+        (
+            "bottom 20% right 10px",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+                y: BackgroundPositionAxis::End(LengthPercentage::Percent(20.0)),
+            },
+        ),
+        (
+            "center left",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+            },
+        ),
+        (
+            "right 10px center",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+            },
+        ),
+        (
+            "center bottom 8px",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+                y: BackgroundPositionAxis::End(LengthPercentage::Px(8.0)),
+            },
+        ),
+        (
+            "top 12px left",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+                y: BackgroundPositionAxis::Start(LengthPercentage::Px(12.0)),
+            },
+        ),
+        (
+            "bottom right 4px",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(4.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(100.0)),
+            },
+        ),
     ] {
         assert_eq!(
             inline_longhand("background-position", value),
@@ -197,6 +239,21 @@ fn rejects_background_values_without_supported_semantics() {
         ".x { background-size: 10bogus; }",
         ".x { background-repeat: repeat banana; }",
         ".x { background-position: left right top; }",
+        ".x { background-position: top 10px; }",
+        ".x { background-position: bottom 20%; }",
+        ".x { background-position: 10px left; }",
+        ".x { background-position: 20% right; }",
+        ".x { background-position: left right; }",
+        ".x { background-position: top bottom; }",
+        ".x { background-position: left 10px 20px; }",
+        ".x { background-position: top 10px 20px; }",
+        ".x { background-position: 10px bottom 20px; }",
+        ".x { background-position: center 10px top; }",
+        ".x { background-position: center 10px top 20px; }",
+        ".x { background-position: 10px 20px 30px; }",
+        ".x { background-position: left 10px right 20px; }",
+        ".x { object-position: top 10px; }",
+        ".x { mask-position: 10px left; }",
     ] {
         let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(css);
         assert!(sheet.rules[0].declarations.is_empty(), "css: {css}");
@@ -206,6 +263,53 @@ fn rejects_background_values_without_supported_semantics() {
             CssDropReason::UnsupportedValue,
             "css: {css}"
         );
+    }
+}
+
+#[test]
+fn only_the_background_keeps_the_three_value_position() {
+    let three = BackgroundPosition {
+        x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+        y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+    };
+    assert_eq!(
+        inline_longhand("background-position", "right 10px center"),
+        CssProperty::BackgroundPosition(vec![three])
+    );
+    assert!(
+        properties(".x { background: url(\"bg.png\") right 10px center; }")
+            .contains(&CssProperty::BackgroundPosition(vec![three]))
+    );
+
+    let four = BackgroundPosition {
+        x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+        y: BackgroundPositionAxis::Start(LengthPercentage::Px(4.0)),
+    };
+    assert_eq!(
+        inline_longhand("object-position", "right 10px top 4px"),
+        CssProperty::ObjectPosition(four)
+    );
+    assert_eq!(
+        inline_longhand("mask-position", "top 4px right 10px"),
+        CssProperty::MaskPosition(four)
+    );
+    assert!(
+        properties(".x { mask: url(\"m.png\") right 10px top 4px; }").contains(&CssProperty::MaskPosition(four))
+    );
+
+    // `<position>` (CSS Values 4 § 8.3) has no three-value form.
+    for css in [
+        ".x { object-position: right 10px center; }",
+        ".x { object-position: left top 10px; }",
+        ".x { mask-position: center bottom 8px; }",
+        ".x { mask-position: top 12px left; }",
+        ".x { mask: url(\"m.png\") right 10px center; }",
+        ".x { background-image: radial-gradient(at right 10px center, red, blue); }",
+        ".x { background-image: conic-gradient(at center bottom 8px, red, blue); }",
+        ".x { clip-path: circle(10px at right 10px center); }",
+        ".x { clip-path: ellipse(10px 20px at top 12px left); }",
+    ] {
+        assert!(properties(css).is_empty(), "css: {css}");
     }
 }
 

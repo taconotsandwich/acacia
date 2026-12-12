@@ -53,6 +53,7 @@ fn in_card(css: &str, width: f32) -> ComputedStyle {
         StyleContext {
             media: MediaEnvironment::default(),
             containers: &containers,
+            fonts: &(),
         },
     )
 }
@@ -88,6 +89,7 @@ fn a_query_with_no_container_above_it_reaches_nothing() {
         StyleContext {
             media: MediaEnvironment::default(),
             containers: &containers,
+            fonts: &(),
         },
     );
     assert_eq!(style.width, LengthPercentageAuto::Auto);
@@ -118,6 +120,7 @@ fn a_rule_is_read_under_every_block_it_stands_inside() {
                     ..Default::default()
                 },
                 containers: &containers,
+                fonts: &(),
             },
         )
         .width

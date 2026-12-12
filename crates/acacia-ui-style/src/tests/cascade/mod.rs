@@ -362,10 +362,12 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
     assert!((child_style.fill.resolve(child_style.color).r - 1.0).abs() < 1e-4);
     assert!(matches!(child_style.accent_color, AutoColor::Color(c) if (c.r - 1.0).abs() < 1e-4));
     assert_eq!(child_style.box_shadow.len(), 1);
-    assert!((child_style.box_shadow[0].color.r - 1.0).abs() < 1e-4);
+    assert_eq!(child_style.box_shadow[0].color, ColorOrCurrent::CurrentColor);
+    assert!((child_style.box_shadow[0].color.resolve(child_style.color).r - 1.0).abs() < 1e-4);
     assert!(matches!(
         child_style.text_shadow,
-        TextShadow::Offset { color, .. } if (color.r - 1.0).abs() < 1e-4
+        TextShadow::Offset { color, .. }
+            if color == ColorOrCurrent::CurrentColor && (color.resolve(child_style.color).r - 1.0).abs() < 1e-4
     ));
     assert!((child_style.border_color.top.r - 1.0).abs() < 1e-4);
     assert!((child_style.border_color.top.g - 0.5).abs() < 0.02);
@@ -429,4 +431,205 @@ fn currentcolor_resolves_across_color_properties_and_custom_mixes() {
     );
     let _ = Color::BLACK;
     let _ = ColorOrCurrent::CurrentColor;
+}
+
+#[test]
+fn border_and_outline_widths_default_to_medium_and_collapse_when_unstyled() {
+    use crate::parser::parse_inline_style;
+
+    let resolve_inline = |css: &str| {
+        let decls = parse_inline_style(css);
+        let matched = decls
+            .iter()
+            .enumerate()
+            .map(|(i, d)| MatchedDeclaration {
+                value: &d.value,
+                important: d.important,
+                specificity: 10,
+                source_order: i,
+                origin: CascadeOrigin::Author,
+                replaceable_ua_control: false,
+            })
+            .collect();
+        cascade(matched, None, StyleContext::on(MediaEnvironment::default())).0
+    };
+
+    // Unstyled element: border-style and outline-style are `none`, so widths collapse to 0.
+    let plain = resolve_inline("");
+    assert_eq!(plain.border_width, Sides::all(LengthPercentage::Px(0.0)));
+    assert_eq!(plain.outline_width, 0.0);
+
+    // Explicit width with `none` or `hidden` style collapses to 0.
+    let no_style = resolve_inline("border-width: 8px; outline-width: 6px;");
+    assert_eq!(no_style.border_width, Sides::all(LengthPercentage::Px(0.0)));
+    assert_eq!(no_style.outline_width, 0.0);
+
+    let hidden = resolve_inline("border: 8px hidden red;");
+    assert_eq!(hidden.border_width, Sides::all(LengthPercentage::Px(0.0)));
+
+    // Style without width takes initial `medium` (3px).
+    let style_only = resolve_inline("border-style: solid; outline-style: solid;");
+    assert_eq!(style_only.border_width, Sides::all(LengthPercentage::Px(3.0)));
+    assert_eq!(style_only.outline_width, 3.0);
+
+    // Shorthand without width takes `medium` (3px).
+    let shorthands = resolve_inline("border: solid red; outline: dashed blue;");
+    assert_eq!(shorthands.border_width, Sides::all(LengthPercentage::Px(3.0)));
+    assert_eq!(shorthands.outline_width, 3.0);
+
+    // Shorthand with `none` followed by a side style restores `medium` on that side only.
+    let overridden = resolve_inline("border: none; border-top-style: solid; outline: red; outline-style: solid;");
+    assert_eq!(overridden.border_width.top, LengthPercentage::Px(3.0));
+    assert_eq!(overridden.border_width.right, LengthPercentage::Px(0.0));
+    assert_eq!(overridden.border_width.bottom, LengthPercentage::Px(0.0));
+    assert_eq!(overridden.border_width.left, LengthPercentage::Px(0.0));
+    assert_eq!(overridden.outline_width, 3.0);
+
+    // `initial` resets to `medium` (3px) when styled.
+    let reset = resolve_inline(
+        "border: 10px solid red; border-top-width: initial; outline: 10px solid red; outline-width: initial;",
+    );
+    assert_eq!(reset.border_width.top, LengthPercentage::Px(3.0));
+    assert_eq!(reset.border_width.right, LengthPercentage::Px(10.0));
+    assert_eq!(reset.outline_width, 3.0);
+}
+
+#[test]
+fn var_resolving_to_css_wide_keywords_acts_as_keyword_including_revert_and_all() {
+    use crate::parser::parse_inline_style;
+
+    let run = |ua_css: &str, author_css: &str, parent: Option<&ComputedStyle>| {
+        let ua = parse_inline_style(ua_css);
+        let author = parse_inline_style(author_css);
+        let mut matched = Vec::new();
+        let mut order = 0usize;
+        for d in &ua {
+            matched.push(MatchedDeclaration {
+                value: &d.value,
+                important: d.important,
+                specificity: 1,
+                source_order: order,
+                origin: CascadeOrigin::UserAgent,
+                replaceable_ua_control: false,
+            });
+            order += 1;
+        }
+        for d in &author {
+            matched.push(MatchedDeclaration {
+                value: &d.value,
+                important: d.important,
+                specificity: 10,
+                source_order: order,
+                origin: CascadeOrigin::Author,
+                replaceable_ua_control: false,
+            });
+            order += 1;
+        }
+        cascade(matched, parent, StyleContext::on(MediaEnvironment::default()))
+    };
+
+    let (parent, parent_diags) = run(
+        "",
+        "color: #ff0000; display: flex; padding-top: 12px; direction: rtl; unicode-bidi: isolate;",
+        None,
+    );
+    assert!(parent_diags.is_empty(), "{parent_diags:?}");
+
+    // `initial`, `inherit`, `unset` via `var()` fallback and via custom property token.
+    let (child, diags) = run(
+        "",
+        concat!(
+            "--kw-inherit: var(--undef, inherit);",
+            "--kw-initial: var(--undef, initial);",
+            "--kw-unset: var(--undef, unset);",
+            "color: #00ff00; color: var(--kw-initial);",
+            "display: block; display: var(--kw-inherit);",
+            "padding-top: 20px; padding-top: var(--kw-unset);",
+            "font-weight: 700; font-weight: var(--undef, unset);",
+        ),
+        Some(&parent),
+    );
+    assert!(diags.is_empty(), "{diags:?}");
+    assert_eq!(child.color, acacia_core::Color::BLACK, "initial resets inherited color");
+    assert_eq!(child.display, Display::Flex, "inherit copies non-inherited display");
+    assert_eq!(
+        child.padding.top,
+        LengthPercentage::Px(0.0),
+        "unset resets non-inherited padding-top to initial"
+    );
+    assert_eq!(child.font_weight, parent.font_weight, "unset inherits font-weight");
+
+    // `revert` through `var()` restores the UA origin and tracks custom dependency.
+    let (reverted, rev_diags) = run(
+        "display: block; font-size: 32px;",
+        concat!(
+            "--rev: var(--undef, revert);",
+            "display: inline; display: var(--rev);",
+            "font-size: 10px; font-size: var(--rev);",
+            "color: #0000ff; color: var(--rev);",
+            "padding-top: 25px; padding-top: var(--rev);",
+        ),
+        Some(&parent),
+    );
+    assert!(rev_diags.is_empty(), "{rev_diags:?}");
+    assert_eq!(reverted.display, Display::Block, "revert restores UA display");
+    assert_eq!(reverted.font_size, 32.0, "revert restores UA font-size");
+    assert_eq!(
+        reverted.color, parent.color,
+        "revert without UA rule inherits inherited color"
+    );
+    assert_eq!(
+        reverted.padding.top,
+        LengthPercentage::Px(0.0),
+        "revert without UA rule resets non-inherited padding-top"
+    );
+    assert!(
+        reverted.custom_dependencies.reads("--rev"),
+        "reverted declaration still records its custom property dependency"
+    );
+
+    // `all` with CSS-wide keywords directly and through `var()` leaves `direction` and `unicode-bidi` intact.
+    for kw in ["initial", "inherit", "unset", "revert"] {
+        let direct_css =
+            format!("direction: rtl; unicode-bidi: bidi-override; color: #00ff00; padding-top: 15px; all: {kw};");
+        let (direct, direct_diags) = run("display: block;", &direct_css, Some(&parent));
+        assert!(direct_diags.is_empty(), "all: {kw} diags: {direct_diags:?}");
+        assert_eq!(direct.direction, Direction::Rtl, "all: {kw} preserves direction");
+        assert_eq!(
+            direct.unicode_bidi,
+            UnicodeBidi::BidiOverride,
+            "all: {kw} preserves unicode-bidi"
+        );
+
+        let via_var_css = format!(
+            "--k: var(--undef, {kw}); direction: rtl; unicode-bidi: bidi-override; \
+             color: #00ff00; padding-top: 15px; all: var(--k);"
+        );
+        let (via_var, var_diags) = run("display: block;", &via_var_css, Some(&parent));
+        assert!(var_diags.is_empty(), "all: var(--k={kw}) diags: {var_diags:?}");
+        assert_eq!(via_var.direction, Direction::Rtl, "all: var({kw}) preserves direction");
+        assert_eq!(
+            via_var.unicode_bidi,
+            UnicodeBidi::BidiOverride,
+            "all: var({kw}) preserves unicode-bidi"
+        );
+        assert_eq!(
+            via_var.display, direct.display,
+            "all: var({kw}) matches direct all: {kw}"
+        );
+        assert_eq!(via_var.color, direct.color, "all: var({kw}) matches direct all: {kw}");
+        assert_eq!(
+            via_var.padding.top, direct.padding.top,
+            "all: var({kw}) matches direct all: {kw}"
+        );
+    }
+
+    // Extra tokens beside a CSS-wide keyword after `var()` substitution are invalid.
+    let (bad, bad_diags) = run(
+        "",
+        "--kw: var(--undef, inherit); color: var(--kw) #00ff00;",
+        Some(&parent),
+    );
+    assert_eq!(bad_diags.len(), 1);
+    assert_eq!(bad.color, parent.color, "IACVT falls back to unset/inherited");
 }

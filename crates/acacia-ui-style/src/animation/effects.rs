@@ -28,20 +28,7 @@ impl Animatable for FilterList {
 
 impl Animatable for Vec<BoxShadow> {
     fn to_animatable(&self) -> Option<Value> {
-        Some(Value::List(
-            self.iter()
-                .map(|shadow| {
-                    Value::List(vec![
-                        Value::Bool(shadow.inset),
-                        Value::from_f32(shadow.offset_x),
-                        Value::from_f32(shadow.offset_y),
-                        Value::from_f32(shadow.blur_radius),
-                        Value::from_f32(shadow.spread_radius),
-                        color_to_vec4(shadow.color),
-                    ])
-                })
-                .collect(),
-        ))
+        box_shadows_to_animatable(self, None)
     }
 
     fn with_animatable(&self, value: &Value) -> Self {
@@ -51,20 +38,67 @@ impl Animatable for Vec<BoxShadow> {
 
 impl Animatable for TextShadow {
     fn to_animatable(&self) -> Option<Value> {
-        Some(match self {
-            Self::None => Value::List(Vec::new()),
-            Self::Offset { x, y, blur, color } => Value::List(vec![
-                Value::from_f32(*x),
-                Value::from_f32(*y),
-                Value::from_f32(*blur),
-                color_to_vec4(*color),
-            ]),
-        })
+        text_shadow_to_animatable(*self, None)
     }
 
     fn with_animatable(&self, value: &Value) -> Self {
         decode_text_shadow(value).unwrap_or(*self)
     }
+}
+
+fn encode_color_or_current(color: ColorOrCurrent, current_color: Option<Color>) -> Value {
+    match color {
+        ColorOrCurrent::Color(c) => color_to_vec4(c),
+        ColorOrCurrent::CurrentColor => match current_color {
+            Some(c) => color_to_vec4(c),
+            None => Value::Bool(true),
+        },
+    }
+}
+
+fn decode_color_or_current(value: &Value) -> Option<ColorOrCurrent> {
+    match value {
+        Value::Bool(true) => Some(ColorOrCurrent::CurrentColor),
+        other => Some(ColorOrCurrent::Color(vec4_to_color(other)?)),
+    }
+}
+
+fn lerp_color_or_current(a: ColorOrCurrent, b: ColorOrCurrent, t: f32) -> Option<ColorOrCurrent> {
+    match (a, b) {
+        (ColorOrCurrent::Color(ca), ColorOrCurrent::Color(cb)) => Some(ColorOrCurrent::Color(lerp_color(ca, cb, t))),
+        (ColorOrCurrent::CurrentColor, ColorOrCurrent::CurrentColor) => Some(ColorOrCurrent::CurrentColor),
+        _ => None,
+    }
+}
+
+pub(crate) fn box_shadows_to_animatable(shadows: &[BoxShadow], current_color: Option<Color>) -> Option<Value> {
+    Some(Value::List(
+        shadows
+            .iter()
+            .map(|shadow| {
+                Value::List(vec![
+                    Value::Bool(shadow.inset),
+                    Value::from_f32(shadow.offset_x),
+                    Value::from_f32(shadow.offset_y),
+                    Value::from_f32(shadow.blur_radius),
+                    Value::from_f32(shadow.spread_radius),
+                    encode_color_or_current(shadow.color, current_color),
+                ])
+            })
+            .collect(),
+    ))
+}
+
+pub(crate) fn text_shadow_to_animatable(shadow: TextShadow, current_color: Option<Color>) -> Option<Value> {
+    Some(match shadow {
+        TextShadow::None => Value::List(Vec::new()),
+        TextShadow::Offset { x, y, blur, color } => Value::List(vec![
+            Value::from_f32(x),
+            Value::from_f32(y),
+            Value::from_f32(blur),
+            encode_color_or_current(color, current_color),
+        ]),
+    })
 }
 
 impl Animatable for ClipPath {
@@ -129,7 +163,7 @@ pub(crate) fn interpolate_shadow(a: &Value, b: &Value, t: f32) -> Value {
             x: 0.0,
             y: 0.0,
             blur: 0.0,
-            color: TRANSPARENT,
+            color: ColorOrCurrent::Color(TRANSPARENT),
         };
         let (sa, sb) = match (ta, tb) {
             (TextShadow::None, TextShadow::None) => return Value::List(Vec::new()),
@@ -152,11 +186,14 @@ pub(crate) fn interpolate_shadow(a: &Value, b: &Value, t: f32) -> Value {
             },
         ) = (sa, sb)
         {
+            let Some(color) = lerp_color_or_current(c1, c2, t) else {
+                return step(a, b, t);
+            };
             return TextShadow::Offset {
                 x: lerp_f32(x1, x2, t),
                 y: lerp_f32(y1, y2, t),
                 blur: lerp_f32(b1, b2, t).max(0.0),
-                color: lerp_color(c1, c2, t),
+                color,
             }
             .to_animatable()
             .unwrap_or_else(|| step(a, b, t));
@@ -177,12 +214,15 @@ pub(crate) fn interpolate_shadow(a: &Value, b: &Value, t: f32) -> Value {
         if sa.inset != sb.inset {
             return step(a, b, t);
         }
+        let Some(color) = lerp_color_or_current(sa.color, sb.color, t) else {
+            return step(a, b, t);
+        };
         out.push(BoxShadow {
             offset_x: lerp_f32(sa.offset_x, sb.offset_x, t),
             offset_y: lerp_f32(sa.offset_y, sb.offset_y, t),
             blur_radius: lerp_f32(sa.blur_radius, sb.blur_radius, t).max(0.0),
             spread_radius: lerp_f32(sa.spread_radius, sb.spread_radius, t),
-            color: lerp_color(sa.color, sb.color, t),
+            color,
             inset: sa.inset,
         });
     }
@@ -406,7 +446,7 @@ fn decode_box_shadows(value: &Value) -> Option<Vec<BoxShadow>> {
             offset_y: as_f32(oy)?,
             blur_radius: as_f32(blur)?,
             spread_radius: as_f32(spread)?,
-            color: vec4_to_color(color)?,
+            color: decode_color_or_current(color)?,
             inset: *inset,
         });
     }
@@ -427,7 +467,7 @@ fn decode_text_shadow(value: &Value) -> Option<TextShadow> {
         x: as_f32(ox)?,
         y: as_f32(oy)?,
         blur: as_f32(blur)?,
-        color: vec4_to_color(color)?,
+        color: decode_color_or_current(color)?,
     })
 }
 
@@ -437,7 +477,7 @@ fn zero_box_shadow(inset: bool) -> BoxShadow {
         offset_y: 0.0,
         blur_radius: 0.0,
         spread_radius: 0.0,
-        color: TRANSPARENT,
+        color: ColorOrCurrent::Color(TRANSPARENT),
         inset,
     }
 }

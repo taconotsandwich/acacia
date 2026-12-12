@@ -29,6 +29,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `font_system`, `font_asset` | `FontSystem`; `Font`, the `acacia.uitext.font` asset, and `FontLoader` |
+| `font_metrics` | `FontMetricsSource`, the `ch` and `ex` of a `FontSystem` snapshot |
 | `preparation`, `prepared_text`, `transform` | `prepare_inline_fragments` over `InlineFragment`s; `PreparedText` and its `PreparedRun` source mapping; `text-transform` casing |
 | `shaper`, `shaper_flow`, `source_spans` | `TextShaper` (`shape`, `shape_rich`, `shape_rich_styled`), `TextAttributes`, `ShapingSpan`, `RichSpan`; family runs and indent; buffer offsets back to each prepared text |
 | `line_break`, `direction`, `ellipsis`, `fit` | `BreakPolicy` and `LineBreaks`; bidi wrapping and marks; `LineOverflow`; `fitted_size` |
@@ -53,6 +54,9 @@ Package: `acacia-ui`. Zone: runtime.
 - `TextFieldState`: one field's selection, composition and history. It
   never holds the value; `apply` takes the current value and reports the
   next one, so a mounted DOM node, an inspector row and a test share it.
+- `FontMetricsSource`: a snapshot of a `FontSystem`'s faces, from
+  `FontSystem::metrics_source`, that measures `ch` and `ex` without
+  borrowing the system. Clones share the snapshot and its measurements.
 
 ## Flow
 
@@ -102,6 +106,11 @@ Package: `acacia-ui`. Zone: runtime.
    and its dot apart in both cases. It is read at preparation; the
    `cosmic-text` buffer takes no per-run language, so it does not reach
    OpenType language systems or font fallback.
+10. `ch` and `ex` measure the face shaping would pick for a family list
+    (its first family a face answers, else the sans-serif) at the
+    requested weight and slant; a face with no `0` or x-height leaves the
+    cascade's half em. A `FontMetricsSource` keeps its snapshot until the
+    face count changes, so readers restyle only when fonts are added.
 
 ## Dependencies
 

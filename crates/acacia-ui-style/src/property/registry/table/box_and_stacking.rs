@@ -148,8 +148,9 @@ macro_rules! rows_box_and_stacking {
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
         // What a pointer may select here. Routing reads this live when a press
-        // lands, so a change rebuilds nothing. Inherited, so refusing selection
-        // over a panel refuses it over everything the panel holds.
+        // lands, so a change rebuilds nothing. Not inherited (CSS Basic UI 4
+        // § 6.1): `auto` on an editable element is `contain`, so a field
+        // keeps its own selection inside a panel that refuses one.
         13, "user-select", UserSelect -> user_select,
             grammar keywords!(CssProperty::UserSelect {
                 "auto" => UserSelect::Auto,
@@ -158,7 +159,6 @@ macro_rules! rows_box_and_stacking {
                 "all" => UserSelect::All,
             }),
             initial "auto",
-            inherit yes,
             kinds [Keyword], editor control::KEYWORD, damage NONE;
 
         // Whether a scroll this box has no more room for carries on to the

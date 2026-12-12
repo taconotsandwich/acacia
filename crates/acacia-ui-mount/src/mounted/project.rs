@@ -528,6 +528,7 @@ impl MountedUiInstance {
             StyleContext {
                 media,
                 containers: &containers,
+                fonts: &self.font_metrics,
             },
         );
         let bound_size_varies =
@@ -624,6 +625,7 @@ impl MountedUiInstance {
                 StyleContext {
                     media,
                     containers: &containers,
+                    fonts: &self.font_metrics,
                 },
             );
             if alt.height != base.height

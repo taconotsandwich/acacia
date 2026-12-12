@@ -498,31 +498,43 @@ enum BackgroundPositionToken {
 }
 
 impl BackgroundPositionToken {
-    fn is_horizontal_edge(self) -> bool {
-        matches!(self, Self::Left | Self::Right)
-    }
-
     fn is_vertical_edge(self) -> bool {
         matches!(self, Self::Top | Self::Bottom)
     }
 }
 
-pub(crate) fn parse_background_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
+/// `object-position` and `mask-position`: a `<position>` standing alone.
+pub(crate) fn parse_standalone_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
     let position = parse_position(input)?;
     background_value_complete(input).then_some(position).ok_or(())
 }
 
 pub(crate) fn parse_background_position_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundPosition>, ()> {
-    parse_comma_list(input, parse_position)
+    parse_comma_list(input, parse_bg_position)
 }
 
-/// `<position>`: the same grammar `background-position` is, read as one value
-/// inside a larger one.
+/// `<bg-position>` (CSS Backgrounds 3 § 2.6): every `<position>`, and the
+/// three-value forms the background properties alone keep.
+pub(crate) fn parse_bg_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
+    match position_tokens(input).as_slice() {
+        [a, b, c] => parse_three_background_positions(*a, *b, *c),
+        tokens => position_from(tokens),
+    }
+}
+
+/// `<position>` (CSS Values 4 § 8.3): one, two or four values, read as one
+/// value inside a larger one.
 ///
-/// The property stands alone and so may check that nothing follows it; a
+/// A property that is only a position may check that nothing follows it; a
 /// radial gradient's `at <position>` is followed by the rest of the gradient,
 /// so the check is the property's rather than the grammar's.
 pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPosition, ()> {
+    position_from(&position_tokens(input))
+}
+
+/// The keywords and offsets a position is written as, up to one more than
+/// the longest form so that an overlong one is refused rather than cut short.
+fn position_tokens<'i>(input: &mut Parser<'i>) -> Vec<BackgroundPositionToken> {
     let mut tokens = Vec::with_capacity(4);
     while tokens.len() < 5 {
         let Ok(token) = input.try_parse(parse_background_position_token) else {
@@ -530,11 +542,14 @@ pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPos
         };
         tokens.push(token);
     }
-    match tokens.as_slice() {
-        [] => Err(()),
+    tokens
+}
+
+fn position_from(tokens: &[BackgroundPositionToken]) -> Result<BackgroundPosition, ()> {
+    match tokens {
         [token] => parse_one_background_position(*token),
         [first, second] => parse_two_background_positions(*first, *second),
-        [..] if tokens.len() <= 4 => parse_edge_offset_background_position(&tokens),
+        [a, b, c, d] => parse_four_background_positions(*a, *b, *c, *d),
         _ => Err(()),
     }
 }
@@ -593,76 +608,88 @@ fn parse_one_background_position(token: BackgroundPositionToken) -> Result<Backg
     Ok(BackgroundPosition { x, y: centered_axis() })
 }
 
+/// Two-value `<position>` (CSS Values 4 § 8.3): horizontal-then-vertical
+/// with keywords or lengths, or vertical-then-horizontal only when both are
+/// keywords.
 fn parse_two_background_positions(
     first: BackgroundPositionToken,
     second: BackgroundPositionToken,
 ) -> Result<BackgroundPosition, ()> {
-    if first.is_vertical_edge() || second.is_horizontal_edge() {
-        let x = match second {
-            BackgroundPositionToken::Value(value) => positioned_axis(value),
-            _ => horizontal_keyword(second).ok_or(())?,
-        };
-        let y = match first {
-            BackgroundPositionToken::Value(value) => positioned_axis(value),
-            _ => vertical_keyword(first).ok_or(())?,
-        };
+    let first_as_x = match first {
+        BackgroundPositionToken::Value(value) => Some(positioned_axis(value)),
+        other => horizontal_keyword(other),
+    };
+    let second_as_y = match second {
+        BackgroundPositionToken::Value(value) => Some(positioned_axis(value)),
+        other => vertical_keyword(other),
+    };
+    if let (Some(x), Some(y)) = (first_as_x, second_as_y) {
         return Ok(BackgroundPosition { x, y });
     }
-
-    let x = match first {
-        BackgroundPositionToken::Value(value) => positioned_axis(value),
-        _ => horizontal_keyword(first).ok_or(())?,
-    };
-    let y = match second {
-        BackgroundPositionToken::Value(value) => positioned_axis(value),
-        _ => vertical_keyword(second).ok_or(())?,
-    };
-    Ok(BackgroundPosition { x, y })
+    if let (Some(y), Some(x)) = (vertical_keyword(first), horizontal_keyword(second)) {
+        return Ok(BackgroundPosition { x, y });
+    }
+    Err(())
 }
 
-fn parse_edge_offset_background_position(tokens: &[BackgroundPositionToken]) -> Result<BackgroundPosition, ()> {
-    let mut x = None;
-    let mut y = None;
-    let mut index = 0;
-    while index < tokens.len() {
-        let token = tokens[index];
-        if token.is_horizontal_edge() || token.is_vertical_edge() {
-            let offset = match tokens.get(index + 1) {
-                Some(BackgroundPositionToken::Value(value)) => {
-                    index += 1;
-                    *value
-                }
-                _ => LengthPercentage::Px(0.0),
-            };
-            let axis = match token {
-                BackgroundPositionToken::Left | BackgroundPositionToken::Top => BackgroundPositionAxis::Start(offset),
-                BackgroundPositionToken::Right | BackgroundPositionToken::Bottom => BackgroundPositionAxis::End(offset),
-                _ => unreachable!(),
-            };
-            let slot = if token.is_horizontal_edge() { &mut x } else { &mut y };
-            if slot.replace(axis).is_some() {
-                return Err(());
-            }
-        } else if token == BackgroundPositionToken::Center {
-            if x.is_none() {
-                x = Some(centered_axis());
-            } else if y.is_none() {
-                y = Some(centered_axis());
-            } else {
-                return Err(());
-            }
-        } else if let BackgroundPositionToken::Value(value) = token {
-            let slot = if x.is_none() { &mut x } else { &mut y };
-            if slot.replace(positioned_axis(value)).is_some() {
-                return Err(());
-            }
-        }
-        index += 1;
+fn edge_axis(edge: BackgroundPositionToken, offset: LengthPercentage) -> BackgroundPositionAxis {
+    match edge {
+        BackgroundPositionToken::Left | BackgroundPositionToken::Top => BackgroundPositionAxis::Start(offset),
+        BackgroundPositionToken::Right | BackgroundPositionToken::Bottom => BackgroundPositionAxis::End(offset),
+        _ => unreachable!(),
     }
-    Ok(BackgroundPosition {
-        x: x.unwrap_or_else(centered_axis),
-        y: y.unwrap_or_else(centered_axis),
-    })
+}
+
+/// Three-value `<bg-position>` (CSS Backgrounds 3 § 2.6): one axis is an edge
+/// keyword plus offset and the other is an edge keyword or `center`, in either
+/// axis order.
+fn parse_three_background_positions(
+    a: BackgroundPositionToken,
+    b: BackgroundPositionToken,
+    c: BackgroundPositionToken,
+) -> Result<BackgroundPosition, ()> {
+    use BackgroundPositionToken::*;
+    match (a, b, c) {
+        (h @ (Left | Right), Value(vx), v @ (Top | Bottom | Center)) => Ok(BackgroundPosition {
+            x: edge_axis(h, vx),
+            y: vertical_keyword(v).ok_or(())?,
+        }),
+        (h @ (Left | Right | Center), v @ (Top | Bottom), Value(vy)) => Ok(BackgroundPosition {
+            x: horizontal_keyword(h).ok_or(())?,
+            y: edge_axis(v, vy),
+        }),
+        (v @ (Top | Bottom), Value(vy), h @ (Left | Right | Center)) => Ok(BackgroundPosition {
+            x: horizontal_keyword(h).ok_or(())?,
+            y: edge_axis(v, vy),
+        }),
+        (v @ (Top | Bottom | Center), h @ (Left | Right), Value(vx)) => Ok(BackgroundPosition {
+            x: edge_axis(h, vx),
+            y: vertical_keyword(v).ok_or(())?,
+        }),
+        _ => Err(()),
+    }
+}
+
+/// Four-value `<position>` (CSS Values 4 § 8.3): one horizontal edge plus
+/// offset and one vertical edge plus offset, in either axis order.
+fn parse_four_background_positions(
+    a: BackgroundPositionToken,
+    b: BackgroundPositionToken,
+    c: BackgroundPositionToken,
+    d: BackgroundPositionToken,
+) -> Result<BackgroundPosition, ()> {
+    use BackgroundPositionToken::*;
+    match (a, b, c, d) {
+        (h @ (Left | Right), Value(vx), v @ (Top | Bottom), Value(vy)) => Ok(BackgroundPosition {
+            x: edge_axis(h, vx),
+            y: edge_axis(v, vy),
+        }),
+        (v @ (Top | Bottom), Value(vy), h @ (Left | Right), Value(vx)) => Ok(BackgroundPosition {
+            x: edge_axis(h, vx),
+            y: edge_axis(v, vy),
+        }),
+        _ => Err(()),
+    }
 }
 
 pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {
@@ -743,32 +770,90 @@ pub(crate) fn parse_box_shadow<'i>(input: &mut Parser<'i>) -> Result<Vec<BoxShad
     Ok(shadows)
 }
 
+/// `<shadow> = <color>? && [<length>{2} <length [0,∞]>? <length>?] && inset?`
+/// (CSS Backgrounds and Borders 3 § 6.1).
 pub(crate) fn parse_single_box_shadow<'i>(input: &mut Parser<'i>) -> Result<BoxShadow, ()> {
-    let inset = input.try_parse(|i| i.expect_ident_matching("inset")).is_ok();
+    let mut inset = false;
+    let mut color = None;
+    let mut lengths = None;
 
-    let offset_x = parse_px_value(input)?;
-    let offset_y = parse_px_value(input)?;
-    let blur_radius = input.try_parse(parse_px_value).unwrap_or(0.0);
-    let spread_radius = input.try_parse(parse_px_value).unwrap_or(0.0);
-    let color = input.try_parse(parse_color).unwrap_or(Color::BLACK);
+    loop {
+        if !inset && input.try_parse(|i| i.expect_ident_matching("inset")).is_ok() {
+            inset = true;
+            continue;
+        }
+        if lengths.is_none()
+            && let Ok(parsed) = input.try_parse(parse_box_shadow_lengths)
+        {
+            lengths = Some(parsed);
+            continue;
+        }
+        if color.is_none()
+            && let Ok(parsed) = input.try_parse(parse_color_or_current)
+        {
+            color = Some(parsed);
+            continue;
+        }
+        break;
+    }
 
+    let (offset_x, offset_y, blur_radius, spread_radius) = lengths.ok_or(())?;
     Ok(BoxShadow {
         offset_x,
         offset_y,
         blur_radius,
         spread_radius,
-        color,
+        color: color.unwrap_or(ColorOrCurrent::CurrentColor),
         inset,
     })
 }
 
+fn parse_box_shadow_lengths<'i>(input: &mut Parser<'i>) -> Result<(f32, f32, f32, f32), ()> {
+    let offset_x = parse_px_value(input)?;
+    let offset_y = parse_px_value(input)?;
+    let (blur_radius, spread_radius) = if let Ok(blur) = input.try_parse(parse_nonnegative_px_value) {
+        let spread = input.try_parse(parse_px_value).unwrap_or(0.0);
+        (blur, spread)
+    } else if input.try_parse(parse_px_value).is_ok() {
+        // A third length was present and negative (invalid blur radius).
+        return Err(());
+    } else {
+        (0.0, 0.0)
+    };
+    if input.try_parse(parse_px_value).is_ok() {
+        return Err(());
+    }
+    Ok((offset_x, offset_y, blur_radius, spread_radius))
+}
+
 pub(crate) fn parse_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
+    if let Ok(px) = input.try_parse(|input| match crate::calc::parse(input)? {
+        crate::calc::Value::Px(px) if px.is_finite() => Ok(px),
+        _ => Err(()),
+    }) {
+        return Ok(px);
+    }
     let token = input.next().map_err(|_| ())?;
     match *token {
-        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit).ok_or(()),
+        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit)
+            .filter(|px| px.is_finite())
+            .ok_or(()),
         Token::Number { value: 0.0, .. } => Ok(0.0),
         _ => Err(()),
     }
+}
+
+/// Non-negative `<length [0,∞]>` in pixels: literal negative lengths are
+/// invalid, while math functions (`calc()`) clamp to 0 per CSS Values 4 § 10.12.
+pub(crate) fn parse_nonnegative_px_value<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
+    if let Ok(px) = input.try_parse(|input| match crate::calc::parse(input)? {
+        crate::calc::Value::Px(px) if px.is_finite() => Ok(px.max(0.0)),
+        _ => Err(()),
+    }) {
+        return Ok(px);
+    }
+    let px = parse_px_value(input)?;
+    if px < 0.0 { Err(()) } else { Ok(px) }
 }
 
 fn parse_dashed_ident<'i>(input: &mut Parser<'i>) -> Result<String, ()> {

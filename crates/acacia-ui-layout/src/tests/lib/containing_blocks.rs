@@ -299,6 +299,7 @@ fn non_modal_dialog_centers_inline_at_static_block_position_with_border_and_padd
         width: LengthPercentageAuto::FitContent,
         height: LengthPercentageAuto::FitContent,
         border_width: Sides::all(LengthPercentage::Px(3.0)),
+        border_style: Sides::all(BorderStyle::Solid),
         padding: Sides::all(LengthPercentage::Px(16.0)),
         ..Default::default()
     };
@@ -366,6 +367,7 @@ fn top_layer_modal_dialog_resolves_calc_max_size_against_viewport() {
         max_width: max_w,
         max_height: max_h,
         border_width: Sides::all(LengthPercentage::Px(3.0)),
+        border_style: Sides::all(BorderStyle::Solid),
         padding: Sides::all(LengthPercentage::Px(16.0)),
         overflow_x: Overflow::Auto,
         overflow_y: Overflow::Auto,

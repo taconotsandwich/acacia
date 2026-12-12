@@ -373,16 +373,13 @@ pub(crate) fn parse_text_decoration_line<'i>(input: &mut Parser<'i>) -> Result<T
     Ok(line)
 }
 
-/// CSS `outline-width`: `<length [0,inf]>`.
+/// CSS `outline-width`: `<line-width>` = `<length [0,∞]> | thin | medium | thick`
+/// (CSS Basic UI 4 § 3.2).
 ///
 /// An outline is drawn outside the border box, where a percentage has no box
-/// edge to resolve against, so this is a plain length and a percentage is
-/// refused rather than silently resolved against the border box.
+/// edge to resolve against, so percentages are refused.
 pub(crate) fn parse_outline_width<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
-    match parse_length_percentage(input)? {
-        LengthPercentage::Px(px) if px >= 0.0 => Ok(px),
-        _ => Err(()),
-    }
+    parse_line_width_px(input)
 }
 
 /// CSS `outline-offset`: `<length>`.
@@ -626,20 +623,35 @@ pub(crate) fn parse_font_style<'i>(input: &mut Parser<'i>) -> Result<FontStyle, 
     }
 }
 
-pub(crate) fn parse_line_width<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
+/// CSS `<line-width>`: `<length [0,∞]> | thin | medium | thick`
+/// (CSS Backgrounds and Borders 3 § 3.3).
+pub(crate) fn parse_line_width_px<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     if let Ok(ident) = input.try_parse(|i| i.expect_ident_cloned()) {
         return match ident.to_ascii_lowercase().as_str() {
-            "thin" => Ok(LengthPercentage::Px(1.0)),
-            "medium" => Ok(LengthPercentage::Px(3.0)),
-            "thick" => Ok(LengthPercentage::Px(5.0)),
+            "thin" => Ok(1.0),
+            "medium" => Ok(3.0),
+            "thick" => Ok(5.0),
             _ => Err(()),
         };
     }
-    let width = parse_length_percentage(input)?;
-    match width {
-        LengthPercentage::Px(v) | LengthPercentage::Percent(v) if v < 0.0 => Err(()),
-        _ => Ok(width),
+    if let Ok(px) = input.try_parse(|input| match calc::parse(input)? {
+        calc::Value::Px(px) if px.is_finite() => Ok(px.max(0.0)),
+        _ => Err(()),
+    }) {
+        return Ok(px);
     }
+    let token = input.next().map_err(|_| ())?;
+    match *token {
+        Token::Dimension { value, ref unit, .. } => crate::dimension::in_absolute_length_unit(value, unit)
+            .filter(|px| px.is_finite() && *px >= 0.0)
+            .ok_or(()),
+        Token::Number { value: 0.0, .. } => Ok(0.0),
+        _ => Err(()),
+    }
+}
+
+pub(crate) fn parse_line_width<'i>(input: &mut Parser<'i>) -> Result<LengthPercentage, ()> {
+    parse_line_width_px(input).map(LengthPercentage::Px)
 }
 
 pub(crate) fn parse_background_box_list<'i>(input: &mut Parser<'i>) -> Result<Vec<BackgroundBox>, ()> {

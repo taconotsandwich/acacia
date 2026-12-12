@@ -15,13 +15,29 @@ fn a_shadow_is_every_glyph_again_moved_and_drawn_first() {
 }
 
 #[test]
-fn a_shadow_with_no_colour_is_black_and_none_paints_nothing() {
+fn a_shadow_with_no_colour_uses_currentcolor_and_none_paints_nothing() {
     let quads = painted_glyphs(&shadowed_canvas("Ag", "text-shadow: -1px 1px;"));
     assert_eq!(quads.len(), 4);
-    assert!(quads[..2].iter().all(|quad| quad.color == [0.0, 0.0, 0.0, 1.0]));
+    assert!(quads[..2].iter().all(|quad| quad.color == RED));
     assert_cast(&quads[0], &quads[2], (-1.0, 1.0));
     let plain = painted_glyphs(&shadowed_canvas("Ag", "text-shadow: none;"));
     assert_eq!(plain.len(), 2, "no shadow, one quad per glyph: {plain:?}");
+}
+
+#[test]
+fn a_box_shadow_with_no_colour_uses_currentcolor() {
+    let html = concat!(
+        "<style>",
+        "html, body { margin: 0; padding: 0; width: 100%; height: 100%; }",
+        "#b { width: 40px; height: 20px; color: #00ff00; box-shadow: 2px 3px 4px; }",
+        "</style>",
+        "<div id=\"b\"></div>"
+    );
+    let (mut world, _) = input_canvas(html, 200, 200);
+    ui_paint_system(&mut world);
+    let shadows = &world.resource::<UiDrawList>().shadow_instances;
+    assert_eq!(shadows.len(), 1, "one shadow expected: {shadows:?}");
+    assert_eq!(shadows[0].color, GREEN);
 }
 
 /// A stroked glyph casts the shadow of its whole ink, stroke and all.

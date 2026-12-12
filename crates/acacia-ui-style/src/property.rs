@@ -1,4 +1,3 @@
-use acacia_core::Color;
 use serde::{Deserialize, Serialize};
 pub mod declaration;
 pub mod format;
@@ -424,7 +423,7 @@ pub struct BoxShadow {
     pub offset_y: f32,
     pub blur_radius: f32,
     pub spread_radius: f32,
-    pub color: Color,
+    pub color: ColorOrCurrent,
     pub inset: bool,
 }
 

@@ -69,7 +69,7 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (103, "padding-left", "4px"),
     (110, "border-top-width", "1px"),
     (111, "border-right-width", "2px"),
-    (112, "border-bottom-width", "3px"),
+    (112, "border-bottom-width", "5px"),
     (113, "border-left-width", "4px"),
     (120, "border-top-color", "red"),
     (121, "border-right-color", "green"),

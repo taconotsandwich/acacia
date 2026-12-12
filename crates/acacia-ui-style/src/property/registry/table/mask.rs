@@ -52,7 +52,7 @@ macro_rules! rows_mask {
             kinds [], editor control::TEXT, damage PAINT;
 
         265, "mask-position", MaskPosition -> mask_position,
-            grammar grammar!(parse_background_position => CssProperty::MaskPosition),
+            grammar grammar!(parse_standalone_position => CssProperty::MaskPosition),
             initial "0% 0%",
             animate Vector,
             kinds [Position2], editor control::TEXT, damage PAINT;

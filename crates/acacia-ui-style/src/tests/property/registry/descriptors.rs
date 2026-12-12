@@ -303,16 +303,14 @@ fn damage_classes_match_documented_css_behavior() {
     }
 }
 
-/// CSS inherits visibility, text, interaction (`pointer-events`, `cursor`,
-/// `user-select`), SVG fill, and scrollbar properties.
+/// CSS inherits visibility, text, `pointer-events`, `cursor`, `image-rendering`,
+/// SVG fill/stroke, and `scrollbar-color` (while `scrollbar-width` and
+/// `user-select` are not inherited per CSS Scrollbars 1 § 3 and CSS Basic UI 4
+/// § 6.1).
 ///
-/// `scrollbar-visibility` and the engine's `scrollbar-*` look inherit for the
-/// reason the `scrollbar-*` properties CSS already has do: an author decides
-/// once, at the top of a screen, how every list under it shows what it can
-/// scroll to.
-///
-/// `fill` and `fill-rule` inherit as their SVG namesakes do, so a group of
-/// drawn paths takes one fill from the box that holds them.
+/// The engine's `-acacia-scrollbar-*` properties inherit so an author decides
+/// once, at the top of a screen, how every list under it configures scrollbar
+/// behaviour.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -326,7 +324,6 @@ fn inheritance_matches_documented_css_behavior() {
             "visibility",
             "pointer-events",
             "cursor",
-            "user-select",
             "color",
             "font-family",
             "font-size",
@@ -341,7 +338,7 @@ fn inheritance_matches_documented_css_behavior() {
             "direction",
             "text-transform",
             "font-style",
-            "scrollbar-width",
+            "image-rendering",
             "scrollbar-color",
             "fill",
             "fill-rule",

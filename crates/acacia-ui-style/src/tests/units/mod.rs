@@ -190,10 +190,68 @@ fn an_element_whose_font_size_is_the_initial_one_measures_em_at_that_size() {
 }
 
 #[test]
-fn extended_font_viewport_and_container_units_resolve_and_track_dependencies() {
-    let base = context(20.0, 10.0);
-    assert_eq!(resolved_in("2ch 2ex 1lh 1rlh", &base), "20px 20px 24px 12px");
+fn ch_and_ex_measure_the_first_available_font() {
+    let measured = Context {
+        font_metrics: FontUnitMetrics {
+            zero_advance: Some(0.625),
+            x_height: Some(0.375),
+        },
+        ..context(20.0, 10.0)
+    };
+    assert_eq!(resolved_in("2ch 2ex", &measured), "25px 15px");
+}
 
+#[test]
+fn ch_and_ex_are_half_an_em_in_a_font_that_states_neither() {
+    assert_eq!(resolved("2ch 2ex", 20.0, 10.0), "20px 20px");
+    let half_measured = Context {
+        font_metrics: FontUnitMetrics {
+            zero_advance: None,
+            x_height: Some(0.375),
+        },
+        ..context(20.0, 10.0)
+    };
+    assert_eq!(resolved_in("2ch 2ex", &half_measured), "20px 15px");
+}
+
+#[test]
+fn lh_and_rlh_are_the_elements_and_the_roots_computed_line_heights() {
+    let lined = Context {
+        line_height: 30.0,
+        root_line_height: 18.0,
+        ..context(20.0, 10.0)
+    };
+    assert_eq!(resolved_in("1lh 2rlh", &lined), "30px 36px");
+}
+
+#[test]
+fn a_reading_says_which_font_measurements_it_used() {
+    for unit in ["1ch", "1ex"] {
+        let read = dependencies(unit);
+        assert!(read.font() && read.font_metrics(), "{unit} measures the element's font");
+        assert!(!read.root_font());
+    }
+    let lh = dependencies("1lh");
+    assert!(lh.font() && !lh.font_metrics() && !lh.root_font());
+    let rlh = dependencies("1rlh");
+    assert!(rlh.root_font() && !rlh.font() && !rlh.font_metrics());
+    assert!(dependencies("1ch").union(dependencies("1px")).font_metrics());
+    assert!(dependencies("1ch").any() && !dependencies("1em").font_metrics());
+}
+
+#[test]
+fn an_element_whose_line_height_is_the_initial_one_measures_lh_at_normal() {
+    let context = Context::default();
+    assert_eq!(
+        context.line_height,
+        crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE)
+    );
+    assert_eq!(context.root_line_height, context.line_height);
+    assert_eq!(context.font_metrics, FontUnitMetrics::default());
+}
+
+#[test]
+fn extended_viewport_and_container_units_resolve_and_track_dependencies() {
     let vp = viewport_context(800.0, 600.0);
     assert_eq!(
         resolved_in("10dvw 10dvh 10svw 10svh 10lvw 10lvh 10dvi 10dvb", &vp),

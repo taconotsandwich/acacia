@@ -78,7 +78,7 @@ pub(super) fn emit_node_geometry_with_opacity(
         if shadow.inset {
             continue;
         }
-        let sc = shadow.color;
+        let sc = shadow.color.resolve(style.color);
         let shape_width = layout.width + 2.0 * shadow.spread_radius;
         let shape_height = layout.height + 2.0 * shadow.spread_radius;
         if shape_width <= 0.0 || shape_height <= 0.0 {
@@ -184,7 +184,7 @@ pub(super) fn emit_node_geometry_with_opacity(
             geo.shadows.push(UiShadowInstance {
                 position: [pad_box.rect.x, pad_box.rect.y],
                 size: [pad_box.rect.width, pad_box.rect.height],
-                color: srgb_rgba(shadow.color, opacity),
+                color: srgb_rgba(shadow.color.resolve(style.color), opacity),
                 corner_radius: pad_box.corner_radii[0],
                 blur_radius: shadow.blur_radius,
                 inset: 1.0,
@@ -371,11 +371,16 @@ pub(super) fn append_shaped_text(
     // shifted shadow casters into their own blurred layer before the glyphs.
     let blurred = style.text_shadow.blurred();
     if blurred.is_none()
-        && let TextShadow::Offset { x, y, color, .. } = style.text_shadow
+        && let TextShadow::Offset {
+            x,
+            y,
+            color: shadow_color,
+            ..
+        } = style.text_shadow
     {
         // Every line's hard shadow goes in before any line's glyphs, so a
         // shadow cast down onto the next line stays behind that line's text.
-        let shadow = srgb_rgba(color, opacity);
+        let shadow = srgb_rgba(shadow_color.resolve(color), opacity);
         for line in &shaped.lines {
             let origin = LineOrigin {
                 x: layout.x + text_offset_x(line) + x,

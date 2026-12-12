@@ -380,6 +380,7 @@ entry 867bac70-fe05-5482-87d0-1d1b761255da property text-decoration-thickness ac
 entry 868844ce-8b0e-5089-98b5-82da61bb41fe property overflow-x acacia-ui-style.property.overflow-x coverage=ui_style_cascade
 entry 86e7826e-91cc-5594-bba0-e3b13c772797 property -acacia-audio-cue-command acacia-ui-style.property.-acacia-audio-cue-command coverage=ui_style_cascade
 entry 872d3a0a-14d7-5ade-94cf-6e4f0aa27500 element figure acacia-ui-core.element.figure coverage=ui_document_structure
+entry 881c84ab-b2f3-5e43-9980-5e482a5d858b keyword thick acacia-ui-style.keyword.thick coverage=ui_style_cascade
 entry 885eeb28-8309-5381-972c-3dfdd45028aa attribute acacia-bind-inputmode acacia-ui-core.attribute.acacia-bind-inputmode coverage=ui_bindings
 entry 88eb25db-5514-5911-a1f6-7c279d0329c5 keyword stable acacia-ui-style.keyword.stable coverage=ui_style_cascade
 entry 88f84641-cb0e-5cc6-a25f-ae789b3de5c1 keyword dense acacia-ui-style.keyword.dense coverage=ui_style_cascade
@@ -590,6 +591,7 @@ entry d2191b5c-f90b-548b-9b97-593622bde781 element dt acacia-ui-core.element.dt 
 entry d2a79427-cd17-5fa4-af3b-429f1bbf0443 keyword inline-flex acacia-ui-style.keyword.inline-flex coverage=ui_style_cascade
 entry d2ef91aa-4e7b-5f00-8b6f-c6712aafb850 shorthand font acacia-ui-style.shorthand.font coverage=ui_style_cascade
 entry d36d6ac1-377a-581b-b38f-ff9898805ad4 property stroke-linecap acacia-ui-style.property.stroke-linecap coverage=ui_style_cascade
+entry d3b916e7-ec7c-5fe3-8e6e-354b06c3040f keyword medium acacia-ui-style.keyword.medium coverage=ui_style_cascade
 entry d489acad-7184-573b-bd53-edc4070e77d0 pseudo-class out-of-range acacia-ui-style.pseudo-class.out-of-range coverage=ui_style_selectors
 entry d4e8a28c-0429-5846-b4e5-f2a907698a73 pseudo-element after acacia-ui-style.pseudo-element.after coverage=ui_style_selectors
 entry d50732d3-f47c-5cde-a06c-f39cfcbeb45b property border-top-color acacia-ui-style.property.border-top-color coverage=ui_style_cascade

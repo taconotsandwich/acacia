@@ -3,7 +3,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, LazyLock};
 
 mod structure;
+mod user_agent;
 pub use structure::{StructuralMatches, structural_matches};
+use user_agent::{UA_CONTROL_DEFAULTS_STYLESHEET, UA_STYLESHEET, UA_TOOLTIP_STYLESHEET, ua_stylesheets};
 
 use acacia_ui_api::UiPropertyId;
 
@@ -25,137 +27,23 @@ enum CascadeOrigin {
     Author = 1,
 }
 
-const UA_CSS: &str = r#"
-html, body, div, p, h1, h2, h3, h4, h5, h6, ul, ol, dl, dt, dd,
-section, article, nav, aside, header, footer, main, figure, figcaption,
-blockquote, pre, form, fieldset, legend, hr, address, details, summary,
-optgroup, acacia-tabs, acacia-split-view, dialog,
-acacia-tab, acacia-tab-panel, path, circle, line, rect, option, menu { display: block; }
-[popover] { display: block; position-area: bottom span-right; }
-[popover="hint"] { position-area: top; position-try-fallbacks: flip-block; }
-dialog {
-    position: absolute;
-    inset-inline-start: 0;
-    inset-inline-end: 0;
-    width: fit-content;
-    height: fit-content;
-    margin: auto;
-    border: solid;
-    padding: 1em;
-}
-dialog:modal {
-    position: fixed;
-    overflow: auto;
-    inset-block: 0;
-    max-width: calc(100% - 6px - 2em);
-    max-height: calc(100% - 6px - 2em);
-}
-li { display: list-item; }
-details > summary:first-of-type { display: list-item; list-style: disclosure-closed inside; padding-left: 1.25em; }
-details:open > summary:first-of-type { list-style-type: disclosure-open; }
-img, video, svg, canvas,
-progress, button, input, select, textarea { display: inline-block; }
-kbd[acacia-input-action] { display: inline-block; }
-head, style, script, link, meta, title, template, colgroup, col { display: none; }
-[hidden] { display: none; }
-
-body { margin: 8px; }
-h1 { font-size: 2em; font-weight: 700; margin: 0.67em 0; }
-h2 { font-size: 1.5em; font-weight: 700; margin: 0.83em 0; }
-h3 { font-size: 1.17em; font-weight: 700; margin: 1em 0; }
-h4 { font-size: 1em; font-weight: 700; margin: 1.33em 0; }
-h5 { font-size: 0.83em; font-weight: 700; margin: 1.67em 0; }
-h6 { font-size: 0.67em; font-weight: 700; margin: 2.33em 0; }
-p, ul, ol, dl, pre, blockquote, figure { margin: 1em 0; }
-blockquote, figure { margin-left: 40px; margin-right: 40px; }
-ul, ol { padding-left: 40px; }
-dd { margin-left: 40px; }
-fieldset {
-    margin: 0 2px;
-    padding: 0.35em 0.75em 0.625em;
-    border-width: 1px;
-    border-style: solid;
-    border-color: #c0c0c0;
-}
-strong, b { font-weight: 700; }
-em, i { font-style: italic; }
-u { text-decoration-line: underline; }
-s { text-decoration-line: line-through; }
-bdi { unicode-bidi: isolate; }
-bdo { unicode-bidi: bidi-override; }
-[dir="ltr" i] { direction: ltr; }
-[dir="rtl" i] { direction: rtl; }
-[dir="auto" i] { unicode-bidi: plaintext; }
-small { font-size: 0.83em; }
-sub { font-size: 0.83em; vertical-align: sub; }
-sup { font-size: 0.83em; vertical-align: super; }
-code, pre { font-family: monospace; }
-pre { white-space: pre; }
-a[href] { color: #0000ee; text-decoration-line: underline; cursor: pointer; }
-hr { border-style: solid; border-width: 1px; margin: 0.5em 0; }
-table { display: table; }
-colgroup, col { display: none; }
-thead { display: table-header-group; }
-tbody { display: table-row-group; }
-tfoot { display: table-footer-group; }
-tr { display: table-row; }
-th, td { display: table-cell; vertical-align: middle; }
-th { font-weight: 700; text-align: center; }
-
-input { touch-action: none; }
-input, button, select, textarea, progress, meter, acacia-split-view { appearance: auto; }
-acacia-list-view, acacia-tree-view, table[acacia-items] { position: relative; display: block; overflow-y: auto; }
-table[acacia-items] > thead { display: block; }
-table[acacia-items] tr { display: flex; flex-direction: row; }
-table[acacia-items] > thead > tr { min-height: 24px; flex-shrink: 0; }
-table[acacia-items] th, table[acacia-items] td { display: block; overflow: hidden; }
-table[acacia-items] > tbody { display: none; }
-th[acacia-sortable] { cursor: pointer; }
-"#;
-
-const UA_CONTROL_DEFAULTS_CSS: &str = r#"
-button {
-    box-sizing: border-box;
-    background-color: #efefef;
-    border-width: 1px;
-    border-style: solid;
-    border-color: #767676;
-    border-radius: 2px;
-    padding: 1px 6px;
-    color: #000000;
-    cursor: default;
-}
-input, textarea {
-    background-color: #ffffff;
-    border-width: 1px;
-    border-style: solid;
-    border-color: #767676;
-    border-radius: 2px;
-    padding: 1px 2px;
-    color: #000000;
-    cursor: text;
-}
-select {
-    box-sizing: border-box;
-    background-color: #efefef;
-    border-width: 1px;
-    border-style: solid;
-    border-color: #767676;
-    border-radius: 2px;
-    padding: 1px 4px;
-    color: #000000;
-}
-input[type="checkbox"], input[type="radio"], input[type="range"] {
-    padding: 0;
-    border-width: 0;
-    background-color: transparent;
-    cursor: default;
-}
-"#;
-
 /// The longhand `em` measures against, by the name its registry row states.
 static FONT_SIZE: LazyLock<UiPropertyId> =
     LazyLock::new(|| registry::longhand_id("font-size").expect("`font-size` is a longhand"));
+
+/// The longhands that choose the font `ch` and `ex` measure in.
+static FONT_FAMILY: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("font-family").expect("`font-family` is a longhand"));
+
+static FONT_WEIGHT: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("font-weight").expect("`font-weight` is a longhand"));
+
+static FONT_STYLE: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("font-style").expect("`font-style` is a longhand"));
+
+/// The longhand `lh` measures against.
+static LINE_HEIGHT: LazyLock<UiPropertyId> =
+    LazyLock::new(|| registry::longhand_id("line-height").expect("`line-height` is a longhand"));
 
 /// The `color` longhand resolved before `currentcolor`-referencing declarations.
 static COLOR: LazyLock<UiPropertyId> = LazyLock::new(|| registry::longhand_id("color").expect("`color` is a longhand"));
@@ -168,35 +56,6 @@ static APPEARANCE: LazyLock<UiPropertyId> =
 static DIRECTION: LazyLock<UiPropertyId> =
     LazyLock::new(|| registry::longhand_id("direction").expect("`direction` is a longhand"));
 
-static UA_STYLESHEET: LazyLock<Stylesheet> =
-    LazyLock::new(|| crate::parser::parse_stylesheet(UA_CSS).expect("UA stylesheet must parse"));
-
-static UA_CONTROL_DEFAULTS_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
-    crate::parser::parse_stylesheet(UA_CONTROL_DEFAULTS_CSS).expect("UA control defaults stylesheet must parse")
-});
-
-const UA_TOOLTIP_CSS: &str = r#"
-*::-acacia-tooltip {
-    display: block;
-    position-area: top;
-    position-try-fallbacks: flip-block;
-    margin: 6px 0;
-    padding: 4px 8px;
-    max-width: 260px;
-    font-size: 12px;
-    color: #f0f0f5;
-    background-color: #1c1d24;
-    border-width: 1px;
-    border-style: solid;
-    border-color: #3a3d4a;
-    border-radius: 4px;
-    pointer-events: none;
-}
-"#;
-
-static UA_TOOLTIP_STYLESHEET: LazyLock<Stylesheet> =
-    LazyLock::new(|| crate::parser::parse_stylesheet(UA_TOOLTIP_CSS).expect("UA tooltip stylesheet must parse"));
-
 /// The attribute that states the language of an element's content.
 const LANG_ATTRIBUTE: &str = "lang";
 
@@ -207,19 +66,17 @@ fn content_language(lang: &str) -> Option<Arc<str>> {
     (!lang.is_empty()).then(|| Arc::from(lang))
 }
 
-pub(crate) fn ua_stylesheets() -> [&'static Stylesheet; 2] {
-    [&*UA_STYLESHEET, &*UA_CONTROL_DEFAULTS_STYLESHEET]
-}
-
 pub struct StyleResolver;
 
-/// What a rule's conditions are answered against: the surface the document is
-/// shown on, and the boxes inside it that a `@container` rule may ask about.
+/// What a rule's conditions and an element's units are answered against: the
+/// surface the document is shown on, the boxes inside it that a `@container`
+/// rule may ask about, and the fonts `ch` and `ex` measure in.
 ///
-/// The two travel together because the cascade asks both before it matches a
-/// selector, and neither is anything the cascade can know by itself. A caller
-/// with no query containers passes [`StyleContext::on`], which answers no
-/// container question and so drops every rule written under one.
+/// They travel together because the cascade asks all of them while it reads a
+/// style, and none is anything the cascade can know by itself. A caller with
+/// no query containers and no fonts passes [`StyleContext::on`], which answers
+/// no container question, and so drops every rule written under one, and
+/// measures `ch` and `ex` with the half em a font that states nothing gets.
 #[derive(Clone, Copy)]
 pub struct StyleContext<'a> {
     /// The surface the document is shown on.
@@ -227,12 +84,18 @@ pub struct StyleContext<'a> {
     /// The boxes a `@container` rule reads, found from the element being
     /// styled.
     pub containers: &'a dyn QueryContainers,
+    /// The fonts an element's first available font is found in.
+    pub fonts: &'a dyn units::FontMetrics,
 }
 
 impl StyleContext<'_> {
-    /// A surface with no query containers on it.
+    /// A surface with no query containers and no fonts on it.
     pub fn on(media: MediaEnvironment) -> Self {
-        StyleContext { media, containers: &() }
+        StyleContext {
+            media,
+            containers: &(),
+            fonts: &(),
+        }
     }
 }
 
@@ -611,16 +474,20 @@ fn cascade_with_container(
 
     let mut style = parent_style.map(ComputedStyle::inherited_from).unwrap_or_default();
     let mut diagnostics = Vec::new();
-    let mut winners = winning_declarations(&matched, Direction::Ltr);
+    let initial_winners = winning_declarations(&matched, Direction::Ltr, None, None);
 
-    let (mut environment, mut reads, mut declares) = custom_environment(&style.custom_properties, &matched, &winners);
+    let (mut environment, mut reads, mut declares) =
+        custom_environment(&style.custom_properties, &matched, &initial_winners);
+    let mut winners = winning_declarations(&matched, Direction::Ltr, Some(&environment), Some(&mut reads));
 
+    // Until the element settles its own font, its units stand for its
+    // parent's: what it inherited is the parent's font and line height.
     let mut context = units::Context {
         font_size: style.font_size,
-        root_font_size: match parent_style {
-            Some(parent) => parent.root_font_size,
-            None => units::INITIAL_FONT_SIZE,
-        },
+        root_font_size: style.root_font_size,
+        line_height: style.line_height.resolve(style.font_size),
+        root_line_height: style.root_line_height,
+        font_metrics: units::FontUnitMetrics::default(),
         viewport: scope.media.viewport,
         container,
         safe_area: scope.media.safe_area,
@@ -644,8 +511,9 @@ fn cascade_with_container(
         );
         if style.appearance == Appearance::None {
             matched.retain(|declaration| !declaration.replaceable_ua_control);
-            winners = winning_declarations(&matched, Direction::Ltr);
-            (environment, reads, declares) = custom_environment(&style.custom_properties, &matched, &winners);
+            let stripped_winners = winning_declarations(&matched, Direction::Ltr, None, None);
+            (environment, reads, declares) = custom_environment(&style.custom_properties, &matched, &stripped_winners);
+            winners = winning_declarations(&matched, Direction::Ltr, Some(&environment), Some(&mut reads));
         }
     }
 
@@ -665,44 +533,75 @@ fn cascade_with_container(
         );
     }
     if style.direction == Direction::Rtl {
-        winners = winning_declarations(&matched, Direction::Rtl);
+        winners = winning_declarations(&matched, Direction::Rtl, Some(&environment), Some(&mut reads));
     }
 
-    // `em` is the element's own font size, so the winning `font-size` is
-    // read first, against the font size the element inherited, and every
-    // other declaration is read against what it settled on. `rem` is the
-    // root's font size, which the root element settles for its whole
-    // subtree; in the root's own `font-size` it is still the initial font
-    // size, because that declaration is what decides it.
-    let font_size = winners
-        .iter()
-        .copied()
-        .find(|&index| matched[index].value.longhand() == Some(*FONT_SIZE));
-    style.font_size = match font_size {
-        Some(index) => {
-            apply_declaration(
-                matched[index].value,
-                &environment,
-                &context,
-                &mut style,
-                parent_style,
-                &mut dependencies,
-                &mut diagnostics,
-            );
-            style.font_size
-        }
-        None => style.font_size,
+    // `em`, `ch`, `ex` and `lh` stand for the element's own font and line
+    // height, so the declarations that decide those are read first, and every
+    // other declaration is read against what they settled on. In `font-size`
+    // those units are still the parent's, because that declaration is what
+    // decides them, and so is `lh` in `line-height`. `rem` and `rlh` are the
+    // root's, which the root element settles for its whole subtree; in the
+    // root's own `font-size` and `line-height` they are still the initial
+    // ones (CSS Values 4 § 6.1.1).
+    let winner_of = |longhand: UiPropertyId| {
+        winners
+            .iter()
+            .copied()
+            .find(|&index| matched[index].value.longhand() == Some(longhand))
     };
+    let font_size = winner_of(*FONT_SIZE);
+    if let Some(index) = font_size {
+        context.font_metrics = font_unit_metrics(scope.fonts, &style);
+        apply_declaration(
+            matched[index].value,
+            &environment,
+            &context,
+            &mut style,
+            parent_style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
     context.font_size = style.font_size;
     if parent_style.is_none() {
         style.root_font_size = style.font_size;
     }
     context.root_font_size = style.root_font_size;
 
-    let color_winner = winners
-        .iter()
-        .copied()
-        .find(|&index| matched[index].value.longhand() == Some(*COLOR));
+    let font_face = [*FONT_FAMILY, *FONT_WEIGHT, *FONT_STYLE].map(winner_of);
+    for index in font_face.into_iter().flatten() {
+        apply_declaration(
+            matched[index].value,
+            &environment,
+            &context,
+            &mut style,
+            parent_style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
+    context.font_metrics = font_unit_metrics(scope.fonts, &style);
+
+    let line_height = winner_of(*LINE_HEIGHT);
+    if let Some(index) = line_height {
+        apply_declaration(
+            matched[index].value,
+            &environment,
+            &context,
+            &mut style,
+            parent_style,
+            &mut dependencies,
+            &mut diagnostics,
+        );
+    }
+    context.line_height = style.line_height.resolve(style.font_size);
+    if parent_style.is_none() {
+        style.root_line_height = context.line_height;
+    }
+    context.root_line_height = style.root_line_height;
+
+    let color_winner = winner_of(*COLOR);
     if let Some(index) = color_winner {
         apply_declaration(
             matched[index].value,
@@ -715,8 +614,17 @@ fn cascade_with_container(
         );
     }
 
+    let [font_family, font_weight, font_style] = font_face;
+    let read_first = [
+        font_size,
+        font_family,
+        font_weight,
+        font_style,
+        line_height,
+        color_winner,
+    ];
     for &index in &winners {
-        if Some(index) == font_size || Some(index) == color_winner {
+        if read_first.contains(&Some(index)) {
             continue;
         }
         let value = matched[index].value;
@@ -737,12 +645,18 @@ fn cascade_with_container(
         );
     }
 
+    style.collapse_unstyled_line_widths();
     style.sync_current_border_colors();
     style.text_align = style.text_align_spec.resolve(style.direction);
     style.custom_properties = environment;
     style.custom_dependencies = CustomDependencies::new(reads, declares);
     style.unit_dependencies = dependencies;
     (style, diagnostics)
+}
+
+/// The `ch` and `ex` of the first available font of the font `style` asks for.
+fn font_unit_metrics(fonts: &dyn units::FontMetrics, style: &ComputedStyle) -> units::FontUnitMetrics {
+    fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style)
 }
 
 fn stops_text_decoration_propagation(style: &ComputedStyle) -> bool {
@@ -932,7 +846,12 @@ pub fn container_flip_readers(
 /// A declaration a weightier one beats gives its longhand nothing, so the
 /// cascade never reads its value: only the declaration an element actually
 /// takes is turned into a computed value.
-fn winning_declarations(matched: &[MatchedDeclaration<'_>], direction: Direction) -> Vec<usize> {
+fn winning_declarations(
+    matched: &[MatchedDeclaration<'_>],
+    direction: Direction,
+    environment: Option<&CustomProperties>,
+    mut extra_reads: Option<&mut BTreeSet<String>>,
+) -> Vec<usize> {
     let mut won: HashSet<Cow<'_, DeclarationTarget>> = HashSet::with_capacity(matched.len());
     let mut reverted_below: HashMap<Cow<'_, DeclarationTarget>, CascadeOrigin> = HashMap::new();
     let mut winners = Vec::new();
@@ -946,7 +865,15 @@ fn winning_declarations(matched: &[MatchedDeclaration<'_>], direction: Direction
         {
             continue;
         }
-        if declaration.value.wide_keyword_kind() == Some(CssWideKeyword::Revert) {
+        let is_revert = declaration.value.wide_keyword_kind() == Some(CssWideKeyword::Revert)
+            || (declaration.value.custom_property().is_none()
+                && environment.is_some_and(|env| {
+                    declaration.value.substituted_wide_keyword(env) == Some(CssWideKeyword::Revert)
+                }));
+        if is_revert {
+            if let Some(reads) = extra_reads.as_deref_mut() {
+                reads.extend(declaration.value.references().iter().cloned());
+            }
             reverted_below.insert(target, declaration.origin);
             continue;
         }

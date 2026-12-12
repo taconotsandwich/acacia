@@ -6,6 +6,7 @@ use acacia_ui_api::motion::{
     UiAnimTarget, UiFillMode, UiIterationCount, UiKeyframeTrackInput, UiPlayState, UiPlaybackDirection,
     UiPropertyTrackCurve, UiTransitionCandidate,
 };
+use acacia_ui_style::units::FontMetrics;
 use acacia_ui_style::{
     ComputedStyle, FillMode, IterationCount, KeyframesRule, MediaEnvironment, PlayState, PlaybackDirection, Stylesheet,
 };
@@ -138,6 +139,7 @@ pub(super) fn compile_animation_inputs(
     stylesheets: &[Stylesheet],
     style: &ComputedStyle,
     media: MediaEnvironment,
+    fonts: &dyn FontMetrics,
 ) -> Vec<UiKeyframeTrackInput> {
     if style.animation_name.is_empty() {
         return Vec::new();
@@ -145,6 +147,9 @@ pub(super) fn compile_animation_inputs(
     let context = acacia_ui_style::units::Context {
         font_size: style.font_size,
         root_font_size: style.root_font_size,
+        line_height: style.line_height.resolve(style.font_size),
+        root_line_height: style.root_line_height,
+        font_metrics: fonts.unit_metrics(&style.font_family, style.font_weight, style.font_style),
         viewport: media.viewport,
         container: None,
         safe_area: media.safe_area,

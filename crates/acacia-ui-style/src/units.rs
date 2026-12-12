@@ -3,7 +3,9 @@
 //! A length written in `px` says the same thing wherever it is written. `em`
 //! and `rem` do not: they are multiples of the element's own computed font
 //! size and of the document root's, so a value that uses one has no reading
-//! until the cascade knows which element took it. Neither do `vw`, `vh`,
+//! until the cascade knows which element took it. Nor do `ch` and `ex`, which
+//! are measured in the element's first available font, `lh` and `rlh`, which
+//! are the element's and the root's computed line heights, or `vw`, `vh`,
 //! `vmin` and `vmax`, which are hundredths of the box the document is laid
 //! out in.
 //!
@@ -20,6 +22,12 @@ use cssparser::{ParseError, Parser, Token};
 
 /// The font size an element has before any declaration sets one.
 pub const INITIAL_FONT_SIZE: f32 = 16.0;
+
+/// The line height in pixels an element has before any declaration sets its
+/// font size or line height: `normal` at the initial font size.
+pub(crate) fn initial_line_height() -> f32 {
+    crate::property::LineHeight::Normal.resolve(INITIAL_FONT_SIZE)
+}
 
 /// The box `vw`, `vh`, `vmin` and `vmax` are hundredths of: what the document
 /// is laid out in, which is also what a percentage on the root element covers.
@@ -123,13 +131,65 @@ impl Side {
     }
 }
 
+/// What `ch` and `ex` measure in one font, each as a fraction of its em.
+///
+/// A font that does not state one leaves it `None`, and the unit is then the
+/// half em CSS Values 4 § 6.1.1 assumes when the font cannot say.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FontUnitMetrics {
+    /// The advance of the `0` (U+0030) glyph, which one `ch` is.
+    pub zero_advance: Option<f32>,
+    /// The x-height, which one `ex` is.
+    pub x_height: Option<f32>,
+}
+
+/// The fraction of an em `ch` and `ex` stand for when the font gives none.
+const FONT_UNIT_FALLBACK: f32 = 0.5;
+
+impl FontUnitMetrics {
+    /// One `ch`, in ems.
+    fn ch(self) -> f32 {
+        self.zero_advance.unwrap_or(FONT_UNIT_FALLBACK)
+    }
+
+    /// One `ex`, in ems.
+    fn ex(self) -> f32 {
+        self.x_height.unwrap_or(FONT_UNIT_FALLBACK)
+    }
+}
+
+/// Where the cascade finds the `ch` and `ex` of an element's first available
+/// font.
+///
+/// The style engine knows an element's `font-family`, `font-weight` and
+/// `font-style` but holds no fonts; whoever does answers through this. `()`
+/// knows no font, so it answers every query with the fallback.
+pub trait FontMetrics {
+    /// The metrics of the first available font of `family` at `weight` and
+    /// `style`.
+    fn unit_metrics(&self, family: &str, weight: u16, style: crate::property::FontStyle) -> FontUnitMetrics;
+}
+
+impl FontMetrics for () {
+    fn unit_metrics(&self, _family: &str, _weight: u16, _style: crate::property::FontStyle) -> FontUnitMetrics {
+        FontUnitMetrics::default()
+    }
+}
+
 /// What the element-dependent units are worth on one element.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Context {
-    /// The element's own computed font size, which `em`, `ch`, `ex`, and `lh` derive from.
+    /// The element's own computed font size, which `em`, `ch` and `ex` are
+    /// multiples of.
     pub font_size: f32,
-    /// The document root's computed font size, which `rem` and `rlh` derive from.
+    /// The document root's computed font size, which `rem` derives from.
     pub root_font_size: f32,
+    /// The element's own computed line height in pixels, which `lh` is.
+    pub line_height: f32,
+    /// The document root's computed line height in pixels, which `rlh` is.
+    pub root_line_height: f32,
+    /// The element's first available font, which `ch` and `ex` measure in.
+    pub font_metrics: FontUnitMetrics,
     /// The box the document is laid out in, which the viewport units are
     /// hundredths of.
     pub viewport: Viewport,
@@ -149,6 +209,9 @@ impl Default for Context {
         Self {
             font_size: INITIAL_FONT_SIZE,
             root_font_size: INITIAL_FONT_SIZE,
+            line_height: initial_line_height(),
+            root_line_height: initial_line_height(),
+            font_metrics: FontUnitMetrics::default(),
             viewport: Viewport::ZERO,
             container: None,
             safe_area: SafeArea::ZERO,
@@ -187,6 +250,7 @@ impl Context {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Dependencies {
     font: bool,
+    font_metrics: bool,
     root_font: bool,
     viewport_width: bool,
     viewport_height: bool,
@@ -199,6 +263,7 @@ impl Dependencies {
     /// Whether the value depends on anything outside itself at all.
     pub fn any(self) -> bool {
         self.font
+            || self.font_metrics
             || self.root_font
             || self.viewport_width
             || self.viewport_height
@@ -207,12 +272,20 @@ impl Dependencies {
             || self.keyboard_inset
     }
 
-    /// Whether it used a unit relative to the element's own font size (`em`, `ch`, `ex`, `lh`).
+    /// Whether it used a unit relative to the element's own font size or line
+    /// height (`em`, `ch`, `ex`, `lh`).
     pub fn font(self) -> bool {
         self.font
     }
 
-    /// Whether it used a unit relative to the root element's font size (`rem`, `rlh`).
+    /// Whether it measured in the element's first available font (`ch`,
+    /// `ex`), whose metrics change when the fonts that can be used do.
+    pub fn font_metrics(self) -> bool {
+        self.font_metrics
+    }
+
+    /// Whether it used a unit relative to the root element's font size or
+    /// line height (`rem`, `rlh`).
     pub fn root_font(self) -> bool {
         self.root_font
     }
@@ -262,6 +335,7 @@ impl Dependencies {
     pub fn union(self, other: Self) -> Self {
         Self {
             font: self.font || other.font,
+            font_metrics: self.font_metrics || other.font_metrics,
             root_font: self.root_font || other.root_font,
             viewport_width: self.viewport_width || other.viewport_width,
             viewport_height: self.viewport_height || other.viewport_height,
@@ -273,7 +347,12 @@ impl Dependencies {
 
     fn with(self, unit: Unit) -> Self {
         match unit {
-            Unit::Em | Unit::Ch | Unit::Ex | Unit::Lh => Self { font: true, ..self },
+            Unit::Em | Unit::Lh => Self { font: true, ..self },
+            Unit::Ch | Unit::Ex => Self {
+                font: true,
+                font_metrics: true,
+                ..self
+            },
             Unit::Rem | Unit::Rlh => Self {
                 root_font: true,
                 ..self
@@ -316,15 +395,15 @@ impl Dependencies {
 enum Unit {
     /// The element's own computed font size (`em`).
     Em,
-    /// Nominal advance width of `0` (`0.5em`).
+    /// The advance of `0` in the element's first available font (`ch`).
     Ch,
-    /// Nominal x-height (`0.5em`).
+    /// The x-height of the element's first available font (`ex`).
     Ex,
-    /// Element's nominal line height (`1.2em`).
+    /// The element's own computed line height (`lh`).
     Lh,
     /// The root element's computed font size (`rem`).
     Rem,
-    /// Root's nominal line height (`1.2rem`).
+    /// The root element's computed line height (`rlh`).
     Rlh,
     /// A hundredth of the viewport's width (`vw`, `dvw`, `svw`, `lvw`, `dvi`).
     ViewportWidth,
@@ -395,10 +474,11 @@ impl Unit {
     fn pixels(self, value: f32, context: &Context) -> f32 {
         match self {
             Self::Em => value * context.font_size,
-            Self::Ch | Self::Ex => value * context.font_size * 0.5,
-            Self::Lh => value * context.font_size * 1.2,
+            Self::Ch => value * context.font_size * context.font_metrics.ch(),
+            Self::Ex => value * context.font_size * context.font_metrics.ex(),
+            Self::Lh => value * context.line_height,
             Self::Rem => value * context.root_font_size,
-            Self::Rlh => value * context.root_font_size * 1.2,
+            Self::Rlh => value * context.root_line_height,
             Self::ViewportWidth => value * context.viewport.width / 100.0,
             Self::ViewportHeight => value * context.viewport.height / 100.0,
             Self::ViewportShorter => value * context.viewport.shorter() / 100.0,

@@ -63,12 +63,13 @@ fn a_field_that_refuses_selection_still_takes_text_and_seats_a_caret() {
 }
 
 #[test]
-fn refusing_selection_over_a_panel_refuses_it_in_the_field_it_holds() {
+fn a_field_selects_its_text_inside_a_panel_that_refuses_selection() {
     let (mut world, entity, input) = field_holding(PANEL_DOC, "abcdef");
     let selection = drag_between(&mut world, entity, input, 1, 5);
-    assert!(
-        selection.is_empty(),
-        "`user-select` inherits, so the field reads the panel's refusal"
+    assert_eq!(
+        selection.range(),
+        1..5,
+        "`user-select` does not inherit, and `auto` on an editable field is `contain`"
     );
 }
 

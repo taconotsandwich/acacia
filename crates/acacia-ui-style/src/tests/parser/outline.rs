@@ -40,16 +40,53 @@ fn the_components_may_be_written_in_any_order() {
     }
 }
 
-/// A shorthand resets what it does not mention, so an outline nobody gave a
-/// style is not drawn however it was coloured.
+/// A shorthand resets what it does not mention to its CSS initial value
+/// (`medium` = 3px for width, `none` for style).
 #[test]
 fn a_component_left_out_is_reset_to_its_initial_value() {
     let props = outline_shorthand("red");
-    assert!(matches!(props[0], CssProperty::OutlineWidth(w) if w == 0.0));
+    assert!(matches!(props[0], CssProperty::OutlineWidth(w) if w == 3.0));
     assert!(matches!(
         props[2],
         CssProperty::OutlineStyle(OutlineStyle::None)
     ));
+
+    let solid = outline_shorthand("solid red");
+    assert!(matches!(solid[0], CssProperty::OutlineWidth(w) if w == 3.0));
+    assert!(matches!(
+        solid[2],
+        CssProperty::OutlineStyle(OutlineStyle::Solid)
+    ));
+}
+
+/// `outline-width` accepts `<line-width>` keywords (`thin`, `medium`, `thick`)
+/// and length `calc()` expressions, clamping negative `calc()` results to 0.
+#[test]
+fn outline_width_accepts_line_width_keywords_and_calc() {
+    assert!(matches!(
+        single_property(".x { outline-width: thin; }"),
+        CssProperty::OutlineWidth(w) if w == 1.0
+    ));
+    assert!(matches!(
+        single_property(".x { outline-width: medium; }"),
+        CssProperty::OutlineWidth(w) if w == 3.0
+    ));
+    assert!(matches!(
+        single_property(".x { outline-width: thick; }"),
+        CssProperty::OutlineWidth(w) if w == 5.0
+    ));
+    assert!(matches!(
+        single_property(".x { outline-width: calc(2px + 3px); }"),
+        CssProperty::OutlineWidth(w) if w == 5.0
+    ));
+    assert!(matches!(
+        single_property(".x { outline-width: calc(2px - 5px); }"),
+        CssProperty::OutlineWidth(w) if w == 0.0
+    ));
+    assert!(properties(".x { outline-width: calc(10% + 2px); }").is_empty());
+
+    let kw = outline_shorthand("thick solid red");
+    assert!(matches!(kw[0], CssProperty::OutlineWidth(w) if w == 5.0));
 }
 
 #[test]
