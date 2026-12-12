@@ -373,15 +373,14 @@ fn the_backend_override_is_parsed_without_touching_the_environment() {
 }
 
 #[test]
-fn v1_backend_capability_identifiers_are_exact() {
-    assert_eq!(VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1, 1);
+fn backend_capability_identifiers_are_exact() {
     for (id, name, code) in [
         (BackendId::Av1Software, "av1-software", 1),
         (BackendId::Vulkan, "vulkan", 2),
         (BackendId::VideoToolbox, "videotoolbox", 3),
         (BackendId::WebCodecs, "webcodecs", 4),
     ] {
-        assert_eq!(id.as_str(), name, "{id:?} changed its v1 string");
-        assert_eq!(id.code(), code, "{id:?} changed its v1 ABI value");
+        assert_eq!(id.as_str(), name, "{id:?} changed its name");
+        assert_eq!(id.code(), code, "{id:?} changed its ABI value");
     }
 }

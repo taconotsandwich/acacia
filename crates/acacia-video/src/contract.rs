@@ -557,10 +557,10 @@
 //!
 //! | Surface | Constant |
 //! |---|---|
-//! | Managed ABI structures | `VIDEO_MANAGED_ABI_V1` |
-//! | Event discriminants | `VIDEO_EVENT_DISCRIMINANTS_V1` |
-//! | Backend capabilities | `VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1` |
-//! | Canonical transcoded artifact | `CANONICAL_VIDEO_ARTIFACT_V1` |
+//! | Managed ABI structures | `VIDEO_MANAGED_ABI_VERSION` |
+//! | Event discriminants | `VIDEO_EVENT_DISCRIMINANTS_VERSION` |
+//! | Backend capabilities | `VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_VERSION` |
+//! | Canonical transcoded artifact | `CANONICAL_VIDEO_ARTIFACT_VERSION` |
 //! | Importer transcode profile | `acacia_video_ffmpeg::PROFILE_VERSION` |
 //! | `VideoClip` metadata | none of its own, by design |
 //!

@@ -96,7 +96,7 @@ only tests call `install_backends`, so playback decodes with rav1d.
    `VideoFilesystemSettings` (the `video_filesystem` project setting) or
    `VideoState::allow_filesystem_root`, never from the environment.
 9. A compile-time assertion in `src/lib.rs` holds the event, backend
-   capability and artifact versions equal to `VIDEO_MANAGED_ABI_V1`.
+   capability and artifact versions equal to `VIDEO_MANAGED_ABI_VERSION`.
 10. On Linux `decode::av1::native` hides rav1d's `dav1d_*` symbols, so an
     FFmpeg in the same process resolves its own libdav1d.
 

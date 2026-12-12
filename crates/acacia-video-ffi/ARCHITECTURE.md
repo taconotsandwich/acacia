@@ -20,7 +20,7 @@ Package: `acacia-video`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `video_control` | Every export, `with_surface`, and the parked snapshot message |
-| `video_abi` | `VIDEO_ABI_V1` and `require_video_abi` |
+| `video_abi` | `VIDEO_ABI_VERSION` and `require_video_abi` |
 | `ffi_types` | Includes `src/ffi_types_video.rs`, written by `acacia-bindgen` from `api/video.toml` |
 
 ## Key types
@@ -41,7 +41,7 @@ Package: `acacia-video`. Zone: runtime.
    cannot fit the record: each read parks it, empty when there is none,
    and `acacia_video_snapshot_message` copies it out.
 3. The snapshot checks the caller's ABI version against
-   `VIDEO_MANAGED_ABI_V1` before touching the output, and a compile-time
+   `VIDEO_MANAGED_ABI_VERSION` before touching the output, and a compile-time
    block in `src/video_control.rs` holds every field offset and the
    88-byte size. Fields are only ever appended.
 4. Out-of-range codes and malformed text are refused: an unknown fit

@@ -56,7 +56,7 @@ fn world_with_surface() -> (World, VideoSurfaceId) {
 
 fn read(surface: u64) -> (StatusCode, FfiVideoSnapshot) {
     let mut snapshot = blank_snapshot();
-    let status = acacia_video_read_snapshot(VIDEO_ABI_V1, surface, Out::from(&mut snapshot));
+    let status = acacia_video_read_snapshot(VIDEO_ABI_VERSION, surface, Out::from(&mut snapshot));
     (status, snapshot)
 }
 
@@ -85,7 +85,7 @@ fn a_snapshot_reports_the_surface_it_names() {
     .expect("no world is bound");
 
     assert_eq!(status, StatusCode::Ok);
-    assert_eq!(snapshot.abi_version, VIDEO_ABI_V1);
+    assert_eq!(snapshot.abi_version, VIDEO_ABI_VERSION);
     assert_eq!(snapshot.surface, id.token().get());
     assert_eq!(snapshot.surface_stable, 1);
     assert_eq!(snapshot.generation, 1);
@@ -97,17 +97,18 @@ fn a_snapshot_reports_the_surface_it_names() {
 
 #[test]
 fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
+    let unsupported = VIDEO_ABI_VERSION + 1;
     let mut before = blank_snapshot();
     before.surface = 0xABCD;
-    before.abi_version = u32::MAX;
+    before.abi_version = unsupported;
     let mut snapshot = before;
 
-    let status = acacia_video_read_snapshot(u32::MAX, 1, Out::from(&mut snapshot));
+    let status = acacia_video_read_snapshot(unsupported, 1, Out::from(&mut snapshot));
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(snapshot, before, "ABI rejection must not write the output record");
     assert_eq!(
         acacia_scripting_core::error_buffer::peek_last_error(),
-        format!("video managed ABI: unsupported version {}; expected 1", u32::MAX)
+        format!("video managed ABI: unsupported version {unsupported}; expected {VIDEO_ABI_VERSION}")
     );
 }
 
@@ -116,7 +117,7 @@ fn abi_mismatch_is_rejected_before_touching_the_snapshot() {
 fn a_null_snapshot_output_names_the_argument() {
     let (mut world, id) = world_with_surface();
     let status = enter_world(&mut world, |_| {
-        acacia_video_read_snapshot(VIDEO_ABI_V1, id.token().get(), Out::null())
+        acacia_video_read_snapshot(VIDEO_ABI_VERSION, id.token().get(), Out::null())
     })
     .expect("no world is bound");
 

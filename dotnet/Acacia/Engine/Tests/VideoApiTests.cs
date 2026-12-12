@@ -8,14 +8,15 @@ namespace Acacia.Engine.Tests;
 public class VideoApiTests
 {
     [Fact]
-    public void VideoAbi_RejectsVersionsOutsideTheFirstContract()
+    public void VideoAbi_RejectsUnsupportedVersions()
     {
-        Assert.Equal(1u, VideoAbi.V1);
+        VideoAbi.Validate(VideoAbi.Version, nameof(FfiVideoSnapshot));
+        const uint unsupported = VideoAbi.Version + 1;
 
         var exception = Assert.Throws<InvalidOperationException>(
-            () => VideoAbi.Validate(uint.MaxValue, nameof(FfiVideoSnapshot)));
+            () => VideoAbi.Validate(unsupported, nameof(FfiVideoSnapshot)));
         Assert.Equal(
-            $"FfiVideoSnapshot ABI: unsupported version {uint.MaxValue}; expected 1.",
+            $"FfiVideoSnapshot ABI: unsupported version {unsupported}; expected {VideoAbi.Version}.",
             exception.Message);
     }
 
@@ -229,7 +230,7 @@ public class VideoApiTests
     [Fact]
     public void VideoSnapshot_ReportsCumulativeAudioUnderruns()
     {
-        var native = new FfiVideoSnapshot { AbiVersion = VideoAbi.V1, AudioUnderrunFrames = 123 };
+        var native = new FfiVideoSnapshot { AbiVersion = VideoAbi.Version, AudioUnderrunFrames = 123 };
 
         var snapshot = new VideoSnapshot(native, null);
 
@@ -239,16 +240,17 @@ public class VideoApiTests
     [Fact]
     public void VideoSnapshot_RejectsAbiBeforeReadingDiscriminants()
     {
+        const uint unsupported = VideoAbi.Version + 1;
         var native = new FfiVideoSnapshot
         {
             Readiness = (VideoReadiness)byte.MaxValue,
-            AbiVersion = uint.MaxValue,
+            AbiVersion = unsupported,
         };
 
         var exception = Assert.Throws<InvalidOperationException>(
             () => VideoSnapshot.ValidateNative(native));
         Assert.Contains(
-            $"unsupported version {uint.MaxValue}; expected {VideoAbi.V1}",
+            $"unsupported version {unsupported}; expected {VideoAbi.Version}",
             exception.Message);
     }
 

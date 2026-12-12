@@ -1,6 +1,6 @@
 use acacia_video::{CropRect, DisplayGeometry, Rotation, VideoFrame};
 
-const MAGIC: &[u8; 8] = b"ACVREF01";
+const MAGIC: &[u8; 8] = b"ACVREF\0\0";
 const MAX_REFERENCE_FRAMES: usize = 10_000;
 const MAX_PLANE_BYTES: usize = 256 * 1024 * 1024;
 

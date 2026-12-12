@@ -40,7 +40,7 @@ impl PendingVideoOutput {
         control: &WorkControl,
     ) -> Result<(), AssetRegistryError> {
         let payload_len = fs::metadata(&self.transcoded_media_path)?.len();
-        let header = acacia_video::canonical_video_artifact_header_v1(payload_len);
+        let header = acacia_video::canonical_video_artifact_header(payload_len);
         let mut media = fs::File::open(&self.transcoded_media_path)?;
         let mut artifact = fs::File::create(self.path())?;
         artifact.write_all(&header)?;

@@ -256,7 +256,7 @@ fn the_bound_values_and_the_package_element_survive_the_trip() {
         panic!("the document needs the one package whose element it writes");
     };
     assert_eq!(document.string(requirement.owner), "acacia-video");
-    assert_eq!(requirement.schema_version, 1);
+    assert_eq!(requirement.schema_version, acacia_video::VIDEO_AUTHORING_SCHEMA_VERSION);
     assert_eq!(
         requirement.runtime_extension.map(|id| document.string(id)),
         Some("acacia-video.ui"),

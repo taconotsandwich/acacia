@@ -2,12 +2,12 @@ namespace Acacia.Engine.Video;
 
 internal static class VideoAbi
 {
-    internal const uint V1 = 1;
+    internal const uint Version = 0;
 
     internal static void Validate(uint actual, string structure)
     {
-        if (actual != V1)
+        if (actual != Version)
             throw new InvalidOperationException(
-                $"{structure} ABI: unsupported version {actual}; expected {V1}.");
+                $"{structure} ABI: unsupported version {actual}; expected {Version}.");
     }
 }

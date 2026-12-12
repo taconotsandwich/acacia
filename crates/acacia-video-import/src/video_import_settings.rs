@@ -25,9 +25,6 @@ use crate::video_limits::VideoLimits;
 
 use crate::video_work::DEFAULT_MAX_IMPORT_SECONDS;
 
-/// The first persisted video-import settings contract.
-pub const VIDEO_IMPORT_SETTINGS_V1: i64 = 1;
-
 /// Whether an import preserves source bytes or writes the engine's profile.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -151,7 +148,7 @@ impl Default for VideoImportSettings {
     fn default() -> Self {
         let limits = VideoLimits::default();
         Self {
-            settings_version: VIDEO_IMPORT_SETTINGS_V1,
+            settings_version: acacia_asset::importer_settings::INITIAL_SETTINGS_VERSION,
             mode: VideoImportMode::Auto,
             validation: VideoValidation::Full,
             max_import_seconds: DEFAULT_MAX_IMPORT_SECONDS,
@@ -173,7 +170,7 @@ impl Default for VideoImportSettings {
 /// applies when it says nothing.
 pub fn video_import_settings_schema() -> ImporterSettingsSchema {
     let limits = VideoLimits::default();
-    ImporterSettingsSchema::new_versioned_v1([
+    ImporterSettingsSchema::new_versioned([
         (
             "mode",
             ImporterSettingField::choice("auto", &["auto", "preserve", "transcode"])

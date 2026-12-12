@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 0,
   "profile_set": "checked-in runtime and hardware matrix",
   "generator": "acacia-video-fixtures 0.1.0",
   "fixtures": [
@@ -8,8 +8,8 @@
       "sha256": "f093b8246b78a7412601a886ccfa15c682a1122fd6fdec92e44be2528f530dd7",
       "reference": {
         "file": "references/silent.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Proves that a canonical video can have no audio track at all.",
@@ -55,8 +55,8 @@
       "sha256": "d5a77eb1390e460af37bd2f1e0ac9a5a3551ebcd01130ef8a6fe33d6a347a358",
       "reference": {
         "file": "references/variable_frame_rate.acvr",
-        "sha256": "b137adfc1b3c437b45b69fa29a9fb3fbd24e3a81a745f70d3383061af34e03fc",
-        "compression": "predictive-rle-v1",
+        "sha256": "561d2e7041922ca297bbb55f93235cb39be872ee95e7964ca4b28731c15794da",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Carries unequal frame durations so timing cannot pass by assuming one rate.",
@@ -102,8 +102,8 @@
       "sha256": "7e229ff9eeb95646ab2fb75824756b4f756e930d821865bb9c6dc407a3a4cba3",
       "reference": {
         "file": "references/reordered_presentation.acvr",
-        "sha256": "d6ec21fac703c38514fd7fa0f8d54e47c69ccbe325c8ca39d64a2f8780b78313",
-        "compression": "predictive-rle-v1",
+        "sha256": "d1f00bb3efcd3e4d2104dc92827a4e47c336adbede3bb221a66595dd06ad6c74",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Makes decode work happen ahead of presentation through AV1 show_existing_frame.",
@@ -149,8 +149,8 @@
       "sha256": "f69aa365257da769460eb91f4f9b54b6dc7737095e4b98a145c697f72bf6381f",
       "reference": {
         "file": "references/long_gop.acvr",
-        "sha256": "af90022fca10fe2549964740d191eb63d888b3e9c5daa79a0de9ca8dc796d6d6",
-        "compression": "predictive-rle-v1",
+        "sha256": "ac34e5902526b29bf54cc8d78fc0e4a3d1bc729053ae2be1e471fe245f6d4889",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Places keyframes 30 frames apart across 90 frames so seeking must decode forward.",
@@ -196,8 +196,8 @@
       "sha256": "0c058c86ff24147a16d59e83fc3efd41cbdb1e1f69b35e7f59b21dfb212e5e6d",
       "reference": {
         "file": "references/rotated.acvr",
-        "sha256": "4b3428fccade532fb32c2908ad558f7c485ff37e376daf787b63cd371d8c0da8",
-        "compression": "predictive-rle-v1",
+        "sha256": "2cbc176abdb08857904536454118efc63acdb181cc59bbf167e736f870c65133",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Carries a clockwise quarter-turn in WebM track metadata.",
@@ -243,8 +243,8 @@
       "sha256": "0233250640e2d74cafa07b9f5d79583bd25308cbcad1f28f35a40fc01e459774",
       "reference": {
         "file": "references/non_square_pixels.acvr",
-        "sha256": "c0cb9e893c1ade058c7f0f34d9d533c28a936364985a835f4e63841a7d2e5cbb",
-        "compression": "predictive-rle-v1",
+        "sha256": "60cc0c80a31766fb8e1148e400bde39d3038ed743dbd687f7371e63e94467562",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Carries a 2:1 pixel aspect ratio through WebM display dimensions.",
@@ -290,8 +290,8 @@
       "sha256": "0be6a116245e89f4c8062b065962c4b3023349e2ecbd742164c86ecf51e55877",
       "reference": {
         "file": "references/dynamic_resolution.acvr",
-        "sha256": "6ee5d4d49aab1c5726efb960fb4a5f4f1f57127db2e7b18e60a1b4dace5084ce",
-        "compression": "predictive-rle-v1",
+        "sha256": "8e504632f7d1f351be2597ed4e841d7238a76ef70280fcfdceef2ebd342e7eb0",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Changes the coded picture from 128x128 to 64x64 inside one AV1 sequence.",
@@ -340,8 +340,8 @@
       "sha256": "a0e9d9a62d74962b4fdc9df710a4b673efb4d18379bc44b0f9bb78de6be7e4f3",
       "reference": {
         "file": "references/audio_leading_video.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Starts Opus before the first video presentation timestamp.",
@@ -393,8 +393,8 @@
       "sha256": "67dbb8c19178b1292e9f8eba38f6cfe4b17d4724b98e8d39743525c23c99f428",
       "reference": {
         "file": "references/audio_trailing_video.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Starts Opus after the first video presentation timestamp.",
@@ -446,8 +446,8 @@
       "sha256": "1e3a1f20d9a9a1fc36efb9823f8ce5ce836e06ae1484a3d7eaac6369b82019da",
       "reference": {
         "file": "references/mono_audio.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Carries one Opus channel so mono routing is measured directly.",
@@ -499,8 +499,8 @@
       "sha256": "cfaafe99e1c14e2e232b6e3dab188ef57233d21e08c9f9cfa3b4f11c991cb341",
       "reference": {
         "file": "references/stereo_audio.acvr",
-        "sha256": "4171fc0a06e2f9cc3655e4f940666f6bc4c22a4262adb14a15ec2930c8ae9514",
-        "compression": "predictive-rle-v1",
+        "sha256": "dad3d64e4f6108e6e2794d3c7cde3ca4d872717983b264c743a85a9990234cbd",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Carries two Opus channels and serves as the ordinary canonical profile.",
@@ -552,8 +552,8 @@
       "sha256": "ce5ea92347fc39578c44bd5792e6724efdab822ba9cd63c6fb78ca95f9be4be9",
       "reference": {
         "file": "references/surround_5_1_audio.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Carries six Opus channels in the standard 5.1 mapping family.",
@@ -605,8 +605,8 @@
       "sha256": "28cbf8ed378be5ea79b6b809a7b370720a975ee6e06e0ec9edd8d2a50c952194",
       "reference": {
         "file": "references/limited_range.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Signals studio-limited luma and chroma sample range in AV1.",
@@ -652,8 +652,8 @@
       "sha256": "5ad583098bc6fae816f237816a948e780aac919be3d8b99eff752f6fc51bcfa9",
       "reference": {
         "file": "references/full_range.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Signals full luma and chroma sample range in AV1.",
@@ -699,8 +699,8 @@
       "sha256": "a131f550bce9a0a9a817b2ee54ca337ea3c1ca5978f58860a24cd25a2d18604b",
       "reference": {
         "file": "references/bt601_primaries.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Signals standard-definition BT.601-family colour primaries in AV1.",
@@ -746,8 +746,8 @@
       "sha256": "f5e1f487a4eaae29f78e019b60cabba0eecc30f21f2f39ed1ebb72de359f3090",
       "reference": {
         "file": "references/bt709_primaries.acvr",
-        "sha256": "87efe77bc1866cb1aeca439a35175922ebfda53b68dc3c376034cc4a935625b7",
-        "compression": "predictive-rle-v1",
+        "sha256": "aac88400f2f93d10b86c28d9ceb32d7716a1674b54beaaadd421c23c9a09c1b1",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Signals BT.709 colour primaries in AV1 rather than relying on a default.",
@@ -919,8 +919,8 @@
       "sha256": "a48edb65e47beae7c2bb456d4a72b4a67e2d08d41a9fa55311dd129e6ed5d91b",
       "reference": {
         "file": "references/hardware_decode_256.acvr",
-        "sha256": "fd5d31b165602ee093dbe9ea86aaa0374c55783b7079a25ede91dbe2b25a786a",
-        "compression": "predictive-rle-v1",
+        "sha256": "8c37b2dbf588c261d8012c6cb6d979c5436f0e67d7eb99228e531e73b8ab5fd4",
+        "compression": "predictive-rle",
         "backend": "av1-software"
       },
       "purpose": "Exercises AV1 hardware decode above an ordinary 128x128 minimum coded extent.",

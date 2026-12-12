@@ -30,7 +30,7 @@ use crate::format::{VideoAudioCodec, VideoCodec, VideoContainer};
 use crate::source::VideoSource;
 
 /// Version of the stable backend capability identifier table.
-pub const VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1: u32 = 1;
+pub const VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_VERSION: u32 = 0;
 
 /// Names a decode backend.
 ///

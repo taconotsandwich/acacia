@@ -11,7 +11,8 @@ use self::validation::{
 mod validation;
 
 const SETTINGS_VERSION_FIELD: &str = "settings_version";
-const INITIAL_SETTINGS_VERSION: i64 = 1;
+/// The stored schema version of a versioned importer settings table.
+pub const INITIAL_SETTINGS_VERSION: i64 = 0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImporterSettings {
@@ -238,7 +239,7 @@ impl ImporterSettingsSchema {
     ///
     /// The reserved version is stored in every settings value but omitted from
     /// editor controls.
-    pub fn new_versioned_v1<I, K>(fields: I) -> Result<Self, ImporterSettingsError>
+    pub fn new_versioned<I, K>(fields: I) -> Result<Self, ImporterSettingsError>
     where
         I: IntoIterator<Item = (K, ImporterSettingField)>,
         K: Into<String>,

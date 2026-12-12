@@ -6,24 +6,24 @@ use acacia_loader::AssetError;
 pub const CANONICAL_VIDEO_ARTIFACT_MAGIC: &[u8; 4] = b"AVTR";
 
 /// The canonical transcode profile understood by the runtime.
-pub const CANONICAL_VIDEO_ARTIFACT_V1: u32 = 1;
+pub const CANONICAL_VIDEO_ARTIFACT_VERSION: u32 = 0;
 
 const HEADER_LEN: usize = 16;
 
-/// Build the v1 header for a canonical media payload of `payload_len` bytes.
-pub fn canonical_video_artifact_header_v1(payload_len: u64) -> [u8; HEADER_LEN] {
+/// Build the header for a canonical media payload of `payload_len` bytes.
+pub fn canonical_video_artifact_header(payload_len: u64) -> [u8; HEADER_LEN] {
     let mut header = [0_u8; HEADER_LEN];
     header[..4].copy_from_slice(CANONICAL_VIDEO_ARTIFACT_MAGIC);
-    header[4..8].copy_from_slice(&CANONICAL_VIDEO_ARTIFACT_V1.to_le_bytes());
+    header[4..8].copy_from_slice(&CANONICAL_VIDEO_ARTIFACT_VERSION.to_le_bytes());
     header[8..16].copy_from_slice(&payload_len.to_le_bytes());
     header
 }
 
-/// Wrap canonical media bytes in the v1 artifact envelope.
-pub fn encode_canonical_video_artifact_v1(payload: &[u8]) -> Vec<u8> {
+/// Wrap canonical media bytes in the canonical artifact envelope.
+pub fn encode_canonical_video_artifact(payload: &[u8]) -> Vec<u8> {
     let payload_len = u64::try_from(payload.len()).expect("slice length always fits u64");
     let mut encoded = Vec::with_capacity(HEADER_LEN + payload.len());
-    encoded.extend_from_slice(&canonical_video_artifact_header_v1(payload_len));
+    encoded.extend_from_slice(&canonical_video_artifact_header(payload_len));
     encoded.extend_from_slice(payload);
     encoded
 }
@@ -46,9 +46,9 @@ fn parse_inner(bytes: &[u8]) -> Result<&[u8], AssetError> {
     }
 
     let version = u32::from_le_bytes(bytes[4..8].try_into().expect("four version bytes"));
-    if version != CANONICAL_VIDEO_ARTIFACT_V1 {
+    if version != CANONICAL_VIDEO_ARTIFACT_VERSION {
         return Err(format_error(format!(
-            "canonical video artifact: unsupported version {version}; expected {CANONICAL_VIDEO_ARTIFACT_V1}"
+            "canonical video artifact: unsupported version {version}; expected {CANONICAL_VIDEO_ARTIFACT_VERSION}"
         )));
     }
 

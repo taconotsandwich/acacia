@@ -18,8 +18,7 @@ fn kinds(queue: &VideoEventQueue) -> Vec<VideoEventKind> {
 }
 
 #[test]
-fn v1_event_discriminants_are_exact() {
-    assert_eq!(VIDEO_EVENT_DISCRIMINANTS_V1, 1);
+fn event_discriminants_are_exact() {
     for (kind, expected) in [
         (VideoEventKind::Started, 0),
         (VideoEventKind::Ended, 1),

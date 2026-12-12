@@ -23,10 +23,7 @@ use crate::video_work::{remove_stale_file, temporary_output_path, temporary_tran
 use output::PendingVideoOutput;
 use work_control::WorkControl;
 
-const _: () = assert!(
-    acacia_video_ffmpeg::PROFILE_VERSION == 1,
-    "raise the importer's algorithm version when the transcode profile changes",
-);
+const VIDEO_IMPORTER_VERSION: u32 = 0;
 
 /// Validates author video and publishes bytes in the profile a project asks
 /// for, transcoding into the engine's own profile by default.
@@ -40,7 +37,12 @@ impl Importer for VideoImporter {
             // the transcode profile (auto also transcodes AV1 outside the
             // engine's 8-bit 4:2:0 layout), the settings contract, and the
             // transcoded artifact contract.
-            "v1-profile-1-settings-1-artifact-1",
+            format!(
+                "{VIDEO_IMPORTER_VERSION}:profile:{}:settings:{}:artifact:{}",
+                acacia_video_ffmpeg::PROFILE_VERSION,
+                acacia_asset::importer_settings::INITIAL_SETTINGS_VERSION,
+                acacia_video::CANONICAL_VIDEO_ARTIFACT_VERSION
+            ),
             "acacia-video",
             acacia_video::IMPORTABLE_VIDEO_EXTENSIONS,
             ImportStage::Source,
