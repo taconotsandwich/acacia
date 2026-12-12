@@ -202,7 +202,7 @@ crate::test_support::popup_authored::authored_dialog_submission_closes_and_resto
                 .focused_node,
             Some(cancel)
         );
-        hold_keys(&mut world, &["Space"]);
+        tap_key(&mut world, &[], "Space");
         settle(&mut world);
         assert!(!up(&world, canvas, dialog));
         assert!(addressed(&world, (UiEventId::Submit, UiEventPhase::Cancel)).contains(&(canvas, dialog)));

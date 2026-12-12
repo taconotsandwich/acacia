@@ -27,6 +27,7 @@ mod input_port;
 pub(crate) mod key_claims;
 pub(crate) mod key_order;
 pub(crate) mod key_repeat;
+mod keyboard_activation;
 mod mounted_wheel;
 mod pointer_cancel;
 mod pointer_hover;

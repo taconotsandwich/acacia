@@ -37,7 +37,8 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
             "{key}"
         );
     }
-    for key in ["Enter", "Space"] {
+    // A button activates as Enter goes down and as Space comes back up.
+    for (key, on_release) in [("Enter", false), ("Space", true)] {
         let (mut world, canvas) = navigation_world(&html);
         let target = node_index(&world, canvas, "#target");
         {
@@ -46,11 +47,12 @@ fn unclaimed_keys_keep_the_existing_navigation_and_activation() {
             let element = state.identify(target);
             acacia_ui_mount::try_presentation_focus(state, None, canvas, element).unwrap();
         }
-        hold_keys(&mut world, &[key]);
-        assert!(
-            frame_kinds(&world).contains(&(UiEventId::Command, UiEventPhase::End)),
-            "{key}"
-        );
+        let mut commanded = Vec::new();
+        for held in [&[key][..], &[][..]] {
+            hold_keys(&mut world, held);
+            commanded.push(frame_kinds(&world).contains(&(UiEventId::Command, UiEventPhase::End)));
+        }
+        assert_eq!(commanded, [!on_release, on_release], "{key}");
     }
 }
 

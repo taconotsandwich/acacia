@@ -30,10 +30,27 @@ pub(super) fn pointer_facts(pointer: &UiInputPointerFrame, button: UiPointerButt
     pointer.facts(button, delta)
 }
 
+/// The element this step's keys activate, and the modifiers they carry.
+///
+/// HTML activates a link on Enter alone, a button on Enter as it goes down
+/// and on Space as it comes back up, and the other controls as either goes
+/// down. Space going down on a button is remembered so its release, on that
+/// button, is the activation.
 pub(super) fn keyboard_target(
-    state: &MountedUiInstance,
+    state: &mut MountedUiInstance,
     keyboard: &UiInputKeyStep,
 ) -> Option<(u32, UiActionModifiers)> {
+    let space_released = keyboard
+        .key_events
+        .iter()
+        .any(|key| key.key == "Space" && key.phase == UiEventPhase::End);
+    if space_released
+        && let Some(armed) = state.space_activation.take()
+        && state.focused_node == Some(armed)
+        && activatable_by_keys(state, armed)
+    {
+        return Some((armed, keyboard.modifiers));
+    }
     let row = state
         .focused_node
         .and_then(|node| state.collection_focus_at(node))
@@ -45,6 +62,24 @@ pub(super) fn keyboard_target(
         return None;
     }
     let target = state.focused_node?;
+    if !activatable_by_keys(state, target) {
+        return None;
+    }
+    let view = state.view();
+    if controls::is_link(view, target) && control_kind(view, target).is_none() {
+        return keyboard.submit.then_some((target, keyboard.modifiers));
+    }
+    if !keyboard.submit && control_kind(view, target) == Some(ControlKind::Button) {
+        state.space_activation = Some(target);
+        return None;
+    }
+    Some((target, keyboard.modifiers))
+}
+
+/// Whether the keys may activate `target`: a control that answers to them, a
+/// link, a collection row or column, or an element carrying a command, while
+/// it is enabled and shown.
+fn activatable_by_keys(state: &MountedUiInstance, target: u32) -> bool {
     let view = state.view();
     let activatable = match control_kind(view, target) {
         Some(
@@ -56,12 +91,46 @@ pub(super) fn keyboard_target(
             | ControlKind::SplitView,
         ) => true,
         Some(_) => false,
-        None => controls::nearest_activatable_ancestor(view, target) == Some(target),
+        None => controls::is_link(view, target) || controls::nearest_activatable_ancestor(view, target) == Some(target),
     };
-    ((state.collection_focus_at(target).is_some() || state.table_column(target).is_some() || activatable)
+    (state.collection_focus_at(target).is_some() || state.table_column(target).is_some() || activatable)
         && !is_within_disabled_control(view, target)
-        && view.is_displayed(target))
-    .then_some((target, keyboard.modifiers))
+        && view.is_displayed(target)
+}
+
+/// Report `click` at `target` for an activation by keys. HTML fires it as a
+/// synthetic click: no pointer and no button, at no position, with a
+/// `detail` (click count) of 0.
+pub(super) fn push_keyboard_click(
+    state: &MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    target: u32,
+) {
+    let facts = UiPointerFacts {
+        pointer: acacia_ui_api::UiPointerId::ZERO,
+        pointer_type: acacia_ui_api::UiPointerType::Mouse,
+        button: UiPointerButton::None,
+        buttons: acacia_ui_api::UiPointerButtons::EMPTY,
+        window_x: 0.0,
+        window_y: 0.0,
+        delta_x: 0.0,
+        delta_y: 0.0,
+        pressure: acacia_ui_api::UiUnitScalar::ZERO,
+        click_count: 0,
+    };
+    acacia_ui_mount::systems::push_node_event(
+        stream,
+        state,
+        canvas,
+        target,
+        window,
+        UiEventId::Click.at(UiEventPhase::End),
+        modifiers,
+        UiActionPayloadData::Pointer(facts),
+    );
 }
 
 fn invoke_text_input(
