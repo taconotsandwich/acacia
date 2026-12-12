@@ -58,7 +58,7 @@ fn visit(instance: &MountedUiInstance, index: u32, parent: Option<usize>, out: &
         // Out of layout, paint, hit testing, or explicitly aria-hidden.
         return;
     }
-    let included = if style.visibility == Visibility::Hidden {
+    let included = if style.visibility != Visibility::Visible {
         parent
     } else {
         let position = out.len();
@@ -344,7 +344,7 @@ fn collect_accessible_text(
     {
         return;
     }
-    let visible = style.visibility != Visibility::Hidden;
+    let visible = style.visibility == Visibility::Visible;
     if visible {
         if is_descendant && let Some(label) = authored(view, node, LABEL_ATTRIBUTE) {
             push_atomic_text(out, &label, need_space);

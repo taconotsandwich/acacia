@@ -125,7 +125,7 @@ fn prepare_placement_cache(ctx: &mut PaintContext<'_>, placement: &NodePlacement
         return;
     }
     let style = ctx.view.style(idx);
-    let hidden = style.visibility == Visibility::Hidden;
+    let hidden = style.visibility != Visibility::Visible;
     let promoted = ctx.compositor_opacity.get(&idx).copied();
     let has_material = !hidden
         && material_effect(
@@ -238,7 +238,7 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
         }
         let style = ctx.view.style(idx);
         let coordinates = sc_root.coordinates;
-        let hidden = style.visibility == Visibility::Hidden;
+        let hidden = style.visibility != Visibility::Visible;
         let promoted = ctx.compositor_opacity.get(&idx).copied();
         let effective_op = effective_opacity(style, Some(ctx.compositor_opacity), idx);
         if effective_op <= 0.0 && promoted.is_none() {
@@ -426,7 +426,7 @@ fn paint_element_surfaces(
         return;
     }
     let style = ctx.view.style(idx);
-    let hidden = style.visibility == Visibility::Hidden;
+    let hidden = style.visibility != Visibility::Visible;
     builder.with_clips(&placement.local_clips, |builder| {
         builder.set_transform(placement.coordinates.batch_transform());
         grow_placement_layers(ctx, placement, hidden, builder);
@@ -459,7 +459,7 @@ fn paint_inlines(
                     continue;
                 }
                 let style = ctx.view.style(el.idx);
-                if style.visibility == Visibility::Hidden {
+                if style.visibility != Visibility::Visible {
                     continue;
                 }
                 let op = if el.idx == scope_root_idx { root_opacity } else { 1.0 };
@@ -475,7 +475,7 @@ fn paint_inlines(
                     continue;
                 }
                 let style = ctx.view.style(el.idx);
-                let hidden = style.visibility == Visibility::Hidden;
+                let hidden = style.visibility != Visibility::Visible;
                 builder.with_clips(&el.content_clips, |builder| {
                     builder.set_transform(el.coordinates.batch_transform());
                     grow_placement_layers(ctx, el, hidden, builder);
@@ -494,7 +494,7 @@ fn paint_inlines(
                 paint_element_surfaces(ctx, node, builder, 1.0);
                 paint_inlines(ctx, children, builder, scope_root_idx, root_opacity);
                 let style = ctx.view.style(node.idx);
-                if style.visibility != Visibility::Hidden
+                if style.visibility == Visibility::Visible
                     && let Some(geo) = ctx.cache.get(node.idx)
                 {
                     builder.with_clips(&node.content_clips, |builder| {
@@ -515,7 +515,7 @@ fn paint_generated_placement(ctx: &PaintContext<'_>, placed: &GeneratedBoxPlacem
         return;
     };
     let style = &generated_box.computed_style;
-    if style.display == Display::None || style.visibility == Visibility::Hidden || style.opacity <= 0.0 {
+    if style.display == Display::None || style.visibility != Visibility::Visible || style.opacity <= 0.0 {
         return;
     }
     builder.with_clips(&placed.clips, |builder| {
@@ -620,7 +620,7 @@ fn paint_mounted_child_canvases(ctx: &mut PaintContext<'_>, scope: &PaintScope, 
 
 fn paint_placement_mount(ctx: &mut PaintContext<'_>, placement: &NodePlacement, builder: &mut DrawListBuilder) {
     let idx = placement.idx;
-    if ctx.view.style(idx).visibility == Visibility::Hidden {
+    if ctx.view.style(idx).visibility != Visibility::Visible {
         return;
     }
     let taffy_node = ctx.view.live_node(idx).and_then(|live| live.state().taffy_node);
@@ -711,7 +711,7 @@ fn paint_placement_outline(
     if is_suppressed_text_child(ctx.view, idx) {
         return;
     }
-    if ctx.view.style(idx).visibility == Visibility::Hidden {
+    if ctx.view.style(idx).visibility != Visibility::Visible {
         return;
     }
     if let Some(geo) = ctx.cache.get(idx)

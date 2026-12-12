@@ -141,7 +141,7 @@ impl Look {
 
         let size = scrollbar_bar_thickness(owner, bar_style, axis);
         let bar_visible = bar_style
-            .is_some_and(|s| s.display != Display::None && s.visibility != Visibility::Hidden && s.opacity > 0.0);
+            .is_some_and(|s| s.display != Display::None && s.visibility == Visibility::Visible && s.opacity > 0.0);
         let bar_color = if bar_visible {
             bar_style.map_or([0.0; 4], |s| {
                 scale_alpha(
@@ -171,7 +171,7 @@ impl Look {
         });
         let (default_track, default_thumb) = colors_for(owner);
         let track_color = match track_style {
-            Some(s) if s.display != Display::None && s.visibility != Visibility::Hidden && s.opacity > 0.0 => {
+            Some(s) if s.display != Display::None && s.visibility == Visibility::Visible && s.opacity > 0.0 => {
                 scale_alpha(
                     crate::systems::geometry::linear_rgba(s.background_color, 1.0),
                     s.opacity,
@@ -208,7 +208,9 @@ impl Look {
             .unwrap_or(MIN_THUMB)
             .max(0.0);
         let thumb_color = match thumb_style {
-            Some(s) if s.display == Display::None || s.visibility == Visibility::Hidden || s.opacity <= 0.0 => [0.0; 4],
+            Some(s) if s.display == Display::None || s.visibility != Visibility::Visible || s.opacity <= 0.0 => {
+                [0.0; 4]
+            }
             Some(s) => {
                 let base = if s.background_color.a > 0.0 {
                     crate::systems::geometry::linear_rgba(s.background_color, 1.0)
@@ -305,7 +307,7 @@ impl BarHit {
 /// `::-acacia-scrollbar { display: none }`; `overflow: auto` shows only when
 /// the axis overflows.
 fn shows(area: &ScrollArea, owner: &ComputedStyle, bar_style: Option<&ComputedStyle>, axis: usize) -> bool {
-    if owner.visibility == Visibility::Hidden
+    if owner.visibility != Visibility::Visible
         || owner.scrollbar_width == ScrollbarWidth::None
         || bar_style.is_some_and(|s| s.display == Display::None)
     {
@@ -645,7 +647,7 @@ pub fn paint(view: ScrollView<'_>, node: u32, border_box: [f32; 4], mut push: im
     if let [Some(h), Some(v)] = drawn
         && let Some(corner) = view.dom.parts.get(node, PseudoElement::ScrollbarCorner)
         && corner.display != Display::None
-        && corner.visibility != Visibility::Hidden
+        && corner.visibility == Visibility::Visible
         && corner.opacity > 0.0
         && corner.background_color.a > 0.0
     {

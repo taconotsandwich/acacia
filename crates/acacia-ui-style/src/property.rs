@@ -18,6 +18,7 @@ mod mask;
 mod outline;
 mod scroll;
 mod svg;
+mod table;
 mod text;
 mod touch;
 pub use animation::*;
@@ -32,6 +33,7 @@ pub use mask::*;
 pub use outline::*;
 pub use scroll::*;
 pub use svg::*;
+pub use table::{BorderCollapse, CaptionSide, EmptyCells, TableLayout};
 pub use text::*;
 pub use touch::*;
 
@@ -115,6 +117,9 @@ pub enum Display {
     TableFooterGroup,
     TableRow,
     TableCell,
+    TableCaption,
+    TableColumn,
+    TableColumnGroup,
 }
 
 /// CSS `float`: side floating within a block formatting context.
@@ -379,6 +384,9 @@ impl ContainerType {
 pub enum Visibility {
     Visible,
     Hidden,
+    /// Hidden; on a table row, row group, column or column group it also
+    /// takes the track out of the table's rendered size (CSS 2.1 §17.5.5).
+    Collapse,
 }
 
 mod track;

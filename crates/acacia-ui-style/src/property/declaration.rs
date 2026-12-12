@@ -385,4 +385,14 @@ pub enum CssProperty {
     ScrollMarginRight(f32),
     ScrollMarginBottom(f32),
     ScrollMarginLeft(f32),
+    /// `table-layout`: automatic or fixed column widths.
+    TableLayout(TableLayout),
+    /// `border-collapse`: separated or collapsed cell borders.
+    BorderCollapse(BorderCollapse),
+    /// `border-spacing`: horizontal and vertical cell spacing in pixels.
+    BorderSpacing([f32; 2]),
+    /// `caption-side`: the table edge a caption sits on.
+    CaptionSide(CaptionSide),
+    /// `empty-cells`: whether empty cells paint in the separated model.
+    EmptyCells(EmptyCells),
 }

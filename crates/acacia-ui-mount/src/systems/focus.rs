@@ -376,7 +376,7 @@ pub fn push_focus_change(
 /// takes focus nor keeps anything else from taking it. The runtime's own hidden
 /// gate resolves to `display: none`, so this one answer covers both.
 pub fn shown(view: MountedDom<'_>, node: u32) -> bool {
-    if view.style(node).visibility == Visibility::Hidden {
+    if view.style(node).visibility != Visibility::Visible {
         return false;
     }
     let mut current = Some(node);

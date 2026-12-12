@@ -322,6 +322,10 @@ fn damage_classes_match_documented_css_behavior() {
 ///
 /// `fill` and `fill-rule` inherit as their SVG namesakes do, so a group of
 /// drawn paths takes one fill from the box that holds them.
+///
+/// The table properties CSS 2.1 §17 marks inherited do so: every cell of a
+/// table takes the table's `border-collapse`, `border-spacing`,
+/// `caption-side` and `empty-cells`.
 #[test]
 fn inheritance_matches_documented_css_behavior() {
     let inherited: Vec<&str> = longhands()
@@ -375,6 +379,10 @@ fn inheritance_matches_documented_css_behavior() {
             "list-style-type",
             "list-style-position",
             "accent-color",
+            "border-collapse",
+            "border-spacing",
+            "caption-side",
+            "empty-cells",
         ]
     );
 }

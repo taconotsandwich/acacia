@@ -23,6 +23,9 @@ schema_version 1
 1 display 010f table-footer-group
 1 display 0110 table-row
 1 display 0111 table-cell
+1 display 0112 table-caption
+1 display 0113 table-column
+1 display 0114 table-column-group
 1 display 0103 none
 2 position 0200 static
 2 position 0201 relative
@@ -31,6 +34,7 @@ schema_version 1
 2 position 0204 sticky
 4 visibility 0400 visible
 4 visibility 0401 hidden
+4 visibility 0402 collapse
 5 pointer-events 0500 auto
 5 pointer-events 0501 none
 6 cursor 0600 auto
@@ -550,3 +554,12 @@ schema_version 1
 555 scroll-margin-right ab0400000000 0px
 556 scroll-margin-bottom ac0400000000 0px
 557 scroll-margin-left ad0400000000 0px
+570 table-layout ba0400 auto
+570 table-layout ba0401 fixed
+571 border-collapse bb0400 separate
+571 border-collapse bb0401 collapse
+572 border-spacing bc040000000000000000 0px
+573 caption-side bd0400 top
+573 caption-side bd0401 bottom
+574 empty-cells be0400 show
+574 empty-cells be0401 hide

@@ -107,7 +107,7 @@ impl crate::mounted::MountedUiInstance {
 
 fn element_is_drawn(instance: &crate::mounted::MountedUiInstance, node: u32) -> bool {
     let view = instance.view();
-    if view.style(node).visibility == Visibility::Hidden || view.style(node).opacity <= 0.0 {
+    if view.style(node).visibility != Visibility::Visible || view.style(node).opacity <= 0.0 {
         return false;
     }
     let laid_out = instance

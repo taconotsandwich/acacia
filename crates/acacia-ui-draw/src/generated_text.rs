@@ -45,7 +45,7 @@ pub(super) fn paint_generated_box(
         return;
     };
     let style = &generated_box.computed_style;
-    if style.display == Display::None || style.visibility == Visibility::Hidden {
+    if style.display == Display::None || style.visibility != Visibility::Visible {
         return;
     }
     let absolute = coordinates.border_box;

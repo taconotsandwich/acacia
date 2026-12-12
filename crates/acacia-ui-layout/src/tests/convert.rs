@@ -165,3 +165,25 @@ fn non_replaced_inline_ignores_dimensions_vertical_margins_overflow_and_align_co
     assert_eq!(converted.overflow.y, taffy::Overflow::Visible);
     assert_eq!(converted.align_content, taffy::AlignContent::NORMAL);
 }
+
+#[test]
+fn table_columns_make_no_box_and_captions_establish_a_formatting_context() {
+    let with = |display| ComputedStyle {
+        display,
+        ..Default::default()
+    };
+    for display in [
+        acacia_ui_style::Display::TableColumn,
+        acacia_ui_style::Display::TableColumnGroup,
+    ] {
+        assert_eq!(
+            computed_to_taffy(&with(display)).display,
+            taffy::Display::None,
+            "{display:?}"
+        );
+    }
+    assert_eq!(
+        computed_to_taffy(&with(acacia_ui_style::Display::TableCaption)).display,
+        taffy::Display::FlowRoot
+    );
+}

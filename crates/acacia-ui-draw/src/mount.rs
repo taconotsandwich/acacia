@@ -275,7 +275,9 @@ fn paint_dialog_backdrop(view: MountedDom<'_>, dialog: u32, viewport: [f32; 4], 
     let default_style;
     let style = match view.parts.get(dialog, PseudoElement::Backdrop) {
         Some(authored) => {
-            if authored.display == Display::None || authored.visibility == Visibility::Hidden || authored.opacity <= 0.0
+            if authored.display == Display::None
+                || authored.visibility != Visibility::Visible
+                || authored.opacity <= 0.0
             {
                 return;
             }

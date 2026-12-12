@@ -25,7 +25,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules |
-| `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394 and `scroll-padding-*`/`scroll-margin-*` in 550-569) |
+| `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes, compile and match |
 | `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach |
@@ -108,6 +108,13 @@ Package: `acacia-ui`. Zone: runtime.
     root, out-of-flow (`position: absolute | fixed`) boxes, floated boxes,
     and in-flow children of flex/grid containers (looking through
     `display: contents` ancestors via `DomAccess::computed_display`).
+14. Tables follow the HTML UA sheet: `caption` is `table-caption`,
+    `colgroup` and `col` are `table-column-group` and `table-column`,
+    row groups centre vertically and rows and cells inherit
+    `vertical-align`. `border-collapse`, `border-spacing`,
+    `caption-side` and `empty-cells` inherit; `table-layout` does not.
+    `visibility: collapse` hides like `hidden` everywhere outside table
+    tracks.
 
 ## Dependencies
 

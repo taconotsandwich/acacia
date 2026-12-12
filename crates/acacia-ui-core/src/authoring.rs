@@ -278,6 +278,7 @@ const COLLECTION_ATTRIBUTES: &[&str] = &[
     "acacia-sortable",
     "colspan",
     "rowspan",
+    "span",
 ];
 
 /// What the engine does with an authored element.
@@ -351,6 +352,7 @@ pub fn core_authoring_fragment() -> UiAuthoringFragment {
                 "acacia-list-view",
                 "acacia-tree-view",
                 "table",
+                "caption",
                 "thead",
                 "tbody",
                 "tfoot",

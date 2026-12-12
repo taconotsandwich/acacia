@@ -15,8 +15,10 @@ Package: `acacia-ui`. Zone: runtime.
   `content-box` sizing, scrollbar gutters, `auto` overflow, inline
   replaced boxes (`FlowRoot` with `item_is_replaced`), non-replaced
   `display: inline` ignoring width/height/min/max/aspect-ratio/vertical
-  margins/overflow/align-content, and which boxes contain
-  `position: fixed` descendants.
+  margins/overflow/align-content, table columns and column groups
+  making no box of their own and captions establishing a block
+  formatting context, and which boxes contain `position: fixed`
+  descendants.
 - Owns the visual child order CSS `order` produces (`VisualOrder`).
 - Holds no document, no ECS, no text shaping and no painting. Leaf sizes
   come from the caller's measure closure; `acacia-ui-mount` drives the

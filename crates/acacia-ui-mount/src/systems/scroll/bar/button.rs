@@ -147,7 +147,7 @@ pub fn icons(
         let Some(style) = button_part_style(view, node, state) else {
             continue;
         };
-        let visible = style.display != Display::None && style.visibility != Visibility::Hidden && style.opacity > 0.0;
+        let visible = style.display != Display::None && style.visibility == Visibility::Visible && style.opacity > 0.0;
         let color = if visible {
             scale_alpha(crate::systems::geometry::linear_rgba(style.color, 1.0), style.opacity)
         } else {

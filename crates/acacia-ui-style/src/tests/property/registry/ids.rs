@@ -240,6 +240,11 @@ pub(super) const PINNED: &[(u32, &str, &str)] = &[
     (555, "scroll-margin-right", "-4px"),
     (556, "scroll-margin-bottom", "8px"),
     (557, "scroll-margin-left", "6px"),
+    (570, "table-layout", "fixed"),
+    (571, "border-collapse", "collapse"),
+    (572, "border-spacing", "4px 6px"),
+    (573, "caption-side", "bottom"),
+    (574, "empty-cells", "hide"),
 ];
 
 #[test]

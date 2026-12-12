@@ -1,11 +1,12 @@
 use crate::property::declaration::CssProperty;
 use crate::property::{
     BackgroundBox, BackgroundImage, BackgroundPosition, BackgroundPositionAxis, BackgroundRepeat, BackgroundSize,
-    BackgroundSizeValue, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow, Clear, ClipPath,
-    FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry, HueInterpolation, InterestDelay,
-    LinearDirection, ListStyleType, MaskClip, PositionAlignment, PositionArea, PositionSide, PositionTryFallbacks,
-    ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStop, ScrollSnapStrictness, ScrollSnapType,
-    ShapeRadius, Sides, TrackBreadth, TrackComponent, TrackRepeat, TrackSize, VerticalAlign,
+    BackgroundSizeValue, BorderCollapse, BorderImageSliceValue, BorderImageWidthValue, BorderStyle, BoxShadow,
+    CaptionSide, Clear, ClipPath, EmptyCells, FilterList, FilterOp, Float, GradientColorSpace, GradientGeometry,
+    HueInterpolation, InterestDelay, LinearDirection, ListStyleType, MaskClip, PositionAlignment, PositionArea,
+    PositionSide, PositionTryFallbacks, ScrollSnapAlign, ScrollSnapAlignValue, ScrollSnapAxis, ScrollSnapStop,
+    ScrollSnapStrictness, ScrollSnapType, ShapeRadius, Sides, TableLayout, TrackBreadth, TrackComponent, TrackRepeat,
+    TrackSize, VerticalAlign, Visibility,
 };
 use acacia_ui_api::{UiBackgroundRepeatStyle, UiFillRule, UiRadialGradientShape};
 
@@ -25,6 +26,21 @@ pub(super) fn fmt_scroll_and_table_property(property: &CssProperty) -> Option<St
         | CssProperty::ScrollMarginRight(px)
         | CssProperty::ScrollMarginBottom(px)
         | CssProperty::ScrollMarginLeft(px) => format!("{}px", fmt_num(*px)),
+        CssProperty::Visibility(Visibility::Collapse) => "collapse".to_string(),
+        CssProperty::TableLayout(TableLayout::Auto) => "auto".to_string(),
+        CssProperty::TableLayout(TableLayout::Fixed) => "fixed".to_string(),
+        CssProperty::BorderCollapse(BorderCollapse::Separate) => "separate".to_string(),
+        CssProperty::BorderCollapse(BorderCollapse::Collapse) => "collapse".to_string(),
+        CssProperty::BorderSpacing([horizontal, vertical]) if horizontal == vertical => {
+            format!("{}px", fmt_num(*horizontal))
+        }
+        CssProperty::BorderSpacing([horizontal, vertical]) => {
+            format!("{}px {}px", fmt_num(*horizontal), fmt_num(*vertical))
+        }
+        CssProperty::CaptionSide(CaptionSide::Top) => "top".to_string(),
+        CssProperty::CaptionSide(CaptionSide::Bottom) => "bottom".to_string(),
+        CssProperty::EmptyCells(EmptyCells::Show) => "show".to_string(),
+        CssProperty::EmptyCells(EmptyCells::Hide) => "hide".to_string(),
         _ => return None,
     };
     Some(out)

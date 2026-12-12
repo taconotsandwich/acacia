@@ -457,7 +457,8 @@ pub(super) fn collections() {
         let (world, entity) = input_canvas(
             concat!(
                 r#"<html><body><table id="t">"#,
-                r#"<colgroup id="cg"><col id="col"></colgroup>"#,
+                r#"<caption id="cap">C</caption>"#,
+                r#"<colgroup id="cg" span="2"><col id="col" span="3"></colgroup>"#,
                 r#"<thead id="thg"><tr id="hr"><th id="hc">H</th></tr></thead>"#,
                 r#"<tbody id="tbg"><tr id="dr"><td id="dc" colspan="1" rowspan="1">D</td></tr></tbody>"#,
                 r#"<tfoot id="tfg"><tr><td>F</td></tr></tfoot>"#,
@@ -472,13 +473,18 @@ pub(super) fn collections() {
             acacia_ui_style::Display::Table
         );
         assert_eq!(
+            state.style(node_index(&world, entity, "#cap")).display,
+            acacia_ui_style::Display::TableCaption
+        );
+        assert_eq!(
             state.style(node_index(&world, entity, "#cg")).display,
-            acacia_ui_style::Display::None
+            acacia_ui_style::Display::TableColumnGroup
         );
         assert_eq!(
             state.style(node_index(&world, entity, "#col")).display,
-            acacia_ui_style::Display::None
+            acacia_ui_style::Display::TableColumn
         );
+        assert_eq!(state.value_at(node_index(&world, entity, "#col"), "span"), Some("3"));
         assert_eq!(
             state.style(node_index(&world, entity, "#thg")).display,
             acacia_ui_style::Display::TableHeaderGroup

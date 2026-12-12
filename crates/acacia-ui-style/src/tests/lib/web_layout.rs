@@ -216,3 +216,69 @@ fn scroll_snap_stop_padding_and_margin_parse_cascade_and_validate() {
     assert_eq!(ch_s.scroll_padding.top, LengthPercentageAuto::Auto);
     assert_eq!(ch_s.scroll_margin.top, 0.0);
 }
+
+#[test]
+fn table_properties_parse_inherit_and_refuse_invalid_values_css21_17() {
+    let mut builder = TestDom::multi();
+    let table = builder.add_node("table", Some("t"), &[], None);
+    let caption = builder.add_node("caption", Some("cap"), &[], Some(table));
+    let colgroup = builder.add_node("colgroup", None, &[], Some(table));
+    let col = builder.add_node("col", Some("col"), &[], Some(colgroup));
+    let tbody = builder.add_node("tbody", None, &[], Some(table));
+    let tr = builder.add_node("tr", Some("r"), &[], Some(tbody));
+    let td = builder.add_node("td", Some("c"), &[], Some(tr));
+    let dom = builder.build();
+
+    let css = r#"
+        #t {
+            table-layout: fixed;
+            border-collapse: collapse;
+            border-spacing: 4px 6px;
+            caption-side: bottom;
+            empty-cells: hide;
+        }
+        #r { visibility: collapse; vertical-align: top; }
+        #c { border-spacing: -2px; table-layout: bogus; }
+        #col { border-spacing: 3px; }
+    "#;
+    let sheets = [parse_stylesheet(css).unwrap()];
+    let table_s = resolve_style(&dom, table, None, &sheets);
+    let caption_s = resolve_style(&dom, caption, Some(&table_s), &sheets);
+    let colgroup_s = resolve_style(&dom, colgroup, Some(&table_s), &sheets);
+    let col_s = resolve_style(&dom, col, Some(&colgroup_s), &sheets);
+    let tbody_s = resolve_style(&dom, tbody, Some(&table_s), &sheets);
+    let tr_s = resolve_style(&dom, tr, Some(&tbody_s), &sheets);
+    let td_s = resolve_style(&dom, td, Some(&tr_s), &sheets);
+
+    assert_eq!(table_s.table_layout, TableLayout::Fixed);
+    assert_eq!(table_s.border_collapse, BorderCollapse::Collapse);
+    assert_eq!(table_s.border_spacing, [4.0, 6.0]);
+    assert_eq!(table_s.caption_side, CaptionSide::Bottom);
+    assert_eq!(table_s.empty_cells, EmptyCells::Hide);
+
+    // border-collapse, border-spacing, caption-side and empty-cells inherit;
+    // table-layout does not, and invalid values leave the inherited ones.
+    assert_eq!(td_s.table_layout, TableLayout::Auto);
+    assert_eq!(td_s.border_collapse, BorderCollapse::Collapse);
+    assert_eq!(td_s.border_spacing, [4.0, 6.0]);
+    assert_eq!(td_s.caption_side, CaptionSide::Bottom);
+    assert_eq!(td_s.empty_cells, EmptyCells::Hide);
+    // One length stands for both axes.
+    assert_eq!(col_s.border_spacing, [3.0, 3.0]);
+
+    assert_eq!(caption_s.display, Display::TableCaption);
+    assert_eq!(colgroup_s.display, Display::TableColumnGroup);
+    assert_eq!(col_s.display, Display::TableColumn);
+    assert_eq!(tr_s.visibility, Visibility::Collapse);
+    // The HTML UA sheet centres row groups and lets rows and cells inherit.
+    assert_eq!(tbody_s.vertical_align, VerticalAlign::Middle);
+    assert_eq!(tr_s.vertical_align, VerticalAlign::Top);
+    assert_eq!(td_s.vertical_align, VerticalAlign::Top);
+}
+
+#[test]
+fn table_internal_displays_blockify_like_other_internal_boxes() {
+    for display in [Display::TableCaption, Display::TableColumn, Display::TableColumnGroup] {
+        assert_eq!(blockify_display(display), Display::Block, "{display:?}");
+    }
+}

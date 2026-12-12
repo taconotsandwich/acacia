@@ -891,6 +891,9 @@ fn fmt_display(v: Display) -> &'static str {
         Display::TableFooterGroup => "table-footer-group",
         Display::TableRow => "table-row",
         Display::TableCell => "table-cell",
+        Display::TableCaption => "table-caption",
+        Display::TableColumn => "table-column",
+        Display::TableColumnGroup => "table-column-group",
         Display::None => "none",
     }
 }

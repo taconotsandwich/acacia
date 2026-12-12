@@ -11,7 +11,10 @@ pub fn blockify_display(display: Display) -> Display {
         | Display::TableHeaderGroup
         | Display::TableFooterGroup
         | Display::TableRow
-        | Display::TableCell => Display::Block,
+        | Display::TableCell
+        | Display::TableCaption
+        | Display::TableColumn
+        | Display::TableColumnGroup => Display::Block,
         Display::InlineFlex => Display::Flex,
         Display::InlineGrid => Display::Grid,
         Display::InlineTable => Display::Table,

@@ -118,9 +118,12 @@ fn convert_display(display: &Display, is_replaced: bool) -> taffy::Display {
     match display {
         Display::Flex | Display::InlineFlex | Display::TableRow => taffy::Display::Flex,
         Display::Grid | Display::InlineGrid => taffy::Display::Grid,
-        Display::FlowRoot | Display::InlineBlock | Display::Table | Display::InlineTable | Display::TableCell => {
-            taffy::Display::FlowRoot
-        }
+        Display::FlowRoot
+        | Display::InlineBlock
+        | Display::Table
+        | Display::InlineTable
+        | Display::TableCell
+        | Display::TableCaption => taffy::Display::FlowRoot,
         Display::Inline if is_replaced => taffy::Display::FlowRoot,
         Display::Block
         | Display::Inline
@@ -128,7 +131,9 @@ fn convert_display(display: &Display, is_replaced: bool) -> taffy::Display {
         | Display::TableHeaderGroup
         | Display::TableRowGroup
         | Display::TableFooterGroup => taffy::Display::Block,
-        Display::None | Display::Contents => taffy::Display::None,
+        // Columns and column groups give a table its columns; they make no
+        // box of their own (CSS 2.1 §17.2).
+        Display::None | Display::Contents | Display::TableColumn | Display::TableColumnGroup => taffy::Display::None,
     }
 }
 

@@ -117,7 +117,7 @@ fn hit_test_placement(
     let node_clip = push_clip_shapes(clips, sc_clip, &placement.local_clips);
     if clips.contains(node_clip, context.point) {
         let style = context.tree.style(idx);
-        hit(idx, placement.reachable && style.visibility != Visibility::Hidden);
+        hit(idx, placement.reachable && style.visibility == Visibility::Visible);
     }
 }
 
@@ -132,7 +132,7 @@ fn hit_test_generated(
         return;
     };
     let style = &box_.computed_style;
-    if style.display == Display::None || style.visibility == Visibility::Hidden {
+    if style.display == Display::None || style.visibility != Visibility::Visible {
         return;
     }
     let Some(inverse) = placed.coordinates.transform.inverse() else {
@@ -279,7 +279,7 @@ pub fn on_open_popup(state: &MountedUiInstance, canvas_position: [f32; 2]) -> bo
 fn backdrop_is_hittable(view: MountedDom<'_>, popup: u32) -> bool {
     view.parts.get(popup, PseudoElement::Backdrop).is_none_or(|style| {
         style.display != Display::None
-            && style.visibility != Visibility::Hidden
+            && style.visibility == Visibility::Visible
             && style.pointer_events != PointerEvents::None
     })
 }

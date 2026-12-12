@@ -112,7 +112,7 @@ pub fn eligible(view: MountedDom<'_>, select: u32) -> Vec<u32> {
     let visible = |node: u32| {
         view.is_visible(node)
             && view.style(node).display != acacia_ui_style::Display::None
-            && view.style(node).visibility != acacia_ui_style::Visibility::Hidden
+            && view.style(node).visibility == acacia_ui_style::Visibility::Visible
     };
     options(view, select)
         .into_iter()

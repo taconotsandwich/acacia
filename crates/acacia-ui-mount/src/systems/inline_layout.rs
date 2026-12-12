@@ -307,7 +307,8 @@ fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
         | Display::TableRowGroup
         | Display::TableFooterGroup
         | Display::TableRow
-        | Display::TableCell => true,
+        | Display::TableCell
+        | Display::TableCaption => true,
         Display::Flex => {
             matches!(
                 style.flex_direction,
@@ -320,6 +321,8 @@ fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
         | Display::InlineGrid
         | Display::InlineTable
         | Display::Contents
+        | Display::TableColumn
+        | Display::TableColumnGroup
         | Display::None => false,
     }
 }
@@ -581,6 +584,7 @@ fn is_block_container_for_split(display: Display) -> bool {
             | Display::ListItem
             | Display::Table
             | Display::TableCell
+            | Display::TableCaption
             | Display::TableHeaderGroup
             | Display::TableRowGroup
             | Display::TableFooterGroup
@@ -609,7 +613,8 @@ fn child_is_block_or_float(view: MountedDom<'_>, child: u32) -> bool {
         | Display::TableRowGroup
         | Display::TableFooterGroup
         | Display::TableRow
-        | Display::TableCell => true,
+        | Display::TableCell
+        | Display::TableCaption => true,
         Display::Contents => view
             .children(child)
             .iter()
@@ -619,6 +624,8 @@ fn child_is_block_or_float(view: MountedDom<'_>, child: u32) -> bool {
         | Display::InlineFlex
         | Display::InlineGrid
         | Display::InlineTable
+        | Display::TableColumn
+        | Display::TableColumnGroup
         | Display::None => false,
     }
 }

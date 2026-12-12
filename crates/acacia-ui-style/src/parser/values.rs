@@ -540,6 +540,18 @@ pub(crate) fn parse_scroll_padding<'i>(input: &mut Parser<'i>) -> Result<LengthP
     }
 }
 
+/// CSS `border-spacing`: `<length [0,inf]>{1,2}`, horizontal then vertical;
+/// one length stands for both (CSS 2.1 §17.6.1).
+pub(crate) fn parse_border_spacing<'i>(input: &mut Parser<'i>) -> Result<[f32; 2], ()> {
+    let length = |input: &mut Parser<'i>| match parse_length_percentage(input)? {
+        LengthPercentage::Px(px) if px.is_finite() && px >= 0.0 => Ok(px),
+        _ => Err(()),
+    };
+    let horizontal = length(input)?;
+    let vertical = input.try_parse(length).unwrap_or(horizontal);
+    Ok([horizontal, vertical])
+}
+
 /// CSS `scroll-margin-*`: `<length>` (signed, percentages rejected).
 pub(crate) fn parse_scroll_margin<'i>(input: &mut Parser<'i>) -> Result<f32, ()> {
     match parse_length_percentage(input)? {
