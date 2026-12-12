@@ -53,6 +53,7 @@ impl AcaciaApp {
             web_last_frame_start: None,
             #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
             key_labels: None,
+            pointer_conventions: pointer_conventions::PointerConventions::default(),
         }
     }
 
@@ -86,6 +87,7 @@ impl AcaciaApp {
             web_frame_pump: None,
             web_frame_gate: Rc::new(Cell::new(false)),
             web_last_frame_start: None,
+            pointer_conventions: pointer_conventions::PointerConventions::default(),
         }
     }
 
@@ -363,9 +365,10 @@ impl AcaciaApp {
             .world
             .get_resource::<WindowState>()
             .map_or(1.0, |state| state.scale_factor);
+        let double_click = self.pointer_conventions.double_click(scale_factor);
         if let Some(frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
             frames.begin_frame();
-            frames.set_double_click(pointer_conventions::platform_double_click(scale_factor));
+            frames.set_double_click(double_click);
             for event in &drained {
                 frames.ingest(event);
             }

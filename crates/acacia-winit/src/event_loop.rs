@@ -301,6 +301,8 @@ struct AcaciaApp {
     /// gains focus, and Wayland when the compositor sends a new keymap.
     #[cfg(all(target_os = "linux", any(feature = "x11", feature = "wayland")))]
     key_labels: Option<key_labels::linux::LinuxKeyLabels>,
+    /// Where the platform keeps its double-click limits, read each frame.
+    pointer_conventions: pointer_conventions::PointerConventions,
 }
 
 #[cfg(feature = "accessibility")]

@@ -106,6 +106,10 @@ fn run_with_event_loop(
         acacia_app.key_labels =
             key_labels::linux::LinuxKeyLabels::watch(&event_loop, &acacia_app.input_queue);
     }
+    #[cfg(all(target_os = "linux", feature = "x11"))]
+    {
+        acacia_app.pointer_conventions = pointer_conventions::PointerConventions::watch(&event_loop);
+    }
     let event_loop_result = event_loop.run_app(&mut acacia_app);
     finish_event_loop_run(&mut acacia_app.app, event_loop_result)
 }
