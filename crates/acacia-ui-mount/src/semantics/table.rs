@@ -1,6 +1,8 @@
+use std::collections::HashSet;
+
 use super::UiSemanticRole;
 use crate::MountedUiInstance;
-use acacia_ui_layout::TableRole;
+use acacia_ui_layout::{TableCellSlot, TableRole};
 use acacia_window::WindowAccessibilityTableInfo;
 
 pub fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
@@ -32,11 +34,67 @@ pub fn role(state: &MountedUiInstance, node: u32) -> Option<UiSemanticRole> {
     match tag {
         "table" => return Some(UiSemanticRole::Table),
         "tr" if has_static_table_ancestor(state, node) => return Some(UiSemanticRole::Row),
-        "th" if has_static_table_ancestor(state, node) => return Some(UiSemanticRole::ColumnHeader),
+        "th" if has_static_table_ancestor(state, node) => return Some(header_role(state, node)),
         "td" if has_static_table_ancestor(state, node) => return Some(UiSemanticRole::Cell),
         _ => {}
     }
     None
+}
+
+/// The role HTML-AAM gives a static table's `th`, by the HTML table model's
+/// header rule (HTML §4.9.12): a column header when no data cell covers its
+/// rows, else a row header when none covers its columns, else a cell. Before
+/// the table is laid out its grid is unknown, and a header is a column header.
+fn header_role(state: &MountedUiInstance, node: u32) -> UiSemanticRole {
+    let tree = &state.layout_tree;
+    let placed = state
+        .view()
+        .live_node(node)
+        .and_then(|live| live.state().taffy_node)
+        .and_then(|taffy| {
+            let geometry = tree.table_geometry(tree.enclosing_table(taffy)?)?;
+            let header = geometry.cells.iter().find(|slot| slot.node == taffy)?;
+            Some((geometry, header))
+        });
+    let Some((geometry, header)) = placed else {
+        return UiSemanticRole::ColumnHeader;
+    };
+    let data = data_cells(state, node);
+    let data_covers = |covers: fn(&TableCellSlot, &TableCellSlot) -> bool| {
+        geometry
+            .cells
+            .iter()
+            .any(|slot| data.contains(&slot.node) && covers(slot, header))
+    };
+    if !data_covers(|slot, header| overlap(slot.row, slot.rows, header.row, header.rows)) {
+        UiSemanticRole::ColumnHeader
+    } else if !data_covers(|slot, header| overlap(slot.column, slot.columns, header.column, header.columns)) {
+        UiSemanticRole::RowHeader
+    } else {
+        UiSemanticRole::Cell
+    }
+}
+
+fn overlap(start: u32, length: u32, other: u32, other_length: u32) -> bool {
+    start < other + other_length && other < start + length
+}
+
+/// The layout nodes of the data cells (`td`) in the table `node` sits in,
+/// leaving out the tables nested in it.
+fn data_cells(state: &MountedUiInstance, node: u32) -> HashSet<taffy::NodeId> {
+    let view = state.view();
+    let table = std::iter::successors(view.parent(node), |&parent| view.parent(parent))
+        .find(|&ancestor| view.node(ancestor).tag == "table");
+    let mut pending: Vec<u32> = table.map(|table| view.children(table).to_vec()).unwrap_or_default();
+    let mut cells = HashSet::new();
+    while let Some(next) = pending.pop() {
+        match view.node(next).tag.as_str() {
+            "table" => {}
+            "td" => cells.extend(view.live_node(next).and_then(|live| live.state().taffy_node)),
+            _ => pending.extend_from_slice(view.children(next)),
+        }
+    }
+    cells
 }
 
 fn has_static_table_ancestor(state: &MountedUiInstance, mut node: u32) -> bool {

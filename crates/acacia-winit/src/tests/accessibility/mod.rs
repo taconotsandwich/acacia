@@ -133,7 +133,8 @@ fn table_indices_and_sort_direction_reach_the_platform_reader() {
         sort_ascending: Some(false),
         ..Default::default()
     });
-    let sent = tree_update(&update(vec![table, cell, header])).unwrap();
+    let row_header = node(4, WindowAccessibilityRole::RowHeader);
+    let sent = tree_update(&update(vec![table, cell, header, row_header])).unwrap();
     assert_eq!(sent.nodes[0].1.role(), Role::Table);
     assert_eq!(sent.nodes[0].1.row_count(), Some(1001));
     assert_eq!(sent.nodes[0].1.column_count(), Some(2));
@@ -146,6 +147,7 @@ fn table_indices_and_sort_direction_reach_the_platform_reader() {
         sent.nodes[2].1.sort_direction(),
         Some(accesskit::SortDirection::Descending)
     );
+    assert_eq!(sent.nodes[3].1.role(), Role::RowHeader);
 }
 
 #[test]

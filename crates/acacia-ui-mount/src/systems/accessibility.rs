@@ -458,6 +458,7 @@ fn published_role(role: UiSemanticRole) -> WindowAccessibilityRole {
         UiSemanticRole::Row => WindowAccessibilityRole::Row,
         UiSemanticRole::Cell => WindowAccessibilityRole::Cell,
         UiSemanticRole::ColumnHeader => WindowAccessibilityRole::ColumnHeader,
+        UiSemanticRole::RowHeader => WindowAccessibilityRole::RowHeader,
         UiSemanticRole::Heading => WindowAccessibilityRole::Heading,
         UiSemanticRole::Link => WindowAccessibilityRole::Link,
         UiSemanticRole::Navigation => WindowAccessibilityRole::Navigation,

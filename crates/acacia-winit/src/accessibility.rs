@@ -241,6 +241,7 @@ fn platform_role(role: WindowAccessibilityRole) -> Role {
         WindowAccessibilityRole::Row => Role::Row,
         WindowAccessibilityRole::Cell => Role::Cell,
         WindowAccessibilityRole::ColumnHeader => Role::ColumnHeader,
+        WindowAccessibilityRole::RowHeader => Role::RowHeader,
         WindowAccessibilityRole::Heading => Role::Heading,
         WindowAccessibilityRole::Link => Role::Link,
         WindowAccessibilityRole::Navigation => Role::Navigation,

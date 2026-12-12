@@ -67,6 +67,7 @@ pub enum WindowAccessibilityRole {
     Row,
     Cell,
     ColumnHeader,
+    RowHeader,
     Tab,
     TabList,
     TabPanel,

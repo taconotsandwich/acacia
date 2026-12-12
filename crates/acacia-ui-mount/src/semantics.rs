@@ -85,6 +85,7 @@ pub enum UiSemanticRole {
     Row,
     Cell,
     ColumnHeader,
+    RowHeader,
     Heading,
     Link,
     Navigation,
@@ -123,6 +124,7 @@ impl UiSemanticRole {
         Self::Row,
         Self::Cell,
         Self::ColumnHeader,
+        Self::RowHeader,
         Self::Heading,
         Self::Link,
         Self::Navigation,
@@ -161,6 +163,7 @@ impl UiSemanticRole {
             Self::Row => "row",
             Self::Cell => "cell",
             Self::ColumnHeader => "columnheader",
+            Self::RowHeader => "rowheader",
             Self::Heading => "heading",
             Self::Link => "link",
             Self::Navigation => "navigation",
@@ -187,6 +190,7 @@ impl UiSemanticRole {
                 | Self::TreeItem
                 | Self::Cell
                 | Self::ColumnHeader
+                | Self::RowHeader
                 | Self::Heading
                 | Self::Link
         )
