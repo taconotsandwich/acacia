@@ -29,8 +29,9 @@ use acacia_ui_mount::mounted::interaction::DragState;
 
 /// How far a pointer must travel before it carries rather than presses, in
 /// logical window units. Shorter than the pan slop, so a drag source inside a
-/// pannable element claims the pointer before a pan can start on it.
-const DRAG_SLOP: f32 = 4.0;
+/// pannable element claims the pointer before a pan can start on it. A press
+/// asking for a context menu that travels farther opens none.
+pub(super) const DRAG_SLOP: f32 = 4.0;
 
 /// The attribute that makes an element a drag source, naming what it carries.
 const DRAG_ATTRIBUTE: &str = "acacia-drag";

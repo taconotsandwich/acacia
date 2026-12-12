@@ -1,5 +1,4 @@
-//! The platform's pointer conventions: its double-click limits, and when the
-//! secondary button opens a context menu.
+//! The platform's pointer conventions: its double-click limits.
 //!
 //! How far apart two clicks may come, and how far the pointer may drift
 //! between them, are user settings on macOS and Windows, read from the
@@ -7,10 +6,6 @@
 //! own default stands.
 
 use acacia_window::WindowDoubleClickConfig;
-
-/// Windows opens a context menu as the secondary button comes up; macOS,
-/// Linux desktops and touch platforms open it as the button goes down.
-pub(super) const CONTEXT_MENU_ON_PRESS: bool = !cfg!(target_os = "windows");
 
 /// The double-click limits the platform sets, for a window drawn at
 /// `scale_factor`.

@@ -514,7 +514,6 @@ impl InputResource {
         port.set_prompts(active_scheme.clone(), active_device_kind, prompts);
 
         let macos = feed.map_or(cfg!(target_os = "macos"), |f| f.macos_accelerators);
-        let context_menu_on_press = feed.is_none_or(|f| f.context_menu_on_press);
         let feed_windows: &[WindowFeedFrame] = feed.map_or(&[], |f| f.windows.as_slice());
 
         #[cfg(feature = "action-maps")]
@@ -545,7 +544,6 @@ impl InputResource {
                 key_steps,
                 active_device_kind,
                 active_scheme: active_scheme.clone(),
-                context_menu_on_press,
             });
         }
 
@@ -579,7 +577,6 @@ impl InputResource {
                 key_steps: vec![step],
                 active_device_kind,
                 active_scheme: active_scheme.clone(),
-                context_menu_on_press,
             });
         }
     }

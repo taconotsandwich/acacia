@@ -366,7 +366,6 @@ impl AcaciaApp {
         if let Some(frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
             frames.begin_frame();
             frames.set_double_click(pointer_conventions::platform_double_click(scale_factor));
-            frames.set_context_menu_on_press(pointer_conventions::CONTEXT_MENU_ON_PRESS);
             for event in &drained {
                 frames.ingest(event);
             }

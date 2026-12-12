@@ -17,10 +17,11 @@ pub fn moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it()
     assert!(!up(&world, canvas, second));
 }
 
-pub fn context_press_opens_at_the_pointer_without_dismissing_its_own_menu() {
+pub fn context_click_opens_at_the_pointer_without_dismissing_its_own_menu() {
     let (mut world, canvas) = page();
     let menu = node_index(&world, canvas, "#menu");
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &["RightButton"]);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [20.0, 10.0], &[]);
     settle(&mut world);
     let store = world.resource::<UiDocumentStore>();
     let popup = store.get(canvas).unwrap().popups.entry(menu).unwrap();
@@ -98,10 +99,12 @@ pub fn an_element_keeping_its_secondary_press_raises_no_menu_around_it() {
     let (mut world, canvas) = page();
     let menu = node_index(&world, canvas, "#c-menu");
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [170.0, 10.0], &["RightButton"]);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [170.0, 10.0], &[]);
     settle(&mut world);
     assert!(!up(&world, canvas, menu));
-    report_pointer(&mut world, PRIMARY_WINDOW_ID, [170.0, 10.0], &[]);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [200.0, 10.0], &[]);
     report_pointer(&mut world, PRIMARY_WINDOW_ID, [200.0, 10.0], &["RightButton"]);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [200.0, 10.0], &[]);
     settle(&mut world);
     assert!(up(&world, canvas, menu));
 }

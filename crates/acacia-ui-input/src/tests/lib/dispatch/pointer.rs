@@ -9,38 +9,29 @@ fn frame(down: Option<UiPointerButton>, up: Option<UiPointerButton>) -> UiInputP
 }
 
 #[test]
-fn the_platform_decides_which_press_or_release_asks_for_a_context_menu() {
-    use UiPointerButton::{Primary, Secondary};
+fn a_secondary_press_or_a_macos_control_click_asks_for_a_context_menu() {
+    use UiPointerButton::{Auxiliary, Primary, Secondary};
     let none = UiActionModifiers::EMPTY;
     let control = UiActionModifiers::CONTROL;
     for macos in [false, true] {
-        // Where menus open on press the secondary press asks, and where they
-        // open on release its release does.
-        assert_eq!(
-            menu_button(&frame(Some(Secondary), None), none, true, macos),
-            Some(Secondary)
-        );
-        assert_eq!(menu_button(&frame(None, Some(Secondary)), none, true, macos), None);
-        assert_eq!(menu_button(&frame(Some(Secondary), None), none, false, macos), None);
-        assert_eq!(
-            menu_button(&frame(None, Some(Secondary)), none, false, macos),
-            Some(Secondary)
-        );
-        // A plain primary press or release never asks.
-        assert_eq!(menu_button(&frame(Some(Primary), None), none, true, macos), None);
-        assert_eq!(menu_button(&frame(None, Some(Primary)), control, false, macos), None);
+        // The secondary press asks on every platform, held keys or not.
+        for modifiers in [none, control] {
+            assert_eq!(
+                menu_button(&frame(Some(Secondary), None), modifiers, macos),
+                Some(Secondary)
+            );
+        }
+        // A release asks for nothing itself: the press it ends did.
+        assert_eq!(menu_button(&frame(None, Some(Secondary)), none, macos), None);
+        assert_eq!(menu_button(&frame(None, Some(Primary)), control, macos), None);
+        // A plain primary or an auxiliary press never asks.
+        assert_eq!(menu_button(&frame(Some(Primary), None), none, macos), None);
+        assert_eq!(menu_button(&frame(Some(Auxiliary), None), control, macos), None);
     }
-    // A Control-click asks on macOS alone, and only with Control by itself.
-    for on_press in [false, true] {
-        assert_eq!(
-            menu_button(&frame(Some(Primary), None), control, on_press, true),
-            Some(Primary)
-        );
-        assert_eq!(menu_button(&frame(Some(Primary), None), control, on_press, false), None);
-    }
+    // A Control-click asks on macOS alone, and only with Control by itself:
+    // elsewhere Control with a click adds to a selection.
+    assert_eq!(menu_button(&frame(Some(Primary), None), control, true), Some(Primary));
+    assert_eq!(menu_button(&frame(Some(Primary), None), control, false), None);
     let control_shift = control.with(UiActionModifiers::SHIFT);
-    assert_eq!(
-        menu_button(&frame(Some(Primary), None), control_shift, true, true),
-        None
-    );
+    assert_eq!(menu_button(&frame(Some(Primary), None), control_shift, true), None);
 }

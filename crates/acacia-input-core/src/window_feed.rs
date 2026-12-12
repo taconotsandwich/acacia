@@ -174,19 +174,15 @@ pub struct WindowFramesFeed {
     pub windows: Vec<WindowFeedFrame>,
     pub macos_accelerators: bool,
     pub double_click: FeedDoubleClick,
-    /// Whether the secondary button opens a context menu as it goes down,
-    /// as on macOS and Linux desktops, rather than as it comes up, as on
-    /// Windows. A feed no backend set opens it as it goes down.
-    pub context_menu_on_press: bool,
 }
 
+#[allow(clippy::derivable_impls, reason = "macos_accelerators defaults to true on macOS")]
 impl Default for WindowFramesFeed {
     fn default() -> Self {
         Self {
             windows: Vec::new(),
             macos_accelerators: cfg!(target_os = "macos"),
             double_click: FeedDoubleClick::default(),
-            context_menu_on_press: true,
         }
     }
 }

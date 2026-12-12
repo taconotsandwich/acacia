@@ -430,9 +430,6 @@ pub struct WindowInputFrames {
     frames: BTreeMap<WindowId, WindowInputFrame>,
     next_clipboard_request: u64,
     double_click: WindowDoubleClickConfig,
-    /// Set while the platform's context menus open as the secondary button
-    /// goes down; clear where they open as it comes up.
-    context_menu_on_release: bool,
 }
 
 impl Resource for WindowInputFrames {}
@@ -454,17 +451,6 @@ impl WindowInputFrames {
     /// Take the platform's double-click limits, as the backend reads them.
     pub fn set_double_click(&mut self, config: WindowDoubleClickConfig) {
         self.double_click = config;
-    }
-
-    /// Whether the secondary button opens a context menu as it goes down.
-    /// Without a backend to say otherwise it does.
-    pub fn context_menu_on_press(&self) -> bool {
-        !self.context_menu_on_release
-    }
-
-    /// Take the platform's convention for when a context menu opens.
-    pub fn set_context_menu_on_press(&mut self, on_press: bool) {
-        self.context_menu_on_release = !on_press;
     }
 
     /// Fold one backend event into its own window's frame. No other window sees
@@ -753,7 +739,6 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
         interval_secs: frames.double_click().interval_secs,
         slop_logical: frames.double_click().slop_logical,
     };
-    let context_menu_on_press = frames.context_menu_on_press();
     let out_windows: Vec<WindowFeedFrame> = frames
         .iter()
         .map(|(window_id, frame)| WindowFeedFrame {
@@ -838,12 +823,10 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
     if let Some(feed) = world.get_resource_mut::<WindowFramesFeed>() {
         feed.windows = out_windows;
         feed.double_click = double_click;
-        feed.context_menu_on_press = context_menu_on_press;
     } else {
         world.insert_resource(WindowFramesFeed {
             windows: out_windows,
             double_click,
-            context_menu_on_press,
             ..WindowFramesFeed::default()
         });
     }

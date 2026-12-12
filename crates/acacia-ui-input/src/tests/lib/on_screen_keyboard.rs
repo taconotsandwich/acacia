@@ -124,7 +124,6 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
             key_steps: vec![step],
             active_device_kind: UiInputDeviceKind::Gamepad,
             active_scheme: Some("Xbox".to_owned()),
-            context_menu_on_press: false,
         }];
         ui_input_system(world);
     };
@@ -145,7 +144,6 @@ fn gamepad_modal_osk_opens_types_updates_env_inset_commits_and_respects_cancel_a
         }],
         active_device_kind: UiInputDeviceKind::KeyboardMouse,
         active_scheme: Some("KeyboardMouse".to_owned()),
-        context_menu_on_press: false,
     }];
     ui_input_system(&mut world);
     assert!(!world.resource::<UiOnScreenKeyboard>().is_open_on(PRIMARY_WINDOW_ID));

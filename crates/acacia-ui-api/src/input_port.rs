@@ -361,9 +361,6 @@ pub struct UiInputWindowFrame {
     pub key_steps: Vec<UiInputKeyStep>,
     pub active_device_kind: UiInputDeviceKind,
     pub active_scheme: Option<String>,
-    /// Whether the secondary button opens a context menu as it goes down, as
-    /// on macOS and Linux desktops, rather than as it comes up, as on Windows.
-    pub context_menu_on_press: bool,
 }
 
 /// Per-contact input handed from UI hit-testing into `acacia-input`'s shared

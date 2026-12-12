@@ -147,8 +147,8 @@ crate::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new
     }
 
     #[test]
-    pub(crate) fn context_press_opens_at_the_pointer_without_dismissing_its_own_menu() {
-crate::test_support::popup_authored::context_press_opens_at_the_pointer_without_dismissing_its_own_menu();
+    pub(crate) fn context_click_opens_at_the_pointer_without_dismissing_its_own_menu() {
+crate::test_support::popup_authored::context_click_opens_at_the_pointer_without_dismissing_its_own_menu();
 }
 
     /// A menu with no room on its side is pushed back inside the window over
@@ -364,23 +364,24 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
         }
         settle(&mut world);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["RightButton"]);
-        settle(&mut world);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
+        settle(&mut world);
         assert!(up(&world, canvas, m1));
         assert!(up(&world, canvas, non_modal));
 
         // Re-raising #m1 does not emit Replaced for #m1.
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &["RightButton"]);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
         assert!(!closed(&world).contains(&(m1, acacia_ui_api::UiPopupReason::Replaced)));
         settle(&mut world);
-        report_pointer(&mut world, PRIMARY_WINDOW_ID, [10.0, 10.0], &[]);
         assert!(up(&world, canvas, m1));
 
         // Right-clicking #t2 opens #m2 and closes #m1 with Replaced, leaving #non-modal open.
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &[]);
         report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &["RightButton"]);
+        report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &[]);
         assert!(closed(&world).contains(&(m1, acacia_ui_api::UiPopupReason::Replaced)));
         settle(&mut world);
-        report_pointer(&mut world, PRIMARY_WINDOW_ID, [140.0, 10.0], &[]);
         assert!(up(&world, canvas, m2));
         assert!(!up(&world, canvas, m1));
         assert!(up(&world, canvas, non_modal));

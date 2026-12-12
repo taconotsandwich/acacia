@@ -1,11 +1,6 @@
 use acacia_window::WindowDoubleClickConfig;
 
-use crate::event_loop::pointer_conventions::{CONTEXT_MENU_ON_PRESS, platform_double_click};
-
-#[test]
-fn only_windows_opens_a_context_menu_as_the_button_comes_up() {
-    assert_eq!(CONTEXT_MENU_ON_PRESS, !cfg!(target_os = "windows"));
-}
+use crate::event_loop::pointer_conventions::platform_double_click;
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "ios")))]
 #[test]

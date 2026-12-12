@@ -452,7 +452,7 @@ pub(super) fn focus() {
 
 pub(super) fn popups() {
     acacia_ui_input::test_support::popup_authored::moving_between_tooltip_anchors_starts_a_new_delay_and_leaving_closes_it();
-    acacia_ui_input::test_support::popup_authored::context_press_opens_at_the_pointer_without_dismissing_its_own_menu();
+    acacia_ui_input::test_support::popup_authored::context_click_opens_at_the_pointer_without_dismissing_its_own_menu();
     acacia_ui_input::test_support::popup_authored::authored_dialog_submission_closes_and_restores_focus();
     an_open_popup_is_placed_against_the_anchor_it_was_given();
     escape_closes_the_topmost_popup_that_asked_for_it();

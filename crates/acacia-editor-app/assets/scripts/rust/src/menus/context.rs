@@ -98,8 +98,10 @@ impl Menus {
     }
 
     /// A release over an item activates it, whichever button it is: one
-    /// pressed on the item itself, or one pressed elsewhere -- on a title, or
-    /// where a context menu was raised -- once the menu has been open 300 ms.
+    /// pressed on the item itself, or one pressed elsewhere, such as on a
+    /// bar menu's title, once the menu has been open 300 ms. A context menu
+    /// opens as the press that raised it lets go, so no release is left over
+    /// from that press.
     /// A primary press and release on an item is the click it runs anyway.
     pub(super) fn released(
         &mut self,

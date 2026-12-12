@@ -15,7 +15,7 @@
 use std::collections::BTreeMap;
 
 use acacia_core::Entity;
-use acacia_ui_api::{UiElementId, UiPointerId};
+use acacia_ui_api::{UiElementId, UiPointerButton, UiPointerId};
 use acacia_window::WindowId;
 
 use super::*;
@@ -42,9 +42,27 @@ pub(super) struct Capture {
     pub(super) node: u32,
     element: UiElementId,
     disclosure: bool,
+    /// The button whose release asks for a context menu, when the press
+    /// asked for one.
+    menu: Option<UiPointerButton>,
+    /// Where the press went down, in logical window units.
+    origin: [f32; 2],
+    /// The pointer has since travelled past the drag slop from `origin`, so
+    /// its release asks for no context menu wherever it lets go.
+    travelled: bool,
     /// A pan or pinch took the press over. The pointer stays this canvas's
     /// until it lifts, but its press is over: nothing addresses the element.
     canceled: bool,
+}
+
+/// What a press asks of its release besides the element it landed on.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Press {
+    /// It landed on a tree row's disclosure triangle.
+    pub(super) disclosure: bool,
+    /// The button whose release asks for a context menu, when the press
+    /// asked for one.
+    pub(super) menu: Option<UiPointerButton>,
 }
 
 impl UiPointerCapture {
@@ -63,27 +81,71 @@ impl UiPointerCapture {
             .map(|((_, pointer), capture)| (*pointer, capture.canvas, capture.node))
     }
 
-    /// Bind `pointer` on `window` to `node` on `canvas`. A second press without
-    /// an intervening release restates the binding rather than stacking one.
+    /// Bind the pointer `frame` pressed with on `window` to `node` on
+    /// `canvas`, where it went down. A second press without an intervening
+    /// release restates the binding rather than stacking one.
     pub(super) fn take(
         &mut self,
         window: WindowId,
-        pointer: UiPointerId,
+        frame: &UiInputPointerFrame,
         canvas: Entity,
         node: u32,
         element: UiElementId,
-        disclosure: bool,
+        press: Press,
     ) {
         self.held.insert(
-            (window, pointer),
+            (window, frame.pointer),
             Capture {
                 canvas,
                 node,
                 element,
-                disclosure,
+                disclosure: press.disclosure,
+                menu: press.menu,
+                origin: frame.position,
+                travelled: false,
                 canceled: false,
             },
         );
+    }
+
+    /// Follow every pointer bound on `window` to where `pointers` puts it. A
+    /// press that travels past the drag slop from where it went down is a
+    /// drag of the pointer, not a request for a context menu, even when it
+    /// comes back before it lifts.
+    pub(super) fn travel(&mut self, window: WindowId, pointers: &[UiInputPointerFrame]) {
+        for frame in pointers {
+            if let Some(capture) = self.held.get_mut(&(window, frame.pointer)) {
+                let [x, y] = [
+                    frame.position[0] - capture.origin[0],
+                    frame.position[1] - capture.origin[1],
+                ];
+                capture.travelled |= x.hypot(y) > super::drag::DRAG_SLOP;
+            }
+        }
+    }
+
+    /// The button the press `pointer` holds on `canvas` asks for a context
+    /// menu with, and whether the pointer has stayed within the drag slop of
+    /// where it went down. A press a gesture took over asks for nothing.
+    pub(super) fn menu_on(
+        &self,
+        window: WindowId,
+        pointer: UiPointerId,
+        canvas: Entity,
+    ) -> Option<(UiPointerButton, bool)> {
+        let capture = self
+            .held
+            .get(&(window, pointer))
+            .filter(|capture| capture.canvas == canvas && !capture.canceled)?;
+        Some((capture.menu?, !capture.travelled))
+    }
+
+    /// Whether the press `pointer` holds on `canvas` asked for a context menu
+    /// with the primary button, as a Control-click does on macOS, so that its
+    /// release is that request rather than a click.
+    pub(super) fn asks_instead_of_clicking(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> bool {
+        self.menu_on(window, pointer, canvas)
+            .is_some_and(|(button, _)| button == UiPointerButton::Primary)
     }
 
     /// End the press `pointer` holds on `window` without letting the pointer
@@ -169,3 +231,7 @@ pub(super) fn release_spent(world: &mut World, held: &[(WindowId, &[UiPointerId]
                 .is_some_and(|state| state.target_window == window && node_accepts_input(state, capture.node))
     });
 }
+
+#[cfg(test)]
+#[path = "tests/lib/capture.rs"]
+mod tests;

@@ -30,7 +30,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/system.rs` | `ui_input_system`, `publish_ui_context_claims` |
 | `src/routing.rs`, `src/dispatch.rs` | one window's ordered steps across its canvases |
 | `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
-| `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to |
+| `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor while `click` targets the clicked child and bubbles |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
 | `src/field_input.rs`, `src/text_edit.rs`, `src/clipboard.rs` | text field keys, IME claims, copy, cut and paste |
@@ -106,9 +106,9 @@ Package: `acacia-ui`. Zone: runtime.
     pseudo-state writes notify relational selector readers.
 13. Events keep the browser's order: hover leaves innermost-first and
     enters outermost-first; `dblclick` takes the platform's click limits;
-    `wheel` precedes scrolling; `contextmenu` follows the platform's
-    press or release; `dragenter` precedes `dragleave`; an edit fires
-    `input` and its commit `change`, before `blur` or `submit`.
+    `wheel` precedes scrolling; `contextmenu` follows the release of a
+    press within the drag slop; `dragenter` precedes `dragleave`; an edit
+    fires `input` and its commit `change`, before `blur` or `submit`.
 
 ## Dependencies
 

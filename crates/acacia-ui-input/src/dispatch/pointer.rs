@@ -430,22 +430,17 @@ pub(super) fn double_click(
     push_pointer(state, stream, routed, node, key, facts);
 }
 
-/// The button with which the pointer asks for a context menu this step, by
-/// the platform's convention: the secondary button as it goes down where
-/// menus open on press, and as it comes up where they open on release. On
-/// macOS a primary press with Control alone held asks too.
+/// The button whose press asks for a context menu, which its release opens
+/// on every platform: the secondary button, and on macOS the primary button
+/// pressed with Control alone held.
 pub(super) fn menu_button(
     pointer: &UiInputPointerFrame,
     modifiers: UiActionModifiers,
-    on_press: bool,
     macos: bool,
 ) -> Option<UiPointerButton> {
-    match (pointer.down, pointer.up) {
-        (Some(UiPointerButton::Secondary), _) if on_press => Some(UiPointerButton::Secondary),
-        (_, Some(UiPointerButton::Secondary)) if !on_press => Some(UiPointerButton::Secondary),
-        (Some(UiPointerButton::Primary), _) if macos && modifiers == UiActionModifiers::CONTROL => {
-            Some(UiPointerButton::Primary)
-        }
+    match pointer.down? {
+        UiPointerButton::Secondary => Some(UiPointerButton::Secondary),
+        UiPointerButton::Primary if macos && modifiers == UiActionModifiers::CONTROL => Some(UiPointerButton::Primary),
         _ => None,
     }
 }

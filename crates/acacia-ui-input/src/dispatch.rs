@@ -33,7 +33,6 @@ pub(super) fn route_step(
         keyboard,
         takes_keys,
         active_device_kind,
-        context_menu_on_press,
     } = step;
     let scale = frame_context.window_scale(window);
     let pointer = pointers.primary_frame();
@@ -121,6 +120,8 @@ pub(super) fn route_step(
         let mut presses = popup::PressWitness::default();
         let mut field_escape_consumed = false;
         let mut carried = super::scrolling::Carried::new();
+        captures.travel(window, &pointers.all);
+        let macos = cfg!(target_os = "macos");
 
         for &entity in canvases {
             let covered = focus::settle::covered_with_screens(&store, screens_ref, entity);
@@ -200,17 +201,14 @@ pub(super) fn route_step(
                     continue;
                 };
                 if !is_within_disabled_control(state.view(), target) {
-                    captures.take(
-                        window,
-                        frame.pointer,
-                        entity,
-                        target,
-                        state.identify(target),
-                        routed
+                    let press = super::capture::Press {
+                        disclosure: routed
                             .position(frame.pointer)
                             .and_then(|point| super::tree::disclosure(state, target, point))
                             .is_some(),
-                    );
+                        menu: pointer::menu_button(frame, keyboard.modifiers, macos),
+                    };
+                    captures.take(window, frame, entity, target, state.identify(target), press);
                 }
             }
             let primary = pointer::Primary {
@@ -227,38 +225,34 @@ pub(super) fn route_step(
             if pointer::press(state, stream.as_mut(), &routed, &primary, covered) {
                 focus_holder = Some(entity);
             }
-            let macos = cfg!(target_os = "macos");
-            let menu_button = pointer::menu_button(&pointer, modifiers, context_menu_on_press, macos);
-            if let Some(button) = menu_button.filter(|_| pointer.down.is_some()) {
-                pointer::context_menu(state, stream.as_mut(), &routed, &primary, button, &mut presses);
-            }
             let extend = keyboard.edit_keys.extend;
             pointer::hold(state, stream.as_mut(), &routed, &primary, extend);
 
             let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
             let dragged = drag::recognize(state, stream.as_mut(), &routed, port);
+            let menu = captures.menu_on(window, pointer.pointer, entity);
             let clicked_node = {
                 let mut select_host = window_menus.as_deref_mut().map(|menus| select::SelectMenuHost {
                     menus,
                     context: frame_context,
                     runtime_viewport,
                 });
-                // A Control-click on macOS asks for a context menu, not a click.
-                let control_click = macos && modifiers == UiActionModifiers::CONTROL;
                 pointer::release(
                     state,
                     stream.as_mut(),
                     &routed,
                     &primary,
-                    dragged == Some(pointer.pointer) || control_click,
+                    dragged == Some(pointer.pointer)
+                        || captures.asks_instead_of_clicking(window, pointer.pointer, entity),
                     captures.disclosure_on(window, pointer.pointer, entity),
                     select_host.as_mut(),
                 )
             };
-            // Where menus open on release, the release that ends a press on
-            // this canvas asks, unless the press carried a drag.
-            if let Some(button) = menu_button
-                .filter(|_| pointer.up.is_some() && primary.pressed.is_some() && dragged != Some(pointer.pointer))
+            // The release of a press that asked for a context menu opens it,
+            // after the press ends, unless the pointer travelled past the drag
+            // slop in between: that press moved something, such as a camera.
+            if let Some((button, true)) = menu
+                && pointer.up == Some(button)
             {
                 pointer::context_menu(state, stream.as_mut(), &routed, &primary, button, &mut presses);
             }

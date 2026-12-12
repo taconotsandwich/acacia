@@ -31,7 +31,7 @@ Package: `acacia-window`. Zone: runtime.
 | `src/event_loop/input.rs` | `WinitInputProvider`, `WinitInputQueue`, `KEY_CODES`, touch slots |
 | `pointer`, `src/event_loop/pointer.rs` | `pointer_capabilities` of the target platform; cursor grab, icon and image |
 | `key_labels` | Key labels from the platform layout (macOS; Linux X11, Wayland, xkb) |
-| `menu`, `clipboard`, `monitor`, `pointer_conventions` | Native menus and context menus; `DesktopClipboard`; monitor pixels per inch; the platform's double-click limits, read each input frame, and whether its context menus open on press |
+| `menu`, `clipboard`, `monitor`, `pointer_conventions` | Native menus and context menus; `DesktopClipboard`; monitor pixels per inch; the platform's double-click limits, read each input frame |
 | `accessibility` | AccessKit tree updates (including modality, text runs, text selection and table indices, counts and spans) and action requests (feature `accessibility`) |
 | `ios_scene`, `web` | UIKit scene lifecycle; canvas, frame pump and web input bridge |
 | `capture` | PNG capture of one presented frame (feature `frame-capture`) |

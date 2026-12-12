@@ -584,22 +584,9 @@ fn a_wheel_report_keeps_its_unit_and_its_own_count() {
 }
 
 #[test]
-fn the_window_feed_carries_the_platform_click_limits_and_menu_convention() {
+fn the_window_feed_carries_the_platform_click_limits() {
     use acacia_input_core::window_feed::{FeedDoubleClick, WindowFramesFeed};
     use acacia_ui_api::input_port::UiInputPort;
-
-    assert!(WindowFramesFeed::default().context_menu_on_press);
-    for on_press in [false, true] {
-        let mut input = crate::plugin::InputResource::new();
-        let mut port = UiInputPort::default();
-        let mut feed = WindowFramesFeed {
-            context_menu_on_press: on_press,
-            ..WindowFramesFeed::default()
-        };
-        feed.windows.push(FeedBuilder::default().finish());
-        input.sync_ui_port(Some(&feed), &mut port);
-        assert_eq!(port.frames[0].context_menu_on_press, on_press);
-    }
 
     // Two clicks 0.8 seconds apart chain under a 0.9 second setting, where
     // the half-second default would not.
