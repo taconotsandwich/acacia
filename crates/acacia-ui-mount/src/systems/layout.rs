@@ -4,7 +4,7 @@ use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPh
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_text::FontSystem;
 
-use crate::action_events::{UiActionSink, UiActionSource};
+use crate::action_events::UiActionSink;
 use crate::containers;
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
 
@@ -192,10 +192,11 @@ fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActio
         if !live.node().on_events.contains(UiEventId::Layout, UiEventPhase::End) {
             continue;
         }
-        super::push_ui_event(
+        super::push_node_event(
             stream.as_deref_mut(),
+            state,
             canvas,
-            UiActionSource::addressed(state, live.index()),
+            live.index(),
             state.target_window,
             UiEventId::Layout.at(UiEventPhase::End),
             UiActionModifiers::EMPTY,

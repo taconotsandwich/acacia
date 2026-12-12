@@ -48,7 +48,7 @@ fn retina_window_pointer_routes_physical_input_as_logical_canvas_coordinates() {
         let actions = stream.ui_actions();
         let record = actions
             .iter()
-            .find(|record| record.event.what() == kind)
+            .rfind(|record| record.event.what() == kind)
             .unwrap_or_else(|| panic!("{kind:?} should be published"));
         assert_eq!(
             record.node, near,

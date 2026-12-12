@@ -10,7 +10,9 @@ Package: `acacia-ui`. Zone: runtime.
 
 - Reads `UiInputWindowFrame`s from `UiInputPort` and routes their
   ordered pointer and key steps across a window's canvases, mounted
-  canvases included.
+  canvases included. Hover crossings emit non-bubbling `pointerleave`
+  innermost-first and `pointerenter` outermost-first over the
+  LCA-trimmed `hovered_chain`.
 - Binds each pressed pointer to the element it pressed, and decides
   what a press, release, drag, wheel or pan means there.
 - Drives native controls, text fields (keys, selection, IME claims,

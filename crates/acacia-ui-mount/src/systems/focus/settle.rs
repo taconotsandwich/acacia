@@ -7,16 +7,16 @@
 //! again once layout has placed what the frame opened.
 
 use acacia_ecs::World;
-use acacia_ui_api::{UiActionModifiers, UiActionPayloadData, UiEventId, UiEventPhase, UiOptionElementId};
+use acacia_ui_api::UiActionModifiers;
 use acacia_ui_layout::DirtyFlags;
 use acacia_window::WindowId;
 
 use crate::action_events::{UiActionSink, UiActionSource};
 use crate::mounted::{MountedUiInstance, UiDocumentStore};
+use crate::systems::action_modifiers;
 use crate::systems::controls::{field_edit, is_within_disabled_control};
 use crate::systems::inert::is_inert;
 use crate::systems::mount::routing_order;
-use crate::systems::{action_modifiers, push_ui_event};
 
 use super::{
     FocusHandoff, UiFocusModality, UiFocusScopeFrame, active_trap, contains, default_focus, hand_focus, is_focusable,
@@ -132,15 +132,7 @@ pub fn drop_unfocusable(
     if let Some(mut live) = state.live_node_mut(focused) {
         live.mark_dirty(DirtyFlags::PAINT_DIRTY);
     }
-    push_ui_event(
-        stream,
-        canvas,
-        source,
-        window,
-        UiEventId::Focus.at(UiEventPhase::End),
-        modifiers,
-        UiActionPayloadData::Focus(UiOptionElementId::none()),
-    );
+    push_focus_change(stream, canvas, window, modifiers, Some(source), None);
 }
 
 /// Leave every window's focus on one canvas, blurring the others mounted on it.

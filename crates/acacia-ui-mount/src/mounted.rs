@@ -303,6 +303,9 @@ pub struct MountedUiInstance {
     /// pointer is holding is not here: a press binds a pointer rather than a
     /// canvas, so `UiPointerCapture` keys it by the pointer that took it.
     pub hovered_node: Option<u32>,
+    /// Root-to-deepest ancestor chain currently hovered, paired with each
+    /// element's identity so recycled rows do not emit stale `pointerleave`s.
+    pub hovered_chain: Vec<(u32, acacia_ui_api::UiElementId)>,
     /// DOM node index of the control that currently holds keyboard focus, or
     /// `None`. Mirrored onto `PseudoState::FOCUS` so `:focus` keeps resolving.
     /// One window's focus is one element, so a canvas taking it takes it from
@@ -459,6 +462,7 @@ impl MountedUiInstance {
             generated: generated::GeneratedBoxes::default(),
             parts: parts::PartStyles::default(),
             hovered_node: None,
+            hovered_chain: Vec::new(),
             focused_node: None,
             logical_focus: None,
             pending_selections: Vec::new(),

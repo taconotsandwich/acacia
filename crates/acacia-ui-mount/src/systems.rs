@@ -298,6 +298,33 @@ pub fn push_ui_event(
     stream.push(canvas, source, window.0, key, modifiers, UiActionPayload::new(payload));
 }
 
+/// Publish one semantic action directly from `state`, avoiding ancestor
+/// snapshots on hot per-frame paths.
+#[allow(clippy::too_many_arguments)]
+pub fn push_node_event(
+    stream: Option<&mut UiActionSink<'_>>,
+    state: &MountedUiInstance,
+    canvas: acacia_core::Entity,
+    node: u32,
+    window: WindowId,
+    key: UiEventKey,
+    modifiers: UiActionModifiers,
+    payload: UiActionPayloadData,
+) {
+    let Some(stream) = stream else {
+        return;
+    };
+    stream.push_node(
+        state,
+        canvas,
+        node,
+        window.0,
+        key,
+        modifiers,
+        UiActionPayload::new(payload),
+    );
+}
+
 /// Publish what the box `node` took from a scroll, and leave it unsettled
 /// until it says it came to rest.
 ///
@@ -316,10 +343,11 @@ pub fn push_scroll(
     modifiers: UiActionModifiers,
     delta: [f32; 2],
 ) {
-    push_ui_event(
+    push_node_event(
         stream,
+        state,
         canvas,
-        UiActionSource::new(state, node),
+        node,
         window,
         UiEventId::Scroll.at(UiEventPhase::Update),
         modifiers,
@@ -384,9 +412,16 @@ impl UiActionSource {
                 break;
             };
             let authored = live.node();
-            if !authored.on_events.is_empty() || !authored.stop_events.is_empty() {
+            if !authored.is_select_picker
+                && (!authored.on_events.is_empty()
+                    || !authored.stop_events.is_empty()
+                    || !authored.capture_events.is_empty()
+                    || !authored.capture_stop_events.is_empty())
+            {
                 source.listeners.push(UiActionListener {
                     hears: authored.on_events,
+                    hears_capture: authored.capture_events,
+                    capture_stop: authored.capture_stop_events,
                     source: Self::addressed(instance, index),
                 });
             }

@@ -5,7 +5,7 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_events::{EngineEventQueue, EventBlock};
 use acacia_ui_api::audio_cue::{AudioCueSource, UiAudioCuePlayer, UiAudioCueRequest};
-use acacia_ui_api::{UiEventId, UiEventPhase};
+use acacia_ui_api::{UiDispatchPhase, UiEventId, UiEventPhase};
 
 use crate::action_events::decode_ui_action_entry;
 use crate::dom::DomTree;
@@ -20,19 +20,6 @@ struct PendingUiAudioCue {
     volume: f32,
 }
 
-fn bubbles_cue_lookup(event: UiEventId) -> bool {
-    matches!(
-        event,
-        UiEventId::Press
-            | UiEventId::Click
-            | UiEventId::Submit
-            | UiEventId::Change
-            | UiEventId::Command
-            | UiEventId::Drag
-            | UiEventId::DragOver
-    )
-}
-
 fn resolve_cue_for_action(
     view: MountedDom<'_>,
     dom: &DomTree,
@@ -43,7 +30,7 @@ fn resolve_cue_for_action(
     if let Some((source, volume)) = view.audio_cue(node, event, phase) {
         return Some((node, source, volume));
     }
-    if !bubbles_cue_lookup(event) {
+    if !event.bubbles(phase) {
         return None;
     }
     let mut current = node;
@@ -85,7 +72,7 @@ pub fn ui_audio_cue_system(world: &mut World) {
                 let Some((record, _)) = decode_ui_action_entry(entry) else {
                     continue;
                 };
-                if record.event.source != record.event.origin {
+                if record.event.dispatch_phase != UiDispatchPhase::Target {
                     continue;
                 }
                 let Some(state) = store.get(record.canvas) else {

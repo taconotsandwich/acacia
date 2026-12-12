@@ -119,7 +119,8 @@ fn hover_and_active_hold_on_the_element_under_the_pointer_and_everything_around_
 #[test]
 fn a_pointer_leaving_a_window_ends_that_windows_hover_and_no_other() {
     let (mut world, on_primary, on_second) = two_window_input_world(ROW_DOC, ROW_DOC);
-    let [row, label] = ["#row", "#label"].map(|selector| node_index(&world, on_primary, selector));
+    let [html, body, row, label] =
+        ["html", "body", "#row", "#label"].map(|selector| node_index(&world, on_primary, selector));
     let second_label = node_index(&world, on_second, "#label");
 
     pointer_on(&mut world, SECOND_WINDOW, ON_LABEL, &[]);
@@ -136,8 +137,13 @@ fn a_pointer_leaving_a_window_ends_that_windows_hover_and_no_other() {
     assert!(!holds(&world, on_primary, row, PseudoState::HOVER));
     assert_eq!(
         addressed(&world, (UiEventId::Hover, UiEventPhase::End)),
-        vec![(on_primary, label)],
-        "and tells what it was over that the pointer has gone"
+        vec![
+            (on_primary, label),
+            (on_primary, row),
+            (on_primary, body),
+            (on_primary, html),
+        ],
+        "and tells every left ancestor innermost-first that the pointer has gone"
     );
     assert_eq!(
         canvas(&world, on_second).hovered_node,
@@ -395,4 +401,54 @@ fn a_hover_change_restyles_only_what_a_rule_reads_it_for() {
     pointer_frame(&mut world, [20.0, 75.0], &[]);
     assert_eq!(fill(&world, entity, row)[3], 0.0);
     assert_eq!(fill(&world, entity, after)[3], 0.0);
+}
+
+#[test]
+fn pointerenter_and_pointerleave_traverse_ancestor_chains_with_lca_trimming() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 200px; height: 200px; }
+#card { width: 100px; height: 100px; display: flex; flex-direction: column; }
+#a, #b { width: 100px; height: 50px; }
+#outside { width: 100px; height: 100px; }
+</style></head><body><div id="card"><div id="a"></div><div id="b"></div></div><div id="outside"></div></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 200);
+    let [html, body, card, a, b, outside] =
+        ["html", "body", "#card", "#a", "#b", "#outside"].map(|s| node_index(&world, entity, s));
+
+    let frame_nodes = |world: &World, kind: (UiEventId, UiEventPhase)| -> Vec<u32> {
+        world
+            .resource::<acacia_events::EngineEventQueue>()
+            .current_frame_ui_actions()
+            .into_iter()
+            .filter(|rec| rec.event.what() == kind)
+            .map(|rec| rec.node)
+            .collect()
+    };
+
+    // Initial entry onto #a fires pointerenter outermost-first: html -> body -> card -> a.
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [20.0, 20.0], &[]);
+    assert_eq!(
+        frame_nodes(&world, (UiEventId::Hover, UiEventPhase::Start)),
+        vec![html, body, card, a]
+    );
+    assert!(frame_nodes(&world, (UiEventId::Hover, UiEventPhase::End)).is_empty());
+
+    // Moving from sibling #a to #b inside #card fires only leave(#a) then enter(#b).
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [20.0, 70.0], &[]);
+    assert_eq!(frame_nodes(&world, (UiEventId::Hover, UiEventPhase::End)), vec![a]);
+    assert_eq!(frame_nodes(&world, (UiEventId::Hover, UiEventPhase::Start)), vec![b]);
+
+    // Leaving #card onto #outside fires leave(#b) -> leave(#card), then enter(#outside).
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [20.0, 130.0], &[]);
+    assert_eq!(
+        frame_nodes(&world, (UiEventId::Hover, UiEventPhase::End)),
+        vec![b, card]
+    );
+    assert_eq!(
+        frame_nodes(&world, (UiEventId::Hover, UiEventPhase::Start)),
+        vec![outside]
+    );
 }

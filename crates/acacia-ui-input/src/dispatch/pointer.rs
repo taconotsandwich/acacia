@@ -44,10 +44,11 @@ fn push_pointer(
     key: UiEventKey,
     facts: acacia_ui_api::UiPointerFacts,
 ) {
-    push_ui_event(
+    acacia_ui_mount::systems::push_node_event(
         stream,
+        state,
         routed.canvas,
-        UiActionSource::new(state, node),
+        node,
         routed.window,
         key,
         routed.modifiers,
@@ -55,8 +56,9 @@ fn push_pointer(
     );
 }
 
-/// Report the boundary the pointer crossed: out of what it was over and into
-/// what it is over now.
+/// Report the boundaries the pointer crossed: `pointerleave` innermost-first
+/// for each left ancestor below the lowest common ancestor, then `pointerenter`
+/// outermost-first for each entered ancestor (Pointer Events Level 3 §5.2.6/8).
 pub(super) fn cross(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
@@ -64,19 +66,47 @@ pub(super) fn cross(
     pointer: &UiInputPointerFrame,
     hovering: Option<u32>,
 ) {
-    if state.hovered_node == hovering {
+    let synced = match hovering {
+        Some(node) => state
+            .hovered_chain
+            .last()
+            .is_some_and(|&(last, id)| last == node && state.resolve(id) == Ok(node)),
+        None => state.hovered_chain.is_empty(),
+    };
+    if state.hovered_node == hovering && synced {
         return;
     }
-    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
-    if let Some(previous) = state.hovered_node {
-        let key = UiEventId::Hover.at(UiEventPhase::End);
-        push_pointer(state, stream.as_deref_mut(), routed, previous, key, facts);
+    let mut next_chain = Vec::new();
+    if let Some(target) = hovering {
+        let view = state.view();
+        let mut current = Some(target);
+        while let Some(node) = current {
+            if !view.node(node).is_select_picker {
+                next_chain.push((node, state.identify(node)));
+            }
+            current = view.parent(node);
+        }
+        next_chain.reverse();
     }
-    if let Some(current) = hovering {
-        let key = UiEventId::Hover.at(UiEventPhase::Start);
-        push_pointer(state, stream, routed, current, key, facts);
+    let common = state
+        .hovered_chain
+        .iter()
+        .zip(&next_chain)
+        .take_while(|(a, b)| a == b)
+        .count();
+    let facts = pointer_facts(pointer, UiPointerButton::None, [0.0, 0.0]);
+    let leave_key = UiEventId::Hover.at(UiEventPhase::End);
+    for &(node, id) in state.hovered_chain[common..].iter().rev() {
+        if state.resolve(id) == Ok(node) {
+            push_pointer(state, stream.as_deref_mut(), routed, node, leave_key, facts);
+        }
+    }
+    let enter_key = UiEventId::Hover.at(UiEventPhase::Start);
+    for &(node, _) in &next_chain[common..] {
+        push_pointer(state, stream.as_deref_mut(), routed, node, enter_key, facts);
     }
     state.hovered_node = hovering;
+    state.hovered_chain = next_chain;
 }
 
 /// Report the motion and the press the pointer made.

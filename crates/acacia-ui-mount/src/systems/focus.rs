@@ -356,20 +356,38 @@ pub fn push_focus_change(
         push_ui_event(
             stream.as_deref_mut(),
             canvas,
-            previous,
+            previous.clone(),
             window,
             UiEventId::Focus.at(UiEventPhase::End),
+            modifiers,
+            UiActionPayloadData::Focus(next_element),
+        );
+        push_ui_event(
+            stream.as_deref_mut(),
+            canvas,
+            previous,
+            window,
+            UiEventId::FocusOut.at(UiEventPhase::End),
             modifiers,
             UiActionPayloadData::Focus(next_element),
         );
     }
     if let Some(next) = next {
         push_ui_event(
+            stream.as_deref_mut(),
+            canvas,
+            next.clone(),
+            window,
+            UiEventId::Focus.at(UiEventPhase::Start),
+            modifiers,
+            UiActionPayloadData::Focus(previous_element),
+        );
+        push_ui_event(
             stream,
             canvas,
             next,
             window,
-            UiEventId::Focus.at(UiEventPhase::Start),
+            UiEventId::FocusIn.at(UiEventPhase::End),
             modifiers,
             UiActionPayloadData::Focus(previous_element),
         );

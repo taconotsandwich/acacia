@@ -138,6 +138,7 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
         published,
         vec![
             ((UiEventId::Focus, UiEventPhase::Start), None),
+            ((UiEventId::FocusIn, UiEventPhase::End), None),
             ((UiEventId::Command, UiEventPhase::End), None),
             ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),
             ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT)),

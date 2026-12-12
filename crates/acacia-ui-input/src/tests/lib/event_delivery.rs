@@ -106,3 +106,53 @@ fn per_phase_listeners_and_stops_match_only_the_named_phase() {
         "pointerdown stops at inner while pointerup still reaches outer"
     );
 }
+
+#[test]
+fn non_bubbling_pointerenter_and_pointerleave_do_not_bubble_to_acacia_on_ancestors() {
+    let (mut world, [outer, middle, inner]) = nested([
+        r#"acacia-on="pointerenter pointerleave pointermove""#,
+        r#"acacia-on-capture="pointerenter pointerleave""#,
+        "",
+    ]);
+
+    // Move onto inner -> pointerenter fires directly on each entered ancestor (Target),
+    // and middle also captures inner's pointerenter, while outer NEVER gets a Bubble copy.
+    pointer_frame(&mut world, [10.0, 10.0], &[]);
+    let enters: Vec<_> = world
+        .resource::<acacia_events::EngineEventQueue>()
+        .current_frame_ui_actions()
+        .into_iter()
+        .filter(|rec| rec.event.what() == (UiEventId::Hover, UiEventPhase::Start))
+        .map(|rec| (rec.node, rec.event.dispatch_phase, rec.event.origin))
+        .collect();
+    let inner_id = element(&world, inner);
+    assert!(
+        enters
+            .iter()
+            .all(|&(node, phase, _)| !(node == outer && phase == acacia_ui_api::UiDispatchPhase::Bubble)),
+        "pointerenter must not bubble to outer: {enters:?}"
+    );
+    assert!(
+        enters.iter().any(|&(node, phase, origin)| {
+            node == middle && phase == acacia_ui_api::UiDispatchPhase::Capture && origin == inner_id
+        }),
+        "pointerenter is still observable in capture phase: {enters:?}"
+    );
+
+    // pointermove still bubbles to outer.
+    pointer_frame(&mut world, [15.0, 15.0], &[]);
+    let stream = world.resource::<acacia_events::EngineEventQueue>();
+    let moves: Vec<_> = stream
+        .current_frame_ui_actions()
+        .into_iter()
+        .filter(|rec| rec.event.what() == (UiEventId::Hover, UiEventPhase::Update))
+        .map(|rec| (rec.node, rec.event.dispatch_phase))
+        .collect();
+    assert_eq!(
+        moves,
+        [
+            (inner, acacia_ui_api::UiDispatchPhase::Target),
+            (outer, acacia_ui_api::UiDispatchPhase::Bubble),
+        ]
+    );
+}
