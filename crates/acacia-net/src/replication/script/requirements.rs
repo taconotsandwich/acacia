@@ -5,9 +5,9 @@ use acacia_script_fields::field_map::validate_dynamic_field_payload;
 use super::super::schema::MAX_SCRIPT_SCHEMA_ROWS;
 use super::error::ScriptReplicationError;
 
-const NETWORK_COMPOSITION_DOMAIN: &[u8] = b"acacia.script-network-composition\0v1";
-const NETWORK_COMPOSITION_NODE_DOMAIN: &[u8] = b"acacia.script-network-composition-node\0v1";
-const NETWORK_COMPOSITION_IDENTITY_DOMAIN: &[u8] = b"acacia.script-network-composition-identity\0v1";
+const NETWORK_COMPOSITION_DOMAIN: &[u8] = b"acacia.script-network-composition\0";
+const NETWORK_COMPOSITION_NODE_DOMAIN: &[u8] = b"acacia.script-network-composition-node\0";
+const NETWORK_COMPOSITION_IDENTITY_DOMAIN: &[u8] = b"acacia.script-network-composition-identity\0";
 
 pub(super) struct RequiredCompositionPlan {
     pub(super) digests: std::collections::HashMap<u64, u64>,

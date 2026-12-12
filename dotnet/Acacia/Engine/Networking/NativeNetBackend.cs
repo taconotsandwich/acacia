@@ -467,7 +467,7 @@ internal sealed partial class NativeNetBackend : INetBackend
                 || snapshot.ExpiresAt > long.MaxValue)
             {
                 throw new BadImageFormatException(
-                    "Authenticated network ABI v1 returned an invalid principal snapshot.");
+                    "Authenticated network ABI returned an invalid principal snapshot.");
             }
             byte* subjectPtr = snapshot.Subject;
             Guid subject = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(subjectPtr, 16));

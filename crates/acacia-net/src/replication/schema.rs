@@ -13,7 +13,7 @@ use crate::{MessageTypeId, NetMessage};
 pub const MAX_SCRIPT_SCHEMA_ROWS: usize = 16_384;
 pub const MAX_SCHEMA_HANDSHAKE_PEERS: usize = 1_024;
 
-const SCHEMA_DIGEST_DOMAIN: &[u8] = b"acacia.script-replication-schema\0v1";
+const SCHEMA_DIGEST_DOMAIN: &[u8] = b"acacia.script-replication-schema\0";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[repr(transparent)]

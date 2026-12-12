@@ -21,7 +21,7 @@ pub const MAX_ECS_IR_SERVER_REFERENCE_IDENTITIES: usize = 1_048_576;
 
 const MAX_SERVER_SNAPSHOT_CACHE_BYTES: usize = crate::core::limits::MAX_APPLICATION_PAYLOAD_BYTES;
 const MAX_SERVER_SNAPSHOT_CACHE_ENTRIES: usize = 4_096;
-const SNAPSHOT_FINGERPRINT_DOMAIN: &[u8] = b"acacia.ecs-ir-script-snapshot\0v1";
+const SNAPSHOT_FINGERPRINT_DOMAIN: &[u8] = b"acacia.ecs-ir-script-snapshot\0";
 
 #[cfg(test)]
 #[path = "../../tests/replication/ecs_ir_server/mod.rs"]
