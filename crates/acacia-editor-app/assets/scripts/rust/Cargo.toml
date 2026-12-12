@@ -16,7 +16,7 @@ acacia-editor = { path = "../../../../acacia-editor", default-features = false }
 acacia-editor-host = { path = "../../../../acacia-editor-host", default-features = false }
 acacia-editor-protocol = { path = "../../../../acacia-editor-protocol" }
 acacia-editor-theme = { path = "../../../../acacia-editor-theme" }
-acacia-script-rs = { path = "../../../../acacia-script-rs" }
+acacia-script-rs = { path = "../../../../acacia-script-rs", features = ["ui"] }
 acacia-ui-script = { path = "../../../../acacia-ui-script" }
 acacia-ui-core = { path = "../../../../acacia-ui-core" }
 acacia-ui-mount = { path = "../../../../acacia-ui-mount" }

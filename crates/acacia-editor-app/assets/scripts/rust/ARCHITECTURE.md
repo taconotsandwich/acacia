@@ -82,7 +82,8 @@ Package: `acacia-editor`. Zone: tooling.
    chords claim their keys first.
 5. An editor field has the keyboard only while the UI claims the window's
    text input; a focused Game View may claim it for the game and sends
-   key-produced text with its press.
+   key-produced text with its press. During Play, its key listener cancels
+   editor UI defaults so navigation cannot steal focus from the game.
 6. A command that changed nothing is not reported as a failure.
 7. No unsafe code: the crate forbids it.
 8. Menu commands wait while the command palette, a dialog, the project

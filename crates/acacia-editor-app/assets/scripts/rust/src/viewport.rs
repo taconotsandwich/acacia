@@ -1,9 +1,10 @@
 use acacia_editor::dock::controller::DockWindow;
 use acacia_editor_host::{input_focus::InputContext, session_thread::SessionHandle};
-use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase};
-use acacia_ui_script::{UiActionEvent, UiPresentationSnapshot};
+use acacia_script_rs::{ScriptCtx, ui::UiListener};
+use acacia_ui_api::{UiElementId, UiEventId, UiEventPhase, UiListenerOptions};
+use acacia_ui_script::{UiActionEvent, UiEvent, UiPresentationSnapshot};
 
-use crate::elements::Elements;
+use crate::{EditorShell, elements::Elements};
 
 mod cursor;
 mod declared;
@@ -13,6 +14,31 @@ pub(crate) mod overlays;
 mod pointer;
 mod text_input;
 pub(crate) mod toolbar;
+
+pub(crate) fn listen_for_game_keys(ctx: &mut ScriptCtx<'_>, element: UiElementId) {
+    let _ = UiListener::method(ctx, prevent_game_key_default).register(
+        ctx,
+        element,
+        UiEventId::Key,
+        UiEventPhase::Start,
+        UiListenerOptions {
+            capture: false.into(),
+            passive: false.into(),
+            once: false.into(),
+        },
+    );
+}
+
+fn prevent_game_key_default(_: &mut EditorShell, event: &mut UiEvent<'_>, ctx: &mut ScriptCtx<'_>) {
+    // Keep editor navigation from taking focus before the Game View routes
+    // the physical key to the game.
+    if ctx
+        .resource::<SessionHandle>()
+        .is_some_and(|session| session.read().snapshot.play_session_state.is_active())
+    {
+        event.prevent_default();
+    }
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum View {
