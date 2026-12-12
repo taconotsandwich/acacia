@@ -11,13 +11,14 @@
 //! pointed at, hovered, dragged or focused, on its own canvas or on any other
 //! canvas the window holds.
 //!
-//! Both are one rule read in one place. The router asks this module what a
-//! pointer reaches before it asks anything what the pointer means, so hover,
-//! press, drag, gesture, cursor and focus all agree about what is behind a
-//! modal without any of them having been told that popups exist. Focus needs no
-//! rule of its own at all: an open modal popup is a focus trap, and the trap
-//! machinery already keeps focus inside one and hands it back where it took it
-//! from.
+//! Both are one rule read in one place, `acacia-ui-mount`'s
+//! `systems::window_hit`, whose modal reach this module holds for the window.
+//! The router asks it what a pointer reaches before it asks anything what the
+//! pointer means, so hover, press, drag, gesture, cursor and focus all agree
+//! about what is behind a modal without any of them having been told that
+//! popups exist. Focus needs no rule of its own at all: an open modal popup is
+//! a focus trap, and the trap machinery already keeps focus inside one and
+//! hands it back where it took it from.
 //!
 //! The window's popups are one order, not one per canvas. A press is reported to
 //! every canvas mounted on a window, so whether it landed away from the popups
@@ -32,6 +33,7 @@ use acacia_ui_style::Visibility;
 
 use acacia_ui_mount::popup::{TooltipHover, UiPopupAnchor, UiPopupBehavior, UiPopupTag, authored};
 use acacia_ui_mount::systems::popup::{self as manager, PopupOpening};
+use acacia_ui_mount::systems::window_hit::{UiModalReach, window_popups};
 
 use super::focus;
 use super::*;
@@ -67,33 +69,22 @@ struct PopupFrame {
 pub(super) struct PopupStack {
     /// The window's popups, the frontmost first.
     frames: Vec<PopupFrame>,
+    /// What they leave a pointer able to reach.
+    modal: UiModalReach,
 }
 
 /// Read the popups one window has up, in the order a pointer meets them.
-///
-/// `canvases` runs from the front of the window backwards and a canvas's own
-/// layer runs from the back forwards, so reading the second one backwards puts
-/// the whole window into a single front-to-back order. A popup inside a subtree
-/// the author has taken away is no part of it: the walks that would have drawn
-/// it stop above it, so nothing can be pointing at it either.
 pub(super) fn stack(store: &UiDocumentStore, canvases: &[acacia_core::Entity]) -> PopupStack {
-    let mut frames = Vec::new();
-    for &canvas in canvases {
-        let Some(state) = store.get(canvas) else {
-            continue;
-        };
-        let view = state.view();
-        for popup in state.popups.iter().rev() {
-            if !view.is_displayed(popup.node) {
-                continue;
-            }
+    let frames = window_popups(store, canvases)
+        .map(|(canvas, state, popup)| {
+            let view = state.view();
             let area = authored::context_target(state, popup.node);
             let anchor = match popup.anchor {
                 UiPopupAnchor::Element(node) if Some(node) != area && node != state.root() => Some(node),
                 _ => None,
             };
             let tooltip = authored::tag(view, popup.node) == Some(UiPopupTag::Tooltip);
-            frames.push(PopupFrame {
+            PopupFrame {
                 canvas,
                 node: popup.node,
                 behavior: popup.behavior,
@@ -101,10 +92,13 @@ pub(super) fn stack(store: &UiDocumentStore, canvases: &[acacia_core::Entity]) -
                 area,
                 takes_presses: popup.behavior.dismiss_on_click_away && !tooltip,
                 tooltip,
-            });
-        }
+            }
+        })
+        .collect();
+    PopupStack {
+        frames,
+        modal: UiModalReach::read(store, canvases),
     }
-    PopupStack { frames }
 }
 
 impl PopupStack {
@@ -126,27 +120,9 @@ impl PopupStack {
         false
     }
 
-    /// What a pointer over `target` on `canvas` actually reaches.
-    ///
-    /// With no modal popup up a pointer reaches what it is over. With one up it
-    /// reaches that popup, and everything opened over that popup, and nothing
-    /// else at all -- a menu opened from inside a dialog is over the dialog in
-    /// this order, and a dialog does not keep the pointer out of what it opened
-    /// itself.
-    pub(super) fn reached(
-        &self,
-        view: MountedDom<'_>,
-        canvas: acacia_core::Entity,
-        target: Option<u32>,
-    ) -> Option<u32> {
-        let Some(modal) = self.frames.iter().position(|frame| frame.behavior.modal) else {
-            return target;
-        };
-        let node = target?;
-        self.frames[..=modal]
-            .iter()
-            .any(|frame| frame.canvas == canvas && focus::contains(view, frame.node, node))
-            .then_some(node)
+    /// What a pointer can reach while these popups are up.
+    pub(super) fn modal(&self) -> &UiModalReach {
+        &self.modal
     }
 
     /// Take the presses a light-dismiss popup takes from what they landed on.

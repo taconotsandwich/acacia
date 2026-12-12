@@ -28,8 +28,7 @@ Package: `acacia-ui`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `src/system.rs` | `ui_input_system`, `publish_ui_context_claims` |
-| `src/routing.rs`, `src/dispatch.rs` | one window's ordered steps across its canvases |
-| `src/mounting.rs`, `src/hit_test.rs` | pointer positions per canvas, click targets |
+| `src/routing.rs`, `src/dispatch.rs`, `src/hit_test.rs` | one window's ordered steps across its canvases, at the positions and targets `acacia-ui-mount`'s `systems::window_hit` reads; click targets |
 | `src/capture.rs` | `UiPointerCapture`: the element each pressed pointer belongs to, and whether its press asked for a context menu and stayed within the drag slop |
 | `src/reduce.rs`, `src/publish.rs` | the shared state changes (`::slider-thumb` hover/active part states) and published actions; button/`command`/`commandfor` activation resolves through the nearest activatable ancestor while `click` targets the clicked child and bubbles, a label's then fires at its control; keys activate with a synthetic `click` (a link on Enter, a button on Enter down or Space up); a submit button reports `submit` at its form, a reset button resets it, and Enter in a single-line field submits implicitly |
 | `src/navigate.rs`, `src/shortcut.rs` | focus movement from keys, `aria-keyshortcuts` chords |
@@ -74,13 +73,14 @@ Package: `acacia-ui`. Zone: runtime.
    through `acacia-ui-mount`'s opaque table to generation-checked
    `UiElementId` handles; retired ids, inert nodes and a modal popup's
    background take no request.
-5. The modal rule is read in one place: a menu takes the press that
-   closes it and never takes hover; a modal dialog takes everything on
-   every canvas of its window, with presses on its `::backdrop` targeting
-   the `<dialog>` element and light-dismissing `closedby="any"` when
-   outside the dialog's own box. Escape routes once, to the top surface,
-   in order: an active IME composition on a focused text field, then a
-   dismissable dialog or popover, then a focused text field cancel.
+5. The modal rule is read in one place, `src/popup.rs` over the reach
+   `systems::window_hit` gives: a menu takes the press that closes it and
+   never takes hover; a modal dialog takes everything on every canvas of
+   its window, with presses on its `::backdrop` targeting the `<dialog>`
+   element and light-dismissing `closedby="any"` when outside the dialog's
+   own box. Escape routes once, to the top surface, in order: an active
+   IME composition on a focused text field, then a dismissable dialog or
+   popover, then a focused text field cancel.
 6. A shortcut publishes the same command as activating its element. A
    chord naming a modifier or key no device reports matches nothing.
 7. A drop target accepts only the kinds its `acacia-drop` lists, split on

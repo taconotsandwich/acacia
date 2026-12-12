@@ -35,6 +35,7 @@ pub mod semantics;
 pub mod style;
 pub mod surface;
 pub mod text;
+pub mod window_hit;
 
 /// Elapsed seconds on `clock` in `time`, or `0.0` when absent.
 pub fn clock_time_secs(time: Option<&acacia_app::Time>, clock: acacia_core::ClockId) -> f64 {

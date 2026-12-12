@@ -172,6 +172,11 @@ impl UiPointerCapture {
             .map(|capture| capture.node)
     }
 
+    /// The canvas `pointer` on `window` is bound to, if it is bound to one.
+    pub(super) fn canvas_holding(&self, window: WindowId, pointer: UiPointerId) -> Option<Entity> {
+        self.held.get(&(window, pointer)).map(|capture| capture.canvas)
+    }
+
     /// Whether `pointer` is bound to a canvas other than `canvas`, and so is
     /// not `canvas`'s to route this frame however near it passes.
     pub(super) fn is_bound_elsewhere(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> bool {

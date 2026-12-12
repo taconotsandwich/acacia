@@ -31,6 +31,7 @@ mod motion_events;
 pub(super) mod scroll_rest;
 mod scrollbars;
 mod wheel;
+mod window_hit;
 include!("focus_scopes.rs");
 include!("focus_navigation.rs");
 include!("presentation_focus_moves.rs");

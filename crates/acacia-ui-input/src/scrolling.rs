@@ -26,12 +26,12 @@ use acacia_window::WindowId;
 use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::{MountedUiInstance, UiDocumentStore};
 
-use super::popup::PopupStack;
 use super::scroll;
 use super::scroll::wheel::Reach;
 use super::{ControlKind, control_kind};
 use super::{UiInputPointerFrame, UiInputPointerStep, UiPanned};
 use acacia_ui_mount::systems::push_scroll;
+use acacia_ui_mount::systems::window_hit::{UiCanvasTarget, UiModalReach, canvas_target_at};
 
 /// What the wheel moved on hosts the routing pass has not reached yet, by
 /// canvas. A host comes after the canvases mounted in it, and publishes what
@@ -58,9 +58,10 @@ impl Aim {
 
 /// What one canvas's frame does to the boxes on it that scroll.
 pub(super) struct Scrolling<'a> {
-    /// The window's popups, and the canvas this is: a bar is drawn by its box,
-    /// so a modal popup keeps a pointer off the bar exactly as off the box.
-    popups: &'a PopupStack,
+    /// What the window's popups leave reachable, and the canvas this is: a bar
+    /// is drawn by its box, so a modal popup keeps a pointer off the bar
+    /// exactly as off the box.
+    modal: &'a UiModalReach,
     canvas: acacia_core::Entity,
     /// What each pointer, in the order the frame reports them, is over on a
     /// scrollbar.
@@ -77,12 +78,12 @@ pub(super) struct Scrolling<'a> {
 impl<'a> Scrolling<'a> {
     /// Carry every box the wheel set moving to where it has reached at `now`,
     /// take what the wheel already moved here from `carried`, then read what
-    /// every pointer on `canvas` is over on a bar it can reach past `popups`,
+    /// every pointer on `canvas` is over on a bar it can reach past `modal`,
     /// from where each pointer is in canvas space.
     pub(super) fn read(
         state: &mut MountedUiInstance,
         positions: &[Option<[f32; 2]>],
-        popups: &'a PopupStack,
+        modal: &'a UiModalReach,
         canvas: acacia_core::Entity,
         carried: &mut Carried,
         now: f64,
@@ -90,7 +91,7 @@ impl<'a> Scrolling<'a> {
         let mut moved = scroll::wheel::tick(state, now);
         moved.extend(carried.remove(&canvas).into_iter().flatten());
         let mut scrolling = Self {
-            popups,
+            modal,
             canvas,
             bars: Vec::new(),
             seen: moved.len(),
@@ -106,11 +107,12 @@ impl<'a> Scrolling<'a> {
     fn bars(&self, state: &MountedUiInstance, positions: &[Option<[f32; 2]>]) -> Vec<Option<scroll::bar::BarHit>> {
         positions
             .iter()
-            .map(|position| {
-                let position = (*position)?;
-                bar_at(state, position)
-                    .filter(|hit| self.popups.reached(state.view(), self.canvas, Some(hit.node)).is_some())
-            })
+            .map(
+                |position| match canvas_target_at(state, self.canvas, (*position)?, self.modal)? {
+                    UiCanvasTarget::Scrollbar(hit) => Some(*hit),
+                    UiCanvasTarget::Element(_) => None,
+                },
+            )
             .collect()
     }
 
@@ -358,23 +360,6 @@ pub(super) fn wheel_axes(wheel: [f32; 2], modifiers: UiActionModifiers, macos: b
     } else {
         wheel
     }
-}
-
-/// The bar under `position`, accounting for popups drawn over its box.
-pub(super) fn bar_at(state: &MountedUiInstance, position: [f32; 2]) -> Option<scroll::bar::BarHit> {
-    scroll::bar::hit(state.scroll_view(), state.root(), position).filter(|hit| !covered(state, position, hit.node))
-}
-
-/// Whether an open popup stands over `position` in front of the box `node`
-/// whose bar is there. A popup is drawn over the document, so where it covers
-/// the bar of a box outside it, the pointer is on the popup, not on the bar.
-fn covered(state: &MountedUiInstance, position: [f32; 2], node: u32) -> bool {
-    let view = state.view();
-    acacia_ui_mount::systems::hit_test::hit_test_canvas_at(state, position).is_some_and(|top| {
-        state.popups.iter().any(|popup| {
-            super::focus::contains(view, popup.node, top) && !super::focus::contains(view, popup.node, node)
-        })
-    })
 }
 
 #[cfg(test)]
