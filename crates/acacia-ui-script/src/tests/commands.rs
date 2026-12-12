@@ -260,6 +260,20 @@ const MOUNT_PAGE: &str = concat!(
     r#"</style></head><body><div id="target"></div></body></html>"#,
 );
 
+/// Mount the canvas `page` at the element of `host` with the authored id
+/// `at`, to be placed there on the next frame.
+fn mount_at(world: &mut World, page: Entity, host: Entity, at: &str) {
+    let element = element(world, host, at);
+    let state = world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(page)
+        .expect("the page is mounted");
+    state.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
+        acacia_ui_mount::UICanvasMount { host, element },
+    ));
+    acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state);
+}
+
 /// What a hit test queued for `at` on the primary window answers after a
 /// frame: the element, and the point measured from its box.
 fn hit_at(world: &mut World, at: [f32; 2]) -> (Option<UiElementId>, [f32; 2]) {
@@ -277,17 +291,7 @@ fn hit_at(world: &mut World, at: [f32; 2]) -> (Option<UiElementId>, [f32; 2]) {
 fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
     let (mut world, host) = world(MOUNT_HOST);
     let page = add_canvas(&mut world, MOUNT_PAGE, PRIMARY_WINDOW_ID, 0);
-    let panel = element(&world, host, "panel");
-    {
-        let state = world
-            .resource_mut::<UiDocumentStore>()
-            .get_mut(page)
-            .expect("the page is mounted");
-        state.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
-            acacia_ui_mount::UICanvasMount { host, element: panel },
-        ));
-        acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(state);
-    }
+    mount_at(&mut world, page, host, "panel");
     frame(&mut world);
     let target = element(&world, page, "target");
     let menu = element(&world, host, "menu");
@@ -323,4 +327,55 @@ fn hit_test_window_answers_for_a_mounted_canvas_and_a_host_popup_over_it() {
         "the menu is written inside the panel, and still drawn over the page mounted there"
     );
     assert_eq!(hit_at(&mut world, [70.0, 100.0]), (Some(target), [50.0, 60.0]));
+}
+
+/// A host with a button of its own and a panel to mount a page at.
+const FOCUS_HOST: &str = concat!(
+    r#"<html><head><style>"#,
+    r#"html, body { margin: 0; padding: 0; width: 100%; height: 100%; }"#,
+    r#"#panel { position: absolute; left: 20px; top: 40px; width: 100px; height: 100px; }"#,
+    r#"</style></head><body><button id="back">Back</button><div id="panel"></div></body></html>"#,
+);
+
+/// A page holding one button.
+const FOCUS_PAGE: &str = r#"<html><body><button id="front">Front</button></body></html>"#;
+
+#[test]
+fn a_window_focus_command_reaches_a_mounted_canvas_before_its_host() {
+    let (mut world, host) = world(FOCUS_HOST);
+    // The page states an order below its host's, and is drawn over the host
+    // at the panel all the same, so a click there reaches the page first.
+    let page = add_canvas(&mut world, FOCUS_PAGE, PRIMARY_WINDOW_ID, -1);
+    mount_at(&mut world, page, host, "panel");
+    frame(&mut world);
+    let front = element(&world, page, "front");
+    let focused = |world: &World| -> [Option<UiElementId>; 2] {
+        [host, page].map(|canvas| {
+            let documents = snapshot(world);
+            let document = documents.documents().iter().find(|document| document.canvas == canvas);
+            document.expect("each canvas publishes its document").focused.get()
+        })
+    };
+
+    let moved = queue(&mut world, |commands| commands.move_focus(WINDOW, UiFocusDirection::Next));
+    frame(&mut world);
+    assert_eq!(
+        served(&world, moved),
+        UiCommandResultValueData::Element(front),
+        "focus moves on the page, which the window meets before its host"
+    );
+    assert_eq!(
+        focused(&world),
+        [Some(front), Some(front)],
+        "the host's own button keeps no focus, and the host reports the focus of the page mounted in it"
+    );
+
+    let cleared = queue(&mut world, |commands| commands.clear_focus(WINDOW));
+    frame(&mut world);
+    assert_eq!(served(&world, cleared), UiCommandResultValueData::None);
+    assert_eq!(
+        focused(&world),
+        [None, None],
+        "clearing the window's focus clears it on the page mounted in it"
+    );
 }
