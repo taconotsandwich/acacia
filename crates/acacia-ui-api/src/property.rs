@@ -126,6 +126,14 @@ state_properties! {
     FOCUS_WITHIN = 1017, "focus-within", [Boolean], READ;
     /// The width of an SVG path stroke, in local pixels.
     STROKE_WIDTH = 1018, "stroke-width", [Number], BIND;
+    /// An input's value as a number: a number field's and a range
+    /// control's value, and a date-like input's value read as the number its
+    /// type converts it to (HTML `valueAsNumber`). Absent while it holds
+    /// none, where HTML reads NaN; clearing it empties the value.
+    VALUE_AS_NUMBER = 1019, "value-as-number", [Number], READ | WRITE | CLEAR | BIND;
+    /// The files a file input holds, each a text key naming its path, in
+    /// the order the user chose them (HTML `files`).
+    FILES = 1020, "files", [CollectionKeyList], READ;
     /// Runs of a text field's value drawn in a class of their own: a syntax
     /// colour, a composition or a spelling mark. Each names a class the
     /// document's stylesheet selects on its own, which may set the colour,

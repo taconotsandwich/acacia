@@ -53,7 +53,8 @@ crate::abi_enum! {
         /// A resource the element shows finished loading. Reserved: no row
         /// publishes it yet.
         Load = 18,
-        /// The user edited a control value.
+        /// The user edited a control value; `Cancel` reports a pick the user
+        /// dismissed without changing it.
         Input = 19,
         /// A pointer completed a double-click.
         DoubleClick = 20,
@@ -134,6 +135,7 @@ const fn row(id: UiEventId, phase: UiEventPhase, payload: UiActionPayloadKind) -
             Id::Mount | Id::Scroll | Id::Change | Id::Submit | Id::Reset | Id::Popup | Id::Layout,
             _
         ) | (Id::Hover, Phase::Start | Phase::End)
+            | (Id::Input, Phase::Cancel)
     );
     let cancelable = matches!(
         (id, phase),
@@ -294,6 +296,7 @@ pub const UI_EVENT_NAMES: &[UiEventNameRow] = &[
     name_row("command", UiEventId::Command, UiEventPhase::End),
     name_row("submit", UiEventId::Submit, UiEventPhase::End),
     name_row("cancel", UiEventId::Submit, UiEventPhase::Cancel),
+    name_row("cancel", UiEventId::Input, UiEventPhase::Cancel),
     name_row("dragstart", UiEventId::Drag, UiEventPhase::Start),
     name_row("drag", UiEventId::Drag, UiEventPhase::Update),
     name_row("dragend", UiEventId::Drag, UiEventPhase::End),

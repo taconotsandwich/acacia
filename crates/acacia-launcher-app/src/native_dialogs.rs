@@ -25,6 +25,7 @@ type NativeDialog = ActiveNativeDialog<PendingNativeDialog<Answer>>;
 pub fn install(app: &mut App) {
     app.add_resource(NativeDialog::default());
     app.add_exclusive_system(Phase::LateUpdate, update);
+    acacia_window::native_dialogs::serve_file_dialogs(app);
 }
 
 fn update(world: &mut World) {

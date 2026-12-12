@@ -92,7 +92,9 @@ fn activatable_by_keys(state: &MountedUiInstance, target: u32) -> bool {
             | ControlKind::Radio
             | ControlKind::Tab
             | ControlKind::Disclosure
-            | ControlKind::SplitView,
+            | ControlKind::SplitView
+            | ControlKind::Color
+            | ControlKind::File,
         ) => true,
         Some(_) => false,
         None => controls::is_link(view, target) || controls::nearest_activatable_ancestor(view, target) == Some(target),
@@ -382,6 +384,9 @@ pub(super) fn activate(
 ) {
     let activatable = controls::nearest_activatable_ancestor(state.view(), target);
     if activatable.is_some_and(|owner| is_within_disabled_control(state.view(), owner)) {
+        return;
+    }
+    if super::picker::invoke(state, stream.as_deref_mut(), canvas, modifiers, target) {
         return;
     }
     if let Some(owner) = activatable

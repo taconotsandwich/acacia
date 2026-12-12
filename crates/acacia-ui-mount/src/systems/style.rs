@@ -415,11 +415,47 @@ fn resolve_dirty_styles(
                 .and_then(|pi| view.live_node(pi))
                 .map(|parent| parent.style());
 
-            let mut computed = if let (Some(owner), Some(owner_style)) = (tooltip_owner, parent_style) {
+            let picker_owner = state
+                .input_picker
+                .as_ref()
+                .filter(|picker| picker.host() == idx)
+                .and_then(|picker| picker.owner())
+                .and_then(|owner| view.live_node(owner).map(|live| (owner, live.style())));
+            let mut computed = if let Some((owner, owner_style)) = picker_owner {
+                // The popup an input picks in is that input's `::-acacia-picker`.
                 let containers = Containers::stored(view);
-                StyleResolver::resolve_tooltip(
+                StyleResolver::resolve_owned_box(
                     &view,
                     owner,
+                    PseudoElement::InputPicker,
+                    owner_style,
+                    &state.stylesheets,
+                    StyleContext {
+                        media,
+                        containers: &containers,
+                        fonts: &state.font_metrics,
+                    },
+                )
+            } else if live.state().in_picker && live.node().is_element() {
+                // What the popup holds is the runtime's own: only the
+                // user-agent picker sheet styles it.
+                let containers = Containers::stored(view);
+                StyleResolver::resolve_picker_part(
+                    &view,
+                    idx,
+                    parent_style.unwrap_or(&acacia_ui_style::ComputedStyle::default()),
+                    StyleContext {
+                        media,
+                        containers: &containers,
+                        fonts: &state.font_metrics,
+                    },
+                )
+            } else if let (Some(owner), Some(owner_style)) = (tooltip_owner, parent_style) {
+                let containers = Containers::stored(view);
+                StyleResolver::resolve_owned_box(
+                    &view,
+                    owner,
+                    PseudoElement::Tooltip,
                     owner_style,
                     &state.stylesheets,
                     StyleContext {
@@ -648,7 +684,8 @@ fn resolve_dirty_styles(
         // An element's derived boxes inherit from the style just stored, so
         // they are resolved exactly when it is and never on their own.
         for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
-            let resolved = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
+            let resolved = file_selector_button(state, idx, slot, media)
+                .or_else(|| authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored));
             let is_inline_formatted = state.inline_layout.formats(idx);
             let owner_in_flex_grid =
                 crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), idx);
@@ -794,6 +831,39 @@ fn authored_pseudo_style(
             fonts: &state.font_metrics,
         },
     )
+}
+
+/// A file input's `::file-selector-button`, which the runtime lays out and
+/// paints as the input's `::before` box, since an input has no `::before` of
+/// its own on the web. Its user-agent defaults come first, its text is the
+/// button's label, and its font and colour are the input's unless a rule
+/// says otherwise.
+fn file_selector_button(
+    state: &MountedUiInstance,
+    node: u32,
+    slot: PseudoElement,
+    media: MediaEnvironment,
+) -> Option<ComputedStyle> {
+    let view = state.view();
+    if slot != PseudoElement::Before || !crate::systems::controls::file::is_file(view, node) {
+        return None;
+    }
+    let containers = Containers::stored(view);
+    let mut style = StyleResolver::resolve_owned_box(
+        &view,
+        node,
+        PseudoElement::FileSelectorButton,
+        view.live_node(node)?.style(),
+        &state.stylesheets,
+        StyleContext {
+            media,
+            containers: &containers,
+            fonts: &state.font_metrics,
+        },
+    );
+    style.content =
+        acacia_ui_style::GeneratedContent::Text(crate::systems::controls::file::button_label(view, node).to_owned());
+    Some(style)
 }
 
 fn sync_inline_pseudo_style(

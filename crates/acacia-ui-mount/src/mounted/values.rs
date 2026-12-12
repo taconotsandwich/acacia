@@ -240,6 +240,8 @@ impl MountedUiInstance {
     /// something else -- so the semantic derivation is staled here, and so is
     /// the style of any element whose value a selector reads.
     pub(super) fn set_value_slot(&mut self, idx: u32, name: &str, value: &str) -> bool {
+        let sanitized = crate::systems::controls::picker::sanitize_write(self.view(), idx, name, value);
+        let value = sanitized.as_deref().unwrap_or(value);
         if self.view().value(idx, name) == Some(value) {
             return false;
         }
@@ -280,6 +282,7 @@ impl MountedUiInstance {
             }
         }
         self.relabel_input_button(idx, name);
+        crate::systems::controls::picker::attribute_written(self, idx, name, false);
         if let Some(select) = select_owner {
             self.notify_select_option_attribute(idx, select, name, had_enabled);
         }
@@ -324,6 +327,7 @@ impl MountedUiInstance {
         if name == crate::popup::authored::TITLE {
             self.sync_tooltip_node(idx);
         }
+        crate::systems::controls::picker::attribute_written(self, idx, name, true);
         if let Some(select) = select_owner {
             self.notify_select_option_attribute(idx, select, name, had_enabled);
         }

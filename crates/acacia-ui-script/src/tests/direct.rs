@@ -119,3 +119,118 @@ fn control_property_commands_refuse_css_longhands_and_bind_only_state() {
     assert_eq!(results[2].error.get(), Some(UiCommandError::UnknownProperty));
     assert_eq!(results[3].error.get(), Some(UiCommandError::PropertyNotWritable));
 }
+
+#[test]
+fn a_color_input_reads_and_takes_its_value_as_a_colour_string() {
+    let (world, canvas) = world(r##"<html><body><input type="color" id="tint" value="#00FF00"></body></html>"##);
+    let tint = element(&world, canvas, "tint");
+    let read = |world: &World| {
+        let (answer, value) = direct_read(world, tint, UiPropertyId::VALUE);
+        let UiPropertyValueData::String(text) = value else {
+            panic!("a color input's value reads as a string, got {value:?}");
+        };
+        let message = UiMessage::parse(&answer).expect("the answer is a message");
+        message.string(text).expect("the text is in the answer").to_owned()
+    };
+    assert_eq!(read(&world), "#00ff00", "the value it was written with, sanitized");
+
+    let run = batch(|writer| {
+        let text = writer.push_str("rgb(0 0 255)").unwrap();
+        vec![
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(1),
+                element: tint,
+                property: UiPropertyId::VALUE,
+                value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+            }),
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(2),
+                element: tint,
+                property: UiPropertyId::VALUE,
+                value: UiPropertyValue::new(UiPropertyValueData::Number(0.5)),
+            }),
+        ]
+    });
+    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let message = UiMessage::parse(&answer).expect("the answer is a message");
+    let root: UiDirectResult = message.root().expect("a direct result");
+    let results: Vec<_> = message.list(root.results).expect("results decode");
+    assert_eq!(results[0].error.get(), None);
+    assert!(results[1].error.get().is_some(), "a colour is no number");
+    assert_eq!(read(&world), "#0000ff");
+}
+
+#[test]
+fn a_file_input_reads_its_files_as_path_keys_and_takes_only_an_empty_value() {
+    let (mut world, canvas) = world(concat!(
+        r#"<html><body><input type="file" id="upload" multiple>"#,
+        r#"<div id="card"></div></body></html>"#,
+    ));
+    let [upload, card] = ["upload", "card"].map(|id| element(&world, canvas, id));
+    {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(canvas).expect("the canvas is mounted");
+        let node = acacia_ui_mount::presentation::element_of(state, upload).expect("the input is mounted");
+        let chosen = vec!["/docs/one.txt".into(), "/docs/two.txt".into()];
+        assert!(acacia_ui_mount::systems::controls::file::choose(state, node, chosen));
+    }
+    let files = |world: &World| {
+        let (answer, value) = direct_read(world, upload, UiPropertyId::FILES);
+        let UiPropertyValueData::CollectionKeyList(keys) = value else {
+            panic!("files read as a collection key list, got {value:?}");
+        };
+        let message = UiMessage::parse(&answer).expect("the answer is a message");
+        let keys: Vec<UiCollectionKey> = message.list(keys).expect("the keys are in the answer itself");
+        keys.iter()
+            .map(|key| message.string(key.text).expect("each key is a path").to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(files(&world), ["/docs/one.txt", "/docs/two.txt"]);
+    let queued = queue(&mut world, |commands| commands.get_files(upload));
+    let Ok(UiPresentationCommandData::ReadControlProperty(read)) =
+        world.resource::<UiPresentationCommands>().commands()[0].data()
+    else {
+        panic!("get_files queues a property read");
+    };
+    assert_eq!((read.command, read.property), (queued, UiPropertyId::FILES));
+    let (answer, value) = direct_read(&world, upload, UiPropertyId::VALUE);
+    let UiPropertyValueData::String(text) = value else {
+        panic!("a file input's value reads as a string, got {value:?}");
+    };
+    let message = UiMessage::parse(&answer).expect("the answer is a message");
+    assert_eq!(message.string(text), Ok("C:\\fakepath\\one.txt"));
+
+    let run = batch(|writer| {
+        let named = writer.push_str("C:\\fakepath\\three.txt").unwrap();
+        let empty = writer.push_str("").unwrap();
+        let write = |command: u64, element: UiElementId, text| {
+            UiPresentationCommandData::WriteControlProperty(UiCommandTargetValue {
+                command: UiCommandId::new(command),
+                element,
+                property: UiPropertyId::VALUE,
+                value: UiPropertyValue::new(UiPropertyValueData::String(text)),
+            })
+        };
+        vec![
+            UiPresentationCommandData::ReadControlProperty(UiCommandTargetProperty {
+                command: UiCommandId::new(1),
+                element: card,
+                property: UiPropertyId::FILES,
+            }),
+            write(2, upload, named),
+            write(3, upload, empty),
+        ]
+    });
+    let answer = execute_presentation_message(&world, &run).expect("the batch decodes");
+    let message = UiMessage::parse(&answer).expect("the answer is a message");
+    let root: UiDirectResult = message.root().expect("a direct result");
+    let results: Vec<_> = message.list(root.results).expect("results decode");
+    assert_eq!(results[0].error.get(), Some(UiCommandError::WrongValueKind), "a div holds no files");
+    assert_eq!(
+        results[1].error.get(),
+        Some(UiCommandError::WrongValueKind),
+        "a script names no file to hold"
+    );
+    assert_eq!(results[2].error.get(), None);
+    assert!(files(&world).is_empty(), "the empty string empties it");
+}

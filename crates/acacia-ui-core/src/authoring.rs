@@ -230,6 +230,9 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "step",
     "aria-orientation",
     "inputmode",
+    "alpha",
+    "colorspace",
+    "accept",
     SELECTION_MODE_ATTRIBUTE,
 ];
 

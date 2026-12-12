@@ -24,6 +24,7 @@ mod text_ranges;
 mod text_selection;
 mod tree;
 mod value;
+mod value_number;
 
 use acacia_ui_api::{UiActionId, UiCommandError, UiElementId, UiStateId};
 
@@ -52,6 +53,7 @@ pub use value::{
     presentation_checked, presentation_enabled, presentation_number, presentation_visible, set_presentation_checked,
     set_presentation_enabled, set_presentation_number, set_presentation_visible,
 };
+pub use value_number::{presentation_value_as_number, set_presentation_value_as_number};
 
 impl From<UiHandleRefusal> for UiCommandError {
     /// The mounted layer refuses in its own terms; every caller of this surface

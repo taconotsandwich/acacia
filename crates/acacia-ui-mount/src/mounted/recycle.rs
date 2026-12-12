@@ -190,6 +190,7 @@ impl MountedUiInstance {
             if crate::systems::controls::select::is_select(self.view(), node) {
                 crate::systems::controls::select::initialize_one(self, node);
             }
+            crate::systems::controls::picker::initialize_one(self, node);
             self.refresh_svg_shape_path(node);
             self.sync_tooltip_node(node);
             self.sync_default_summary(node);

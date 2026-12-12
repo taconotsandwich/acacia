@@ -61,6 +61,152 @@ fn parse_color_function<'i>(name: &str, input: &mut Parser<'i>) -> Result<Color,
     Ok(color)
 }
 
+/// A CSS `<color>` with nothing it says cut away: its red, green and blue in
+/// linear-light sRGB, unclamped, so a colour sRGB cannot hold keeps what it
+/// is, and its alpha. This is what a color input reads its value as (HTML
+/// §4.10.5.1.14), since its `display-p3` mode keeps colours sRGB clips. The
+/// components are `f64` so a colour read back from what it serialized to
+/// lands where it was.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WideColor {
+    pub linear_srgb: [f64; 3],
+    pub alpha: f32,
+}
+
+impl WideColor {
+    /// A colour from gamma-encoded sRGB components.
+    pub fn from_srgb(rgb: [f64; 3], alpha: f32) -> Self {
+        Self {
+            linear_srgb: rgb.map(srgb_decode_f64),
+            alpha,
+        }
+    }
+
+    /// A colour from gamma-encoded `display-p3` components.
+    pub fn from_display_p3(rgb: [f64; 3], alpha: f32) -> Self {
+        let xyz = mul3(&LINEAR_P3_TO_XYZ, rgb.map(srgb_decode_f64));
+        Self {
+            linear_srgb: mul3(&XYZ_TO_LINEAR_SRGB, xyz),
+            alpha,
+        }
+    }
+
+    /// Its gamma-encoded sRGB components, unclamped.
+    pub fn srgb(self) -> [f64; 3] {
+        self.linear_srgb.map(srgb_encode_f64)
+    }
+
+    /// Its gamma-encoded `display-p3` components, unclamped.
+    pub fn display_p3(self) -> [f64; 3] {
+        mul3(&XYZ_TO_LINEAR_P3, mul3(&LINEAR_SRGB_TO_XYZ, self.linear_srgb)).map(srgb_encode_f64)
+    }
+}
+
+/// Parse `text` as one CSS `<color>`, or `None` when it is no colour. A
+/// keyword the cascade resolves against an element, `currentcolor`, is none.
+pub fn parse_wide_color(text: &str) -> Option<WideColor> {
+    let mut input = Parser::new(text);
+    let wide = input
+        .try_parse(|input| {
+            let name = input.expect_function().map_err(|_| ())?.as_ref().to_ascii_lowercase();
+            input
+                .parse_nested_block(|inner| {
+                    let wide = match name.as_str() {
+                        "color" => wide_color_function(inner),
+                        _ => Err(()),
+                    };
+                    let wide = wide.and_then(|wide| inner.expect_exhausted().map(|()| wide).map_err(|_| ()));
+                    wide.map_err(|()| ParseError::custom(()))
+                })
+                .map_err(|_: ParseError<()>| ())
+        })
+        .or_else(|()| {
+            parse_color(&mut input).map(|color| {
+                WideColor::from_srgb([f64::from(color.r), f64::from(color.g), f64::from(color.b)], color.a)
+            })
+        })
+        .ok()?;
+    input.expect_exhausted().ok()?;
+    Some(wide)
+}
+
+/// `color(<space> <c1> <c2> <c3> [ / <alpha> ]?)` in the spaces whose
+/// colours can lie outside sRGB and a color input can keep.
+fn wide_color_function<'i>(input: &mut Parser<'i>) -> Result<WideColor, ()> {
+    let space = input.expect_ident().map_err(|_| ())?.as_ref().to_ascii_lowercase();
+    let mut channel = || parse_unit_pct_or_num(input).map(|value| f64::from(value.unwrap_or(0.0)));
+    let rgb = [channel()?, channel()?, channel()?];
+    let alpha = parse_slash_alpha(input)?;
+    Ok(match space.as_str() {
+        "srgb" => WideColor::from_srgb(rgb, alpha),
+        "srgb-linear" => WideColor {
+            linear_srgb: rgb,
+            alpha,
+        },
+        "display-p3" => WideColor::from_display_p3(rgb, alpha),
+        "xyz" | "xyz-d65" => WideColor {
+            linear_srgb: mul3(&XYZ_TO_LINEAR_SRGB, rgb),
+            alpha,
+        },
+        "xyz-d50" => WideColor {
+            linear_srgb: mul3(&XYZ_TO_LINEAR_SRGB, mul3(&D50_TO_D65, rgb)),
+            alpha,
+        },
+        _ => return Err(()),
+    })
+}
+
+type Matrix3 = [[f64; 3]; 3];
+
+// The conversion matrices of CSS Color 4 §18, as the exact ratios it gives.
+const LINEAR_SRGB_TO_XYZ: Matrix3 = [
+    [506752.0 / 1228815.0, 87881.0 / 245763.0, 12673.0 / 70218.0],
+    [87098.0 / 409605.0, 175762.0 / 245763.0, 12673.0 / 175545.0],
+    [7918.0 / 409605.0, 87881.0 / 737289.0, 1001167.0 / 1053270.0],
+];
+const XYZ_TO_LINEAR_SRGB: Matrix3 = [
+    [12831.0 / 3959.0, -329.0 / 214.0, -1974.0 / 3959.0],
+    [-851781.0 / 878810.0, 1648619.0 / 878810.0, 36519.0 / 878810.0],
+    [705.0 / 12673.0, -2585.0 / 12673.0, 705.0 / 667.0],
+];
+const LINEAR_P3_TO_XYZ: Matrix3 = [
+    [608311.0 / 1250200.0, 189793.0 / 714400.0, 198249.0 / 1000160.0],
+    [35783.0 / 156275.0, 247089.0 / 357200.0, 198249.0 / 2500400.0],
+    [0.0, 32229.0 / 714400.0, 5220557.0 / 5000800.0],
+];
+const XYZ_TO_LINEAR_P3: Matrix3 = [
+    [446124.0 / 178915.0, -333277.0 / 357830.0, -72051.0 / 178915.0],
+    [-14852.0 / 17905.0, 63121.0 / 35810.0, 423.0 / 17905.0],
+    [11844.0 / 330415.0, -50337.0 / 660830.0, 316169.0 / 330415.0],
+];
+const D50_TO_D65: Matrix3 = [
+    [0.955473421488075, -0.02309845494876471, 0.06325924320057072],
+    [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323],
+    [0.012314014864481998, -0.020507649298898964, 1.330365926242124],
+];
+
+fn mul3(matrix: &Matrix3, v: [f64; 3]) -> [f64; 3] {
+    matrix.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
+}
+
+/// The sRGB transfer function, which `display-p3` shares, extended to
+/// negative components by symmetry as CSS Color 4 does.
+fn srgb_decode_f64(v: f64) -> f64 {
+    if v.abs() <= 0.04045 {
+        v / 12.92
+    } else {
+        v.signum() * ((v.abs() + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn srgb_encode_f64(v: f64) -> f64 {
+    if v.abs() <= 0.0031308 {
+        12.92 * v
+    } else {
+        v.signum() * (1.055 * v.abs().powf(1.0 / 2.4) - 0.055)
+    }
+}
+
 /// `currentcolor | <color>`.
 pub(crate) fn parse_color_or_current<'i>(input: &mut Parser<'i>) -> Result<ColorOrCurrent, ()> {
     if input.try_parse(|i| i.expect_ident_matching("currentcolor")).is_ok() {

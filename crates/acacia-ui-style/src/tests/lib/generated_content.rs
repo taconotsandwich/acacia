@@ -155,7 +155,7 @@ fn only_the_supported_pseudo_elements_are_parsed() {
     for selector in [
         "div::first-line",
         "div::first-letter",
-        "div::file-selector-button",
+        "div::target-text",
     ] {
         let (sheet, diagnostics) =
             parse_stylesheet_with_diagnostics(&format!("{selector} {{ color: red; }}"));

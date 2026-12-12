@@ -303,6 +303,7 @@ impl MountedUiInstance {
                             if crate::systems::controls::select::is_select(self.view(), node) {
                                 crate::systems::controls::select::initialize_one(self, node);
                             }
+                            crate::systems::controls::picker::initialize_one(self, node);
                             self.sync_default_summary(node);
                         }
                         item
@@ -363,7 +364,9 @@ impl MountedUiInstance {
                 .children
                 .iter()
                 .copied()
-                .filter(|&child| self.nodes[child as usize].tooltip_owner.is_some()),
+                .filter(|&child| {
+                    self.nodes[child as usize].tooltip_owner.is_some() || self.nodes[child as usize].in_picker
+                }),
         );
         if self.dom.nodes[element as usize].children == children {
             return false;

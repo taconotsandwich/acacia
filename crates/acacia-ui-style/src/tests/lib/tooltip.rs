@@ -14,9 +14,10 @@ fn tooltip_pseudo_element_layers_author_rules_over_ua_defaults() {
         std::slice::from_ref(&sheet),
         StyleContext::on(MediaEnvironment::default()),
     );
-    let authored = StyleResolver::resolve_tooltip(
+    let authored = StyleResolver::resolve_owned_box(
         &dom,
         0,
+        crate::PseudoElement::Tooltip,
         &button_style,
         std::slice::from_ref(&sheet),
         StyleContext::on(MediaEnvironment::default()),
@@ -25,9 +26,10 @@ fn tooltip_pseudo_element_layers_author_rules_over_ua_defaults() {
     assert!((authored.background_color.r - (0x11 as f32 / 255.0)).abs() < 1e-3);
     assert!((authored.color.r - 1.0).abs() < 1e-4);
 
-    let default = StyleResolver::resolve_tooltip(
+    let default = StyleResolver::resolve_owned_box(
         &dom,
         0,
+        crate::PseudoElement::Tooltip,
         &button_style,
         &[],
         StyleContext::on(MediaEnvironment::default()),

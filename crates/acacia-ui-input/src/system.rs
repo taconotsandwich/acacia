@@ -131,6 +131,8 @@ pub fn ui_input_system(world: &mut World) {
     port.submit_reports(reports);
     world.insert_resource(port);
 
+    // After routing, so an activation's dialog is asked for in its own frame.
+    file::serve_dialogs(world);
     request_tooltip_frame(world, world.get_resource::<acacia_app::Time>().as_deref());
     acacia_ui_mount::systems::selection_actions::flush_world(world);
 }

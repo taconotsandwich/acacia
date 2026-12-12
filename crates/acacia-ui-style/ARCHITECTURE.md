@@ -24,11 +24,11 @@ Package: `acacia-ui`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules |
+| `src/parser.rs`, `src/parser/` | stylesheet and value grammar, shorthands, at-rules; `parse_wide_color` (`parser/color.rs`): a `WideColor`, unclamped linear sRGB in `f64`, so a `display-p3` colour read back from its serialization lands where it was |
 | `src/property.rs`, `src/property/` | typed property values and `registry` (`UiPropertyDescriptor`, including `scroll-snap-stop` at 394, `scroll-padding-*`/`scroll-margin-*` in 550-569 (animating as lengths) and the CSS 2.1 §17 table longhands in 570-589) |
 | `src/specified.rs` | `Declaration` (`set_custom_property_number`, `write_custom_property`), `SpecifiedValue`, `StyleDiagnostic`, `StyleRefusal` |
 | `src/selector.rs`, `src/selector/` | `CanonicalSelector` (`reads_style_attribute`), authored pseudo-classes (`:link` and `:any-link` match an `a` or `area` with an `href`), compile and match; what `:dir()` and `:lang()` match, the directionality (`direction.rs`) and content language (`language.rs`) |
-| `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`) |
+| `src/cascade.rs`, `src/cascade/` | `StyleResolver`, `StyleContext`, structural matches, state reach, the user-agent stylesheets (`user_agent.rs`); `resolve_owned_box` for a box the runtime styles as a pseudo-element, and `resolve_picker_part` for what `::-acacia-picker` holds, which no author rule reaches |
 | `src/computed.rs` | `ComputedStyle` |
 | `src/style_rules.rs` | `StyleRules`: immutable rules, selector candidates, attribute reads and relational candidate index |
 | `src/media.rs`, `src/media/` | media and container conditions, `MediaEnvironment` |
@@ -69,10 +69,10 @@ Package: `acacia-ui`. Zone: runtime.
    longhand inherited or initial, with a `StyleDiagnostic` from
    `resolve_with_diagnostics`.
 5. A pseudo-element inherits only from its element and is reached only
-   by authored rules (`::-acacia-tooltip` layers them over user-agent
-   tooltip defaults); a slot no rule names has no style. User action
-   pseudo-classes, and `:is()`, `:not()` and `:where()` of them, after
-   any pseudo-element match the part's own state. Every pseudo-class may
+   by authored rules (`::-acacia-tooltip`, `::-acacia-picker` and
+   `::file-selector-button` over UA defaults); a slot no rule names has
+   no style. User action pseudo-classes, and `:is()`, `:not()` and
+   `:where()` of them, after any pseudo-element match the part's state. Every pseudo-class may
    follow `::picker(select)` and `::details-content`, but tree-structural
    ones never match there; a second pseudo-element is refused.
    `::picker(select)` alone styles a real box: its prefix matches the
@@ -144,7 +144,7 @@ Package: `acacia-ui`. Zone: runtime.
 - `parse_stylesheet_with_diagnostics`, `parse_inline_style_with_diagnostics`
   and `rebase_css_urls`, called from `acacia-ui-core`'s CSS loader and
   `acacia-ui-compiler`.
-- `StyleResolver::resolve_with_diagnostics`, called from
-  `crates/acacia-ui-mount/src/systems/style.rs`.
+- `StyleResolver::resolve_with_diagnostics`, `resolve_owned_box`, `resolve_picker_part`
+  (`acacia-ui-mount`'s style pass); `parse_wide_color` (its color input).
 - `style_authoring_fragment`, merged by `assemble_authoring_manifest`
   in `acacia-ui-compiler`.

@@ -12,6 +12,7 @@ mod close;
 mod commands;
 mod coordinates;
 mod cursor;
+mod file_dialog;
 mod input;
 mod menu;
 mod native;
@@ -38,6 +39,7 @@ pub use cursor::{
     CursorIcon, PointerCapabilities, PointerOperation, WindowCursorImage, report_input_cursor,
     sync_input_cursor_commands, take_input_cursor_appearance_commands, take_input_cursor_request,
 };
+pub use file_dialog::{WindowFileDialogId, WindowFileDialogRequest, WindowFileDialogResult, WindowFileDialogs};
 pub use input::{
     PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowInputFrame,
     WindowInputFrames, WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay,

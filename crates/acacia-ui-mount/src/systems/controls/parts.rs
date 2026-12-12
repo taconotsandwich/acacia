@@ -608,6 +608,9 @@ pub fn control_part_boxes(
     }
     match control_kind(view, idx) {
         Some(ControlKind::Slider) => slider_parts(view, idx, text_layout, opacity),
+        Some(ControlKind::Color) => super::color::swatch_box(view, idx, text_layout, opacity)
+            .into_iter()
+            .collect(),
         Some(kind @ (ControlKind::Toggle | ControlKind::Radio)) => {
             checkmark_box_part(view, idx, kind, text_layout, opacity)
                 .into_iter()

@@ -9,7 +9,7 @@
 
 schema_version 1
 types 164
-events 53
+events 54
 
 primitive u8 size=1 align=1 lifetime=inline
 
@@ -1102,6 +1102,7 @@ event Animation End payload=None
 event Animation Cancel payload=None
 event Layout End payload=None
 event Input End payload=Value
+event Input Cancel payload=Value
 event DoubleClick End payload=Pointer
 event ContextMenu End payload=Pointer
 event Wheel End payload=Wheel

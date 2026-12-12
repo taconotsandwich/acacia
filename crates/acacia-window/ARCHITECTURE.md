@@ -12,8 +12,8 @@ Package: `acacia-window`. Zone: runtime.
 - Owns the window resources every backend and consumer shares:
   `Windows`, `WindowState`, `WindowCommands`, `WindowEvents`,
   `WindowInputFrames`, and the exchanges a backend answers (clipboard,
-  accessibility, menus, close requests, preparation, text input claims,
-  cursor).
+  accessibility, menus, file dialogs, close requests, preparation, text
+  input claims, cursor).
 - Keeps one per-window input model that UI routing and gameplay input
   both read, and hands it to `acacia-input-core`'s window-neutral
   `WindowFramesFeed` through `sync_window_input_feed`.
@@ -32,11 +32,12 @@ Package: `acacia-window`. Zone: runtime.
 | `clipboard` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult` |
 | `accessibility` | `WindowAccessibility`: trees (including text runs, text selection, dialog modality and table cell slots and spans) producers publish, the updates and action requests a backend takes |
 | `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus and the actions they activate |
+| `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`) |
 | `close`, `preparation` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows |
 | `coordinates` | `WindowState::point_to`, a point from one window into another |
 | `native` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles` |
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
-| `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd` (feature `editor-native-dialogs`) |
+| `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
 
 ## Key types
 
@@ -99,6 +100,9 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
     replaced request answers `Ok(None)`, and `take_context_result`
     takes one result by id and leaves the rest on the window, so every
     reader of one window's context menus reads only its own.
+11. A window shows one file dialog at a time: `open` refuses another
+    until the host finishes the first, and refuses every request while
+    no host shows file dialogs (`native` off). An answer is taken by id.
 
 ## Dependencies
 
@@ -141,3 +145,5 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
   `sync_input_cursor_commands` systems.
 - `claim_text_input`, called from `acacia-ui-input` and
   `acacia-input-ffi`.
+- `native_dialogs::serve_file_dialogs`, called from `acacia-editor-app`
+  and `acacia-launcher-app`; with no caller no file dialog is shown.

@@ -70,6 +70,7 @@ pub fn install(app: &mut App) {
     }
     app.world.resource_mut::<WindowCloseRequests>().defer(PRIMARY_WINDOW_ID);
     app.add_exclusive_system(Phase::LateUpdate, update);
+    acacia_window::native_dialogs::serve_file_dialogs(app);
 }
 
 fn update(world: &mut World) {

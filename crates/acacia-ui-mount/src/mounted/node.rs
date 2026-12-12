@@ -114,6 +114,12 @@ pub struct MountedNode {
     pub(crate) default_summary: Option<u32>,
     /// Owning `<details>` when this node is an internal default `<summary>`.
     pub(crate) default_summary_owner: Option<u32>,
+    /// Whether this node is an input picker's popup or a node inside it.
+    pub(crate) in_picker: bool,
+    /// The segments a date-like input shows its value in.
+    pub(crate) date_field: Option<Box<crate::systems::controls::date_field::DateField>>,
+    /// The files a file input holds.
+    pub(crate) file_selection: Option<Box<crate::systems::controls::file::FileSelection>>,
 }
 
 /// How the selected run of one element's text is drawn.
@@ -199,6 +205,9 @@ impl MountedNode {
             tooltip_owner: None,
             default_summary: None,
             default_summary_owner: None,
+            in_picker: false,
+            date_field: None,
+            file_selection: None,
         }
     }
 }

@@ -188,7 +188,7 @@ pub fn open_as(
     }
     // A `title` hint is the runtime's own, like a browser's: it raises no
     // `toggle` an author could listen for.
-    if state.tooltip_owner(node).is_some() {
+    if state.tooltip_owner(node).is_some() || state.view().is_picker_node(node) {
         return true;
     }
     let reported = crate::systems::controls::select::popup_owner(state.view(), node).unwrap_or(node);
@@ -279,10 +279,9 @@ pub fn close(
         })
         .collect();
     let closed = state.close_popup_tree(node);
-    for (popup, source) in sources
-        .iter()
-        .filter(|(popup, _)| closed.contains(popup) && state.tooltip_owner(*popup).is_none())
-    {
+    for (popup, source) in sources.iter().filter(|(popup, _)| {
+        closed.contains(popup) && state.tooltip_owner(*popup).is_none() && !state.view().is_picker_node(*popup)
+    }) {
         let reason = if *popup == node {
             reason
         } else {
@@ -301,6 +300,7 @@ pub fn close(
             }),
         );
     }
+    crate::systems::controls::picker::closed(state, stream.as_deref_mut(), canvas, node, &closed, reason, modifiers);
     super::focus::settle::settle_state(state, stream, canvas, modifiers);
     !closed.is_empty()
 }

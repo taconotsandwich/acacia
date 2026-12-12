@@ -17,10 +17,15 @@
 //! authored control templates, while pseudo-class rules can customize those
 //! states.
 
+pub mod calendar;
+pub mod color;
+pub mod date_field;
+pub mod date_time;
 pub mod field;
 pub mod field_edit;
 pub mod field_scroll;
 pub mod field_variant;
+pub mod file;
 pub mod form;
 use field::text_input_shape;
 pub use field::{
@@ -34,6 +39,7 @@ pub(crate) use field::{
 pub mod label;
 mod number;
 pub mod parts;
+pub mod picker;
 pub mod progress;
 pub mod select;
 pub(crate) use number::control_range;
@@ -115,6 +121,12 @@ pub enum ControlKind {
     Tab,
     Disclosure,
     SplitView,
+    /// `<input type=color>`.
+    Color,
+    /// `<input type=date|month|week|time|datetime-local>`.
+    DateTime,
+    /// `<input type=file>`.
+    File,
 }
 
 impl ControlKind {
@@ -141,6 +153,12 @@ fn input_control_kind(input_type: Option<&str>) -> Option<ControlKind> {
         Some(ControlKind::Slider)
     } else if is("button") || is("submit") || is("reset") {
         Some(ControlKind::Button)
+    } else if is("color") {
+        Some(ControlKind::Color)
+    } else if is("file") {
+        Some(ControlKind::File)
+    } else if date_time::DateKind::of_type(kind).is_some() {
+        Some(ControlKind::DateTime)
     } else {
         Some(ControlKind::TextInput)
     }
@@ -456,7 +474,7 @@ pub fn append_control_parts(
     // style `::checkmark` on a checkbox, and text editing always paints the
     // selection, composition and caret that make its input state visible.
     if style.appearance == Appearance::None
-        && kind != Some(ControlKind::TextInput)
+        && !matches!(kind, Some(ControlKind::TextInput | ControlKind::DateTime))
         && !(kind == Some(ControlKind::Toggle) && view.parts.get(idx, PseudoElement::Checkmark).is_some())
     {
         return;
@@ -482,6 +500,9 @@ pub fn append_control_parts(
         Some(ControlKind::Toggle) => parts::append_checkbox_mark(geo, view, idx, layout, text_layout, opacity),
         Some(ControlKind::Radio) => {}
         Some(ControlKind::Slider) => {}
+        Some(ControlKind::DateTime) => {
+            date_field::append_parts(geo, view, idx, layout, text_layout, &text_input, opacity)
+        }
         Some(ControlKind::TextInput) if text_input.focused => {
             let layout = text_layout;
             let shaped = text_input.shaped;
