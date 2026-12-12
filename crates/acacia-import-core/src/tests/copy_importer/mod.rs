@@ -11,17 +11,20 @@ fn make_ctx(cache_dir: &Path, source: &Path) -> ImportExecuteRequest {
     )
 }
 
-fn temp() -> std::path::PathBuf {
-    let p = std::env::temp_dir().join(format!("copy-importer-test-{}", uuid::Uuid::new_v4().simple()));
-    std::fs::create_dir_all(&p).expect("mkdir tempdir");
-    p
+fn temp() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix("copy-importer-test-")
+        .tempdir()
+        .expect("create temp dir")
 }
 
 #[test]
 fn copied_text_and_binary_files_keep_core_types() {
     let importer = CopyImporter::default();
-    let asset_dir = temp();
-    let cache_dir = temp();
+    let asset = temp();
+    let asset_dir = asset.path();
+    let cache = temp();
+    let cache_dir = cache.path();
     for (file_name, expected_type) in [
         ("notes.txt", "acacia.loader.text"),
         ("config.json", "acacia.loader.text"),
@@ -30,7 +33,7 @@ fn copied_text_and_binary_files_keep_core_types() {
     ] {
         let source = asset_dir.join(file_name);
         fs::write(&source, b"payload").expect("write source");
-        let ctx = make_ctx(&cache_dir, &source);
+        let ctx = make_ctx(cache_dir, &source);
         let result = importer.execute(&ctx, &mut ()).expect("import");
         assert_eq!(result.outputs[0].type_name, expected_type);
     }
