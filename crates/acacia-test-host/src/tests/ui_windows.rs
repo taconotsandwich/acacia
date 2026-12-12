@@ -326,3 +326,105 @@ input {width:100px;height:30px;}</style></head><body><input id="name"></input></
         .is_err()
     );
 }
+
+/// A browser chrome drawn above its page: the chrome's `#browser-content`
+/// holds the page canvas, which states the lower sort order.
+const CHROME: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#address { position: absolute; left: 0; top: 0; width: 200px; height: 20px; }
+#browser-content { position: absolute; left: 0; top: 40px; width: 200px; height: 160px; }
+</style></head><body><input id="address"><div id="browser-content"></div></body></html>"#;
+
+const PAGE: &str = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+#site-search { position: absolute; left: 8px; top: 8px; width: 120px; height: 24px; }
+</style></head><body><input id="site-search"></body></html>"#;
+
+/// The [`CHROME`] canvas as `Chrome` at sort order 11, and the [`PAGE`]
+/// canvas as `Page` at sort order 10, mounted at the chrome's
+/// `#browser-content`.
+fn mounted_page() -> (World, BTreeMap<String, NodeRef>) {
+    let (mut world, aliases) = fixture_markup(1.0, CHROME);
+    let chrome = world.lookup_by_id(aliases["Hud"].uuid()).unwrap();
+    let content = {
+        let store = world.resource_mut::<UiDocumentStore>();
+        let state = store.get_mut(chrome).unwrap();
+        state.sort_order = 11;
+        state.element_handle("browser-content").unwrap()
+    };
+    let (mut other, other_aliases) = fixture_markup(1.0, PAGE);
+    let built = other.lookup_by_id(other_aliases["Hud"].uuid()).unwrap();
+    let mut page = other.resource_mut::<UiDocumentStore>().remove(built).unwrap();
+    page.sort_order = 10;
+    page.mount = Some(acacia_ui_mount::systems::mount::CanvasMount::new(
+        acacia_ui_mount::UICanvasMount {
+            host: chrome,
+            element: content,
+        },
+    ));
+    acacia_ui_mount::systems::canvas_sync::mark_canvas_layout_dirty(&mut page);
+    let entity = world.spawn();
+    let node = NodeRef::from_uuid(world.assign_id(entity));
+    world.resource_mut::<UiDocumentStore>().insert(entity, page);
+    ui_frame_context_system(&mut world);
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    let aliases = BTreeMap::from([("Chrome".into(), aliases["Hud"]), ("Page".into(), node)]);
+    (world, aliases)
+}
+
+#[test]
+fn a_canvas_mounted_in_a_host_drawn_above_it_takes_clicks_and_text_at_its_element() {
+    let (mut world, aliases) = mounted_page();
+    let search = UiTestTarget::fixture("Page", "site-search");
+    let mut pending = PendingInput::default();
+    perform(&mut world, &aliases, &search, UiTestAction::Click, &mut pending);
+    perform(
+        &mut world,
+        &aliases,
+        &search,
+        UiTestAction::TypeText { text: "  the  ".into() },
+        &mut pending,
+    );
+    resolve(
+        &world,
+        &aliases,
+        &search,
+        UiTestAction::ExpectText {
+            value: "  the  ".into(),
+        },
+    )
+    .unwrap();
+    let address = UiTestTarget::fixture("Chrome", "address");
+    resolve(
+        &world,
+        &aliases,
+        &address,
+        UiTestAction::ExpectText { value: "".into() },
+    )
+    .unwrap();
+    perform(&mut world, &aliases, &address, UiTestAction::Click, &mut pending);
+    perform(
+        &mut world,
+        &aliases,
+        &address,
+        UiTestAction::TypeText { text: "url".into() },
+        &mut pending,
+    );
+    resolve(
+        &world,
+        &aliases,
+        &address,
+        UiTestAction::ExpectText { value: "url".into() },
+    )
+    .unwrap();
+    resolve(
+        &world,
+        &aliases,
+        &search,
+        UiTestAction::ExpectText {
+            value: "  the  ".into(),
+        },
+    )
+    .unwrap();
+}
