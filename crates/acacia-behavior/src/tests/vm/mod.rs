@@ -204,7 +204,7 @@ fn graph_bytes() -> Vec<u8> {
 
 fn header(root: &str, regions: u32) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
-    bytes.extend_from_slice(&2_u16.to_le_bytes());
+    bytes.extend_from_slice(&crate::BEHAVIOR_GRAPH_VERSION.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.push(0);
     write_string(&mut bytes, root);

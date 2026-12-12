@@ -1,11 +1,12 @@
 use crate::{BtNodeKind, LeafKind};
 
-use super::binary::{self, BEHAVIOR_GRAPH_VERSION, RawBtNode, RawFsmRegion, RawGraph, RawRegionBody};
+use super::binary::{self, RawBtNode, RawFsmRegion, RawGraph, RawRegionBody};
 use super::source::RegionSource;
 use super::{
     BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphSource, LeafId, LeafRequirement, Region,
     RegionBody, RegionId, StateId,
 };
+use crate::BEHAVIOR_GRAPH_VERSION;
 
 const MAX_REFERENCE_DEPTH: usize = 1024;
 

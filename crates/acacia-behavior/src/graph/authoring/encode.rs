@@ -5,10 +5,8 @@ use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
 
-use super::super::binary::{
-    BEHAVIOR_GRAPH_VERSION, MAGIC, RawBtNode, RawFsmRegion, RawGraph, RawRegion, RawRegionBody, RawSource,
-};
-use crate::LayerStatus;
+use super::super::binary::{MAGIC, RawBtNode, RawFsmRegion, RawGraph, RawRegion, RawRegionBody, RawSource};
+use crate::{BEHAVIOR_GRAPH_VERSION, LayerStatus};
 
 /// A typed task's config value, by the kind the format gives it.
 #[derive(Debug, Clone, PartialEq)]

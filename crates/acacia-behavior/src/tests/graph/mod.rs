@@ -181,13 +181,14 @@ fn only_task_nodes_can_carry_configuration() {
 }
 
 #[test]
-fn the_previous_format_version_is_refused() {
+fn an_unsupported_format_version_is_refused() {
+    const UNSUPPORTED: u16 = crate::BEHAVIOR_GRAPH_VERSION + 1;
     let mut bytes = fixture();
-    bytes[4..6].copy_from_slice(&1_u16.to_le_bytes());
+    bytes[4..6].copy_from_slice(&UNSUPPORTED.to_le_bytes());
 
     assert!(matches!(
         BehaviorGraph::from_runtime_bytes(&bytes),
-        Err(GraphError::UnsupportedVersion(1))
+        Err(GraphError::UnsupportedVersion(UNSUPPORTED))
     ));
 }
 
@@ -333,7 +334,7 @@ fn fixture() -> Vec<u8> {
 
 fn header(target: Option<&str>, root: &str, regions: u32) -> Vec<u8> {
     let mut bytes = b"ACBG".to_vec();
-    write_u16(&mut bytes, 2);
+    write_u16(&mut bytes, crate::BEHAVIOR_GRAPH_VERSION);
     write_u16(&mut bytes, 0);
     write_optional_string(&mut bytes, target);
     write_string(&mut bytes, root);

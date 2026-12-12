@@ -86,8 +86,8 @@ Package: `acacia-behavior`. Zone: runtime.
 6. `BehaviorInstanceId` is generational, so a stale id cannot reach a
    reused slot. `BehaviorRuntimeSet` is declared `clone = skip`, so a
    clone never shares a brain.
-7. The binary format is strict: `ACBG` magic, the current format only, no trailing
-   bytes, depth limits, no reference cycles. `BehaviorGraphCompiler`
+7. The binary format is strict: `ACBG` magic, `BEHAVIOR_GRAPH_VERSION`,
+   no trailing bytes, depth limits, no reference cycles. `BehaviorGraphCompiler`
    reads its own output back through `BehaviorGraph::from_runtime_bytes`
    and fails the compile if the runtime would refuse it.
 8. `GraphSource::revision` identifies what was compiled, not the layout,
