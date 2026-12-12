@@ -122,7 +122,10 @@ fn a_particle_effect_that_does_not_decode_is_imported_again_from_source() {
         None,
         &[(
             SPARKS,
-            "type = \"acacia.vfx.particleeffect\"\nschema = 1\n\n[lifecycle]\nmax_particles = 64\n",
+            &format!(
+                "type = \"acacia.vfx.particleeffect\"\nschema = {}\n\n[lifecycle]\nmax_particles = 64\n",
+                acacia_vfx::CURRENT_SCHEMA,
+            ),
         )],
     );
     let target = ctx.import_target().unwrap();
@@ -144,7 +147,10 @@ fn an_output_that_fails_again_after_the_retry_fails_the_build_with_both_errors()
         None,
         &[(
             SPARKS,
-            "type = \"acacia.vfx.particleeffect\"\nschema = 1\n\n[lifecycle]\nmax_particles = \"many\"\n",
+            &format!(
+                "type = \"acacia.vfx.particleeffect\"\nschema = {}\n\n[lifecycle]\nmax_particles = \"many\"\n",
+                acacia_vfx::CURRENT_SCHEMA,
+            ),
         )],
     );
     let target = ctx.import_target().unwrap();
