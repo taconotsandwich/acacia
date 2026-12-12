@@ -35,20 +35,10 @@ Package: `acacia-ui`. Zone: runtime.
 
 ## Key types
 
-- `UiActionSink` publishes canonical action records through three-phase
-  capture, target and bubble dispatch, enforcing each row's `bubbles`
-  flag and reusing scratch buffers on `push_node`. Wheel facts travel
-  inline through the same envelope. Focus transitions emit `blur`,
-  `focusout`, `focus` and `focusin`; `audio_cue` uses `UiEventId::bubbles`.
-- Mounted documents copy authored capture and bubble masks from the
-  compiled elements. Template projection folds its masks into the
-  document summary, which can retain bits from parked copies.
+- `UiActionSink`: capture, target and bubble dispatch of `acacia-on` events.
 - `MountedUiInstance`: computed styles, `PartStyles` (no taffy nodes), dirty
   flags, layout, control, text and binding state, inline custom-property
-  copies, `hovered_chain` for ancestor enter/leave tracking,
-  `FocusedFieldCommit` / `SliderDragCommit` commit baselines, the
-  `last_click` a `dblclick` pairs with, and per-view `selection_anchor` /
-  `set_selection_anchor`.
+  copies, hover chain, commit baselines, last click and selection anchors.
 - `LiveNode` / `MountedPaint` / `PooledCopy`: live-slot handle, paint split.
 - `UiDocumentStore`, `UICanvas` / `UICanvasMount` (`UiCanvasMountRefusal`),
   `UiPackageRegistry`, `UiPopupLayer`, `UiScreenStack`, `UiSemanticTree`.
@@ -59,8 +49,7 @@ Package: `acacia-ui`. Zone: runtime.
    extensions, script commands, popup state, prompts and CSS loads run.
 2. `ui_style_resolution_system`, then fonts, `ui_layout_system`,
    `ui_text_shaping_system` and `ui_popup_placement_system`.
-3. Post-cursor: semantics, accessibility publish, audio cues and
-   `ui_motion_frame_system`.
+3. Post-cursor: semantics, accessibility, audio cues, `ui_motion_frame_system`.
 4. `PreRender`: `ui_surface_layout_system` and `ui_element_image_system`
    run before `acacia-ui-draw` paints.
 
