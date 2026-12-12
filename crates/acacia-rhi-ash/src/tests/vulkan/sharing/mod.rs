@@ -108,7 +108,7 @@ fn memory_exported_for_another_descriptor_is_refused() {
 #[test]
 fn bytes_another_backend_wrote_are_not_a_vulkan_layout() {
     let mut foreign = exported(&frame());
-    foreign.tag = *b"AMT1";
+    foreign.tag = *b"TEST";
     for bytes in [foreign.encode(), Vec::new(), vec![0xff; 3]] {
         assert!(matches!(
             ExportedLayout::decode(&bytes),
