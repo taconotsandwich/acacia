@@ -182,7 +182,7 @@ pub enum TileDeserializeError {
     #[error("invalid tile envelope magic")]
     BadMagic,
     /// Envelope version is not the sole supported v1 contract.
-    #[error("unsupported tile envelope version: {0}; expected v1")]
+    #[error("unsupported tile envelope version: {0}; expected {TILED_NAVIGATION_VERSION}")]
     UnsupportedVersion(u32),
     /// Envelope is truncated.
     #[error("truncated tile envelope")]
