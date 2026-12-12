@@ -138,6 +138,10 @@ pub(super) fn route_step(
         let mut carried = super::scrolling::Carried::new();
         captures.travel(window, &pointers.all);
         let macos = cfg!(target_os = "macos");
+        // Which pointers pressed on something on a canvas earlier in this
+        // step. A press stops at the first canvas where it reaches something,
+        // a disabled control included, so no canvas behind is offered it.
+        let mut stopped = vec![false; pointers.all.len()];
 
         for &entity in canvases {
             let covered = focus::settle::covered_with_screens(&store, screens_ref, entity);
@@ -148,9 +152,16 @@ pub(super) fn route_step(
             let modifiers = keyboard.modifiers;
             focus::settle::drop_unfocusable(state, stream.as_mut(), entity, window, modifiers);
             let canvas_positions = pointing.positions(entity);
-            let mut scrolling = Scrolling::read(state, &canvas_positions, popups.modal(), entity, &mut carried, now);
+            // Where this canvas may meet each pointer: nowhere for a press an
+            // earlier canvas stopped, on a box or on a bar.
+            let reachable: Vec<Option<[f32; 2]>> = canvas_positions
+                .iter()
+                .zip(&stopped)
+                .map(|(position, &stopped)| position.filter(|_| !stopped))
+                .collect();
+            let mut scrolling = Scrolling::read(state, &reachable, popups.modal(), entity, &mut carried, now);
             let hit = |state: &MountedUiInstance, scrolling: &Scrolling<'_>| -> Vec<Option<u32>> {
-                canvas_positions
+                reachable
                     .iter()
                     .zip(&pointers.all)
                     .enumerate()
@@ -190,10 +201,13 @@ pub(super) fn route_step(
                 continue;
             };
             if turned {
-                scrolling.reread(state, &canvas_positions);
+                scrolling.reread(state, &reachable);
                 targets = hit(state, &scrolling);
             }
             let pressed = scrolling.owners(&targets);
+            for ((stopped, frame), reached) in stopped.iter_mut().zip(&pointers.all).zip(&targets) {
+                *stopped |= frame.down.is_some() && reached.is_some();
+            }
             popups.note_press(&mut presses, state, entity, &pointers.all, &canvas_positions, &pressed);
             let hovering = targets.get(pointers.primary).copied().flatten();
             popups.take_presses(state, entity, &pointers.all, &canvas_positions, &mut targets);

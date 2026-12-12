@@ -36,8 +36,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/select.rs`, `src/collection.rs`, `src/tree.rs`, `src/panels.rs`, `src/split.rs` | selects, collections, trees, tabs, split views |
 | `src/scrolling.rs`, `src/drag.rs` | wheel, pan, scrollbar and key scrolling; drag and drop |
 | `src/popup.rs` | which popup owns the pointer and what closes one; the hint shown after resting on an `interestfor` invoker or an element with `title`, or keyboard focus on an `interestfor` invoker; the `command` event a built-in command fires at its target before it runs; the authored context menu raised after `contextmenu` |
-| `src/window.rs`, `src/cancel.rs` | cursor requests; what a window losing focus lets go of |
-| `src/platform.rs` | `ui_accessibility_action_system` |
+| `src/window.rs`, `src/cancel.rs`, `src/platform.rs` | cursor requests; what a window losing focus lets go of; `ui_accessibility_action_system` |
 | `src/osk.rs`, `build.rs` | `UiOnScreenKeyboard` and its compiled layouts |
 
 ## Key types
@@ -66,7 +65,9 @@ Package: `acacia-ui`. Zone: runtime.
    ownership in its report, and `cursor: auto` over anything but a
    splitter leaves the cursor to lower-priority contexts.
 3. Capture is per pointer, not per canvas: a pressed pointer reports to
-   the element it pressed until it lifts or ends in `pointercancel`.
+   the element it pressed until it lifts or ends in `pointercancel`. A
+   press stops at the first canvas where it reaches something, a disabled
+   control included, so no canvas behind that one binds it.
 4. A pointer, a key and an accessibility client end in the same
    reducers, text selection included, so a client cannot change what an
    ordinary interaction cannot. Node ids and text run positions resolve
@@ -139,9 +140,8 @@ Package: `acacia-ui`. Zone: runtime.
   scrolling, popups, drag, shortcuts, on-screen keyboard and more);
   `mounted_wheel.rs` mounts a canvas at a host element without paint;
   `select_keys.rs` and `split_drag.rs` drive a select and a splitter.
-- What this crate routes is tested here and not only through `acacia-ui`,
-  so the crate's mutation sample is caught by its own tests.
-- Step: `breadth.acacia-ui-input`.
+- Routing is tested here, not only through `acacia-ui`, so the crate's
+  mutation sample is caught by its own tests: `breadth.acacia-ui-input`.
 
 ## Entry points
 
