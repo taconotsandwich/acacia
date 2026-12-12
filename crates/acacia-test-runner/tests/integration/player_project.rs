@@ -177,7 +177,7 @@ startup_world = "assets/worlds/startup.acacia"
     .unwrap();
     fs::write(
         project.join("assets/worlds/startup.acacia"),
-        &format!(
+        format!(
             r#"[node_file]
 id = "20000000-0000-0000-0000-000000000001"
 name = "Packed startup"
