@@ -219,6 +219,27 @@ fn node_load_registers_an_owned_file_that_unloads() {
     assert!(!app.world.resource::<acacia_node::LoadedNodeRegistry>().is_loaded(id));
 }
 
+/// A world with no loaded-node registry fails a script's load with the
+/// registered load's error and spawns nothing.
+#[test]
+fn node_load_without_a_loaded_node_registry_reports_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("unregistered.acacia");
+    std::fs::write(&path, acacia_node::binary::write_binary(&two_node_file()).unwrap()).unwrap();
+    let path = path.to_str().unwrap();
+    let mut world = World::new();
+    acacia_node::ensure_node_runtime(&mut world);
+    assert!(world.remove_resource::<acacia_node::LoadedNodeRegistry>().is_some());
+    let count = world.alive_count();
+
+    let (status, error) =
+        enter_world(&mut world, |_| (load_node_ffi(path).0, peek_last_error())).expect("no world is bound");
+
+    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(error, "node load failed: LoadedNodeRegistry missing");
+    assert_eq!(world.alive_count(), count);
+}
+
 #[test]
 fn node_load_async_null_returns_zero() {
     // SAFETY: null with length 0 is an empty buffer.

@@ -45,6 +45,20 @@ fn a_registered_load_owns_its_nodes_and_records_the_file() {
     assert!(!world.resource::<LoadedNodeRegistry>().is_loaded(id));
 }
 
+/// A world with no registry to record the file in fails the load with an
+/// error before it spawns anything.
+#[test]
+fn a_registered_load_without_a_registry_spawns_nothing() {
+    let mut world = node_world();
+    assert!(world.remove_resource::<LoadedNodeRegistry>().is_some());
+    let count = world.entities().count();
+
+    let load = load_registered_node_file(&mut world, "registered.acacia", &minimal_node_file("Unregistered"));
+
+    assert!(matches!(load, Err(NodeError::LoadedNodeRegistryMissing)));
+    assert_eq!(world.entities().count(), count);
+}
+
 fn activate(app: &mut App, path: &str) -> crate::NodeLoadOperation {
     let op = load_node_async(&mut app.world, path);
     app.update();
