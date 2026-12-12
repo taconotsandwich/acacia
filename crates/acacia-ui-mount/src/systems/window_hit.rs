@@ -1,6 +1,6 @@
 //! What a point on a window reaches, across every canvas the window holds.
 //!
-//! Input routing reads the rule from here:
+//! Input routing, the test host and a script's window hit test read one rule:
 //!
 //! 1. Canvases are met in the window's
 //!    [`routing_order`](super::mount::routing_order): the topmost first,
@@ -21,6 +21,8 @@
 //! 4. On a canvas that sees the point, a scrollbar stands in front of the
 //!    content of its box, and boxes are hit where they are drawn. While a
 //!    modal popup is up, only it and what was opened over it can be reached.
+//! 5. A press lands on the first canvas, in that order, where it reaches
+//!    something: [`hit_test_window`].
 
 use std::collections::HashMap;
 
@@ -28,16 +30,18 @@ use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_ui_api::UiPointerId;
 use acacia_ui_api::input_port::UiInputPointerFrame;
+use acacia_window::WindowId;
 
-use super::UiFrameContext;
 use super::focus;
 use super::hit_test::{
     canvas_pointer_position, hit_test_canvas_at, on_open_popup, world_space_canvas_position,
     world_space_canvas_ray_position,
 };
 use super::layout::screen_camera_viewport_for_state;
+use super::mount::store_routing_order;
 use super::scroll;
 use super::scroll::wheel::Reach;
+use super::{UiFrameContext, ui_frame_context};
 use crate::canvas::RenderMode;
 use crate::mounted::{MountedDom, MountedUiInstance, UiDocumentStore};
 use crate::popup::OpenPopup;
@@ -47,6 +51,57 @@ use crate::popup::OpenPopup;
 pub enum UiCanvasTarget {
     Element(u32),
     Scrollbar(Box<scroll::bar::BarHit>),
+}
+
+/// What a press at a point on a window lands on, and where that point is in
+/// the space of the canvas it lands on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiWindowHit {
+    pub canvas: Entity,
+    pub target: UiCanvasTarget,
+    pub position: [f32; 2],
+}
+
+/// What a press at `window_position`, in logical pixels of `window`, lands on
+/// among the canvases of `store`.
+///
+/// The pointer pressing is taken to hold nothing yet. `None` when nothing the
+/// window holds takes a press there: no canvas, nothing drawn, only what a
+/// modal popup keeps out of reach, or a point that is not a number.
+pub fn hit_test_window(
+    world: &World,
+    store: &UiDocumentStore,
+    window: WindowId,
+    window_position: [f32; 2],
+) -> Option<UiWindowHit> {
+    if !window_position.iter().all(|value| value.is_finite()) {
+        return None;
+    }
+    let canvases = window_canvases(store, window)?;
+    let pointer = UiInputPointerFrame {
+        position: window_position,
+        away: false,
+        ..UiInputPointerFrame::none_reported()
+    };
+    let pointing = UiWindowPointing::read(world, &ui_frame_context(world), store, &canvases, &[pointer], |_| None);
+    let modal = UiModalReach::read(store, &canvases);
+    canvases.iter().find_map(|&canvas| {
+        let position = pointing.position(canvas, 0)?;
+        let target = canvas_target_at(store.get(canvas)?, canvas, position, &modal)?;
+        Some(UiWindowHit {
+            canvas,
+            target,
+            position,
+        })
+    })
+}
+
+/// The canvases `window` holds among those of `store`, in the order a pointer
+/// meets them, or `None` when it holds none.
+pub(crate) fn window_canvases(store: &UiDocumentStore, window: WindowId) -> Option<Vec<Entity>> {
+    store_routing_order(store)
+        .into_iter()
+        .find_map(|(routed, canvases)| (routed == window).then_some(canvases))
 }
 
 /// What a pointer at `position`, in the space of `canvas`, lands on there: a
