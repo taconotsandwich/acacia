@@ -10,6 +10,7 @@ path = "src/bin/acacia_build.rs"
 
 [dependencies]
 dunce = "=1.0.5"
+acacia-download = { path = "../acacia-download" }
 acacia-file-lock = { path = "../acacia-file-lock" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 acacia-fs = { path = "../acacia-fs" }
@@ -19,12 +20,9 @@ thiserror.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 clap = { workspace = true }
-flate2 = "=1.1.10"
 sha2.workspace = true
-tar = "=0.4.46"
 toml = { workspace = true, features = ["parse"] }
 ureq.workspace = true
-zip = { version = "=9.4.0", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 acacia-fs = { path = "../acacia-fs", features = ["test-support"] }

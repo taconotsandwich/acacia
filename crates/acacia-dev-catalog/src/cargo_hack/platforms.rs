@@ -102,6 +102,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, String> {
         | "acacia-rendering-editor"
         | "acacia-run"
         | "acacia-scripting-build"
+        | "acacia-download"
         | "acacia-scripting-tools"
         | "acacia-shader-aot"
         | "acacia-shader-groups"

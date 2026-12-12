@@ -4,11 +4,11 @@ use std::time::{Duration, Instant};
 
 use ureq::unversioned::transport::{Buffers, ConnectionDetails, Connector, DefaultConnector, NextTimeout, Transport};
 
-use super::DotnetSdkControl;
+use super::DownloadControl;
 
 #[derive(Debug)]
 pub(super) struct DownloadConnector {
-    pub(super) control: DotnetSdkControl,
+    pub(super) control: DownloadControl,
     pub(super) body_idle: BodyIdleTimeout,
 }
 
@@ -71,7 +71,7 @@ impl BodyIdleTimeout {
 #[derive(Debug)]
 pub(super) struct DownloadTransport {
     transport: Box<dyn Transport>,
-    control: DotnetSdkControl,
+    control: DownloadControl,
     body_idle: BodyIdleTimeout,
 }
 
@@ -117,7 +117,7 @@ impl Transport for DownloadTransport {
     }
 }
 
-fn check(control: &DotnetSdkControl) -> Result<(), ureq::Error> {
+fn check(control: &DownloadControl) -> Result<(), ureq::Error> {
     control
         .check()
         .map_err(|error| ureq::Error::Io(std::io::Error::other(error)))

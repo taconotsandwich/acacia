@@ -30,7 +30,6 @@ Package: none. Zone: tooling.
 | `acacia_sdk` | `ACACIA_SDK_PACKAGE_ID`, `ACACIA_SDK_SOURCE_ENV`, `acacia_sdk_nupkg_name`, `resolve_acacia_sdk_source`, `ensure_acacia_sdk_source`, `pack_workspace_acacia_sdk`, content-addressed private NuGet config for `Acacia.Sdk` |
 | `src/dotnet_sdk.rs` | `DotnetSdk`, `DotnetSdkError`, `ensure_pinned_dotnet_sdk`, `pinned_dotnet_version`, `pinned_global_json`; the child environment; atomic metadata writes |
 | `src/dotnet_sdk/manifest.rs` | Parses and checks `dotnet-sdk.toml` against `global.json`; host detection; acceptance manifests |
-| `src/dotnet_sdk/download*.rs`, `src/dotnet_sdk/archive.rs` | Limited downloads hashed while streaming; confined tar.gz and zip extraction |
 | `src/dotnet_sdk/install.rs` | Cache identity, install lock, completion marker, hostfxr lookup, version probe |
 | `src/dotnet_sdk/control.rs`, `src/dotnet_sdk/workload.rs` | `DotnetSdkControl`; the `wasm-tools` workload install |
 | `dotnet_output` | `EngineBuildSettings`, `WHOLE_ENGINE`, `lock_engine_output_root`, `msbuild_property_arg` |
@@ -114,8 +113,9 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
 
 - First party: `acacia-scripting-core` (`DOTNET_HOSTFXR_MARKER_FILE`),
   `acacia-process-supervisor` (captured runs, cancellation, file locks),
-  `acacia-file-lock`, `acacia-fs`, `acacia-paths`.
-- External: `ureq`, `sha2`, `flate2`, `tar`, `zip`, `toml`, `serde`,
+  `acacia-file-lock`, `acacia-fs`, `acacia-paths`, and `acacia-download`
+  (streaming download, SHA-512 verification and archive extraction).
+- External: `ureq`, `sha2`, `toml`, `serde`,
   `serde_json`, `clap`, `dunce`, `thiserror`.
 - Dependents: `acacia-build`, `acacia-dev-bundle`, `acacia-dev-fixtures`,
   `acacia-editor` and `acacia-editor-host`; the tests of `acacia-script-cs`,
@@ -132,8 +132,7 @@ and brotli directories on `LIBRARY_PATH` for the ILC link.
 ## Testing
 
 - `src/tests/dotnet_sdk/` runs against local fixtures (manifest hosts,
-  extraction, cache reuse, identities, hostfxr, version checks, workload,
-  downloads, cancellation); `src/tests/acacia_sdk/` tests SDK feed lookup
+  cache reuse, identities, hostfxr, version checks, workload, cancellation); `src/tests/acacia_sdk/` tests SDK feed lookup
   and private NuGet config; `src/tests/dotnet_output/`, `nativeaot/`,
   `manifest/`, `macos/`, `tests/integration/acacia_build_bin.rs`.
 - `tests/integration/nativeaot_engine.rs`:

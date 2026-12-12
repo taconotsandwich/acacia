@@ -718,7 +718,7 @@ crates/acacia-script-rs/src/ctx/mod.rs	-	1
 crates/acacia-script-rs/src/fields.rs	-	4
 crates/acacia-script-rs/src/tests/ctx/callback_context.rs	-	2
 crates/acacia-script-rs/src/tests/runners/activity.rs	-	2
-crates/acacia-scripting-build/src/tests/dotnet_sdk/mod.rs	-	4
+crates/acacia-scripting-build/src/tests/dotnet_sdk/mod.rs	-	3
 crates/acacia-scripting-build/tests/integration/nativeaot_engine.rs	-	3
 crates/acacia-scripting-core/src/managed_dispatch/control.rs	-	1
 crates/acacia-scripting-core/src/script_commands.rs	-	2
