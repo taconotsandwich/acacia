@@ -5,16 +5,24 @@ using WindowState = Acacia.Editor.EditorPluginBootstrap.EditorWindowState;
 
 namespace Acacia.Editor.Tests;
 
-public sealed class EditorWindowStateProvidersTests
+public sealed class EditorWindowStateProvidersTests : IDisposable
 {
+    private readonly string _directory = Path.Combine(
+        Path.GetTempPath(), "acacia-window-provider-tests-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory))
+            Directory.Delete(_directory, recursive: true);
+    }
+
     [Theory]
     [InlineData("Rust")]
     [InlineData("Linked")]
     public void Managed_reads_ignore_native_entries_and_writes_preserve_them_with_independent_keys(string provider)
     {
-        string directory = Path.Combine(Path.GetTempPath(), "acacia-window-provider-tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
-        string file = Path.Combine(directory, "window-state.bin");
+        Directory.CreateDirectory(_directory);
+        string file = Path.Combine(_directory, "window-state.bin");
         byte[] payload = new byte[] { 7, 42 };
         using var bodyStream = new MemoryStream();
         using (var writer = new BinaryWriter(bodyStream, Encoding.UTF8, leaveOpen: true))

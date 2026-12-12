@@ -19,7 +19,7 @@ public sealed class EditorWindowTreeStateTests
     [Fact]
     public void Window_state_survives_the_store_and_a_bad_value_drops_it_with_one_warning()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "acacia-window-tree-state", Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(Path.GetTempPath(), "acacia-window-tree-state-" + Guid.NewGuid().ToString("N"));
         var location = new EditorWindowStateLocation("project", Path.Combine(directory, "window-state.bin"));
         var paths = new[] { typeof(StateWindow).Assembly.Location };
         try

@@ -4,10 +4,19 @@ using WindowState = Acacia.Editor.EditorPluginBootstrap.EditorWindowState;
 
 namespace Acacia.Editor.Tests;
 
-public sealed class EditorWindowStateStoreTests
+public sealed class EditorWindowStateStoreTests : IDisposable
 {
-    private static EditorWindowStateLocation Location(string identity = "project") => new(identity,
-        Path.Combine(Path.GetTempPath(), "acacia-window-state-tests", Guid.NewGuid().ToString("N"), "window-state.bin"));
+    private readonly string _root = Path.Combine(
+        Path.GetTempPath(), "acacia-window-state-tests-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+            Directory.Delete(_root, recursive: true);
+    }
+
+    private EditorWindowStateLocation Location(string identity = "project") => new(identity,
+        Path.Combine(_root, Guid.NewGuid().ToString("N"), "window-state.bin"));
 
     private static WindowState State(byte value = 42) => new("window", "window", "Fixture:Window", new[] { value });
 
