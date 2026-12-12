@@ -136,3 +136,135 @@ fn a_blank_text_node_still_lays_out_lines_when_breaks_are_preserved() {
         collapsed.lines.len()
     );
 }
+
+#[test]
+fn nowrap_keeps_inline_blocks_and_replaced_boxes_on_one_line() {
+    let html = concat!(
+        "<style>",
+        "html, body { margin: 0; }",
+        "#row { display: block; width: 120px; white-space: nowrap; font-size: 16px; line-height: 20px; }",
+        ".chip { display: inline-block; width: 60px; height: 20px; }",
+        "</style>",
+        "<div id=\"row\">",
+        "<span id=\"a\" class=\"chip\"></span>",
+        "<canvas id=\"b\" width=\"60\" height=\"20\"></canvas>",
+        "<span id=\"c\" class=\"chip\"></span>",
+        "</div>"
+    );
+    let (world, entity) = input_canvas(html, 400, 200);
+    let state = canvas(&world, entity);
+    let a = state.layout_rect(node_index(&world, entity, "#a")).unwrap();
+    let b = state.layout_rect(node_index(&world, entity, "#b")).unwrap();
+    let c = state.layout_rect(node_index(&world, entity, "#c")).unwrap();
+    assert!((a.y - b.y).abs() < 0.5, "a.y={} b.y={}", a.y, b.y);
+    assert!((b.y - c.y).abs() < 0.5, "b.y={} c.y={}", b.y, c.y);
+    assert!(b.x >= a.x + a.width - 0.5, "b.x={} a.right={}", b.x, a.x + a.width);
+    assert!(c.x >= b.x + b.width - 0.5, "c.x={} b.right={}", c.x, b.x + b.width);
+    assert!(c.x + c.width > 120.0, "cluster should overflow 120px container");
+}
+
+#[test]
+fn nowrap_span_wraps_label_and_box_together_as_one_unit() {
+    let html = concat!(
+        "<style>",
+        "html, body { margin: 0; }",
+        "#host { display: block; width: 140px; font-size: 16px; line-height: 20px; }",
+        "#unit { white-space: nowrap; }",
+        "</style>",
+        "<div id=\"host\">prefix text ",
+        "<span id=\"unit\">label <canvas id=\"icon\" width=\"60\" height=\"20\"></canvas></span>",
+        "</div>"
+    );
+    let (world, entity) = input_canvas(html, 400, 200);
+    let state = canvas(&world, entity);
+    let host = state.layout_rect(node_index(&world, entity, "#host")).unwrap();
+    let icon = state.layout_rect(node_index(&world, entity, "#icon")).unwrap();
+    let unit_node = node_index(&world, entity, "#unit");
+    let label_text = state.dom().node(unit_node).children[0];
+    let host_node = node_index(&world, entity, "#host");
+    assert!(state.inline_layout.contexts.contains_key(&host_node));
+    let label_shape = state.shaped_text.get(&label_text).expect("label text shaped");
+    assert_eq!(label_shape.lines.len(), 1, "label should stay on one line");
+    let label_rect = state.layout_rect(label_text).expect("label text rect");
+    assert!(
+        label_rect.y >= host.y + 15.0,
+        "nowrap unit should wrap onto the second line: label_rect={label_rect:?}, host={host:?}"
+    );
+    assert!(
+        (icon.y - label_rect.y).abs() < 6.0,
+        "icon (y={}) must stay on the same line as label (y={})",
+        icon.y,
+        label_rect.y
+    );
+    assert!(
+        icon.x >= label_rect.x + label_rect.width - 1.0,
+        "icon.x={} should follow label right={}",
+        icon.x,
+        label_rect.x + label_rect.width
+    );
+}
+
+#[test]
+fn pre_keeps_boxes_on_same_line_until_authored_newline() {
+    let html = concat!(
+        "<style>",
+        "html, body { margin: 0; }",
+        "#host { display: block; width: 100px; white-space: pre; font-size: 16px; line-height: 20px; }",
+        "</style>",
+        "<div id=\"host\">a<canvas id=\"first\" width=\"70\" height=\"20\"></canvas>b\n",
+        "c<canvas id=\"second\" width=\"70\" height=\"20\"></canvas>d</div>"
+    );
+    let (world, entity) = input_canvas(html, 400, 200);
+    let state = canvas(&world, entity);
+    let first = state.layout_rect(node_index(&world, entity, "#first")).unwrap();
+    let second = state.layout_rect(node_index(&world, entity, "#second")).unwrap();
+    let host = state.layout_rect(node_index(&world, entity, "#host")).unwrap();
+    assert!(
+        second.y >= first.y + 15.0,
+        "authored newline should place second box on next line: first.y={}, second.y={}",
+        first.y,
+        second.y
+    );
+    let host_node = node_index(&world, entity, "#host");
+    let ctx = state
+        .inline_layout
+        .contexts
+        .get(&host_node)
+        .expect("host establishes IFC");
+    assert!(
+        (first.y - host.y).abs() < 6.0,
+        "first box should stay on line 1 despite overflowing: first.y={}, host.y={}",
+        first.y,
+        host.y
+    );
+    assert!(
+        ctx.max_content_size[0] > 70.0,
+        "first line width should exceed container width"
+    );
+}
+
+#[test]
+fn normal_parent_allows_wrap_between_adjacent_nowrap_spans() {
+    let html = concat!(
+        "<style>",
+        "html, body { margin: 0; }",
+        "#host { display: block; width: 110px; white-space: normal; font-size: 16px; line-height: 20px; }",
+        ".nw { white-space: nowrap; }",
+        ".chip { display: inline-block; width: 70px; height: 20px; }",
+        "</style>",
+        "<div id=\"host\">",
+        "<span class=\"nw\"><span id=\"a\" class=\"chip\"></span></span>",
+        "<span class=\"nw\"><span id=\"b\" class=\"chip\"></span></span>",
+        "</div>"
+    );
+    let (world, entity) = input_canvas(html, 400, 200);
+    let state = canvas(&world, entity);
+    let a = state.layout_rect(node_index(&world, entity, "#a")).unwrap();
+    let b = state.layout_rect(node_index(&world, entity, "#b")).unwrap();
+    assert!(
+        b.y >= a.y + 15.0,
+        "normal common ancestor must allow wrapping between nowrap spans: a.y={}, b.y={}",
+        a.y,
+        b.y
+    );
+}

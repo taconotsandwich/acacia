@@ -14,6 +14,7 @@ mod inputs;
 mod install;
 mod lines;
 pub(crate) mod structure;
+mod wrapping;
 
 pub(crate) use cache::FormatCache;
 pub(crate) use inputs::style_changed;
