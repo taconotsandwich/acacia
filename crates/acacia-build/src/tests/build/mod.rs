@@ -37,6 +37,8 @@ mod native_build;
 mod native_plugin_control;
 mod native_plugin_prebuilt;
 mod native_plugin_staging;
+#[cfg(feature = "acacia-ui")]
+mod stale_outputs;
 
 fn fixture_import_worker_path() -> PathBuf {
     use acacia_paths::install::{InstallLayout, Tool};
