@@ -23,6 +23,23 @@ fn discovery_metadata_defaults_to_a_bounded_headless_application() {
 }
 
 #[test]
+fn non_finite_parameters_arrive_as_the_named_literals_the_managed_writer_emits() {
+    let test: TestDescriptor = serde_json::from_value(json!({
+        "id": "math::edge", "name": "edge", "language": "csharp",
+        "source": { "file": "tests/Math.cs", "line": 3 },
+        "parameters": ["NaN", "Infinity", "-Infinity", 1.5]
+    }))
+    .unwrap();
+    test.validate().unwrap();
+    assert_eq!(
+        test.parameters,
+        [json!("NaN"), json!("Infinity"), json!("-Infinity"), json!(1.5)]
+    );
+    let encoded = serde_json::to_value(&test).unwrap();
+    assert_eq!(serde_json::from_value::<TestDescriptor>(encoded).unwrap(), test);
+}
+
+#[test]
 fn invalid_clock_and_budget_metadata_is_rejected_before_execution() {
     for delta in [0.0, -1.0, f32::NAN, f32::INFINITY, 0.2] {
         let mut test = descriptor();
