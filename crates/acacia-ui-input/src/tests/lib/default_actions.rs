@@ -2,7 +2,8 @@
 //! names for it, and a listener that cancels it stops it (DOM §2.10): a
 //! click's activation, with the checkedness its checkbox or radio took as
 //! it was dispatched put back (HTML §4.10.5.5), a reset, a built-in command,
-//! a popup's submission, and what a key activates or submits.
+//! a popup's submission, what a key activates or submits, and what
+//! assistive technology's click activates.
 
 use super::*;
 
@@ -282,4 +283,40 @@ fn a_canceled_keydown_in_a_field_does_not_submit_its_form() {
     let nodes = |what| -> Vec<u32> { records(&world, from, what).into_iter().map(|(node, _)| node).collect() };
     assert_eq!(nodes(CLICK), [go]);
     assert_eq!(nodes(SUBMIT), [name, signin]);
+}
+
+/// An invoke from assistive technology is a click, as a browser makes one:
+/// a listener that cancels it puts the checkbox back, and let through, the
+/// box changes as any click changes it.
+#[test]
+fn a_canceled_click_from_assistive_technology_changes_nothing() {
+    let (mut world, canvas) = accessible_canvas(PAGE, 300, 400, 1.0);
+    publish(&mut world).expect("the first frame states everything");
+    let checkbox = node_index(&world, canvas, "#box");
+    let id = platform_id(&world, canvas, "box");
+
+    let from = cursor(&world);
+    ask(&mut world, id, WindowAccessibilityRequest::Invoke);
+    assert!(
+        checked(&world, canvas, checkbox),
+        "the checkbox changes as the click is dispatched"
+    );
+    let click = heard(&world, from, CLICK, checkbox);
+    assert!(prevent(&mut world, canvas, click));
+    ui_default_action_system(&mut world);
+    assert!(!checked(&world, canvas, checkbox));
+    assert_eq!(reported(&world, from), [(checkbox, UiEventId::Click)]);
+
+    let from = cursor(&world);
+    ask(&mut world, id, WindowAccessibilityRequest::Invoke);
+    ui_default_action_system(&mut world);
+    assert!(checked(&world, canvas, checkbox));
+    assert_eq!(
+        reported(&world, from),
+        [
+            (checkbox, UiEventId::Click),
+            (checkbox, UiEventId::Input),
+            (checkbox, UiEventId::Change)
+        ]
+    );
 }

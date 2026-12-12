@@ -12,9 +12,10 @@
 //! it was published.
 //!
 //! A default that publishes a further cancelable event (a click's activation
-//! submitting a form, a key's firing a click) holds that event's default in
-//! turn when something listens to it: its scripts see it on the next frame,
-//! so each such hop costs one frame and every other hop none.
+//! submitting a form, a key's or assistive technology's firing a click)
+//! holds that event's default in turn when something listens to it: its
+//! scripts see it on the next frame, so each such hop costs one frame and
+//! every other hop none.
 
 use std::ops::Range;
 
@@ -253,7 +254,7 @@ fn run(
             let Some(target) = resolve(state, target) else {
                 return;
             };
-            publish::activate_by_keys(state, stream, canvas, window, modifiers, target, click, select_host);
+            publish::activate_without_pointer(state, stream, canvas, window, modifiers, target, click, select_host);
         }
         DefaultAction::ImplicitSubmit { field } => {
             if let Some(field) = resolve(state, field) {

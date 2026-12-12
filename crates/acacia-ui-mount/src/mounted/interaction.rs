@@ -125,7 +125,8 @@ pub enum DefaultAction {
     /// A click's activation behaviour: invoke `target` as the click would.
     Activate {
         target: UiElementId,
-        /// The clicking pointer; none for a click keys made.
+        /// The clicking pointer; none for a click keys or assistive
+        /// technology made.
         pointer: Option<PointerActivation>,
         /// The checkedness the click changed as it was dispatched, which a
         /// cancel puts back.

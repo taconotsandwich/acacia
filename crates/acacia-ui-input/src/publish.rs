@@ -187,10 +187,10 @@ fn push_form_reset(
     );
 }
 
-/// Report `click` at `target` for an activation by keys. HTML fires it as a
-/// synthetic click: no pointer and no button, at no position, with a
-/// `detail` (click count) of 0.
-fn push_keyboard_click(
+/// Report `click` at `target` for an activation by keys or assistive
+/// technology. HTML fires it as a synthetic click: no pointer and no button,
+/// at no position, with a `detail` (click count) of 0.
+fn push_synthetic_click(
     state: &MountedUiInstance,
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
@@ -222,11 +222,11 @@ fn push_keyboard_click(
     );
 }
 
-/// Activate `target` as keys do: report a synthetic `click` at it when HTML
-/// fires one, then run its activation behaviour, or hold it while a listener
-/// of that `click` may cancel it.
+/// Activate `target` as keys and assistive technology do: report a synthetic
+/// `click` at it when HTML fires one, then run its activation behaviour, or
+/// hold it while a listener of that `click` may cancel it.
 #[allow(clippy::too_many_arguments)]
-pub(super) fn activate_by_keys(
+pub(super) fn activate_without_pointer(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
@@ -238,7 +238,7 @@ pub(super) fn activate_by_keys(
 ) {
     if click {
         let from = default_action::cursor(stream.as_deref());
-        push_keyboard_click(state, stream.as_deref_mut(), canvas, window, modifiers, target);
+        push_synthetic_click(state, stream.as_deref_mut(), canvas, window, modifiers, target);
         let key = UiEventId::Click.at(UiEventPhase::End);
         if let Some(records) = default_action::listened(state, stream.as_deref(), target, key, from) {
             default_action::hold_activation(state, vec![records], modifiers, target, None);
@@ -246,6 +246,17 @@ pub(super) fn activate_by_keys(
         }
     }
     invoke(state, stream, canvas, window, modifiers, target, select_host);
+}
+
+/// Whether HTML activates `target` by firing `click` at it: a button, a
+/// checkbox, a radio, a summary or a link. Rows, columns and elements that
+/// only carry a command are Acacia's own and activate without one.
+pub(super) fn clicks_when_activated(view: MountedDom<'_>, target: u32) -> bool {
+    match control_kind(view, target) {
+        Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio | ControlKind::Disclosure) => true,
+        Some(_) => false,
+        None => controls::is_link(view, target),
+    }
 }
 
 fn invoke_text_input(

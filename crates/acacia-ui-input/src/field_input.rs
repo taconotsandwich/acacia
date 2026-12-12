@@ -313,7 +313,7 @@ pub(super) fn submit_implicitly(
 ) {
     match controls::form::implicit_submission(state.view(), focused) {
         Some(controls::form::ImplicitSubmission::Activate(button)) => {
-            super::publish::activate_by_keys(state, stream, canvas, window, modifiers, button, true, None);
+            super::publish::activate_without_pointer(state, stream, canvas, window, modifiers, button, true, None);
         }
         Some(controls::form::ImplicitSubmission::Submit(form)) => {
             super::publish::push_form_submit(

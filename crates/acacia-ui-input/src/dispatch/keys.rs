@@ -7,7 +7,9 @@ use acacia_ui_api::{
 
 use acacia_ui_mount::mounted::interaction::DefaultAction;
 
-use super::super::publish::{activate_by_keys, invoke, keyboard_target, push_number_changed, push_number_input};
+use super::super::publish::{
+    activate_without_pointer, clicks_when_activated, invoke, keyboard_target, push_number_changed, push_number_input,
+};
 use super::super::routing::RoutedFrame;
 use super::super::scrolling::Scrolling;
 use super::super::{collection, default_action, field_input, navigate, panels, select, split};
@@ -228,7 +230,7 @@ fn command(
     {
         let click = clicks_when_activated(state.view(), target);
         if keys_heard.is_empty() {
-            activate_by_keys(state, stream, entity, window, key_modifiers, target, click, select_host);
+            activate_without_pointer(state, stream, entity, window, key_modifiers, target, click, select_host);
         } else {
             let target_id = state.identify(target);
             let action = DefaultAction::KeyActivate {
@@ -240,17 +242,6 @@ fn command(
         return Some(target);
     }
     None
-}
-
-/// Whether HTML activates `target` by firing `click` at it: a button, a
-/// checkbox, a radio, a summary or a link. Rows, columns and elements that
-/// only carry a command are Acacia's own and activate without one.
-fn clicks_when_activated(view: MountedDom<'_>, target: u32) -> bool {
-    match control_kind(view, target) {
-        Some(ControlKind::Button | ControlKind::Toggle | ControlKind::Radio | ControlKind::Disclosure) => true,
-        Some(_) => false,
-        None => controls::is_link(view, target),
-    }
 }
 
 /// Report `contextmenu` at the focused element when a key asked for its
