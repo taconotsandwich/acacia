@@ -114,7 +114,7 @@ fn a_ranged_fields_slider_sets_its_value() {
     };
     let hp = row(&mut app, &thread, entity, "hp");
     let slider = rect(&app, entity, fields::element(&app, entity, &hp, "field-range"));
-    // The track runs inside the slider's 6px padding.
+    // The knob's centre travels the slider less half its 12px knob at each end.
     let track = [slider[0] + 6.0, slider[2] - 12.0];
     let middle = slider[1] + slider[3] / 2.0;
     click_at(&mut app, [track[0] + track[1] * 0.75, middle]);
