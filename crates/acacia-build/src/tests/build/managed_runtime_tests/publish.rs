@@ -244,7 +244,7 @@ fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     std::fs::write(cache_normal_obj.join("keep.txt"), "keep").unwrap();
     std::fs::write(release_browser_obj.join("keep.txt"), "keep").unwrap();
 
-    clean_browser_wasm_publish_cache(&context, &csproj, "Debug").unwrap();
+    prepare_browser_wasm_publish_cache(&context, &csproj, "Debug").unwrap();
 
     assert!(!browser_bin.exists());
     assert!(!browser_obj.exists());

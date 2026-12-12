@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use acacia_scripting_build::{DotnetSdk, msbuild_property_arg};
 
 use super::browser_wasm::{
-    clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime, stage_relinked_browser_native_assets,
+    prepare_browser_wasm_publish_cache, stage_browser_wasm_release_runtime, stage_relinked_browser_native_assets,
 };
 use super::dotnet_command::build_failure;
 use super::dotnet_output::{DotnetOutput, browser_engine_settings};
@@ -65,7 +65,7 @@ pub(super) fn build_web_csharp_project(
     let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
     let browser_exports_arg = msbuild_absolute_path(&browser_exports_cs)?;
 
-    clean_browser_wasm_publish_cache(ctx, csproj, configuration)?;
+    let cache_arg = prepare_browser_wasm_publish_cache(ctx, csproj, configuration)?;
 
     dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
     let dotnet_output = DotnetOutput::acquire(ctx, &browser_engine_settings(&package_defines))?;
@@ -88,6 +88,7 @@ pub(super) fn build_web_csharp_project(
             .arg("-p:InvariantGlobalization=true")
             .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
             .arg("-p:WasmBuildNative=true")
+            .arg(cache_arg)
             .arg(format!("-p:WasmEnableThreads={}", ctx.uses_audio_worklet()))
             .arg(format!("-p:WasmMainJSPath={}", host_js_arg.display()))
             .args(&sdk_args)

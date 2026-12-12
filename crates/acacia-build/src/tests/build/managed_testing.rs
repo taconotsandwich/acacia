@@ -27,6 +27,13 @@ fn managed_test_build_publishes_editor_script_metadata() {
     )
     .unwrap();
     let csproj = acacia_project::scaffold::ensure_csproj(&project_dir, "managed-tests").unwrap();
+    std::fs::write(
+        csproj.with_file_name("EditorProbe.cs"),
+        "internal static class EditorProbe {
+            internal static bool IsPlaying => Acacia.Editor.EditorApplication.IsPlaying;
+        }",
+    )
+    .unwrap();
 
     let scripts = compile_managed_project_tests(
         &project_dir,
@@ -42,6 +49,7 @@ fn managed_test_build_publishes_editor_script_metadata() {
     let entry_assembly = acacia_project::scaffold::csproj_assembly_name(&csproj);
     let dll = scripts.join(format!("{entry_assembly}.dll"));
     assert!(entries.lines().any(|entry| Path::new(entry) == dll));
+    assert!(scripts.join("Acacia.Editor.dll").is_file());
     assert!(scripts.join("script_fields.rs").is_file());
     let cache_dir = acacia_paths::project_cache_dir(&project_dir);
     assert!(!cache_dir.join("script-metadata/game-assemblies.txt").exists());

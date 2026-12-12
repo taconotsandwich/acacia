@@ -53,7 +53,12 @@ fn browser_relinked_staging_and_cleanup_follow_the_selected_build_cache() {
                 if testing { "test" } else { "ordinary" },
             );
         }
-        clean_browser_wasm_publish_cache(&context, &scripts.join("Game.csproj"), "Debug").unwrap();
+        let cache_arg = prepare_browser_wasm_publish_cache(&context, &scripts.join("Game.csproj"), "Debug").unwrap();
+        let expected_root = dunce::canonicalize(selected_cache.parent().unwrap()).unwrap();
+        assert_eq!(
+            cache_arg,
+            format!("-p:AcaciaCacheDir={}{MAIN_SEPARATOR}", expected_root.display()),
+        );
         assert_eq!(ordinary_native.exists(), testing);
         assert_eq!(test_native.exists(), !testing);
         assert_eq!(local_native.exists(), testing);

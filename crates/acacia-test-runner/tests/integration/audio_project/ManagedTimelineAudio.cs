@@ -247,8 +247,10 @@ public sealed class ManagedTimelineAudio
             player.Play();
             ExpectRamp(await SeekAndTick(1f), "a voice on a player about to go");
 
-            player.Node.Destroy();
+            Node playerNode = player.Node;
+            playerNode.Destroy();
             await test.Wait.Frames(3);
+            Expect.False(playerNode.IsAlive, "the player's node was destroyed");
             Audio.Render(Block);
             ExpectSilent("after the player's node was destroyed");
         }

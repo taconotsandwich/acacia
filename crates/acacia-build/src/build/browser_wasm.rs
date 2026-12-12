@@ -1,7 +1,8 @@
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{MAIN_SEPARATOR, Path};
 
 use acacia_fs::{WalkOptions, walk_files};
+use acacia_scripting_build::msbuild_property_arg;
 
 use super::{BuildContext, CliError, managed_msbuild::script_build_cache_dir};
 
@@ -12,11 +13,11 @@ const RELEASE_RUNTIME_FILES: [&str; 4] = [
     "dotnet.runtime.js",
 ];
 
-pub(super) fn clean_browser_wasm_publish_cache(
+pub(super) fn prepare_browser_wasm_publish_cache(
     ctx: &BuildContext,
     csproj: &Path,
     configuration: &str,
-) -> Result<(), CliError> {
+) -> Result<String, CliError> {
     let cache_dir = script_build_cache_dir(ctx);
     for directory in ["bin", "obj"] {
         if ctx.test_host.is_none()
@@ -27,7 +28,9 @@ pub(super) fn clean_browser_wasm_publish_cache(
         remove_browser_wasm_dirs_for_configuration(&cache_dir.join(directory), configuration)?;
     }
 
-    Ok(())
+    // Acacia.Sdk appends the scripts or project-tests subdirectory to this root.
+    let cache_root = format!("{}{MAIN_SEPARATOR}", ctx.cache_dir.display());
+    Ok(msbuild_property_arg("AcaciaCacheDir", &cache_root))
 }
 
 fn remove_browser_wasm_dirs_for_configuration(root: &Path, configuration: &str) -> Result<(), CliError> {

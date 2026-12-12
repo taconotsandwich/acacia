@@ -3,11 +3,24 @@ use std::{fs, path::Path};
 use acacia_test::{TestHost, TestLanguage};
 use acacia_test_runner::{TestRunRequest, TestRuntime};
 
+use crate::support::managed_project::configure_dotnet_project;
+
 #[path = "bank_assets.rs"]
 mod bank_assets;
 
 #[path = "managed_abi.rs"]
 mod managed_abi;
+
+#[test]
+fn managed_audio_fixture_has_the_project_sdk_pin() {
+    let directory = tempfile::tempdir().unwrap();
+    let project = directory.path();
+    super::write_project(project);
+    add_to_project(project);
+
+    assert!(project.join("global.json").is_file());
+    acacia_project::scaffold::write_dotnet_global_json(project).expect("accept the managed audio fixture's SDK pin");
+}
 
 #[test]
 #[ignore = "compiles C# and runs both audio APIs in the production script host"]
@@ -345,9 +358,5 @@ pub(super) fn add_to_project(project: &Path) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, source).unwrap();
     }
-    fs::write(
-        project.join("global.json"),
-        acacia_scripting_build::pinned_global_json(),
-    )
-    .unwrap();
+    configure_dotnet_project(project);
 }

@@ -83,7 +83,6 @@ impl ManagedSdkBuildProps<'_> {
                     .into_owned(),
             ));
             if let Some(editor_dll) = &tests.editor_dll {
-                props.push(("AcaciaEditor".to_string(), "true".to_string()));
                 props.push((
                     "AcaciaEditorAssembly".to_string(),
                     msbuild_absolute_path(editor_dll)?.to_string_lossy().into_owned(),

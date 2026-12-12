@@ -1,5 +1,3 @@
-use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
-
 use super::*;
 
 #[test]
@@ -253,6 +251,8 @@ fn zones_are_owned_by_the_packages_that_enable_their_dimension() {
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
 fn validate_enabled_packages_gates_on_owner_availability() {
+    use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
     let authoring = authoring_components();
     let authored = &*format!(
         r#"[node_file]

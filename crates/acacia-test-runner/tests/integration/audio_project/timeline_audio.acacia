@@ -4,8 +4,15 @@ name = "Timeline audio"
 format_version = 0
 
 [[node]]
+id = "b0000000-0000-0000-0000-000000000003"
+name = "Timeline audio root"
+dimension = "general"
+order = 0
+
+[[node]]
 id = "b0000000-0000-0000-0000-000000000002"
 name = "Timeline player"
+parent = "b0000000-0000-0000-0000-000000000003"
 dimension = "general"
 order = 0
 

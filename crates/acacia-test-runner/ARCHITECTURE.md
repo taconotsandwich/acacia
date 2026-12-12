@@ -125,7 +125,9 @@ Package: none. Zone: tooling.
   (`native_project`, `managed_project`, `managed_editor_project`,
   `player_project`, `managed_player_project`, `managed_web_project`,
   `audio_project`, `video_project`) that build and run real fixture
-  projects; `examples/video_packaged.rs` prepares packaged video images.
+  projects. Managed fixtures use the project SDK pin and local MSBuild
+  props so engine checkout exclusions cannot hide fixture sources.
+  `examples/video_packaged.rs` prepares packaged video images.
 - Steps: `fast.test-framework-runner`, `fast.test-framework-runner-docs`;
   the project steps `editor.project-tests-native`,
   `editor.project-tests-audio-native`, `coreclr.project-tests-managed`,

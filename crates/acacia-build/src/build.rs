@@ -131,7 +131,7 @@ use assets::{
     step_validate_project_audio_buses,
 };
 #[cfg(test)]
-use browser_wasm::{clean_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
+use browser_wasm::{prepare_browser_wasm_publish_cache, stage_browser_wasm_release_runtime};
 use bundle_step::step_bundle;
 use content_groups::{step_generate_catalog, step_pack_content_groups};
 pub use context::{BuildContext, OwnedHostSelection};
