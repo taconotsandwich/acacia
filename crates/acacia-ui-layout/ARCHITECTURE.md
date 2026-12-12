@@ -121,10 +121,16 @@ Package: `acacia-ui`. Zone: runtime.
    value changes, so a stable table stays cached.
 8. A collapsed (`visibility: collapse`) row or column is sized with the
    others and then takes no space; a cell that starts in one is hidden.
-9. `DirtyFlags` has no compositing flag: `UiDamage::LAYOUT` and
-   `UiDamage::PAINT` map to `LAYOUT_DIRTY` and `PAINT_DIRTY`, and a
-   composited change goes to the compositor through the transition
-   runtime.
+9. Block flow collapses vertical margins by CSS 2.1 §8.3.1: the root
+   keeps its children's margins inside it, as do boxes that establish a
+   formatting context (`overflow` other than `visible` or `clip`,
+   floats, positioned boxes, `flow-root` and the inline-level and table
+   displays), padding, borders, a definite height or a `min-height` that
+   sets the height.
+10. `DirtyFlags` has no compositing flag: `UiDamage::LAYOUT` and
+    `UiDamage::PAINT` map to `LAYOUT_DIRTY` and `PAINT_DIRTY`, and a
+    composited change goes to the compositor through the transition
+    runtime.
 
 ## Dependencies
 
@@ -140,8 +146,8 @@ Package: `acacia-ui`. Zone: runtime.
   flow, box sizing, gaps, implicit and named tracks, overflow and
   scrollbar gutters, containing blocks, rounding, `calc()`, the
   edges, parent and baseline revisions a laid-out box reports
-  (`src/tests/lib/edges.rs`), and table layout
-  (`src/tests/lib/tables.rs`); `src/tests/order/` covers
+  (`src/tests/lib/edges.rs`), table layout (`src/tests/lib/tables.rs`)
+  and margin collapsing (`src/tests/lib/margins.rs`); `src/tests/order/` covers
   `VisualOrder`; `src/tests/convert.rs` covers the style conversion.
 - Step: `breadth.acacia-ui-layout`.
 

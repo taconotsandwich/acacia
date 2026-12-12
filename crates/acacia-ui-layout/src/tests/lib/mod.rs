@@ -15,6 +15,7 @@ include!("rounding.rs");
 include!("containing_blocks.rs");
 include!("edges.rs");
 include!("tables.rs");
+include!("margins.rs");
 
 #[test]
 fn basic_flex_column_layout() {
