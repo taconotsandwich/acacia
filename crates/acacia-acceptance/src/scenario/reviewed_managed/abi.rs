@@ -1,10 +1,7 @@
 use super::artifact::{ManagedProducerFileArtifact, ManagedWorkerArtifact, ManagedWorkerResult};
 use crate::{ObservationUnit, ObservationValue};
 
-/// Managed ABI version 1 in the low 16 bits plus the editor capability above
-/// them. Derived here from the reviewed handshake definition rather than read
-/// from the production constants: the fixture engine assembly is built with
-/// `AcaciaEditor=true`, so it must advertise the editor capability.
+/// The fixture engine assembly advertises the managed ABI and editor capability.
 const REVIEWED_MANAGED_ABI: i32 =
     acacia_script_cs::hosting::abi::MANAGED_ABI_VERSION | acacia_script_cs::hosting::abi::MANAGED_ABI_EDITOR_CAPABILITY;
 const ENGINE_ASSEMBLY_ROLE: &str = "engine-assembly";
