@@ -397,7 +397,10 @@ fn an_expanded_node_keeps_the_line_its_body_was_authored_on() {
     let markup = "<html>\n<body>\n<acacia-component name=\"x-badge\">\n<span>hi</span>\n</acacia-component>\n<x-badge></x-badge>\n</body>\n</html>\n";
     let document = compile(markup).expect("the document compiles");
 
-    let span = body_children(&document)[0];
+    let span = body_children(&document)
+        .into_iter()
+        .find(|&child| document.element(child).is_some())
+        .unwrap();
     assert_eq!(
         document.source().line(span),
         Some(4),

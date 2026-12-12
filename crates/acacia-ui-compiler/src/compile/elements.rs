@@ -14,10 +14,9 @@ use acacia_ui_core::compiled::{
     CompiledPackageElement, CompiledPackageRequirement, CompiledStringId, CompiledTextSlot, bound_property,
     writable_text_slot,
 };
-use acacia_ui_core::dom::is_inline_level_element;
 
 use crate::compile::DocumentBuilder;
-use crate::compile::component::{COMPONENT_LINK_REL, COMPONENT_TAG, ComponentDefinitions, SLOT_ATTRIBUTE, SLOT_TAG};
+use crate::compile::component::{COMPONENT_LINK_REL, COMPONENT_TAG, SLOT_ATTRIBUTE, SLOT_TAG};
 use crate::compile::template::{ITEM_KEY_ATTRIBUTE, ITEM_TEMPLATE_ATTRIBUTE, ITEMS_ATTRIBUTE, TEMPLATE_TAG};
 use crate::diagnostic::UiCompileErrorKind;
 use crate::source::{LOCAL_ID_ATTRIBUTE, UiSourceDocument, UiSourceElement, UiSourceNodeKind, UiSourceRange};
@@ -52,7 +51,6 @@ impl DocumentBuilder<'_> {
         source: &UiSourceDocument,
         index: u32,
         parent: Option<CompiledNodeId>,
-        siblings: &[u32],
         out: &mut Vec<CompiledNodeId>,
     ) {
         let Some(node) = source.node(index) else {
@@ -77,10 +75,12 @@ impl DocumentBuilder<'_> {
                 _ => {}
             }
         }
-        if node.text().is_some_and(|text| text.trim().is_empty())
-            && holds_elements(source, siblings)
-            && !(separates_elements(source, index, siblings)
-                && may_share_a_line(source, index, siblings, &self.components))
+        // SVG renders no character data outside text content elements, and
+        // the SVG subset has none, so whitespace in an `<svg>` is never seen.
+        if node
+            .text()
+            .is_some_and(|text| text.bytes().all(|byte| byte.is_ascii_whitespace()))
+            && within_svg(source, index)
         {
             return;
         }
@@ -336,8 +336,7 @@ impl DocumentBuilder<'_> {
         Some(name)
     }
 
-    /// Compile every child, dropping boundary indentation while retaining
-    /// whitespace that may separate inline siblings after styles resolve.
+    /// Compile every child, retaining text for the resolved CSS white-space mode.
     fn compile_children(&mut self, source: &UiSourceDocument, index: u32, id: CompiledNodeId) -> Vec<CompiledNodeId> {
         let Some(node) = source.node(index) else {
             return Vec::new();
@@ -345,55 +344,23 @@ impl DocumentBuilder<'_> {
         let children = node.children.clone();
         let mut compiled = Vec::with_capacity(children.len());
         for child in &children {
-            self.compile_child(source, *child, Some(id), &children, &mut compiled);
+            self.compile_child(source, *child, Some(id), &mut compiled);
         }
         compiled
     }
 }
 
-/// Whether a child mounts or expands into content. Definitions do not
-/// contribute a box or text that neighboring whitespace could separate.
-fn holds_elements(source: &UiSourceDocument, children: &[u32]) -> bool {
-    children.iter().any(|child| {
-        source
-            .node(*child)
-            .and_then(|child| child.element())
-            .is_some_and(|element| !matches!(element.tag.as_str(), COMPONENT_TAG | TEMPLATE_TAG))
+/// Whether the node at `index` sits inside an `<svg>`.
+fn within_svg(source: &UiSourceDocument, index: u32) -> bool {
+    std::iter::successors(source.node(index).and_then(|node| node.parent), |&ancestor| {
+        source.node(ancestor).and_then(|node| node.parent)
     })
-}
-
-fn separates_elements(source: &UiSourceDocument, index: u32, siblings: &[u32]) -> bool {
-    let Some(position) = siblings.iter().position(|child| *child == index) else {
-        return false;
-    };
-    holds_elements(source, &siblings[..position]) && holds_elements(source, &siblings[position + 1..])
-}
-
-/// Whether whitespace among `siblings` can land inside a paragraph, which takes
-/// text or nothing but inline elements. Any other sibling leaves them boxes that
-/// the whitespace does not separate. What an expansion holds mounts beside
-/// whatever its use site holds, so only its own use can tell.
-fn may_share_a_line(
-    source: &UiSourceDocument,
-    index: u32,
-    siblings: &[u32],
-    components: &ComponentDefinitions,
-) -> bool {
-    let parent = source
-        .node(index)
-        .and_then(|node| node.parent)
-        .and_then(|parent| source.node(parent))
-        .and_then(|parent| parent.element());
-    let nodes = || siblings.iter().filter_map(|sibling| source.node(*sibling));
-    parent.is_none_or(|parent| is_inline_level_element(&parent.tag) || expands(&parent.tag, components))
-        || nodes().any(|node| node.text().is_some_and(|text| !text.trim().is_empty()))
-        || nodes()
-            .filter_map(|node| node.element())
-            .all(|element| is_inline_level_element(&element.tag) || expands(&element.tag, components))
-}
-
-fn expands(tag: &str, components: &ComponentDefinitions) -> bool {
-    matches!(tag, COMPONENT_TAG | SLOT_TAG | TEMPLATE_TAG) || components.contains(tag)
+    .any(|ancestor| {
+        source
+            .node(ancestor)
+            .and_then(|node| node.element())
+            .is_some_and(|element| element.tag == "svg")
+    })
 }
 
 /// The parts of an element that are normalized out of its attribute list.

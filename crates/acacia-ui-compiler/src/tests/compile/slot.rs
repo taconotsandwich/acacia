@@ -103,7 +103,10 @@ fn projected_content_keeps_its_identity_and_provenance() {
     let markup = "<html>\n<body>\n<acacia-component name=\"x-card\">\n<div class=\"card\"><slot></slot></div>\n</acacia-component>\n<x-card>\n<span acacia-id=\"tag\">hi</span>\n</x-card>\n</body>\n</html>\n";
     let compiled = compile(markup).expect("the document compiles");
 
-    let div = body_children(&compiled)[0];
+    let div = body_children(&compiled)
+        .into_iter()
+        .find(|&child| compiled.element(child).is_some())
+        .unwrap();
     assert_eq!(compiled.source().line(div), Some(4));
     let [holder] = compiled.instance_path(div)[..] else {
         panic!("the card body stands in one instance");

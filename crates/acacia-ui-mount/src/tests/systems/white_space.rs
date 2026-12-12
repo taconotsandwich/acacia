@@ -268,3 +268,49 @@ fn normal_parent_allows_wrap_between_adjacent_nowrap_spans() {
         b.y
     );
 }
+
+#[test]
+fn css_white_space_preserves_whitespace_only_runs_around_block_children() {
+    for (mode, preserves_break) in [
+        ("normal", false),
+        ("nowrap", false),
+        ("pre", true),
+        ("pre-wrap", true),
+        ("pre-line", true),
+        ("break-spaces", true),
+    ] {
+        let html = format!(
+            "<style>body {{ margin: 0; white-space: {mode}; line-height: 20px; }}\
+             div {{ display: block; height: 10px; }}</style>\
+             <body> \n<div id=\"block\"></div> \n</body>"
+        );
+        let (world, entity) = input_canvas(&html, 200, 100);
+        let node = node_index(&world, entity, "#block");
+        let store = world.resource::<UiDocumentStore>();
+        let rect = store.get(entity).unwrap().layout_rect(node).unwrap();
+        if preserves_break {
+            assert!(rect.y >= 20.0, "{mode} preserves the preceding blank line");
+        } else {
+            assert_eq!(rect.y, 0.0, "{mode} collapses the preceding blank line");
+        }
+    }
+}
+
+#[test]
+fn table_parts_drop_whitespace_only_text_whatever_its_white_space() {
+    let mut placements = Vec::new();
+    for mode in ["normal", "pre"] {
+        let html = format!(
+            "<style>body {{ margin: 0; }} table {{ border-spacing: 0; white-space: {mode}; }}\
+             td {{ padding: 0; }}</style>\
+             <table id=\"table\">\n  <tbody>\n    <tr>\n      <td id=\"cell\">x</td>\n    </tr>\n  </tbody>\n</table>"
+        );
+        let (world, entity) = input_canvas(&html, 200, 100);
+        let state = canvas(&world, entity);
+        let table = state.layout_rect(node_index(&world, entity, "#table")).unwrap();
+        let cell = state.layout_rect(node_index(&world, entity, "#cell")).unwrap();
+        assert_eq!((cell.x, cell.y), (table.x, table.y), "{mode}: the cell starts the table");
+        placements.push((table.width, table.height));
+    }
+    assert_eq!(placements[0], placements[1], "pre lays out the table as normal does");
+}
