@@ -217,7 +217,7 @@ impl DocumentBuilder<'_> {
                 "id" => compiled.dom_id = Some(self.strings.intern(value)),
                 "class" => {
                     compiled.classes = value
-                        .split_whitespace()
+                        .split_ascii_whitespace()
                         .map(|class| self.strings.intern(class))
                         .collect()
                 }

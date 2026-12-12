@@ -290,3 +290,29 @@ fn an_engine_attribute_the_web_names_otherwise_is_refused() {
         );
     }
 }
+
+#[test]
+fn class_uses_html_ascii_whitespace() {
+    let compiled = compile(&document(
+        "",
+        "<div class=\" alpha&#9;beta&#10;gamma&#12;delta&#13;epsilon zeta&nbsp;eta theta&#11;iota \"></div>",
+    ))
+    .unwrap();
+    let classes: Vec<_> = first(&compiled)
+        .classes
+        .iter()
+        .map(|&class| compiled.string(class))
+        .collect();
+    assert_eq!(
+        classes,
+        [
+            "alpha",
+            "beta",
+            "gamma",
+            "delta",
+            "epsilon",
+            "zeta\u{a0}eta",
+            "theta\u{b}iota"
+        ]
+    );
+}
