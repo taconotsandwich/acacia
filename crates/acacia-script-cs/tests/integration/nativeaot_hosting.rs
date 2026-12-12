@@ -137,53 +137,17 @@ fn nativeaot_build_produces_library() {
     );
 }
 
-// The managed probes look these up on the main program handle. Only Linux test
-// binaries export `acacia_*` from build.rs; elsewhere an unreferenced symbol is
-// dead-stripped, the probes come back false, and initialization silently takes
-// the managed-only branch that no real host uses.
-fn retain_native_registration_exports() {
-    type FfiScriptTypeId = acacia_script_cs::types::FfiScriptTypeId;
-    type StatusCode = acacia_script_cs::StatusCode;
-
-    std::hint::black_box(acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
-    std::hint::black_box(acacia_script_cs::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32);
-    std::hint::black_box(acacia_script_cs::acacia_clear_error as extern "C" fn());
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_registration_begin as extern "C" fn() -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_registration_commit as extern "C" fn() -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_register_type
-            as unsafe extern "C" fn(FfiScriptTypeId, u64, *const u8, i32, u16) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_set_execution_order
-            as extern "C" fn(FfiScriptTypeId, i32) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_set_required_components
-            as unsafe extern "C" fn(FfiScriptTypeId, *const u64, i32) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_script_set_lifecycle_descriptor
-            as unsafe extern "C" fn(FfiScriptTypeId, u16, u8, *const u64, i32, *const u64, i32) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::script::acacia_field_map_load as unsafe extern "C" fn(*const u8, i32) -> StatusCode,
-    );
-    std::hint::black_box(
-        acacia_script_cs::ffi::data_asset::acacia_data_register_type
-            as unsafe extern "C" fn(u64, *const u8, i32) -> StatusCode,
-    );
+mod ffi_retain {
+    include!("../../../../bindings/output/ffi_retain.rs");
 }
 
 #[test]
 #[ignore = "publishes an engine NativeAOT library end-to-end (dotnet + ILC); run through the \
             acacia-script-cs NativeAOT breadth step"]
 fn nativeaot_load_and_init() {
-    retain_native_registration_exports();
+    // Managed imports resolve through this test binary's main program handle.
+    std::hint::black_box(acacia_script_cs::acacia_ffi_main_program_marker as extern "C" fn() -> u32);
+    ffi_retain::retain_generated_ffi_exports();
     let metadata = emit_engine_metadata();
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).expect("should load NativeAOT library");

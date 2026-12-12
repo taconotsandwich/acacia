@@ -1,4 +1,13 @@
 fn retain_managed_pinvoke_exports() {
+    #[cfg(feature = "acacia-core")]
+    {
+        mod ffi_retain {
+            include!("../../../../bindings/output/ffi_retain.rs");
+        }
+
+        ffi_retain::retain_generated_ffi_exports();
+    }
+
     #[cfg(feature = "acacia-audio")]
     acacia_audio_ffi::retain_domain_ffi_exports();
 
