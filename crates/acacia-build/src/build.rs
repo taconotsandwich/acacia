@@ -118,6 +118,7 @@ mod web_boot;
 mod web_bridge;
 #[path = "build/web_bundle.rs"]
 mod web_bundle;
+pub use web_bundle::WEB_ASSET_MANIFEST_VERSION;
 #[path = "build/web_managed.rs"]
 mod web_managed;
 #[path = "build/zone_validation.rs"]

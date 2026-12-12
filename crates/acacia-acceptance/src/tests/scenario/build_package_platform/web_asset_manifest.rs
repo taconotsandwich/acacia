@@ -12,8 +12,9 @@ use super::{
 };
 
 const BUNDLE_ROOT: &str = "builds/web/release/bundle";
+use acacia_build::build::WEB_ASSET_MANIFEST_VERSION;
+
 const MANIFEST_SCHEMA: &str = "acacia-web-asset-manifest";
-const MANIFEST_VERSION: u32 = 1;
 const MAX_WEB_ASSET_MANIFEST_BYTES: usize = 16 * 1024 * 1024;
 const MAX_WEB_ASSET_MANIFEST_ENTRIES: usize = 65_536;
 pub(super) const WEB_ASSET_MANIFEST_BUNDLE: &str = "builds/web/release/bundle/asset-manifest.json";
@@ -145,10 +146,10 @@ fn expected_entries(artifact: &PlatformBuildArtifact) -> Result<Vec<WebAssetMani
 }
 
 fn qualify_manifest(manifest: &WebAssetManifest, expected: &[WebAssetManifestEntry]) -> Result<(), String> {
-    if manifest.schema != MANIFEST_SCHEMA || manifest.version != MANIFEST_VERSION {
+    if manifest.schema != MANIFEST_SCHEMA || manifest.version != WEB_ASSET_MANIFEST_VERSION {
         return Err(format!(
-            "Web asset manifest header is `{}` version {} instead of `{MANIFEST_SCHEMA}` version {MANIFEST_VERSION}",
-            manifest.schema, manifest.version
+            "Web asset manifest header is `{}` version {} instead of `{MANIFEST_SCHEMA}` version {}",
+            manifest.schema, manifest.version, WEB_ASSET_MANIFEST_VERSION
         ));
     }
     let observed_paths = manifest
@@ -189,7 +190,7 @@ mod tests {
     fn reviewed_manifest() -> WebAssetManifest {
         WebAssetManifest {
             schema: MANIFEST_SCHEMA.to_owned(),
-            version: MANIFEST_VERSION,
+            version: WEB_ASSET_MANIFEST_VERSION,
             files: vec![entry("data/catalog.bin", b"catalog"), entry("main.js", b"boot")],
         }
     }
@@ -244,7 +245,7 @@ mod tests {
         let compact_entry = entry("x", b"x");
         let at_limit = WebAssetManifest {
             schema: MANIFEST_SCHEMA.to_owned(),
-            version: MANIFEST_VERSION,
+            version: WEB_ASSET_MANIFEST_VERSION,
             files: vec![compact_entry.clone(); MAX_WEB_ASSET_MANIFEST_ENTRIES],
         };
         let at_limit_bytes = serde_json::to_vec(&at_limit).unwrap();
