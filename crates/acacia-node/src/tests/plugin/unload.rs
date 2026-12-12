@@ -1,4 +1,5 @@
-//! Unloading a loaded file: which entities go with it.
+//! Unloading a loaded file: which entities go with it, copies of its nodes
+//! among them.
 
 use acacia_core::Entity;
 use acacia_ecs::World;
@@ -7,7 +8,8 @@ use uuid::Uuid;
 
 use crate::plugin::loaded_node_system;
 use crate::{
-    LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, create_node, ensure_node_runtime, unload_node,
+    LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, create_node, ensure_node_runtime, is_node_entity,
+    loaded_node_id_for_root, unload_node,
 };
 
 /// A loaded file of two nodes, `child` under `root`, both owned by `id`.
@@ -90,4 +92,45 @@ fn unload_detaches_a_node_of_the_file_from_a_parent_outside_it() {
     assert!(!world.is_alive(file.child));
     assert!(world.is_alive(holder));
     assert!(world.get_component::<Children>(holder).is_none());
+}
+
+/// The copies a clone makes, whether a script clones a node, the editor
+/// duplicates it or a deferred instantiate lands on a reserved root, belong to
+/// the source's file and go when it unloads.
+#[test]
+fn unload_takes_the_copies_of_the_file_nodes() {
+    let mut world = node_world();
+    let file = load_file(&mut world);
+    let holder = runtime_node(&mut world);
+    let unparented = world.clone_entity_recursive(file.root, None).unwrap();
+    let parented = world.clone_entity_recursive(file.child, Some(holder)).unwrap();
+    let reserved = world.reserve_entity();
+    let instantiated = world.clone_entity_recursive_into(file.root, reserved).unwrap();
+    let copies: Vec<Entity> = [unparented, parented, instantiated]
+        .into_iter()
+        .flat_map(|root| core::iter::once(root).chain(world.collect_descendants(root)))
+        .collect();
+    assert_eq!(copies.len(), 5);
+    for &copy in &copies {
+        let owner = world.get_component::<LoadedNodeOwner>(copy).map(|owner| owner.0);
+        assert_eq!(owner, Some(file.id));
+    }
+
+    unload(&mut world, file.id);
+
+    for copy in copies {
+        assert!(!world.is_alive(copy));
+    }
+    assert!(world.is_alive(holder));
+}
+
+#[test]
+fn a_copy_of_a_loaded_root_is_not_a_loaded_root() {
+    let mut world = node_world();
+    let file = load_file(&mut world);
+    let copy = world.clone_entity_recursive(file.root, None).unwrap();
+
+    assert_eq!(loaded_node_id_for_root(&world, file.root), Some(file.id));
+    assert!(is_node_entity(&world, copy));
+    assert_eq!(loaded_node_id_for_root(&world, copy), None);
 }

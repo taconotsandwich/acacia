@@ -82,6 +82,10 @@ impl NodeDimension {
 /// parented under one of them goes too, and so does a node of another loaded
 /// file. An entity survives the unload only when neither it nor an ancestor
 /// belongs to the file.
+///
+/// A clone copies it: a copy of a loaded node belongs to the same file and
+/// goes when the file unloads. A copy is never a loaded root, since
+/// [`LoadedNode::root_entities`] lists only the entities the load spawned.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, acacia_ecs::Component)]
 pub struct LoadedNodeOwner(pub Uuid);
 

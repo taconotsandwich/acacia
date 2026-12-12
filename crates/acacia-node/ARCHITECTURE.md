@@ -93,7 +93,10 @@ decodes each component through the registry, and runs the
    without `std`.
 8. Unloading a file despawns each entity whose `LoadedNodeOwner` names
    it with its whole subtree, as destroying a parent destroys its
-   children: runtime nodes and other files' nodes under it go too.
+   children: runtime nodes and other files' nodes under it go too. A
+   clone copies `LoadedNodeOwner`, so a copy belongs to its source's
+   file; it is never a loaded root, since `LoadedNode::root_entities`
+   lists only the entities the load spawned.
 
 ## Dependencies
 
