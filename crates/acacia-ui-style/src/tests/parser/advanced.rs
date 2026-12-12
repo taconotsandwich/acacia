@@ -88,6 +88,48 @@ fn parses_background_position_axes_and_edge_offsets() {
                 y: BackgroundPositionAxis::End(LengthPercentage::Percent(20.0)),
             },
         ),
+        (
+            "bottom 20% right 10px",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+                y: BackgroundPositionAxis::End(LengthPercentage::Percent(20.0)),
+            },
+        ),
+        (
+            "center left",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+            },
+        ),
+        (
+            "right 10px center",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(10.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+            },
+        ),
+        (
+            "center bottom 8px",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(50.0)),
+                y: BackgroundPositionAxis::End(LengthPercentage::Px(8.0)),
+            },
+        ),
+        (
+            "top 12px left",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::Offset(LengthPercentage::Percent(0.0)),
+                y: BackgroundPositionAxis::Start(LengthPercentage::Px(12.0)),
+            },
+        ),
+        (
+            "bottom right 4px",
+            BackgroundPosition {
+                x: BackgroundPositionAxis::End(LengthPercentage::Px(4.0)),
+                y: BackgroundPositionAxis::Offset(LengthPercentage::Percent(100.0)),
+            },
+        ),
     ] {
         assert_eq!(
             inline_longhand("background-position", value),
@@ -197,6 +239,21 @@ fn rejects_background_values_without_supported_semantics() {
         ".x { background-size: 10bogus; }",
         ".x { background-repeat: repeat banana; }",
         ".x { background-position: left right top; }",
+        ".x { background-position: top 10px; }",
+        ".x { background-position: bottom 20%; }",
+        ".x { background-position: 10px left; }",
+        ".x { background-position: 20% right; }",
+        ".x { background-position: left right; }",
+        ".x { background-position: top bottom; }",
+        ".x { background-position: left 10px 20px; }",
+        ".x { background-position: top 10px 20px; }",
+        ".x { background-position: 10px bottom 20px; }",
+        ".x { background-position: center 10px top; }",
+        ".x { background-position: center 10px top 20px; }",
+        ".x { background-position: 10px 20px 30px; }",
+        ".x { background-position: left 10px right 20px; }",
+        ".x { object-position: top 10px; }",
+        ".x { mask-position: 10px left; }",
     ] {
         let (sheet, diagnostics) = parse_stylesheet_with_diagnostics(css);
         assert!(sheet.rules[0].declarations.is_empty(), "css: {css}");

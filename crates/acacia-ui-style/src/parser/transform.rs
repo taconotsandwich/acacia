@@ -281,9 +281,8 @@ pub(crate) fn parse_transform_origin<'i>(input: &mut Parser<'i>) -> Result<Trans
             OriginComponent::Horizontal(x) | OriginComponent::Center(x) | OriginComponent::Length(x),
             OriginComponent::Vertical(y) | OriginComponent::Center(y) | OriginComponent::Length(y),
         ) => Ok(TransformOrigin { x, y }),
-        (OriginComponent::Vertical(y), OriginComponent::Horizontal(x) | OriginComponent::Center(x)) => {
-            Ok(TransformOrigin { x, y })
-        }
+        (OriginComponent::Vertical(y), OriginComponent::Horizontal(x) | OriginComponent::Center(x))
+        | (OriginComponent::Center(y), OriginComponent::Horizontal(x)) => Ok(TransformOrigin { x, y }),
         _ => Err(()),
     }
 }

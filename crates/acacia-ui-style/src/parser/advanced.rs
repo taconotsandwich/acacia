@@ -498,10 +498,6 @@ enum BackgroundPositionToken {
 }
 
 impl BackgroundPositionToken {
-    fn is_horizontal_edge(self) -> bool {
-        matches!(self, Self::Left | Self::Right)
-    }
-
     fn is_vertical_edge(self) -> bool {
         matches!(self, Self::Top | Self::Bottom)
     }
@@ -534,7 +530,8 @@ pub(crate) fn parse_position<'i>(input: &mut Parser<'i>) -> Result<BackgroundPos
         [] => Err(()),
         [token] => parse_one_background_position(*token),
         [first, second] => parse_two_background_positions(*first, *second),
-        [..] if tokens.len() <= 4 => parse_edge_offset_background_position(&tokens),
+        [a, b, c] => parse_three_background_positions(*a, *b, *c),
+        [a, b, c, d] => parse_four_background_positions(*a, *b, *c, *d),
         _ => Err(()),
     }
 }
@@ -593,76 +590,88 @@ fn parse_one_background_position(token: BackgroundPositionToken) -> Result<Backg
     Ok(BackgroundPosition { x, y: centered_axis() })
 }
 
+/// Two-value `<position>` (CSS Backgrounds 3 § 3.6): horizontal-then-vertical
+/// with keywords or lengths, or vertical-then-horizontal only when both are
+/// keywords.
 fn parse_two_background_positions(
     first: BackgroundPositionToken,
     second: BackgroundPositionToken,
 ) -> Result<BackgroundPosition, ()> {
-    if first.is_vertical_edge() || second.is_horizontal_edge() {
-        let x = match second {
-            BackgroundPositionToken::Value(value) => positioned_axis(value),
-            _ => horizontal_keyword(second).ok_or(())?,
-        };
-        let y = match first {
-            BackgroundPositionToken::Value(value) => positioned_axis(value),
-            _ => vertical_keyword(first).ok_or(())?,
-        };
+    let first_as_x = match first {
+        BackgroundPositionToken::Value(value) => Some(positioned_axis(value)),
+        other => horizontal_keyword(other),
+    };
+    let second_as_y = match second {
+        BackgroundPositionToken::Value(value) => Some(positioned_axis(value)),
+        other => vertical_keyword(other),
+    };
+    if let (Some(x), Some(y)) = (first_as_x, second_as_y) {
         return Ok(BackgroundPosition { x, y });
     }
-
-    let x = match first {
-        BackgroundPositionToken::Value(value) => positioned_axis(value),
-        _ => horizontal_keyword(first).ok_or(())?,
-    };
-    let y = match second {
-        BackgroundPositionToken::Value(value) => positioned_axis(value),
-        _ => vertical_keyword(second).ok_or(())?,
-    };
-    Ok(BackgroundPosition { x, y })
+    if let (Some(y), Some(x)) = (vertical_keyword(first), horizontal_keyword(second)) {
+        return Ok(BackgroundPosition { x, y });
+    }
+    Err(())
 }
 
-fn parse_edge_offset_background_position(tokens: &[BackgroundPositionToken]) -> Result<BackgroundPosition, ()> {
-    let mut x = None;
-    let mut y = None;
-    let mut index = 0;
-    while index < tokens.len() {
-        let token = tokens[index];
-        if token.is_horizontal_edge() || token.is_vertical_edge() {
-            let offset = match tokens.get(index + 1) {
-                Some(BackgroundPositionToken::Value(value)) => {
-                    index += 1;
-                    *value
-                }
-                _ => LengthPercentage::Px(0.0),
-            };
-            let axis = match token {
-                BackgroundPositionToken::Left | BackgroundPositionToken::Top => BackgroundPositionAxis::Start(offset),
-                BackgroundPositionToken::Right | BackgroundPositionToken::Bottom => BackgroundPositionAxis::End(offset),
-                _ => unreachable!(),
-            };
-            let slot = if token.is_horizontal_edge() { &mut x } else { &mut y };
-            if slot.replace(axis).is_some() {
-                return Err(());
-            }
-        } else if token == BackgroundPositionToken::Center {
-            if x.is_none() {
-                x = Some(centered_axis());
-            } else if y.is_none() {
-                y = Some(centered_axis());
-            } else {
-                return Err(());
-            }
-        } else if let BackgroundPositionToken::Value(value) = token {
-            let slot = if x.is_none() { &mut x } else { &mut y };
-            if slot.replace(positioned_axis(value)).is_some() {
-                return Err(());
-            }
-        }
-        index += 1;
+fn edge_axis(edge: BackgroundPositionToken, offset: LengthPercentage) -> BackgroundPositionAxis {
+    match edge {
+        BackgroundPositionToken::Left | BackgroundPositionToken::Top => BackgroundPositionAxis::Start(offset),
+        BackgroundPositionToken::Right | BackgroundPositionToken::Bottom => BackgroundPositionAxis::End(offset),
+        _ => unreachable!(),
     }
-    Ok(BackgroundPosition {
-        x: x.unwrap_or_else(centered_axis),
-        y: y.unwrap_or_else(centered_axis),
-    })
+}
+
+/// Three-value `<position>` (CSS Backgrounds 3 § 3.6): one axis is an edge
+/// keyword plus offset and the other is an edge keyword or `center`, in either
+/// axis order.
+fn parse_three_background_positions(
+    a: BackgroundPositionToken,
+    b: BackgroundPositionToken,
+    c: BackgroundPositionToken,
+) -> Result<BackgroundPosition, ()> {
+    use BackgroundPositionToken::*;
+    match (a, b, c) {
+        (h @ (Left | Right), Value(vx), v @ (Top | Bottom | Center)) => Ok(BackgroundPosition {
+            x: edge_axis(h, vx),
+            y: vertical_keyword(v).ok_or(())?,
+        }),
+        (h @ (Left | Right | Center), v @ (Top | Bottom), Value(vy)) => Ok(BackgroundPosition {
+            x: horizontal_keyword(h).ok_or(())?,
+            y: edge_axis(v, vy),
+        }),
+        (v @ (Top | Bottom), Value(vy), h @ (Left | Right | Center)) => Ok(BackgroundPosition {
+            x: horizontal_keyword(h).ok_or(())?,
+            y: edge_axis(v, vy),
+        }),
+        (v @ (Top | Bottom | Center), h @ (Left | Right), Value(vx)) => Ok(BackgroundPosition {
+            x: edge_axis(h, vx),
+            y: vertical_keyword(v).ok_or(())?,
+        }),
+        _ => Err(()),
+    }
+}
+
+/// Four-value `<position>` (CSS Backgrounds 3 § 3.6): one horizontal edge plus
+/// offset and one vertical edge plus offset, in either axis order.
+fn parse_four_background_positions(
+    a: BackgroundPositionToken,
+    b: BackgroundPositionToken,
+    c: BackgroundPositionToken,
+    d: BackgroundPositionToken,
+) -> Result<BackgroundPosition, ()> {
+    use BackgroundPositionToken::*;
+    match (a, b, c, d) {
+        (h @ (Left | Right), Value(vx), v @ (Top | Bottom), Value(vy)) => Ok(BackgroundPosition {
+            x: edge_axis(h, vx),
+            y: edge_axis(v, vy),
+        }),
+        (v @ (Top | Bottom), Value(vy), h @ (Left | Right), Value(vx)) => Ok(BackgroundPosition {
+            x: edge_axis(h, vx),
+            y: edge_axis(v, vy),
+        }),
+        _ => Err(()),
+    }
 }
 
 pub(crate) fn parse_background_repeat<'i>(input: &mut Parser<'i>) -> Result<BackgroundRepeat, ()> {

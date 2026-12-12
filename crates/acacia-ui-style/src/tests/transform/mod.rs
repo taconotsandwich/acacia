@@ -241,6 +241,21 @@ fn an_origin_is_written_as_keywords_or_lengths_and_only_keywords_may_be_reversed
 
     assert_eq!(origin("left top"), top_left);
     assert_eq!(origin("top left"), top_left, "two keywords may be reversed");
+    assert_eq!(
+        origin("center left"),
+        TransformOrigin {
+            x: LengthPercentage::Percent(0.0),
+            y: LengthPercentage::Percent(50.0),
+        },
+        "`center` paired with a horizontal keyword reverses too"
+    );
+    assert_eq!(
+        origin("center right"),
+        TransformOrigin {
+            x: LengthPercentage::Percent(100.0),
+            y: LengthPercentage::Percent(50.0),
+        }
+    );
     assert_at(
         origin("30% top").resolve([200.0, 50.0]),
         [60.0, 0.0],
