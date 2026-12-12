@@ -435,6 +435,9 @@ unicode-segmentation = "=1.13.3"
 # version it resolves to, so a tailoring computed here agrees with the breaker
 # it is computed for.
 unicode-linebreak = "=0.1.5"
+# The same UAX #9 implementation Cosmic Text shapes with, pinned to the version
+# it resolves to, so levels resolved here agree with those it lays out.
+unicode-bidi = "=0.3.18"
 criterion = { version = "=0.8.2", features = ["html_reports"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
 webpki-root-certs = "=1.0.11"

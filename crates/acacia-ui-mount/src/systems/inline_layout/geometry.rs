@@ -49,7 +49,13 @@ pub(super) fn expand_inline_edges(rect: Rect, style: &ComputedStyle, basis: f32,
     }
 }
 
-pub(super) fn extend_bound(bounds: &mut HashMap<(BoxKey, usize), Rect>, key: (BoxKey, usize), rect: Rect) {
+/// Grow the bound of the stretch `key` names, (box, line, stretch of the
+/// box on that line), to cover `rect`.
+pub(super) fn extend_bound(
+    bounds: &mut HashMap<(BoxKey, usize, usize), Rect>,
+    key: (BoxKey, usize, usize),
+    rect: Rect,
+) {
     bounds
         .entry(key)
         .and_modify(|bound| *bound = union(*bound, rect))

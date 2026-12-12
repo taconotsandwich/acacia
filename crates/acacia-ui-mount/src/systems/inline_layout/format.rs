@@ -4,15 +4,17 @@ use acacia_ui_text::{
     BreakPolicy, FontSystem, InlinePreparation, LineBreaks, LineOverflow, PreparedText, RichShapingOptions, RichSpan,
     ShapedLine, ShapedText, ShapingSpan, TextShaper, fitted_size,
 };
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use crate::mounted::MountedUiInstance;
 
+use super::bidi::BidiText;
 use super::edges::{
-    OwnerEdgeInsets, baseline_relative_top, box_style, chain_baseline_shift, effective_owners, font_box, item_style,
-    owner_edges, parent_style,
+    EdgeFlags, OwnerEdgeInsets, baseline_relative_top, box_style, chain_baseline_shift, effective_owners, font_box,
+    item_style, owner_edges, parent_style,
 };
-use super::lines::{LineBox, LineResolver, PlacedBox, PlacedGlyph};
+use super::lines::{EmptyFragment, LineBox, LineResolver, PlacedBox, PlacedGlyph};
 use super::pieces::{ShapingRun, piece_end};
 use super::wrapping::{
     can_wrap_between, find_glued_cluster_end, find_glued_tail_start, is_inline_word_separator, item_owners,
@@ -99,8 +101,11 @@ pub(super) struct Formatter<'a> {
     pub(super) boxes: Vec<PlacedBox>,
     pub(super) owner_spans: HashMap<BoxKey, (usize, usize)>,
     pub(super) opened_owners: HashSet<BoxKey>,
-    pub(super) applied_edges: HashMap<(BoxKey, usize), (f32, f32)>,
-    pub(super) empty_fragments: Vec<(BoxKey, usize, Rect)>,
+    pub(super) applied_edges: HashMap<(BoxKey, usize), EdgeFlags>,
+    pub(super) empty_fragments: Vec<EmptyFragment>,
+    /// The embedding levels of the context's text, or `None` when all of
+    /// it lays out left to right in source order.
+    pub(super) bidi: Option<&'a BidiText>,
     /// The floats the lines are shortened beside, until a line is below
     /// every one of them.
     floats: Option<FloatBands<'a>>,
@@ -133,18 +138,20 @@ pub(super) fn format_context(
 ) -> FormattedContext {
     let root_style = state.style(root);
     let font_size = root_style.font_size;
+    let bidi = BidiText::resolve(state, root, &items);
+    let bidi = bidi.as_ref();
     let Some((min, max)) = root_style.text_fit.size_bounds(font_size, space.width) else {
-        return format_scaled(state, root, space, items, 1.0, true, font_system);
+        return format_scaled(state, root, space, items, bidi, 1.0, true, font_system);
     };
     let fits = |formatted: &FormattedContext| formatted.intrinsic_size[0] <= space.width;
     let (size, whole) = fitted_size(min, max, fits, |size| {
         let scale = size / font_size;
-        format_scaled(state, root, space, items.clone(), scale, false, font_system)
+        format_scaled(state, root, space, items.clone(), bidi, scale, false, font_system)
     });
     if fits(&whole) || root_style.text_overflow == TextOverflow::Clip {
         return whole;
     }
-    format_scaled(state, root, space, items, size / font_size, true, font_system)
+    format_scaled(state, root, space, items, bidi, size / font_size, true, font_system)
 }
 
 fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem]) -> HashMap<BoxKey, (usize, usize)> {
@@ -166,11 +173,13 @@ fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem
     spans
 }
 
+#[allow(clippy::too_many_arguments)]
 fn format_scaled(
     state: &MountedUiInstance,
     root: u32,
     space: LineSpace<'_>,
     mut items: Vec<InlineItem>,
+    bidi: Option<&BidiText>,
     scale: f32,
     elide: bool,
     font_system: &mut FontSystem,
@@ -187,6 +196,7 @@ fn format_scaled(
             first_line.rtl_indent = root_indent;
         } else {
             first_line.width = root_indent;
+            first_line.indent = root_indent;
         }
     }
     let mut formatter = Formatter {
@@ -205,6 +215,7 @@ fn format_scaled(
         opened_owners: HashSet::new(),
         applied_edges: HashMap::new(),
         empty_fragments: Vec::new(),
+        bidi,
         floats: space.floats,
         line_top: 0.0,
     };
@@ -285,6 +296,8 @@ fn format_scaled(
         boxes: formatter.boxes,
         applied_edges: formatter.applied_edges,
         empty_fragments: formatter.empty_fragments,
+        bidi: formatter.bidi,
+        parts: HashMap::new(),
     }
     .finish(font_system)
 }
@@ -294,16 +307,19 @@ impl Formatter<'_> {
         owner_edges(box_style(self.state, owner), self.width)
     }
 
-    fn record_applied_edge(&mut self, owner: BoxKey, line: usize, left_bp: f32, right_bp: f32) {
-        self.applied_edges
-            .entry((owner, line))
-            .and_modify(|(l, r)| {
-                *l = l.max(left_bp);
-                *r = r.max(right_bp);
-            })
-            .or_insert((left_bp, right_bp));
+    fn record_applied_edge(&mut self, owner: BoxKey, line: usize, opens: bool, closes: bool) {
+        let flags = self.applied_edges.entry((owner, line)).or_default();
+        flags.opens |= opens;
+        flags.closes |= closes;
     }
 
+    /// The edges the items `start_idx..=end_idx`, which are in `owners`,
+    /// take before and after them on a line: the margin and border and
+    /// padding of the boxes they open and of those they close, and the
+    /// border and padding every line of a cloning box takes on each side.
+    /// Each box opens on its start side and closes on its end side; the
+    /// lines take them in source order, and reordering puts them on the
+    /// sides they are drawn on.
     pub(super) fn edge_run_summary(
         &self,
         owners: &[BoxKey],
@@ -312,7 +328,7 @@ impl Formatter<'_> {
         mark_opening: bool,
     ) -> (f32, f32, f32, f32, f32, f32) {
         let (mut lead_margin, mut lead_bp, mut tail_bp, mut tail_margin) = (0.0, 0.0, 0.0, 0.0);
-        let (mut clone_left, mut clone_right) = (0.0, 0.0);
+        let (mut clone_start, mut clone_end) = (0.0, 0.0);
         for &owner in owners {
             let edge = self.owner_edge(owner);
             let opens_here = mark_opening
@@ -323,19 +339,19 @@ impl Formatter<'_> {
                     .is_some_and(|&(first, _)| first >= start_idx);
             let closes_here = self.owner_spans.get(&owner).is_some_and(|&(_, last)| last <= end_idx);
             if opens_here {
-                lead_margin += edge.margin_left;
-                lead_bp += edge.bp_left;
+                lead_margin += edge.start().margin;
+                lead_bp += edge.start().bp;
             }
             if closes_here {
-                tail_bp += edge.bp_right;
-                tail_margin += edge.margin_right;
+                tail_bp += edge.end().bp;
+                tail_margin += edge.end().margin;
             }
             if edge.clone_breaks {
-                clone_left += edge.bp_left;
-                clone_right += edge.bp_right;
+                clone_start += edge.start().bp;
+                clone_end += edge.end().bp;
             }
         }
-        (lead_margin, lead_bp, tail_bp, tail_margin, clone_left, clone_right)
+        (lead_margin, lead_bp, tail_bp, tail_margin, clone_start, clone_end)
     }
 
     pub(super) fn record_line_owner_edges(
@@ -344,7 +360,7 @@ impl Formatter<'_> {
         line: usize,
         span: LineEdgeSpan,
     ) -> (f32, f32, f32, f32) {
-        let (mut left_margin, mut left_bp, mut right_bp, mut right_margin) = (0.0, 0.0, 0.0, 0.0);
+        let (mut lead_margin, mut lead_bp, mut tail_bp, mut tail_margin) = (0.0, 0.0, 0.0, 0.0);
         for &owner in owners {
             let edge = self.owner_edge(owner);
             let opens_now = span.is_first_line
@@ -359,28 +375,22 @@ impl Formatter<'_> {
                     .owner_spans
                     .get(&owner)
                     .is_some_and(|&(_, last)| last <= span.end_idx);
-            let line_left_bp = if opens_now || edge.clone_breaks {
-                edge.bp_left
-            } else {
-                0.0
-            };
-            let line_right_bp = if closes_now || edge.clone_breaks {
-                edge.bp_right
-            } else {
-                0.0
-            };
+            if opens_now || edge.clone_breaks {
+                lead_bp += edge.start().bp;
+            }
+            if closes_now || edge.clone_breaks {
+                tail_bp += edge.end().bp;
+            }
             if opens_now {
-                left_margin += edge.margin_left;
+                lead_margin += edge.start().margin;
                 self.opened_owners.insert(owner);
             }
-            left_bp += line_left_bp;
-            right_bp += line_right_bp;
             if closes_now {
-                right_margin += edge.margin_right;
+                tail_margin += edge.end().margin;
             }
-            self.record_applied_edge(owner, line, line_left_bp, line_right_bp);
+            self.record_applied_edge(owner, line, opens_now, closes_now);
         }
-        (left_margin, left_bp, right_bp, right_margin)
+        (lead_margin, lead_bp, tail_bp, tail_margin)
     }
 
     pub(super) fn place_break(&mut self, node: u32, owners: &[u32]) {
@@ -449,6 +459,8 @@ impl Formatter<'_> {
         self.boxes.push(PlacedBox {
             node,
             owners: eff_owners,
+            at: self.bidi.map_or(0, |bidi| bidi.mark_offset(node)),
+            visual: None,
             line,
             rect: Rect {
                 x,
@@ -525,7 +537,7 @@ impl Formatter<'_> {
             }
             return;
         }
-        let mut items = std::borrow::Cow::Borrowed(items);
+        let mut items = Cow::Borrowed(items);
         // Beside floats each line has a width of its own, so the text is
         // broken one line at a time until a line clears them.
         while shape.lines.len() > 1
@@ -546,7 +558,7 @@ impl Formatter<'_> {
             }
             self.start_line();
             shape = self.shape_items(&tail, self.line_width(), font_system);
-            items = std::borrow::Cow::Owned(tail);
+            items = Cow::Owned(tail);
         }
         self.push_shaped_lines(&items, shape.lines);
     }
@@ -613,6 +625,14 @@ impl Formatter<'_> {
             let y_offset_from_baseline = glyph.y - shaped_line.y;
             glyph.layout_x += base_x;
             glyph.x += base_x;
+            let (at, line_rtl) = match self.bidi {
+                Some(bidi) => {
+                    let at = bidi.text_offset(node, pseudo, glyph.source_start);
+                    glyph.bidi_level = bidi.level(at);
+                    (at, bidi.paragraph_rtl(at))
+                }
+                None => (0, line_rtl),
+            };
             self.glyphs.push(PlacedGlyph {
                 node,
                 owners: raw_owners
@@ -621,6 +641,8 @@ impl Formatter<'_> {
                     .map(BoxKey::Element)
                     .chain(pseudo.map(|slot| BoxKey::Generated { owner: node, slot }))
                     .collect(),
+                at,
+                visual: None,
                 line,
                 source_line,
                 line_rtl,
@@ -660,40 +682,61 @@ impl Formatter<'_> {
             };
         }
         let wbr_text = PreparedText::verbatim("\u{200B}");
-        let spans: Vec<RichSpan<'_>> = items
+        // With the levels resolved over the whole context, each item's text
+        // is cut where its level changes and every piece shaped at its own.
+        let texts: Vec<Vec<(Cow<'_, PreparedText>, Option<u8>)>> = items
             .iter()
-            .enumerate()
-            .filter_map(|(item_idx, item)| match item {
-                InlineItem::Text { node, pseudo, text, .. } => {
-                    if text.is_empty() {
-                        return None;
-                    }
+            .map(|item| match item {
+                InlineItem::Text { text, .. } if text.is_empty() => Vec::new(),
+                InlineItem::Text { node, pseudo, text, .. } => match self.bidi {
+                    Some(bidi) => bidi
+                        .level_runs(*node, *pseudo, text)
+                        .into_iter()
+                        .map(|(text, level)| (Cow::Owned(text), Some(level)))
+                        .collect(),
+                    None => vec![(Cow::Borrowed(text), None)],
+                },
+                InlineItem::Wbr { .. } | InlineItem::Break { .. } | InlineItem::Box { .. } => Vec::new(),
+            })
+            .collect();
+        let mut spans: Vec<RichSpan<'_>> = Vec::new();
+        for (item_idx, item) in items.iter().enumerate() {
+            match item {
+                InlineItem::Text { node, pseudo, .. } => {
                     let style = item_style(self.state, *node, *pseudo);
                     let font_size = style.font_size * self.scale;
-                    Some(RichSpan {
-                        span: ShapingSpan {
-                            text,
-                            family: Some(style.font_family.as_str()),
-                            font_size,
-                            line_height: style.line_height.resolve(font_size),
-                            weight: style.font_weight,
-                            style: font_style(style),
-                            letter_spacing: style.letter_spacing.resolve(),
-                            word_spacing: style.word_spacing.resolve(),
-                            metadata: item_idx,
-                        },
-                        white_space: style.white_space,
-                        word_break: style.word_break,
-                        overflow_wrap: style.overflow_wrap,
-                        direction: style.direction,
-                        unicode_bidi: style.unicode_bidi,
-                        underline_offset: super::super::layout::resolve_underline_offset(style, font_size),
-                    })
+                    for (text, level) in &texts[item_idx] {
+                        spans.push(RichSpan {
+                            span: ShapingSpan {
+                                text,
+                                family: Some(style.font_family.as_str()),
+                                font_size,
+                                line_height: style.line_height.resolve(font_size),
+                                weight: style.font_weight,
+                                style: font_style(style),
+                                letter_spacing: style.letter_spacing.resolve(),
+                                word_spacing: style.word_spacing.resolve(),
+                                metadata: item_idx,
+                            },
+                            white_space: style.white_space,
+                            word_break: style.word_break,
+                            overflow_wrap: style.overflow_wrap,
+                            direction: style.direction,
+                            unicode_bidi: style.unicode_bidi,
+                            underline_offset: super::super::layout::resolve_underline_offset(style, font_size),
+                            bidi_level: *level,
+                        });
+                    }
                 }
                 InlineItem::Wbr { node, .. } => {
                     let style = self.state.style(*node);
                     let font_size = style.font_size * self.scale;
-                    Some(RichSpan {
+                    // The break opportunity has no direction of its own, so
+                    // it stays in the run before it.
+                    let bidi_level = self
+                        .bidi
+                        .map(|_| spans.last().and_then(|span| span.bidi_level).unwrap_or(0));
+                    spans.push(RichSpan {
                         span: ShapingSpan {
                             text: &wbr_text,
                             family: None,
@@ -711,11 +754,12 @@ impl Formatter<'_> {
                         direction: style.direction,
                         unicode_bidi: style.unicode_bidi,
                         underline_offset: None,
-                    })
+                        bidi_level,
+                    });
                 }
-                InlineItem::Break { .. } | InlineItem::Box { .. } => None,
-            })
-            .collect();
+                InlineItem::Break { .. } | InlineItem::Box { .. } => {}
+            }
+        }
         let root_style = self.state.style(self.root);
         let root_size = root_style.font_size * self.scale;
         let mut shaper = TextShaper::new(font_system, root_size, root_style.line_height.resolve(root_size));
@@ -730,7 +774,10 @@ impl Formatter<'_> {
             &spans,
             RichShapingOptions {
                 breaks: self.breaks,
-                direction: super::super::layout::text_direction(root_style),
+                direction: match self.bidi {
+                    Some(bidi) => paragraph_direction(bidi, items),
+                    None => super::super::layout::text_direction(root_style),
+                },
                 overflow,
                 text_align: TextAlign::Left,
                 text_indent: 0.0,
@@ -819,6 +866,21 @@ impl Formatter<'_> {
 
     pub(super) fn current_line_mut(&mut self) -> &mut LineBox {
         self.lines.last_mut().expect("formatter always owns one line")
+    }
+}
+
+/// The direction of the paragraph the text of `items` opens in, which is
+/// what its pieces are shaped and cut short under. Each run in them is laid
+/// out at the level it resolved to; the lines order the runs themselves.
+fn paragraph_direction(bidi: &BidiText, items: &[InlineItem]) -> Direction {
+    let at = items.iter().find_map(|item| match item {
+        InlineItem::Text { node, pseudo, text, .. } => Some(bidi.text_offset(*node, *pseudo, text.source_offset(0))),
+        _ => None,
+    });
+    if at.is_some_and(|at| bidi.paragraph_rtl(at)) {
+        Direction::Rtl
+    } else {
+        Direction::Ltr
     }
 }
 

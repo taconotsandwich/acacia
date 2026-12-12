@@ -16,11 +16,78 @@ pub(super) struct OwnerEdgeInsets {
     pub(super) bp_left: f32,
     pub(super) bp_right: f32,
     pub(super) clone_breaks: bool,
+    /// Whether the box runs right to left, which puts its start edge on
+    /// its right side (CSS Writing Modes 3 §2.4.3).
+    pub(super) rtl: bool,
+}
+
+/// The margin and the border and padding of one side of an inline box.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub(super) struct Edge {
+    pub(super) margin: f32,
+    pub(super) bp: f32,
+}
+
+/// Whether a line holds where an inline box opens and where it closes.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub(super) struct EdgeFlags {
+    pub(super) opens: bool,
+    pub(super) closes: bool,
 }
 
 impl OwnerEdgeInsets {
     pub(super) fn has_horizontal(self) -> bool {
         self.margin_left != 0.0 || self.margin_right != 0.0 || self.bp_left != 0.0 || self.bp_right != 0.0
+    }
+
+    /// The side the box opens on: its left side if it runs left to right.
+    pub(super) fn start(self) -> Edge {
+        if self.rtl { self.right() } else { self.left() }
+    }
+
+    /// The side the box closes on.
+    pub(super) fn end(self) -> Edge {
+        if self.rtl { self.left() } else { self.right() }
+    }
+
+    fn left(self) -> Edge {
+        Edge {
+            margin: self.margin_left,
+            bp: self.bp_left,
+        }
+    }
+
+    fn right(self) -> Edge {
+        Edge {
+            margin: self.margin_right,
+            bp: self.bp_right,
+        }
+    }
+
+    /// The edges a stretch of the box on a line takes on its left and
+    /// right sides, given what that line holds of the box: the start edge
+    /// where the box opens and the end edge where it closes, each only on
+    /// the outermost stretch on that side (CSS Writing Modes 3 §2.4.3).
+    /// A box that clones its decoration at breaks takes its border and
+    /// padding on both outer sides of every line.
+    pub(super) fn sides(self, flags: EdgeFlags, leftmost: bool, rightmost: bool) -> [Edge; 2] {
+        let (left_applies, right_applies) = if self.rtl {
+            (flags.closes, flags.opens)
+        } else {
+            (flags.opens, flags.closes)
+        };
+        let side = |outer: bool, applies: bool, edge: Edge| Edge {
+            margin: if outer && applies { edge.margin } else { 0.0 },
+            bp: if outer && (applies || self.clone_breaks) {
+                edge.bp
+            } else {
+                0.0
+            },
+        };
+        [
+            side(leftmost, left_applies, self.left()),
+            side(rightmost, right_applies, self.right()),
+        ]
     }
 }
 
@@ -31,6 +98,7 @@ pub(super) fn owner_edges(style: &ComputedStyle, basis: f32) -> OwnerEdgeInsets 
         bp_left: resolve_length(style.border_width.left, basis) + resolve_length(style.padding.left, basis),
         bp_right: resolve_length(style.border_width.right, basis) + resolve_length(style.padding.right, basis),
         clone_breaks: style.box_decoration_break == BoxDecorationBreak::Clone,
+        rtl: style.direction == Direction::Rtl,
     }
 }
 

@@ -5,6 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use crate::canvas_state::{BlockChildSlot, InlineContextState, InlineLayoutState, SplitBlockRuns};
 use crate::mounted::{MountedDom, MountedUiInstance};
 
+mod bidi;
 pub(crate) mod cache;
 mod collect;
 mod edges;
@@ -14,6 +15,7 @@ mod inputs;
 mod install;
 mod lines;
 mod pieces;
+mod reorder;
 pub(crate) mod structure;
 mod whitespace;
 mod wrapping;

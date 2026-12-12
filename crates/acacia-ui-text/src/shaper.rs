@@ -97,6 +97,13 @@ pub struct RichSpan<'a> {
     pub direction: Direction,
     pub unicode_bidi: UnicodeBidi,
     pub underline_offset: Option<f32>,
+    /// The embedding level (UAX #9) the span's text resolved to over the
+    /// paragraph it is part of, or `None` to resolve it from the span's own
+    /// `direction` and `unicode_bidi`. Once any span of a call states one,
+    /// every span is laid out at exactly its level (a span stating none at
+    /// the base level of [`RichShapingOptions::direction`]), shaped in that
+    /// level's direction, and spans at one level shape as one run.
+    pub bidi_level: Option<u8>,
 }
 
 impl<'a> From<ShapingSpan<'a>> for RichSpan<'a> {
@@ -109,6 +116,7 @@ impl<'a> From<ShapingSpan<'a>> for RichSpan<'a> {
             direction: Direction::Ltr,
             unicode_bidi: UnicodeBidi::Normal,
             underline_offset: None,
+            bidi_level: None,
         }
     }
 }
@@ -343,30 +351,43 @@ impl TextShaper {
             .zip(&span_broken)
             .map(|(r, p)| p.as_ref().unwrap_or(r.span.text))
             .collect();
+        let leveled = spans.iter().any(|rich| rich.bidi_level.is_some());
         let bidi_wrapped: Vec<Option<PreparedText>> = spans
             .iter()
             .zip(&after_breaks)
-            .map(|(rich, text)| direction::wrap_unicode_bidi(text, rich.direction, rich.unicode_bidi))
+            .map(|(rich, text)| {
+                (!leveled)
+                    .then(|| direction::wrap_unicode_bidi(text, rich.direction, rich.unicode_bidi))
+                    .flatten()
+            })
             .collect();
         let after_bidi: Vec<&PreparedText> = after_breaks
             .iter()
             .zip(&bidi_wrapped)
             .map(|(text, wrapped)| wrapped.as_ref().unwrap_or(text))
             .collect();
-        let mut lead = true;
-        let directed: Vec<Option<PreparedText>> = spans
-            .iter()
-            .zip(&after_bidi)
-            .map(|(rich, text)| {
-                let directed = if rich.unicode_bidi == UnicodeBidi::Normal {
-                    direction::directed_text(text, options.direction, lead)
-                } else {
-                    None
-                };
-                lead &= text.is_empty();
-                directed
-            })
-            .collect();
+        let directed: Vec<Option<PreparedText>> = if leveled {
+            let levels: Vec<u8> = spans
+                .iter()
+                .map(|rich| rich.bidi_level.unwrap_or(u8::from(options.direction == Direction::Rtl)))
+                .collect();
+            direction::leveled_texts(&after_bidi, &levels, options.direction)
+        } else {
+            let mut lead = true;
+            spans
+                .iter()
+                .zip(&after_bidi)
+                .map(|(rich, text)| {
+                    let directed = if rich.unicode_bidi == UnicodeBidi::Normal {
+                        direction::directed_text(text, options.direction, lead)
+                    } else {
+                        None
+                    };
+                    lead &= text.is_empty();
+                    directed
+                })
+                .collect()
+        };
         let texts: Vec<&PreparedText> = after_bidi
             .iter()
             .zip(&directed)

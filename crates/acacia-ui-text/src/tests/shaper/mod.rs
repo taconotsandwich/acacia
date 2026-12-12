@@ -16,6 +16,8 @@ mod ellipsis;
 #[cfg(feature = "embedded-font")]
 mod font_style;
 #[cfg(feature = "embedded-font")]
+mod levels;
+#[cfg(feature = "embedded-font")]
 mod ranges;
 #[cfg(feature = "embedded-font")]
 mod spacing;

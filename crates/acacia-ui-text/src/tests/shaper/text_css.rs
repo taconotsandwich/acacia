@@ -138,6 +138,7 @@ fn rich_spans_honor_per_span_nowrap_break_all_and_bidi_isolate() {
             direction: Direction::Ltr,
             unicode_bidi: UnicodeBidi::Isolate,
             underline_offset: Some(4.0),
+            bidi_level: None,
         },
         RichSpan {
             span: ShapingSpan {
@@ -157,6 +158,7 @@ fn rich_spans_honor_per_span_nowrap_break_all_and_bidi_isolate() {
             direction: Direction::Ltr,
             unicode_bidi: UnicodeBidi::Normal,
             underline_offset: None,
+            bidi_level: None,
         },
     ];
     let shaped = shaper.shape_rich_styled(

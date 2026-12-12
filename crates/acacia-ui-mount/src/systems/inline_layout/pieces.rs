@@ -17,6 +17,7 @@ use crate::systems::geometry::stacking::BoxKey;
 
 use super::edges::item_style;
 use super::format::{Formatter, InlineItem, LineEdgeSpan, shaped_line_width};
+use super::lines::EmptyFragment;
 use super::wrapping::{can_wrap_between, item_owners, prepared_of, split_items_after_line, trim_leading_space};
 
 /// What has to match on both sides of a boundary between two items for
@@ -156,18 +157,26 @@ impl Formatter<'_> {
                 self.current_line_mut().width = x + b_l + b_r + m_r;
                 self.current_line_mut().has_content = true;
                 self.current_line_mut().min_height = self.current_line().min_height.max(self.default_line_height);
-                for &owner in owners {
-                    self.empty_fragments.push((
-                        owner,
-                        line,
-                        Rect {
-                            x: x + b_l,
-                            y: 0.0,
-                            width: 0.0,
-                            height: self.default_line_height,
-                        },
-                    ));
-                }
+                let at = self.bidi.map_or(0, |bidi| match &slice[0] {
+                    InlineItem::Text { node, pseudo, text, .. } => {
+                        bidi.text_offset(*node, *pseudo, text.source_offset(0))
+                    }
+                    InlineItem::Break { node, .. } | InlineItem::Wbr { node, .. } | InlineItem::Box { node, .. } => {
+                        bidi.mark_offset(*node)
+                    }
+                });
+                self.empty_fragments.push(EmptyFragment {
+                    owners: owners.to_vec(),
+                    line,
+                    rect: Rect {
+                        x: x + b_l,
+                        y: 0.0,
+                        width: 0.0,
+                        height: self.default_line_height,
+                    },
+                    at,
+                    visual: None,
+                });
             }
             return;
         }
