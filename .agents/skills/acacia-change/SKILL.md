@@ -14,6 +14,17 @@ description: Rules for making any code change in the Acacia repository - worktre
    ```
 
    Branch types and naming come from `CONTRIBUTING.md`.
+   `vendor/` is ignored by git, so the new worktree has none. Before any
+   build, check or proof in it, copy the main checkout's pinned copy:
+
+   ```bash
+   cp -R "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/vendor" .
+   ```
+
+   `vendor-ready` then only verifies the pins. `just vendor`, and
+   `vendor-ready` on a missing or stale `vendor/`, download from GitHub:
+   run them only when the main checkout's copy is itself missing or
+   stale, and only with the user's approval.
 2. Change only what your brief assigns. If you find another problem, put it
    in your report.
 
