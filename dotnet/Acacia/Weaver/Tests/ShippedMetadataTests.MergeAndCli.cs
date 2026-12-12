@@ -247,7 +247,7 @@ public sealed partial class ShippedMetadataTests
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Compile([
             CreateAssembly("FiveFiles", ScriptManifest("FiveFiles.Script", 66)),
         ]);
-        string root = NewTemporaryDirectory("five-files");
+        string root = ScratchDirectory.Create("acacia-shipped-metadata-five-files-");
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
 
@@ -268,7 +268,7 @@ public sealed partial class ShippedMetadataTests
         ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Compile([
             CreateAssembly("AtomicFailure", ScriptManifest("AtomicFailure.Script", 67)),
         ]);
-        string root = NewTemporaryDirectory("atomic-failure");
+        string root = ScratchDirectory.Create("acacia-shipped-metadata-atomic-failure-");
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
         Directory.CreateDirectory(rust);
@@ -293,7 +293,7 @@ public sealed partial class ShippedMetadataTests
     public void Metadata_CLI_requires_current_woven_inputs_and_emits_all_artifacts()
     {
         string assembly = CreateAssembly("CliMetadata", ScriptManifest("CliMetadata.Script", 68));
-        string root = NewTemporaryDirectory("cli");
+        string root = ScratchDirectory.Create("acacia-shipped-metadata-cli-");
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
 
@@ -320,7 +320,7 @@ public sealed partial class ShippedMetadataTests
             "CliUnwoven",
             ScriptManifest("CliUnwoven.Script", 75),
             markerVersion: null);
-        string root = NewTemporaryDirectory("cli-unwoven");
+        string root = ScratchDirectory.Create("acacia-shipped-metadata-cli-unwoven-");
         string rust = Path.Combine(root, "rust");
         string binary = Path.Combine(root, "binary");
 
@@ -405,10 +405,7 @@ public sealed partial class ShippedMetadataTests
         string? behaviorTaskManifest = null,
         bool poisonManifestInitializers = false)
     {
-        string directory = Path.Combine(
-            Path.GetTempPath(),
-            "acacia-shipped-metadata-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(directory);
+        string directory = ScratchDirectory.Create("acacia-shipped-metadata-");
         string path = Path.Combine(directory, assemblyName + ".dll");
         var name = new AssemblyNameDefinition(assemblyName, new Version(1, 0, 0, 0));
         using AssemblyDefinition assembly = AssemblyDefinition.CreateAssembly(

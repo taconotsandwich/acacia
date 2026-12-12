@@ -218,8 +218,7 @@ public sealed partial class WeaverTests
     /// dynamicFields as dynamic arrays (kind 1).
     private static string BuildTier4RefArrayFixtureAssembly()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier4-refarray-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier4-refarray-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();
@@ -348,8 +347,7 @@ public sealed partial class WeaverTests
     /// under dynamicFields as dynamic lists (kind 2).
     private static string BuildTier4RefListFixtureAssembly()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier4-reflist-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier4-reflist-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();

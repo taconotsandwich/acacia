@@ -13,7 +13,7 @@ public sealed partial class ImportSafetyTests
     public void Import_batch_validates_an_unmarked_script_assembly_with_an_existing_facade()
     {
         var staged = StageFixtureWithSerializedField(addExistingFacade: true);
-        var cacheDir = TempDirectory("acacia-import-existing-facade-");
+        var cacheDir = ScratchDirectory.Create("acacia-import-existing-facade-");
         var originalsOut = Path.Combine(cacheDir, "originals.txt");
         var wovensOut = Path.Combine(cacheDir, "wovens.txt");
 
@@ -31,7 +31,7 @@ public sealed partial class ImportSafetyTests
     public void Import_batch_preserves_fieldless_existing_facade_registration()
     {
         var staged = StageFixtureWithExistingFacade();
-        var cacheDir = TempDirectory("acacia-import-fieldless-facade-");
+        var cacheDir = ScratchDirectory.Create("acacia-import-fieldless-facade-");
         var originalsOut = Path.Combine(cacheDir, "originals.txt");
         var wovensOut = Path.Combine(cacheDir, "wovens.txt");
 
@@ -56,7 +56,7 @@ public sealed partial class ImportSafetyTests
         bool isAbstract)
     {
         string staged = CreatePureDataAssembly(nested, isAbstract);
-        string cacheDir = TempDirectory("acacia-import-pure-data-cache-");
+        string cacheDir = ScratchDirectory.Create("acacia-import-pure-data-cache-");
 
         WeaverException error = Assert.Throws<WeaverException>(() => ImportBatch.Run(
             new ImportBatchOptions(
@@ -87,7 +87,7 @@ public sealed partial class ImportSafetyTests
     public void Import_batch_rejects_generated_data_metadata_without_a_public_facade()
     {
         string staged = CreateGeneratedDataOnlyAssembly(includeFacade: false);
-        string cacheDir = TempDirectory("acacia-import-generated-data-cache-");
+        string cacheDir = ScratchDirectory.Create("acacia-import-generated-data-cache-");
 
         WeaverException error = Assert.Throws<WeaverException>(() => ImportBatch.Run(
             new ImportBatchOptions(
@@ -119,7 +119,7 @@ public sealed partial class ImportSafetyTests
     public void Import_batch_accepts_generated_data_metadata_with_a_public_facade()
     {
         string staged = CreateGeneratedDataOnlyAssembly(includeFacade: true);
-        string cacheDir = TempDirectory("acacia-import-generated-data-facade-");
+        string cacheDir = ScratchDirectory.Create("acacia-import-generated-data-facade-");
         string wovensOut = Path.Combine(cacheDir, "wovens.txt");
         string metadataOut = Path.Combine(cacheDir, "metadata.txt");
 
@@ -139,7 +139,7 @@ public sealed partial class ImportSafetyTests
 
     private static string StageFixture()
     {
-        var dir = TempDirectory("acacia-import-safety-");
+        var dir = ScratchDirectory.Create("acacia-import-safety-");
         var dll = Path.Combine(dir, "TestFixtures.dll");
         File.Copy(FixtureDll, dll);
         if (File.Exists(FixturePdb))
@@ -261,7 +261,7 @@ public sealed partial class ImportSafetyTests
 
     private static string CreatePureDataAssembly(bool nested, bool isAbstract)
     {
-        string directory = TempDirectory("acacia-import-pure-data-");
+        string directory = ScratchDirectory.Create("acacia-import-pure-data-");
         string path = Path.Combine(directory, "PureData.dll");
         var name = new AssemblyNameDefinition("PureData", new Version(1, 0, 0, 0));
         using AssemblyDefinition assembly = AssemblyDefinition.CreateAssembly(
@@ -512,14 +512,6 @@ public sealed partial class ImportSafetyTests
 
         File.Delete(Path.ChangeExtension(dll, ".pdb"));
         assembly.Write(dll);
-    }
-
-    private static string TempDirectory(string prefix)
-    {
-        var path = Path.Combine(
-            Path.GetTempPath(), prefix + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(path);
-        return path;
     }
 
     private static IReadOnlyList<string> NonEmptyLines(string path) =>

@@ -158,15 +158,6 @@ public sealed partial class ShippedMetadataTests
         module.Types.Add(type);
     }
 
-    private static string NewTemporaryDirectory(string suffix)
-    {
-        string path = Path.Combine(
-            Path.GetTempPath(),
-            "acacia-shipped-metadata-" + suffix + "-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(path);
-        return path;
-    }
-
     private static MethodDefinition AddAttributeType(
         ModuleDefinition module,
         string name,

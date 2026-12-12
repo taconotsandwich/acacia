@@ -10,6 +10,7 @@
     <Compile Include="LifecycleDescriptorFixtureScenarios.cs" />
     <Compile Include="LifecycleDescriptorPassTests.cs" />
     <Compile Include="ManagedTypeResolutionTests.cs" />
+    <Compile Include="ScratchDirectory.cs" />
     <Compile Include="ShippedMetadataTests.BehaviorTasks.cs" />
     <Compile Include="ShippedMetadataTests.ContractsAndIdentity.cs" />
     <Compile Include="ShippedMetadataTests.Fixtures.cs" />

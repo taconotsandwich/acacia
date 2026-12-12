@@ -140,8 +140,7 @@ public sealed partial class WeaverTests
         bool withLdflda,
         Tier2ForeignIdentity foreignIdentity = Tier2ForeignIdentity.None)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier2-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier2-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();

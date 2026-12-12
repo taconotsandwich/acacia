@@ -16,9 +16,7 @@ public sealed partial class WeaverTests
         CollectionFixtureFlaw flaw = CollectionFixtureFlaw.None,
         bool withCompoundIndexers = false)
     {
-        var dir = Path.Combine(
-            Path.GetTempPath(), "acacia-weaver-tier45-collections-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier45-collections-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();

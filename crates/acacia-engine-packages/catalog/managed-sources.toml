@@ -2345,6 +2345,7 @@ files = [
   "LifecycleDescriptorFixtureScenarios.cs",
   "LifecycleDescriptorPassTests.cs",
   "ManagedTypeResolutionTests.cs",
+  "ScratchDirectory.cs",
   "ShippedMetadataTests.BehaviorTasks.cs",
   "ShippedMetadataTests.ContractsAndIdentity.cs",
   "ShippedMetadataTests.Fixtures.cs",

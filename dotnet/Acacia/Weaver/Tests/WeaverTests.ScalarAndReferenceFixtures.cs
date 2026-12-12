@@ -14,8 +14,7 @@ public sealed partial class WeaverTests
     /// stage rejects loudly.
     private static string BuildTier3StringFixtureAssembly(bool withLdflda)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier3-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier3-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();
@@ -125,9 +124,7 @@ public sealed partial class WeaverTests
 
     private static string BuildTier46ScalarAddressFixture(ScalarAddressFlaw flaw)
     {
-        var dir = Path.Combine(
-            Path.GetTempPath(), "acacia-weaver-tier46-address-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier46-address-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();

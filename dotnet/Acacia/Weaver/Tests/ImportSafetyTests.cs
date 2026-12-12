@@ -403,7 +403,7 @@ public sealed partial class ImportSafetyTests
     public void Import_batch_reweaves_a_stale_marker_in_the_v1_cache()
     {
         var staged = StageFixture();
-        var cacheDir = TempDirectory("acacia-import-stale-");
+        var cacheDir = ScratchDirectory.Create("acacia-import-stale-");
         var originalsOut = Path.Combine(cacheDir, "originals.txt");
         var wovensOut = Path.Combine(cacheDir, "wovens.txt");
         var metadataOut = Path.Combine(cacheDir, "metadata.txt");
@@ -430,7 +430,7 @@ public sealed partial class ImportSafetyTests
     public void Import_batch_rebuilds_a_cache_entry_with_the_wrong_module_identity()
     {
         string staged = StageFixture();
-        string cacheDir = TempDirectory("acacia-import-cache-identity-");
+        string cacheDir = ScratchDirectory.Create("acacia-import-cache-identity-");
         string originalsOut = Path.Combine(cacheDir, "originals.txt");
         string wovensOut = Path.Combine(cacheDir, "wovens.txt");
         var options = new ImportBatchOptions(
@@ -464,7 +464,7 @@ public sealed partial class ImportSafetyTests
     public void Import_batch_cache_identity_changes_when_a_resolver_input_changes()
     {
         string staged = StageFixture();
-        string dependencyDirectory = TempDirectory("acacia-import-dependency-");
+        string dependencyDirectory = ScratchDirectory.Create("acacia-import-dependency-");
         string engineCopy = Path.Combine(dependencyDirectory, "Acacia.Engine.dll");
         File.Copy(ReferencePaths[0], engineCopy);
         IReadOnlyList<string> references =
@@ -472,7 +472,7 @@ public sealed partial class ImportSafetyTests
             engineCopy,
             ReferencePaths[1],
         ];
-        string cacheDir = TempDirectory("acacia-import-dependency-cache-");
+        string cacheDir = ScratchDirectory.Create("acacia-import-dependency-cache-");
         string wovensOut = Path.Combine(cacheDir, "wovens.txt");
         var options = new ImportBatchOptions(
             [staged],

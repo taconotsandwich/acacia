@@ -31,8 +31,7 @@ public sealed partial class WeaverTests
         int speedSize = 4,
         int speedAlign = 4)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "acacia-weaver-tier1-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(dir);
+        var dir = ScratchDirectory.Create("acacia-weaver-tier1-");
         var dll = Path.Combine(dir, "WeaveGame.dll");
 
         var resolver = new DefaultAssemblyResolver();
