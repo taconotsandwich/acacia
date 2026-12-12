@@ -14,7 +14,8 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
 #a, #b { position: absolute; top: 0; width: 4px; height: 20px; }
 #a { left: 0; } #b { left: 4px; }
 #far { position: absolute; left: 100px; top: 0; width: 40px; height: 20px; }
-</style></head><body><div id="pair"><div id="a"></div><div id="b"></div></div><button id="far"></button></body></html>"#;
+</style></head><body><div id="pair"><div id="a"></div><div id="b"></div></div>
+<button id="far"></button></body></html>"#;
 
 /// On `#far`.
 const ON_FAR: [f32; 2] = [110.0, 10.0];
