@@ -67,7 +67,7 @@ public readonly partial record struct AudioEffect
         get
         {
             int kind = NativeMethods.acacia_audio_effect_get_type(RequireHandle());
-            if (kind < 0 || kind > byte.MaxValue || !Enum.IsDefined((AudioEffectType)kind))
+            if (kind < 0 || kind > byte.MaxValue || !EnumGuards.IsDefined((AudioEffectType)kind))
                 throw new InvalidOperationException(NativeErrors.Describe("Audio effect type read failed"));
             return (AudioEffectType)kind;
         }

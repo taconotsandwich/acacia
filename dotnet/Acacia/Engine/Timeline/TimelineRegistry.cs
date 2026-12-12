@@ -365,11 +365,8 @@ public static class TimelineRegistry
     /// </summary>
     internal static bool TryBuiltInTypeName<TEnum>(string typeName, out TEnum id) where TEnum : struct, Enum
     {
-        // Enum.IsDefined compares a string with the declared names only; Enum.Parse
-        // alone would also take "7" or "A, B".
-        bool declared = Enum.IsDefined(typeof(TEnum), typeName);
-        id = declared ? Enum.Parse<TEnum>(typeName) : default;
-        return declared;
+        // Only a declared name matches; Enum.Parse alone would also take "7" or "A, B".
+        return EnumGuards.TryGetDeclared(typeName, out id);
     }
 }
 

@@ -92,7 +92,7 @@ public readonly partial struct InputUser : IEquatable<InputUser>
         if (_slot <= 0)
             throw new InvalidOperationException("Input user is default; take users from Input.");
         InputGuards.RequireName(map.Name, nameof(map));
-        if (!Enum.IsDefined(blocking))
+        if (!EnumGuards.IsDefined(blocking))
             throw new ArgumentOutOfRangeException(nameof(blocking), blocking, "Invalid input blocking mode.");
         return InputSession.Current.PushContext(Index, map, priority, blocking);
     }

@@ -300,7 +300,7 @@ internal abstract class ParticleSystemNative
 
     private TEnum ReadEnum<TEnum>(TEnum value, string property) where TEnum : struct, Enum
     {
-        if (!Enum.IsDefined(value))
+        if (!EnumGuards.IsDefined(value))
             throw new InvalidOperationException($"Native {_typeName}.{property} returned an unknown value {value}.");
         return value;
     }

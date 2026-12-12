@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 using Acacia.Editor.Authoring;
+using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor;
@@ -31,7 +32,9 @@ public static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(PointerStartupTool))]
     public static unsafe int PointerStartupTool(int phase, int button, int modifiers, float* values)
     {
-        if (values is null || !Enum.IsDefined((ToolPointerPhase)phase) || !Enum.IsDefined((ToolPointerButton)button))
+        if (values is null
+            || !EnumGuards.IsDefined((ToolPointerPhase)phase)
+            || !EnumGuards.IsDefined((ToolPointerButton)button))
         {
             return ToolFailed(new ArgumentException("Managed editor tool pointer received an invalid event."));
         }

@@ -111,7 +111,7 @@ public static unsafe partial class AudioDevices
         string name)
     {
         var kind = (AudioDeviceKind)kindValue;
-        if (!Enum.IsDefined(kind))
+        if (!EnumGuards.IsDefined(kind))
             throw new InvalidOperationException($"Unknown native audio device kind {kindValue}.");
         return new AudioDeviceInfo(
             id,

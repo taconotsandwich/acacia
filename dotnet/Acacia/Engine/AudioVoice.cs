@@ -173,7 +173,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
 
     public unsafe AudioEffect AddEffect(AudioEffectType type)
     {
-        if (!Enum.IsDefined(type))
+        if (!EnumGuards.IsDefined(type))
             throw new ArgumentOutOfRangeException(nameof(type));
         ThrowIfInvalid();
         FfiAudioEffectHandle handle;

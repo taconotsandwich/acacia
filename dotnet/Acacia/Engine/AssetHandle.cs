@@ -191,7 +191,7 @@ internal static class AssetRuntimeGuards
 {
     internal static AssetState RequireState(AssetState value, string name)
     {
-        if (!Enum.IsDefined(typeof(AssetState), value))
+        if (!EnumGuards.IsDefined(value))
             throw new InvalidOperationException($"{name} returned unknown AssetState value {value}.");
         return value;
     }
@@ -199,7 +199,7 @@ internal static class AssetRuntimeGuards
     internal static AssetState RequireState(byte value, string name)
     {
         var state = (AssetState)value;
-        if (!Enum.IsDefined(typeof(AssetState), state))
+        if (!EnumGuards.IsDefined(state))
             throw new InvalidOperationException($"{name} returned unknown AssetState value {value}.");
         return state;
     }

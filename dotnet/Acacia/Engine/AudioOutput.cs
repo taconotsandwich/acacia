@@ -40,7 +40,7 @@ public static unsafe partial class Audio
         {
             int value = NativeMethods.acacia_audio_get_output_fallback_backend();
             if (value == 255) return null;
-            if (value < 0 || value > byte.MaxValue || !Enum.IsDefined((AudioBackend)value))
+            if (value < 0 || value > byte.MaxValue || !EnumGuards.IsDefined((AudioBackend)value))
                 throw new InvalidOperationException(NativeErrors.Describe("Audio fallback backend read failed"));
             return (AudioBackend)value;
         }

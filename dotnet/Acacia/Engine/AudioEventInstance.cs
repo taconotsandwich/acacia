@@ -161,7 +161,7 @@ public sealed partial class AudioEventInstance : IDisposable
         {
             ThrowIfReleased();
             var state = (EventState)NativeMethods.acacia_audio_event_get_state(Id);
-            if (!Enum.IsDefined(state))
+            if (!EnumGuards.IsDefined(state))
                 throw new InvalidOperationException(NativeErrors.Describe("Audio event state read failed"));
             return state;
         }
@@ -326,7 +326,7 @@ public sealed partial class AudioEventInstance : IDisposable
     /// <summary>Trigger a matching named transition. A null policy uses the event definition.</summary>
     public unsafe void TriggerTransition(string name, AudioTransitionLatePolicy? latePolicy = null)
     {
-        if (latePolicy is { } policy && !Enum.IsDefined(policy))
+        if (latePolicy is { } policy && !EnumGuards.IsDefined(policy))
             throw new ArgumentOutOfRangeException(nameof(latePolicy));
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         ThrowIfReleased();

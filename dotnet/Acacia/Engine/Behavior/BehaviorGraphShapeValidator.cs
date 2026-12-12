@@ -24,7 +24,7 @@ internal static class BehaviorGraphShapeValidator
     private static void ValidateRegionShape(BehaviorGraphDescriptor descriptor, RegionDescriptor region)
     {
         ValidateName(region.Name, "Region");
-        if (!Enum.IsDefined(region.Kind))
+        if (!EnumGuards.IsDefined(region.Kind))
         {
             throw new ArgumentException($"Region '{region.Name}' has unknown kind '{region.Kind}'.");
         }
@@ -118,17 +118,17 @@ internal static class BehaviorGraphShapeValidator
 
     private static void ValidateBtShape(BehaviorGraphDescriptor descriptor, RegionDescriptor region, BtNode node)
     {
-        if (!Enum.IsDefined(node.Kind))
+        if (!EnumGuards.IsDefined(node.Kind))
         {
             throw new ArgumentException($"BT region '{region.Name}' has unknown node kind '{node.Kind}'.");
         }
 
-        if (!Enum.IsDefined(node.ParallelPolicy))
+        if (!EnumGuards.IsDefined(node.ParallelPolicy))
         {
             throw new ArgumentException($"BT region '{region.Name}' has unknown parallel policy '{node.ParallelPolicy}'.");
         }
 
-        if (!Enum.IsDefined(node.AbortPolicy))
+        if (!EnumGuards.IsDefined(node.AbortPolicy))
         {
             throw new ArgumentException($"BT region '{region.Name}' has unknown abort policy '{node.AbortPolicy}'.");
         }
@@ -297,7 +297,7 @@ internal static class BehaviorGraphShapeValidator
 
     private static void ValidateStatus(LayerStatus? status, string context)
     {
-        if (status is { } value && !Enum.IsDefined(value))
+        if (status is { } value && !EnumGuards.IsDefined(value))
         {
             throw new ArgumentException($"{context} has unknown layer status '{value}'.");
         }

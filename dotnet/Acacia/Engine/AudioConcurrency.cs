@@ -116,15 +116,17 @@ public readonly record struct AudioConcurrencyDecision(
         uint sampleRate = evt.U320;
         uint playback = evt.U321;
         uint replacement = evt.U322;
-        if (!Enum.IsDefined((AudioConcurrencyDecisionKind)kind)
-            || !Enum.IsDefined((AudioConcurrencyPlaybackKind)playbackKind)
-            || !Enum.IsDefined((AudioConcurrencyScope)scope)
-            || !Enum.IsDefined((AudioConcurrencyReason)reason)
-            || (rule != byte.MaxValue && !Enum.IsDefined((AudioConcurrencyRule)rule))
+        if (!EnumGuards.IsDefined((AudioConcurrencyDecisionKind)kind)
+            || !EnumGuards.IsDefined((AudioConcurrencyPlaybackKind)playbackKind)
+            || !EnumGuards.IsDefined((AudioConcurrencyScope)scope)
+            || !EnumGuards.IsDefined((AudioConcurrencyReason)reason)
+            || (rule != byte.MaxValue && !EnumGuards.IsDefined((AudioConcurrencyRule)rule))
             || sampleRate == 0)
             throw new InvalidOperationException("Invalid native concurrency decision.");
         bool stolen = kind == (byte)AudioConcurrencyDecisionKind.Stolen;
-        if (stolen ? !Enum.IsDefined((AudioConcurrencyPlaybackKind)replacementKind) : replacementKind != byte.MaxValue)
+        if (stolen
+            ? !EnumGuards.IsDefined((AudioConcurrencyPlaybackKind)replacementKind)
+            : replacementKind != byte.MaxValue)
             throw new InvalidOperationException("Invalid native concurrency replacement.");
         return new(
             (AudioConcurrencyDecisionKind)kind,
@@ -156,7 +158,7 @@ public readonly record struct AudioConcurrencyDucking
     {
         AudioGuards.RequireNonNegative(VolumeScale, nameof(VolumeScale));
         if (VolumeScale > 1) throw new ArgumentOutOfRangeException(nameof(VolumeScale));
-        if (!Enum.IsDefined(Mode)) throw new ArgumentOutOfRangeException(nameof(Mode));
+        if (!EnumGuards.IsDefined(Mode)) throw new ArgumentOutOfRangeException(nameof(Mode));
         AudioGuards.RequireNonNegative(AttackSeconds, nameof(AttackSeconds));
         AudioGuards.RequireNonNegative(RecoverySeconds, nameof(RecoverySeconds));
     }
@@ -176,7 +178,7 @@ public readonly record struct AudioConcurrencySettings
     internal FfiAudioConcurrencySettings ToNative()
     {
         if (MaxCount is 0 or > 4096) throw new ArgumentOutOfRangeException(nameof(MaxCount));
-        if (!Enum.IsDefined(Rule)) throw new ArgumentOutOfRangeException(nameof(Rule));
+        if (!EnumGuards.IsDefined(Rule)) throw new ArgumentOutOfRangeException(nameof(Rule));
         AudioGuards.RequireNonNegative(RetriggerSeconds, nameof(RetriggerSeconds));
         AudioGuards.RequireFade(StealFade, nameof(StealFade));
         Ducking.Validate();

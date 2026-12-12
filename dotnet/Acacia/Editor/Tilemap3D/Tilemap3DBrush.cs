@@ -1,3 +1,4 @@
+using Acacia.Engine;
 using Acacia.Engine.Tilemap3D;
 
 namespace Acacia.Editor;
@@ -29,7 +30,7 @@ public sealed class Tilemap3DBrush
         get => mode;
         set
         {
-            if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
+            if (!EnumGuards.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
             Set(ref mode, value);
         }
     }
@@ -38,7 +39,7 @@ public sealed class Tilemap3DBrush
         get => floorAxis;
         set
         {
-            if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
+            if (!EnumGuards.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value));
             Set(ref floorAxis, value);
         }
     }
@@ -56,8 +57,8 @@ public sealed class Tilemap3DBrush
         var nextOrientation = new CellOrientation(rotation);
         var nextMode = (Tilemap3DPaintMode)paintMode;
         var nextAxis = (CellAxis)axis;
-        if (!Enum.IsDefined(nextMode)) throw new ArgumentOutOfRangeException(nameof(paintMode));
-        if (axis < 0 || axis > byte.MaxValue || !Enum.IsDefined(nextAxis)) throw new ArgumentOutOfRangeException(nameof(axis));
+        if (!EnumGuards.IsDefined(nextMode)) throw new ArgumentOutOfRangeException(nameof(paintMode));
+        if (axis < 0 || axis > byte.MaxValue || !EnumGuards.IsDefined(nextAxis)) throw new ArgumentOutOfRangeException(nameof(axis));
         bool changed = tileId != tile || orientation != nextOrientation || mode != nextMode || floorAxis != nextAxis || floorLevel != level;
         tileId = tile;
         orientation = nextOrientation;

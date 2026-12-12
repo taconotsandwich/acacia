@@ -28,7 +28,7 @@ public sealed partial class InputProviderContext
 
     internal unsafe InputProviderContext(InputResolution resolution)
     {
-        if (!Enum.IsDefined(resolution)) throw new ArgumentOutOfRangeException(nameof(resolution));
+        if (!EnumGuards.IsDefined(resolution)) throw new ArgumentOutOfRangeException(nameof(resolution));
         _resolution = resolution;
         _handle = NativeMethods.acacia_input_provider_create((byte)resolution, InputProviderRuntime.PanelCallback);
         if (_handle == 0) throw new InvalidOperationException("Input provider could not start.");

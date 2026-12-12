@@ -143,7 +143,7 @@ internal static class BehaviorGraphBinary
     {
         var name = ReadString(reader);
         var kind = (RegionKind)reader.ReadByte();
-        if (!Enum.IsDefined(kind))
+        if (!EnumGuards.IsDefined(kind))
         {
             throw new InvalidDataException($"Behavior graph blob contains an unknown region kind '{kind}'.");
         }
@@ -242,20 +242,20 @@ internal static class BehaviorGraphBinary
     private static BtNode ReadNode(BinaryReader reader)
     {
         var kind = (BtNodeKind)reader.ReadByte();
-        if (!Enum.IsDefined(kind))
+        if (!EnumGuards.IsDefined(kind))
         {
             throw new InvalidDataException($"Behavior graph blob contains an unknown BT node kind '{kind}'.");
         }
 
         var leafName = ReadNullableString(reader);
         var parallelPolicy = (ParallelPolicy)reader.ReadByte();
-        if (!Enum.IsDefined(parallelPolicy))
+        if (!EnumGuards.IsDefined(parallelPolicy))
         {
             throw new InvalidDataException($"Behavior graph blob contains an unknown parallel policy '{parallelPolicy}'.");
         }
 
         var abortPolicy = (AbortPolicy)reader.ReadByte();
-        if (!Enum.IsDefined(abortPolicy))
+        if (!EnumGuards.IsDefined(abortPolicy))
         {
             throw new InvalidDataException($"Behavior graph blob contains an unknown abort policy '{abortPolicy}'.");
         }
@@ -305,7 +305,7 @@ internal static class BehaviorGraphBinary
         }
 
         var status = (LayerStatus)reader.ReadByte();
-        if (!Enum.IsDefined(status))
+        if (!EnumGuards.IsDefined(status))
         {
             throw new InvalidDataException($"Behavior graph blob contains an unknown layer status '{status}'.");
         }

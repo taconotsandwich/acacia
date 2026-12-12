@@ -156,7 +156,7 @@ public static class World
     public static Node? FindByName(string name, ActivityPolicy activity = ActivityPolicy.Active)
     {
         byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
-        if (!Enum.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
+        if (!EnumGuards.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
         unsafe
         {
             Entity entity;
@@ -203,7 +203,7 @@ public static class World
     public static IReadOnlyList<Node> FindTags(TagQuery query, ActivityPolicy activity)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (!Enum.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
+        if (!EnumGuards.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
         unsafe
         {
             byte[] tagBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(query.Encode() + "\0");
@@ -245,7 +245,7 @@ public static class World
         Span<Node?> nodes,
         int nodesPerTag)
     {
-        if (!Enum.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
+        if (!EnumGuards.IsDefined(activity)) throw new ArgumentOutOfRangeException(nameof(activity));
         int tagCount = tags.Length;
         if (counts.Length < tagCount)
             throw new ArgumentException("Destination count span is shorter than the tag batch.", nameof(counts));

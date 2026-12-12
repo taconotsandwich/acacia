@@ -1,4 +1,5 @@
 using Acacia.Editor.Windows;
+using Acacia.Engine;
 using Acacia.Engine.UI;
 
 namespace Acacia.Editor;
@@ -148,14 +149,14 @@ internal sealed partial class ManagedEditorWindowHost
                 $"Editor window '{descriptor.Id}' must have a category.");
         }
 
-        if (!Enum.IsDefined(descriptor.DefaultDockArea))
+        if (!EnumGuards.IsDefined(descriptor.DefaultDockArea))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
                 $"Editor window '{descriptor.Id}' has an unknown dock area {(int)descriptor.DefaultDockArea}.");
         }
 
-        if (!Enum.IsDefined(descriptor.Instances))
+        if (!EnumGuards.IsDefined(descriptor.Instances))
         {
             return EditorHostResponse.Failure(
                 EditorHostErrorKind.InvalidArguments,
