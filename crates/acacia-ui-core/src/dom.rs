@@ -2,8 +2,9 @@ use acacia_ui_api::UiEventSet;
 use acacia_ui_style::Declaration;
 mod select;
 
-/// Whether `tag` flows as text when everything beside it does too.
-pub fn is_inline_text_element(tag: &str) -> bool {
+/// Whether `tag` is inline-level by default in HTML (phrasing text, replaced
+/// media, or inline form controls) and can share a line with adjacent siblings.
+pub fn is_inline_level_element(tag: &str) -> bool {
     matches!(
         tag,
         "a" | "br"
@@ -21,17 +22,16 @@ pub fn is_inline_text_element(tag: &str) -> bool {
             | "u"
             | "sub"
             | "sup"
+            | "img"
+            | "video"
+            | "svg"
+            | "canvas"
+            | "button"
+            | "input"
+            | "select"
+            | "textarea"
+            | "progress"
     )
-}
-
-/// Whether `tag` is inline-level by default in HTML (phrasing text, replaced
-/// media, or inline form controls) and can share a line with adjacent siblings.
-pub fn is_inline_level_element(tag: &str) -> bool {
-    is_inline_text_element(tag)
-        || matches!(
-            tag,
-            "img" | "video" | "svg" | "canvas" | "button" | "input" | "select" | "textarea" | "progress"
-        )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

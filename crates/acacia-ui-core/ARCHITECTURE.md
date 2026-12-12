@@ -32,7 +32,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/compiled/binding.rs`, `src/compiled/collection.rs`, `src/compiled/table.rs`, `src/compiled/text.rs` | `CompiledBindingTarget`, bindings, item templates, tables, writable text slots |
 | `src/compiled/component.rs`, `src/compiled/package.rs` | component expansions, package requirements |
 | `src/compiled/loader.rs`, `src/compiled/error.rs` | `CompiledUiDocumentLoader`, `CompiledUiDocumentError` |
-| `src/dom.rs`, `src/dom/` | `DomTree`, `DomNode`, `is_inline_text_element`, `is_inline_level_element`, selector queries |
+| `src/dom.rs`, `src/dom/` | `DomTree`, `DomNode`, `is_inline_level_element`, selector queries |
 | `src/css_loader.rs` | `CssLoader`, `CascadingStyleSheets` |
 | `src/vector.rs` | `UiVectorImage`, `UiVectorShape`, `UiVectorImageLoader` |
 | `src/authoring.rs` | `core_authoring_fragment`, `BIND_STYLE_ATTRIBUTE`, element roles |
