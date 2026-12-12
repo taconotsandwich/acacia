@@ -413,3 +413,48 @@ fn slider_parts_resolve_on_range_inputs_and_progress_bars() {
         assert_eq!(slot.box_index(), None);
     }
 }
+
+/// Every attribute a selector reads, directly or through a pseudo-class that
+/// answers from one, is an input the stylesheet records.
+#[test]
+fn stylesheets_record_the_attributes_their_selectors_read() {
+    let check = |selector: &str, reads: &[&str]| {
+        let sheet = parse_stylesheet(&format!("{selector} {{ opacity: 0.5; }}")).unwrap();
+        assert_eq!(sheet.rules.len(), 1, "{selector}");
+        for name in [
+            "data-a",
+            "data-b",
+            "data-c",
+            "checked",
+            "value",
+            "max",
+            "min",
+            "disabled",
+            "type",
+            "readonly",
+            "open",
+            "popover",
+            "placeholder",
+        ] {
+            assert_eq!(sheet.rules.reads_attribute(name), reads.contains(&name), "{selector} reads {name}");
+        }
+    };
+    check("[data-a]", &["data-a"]);
+    check(
+        ":is([data-a]) :has(> [data-b]) ~ :nth-child(odd of [data-c])",
+        &["data-a", "data-b", "data-c"],
+    );
+    check(":checked", &["checked", "value"]);
+    check(":indeterminate", &["checked", "value", "max"]);
+    check(":disabled", &["disabled"]);
+    check(":enabled", &["disabled"]);
+    check(":read-only", &["type", "readonly", "disabled"]);
+    check(":read-write", &["type", "readonly", "disabled"]);
+    check(":in-range", &["type", "value", "min", "max"]);
+    check(":out-of-range", &["type", "value", "min", "max"]);
+    check(":default", &["type"]);
+    check(":open", &["open"]);
+    check(":popover-open", &["popover"]);
+    check(":placeholder-shown", &["placeholder", "type", "value"]);
+    check(":hover:focus:active", &[]);
+}

@@ -176,6 +176,7 @@ impl DomAccess for TrackedDom<'_> {
         DomAccess::is_out_of_range(&self.view, idx)
     }
     fn is_default(&self, idx: u32) -> bool {
+        self.note(Read::Input(idx));
         DomAccess::is_default(&self.view, idx)
     }
     fn is_open(&self, idx: u32) -> bool {

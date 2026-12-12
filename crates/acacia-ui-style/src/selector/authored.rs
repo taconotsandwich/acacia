@@ -109,6 +109,7 @@ impl PseudoClass {
             Self::Open => &["open"],
             Self::PopoverOpen => &["popover"],
             Self::PlaceholderShown => &["placeholder", "type", "value"],
+            Self::Default => &["type"],
             _ => &[],
         }
     }

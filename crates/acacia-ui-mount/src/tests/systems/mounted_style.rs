@@ -324,3 +324,20 @@ fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
     resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
     assert_eq!(state.style(picker).z_index, ZIndex::Integer(3));
 }
+
+/// `:default` reads an input's `type`, so writing one restyles the elements
+/// whose selectors asked about it, a `:has()` subject included.
+#[test]
+fn a_type_write_restyles_default_readers() {
+    let mut state = resolved(
+        r#"<html><head><style>
+            #box:has(input:default) { opacity: 0.5; }
+        </style></head><body><div id="box"><input id="chk" type="checkbox" checked></div></body></html>"#,
+    );
+    let [boxed, chk] = ["#box", "#chk"].map(|query| state.dom().query_selector(query).unwrap());
+    assert_eq!(state.style(boxed).opacity, 0.5);
+
+    assert!(state.live_node_mut(chk).unwrap().set_value("type", "text"));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(boxed).opacity, 1.0);
+}
