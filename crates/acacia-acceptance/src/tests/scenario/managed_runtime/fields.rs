@@ -172,11 +172,13 @@ fn managed_field_boundary_worker() {
     publish_worker_result(&result_path, &artifact);
 }
 
+const FIELD_EVIDENCE_MAGIC: u32 = 0x4143_4630;
+
 fn decode_managed_field_observation(bytes: &[u8]) -> (i32, u32, String) {
     assert!(bytes.len() >= 16, "managed field observation is truncated");
     assert_eq!(
         u32::from_le_bytes(bytes[0..4].try_into().expect("field evidence magic")),
-        0x4143_4631
+        FIELD_EVIDENCE_MAGIC
     );
     let health = i32::from_le_bytes(bytes[4..8].try_into().expect("managed Health bytes"));
     let speed_bits = u32::from_le_bytes(bytes[8..12].try_into().expect("managed Speed bytes"));
