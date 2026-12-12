@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use acacia_engine_packages::EditorPackageBuildManifestV1ParseError;
+use acacia_engine_packages::EditorPackageBuildManifestParseError;
 use acacia_project::manifest::ManifestError;
 
 #[derive(Debug, thiserror::Error)]
@@ -51,7 +51,7 @@ pub enum LauncherError {
     #[error("failed to parse editor package manifest {path}: {source}")]
     EditorPackageManifestParse {
         path: String,
-        source: EditorPackageBuildManifestV1ParseError,
+        source: EditorPackageBuildManifestParseError,
     },
 
     #[error("project requires packages unsupported by this editor build ({mode}): {missing}")]

@@ -18,7 +18,7 @@ impl TypedDataImporter for ShapeProfileImporter {
     }
 
     fn action(&self) -> String {
-        format!("type:{SHAPE_PROFILE_TYPE_NAME}:references-v1")
+        format!("type:{SHAPE_PROFILE_TYPE_NAME}:references")
     }
 
     fn references(&self, source: AcaciaDataSource<'_>) -> Result<Vec<FieldReference>, AssetRegistryError> {

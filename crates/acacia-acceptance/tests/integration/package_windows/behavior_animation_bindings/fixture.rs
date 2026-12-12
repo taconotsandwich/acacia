@@ -24,7 +24,7 @@ use acacia_graph::{
     OpaqueTable, VariableId, descriptor,
 };
 
-use super::super::behavior_graphs::{enter, field, named, property_key, set_text, write_manifest};
+use super::super::behavior_graphs::{enter, field, named, property_key, set_text, write_current_manifest};
 use super::super::graph_schemas::{GRAPH_EDITOR, create, services};
 use acacia_editor_host::editor_services::EditorServices;
 use acacia_editor_host::editor_services::fixture::install_linked_editors;
@@ -38,7 +38,6 @@ pub(super) const IMMEDIATELY: &str = "acacia.behavior.task_enum.Game.Completion.
 pub(super) const CONFLICT: &str = "behavior.task_claim_conflict";
 pub(super) const DEPENDENCIES: &str = "Acacia.Editor.Assets.EditorAssets.GetDependencies";
 const MANIFEST: &str = r#"{
-  "schemaVersion": 1,
   "leaves": [],
   "tasks": [{
     "id": "game.set-float", "fullName": "Game.SetFloat", "name": "Set Float",
@@ -89,11 +88,11 @@ const MANIFEST: &str = r#"{
 
 /// A clip posing the output, without parameters; `variables` adds them.
 const ANIMATION_GRAPH: &str = r#"type = "Graph"
-schema = "acacia.graph.v1"
-format_version = 1
+schema = "{graph_schema}"
+format_version = {graph_version}
 graph_id = "11111111-1111-4111-8111-111111111111"
 domain = "acacia.animation3d"
-domain_version = 1
+domain_version = {domain_version}
 
 [settings."acacia.animation3d.property.skeleton"]
 kind = "asset"
@@ -104,7 +103,7 @@ asset = "STAND_IN"
 [[nodes]]
 id = "22222222-2222-4222-8222-222222222222"
 kind = "acacia.animation3d.node.play_clip"
-kind_version = 1
+kind_version = {node_version}
 position = [10.0, 20.0]
 
 [nodes.properties."acacia.animation3d.property.clip"]
@@ -124,7 +123,7 @@ order = 0
 [[nodes]]
 id = "44444444-4444-4444-8444-444444444444"
 kind = "acacia.animation3d.node.output"
-kind_version = 1
+kind_version = {node_version}
 position = [300.0, 20.0]
 
 [[nodes.ports]]
@@ -150,7 +149,7 @@ port = "55555555-5555-4555-8555-555555555555"
 
 /// A montage imports only with a clip it can measure its sections against.
 const CLIP: &str = r#"type = "acacia.animation3d.animationclip3d"
-schema = "acacia.animation_clip_3d.v1"
+schema = "acacia.animation_clip_3d"
 duration = 1.0
 sample_rate = 30.0
 
@@ -193,7 +192,15 @@ fn default_of(data_type: &str) -> GraphValue {
 }
 
 pub(super) fn write_animation_graph(root: &Path, stand_in: AssetId, variables: &[(&str, &str)]) {
-    let text = ANIMATION_GRAPH.replace("STAND_IN", &stand_in.to_string());
+    let text = ANIMATION_GRAPH
+        .replace("STAND_IN", &stand_in.to_string())
+        .replace("{graph_schema}", acacia_graph::GRAPH_SCHEMA)
+        .replace("{graph_version}", &acacia_graph::GRAPH_FORMAT_VERSION.to_string())
+        .replace("{node_version}", &acacia_graph::BUILTIN_NODE_KIND_VERSION.to_string())
+        .replace(
+            "{domain_version}",
+            &acacia_animation3d::graph::authoring::ANIMATION_GRAPH_DOMAIN_VERSION.to_string(),
+        );
     let mut graph = GraphSourceDocument::parse(text.as_bytes()).unwrap().into_graph();
     graph.variables = variables
         .iter()
@@ -275,7 +282,7 @@ impl Project {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("bindings-project");
         let services = services(&root, &PACKAGES);
-        write_manifest(&root, MANIFEST);
+        write_current_manifest(&root, MANIFEST);
         install_linked_editors(&services, &root, &[GRAPH_EDITOR]);
         let (stand_in, graph, montage) = {
             let mut session = services.session().borrow_mut();

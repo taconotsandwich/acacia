@@ -29,24 +29,24 @@ fn malformed_script_fields_are_rejected_before_spawning() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
     let node = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Malformed Script"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
 name = "Root"
 order = 0
 dimension = "3d"
-scripts = { "game.Malformed" = 7 }
+scripts = {{ "game.Malformed" = 7 }}
 
 [node.transform_3d]
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -65,11 +65,11 @@ fn malformed_reserved_script_metadata_is_rejected_before_spawning() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
     let node = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Malformed Script Metadata"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -84,7 +84,7 @@ __acacia = 7
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -106,11 +106,11 @@ fn malformed_script_enabled_metadata_is_rejected_before_spawning() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
     let node = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Malformed Script Enabled Metadata"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -125,7 +125,7 @@ enabled = "no"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -147,11 +147,11 @@ fn script_data_requires_the_scripting_capability() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
     let node = Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Unavailable Script Host"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -166,7 +166,7 @@ enabled = true
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -191,11 +191,11 @@ fn world_uuid_collision_rejected() {
     let existing = world.spawn();
     world.assign_specific_id(existing, uuid);
 
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Collision Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -207,7 +207,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(result, Err(NodeError::DuplicateUuid(u)) if u == uuid));
@@ -222,11 +222,11 @@ scale = [1.0, 1.0, 1.0]
 fn cyclic_hierarchy_rejected() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Cycle Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -251,7 +251,7 @@ parent = "00000000-0000-0000-0000-000000000010"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(result, Err(NodeError::CyclicInstance(_))));
@@ -265,11 +265,11 @@ scale = [1.0, 1.0, 1.0]
 fn non_finite_2d_position_rejected() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Bad 2D Position"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -281,7 +281,7 @@ dimension = "2d"
 position = [inf, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -297,11 +297,11 @@ scale = [1.0, 1.0]
 fn non_finite_2d_rotation_rejected() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Bad 2D Rotation"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -313,7 +313,7 @@ dimension = "2d"
 position = [0.0, 0.0]
 rotation = nan
 scale = [1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(

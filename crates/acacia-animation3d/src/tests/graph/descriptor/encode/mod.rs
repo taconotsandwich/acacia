@@ -475,24 +475,24 @@ fn all_eighteen_node_kinds_round_trip_together() {
 }
 
 #[test]
-fn encoded_descriptor_starts_with_acag_magic_and_version() {
+fn encoded_descriptor_starts_with_acag_magic() {
     let bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
-    assert_eq!(&bytes[..6], b"ACAG\x03\x00");
+    assert_eq!(&bytes[..4], b"ACAG");
 }
 
 #[test]
-fn a_binary_of_an_earlier_version_is_rejected() {
-    for version in [1, 2] {
-        let mut bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
-        bytes[4] = version;
-        let error = decode_animation_graph_descriptor(&bytes).unwrap_err();
-        assert!(
-            error
-                .to_string()
-                .contains(&format!("unsupported version {version}; expected 3")),
-            "{error}"
-        );
-    }
+fn a_binary_of_an_unsupported_version_is_rejected() {
+    use crate::graph::descriptor::ANIMATION_GRAPH_BINARY_VERSION;
+    let version = ANIMATION_GRAPH_BINARY_VERSION + 1;
+    let mut bytes = encode_animation_graph_descriptor(&descriptor(vec![clip_node()]));
+    bytes[4..6].copy_from_slice(&version.to_le_bytes());
+    let error = decode_animation_graph_descriptor(&bytes).unwrap_err();
+    assert!(
+        error.to_string().contains(&format!(
+            "unsupported version {version}; expected {ANIMATION_GRAPH_BINARY_VERSION}"
+        )),
+        "{error}"
+    );
 }
 
 #[test]

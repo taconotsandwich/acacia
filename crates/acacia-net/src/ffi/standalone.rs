@@ -8,7 +8,7 @@ use acacia_scripting_core::error_buffer::set_last_error;
 
 use super::net_status;
 #[cfg(feature = "quic")]
-use super::quic::acacia_net_quic_listen_authenticated_v1;
+use super::quic::acacia_net_quic_listen_authenticated;
 use super::support::{bad_arg, reject_managed_play_service_start, status_invalid, status_ok};
 #[cfg(feature = "quic")]
 use super::{FfiByteSlice, FfiJoinTicketValidator};
@@ -278,7 +278,7 @@ pub(super) fn shutdown_and_drop_standalone_session(
 
 /// Bootstrap an idle standalone networking session. On success returns a
 /// handle via `out_handle` and sets the thread-local world pointer. Call an
-/// authenticated QUIC v1 entry point to start its client or server transport.
+/// authenticated QUIC entry point to start its client or server transport.
 ///
 /// Calling this from a thread that already has a world pointer installed
 /// returns `net_status::Conflict` and does not allocate.
@@ -378,11 +378,11 @@ pub struct FfiStandaloneQuicServer {
 /// # Safety
 ///
 /// All pointers, lengths, the validator callback, and its context follow
-/// [`acacia_net_quic_listen_authenticated_v1`].
+/// [`acacia_net_quic_listen_authenticated`].
 #[cfg(feature = "quic")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_v1(
+pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated(
     addr_ptr: *const u8,
     addr_len: i32,
     certificates: *const FfiByteSlice,
@@ -407,7 +407,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
     // SAFETY: the inputs follow the listen contract, forwarded from this
     // function's own.
     let listen_status = unsafe {
-        acacia_net_quic_listen_authenticated_v1(
+        acacia_net_quic_listen_authenticated(
             addr_ptr,
             addr_len,
             certificates,
@@ -456,7 +456,7 @@ pub unsafe extern "C" fn acacia_net_standalone_create_quic_server_authenticated_
 ///
 /// This function accepts a non-zero session ID returned by
 /// [`acacia_net_standalone_create`] or
-/// `acacia_net_standalone_create_quic_server_authenticated_v1` on the current
+/// `acacia_net_standalone_create_quic_server_authenticated` on the current
 /// thread, provided it has not been destroyed. No raw pointer is dereferenced.
 /// Unknown, stale, random, and foreign-thread registry IDs are rejected with
 /// `InvalidArgument`.

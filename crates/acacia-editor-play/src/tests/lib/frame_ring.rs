@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::FrameDescriptor;
-use crate::frame_ring::{FRAME_RING_SLOTS, FrameRing, FrameRingError, FrameStorage};
+use crate::frame_ring::{FRAME_RING_SLOTS, FrameRing, FrameRingError, FrameStorage, VERSION};
 
 const PRODUCER: u8 = 1;
 const CONSUMER: u8 = 2;
@@ -212,16 +212,17 @@ fn mapping_with_a_wrong_magic_or_version_is_rejected() {
         file.write_all(bytes).unwrap();
     };
 
-    patch(8, &u32::MAX.to_ne_bytes());
+    let unsupported = VERSION + 1;
+    patch(8, &unsupported.to_ne_bytes());
     let Err(error) = FrameRing::open(&path, descriptor(1, 8, 4)) else {
-        panic!("only frame ring version 1 opens");
+        panic!("an unsupported frame ring version must fail");
     };
-    assert!(matches!(error, FrameRingError::Version { found: u32::MAX }));
+    assert!(matches!(error, FrameRingError::Version { found } if found == unsupported));
     assert_eq!(
         error.to_string(),
-        format!("frame ring: unsupported version {}; expected 1", u32::MAX)
+        format!("frame ring: unsupported version {unsupported}; expected {VERSION}")
     );
-    patch(8, &1u32.to_ne_bytes());
+    patch(8, &VERSION.to_ne_bytes());
     FrameRing::open(&path, descriptor(1, 8, 4)).expect("the restored header");
 
     patch(0, b"NOTARING");

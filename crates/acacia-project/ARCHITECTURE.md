@@ -124,7 +124,8 @@ worker a test session opens a project with is the installed one.
 
 - `benchmarks`: compiles `native_plugins::play_image::benchmarks` for the
   `play_image_reuse` example, which the `play-image-reuse` benchmark in
-  `benchmarks.toml` runs.
+  `benchmarks.toml` runs. Prepared inputs and retained source snapshots
+  each require their current manifest version.
 
 ## Testing
 

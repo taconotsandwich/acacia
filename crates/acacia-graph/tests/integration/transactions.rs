@@ -316,7 +316,7 @@ fn remaining_initial_commands_compose_and_undo_exactly() {
     let extra_node = GraphNode {
         id: NodeId::new(),
         kind: descriptor("acacia.test.node.extra").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [700.0, 80.0],
         authored_size: None,
         parent: None,

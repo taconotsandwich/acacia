@@ -148,6 +148,8 @@ impl acacia_core::Asset for ClipSegment {
     const TYPE_NAME: &'static str = "acacia.animation3d.clipsegment";
 }
 
+const CLIP_SEGMENT_VERSION: u16 = 0;
+
 impl ClipSegment {
     pub fn tracks(&self) -> &ClipTracks {
         &self.tracks
@@ -160,7 +162,7 @@ impl ClipSegment {
     }
 
     fn validate(&self) -> Result<(), ClipStreamError> {
-        if self.magic != 0x414e_5347 || self.version != 2 {
+        if self.magic != 0x414e_5347 || self.version != CLIP_SEGMENT_VERSION {
             return Err(ClipStreamError::Invalid("unsupported clip segment header".into()));
         }
         if !self.start.is_finite() || !self.end.is_finite() || self.start < 0.0 || self.end <= self.start {

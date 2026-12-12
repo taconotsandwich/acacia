@@ -26,8 +26,8 @@ fn command_tool(name: &str) -> Option<Tool> {
         _ => None,
     }
 }
-const ACTIVE_SCHEMA_V1: u64 = 1;
-const RECEIPT_SCHEMA_V1: u64 = 1;
+const ACTIVE_SCHEMA: u64 = 0;
+const RECEIPT_SCHEMA: u64 = 0;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum BundleShape {
@@ -92,7 +92,7 @@ impl BundleReceipt {
 
     fn to_json(&self) -> Value {
         json!({
-            "schema": RECEIPT_SCHEMA_V1,
+            "schema": RECEIPT_SCHEMA,
             "id": self.id.as_str(),
             "selector": self.selector,
             "platform": self.platform.id(),
@@ -130,7 +130,7 @@ fn parse_receipt(text: &str, slot: &SlotLocations) -> Result<BundleReceipt, Stri
         &["commands", "id", "platform", "schema", "selector", "shape", "token"],
         &slot.receipt_path,
     )?;
-    if object.get("schema").and_then(Value::as_u64) != Some(RECEIPT_SCHEMA_V1) {
+    if object.get("schema").and_then(Value::as_u64) != Some(RECEIPT_SCHEMA) {
         return Err(format!(
             "unsupported bundle receipt schema in {}",
             slot.receipt_path.display()
@@ -188,7 +188,7 @@ pub(super) fn read_active(layout: &BundleLayout) -> Result<Option<BundleId>, Str
     let value: Value = serde_json::from_str(&text)
         .map_err(|err| format!("parse active bundle state {}: {err}", layout.active_path.display()))?;
     let object = exact_object(&value, &["id", "schema"], &layout.active_path)?;
-    if object.get("schema").and_then(Value::as_u64) != Some(ACTIVE_SCHEMA_V1) {
+    if object.get("schema").and_then(Value::as_u64) != Some(ACTIVE_SCHEMA) {
         return Err(format!(
             "unsupported active bundle schema in {}",
             layout.active_path.display()
@@ -202,7 +202,7 @@ pub(super) fn read_active(layout: &BundleLayout) -> Result<Option<BundleId>, Str
 pub(super) fn write_active_atomic(layout: &BundleLayout, id: &BundleId, token: &str) -> Result<(), String> {
     write_json_atomic(
         &layout.active_path,
-        &json!({"schema": ACTIVE_SCHEMA_V1, "id": id.as_str()}),
+        &json!({"schema": ACTIVE_SCHEMA, "id": id.as_str()}),
         token,
     )
 }
@@ -215,7 +215,7 @@ fn exact_object<'a>(value: &'a Value, fields: &[&str], path: &Path) -> Result<&'
     let expected = fields.iter().copied().collect::<BTreeSet<_>>();
     if actual != expected {
         return Err(format!(
-            "metadata {} does not match the strict v1 fields",
+            "metadata {} does not match the expected fields",
             path.display()
         ));
     }

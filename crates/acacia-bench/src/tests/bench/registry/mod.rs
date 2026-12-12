@@ -102,14 +102,19 @@ fn duplicate_cases_are_rejected() {
 }
 
 #[test]
-fn registry_requires_manifest_schema_v1() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let text = fs::read_to_string(root.join("benchmarks.toml")).unwrap();
-    let unsupported = text.replacen("schema_version = 1", &format!("schema_version = {}", u32::MAX), 1);
-    let error = BenchmarkRegistry::parse(&unsupported).unwrap_err();
+fn registry_rejects_an_unsupported_manifest_schema() {
+    use acacia_bench::registry::BENCHMARK_MANIFEST_SCHEMA;
+
+    let mut document: toml::Table = toml::from_str(&text()).unwrap();
+    document["schema_version"] = i64::from(BENCHMARK_MANIFEST_SCHEMA).into();
+    BenchmarkRegistry::parse(&toml::to_string(&document).unwrap()).unwrap();
+
+    let unsupported = BENCHMARK_MANIFEST_SCHEMA + 1;
+    document["schema_version"] = i64::from(unsupported).into();
+    let error = BenchmarkRegistry::parse(&toml::to_string(&document).unwrap()).unwrap_err();
     assert_eq!(
         error,
-        format!("benchmark registry: unsupported version {}; expected 1", u32::MAX)
+        format!("benchmark registry: unsupported version {unsupported}; expected {BENCHMARK_MANIFEST_SCHEMA}")
     );
 }
 
@@ -235,7 +240,6 @@ fn command_cases_cannot_mix_instruction_collection_modes() {
     for (primary, secondary) in [("count", "instructions"), ("instructions", "count")] {
         let document = format!(
             r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="command"
@@ -256,7 +260,6 @@ case_metrics={{"case.second"="{secondary}"}}
 #[test]
 fn native_counter_requires_a_single_output_prefix() {
     let document = r#"
-schema_version=1
 sets=["fixture"]
 [[targets]]
 id="counter"
@@ -289,7 +292,6 @@ fn unknown_capability_probe_is_rejected_before_preparation() {
 #[test]
 fn counter_aliases_use_the_canonical_units_counter_field_mapping() {
     let document = r#"
-schema_version = 1
 sets = ["fixture"]
 [metrics.event-total]
 unit = "events"
@@ -314,7 +316,7 @@ metric = "kilo-events"
 required_outputs = [{case = "case.operation.1.completed", metric = "kilo-events"}]
 bounds = [{case = "case.operation.1.completed", metric = "kilo-events", maximum = 2}]
 "#;
-    let registry = BenchmarkRegistry::parse(document).unwrap();
+    let registry = crate::test_support::registry(document).unwrap();
     let target = registry.targets.values().next().unwrap();
     assert!(target.metric.definition().unwrap().counter_fields.is_empty());
     assert_eq!(target.metric.scale(), 1000.0);
@@ -323,7 +325,7 @@ bounds = [{case = "case.operation.1.completed", metric = "kilo-events", maximum 
         document.replace(r#"counter_fields = ["completed"]"#, "counter_fields = []"),
         document.replacen(r#"unit = "events""#, r#"unit = "other""#, 1),
     ] {
-        let error = BenchmarkRegistry::parse(&replacement).unwrap_err();
+        let error = crate::test_support::registry(&replacement).unwrap_err();
         assert!(error.contains("cannot produce"), "{error}");
     }
 }

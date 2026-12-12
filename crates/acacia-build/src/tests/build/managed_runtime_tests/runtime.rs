@@ -96,12 +96,12 @@ fn runtime_build_receipt_refuses_an_unsupported_version() {
     write_runtime_build_receipt(&ctx, "acacia-runtime", "build", None).unwrap();
     let encoded = std::fs::read_to_string(ctx.build_dir.join(RUNTIME_BUILD_RECEIPT)).unwrap();
     let mut receipt: toml::Table = toml::from_str(&encoded).unwrap();
-    receipt.insert("version".to_string(), i64::from(u32::MAX).into());
+    let unsupported = RUNTIME_BUILD_RECEIPT_VERSION + 1;
+    receipt.insert("version".to_string(), i64::from(unsupported).into());
 
     let error = toml::from_str::<RuntimeBuildReceipt>(&receipt.to_string()).unwrap_err();
     let expected = format!(
-        "runtime build receipt: unsupported version {}; expected 1",
-        u32::MAX
+        "runtime build receipt: unsupported version {unsupported}; expected {RUNTIME_BUILD_RECEIPT_VERSION}"
     );
     assert!(error.to_string().contains(&expected), "{error}");
 }

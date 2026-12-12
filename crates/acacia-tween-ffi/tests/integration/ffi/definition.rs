@@ -8,7 +8,7 @@ use core::ptr;
 struct Definition(*mut u8);
 impl Definition {
     fn fixture() -> Self {
-        let bytes = include_bytes!("../../../../acacia-tween/tests/fixtures/clip_v2.json");
+        let bytes = include_bytes!("../../../../acacia-tween/tests/fixtures/clip.json");
         let mut pointer = ptr::null_mut();
         assert_eq!(
             // SAFETY: complete fixture and aligned writable output live through the call.
@@ -42,7 +42,7 @@ impl Drop for Definition {
 }
 
 fn bindings(entity: Entity, callback: u64) -> Vec<u8> {
-    let mut bytes = b"ATB1".to_vec();
+    let mut bytes = acacia_tween::wire::bindings::TWEEN_BINDING_MAGIC.to_vec();
     bytes.extend(1u32.to_le_bytes());
     bytes.extend(1u32.to_le_bytes());
     bytes.extend(1u32.to_le_bytes());

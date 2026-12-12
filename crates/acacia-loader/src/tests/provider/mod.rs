@@ -1,5 +1,5 @@
 use super::*;
-use acacia_asset::encode_asset_group_v1;
+use acacia_asset::encode_asset_group;
 use acacia_core::PackCompression;
 
 use crate::catalog::GroupId;
@@ -46,7 +46,7 @@ fn packed_group_for(
     let compressed = crate::compress::compress(payload, compression).expect("compress");
     let mut group = test_group();
     group.compression = compression;
-    let encoded = encode_asset_group_v1(compression, &[(id, compressed.as_slice())]).expect("encode group");
+    let encoded = encode_asset_group(compression, &[(id, compressed.as_slice())]).expect("encode group");
     let record = &encoded.records()[0];
 
     let mut entry = test_entry(id);

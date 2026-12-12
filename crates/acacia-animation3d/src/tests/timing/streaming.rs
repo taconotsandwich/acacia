@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use crate::clip_source::ClipStreamingStats;
 use crate::graph::descriptor::*;
@@ -235,7 +237,8 @@ fn once_clip_ends_its_state_on_the_same_frame_while_its_pose_streams() {
 /// weighs them. Once per app: the first memory provider answers for every
 /// group.
 fn serve_sized(server: &mut AssetServer, segments: &[BakedClipSegment]) {
-    let mut catalog = String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
+    let mut catalog =
+        format!("schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
     let mut provider = MemoryProvider::new();
     let mut offset = 0;
     for segment in segments {

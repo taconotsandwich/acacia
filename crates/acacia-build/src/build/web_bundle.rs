@@ -6,6 +6,7 @@ use serde::Serialize;
 
 use super::{BuildContext, CliError, runtime_stage::copy_payload_dir, web_boot::web_cache_token_for_files};
 
+pub const WEB_ASSET_MANIFEST_VERSION: u32 = 0;
 const WEB_ASSET_MANIFEST_FILE: &str = "asset-manifest.json";
 const WEB_WORKLET_HEADERS: &str =
     "/*\n  Cross-Origin-Opener-Policy: same-origin\n  Cross-Origin-Embedder-Policy: require-corp\n";
@@ -104,7 +105,7 @@ pub(super) fn write_web_asset_manifest(output_dir: &Path) -> Result<(), CliError
     files.sort_by(|left, right| left.path.cmp(&right.path));
     let manifest = WebAssetManifest {
         schema: "acacia-web-asset-manifest".to_string(),
-        version: 1,
+        version: WEB_ASSET_MANIFEST_VERSION,
         files,
     };
     let bytes = serde_json::to_vec(&manifest)

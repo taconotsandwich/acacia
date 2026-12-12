@@ -52,7 +52,7 @@ pub struct OverrideDelta<'a> {
     pub(super) table: Option<&'a acacia_binary::Table>,
 }
 
-pub const OVERRIDE_SCHEMA: i64 = 1;
+pub const OVERRIDE_SCHEMA: i64 = 0;
 
 fn invalid_override_shape(path: impl Into<String>, expected: &'static str) -> NodeError {
     NodeError::InvalidOverrideShape {

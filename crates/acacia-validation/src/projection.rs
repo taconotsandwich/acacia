@@ -112,7 +112,7 @@ impl CatalogProjection {
         actions: Vec<ActionBinding>,
     ) -> Result<Self, ProjectionBuildError> {
         catalog.validate().map_err(ProjectionBuildError::Catalog)?;
-        let catalog_digest = digest_serialized("acacia-validation-catalog-v1", catalog)?;
+        let catalog_digest = digest_serialized("acacia-validation-catalog", catalog)?;
         let evidence = project_evidence(catalog)?;
         let verifier_steps = project_verifier_steps(&catalog_digest, &evidence, verifier_steps)?;
         require_all_required_evidence_bound(&evidence, &verifier_steps)?;
@@ -191,7 +191,7 @@ fn project_evidence(
                 .collect::<Vec<_>>();
             negative_controls.sort_by(|left, right| left.id.cmp(&right.id));
             let policy_digest = digest_serialized(
-                "acacia-validation-evidence-policy-v1",
+                "acacia-validation-evidence-policy",
                 &EvidencePolicyFingerprint {
                     requirement_id: &requirement.id,
                     requirement_statement: &requirement.statement,
@@ -503,7 +503,7 @@ fn step_cache_fingerprint(
     inputs: &[ProjectionInput],
 ) -> Result<String, ProjectionBuildError> {
     digest_serialized(
-        "acacia-validation-verifier-cache-v1",
+        "acacia-validation-verifier-cache",
         &StepFingerprint {
             catalog_digest,
             step_id,

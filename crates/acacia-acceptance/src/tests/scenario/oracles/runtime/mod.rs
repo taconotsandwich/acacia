@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_node::parse_node_file;
 
 use super::{project_complete_node_file, project_named_3d_node, project_world_roots};
@@ -21,12 +23,12 @@ fn transform_projection_distinguishes_positive_and_negative_zero() {
 
 #[test]
 fn roots_are_fixture_specific_and_preserve_source_order() {
-    let world = parse_node_file(
+    let world = parse_node_file(&format!(
         r#"
 [node_file]
 id = "3eab85aa-baf0-48e5-95ad-65d7f8816ed7"
 name = "main"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "0c1ce500-786f-49e8-b572-728ac98b2c3f"
@@ -37,8 +39,8 @@ dimension = "3d"
 id = "730b7d2e-7476-470a-87f5-525f75d12bcf"
 name = "Second"
 dimension = "3d"
-"#,
-    )
+"#
+    ))
     .unwrap();
 
     let projection = project_world_roots(&world);
@@ -57,12 +59,12 @@ fn named_projection_rejects_missing_duplicate_and_non_3d_nodes() {
     let missing = project_named_3d_node(&single, "Missing").unwrap_err();
     assert!(missing.contains("no node named `Missing`"), "{missing}");
 
-    let duplicate = parse_node_file(
+    let duplicate = parse_node_file(&format!(
         r#"
 [node_file]
 id = "3eab85aa-baf0-48e5-95ad-65d7f8816ed7"
 name = "main"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "0c1ce500-786f-49e8-b572-728ac98b2c3f"
@@ -73,25 +75,25 @@ dimension = "3d"
 id = "730b7d2e-7476-470a-87f5-525f75d12bcf"
 name = "Root"
 dimension = "3d"
-"#,
-    )
+"#
+    ))
     .unwrap();
     let duplicate = project_named_3d_node(&duplicate, "Root").unwrap_err();
     assert!(duplicate.contains("more than one node named `Root`"), "{duplicate}");
 
-    let non_3d = parse_node_file(
+    let non_3d = parse_node_file(&format!(
         r#"
 [node_file]
 id = "3eab85aa-baf0-48e5-95ad-65d7f8816ed7"
 name = "main"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "0c1ce500-786f-49e8-b572-728ac98b2c3f"
 name = "Root"
 dimension = "general"
-"#,
-    )
+"#
+    ))
     .unwrap();
     let non_3d = project_named_3d_node(&non_3d, "Root").unwrap_err();
     assert!(non_3d.contains("dimension `general`"), "{non_3d}");
@@ -103,7 +105,7 @@ fn world_with_position(position_x: &str) -> acacia_node::NodeFile {
 [node_file]
 id = "3eab85aa-baf0-48e5-95ad-65d7f8816ed7"
 name = "main"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "0c1ce500-786f-49e8-b572-728ac98b2c3f"

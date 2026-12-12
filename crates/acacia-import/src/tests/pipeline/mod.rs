@@ -1,3 +1,5 @@
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use acacia_import_core::copy_importer::CopyImporter;
 
 include!("helpers.rs");

@@ -141,7 +141,7 @@ type MetadataPairs = BTreeMap<String, String>;
 ///
 /// Its layout and the meaning of each entry are part of the script plugin
 /// contract, like the other seams, so changing either bumps
-/// [`SCRIPT_ABI_REVISION`](crate::registry::records::SCRIPT_ABI_REVISION). The
+/// [`SCRIPT_ABI_REVISION`](acacia_script_manifest::SCRIPT_ABI_REVISION). The
 /// entries are plain Rust `fn` pointers for the reason the asset seam's are:
 /// host and plugin are built by one compiler from one source tree.
 #[repr(C)]

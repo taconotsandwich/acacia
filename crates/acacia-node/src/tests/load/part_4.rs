@@ -211,7 +211,7 @@ fn load_node_with_resolver_expands_instance_and_applies_override() {
         header: crate::file::NodeHeader {
             id: Uuid::from_u128(0x500),
             name: "enemy".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![NodeData {
@@ -238,7 +238,7 @@ fn load_node_with_resolver_expands_instance_and_applies_override() {
 [node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "world"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{instance_id}"
@@ -250,7 +250,7 @@ instance = "node_asset://enemy"
 position = [10.0, 0.0, -5.0]
 
 [node.overrides]
-schema = 1
+schema = {OVERRIDE_SCHEMA}
 
 [node.overrides.components.Health]
 max_hp = 50
@@ -304,7 +304,7 @@ fn load_node_with_resolver_rejects_scripted_instances_without_field_map() {
         header: crate::file::NodeHeader {
             id: Uuid::from_u128(0x700),
             name: "scripted".into(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![NodeData {
@@ -324,11 +324,11 @@ fn load_node_with_resolver_rejects_scripted_instances_without_field_map() {
             overrides: None,
         }],
     };
-    let world_toml = r#"
+    let world_toml = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000702"
 name = "world"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000703"
@@ -340,11 +340,11 @@ instance = "node_asset://scripted"
 position = [0.0, 0.0, 0.0]
 
 [node.overrides]
-schema = 1
+schema = {OVERRIDE_SCHEMA}
 
 [node.overrides.scripts."Game.Script"]
 NewValue = 2
-"#;
+"#);
 
     let error = load_node_with_resolver(
         &mut world,

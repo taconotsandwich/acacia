@@ -32,7 +32,7 @@ fn load_context(extension: &str) -> LoadContext {
 fn atex_rgba8_2x2_mips() -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(ATEX_MAGIC);
-    bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&ATEX_VERSION.to_le_bytes());
     bytes.extend_from_slice(&2u32.to_le_bytes());
     bytes.extend_from_slice(&2u32.to_le_bytes());
     bytes.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());
@@ -178,7 +178,7 @@ fn image_loader_decodes_extensionless_packed_atex() {
 fn image_loader_decodes_packed_atex_with_source_extension() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ATEX");
-    bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&ATEX_VERSION.to_le_bytes());
     bytes.extend_from_slice(&4u32.to_le_bytes());
     bytes.extend_from_slice(&4u32.to_le_bytes());
     bytes.extend_from_slice(&ImageFormat::Bc7.stable_id().to_le_bytes());
@@ -198,7 +198,7 @@ fn image_loader_decodes_packed_atex_with_source_extension() {
 fn image_loader_rejects_bad_atex_length() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(b"ATEX");
-    bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&ATEX_VERSION.to_le_bytes());
     bytes.extend_from_slice(&4u32.to_le_bytes());
     bytes.extend_from_slice(&4u32.to_le_bytes());
     bytes.extend_from_slice(&ImageFormat::Bc7.stable_id().to_le_bytes());
@@ -214,7 +214,7 @@ fn image_loader_rejects_bad_atex_length() {
 
 #[test]
 fn image_loader_rejects_unsupported_atex_version() {
-    const UNSUPPORTED_VERSION: u32 = u32::MAX;
+    const UNSUPPORTED_VERSION: u32 = ATEX_VERSION + 1;
     let mut bytes = vec![0; ATEX_HEADER_LEN];
     bytes[..4].copy_from_slice(ATEX_MAGIC);
     bytes[4..8].copy_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());
@@ -261,7 +261,7 @@ fn image_loader_decodes_atex_under_source_file_extensions() {
 fn atex_rgba8_header(width: u32, height: u32, mip_count: u32) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(ATEX_MAGIC);
-    bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&ATEX_VERSION.to_le_bytes());
     bytes.extend_from_slice(&width.to_le_bytes());
     bytes.extend_from_slice(&height.to_le_bytes());
     bytes.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());

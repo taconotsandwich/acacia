@@ -192,9 +192,9 @@ _worker-attempt:
     read_benchmark_status() {
         local code=$1 file=$2 token=$3
         if [[ ! -f $file || -L $file ]] || (( $(stat -c %s "$file") > 4096 )); then printf 'null\n'; return; fi
-        jq -cs --arg token "$token" --argjson code "$code" '
+        jq -cs --arg token "$token" --argjson code "$code" --argjson schema "$CI_BENCH_STATUS_SCHEMA" '
           if length != 1 then null else .[0] |
-            if .schema == 1 and .tool == "acacia-bench" and .token == $token and
+            if .schema == $schema and .tool == "acacia-bench" and .token == $token and
               (($code == 3 and .status == "inconclusive" and (.action | IN("run","compare"))) or
                ($code == 0 and .status == "completed" and (.action | IN("run","compare","build","check","list","help"))) or
                ($code != 0 and $code != 3 and .status == "failed" and (.action | IN("run","compare","build","check","list","help"))))

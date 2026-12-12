@@ -17,7 +17,7 @@ fn fixture(destination: &Path) {
         }
     }
     let prepared = Prepared {
-        version: 1,
+        version: VERSION,
         engine: EngineSource {
             root: PathBuf::from("engine"),
             identity: acacia_engine_identity::EngineBuildIdentity::new("0.1.0".into(), "1".repeat(40), false).unwrap(),
@@ -60,6 +60,20 @@ fn retained_projects_load_and_copy_without_the_preparation_build_directory() {
     assert_eq!(
         prepared.source_digest(),
         Prepared::load(destination.path()).unwrap().source_digest()
+    );
+}
+
+#[test]
+fn unsupported_preparation_manifest_version_is_rejected() {
+    let destination = tempfile::tempdir().unwrap();
+    fixture(destination.path());
+    let path = destination.path().join("manifest.json");
+    let mut prepared: Prepared = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    prepared.version = VERSION + 1;
+    fs::write(&path, serde_json::to_vec(&prepared).unwrap()).unwrap();
+    assert_eq!(
+        Prepared::load(destination.path()).err().unwrap(),
+        "invalid Play image benchmark manifest"
     );
 }
 

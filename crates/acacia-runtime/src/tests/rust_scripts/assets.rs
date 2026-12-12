@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_app::MinimalPlugins;
 use acacia_core::AssetState;
 use acacia_core::{Asset, AssetId};
@@ -38,7 +40,7 @@ fn native_host_loads_assets_through_its_installed_seam() {
     app.add_plugins(MinimalPlugins);
     let id = AssetId::new();
     let catalog = TomlCatalog::from_toml(&format!(
-        r#"schema = 1
+        r#"schema = {FIXTURE_CATALOG_SCHEMA}
 [[groups]]
 id = 1
 file = "resident.bin"

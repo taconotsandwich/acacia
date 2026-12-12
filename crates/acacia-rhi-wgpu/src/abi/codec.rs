@@ -3,9 +3,9 @@ use std::collections::BTreeSet;
 use acacia_rhi::{ShaderAbiCore, ShaderAbiEntry, ShaderEntryPointId, ShaderStage, ShaderStages};
 
 use super::{WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap};
+use crate::WGPU_SHADER_ABI_VERSION;
 
 const MAGIC: &[u8; 4] = b"WGPA";
-const VERSION: u32 = 1;
 /// The major version of the wgpu crate the workspace pins, not an acacia format version.
 const WGPU_API_MAJOR: u16 = 30;
 
@@ -15,7 +15,7 @@ pub fn encode_wgpu_backend_abi(abi: &WgpuBackendAbi) -> Result<Vec<u8>, WgpuAbiE
     validate(abi)?;
     let mut writer = Writer::default();
     writer.bytes(MAGIC);
-    writer.u32(VERSION);
+    writer.u32(WGPU_SHADER_ABI_VERSION);
     writer.u16(WGPU_API_MAJOR);
     writer.u16(0);
     writer.bytes(&abi.shader.interface_digest);
@@ -44,9 +44,9 @@ pub fn decode_wgpu_backend_abi(bytes: &[u8]) -> Result<WgpuBackendAbi, WgpuAbiEr
         return Err(WgpuAbiError::new("wgpu ABI magic is not WGPA"));
     }
     let version = reader.u32("version")?;
-    if version != VERSION {
+    if version != WGPU_SHADER_ABI_VERSION {
         return Err(WgpuAbiError::new(format!(
-            "wgpu shader ABI: unsupported version {version}; expected {VERSION}"
+            "wgpu shader ABI: unsupported version {version}; expected {WGPU_SHADER_ABI_VERSION}"
         )));
     }
     let api = reader.u16("wgpu API major")?;

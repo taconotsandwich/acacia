@@ -32,7 +32,7 @@ fn packed_transformless_node(dimension: &str) -> Vec<u8> {
         acacia_binary::Value::Integer(i64::from(NODE_FILE_FORMAT)),
     );
     let encoded_header = acacia_binary::binary_value::encode(&acacia_binary::Value::Table(header)).unwrap();
-    assert_eq!(&encoded_header[..6], b"AVAL\x01\x00");
+    assert_eq!(&encoded_header[..4], b"AVAL");
     let header_bytes = &encoded_header[6..];
 
     let name_entry = 0u32;

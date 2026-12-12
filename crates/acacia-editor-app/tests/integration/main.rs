@@ -7,6 +7,8 @@
 //! dimensions. Drives the renderer of `acacia_rendering_editor::viewport`. Skips
 //! when no GPU adapter is available.
 
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use acacia_rendering_editor::viewport;
 // The 2D package registers the 2D view and the 2D camera the 2D authoring
 // view draws through.
@@ -36,10 +38,12 @@ fn initialize_editor_registry() {
 
 // A camera plus a box whose mesh/material do not exist on disk. The renderer must
 // not replace this with fake geometry; it should remain an unresolved renderable.
-const CUBE_SCENE: &str = r#"[node_file]
+fn cube_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ab"
 name = "CubeTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d0"
@@ -79,36 +83,46 @@ Mesh = "00000000-0000-0000-0000-0000000000f0"
 
 [node.components.MeshRenderer3D]
 Material = "00000000-0000-0000-0000-0000000000f1"
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn cube_world() -> NodeFile {
-    toml::from_str(CUBE_SCENE).expect("parse cube world")
+    toml::from_str(&cube_scene()).expect("parse cube world")
 }
 
 // A world with only a root node and no renderable geometry. Reloading this over
 // the cube world must leave just the editor camera's flat clear.
-const EMPTY_SCENE: &str = r#"[node_file]
+fn empty_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ac"
 name = "EmptyTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000e0"
 name = "World"
 order = 0
 dimension = "general"
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn empty_world() -> NodeFile {
-    toml::from_str(EMPTY_SCENE).expect("parse empty world")
+    toml::from_str(&empty_scene()).expect("parse empty world")
 }
 
 const UI_DOCUMENT_ID: &str = "11111111-1111-4111-8111-111111111111";
 
-const UI_SCENE: &str = r#"[node_file]
+fn ui_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ad"
 name = "UiOverlayTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000f2"
@@ -129,16 +143,21 @@ PixelsPerUnit = 100.0
 WorldSize = [1.0, 1.0]
 DepthTest = true
 FaceCamera = false
-"#;
-
-fn ui_world() -> NodeFile {
-    toml::from_str(UI_SCENE).expect("parse UI world")
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
 }
 
-const CAMERA_UI_SCENE: &str = r#"[node_file]
+fn ui_world() -> NodeFile {
+    toml::from_str(&ui_scene()).expect("parse UI world")
+}
+
+fn camera_ui_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000af"
 name = "CameraUiTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c1"
@@ -179,16 +198,21 @@ WorldSize = [1.0, 1.0]
 DepthTest = false
 FaceCamera = false
 TargetCamera = "00000000-0000-0000-0000-0000000000c1"
-"#;
-
-fn camera_ui_world() -> NodeFile {
-    toml::from_str(CAMERA_UI_SCENE).expect("parse camera UI world")
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
 }
 
-const WORLD_UI_SCENE: &str = r#"[node_file]
+fn camera_ui_world() -> NodeFile {
+    toml::from_str(&camera_ui_scene()).expect("parse camera UI world")
+}
+
+fn world_ui_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ae"
 name = "WorldUiTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000f3"
@@ -221,10 +245,13 @@ WorldSize = [2.0, 1.0]
 DepthTest = false
 FaceCamera = false
 WorldPlacement = "00000000-0000-0000-0000-0000000000f3"
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn world_ui_world() -> NodeFile {
-    toml::from_str(WORLD_UI_SCENE).expect("parse world UI world")
+    toml::from_str(&world_ui_scene()).expect("parse world UI world")
 }
 
 /// Whether any pixel's RGB differs from the first pixel's, i.e. the frame is more
@@ -301,7 +328,7 @@ fn write_ui_fixture(project: &std::path::Path) {
     let target = acacia_asset::ImportTarget::default();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        r#"schema = 1
+        r#"schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "{UI_DOCUMENT_ID}"

@@ -5,10 +5,8 @@ use std::collections::BTreeMap;
 
 use acacia_core::AssetId;
 
-use super::super::binary::{
-    BEHAVIOR_GRAPH_V2, MAGIC, RawBtNode, RawFsmRegion, RawGraph, RawRegion, RawRegionBody, RawSource,
-};
-use crate::LayerStatus;
+use super::super::binary::{MAGIC, RawBtNode, RawFsmRegion, RawGraph, RawRegion, RawRegionBody, RawSource};
+use crate::{BEHAVIOR_GRAPH_VERSION, LayerStatus};
 
 /// A typed task's config value, by the kind the format gives it.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,7 +64,7 @@ pub(super) fn encode_config(fields: &BTreeMap<String, ConfigValue>) -> Vec<u8> {
 pub(super) fn encode_graph(graph: &RawGraph) -> Vec<u8> {
     let mut out = Vec::new();
     out.extend_from_slice(MAGIC);
-    out.extend_from_slice(&BEHAVIOR_GRAPH_V2.to_le_bytes());
+    out.extend_from_slice(&BEHAVIOR_GRAPH_VERSION.to_le_bytes());
     out.extend_from_slice(&(graph.root_completion as u16).to_le_bytes());
     write_optional_string(&mut out, graph.target_brain.as_deref());
     write_string(&mut out, &graph.root_region);

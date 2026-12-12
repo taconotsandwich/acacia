@@ -13,7 +13,7 @@ use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
 pub const VIDEO_AUTHORING_OWNER: &str = "acacia-video";
 
 /// The version of the video authoring schema.
-pub const VIDEO_AUTHORING_SCHEMA_VERSION: u32 = 1;
+pub const VIDEO_AUTHORING_SCHEMA_VERSION: u32 = 0;
 
 /// The extension a runtime registers to mount video elements.
 pub const VIDEO_RUNTIME_EXTENSION: &str = "acacia-video.ui";

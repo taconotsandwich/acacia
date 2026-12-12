@@ -1,3 +1,5 @@
+use acacia_render::material::{MATERIAL_INSTANCE_SCHEMA, MATERIAL_SHADER_SCHEMA};
+
 #[test]
 fn pack_bakes_authored_material_shader_and_instance_metadata() {
     let dir = tempfile::tempdir().unwrap();
@@ -63,7 +65,7 @@ fn fs_main(input: AcaciaSurfaceVertexOutput) -> @location(0) vec4<f32> {{
     );
     let descriptor = format!(
         r#"type = "acacia.material.materialshader"
-schema = 2
+schema = {MATERIAL_SHADER_SCHEMA}
 shader = "{shader_id}"
 
 [[properties]]
@@ -101,7 +103,7 @@ fragment_entry = "fs_main"
     );
     let instance = format!(
         r#"type = "acacia.material.materialinstance"
-schema = 2
+schema = {MATERIAL_INSTANCE_SCHEMA}
 shader = "{material_shader_id}"
 
 [properties]
@@ -282,7 +284,7 @@ fn fs_ui(input: AcaciaUiVertexOutput) -> @location(0) vec4<f32> {{
     );
     let descriptor = format!(
         r#"type = "acacia.material.materialshader"
-schema = 2
+schema = {MATERIAL_SHADER_SCHEMA}
 shader = "{shader_id}"
 
 [[properties]]
@@ -307,7 +309,7 @@ fragment_entry = "fs_ui"
     );
     let instance = format!(
         r#"type = "acacia.material.materialinstance"
-schema = 2
+schema = {MATERIAL_INSTANCE_SCHEMA}
 shader = "{material_shader_id}"
 
 [properties]

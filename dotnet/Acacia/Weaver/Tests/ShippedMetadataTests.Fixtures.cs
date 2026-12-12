@@ -5,6 +5,9 @@ using Acacia.Shared;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
+using static Acacia.Weaver.ShippedMetadataCompiler;
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class ShippedMetadataTests
@@ -24,7 +27,7 @@ public sealed partial class ShippedMetadataTests
         ulong typeId = XxHash64.Hash(Encoding.UTF8.GetBytes(dataFullName));
         string defaultBehavior = JsonSerializer.Serialize(new
         {
-            schemaVersion = 1,
+            schemaVersion = ManifestSchema,
             behaviors = canonical.ScriptTypes.Select(script => new
             {
                 fullName = script.FullName,
@@ -36,7 +39,7 @@ public sealed partial class ShippedMetadataTests
         });
         string defaultDescriptor = JsonSerializer.Serialize(new
         {
-            schemaVersion = 1,
+            schemaVersion = ManifestSchema,
             components = canonical.ScriptTypes.Select(script =>
             {
                 string key = "script://GameAssembly/" + script.FullName;
@@ -91,7 +94,7 @@ public sealed partial class ShippedMetadataTests
             "DataAssetManifest",
             "Json",
             dataManifest ??
-                $"{{\"schemaVersion\":1,\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\"Data\",\"typeId\":{typeId},\"fields\":[]}}]}}",
+                $"{{\"schemaVersion\":{ManifestSchema},\"types\":[{{\"fullName\":\"{dataFullName}\",\"name\":\"Data\",\"typeId\":{typeId},\"fields\":[]}}]}}",
             poisonInitializers);
         AddLiteralType(
             module,
@@ -185,7 +188,7 @@ public sealed partial class ShippedMetadataTests
     {
         return new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray(),
             ["types"] = new JsonArray
             {
@@ -206,7 +209,7 @@ public sealed partial class ShippedMetadataTests
         JsonObject contract = ContractJson(referenceFullName, referenceTypeId);
         return new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray
             {
                 TypeJson(referenceFullName, referenceTypeId, true, new JsonArray()),
@@ -268,7 +271,7 @@ public sealed partial class ShippedMetadataTests
         };
         return new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray(),
             ["types"] = new JsonArray { type },
         }.ToJsonString();
@@ -349,7 +352,7 @@ public sealed partial class ShippedMetadataTests
         string name = fullName[(fullName.LastIndexOf('.') + 1)..];
         return new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = ManifestSchema,
             ["components"] = new JsonArray
             {
                 new JsonObject
@@ -390,13 +393,12 @@ public sealed partial class ShippedMetadataTests
         };
     }
 
-    private const string EmptyBehaviorManifest =
-        "{\"schemaVersion\":1,\"behaviors\":[]}";
-    private const string EmptyDataManifest = "{\"schemaVersion\":1,\"types\":[]}";
-    private const string EmptyDescriptorManifest =
-        "{\"schemaVersion\":1,\"components\":[]}";
-    private const string EmptyBehaviorTaskManifest =
-        "{\"schemaVersion\":1,\"tasks\":[],\"leaves\":[]}";
-    private const string EmptyZoneSchemaManifest =
-        "{\"schemaVersion\":1,\"schemas\":[]}";
+    private static readonly string EmptyBehaviorManifest =
+        "{\"schemaVersion\":" + ManifestSchema + ",\"behaviors\":[]}";
+    private static readonly string EmptyDataManifest = "{\"schemaVersion\":" + ManifestSchema + ",\"types\":[]}";
+    private static readonly string EmptyDescriptorManifest =
+        "{\"schemaVersion\":" + ManifestSchema + ",\"components\":[]}";
+    private static readonly string EmptyBehaviorTaskManifest = TaskManifest();
+    private static readonly string EmptyZoneSchemaManifest =
+        "{\"schemaVersion\":" + ManifestSchema + ",\"schemas\":[]}";
 }

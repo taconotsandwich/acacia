@@ -38,7 +38,7 @@ impl EditorState {
                 .iter_mut()
                 .find(|node| node.id == meta.instance_root_id)
                 .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
-            let mut overrides = v1_override_delta(root.overrides.as_ref(), &meta.instance_root_id)?;
+            let mut overrides = read_override_delta(root.overrides.as_ref(), &meta.instance_root_id)?;
             if effective.refs == meta.source_baseline_refs {
                 remove_override_refs(&mut overrides, &meta.source_node_key);
             } else {
@@ -202,7 +202,7 @@ impl EditorState {
             .iter()
             .position(|node| node.id == meta.instance_root_id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
-        let mut overrides = v1_override_delta(self.nodes[root_index].overrides.as_ref(), &meta.instance_root_id)?;
+        let mut overrides = read_override_delta(self.nodes[root_index].overrides.as_ref(), &meta.instance_root_id)?;
         let removed = replacement.is_none();
         set_override_owner_removed(
             &mut overrides,

@@ -57,7 +57,7 @@ compression = "{setting}"
 }
 
 /// A group file's bytes. Returned rather than decoded, because
-/// `AssetGroupV1` borrows them and a helper cannot hand out both.
+/// `AssetGroup` borrows them and a helper cannot hand out both.
 fn group_bytes(ctx: &BuildContext, file_name: &str) -> Vec<u8> {
     std::fs::read(ctx.build_dir.join("data/groups").join(file_name))
         .unwrap_or_else(|error| panic!("{file_name} should exist: {error}"))
@@ -77,7 +77,7 @@ fn a_compressed_group_stores_its_video_in_a_sibling() {
     step_generate_catalog(&ctx).unwrap();
 
     let core_bytes = group_bytes(&ctx, "core.group");
-    let core = acacia_asset::AssetGroupV1::from_bytes(&core_bytes).unwrap();
+    let core = acacia_asset::AssetGroup::from_bytes(&core_bytes).unwrap();
     assert_eq!(
         core.compression(),
         PackCompression::Zstd
@@ -89,7 +89,7 @@ fn a_compressed_group_stores_its_video_in_a_sibling() {
     );
 
     let stored_bytes = group_bytes(&ctx, "core.stored.group");
-    let stored = acacia_asset::AssetGroupV1::from_bytes(&stored_bytes).unwrap();
+    let stored = acacia_asset::AssetGroup::from_bytes(&stored_bytes).unwrap();
     assert_eq!(
         stored.compression(),
         PackCompression::None,
@@ -162,7 +162,7 @@ fn an_uncompressed_group_grows_no_sibling() {
         "nothing to store separately"
     );
     let core_bytes = group_bytes(&ctx, "core.group");
-    let core = acacia_asset::AssetGroupV1::from_bytes(&core_bytes).unwrap();
+    let core = acacia_asset::AssetGroup::from_bytes(&core_bytes).unwrap();
     assert!(core.record(texture).is_some());
     assert!(core.record(video).is_some());
 }

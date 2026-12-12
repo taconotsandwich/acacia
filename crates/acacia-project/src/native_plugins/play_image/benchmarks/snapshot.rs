@@ -9,6 +9,8 @@ use std::{
     process::Command,
 };
 
+const VERSION: u8 = 0;
+
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Snapshot {
@@ -75,7 +77,7 @@ pub fn prepare(root: &Path, destination: &Path) -> Result<PathBuf, String> {
     .map_err(|e| e.to_string())?;
     engine_source.root = PathBuf::from("engine");
     let snapshot = Snapshot {
-        version: 1,
+        version: VERSION,
         engine: engine_source,
         files,
         host_sha256: hash_file(&executable).map_err(|e| e.to_string())?.to_string(),
@@ -122,7 +124,7 @@ pub fn retained_host(destination: &Path) -> Result<PathBuf, String> {
             .map_err(|e| e.to_string())?;
     let engine = destination.join("engine").canonicalize().map_err(|e| e.to_string())?;
     let executable = destination.join(host_name());
-    if snapshot.version != 1
+    if snapshot.version != VERSION
         || snapshot.engine.root != Path::new("engine")
         || snapshot.files.is_empty()
         || inventory(&engine)? != snapshot.files

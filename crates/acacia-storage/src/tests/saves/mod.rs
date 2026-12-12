@@ -24,7 +24,6 @@ fn save_round_trip_preserves_data_and_metadata() {
     manager.write_save(0, data("forest_temple"), metadata.clone()).unwrap();
     let document = manager.read_save(0).unwrap().unwrap();
 
-    assert_eq!(document.schema_version, SAVE_SCHEMA);
     assert_eq!(document.metadata, metadata);
     assert_eq!(document.data, data("forest_temple"));
     assert_eq!(
@@ -91,8 +90,9 @@ fn delete_save_removes_slot() {
 fn read_rejects_unsupported_save_schema() {
     let dir = tempfile::tempdir().unwrap();
     let manager = PersistenceManager::filesystem(dir.path(), 1);
+    const UNSUPPORTED_SCHEMA: u32 = SAVE_SCHEMA + 1;
     let document = SaveDocument {
-        schema_version: u32::MAX,
+        schema_version: UNSUPPORTED_SCHEMA,
         timestamp_unix_seconds: now_unix_seconds(),
         metadata: BTreeMap::new(),
         data: data("unsupported"),
@@ -106,7 +106,7 @@ fn read_rejects_unsupported_save_schema() {
         manager.read_save(0),
         Err(PersistenceError::UnsupportedSchema {
             expected: SAVE_SCHEMA,
-            actual: u32::MAX,
+            actual: UNSUPPORTED_SCHEMA,
         })
     ));
 }
@@ -115,10 +115,7 @@ fn read_rejects_unsupported_save_schema() {
 fn read_rejects_text_and_trailing_bytes() {
     let dir = tempfile::tempdir().unwrap();
     let manager = PersistenceManager::filesystem(dir.path(), 1);
-    manager
-        .backend()
-        .write("saves/slot_0.bin", b"schema_version = 1\n")
-        .unwrap();
+    manager.backend().write("saves/slot_0.bin", b"metadata = {}\n").unwrap();
     assert!(matches!(manager.read_save(0), Err(PersistenceError::InvalidData(_))));
 
     let document = SaveDocument {

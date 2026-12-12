@@ -4,8 +4,8 @@ use acacia_binary::Table;
 use acacia_binary::binary_value::decode_table;
 
 const SAVE_MAGIC: &[u8; 4] = b"ACSV";
-pub(in crate::scenario) const REVIEWED_FORMAT: u32 = 1;
-pub(in crate::scenario) const REVIEWED_SCHEMA: u32 = 1;
+pub(in crate::scenario) const REVIEWED_FORMAT: u32 = 0;
+pub(in crate::scenario) const REVIEWED_SCHEMA: u32 = 0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::scenario) struct InspectedSave {

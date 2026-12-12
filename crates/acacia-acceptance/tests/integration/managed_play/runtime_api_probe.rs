@@ -21,10 +21,12 @@ use acacia_node::NodeFile;
 
 use super::managed_project;
 
-const SCENE: &str = r#"[node_file]
+fn scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "RuntimeApiProbe"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c8"
@@ -34,7 +36,10 @@ order = 0
 
 [node.scripts.RuntimeApiProbe]
 Status = ""
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn copy_dir_all(src: &Path, dst: &Path) {
     std::fs::create_dir_all(dst).unwrap();
@@ -137,7 +142,7 @@ fn runtime_window_input_and_asset_server_apis() {
         include_str!("fixtures/RuntimeApiProbe.cs"),
     )
     .unwrap();
-    std::fs::write(project.join("assets/worlds/main.acacia"), SCENE).unwrap();
+    std::fs::write(project.join("assets/worlds/main.acacia"), &scene()).unwrap();
 
     let host = EditorHost::new();
     let mut session = EditorSession::new();

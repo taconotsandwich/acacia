@@ -10,6 +10,9 @@ mod model;
 mod snapshot;
 mod vm;
 
+/// The supported binary format of compiled behavior graphs.
+pub const BEHAVIOR_GRAPH_VERSION: u16 = 0;
+
 #[cfg(feature = "graph-authoring")]
 pub use graph::authoring;
 

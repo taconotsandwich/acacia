@@ -6,11 +6,13 @@ namespace Acacia.Engine;
 
 internal static unsafe class AudioProcessorThunks
 {
+    private const uint ProcessorAbiVersion = 0;
+
     private sealed record Instance(IAudioProcessor Processor, AudioProcessorFormat Format);
 
     internal static FfiAudioProcessorDescriptor Descriptor(IntPtr context, bool dsp) => new()
     {
-        AbiVersion = 1,
+        AbiVersion = ProcessorAbiVersion,
         StructSize = (uint)sizeof(FfiAudioProcessorDescriptor),
         Context = context,
         Create = (IntPtr)(delegate* unmanaged[Cdecl]<IntPtr, FfiAudioProcessorFormat*, IntPtr*, byte>)&Create,

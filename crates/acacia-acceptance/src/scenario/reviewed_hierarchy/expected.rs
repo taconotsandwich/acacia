@@ -97,7 +97,7 @@ fn initial_world() -> WorldProjection {
     WorldProjection {
         id: WORLD_ID.to_owned(),
         name: "main".to_owned(),
-        format_version: 1,
+        format_version: acacia_node::NODE_FILE_FORMAT,
         setting_keys: Vec::new(),
         nodes: vec![
             three_d_node(WORLD_ROOT_ID, "World", None, 0, [0.0, 0.0, 0.0]),

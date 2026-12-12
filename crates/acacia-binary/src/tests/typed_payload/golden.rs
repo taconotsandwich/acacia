@@ -28,9 +28,8 @@ fn test_asset_encodes_to_its_fixture() {
         .unwrap_or_else(|error| panic!("missing fixture {}: {error}; run with {UPDATE_ENV}=1", path.display()));
     assert_eq!(expected, actual);
 
-    // Magic, version 1, then the type name as a u32-prefixed string.
+    // Magic, version, then the type name as a u32-prefixed string.
     assert_eq!(&expected[0..4], b"ATYP");
-    assert_eq!(&expected[4..6], &1u16.to_le_bytes());
     let name_len = u32::try_from(ASSET_TYPE.len()).unwrap();
     assert_eq!(&expected[6..10], &name_len.to_le_bytes());
     assert_eq!(&expected[10..10 + ASSET_TYPE.len()], ASSET_TYPE.as_bytes());

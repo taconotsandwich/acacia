@@ -18,7 +18,7 @@ use super::git_process::{
 use super::inventory::read_bounded_artifact_file;
 
 const REGISTRY_SCHEMA: &str = "acacia-acceptance-local-registry";
-const REGISTRY_VERSION: u32 = 1;
+const REGISTRY_VERSION: u32 = 0;
 const REPOSITORY_ROOT: &str = ".c11-local-registry";
 const GIT_CONFIG: &str = ".c11-gitconfig";
 

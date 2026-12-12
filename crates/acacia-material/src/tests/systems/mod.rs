@@ -827,7 +827,7 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
     let interface_digest = [1u8; 32];
     let mut backend_abi = Vec::new();
     backend_abi.extend_from_slice(b"WGPA");
-    backend_abi.extend_from_slice(&1u32.to_le_bytes());
+    backend_abi.extend_from_slice(&acacia_rhi_wgpu::WGPU_SHADER_ABI_VERSION.to_le_bytes());
     backend_abi.extend_from_slice(&30u16.to_le_bytes());
     backend_abi.extend_from_slice(&[0u8; 2]);
     backend_abi.extend_from_slice(&interface_digest);

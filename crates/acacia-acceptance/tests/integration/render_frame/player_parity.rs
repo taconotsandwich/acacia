@@ -2,6 +2,8 @@
 //! frame it presents into the editor's ring is the frame the built player
 //! renders of the same world, byte for byte.
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_core::Aabb2D;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -173,7 +175,7 @@ fn parity_scene() -> String {
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ba"
 name = "PlayerParity"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000b1"
@@ -245,7 +247,7 @@ fn fixture_assets() -> Vec<ImportedAsset> {
     // ATEX v1: magic, then version, width, height, the RGBA8 format's stable
     // id (0), the mip count, and the one mip's byte length before its texels.
     let mut texture = b"ATEX".to_vec();
-    for value in [1u32, 2, 2, 0, 1, 16] {
+    for value in [acacia_image::ATEX_VERSION, 2, 2, 0, 1, 16] {
         texture.extend_from_slice(&value.to_le_bytes());
     }
     texture.extend(TEXELS.iter().flatten());
@@ -325,8 +327,9 @@ fn publish(project: &Path, assets: &[ImportedAsset]) {
     } else {
         registry
     };
+    let schema = acacia_asset::REGISTRY_SCHEMA;
     *write.registry_mut() =
-        acacia_asset::AssetRegistry::from_toml(&format!("schema = 1\n\n{registry}")).expect("parse registry");
+        acacia_asset::AssetRegistry::from_toml(&format!("schema = {schema}\n\n{registry}")).expect("parse registry");
     let savepoint = write.begin_savepoint().expect("begin savepoint");
     let staged = assets
         .iter()
@@ -394,7 +397,7 @@ fn pack(data: &Path, assets: &[ImportedAsset]) {
         .iter()
         .map(|asset| (asset.id, asset.bytes.as_slice()))
         .collect::<Vec<_>>();
-    let group = acacia_asset::encode_asset_group_v1(PackCompression::None, &payloads).expect("encode content group");
+    let group = acacia_asset::encode_asset_group(PackCompression::None, &payloads).expect("encode content group");
     let entries = assets
         .iter()
         .zip(group.records())

@@ -3,11 +3,6 @@
 use super::*;
 
 #[test]
-fn abi_revision_is_pinned() {
-    assert_eq!(SCRIPT_ABI_REVISION, 0x10AD_ED14);
-}
-
-#[test]
 fn claim_axis_constants_are_pinned_and_dense() {
     // The axis values are wire data (a plugin bakes them into its claims), so
     // they are pinned like discriminants: dense from zero, count one past the

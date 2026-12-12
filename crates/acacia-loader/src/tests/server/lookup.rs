@@ -3,7 +3,7 @@ fn load_by_key_untyped_accepts_exact_project_asset_key() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -96,7 +96,7 @@ fn entry_ids_matching_filters_catalog_entries_without_entry_clones() {
     let override_id = AssetId::new();
     let catalog_a = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -137,7 +137,7 @@ labels = ["startup"]
     .unwrap();
     let catalog_b = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 2
@@ -281,7 +281,7 @@ fn id_to_path_resolves_through_catalog() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -314,7 +314,7 @@ fn type_name_for_id_resolves_through_catalog() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -351,7 +351,7 @@ fn catalog_dependency_queries_use_entry_metadata() {
     let child_id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

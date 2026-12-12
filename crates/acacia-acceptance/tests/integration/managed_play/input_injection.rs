@@ -28,10 +28,12 @@ use acacia_node::NodeFile;
 
 use super::managed_project;
 
-const SCENE: &str = r#"[node_file]
+fn scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "InputInjection"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c8"
@@ -41,7 +43,10 @@ order = 0
 
 [node.scripts.InputProbe]
 X = 0.0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn copy_dir_all(src: &Path, dst: &Path) {
     std::fs::create_dir_all(dst).unwrap();
@@ -155,7 +160,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         include_str!("fixtures/InputProbe.cs"),
     )
     .unwrap();
-    std::fs::write(project.join("assets/worlds/main.acacia"), SCENE).unwrap();
+    std::fs::write(project.join("assets/worlds/main.acacia"), &scene()).unwrap();
 
     let host = EditorHost::new();
     let mut session = EditorSession::new();

@@ -9,11 +9,10 @@ use acacia_core::AssetId;
 use acacia_graph::{DescriptorRef, GraphAssetValue, GraphValue, descriptor};
 use serde::Deserialize;
 
+use super::BEHAVIOR_TASK_MANIFEST_SCHEMA;
 use super::keys::{BehaviorGraphDescriptorKeys as Keys, key_ref};
 
 pub const BEHAVIOR_TASK_MANIFEST_FILE: &str = "behavior_task_manifest.json";
-
-const MANIFEST_SCHEMA_VERSION: u32 = 1;
 
 /// How the manifest load went.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -242,9 +241,9 @@ struct ManifestLeaf {
 
 fn parse(text: &str) -> Result<(Vec<BehaviorTaskType>, Vec<BehaviorLeafEntry>), String> {
     let document: ManifestDocument = serde_json::from_str(text).map_err(|error| error.to_string())?;
-    if document.schema_version != MANIFEST_SCHEMA_VERSION {
+    if document.schema_version != BEHAVIOR_TASK_MANIFEST_SCHEMA {
         return Err(format!(
-            "schema version {} is not the supported {MANIFEST_SCHEMA_VERSION}",
+            "schema version {} is not the supported {BEHAVIOR_TASK_MANIFEST_SCHEMA}",
             document.schema_version
         ));
     }

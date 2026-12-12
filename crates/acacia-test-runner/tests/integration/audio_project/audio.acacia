@@ -1,7 +1,7 @@
 [node_file]
 id = "a0000000-0000-0000-0000-000000000001"
 name = "Audio acceptance"
-format_version = 1
+format_version = 0
 
 [[node]]
 id = "a0000000-0000-0000-0000-000000000002"

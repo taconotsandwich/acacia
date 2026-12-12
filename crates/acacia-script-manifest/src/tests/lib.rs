@@ -3,8 +3,8 @@
 //! two-way.
 
 use super::{
-    DataJson, FieldContainer, FieldJson, FieldKind, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson, ScriptManifestJson,
-    ZoneSchemaJson,
+    DataJson, FieldContainer, FieldJson, FieldKind, SCRIPT_ABI_REVISION, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptJson,
+    ScriptManifestJson, ZoneSchemaJson,
 };
 
 /// The canonical text is what two builds compare, so its object keys are sorted
@@ -13,7 +13,7 @@ use super::{
 fn canonical_text_sorts_object_keys() {
     let document = ScriptManifestJson {
         schema: SCRIPT_MANIFEST_JSON_SCHEMA,
-        abi_revision: 7,
+        abi_revision: SCRIPT_ABI_REVISION,
         scripts: vec![script_json(
             "fixture::Alpha",
             &[("target", "node_ref"), ("speed", "f32")],
@@ -54,7 +54,7 @@ fn canonical_text_sorts_object_keys() {
 fn canonical_text_parses_back_to_the_same_document() {
     let document = ScriptManifestJson {
         schema: SCRIPT_MANIFEST_JSON_SCHEMA,
-        abi_revision: 7,
+        abi_revision: SCRIPT_ABI_REVISION,
         scripts: vec![
             script_json("fixture::Alpha", &[("target", "node_ref")]),
             script_json("fixture::Zulu", &[("label", "string")]),
@@ -66,6 +66,44 @@ fn canonical_text_parses_back_to_the_same_document() {
     let text = document.to_canonical_json().expect("canonical text renders");
     let parsed: ScriptManifestJson = serde_json::from_str(&text).expect("the canonical text parses back");
     assert_eq!(parsed, document);
+}
+
+#[test]
+fn a_manifest_rejects_unsupported_schema_and_abi_versions() {
+    let current = ScriptManifestJson {
+        schema: SCRIPT_MANIFEST_JSON_SCHEMA,
+        abi_revision: SCRIPT_ABI_REVISION,
+        scripts: Vec::new(),
+        data: Vec::new(),
+        zone_schemas: Vec::new(),
+    };
+    let canonical = current.to_canonical_json().unwrap();
+    assert_eq!(serde_json::from_str::<ScriptManifestJson>(&canonical).unwrap(), current);
+    for (document, field, version) in [
+        (
+            ScriptManifestJson {
+                schema: current.schema + 1,
+                ..current.clone()
+            },
+            "schema",
+            current.schema,
+        ),
+        (
+            ScriptManifestJson {
+                abi_revision: current.abi_revision + 1,
+                ..current.clone()
+            },
+            "ABI revision",
+            current.abi_revision,
+        ),
+    ] {
+        let json = document.to_canonical_json().unwrap();
+        let error = serde_json::from_str::<ScriptManifestJson>(&json).unwrap_err();
+        assert!(error.to_string().starts_with(&format!(
+            "unsupported script manifest {field} {}; expected {version}; rebuild native scripts",
+            version + 1
+        )));
+    }
 }
 
 /// The field kind names are a two-way vocabulary: a renderer writes them and a

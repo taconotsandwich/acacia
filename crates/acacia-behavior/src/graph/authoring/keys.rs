@@ -1,8 +1,8 @@
 use acacia_graph::{DescriptorRef, descriptor};
 
 pub const BEHAVIOR_GRAPH_DOMAIN_KEY: &str = "acacia.behavior";
-pub const BEHAVIOR_GRAPH_DOMAIN_VERSION: u32 = 1;
-pub const BEHAVIOR_GRAPH_COMPILER_VERSION: &str = "behavior-graph-v2";
+pub const BEHAVIOR_GRAPH_DOMAIN_VERSION: u32 = 0;
+pub const BEHAVIOR_GRAPH_COMPILER_VERSION: &str = "behavior-graph";
 
 pub fn behavior_graph_domain() -> DescriptorRef {
     key_ref(BEHAVIOR_GRAPH_DOMAIN_KEY)

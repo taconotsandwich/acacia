@@ -15,7 +15,7 @@ use acacia_api_desc::{ComponentDescriptor, DescriptorError, DescriptorId, Descri
 pub mod native;
 
 pub use native::{
-    NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA_V1, NativeBehaviorEntry,
+    NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA, NativeBehaviorEntry,
     NativeBehaviorManifest, NativeDataEntry, NativeDataManifest,
 };
 
@@ -44,11 +44,11 @@ pub struct DescriptorManifest {
 }
 
 impl DescriptorManifest {
-    pub const SCHEMA_V1: u32 = 1;
+    pub const SCHEMA: u32 = 0;
 
     pub fn new() -> Self {
         Self {
-            schema_version: Self::SCHEMA_V1,
+            schema_version: Self::SCHEMA,
             components: Vec::new(),
         }
     }
@@ -58,9 +58,9 @@ impl DescriptorManifest {
     /// no two differing descriptors may share a key or an id (byte-identical
     /// repeats are tolerated, mirroring idempotent registration).
     pub fn validate(&self) -> Result<(), ManifestError> {
-        if self.schema_version != Self::SCHEMA_V1 {
+        if self.schema_version != Self::SCHEMA {
             return Err(ManifestError::UnsupportedVersion {
-                expected: Self::SCHEMA_V1,
+                expected: Self::SCHEMA,
                 actual: self.schema_version,
             });
         }

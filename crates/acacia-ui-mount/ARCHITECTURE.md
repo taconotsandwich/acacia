@@ -31,7 +31,7 @@ Package: `acacia-ui`. Zone: runtime.
 | `src/semantics.rs`, `src/systems/semantics.rs`, `src/systems/accessibility.rs`, `src/systems/accessibility/text.rs`, `src/action_events.rs`, `src/audio_cue.rs` | `UiSemanticTree` and its platform publish (opaque node ids, field text runs and text selection, table sizes, row indices and cell slots and spans from collection tables and laid-out HTML tables, a static table's `th` a column header, row header or cell by its `scope` or the data cells beside it, a table named by its caption); `UiActionSink`, `UiActionQueueExt`, audio cue dispatch |
 | `src/packages.rs`, `src/extension.rs`, `src/extension/` | `UiPackageRegistry`, package elements and their extensions |
 | `src/element_image.rs`, `src/geometry_cache.rs`, `src/motion.rs`, `src/systems/motion.rs`, `src/systems/surface.rs` | render/runtime element images; `GeometryCache`, `NodeGeometry`, `ControlPartGeometry`, `BackgroundLayerGeometry`; `MountUiPropertyBackend`, motion frame requests, surface-only layout |
-| `src/snapshot.rs`, `src/snapshot/`, `src/inspection.rs` | `capture` and `restore` of presentation state; live tree, layout and computed style inspection |
+| `src/snapshot.rs`, `src/snapshot/`, `src/inspection.rs` | Versioned `capture` and `restore` of presentation state; live tree, layout and computed style inspection |
 
 ## Key types
 

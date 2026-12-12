@@ -15,9 +15,9 @@ use super::App;
 mod profiler_service {
     use core::ffi::{CStr, c_char};
 
-    use acacia_dylib::ProfilerV1;
+    use acacia_dylib::ProfilerService;
 
-    static PROFILER: ProfilerV1 = ProfilerV1 {
+    static PROFILER: ProfilerService = ProfilerService {
         begin_scope,
         end_scope,
         counter,
@@ -69,7 +69,11 @@ mod profiler_service {
     }
 
     pub(super) fn offer() {
-        acacia_dylib::register_service(acacia_dylib::PROFILER_SERVICE, 1, &PROFILER);
+        acacia_dylib::register_service(
+            acacia_dylib::PROFILER_SERVICE,
+            acacia_dylib::PROFILER_SERVICE_VERSION,
+            &PROFILER,
+        );
     }
 }
 

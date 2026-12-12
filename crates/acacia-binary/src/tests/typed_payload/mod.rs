@@ -79,11 +79,12 @@ fn decode_rejects_short_buffer() {
 #[test]
 fn decode_rejects_unsupported_version() {
     let mut bytes = encode(ASSET_TYPE, &test_asset()).unwrap();
-    bytes[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let unsupported = FORMAT_VERSION + 1;
+    bytes[4..6].copy_from_slice(&unsupported.to_le_bytes());
     let err = decode::<TestAsset>(ASSET_TYPE, &bytes).expect_err("unsupported version must fail");
     assert_eq!(
         err.to_string(),
-        format!("typed payload: unsupported version {}; expected 1", u16::MAX)
+        format!("typed payload: unsupported version {unsupported}; expected {FORMAT_VERSION}")
     );
 }
 

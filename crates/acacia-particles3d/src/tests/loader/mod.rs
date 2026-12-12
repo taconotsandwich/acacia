@@ -1,6 +1,6 @@
 use super::*;
 use acacia_core::AssetId;
-use acacia_vfx::RenderMode;
+use acacia_vfx::{CURRENT_SCHEMA, RenderMode};
 
 fn bake(source: &str) -> Vec<u8> {
     let value = toml::from_str::<acacia_binary::Value>(source).expect("particle fixture parses");
@@ -19,7 +19,7 @@ fn registers_render_and_shape_meshes_as_dependencies() {
     let shape_mesh = AssetId::new();
     let (effect, ctx) = load(&format!(
         r#"
-schema = 1
+schema = {CURRENT_SCHEMA}
 
 [shape]
 type = "MeshSurface"
@@ -38,7 +38,7 @@ mesh = "{render_mesh}"
 
 #[test]
 fn omitted_mesh_is_not_a_dependency() {
-    let (effect, ctx) = load("schema = 1\n[render]\nmode = \"Mesh\"\n");
+    let (effect, ctx) = load(&format!("schema = {CURRENT_SCHEMA}\n[render]\nmode = \"Mesh\"\n"));
     let effect = effect.expect("effect without mesh should load");
     assert!(effect.render.mesh.is_nil());
     assert!(ctx.dependencies.is_empty());

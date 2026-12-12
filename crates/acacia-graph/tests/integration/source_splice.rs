@@ -157,7 +157,7 @@ fn document_change_adds_and_deletes_whole_nodes_and_incident_data() {
     candidate.nodes.push(GraphNode {
         id: added,
         kind: descriptor("acacia.test.node.added").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [640.0, 80.0],
         authored_size: None,
         parent: None,
@@ -270,7 +270,7 @@ fn document_change_splices_notes_without_rewriting_untouched_nodes() {
 fn document_change_splices_format_version_before_validation() {
     let source = GraphSourceDocument::parse(RICH).unwrap();
     let mut candidate = source.graph().clone();
-    candidate.format_version = 2;
+    candidate.format_version = acacia_graph::GRAPH_FORMAT_VERSION + 1;
 
     assert!(matches!(
         source.apply_document_change(&candidate),

@@ -1,0 +1,1135 @@
+schema = 0
+
+[[assets]]
+id = "ab7351f9-5eb3-4d77-918e-93aee4260dbd"
+path = "assets/ui/fonts/JetBrainsMono-Bold.ttf"
+key = "project://assets/ui/fonts/JetBrainsMono-Bold.ttf"
+type_name = "acacia.uitext.font"
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "85725c19-dce9-4488-85b8-957a5eab374d"
+path = "assets/ui/fonts/JetBrainsMono-ExtraBold.ttf"
+key = "project://assets/ui/fonts/JetBrainsMono-ExtraBold.ttf"
+type_name = "acacia.uitext.font"
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "40997191-f936-4156-a989-8279da41acf5"
+path = "assets/ui/fonts/JetBrainsMono-Medium.ttf"
+key = "project://assets/ui/fonts/JetBrainsMono-Medium.ttf"
+type_name = "acacia.uitext.font"
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "163ed32c-ff05-4181-a2e6-db71110c034a"
+path = "assets/ui/fonts/JetBrainsMono-SemiBold.ttf"
+key = "project://assets/ui/fonts/JetBrainsMono-SemiBold.ttf"
+type_name = "acacia.uitext.font"
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "ac59d37d-1fae-4665-aa49-4ca890fde194"
+path = "assets/ui/icons/arrow-path.png"
+key = "project://assets/ui/icons/arrow-path.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "b2bde883-d17d-478b-a31e-2b64e544dc80"
+path = "assets/ui/icons/arrow-top-right-on-square.png"
+key = "project://assets/ui/icons/arrow-top-right-on-square.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "810b2b3e-fb1a-492b-ab9b-0f90789d3177"
+path = "assets/ui/icons/chevron-down.png"
+key = "project://assets/ui/icons/chevron-down.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "c94ae509-46c8-4060-b70e-337935f8f3bf"
+path = "assets/ui/icons/cube.png"
+key = "project://assets/ui/icons/cube.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "27ec5312-1d6f-4f96-93e1-cb508029cc8e"
+path = "assets/ui/icons/document.png"
+key = "project://assets/ui/icons/document.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "3db2a31b-7188-444f-8c73-9650d36d61a7"
+path = "assets/ui/icons/exclamation-triangle.png"
+key = "project://assets/ui/icons/exclamation-triangle.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "5752d3b5-edb4-461c-9adf-e16316bb884c"
+path = "assets/ui/icons/folder-open.png"
+key = "project://assets/ui/icons/folder-open.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "dc0ab2e9-5be5-4954-a981-00ec629d160e"
+path = "assets/ui/icons/folder-plus.png"
+key = "project://assets/ui/icons/folder-plus.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "3105898e-ef3c-4b03-9750-36be1007e83f"
+path = "assets/ui/icons/folder.png"
+key = "project://assets/ui/icons/folder.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "ec66631c-8152-4ce7-ba7b-8b47d857950d"
+path = "assets/ui/icons/information-circle.png"
+key = "project://assets/ui/icons/information-circle.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "7d0d3e4d-c6a0-4ba7-8c62-03b2e96562a3"
+path = "assets/ui/icons/magnifying-glass.png"
+key = "project://assets/ui/icons/magnifying-glass.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "a9efacd6-47eb-4cef-9cc4-ff940177c263"
+path = "assets/ui/icons/minus-circle.png"
+key = "project://assets/ui/icons/minus-circle.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "64f9073b-bffe-4091-b842-75b4e00e5212"
+path = "assets/ui/icons/plus-circle.png"
+key = "project://assets/ui/icons/plus-circle.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "daba8013-a9b0-46d6-8656-0ce3c32440e8"
+path = "assets/ui/icons/plus.png"
+key = "project://assets/ui/icons/plus.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "00f37cb0-addd-4167-bb90-99f17b7902e9"
+path = "assets/ui/icons/squares-2x2.png"
+key = "project://assets/ui/icons/squares-2x2.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "372dde3a-8aab-4f83-97d6-a5bd59c31e8f"
+path = "assets/ui/icons/trash.png"
+key = "project://assets/ui/icons/trash.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "cde65458-c542-4013-b857-a192de1585fe"
+path = "assets/ui/icons/x-circle.png"
+key = "project://assets/ui/icons/x-circle.png"
+type_name = "acacia.image.texture"
+
+[assets.importer]
+importer_id = "image"
+
+[assets.importer.settings]
+asset_kind = "texture"
+
+[assets.importer.settings.sprite]
+border = [0.0, 0.0, 0.0, 0.0]
+frames = []
+mode = "single"
+pivot = [0.5, 0.5]
+pixels_per_unit = 100.0
+
+[assets.importer.settings.sprite.automatic]
+min_alpha = 1
+trim = true
+
+[assets.importer.settings.sprite.grid]
+cell_size = [1, 1]
+name_prefix = "sprite"
+offset = [0, 0]
+padding = 0
+
+[assets.importer.settings.sprite.polygon]
+outline = []
+sides = 8
+
+[assets.importer.settings.terrain]
+detail_density = ""
+format = "r16unorm"
+height_range = [0.0, 1.0]
+hole_threshold = 127
+holes = ""
+r32_height_range = [0.0, 1.0]
+resolution = 513
+splatmaps = []
+split = 1
+tile_coordinates = [0, 0]
+tile_world_size = 256.0
+
+[assets.importer.settings.texture]
+color_space = "srgb"
+compression = "auto"
+filter = "nearest"
+generate_mips = true
+max_size = 4096
+normal_map = false
+premultiply = true
+sibling_normal = ""
+wrap = "clamp"
+
+[[assets]]
+id = "c0dfb0db-fd0a-4788-83d9-c448cbf45ca2"
+path = "assets/ui/inspector.html"
+key = "project://assets/ui/inspector.html"
+type_name = "acacia.uicore.compileduidocument"
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "5792c7f3-97dc-473b-a074-d14aa73f691c"
+path = "assets/ui/launcher.css"
+key = "project://assets/ui/launcher.css"
+type_name = "acacia.uicore.cascadingstylesheets"
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "b3ccb0d5-62fb-45f7-b8ca-6bc05e9fa09a"
+path = "assets/ui/launcher.html"
+key = "project://assets/ui/launcher.html"
+type_name = "acacia.uicore.compileduidocument"
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "ebdf795e-b62a-40be-9e10-7acdfd55bac1"
+path = "assets/ui/new_project.html"
+key = "project://assets/ui/new_project.html"
+type_name = "acacia.uicore.compileduidocument"
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "9d2c81cf-494c-403c-8bcd-481658273d8b"
+path = "assets/ui/notice.html"
+key = "project://assets/ui/notice.html"
+type_name = "acacia.uicore.compileduidocument"
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "0b5801dc-dfdf-48f0-a132-e931b5ac0eac"
+path = "assets/ui/project_list.html"
+key = "project://assets/ui/project_list.html"
+type_name = "acacia.uicore.compileduidocument"
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "7ed73c5f-25b4-4128-a2e0-832f59d4effd"
+path = "assets/ui/settings.html"
+key = "project://assets/ui/settings.html"
+type_name = "acacia.uicore.compileduidocument"
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "bbc8c7fa-2110-4015-8fa6-1531f766bac3"
+path = "assets/ui/startup_progress.html"
+key = "project://assets/ui/startup_progress.html"
+type_name = "acacia.uicore.compileduidocument"
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "f689f230-dac6-40b0-9fe6-de085631b3d6"
+path = "assets/ui/theme.css"
+key = "project://assets/ui/theme.css"
+type_name = "acacia.uicore.cascadingstylesheets"
+
+[assets.importer]
+importer_id = "copy"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "94f2aec6-735d-464c-a9bc-8d0fbca27a24"
+path = "assets/ui/tooltip.html"
+key = "project://assets/ui/tooltip.html"
+type_name = "acacia.uicore.compileduidocument"
+
+[assets.importer]
+importer_id = "ui-document"
+
+[assets.importer.settings]
+
+[[assets]]
+id = "24fe3fbe-7606-4427-b591-d2f4f05285b0"
+path = "assets/worlds/main.acacia"
+key = "project://assets/worlds/main.acacia"
+type_name = "acacia.node.nodeasset"
+
+[assets.importer]
+importer_id = "node"
+
+[assets.importer.settings]

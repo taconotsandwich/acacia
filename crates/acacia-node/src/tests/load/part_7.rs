@@ -2,11 +2,11 @@
 #[test]
 fn scripting_off_rejects_script_tables_before_spawning() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Script Round Trip"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -21,7 +21,7 @@ scale = [1.0, 1.0, 1.0]
 
 [node.scripts.EnemyAI]
 Speed = 5.0
-"#;
+"#);
 
     let mut world = setup_world();
     let error = load_node(&mut world, &registry, toml_str).unwrap_err();
@@ -74,7 +74,7 @@ fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Ref Remap Asset"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{parent_authoring}"
@@ -172,7 +172,7 @@ fn instantiate_leaves_external_node_ref_untouched() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "External Ref Asset"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000a0"
@@ -263,7 +263,7 @@ fn instantiate_remaps_node_ref_collection_elements() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Ref List Remap Asset"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{parent_authoring}"

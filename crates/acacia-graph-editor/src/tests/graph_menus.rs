@@ -25,7 +25,7 @@ fn open_graph_property_fixture(
     let mut node = GraphNode {
         id: node_id,
         kind: descriptor("test.editor.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [40.0, 40.0],
         authored_size: Some([200.0, 120.0]),
         parent: None,

@@ -15,6 +15,8 @@ use crate::{
 };
 use acacia_value::{Value, ValueShape};
 
+pub const TWEEN_CLIP_VERSION: u32 = 0;
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct WireClip {
@@ -323,7 +325,7 @@ pub fn decode(bytes: &[u8]) -> Result<TweenClip, TweenError> {
         return Err(TweenError::InvalidComposition);
     }
     let wire: WireClip = serde_json::from_slice(bytes).map_err(|_| TweenError::InvalidComposition)?;
-    if wire.version != 2 || wire.nodes.is_empty() || wire.nodes.len() > 65_536 {
+    if wire.version != TWEEN_CLIP_VERSION || wire.nodes.is_empty() || wire.nodes.len() > 65_536 {
         return Err(TweenError::InvalidComposition);
     }
     let count = wire.nodes.len();

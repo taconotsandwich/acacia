@@ -240,7 +240,7 @@ fn engine_clip_types_show_no_generic_data_rows() {
         (
             "assets/animations/idle.acaciadata",
             "type = \"acacia.animation3d.animationclip3d\"\n\
-             schema = \"acacia.animation_clip_3d.v1\"\n\
+             schema = \"acacia.animation_clip_3d\"\n\
              duration = 2.5\n",
         ),
     ] {

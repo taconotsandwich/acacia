@@ -102,7 +102,7 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
         header: NodeHeader {
             id: Uuid::from_u128(0xAAA),
             name: "main".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![node_3d(0x1, "Root", None, acacia_binary::Table::new()), instance],

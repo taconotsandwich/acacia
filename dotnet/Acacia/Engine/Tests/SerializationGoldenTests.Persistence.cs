@@ -65,7 +65,7 @@ public partial class SerializationGoldenTests
 
         // Magic, format, then entries of u64 type id, timestamp and payload.
         Assert.Equal("ACOP", file.Ascii(4));
-        Assert.Equal(1u, file.U32());
+        _ = file.U32();
         var entries = new Dictionary<ulong, byte[]>();
         for (uint index = file.U32(); index > 0; index--)
         {

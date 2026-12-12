@@ -60,7 +60,7 @@ pub const MAGIC: [u8; 4] = *b"ANAV";
 
 /// The sole supported ANAV format version. It includes the complete cluster
 /// index required by hierarchical pathfinding.
-pub const NAVIGATION_MESH_V1: u32 = 1;
+pub const NAVIGATION_MESH_VERSION: u32 = 0;
 
 /// Size in bytes of the fixed header (magic + version + 5x u32 + 2x Vec3).
 const HEADER_SIZE: usize = 4 + 4 + 4 + 4 + 4 + 4 + 4 + 12 + 12;
@@ -85,7 +85,7 @@ pub enum NavMeshDeserializeError {
     #[error("invalid navmesh magic bytes")]
     BadMagic,
     /// Version field is not supported.
-    #[error("unsupported navmesh version: {0}; expected v1")]
+    #[error("unsupported navmesh version: {0}; expected {NAVIGATION_MESH_VERSION}")]
     UnsupportedVersion(u32),
     /// The blob is shorter than the fixed header.
     #[error("truncated navmesh header")]
@@ -122,7 +122,7 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError> 
         return Err(NavMeshDeserializeError::BadMagic);
     }
     let version = cursor.read_u32()?;
-    if version != NAVIGATION_MESH_V1 {
+    if version != NAVIGATION_MESH_VERSION {
         return Err(NavMeshDeserializeError::UnsupportedVersion(version));
     }
     let agent_type_id = cursor.read_u32()?;
@@ -198,7 +198,7 @@ pub fn read_navmesh(bytes: &[u8]) -> Result<NavMesh3D, NavMeshDeserializeError> 
 
 fn write_header(buf: &mut Vec<u8>, navmesh: &NavMesh3D) {
     buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&NAVIGATION_MESH_V1.to_le_bytes());
+    buf.extend_from_slice(&NAVIGATION_MESH_VERSION.to_le_bytes());
     buf.extend_from_slice(&navmesh.agent_type_id().to_le_bytes());
     buf.extend_from_slice(&(navmesh.vertices().len() as u32).to_le_bytes());
     buf.extend_from_slice(&(navmesh.polygons().len() as u32).to_le_bytes());

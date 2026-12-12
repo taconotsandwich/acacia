@@ -57,8 +57,7 @@ with open(os.environ["ACACIA_BENCH_OUTPUT"],"a") as output:
 "#,
     )
     .unwrap();
-    let registry = r#"schema_version=1
-sets=["smoke"]
+    let registry = r#"sets=["smoke"]
 [capabilities.absent-host]
 platforms=["unsupported-host"]
 tools={acacia-no-such-tool=["--version"]}
@@ -217,8 +216,7 @@ fn dotnet_example_build_does_not_compile_callgrind_shim() {
     );
     fs::write(root.join("Managed.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"/>\n").unwrap();
     fs::write(root.join("Program.cs"), "[\"managed.case\"] = () => {};\n").unwrap();
-    let registry = r#"schema_version=1
-sets=["managed-set"]
+    let registry = r#"sets=["managed-set"]
 [[targets]]
 id="managed"
 sets=["managed-set"]

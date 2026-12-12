@@ -6,7 +6,7 @@ use std::str::FromStr;
 
 use super::{PersistenceBackend, PersistenceError};
 
-const MAGIC: &[u8; 4] = b"ACP1";
+const MAGIC: &[u8; 4] = b"ACP0";
 const FLAG_ENCRYPTED: u8 = 0x01;
 const FLAG_HMAC: u8 = 0x02;
 const NONCE_LEN: usize = 12;

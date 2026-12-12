@@ -201,7 +201,10 @@ fn source_reconciliation_uses_project_catalog_and_direct_authored_types() {
     std::fs::create_dir_all(&assets_dir).expect("create assets dir");
     std::fs::write(
         assets_dir.join("SCENE.ACACIA"),
-        "[node_file]\nid = \"11111111-1111-4111-8111-111111111111\"\nname = \"Scene\"\nformat_version = 1\n",
+        format!(
+            "[node_file]\nid = \"11111111-1111-4111-8111-111111111111\"\nname = \"Scene\"\nformat_version = {}\n",
+            acacia_node::NODE_FILE_FORMAT
+        ),
     )
     .expect("write node source");
     std::fs::write(assets_dir.join("Player.CS"), "class Player {}").expect("write direct authored source");

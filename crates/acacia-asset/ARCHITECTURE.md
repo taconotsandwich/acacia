@@ -12,8 +12,8 @@ Package: `acacia-core`. Zone: runtime.
 - Owns `AssetKey`, the readable source identity (`project://`, `pkg://`,
   `builtin://`, with `#` fragments for subassets), beside the runtime
   `AssetId` from `acacia-core`.
-- Owns the asset group format: `AssetGroupV1` decoding in every build,
-  `encode_asset_group_v1` with `authoring`.
+- Owns the asset group format: `AssetGroup` decoding in every build,
+  `encode_asset_group` with `authoring`.
 - Owns `resolve_node_instance_source` and `ResolvedNodeInstanceSource`,
   so every consumer resolves node `instance` paths alike without a
   dependency on `acacia-node`.
@@ -30,7 +30,7 @@ Package: `acacia-core`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `uri` | `AssetKey`, `AssetUriError`, editor-folder detection, `resolve_assets_uri` (`std`) |
-| `group` | `AssetGroupV1`, `AssetGroupRecordV1`, the encoder |
+| `group` | `AssetGroup`, `AssetGroupRecord`, the encoder |
 | `node_instance` | Instance source resolution; `ProjectNodeInstanceSourceResolver` over one generation, naming the object behind a source that did not decode (`failed_load`), in `src/node_instance/project_registry.rs` |
 | `error` | `AssetRegistryError` |
 | `registry` | `AssetRegistry`, `RegistryEntry`, `ImporterBinding`; edits in `src/registry/mutations.rs` |
@@ -103,7 +103,7 @@ runs the same three actions behind `ImporterRequest` and
    an unknown asset, or resolves a reference differently from the
    request; `validate_result` refuses an output that depends on itself
    or on an asset the action did not declare.
-8. `AssetGroupV1` rejects a bad magic, an unknown version, duplicate
+8. `AssetGroup` rejects a bad magic, an unknown version, duplicate
    ids, truncated records and trailing bytes.
 9. No `unsafe` code (`forbid(unsafe_code)`); `no_std` with `alloc`
    without `std`, keeping `AssetKey`, the group decoder and the errors.
@@ -142,7 +142,7 @@ runs the same three actions behind `ImporterRequest` and
 
 ## Entry points
 
-- `AssetKey::parse`, `AssetGroupV1::from_bytes`,
+- `AssetKey::parse`, `AssetGroup::from_bytes`,
   `resolve_node_instance_source`.
 - With `authoring`: `ProjectImportStore::open`,
   `ProjectImportStore::begin_write`, `AssetRegistry`, `ImporterCatalog`

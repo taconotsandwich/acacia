@@ -58,7 +58,7 @@ fn schema_with_name_scope(scope: &str) -> ZoneSchema {
 
 fn write_managed_schema(project_dir: &Path, schema: &ZoneSchema) {
     let json = serde_json::json!({
-        "schemaVersion": 1,
+        "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
         "schemas": [{
             "typeName": schema.type_name,
             "resolveMode": schema.resolve_mode,

@@ -27,7 +27,7 @@ Package: `acacia-http-server`. Zone: runtime.
 | `src/server/bridge.rs` | `RunShared`: per-run queue, responders, abort queue, admission counters, ingress byte budget |
 | `src/server/transport.rs` | The tokio runtime and hyper service: limits, routing, enqueue, deadline, graceful shutdown |
 | `src/server/response.rs` | Built-in endpoints, Prometheus-format metrics, response validation |
-| `wire` | The request frame (`AHRQ` v1) and the response header frame magic (`AHRS` v1) |
+| `wire` | The request frame (`AHRQ`) and the response header frame magic (`AHRS`) |
 
 ## Key types
 

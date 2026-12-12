@@ -41,7 +41,7 @@ fn shader() -> (AssetId, MaterialShader) {
 
 fn descriptor(shader_id: AssetId) -> MaterialInstanceDescriptor {
     serde_json::from_value(serde_json::json!({
-        "schema": 2,
+        "schema": acacia_render::material::MATERIAL_INSTANCE_SCHEMA,
         "shader": shader_id,
         "properties": {
             "tint": {"color": {"r": 1.0, "g": 0.5, "b": 0.25, "a": 1.0}},

@@ -10,7 +10,7 @@ pub const MAX_PIPELINE_CACHE_BYTES: usize = 32 * 1024 * 1024;
 const DIRECTORY_BYTES: u64 = 128 * 1024 * 1024;
 const DIRECTORY_FILES: usize = 64;
 const HEADER: usize = 80;
-const MAGIC: &[u8; 8] = b"ACAPC001";
+const MAGIC: &[u8; 8] = b"ACAPC000";
 
 pub struct DiskPipelineCache {
     path: PathBuf,

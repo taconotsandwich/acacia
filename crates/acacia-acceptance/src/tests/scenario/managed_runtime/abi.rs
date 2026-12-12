@@ -64,7 +64,11 @@ fn real_managed_abi_marker_initializes_one_ready_project_session() {
             play_dispatch_ready,
             engine_assembly,
         } => {
-            assert_eq!(abi_version, 65_537);
+            assert_eq!(
+                abi_version,
+                acacia_script_cs::hosting::abi::MANAGED_ABI_VERSION
+                    | acacia_script_cs::hosting::abi::MANAGED_ABI_EDITOR_CAPABILITY
+            );
             assert!(managed_play_loaded);
             assert!(script_dispatch_ready);
             assert!(data_dispatch_ready);

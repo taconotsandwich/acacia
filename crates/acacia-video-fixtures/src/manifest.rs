@@ -18,7 +18,7 @@ use preserve::{PreservedEntries, write_entry as write_preserved_entry};
 /// Name shared by checked-in and on-demand manifest files.
 pub(super) const MANIFEST_FILE: &str = "manifest.json";
 /// The `schema` every manifest is written with and the only one it is read at.
-const MANIFEST_SCHEMA: u64 = 1;
+const MANIFEST_SCHEMA: u64 = 0;
 
 /// Which intentionally separate fixture collection a manifest describes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

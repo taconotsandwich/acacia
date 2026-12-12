@@ -6,6 +6,8 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -77,7 +79,7 @@ public sealed partial class WeaverTests
         JsonObject contract = ReferenceContractJson(AddressReferenceImplementationType);
         return new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray
             {
                 new JsonObject
@@ -145,7 +147,7 @@ public sealed partial class WeaverTests
         };
         var root = new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray(),
             ["types"] = new JsonArray
             {
@@ -455,7 +457,7 @@ public sealed partial class WeaverTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Weave_injects_marker_with_v1()
+    public void Weave_injects_a_readable_marker()
     {
         var dll = StageFixture();
 
@@ -464,9 +466,8 @@ public sealed partial class WeaverTests
         var result = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
 
         Assert.Equal(WeaveOutcome.Woven, result.Outcome);
-        Assert.Equal(Weaver.V1, result.Version);
         Assert.Contains("marker", result.AppliedPasses);
-        Assert.Equal(Weaver.V1, Weaver.Inspect(dll));
+        Assert.Equal(result.Version, Weaver.Inspect(dll));
     }
 
     [Fact]
@@ -479,7 +480,7 @@ public sealed partial class WeaverTests
 
         var second = Weaver.Run(new WeaveOptions(dll, ReferencePaths));
         Assert.Equal(WeaveOutcome.AlreadyWoven, second.Outcome);
-        Assert.Equal(Weaver.V1, second.Version);
+        Assert.Equal(first.Version, second.Version);
 
         using var assembly = AssemblyDefinition.ReadAssembly(dll);
         var markers = assembly.CustomAttributes

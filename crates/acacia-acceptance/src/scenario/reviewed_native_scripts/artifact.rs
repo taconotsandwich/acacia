@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 pub(in crate::scenario) const RESULT_FILE: &str = "native-worker-result.json";
 pub(in crate::scenario) const RESULT_LIMIT: u64 = 64 * 1024;
 pub(in crate::scenario) const RESULT_SCHEMA: &str = "acacia-native-script-scenario-result";
-pub(in crate::scenario) const RESULT_VERSION: u32 = 1;
+pub(in crate::scenario) const RESULT_VERSION: u32 = 0;
 pub(in crate::scenario) const WORKER_ROOT_ENV: &str = "ACACIA_ACCEPTANCE_NATIVE_WORKER_ROOT";
 pub(in crate::scenario) const WORKER_RESULT_ENV: &str = "ACACIA_ACCEPTANCE_NATIVE_WORKER_RESULT";
 

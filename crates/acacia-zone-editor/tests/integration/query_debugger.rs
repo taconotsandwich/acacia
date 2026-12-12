@@ -259,7 +259,7 @@ fn session_fallback_evaluates_authored_editor_state_and_acaciadata_profiles() {
     std::fs::write(
         dir.join("zone_schema_manifest.json"),
         serde_json::to_vec_pretty(&serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
             "schemas": [{
                 "typeName": "Test.SessionTint",
                 "resolveMode": "Normalized",
@@ -416,7 +416,7 @@ fn discover_world_anchors_and_session_fallback_rect_handle_three_element_size() 
     std::fs::write(
         dir.join("zone_schema_manifest.json"),
         serde_json::to_vec_pretty(&serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
             "schemas": [{
                 "typeName": "Test.RectDensity",
                 "resolveMode": "Normalized",
@@ -527,7 +527,7 @@ fn negative_zero_blend_distance_is_a_hard_edge() {
     std::fs::write(
         dir.join("zone_schema_manifest.json"),
         serde_json::to_vec_pretty(&serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": acacia_scripting_core::zone_schema_records::MANAGED_ZONE_MANIFEST_SCHEMA,
             "schemas": [{
                 "typeName": "Test.HardEdgeDensity",
                 "resolveMode": "Normalized",

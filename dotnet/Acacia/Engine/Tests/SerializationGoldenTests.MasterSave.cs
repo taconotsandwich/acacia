@@ -12,13 +12,14 @@ namespace Acacia.Engine.Tests;
 // upgrades it to version 2, writes it back and reads that again.
 public partial class SerializationGoldenTests
 {
+    private const int LegacyMasterSaveVersion = 1;
     private const string HelmId = "1f2e3d4c-5b6a-4978-8a9b-0c1d2e3f4a5b";
     private const string SwordId = "9a8b7c6d-5e4f-4321-9fed-cba987654321";
 
     [Fact]
     public void MasterSaveV1_MatchesTheFixture()
     {
-        SerializationFixtures.AssertBytes("persistence/master_save_v1.aval", BinaryValueWriter.EncodeTable(MasterSaveTree(1)));
+        SerializationFixtures.AssertBytes("persistence/master_save_v1.aval", BinaryValueWriter.EncodeTable(MasterSaveTree(LegacyMasterSaveVersion)));
     }
 
     [Fact]
@@ -32,7 +33,7 @@ public partial class SerializationGoldenTests
         MasterSave upgraded = SaveSystem.Decode<MasterSave>(payload);
 
         AssertMasterSave(upgraded);
-        Assert.Equal(new[] { "upgrade from 1", "after load" }, upgraded.hooks);
+        Assert.Equal(new[] { $"upgrade from {LegacyMasterSaveVersion}", "after load" }, upgraded.hooks);
 
         byte[] written = SaveSystem.Encode(upgraded);
         Assert.Equal(MasterSaveTree(2), BinaryValueReader.DecodeTable(written));
@@ -76,8 +77,9 @@ public partial class SerializationGoldenTests
     /// </summary>
     private static Dictionary<string, object> MasterSaveTree(int version)
     {
-        bool old = version == 1;
+        bool old = version == LegacyMasterSaveVersion;
         Dictionary<string, object> tree = Table(
+            ("$version", (long)version),
             ("builtHouses", Items("forge", "mill")),
             ("equipped", Table(("Head", HelmId), (old ? "Hand" : "Weapon", SwordId))),
             ("playerPosition", Items(1.5, 0.0, -3.0)),
@@ -103,7 +105,6 @@ public partial class SerializationGoldenTests
         }
         else
         {
-            tree.Add("$version", 2L);
             tree.Add("coins", 120L);
             tree.Add("storyFlags", Table(("found_map", true), ("met_king", true), ("saw_ending", true)));
         }

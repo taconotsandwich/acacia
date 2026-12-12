@@ -11,7 +11,7 @@ fn async_load_completes() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -70,7 +70,7 @@ fn async_load_failure() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -115,7 +115,7 @@ fn async_coalescing() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -152,7 +152,7 @@ fn drain_events_includes_async() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -203,7 +203,7 @@ fn multiple_concurrent_loads() {
     let id2 = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -263,7 +263,7 @@ fn load_key_resolves_through_catalog() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -322,7 +322,7 @@ fn load_key_accepts_exact_project_asset_key() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1
@@ -369,7 +369,7 @@ fn load_key_rejects_noncanonical_query_forms() {
     let id = AssetId::new();
     let toml_str = format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

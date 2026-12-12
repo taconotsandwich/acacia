@@ -18,7 +18,7 @@ use acacia_binary::{
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ACAT";
-const BINARY_CATALOG_V1: u32 = 1;
+const BINARY_CATALOG_VERSION: u32 = 0;
 
 // ---------------------------------------------------------------------------
 // Catalog-specific readers (generic primitives live in `acacia_binary::binary_io`)
@@ -80,7 +80,7 @@ impl BinaryCatalog {
         let mut buf: Vec<u8> = Vec::new();
 
         buf.extend_from_slice(&MAGIC);
-        write_u32(&mut buf, BINARY_CATALOG_V1);
+        write_u32(&mut buf, BINARY_CATALOG_VERSION);
         write_u32(&mut buf, checked_u32_len(entries.len(), "catalog entry count")?);
 
         for entry in entries {
@@ -139,9 +139,9 @@ impl BinaryCatalog {
         }
 
         let version = read_u32(bytes, &mut pos)?;
-        if version != BINARY_CATALOG_V1 {
+        if version != BINARY_CATALOG_VERSION {
             return Err(AssetError::Deserialize(format!(
-                "binary catalog: unsupported version {version}; expected {BINARY_CATALOG_V1}"
+                "binary catalog: unsupported version {version}; expected {BINARY_CATALOG_VERSION}"
             )));
         }
 

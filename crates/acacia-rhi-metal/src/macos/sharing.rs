@@ -24,7 +24,7 @@ use super::{
     resources::{MetalTexture, NativeTexture},
 };
 
-const LAYOUT_TAG: [u8; 4] = *b"AMT1";
+const LAYOUT_TAG: [u8; 4] = *b"AMT0";
 const LAYOUT_LEN: usize = 26;
 
 /// What the importing device checks before it maps an exported surface.

@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use acacia_behavior::inspection::{
     BEHAVIOR_COMMAND_PAYLOAD, BEHAVIOR_INSPECTION_DOMAIN, BEHAVIOR_RECORD_PAYLOAD, BehaviorCommand, BehaviorRecord,
 };
@@ -10,7 +8,7 @@ use acacia_behavior::{
 use acacia_binary::typed_payload;
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_play::backend_contract::minimal_world;
-use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_editor_runtime::{RuntimePlayBackend, test_support::TestProjectDir};
 use acacia_inspection::{InspectionRequest, InspectionTransport, InspectionUnavailable};
 
 fn write_string(bytes: &mut Vec<u8>, value: &str) {
@@ -20,7 +18,7 @@ fn write_string(bytes: &mut Vec<u8>, value: &str) {
 
 fn leaf_graph() -> BehaviorGraph {
     let mut bytes = b"ACBG".to_vec();
-    bytes.extend_from_slice(&2_u16.to_le_bytes());
+    bytes.extend_from_slice(&acacia_behavior::BEHAVIOR_GRAPH_VERSION.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.push(0);
     write_string(&mut bytes, "Root");
@@ -42,10 +40,11 @@ fn leaf_graph() -> BehaviorGraph {
 #[test]
 fn editor_play_consumes_runtime_behavior_provider_through_transport_port() {
     initialize_editor_registry();
+    let project = TestProjectDir::new();
     let mut backend =
         RuntimePlayBackend::new(&[]).with_inspection_provider(acacia_behavior::inspection::BehaviorInspectionProvider);
     backend
-        .enter(&minimal_world(), Path::new("."))
+        .enter(&minimal_world(), project.path())
         .expect("enter play session");
 
     let play_session = backend.play_session_mut().expect("active play session");

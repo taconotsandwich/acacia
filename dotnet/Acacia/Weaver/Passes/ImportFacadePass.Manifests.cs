@@ -5,13 +5,13 @@ namespace Acacia.Weaver.Passes;
 
 public sealed partial class ImportFacadePass
 {
-    private const int ImportedManifestSchemaV1 = 1;
+    private const int ImportedManifestSchema = 0;
 
     private static string BuildImportedEcsManifest(IReadOnlyList<ScriptModel> models)
     {
         return JsonSerializer.Serialize(new
         {
-            schemaVersion = ImportedManifestSchemaV1,
+            schemaVersion = ImportedManifestSchema,
             referenceTypes = Array.Empty<object>(),
             types = models.OrderBy(model => model.FullName, StringComparer.Ordinal).Select(model => new
             {
@@ -28,7 +28,7 @@ public sealed partial class ImportFacadePass
     {
         return JsonSerializer.Serialize(new
         {
-            schemaVersion = ImportedManifestSchemaV1,
+            schemaVersion = ImportedManifestSchema,
             behaviors = models.OrderBy(model => model.FullName, StringComparer.Ordinal).Select(model => new
             {
                 fullName = model.FullName,
@@ -44,7 +44,7 @@ public sealed partial class ImportFacadePass
     {
         return JsonSerializer.Serialize(new
         {
-            schemaVersion = ImportedManifestSchemaV1,
+            schemaVersion = ImportedManifestSchema,
             components = models.OrderBy(model => model.FullName, StringComparer.Ordinal).Select(model =>
             {
                 string key = "script://GameAssembly/" + model.FullName;

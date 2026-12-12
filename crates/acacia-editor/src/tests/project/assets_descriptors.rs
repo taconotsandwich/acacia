@@ -11,7 +11,7 @@ fn parses_script_field_descriptors_keyed_by_full_name() {
         .descriptor_id();
     let target_type_id = xxhash_rust::xxh64::xxh64(b"Game.EnemyTarget", 0);
     let json = r#"{
-        "schemaVersion": $SCHEMA_V1,
+        "schemaVersion": $SCHEMA,
         "components": [
             {
                 "id": "$MOVER_ID",
@@ -40,8 +40,8 @@ fn parses_script_field_descriptors_keyed_by_full_name() {
         ]
     }"#
     .replace(
-        "$SCHEMA_V1",
-        &acacia_api_manifest::DescriptorManifest::SCHEMA_V1.to_string(),
+        "$SCHEMA",
+        &acacia_api_manifest::DescriptorManifest::SCHEMA.to_string(),
     )
     .replace("$MOVER_ID", &mover_id.to_string())
     .replace("$TRANSFORM_ID", &transform_id.to_string())

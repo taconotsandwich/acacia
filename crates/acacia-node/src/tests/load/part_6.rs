@@ -2,11 +2,11 @@
 #[test]
 fn non_unit_rotation_is_normalized_on_load() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Normalize Rotation Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -18,7 +18,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 2.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str).unwrap();
@@ -33,11 +33,11 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn instantiate_node_asset_rejects_invalid_root_transform_override() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Root Override Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -49,7 +49,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     let result = instantiate_node_asset(
@@ -76,11 +76,11 @@ scale = [1.0, 1.0, 1.0]
 fn instantiate_node_asset_rejects_duplicate_source_uuids_without_spawning() {
     let registry = setup_registry();
     let duplicate_id = "00000000-0000-0000-0000-000000000010";
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Duplicate NodeAsset Node Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -103,7 +103,7 @@ dimension = "3d"
 position = [1.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     let result = instantiate_node_asset(&mut world, &registry, toml_str, None);
@@ -119,11 +119,11 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn instantiate_node_asset_rejects_multiple_roots_without_spawning() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Multi Root NodeAsset Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -146,7 +146,7 @@ dimension = "3d"
 position = [1.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     let result = instantiate_node_asset(&mut world, &registry, toml_str, None);
@@ -165,7 +165,7 @@ fn unknown_component_errors() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Unknown Component Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -198,11 +198,11 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn invalid_node_name_errors_without_spawning() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Invalid Name Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -214,7 +214,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     let result = load_node(&mut world, &registry, toml_str);
@@ -241,7 +241,7 @@ fn malformed_descriptor_envelope_errors() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Malformed Descriptor Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -283,11 +283,11 @@ fn short_component_alias_is_rejected() {
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<Speed>("Speed");
 
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Short Alias Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -302,7 +302,7 @@ scale = [1.0, 1.0, 1.0]
 
 [node.components.ParticleSystem]
 value = 3.5
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -316,11 +316,11 @@ value = 3.5
 #[test]
 fn load_attaches_pending_script_fields() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Script Fields Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -339,7 +339,7 @@ Target = [10.0, 0.0, 0.0]
 Waypoints = [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0]]
 Tags = ["patrol", "melee"]
 Ranges = []
-"#;
+"#);
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -379,11 +379,11 @@ Ranges = []
 #[test]
 fn load_stages_disabled_pending_script_fields_without_losing_attachment_state() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Disabled Script Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -404,7 +404,7 @@ Speed = 7.0
 
 [node.scripts.DisabledAI.__acacia]
 enabled = false
-"#;
+"#);
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -434,11 +434,11 @@ enabled = false
 #[test]
 fn load_no_scripts_no_pending_component() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "No Scripts"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -450,7 +450,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -467,11 +467,11 @@ scale = [1.0, 1.0, 1.0]
 #[test]
 fn save_preserves_pending_script_fields() {
     let registry = setup_registry();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Script Round Trip"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -486,7 +486,7 @@ scale = [1.0, 1.0, 1.0]
 
 [node.scripts.EnemyAI]
 Speed = 5.0
-"#;
+"#);
 
     let mut world = setup_world();
     world.register_component::<PendingScriptFields>("PendingScriptFields");
@@ -523,7 +523,7 @@ fn scripted_node_toml(script: &str) -> String {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Missing Script Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"

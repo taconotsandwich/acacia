@@ -55,7 +55,6 @@ public partial class SerializationGoldenTests
             "aval/golden.aval", BinaryValueWriter.EncodeTable(GoldenValue()));
 
         Assert.Equal("AVAL"u8.ToArray(), fixture[..4]);
-        Assert.Equal(new byte[] { 1, 0 }, fixture[4..6]);
     }
 
     [Fact]

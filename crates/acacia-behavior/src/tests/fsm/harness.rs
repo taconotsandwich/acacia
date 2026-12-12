@@ -296,7 +296,7 @@ fn compile_graph(initial: &str, states: &[StateSpec], transitions: &[TransitionS
     }
 
     let mut bytes = b"ACBG".to_vec();
-    write_u16(&mut bytes, 2);
+    write_u16(&mut bytes, crate::BEHAVIOR_GRAPH_VERSION);
     write_u16(&mut bytes, 0);
     write_optional_string(&mut bytes, None);
     write_string(&mut bytes, "Root");

@@ -155,7 +155,7 @@ fn single_script_node_file(script_name: &str) -> acacia_node::file::NodeFile {
         header: acacia_node::file::NodeHeader {
             id: uuid::Uuid::new_v4(),
             name: "input-subscriber".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: acacia_node::file::NodeSettings::default(),
         },
         nodes: vec![acacia_node::file::NodeData {

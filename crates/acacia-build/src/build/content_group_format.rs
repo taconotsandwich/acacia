@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use acacia_asset::encode_asset_group_v1;
+use acacia_asset::encode_asset_group;
 use acacia_core::{AssetId, PackCompression};
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId};
 
@@ -75,14 +75,14 @@ pub(super) fn write_group_file(
         .zip(&compressed_assets)
         .map(|(asset, compressed)| (asset.asset_id, compressed.as_slice()))
         .collect::<Vec<_>>();
-    let encoded_group = encode_asset_group_v1(compression, &encoded_inputs)?;
+    let encoded_group = encode_asset_group(compression, &encoded_inputs)?;
 
     let mut entries = Vec::with_capacity(assets.len());
     for (asset, record) in assets.iter().zip(encoded_group.records()) {
         let asset_id = asset.asset_id;
         let uncompressed_size = u32::try_from(asset.data.len()).map_err(|_| {
             CliError::Other(format!(
-                "asset {asset_id} is too large for an asset group V1 catalog entry"
+                "asset {asset_id} is too large for an asset group catalog entry"
             ))
         })?;
 
@@ -125,7 +125,7 @@ pub(super) struct StagedGroup<'a> {
 /// shrink into a sibling group that stores them.
 ///
 /// A sibling rather than a per-asset flag, because compression is a property
-/// of the group file: `AssetGroupV1` carries one tag for the whole file, and
+/// of the group file: `AssetGroup` carries one tag for the whole file, and
 /// the player refuses a group whose tag disagrees with the catalog, so an
 /// uncompressed record inside a compressed group is not something the format
 /// can say. The sibling inherits `always_loaded`, and every asset keeps its

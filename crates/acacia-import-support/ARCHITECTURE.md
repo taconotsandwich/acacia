@@ -55,7 +55,7 @@ one sprite per emission plus the atlas with `emit_sprite_outputs`.
    authored sprite coordinates.
 2. Straight-alpha pixels resample weighted by alpha, so mips and
    downscales keep the color of covered texels without halos.
-3. Every bake writes the `ATEX_V1` container from `acacia-image`.
+3. Every bake writes the `ATEX_VERSION` container from `acacia-image`.
 4. Compression runs one mip at a time on a named worker thread, behind
    a process-wide lock.
 5. Sprite records are encoded with `encode_stored`, so every importer

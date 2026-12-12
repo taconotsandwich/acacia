@@ -4,7 +4,7 @@ use acacia_loader::{AssetError, AssetLoader, Handle, LoadContext};
 use serde::{Deserialize, Serialize};
 
 const SCOPED_MORPH_PREFIX: &str = "__acacia_node_morph/";
-const MORPH_BINDING_DOMAIN: &[u8] = b"Acacia.MorphBinding:v1\0";
+const MORPH_BINDING_DOMAIN: &[u8] = b"Acacia.MorphBinding\0";
 
 /// Hash the morph target names a generated binding was written against.
 ///

@@ -209,7 +209,7 @@ fn framed_model_thumbnail_renders_non_blank() {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "Thumbnail".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![
@@ -276,7 +276,7 @@ fn imported_mesh_subasset(mesh_id: AssetId, material_id: AssetId) -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "hero".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {

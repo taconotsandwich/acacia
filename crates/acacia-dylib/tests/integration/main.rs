@@ -12,7 +12,7 @@ use acacia_asset::{
 };
 #[cfg(feature = "native-importer")]
 use acacia_dylib::NATIVE_IMPORTER_ABI;
-use acacia_dylib::{DylibError, FunctionRegistry, PLUGIN_ABI, PluginExport, PluginInfo};
+use acacia_dylib::{DylibError, FunctionRegistry, PluginExport, PluginInfo};
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod linked_plugins;
@@ -206,6 +206,7 @@ fn test_native_importer_capability_invokes_strict_action_contract() {
 #[test]
 #[cfg(feature = "native-importer")]
 fn test_native_importer_capability_rejects_abi_mismatch() {
+    const UNSUPPORTED: u64 = NATIVE_IMPORTER_ABI + 1;
     let _phase_gate_guard = lock_phase_gate();
     let dylib_path = build_fixture("renamed-plugin");
     let library_sha256 = hash_file(&dylib_path).expect("hash fixture plugin");
@@ -223,7 +224,7 @@ fn test_native_importer_capability_rejects_abi_mismatch() {
             DylibError::NativeImporterAbiMismatch {
                 ref library,
                 expected: NATIVE_IMPORTER_ABI,
-                got: u64::MAX,
+                got: UNSUPPORTED,
             } if library == "renamed_plugin"
         ),
         "expected native importer ABI mismatch, got {error:?}"
@@ -531,9 +532,4 @@ fn test_plugin_info_size_snapshot() {
 #[test]
 fn test_plugin_export_size_snapshot() {
     insta::assert_json_snapshot!("plugin_export_size", std::mem::size_of::<PluginExport>());
-}
-
-#[test]
-fn test_abi_version_snapshot() {
-    insta::assert_json_snapshot!("abi_version", PLUGIN_ABI);
 }

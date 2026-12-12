@@ -12,7 +12,7 @@ use crate::error::PlaybackError;
 use crate::instance::{VideoSurfaceId, VideoSurfaceToken};
 
 /// Version of the script-visible video event discriminant table.
-pub const VIDEO_EVENT_DISCRIMINANTS_V1: u32 = 1;
+pub const VIDEO_EVENT_DISCRIMINANTS_VERSION: u32 = 0;
 
 /// What happened to a playing video.
 ///

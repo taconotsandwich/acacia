@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 0,
   "behaviors": [
     {
       "fullName": "acacia_test::NativeTestDriver",

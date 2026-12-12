@@ -13,7 +13,7 @@ fn table(entries: &[(&str, Value)]) -> Table {
 fn versions_default_to_one_and_reject_newer_or_bad() {
     let root = Table::new();
     let strict = TreeReader::new(LoadMode::Strict, &root, false);
-    assert_eq!(strict.version(&Table::new(), 2), Ok(Some(1)));
+    assert_eq!(strict.version(&Table::new(), 2), Ok(Some(crate::DEFAULT_TREE_VERSION)));
     assert_eq!(
         strict.version(&table(&[("$version", Value::Integer(2))]), 2),
         Ok(Some(2))
@@ -26,11 +26,11 @@ fn versions_default_to_one_and_reject_newer_or_bad() {
         "$version: version 3 is newer than 2, the newest this build reads."
     );
     let bad = strict
-        .version(&table(&[("$version", Value::Integer(0))]), 2)
-        .expect_err("zero");
+        .version(&table(&[("$version", Value::Integer(-1))]), 2)
+        .expect_err("negative");
     assert_eq!(
         bad.to_string(),
-        "$version: Expected a positive integer, found an integer."
+        "$version: Expected a non-negative integer, found an integer."
     );
     let lenient = TreeReader::new(LoadMode::Lenient, &root, false);
     assert_eq!(

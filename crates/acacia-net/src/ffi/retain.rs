@@ -1,8 +1,8 @@
 /// Keep the managed P/Invoke surface in a statically linked host executable.
 pub fn retain_managed_exports() {
     std::hint::black_box(acacia_scripting_core::acacia_events_drain as *const () as usize);
-    std::hint::black_box(super::acacia_net_authenticated_abi_v1 as *const () as usize);
-    std::hint::black_box(super::acacia_net_authenticated_identity_v1 as *const () as usize);
+    std::hint::black_box(super::acacia_net_authenticated_abi as *const () as usize);
+    std::hint::black_box(super::acacia_net_authenticated_identity as *const () as usize);
     std::hint::black_box(super::acacia_net_broadcast_bytes as *const () as usize);
     std::hint::black_box(super::acacia_net_connections as *const () as usize);
     std::hint::black_box(super::acacia_net_disconnect as *const () as usize);
@@ -28,16 +28,16 @@ pub fn retain_managed_exports() {
     std::hint::black_box(super::acacia_net_interest_view as *const () as usize);
     std::hint::black_box(super::acacia_net_local_client_id as *const () as usize);
     #[cfg(any(feature = "quic", feature = "websocket"))]
-    std::hint::black_box(super::acacia_net_managed_validator_revoke_v1 as *const () as usize);
+    std::hint::black_box(super::acacia_net_managed_validator_revoke as *const () as usize);
     std::hint::black_box(super::acacia_net_message_type_id_from_path as *const () as usize);
     std::hint::black_box(super::acacia_net_peer_disconnect as *const () as usize);
     std::hint::black_box(super::acacia_net_peer_ready as *const () as usize);
     #[cfg(feature = "quic")]
-    std::hint::black_box(super::acacia_net_quic_connect_custom_roots_authenticated_v1 as *const () as usize);
+    std::hint::black_box(super::acacia_net_quic_connect_custom_roots_authenticated as *const () as usize);
     #[cfg(feature = "quic")]
-    std::hint::black_box(super::acacia_net_quic_connect_pinned_certificate_authenticated_v1 as *const () as usize);
+    std::hint::black_box(super::acacia_net_quic_connect_pinned_certificate_authenticated as *const () as usize);
     #[cfg(feature = "quic")]
-    std::hint::black_box(super::acacia_net_quic_connect_webpki_authenticated_v1 as *const () as usize);
+    std::hint::black_box(super::acacia_net_quic_connect_webpki_authenticated as *const () as usize);
     #[cfg(feature = "quic")]
     std::hint::black_box(super::acacia_net_quic_generate_local_development_identity as *const () as usize);
     std::hint::black_box(super::acacia_net_register_recv as *const () as usize);
@@ -53,7 +53,7 @@ pub fn retain_managed_exports() {
     std::hint::black_box(super::acacia_net_session_status as *const () as usize);
     std::hint::black_box(super::acacia_net_standalone_create as *const () as usize);
     #[cfg(feature = "quic")]
-    std::hint::black_box(super::acacia_net_standalone_create_quic_server_authenticated_v1 as *const () as usize);
+    std::hint::black_box(super::acacia_net_standalone_create_quic_server_authenticated as *const () as usize);
     std::hint::black_box(super::acacia_net_standalone_destroy as *const () as usize);
     std::hint::black_box(super::acacia_net_standalone_tick as *const () as usize);
     std::hint::black_box(super::acacia_net_stop as *const () as usize);

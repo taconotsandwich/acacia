@@ -23,7 +23,7 @@ impl SerializationCallbacks for TreeTally {
 tree_object!(
     TreeTally,
     "Acacia.Engine.Tests.TreeTally",
-    version = 1,
+    version = acacia_tree::DEFAULT_TREE_VERSION,
     upgrade = false,
     callbacks = true,
     [count]
@@ -53,7 +53,7 @@ impl SerializationCallbacks for TreeInventory {
 tree_object!(
     TreeInventory,
     "Acacia.Engine.Tests.TreeInventory",
-    version = 1,
+    version = acacia_tree::DEFAULT_TREE_VERSION,
     upgrade = false,
     callbacks = true,
     [packed, tally]

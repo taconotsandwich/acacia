@@ -105,7 +105,7 @@ no lock held.
    the same command buffer, not by a CPU wait.
 10. `video_decode_profile_support` answers `Fact::unavailable`, and
     `all_formats` leaves out `TextureFormat::Nv12`, so none is created.
-11. A shared texture travels as a Mach send right plus an `AMT1` layout
+11. A shared texture travels as a Mach send right plus a Metal layout
     record; the importer refuses one exported by a device with another
     registry ID. No ownership transfer is needed between processes.
 12. Host-reachable buffers are read in place once their last submission

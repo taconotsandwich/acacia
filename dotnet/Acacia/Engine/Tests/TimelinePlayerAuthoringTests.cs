@@ -71,7 +71,7 @@ public sealed class TimelinePlayerAuthoringTests : IDisposable
         Assert.Equal(2f, player.Speed);
         Assert.Equal(0.75f, player.InitialTime);
         Assert.Equal(0.3f, player.Weight);
-        player.SetTimeline(new TimelineDefinition(TimelineDefinition.V1Schema, 1f, [], []), new TimelineBindingSet());
+        player.SetTimeline(new TimelineDefinition(TimelineDefinition.SchemaId, 1f, [], []), new TimelineBindingSet());
         player.Play();
         player.Tick(0.25f);
         Assert.Equal(0.25f, player.CurrentTime);

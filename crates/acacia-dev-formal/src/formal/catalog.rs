@@ -8,7 +8,7 @@ use acacia_validation::{
 
 use super::bindings::{CatalogEvidenceRecord, formal_evidence_domain};
 
-const CATALOG_REVISION: &str = "acacia-dev-formal-registry-v1";
+const CATALOG_REVISION: &str = "acacia-dev-formal-registry";
 
 struct DomainDefinition {
     id: &'static str,

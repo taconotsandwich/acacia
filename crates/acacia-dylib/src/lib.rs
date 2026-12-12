@@ -44,9 +44,10 @@ pub mod registry;
 pub mod watcher;
 
 pub use abi::{
-    EDITOR_FAILED, EDITOR_SERVICE, EditorCommandFn, EditorEventFn, EditorV1, LOG_DEBUG, LOG_ERROR, LOG_INFO,
-    LOG_SERVICE, LOG_TRACE, LOG_WARN, LibMeta, LogV1, NativePluginEntry, PLUGIN_ABI, PLUGIN_ENTRY_PREFIX,
-    PLUGIN_LOAD_FAILED, PLUGIN_OK, PROFILER_SERVICE, PluginExport, PluginHost, PluginInfo, ProfilerV1,
+    EDITOR_FAILED, EDITOR_SERVICE, EDITOR_SERVICE_VERSION, EditorCommandFn, EditorEventFn, EditorService, LOG_DEBUG,
+    LOG_ERROR, LOG_INFO, LOG_SERVICE, LOG_SERVICE_VERSION, LOG_TRACE, LOG_WARN, LibMeta, LogService, NativePluginEntry,
+    PLUGIN_ABI, PLUGIN_ENTRY_PREFIX, PLUGIN_LOAD_FAILED, PLUGIN_OK, PROFILER_SERVICE, PROFILER_SERVICE_VERSION,
+    PluginExport, PluginHost, PluginInfo, ProfilerService,
 };
 #[cfg(feature = "host")]
 pub use description::PluginFault;

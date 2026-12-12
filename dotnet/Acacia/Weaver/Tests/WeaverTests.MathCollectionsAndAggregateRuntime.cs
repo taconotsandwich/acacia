@@ -58,7 +58,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_real_compiler_aggregate_collection_roles_generate_canonical_codecs()
+    public void real_compiler_aggregate_collection_roles_generate_canonical_codecs()
     {
         var dll = StageAggregateCompilerFixture(AggregateCollectionManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
@@ -124,7 +124,7 @@ public sealed partial class WeaverTests
     [InlineData("missing", "elementLayout is empty")]
     [InlineData("path", "names missing instance field")]
     [InlineData("tag", "compiled type 'System.Int32' maps to tag 1")]
-    public void SchemaV1_aggregate_collection_layout_skew_is_rejected(
+    public void aggregate_collection_layout_skew_is_rejected(
         string flaw, string expected)
     {
         var dll = StageAggregateCompilerFixture(AggregateCollectionManifest(flaw));
@@ -134,7 +134,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_aggregate_collection_rejects_nonserializable_intermediate_node()
+    public void aggregate_collection_rejects_nonserializable_intermediate_node()
     {
         var dll = StageAggregateCompilerFixture(AggregateIntermediateCollectionManifest());
         var error = Assert.Throws<WeaverException>(
@@ -144,7 +144,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_aggregate_rejects_foreign_same_name_serialize_field_attribute()
+    public void aggregate_rejects_foreign_same_name_serialize_field_attribute()
     {
         const string spoofedField =
             "{\"name\":\"Settings.Spoofed\",\"rustType\":\"test\"," +
@@ -165,7 +165,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_aggregate_rejects_foreign_same_name_asset_ref_type()
+    public void aggregate_rejects_foreign_same_name_asset_ref_type()
     {
         const string spoofedField =
             "{\"name\":\"Settings.SpoofAsset\",\"rustType\":\"test\"," +
@@ -186,7 +186,7 @@ public sealed partial class WeaverTests
     }
 
     [Fact]
-    public void SchemaV1_real_compiler_aggregate_root_is_fresh_by_value_and_rewrites_deep_mutations()
+    public void real_compiler_aggregate_root_is_fresh_by_value_and_rewrites_deep_mutations()
     {
         var dll = StageAggregateCompilerFixture(AggregateRootManifest());
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));

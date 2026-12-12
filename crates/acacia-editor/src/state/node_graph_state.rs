@@ -93,7 +93,7 @@ impl EditorState {
 
     /// The single structural edge guard every parent-changing path routes
     /// through. Validates that a child of kind `child_dim` may attach under
-    /// `parent_id` (or the file root when `None`) under the strict v1 hierarchy
+    /// `parent_id` (or the file root when `None`) under the strict hierarchy
     /// rules, delegating the kind-vs-kind decision to
     /// [`acacia_node::validate_dimension_edge_kinds`] so the rule itself lives in
     /// exactly one place engine-wide:
@@ -147,7 +147,7 @@ impl EditorState {
     /// file is 2D, a 3D-rooted file is 3D. The instantiate gate uses this to apply
     /// the edge rule at the attachment point, exactly as a structural reparent
     /// would. Reads the file through the node_asset cache first, then disk (relative to
-    /// the open project), and resolves the root's dimension under the strict v1
+    /// the open project), and resolves the root's dimension under the strict
     /// `dimension` key. Returns `None` when the file cannot be resolved or has no root
     /// node, in which case the caller declines to gate (the instantiate proceeds,
     /// and any deeper inconsistency surfaces at load/save).

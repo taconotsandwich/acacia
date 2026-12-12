@@ -294,7 +294,7 @@ internal static partial class ShippedMetadataCanonicalizer
         CanonicalStructLayout layout)
     {
         var bytes = new List<byte>();
-        PushString(bytes, "acacia-script-packet-layout-v1");
+        PushString(bytes, "acacia-script-packet-layout");
         bytes.Add(0);
         PushUInt32(bytes, checked((uint)layout.Size));
         PushUInt32(bytes, checked((uint)layout.Alignment));
@@ -329,7 +329,7 @@ internal static partial class ShippedMetadataCanonicalizer
         CanonicalStructLayout layout)
     {
         var bytes = new List<byte>();
-        PushString(bytes, "acacia-reference-layout-v1");
+        PushString(bytes, "acacia-reference-layout");
         PushUInt32(bytes, checked((uint)layout.Size));
         PushUInt32(bytes, checked((uint)layout.Alignment));
         CanonicalFieldLayout[] orderedFixed = layout.Fields

@@ -1,6 +1,6 @@
 use std::{fs, path::Path};
 
-use acacia_pkg::registry::{PackageRegistry, REGISTRY_API_V1, RegistryEntry};
+use acacia_pkg::registry::{PackageRegistry, REGISTRY_API_VERSION, RegistryEntry};
 use semver::Version;
 
 use super::local_registry::LocalRegistry;
@@ -14,7 +14,7 @@ pub(in crate::scenario) fn seed_production_registry(registry: &LocalRegistry, ro
     fs::create_dir_all(root.join("index/c1")).map_err(|error| format!("create production registry index: {error}"))?;
     fs::write(
         root.join("config.toml"),
-        "[registry]\nname = \"C11 Immutable Local Registry\"\napi_version = 1\n",
+        format!("[registry]\nname = \"C11 Immutable Local Registry\"\napi_version = {REGISTRY_API_VERSION}\n"),
     )
     .map_err(|error| format!("write production registry config: {error}"))?;
 
@@ -51,13 +51,13 @@ pub(in crate::scenario) fn validate_production_registry(root: &Path) -> Result<(
     let package_names = reviewed_registry_versions().map(|(name, _)| name);
     preflight_production_registry(root, &package_names)?;
 
-    let registry = PackageRegistry::with_path("c11-local://registry-v1", root.to_owned());
+    let registry = PackageRegistry::with_path("c11-local://registry", root.to_owned());
     let config = registry
         .config()
         .map_err(|error| format!("validate production registry config: {error}"))?;
-    if config.registry.api_version != REGISTRY_API_V1 {
+    if config.registry.api_version != REGISTRY_API_VERSION {
         return Err(format!(
-            "production registry API {} is not {REGISTRY_API_V1}",
+            "production registry API {} is not {REGISTRY_API_VERSION}",
             config.registry.api_version
         ));
     }

@@ -93,12 +93,12 @@ public sealed partial class Tier1FieldWeavePass
                 type => type.Name == "AggregateFieldWriter")
                 ?? throw new WeaverException(
                     $"'{AcaciaScriptFullName}' has no nested AggregateFieldWriter type; the referenced " +
-                    "engine assembly is missing the v1 aggregate weaving API.");
+                    "engine assembly is missing the aggregate weaving API.");
             AggregateFieldReaderDef = scriptDefinition.NestedTypes.FirstOrDefault(
                 type => type.Name == "AggregateFieldReader")
                 ?? throw new WeaverException(
                     $"'{AcaciaScriptFullName}' has no nested AggregateFieldReader type; the referenced " +
-                    "engine assembly is missing the v1 aggregate weaving API.");
+                    "engine assembly is missing the aggregate weaving API.");
             AggregateWriterWrite = ImportNestedMethod(module, AggregateFieldWriterDef, "Write");
             AggregateWriterWriteAssetRef = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteAssetRef");
             AggregateWriterWriteNode = ImportNestedMethod(module, AggregateFieldWriterDef, "WriteNode");
@@ -524,7 +524,7 @@ public sealed partial class Tier1FieldWeavePass
                 candidate => candidate.Name == name && candidate.IsStatic)
                 ?? throw new WeaverException(
                     $"'{AcaciaScriptFullName}' has no static method '{name}'; the referenced engine " +
-                    "assembly is missing the v1 aggregate weaving API.");
+                    "assembly is missing the aggregate weaving API.");
             return local ? method : module.ImportReference(method);
         }
 
@@ -534,7 +534,7 @@ public sealed partial class Tier1FieldWeavePass
             MethodDefinition method = type.Methods.FirstOrDefault(candidate => candidate.Name == name)
                 ?? throw new WeaverException(
                     $"'{type.FullName}' has no method '{name}'; the referenced engine assembly " +
-                    "is missing the v1 aggregate weaving API.");
+                    "is missing the aggregate weaving API.");
             return type.Module == module ? method : module.ImportReference(method);
         }
 

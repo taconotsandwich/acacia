@@ -1,3 +1,5 @@
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use acacia_core::AssetId;
 use acacia_ecs::IncludeInactive;
 use acacia_editor_test_support::world_view::node_3d;
@@ -48,7 +50,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "World".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![NodeData {
@@ -412,7 +414,7 @@ fn exact_import_output_wins_over_the_acaciadata_source() {
     .unwrap();
 
     let registry = format!(
-        "schema = 1\n\n[[assets]]\nid = \"{material_id}\"\npath = \"{material_rel}\"\nkey = \"project://{material_rel}\"\ntype_name = \"Material\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
+        "schema = {FIXTURE_REGISTRY_SCHEMA}\n\n[[assets]]\nid = \"{material_id}\"\npath = \"{material_rel}\"\nkey = \"project://{material_rel}\"\ntype_name = \"Material\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
     );
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&registry).unwrap();

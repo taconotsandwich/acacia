@@ -3,6 +3,8 @@
 //! compiled child, running a graph authored through this editor, answering the routes the window
 //! uses.
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_graph_editor::session::GraphEditing;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -243,7 +245,7 @@ fn a_running_session_answers_for_the_authored_parallel_graph() {
                 r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "Inspected"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000a1"

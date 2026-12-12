@@ -45,14 +45,12 @@ fn baked_shader_asset_round_trips() {
 #[test]
 fn decoder_rejects_unsupported_version() {
     let mut encoded = fixture().encode().unwrap();
-    assert_eq!(&encoded[4..8], &1u32.to_le_bytes());
-    encoded[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let version = crate::SHADER_ASSET_VERSION;
+    let unsupported = version + 1;
+    encoded[4..8].copy_from_slice(&unsupported.to_le_bytes());
     assert_eq!(
         Shader::decode(&encoded).unwrap_err().to_string(),
-        format!(
-            "invalid baked shader asset: shader asset: unsupported version {}; expected 1",
-            u32::MAX
-        )
+        format!("invalid baked shader asset: shader asset: unsupported version {unsupported}; expected {version}")
     );
 }
 

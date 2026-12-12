@@ -1,3 +1,7 @@
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::content_group_assets::ImportOutputIndex;
 use super::content_groups::{content_compression_cargo_features, parse_compression};
 use super::native_plugins::{
@@ -285,7 +289,7 @@ fn write_project_registry(project_root: &Path, registry_toml: &str) {
 }
 
 fn write_registry_toml(entries: &[(AssetId, &str)]) -> String {
-    let mut registry = String::from("schema = 1\n\n");
+    let mut registry = format!("schema = {FIXTURE_REGISTRY_SCHEMA}\n\n");
     for (id, path) in entries {
         let registry_path = if path.starts_with("assets/") {
             (*path).to_string()

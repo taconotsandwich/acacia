@@ -17,7 +17,7 @@ pub use self::request::{
     acacia_http_server_request_probe,
 };
 
-pub const ACACIA_HTTP_SERVER_ABI_V1: u32 = 0x4143_4831;
+pub const ACACIA_HTTP_SERVER_ABI: u32 = 0;
 
 pub fn register() {
     struct Package;
@@ -39,8 +39,8 @@ pub type HttpPumpCallback = extern "C" fn() -> u32;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_http_server_abi_v1() -> u32 {
-    ACACIA_HTTP_SERVER_ABI_V1
+pub extern "C" fn acacia_http_server_abi() -> u32 {
+    ACACIA_HTTP_SERVER_ABI
 }
 
 #[allow(non_upper_case_globals)]
@@ -161,7 +161,7 @@ impl From<HttpStats> for FfiHttpStats {
 acacia_scripting_core::domain_ffi_exports! {
     domain: "acacia-http-server-ffi",
     exports: [
-        acacia_http_server_abi_v1,
+        acacia_http_server_abi,
         acacia_http_server_register_pump_callback,
         acacia_http_server_register_route,
         acacia_http_server_clear_routes,

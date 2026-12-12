@@ -65,7 +65,7 @@ enabled = ["acacia-rendering2d", "acacia-tilemap"]
 
 fn registry_with_disabled_image_binding() -> acacia_asset::AssetRegistry {
     acacia_asset::AssetRegistry::from_toml(
-        r#"schema = 1
+        &format!(r#"schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "11111111-2222-4333-8444-555555555555"
@@ -77,7 +77,7 @@ type_name = "acacia.image.texture"
 importer_id = "image"
 
 [assets.importer.settings]
-"#,
+"#),
     )
     .unwrap()
 }
@@ -145,7 +145,7 @@ fn pack_rejects_node_reference_to_unregistered_asset() {
             r#"[node_file]
 id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
 name = "main"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
@@ -228,7 +228,7 @@ fn pack_accepts_registered_root_subasset_and_unset_references() {
             r#"[node_file]
 id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
 name = "main"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"

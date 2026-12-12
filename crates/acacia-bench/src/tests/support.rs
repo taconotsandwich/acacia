@@ -13,8 +13,13 @@ pub(crate) fn metric(id: &str) -> Metric {
 }
 pub(crate) fn registry_text(text: &str) -> Result<String, String> {
     let mut document: toml::Value = toml::from_str(text).map_err(|error| error.to_string())?;
-    if document.get("metrics").is_none() {
-        document.as_table_mut().ok_or("registry is not a table")?.insert(
+    let table = document.as_table_mut().ok_or("registry is not a table")?;
+    table.insert(
+        "schema_version".into(),
+        i64::from(acacia_bench::registry::BENCHMARK_MANIFEST_SCHEMA).into(),
+    );
+    if table.get("metrics").is_none() {
+        table.insert(
             "metrics".into(),
             toml::Value::try_from(metrics()).map_err(|error| error.to_string())?,
         );

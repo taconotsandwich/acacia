@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 #[path = "network/input.rs"]
 mod input;
@@ -252,7 +254,7 @@ fn compiled_clr_asset_replication_preserves_initial_state_before_awake() {
 [node_file]
 id = "{root}"
 name = "Network Actor"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "{root}"
 name = "Actor"

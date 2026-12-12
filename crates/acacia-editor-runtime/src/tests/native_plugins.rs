@@ -105,7 +105,6 @@ fn assert_script_plugin_manifest(manifest: &serde_json::Value) {
 }
 
 fn assert_script_plugin_data_manifest(manifest: &serde_json::Value) {
-    assert_eq!(manifest["schemaVersion"], 1);
     let types = manifest["types"].as_array().unwrap();
     assert_eq!(types.len(), 1);
 
@@ -376,14 +375,8 @@ fn enter_loads_built_native_plugin_and_replays() {
 fn refreshing_without_native_plugins_removes_stale_manifests() {
     let project = tempfile::tempdir().unwrap();
     write_test_manifest(project.path(), &[], "");
-    let behavior_manifest_path = write_stale_manifest(
-        project.path(),
-        r#"{"schemaVersion":1,"behaviors":[{"fullName":"gone::Ghost","name":"Ghost","typeId":1,"callbackMask":0,"dimension":"general"}]}"#,
-    );
-    let data_manifest_path = write_stale_data_manifest(
-        project.path(),
-        r#"{"schemaVersion":1,"types":[{"fullName":"gone::GhostData","name":"GhostData","typeId":2,"fields":[]}]}"#,
-    );
+    let behavior_manifest_path = write_stale_manifest(project.path(), "stale behavior metadata");
+    let data_manifest_path = write_stale_data_manifest(project.path(), "stale data metadata");
 
     let outcome = refresh_native_script_manifest(project.path()).unwrap();
 
@@ -410,7 +403,7 @@ fn refreshing_an_unbuilt_plugin_keeps_the_manifest_on_disk() {
         &[],
         "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
     );
-    let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
+    let previous = "previously published behavior metadata";
     let manifest_path = write_stale_manifest(project.path(), previous);
 
     let outcome = refresh_native_script_manifest(project.path()).unwrap();
@@ -434,7 +427,7 @@ fn refreshing_reports_an_unresolvable_project() {
         &[],
         "\n[native_plugins]\nghost = { path = \"plugins/missing\", importers = false }\n",
     );
-    let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
+    let previous = "previously published behavior metadata";
     let manifest_path = write_stale_manifest(project.path(), previous);
     // Only a project with a published image resolves its plugins; an unbuilt
     // one stops at NotBuilt before it looks for them.
@@ -471,7 +464,6 @@ fn refreshing_writes_the_manifest_from_a_built_plugin() {
 
     assert_eq!(outcome, NativeScriptManifestRefresh::Written { plugins: 1 });
     let manifest = read_native_manifest(project.path());
-    assert_eq!(manifest["schemaVersion"], 1);
     assert_script_plugin_manifest(&manifest);
     assert_script_plugin_data_manifest(&read_native_data_manifest(project.path()));
 }
@@ -490,18 +482,20 @@ fn refreshing_reports_an_unreadable_script_manifest() {
         &[],
         "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
     );
-    let previous = r#"{"schemaVersion":1,"behaviors":[]}"#;
+    let previous = "previously published behavior metadata";
     let manifest_path = write_stale_manifest(project.path(), previous);
     let document = published_document(project.path(), &plugin_dir);
     std::fs::create_dir_all(document.parent().unwrap()).unwrap();
 
-    for (case, contents) in [
-        (
-            "stale",
-            r#"{"schema":4294967295,"abi_revision":1,"scripts":[],"data":[]}"#,
-        ),
-        ("malformed", "{ not a manifest"),
-    ] {
+    let stale = serde_json::json!({
+        "schema": acacia_script_manifest::SCRIPT_MANIFEST_JSON_SCHEMA + 1,
+        "abi_revision": acacia_script_manifest::SCRIPT_ABI_REVISION,
+        "scripts": [],
+        "data": [],
+        "zone_schemas": [],
+    })
+    .to_string();
+    for (case, contents) in [("stale", stale.as_str()), ("malformed", "{ not a manifest")] {
         std::fs::write(&document, contents).unwrap();
 
         let error = refresh_native_script_manifest(project.path())
@@ -585,7 +579,6 @@ fn data_only_plugin_manifest_writes_typed_scalar_and_list_asset_refs() {
     native_play::write_registries(None, Some(&data), &scripts_dir).unwrap();
 
     let written = read_native_data_manifest(project.path());
-    assert_eq!(written["schemaVersion"], 1);
     assert_eq!(written["types"][0]["fullName"], DATA_NAME);
     assert_eq!(written["types"][0]["name"], DATA_NAME);
     assert_eq!(

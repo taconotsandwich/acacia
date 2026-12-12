@@ -5,6 +5,12 @@ namespace Acacia.Weaver;
 
 public static partial class ShippedMetadataCompiler
 {
+    /// <summary>
+    /// The schema version of the behavior task manifest: the one each assembly's source
+    /// generator writes and the merged manifest the editor reads.
+    /// </summary>
+    internal const int BehaviorTaskManifestSchemaVersion = 0;
+
     private const string BehaviorTaskRowKind = "behavior task";
     private const string BehaviorLeafRowKind = "behavior leaf";
 
@@ -44,13 +50,13 @@ public static partial class ShippedMetadataCompiler
                 ["schemaVersion", "tasks", "leaves"],
                 "behavior task manifest root");
             if (!root.GetProperty("schemaVersion").TryGetInt32(out int schema) ||
-                schema != ManifestSchemaV1 ||
+                schema != BehaviorTaskManifestSchemaVersion ||
                 root.GetProperty("tasks").ValueKind != JsonValueKind.Array ||
                 root.GetProperty("leaves").ValueKind != JsonValueKind.Array)
             {
                 throw new WeaverException(
                     $"assembly '{assemblyIdentity}' has an invalid behavior task manifest; " +
-                    $"expected schema {ManifestSchemaV1} with 'tasks' and 'leaves' arrays.");
+                    $"expected schema {BehaviorTaskManifestSchemaVersion} with 'tasks' and 'leaves' arrays.");
             }
 
             foreach (JsonElement task in root.GetProperty("tasks").EnumerateArray())
@@ -90,7 +96,7 @@ public static partial class ShippedMetadataCompiler
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("schemaVersion", ManifestSchemaV1);
+            writer.WriteNumber("schemaVersion", BehaviorTaskManifestSchemaVersion);
             WriteSortedRows(writer, "tasks", tasks);
             WriteSortedRows(writer, "leaves", leaves);
             writer.WriteEndObject();

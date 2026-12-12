@@ -170,7 +170,7 @@ fn test_node_file(nodes: Vec<acacia_node::NodeData>) -> acacia_node::NodeFile {
         header: acacia_node::NodeHeader {
             id: uuid::Uuid::from_u128(0xfeed),
             name: "TestWorld".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: acacia_node::NodeSettings::default(),
         },
         nodes,

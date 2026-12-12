@@ -2,7 +2,7 @@ use acacia_node::{COMPONENT_METADATA_TABLE, component_table_enabled, set_compone
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::node_instance_overrides::{
-    prune_overrides, remove_override_owner_field, set_override_owner_field, v1_override_delta,
+    prune_overrides, read_override_delta, remove_override_owner_field, set_override_owner_field,
 };
 use super::{EditorState, EditorStateError, Node};
 
@@ -51,7 +51,7 @@ impl EditorState {
             .ok_or_else(|| EditorStateError::InvalidNodeId(root.to_string()))?;
         let mut after = self.current_world_state();
         if let Some(meta) = meta {
-            let mut overrides = v1_override_delta(self.nodes[index].overrides.as_ref(), &root)?;
+            let mut overrides = read_override_delta(self.nodes[index].overrides.as_ref(), &root)?;
             let (owners, owner, baseline) = if let Some(script) = script {
                 ("scripts", script, &meta.source_baseline_scripts)
             } else {

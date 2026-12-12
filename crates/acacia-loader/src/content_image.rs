@@ -13,7 +13,7 @@ use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
 const MAGIC: [u8; 4] = *b"ACIM";
-const CONTENT_IMAGE_VERSION: u32 = 1;
+const CONTENT_IMAGE_VERSION: u32 = 0;
 
 /// A path-addressed payload borrowed from a [`ContentImage`].
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

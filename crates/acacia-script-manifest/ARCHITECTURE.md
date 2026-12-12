@@ -10,7 +10,9 @@ Package: `acacia-core`. Zone: runtime.
 
 - Owns the document shapes, the field-kind vocabulary (`FieldKind`,
   `FieldContainer`) and the schema number a reader checks
-  (`SCRIPT_MANIFEST_JSON_SCHEMA`).
+  (`SCRIPT_MANIFEST_JSON_SCHEMA`) to accept a published image manifest.
+  Deserialization also checks `SCRIPT_ABI_REVISION` for native script
+  image metadata.
 - Owns `ManagedEditorDeclarations`, its single decode and validation
   path (`parse_declarations`, `validate_declarations`) and how documents
   from several producers compose (`ManagedEditorDeclarations::append`).

@@ -17,19 +17,10 @@ fn imported_header() -> Vec<u8> {
 }
 
 #[test]
-fn imported_audio_writes_current_format() {
-    let bytes = imported_header();
-    assert_eq!(
-        u32::from_le_bytes(bytes[4..8].try_into().unwrap()),
-        IMPORTED_AUDIO_VERSION
-    );
-    assert!(parse_imported_audio(&bytes).unwrap().is_ok());
-}
-
-#[test]
 fn imported_audio_rejects_unsupported_version() {
-    const UNSUPPORTED_VERSION: u32 = u32::MAX;
+    const UNSUPPORTED_VERSION: u32 = IMPORTED_AUDIO_VERSION + 1;
     let mut bytes = imported_header();
+    assert!(parse_imported_audio(&bytes).unwrap().is_ok());
     bytes[4..8].copy_from_slice(&UNSUPPORTED_VERSION.to_le_bytes());
     let error = parse_imported_audio(&bytes).unwrap().unwrap_err();
     assert!(error.to_string().contains(&format!(

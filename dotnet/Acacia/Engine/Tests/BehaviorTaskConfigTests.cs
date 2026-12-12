@@ -1,5 +1,6 @@
 #nullable enable
 
+using System.Buffers.Binary;
 using System.Text;
 using Acacia.Engine.Behavior;
 using Xunit;
@@ -186,13 +187,17 @@ public class BehaviorTaskConfigTests
     }
 
     [Fact]
-    public void ThePreviousFormatVersion_IsRefused()
+    public void AnUnsupportedFormatVersion_IsRefused()
     {
         byte[] bytes = BehaviorGraphBinary.Write(ConfiguredGraph(BehaviorTaskConfig.Empty), targetBrain: null);
-        bytes[4] = 1;
+        const ushort unsupported = BehaviorGraphBinary.BinaryVersion + 1;
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), unsupported);
 
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => BehaviorGraphBinary.Read(bytes));
-        Assert.Contains("unsupported version 1; expected 2.", error.Message, StringComparison.Ordinal);
+        Assert.Contains(
+            $"unsupported version {unsupported}; expected {BehaviorGraphBinary.BinaryVersion}.",
+            error.Message,
+            StringComparison.Ordinal);
     }
 
     [Fact]

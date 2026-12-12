@@ -10,13 +10,13 @@ using AcaciaPlane = Acacia.Engine.Mathematics.Plane;
 
 namespace Acacia.Engine;
 
-/// <summary>Little-endian binary encoder matching crates/acacia-gizmos/src/codec.rs ("AGZM" v1).</summary>
+/// <summary>Little-endian binary encoder matching crates/acacia-gizmos/src/codec.rs ("AGZM").</summary>
 internal sealed class GizmoCommandWriter
 {
     internal const int HeaderSize = 8;
     internal const int MaxStackDepth = 64;
     internal const int MaxCommandElements = 262_144;
-    private const ushort StreamVersion = 1;
+    private const ushort StreamVersion = 0;
 
     private readonly bool _is2D;
     private readonly List<GizmoStyle> _styleStack = new() { GizmoStyle.Default };

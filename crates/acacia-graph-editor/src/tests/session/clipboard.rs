@@ -14,7 +14,7 @@ fn graph_multi_node_fixture() -> (tempfile::TempDir, EditorSession, Vec<GraphEle
     let make_node = |position: [f32; 2]| GraphNode {
         id: NodeId::new(),
         kind: descriptor("test.editor.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position,
         authored_size: None,
         parent: None,

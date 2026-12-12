@@ -32,12 +32,12 @@ public static partial class ShippedMetadataCompiler
                 throw new WeaverException($"assembly '{assemblyIdentity}' has an invalid zone schema manifest.");
             RequireExactProperties(root, ["schemaVersion", "schemas"], "zone schema manifest root");
             if (!root.GetProperty("schemaVersion").TryGetInt32(out int schema) ||
-                schema != ManifestSchemaV1 ||
+                schema != ManifestSchema ||
                 root.GetProperty("schemas").ValueKind != JsonValueKind.Array)
             {
                 throw new WeaverException(
                     $"assembly '{assemblyIdentity}' has an invalid zone schema manifest; " +
-                    $"expected schema {ManifestSchemaV1} with a 'schemas' array.");
+                    $"expected schema {ManifestSchema} with a 'schemas' array.");
             }
             foreach (JsonElement entry in root.GetProperty("schemas").EnumerateArray())
             {
@@ -52,7 +52,7 @@ public static partial class ShippedMetadataCompiler
         using (var writer = new Utf8JsonWriter(stream))
         {
             writer.WriteStartObject();
-            writer.WriteNumber("schemaVersion", ManifestSchemaV1);
+            writer.WriteNumber("schemaVersion", ManifestSchema);
             writer.WritePropertyName("schemas");
             writer.WriteStartArray();
             foreach (ManifestRow row in schemas.OrderBy(item => item.Primary, StringComparer.Ordinal))

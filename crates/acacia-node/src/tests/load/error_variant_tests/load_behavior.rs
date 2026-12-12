@@ -4,11 +4,11 @@
 fn name_dot_rejected() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Dot Name Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -20,7 +20,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -38,11 +38,11 @@ fn name_control_char_rejected() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
     // The TOML basic string decodes "\n" to a literal newline (control char).
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Control Char Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -54,7 +54,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str);
     assert!(matches!(
@@ -77,7 +77,7 @@ fn name_too_long_rejected() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Long Name Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -106,11 +106,11 @@ scale = [1.0, 1.0, 1.0]
 fn load_node_allows_multiple_world_roots() {
     let registry = NodeComponentRegistry::new();
     let mut world = setup_world();
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Two Roots Test"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -133,7 +133,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     let result = load_node(&mut world, &registry, toml_str).unwrap();
     assert_eq!(result.root_entities.len(), 2);
@@ -152,11 +152,11 @@ fn load_node_propagates_disabled_markers() {
     crate::plugin::register_disabled_node_descriptor(&mut registry);
     let mut world = setup_world();
     world.register_component::<Disabled>("Disabled");
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Disabled Tree"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -182,7 +182,7 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#);
 
     load_node(&mut world, &registry, toml_str).unwrap();
     let parent = world
@@ -203,11 +203,11 @@ fn load_node_rejects_short_disabled_component_key() {
     crate::plugin::register_disabled_node_descriptor(&mut registry);
     let mut world = setup_world();
     world.register_component::<Disabled>("Disabled");
-    let toml_str = r#"
+    let toml_str = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Short Disabled"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -221,7 +221,7 @@ rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
 [node.components.Disabled]
-"#;
+"#);
 
     let err = load_node(&mut world, &registry, toml_str)
         .expect_err("short Disabled component key must be rejected");
@@ -244,11 +244,11 @@ fn loaded_nodes_carry_authored_dimension_markers() {
     world.register_component::<LocalTransform2D>("LocalTransform2D");
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
 
-    let toml_3d = r#"
+    let toml_3d = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Tree3D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -260,12 +260,12 @@ dimension = "3d"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
-    let toml_2d = r#"
+"#);
+    let toml_2d = &*format!(r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000002"
 name = "Tree2D"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000020"
@@ -277,7 +277,7 @@ dimension = "2d"
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#;
+"#);
 
     load_node(&mut world, &registry, toml_3d).unwrap();
     load_node(&mut world, &registry, toml_2d).unwrap();

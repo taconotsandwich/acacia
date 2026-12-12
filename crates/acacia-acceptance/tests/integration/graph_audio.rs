@@ -15,17 +15,19 @@ use acacia_import_core::typed_data::TypedDataImporter;
 use acacia_loader::{AssetLoader, LoadContext};
 use tempfile::TempDir;
 
-const AUTHORED_AUDIO_GRAPH: &str = r#"type = "Graph"
-schema = "acacia.graph.v1"
-format_version = 1
+fn authored_audio_graph() -> String {
+    format!(
+        r#"type = "Graph"
+schema = "{graph_schema}"
+format_version = {graph_version}
 graph_id = "11111111-1111-4111-8111-111111111111"
 domain = "acacia.audio"
-domain_version = 1
+domain_version = {domain_version}
 
 [[nodes]]
 id = "22222222-2222-4222-8222-222222222222"
 kind = "acacia.audio.node.clip"
-kind_version = 1
+kind_version = {node_version}
 position = [10.0, 20.0]
 
 [nodes.properties."acacia.audio.property.clip"]
@@ -49,7 +51,7 @@ order = 0
 [[nodes]]
 id = "44444444-4444-4444-8444-444444444444"
 kind = "acacia.audio.node.output"
-kind_version = 1
+kind_version = {node_version}
 position = [300.0, 20.0]
 
 [nodes.properties."acacia.audio.property.name"]
@@ -75,7 +77,13 @@ port = "33333333-3333-4333-8333-333333333333"
 [edges.to]
 node = "44444444-4444-4444-8444-444444444444"
 port = "55555555-5555-4555-8555-555555555555"
-"#;
+"#,
+        graph_schema = acacia_graph::GRAPH_SCHEMA,
+        graph_version = acacia_graph::GRAPH_FORMAT_VERSION,
+        node_version = acacia_graph::BUILTIN_NODE_KIND_VERSION,
+        domain_version = acacia_audio_source_graph::authoring::AUDIO_GRAPH_DOMAIN_VERSION
+    )
+}
 
 fn clip_id() -> AssetId {
     "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb".parse().unwrap()
@@ -132,7 +140,7 @@ fn import_graph(
 fn authored_audio_graph_imports_as_the_programmatic_runtime_graph() {
     let temp = TempDir::new().unwrap();
 
-    let result = import_graph(&importer(), &request(&temp, AUTHORED_AUDIO_GRAPH))
+    let result = import_graph(&importer(), &request(&temp, &authored_audio_graph()))
         .unwrap_or_else(|error| panic!("authored Audio Graph import failed: {error}"));
 
     let primary = result.outputs.first().expect("primary graph output");
@@ -172,7 +180,7 @@ fn graph_source_loader_reads_acaciadata() {
 #[test]
 fn an_audio_graph_the_runtime_refuses_fails_its_import_with_the_reason() {
     let temp = TempDir::new().unwrap();
-    let channel_less = AUTHORED_AUDIO_GRAPH.replace("value = 1", "value = 0");
+    let channel_less = authored_audio_graph().replace("value = 1", "value = 0");
 
     let error = import_graph(&importer(), &request(&temp, &channel_less))
         .unwrap_err()

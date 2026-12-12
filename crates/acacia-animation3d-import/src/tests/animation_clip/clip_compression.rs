@@ -23,7 +23,7 @@ fn source(compression: &str) -> String {
         .collect();
     format!(
         r#"type = "acacia.animation3d.animationclip3d"
-schema = "acacia.animation_clip_3d.v1"
+schema = "acacia.animation_clip_3d"
 duration = 1.0
 sample_rate = 127.0
 {compression}

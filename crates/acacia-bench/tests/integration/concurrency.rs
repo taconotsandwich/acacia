@@ -105,8 +105,7 @@ printf '{"case":"%s","metric":"count","value":%s}\n' "$1" "$value" >> "$ACACIA_B
     .unwrap();
     fs::write(root.join("workload/value.txt"), value.to_string()).unwrap();
     let registry = crate::test_support::registry_text(
-        r#"schema_version = 1
-sets = ["fixture"]
+        r#"sets = ["fixture"]
 [[targets]]
 id = "fixture-workload"
 sets = ["fixture"]

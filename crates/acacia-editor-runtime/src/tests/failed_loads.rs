@@ -3,8 +3,8 @@ use std::sync::Arc;
 
 use acacia_asset::{
     AssetKey, AssetRegistry, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget,
-    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore, Sha256Digest,
-    hash_bytes,
+    ImporterActionIdentity, ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore,
+    REGISTRY_SCHEMA, Sha256Digest, hash_bytes,
 };
 use acacia_core::AssetId;
 use acacia_ecs::World;
@@ -24,7 +24,7 @@ fn served_text(project: &Path) -> (AssetId, Sha256Digest) {
     let target = ImportTarget::editor();
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-        "schema = 1\n\n[[assets]]\nid = \"{id}\"\npath = \"notes.txt\"\nkey = \"project://notes.txt\"\n\
+        "schema = {REGISTRY_SCHEMA}\n\n[[assets]]\nid = \"{id}\"\npath = \"notes.txt\"\nkey = \"project://notes.txt\"\n\
          type_name = \"acacia.asset.text\"\n\n[assets.importer]\nimporter_id = \"test-text\"\n\n\
          [assets.importer.settings]\n"
     ))

@@ -48,7 +48,7 @@ use crate::core::net::ConnectionId;
 pub struct MessageTypeId(pub u64);
 
 impl MessageTypeId {
-    /// Construct from a path + name using the sole v1 identity scheme.
+    /// Construct from a path + name using the canonical identity scheme.
     pub fn from_path(module_path: &str, type_name: &str) -> Self {
         Self(path_hash(module_path, type_name))
     }

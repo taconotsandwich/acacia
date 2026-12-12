@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_app::FrameExecution;
 use acacia_vfx::{Burst, SubEmitterDesc, SubEmitterEventDesc, VfxBudget};
 
@@ -203,7 +205,7 @@ fn gpu_children_cannot_release_more_than_the_global_reservation() {
     app.world.resource_mut::<AssetServer>().add_catalog(
         acacia_loader::catalog::TomlCatalog::from_toml(&format!(
             r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 [[entries]]
 asset_id = "{child_id}"
 type_name = "acacia.vfx.particleeffect"

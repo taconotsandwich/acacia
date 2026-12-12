@@ -234,19 +234,20 @@ public sealed partial class ImportFacadePass
             "Acacia.Generated",
             "DataAssetManifest",
             "Json",
-            $"{{\"schemaVersion\":{ImportedManifestSchemaV1},\"types\":[]}}");
+            $"{{\"schemaVersion\":{ImportedManifestSchema},\"types\":[]}}");
         AddLiteralManifest(
             module,
             "Acacia.Generated",
             "BehaviorTaskManifest",
             "Json",
-            $"{{\"schemaVersion\":{ImportedManifestSchemaV1},\"tasks\":[],\"leaves\":[]}}");
+            $"{{\"schemaVersion\":{ShippedMetadataCompiler.BehaviorTaskManifestSchemaVersion}," +
+            "\"tasks\":[],\"leaves\":[]}");
         AddLiteralManifest(
             module,
             "Acacia.Generated",
             "ZoneSchemaManifest",
             "Json",
-            $"{{\"schemaVersion\":{ImportedManifestSchemaV1},\"schemas\":[]}}");
+            $"{{\"schemaVersion\":{ImportedManifestSchema},\"schemas\":[]}}");
         AddLiteralManifest(
             module,
             "Acacia.Engine",

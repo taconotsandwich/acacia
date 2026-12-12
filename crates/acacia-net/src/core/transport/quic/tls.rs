@@ -85,7 +85,7 @@ pub(super) fn make_server_config(identity: &QuicServerIdentity) -> Result<Server
         .map_err(|error| TransportError::Other(format!("rustls: {error}")))?
         .with_no_client_auth()
         .with_cert_resolver(Arc::new(SingleCertificateResolver(Arc::new(certified_key))));
-    rustls_cfg.alpn_protocols = vec![QUIC_ALPN_V1.to_vec()];
+    rustls_cfg.alpn_protocols = vec![QUIC_ALPN.to_vec()];
 
     let quic_crypto = QuicServerConfig::try_from(rustls_cfg)
         .map_err(|error| TransportError::Other(format!("quic server cfg: {error}")))?;
@@ -120,7 +120,7 @@ pub(super) fn wrap_client_config(rustls_cfg: rustls::ClientConfig) -> Result<Cli
 }
 
 fn finish_client_config(mut rustls_cfg: rustls::ClientConfig) -> Result<ClientConfig, TransportError> {
-    rustls_cfg.alpn_protocols = vec![QUIC_ALPN_V1.to_vec()];
+    rustls_cfg.alpn_protocols = vec![QUIC_ALPN.to_vec()];
     wrap_client_config(rustls_cfg)
 }
 

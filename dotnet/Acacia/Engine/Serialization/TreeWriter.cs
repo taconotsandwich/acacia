@@ -16,7 +16,7 @@ namespace Acacia.Engine.Serialization;
 /// Reserved keys start with <c>$</c>, which no C# field name can: <c>{"$null": true}</c> is
 /// null, a <c>[Reference]</c> object's first occurrence carries <c>$id</c> and
 /// <c>$type</c>, and a later occurrence is <c>{"$ref": id}</c>. A type whose
-/// <c>[Version]</c> is not 1 stores it in <c>$version</c>. A dictionary key that
+/// <c>[Version]</c> differs from the default stores it in <c>$version</c>. A dictionary key that
 /// starts with <c>$</c> is written with one more <c>$</c> in front.
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]

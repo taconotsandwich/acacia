@@ -44,7 +44,7 @@ fn render3d_authoring_world() -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "Render3DWorld".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {

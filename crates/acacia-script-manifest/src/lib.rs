@@ -31,7 +31,10 @@ use serde::{Deserialize, Serialize};
 
 /// The document schema this build renders and reads.
 #[cfg(feature = "json")]
-pub const SCRIPT_MANIFEST_JSON_SCHEMA: u32 = 1;
+pub const SCRIPT_MANIFEST_JSON_SCHEMA: u32 = 0;
+
+/// The supported revision of a native script image's ABI.
+pub const SCRIPT_ABI_REVISION: u32 = 0;
 
 /// One native `#[derive(ZoneOverride)]` schema declared by a linked crate.
 #[cfg(feature = "json")]
@@ -48,10 +51,12 @@ pub struct ZoneSchemaJson {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ScriptManifestJson {
     /// The document schema ([`SCRIPT_MANIFEST_JSON_SCHEMA`]).
+    #[serde(deserialize_with = "deserialize_schema")]
     pub schema: u32,
     /// The plugin ABI revision the records were validated against. Registration
     /// accepts one revision, so this is always the rendering image's own; it is
     /// written out so a stale document is recognisable as one.
+    #[serde(deserialize_with = "deserialize_abi_revision")]
     pub abi_revision: u32,
     /// Every registered script type, sorted by name then id.
     pub scripts: Vec<ScriptJson>,
@@ -59,6 +64,31 @@ pub struct ScriptManifestJson {
     pub data: Vec<DataJson>,
     /// Every linked native zone override schema, sorted by owner then schema.
     pub zone_schemas: Vec<ZoneSchemaJson>,
+}
+
+#[cfg(feature = "json")]
+fn deserialize_schema<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    deserialize_version(deserializer, "schema", SCRIPT_MANIFEST_JSON_SCHEMA)
+}
+
+#[cfg(feature = "json")]
+fn deserialize_abi_revision<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u32, D::Error> {
+    deserialize_version(deserializer, "ABI revision", SCRIPT_ABI_REVISION)
+}
+
+#[cfg(feature = "json")]
+fn deserialize_version<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+    field: &str,
+    expected: u32,
+) -> Result<u32, D::Error> {
+    let actual = u32::deserialize(deserializer)?;
+    if actual != expected {
+        return Err(serde::de::Error::custom(format_args!(
+            "unsupported script manifest {field} {actual}; expected {expected}; rebuild native scripts"
+        )));
+    }
+    Ok(actual)
 }
 
 /// One registered script type.

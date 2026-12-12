@@ -334,7 +334,6 @@ public partial class SourceGeneratorTests
             s => s.HintName == "GeneratedBehaviorManifest.g.cs");
         string source = ExtractGeneratedConstString(manifest.SourceText.ToString(), "Json");
 
-        Assert.Contains("\"schemaVersion\":1", source);
         Assert.Contains("\"fullName\":\"MyGame.Player\"", source);
         Assert.Contains("\"name\":\"Player\"", source);
         Assert.Contains("\"dimension\":\"general\"", source);

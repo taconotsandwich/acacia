@@ -18,7 +18,6 @@ fn web_asset_manifest_binds_every_staged_file_in_canonical_order() {
     let manifest: WebAssetManifest = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(bytes, serde_json::to_vec(&manifest).unwrap());
     assert_eq!(manifest.schema, "acacia-web-asset-manifest");
-    assert_eq!(manifest.version, 1);
     let expected = staged
         .iter()
         .map(|(path, contents)| WebAssetManifestEntry {

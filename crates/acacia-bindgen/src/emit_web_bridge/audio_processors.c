@@ -49,7 +49,7 @@ EMSCRIPTEN_KEEPALIVE uint32_t acacia_web_processor_instance_bytes(
 EMSCRIPTEN_KEEPALIVE acacia_web_processor_context *acacia_web_processor_context_copy(
     const acacia_audio_processor_descriptor_t *descriptor, uint32_t direction, uint32_t data_capacity, uint32_t role)
 {
-    if (!descriptor || descriptor->abi_version != 1 ||
+    if (!descriptor || descriptor->abi_version != __ACACIA_AUDIO_PROCESSOR_ABI_VERSION__ ||
         descriptor->struct_size != sizeof(*descriptor) ||
         !descriptor->create || !descriptor->destroy ||
         !descriptor->process || !descriptor->reset || data_capacity > 65536 || role > 2 ||

@@ -415,7 +415,7 @@ fn bytes_from_another_schema_version_do_not_load() {
     let bytes = typed_payload::encode(
         CompiledUiDocument::TYPE_NAME,
         &Payload {
-            schema_version: u32::MAX,
+            schema_version: COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
             document: &parts,
         },
     )
@@ -427,7 +427,7 @@ fn bytes_from_another_schema_version_do_not_load() {
     assert!(
         error.to_string().contains(&format!(
             "compiled ui document: unsupported version {}; expected {COMPILED_UI_DOCUMENT_SCHEMA_VERSION}",
-            u32::MAX
+            COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1
         )),
         "the refusal names the version: {error}"
     );

@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use crate::clip::streaming::ClipSegmentLoader;
 use crate::clip::{AnimationClipLoader3D, ClipTrackStorage};
@@ -97,7 +99,7 @@ fn segment_handles_pin_active_consumers_then_release_to_existing_eviction_pool()
     let mut server = AssetServer::new();
     server.register_loader(ClipSegmentLoader);
     let catalog = format!(
-        "schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
         [[entries]]\nasset_id = '{}'\ntype_name = '{}'\ncontent_group = 1\noffset = 0\n\
         compressed_size = 100\nuncompressed_size = 100\nkeys = ['project://segment.acaciadata']\n",
         reference.id,
@@ -256,7 +258,7 @@ fn pending_segment_keeps_root_motion_and_range_and_holds_each_samplers_pose() {
     // Depending on the loaded clip parks the segment as loading until the next
     // dependency pass.
     let catalog = format!(
-        "schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
         [[entries]]\nasset_id = '{second}'\ntype_name = '{}'\ncontent_group = 1\noffset = 0\n\
         compressed_size = 0\nuncompressed_size = 0\ndependencies = ['{id}']\n\
         keys = ['project://second.acaciadata']\n",

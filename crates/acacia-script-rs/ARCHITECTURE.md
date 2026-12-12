@@ -23,7 +23,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `callbacks`, `mask`, `identity` | The eleven traits; `Callback` to `CallbackMask` bits; `ScriptName` (`<crate>::<TypeIdent>`) and its `ScriptTypeId` |
 | `__private` (`src/export.rs`), `fields`, `field_access` | Macro support: `SCRIPT_RECORD_BUILDERS`, `DATA_RECORD_BUILDERS`, the `Probe` callback probes, `make_record`; `FieldValue`, `FieldElement`, `DeserializeFields`, `field_deserialize_thunk`; generated `ScriptFieldAccess` |
-| `registry` | `NativeScriptRegistry`, `NativeDataRegistry`, `ForeignClaims`; `ScriptRecord`, the thunk types and `SCRIPT_ABI_REVISION` in `src/registry/records.rs`; `src/registry/linked.rs`, the staging core every path shares |
+| `registry` | `NativeScriptRegistry`, `NativeDataRegistry`, `ForeignClaims`; `ScriptRecord`, the thunk types in `src/registry/records.rs`, with `SCRIPT_ABI_REVISION` from `acacia-script-manifest`; `src/registry/linked.rs`, the staging core every path shares |
 | `storage`, `access` | `register_script_components`; `resolve_script_access`, declared names to an `Access`; the `ResourceAccessRegistry` and `EventAccessRegistry` allowlists |
 | `ctx` | `ScriptCtx` and `ScriptSeams`: components, resources, events, hierarchy, commands (`CommandSeam`), assets (`AssetSeam`), saves and options (`PersistenceSeam`); `DeclaredView` and `Violation` gate declared scripts |
 | `attach`, `lifecycle`, `transitions` | `attach_pending_native_scripts` and `#[script(requires(..))]`; `NativeScriptStates`; `OnEnable` and `OnDisable` at the barrier that lands a toggle |

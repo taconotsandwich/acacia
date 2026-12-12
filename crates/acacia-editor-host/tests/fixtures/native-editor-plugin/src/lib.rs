@@ -6,7 +6,9 @@
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-use acacia_dylib::{export_plugin, set_last_error, EditorV1, PluginHost, EDITOR_SERVICE, PLUGIN_OK};
+use acacia_dylib::{
+    export_plugin, set_last_error, EditorService, PluginHost, EDITOR_SERVICE, EDITOR_SERVICE_VERSION, PLUGIN_OK,
+};
 
 /// The test's `acacia.test_probe` service.
 #[repr(C)]
@@ -17,7 +19,7 @@ pub struct ProbeV1 {
 }
 
 static PROBE: AtomicPtr<ProbeV1> = AtomicPtr::new(std::ptr::null_mut());
-static EDITOR: AtomicPtr<EditorV1> = AtomicPtr::new(std::ptr::null_mut());
+static EDITOR: AtomicPtr<EditorService> = AtomicPtr::new(std::ptr::null_mut());
 
 const API: &CStr = c"Acacia.Editor.Scripting.ScriptReloadState";
 
@@ -29,9 +31,9 @@ fn report(message: impl Into<String>) {
     }
 }
 
-fn editor() -> &'static EditorV1 {
+fn editor() -> &'static EditorService {
     // SAFETY: `on_load` stores only the `'static` table the editor offers as
-    // `acacia.editor` version 1.
+    // `acacia.editor` service.
     unsafe { EDITOR.load(Ordering::Relaxed).as_ref() }.expect("the editor service")
 }
 
@@ -85,9 +87,9 @@ fn on_load(host: &PluginHost) -> Result<(), String> {
     }
     PROBE.store(table.cast_mut(), Ordering::Relaxed);
     // SAFETY: as above, with a NUL-terminated name.
-    let table = unsafe { (host.get_service)(EDITOR_SERVICE.as_ptr(), 1) }.cast::<EditorV1>();
-    // SAFETY: the editor offers a `'static` `EditorV1` as `acacia.editor` version
-    // 1, and the host returns null for anything it does not offer.
+    let table = unsafe { (host.get_service)(EDITOR_SERVICE.as_ptr(), EDITOR_SERVICE_VERSION) }.cast::<EditorService>();
+    // SAFETY: the editor offers a `'static` `EditorService` as `acacia.editor`, and the host
+    // returns null for anything it does not offer.
     let editor = unsafe { table.as_ref() }.ok_or("the editor offers no service")?;
     EDITOR.store(table.cast_mut(), Ordering::Relaxed);
 

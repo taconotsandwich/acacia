@@ -3,7 +3,7 @@ use std::sync::{Mutex, OnceLock};
 
 use acacia_ecs::World;
 use acacia_script_cs::ffi::world_ptr::enter_world;
-use acacia_script_cs::hosting::abi::{MANAGED_ABI_V1, ManagedHostKind};
+use acacia_script_cs::hosting::abi::{MANAGED_ABI_VERSION, ManagedHostKind};
 use acacia_script_cs::hosting::nativeaot::NativeAotRuntime;
 
 static BUILD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -178,7 +178,7 @@ fn nativeaot_version() {
     let build = build_nativeaot();
     let runtime = NativeAotRuntime::load(&build.library).unwrap();
     let version = (runtime.version)();
-    assert_eq!(version, MANAGED_ABI_V1);
+    assert_eq!(version, MANAGED_ABI_VERSION);
 }
 
 #[test]

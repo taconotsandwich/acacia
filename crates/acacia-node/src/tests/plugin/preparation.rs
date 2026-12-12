@@ -1,6 +1,8 @@
 //! `ScenePreparers`: the callbacks a load runs after it spawns, and the rollback
 //! when one of them refuses the scene.
 
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_app::App;
 use acacia_core::Resource;
 use acacia_ecs::World;
@@ -77,7 +79,7 @@ fn a_refused_load_despawns_every_entity_it_spawned() {
         r#"[node_file]
 id = "{}"
 name = "Refused"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_id}"

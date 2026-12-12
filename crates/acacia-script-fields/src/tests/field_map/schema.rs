@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::container::MAGIC;
+use crate::field_map::BEHAVIOR_MANIFEST_SCHEMA;
 use super::dynamic_field::{dictionary_row, is_null_value, null_value};
 use super::{
     blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary, load_field_map,
@@ -13,7 +14,7 @@ use super::{
     DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_I16,
     DYNAMIC_TAG_I32, DYNAMIC_TAG_I8, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
     DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3,
-    DYNAMIC_TAG_VECTOR4, FIELD_MAP_V1, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
+    DYNAMIC_TAG_VECTOR4, FIELD_MAP_VERSION, FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF,
     FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 
@@ -130,7 +131,7 @@ fn network_schema_matches_weaver_for_dynamic_aggregate_reference_contract() {
 
     let network_schema_id =
         super::canonical_network_schema_id_with_contracts(&entry, &contracts, &bindings).unwrap();
-    assert_eq!(network_schema_id, 0x9c5f_2deb_d10c_7ba7);
+    assert_eq!(network_schema_id, 0x2691_abe5_6951_89be);
     entry.layout_fingerprint = super::canonical_script_layout_fingerprint(&entry).unwrap();
     entry.network_schema_id = network_schema_id;
     let resource = FieldMapResource::from_metadata(FieldMapMetadata {
@@ -187,7 +188,7 @@ fn script_packet_layout_and_field_metadata_are_built_once_and_reused() {
 fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
-    data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
+    data.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
 
@@ -295,7 +296,7 @@ fn build_single_dynamic_field_map(
         crate::field_map::canonical_network_schema_id(&entry).unwrap_or(u64::MAX - 1);
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
-    data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
+    data.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     data.extend_from_slice(&0xD1A6u64.to_le_bytes());
@@ -489,7 +490,7 @@ fn build_named_reference_field_map_bin(declared_type: &str, implementer_name: &s
             .expect("compute reference fixture layout");
     let mut data = Vec::new();
     data.extend_from_slice(MAGIC);
-    data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
+    data.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     data.extend_from_slice(&1u16.to_le_bytes());
     write_test_string(&mut data, declared_type);
     data.extend_from_slice(&1u16.to_le_bytes());

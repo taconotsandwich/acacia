@@ -1,5 +1,7 @@
 //! The audio reflection settings file in a running game.
 
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use std::path::Path;
 
 use acacia_core::AssetId;
@@ -32,7 +34,7 @@ fn publish(project: &Path, id: AssetId, text: &str) {
     let type_name = "acacia.audio.audioreflectsettings";
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-        "schema = 1\n\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
+        "schema = {FIXTURE_REGISTRY_SCHEMA}\n\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();

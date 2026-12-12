@@ -111,7 +111,7 @@ fn camera_target_textures_use_the_asset_picker_and_undoable_asset_writes() {
             &acacia_node::NodeHeader {
                 id: uuid::Uuid::new_v4(),
                 name: "Camera".into(),
-                format_version: 1,
+                format_version: acacia_node::NODE_FILE_FORMAT,
                 settings: Default::default(),
             },
         );

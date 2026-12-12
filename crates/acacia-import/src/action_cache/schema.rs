@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::ActionCacheError;
 
-pub(super) const DESCRIPTOR_SCHEMA: u32 = 1;
+pub(super) const DESCRIPTOR_SCHEMA: u32 = 0;
 pub(super) const MAX_DESCRIPTOR_BYTES: u64 = 64 * 1024 * 1024;
 pub(super) const MAX_OBJECT_BYTES: u64 = 64 * 1024 * 1024 * 1024;
 

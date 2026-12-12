@@ -8,10 +8,6 @@ use acacia_script_manifest::{FieldContainer, FieldKind};
 
 use crate::ctx::{AssetSeam, CommandSeam, PersistenceSeam, ScriptCtx};
 
-/// Fingerprint of the one supported script ABI layout. Change this value when a
-/// boundary type changes; the host rejects every other revision.
-pub const SCRIPT_ABI_REVISION: u32 = 0x10AD_ED14;
-
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
 /// Result of one plugin callback entry point.
@@ -399,7 +395,7 @@ const PTR: usize = size_of::<usize>();
 // the boundary at runtime. Sizes are pinned relative to pointer width so the
 // guard is correct on every target (incl. 32-bit wasm). The record types are
 // ordinary Rust values whose layout the compiler owns, so they are pinned by
-// [`SCRIPT_ABI_REVISION`] alone.
+// `acacia_script_manifest::SCRIPT_ABI_REVISION` alone.
 const _: () = {
     // An unimplemented callback costs no more than an implemented one: the
     // fn-pointer null niche keeps `Option` the same size as the thunk itself.

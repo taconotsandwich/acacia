@@ -9,7 +9,7 @@ fn node(position: [f32; 2]) -> GraphNode {
     GraphNode {
         id: NodeId::new(),
         kind: descriptor("test.editor.state").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position,
         authored_size: None,
         parent: None,

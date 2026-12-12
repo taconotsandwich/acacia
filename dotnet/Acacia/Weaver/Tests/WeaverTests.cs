@@ -4,6 +4,8 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -45,13 +47,9 @@ public sealed partial class WeaverTests
         return payloads;
     }
 
-    private static string WithStrictSchemaV1(string json)
+    private static string WithStrictSchema(string json)
     {
         JsonObject root = JsonNode.Parse(json)!.AsObject();
-        int schemaVersion = root["schemaVersion"]!.GetValue<int>();
-        if (schemaVersion != 1)
-            throw new InvalidOperationException(
-                $"test fixture schema must be 1, got {schemaVersion}");
         root["referenceTypes"] ??= new JsonArray();
         foreach (JsonNode? typeNode in root["types"]!.AsArray()
                      .Concat(root["referenceTypes"]!.AsArray()))
@@ -107,14 +105,14 @@ public sealed partial class WeaverTests
         return root.ToJsonString();
     }
 
-    private static void WriteSchemaV1FixtureAssembly(AssemblyDefinition assembly, string path)
+    private static void WriteFixtureAssembly(AssemblyDefinition assembly, string path)
     {
         TypeDefinition? manifest = assembly.MainModule.GetType("Acacia.Generated.EcsFieldManifest");
         FieldDefinition? json = manifest?.Fields.FirstOrDefault(field =>
             field.Name == "Json" && field.IsLiteral);
         if (json?.Constant is string text)
         {
-            json.Constant = WithStrictSchemaV1(text);
+            json.Constant = WithStrictSchema(text);
             AddWovenLayoutPlaceholders(assembly.MainModule, (string)json.Constant);
         }
         assembly.Write(path);
@@ -236,7 +234,7 @@ public sealed partial class WeaverTests
     {
         var root = new JsonObject
         {
-            ["schemaVersion"] = 1,
+            ["schemaVersion"] = EcsManifestSchema,
             ["referenceTypes"] = new JsonArray(),
             ["types"] = new JsonArray
             {

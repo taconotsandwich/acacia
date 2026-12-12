@@ -79,7 +79,7 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             observations: &[
                 text(
                     "save.container",
-                    "ACSV format=1 schema=1 with timestamp inside the captured save-call wall-clock bounds",
+                    "ACSV with a supported header and a timestamp inside the save-call bounds",
                 ),
                 text(
                     "save.typed-fields",
@@ -165,23 +165,20 @@ pub(super) fn entries() -> Vec<super::ScenarioCatalogEntry> {
             adapters: &[ScenarioAdapter::PersistenceStore],
             capabilities: &[],
             observations: &[
-                text(
-                    "load.error-class",
-                    "typed unsupported-schema error with actual schema version u32::MAX",
-                ),
+                text("load.error-class", "typed unsupported-schema error with a newer schema"),
                 text(
                     "live-state.projection-digest",
                     "equals the recorded pre-load live-state projection digest",
                 ),
-                text("save-slot.digest", "equals recorded maximum-schema container digest D"),
+                text("save-slot.digest", "equals recorded newer-schema container digest D"),
             ],
             controls: &[
                 ControlSpec {
-                    id: "control.persistence-unsupported-schema-rollback.accepts-maximum-schema",
-                    mutation_id: "mutation.persistence-unsupported-schema-rollback.accepts-maximum-schema",
+                    id: "control.persistence-unsupported-schema-rollback.accepts-newer-schema",
+                    mutation_id: "mutation.persistence-unsupported-schema-rollback.accepts-newer-schema",
                     observation_id: "load.error-class",
-                    mutation: "replace the typed maximum-schema rejection with an accepted load outcome",
-                    expected_detection: "the shared rollback qualifier rejects the accepted maximum-schema outcome",
+                    mutation: "replace the typed newer-schema rejection with an accepted load outcome",
+                    expected_detection: "the shared rollback qualifier rejects the accepted newer-schema outcome",
                 },
                 ControlSpec {
                     id: "control.persistence-unsupported-schema-rollback.commits-live-state",

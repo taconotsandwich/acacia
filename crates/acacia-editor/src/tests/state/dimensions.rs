@@ -12,7 +12,7 @@ fn rooted_node_file(dimension: NodeDimension) -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "rooted".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {

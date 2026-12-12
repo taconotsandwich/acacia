@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use std::path::{Path, PathBuf};
 
 use acacia_binary::{Table, Value};
@@ -88,7 +90,7 @@ pub(super) fn world(dof: bool, blur: bool, focus: f32, camera_x: f32) -> NodeFil
         r#"[node_file]
 id = "00000000-0000-4000-8000-000000000010"
 name = "CameraEffectsParity"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{CAMERA}"

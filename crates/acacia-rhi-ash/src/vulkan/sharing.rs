@@ -64,7 +64,7 @@ mod opaque_fd {
         submission_lifetime::{OwnedCommandPool, OwnedFence},
     };
 
-    pub(super) const LAYOUT_TAG: [u8; 4] = *b"AVK1";
+    pub(super) const LAYOUT_TAG: [u8; 4] = *b"AVK0";
     const HANDLE_TYPE: vk::ExternalMemoryHandleTypeFlags = vk::ExternalMemoryHandleTypeFlags::OPAQUE_FD;
 
     /// What the importing device checks before it maps exported memory.

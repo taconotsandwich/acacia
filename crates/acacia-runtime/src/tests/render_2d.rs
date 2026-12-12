@@ -263,7 +263,7 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
         &["acacia_terrain_create_tile"],
         #[cfg(feature = "acacia-http-server")]
         &[
-            "acacia_http_server_abi_v1",
+            "acacia_http_server_abi",
             "acacia_http_server_register_pump_callback",
             "acacia_http_server_register_route",
             "acacia_http_server_clear_routes",
@@ -283,7 +283,7 @@ fn ffi_export_retention_routes_through_bindgen_and_package_ffi() {
         #[cfg(feature = "acacia-networking")]
         &[
             "acacia_net_stop",
-            "acacia_net_authenticated_abi_v1",
+            "acacia_net_authenticated_abi",
             "acacia_net_server_start",
             "acacia_net_standalone_create",
             "acacia_net_session_status",

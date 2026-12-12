@@ -1,3 +1,5 @@
+use crate::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 include!("prelude.rs");
 include!("basic.rs");
 include!("async_load.rs");

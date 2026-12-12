@@ -6,7 +6,7 @@ use crate::resolution::{
 };
 use crate::{EnginePackageDomain, EnginePackageKind};
 
-pub const EDITOR_BUILD_PROFILE_SCHEMA_V1: u32 = 1;
+pub const EDITOR_BUILD_PROFILE_SCHEMA: u32 = 0;
 pub const EDITOR_BUILD_PROFILE_DIR: &str = "crates/acacia-engine-packages/profiles/editor";
 
 const BUNDLED_EDITOR_BUILD_PROFILES: &[(&str, &str)] = &[
@@ -204,11 +204,11 @@ where
 }
 
 fn validate_editor_build_profile(profile: &EditorBuildProfile) -> Result<(), EditorBuildProfileError> {
-    if profile.schema != EDITOR_BUILD_PROFILE_SCHEMA_V1 {
+    if profile.schema != EDITOR_BUILD_PROFILE_SCHEMA {
         return Err(EditorBuildProfileError::UnsupportedSchema {
             id: profile.id.clone(),
             actual: profile.schema,
-            expected: EDITOR_BUILD_PROFILE_SCHEMA_V1,
+            expected: EDITOR_BUILD_PROFILE_SCHEMA,
         });
     }
     if !is_valid_editor_profile_id(&profile.id) {

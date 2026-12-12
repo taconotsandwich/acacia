@@ -16,11 +16,13 @@ use super::load::bake_app;
 use super::*;
 use crate::{BakeLight, BakeMaterial, BakeScene};
 
-const SCENE: &str = r#"
+fn scene_source() -> String {
+    format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "room"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -57,7 +59,7 @@ size = [1.0, 1.0, 1.0]
 spacing = 1.0
 blend_distance = 0.0
 priority = 0
-__acacia = { enabled = false }
+__acacia = {{ enabled = false }}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000012"
@@ -78,7 +80,10 @@ casts_shadows = true
 contact_shadows = false
 angular_diameter = 0.53
 shadow_resolution = 1024
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 /// The corners of a cube from -0.5 to 0.5, and its triangles, wound so
 /// their front faces look out.
@@ -463,7 +468,7 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
     let project = tempfile::tempdir().unwrap();
     let scene = project.path().join("scenes/room.acacia");
     std::fs::create_dir_all(scene.parent().unwrap()).unwrap();
-    std::fs::write(&scene, SCENE).unwrap();
+    std::fs::write(&scene, scene_source()).unwrap();
     let profile = LightingBakeProfile {
         samples: 4,
         ..Default::default()
@@ -533,7 +538,11 @@ fn baked_static_indirect_does_not_freeze_the_sky() {
 fn an_authored_lightmap_target_without_a_mesh_stops_the_saved_scene_bake() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("room.acacia");
-    let source = SCENE.split("[node.components.ProbeVolume]").next().unwrap().to_owned()
+    let source = scene_source()
+        .split("[node.components.ProbeVolume]")
+        .next()
+        .unwrap()
+        .to_owned()
         + r#"[node.components.MeshRenderer3D]
 GlobalIllumination = "Lightmap"
 LightmapScale = 1.0

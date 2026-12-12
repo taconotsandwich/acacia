@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{AssetRegistryError, ImportTarget, Sha256Digest, hash_bytes};
 
-pub(super) const STORE_SCHEMA: u32 = 1;
+pub(super) const STORE_SCHEMA: u32 = 0;
 
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

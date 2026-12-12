@@ -3,7 +3,9 @@ use crate::state::{AssetEntry, ConsoleLevel, EditorState, EditorStateError, Node
 use acacia_api_desc::{DescriptorKey, DescriptorValue, FieldType};
 use acacia_asset::{ImportRecord, ManifestOutput};
 use acacia_node::{NodeData, NodeHeader, NodeSettings};
-use acacia_script_fields::field_map::{seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_V1};
+use acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA;
+use crate::project::DATA_MANIFEST_SCHEMA;
+use acacia_script_fields::field_map::{seal_script_layout_fingerprint, FieldBlobEntry, FIELD_MAP_VERSION};
 use uuid::Uuid;
 
 fn test_import_action(
@@ -197,7 +199,7 @@ fn source_reconciliation_rejects_untyped_acaciadata() {
         .to_string();
 
     assert!(error.contains("assets/data/untyped.acaciadata"));
-    assert!(error.contains("missing its v1 type header"));
+    assert!(error.contains("missing its type header"));
     assert!(acacia_asset::ProjectImportStore::open(dir.path())
         .unwrap()
         .registry()

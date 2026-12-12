@@ -30,7 +30,7 @@ pub use suite::{BackendRun, ConformanceSuite, record_rav1d_reference, run_every_
 pub const RAV1D_BACKEND_NAME: &str = "av1-software";
 
 /// The byte encoding named in each reference-bearing manifest entry.
-pub const REFERENCE_COMPRESSION: &str = "predictive-rle-v1";
+pub const REFERENCE_COMPRESSION: &str = "predictive-rle";
 
 /// One measured maximum per-sample delta for one backend.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

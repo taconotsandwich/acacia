@@ -69,7 +69,7 @@ pointers with `re_resolve_callbacks`, and restores the state.
    own runtime; otherwise the path recorded in the
    `DOTNET_HOSTFXR_MARKER_FILE` marker. Tooling with only a .NET root
    uses `discover_hostfxr_in`.
-2. The handshake carries the version (`MANAGED_ABI_V1`) in the low 16
+2. The handshake carries the version (`MANAGED_ABI_VERSION`) in the low 16
    bits and capabilities above. `validate_managed_abi` requires an exact
    capability match both ways: an editor build (`-p:AcaciaEditor=true`)
    never loads in a player, a player build never in the editor, and the

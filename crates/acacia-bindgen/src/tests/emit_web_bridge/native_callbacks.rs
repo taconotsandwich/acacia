@@ -12,8 +12,9 @@ const callbacks = Object.fromEntries([
 const exports = managedExportsFixture(module, callbacks);
 const valid = await exports.BrowserGetEntryPoints();
 const rust = { memory: new WebAssembly.Memory({ initial: 1 }) };
-for (const invalid of ['', '1,2', valid.replace(/^1,/, '2,'),
-    valid.replace(',101,', ',0,'), valid.replace(',101,', ',4294967296,'),
+const unsupportedVersion = valid.replace(/^[^,]+/, String(ACACIA_MANAGED_ABI_VERSION + 1));
+for (const invalid of ['', `${ACACIA_MANAGED_ABI_VERSION},2`, unsupportedVersion,
+    valid.replace(/^[^,]+/, ''), valid.replace(',101,', ',0,'), valid.replace(',101,', ',4294967296,'),
     valid.replace(',101,', ',NaN,'), valid.replace(',101,', ',-1,')]) {
   await assert.rejects(installAcaciaManagedBridge({ Module: module }, {
     BrowserGetEntryPoints: async () => invalid,

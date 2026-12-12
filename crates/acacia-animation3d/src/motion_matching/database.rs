@@ -9,7 +9,7 @@ pub type TagMask = u64;
 
 /// Layout and feature-encoding revision. Databases baked with any other
 /// revision are rejected and must be re-baked.
-const FORMAT_VERSION: u32 = 1;
+const FORMAT_VERSION: u32 = 0;
 
 /// Pre-processed motion matching database. Asset type.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

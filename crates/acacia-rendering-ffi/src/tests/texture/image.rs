@@ -1,4 +1,4 @@
-use acacia_image::{ATEX_MAGIC, ATEX_V1, ImageFormat};
+use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat};
 use acacia_scripting_core::abi::out_value;
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -19,7 +19,7 @@ fn rows() -> Vec<u8> {
 fn atex(format: ImageFormat, width: u32, height: u32, data: &[u8]) -> Vec<u8> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(ATEX_MAGIC);
-    bytes.extend_from_slice(&ATEX_V1.to_le_bytes());
+    bytes.extend_from_slice(&ATEX_VERSION.to_le_bytes());
     bytes.extend_from_slice(&width.to_le_bytes());
     bytes.extend_from_slice(&height.to_le_bytes());
     bytes.extend_from_slice(&format.stable_id().to_le_bytes());

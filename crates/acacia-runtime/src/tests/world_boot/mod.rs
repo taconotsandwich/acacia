@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use uuid::Uuid;
 
 use super::*;
@@ -16,7 +18,7 @@ fn load_startup_node_bytes_registers_valid_node_and_rejects_corrupt_bytes() {
 [node_file]
 id = "00000000-0000-0000-0000-000000000021"
 name = "startup-world"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_id}"

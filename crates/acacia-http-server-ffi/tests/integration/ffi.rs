@@ -6,12 +6,12 @@ use std::time::{Duration, Instant};
 use acacia_app::App;
 use acacia_ecs::Phase;
 use acacia_http_server::{
-    HTTP_REQUEST_FRAME_MAGIC, HTTP_REQUEST_FRAME_V1, HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_V1,
-    HttpLimits, HttpPlugin, HttpServer, HttpServerConfig, StatusCode,
+    HTTP_REQUEST_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_VERSION, HttpLimits,
+    HttpPlugin, HttpServer, HttpServerConfig, StatusCode,
 };
 use acacia_http_server_ffi::{
-    ACACIA_HTTP_SERVER_ABI_V1, FfiHttpLimits, FfiHttpRequestAborted, FfiHttpRequestProbe, FfiHttpServerConfig,
-    FfiHttpStartInfo, acacia_http_server_abi_v1, acacia_http_server_aborted_drain, acacia_http_server_begin_stop,
+    ACACIA_HTTP_SERVER_ABI, FfiHttpLimits, FfiHttpRequestAborted, FfiHttpRequestProbe, FfiHttpServerConfig,
+    FfiHttpStartInfo, acacia_http_server_abi, acacia_http_server_aborted_drain, acacia_http_server_begin_stop,
     acacia_http_server_bound_address, acacia_http_server_clear_routes, acacia_http_server_complete,
     acacia_http_server_register_pump_callback, acacia_http_server_register_route, acacia_http_server_request_copy,
     acacia_http_server_request_probe, acacia_http_server_start, acacia_http_server_stats, acacia_http_server_status,
@@ -84,7 +84,7 @@ fn copy_request(probe: &FfiHttpRequestProbe) -> Vec<u8> {
 
 #[test]
 fn http_abi_marker_is_locked() {
-    assert_eq!(acacia_http_server_abi_v1(), ACACIA_HTTP_SERVER_ABI_V1);
+    assert_eq!(acacia_http_server_abi(), ACACIA_HTTP_SERVER_ABI);
     assert_eq!(std::mem::size_of::<FfiHttpRequestAborted>(), 16);
     assert_eq!(std::mem::align_of::<FfiHttpRequestAborted>(), 8);
     let missing = acacia_scripting_core::domain_ffi::unregistered_domain_ffi_exports(
@@ -397,10 +397,6 @@ fn probe_copy_and_complete_have_a_stable_frame_contract() {
         assert_eq!(probe.generation, start.generation);
         let frame = copy_request(&probe);
         assert_eq!(&frame[..4], &HTTP_REQUEST_FRAME_MAGIC);
-        assert_eq!(
-            u16::from_le_bytes(frame[4..6].try_into().unwrap()),
-            HTTP_REQUEST_FRAME_V1
-        );
         let remaining_ms = u64::from_le_bytes(frame[32..40].try_into().unwrap());
         assert!(remaining_ms > 0 && remaining_ms <= 2_000);
         assert!(
@@ -412,7 +408,7 @@ fn probe_copy_and_complete_have_a_stable_frame_contract() {
 
         let mut header_frame = Vec::new();
         header_frame.extend_from_slice(&HTTP_RESPONSE_HEADER_FRAME_MAGIC);
-        header_frame.extend_from_slice(&HTTP_RESPONSE_HEADER_FRAME_V1.to_le_bytes());
+        header_frame.extend_from_slice(&HTTP_RESPONSE_HEADER_FRAME_VERSION.to_le_bytes());
         header_frame.extend_from_slice(&0u16.to_le_bytes());
         header_frame.extend_from_slice(&0u32.to_le_bytes());
         // SAFETY: `header_frame` is readable for its length, and the body

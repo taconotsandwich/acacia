@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use acacia_curve::{Curve, CurveInterpolation, CurveKey};
 
@@ -74,7 +76,7 @@ fn load_segment(
         .map(|id| format!("dependencies = ['{id}']\n"))
         .unwrap_or_default();
     let catalog = format!(
-        "schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
         [[entries]]\nasset_id = '{id}'\ntype_name = '{}'\ncontent_group = 1\noffset = 0\n\
         compressed_size = 0\nuncompressed_size = 0\n{dependencies}\
         keys = ['project://assets/{id}.acaciadata']\n",

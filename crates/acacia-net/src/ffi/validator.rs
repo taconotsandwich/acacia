@@ -96,7 +96,7 @@ pub(super) fn remove_managed_validator_lease(id: u64) -> Option<Weak<ManagedVali
 #[cfg(any(feature = "quic", feature = "websocket"))]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_net_managed_validator_revoke_v1(lease_id: u64) -> u32 {
+pub extern "C" fn acacia_net_managed_validator_revoke(lease_id: u64) -> u32 {
     if lease_id == 0 {
         return status_invalid("managed validator lease is zero");
     }

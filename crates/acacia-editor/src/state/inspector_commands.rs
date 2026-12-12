@@ -6,8 +6,8 @@ use super::console::ConsoleEntry;
 use super::field_path::default_value_for_type;
 use super::field_values::invalid_component_input;
 use super::node_instance_overrides::{
-    prune_overrides, remove_override_owner, remove_override_refs, set_override_owner_removed, set_override_owner_table,
-    set_override_refs, v1_override_delta,
+    prune_overrides, read_override_delta, remove_override_owner, remove_override_refs, set_override_owner_removed,
+    set_override_owner_table, set_override_refs,
 };
 use super::node_instances::ExpansionMeta;
 use super::reference_field_commands::ReferenceFieldOwner;
@@ -102,7 +102,7 @@ impl EditorState {
             .iter()
             .position(|node| node.id == meta.instance_root_id)
             .ok_or_else(|| EditorStateError::InvalidNodeId(meta.instance_root_id.clone()))?;
-        let mut overrides = v1_override_delta(nodes[root].overrides.as_ref(), &meta.instance_root_id)?;
+        let mut overrides = read_override_delta(nodes[root].overrides.as_ref(), &meta.instance_root_id)?;
         let sections = [
             (
                 "components",

@@ -24,6 +24,11 @@ pub use compression::{
 pub use streaming::{ClipStreamError, ClipTrackStorage};
 pub use tracks::ClipTracks;
 
+/// The schema identifier of an authored 3D clip document.
+pub const ANIMATION_CLIP_3D_SCHEMA: &str = "acacia.animation_clip_3d";
+
+const CLIP_VERSION: u16 = 0;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LoopMode {
     Once,
@@ -305,7 +310,7 @@ impl AnimationClip3D {
     pub fn new(skeleton_id: AssetId, duration: f32, sample_rate: f32) -> Self {
         Self {
             magic: 0x414e_434c,
-            version: 2,
+            version: CLIP_VERSION,
             skeleton_id,
             duration,
             sample_rate,
@@ -343,7 +348,7 @@ impl AnimationClip3D {
     }
 
     pub(crate) fn validate_tracks(&self) -> Result<(), ClipStreamError> {
-        if self.magic != 0x414e_434c || self.version != 2 {
+        if self.magic != 0x414e_434c || self.version != CLIP_VERSION {
             return Err(ClipStreamError::Invalid("unsupported animation clip header".into()));
         }
         if !self.duration.is_finite() || self.duration < 0.0 {

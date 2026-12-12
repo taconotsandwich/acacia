@@ -23,10 +23,12 @@ const PACKAGES: &[&str] = &[
 /// the water, over a calm ocean under a sun behind it, as the water's own
 /// render test stages it. With no wind the sea is still, so successive
 /// frames match with the fixture's explicit non-temporal renderer.
-const WATER_SCENE: &str = r#"[node_file]
+fn water_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000da"
 name = "WaterParity"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d1"
@@ -76,13 +78,16 @@ dimension = "3d"
 [node.components.WaterSurface]
 kind = "ocean"
 wind_speed = 0.0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 #[test]
 fn the_game_view_in_play_shows_the_water_the_built_player_draws() {
     let _guard = one_render_at_a_time();
     let temp = tempfile::tempdir().expect("tempdir");
-    let world: NodeFile = toml::from_str(WATER_SCENE).expect("parse world");
+    let world: NodeFile = toml::from_str(&water_scene()).expect("parse world");
     let sources = [
         (
             "00000000-0000-0000-0000-0000000000db",

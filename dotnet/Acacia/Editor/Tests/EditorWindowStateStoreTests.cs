@@ -68,8 +68,12 @@ public sealed class EditorWindowStateStoreTests : IDisposable
         switch (mutation)
         {
             case "magic": bytes[0] ^= 1; break;
-            case "version": BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), ushort.MaxValue); break;
-            case "codec": BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), ushort.MaxValue); break;
+            case "version":
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), EditorWindowStateStore.Version + 1);
+                break;
+            case "codec":
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(6), EditorWindowStateStore.CodecVersion + 1);
+                break;
             case "length": BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(8), 0); break;
             case "checksum": bytes[^1] ^= 1; break;
             case "truncated": bytes = bytes[..^1]; break;
@@ -78,7 +82,12 @@ public sealed class EditorWindowStateStoreTests : IDisposable
         File.WriteAllBytes(location.File, bytes);
         var error = Assert.Throws<InvalidDataException>(() => store.Read());
         if (mutation is "version" or "codec")
-            Assert.EndsWith($"unsupported version {ushort.MaxValue}; expected 1.", error.Message);
+        {
+            ushort version = mutation == "version"
+                ? EditorWindowStateStore.Version
+                : EditorWindowStateStore.CodecVersion;
+            Assert.EndsWith($"unsupported version {version + 1}; expected {version}.", error.Message);
+        }
     }
 
     [Fact]

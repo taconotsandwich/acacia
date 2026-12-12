@@ -47,7 +47,7 @@ pub(crate) fn reference_layout_fingerprint(
     let owner_type_id = reference_type.field_blob.type_id;
     let blob = &reference_type.field_blob;
     let mut bytes = Vec::new();
-    push_string(&mut bytes, "acacia-reference-layout-v1");
+    push_string(&mut bytes, "acacia-reference-layout");
     bytes.extend_from_slice(&blob.blob_size.to_le_bytes());
     bytes.extend_from_slice(&blob.blob_alignment.to_le_bytes());
 
@@ -96,7 +96,7 @@ pub(crate) fn script_packet_layout_fingerprint(
 
 fn script_packet_layout_signature(blob: &FieldBlobEntry) -> Result<(u64, Vec<u8>), String> {
     let mut bytes = Vec::new();
-    push_string(&mut bytes, "acacia-script-packet-layout-v1");
+    push_string(&mut bytes, "acacia-script-packet-layout");
     bytes.push(0);
     bytes.extend_from_slice(&blob.blob_size.to_le_bytes());
     bytes.extend_from_slice(&blob.blob_alignment.to_le_bytes());

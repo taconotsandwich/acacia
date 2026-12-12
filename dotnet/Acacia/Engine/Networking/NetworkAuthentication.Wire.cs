@@ -31,7 +31,7 @@ internal sealed class JoinTicketKeySnapshot : IDisposable
 internal static class JoinTicketWire
 {
     private const uint Magic = 0x41434A54;
-    private const byte TicketV1 = 1;
+    private const byte TicketVersion = 0;
     private const int TagSize = 32;
     private const int PrefixSize = 61;
     internal const int MinimumTicketBytes = PrefixSize + TagSize;
@@ -80,7 +80,7 @@ internal static class JoinTicketWire
         byte[] ticket = new byte[checked(unsignedLength + TagSize)];
         Span<byte> destination = ticket;
         BinaryPrimitives.WriteUInt32BigEndian(destination[..4], Magic);
-        destination[4] = TicketV1;
+        destination[4] = TicketVersion;
         BinaryPrimitives.WriteUInt32BigEndian(destination.Slice(5, 4), keyId);
         BinaryPrimitives.WriteUInt64BigEndian(destination.Slice(9, 8), checked((ulong)issuedAt));
         BinaryPrimitives.WriteUInt64BigEndian(destination.Slice(17, 8), checked((ulong)expiresAt));
@@ -121,7 +121,7 @@ internal static class JoinTicketWire
         parsed = default;
         if (ticket.Length is < MinimumTicketBytes or > MaxTicketBytes)
             return false;
-        if (BinaryPrimitives.ReadUInt32BigEndian(ticket[..4]) != Magic || ticket[4] != TicketV1)
+        if (BinaryPrimitives.ReadUInt32BigEndian(ticket[..4]) != Magic || ticket[4] != TicketVersion)
             return false;
         int audienceLength = BinaryPrimitives.ReadUInt16BigEndian(ticket.Slice(57, 2));
         int claimsLength = BinaryPrimitives.ReadUInt16BigEndian(ticket.Slice(59, 2));

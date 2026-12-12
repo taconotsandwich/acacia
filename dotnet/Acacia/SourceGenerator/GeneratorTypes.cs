@@ -116,7 +116,9 @@ namespace Acacia.SourceGenerator
             return Array.Empty<string>();
         }
 
-        /// <summary>The version <c>[Version]</c> gives <paramref name="type"/> itself; 1 without one.</summary>
+        internal const int DefaultTreeVersion = 0;
+
+        /// <summary>The explicit version of the type or the default when none is declared.</summary>
         internal static int VersionOf(INamedTypeSymbol type)
         {
             foreach (AttributeData attribute in type.OriginalDefinition.GetAttributes())
@@ -128,7 +130,7 @@ namespace Acacia.SourceGenerator
                     return version;
                 }
             }
-            return 1;
+            return DefaultTreeVersion;
         }
 
         /// <summary>The type id of <paramref name="canonicalName"/>: xxh64, seed 0, of its UTF-8 bytes.</summary>

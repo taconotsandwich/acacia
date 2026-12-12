@@ -27,7 +27,6 @@ fn source_tree() -> tempfile::TempDir {
 fn target() -> BenchmarkTarget {
     crate::test_support::registry(
         r#"
-schema_version = 1
 sets = ["fixture-set"]
 [[targets]]
 id = "shell-workload"
@@ -290,7 +289,6 @@ fn source_inventory_errors_are_not_replaced_with_a_cache_identity() {
 fn instruction_runners_build_with_the_callgrind_shim() {
     let registry = crate::test_support::registry(
         r#"
-schema_version = 1
 sets = ["core"]
 [[targets]]
 id = "instructions"

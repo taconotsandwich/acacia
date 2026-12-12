@@ -77,7 +77,7 @@ fn native_ffi_lease() -> CapabilityProbeLease {
         CapabilityProbeFacts::NativeFfi {
             library_path: PathBuf::from("/tmp/libacacia-managed-test"),
             loaded_symbol: "acacia_managed_init".to_owned(),
-            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION,
         },
         Cell::new(11),
     )

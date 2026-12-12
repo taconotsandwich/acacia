@@ -22,7 +22,8 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The contract docs, `AUDIO_PROCESSOR_ABI_VERSION`, `AUDIO_PLUGIN_DESCRIPTOR_SYMBOL` and the `Default` for `FfiAudioProcessorDescriptor`; includes `bindings/output/ffi_acacia_audio_plugin_api.rs` |
+| `src/processor_abi_version.rs` | `AUDIO_PROCESSOR_ABI_VERSION`, also included by the browser bridge generator |
+| `src/lib.rs` | The contract docs, `AUDIO_PLUGIN_DESCRIPTOR_SYMBOL` and the `Default` for `FfiAudioProcessorDescriptor`; includes `bindings/output/ffi_acacia_audio_plugin_api.rs` |
 
 ## Key types
 
@@ -41,8 +42,9 @@ Package: none. Zone: runtime.
    `crates/acacia-audio-ffi/api/audio_processors.toml` whose `rust_owner`
    is `acacia_audio_plugin_api`. The same model emits the C header, so the
    Rust SDK and `acacia.h` share one definition.
-2. A host checks `abi_version` against `AUDIO_PROCESSOR_ABI_VERSION` and
-   `struct_size` before it calls any factory.
+2. The plugin table and the processor callbacks both carry
+   `AUDIO_PROCESSOR_ABI_VERSION`. The host checks their version and
+   `struct_size` before using their entry points.
 3. Audio-thread callbacks (`process`, `reset`, setters, frame queries,
    direction updates) never allocate, free, block, panic or unwind.
 

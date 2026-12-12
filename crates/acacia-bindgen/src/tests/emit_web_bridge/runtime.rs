@@ -244,7 +244,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
     }
 
     #[test]
-    fn js_managed_contract_uses_v1_abi_without_direct_reverse_exports() {
+    fn js_managed_contract_uses_the_active_abi_without_direct_reverse_exports() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -256,11 +256,11 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
 
         let content = emit_web_bridge_js(&model);
         assert!(content.contains(&format!(
-            "const ACACIA_MANAGED_ABI_V1 = {};",
-            crate::WEB_MANAGED_ABI_V1
+            "const ACACIA_MANAGED_ABI_VERSION = {};",
+            crate::WEB_MANAGED_ABI_VERSION
         )));
         assert!(content.contains("findExport(exportsRoot, \"BrowserGetEntryPoints\")"));
-        assert!(content.contains("addresses[0] !== ACACIA_MANAGED_ABI_V1"));
+        assert!(content.contains("addresses[0] !== ACACIA_MANAGED_ABI_VERSION"));
         assert!(content.contains("globalThis.__acaciaManagedDispatchPacket"));
         assert_eq!(
             content
@@ -298,7 +298,7 @@ assert(rustHeap[packetPtr + 159] === 0x5a, "response tail was not copied back");
         ] {
             assert!(
                 !content.contains(removed),
-                "managed ABI v1 must not contain direct reverse-dispatch symbol {removed}"
+                "managed ABI must not contain direct reverse-dispatch symbol {removed}"
             );
         }
     }

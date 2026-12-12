@@ -6,7 +6,7 @@ use super::{DockState, ManagedPanelDescriptor};
 use crate::dock::{persist, registry};
 
 impl DockState {
-    /// Point persistence at a project root and restore a saved v1 layout.
+    /// Point persistence at a project root and restore a saved layout.
     /// A missing file uses the factory tree; an invalid file is rejected and
     /// reported before the factory tree remains active.
     ///

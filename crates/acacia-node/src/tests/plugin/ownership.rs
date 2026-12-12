@@ -18,7 +18,7 @@ fn additive_load_two_nodes() {
         r#"[node_file]
 id = "{tree1_id}"
 name = "Tree1"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000001"
@@ -52,7 +52,7 @@ scale = [1.0, 1.0, 1.0]
         r#"[node_file]
 id = "{tree2_id}"
 name = "Tree2"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000002"
@@ -120,7 +120,7 @@ fn unload_despawns_only_owned_entities() {
         r#"[node_file]
 id = "{tree1_id}"
 name = "Tree1"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -154,7 +154,7 @@ scale = [1.0, 1.0, 1.0]
         r#"[node_file]
 id = "{tree2_id}"
 name = "Tree2"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000020"
@@ -226,7 +226,7 @@ fn entity_without_owner_survives_unload() {
         r#"[node_file]
 id = "{node_file_id}"
 name = "Tree"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000030"
@@ -286,7 +286,7 @@ fn removing_owner_makes_entity_persistent() {
         r#"[node_file]
 id = "{node_file_id}"
 name = "Tree"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000040"
@@ -366,7 +366,7 @@ fn uuid_collision_across_nodes() {
         r#"[node_file]
 id = "{}"
 name = "Tree1"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{shared_entity_uuid}"
@@ -386,7 +386,7 @@ scale = [1.0, 1.0, 1.0]
         r#"[node_file]
 id = "{}"
 name = "Tree2"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{shared_entity_uuid}"

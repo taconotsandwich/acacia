@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use acacia_api_manifest::{NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA_V1, NativeBehaviorManifest};
+use acacia_api_manifest::{NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_MANIFEST_SCHEMA, NativeBehaviorManifest};
 use acacia_paths::editor_scripts_native_dir;
 use serde::Deserialize;
 
@@ -9,7 +9,9 @@ use crate::state::{ConsoleLevel, NodeDimension, ScriptBehaviorEntry};
 use super::super::EditorProjectError;
 use super::super::paths::display_relative;
 use super::field_descriptors::{DescriptorManifestStatus, load_script_descriptors};
-use super::{BEHAVIOR_MANIFEST_FILE, MANAGED_BEHAVIOR_SCHEMA_V1, load_optional_script_field_map};
+use acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA;
+
+use super::{BEHAVIOR_MANIFEST_FILE, load_optional_script_field_map};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,11 +60,11 @@ pub(in crate::project) fn load_script_behavior_manifest(
     let parsed: BehaviorManifestFile = serde_json::from_str(&text).map_err(|err| {
         EditorProjectError::BehaviorManifestInvalid(format!("{}: {err}", display_relative(&manifest_path, project_dir)))
     })?;
-    // Accept only the v1 schema. New manifest shapes must define a new contract
+    // Accept only the current schema. New manifest shapes must define a new contract
     // in the editor and generator together.
-    if parsed.schema_version != MANAGED_BEHAVIOR_SCHEMA_V1 {
+    if u64::from(parsed.schema_version) != BEHAVIOR_MANIFEST_SCHEMA {
         return Err(EditorProjectError::BehaviorManifestInvalid(format!(
-            "{}: unsupported version {}; expected {MANAGED_BEHAVIOR_SCHEMA_V1}",
+            "{}: unsupported version {}; expected {BEHAVIOR_MANIFEST_SCHEMA}",
             display_relative(&manifest_path, project_dir),
             parsed.schema_version
         )));
@@ -152,9 +154,9 @@ pub(crate) fn load_native_script_behaviors(project_dir: &Path) -> Result<Vec<Scr
 /// descriptor rather than silently accepting a shape the editor cannot render.
 pub(in crate::project) fn parse_native_script_behaviors(text: &str) -> Result<Vec<ScriptBehaviorEntry>, String> {
     let parsed: NativeBehaviorManifest = serde_json::from_str(text).map_err(|err| err.to_string())?;
-    if parsed.schema_version != NATIVE_MANIFEST_SCHEMA_V1 {
+    if parsed.schema_version != NATIVE_MANIFEST_SCHEMA {
         return Err(format!(
-            "native behavior manifest: unsupported version {}; expected {NATIVE_MANIFEST_SCHEMA_V1}",
+            "native behavior manifest: unsupported version {}; expected {NATIVE_MANIFEST_SCHEMA}",
             parsed.schema_version
         ));
     }

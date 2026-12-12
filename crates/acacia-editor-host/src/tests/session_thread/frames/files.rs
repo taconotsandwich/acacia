@@ -82,7 +82,7 @@ fn timeline_session(
         std::fs::create_dir_all(written.parent().unwrap()).unwrap();
         std::fs::write(
             &written,
-            format!("type = \"{TIMELINE_DATA_TYPE}\"\nschema = \"acacia.timeline.v1\"\nduration = 4\n"),
+            format!("type = \"{TIMELINE_DATA_TYPE}\"\nschema = \"acacia.timeline\"\nduration = 4\n"),
         )
         .unwrap();
         let created = session.import_asset("assets/timelines/Shot.acaciadata");

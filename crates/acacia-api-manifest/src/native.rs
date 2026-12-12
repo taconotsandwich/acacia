@@ -11,7 +11,7 @@ pub const NATIVE_BEHAVIOR_MANIFEST_FILE: &str = "native_behavior_manifest.json";
 pub const NATIVE_DATA_MANIFEST_FILE: &str = "native_data_manifest.json";
 
 /// Current schema version for both native script manifests.
-pub const NATIVE_MANIFEST_SCHEMA_V1: u32 = 1;
+pub const NATIVE_MANIFEST_SCHEMA: u32 = 0;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

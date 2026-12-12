@@ -9,7 +9,7 @@ fn indexed_binding_resolves_a_symbolic_source_inside_channel_targets() {
         Default::default(),
     )
     .unwrap();
-    let mut bytes = b"ATB1".to_vec();
+    let mut bytes = crate::wire::bindings::TWEEN_BINDING_MAGIC.to_vec();
     bytes.extend(1u32.to_le_bytes());
     bytes.extend(0u32.to_le_bytes());
     bytes.extend(0u32.to_le_bytes());
@@ -31,7 +31,7 @@ fn bounded_transport_rejects_truncation_wrong_indices_and_trailing_bytes() {
         Default::default(),
     )
     .unwrap();
-    let mut bytes = b"ATB1".to_vec();
+    let mut bytes = crate::wire::bindings::TWEEN_BINDING_MAGIC.to_vec();
     bytes.extend(1u32.to_le_bytes());
     bytes.extend(0u32.to_le_bytes());
     bytes.extend(0u32.to_le_bytes());
@@ -63,7 +63,7 @@ fn retired_ui_adapter_tags_are_rejected_while_surviving_adapter_tags_decode() {
     )
     .unwrap();
     let header = || {
-        let mut bytes = b"ATB1".to_vec();
+        let mut bytes = crate::wire::bindings::TWEEN_BINDING_MAGIC.to_vec();
         bytes.extend(1u32.to_le_bytes());
         bytes.extend(0u32.to_le_bytes());
         bytes.extend(0u32.to_le_bytes());

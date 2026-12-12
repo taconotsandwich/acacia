@@ -13,7 +13,7 @@ use io::Reader;
 use io::Writer;
 
 const MAGIC: &[u8; 4] = b"MTLA";
-const VERSION: u32 = 1;
+const VERSION: u32 = 0;
 const NO_SLOT: u16 = u16::MAX;
 const ENTRY_MINIMUM_SIZE: usize = 68;
 const BINDING_SIZE: usize = 16;

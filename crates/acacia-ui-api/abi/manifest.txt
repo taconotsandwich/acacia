@@ -7,7 +7,7 @@
 # Offsets, sizes, and alignments are read back from the compiler, so this
 # file changes whenever the bytes on the wire change.
 
-schema_version 1
+schema_version 0
 types 164
 events 54
 

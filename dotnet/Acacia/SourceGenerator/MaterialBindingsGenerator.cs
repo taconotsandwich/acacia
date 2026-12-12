@@ -12,7 +12,7 @@ namespace Acacia.SourceGenerator
     public sealed class MaterialBindingsGenerator : IIncrementalGenerator
     {
         private const string MaterialShaderType = "acacia.material.materialshader";
-        private const string BindingDomain = "Acacia.ProjectMaterial:v1\0";
+        private const string BindingDomain = "Acacia.ProjectMaterial\0";
 
         private static readonly DiagnosticDescriptor InvalidDescriptor = new DiagnosticDescriptor(
             "ACACIA301",

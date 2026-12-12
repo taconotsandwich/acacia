@@ -1,4 +1,5 @@
 use super::*;
+use acacia_script_manifest::{SCRIPT_ABI_REVISION, SCRIPT_MANIFEST_JSON_SCHEMA, ScriptManifestJson};
 use std::os::unix::fs::PermissionsExt;
 
 #[path = "play_image/process_fixture.rs"]
@@ -41,6 +42,17 @@ fn built_bins(command: &std::process::Command) -> Vec<&std::ffi::OsStr> {
         .collect()
 }
 
+fn manifest_emission() -> String {
+    let manifest = ScriptManifestJson {
+        schema: SCRIPT_MANIFEST_JSON_SCHEMA,
+        abi_revision: SCRIPT_ABI_REVISION,
+        scripts: Vec::new(),
+        data: Vec::new(),
+        zone_schemas: Vec::new(),
+    };
+    format!("printf '%s' '{}' > \"$2\"", manifest.to_canonical_json().unwrap())
+}
+
 fn emitter(build: &ProjectImageBuild, body: &str) {
     std::fs::write(&build.binary, format!("#!/bin/sh\nif [ \"$1\" = --emit-editor-declarations ]; then printf '%s' '{{}}' > \"$2\"; exit 0; fi\n{body}\n")).unwrap();
     std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -52,10 +64,7 @@ fn failed_or_invalid_metadata_preserves_the_published_image() {
         return;
     }
     let (temp, build) = fixture();
-    emitter(
-        &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
-    );
+    emitter(&build, &manifest_emission());
     let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
     for body in ["exit 2", "printf '%s' 'invalid json' > \"$2\""] {
@@ -75,10 +84,7 @@ fn a_descriptor_cannot_select_an_executable_outside_its_project_images() {
         return;
     }
     let (temp, build) = fixture();
-    emitter(
-        &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
-    );
+    emitter(&build, &manifest_emission());
     let mut image = build.publish(None, &|| false).unwrap();
     ProjectPlayImage::load(temp.path()).unwrap();
     let outside = temp.path().join("outside");
@@ -96,17 +102,10 @@ fn server_metadata_does_not_replace_the_client_play_image() {
         return;
     }
     let (temp, mut build) = fixture();
-    emitter(
-        &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
-    );
+    emitter(&build, &manifest_emission());
     let client = build.publish(None, &|| false).unwrap();
     build.server = true;
-    emitter(
-        &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"\n\
-         exit 0",
-    );
+    emitter(&build, &format!("{}\nexit 0", manifest_emission()));
     let server = build.publish(None, &|| false).unwrap();
     assert_ne!(client.executable, server.executable);
     assert_eq!(
@@ -121,9 +120,8 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
         return;
     }
     let (temp, play) = fixture();
-    let valid =
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"";
-    emitter(&play, valid);
+    let valid = manifest_emission();
+    emitter(&play, &valid);
     let current = play.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(play.root.join("current.json")).unwrap();
     for tests in [false, true] {
@@ -144,7 +142,7 @@ fn inspection_publishes_metadata_without_replacing_editor_play() {
         let command = inspection.command().unwrap();
         assert_eq!(built_bins(&command), [inspection.mode.name()]);
         std::fs::create_dir_all(inspection.binary.parent().unwrap()).unwrap();
-        emitter(&inspection, valid);
+        emitter(&inspection, &valid);
         let inspected = inspection.publish(None, &|| false).unwrap();
         assert_eq!(
             std::fs::read(inspected.manifest).unwrap(),
@@ -197,7 +195,7 @@ fn failed_reexport_of_the_same_executable_preserves_both_current_documents() {
     let source = format!(
         r##"#!/bin/sh
 if [ "$1" = --emit-script-manifests ]; then
-    printf '%s' '{{"schema":1,"abi_revision":1,"scripts":[],"data":[],"zone_schemas":[]}}' > "$2"
+    {manifest_emission}
     exit 0
 fi
 case "$(cat {state:?})" in
@@ -209,6 +207,7 @@ case "$(cat {state:?})" in
 esac
 "##,
         state = state.to_str().unwrap(),
+        manifest_emission = manifest_emission(),
     );
     std::fs::write(&build.binary, source).unwrap();
     std::fs::set_permissions(&build.binary, std::fs::Permissions::from_mode(0o755)).unwrap();
@@ -269,10 +268,7 @@ fn canceling_metadata_emission_keeps_the_previous_publication() {
         return;
     }
     let (temp, build) = fixture();
-    emitter(
-        &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
-    );
+    emitter(&build, &manifest_emission());
     let first = build.publish(None, &|| false).unwrap();
     let descriptor = std::fs::read(build.root.join("current.json")).unwrap();
     let started = temp.path().join("metadata-started");
@@ -343,10 +339,7 @@ fn changed_engine_identity_blocks_compilation_and_publication() {
     capture::write(&stamp, &first).unwrap();
     build.engine_root = export.path().to_path_buf();
     build.engine_identity = capture::from_source(&build.engine_root).unwrap();
-    emitter(
-        &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
-    );
+    emitter(&build, &manifest_emission());
     let image = build.publish(None, &|| false).unwrap();
     let publication = std::fs::read(build.root.join("current.json")).unwrap();
     let second = EngineBuildIdentity::new("0.1.0".into(), "b".repeat(40), false).unwrap();
@@ -391,10 +384,7 @@ fn a_test_image_publishes_only_the_play_executable_and_its_metadata_keyed_by_its
     let command = build.command().unwrap();
     assert_eq!(built_bins(&command), [build.mode.name()]);
     std::fs::create_dir_all(build.binary.parent().unwrap()).unwrap();
-    emitter(
-        &build,
-        "printf '%s' '{\"schema\":1,\"abi_revision\":1,\"scripts\":[],\"data\":[],\"zone_schemas\":[]}' > \"$2\"",
-    );
+    emitter(&build, &manifest_emission());
     let image = build.publish(None, &|| false).unwrap();
     let directory = image.executable.parent().unwrap();
     assert_eq!(

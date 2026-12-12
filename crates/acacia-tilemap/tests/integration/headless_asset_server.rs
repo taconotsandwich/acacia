@@ -1,5 +1,7 @@
 //! End-to-end dependency loading for the dedicated-server tilemap slice.
 
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_core::Aabb2D;
 use acacia_core::RectInt;
 use std::collections::HashMap;
@@ -96,8 +98,9 @@ fn authored_tileset_dependency_chain_hydrates_and_generates_collision() {
         }],
     });
 
-    let mut catalog =
-        String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"authored.bin\"\ncompression = \"none\"\n\n");
+    let mut catalog = format!(
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n\n[[groups]]\nid = 1\nfile = \"authored.bin\"\ncompression = \"none\"\n\n"
+    );
     catalog.push_str(&catalog_entry(
         texture_id,
         "acacia.image.texture",

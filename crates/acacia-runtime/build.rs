@@ -38,10 +38,10 @@ fn configure_shader_library() {
     // The canonical empty container, kept byte for byte in step with
     // `acacia_shader::EMPTY_SHADER_LIBRARY` -- a codec test there pins it --
     // and copied by hand so a bare build needs no shader stack to bake a
-    // fallback: `ACSL`, version 1 as a little-endian u32, stored, a body length
+    // fallback: `ACSL`, the current version as a little-endian u32, stored, a body length
     // of 8, a zero blob count and a zero variant count.
     const EMPTY_LIBRARY: &[u8; 25] =
-        b"ACSL\x01\x00\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
+        b"ACSL\x00\x00\x00\x00\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00";
     const VARIABLE: &str = "ACACIA_SHADER_LIBRARY_PATH";
 
     println!("cargo:rerun-if-env-changed={VARIABLE}");

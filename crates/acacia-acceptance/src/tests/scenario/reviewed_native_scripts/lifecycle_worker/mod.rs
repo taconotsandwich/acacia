@@ -14,7 +14,7 @@ use super::{
         WORKER_ROOT_ENV,
     },
     fixture,
-    lifecycle::{LIFECYCLE_WORLD, SCRIPTED_CHILD_ID},
+    lifecycle::{SCRIPTED_CHILD_ID, lifecycle_world},
 };
 use crate::{
     ClockControl, FixedTimestep, RandomnessControl, RuntimePlayAdapter,
@@ -53,8 +53,8 @@ pub(in crate::scenario) fn run_lifecycle_worker() -> Result<(), String> {
         &project_root,
         &scenario_root,
     )?;
-    let authored =
-        parse_node_file(LIFECYCLE_WORLD).map_err(|error| format!("parse reviewed native lifecycle world: {error}"))?;
+    let authored = parse_node_file(&lifecycle_world())
+        .map_err(|error| format!("parse reviewed native lifecycle world: {error}"))?;
     let entered = runtime
         .enter(&authored)
         .map_err(|error| format!("enter reviewed native lifecycle: {error}"))?;

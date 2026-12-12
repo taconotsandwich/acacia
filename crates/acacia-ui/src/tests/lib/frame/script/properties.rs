@@ -391,7 +391,7 @@ fn custom_material_properties_resolve_defaults_and_authored_class_parameters() {
 
     let mut wgsl_bytes = Vec::new();
     wgsl_bytes.extend_from_slice(b"ACSA");
-    wgsl_bytes.extend_from_slice(&1u32.to_le_bytes());
+    wgsl_bytes.extend_from_slice(&acacia_shader::SHADER_ASSET_VERSION.to_le_bytes());
     wgsl_bytes.extend_from_slice(&2u32.to_le_bytes());
     wgsl_bytes.extend_from_slice(b"fx");
     wgsl_bytes.extend_from_slice(&0u32.to_le_bytes());

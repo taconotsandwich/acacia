@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use crate::clip::streaming::SegmentedClip;
 use crate::clip_source::ClipStreamingBudget;
@@ -29,7 +31,8 @@ pub(super) fn serve<'a>(
     let dependencies = waits_for
         .map(|id| format!("dependencies = ['{id}']\n"))
         .unwrap_or_default();
-    let mut catalog = String::from("schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
+    let mut catalog =
+        format!("schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n");
     let mut provider = MemoryProvider::new();
     let mut offset = 0;
     for segment in segments {

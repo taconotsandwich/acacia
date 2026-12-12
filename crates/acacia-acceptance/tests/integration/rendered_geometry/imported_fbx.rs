@@ -8,6 +8,8 @@
 //! viewport does. Without that, every one of these worlds renders as the bare
 //! clear colour with a placeholder cube standing in for the real mesh.
 
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use std::path::Path;
 
 use acacia_editor_play::PlayModeBackend;
@@ -17,10 +19,12 @@ use acacia_node::NodeFile;
 use super::{RENDER_3D, one_render_at_a_time, project_manifest, skip_if_no_gpu};
 
 // A camera alone, the control render the imported worlds are measured against.
-const CAMERA_SCENE: &str = r#"[node_file]
+fn camera_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "RenderTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c1"
@@ -34,14 +38,19 @@ ClearColorR = 0.05
 ClearColorG = 0.55
 ClearColorB = 0.65
 ClearColorA = 1.0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 // A camera plus a node instanced from an imported FBX. The instance expands to
 // a node carrying `MeshFilter3D` pointing at the imported mesh's asset id.
-const IMPORTED_SCENE: &str = r#"[node_file]
+fn imported_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000af"
 name = "ImportedTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000b1"
@@ -66,14 +75,19 @@ name = "ImportedModel"
 order = 1
 dimension = "3d"
 instance = "assets/wall.fbx#node.acacia"
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 // The same scene under a different node file id, so the two tests cannot share
 // a cached expansion.
-const SKINNED_SCENE: &str = r#"[node_file]
+fn skinned_scene() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000b9"
 name = "SkinnedImportedTest"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000ba"
@@ -98,7 +112,10 @@ name = "ImportedModel"
 order = 1
 dimension = "3d"
 instance = "assets/wall.fbx#node.acacia"
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 // Enable the packages the skinned path needs. `render_frame` draws with the
 // project's engine packages, and without `acacia-animation3d` the imported
@@ -320,7 +337,7 @@ fn import_wall_fbx(project: &Path, fbx: &str) {
 
     let mut write = acacia_asset::ProjectImportStore::begin_write(project).expect("begin project import write");
     *write.registry_mut() = acacia_asset::AssetRegistry::from_toml(&format!(
-        r#"schema = 1
+        r#"schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "{source_id}"
@@ -421,7 +438,7 @@ fn imported_wall_coverage(scene: &str, fbx: &str, packages: &[&str], tag: &str) 
 
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);
 
-    let empty: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse camera world");
+    let empty: NodeFile = toml::from_str(&camera_scene()).expect("parse camera world");
     let empty_out = std::env::temp_dir().join(format!("acacia-render-test-{tag}-empty.png"));
     let _ = std::fs::remove_file(&empty_out);
     let control = {
@@ -465,7 +482,7 @@ const FULL_COVERAGE: f32 = 0.99;
 
 #[test]
 fn render_imported_fbx_geometry_to_image() {
-    let Some(coverage) = imported_wall_coverage(IMPORTED_SCENE, WALL_FBX, RENDER_3D, "imported") else {
+    let Some(coverage) = imported_wall_coverage(&imported_scene(), WALL_FBX, RENDER_3D, "imported") else {
         return;
     };
     assert!(
@@ -478,7 +495,8 @@ fn render_imported_fbx_geometry_to_image() {
 
 #[test]
 fn render_imported_skinned_fbx_geometry_to_image() {
-    let Some(coverage) = imported_wall_coverage(SKINNED_SCENE, SKINNED_WALL_FBX, SKINNED_PACKAGES, "imported-skinned")
+    let Some(coverage) =
+        imported_wall_coverage(&skinned_scene(), SKINNED_WALL_FBX, SKINNED_PACKAGES, "imported-skinned")
     else {
         return;
     };
@@ -526,7 +544,7 @@ fn skinned_wall_fbx_without_uvs() -> String {
 #[test]
 fn render_imported_skinned_fbx_without_uvs_to_image() {
     let Some(coverage) = imported_wall_coverage(
-        SKINNED_SCENE,
+        &skinned_scene(),
         &skinned_wall_fbx_without_uvs(),
         SKINNED_PACKAGES,
         "imported-skinned-no-uvs",

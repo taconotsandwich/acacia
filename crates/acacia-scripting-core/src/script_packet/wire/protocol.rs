@@ -76,7 +76,7 @@ impl PacketHeader {
             return Err(WireError::InvalidMagic(magic));
         }
         let version = read_u16(header, 4)?;
-        if version != PACKET_ABI_V1 {
+        if version != PACKET_ABI_VERSION {
             return Err(WireError::AbiVersion(version));
         }
         let header_bytes = read_u16(header, 6)?;
@@ -109,7 +109,7 @@ impl PacketHeader {
         validate_offset_pair(self.payload_offset, self.payload_length, "byte payload")?;
 
         write_u32(header, 0, PACKET_MAGIC)?;
-        write_u16(header, 4, PACKET_ABI_V1)?;
+        write_u16(header, 4, PACKET_ABI_VERSION)?;
         write_u16(header, 6, PACKET_HEADER_BYTES as u16)?;
         write_u16(header, 8, self.opcode.into())?;
         write_u16(header, 10, self.flags)?;

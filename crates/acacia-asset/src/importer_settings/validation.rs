@@ -53,7 +53,9 @@ pub(super) fn validate_version_field(
     } else {
         Err(ImporterSettingsError::InvalidSchema {
             path: field_path("$", SETTINGS_VERSION_FIELD),
-            reason: "the reserved settings version must declare initial numeric version 1".to_owned(),
+            reason: format!(
+                "the reserved settings version must declare initial numeric version {INITIAL_SETTINGS_VERSION}"
+            ),
         })
     }
 }

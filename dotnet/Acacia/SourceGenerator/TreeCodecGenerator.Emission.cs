@@ -27,7 +27,7 @@ namespace Acacia.SourceGenerator
             private readonly Dictionary<string, string> _enumTables = new Dictionary<string, string>(StringComparer.Ordinal);
             private readonly Queue<Shape> _queue = new Queue<Shape>();
 
-            /// <summary>The reserved key a type whose version is not 1 stores it under.</summary>
+            /// <summary>The reserved key a type with a nondefault version stores it under.</summary>
             private const string VersionKey = "$version";
 
             public string Emit(List<ObjectModel> objects, List<StoredValue> storedValues)
@@ -101,8 +101,8 @@ namespace Acacia.SourceGenerator
                 if (model.Callbacks)
                     _sb.AppendLine("            TreeWriter.BeforeSave(ref value);");
                 int version = model.Version;
-                _sb.Append("            var t = new Dictionary<string, object>(").Append(fields.Count + (version == 1 ? 0 : 1)).AppendLine(");");
-                if (version != 1)
+                _sb.Append("            var t = new Dictionary<string, object>(").Append(fields.Count + (version == GeneratorTypes.DefaultTreeVersion ? 0 : 1)).AppendLine(");");
+                if (version != GeneratorTypes.DefaultTreeVersion)
                     _sb.Append("            t.Add(").Append(GeneratorStrings.Quote(VersionKey)).Append(", ").Append(version).AppendLine("L);");
                 if (fields.Count > 0)
                 {

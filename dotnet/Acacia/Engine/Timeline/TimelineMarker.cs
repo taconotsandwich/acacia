@@ -46,7 +46,7 @@ public sealed class TimelineMarker
     /// <summary>Optional binding slot this marker addresses.</summary>
     public TimelineBindingId? BindingId { get; }
 
-    /// <summary>Marker payload. v1 payload values are strings to keep TOML and API shape deterministic.</summary>
+    /// <summary>Marker payload. Payload values are strings to keep TOML and API shape deterministic.</summary>
     public IReadOnlyDictionary<string, string> Payload => _payloadView;
 }
 

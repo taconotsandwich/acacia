@@ -3,7 +3,7 @@
 //! The live layout is serialized outside the project tree (the tree structure +
 //! split weights + tab order/selection, plus the set of panels that were torn
 //! out into their own floating OS windows) and restored on launch.
-//! Loading is strict: the file must match the v1 layout shape and panel-home
+//! Loading is strict: the file must match the current layout shape and panel-home
 //! rules. A malformed or semantically invalid file cannot wedge the editor into
 //! an unusable window arrangement.
 
@@ -18,7 +18,7 @@ use crate::panels::{self, PanelAvailability, PanelRole};
 
 use super::model::{DockNode, DockTree};
 
-const DOCK_LAYOUT_SCHEMA_V1: u32 = 1;
+const DOCK_LAYOUT_SCHEMA: u32 = 0;
 // Split edits accumulate f32 rounding. Accept sums within 1e-5 of one without
 // changing the saved weights; structural invariants remain exact.
 const WEIGHT_SUM_TOLERANCE: f64 = 1e-5;
@@ -51,7 +51,7 @@ pub fn layout_path(paths: &AcaciaPaths, project_root: &Path) -> PathBuf {
 /// editing.
 pub fn save(paths: &AcaciaPaths, project_root: &Path, tree: &DockTree, floating: &[String]) -> std::io::Result<()> {
     let file = LayoutFile {
-        schema: DOCK_LAYOUT_SCHEMA_V1,
+        schema: DOCK_LAYOUT_SCHEMA,
         root: tree.root.clone(),
         floating: floating.to_vec(),
     };
@@ -65,11 +65,11 @@ pub fn save(paths: &AcaciaPaths, project_root: &Path, tree: &DockTree, floating:
 }
 
 /// Load a saved layout. A missing file returns `Ok(None)`. Existing files must
-/// declare schema v1 and satisfy every dock invariant; malformed, unsupported,
+/// declare the supported schema and satisfy every dock invariant; malformed, unsupported,
 /// or semantically invalid files return an error.
 ///
 /// No migration or partial repair happens here. The restored `floating` set is
-/// exactly the saved v1 floating set after validation.
+/// exactly the saved floating set after validation.
 pub fn load(
     paths: &AcaciaPaths,
     project_root: &Path,
@@ -88,11 +88,11 @@ pub fn load(
             format!("parse dock layout {}: {error}", path.display()),
         )
     })?;
-    if file.schema != DOCK_LAYOUT_SCHEMA_V1 {
+    if file.schema != DOCK_LAYOUT_SCHEMA {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
             format!(
-                "dock layout: unsupported version {}; expected {DOCK_LAYOUT_SCHEMA_V1}",
+                "dock layout: unsupported version {}; expected {DOCK_LAYOUT_SCHEMA}",
                 file.schema
             ),
         ));
@@ -100,7 +100,7 @@ pub fn load(
     validate_layout_file(&file, availability, managed).ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            format!("dock layout {} violates v1 invariants", path.display()),
+            format!("dock layout {} violates the layout invariants", path.display()),
         )
     })?;
     Ok(Some(RestoredLayout {
@@ -130,7 +130,7 @@ fn validate_layout_file(
             return None;
         }
     }
-    // Builtins form the required v1 set; registered extensions are optional
+    // Builtins form the required set; registered extensions are optional
     // mounts, so closed windows do not make a saved layout incomplete.
 
     Some(())

@@ -12,7 +12,7 @@ use acacia_ui_api::{UiAuthoringEntryKind, UiAuthoringFragment};
 pub const VFX_AUTHORING_OWNER: &str = "acacia-vfx";
 
 /// The version of the VFX UI authoring schema.
-pub const VFX_AUTHORING_SCHEMA_VERSION: u32 = 1;
+pub const VFX_AUTHORING_SCHEMA_VERSION: u32 = 0;
 
 /// The extension a runtime registers to mount `<acacia-vfx>` elements.
 pub const VFX_RUNTIME_EXTENSION: &str = "acacia-vfx.ui";

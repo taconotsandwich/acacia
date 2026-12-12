@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_ecs::disable::Disabled;
 use uuid::Uuid;
 
@@ -10,7 +12,7 @@ fn node_binary(component_tables: &str) -> (Uuid, Vec<u8>) {
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "mixed-server-world"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_id}"

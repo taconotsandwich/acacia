@@ -79,7 +79,7 @@ name = "Cathedral"
     let native_dir = dir.path().join("build/scripts-native");
     fs::create_dir_all(&native_dir).unwrap();
     let schema_json = serde_json::json!({
-        "schemaVersion": 1,
+        "schemaVersion": acacia_zone_editor::MANAGED_ZONE_MANIFEST_SCHEMA,
         "schemas": [{
             "typeName": "acacia.audio.ReverbSend",
             "resolveMode": "Normalized",

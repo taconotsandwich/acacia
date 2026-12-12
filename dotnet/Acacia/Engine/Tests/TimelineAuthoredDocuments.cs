@@ -16,7 +16,7 @@ internal static class TimelineAuthoredDocuments
     /// </summary>
     internal const string EditorAuthored = """
         type = "TimelineAsset"
-        schema = "acacia.timeline.v1"
+        schema = "acacia.timeline"
         duration = 4
         markers = []
         groups = []
@@ -79,7 +79,7 @@ internal static class TimelineAuthoredDocuments
     /// </summary>
     internal const string FullSchema = """
         type = "TimelineAsset"
-        schema = "acacia.timeline.v1"
+        schema = "acacia.timeline"
         duration = 4
 
         [[bindings]]
@@ -162,7 +162,7 @@ internal static class TimelineAuthoredDocuments
     /// </summary>
     internal const string PropertyTracks = """
         type = "TimelineAsset"
-        schema = "acacia.timeline.v1"
+        schema = "acacia.timeline"
         duration = 2
         markers = []
         groups = []
@@ -270,7 +270,7 @@ internal static class TimelineAuthoredDocuments
     /// </summary>
     internal const string DiscreteTracks = """
         type = "TimelineAsset"
-        schema = "acacia.timeline.v1"
+        schema = "acacia.timeline"
         duration = 2
         markers = []
         groups = []
@@ -347,7 +347,7 @@ internal static class TimelineAuthoredDocuments
     /// </summary>
     internal static string OneKeyframe(string trackType, string value, string clipSetting = "") => $$"""
         type = "TimelineAsset"
-        schema = "acacia.timeline.v1"
+        schema = "acacia.timeline"
         duration = 1
 
         [[bindings]]

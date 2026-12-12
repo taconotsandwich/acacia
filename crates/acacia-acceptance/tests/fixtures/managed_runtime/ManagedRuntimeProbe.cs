@@ -24,6 +24,8 @@ internal static class ManagedRuntimeEvidence
         stream.Flush(flushToDisk: true);
     }
 
+    private const uint FieldEvidenceMagic = 0x41434630u;
+
     internal static void WriteFields(int health, float speed, string label)
     {
         byte[] labelBytes = Encoding.UTF8.GetBytes(label);
@@ -33,7 +35,7 @@ internal static class ManagedRuntimeEvidence
             FileAccess.Write,
             FileShare.Read);
         using BinaryWriter writer = new(stream, Encoding.UTF8, leaveOpen: true);
-        writer.Write(0x41434631u);
+        writer.Write(FieldEvidenceMagic);
         writer.Write(health);
         writer.Write(BitConverter.SingleToInt32Bits(speed));
         writer.Write(labelBytes.Length);

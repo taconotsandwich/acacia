@@ -59,7 +59,7 @@ Package: none. Zone: tooling.
 ## Flow
 
 `ensure_pinned_dotnet_sdk` detects the host and checks the embedded
-`dotnet-sdk.toml`: schema 1, a version equal to `global.json` (which must
+`dotnet-sdk.toml`: the active schema, an SDK version equal to `global.json` (which must
 disable roll-forward and prerelease SDKs), exactly the six supported
 hosts, each with its official download URL and a lowercase SHA-512. The
 install directory is named by a SHA-256 of the manifest bytes and the

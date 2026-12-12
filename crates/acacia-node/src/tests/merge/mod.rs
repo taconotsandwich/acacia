@@ -1,3 +1,5 @@
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 
 type NodeSpec<'a> = (Uuid, &'a str, &'a [(&'a str, &'a str)]);
@@ -8,7 +10,7 @@ fn make_tree(name: &str, nodes: &[NodeSpec<'_>]) -> String {
         r#"[node_file]
 id = "{}"
 name = "{}"
-format_version = 1
+format_version = {NODE_FORMAT}
 "#,
         node_file_id, name
     );

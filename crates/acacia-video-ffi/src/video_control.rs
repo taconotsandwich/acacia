@@ -11,7 +11,7 @@ use acacia_scripting_core::status::StatusCode;
 use acacia_scripting_core::{FfiEntity, report};
 use acacia_video::{PlaybackError, VideoFit, VideoState, VideoSurface, VideoSurfaceId, VideoSurfaceToken};
 
-use super::video_abi::{VIDEO_ABI_V1, require_video_abi};
+use super::video_abi::{VIDEO_ABI_VERSION, require_video_abi};
 
 const _: () = {
     assert!(std::mem::size_of::<FfiVideoSnapshot>() == 88);
@@ -172,7 +172,7 @@ pub extern "C" fn acacia_video_read_snapshot(
             align_x: snapshot.presentation.alignment()[0],
             align_y: snapshot.presentation.alignment()[1],
             poster_when_stopped: u8::from(snapshot.presentation.poster_when_stopped()),
-            abi_version: VIDEO_ABI_V1,
+            abi_version: VIDEO_ABI_VERSION,
             audio_underrun_frames: snapshot.audio_underrun_frames,
         };
         Some((ffi, message))

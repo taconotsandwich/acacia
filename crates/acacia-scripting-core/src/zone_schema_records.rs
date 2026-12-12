@@ -1,6 +1,9 @@
 use alloc::{string::String, vec::Vec};
 use serde::{Deserialize, Serialize};
 
+/// Schema of the managed zone override manifest consumed by build and editor tooling.
+pub const MANAGED_ZONE_MANIFEST_SCHEMA: u32 = 0;
+
 pub struct ZoneSchemaRecord {
     pub owner: &'static str,
     pub encode: fn() -> Result<Vec<u8>, String>,

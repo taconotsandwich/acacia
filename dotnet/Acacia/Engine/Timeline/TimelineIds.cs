@@ -62,7 +62,7 @@ public readonly record struct MarkerTypeId(uint Value)
     public bool IsUnbound => Value == 0;
 }
 
-/// <summary>Built-in marker type ids. Values are stable v1 API ids.</summary>
+/// <summary>Built-in marker type ids. Values are stable API ids.</summary>
 public enum BuiltinMarkerTypeId : uint
 {
     Signal = 1,

@@ -77,6 +77,7 @@ the latest current-source run against a named baseline and, with
    (defaulting to the target's own `required-features` closure when no
    `--engine-profile` is passed), and record their enabled package list in
    the artifact fingerprint so `compare` rejects cross-profile baselines.
+   Custom profiles use the schema owned by `acacia-engine-packages`.
 
 ## Dependencies
 
@@ -106,4 +107,5 @@ the latest current-source run against a named baseline and, with
 
 - The `acacia-bench` binary behind `just bench`: `list`, `check`,
   `build`, `run`, `compare`.
-- Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`.
+- Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`,
+  `registry::BENCHMARK_MANIFEST_SCHEMA`.

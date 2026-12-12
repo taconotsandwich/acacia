@@ -3,7 +3,7 @@ use core::ffi::{CStr, c_char, c_void};
 
 /// The ABI version a plugin declares. `include/acacia_plugin.h`, the contract
 /// these layouts mirror, carries the same value as `ACACIA_PLUGIN_ABI`.
-pub const PLUGIN_ABI: u32 = 2;
+pub const PLUGIN_ABI: u32 = 0;
 
 /// What a plugin's `load` returns on success. Any other value refuses the plugin.
 pub const PLUGIN_OK: i32 = 0;
@@ -27,8 +27,9 @@ pub struct PluginHost {
     pub set_error: unsafe extern "C" fn(message: *const c_char),
 }
 
-/// The logging service's name. Every host offers it at version 1.
+/// The logging service's name. Every host offers it.
 pub const LOG_SERVICE: &CStr = c"acacia.log";
+pub const LOG_SERVICE_VERSION: u32 = 0;
 
 pub const LOG_ERROR: i32 = 0;
 pub const LOG_WARN: i32 = 1;
@@ -38,29 +39,29 @@ pub const LOG_TRACE: i32 = 4;
 
 /// The table behind [`LOG_SERVICE`]. An unknown level logs as info.
 #[repr(C)]
-pub struct LogV1 {
+pub struct LogService {
     pub write: unsafe extern "C" fn(level: i32, message: *const c_char),
 }
 
-/// The profiler service's name. Hosts that run a game offer it at version 1, if
-/// the engine was built with its profiler.
+/// The profiler service's name. Hosts built with the profiler offer it.
 pub const PROFILER_SERVICE: &CStr = c"acacia.profiler";
+pub const PROFILER_SERVICE_VERSION: u32 = 0;
 
 /// The table behind [`PROFILER_SERVICE`]. Scopes nest per thread, so a scope ends
 /// on the thread that began it.
 #[repr(C)]
-pub struct ProfilerV1 {
+pub struct ProfilerService {
     pub begin_scope: unsafe extern "C" fn(name: *const c_char),
     pub end_scope: unsafe extern "C" fn(),
     pub counter: unsafe extern "C" fn(name: *const c_char, delta: i64),
     pub gauge: unsafe extern "C" fn(name: *const c_char, value: f64),
 }
 
-/// The editor service's name. Only the editor process offers it, at version 1, so
-/// a plugin that also runs in a game finds no such service there.
+/// The editor service's name. Only the editor process offers it.
 pub const EDITOR_SERVICE: &CStr = c"acacia.editor";
+pub const EDITOR_SERVICE_VERSION: u32 = 0;
 
-/// What the [`EditorV1`] calls return when they fail.
+/// What the [`EditorService`] calls return when they fail.
 pub const EDITOR_FAILED: i32 = -1;
 
 /// Told about one editor event, as JSON valid during the call.
@@ -72,7 +73,7 @@ pub type EditorCommandFn = unsafe extern "C" fn(user: *mut c_void);
 /// The table behind [`EDITOR_SERVICE`]. Each call returns [`PLUGIN_OK`] or
 /// [`EDITOR_FAILED`], and works only on the editor's main thread.
 #[repr(C)]
-pub struct EditorV1 {
+pub struct EditorService {
     /// During `load` only. Calls `callback` for every event of `kind`, until the
     /// plugin unloads. A failure reports why through the host's `set_error`.
     pub subscribe: unsafe extern "C" fn(kind: *const c_char, callback: Option<EditorEventFn>, user: *mut c_void) -> i32,

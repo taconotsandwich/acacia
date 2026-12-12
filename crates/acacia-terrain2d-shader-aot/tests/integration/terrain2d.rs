@@ -33,7 +33,7 @@ use acacia_shader_test_support::{SIZE, loaded, shader_backend, texture};
 fn image(server: &AssetServer, rgba: [u8; 4]) -> AssetId {
     let id = AssetId::new();
     let mut bytes = b"ATEX".to_vec();
-    for word in [1u32, 1, 1, ImageFormat::Rgba8.stable_id(), 1, 4] {
+    for word in [acacia_image::ATEX_VERSION, 1, 1, ImageFormat::Rgba8.stable_id(), 1, 4] {
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     bytes.extend_from_slice(&rgba);

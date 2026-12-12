@@ -369,7 +369,7 @@ public readonly partial struct VideoSurface
     private unsafe bool TryReadSnapshot(out VideoSnapshot snapshot, out StatusCode status)
     {
         FfiVideoSnapshot native;
-        status = NativeMethods.acacia_video_read_snapshot(VideoAbi.V1, Id, (nint)(&native));
+        status = NativeMethods.acacia_video_read_snapshot(VideoAbi.Version, Id, (nint)(&native));
         if (status != StatusCode.Ok)
         {
             snapshot = default;

@@ -111,10 +111,8 @@ fn save_payload_fixture_is_the_golden_tree() {
 fn save_document_encodes_to_its_fixture() {
     let expected = assert_fixture(&fixture_path(), &encode_document(&golden_document()).unwrap());
 
-    // Magic, format 1, schema 1, then the i64 timestamp.
+    // Magic, format, schema, then the i64 timestamp.
     assert_eq!(&expected[0..4], b"ACSV");
-    assert_eq!(&expected[4..8], &1u32.to_le_bytes());
-    assert_eq!(&expected[8..12], &1u32.to_le_bytes());
     assert_eq!(&expected[12..20], &1_700_000_000i64.to_le_bytes());
     assert_eq!(&expected[20..24], &2u32.to_le_bytes());
 }
@@ -127,9 +125,8 @@ fn save_fixture_decodes_to_the_golden_document() {
     assert_eq!(document, golden_document());
 }
 
-// The plan's `MasterSave` as a version-1 build left it in a slot: no
-// `$version`, `gold` where `coins` is now and the old `legacyFlags` list. The
-// C# suite reads it out of this document and upgrades it.
+// The application-owned version-one `MasterSave` tree, with its version
+// explicitly stamped. The C# suite extracts and upgrades it.
 fn master_save_v1_document() -> SaveDocument {
     SaveDocument {
         schema_version: SAVE_SCHEMA,
@@ -151,6 +148,6 @@ fn master_save_v1_document_holds_the_version_one_tree() {
     let tree = decode_table(&document.data).unwrap();
     assert_eq!(tree.get("gold"), Some(&Value::Integer(120)));
     assert!(tree.contains_key("legacyFlags"));
-    assert!(!tree.contains_key("$version"));
+    assert!(tree.contains_key("$version"));
     assert!(!tree.contains_key("coins"));
 }

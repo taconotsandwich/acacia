@@ -3,7 +3,7 @@ use acacia_ecs::{FixedTimestep, Phase, ScheduleNodeKey, World};
 
 use crate::settings::{TweenClock, TweenUpdatePhase};
 
-const NAMESPACE: u64 = u64::from_be_bytes(*b"ACTWEEN1");
+const NAMESPACE: u64 = u64::from_be_bytes(*b"ACTWEEN\0");
 const CALLBACKS: &str = "acacia_tween_callbacks";
 const EARLY: &str = "acacia_tween_early";
 

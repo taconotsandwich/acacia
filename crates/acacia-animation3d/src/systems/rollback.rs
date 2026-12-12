@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 mod assets;
 use assets::SnapshotAssets;
 
+const ANIMATION_SNAPSHOT_VERSION: u16 = 0;
+
 /// Animation-owned state at a completed simulation boundary. Restore the rest
 /// of the world (including parents and the physics backend) to the same tick
 /// before applying this snapshot. Entity identities and bound assets must match.
@@ -84,7 +86,7 @@ impl AnimationSnapshot {
             .ok_or(AnimationStateError::GraphNotReady)?;
         let assets = SnapshotAssets::capture(world, entity, &controller, &graph)?;
         let result = Self {
-            version: 1,
+            version: ANIMATION_SNAPSHOT_VERSION,
             entity,
             animator,
             animator_enabled: world.is_component_enabled::<Animator3D>(entity),
@@ -118,7 +120,7 @@ impl AnimationSnapshot {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, AnimationStateError> {
         let snapshot: Self = acacia_binary::typed_payload::decode(Self::TYPE_NAME, bytes)
             .map_err(|error| AnimationStateError::Invalid(error.to_string()))?;
-        if snapshot.version != 1 {
+        if snapshot.version != ANIMATION_SNAPSHOT_VERSION {
             return invalid("unsupported animation snapshot version");
         }
         Ok(snapshot)
@@ -234,7 +236,7 @@ impl AnimationSnapshot {
     fn validate(&self, skeleton: &Skeleton) -> Result<(), AnimationStateError> {
         let count = skeleton.bone_count as usize;
         let valid_pose = |pose: &[BoneTransform]| pose.len() == count && pose.iter().all(valid_bone);
-        if self.version != 1
+        if self.version != ANIMATION_SNAPSHOT_VERSION
             || !valid_pose(&self.pose)
             || self.physics_pose.as_deref().is_some_and(|pose| !valid_pose(pose))
             || (self.presentation.initialized

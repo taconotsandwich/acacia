@@ -16,10 +16,13 @@ pub fn fixture(name: &str) -> Vec<u8> {
 #[macro_export]
 macro_rules! tree_object {
     ($type:ty, $name:literal, [$($field:ident),* $(,)?]) => {
-        $crate::tree_object!($type, $name, version = 1, upgrade = false, callbacks = false, [$($field),*]);
+        $crate::tree_object!(
+            $type, $name, version = acacia_tree::DEFAULT_TREE_VERSION,
+            upgrade = false, callbacks = false, [$($field),*]
+        );
     };
     (
-        $type:ty, $name:literal, version = $version:literal, upgrade = $upgrade:tt,
+        $type:ty, $name:literal, version = $version:expr, upgrade = $upgrade:tt,
         callbacks = $callbacks:tt, [$($field:ident),* $(,)?]
     ) => {
         acacia_tree::object_codec!($type);

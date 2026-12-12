@@ -26,7 +26,7 @@ fn graph_fixture() -> GraphFixture {
     let mut node = GraphNode {
         id: node_id,
         kind: descriptor("test.editor.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [12.0, 24.0],
         authored_size: None,
         parent: None,
@@ -88,7 +88,7 @@ fn graph_component_fixture() -> GraphFixture {
     let mut node = GraphNode {
         id: node_id,
         kind: descriptor("test.editor.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [12.0, 24.0],
         authored_size: None,
         parent: None,
@@ -154,7 +154,7 @@ fn graph_enum_fixture() -> GraphFixture {
     let mut primary = GraphNode {
         id: node_id,
         kind: descriptor("test.editor.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [12.0, 24.0],
         authored_size: None,
         parent: None,
@@ -173,7 +173,7 @@ fn graph_enum_fixture() -> GraphFixture {
     let mut secondary = GraphNode {
         id: NodeId::new(),
         kind: descriptor("test.editor.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [220.0, 24.0],
         authored_size: None,
         parent: None,

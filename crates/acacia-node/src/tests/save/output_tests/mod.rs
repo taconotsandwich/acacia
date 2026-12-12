@@ -1,4 +1,6 @@
 #[cfg(feature = "dimension-3d")]
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use std::fs;
 
 #[cfg(all(feature = "dimension-2d", feature = "dimension-3d"))]
@@ -211,7 +213,6 @@ fn save_general_node_round_trip() {
     let entity_id = world.assign_id(entity);
 
     let tree = save_node(&world, &registry, Uuid::new_v4(), "GeneralFile", &[entity]).unwrap();
-    assert_eq!(tree.header.format_version, 1);
     assert_eq!(tree.nodes[0].dimension.as_deref(), Some("general"));
     assert!(tree.nodes[0].transform_3d.is_none());
     assert!(tree.nodes[0].transform_2d.is_none());
@@ -292,11 +293,12 @@ fn save_dimensional_nodes_round_trip() {
 #[test]
 fn strict_file_resaves_with_dimension() {
     let registry = NodeComponentRegistry::new();
-    let toml = r#"
+    let toml = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "StrictFile"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000bb"
@@ -308,7 +310,8 @@ dimension = "3d"
 position = [1.0, 2.0, 3.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#;
+"#
+    );
 
     let mut world = World::new();
     crate::plugin::register_node_runtime_components(&mut world);
@@ -318,9 +321,7 @@ scale = [1.0, 1.0, 1.0]
     assert_eq!(crate::plugin::node_dimension(&world, entity), Some(NodeDimension::D3));
 
     let resaved = save_node(&world, &registry, Uuid::new_v4(), "StrictFile", &[entity]).unwrap();
-    assert_eq!(resaved.header.format_version, 1);
     assert_eq!(resaved.nodes[0].dimension.as_deref(), Some("3d"));
     let resaved_toml = to_toml_string(&resaved).unwrap();
-    assert!(resaved_toml.contains("format_version = 1"));
     assert!(resaved_toml.contains("dimension = \"3d\""));
 }

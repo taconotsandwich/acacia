@@ -29,13 +29,14 @@ public sealed partial class ImportSafetyTests
     {
         var dll = StageFixture();
         Weaver.Run(new WeaveOptions(dll, ReferencePaths));
-        RewriteMarkerVersion(dll, int.MaxValue);
+        const int unsupported = Weaver.Version + 1;
+        RewriteMarkerVersion(dll, unsupported);
 
         var error = Assert.Throws<WeaverException>(
             () => Weaver.Run(new WeaveOptions(dll, ReferencePaths)));
 
         Assert.Contains(
-            $"{MarkerPass.MarkerFullName}: unsupported version {int.MaxValue}; expected 1.",
+            $"{MarkerPass.MarkerFullName}: unsupported version {unsupported}; expected {Weaver.Version}.",
             error.Message);
     }
 
@@ -396,7 +397,7 @@ public sealed partial class ImportSafetyTests
         WeaveResult result = Weaver.Run(new WeaveOptions(dll, ReferencePaths, Import: true));
 
         Assert.Equal(WeaveOutcome.Woven, result.Outcome);
-        Assert.Equal(Weaver.V1, Weaver.Inspect(dll));
+        Assert.Equal(Weaver.Version, Weaver.Inspect(dll));
     }
 
     [Fact]
@@ -413,16 +414,16 @@ public sealed partial class ImportSafetyTests
         ImportBatch.Run(options);
         var woven = Assert.Single(NonEmptyLines(wovensOut));
         Assert.Contains(
-            $"v{Weaver.V1}-",
+            $"v{Weaver.Version}-",
             Path.GetFileName(Path.GetDirectoryName(woven)!));
         Assert.Matches(
-            $"^v{Weaver.V1}-[0-9a-f]{{64}}-[0-9a-f]{{64}}$",
+            $"^v{Weaver.Version}-[0-9a-f]{{64}}-[0-9a-f]{{64}}$",
             Path.GetFileName(Path.GetDirectoryName(woven)!));
-        RewriteMarkerVersion(woven, 0);
+        RewriteMarkerVersion(woven, Weaver.Version + 1);
 
         ImportBatch.Run(options);
 
-        Assert.Equal(Weaver.V1, Weaver.Inspect(woven));
+        Assert.Equal(Weaver.Version, Weaver.Inspect(woven));
         Assert.Equal(woven, Assert.Single(NonEmptyLines(wovensOut)));
     }
 
@@ -457,7 +458,7 @@ public sealed partial class ImportSafetyTests
         using AssemblyDefinition original = AssemblyDefinition.ReadAssembly(staged);
         using AssemblyDefinition repaired = AssemblyDefinition.ReadAssembly(woven);
         Assert.Equal(original.MainModule.Mvid, repaired.MainModule.Mvid);
-        Assert.Equal(Weaver.V1, Weaver.Inspect(woven));
+        Assert.Equal(Weaver.Version, Weaver.Inspect(woven));
     }
 
     [Fact]
@@ -499,6 +500,6 @@ public sealed partial class ImportSafetyTests
         Assert.NotEqual(
             Path.GetFileName(Path.GetDirectoryName(firstWoven)!),
             Path.GetFileName(Path.GetDirectoryName(secondWoven)!));
-        Assert.Equal(Weaver.V1, Weaver.Inspect(secondWoven));
+        Assert.Equal(Weaver.Version, Weaver.Inspect(secondWoven));
     }
 }

@@ -13,6 +13,8 @@
 //! the life of the session: two play sessions running at once would answer for
 //! each other.
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use std::path::{Path, PathBuf};
 
 use acacia_editor_play::PlayModeBackend;
@@ -62,19 +64,19 @@ source = "native/{resource}"
 }
 
 fn authored_world() -> NodeFile {
-    toml::from_str(
+    toml::from_str(&format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000dd"
 name = "NativePayload"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d1"
 name = "Probe"
 dimension = "3d"
 order = 0
-"#,
-    )
+"#
+    ))
     .expect("authored world parses")
 }
 

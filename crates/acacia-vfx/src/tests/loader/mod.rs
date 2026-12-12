@@ -1,7 +1,7 @@
 use super::*;
 use acacia_core::AssetId;
 
-use crate::effect::{EmitterShapeDesc, ModifierDesc, RenderMode, SubEmitterEventDesc};
+use crate::effect::{CURRENT_SCHEMA, EmitterShapeDesc, ModifierDesc, RenderMode, SubEmitterEventDesc};
 use crate::value::ParticleValue;
 use glam::Vec3;
 
@@ -12,7 +12,8 @@ fn bake(source: &str) -> Vec<u8> {
 
 fn load(source: &str) -> (Result<ParticleEffect, AssetError>, LoadContext) {
     let mut ctx = LoadContext::new(AssetId::new());
-    let result = ParticleEffectLoader.load(&bake(source), &mut ctx);
+    let bytes = bake(&format!("schema = {CURRENT_SCHEMA}\n{source}"));
+    let result = ParticleEffectLoader.load(&bytes, &mut ctx);
     (result, ctx)
 }
 
@@ -23,7 +24,6 @@ fn loads_an_authored_effect_with_envelope_header() {
     let (effect, ctx) = load(
         r#"
 type = "acacia.vfx.particleeffect"
-schema = 1
 
 [lifecycle]
 max_particles = 64
@@ -68,7 +68,6 @@ acceleration = [0.0, -9.81, 0.0]
 fn refuses_an_effect_with_validation_errors() {
     let (effect, _) = load(
         r#"
-schema = 1
 
 [initial]
 speed = { mode = "Binding", parameter = "undeclared" }
@@ -84,7 +83,7 @@ speed = { mode = "Binding", parameter = "undeclared" }
 
 #[test]
 fn refuses_unknown_keys_in_a_current_document() {
-    let (effect, _) = load("schema = 1\nspawn_rate = 1.0\n");
+    let (effect, _) = load("spawn_rate = 1.0\n");
     assert!(matches!(effect, Err(AssetError::Deserialize(_))));
 }
 
@@ -93,7 +92,6 @@ fn registers_texture_as_dependency() {
     let texture_id = AssetId::new();
     let (effect, ctx) = load(&format!(
         r#"
-schema = 1
 
 [render]
 texture = "{texture_id}"
@@ -111,7 +109,6 @@ fn registers_sub_emitter_children_as_dependencies() {
     let smoke_id = AssetId::new();
     let (effect, ctx) = load(&format!(
         r#"
-schema = 1
 
 [render]
 texture = "{texture_id}"

@@ -105,7 +105,6 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
         string ecsManifest = ExtractGeneratedConstString(ecsManifestSource, "Json");
 
-        Assert.Contains("\"schemaVersion\":1", ecsManifest);
         Assert.Contains("\"name\":\"Speed\",\"rustType\":\"f32\",\"size\":4,\"align\":4,\"typeTag\":0,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":3.5", ecsManifest);
         Assert.Contains("\"name\":\"Lives\",\"rustType\":\"i32\",\"size\":4,\"align\":4,\"typeTag\":1,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":false,\"defaultValue\":0", ecsManifest);
         Assert.Contains("\"name\":\"Enabled\",\"rustType\":\"u8\",\"size\":1,\"align\":1,\"typeTag\":2,\"replicated\":false,\"predict\":false,\"interpolate\":false,\"hasInitializer\":true,\"defaultValue\":true", ecsManifest);

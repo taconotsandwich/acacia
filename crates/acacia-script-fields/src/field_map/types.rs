@@ -262,7 +262,7 @@ impl FieldMapMetadata {
     }
 }
 
-pub const FIELD_MAP_V1: u16 = 1;
+pub const FIELD_MAP_VERSION: u16 = 0;
 
 pub(crate) fn u64_to_value(value: u64) -> acacia_binary::Value {
     match i64::try_from(value) {

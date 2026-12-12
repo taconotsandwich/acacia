@@ -42,8 +42,9 @@ fn write_graded_renderer(root: &Path, path: i64, post_exposure: f32) {
             "\n[[assets]]\nid = \"{id}\"\npath = \"{path}\"\nkey = \"project://{path}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"acaciadata\"\n\n[assets.importer.settings]\n"
         )
     };
+    let schema = acacia_asset::REGISTRY_SCHEMA;
     let registry = acacia_asset::AssetRegistry::from_toml(&format!(
-        "schema = 1\n{}{}{}",
+        "schema = {schema}\n{}{}{}",
         entry(
             RENDERER,
             "assets/rendering/renderer.acaciadata",

@@ -31,7 +31,7 @@ fn transform_descriptor() -> ComponentDescriptor {
 fn validate_tolerates_identical_repeated_descriptor() {
     let descriptor = transform_descriptor();
     let manifest = DescriptorManifest {
-        schema_version: DescriptorManifest::SCHEMA_V1,
+        schema_version: DescriptorManifest::SCHEMA,
         components: vec![descriptor.clone(), descriptor],
     };
     manifest.validate().unwrap();
@@ -44,7 +44,7 @@ fn validate_rejects_same_key_with_different_body() {
     changed.display_name = "Moved Transform".to_string();
 
     let manifest = DescriptorManifest {
-        schema_version: DescriptorManifest::SCHEMA_V1,
+        schema_version: DescriptorManifest::SCHEMA,
         components: vec![descriptor, changed],
     };
     assert!(matches!(manifest.validate(), Err(ManifestError::KeyConflict { .. })));
@@ -53,7 +53,7 @@ fn validate_rejects_same_key_with_different_body() {
 #[test]
 fn manifest_round_trips_through_json() {
     let manifest = DescriptorManifest {
-        schema_version: DescriptorManifest::SCHEMA_V1,
+        schema_version: DescriptorManifest::SCHEMA,
         components: vec![transform_descriptor()],
     };
 
@@ -64,15 +64,25 @@ fn manifest_round_trips_through_json() {
 }
 
 #[test]
-fn schema_one_manifest_requires_exact_root_properties() {
-    assert!(serde_json::from_str::<DescriptorManifest>(r#"{"schemaVersion":1}"#).is_err());
+fn manifest_manifest_requires_exact_root_properties() {
     assert!(
-        serde_json::from_str::<DescriptorManifest>(r#"{"schemaVersion":1,"components":[],"unexpected":true}"#).is_err()
+        serde_json::from_str::<DescriptorManifest>(&format!(
+            r#"{{"schemaVersion":{schema}}}"#,
+            schema = DescriptorManifest::SCHEMA
+        ))
+        .is_err()
+    );
+    assert!(
+        serde_json::from_str::<DescriptorManifest>(&format!(
+            r#"{{"schemaVersion":{schema},"components":[],"unexpected":true}}"#,
+            schema = DescriptorManifest::SCHEMA
+        ))
+        .is_err()
     );
 }
 
 #[test]
-fn schema_one_reference_field_rejects_unknown_properties() {
+fn manifest_reference_field_rejects_unknown_properties() {
     let mut descriptor = transform_descriptor();
     descriptor.fields.push(acacia_api_desc::field_descriptor!(
         "target",
@@ -85,7 +95,7 @@ fn schema_one_reference_field_rejects_unknown_properties() {
         },
     ));
     let manifest = DescriptorManifest {
-        schema_version: DescriptorManifest::SCHEMA_V1,
+        schema_version: DescriptorManifest::SCHEMA,
         components: vec![descriptor],
     };
     let mut json = serde_json::to_value(manifest).unwrap();
@@ -99,16 +109,17 @@ fn schema_one_reference_field_rejects_unknown_properties() {
 
 #[test]
 fn unsupported_manifest_schema_is_rejected_without_compatibility() {
+    const UNSUPPORTED: u32 = DescriptorManifest::SCHEMA + 1;
     let manifest = DescriptorManifest {
-        schema_version: u32::MAX,
+        schema_version: UNSUPPORTED,
         components: Vec::new(),
     };
 
     assert!(matches!(
         manifest.validate(),
         Err(ManifestError::UnsupportedVersion {
-            expected: DescriptorManifest::SCHEMA_V1,
-            actual: u32::MAX,
+            expected: DescriptorManifest::SCHEMA,
+            actual: UNSUPPORTED,
         })
     ));
 }

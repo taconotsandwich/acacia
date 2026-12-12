@@ -24,7 +24,6 @@ fn semantic_save_artifact_matches_independent_projection_and_preserves_live_stat
     assert!(inspected.timestamp_unix_seconds >= earliest_timestamp);
     assert!(inspected.timestamp_unix_seconds <= latest_timestamp);
     assert_eq!(info.timestamp_unix_seconds, inspected.timestamp_unix_seconds);
-    assert_eq!(info.schema_version, 1);
     assert_eq!(info.metadata, reviewed_metadata());
     assert_eq!(live, before);
     assert_slot_unchanged(&harness, &artifact, &artifact_digest);

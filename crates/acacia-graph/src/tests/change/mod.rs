@@ -17,7 +17,7 @@ fn base_document() -> (GraphDocument, NodeId, PortId, GroupId, NoteId) {
     doc.nodes.push(GraphNode {
         id: node_id,
         kind: descriptor("acacia.test.node.source").unwrap(),
-        kind_version: 1,
+        kind_version: crate::BUILTIN_NODE_KIND_VERSION,
         position: [0.0, 0.0],
         authored_size: None,
         parent: None,

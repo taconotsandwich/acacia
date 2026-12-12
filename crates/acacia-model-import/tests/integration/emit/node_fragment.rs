@@ -146,7 +146,7 @@ fn emitted_node_fragment_expands_through_instance_expansion() {
         header: NodeHeader {
             id: Uuid::from_u128(2),
             name: "world".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {

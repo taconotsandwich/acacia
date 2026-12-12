@@ -36,9 +36,9 @@ fn all_panels() -> PanelAvailability {
     PanelAvailability::all()
 }
 
-fn write_v1_layout(path: &Path, body: &str) {
+fn write_layout(path: &Path, body: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, format!("schema = {DOCK_LAYOUT_SCHEMA_V1}\n{body}")).unwrap();
+    fs::write(path, format!("schema = {DOCK_LAYOUT_SCHEMA}\n{body}")).unwrap();
 }
 
 #[test]
@@ -66,8 +66,8 @@ fn load_missing_file_returns_none() {
 }
 
 #[test]
-fn load_requires_schema_v1() {
-    let project = TempProject::new("schema-v1");
+fn load_requires_the_current_schema() {
+    let project = TempProject::new("schema");
     let paths = project.paths();
     let path = layout_path(&paths, project.path());
     fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -76,13 +76,14 @@ fn load_requires_schema_v1() {
     fs::write(&path, body).unwrap();
     assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 
-    fs::write(&path, format!("schema = {}\n{body}", u32::MAX)).unwrap();
+    let unsupported = DOCK_LAYOUT_SCHEMA + 1;
+    fs::write(&path, format!("schema = {unsupported}\n{body}")).unwrap();
     let error = load(&paths, project.path(), &all_panels(), &[])
         .err()
         .expect("unsupported schemas must fail");
     assert_eq!(
         error.to_string(),
-        format!("dock layout: unsupported version {}; expected 1", u32::MAX)
+        format!("dock layout: unsupported version {unsupported}; expected {DOCK_LAYOUT_SCHEMA}")
     );
 }
 
@@ -91,7 +92,7 @@ fn load_rejects_layouts_that_mix_panel_homes() {
     let project = TempProject::new("mixed-homes");
     let paths = project.paths();
     let path = layout_path(&paths, project.path());
-    write_v1_layout(
+    write_layout(
         &path,
         "[root]\nkind = \"leaf\"\ntabs = [\"timeline\", \"inspector\"]\nselected = 0\n",
     );
@@ -121,7 +122,7 @@ fn load_rejects_missing_builtin_panels() {
     let project = TempProject::new("missing-builtins");
     let paths = project.paths();
     let path = layout_path(&paths, project.path());
-    write_v1_layout(
+    write_layout(
         &path,
         "floating = []\n[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
     );
@@ -188,7 +189,7 @@ fn load_rejects_duplicate_docked_panels() {
     let project = TempProject::new("duplicate-docked");
     let paths = project.paths();
     let path = layout_path(&paths, project.path());
-    write_v1_layout(
+    write_layout(
         &path,
         "floating = [\"world-hierarchy\", \"asset-structure\", \"asset-preview\", \"game-view\", \"inspector\", \"assets\", \"log\", \"debugger\", \"profiler\", \"timeline\", \"animation\", \"tasks\"]\n\
              [root]\nkind = \"leaf\"\ntabs = [\"viewport\", \"viewport\"]\nselected = 0\n",
@@ -201,6 +202,6 @@ fn load_rejects_missing_floating_field() {
     let project = TempProject::new("missing-floating");
     let paths = project.paths();
     let path = layout_path(&paths, project.path());
-    write_v1_layout(&path, "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n");
+    write_layout(&path, "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n");
     assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
 }

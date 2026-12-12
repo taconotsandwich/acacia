@@ -30,7 +30,7 @@ public partial class TimelineTomlLoaderTests
     private static Dictionary<string, object?> Timeline(params (string Key, object? Value)[] entries)
     {
         var d = Tbl(
-            ("schema", TimelineDefinition.V1Schema),
+            ("schema", TimelineDefinition.SchemaId),
             ("duration", 1.0),
             ("bindings", new List<object> { Binding() }));
         foreach (var (key, value) in entries) d[key] = value;
@@ -45,7 +45,7 @@ public partial class TimelineTomlLoaderTests
     public void Load_MinimalAsset_BuildsEmptyTimeline()
     {
         var asset = TimelineTomlLoader.Load(Timeline(("duration", 5.0)));
-        Assert.Equal(TimelineDefinition.V1Schema, asset.Schema);
+        Assert.Equal(TimelineDefinition.SchemaId, asset.Schema);
         Assert.Equal(5f, asset.Duration);
         Assert.Equal(new TimelineBindingId("Root"), asset.Bindings[0].Id);
         Assert.Empty(asset.Tracks);
@@ -57,7 +57,7 @@ public partial class TimelineTomlLoaderTests
     public void Load_MissingDuration_Throws()
     {
         Assert.Throws<FormatException>(() => TimelineTomlLoader.Load(Tbl(
-            ("schema", TimelineDefinition.V1Schema),
+            ("schema", TimelineDefinition.SchemaId),
             ("bindings", new List<object>()))));
     }
 

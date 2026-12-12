@@ -14,6 +14,7 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator
     {
         private const string EditorAssetsNamespace = EditorNamespace + ".Assets";
+        private const int DefaultAssetImporterVersion = 0;
         private const string AssetImporterAttributeName = "AssetImporterAttribute";
 
         private sealed class EditorImporterModel : EditorDeclarationModel
@@ -85,7 +86,7 @@ namespace Acacia.SourceGenerator
             string? id = attribute.ConstructorArguments.Length == 1
                 ? attribute.ConstructorArguments[0].Value as string
                 : null;
-            int version = 1;
+            int version = DefaultAssetImporterVersion;
             var extensions = new List<string>();
             foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
             {
@@ -102,8 +103,8 @@ namespace Acacia.SourceGenerator
                 error = $"[AssetImporter] id '{id}' must be nonempty lowercase letters, digits, '-', '_', '.' or ':'.";
             else if (importerIds.Contains(id))
                 error = $"[AssetImporter] id '{id}' is already declared in this assembly.";
-            else if (version < 1)
-                error = $"[AssetImporter] '{id}' version {version} must be at least 1.";
+            else if (version < 0)
+                error = $"[AssetImporter] '{id}' version {version} must be non-negative.";
             else if (extensions.Count == 0)
                 error = $"[AssetImporter] '{id}' must own at least one extension.";
             else if (package.Length == 0 || !IsCanonicalImporterToken(package))

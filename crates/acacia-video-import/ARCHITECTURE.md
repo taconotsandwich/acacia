@@ -9,7 +9,7 @@ Package: `acacia-video`. Zone: tooling.
 ## Responsibilities
 
 - Owns `VideoImporter`, its settings contract (`VideoImportSettings`,
-  `VIDEO_IMPORT_SETTINGS_V1`), the source ceilings (`VideoLimits`) and
+  `INITIAL_SETTINGS_VERSION`), the source ceilings (`VideoLimits`) and
   the import worker's request hooks for video.
 - Leaves every FFmpeg operation (inspection, profile reading, validation,
   transcoding) to `acacia-video-ffmpeg`, and every runtime-playability
@@ -23,7 +23,7 @@ Package: `acacia-video`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `video_importer` | `VideoImporter`: the `Importer` impl, the preserve-or-transcode decision (`should_transcode`), the profile refusals, copy and transcode paths |
-| `video_importer::output` | `PendingVideoOutput`: hidden sibling files, `wrap_transcoded` with `canonical_video_artifact_header_v1`, publication by `acacia_paths::durable_fs::rename` |
+| `video_importer::output` | `PendingVideoOutput`: hidden sibling files, `wrap_transcoded` with `canonical_video_artifact_header`, publication by `acacia_paths::durable_fs::rename` |
 | `video_importer::runtime_profile` | `validate`: opens the file with `Av1Backend`, refuses soundtracks the player cannot route, decodes the first frame or every frame |
 | `video_importer::work_control` | `WorkControl`: cancellation, the import deadline, stage progress |
 | `video_import_settings` | `VideoImportSettings`, `VideoImportMode`, `VideoValidation`, `video_import_settings_schema`, `decode_video_settings` |
@@ -34,7 +34,7 @@ Package: `acacia-video`. Zone: tooling.
 
 - `VideoImporter`: importer `video` at `ImportStage::Source` over
   `IMPORTABLE_VIDEO_EXTENSIONS`; its algorithm version
-  `v1-profile-1-settings-1-artifact-1` names the importer, transcode
+  The action identity names the importer, transcode
   profile, settings and artifact contracts.
 - `VideoImportSettings`: the mode (`auto`, `preserve`, `transcode`), the
   validation depth (`full`, `header`), the time budget
@@ -87,9 +87,8 @@ deadline between each and reporting each as progress:
    naming the stage, rather than as a generic interruption.
 5. A published soundtrack is one the player streams: `runtime_profile`
    refuses a soundtrack with other than one or two channels.
-6. A compile-time assertion holds `acacia_video_ffmpeg::PROFILE_VERSION`
-   at the value the algorithm version names, so a transcode profile
-   change also raises the algorithm version.
+6. The algorithm version includes `acacia_video_ffmpeg::PROFILE_VERSION`,
+   so a transcode profile change rebuilds its artifacts.
 7. Settings are checked against the schema in both `analyze` and
    `execute`, so the editor reports bad settings before an import runs;
    unknown keys are refused.

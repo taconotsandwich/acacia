@@ -52,7 +52,7 @@ impl BuiltManagedFixture {
             &cli_home,
             &root.join("missing-export/ManagedMissingExport.csproj"),
             &artifact_root,
-            &[],
+            &[format!("-p:{repository_property}")],
         );
 
         let built = Self {

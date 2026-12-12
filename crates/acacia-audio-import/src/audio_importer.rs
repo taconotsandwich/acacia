@@ -140,7 +140,7 @@ impl Importer for AudioImporter {
     fn metadata(&self) -> ImporterMetadata {
         ImporterMetadata::new(
             "audio",
-            "2",
+            "0",
             "acacia-audio",
             ["wav", "ogg", "flac", "opus", "qoa", "mp3"],
             ImportStage::Source,

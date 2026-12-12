@@ -102,7 +102,7 @@ fn material_shader_import_resolves_and_bakes_asset_dependencies() {
     fs::write(
         &source,
         format!(
-            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 2\nshader = \"{shader_reference}\"\n\
+            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nshader = \"{shader_reference}\"\n\
              \n[[properties]]\nkind = \"texture\"\nname = \"albedo\"\nsampler = \"main\"\n\
              default = {{ asset = \"{texture_reference}\" }}\n"
         ),
@@ -214,7 +214,7 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
     fs::write(
         &source,
         format!(
-            "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 2\nshader = \"{shader_reference}\"\n\
+            "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nshader = \"{shader_reference}\"\n\
              \n[properties]\ntint = {{ color = {{ r = 1.0, g = 0.5, b = 0.25, a = 1.0 }} }}\n\
              rim_width = {{ int = 2 }}\n\
              albedo_texture = {{ asset = \"{texture_reference}\" }}\n"
@@ -307,7 +307,7 @@ fn material_instance_import_resolves_shader_and_texture_properties() {
 fn graph_remains_reserved_when_package_support_is_not_compiled() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("graph.acaciadata");
-    fs::write(&source, b"type = \"Graph\"\nschema = \"acacia.graph.v1\"\n").unwrap();
+    fs::write(&source, b"type = \"Graph\"\n").unwrap();
     let context = acacia_import_test_support::requests::execute_request(
         AssetId::new(),
         source.to_string_lossy().to_string(),
@@ -352,7 +352,7 @@ fn typed_importers_name_the_field_of_a_reference_to_no_asset() {
         dir.path(),
         "material.acaciadata",
         &format!(
-            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 2\n\
+            "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\n\
              shader = \"project://assets/missing.wgsl\"\n"
         ),
     );
@@ -368,13 +368,10 @@ fn typed_importers_name_the_field_they_refuse() {
     let dir = tempfile::tempdir().unwrap();
     let importer = AcaciaDataImporter::test_default();
     for (contents, field) in [
-        (
-            format!("type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 2\n"),
-            "shader",
-        ),
+        (format!("type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\n"), "shader"),
         (
             format!(
-                "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\nschema = 2\n\
+                "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\n\
                  shader = \"project://assets/stylized.acaciadata\"\n\
                  [properties]\nalbedo_texture = {{ asset = \"\" }}\n"
             ),
@@ -382,7 +379,7 @@ fn typed_importers_name_the_field_they_refuse() {
         ),
         (
             format!(
-                "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\nschema = 2\n\
+                "type = \"{MATERIAL_SHADER_TYPE_NAME}\"\n\
                  shader = \"project://assets/stylized.wgsl\"\n\
                  [[properties]]\nkind = \"texture\"\nname = \"albedo\"\ndefault = 3\n"
             ),

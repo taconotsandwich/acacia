@@ -1,9 +1,11 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use std::{
     collections::HashMap,
     time::{Duration, Instant},
 };
 
-use acacia_asset::encode_asset_group_v1;
+use acacia_asset::encode_asset_group;
 use acacia_core::AssetState;
 use acacia_core::{AssetId, PackCompression};
 use acacia_loader::{AssetError, AssetLoader, AssetServer, Handle, LoadContext, Text, TomlCatalog};
@@ -93,7 +95,7 @@ impl DependencyGraph {
             (right, RIGHT_NAME, right_bytes.as_slice(), vec![leaf]),
             (leaf, LEAF_NAME, leaf_bytes.as_slice(), Vec::new()),
         ];
-        let encoded = encode_asset_group_v1(
+        let encoded = encode_asset_group(
             PackCompression::None,
             &entries
                 .iter()
@@ -101,8 +103,9 @@ impl DependencyGraph {
                 .collect::<Vec<_>>(),
         )
         .map_err(|error| format!("encode reviewed asset group: {error}"))?;
-        let mut catalog =
-            String::from("schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n");
+        let mut catalog = format!(
+            "schema = {FIXTURE_CATALOG_SCHEMA}\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n"
+        );
         for ((id, name, bytes, dependencies), record) in entries.into_iter().zip(encoded.records()) {
             let dependencies = dependencies
                 .iter()

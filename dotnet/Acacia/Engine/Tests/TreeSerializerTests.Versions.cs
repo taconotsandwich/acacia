@@ -45,7 +45,7 @@ public struct TreeStat
     public int bonus;
 }
 
-/// <summary>Version 1 and drops the keys it does not know, but not a newer <c>$version</c>.</summary>
+/// <summary>Uses the default version and drops unknown keys.</summary>
 [Serializable, IgnoreUnknownKeys]
 public sealed class TreeLoose
 {
@@ -53,7 +53,7 @@ public sealed class TreeLoose
 }
 
 /// <summary>Version 1 with <see cref="IUpgradable"/>, upgraded in place as a struct root.</summary>
-[Serializable]
+[Serializable, Version(1)]
 public struct TreeKeeper : IUpgradable
 {
     public int kept;
@@ -66,7 +66,7 @@ public struct TreeKeeper : IUpgradable
 }
 
 /// <summary>Asks for a type no tree field can hold.</summary>
-[Serializable]
+[Serializable, Version(1)]
 public sealed class TreeOddUpgrade : IUpgradable
 {
     void IUpgradable.Upgrade(int fromVersion, StoredFields stored) => stored.TryGet("queue", out Queue<int>? _);
@@ -79,17 +79,17 @@ internal static class Stored
 }
 
 /// <summary>
-/// <c>[Version]</c> and <see cref="IUpgradable"/>: a type whose version is not 1 stores it in
+/// <c>[Version]</c> and <see cref="IUpgradable"/>: a type with a nondefault version stores it in
 /// <c>$version</c>; a newer stored version fails a strict read and leaves a lenient one
 /// as it was; <c>Upgrade</c> runs after the known fields with every stored key.
 /// </summary>
 public partial class TreeSerializerTests
 {
     [Fact]
-    public void Versions_AVersionOneTypeStoresNoVersion()
+    public void Versions_ADefaultVersionTypeStoresNoVersion()
     {
         Assert.False(TreeSerializer.WriteTable(new TreeQuiet()).ContainsKey("$version"));
-        Assert.False(TreeSerializer.WriteTable(new TreeKeeper()).ContainsKey("$version"));
+        Assert.False(TreeSerializer.WriteTable(new TreeLoose()).ContainsKey("$version"));
     }
 
     [Fact]
@@ -150,9 +150,9 @@ public partial class TreeSerializerTests
     }
 
     [Theory]
-    [InlineData(0L)]
+    [InlineData(-1L)]
     [InlineData("2")]
-    public void Versions_AVersionIsAPositiveInteger(object version)
+    public void Versions_AVersionIsANonnegativeInteger(object version)
     {
         var table = new Dictionary<string, object> { ["$version"] = version };
 
@@ -164,36 +164,36 @@ public partial class TreeSerializerTests
     [Fact]
     public void Versions_AnUnversionedTypeRejectsANewerStoredVersion()
     {
-        var table = new Dictionary<string, object> { ["$version"] = 2L, ["value"] = 1L };
+        var table = new Dictionary<string, object> { ["$version"] = TreeReader.DefaultVersion + 1L, ["value"] = 1L };
 
         var error = Assert.Throws<TreeValueException>(() => Read<TreeQuiet>(table, TreeLoadMode.Strict));
 
-        Assert.Equal(("$version", "version 2 is newer than 1, the newest this build reads."), (error.Path, error.Detail));
+        Assert.Equal(("$version", $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this build reads."), (error.Path, error.Detail));
     }
 
     [Fact]
     public void Versions_ATypeThatIgnoresUnknownKeysStillRejectsANewerStoredVersion()
     {
-        var table = new Dictionary<string, object> { ["$version"] = 2L, ["value"] = 1L };
+        var table = new Dictionary<string, object> { ["$version"] = TreeReader.DefaultVersion + 1L, ["value"] = 1L };
 
         var error = Assert.Throws<TreeValueException>(() => Read<TreeLoose>(table, TreeLoadMode.Strict));
 
-        Assert.Equal(("$version", "version 2 is newer than 1, the newest this build reads."), (error.Path, error.Detail));
+        Assert.Equal(("$version", $"version {TreeReader.DefaultVersion + 1} is newer than {TreeReader.DefaultVersion}, the newest this build reads."), (error.Path, error.Detail));
     }
 
     [Fact]
     public void Versions_ANewerStoredVersionKeepsAnUnversionedTypesInitializersInLenientMode()
     {
-        var table = new Dictionary<string, object> { ["$version"] = 2L, ["value"] = 3L };
+        var table = new Dictionary<string, object> { ["$version"] = TreeReader.DefaultVersion + 1L, ["value"] = 3L };
 
         Assert.Equal(1, Read<TreeQuiet>(table, TreeLoadMode.Lenient).value);
         Assert.Equal(7, Read<TreeLoose>(table, TreeLoadMode.Lenient).value);
     }
 
     [Fact]
-    public void Versions_AStoredVersionOneReadsOnAnyType()
+    public void Versions_TheExplicitDefaultVersionReadsOnAnUnversionedType()
     {
-        TreeQuiet quiet = Read<TreeQuiet>(new Dictionary<string, object> { ["$version"] = 1L, ["value"] = 3L }, TreeLoadMode.Strict);
+        TreeQuiet quiet = Read<TreeQuiet>(new Dictionary<string, object> { ["$version"] = (long)TreeReader.DefaultVersion, ["value"] = 3L }, TreeLoadMode.Strict);
 
         Assert.Equal(3, quiet.value);
     }
@@ -223,7 +223,7 @@ public partial class TreeSerializerTests
     {
         TreeHero hero = Read<TreeHero>(new Dictionary<string, object> { ["level"] = 5L }, TreeLoadMode.Strict);
 
-        Assert.Equal(new[] { "upgrade 1 level 5", "load" }, hero.calls);
+        Assert.Equal(new[] { $"upgrade {TreeReader.DefaultVersion} level 5", "load" }, hero.calls);
     }
 
     [Fact]

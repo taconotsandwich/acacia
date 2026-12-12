@@ -4,11 +4,12 @@ use crate::step_catalog::tests::{catalog_step, fixture_inventory, fixture_test};
 fn benchmark_fixture(text: &str) -> String {
     let committed =
         acacia_bench::registry::BenchmarkRegistry::load(&acacia_dev_support::workspace_root().unwrap()).unwrap();
-    let mut fixture: toml::Value = toml::from_str(text).unwrap();
-    fixture
-        .as_table_mut()
-        .unwrap()
-        .insert("metrics".into(), toml::Value::try_from(&committed.metrics).unwrap());
+    let mut fixture: toml::Table = toml::from_str(text).unwrap();
+    fixture.insert(
+        "schema_version".into(),
+        i64::from(acacia_bench::registry::BENCHMARK_MANIFEST_SCHEMA).into(),
+    );
+    fixture.insert("metrics".into(), toml::Value::try_from(&committed.metrics).unwrap());
     toml::to_string(&fixture).unwrap()
 }
 
@@ -83,7 +84,6 @@ fn registered_bench_and_example_coverage_uses_metadata_feature_gates() {
     example.kind = InventoryKind::Example;
     let inventory = fixture_inventory(vec![bench, example]);
     let registry = r#"
-schema_version = 1
 sets = ["fixture-set"]
 [[targets]]
 id = "fixture-hot"
@@ -120,8 +120,7 @@ fn benchmark_coverage_rejects_unknown_packages_and_targets() {
         ("fixture", "missing", "unknown Cargo target fixture:bench:missing"),
     ] {
         let registry = format!(
-            r#"schema_version = 1
-sets = ["fixture-set"]
+            r#"sets = ["fixture-set"]
 [[targets]]
 id = "fixture-target"
 sets = ["fixture-set"]

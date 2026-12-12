@@ -14,10 +14,12 @@ enabled = ["acacia-rendering2d"]
 startup_world = "assets/worlds/main.acacia"
 "#;
 
-const SCAFFOLD_WORLD: &str = r#"[node_file]
+fn scaffold_world() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "main"
-format_version = 1
+format_version = {node_format}
 
     [[node]]
     id = "00000000-0000-0000-0000-000000000002"
@@ -47,7 +49,10 @@ BackgroundG = 0.10
 BackgroundB = 0.14
 BackgroundA = 1.0
 Priority = 0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 #[test]
 fn manifest_is_one_exact_minimal_shipping_configuration() {
@@ -81,7 +86,7 @@ fn manifest_is_one_exact_minimal_shipping_configuration() {
 
 #[test]
 fn world_attaches_the_real_rust_script_to_a_2d_node() {
-    let attached = world_with_script(SCAFFOLD_WORLD).unwrap();
+    let attached = world_with_script(&scaffold_world()).unwrap();
     let world = attached.parse::<toml::Table>().unwrap();
     let nodes = world["node"].as_array().unwrap();
     let root = nodes[0].as_table().unwrap();
@@ -149,11 +154,11 @@ fn generated_plugin_declares_its_exact_runtime_surface() {
 fn malformed_scaffolds_are_rejected() {
     assert!(pinned_manifest("[project]\nname = \"x\"\n").is_err());
     assert!(world_with_script("[node_file]\nname = \"empty\"\n").is_err());
-    let wrong_dimension = SCAFFOLD_WORLD.replacen("dimension = \"2d\"", "dimension = \"3d\"", 2);
+    let wrong_dimension = scaffold_world().replacen("dimension = \"2d\"", "dimension = \"3d\"", 2);
     assert!(world_with_script(&wrong_dimension).is_err());
     let duplicate_camera = format!(
-        "{SCAFFOLD_WORLD}\n[[node]]{}",
-        SCAFFOLD_WORLD
+        "{}\n[[node]]{}",
+        &scaffold_world()
             .split("[[node]]")
             .nth(2)
             .expect("camera node fixture")

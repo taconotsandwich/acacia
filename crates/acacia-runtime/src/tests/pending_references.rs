@@ -72,7 +72,7 @@ fn cloned_reference_table_binds_before_save_without_managed_awake() {
         header: acacia_node::file::NodeHeader {
             id: uuid::Uuid::new_v4(),
             name: "clone-save-reference".to_owned(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: acacia_node::file::NodeSettings::default(),
         },
         nodes: vec![acacia_node::file::NodeData {

@@ -10,7 +10,7 @@ fn fixture() -> (tempfile::TempDir, BundleLayout, SlotLocations) {
 }
 
 #[test]
-fn receipt_and_active_state_round_trip_v1() {
+fn receipt_and_active_state_require_the_current_schemas() {
     let (_temp, layout, slot) = fixture();
     let receipt = BundleReceipt {
         id: slot.id.clone(),
@@ -25,7 +25,22 @@ fn receipt_and_active_state_round_trip_v1() {
     write_active_atomic(&layout, &slot.id, &receipt.token).unwrap();
 
     assert_eq!(read_receipt(&slot).unwrap(), receipt);
-    assert_eq!(read_active(&layout).unwrap(), Some(slot.id));
+    assert_eq!(read_active(&layout).unwrap(), Some(slot.id.clone()));
+
+    let mut receipt_json = receipt.to_json();
+    receipt_json["schema"] = json!(RECEIPT_SCHEMA + 1);
+    fs::write(&slot.receipt_path, serde_json::to_vec(&receipt_json).unwrap()).unwrap();
+    assert_eq!(
+        read_receipt(&slot).unwrap_err(),
+        format!("unsupported bundle receipt schema in {}", slot.receipt_path.display())
+    );
+
+    let active_json = json!({"schema": ACTIVE_SCHEMA + 1, "id": slot.id.as_str()});
+    fs::write(&layout.active_path, serde_json::to_vec(&active_json).unwrap()).unwrap();
+    assert_eq!(
+        read_active(&layout).unwrap_err(),
+        format!("unsupported active bundle schema in {}", layout.active_path.display())
+    );
 }
 
 #[test]
@@ -34,10 +49,24 @@ fn metadata_rejects_unknown_fields_and_slot_mismatch() {
     fs::create_dir_all(&slot.slot_dir).unwrap();
     fs::write(
         &slot.receipt_path,
-        br#"{"schema":1,"id":"other","selector":"core","platform":"ubuntu","shape":"tree","token":"1-2","commands":["acacia"],"legacy":true}"#,
+        serde_json::to_vec(&json!({
+            "schema": RECEIPT_SCHEMA,
+            "id": "other",
+            "selector": "core",
+            "platform": "ubuntu",
+            "shape": "tree",
+            "token": "1-2",
+            "commands": ["acacia"],
+            "legacy": true,
+        }))
+        .unwrap(),
     )
     .unwrap();
-    assert!(read_receipt(&slot).unwrap_err().contains("strict v1 fields"));
+    assert!(
+        read_receipt(&slot)
+            .unwrap_err()
+            .contains("does not match the expected fields")
+    );
 }
 
 #[test]

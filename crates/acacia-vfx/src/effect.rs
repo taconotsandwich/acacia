@@ -83,7 +83,7 @@ impl Default for SubEmitterDesc {
 /// behave, and how they draw, independent of dimension and backend.
 ///
 /// An effect is authored as a `.acaciadata` document with
-/// `type = "acacia.vfx.particleeffect"` and `schema = 1`, in sections:
+/// `type = "acacia.vfx.particleeffect"` and a schema field equal to `CURRENT_SCHEMA`, in sections:
 ///
 /// | Section | Holds |
 /// |---|---|

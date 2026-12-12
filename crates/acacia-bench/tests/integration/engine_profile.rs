@@ -87,13 +87,16 @@ fn main() {
     .unwrap();
     fs::write(
         root.join("crates/acacia-engine-packages/profiles/editor/core.toml"),
-        "schema = 1\nid = \"core\"\nname = \"Core\"\npackages = []\n",
+        format!(
+            "schema = {}\nid = \"core\"\nname = \"Core\"\npackages = []\n",
+            acacia_engine_packages::EDITOR_BUILD_PROFILE_SCHEMA
+        ),
     )
     .unwrap();
     fs::write(
         root.join("benchmarks.toml"),
-        r#"schema_version = 1
-sets = ["editor"]
+        crate::test_support::registry_text(
+            r#"sets = ["editor"]
 [metrics.count]
 meaning = "counter"
 scale = 1.0
@@ -109,6 +112,8 @@ example = "play-pacing"
 cases = ["play.pacing"]
 metric = "count"
 "#,
+        )
+        .unwrap(),
     )
     .unwrap();
 

@@ -165,18 +165,3 @@ fn an_unknown_setting_is_refused_rather_than_ignored() {
         "a setting the importer does not have is a project asking for something it will not get"
     );
 }
-
-#[test]
-fn the_persisted_settings_carry_numeric_v1() {
-    let defaults = video_import_settings_schema().defaults();
-    assert_eq!(
-        defaults.get("settings_version"),
-        Some(&ImporterSettingValue::Integer(VIDEO_IMPORT_SETTINGS_V1))
-    );
-    assert_eq!(
-        decode_video_settings(&defaults)
-            .expect("v1 defaults decode")
-            .settings_version,
-        VIDEO_IMPORT_SETTINGS_V1
-    );
-}

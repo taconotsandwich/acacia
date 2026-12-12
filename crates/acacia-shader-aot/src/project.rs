@@ -99,7 +99,7 @@ pub fn compose_project_shader(
 /// without copying or separately versioning the WGSL layout declarations.
 pub fn project_shader_abi_digest() -> [u8; 32] {
     let mut hasher = Sha256::new();
-    hash_abi_field(&mut hasher, b"acacia-project-shader-abi-v1");
+    hash_abi_field(&mut hasher, b"acacia-project-shader-abi");
     for (path, source) in PUBLIC_SHADER_IMPORTS {
         hash_abi_field(&mut hasher, path.as_bytes());
         hash_abi_field(&mut hasher, source.as_bytes());

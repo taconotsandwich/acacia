@@ -44,7 +44,8 @@ Package: none. Zone: tooling.
 - `EditorPluginSession`: one running set of extensions, created with the
   function that answers host requests.
 - `LoadedEditorImage`: a loaded editor library checked against
-  `ABI_VERSION`. It owns one session from `initialize` to `shutdown`.
+  `ABI_VERSION` before the host calls another entry point. It owns one
+  session from `initialize` to `shutdown`.
 - `EditorWindow`, `ComponentEditor`, `FieldDrawer`, `EditorTool`: the
   main traits an extension implements.
 

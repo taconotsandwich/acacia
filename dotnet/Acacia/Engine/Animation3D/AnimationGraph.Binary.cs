@@ -8,7 +8,7 @@ namespace Acacia.Engine.Animation3D;
 internal static class AnimationGraphBinary
 {
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ACAG");
-    private const ushort BinaryVersion = 3;
+    private const ushort BinaryVersion = 0;
 
     internal static byte[] Write(AnimationGraphDescriptor descriptor)
     {

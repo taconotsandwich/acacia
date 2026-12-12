@@ -3,22 +3,29 @@
 // pack step reads out of the trees it ships, and how far a declaration is
 // allowed to argue with it.
 
-const PLAIN_WORLD: &str = r#"[node_file]
+fn plain_world() -> String {
+    format!(
+        r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "plain"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "20000000-0000-0000-0000-000000000001"
 name = "camera"
 order = 0
 dimension = "2d"
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
-const REFERENCE_WORLD: &str = r#"[node_file]
+fn reference_world() -> String {
+    format!(
+        r#"[node_file]
 id = "10000000-0000-0000-0000-000000000002"
 name = "references"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "20000000-0000-0000-0000-000000000002"
@@ -29,7 +36,10 @@ dimension = "2d"
 [node.refs.1]
 type_id = "7"
 fixed = [1, 2, 3, 4]
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn pack_world_for_capabilities(project_dir: &Path, world: &str) -> PackedNodeCapabilities {
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
@@ -54,7 +64,7 @@ enabled = []
 #[test]
 fn a_world_without_references_never_links_the_decoder() {
     let dir = tempfile::tempdir().unwrap();
-    let capabilities = pack_world_for_capabilities(dir.path(), PLAIN_WORLD);
+    let capabilities = pack_world_for_capabilities(dir.path(), &plain_world());
     assert_eq!(capabilities.references(), None);
     assert_eq!(
         node_reference_cargo_feature(None, &capabilities, BuildProfile::Release).unwrap(),
@@ -65,7 +75,7 @@ fn a_world_without_references_never_links_the_decoder() {
 #[test]
 fn a_world_with_references_links_the_decoder() {
     let dir = tempfile::tempdir().unwrap();
-    let capabilities = pack_world_for_capabilities(dir.path(), REFERENCE_WORLD);
+    let capabilities = pack_world_for_capabilities(dir.path(), &reference_world());
     let world = capabilities
         .references()
         .expect("a packed reference table is what the decoder is for");
@@ -83,7 +93,7 @@ fn a_world_with_references_links_the_decoder() {
 #[test]
 fn declaring_the_decoder_off_under_reference_content_is_a_hard_error() {
     let dir = tempfile::tempdir().unwrap();
-    let capabilities = pack_world_for_capabilities(dir.path(), REFERENCE_WORLD);
+    let capabilities = pack_world_for_capabilities(dir.path(), &reference_world());
     // Both profiles: the declaration is equally wrong either way, and the dev
     // loop is where it costs least to find.
     for profile in [BuildProfile::Dev, BuildProfile::Release] {

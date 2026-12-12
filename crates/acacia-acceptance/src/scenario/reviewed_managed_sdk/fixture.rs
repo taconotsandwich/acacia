@@ -1,5 +1,7 @@
 use std::cell::RefCell;
 use std::fs;
+
+use acacia_scripting_build::SDK_MANIFEST_SCHEMA;
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -115,7 +117,7 @@ impl ManagedSdkFixture {
         };
         let distribution = LoopbackDistribution::start(archive)?;
         let spec = format!(
-            "schema = 1\nsdk_version = \"{SDK_VERSION}\"\n\n[[archives]]\nhost = \"{}\"\nformat = \"tar-gz\"\nurl = \"{}\"\nsha512 = \"{advertised_sha512}\"\n",
+            "schema = {SDK_MANIFEST_SCHEMA}\nsdk_version = \"{SDK_VERSION}\"\n\n[[archives]]\nhost = \"{}\"\nformat = \"tar-gz\"\nurl = \"{}\"\nsha512 = \"{advertised_sha512}\"\n",
             reviewed_host()?,
             distribution.url(),
         );

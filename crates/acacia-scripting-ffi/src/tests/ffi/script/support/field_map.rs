@@ -3,7 +3,7 @@ use super::*;
 pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
     let mut data = Vec::new();
     data.extend_from_slice(b"ACSF");
-    data.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
+    data.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     data.extend_from_slice(&0u16.to_le_bytes());
     data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
 
@@ -114,7 +114,7 @@ pub(crate) fn write_field_map(entries: &[FieldBlobEntry], behaviors: &[(&str, u6
     std::fs::write(
         dir.join("behavior_manifest.json"),
         serde_json::to_vec(&serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA,
             "behaviors": behaviors
         }))
         .unwrap(),

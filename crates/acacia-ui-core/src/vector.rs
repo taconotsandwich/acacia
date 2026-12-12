@@ -13,7 +13,7 @@ use acacia_loader::loader::{AssetLoader, LoadContext};
 use serde::{Deserialize, Serialize};
 
 /// The version of the bytes a vector image import writes.
-pub const UI_VECTOR_IMAGE_SCHEMA_VERSION: u32 = 1;
+pub const UI_VECTOR_IMAGE_SCHEMA_VERSION: u32 = 0;
 
 /// One imported SVG drawing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

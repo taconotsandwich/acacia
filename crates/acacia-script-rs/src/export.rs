@@ -59,8 +59,8 @@ use crate::mask::Callback;
 pub use crate::registry::records::{
     AccessList, AccessName, CLAIM_AXIS_EVENT_READ, CLAIM_AXIS_RESOURCE_READ, CLAIM_AXIS_RESOURCE_WRITE, CallbackStatus,
     CallbackThunk, ConstructThunk, DataRecord, DeserializeStatus, DeserializeThunk, FieldAttribute, FieldMeta,
-    InspectorArgument, InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, SCRIPT_ABI_REVISION,
-    ScriptPresentation, ScriptRecord,
+    InspectorArgument, InspectorAttribute, InspectorValue, LayoutClaim, OptCallbackThunk, ScriptPresentation,
+    ScriptRecord,
 };
 pub use ::linkme;
 #[cfg(feature = "plugin")]

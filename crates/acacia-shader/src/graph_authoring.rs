@@ -16,9 +16,9 @@ use crate::graph_compiler::{
 /// Canonical descriptor key for Shader Graph source documents.
 pub const SHADER_GRAPH_DOMAIN_KEY: &str = "acacia.shader";
 /// Version of the authored Shader Graph domain understood by this adapter.
-pub const SHADER_GRAPH_DOMAIN_VERSION: u32 = 1;
+pub const SHADER_GRAPH_DOMAIN_VERSION: u32 = 0;
 /// Stable compiler implementation version used by graph compiler registries.
-pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph-1";
+pub const SHADER_GRAPH_COMPILER_VERSION: &str = "shader-graph";
 
 /// Stable descriptor keys used by the initial Shader Graph authoring slice.
 pub struct ShaderGraphDescriptorKeys;
@@ -284,13 +284,15 @@ fn lower(graph: &GraphDocument) -> Result<LoweredGraph, GraphCompileFailure> {
     let mut ir_nodes = Vec::new();
     let mut masters = Vec::new();
     for node in &nodes {
-        if node.kind_version != 1 {
+        if node.kind_version != acacia_graph::BUILTIN_NODE_KIND_VERSION {
             diagnostics.push(
                 GraphDiagnostic::error(
                     "shader.node_version",
                     format!(
-                        "node kind '{}': unsupported version {}; expected 1",
-                        node.kind.key, node.kind_version
+                        "node kind '{}': unsupported version {}; expected {}",
+                        node.kind.key,
+                        node.kind_version,
+                        acacia_graph::BUILTIN_NODE_KIND_VERSION
                     ),
                 )
                 .with_element(GraphElementId::Node(node.id)),

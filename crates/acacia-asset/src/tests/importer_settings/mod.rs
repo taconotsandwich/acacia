@@ -476,8 +476,8 @@ fn homogeneous_map_accepts_user_keys_and_validates_every_value() {
 }
 
 #[test]
-fn a_versioned_schema_persists_v1_but_does_not_offer_it_for_editing() {
-    let schema = ImporterSettingsSchema::new_versioned_v1([(
+fn a_versioned_schema_keeps_its_version_out_of_the_editable_fields() {
+    let schema = ImporterSettingsSchema::new_versioned([(
         "quality",
         field(
             ImporterSettingType::Integer {
@@ -490,7 +490,6 @@ fn a_versioned_schema_persists_v1_but_does_not_offer_it_for_editing() {
     .expect("valid versioned schema");
 
     let defaults = schema.defaults();
-    assert_eq!(defaults.get("settings_version"), Some(&Value::Integer(1)));
     assert_eq!(
         schema
             .editable_fields()
@@ -498,7 +497,7 @@ fn a_versioned_schema_persists_v1_but_does_not_offer_it_for_editing() {
             .collect::<Vec<_>>(),
         ["quality"]
     );
-    schema.validate(&defaults).expect("v1 validates");
+    schema.validate(&defaults).expect("default settings validate");
 
     let encoded = serde_json::to_vec(&schema).expect("serialize versioned schema");
     let decoded: ImporterSettingsSchema = serde_json::from_slice(&encoded).expect("deserialize versioned schema");
@@ -507,13 +506,12 @@ fn a_versioned_schema_persists_v1_but_does_not_offer_it_for_editing() {
 
 #[test]
 fn settings_version_is_checked_before_future_fields() {
-    let schema = ImporterSettingsSchema::new_versioned_v1([(
-        "enabled",
-        field(ImporterSettingType::Boolean, Value::Boolean(true)),
-    )])
-    .expect("valid versioned schema");
+    let schema =
+        ImporterSettingsSchema::new_versioned([("enabled", field(ImporterSettingType::Boolean, Value::Boolean(true)))])
+            .expect("valid versioned schema");
+    const UNSUPPORTED: i64 = INITIAL_SETTINGS_VERSION + 1;
     let future = ImporterSettings::new([
-        ("settings_version", Value::Integer(i64::MAX)),
+        ("settings_version", Value::Integer(UNSUPPORTED)),
         ("enabled", Value::Boolean(true)),
         ("future_field", Value::String("new".to_owned())),
     ])
@@ -523,12 +521,12 @@ fn settings_version_is_checked_before_future_fields() {
     assert_eq!(
         error,
         ImporterSettingsError::UnsupportedVersion {
-            actual: i64::MAX,
-            expected: 1,
+            actual: UNSUPPORTED,
+            expected: INITIAL_SETTINGS_VERSION,
         }
     );
     assert_eq!(
         error.to_string(),
-        format!("importer settings: unsupported version {}; expected 1", i64::MAX)
+        format!("importer settings: unsupported version {UNSUPPORTED}; expected {INITIAL_SETTINGS_VERSION}")
     );
 }

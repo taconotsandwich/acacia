@@ -88,7 +88,7 @@ impl acacia_tree::SerializationCallbacks for TreeQuiet {}
 tree_object!(
     TreeQuiet,
     "Acacia.Engine.Tests.TreeQuiet",
-    version = 1,
+    version = acacia_tree::DEFAULT_TREE_VERSION,
     upgrade = false,
     callbacks = true,
     [value]

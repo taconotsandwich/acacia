@@ -49,7 +49,7 @@ fn managed_play_imports_a_plugin_loaded_before_scripting() {
         header: acacia_node::file::NodeHeader {
             id: uuid::Uuid::new_v4(),
             name: "native-plugin-import".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: acacia_node::file::NodeSettings::default(),
         },
         nodes: vec![acacia_node::file::NodeData {

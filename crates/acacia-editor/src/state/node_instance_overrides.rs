@@ -4,7 +4,7 @@ use acacia_node::node_instance::{OVERRIDE_SCHEMA, OverrideDelta};
 
 use super::EditorStateError;
 
-pub(super) fn v1_override_delta(
+pub(super) fn read_override_delta(
     existing: Option<&acacia_binary::Table>,
     node_id: &str,
 ) -> Result<acacia_binary::Table, EditorStateError> {

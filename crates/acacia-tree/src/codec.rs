@@ -59,7 +59,7 @@ pub trait TreeObject: TreeCodec + Default {
     /// Old canonical names a stored `$type` may still give, newest first.
     const FORMER_NAMES: &'static [&'static str] = &[];
     /// The stored-data version; a tree with a smaller `$version` is upgraded on read.
-    const VERSION: i32 = 1;
+    const VERSION: i32 = crate::DEFAULT_TREE_VERSION;
     /// The id persistence keys this type by: XXH64 of [`TreeObject::NAME`], seed 0, the id
     /// the managed side derives from the same name.
     const TYPE_ID: u64 = type_id(Self::NAME);

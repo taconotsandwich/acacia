@@ -41,7 +41,7 @@ fn hostfxr_path(version: &str) -> PathBuf {
 }
 
 extern "C" fn matching_marker() -> u32 {
-    acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
+    acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION
 }
 
 extern "C" fn wrong_marker() -> u32 {
@@ -205,13 +205,13 @@ fn native_ffi_available_result_keeps_exact_marker_and_path() {
     let ConcreteProbeResult::Available { facts, owner } = result else {
         panic!("matching marker must be available");
     };
-    assert_eq!(owner(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
+    assert_eq!(owner(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION);
     assert_eq!(
         facts,
         CapabilityProbeFacts::NativeFfi {
             library_path: executable,
             loaded_symbol: NATIVE_FFI_SYMBOL.to_owned(),
-            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+            abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION,
         }
     );
 }
@@ -394,7 +394,7 @@ fn collector_probes_each_requested_supported_capability_once() {
                     CapabilityProbeFacts::NativeFfi {
                         library_path: std::env::temp_dir().join("acceptance-host"),
                         loaded_symbol: NATIVE_FFI_SYMBOL.to_owned(),
-                        abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1,
+                        abi_marker: acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION,
                     },
                     matching_marker as NativeFfiMarker,
                 )?),
@@ -505,9 +505,9 @@ fn current_process_native_ffi_probe_resolves_and_retains_exported_marker() {
     assert!(library_path.is_absolute());
     assert_eq!(library_path, &std::env::current_exe().unwrap().canonicalize().unwrap());
     assert_eq!(loaded_symbol, NATIVE_FFI_SYMBOL);
-    assert_eq!(*abi_marker, acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
+    assert_eq!(*abi_marker, acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION);
     let marker = probe.native_ffi_marker().unwrap();
-    assert_eq!(marker(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1);
+    assert_eq!(marker(), acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION);
 }
 
 #[test]

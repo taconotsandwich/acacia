@@ -98,5 +98,12 @@ fn authored() -> String {
 
 #[test]
 fn every_track_type_writes_the_document_the_managed_tests_load() {
-    assert_eq!(authored(), FIXTURE);
+    let document = authored();
+    if std::env::var("ACACIA_UPDATE_SERIALIZATION_FIXTURES").as_deref() == Ok("1") {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../dotnet/Acacia/Engine/Tests/Fixtures/timeline_every_track_type.acaciadata");
+        std::fs::write(path, &document).unwrap();
+        return;
+    }
+    assert_eq!(document, FIXTURE);
 }

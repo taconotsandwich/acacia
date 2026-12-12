@@ -6,12 +6,12 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use super::access::{owner, with_instance};
 
 const SNAPSHOT_MAGIC: &[u8; 4] = b"ACBS";
-const SNAPSHOT_V1: u16 = 1;
+pub(super) const SNAPSHOT_VERSION: u16 = 0;
 
 pub(super) fn encode_snapshot(graph_revision: u64, snapshot: &BehaviorSnapshot) -> Result<Vec<u8>, StatusCode> {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(SNAPSHOT_MAGIC);
-    bytes.extend_from_slice(&SNAPSHOT_V1.to_le_bytes());
+    bytes.extend_from_slice(&SNAPSHOT_VERSION.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.extend_from_slice(&graph_revision.to_le_bytes());
     push_nullable_string(&mut bytes, snapshot.current_state())?;

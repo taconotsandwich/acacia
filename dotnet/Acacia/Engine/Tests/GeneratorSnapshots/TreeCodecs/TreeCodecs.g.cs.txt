@@ -46,7 +46,7 @@ namespace Acacia.Generated
 
         private static void R_0(ref global::SnapshotTree.Burn value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
-            if (!r.Version(table, 1, out _))
+            if (!r.Version(table, 0, out _))
                 return;
             int found = reserved;
             object v;
@@ -145,7 +145,7 @@ namespace Acacia.Generated
 
         private static void R_2(ref global::SnapshotTree.Range<int> value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
-            if (!r.Version(table, 1, out _))
+            if (!r.Version(table, 0, out _))
                 return;
             int found = reserved;
             object v;
@@ -213,7 +213,7 @@ namespace Acacia.Generated
 
         private static void R_3(ref global::SnapshotTree.Stats value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
-            if (!r.Version(table, 1, out _))
+            if (!r.Version(table, 0, out _))
                 return;
             int found = reserved;
             object v;
@@ -273,7 +273,7 @@ namespace Acacia.Generated
 
         private static void R_4(ref global::SnapshotTree.Upgrade value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
-            if (!r.Version(table, 1, out _))
+            if (!r.Version(table, 0, out _))
                 return;
             int found = reserved;
             object v;
@@ -368,7 +368,7 @@ namespace Acacia.Generated
 
         private static void R_5(ref global::SnapshotTree.WeaponData value, Dictionary<string, object> table, TreeReader r, int reserved)
         {
-            if (!r.Version(table, 1, out _))
+            if (!r.Version(table, 0, out _))
                 return;
             int found = reserved;
             object v;

@@ -6,10 +6,12 @@ pub(super) const WORLD_ID: &str = "81000000-0000-4000-8000-000000000001";
 pub(super) const WORLD_PATH: &str = "assets/worlds/main.acacia";
 pub(super) const WORLD_ROOT_ID: &str = "81000000-0000-4000-8000-000000000010";
 
-pub(super) const EXPECTED_SAVED_WORLD: &str = r#"[node_file]
+pub(super) fn expected_saved_world() -> String {
+    format!(
+        r#"[node_file]
 id = "81000000-0000-4000-8000-000000000001"
 name = "main"
-format_version = 1
+format_version = {node_format}
 
 [node_file.settings]
 
@@ -69,4 +71,7 @@ scale = [
     1.0,
     1.0,
 ]
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}

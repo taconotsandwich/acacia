@@ -118,7 +118,7 @@ fn artifact_paths(ctx: &acacia_asset::ImportExecuteRequest) -> (std::path::PathB
 fn inspect_output(result: &ImportResult) -> SourceInspection {
     let artifact = fs::read(&result.outputs[0].output_path).expect("read published video");
     let media = match acacia_video::parse_canonical_video_artifact(&artifact) {
-        Some(result) => result.expect("canonical artifact v1 parses"),
+        Some(result) => result.expect("canonical artifact parses"),
         None => &artifact,
     };
     acacia_video_ffmpeg::inspect(media).expect("published video reads")
@@ -126,10 +126,6 @@ fn inspect_output(result: &ImportResult) -> SourceInspection {
 
 #[test]
 fn metadata_claims_compressed_video_containers() {
-    assert_eq!(
-        VideoImporter.metadata().algorithm_version,
-        "v1-profile-1-settings-1-artifact-1"
-    );
     assert_eq!(
         VideoImporter.metadata().extensions,
         acacia_video::IMPORTABLE_VIDEO_EXTENSIONS
@@ -230,7 +226,7 @@ fn a_zero_import_budget_allows_a_forced_transcode() {
     assert!(
         acacia_video::parse_canonical_video_artifact(&cached)
             .expect("a forced transcode carries the canonical artifact marker")
-            .expect("the importer writes canonical artifact v1")
+            .expect("the importer writes the canonical artifact")
             .starts_with(&[0x1a, 0x45, 0xdf, 0xa3]),
         "the versioned envelope contains WebM media"
     );

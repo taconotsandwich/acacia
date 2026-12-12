@@ -33,7 +33,7 @@ public sealed class ShippedAssemblyMetadata
         DataManifestJson = dataManifestJson;
         DescriptorManifestJson = descriptorManifestJson;
         BehaviorTaskManifestJson = behaviorTaskManifestJson;
-        ZoneSchemaManifestJson = zoneSchemaManifestJson ?? "{\"schemaVersion\":1,\"schemas\":[]}";
+        ZoneSchemaManifestJson = zoneSchemaManifestJson ?? ShippedMetadataCompiler.EmptyZoneSchemaManifest;
         TypeFingerprints = canonical.ScriptTypes
             .Select(type => new ShippedMetadataTypeFingerprint(
                 type.FullName,

@@ -59,15 +59,15 @@ pub use authoring::{
 mod test_allocation;
 
 pub use artifact::{
-    CANONICAL_VIDEO_ARTIFACT_MAGIC, CANONICAL_VIDEO_ARTIFACT_V1, canonical_video_artifact_header_v1,
-    encode_canonical_video_artifact_v1, parse_canonical_video_artifact,
+    CANONICAL_VIDEO_ARTIFACT_MAGIC, CANONICAL_VIDEO_ARTIFACT_VERSION, canonical_video_artifact_header,
+    encode_canonical_video_artifact, parse_canonical_video_artifact,
 };
 pub use audio_settings::VideoAudioSettings;
 pub use clip::{IMPORTABLE_VIDEO_EXTENSIONS, VIDEO_LOADER_EXTENSIONS, VideoClip, VideoClipLoader, VideoMetadata};
 pub use control::VideoSurface;
 pub use decode::registry::{
     BackendId, BackendPolicy, BackendRegistry, DeclineReason, Declined, DecodeBackend, DecodeOptions, DecodeRequest,
-    Selection, SelectionError, Unsupported, VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1,
+    Selection, SelectionError, Unsupported, VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_VERSION,
 };
 pub use decode::{
     AudioTrack, ColorMatrix, ColorPrimaries, ColorRange, CropRect, DecodeInterrupt, Demuxer, DisplayGeometry,
@@ -77,7 +77,7 @@ pub use decode::{
 };
 pub use error::{PlaybackError, VideoErrorCategory};
 pub use events::{
-    VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_V1, VideoEvent, VideoEventKind, VideoEventQueue,
+    VIDEO_EVENT_CAPACITY, VIDEO_EVENT_DISCRIMINANTS_VERSION, VideoEvent, VideoEventKind, VideoEventQueue,
     flush_video_events, publish_video_event_to_queue, video_event_spec,
 };
 pub use filesystem::{FilesystemSources, VideoFilesystemSettings};
@@ -94,7 +94,7 @@ pub use source::{FileSource, MemorySource, VideoSource};
 pub use stream::StreamState;
 
 /// Version accepted before video ABI records are written or interpreted.
-pub const VIDEO_MANAGED_ABI_V1: u32 = 1;
+pub const VIDEO_MANAGED_ABI_VERSION: u32 = 0;
 
 /// The media contract moves as one version, and this is where that is stated.
 ///
@@ -112,9 +112,9 @@ pub const VIDEO_MANAGED_ABI_V1: u32 = 1;
 /// through one ABI handshake, so four numbers it could compare separately
 /// would be four chances to accept three quarters of a contract.
 const _: () = {
-    assert!(VIDEO_EVENT_DISCRIMINANTS_V1 == VIDEO_MANAGED_ABI_V1);
-    assert!(VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_V1 == VIDEO_MANAGED_ABI_V1);
-    assert!(CANONICAL_VIDEO_ARTIFACT_V1 == VIDEO_MANAGED_ABI_V1);
+    assert!(VIDEO_EVENT_DISCRIMINANTS_VERSION == VIDEO_MANAGED_ABI_VERSION);
+    assert!(VIDEO_BACKEND_CAPABILITY_IDENTIFIERS_VERSION == VIDEO_MANAGED_ABI_VERSION);
+    assert!(CANONICAL_VIDEO_ARTIFACT_VERSION == VIDEO_MANAGED_ABI_VERSION);
 };
 
 #[cfg(feature = "ui")]

@@ -16,7 +16,7 @@ namespace Acacia.Engine.Timeline;
 /// </para>
 /// <code>
 /// {
-///   "schema":      "acacia.timeline.v1",
+///   "schema":      "acacia.timeline",
 ///   "duration":    double,
 ///   "bindings":    IReadOnlyList&lt;IReadOnlyDictionary&lt;string, object&gt;&gt; {
 ///                    "id":       string,
@@ -56,9 +56,9 @@ public static partial class TimelineTomlLoader
         ArgumentNullException.ThrowIfNull(timeline);
         RejectUnknownKeys(timeline, "schema", "duration", "bindings", "tracks", "markers", "groups");
         string schema = ReadString(timeline, "schema");
-        if (!string.Equals(schema, TimelineDefinition.V1Schema, StringComparison.Ordinal))
+        if (!string.Equals(schema, TimelineDefinition.SchemaId, StringComparison.Ordinal))
             throw new FormatException(
-                $"timeline TOML: schema must be '{TimelineDefinition.V1Schema}'");
+                $"timeline TOML: schema must be '{TimelineDefinition.SchemaId}'");
         float duration = ReadFloat(timeline, "duration");
 
         var bindings = new List<TimelineBindingSlot>();

@@ -22,7 +22,8 @@ fn game_view_state_round_trips_per_project_beside_the_scene_view_state() {
     let root = temp.path().join("project-a");
     let scene = paths.scene_view_file(&root);
     std::fs::create_dir_all(scene.parent().unwrap()).unwrap();
-    std::fs::write(&scene, "schema = 1\nmode = \"2d\"\n").unwrap();
+    let unrelated_state = "mode = \"2d\"\n";
+    std::fs::write(&scene, unrelated_state).unwrap();
     let mut session = open(&root, &paths);
     session
         .upsert_game_view_custom(None, "Portrait", GameViewSize::Aspect { width: 3, height: 5 })
@@ -31,7 +32,7 @@ fn game_view_state_round_trips_per_project_beside_the_scene_view_state() {
     let expected = session.snapshot().presentation.game_view;
     let restored = open(&root, &paths);
     assert_eq!(restored.snapshot().presentation.game_view, expected);
-    assert_eq!(std::fs::read_to_string(&scene).unwrap(), "schema = 1\nmode = \"2d\"\n");
+    assert_eq!(std::fs::read_to_string(&scene).unwrap(), unrelated_state);
     let other = open(&temp.path().join("project-b"), &paths);
     assert_eq!(other.game_view_size(), GameViewSize::Free);
     assert_eq!(other.snapshot().presentation.game_view.scale, GameViewScale::Fit);

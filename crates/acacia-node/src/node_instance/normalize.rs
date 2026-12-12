@@ -10,7 +10,7 @@
 //!
 //! ```toml
 //! [node.overrides]
-//! schema = 1                       # required schema
+//! schema = <OVERRIDE_SCHEMA>       # required schema
 //!
 //! [node.overrides.components.Health]      # root component field deltas
 //! max_hp = 50

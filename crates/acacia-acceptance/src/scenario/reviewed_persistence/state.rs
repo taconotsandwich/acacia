@@ -112,7 +112,7 @@ pub(in crate::scenario) fn apply_slot(
 }
 
 pub(in crate::scenario) fn live_projection_digest(state: &LivePersistenceState) -> EvidenceDigest {
-    let mut bytes = b"acacia-persistence-live-projection\0v1".to_vec();
+    let mut bytes = b"acacia-persistence-live-projection\0".to_vec();
     push_string(&mut bytes, &state.level);
     bytes.extend_from_slice(&state.score.to_le_bytes());
     bytes.extend_from_slice(&state.health.to_le_bytes());

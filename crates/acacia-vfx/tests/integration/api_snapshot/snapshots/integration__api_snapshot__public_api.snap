@@ -500,7 +500,7 @@ pub const CAPABILITIES: &[Capability] = &[
 ];
 
 // ==== CURRENT_SCHEMA ====
-pub const CURRENT_SCHEMA: u32 = 1;
+pub const CURRENT_SCHEMA: u32 = 0;
 
 // ==== Capability ====
 #[derive(Debug, Clone, Copy)]

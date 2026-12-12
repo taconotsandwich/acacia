@@ -7,7 +7,7 @@ use super::component_tables::{node_components_active, normalize_active_component
 use super::console::ConsoleEntry;
 use super::node_graph_state::{next_duplicate_node_name_in, next_sibling_order_in};
 use super::node_instance_overrides::{
-    prune_overrides, remove_override_owner, set_override_owner_removed, set_override_owner_table, v1_override_delta,
+    prune_overrides, read_override_delta, remove_override_owner, set_override_owner_removed, set_override_owner_table,
 };
 use super::node_placement::{DimensionEdgeFraming, NewNodeParent};
 use super::node_validation::{transform_2d_from_transform_3d, validate_node_name, validate_node_transform};
@@ -381,7 +381,7 @@ impl EditorState {
             .iter()
             .position(|node| node.id == root)
             .ok_or_else(|| EditorStateError::InvalidNodeId(root.clone()))?;
-        let mut overrides = v1_override_delta(self.nodes[index].overrides.as_ref(), &root)?;
+        let mut overrides = read_override_delta(self.nodes[index].overrides.as_ref(), &root)?;
         remove_override_owner(&mut overrides, &key, "components", DISABLED_COMPONENT_KEY);
         set_override_owner_removed(
             &mut overrides,

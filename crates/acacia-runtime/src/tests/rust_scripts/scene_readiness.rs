@@ -1,3 +1,7 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_app::MinimalPlugins;
 use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::WorldAccess;
@@ -65,7 +69,7 @@ fn observe_scene_asset(key: &str) -> Vec<(&'static str, bool)> {
     super::wire_native_rust_scripts(&mut app).unwrap();
     let asset = AssetId::new();
     let catalog = TomlCatalog::from_toml(&format!(
-        r#"schema = 1
+        r#"schema = {FIXTURE_CATALOG_SCHEMA}
 [[groups]]
 id = 1
 file = "resident.bin"
@@ -93,7 +97,7 @@ keys = ["project://assets/scene-text.txt"]
         r#"[node_file]
 id = "{}"
 name = "Ready lifecycle"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "{node}"
 name = "Probe"

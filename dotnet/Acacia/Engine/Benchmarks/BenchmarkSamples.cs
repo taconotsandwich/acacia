@@ -101,7 +101,7 @@ internal static class BenchmarkSamples
         if (!startupPath.StartsWith(prefix, StringComparison.Ordinal))
             throw new InvalidOperationException("Startup world escapes the sample root.");
         string startupWorld = ReadNonempty(startupPath, "startup world");
-        RequireStartupWorldV1(startupWorld, startupPath);
+        RequireStartupWorldFormat(startupWorld, startupPath);
         return new SampleText(manifest, registry, startupWorld);
     }
 
@@ -109,7 +109,8 @@ internal static class BenchmarkSamples
     {
         string headPath = Path.Combine(root, "imports", "assets.registry");
         string head = ReadNonempty(headPath, "project import HEAD");
-        const string prefix = "schema = 1\ngeneration_sha256 = \"";
+        const string ImportStoreSchema = "0";
+        const string prefix = "schema = " + ImportStoreSchema + "\ngeneration_sha256 = \"";
         const string suffix = "\"\n";
         if (!head.StartsWith(prefix, StringComparison.Ordinal)
             || !head.EndsWith(suffix, StringComparison.Ordinal))
@@ -186,9 +187,9 @@ internal static class BenchmarkSamples
         throw new InvalidOperationException($"{path} has no valid build.startup_world.");
     }
 
-    private static void RequireStartupWorldV1(string world, string path)
+    private static void RequireStartupWorldFormat(string world, string path)
     {
-        const string NodeFileFormatV1 = "1";
+        const string NodeFileFormat = "0";
         bool inNodeFile = false;
         foreach (string rawLine in world.Split('\n'))
         {
@@ -203,10 +204,10 @@ internal static class BenchmarkSamples
 
             int equals = line.IndexOf('=');
             string value = equals >= 0 ? line[(equals + 1)..].Trim() : string.Empty;
-            if (string.Equals(value, NodeFileFormatV1, StringComparison.Ordinal))
+            if (string.Equals(value, NodeFileFormat, StringComparison.Ordinal))
                 return;
             throw new InvalidOperationException(
-                $"Startup world {path} node file: unsupported version {value}; expected {NodeFileFormatV1}.");
+                $"Startup world {path} node file: unsupported version {value}; expected {NodeFileFormat}.");
         }
         throw new InvalidOperationException($"Startup world {path} node file: version is missing.");
     }

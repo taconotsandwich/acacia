@@ -113,7 +113,10 @@ fn custom_profile_file_and_package_list_use_the_same_resolved_build_plan() {
     let path = temp.path().join("custom.toml");
     std::fs::write(
         &path,
-        "schema = 1\nid = \"custom\"\nname = \"Custom\"\npackages = [\"acacia-rendering2d\", \"acacia-input\"]\n",
+        format!(
+            "schema = {}\nid = \"custom\"\nname = \"Custom\"\npackages = [\"acacia-rendering2d\", \"acacia-input\"]\n",
+            acacia_engine_packages::EDITOR_BUILD_PROFILE_SCHEMA
+        ),
     )
     .unwrap();
     let from_file = resolve_bundle_selector(temp.path(), path.to_str().unwrap()).unwrap();

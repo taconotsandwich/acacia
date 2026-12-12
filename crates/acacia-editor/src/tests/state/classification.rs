@@ -1,3 +1,5 @@
+use acacia_node::{NODE_FILE_FORMAT as NODE_FORMAT, node_instance::OVERRIDE_SCHEMA};
+
 use super::*;
 use crate::state::{EditorState, Node};
 use acacia_api_desc::{ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, FieldType};
@@ -161,9 +163,26 @@ fn rename_updates_disk_open_world_and_cached_instance_overrides_with_undo() {
     let path = temp.path().join("assets/enemy.acacia");
     let source = "[node.components.Tags]\nnames = [\"Enemy.Boss\"]\n";
     std::fs::write(&path, source).unwrap();
-    state.nodes[0].overrides =
-        Some(toml::from_str("schema = 1\n[components.Tags]\nnames = [\"Enemy.Boss\"]\n").unwrap());
-    let mut cached: acacia_node::NodeFile = toml::from_str("[node_file]\nformat_version = 1\nid = \"00000000-0000-0000-0000-000000000001\"\nname = \"Enemy\"\n[[node]]\nid = \"00000000-0000-0000-0000-000000000002\"\nname = \"Enemy\"\ndimension = \"general\"\n[node.components.Tags]\nnames = [\"Enemy.Boss\"]\n").unwrap();
+    state.nodes[0].overrides = Some(
+        toml::from_str(&format!(
+            "schema = {OVERRIDE_SCHEMA}\n[components.Tags]\nnames = [\"Enemy.Boss\"]\n"
+        ))
+        .unwrap(),
+    );
+    let mut cached: acacia_node::NodeFile = toml::from_str(&format!(
+        r#"[node_file]
+format_version = {NODE_FORMAT}
+id = "00000000-0000-0000-0000-000000000001"
+name = "Enemy"
+[[node]]
+id = "00000000-0000-0000-0000-000000000002"
+name = "Enemy"
+dimension = "general"
+[node.components.Tags]
+names = ["Enemy.Boss"]
+"#
+    ))
+    .unwrap();
     cached.nodes[0].overrides = Some(added_node_tags(true));
     rewrite_source(&mut cached, "Enemy", "Enemy").unwrap();
     state.node_asset_sources.insert("cached".into(), cached);
@@ -218,7 +237,7 @@ fn instance_tags_and_filters_store_root_field_overrides_and_revert() {
     let source: acacia_node::NodeFile = toml::from_str(&format!(
         r#"
 [node_file]
-format_version = 1
+format_version = {NODE_FORMAT}
 id = "{}"
 name = "Enemy"
 [[node]]
@@ -295,7 +314,7 @@ fn added_node_tags(canonical: bool) -> acacia_binary::Table {
     };
     toml::from_str(&format!(
         r#"
-schema = 1
+schema = {OVERRIDE_SCHEMA}
 [[structural.added_nodes]]
 id = "00000000-0000-0000-0000-000000000003"
 name = "Added enemy"

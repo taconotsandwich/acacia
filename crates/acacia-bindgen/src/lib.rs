@@ -25,4 +25,4 @@ pub use api_sources::{API_SOURCE_DIRS, ApiDescriptor};
 pub use loader::{ApiModel, LoadError};
 pub use schema::*;
 
-pub const WEB_MANAGED_ABI_V1: i32 = 1;
+pub const WEB_MANAGED_ABI_VERSION: i32 = 0;

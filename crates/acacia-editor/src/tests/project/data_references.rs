@@ -33,7 +33,7 @@ fn ability_manifest() -> String {
     let effect = reference_type_json("Game.IEffect<Game.Fire>", &[BURN_FIRE]);
     format!(
         r#"{{
-    "schemaVersion": 1,
+    "schemaVersion": {DATA_MANIFEST_SCHEMA},
     "types": [{{
         "fullName": "Game.AbilityData",
         "name": "AbilityData",

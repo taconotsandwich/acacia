@@ -1,7 +1,7 @@
 [node_file]
 id = "a82c6e31-79e0-4d1e-b116-3b1ad7c51a39"
 name = "Browser Capture"
-format_version = 1
+format_version = 0
 
 [[node]]
 id = "ba9bdd65-e91e-43c8-9d0c-7d6fa03b8389"

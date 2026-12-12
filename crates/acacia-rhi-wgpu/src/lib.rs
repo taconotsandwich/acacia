@@ -28,6 +28,9 @@ mod vulkan_interop;
 #[path = "tests/headless_tests/mod.rs"]
 mod headless_tests;
 
+/// The supported format of the wgpu shader ABI header.
+pub const WGPU_SHADER_ABI_VERSION: u32 = 0;
+
 #[cfg(any(feature = "authoring", test))]
 pub use abi::encode_wgpu_backend_abi;
 pub use abi::{WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap, decode_wgpu_backend_abi};

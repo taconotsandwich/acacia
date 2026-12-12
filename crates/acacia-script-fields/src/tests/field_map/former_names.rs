@@ -176,7 +176,7 @@ fn parse_scripts_with_former_names(
         )
     };
     let manifest = format!(
-        r#"{{"schemaVersion":1,"behaviors":[{},{}]}}"#,
+        r#"{{"schemaVersion":{BEHAVIOR_MANIFEST_SCHEMA},"behaviors":[{},{}]}}"#,
         row("Game.Walker", walker),
         row("Game.Runner", runner)
     );

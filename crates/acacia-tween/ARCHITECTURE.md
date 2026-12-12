@@ -27,7 +27,7 @@ Package: `acacia-tweening`. Zone: runtime.
 | `runtime::ui_tracks` | With `ui`: `TweenUiMotionHost`, which runs UI CSS transitions and animations as tracks in `UiTrackBank` |
 | `adapters` | Audio voice volume and pitch, camera field of view and orthographic size, and renderer material parameters, each behind its feature |
 | `output` | Hidden: `OutputState` values a tween writes for a callback or a script to read; `output::registry` with `script-bridge` |
-| `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the ATB1 binding transport); `TweenClip::serialize` and `TweenClip::deserialize` over versioned JSON |
+| `wire`, `serialization` | Hidden `wire` decoder shared with the C ABI (`wire::bindings` decodes the binding transport); `TweenClip::serialize` and `TweenClip::deserialize` over versioned JSON |
 | `arena`, `capacity`, `time`, `value_ops`, `measurement` | Preallocated generational `Arena`; `TweenCapacity` and `TweenStatistics`; cycle sampling; `acacia_value::Value` shape helpers; opt-in counters |
 
 ## Key types
@@ -116,7 +116,7 @@ Package: `acacia-tweening`. Zone: runtime.
 - `ui`: installs the `UiMotionPort` and orders the late advance between
   `UI_PRE_STYLE_SET` and `UI_STYLE_SET`. Turned on by the matching
   `acacia` and `acacia-runtime` package features and editors.
-- `script-bridge`: managed callbacks and outputs, the ATB1 binding decoder
+- `script-bridge`: managed callbacks and outputs, the binding decoder
   and managed observers; always on through `acacia-tween-ffi`.
 - `profiler`: profiler scopes and gauges. `measurement`: per-stage
   counters for investigation builds. `test-fixtures`: UI crates for the
@@ -125,7 +125,7 @@ Package: `acacia-tweening`. Zone: runtime.
 ## Testing
 
 - `src/tests/` holds unit tests for the arena, placements, handles,
-  outputs, runtime internals and the ATB1 decoder.
+  outputs, runtime internals and the binding decoder.
 - `tests/integration/` is the one shared integration binary (snapshots in
   `tests/integration/snapshots`, property tests with `proptest`). Each
   other file in `tests/` is its own binary: all but `ui_image_targets`

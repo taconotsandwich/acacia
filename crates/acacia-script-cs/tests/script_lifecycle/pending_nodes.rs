@@ -178,7 +178,7 @@ fn with_pending_spawn_fixture(body: impl FnOnce(&mut World, &PendingSpawnFixture
         r#"[node_file]
 id = "{tree_id}"
 name = "Pending Parent"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{node_id}"

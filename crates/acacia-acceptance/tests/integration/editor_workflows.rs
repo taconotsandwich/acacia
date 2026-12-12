@@ -9,7 +9,7 @@ use acacia_editor::{
     state::AssetLifecycleState,
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
-use acacia_script_fields::field_map::{FIELD_MAP_V1, FieldBlobEntry, seal_script_layout_fingerprint};
+use acacia_script_fields::field_map::{FIELD_MAP_VERSION, FieldBlobEntry, seal_script_layout_fingerprint};
 use std::collections::BTreeMap;
 
 mod assets;
@@ -18,7 +18,7 @@ mod host_jobs;
 mod instances;
 mod project_scripts;
 
-use headless_world::EMITTER_PREFAB_TOML;
+use headless_world::emitter_prefab_toml;
 
 struct EditorFixture {
     host: EditorHost,
@@ -78,7 +78,7 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
     .unwrap();
     let mut field_map = Vec::new();
     field_map.extend_from_slice(b"ACSF");
-    field_map.extend_from_slice(&FIELD_MAP_V1.to_le_bytes());
+    field_map.extend_from_slice(&FIELD_MAP_VERSION.to_le_bytes());
     field_map.extend_from_slice(&0u16.to_le_bytes());
     field_map.extend_from_slice(&1u16.to_le_bytes());
     field_map.extend_from_slice(&type_id.to_le_bytes());
@@ -95,7 +95,8 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
     std::fs::write(
         manifest_dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"{full_name}","name":"{name}","typeId":{type_id},"callbackMask":0,"dimension":"general"}}]}}"#
+            r#"{{"schemaVersion":{schema},"behaviors":[{{"fullName":"{full_name}","name":"{name}","typeId":{type_id},"callbackMask":0,"dimension":"general"}}]}}"#,
+            schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
         ),
     )
     .unwrap();

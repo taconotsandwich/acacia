@@ -420,7 +420,7 @@ fn bytes_from_another_schema_version_are_refused() {
     let bytes = typed_payload::encode(
         CompiledUiDocument::TYPE_NAME,
         &PayloadRef {
-            schema_version: u32::MAX,
+            schema_version: COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
             document: &parts,
         },
     )
@@ -430,7 +430,7 @@ fn bytes_from_another_schema_version_are_refused() {
     assert_eq!(
         error,
         CompiledUiDocumentError::UnsupportedSchemaVersion {
-            found: u32::MAX,
+            found: COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1,
             expected: COMPILED_UI_DOCUMENT_SCHEMA_VERSION,
         }
     );
@@ -438,14 +438,14 @@ fn bytes_from_another_schema_version_are_refused() {
         error.to_string(),
         format!(
             "compiled ui document: unsupported version {}; expected {COMPILED_UI_DOCUMENT_SCHEMA_VERSION}",
-            u32::MAX
+            COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1
         )
     );
 }
 
 #[test]
 fn stale_schema_is_reported_before_decoding_its_different_body_layout() {
-    let version = u32::MAX;
+    let version = COMPILED_UI_DOCUMENT_SCHEMA_VERSION + 1;
     let bytes = typed_payload::encode(CompiledUiDocument::TYPE_NAME, &(version, ())).unwrap();
     assert_eq!(
         CompiledUiDocument::from_bytes(&bytes).unwrap_err(),

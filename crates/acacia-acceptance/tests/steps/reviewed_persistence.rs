@@ -107,7 +107,7 @@ fn failed_load_preserves_slot(world: &mut AcceptanceWorld) {
     );
 }
 
-#[cucumber::given("the save slot contains a structurally valid maximum-schema container with recorded digest D")]
+#[cucumber::given("the save slot contains a structurally valid newer-schema container with recorded digest D")]
 fn unsupported_schema_save_slot(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
         world.prepare_reviewed_persistence_given(ReviewedPersistenceGiven::UnsupportedSchemaSaveSlot),
@@ -121,7 +121,7 @@ fn load_unsupported_schema_save(world: &mut AcceptanceWorld) {
     );
 }
 
-#[cucumber::then("a typed unsupported-schema error identifies the maximum schema version")]
+#[cucumber::then("a typed unsupported-schema error identifies the newer schema version")]
 fn unsupported_schema_error(world: &mut AcceptanceWorld) {
     crate::steps::require_reviewed_step(
         world.record_reviewed_persistence_then(ReviewedPersistenceAssertion::UnsupportedSchemaError),

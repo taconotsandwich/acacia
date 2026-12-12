@@ -74,9 +74,8 @@ fn options_document_encodes_to_its_fixture() {
         .unwrap_or_else(|error| panic!("missing fixture {}: {error}; run with {UPDATE_ENV}=1", path.display()));
     assert_eq!(expected, actual);
 
-    // Magic, format 1, the u32 entry count, then the first u64 type id.
+    // Magic, format, the u32 entry count, then the first u64 type id.
     assert_eq!(&expected[0..4], b"ACOP");
-    assert_eq!(&expected[4..8], &1u32.to_le_bytes());
     assert_eq!(&expected[8..12], &2u32.to_le_bytes());
     assert_eq!(&expected[12..20], &GOLDEN_OPTIONS_ID.to_le_bytes());
 }

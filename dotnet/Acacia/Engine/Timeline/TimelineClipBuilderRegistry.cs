@@ -28,7 +28,7 @@ internal delegate TimelineClip TimelineClipBuilder(
 /// <summary>
 /// Extension hook for user-defined timeline track types. Plugins register a
 /// <see cref="TimelineClipBuilder"/> for their custom <c>type</c> name; built-in track
-/// names are reserved and always use the canonical v1 clip shape.
+/// names are reserved and always use the canonical clip shape.
 /// </summary>
 /// <remarks>
 /// The runtime <see cref="TimelineRegistry"/> handles the orthogonal concern of binder

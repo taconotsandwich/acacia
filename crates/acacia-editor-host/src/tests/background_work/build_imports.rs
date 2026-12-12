@@ -83,9 +83,8 @@ fn pack_imported_content_child() {
         .unwrap_or_else(|error| panic!("failed to load import store: {error}"));
     let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
     let bytes = store.read_output(&target, asset.id()).unwrap().unwrap();
-    let group =
-        acacia_asset::encode_asset_group_v1(acacia_core::PackCompression::None, &[(asset.id(), bytes.as_slice())])
-            .unwrap();
+    let group = acacia_asset::encode_asset_group(acacia_core::PackCompression::None, &[(asset.id(), bytes.as_slice())])
+        .unwrap();
     std::fs::write(root.join("built.group"), group.as_bytes()).unwrap();
 }
 
@@ -230,7 +229,7 @@ fn player_build_waits_for_import_and_packs_its_published_content() {
     assert!(result.is_ok(), "build raced the editor importer: {result:?}");
     assert!(imports_deferred, "new imports must wait until the build finishes");
     let bytes = std::fs::read(fixture.temp.path().join("built.group")).unwrap();
-    let group = acacia_asset::AssetGroupV1::from_bytes(&bytes).unwrap();
+    let group = acacia_asset::AssetGroup::from_bytes(&bytes).unwrap();
     let store = acacia_asset::ProjectImportStore::open(fixture.temp.path()).unwrap();
     let asset = store.registry().lookup_by_path("assets/late.txt").unwrap();
     assert_eq!(group.encoded_asset(asset.id()).unwrap(), b"imported content");

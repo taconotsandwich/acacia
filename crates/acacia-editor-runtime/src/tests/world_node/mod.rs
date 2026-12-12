@@ -169,7 +169,7 @@ fn single_root_node_file(name: &str) -> NodeFile {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: name.to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {

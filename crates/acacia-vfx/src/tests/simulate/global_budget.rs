@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use crate::budget::VfxBudget;
 use crate::effect::{SubEmitterDesc, SubEmitterEventDesc};
@@ -106,7 +108,7 @@ fn children_and_retained_inactive_particles_share_the_budget() {
     world.resource_mut::<AssetServer>().add_catalog(
         acacia_loader::catalog::TomlCatalog::from_toml(&format!(
             r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 [[entries]]
 asset_id = "{child_id}"
 type_name = "acacia.vfx.particleeffect"

@@ -102,7 +102,8 @@ struct TomlCatalogFile {
 }
 
 #[cfg(any(feature = "authoring", test))]
-const TOML_CATALOG_SCHEMA_V1: u32 = 1;
+/// The stored schema of a development TOML catalog.
+pub const TOML_CATALOG_SCHEMA: u32 = 0;
 
 /// A debug-format catalog backed by TOML. Suitable for development builds.
 #[cfg(any(feature = "authoring", test))]
@@ -120,9 +121,9 @@ impl TomlCatalog {
     /// Parse a `TomlCatalog` from a TOML string.
     pub fn from_toml(s: &str) -> Result<TomlCatalog, toml::de::Error> {
         let file: TomlCatalogFile = toml::from_str(s)?;
-        if file.schema != TOML_CATALOG_SCHEMA_V1 {
+        if file.schema != TOML_CATALOG_SCHEMA {
             return Err(toml::de::Error::custom(format!(
-                "catalog: unsupported version {}; expected {TOML_CATALOG_SCHEMA_V1}",
+                "catalog: unsupported version {}; expected {TOML_CATALOG_SCHEMA}",
                 file.schema
             )));
         }

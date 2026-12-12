@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use crate::clip::streaming::{ClipSegment, ClipSegmentLoader};
 use crate::clip_source::{ClipSamplingContext, ClipSamplingScratch};
@@ -29,7 +31,7 @@ fn restarting_a_state_drops_its_held_pose_while_the_first_segment_is_pending() {
     let second = &baked.segments[1];
     server.add_catalog(
         TomlCatalog::from_toml(&format!(
-            "schema = 1\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
+            "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = 'group.bin'\ncompression = 'none'\n\
          [[entries]]\nasset_id = '{}'\ntype_name = '{}'\ncontent_group = 1\noffset = 0\n\
          compressed_size = 0\nuncompressed_size = 0\ndependencies = ['{id}']\n\
          keys = ['project://first.acaciadata']\n",

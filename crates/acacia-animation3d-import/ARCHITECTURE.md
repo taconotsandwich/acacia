@@ -17,7 +17,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `animation_clip` | `acacia.animation3d.animationclip3d` (`acacia.animation_clip_3d.v1`): tracks, morphs, root motion, tags, sync markers, compression, streaming segments |
+| `animation_clip` | `acacia.animation3d.animationclip3d` (`acacia.animation_clip_3d`): tracks, morphs, root motion, tags, sync markers, compression, streaming segments |
 | `retarget` | `acacia.animation3d.retargetmap`: compiles a `RetargetMapSource` against its two skeletons |
 | `montage` | `acacia.animation3d.montage`: compiles a `MontageSource` against the durations of its clips |
 | `motion_database` | `acacia.animation3d.motiondatabase`: loads skeleton, clips and retarget maps and runs `build_database` |

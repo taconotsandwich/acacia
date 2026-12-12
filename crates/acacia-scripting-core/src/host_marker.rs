@@ -39,12 +39,12 @@
 ///
 /// Returns a 32-bit marker the resolver can also use to spot ABI drift
 /// at probe time. Bump the value if the FFI ABI changes incompatibly.
-pub const ACACIA_FFI_ABI_V1: u32 = 0xACAC_1A01;
+pub const ACACIA_FFI_ABI_VERSION: u32 = 0;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_ffi_main_program_marker() -> u32 {
-    ACACIA_FFI_ABI_V1
+    ACACIA_FFI_ABI_VERSION
 }
 
 #[cfg(test)]

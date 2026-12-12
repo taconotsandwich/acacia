@@ -63,7 +63,7 @@ compression = "lz4"
     assert!(group_file.exists(), "group file should exist");
 
     let group_data = std::fs::read(&group_file).unwrap();
-    let group = acacia_asset::AssetGroupV1::from_bytes(&group_data).unwrap();
+    let group = acacia_asset::AssetGroup::from_bytes(&group_data).unwrap();
     assert_eq!(
         group.compression(),
         PackCompression::Lz4
@@ -571,6 +571,7 @@ assets = ["assets/**"]
 }
 
 #[cfg(feature = "acacia-ui")]
+
 include!("content_group_graph_view_tests.rs");
 include!("content_group_dependency_tests.rs");
 #[cfg(feature = "acacia-ui")]

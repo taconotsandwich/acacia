@@ -8,7 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub(crate) const CURVE_MAGIC: u32 = 0x4355_5256;
-pub(crate) const CURVE_FORMAT: u16 = 2;
+pub(crate) const CURVE_FORMAT: u16 = 0;
 
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum CurveCompressionError {

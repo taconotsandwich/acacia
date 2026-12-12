@@ -1,6 +1,8 @@
 using Mono.Cecil;
 using Mono.Cecil.Cil;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -95,14 +97,15 @@ public sealed partial class WeaverTests
             module.TypeSystem.String)
         {
             Constant =
-                "{\"schemaVersion\":1,\"types\":[{\"fullName\":\"" + GreeterFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
+                "{\"schemaVersion\":" + EcsManifestSchema +
+                    ",\"types\":[{\"fullName\":\"" + GreeterFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
                 "\"dynamicFields\":[{\"name\":\"Message\",\"memberPath\":[\"Message\"],\"kind\":0,\"elementTag\":0,\"keyTag\":0," +
                 "\"valueTag\":13,\"hasInitializer\":true,\"defaultValue\":\"hi\"," +
                 "\"elementLayout\":[],\"keyLayout\":[],\"valueLayout\":[]}],\"aggregateFields\":[]}]}\n",
         };
         manifest.Fields.Add(json);
 
-        WriteSchemaV1FixtureAssembly(assembly, dll);
+        WriteFixtureAssembly(assembly, dll);
 
         File.Copy(
             Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
@@ -332,14 +335,14 @@ public sealed partial class WeaverTests
             module.TypeSystem.String)
         {
             Constant =
-                "{\"schemaVersion\":1,\"types\":[{\"fullName\":" +
+                "{\"schemaVersion\":" + EcsManifestSchema + ",\"types\":[{\"fullName\":" +
                 "\"Acacia.Weaver.TestFixtures.AddressScript\",\"typeId\":1,\"fixedFields\":[" +
                 "{\"name\":\"Position\",\"rustType\":\"test\",\"memberPath\":[\"Position\"],\"size\":12,\"align\":4,\"typeTag\":9," +
                 "\"hasInitializer\":true,\"defaultValue\":[1,2,3]}]," +
                 "\"dynamicFields\":[],\"aggregateFields\":[]}]}\n",
         });
 
-        WriteSchemaV1FixtureAssembly(assembly, dll);
+        WriteFixtureAssembly(assembly, dll);
         File.Copy(
             Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),
             Path.Combine(dir, "Acacia.Engine.dll"));

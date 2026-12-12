@@ -1,6 +1,8 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use std::path::PathBuf;
 
-use acacia_asset::{AssetGroupV1, encode_asset_group_v1};
+use acacia_asset::{AssetGroup, encode_asset_group};
 use acacia_core::AssetState;
 use acacia_core::{AssetId, PackCompression};
 use acacia_loader::catalog::{CatalogEntry, GroupDescriptor, GroupId, TomlCatalog};
@@ -65,7 +67,7 @@ fn full_round_trip_pack_catalog_load() {
     let text_id = AssetId::new();
 
     // 3. Pack both assets into the runtime's compact V1 content group.
-    let encoded_group = encode_asset_group_v1(
+    let encoded_group = encode_asset_group(
         PackCompression::None,
         &[(binary_id, binary_bytes.as_slice()), (text_id, text_bytes.as_slice())],
     )
@@ -73,7 +75,7 @@ fn full_round_trip_pack_catalog_load() {
     let group_data = encoded_group.into_bytes();
 
     // 4. Parse the group file to get its catalog-relative record offsets.
-    let group_file = AssetGroupV1::from_bytes(&group_data).expect("failed to parse group file");
+    let group_file = AssetGroup::from_bytes(&group_data).expect("failed to parse group file");
     let records = group_file.records();
     assert_eq!(records.len(), 2);
 
@@ -302,7 +304,7 @@ fn toml_and_binary_catalog_agree() {
 
     // Build TomlCatalog from the same data by constructing TOML manually
     let toml_str = {
-        let mut s = String::from("schema = 1\n\n");
+        let mut s = format!("schema = {FIXTURE_CATALOG_SCHEMA}\n\n");
         for g in &groups {
             let comp = g.compression.as_str();
             s.push_str(&format!(
@@ -451,7 +453,7 @@ fn app_integration_with_all_plugins() {
     // Also test text loading through the App pipeline
     let text_id = AssetId::new();
     let text_catalog = TomlCatalog::from_toml(&format!(
-        "schema = 1\n\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n\n\
          [[entries]]\n\
          asset_id = \"{text_id}\"\n\
          type_name = \"acacia.loader.text\"\n\

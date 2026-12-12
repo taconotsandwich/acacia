@@ -340,7 +340,7 @@ fn component_options_show_the_script_descriptor_display_name() {
         acacia_api_desc::ComponentDimension::Any,
     );
     let manifest = serde_json::json!({
-        "schemaVersion": 1,
+        "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA,
         "behaviors": [{
             "fullName": "game::PlayerHealth",
             "name": "PlayerHealth",

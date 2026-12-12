@@ -253,9 +253,11 @@ fn ensure_owned_directory(path: &Path, operation: &'static str) -> Result<(), Do
     }
 }
 
+const SDK_INSTALL_MARKER_SCHEMA: u32 = 0;
+
 fn completion_marker(manifest: &ResolvedManifest) -> String {
     format!(
-        "schema=1\nsdk_version={}\nhost={}\nmanifest_sha256={}\narchive_sha512={}\n",
+        "schema={SDK_INSTALL_MARKER_SCHEMA}\nsdk_version={}\nhost={}\nmanifest_sha256={}\narchive_sha512={}\n",
         manifest.version,
         manifest.host.as_str(),
         manifest.identity_sha256,

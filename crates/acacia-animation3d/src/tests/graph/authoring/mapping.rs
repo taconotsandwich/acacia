@@ -252,10 +252,14 @@ fn nodes_must_match_their_catalogued_version_and_placement() {
 
     let mut graph = KindGraph::complete(&blend);
     let node = graph.node;
-    graph.builder.node_mut(node).kind_version = 2;
+    let unsupported = blend.version + 1;
+    graph.builder.node_mut(node).kind_version = unsupported;
     let diagnostic = error(&graph.builder, "animation3d.node_version");
     assert_eq!(diagnostic.element, Some(GraphElementId::Node(node)));
-    assert!(diagnostic.message.contains("unsupported version 2; expected 1"));
+    assert!(diagnostic.message.contains(&format!(
+        "unsupported version {unsupported}; expected {}",
+        blend.version
+    )));
 
     let mut graph = KindGraph::complete(&blend);
     let node = graph.node;

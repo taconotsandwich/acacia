@@ -175,10 +175,14 @@ fn ownership_round_trips_full_width_ids_and_rejects_invalid_structure() {
         assert!(decode_ecs_ir_message(&bytes[..length]).is_err());
     }
     let mut unsupported_version = bytes;
-    unsupported_version[4] = u8::MAX;
+    let unsupported = ECS_IR_WIRE_VERSION + 1;
+    unsupported_version[4] = unsupported;
     let error = decode_ecs_ir_message(&unsupported_version).unwrap_err();
-    assert_eq!(error, EcsIrWireError::UnsupportedVersion(u8::MAX));
-    assert_eq!(error.to_string(), "ECS IR payload: unsupported version 255; expected 1");
+    assert_eq!(error, EcsIrWireError::UnsupportedVersion(unsupported));
+    assert_eq!(
+        error.to_string(),
+        format!("ECS IR payload: unsupported version {unsupported}; expected {ECS_IR_WIRE_VERSION}")
+    );
     assert!(batch.with_owners(vec![owner, owner]).is_err());
     assert!(EcsIrEntityOwner::new(id(1), Some(ConnectionId(0))).is_err());
     assert_eq!(

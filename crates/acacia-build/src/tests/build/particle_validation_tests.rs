@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 
 #[cfg(feature = "acacia-particles3d")]
@@ -18,7 +20,7 @@ fn world(systems: &[&str]) -> NodeFile {
         r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "sparks"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "20000000-0000-0000-0000-000000000001"

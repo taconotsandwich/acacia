@@ -2,6 +2,8 @@
 //! capture of a world whose camera clears to the sky is the frame the built
 //! player renders of it, byte for byte, and that frame is the sky.
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_core::AssetId;
 use acacia_gpu::GpuDevice;
 use acacia_gpu_test_support::gpu_or_skip;
@@ -61,7 +63,7 @@ fn sky_world() -> NodeFile {
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ca"
 name = "SkyParity"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c1"
@@ -91,7 +93,7 @@ rotation = 0.0
 /// and the one mip's byte length before its texel.
 fn green_face() -> ImportedAsset {
     let mut bytes = b"ATEX".to_vec();
-    for value in [1u32, 1, 1, 0, 1, 4] {
+    for value in [acacia_image::ATEX_VERSION, 1, 1, 0, 1, 4] {
         bytes.extend_from_slice(&value.to_le_bytes());
     }
     bytes.extend_from_slice(&[0, 255, 0, 255]);

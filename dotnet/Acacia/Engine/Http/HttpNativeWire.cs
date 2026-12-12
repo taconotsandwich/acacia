@@ -68,9 +68,9 @@ internal sealed record NativeHttpCompletion(
 
 internal static class HttpNativeWire
 {
-    private const ushort HttpNativeWireV1 = 1;
-    private static ReadOnlySpan<byte> HttpRequestV1Magic => "AHRQ"u8;
-    private static ReadOnlySpan<byte> HttpResponseV1Magic => "AHRS"u8;
+    internal const ushort Version = 0;
+    private static ReadOnlySpan<byte> RequestMagic => "AHRQ"u8;
+    private static ReadOnlySpan<byte> ResponseMagic => "AHRS"u8;
 
     internal static HttpBackendRequest DecodeRequest(
         ReadOnlySpan<byte> frame,
@@ -79,12 +79,12 @@ internal static class HttpNativeWire
         HttpServerOptions options)
     {
         var reader = new HttpNativeFrameReader(frame);
-        if (!reader.ReadBytes(4).SequenceEqual(HttpRequestV1Magic))
+        if (!reader.ReadBytes(4).SequenceEqual(RequestMagic))
             throw new InvalidDataException("Invalid native HTTP request frame magic.");
         ushort version = reader.ReadUInt16();
-        if (version != HttpNativeWireV1)
+        if (version != Version)
             throw new InvalidDataException(
-                $"Native HTTP request frame: unsupported version {version}; expected {HttpNativeWireV1}.");
+                $"Native HTTP request frame: unsupported version {version}; expected {Version}.");
         byte execution = reader.ReadByte();
         if (execution > 1 || reader.ReadByte() != 0)
             throw new InvalidDataException("Invalid native HTTP request frame flags.");
@@ -175,8 +175,8 @@ internal static class HttpNativeWire
         }
 
         byte[] frame = new byte[length];
-        HttpResponseV1Magic.CopyTo(frame);
-        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4), HttpNativeWireV1);
+        ResponseMagic.CopyTo(frame);
+        BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(4), Version);
         BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(6), 0);
         BinaryPrimitives.WriteUInt32LittleEndian(frame.AsSpan(8), checked((uint)headers.Count));
         int offset = 12;

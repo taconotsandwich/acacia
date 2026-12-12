@@ -25,13 +25,13 @@ Package: none. Zone: dev.
 |---|---|
 | `bundle` | `cmd_bundle`: dispatches `build`, `install`, `reinstall`, `uninstall`, `dev` and help |
 | `dev_bundle` | `cmd_build_bundle`, `build_bundle`, `BuildBundleOutput`: the build and stage pass and the staging lock |
-| `src/dev_bundle/options.rs`, `src/dev_bundle/plan.rs` | `BuildBundleOptions`; `prepare_bundle_plan` resolves the selector (`BuildSelectorSource`) and writes the editor package build manifest |
+| `src/dev_bundle/options.rs`, `src/dev_bundle/plan.rs` | `BuildBundleOptions`; `prepare_bundle_plan` resolves the selector (`BuildSelectorSource`) and writes the schema-tagged editor package build manifest |
 | `src/dev_bundle/cargo.rs`, `src/dev_bundle/dotnet.rs`, `src/dev_bundle/project.rs` | Cargo builds of the CLI, play child and import worker; .NET builds and `Acacia.Sdk` local NuGet packing; editor and launcher builds |
 | `src/dev_bundle/stage.rs`, `src/dev_bundle/platform.rs` | Headed macOS, headed Linux and CLI-only staging; host and target platform detection |
 | `src/dev_bundle/native_libs.rs`, `src/dev_bundle/native_libs/` | `finish_native_libs`: uses `acacia-native-libs` (`pinned_library_dirs`, `needed_libraries`, `stage_libraries`) to copy shared libraries into a bundle copy with its licenses and sources; `macho.rs` plans macOS install-name and run-path edits, `check.rs` refuses a finished bundle that still loads or searches outside itself |
 | `src/dev_bundle/sign.rs`, `src/dev_bundle/package.rs` | Development signing and `seal_dev_app`; `package_macos_app` (signed DMG, `notarytool`) and `package_tarball` |
 | `app_install` | The normal installation: `Layout`, its `Receipt` and a `Transaction` that replaces the payload, desktop entry and command link together |
-| `dev_install` | Named slots: `BundleId`, `BundleLayout`, receipts and the active-slot file, ownership markers, command links, activation and inventory |
+| `dev_install` | Named slots: `BundleId`, `BundleLayout`, schema-checked receipts and active-slot state, ownership markers, command links, activation and inventory |
 | `install_copy`, `nuget_source`, `target_platform` | Copy following file links; user `NuGet.Config` registration of the bundle's `Acacia` SDK source; `BundleTargetPlatform` over `TargetPlatform` |
 
 ## Key types

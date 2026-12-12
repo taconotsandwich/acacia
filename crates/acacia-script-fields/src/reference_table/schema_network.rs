@@ -74,7 +74,7 @@ impl ReferenceSchema {
         canonical_contracts.sort_unstable();
 
         let mut bytes = Vec::new();
-        push_network_string(&mut bytes, "acacia-reference-schema-v1")?;
+        push_network_string(&mut bytes, "acacia-reference-schema")?;
         push_network_len(&mut bytes, references.len())?;
         for type_id in references {
             let layout = self

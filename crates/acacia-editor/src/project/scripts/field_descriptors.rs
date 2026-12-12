@@ -53,7 +53,7 @@ pub(in crate::project) fn load_script_descriptors(
 
 /// Parse the script descriptors out of a `descriptor_manifest.json` body, keyed
 /// by script full name. Split from `load_script_descriptors` so it can be
-/// exercised without a filesystem fixture. Invalid or non-V1 manifests produce
+/// exercised without a filesystem fixture. Invalid manifests produce
 /// no descriptors.
 #[cfg(test)]
 pub(in crate::project) fn parse_script_descriptors(text: &str) -> HashMap<String, ComponentDescriptor> {

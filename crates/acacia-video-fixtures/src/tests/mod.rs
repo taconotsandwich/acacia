@@ -78,7 +78,10 @@ fn regenerated_fixtures_have_the_properties_their_manifest_claims() {
         assert!(manifest.contains("\"file\": \"hardware_decode_256.webm\""));
         assert!(manifest.contains("\"coded_dimensions\": [256, 256]"));
         assert!(manifest.contains("\"frame_count\": 6"));
-        assert!(manifest.contains("\"compression\": \"predictive-rle-v1\""));
+        assert!(manifest.contains(&format!(
+            "\"compression\": \"{}\"",
+            acacia_video_fixtures::conformance::REFERENCE_COMPRESSION
+        )));
         assert!(manifest.contains("\"backend\": \"av1-software\""));
     }
 }

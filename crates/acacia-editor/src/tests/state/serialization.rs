@@ -204,6 +204,7 @@ fn editor_world_round_trip_preserves_serialized_reference_tables() {
 /// the open world stays as it was.
 #[test]
 fn load_world_document_refuses_an_unsupported_node_file_version() {
+    const UNSUPPORTED: u32 = acacia_node::NODE_FILE_FORMAT + 1;
     let mut state = EditorState::default();
     state.new_world("assets/worlds/kept.acacia");
     let kept_ids = state.nodes.iter().map(|node| node.id.clone()).collect::<Vec<_>>();
@@ -215,7 +216,7 @@ fn load_world_document_refuses_an_unsupported_node_file_version() {
                 header: NodeHeader {
                     id: Uuid::new_v4(),
                     name: "Other".to_string(),
-                    format_version: u32::MAX,
+                    format_version: UNSUPPORTED,
                     settings: NodeSettings::default(),
                 },
                 nodes: Vec::new(),
@@ -223,10 +224,13 @@ fn load_world_document_refuses_an_unsupported_node_file_version() {
         )
         .unwrap_err();
 
-    assert!(matches!(error, NodeError::UnknownFormatVersion(u32::MAX)));
+    assert!(matches!(error, NodeError::UnknownFormatVersion(UNSUPPORTED)));
     assert_eq!(
         error.to_string(),
-        format!("node file: unsupported version {}; expected 1", u32::MAX)
+        format!(
+            "node file: unsupported version {UNSUPPORTED}; expected {}",
+            acacia_node::NODE_FILE_FORMAT
+        )
     );
     assert_eq!(state.world_document_path(), Some("assets/worlds/kept.acacia"));
     assert_eq!(

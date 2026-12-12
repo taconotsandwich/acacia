@@ -128,10 +128,10 @@ impl CapabilityProbeFacts {
             } => {
                 require_absolute_paths([library_path.as_path()])?;
                 require_strings([loaded_symbol])?;
-                if *abi_marker != acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1 {
+                if *abi_marker != acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION {
                     return Err(format!(
                         "native FFI capability probe ABI marker must be {:#010x}",
-                        acacia_script_cs::host_marker::ACACIA_FFI_ABI_V1
+                        acacia_script_cs::host_marker::ACACIA_FFI_ABI_VERSION
                     ));
                 }
                 Ok(())

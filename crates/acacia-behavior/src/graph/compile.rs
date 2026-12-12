@@ -6,6 +6,7 @@ use super::{
     BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphSource, LeafId, LeafRequirement, Region,
     RegionBody, RegionId, StateId,
 };
+use crate::BEHAVIOR_GRAPH_VERSION;
 
 const MAX_REFERENCE_DEPTH: usize = 1024;
 
@@ -13,7 +14,7 @@ const MAX_REFERENCE_DEPTH: usize = 1024;
 pub enum GraphError {
     #[error("behavior graph blob has an unexpected magic header")]
     InvalidMagic,
-    #[error("unsupported behavior graph blob version {0}; expected v2")]
+    #[error("unsupported behavior graph blob version {0}; expected {BEHAVIOR_GRAPH_VERSION}")]
     UnsupportedVersion(u16),
     #[error("behavior graph blob ended unexpectedly")]
     UnexpectedEnd,

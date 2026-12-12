@@ -29,7 +29,7 @@ Package: none. Zone: tooling.
 | `resolver`, `resolved` | `VersionProvider`, `InMemoryProvider`, `Resolver`; the `ResolvedGraph` of `ResolvedEntry` it returns |
 | `git_version_provider` | `GitVersionProvider` (versions from `v<semver>` tags) and `RegistryVersionProvider` (registry entries, git for the rest) |
 | `registry` | `PackageRegistry` over a local clone of the index, `RegistryEntry`, `RegistryConfig`, `DEFAULT_REGISTRY_URL`, `check_trust_warning` |
-| `lockfile` | `Lockfile` and `LockfileEntry`, format `LOCKFILE_V1` |
+| `lockfile` | `Lockfile` and `LockfileEntry`, format `LOCKFILE_VERSION` |
 | `git_cache`, `checkout` | `GitCache` (bare clones in the machine cache); `Checkout` (read-only extracted trees per project) |
 | `local_overrides` | `LocalOverrides`: machine-local package paths per project |
 | `control`, `error` | `PackageControl` (deadline, cancellation, process runs, file locks); `PkgError` |
@@ -69,7 +69,7 @@ Package: none. Zone: tooling.
 ## Invariants and decisions
 
 1. Formats are strict. Manifest, dependency, lockfile and registry
-   readers deny unknown fields; only `LOCKFILE_V1` and `REGISTRY_API_V1`
+   readers deny unknown fields; only `LOCKFILE_VERSION` and `REGISTRY_API_VERSION`
    load. `Lockfile::to_toml` sorts packages and their dependencies, so
    one graph always writes the same file.
 2. Export patterns stay inside the package: no absolute path and no `..`

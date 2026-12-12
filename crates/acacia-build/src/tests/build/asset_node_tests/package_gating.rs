@@ -2,10 +2,12 @@
 // disabled the component packs cleanly through the superset authoring registry
 // but no player could decode it, so `step_pack_nodes` must fail here instead.
 #[cfg(feature = "acacia-rendering2d")]
-const CAMERA2D_WORLD: &str = r#"[node_file]
+fn camera2d_world() -> String {
+    format!(
+        r#"[node_file]
 id = "f3a214e9-4c28-4e6a-a264-2e65efaaf920"
 name = "main"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "b2f0380c-e332-437f-b66c-6d9a77e050a3"
@@ -25,7 +27,10 @@ BackgroundG = 0.10
 BackgroundB = 0.14
 BackgroundA = 1.0
 Priority = 0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 #[cfg(feature = "acacia-rendering2d")]
 #[test]
@@ -44,7 +49,7 @@ enabled = []
 "#,
     )
     .unwrap();
-    std::fs::write(project_dir.join("assets/worlds/main.acacia"), CAMERA2D_WORLD).unwrap();
+    std::fs::write(project_dir.join("assets/worlds/main.acacia"), camera2d_world()).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     let error = step_pack_nodes(&ctx)
@@ -80,7 +85,7 @@ enabled = ["acacia-rendering2d"]
 "#,
     )
     .unwrap();
-    std::fs::write(project_dir.join("assets/worlds/main.acacia"), CAMERA2D_WORLD).unwrap();
+    std::fs::write(project_dir.join("assets/worlds/main.acacia"), camera2d_world()).unwrap();
 
     let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
     step_pack_nodes(&ctx).expect("enabling the owning package lets the component pack");

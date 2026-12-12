@@ -1,3 +1,5 @@
+use crate::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use acacia_binary::Value;
 use acacia_core::AssetId;
 
@@ -16,8 +18,9 @@ fn binding(importer_id: &str) -> ImporterBinding {
 
 #[test]
 fn imported_registry_round_trip_preserves_binding() {
-    let toml_str = r#"
-schema = 1
+    let toml_str = &*format!(
+        r#"
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "550e8400-e29b-41d4-a716-446655440000"
@@ -30,7 +33,8 @@ labels = []
 importer_id = "gltf"
 
 [assets.importer.settings]
-"#;
+"#
+    );
     let registry = AssetRegistry::from_toml(toml_str).expect("parse");
     let serialized = registry.to_toml().expect("serialize");
     let registry2 = AssetRegistry::from_toml(&serialized).expect("re-parse");
@@ -104,29 +108,30 @@ fn empty_registry_round_trip() {
 
 #[test]
 fn registry_from_another_schema_version_is_refused() {
-    let source = format!("schema = {}\nassets = []\n", u32::MAX);
+    const UNSUPPORTED: u32 = REGISTRY_SCHEMA + 1;
+    let source = format!("schema = {UNSUPPORTED}\nassets = []\n");
     let Err(error) = AssetRegistry::from_toml(&source) else {
         panic!("only registry schema {REGISTRY_SCHEMA} is supported");
     };
     assert!(matches!(
         error,
         AssetRegistryError::UnsupportedSchema {
-            version: u32::MAX,
+            version: UNSUPPORTED,
             expected: REGISTRY_SCHEMA,
             ..
         }
     ));
     assert_eq!(
         error.to_string(),
-        format!("asset registry: unsupported version {}; expected 1", u32::MAX)
+        format!("asset registry: unsupported version {UNSUPPORTED}; expected {REGISTRY_SCHEMA}")
     );
 }
 
 #[test]
 fn canonical_serialization_ignores_entry_and_label_insertion_order() {
-    let first = AssetRegistry::from_toml(
+    let first = AssetRegistry::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "550e8400-e29b-41d4-a716-446655440001"
@@ -141,12 +146,12 @@ path = "assets/a.bin"
 key = "project://assets/a.bin"
 type_name = "Binary"
 labels = ["stable"]
-"#,
-    )
+"#
+    ))
     .expect("first registry");
-    let second = AssetRegistry::from_toml(
+    let second = AssetRegistry::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "550e8400-e29b-41d4-a716-446655440000"
@@ -161,8 +166,8 @@ path = "assets/z.bin"
 key = "project://assets/z.bin"
 type_name = "Binary"
 labels = ["alpha", "beta"]
-"#,
-    )
+"#
+    ))
     .expect("second registry");
     let first = first.to_toml().expect("first canonical registry");
     let second = second.to_toml().expect("second canonical registry");
@@ -271,7 +276,7 @@ fn persisted_generated_subasset_requires_imported_source_and_derived_identity() 
     let subasset_id = AssetId::subasset(source_id, fragment);
     let valid = format!(
         r#"
-schema = 1
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "{source_id}"
@@ -359,15 +364,17 @@ fn canonical_path_is_required_for_semantic_registration() {
 
 #[test]
 fn persisted_path_matches_canonical_key_path() {
-    let source = r#"
-schema = 1
+    let source = &*format!(
+        r#"
+schema = {FIXTURE_REGISTRY_SCHEMA}
 
 [[assets]]
 id = "550e8400-e29b-41d4-a716-446655440000"
 path = "assets/textures/rock.png"
 key = "project://assets/textures/rock.png"
 type_name = "acacia.image.texture"
-"#;
+"#
+    );
     let registry = AssetRegistry::from_toml(source).unwrap();
     assert_eq!(
         registry.all_entries()[0].key.as_str(),

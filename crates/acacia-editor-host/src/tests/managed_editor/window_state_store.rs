@@ -57,13 +57,11 @@ fn invalid_or_unsupported_entries_are_ignored_once_without_loading_their_payload
         ignore_saved_state: false,
         file: directory.path().join("window-state.bin").to_str().unwrap().into(),
     };
-    for (payload, reason) in [
-        (vec![1, 2], None),
-        (
-            b"ARWS\xff\xff".to_vec(),
-            Some("Rust window entry: unsupported version 65535; expected 1"),
-        ),
-    ] {
+    let unsupported = ENTRY_VERSION + 1;
+    let mut unknown_entry = b"ARWS".to_vec();
+    unknown_entry.extend(unsupported.to_le_bytes());
+    let reason = format!("Rust window entry: unsupported version {unsupported}; expected {ENTRY_VERSION}");
+    for (payload, reason) in [(vec![1, 2], None), (unknown_entry, Some(reason.as_str()))] {
         write_entries(
             &location,
             &[Entry {
@@ -103,21 +101,23 @@ fn checksum_project_identity_and_file_version_are_checked_before_entries() {
         .contains("another project")
     );
     let mut unsupported_version = valid.clone();
-    unsupported_version[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
+    let next_version = VERSION + 1;
+    unsupported_version[4..6].copy_from_slice(&next_version.to_le_bytes());
     let mut unsupported_codec = valid.clone();
-    unsupported_codec[6..8].copy_from_slice(&u16::MAX.to_le_bytes());
+    let next_codec = CODEC_VERSION + 1;
+    unsupported_codec[6..8].copy_from_slice(&next_codec.to_le_bytes());
     let mut bad_checksum = valid.clone();
     *bad_checksum.last_mut().unwrap() ^= 1;
     for (bytes, error) in [
         (
             unsupported_version,
-            "Window state: unsupported version 65535; expected 1",
+            format!("Window state: unsupported version {next_version}; expected {VERSION}"),
         ),
         (
             unsupported_codec,
-            "Window state codec: unsupported version 65535; expected 1",
+            format!("Window state codec: unsupported version {next_codec}; expected {CODEC_VERSION}"),
         ),
-        (bad_checksum, "Window state checksum mismatch"),
+        (bad_checksum, "Window state checksum mismatch".to_owned()),
     ] {
         std::fs::write(&location.file, bytes).unwrap();
         assert_eq!(read_entries(&location).unwrap_err(), error);
@@ -154,7 +154,8 @@ fn corrupt_rust_entry_metadata_is_ignored_before_it_reaches_plugin_startup() {
         file: directory.path().join("window-state.bin").to_str().unwrap().into(),
         ignore_saved_state: false,
     };
-    let mut payload = b"ARWS\x01\x00".to_vec();
+    let mut payload = b"ARWS".to_vec();
+    payload.extend(ENTRY_VERSION.to_le_bytes());
     blob(&mut payload, &no_fields()).unwrap();
     blob(&mut payload, br#"{"id":"window","declarationId":"window"}"#).unwrap();
     write_entries(

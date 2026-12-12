@@ -7,7 +7,7 @@ pub(super) use super::super::limits::{
 };
 
 pub const PACKET_MAGIC: u32 = 0x5053_4341;
-pub const PACKET_ABI_V1: u16 = 1;
+pub const PACKET_ABI_VERSION: u16 = 0;
 pub const PACKET_HEADER_BYTES: usize = 64;
 pub const PACKET_ALIGNMENT: usize = 8;
 
@@ -282,7 +282,10 @@ impl fmt::Display for WireError {
                 write!(formatter, "invalid packet magic 0x{actual:08x}")
             }
             Self::AbiVersion(actual) => {
-                write!(formatter, "unsupported packet ABI {actual}; expected v1")
+                write!(
+                    formatter,
+                    "unsupported packet ABI {actual}; expected {PACKET_ABI_VERSION}"
+                )
             }
             Self::HeaderBytes(actual) => write!(formatter, "invalid header size {actual}"),
             Self::InvalidEnum { field, value } => {

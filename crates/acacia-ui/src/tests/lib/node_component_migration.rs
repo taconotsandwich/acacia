@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_api_desc::{
     self as desc, ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension, DescriptorKey,
     DescriptorRef, FieldType,
@@ -385,7 +387,7 @@ fn saved_acacia_scenes_with_ui_components_load_cleanly() {
         r#"[node_file]
 id = "{}"
 name = "ui_scene"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{}"

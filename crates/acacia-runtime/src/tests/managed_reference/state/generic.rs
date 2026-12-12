@@ -97,7 +97,7 @@ pub(super) fn script_node_file(script: &str, name: &str) -> acacia_node::file::N
         header: acacia_node::file::NodeHeader {
             id: uuid::Uuid::new_v4(),
             name: name.to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: acacia_node::file::NodeSettings::default(),
         },
         nodes: vec![acacia_node::file::NodeData {

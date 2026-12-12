@@ -1,9 +1,8 @@
-use crate::{AbortPolicy, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind, RootCompletion};
+use crate::{AbortPolicy, BEHAVIOR_GRAPH_VERSION, BtNodeKind, LayerStatus, ParallelPolicy, RegionKind, RootCompletion};
 
 use super::GraphError;
 
 pub(super) const MAGIC: &[u8; 4] = b"ACBG";
-pub(super) const BEHAVIOR_GRAPH_V2: u16 = 2;
 pub(super) const MAX_BT_DEPTH: usize = 1024;
 
 pub(super) struct RawGraph {
@@ -79,7 +78,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<RawGraph, GraphError> {
         return Err(GraphError::InvalidMagic);
     }
     let version = reader.read_u16()?;
-    if version != BEHAVIOR_GRAPH_V2 {
+    if version != BEHAVIOR_GRAPH_VERSION {
         return Err(GraphError::UnsupportedVersion(version));
     }
     let root_completion = root_completion(reader.read_u16()?)?;

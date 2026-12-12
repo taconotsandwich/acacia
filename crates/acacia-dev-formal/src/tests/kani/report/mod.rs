@@ -2,7 +2,7 @@ use super::*;
 
 fn report() -> Report {
     Report {
-        schema: 1,
+        schema: crate::kani::REPORT_SCHEMA,
         source: "current".into(),
         contract: crate::kani::contract(),
         groups: Vec::new(),

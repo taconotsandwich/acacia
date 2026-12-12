@@ -39,7 +39,7 @@ namespace Acacia.Engine
 
         private static unsafe string EntryPoints() => String.Join(",", new uint[]
         {
-            __ACACIA_MANAGED_ABI_V1__,
+            __ACACIA_MANAGED_ABI_VERSION__,
             (uint)(nuint)(delegate* unmanaged<int>)&Initialize,
             (uint)(nuint)(delegate* unmanaged<nint, uint, uint>)&ScriptBridge.DispatchPacket,
             (uint)(nuint)(delegate* unmanaged<nint, int, nint, nint, int>)&PlayModeRuntime.Enter,
@@ -59,8 +59,8 @@ namespace Acacia.Engine
 }
 "#
     .replace(
-        "__ACACIA_MANAGED_ABI_V1__",
-        &acacia_bindgen::WEB_MANAGED_ABI_V1.to_string(),
+        "__ACACIA_MANAGED_ABI_VERSION__",
+        &acacia_bindgen::WEB_MANAGED_ABI_VERSION.to_string(),
     )
     .replace(
         "__ACACIA_TEST_ENTRY__",

@@ -17,7 +17,7 @@ pub const FORMAT_ETC2: u32 = acacia_image::ImageFormat::Etc2.stable_id();
 
 /// Magic and version tag of the ATEX texture container the import pipeline
 /// writes for every baked texture.
-pub use acacia_image::{ATEX_MAGIC, ATEX_V1};
+pub use acacia_image::{ATEX_MAGIC, ATEX_VERSION};
 
 /// Compressed texture output from the compression pipeline.
 pub struct CompressedMip {
@@ -526,7 +526,7 @@ pub fn bake_atex_texture(
     let mip_count = compressed_mips.len() as u32;
     let mut atex: Vec<u8> = Vec::new();
     atex.extend_from_slice(ATEX_MAGIC);
-    atex.extend_from_slice(&ATEX_V1.to_le_bytes());
+    atex.extend_from_slice(&ATEX_VERSION.to_le_bytes());
     atex.extend_from_slice(&width.to_le_bytes());
     atex.extend_from_slice(&height.to_le_bytes());
     atex.extend_from_slice(&pixel_format.to_le_bytes());

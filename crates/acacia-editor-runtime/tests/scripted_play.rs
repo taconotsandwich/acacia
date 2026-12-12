@@ -11,6 +11,8 @@
 //! The crate's `build.rs` exports the `acacia_*` FFI symbols into this test
 //! binary's dynamic symbol table so managed `[DllImport("acacia_ffi")]` resolves.
 
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use std::path::{Path, PathBuf};
 
 use acacia_editor::host::EditorHost;
@@ -126,10 +128,11 @@ public sealed partial class ProgressCounter : AcaciaScript, IAwake, IUpdate
     .unwrap();
     std::fs::write(
         project.join("assets/worlds/main.acacia"),
-        r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "ScriptedPlay"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000a1"
@@ -138,7 +141,8 @@ dimension = "general"
 order = 0
 
 [node.scripts.ProgressCounter]
-"#,
+"#
+        ),
     )
     .unwrap();
 

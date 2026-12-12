@@ -16,11 +16,11 @@ fn declined_entry_is_retained_only_after_its_hash_is_verified() {
 
 #[test]
 fn a_manifest_at_another_version_is_refused() {
+    let unsupported = MANIFEST_SCHEMA + 1;
     assert_eq!(
-        check_schema(&serde_json::json!({ "schema": u64::MAX })),
+        check_schema(&serde_json::json!({ "schema": unsupported })),
         Err(format!(
-            "fixture manifest: unsupported version {}; expected 1",
-            u64::MAX
+            "fixture manifest: unsupported version {unsupported}; expected {MANIFEST_SCHEMA}"
         ))
     );
     assert_eq!(

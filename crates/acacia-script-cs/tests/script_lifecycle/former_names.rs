@@ -164,7 +164,7 @@ fn renamed_native_fields_read_their_former_keys_and_save_the_current_ones() {
         r#"[node_file]
 id = "{}"
 name = "Renamed"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{}"
@@ -260,7 +260,7 @@ fn a_scene_naming_a_renamed_script_class_by_its_former_name_attaches_the_renamed
         r#"[node_file]
 id = "{}"
 name = "Renamed class"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{root}"

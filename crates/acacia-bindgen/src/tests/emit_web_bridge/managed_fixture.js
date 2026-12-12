@@ -22,5 +22,5 @@ function managedExportsFixture(module, callbacks) {
   module._acacia_web_managed_call_4 = invoke;
   module._acacia_web_managed_data_load = invoke;
   module._acacia_web_managed_free = invoke;
-  return { BrowserGetEntryPoints: async () => [1, ...addresses].join(",") };
+  return { BrowserGetEntryPoints: async () => [ACACIA_MANAGED_ABI_VERSION, ...addresses].join(",") };
 }

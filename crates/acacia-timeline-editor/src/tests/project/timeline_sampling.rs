@@ -10,7 +10,7 @@ fn sprite_scene() -> NodeFile {
         header: NodeHeader {
             id: Uuid::from_u128(0x2),
             name: "Scene".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![sprite, scene_node("Lamp", None), scene_node("Door", None)],
@@ -19,7 +19,7 @@ fn sprite_scene() -> NodeFile {
 
 const TWO_D_AND_ENABLED: &str = r#"
 type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4.0
 
 [[tracks]]
@@ -142,7 +142,7 @@ fn a_two_d_value_never_lands_on_a_node_of_another_dimension() {
 fn sample_timeline_table_scales_overlapping_blend_in_weight() {
     let document = r#"
 type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4.0
 
 [[tracks]]
@@ -194,7 +194,7 @@ keyframes = [{ time = 0.0, value = [0.0, 10.0, 0.0] }, { time = 4.0, value = [0.
 fn a_scrub_applies_rotation_and_scale_tracks_to_3d_nodes() {
     let document = r#"
 type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4.0
 
 [[tracks]]
@@ -232,7 +232,7 @@ keyframes = [
         header: NodeHeader {
             id: Uuid::from_u128(0x1),
             name: "Scene".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![scene_node(

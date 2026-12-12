@@ -19,7 +19,7 @@ internal static class TimelineTestHelpers
         IEnumerable<TrackGroup>? groups = null,
         IEnumerable<TimelineBindingSlot>? bindings = null) =>
         new(
-            TimelineDefinition.V1Schema,
+            TimelineDefinition.SchemaId,
             duration,
             bindings ?? new[] { RootBindingSlot },
             tracks ?? Array.Empty<TimelineTrack>(),

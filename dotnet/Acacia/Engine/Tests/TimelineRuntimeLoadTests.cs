@@ -202,7 +202,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
 
     private static string AudioDocument(string sound) => $$"""
         type = "TimelineAsset"
-        schema = "acacia.timeline.v1"
+        schema = "acacia.timeline"
         duration = 2
 
         [[bindings]]
@@ -373,7 +373,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     {
         const string toml = """
             type = "TimelineAsset"
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 2
 
             [[bindings]]
@@ -416,7 +416,7 @@ public sealed class TimelineRuntimeLoadTests : IDisposable
     {
         const string toml = """
             type = "TimelineAsset"
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 2
 
             [[tracks]]

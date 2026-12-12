@@ -3,11 +3,13 @@ use std::fs;
 use super::*;
 
 #[cfg(feature = "acacia-rendering3d")]
-const SCENE: &str = r#"
+fn scene() -> String {
+    format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "room"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -26,7 +28,10 @@ size = [2.0, 1.0, 1.0]
 spacing = 1.0
 blend_distance = 0.5
 priority = 0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn message(result: Result<(), CliError>) -> String {
     match result {
@@ -41,7 +46,7 @@ fn bake_lighting_writes_each_volume_beside_the_scene() {
     let project = tempfile::tempdir().unwrap();
     let scene = project.path().join("scenes/room.acacia");
     fs::create_dir(project.path().join("scenes")).unwrap();
-    fs::write(&scene, SCENE).unwrap();
+    fs::write(&scene, &scene()).unwrap();
     let profile = project.path().join("fast.acaciadata");
     fs::write(&profile, "type = \"LightingBakeProfile\"\nsamples = 4\nbounces = 1\n").unwrap();
 

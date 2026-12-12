@@ -48,7 +48,7 @@ pub(super) fn node_kind(
 ) -> NodeKindDescriptor {
     NodeKindDescriptor {
         reference: key_ref(key),
-        version: 1,
+        version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         title: title.to_string(),
         category: category.to_string(),
         icon: None,

@@ -136,7 +136,7 @@ public sealed class TimelineHotReloadTests : IDisposable
     public void CodeAssignment_DetachesFromTheAuthoredReloadSource()
     {
         var (id, player) = Play();
-        var replacement = new TimelineDefinition(TimelineDefinition.V1Schema, 2f, [], []);
+        var replacement = new TimelineDefinition(TimelineDefinition.SchemaId, 2f, [], []);
         player.SetTimeline(replacement, new TimelineBindingSet());
         Reload(id, Document("20.0"));
 

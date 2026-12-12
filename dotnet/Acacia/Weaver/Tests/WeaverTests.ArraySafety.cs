@@ -2,6 +2,8 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 using Xunit;
 
+using static Acacia.Weaver.ShippedMetadataCanonicalizer;
+
 namespace Acacia.Weaver.Tests;
 
 public sealed partial class WeaverTests
@@ -348,7 +350,8 @@ public sealed partial class WeaverTests
             module.TypeSystem.String)
         {
             Constant =
-                "{\"schemaVersion\":1,\"types\":[{\"fullName\":\"" + ArrayScriptFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
+                "{\"schemaVersion\":" + EcsManifestSchema +
+                    ",\"types\":[{\"fullName\":\"" + ArrayScriptFqn + "\",\"typeId\":1,\"fixedFields\":[]," +
                 "\"dynamicFields\":[{\"name\":\"" + fieldName + "\",\"memberPath\":[\"" + fieldName + "\"],\"kind\":1,\"elementTag\":" +
                 (manifestElementTag ?? elementTag) +
                 ",\"keyTag\":0,\"valueTag\":0,\"hasInitializer\":true,\"defaultValue\":[]," +
@@ -356,7 +359,7 @@ public sealed partial class WeaverTests
         };
         manifest.Fields.Add(json);
 
-        WriteSchemaV1FixtureAssembly(assembly, dll);
+        WriteFixtureAssembly(assembly, dll);
 
         File.Copy(
             Path.Combine(AppContext.BaseDirectory, "Acacia.Engine.dll"),

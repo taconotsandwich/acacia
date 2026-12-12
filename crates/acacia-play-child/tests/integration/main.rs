@@ -18,11 +18,13 @@ mod native_snapshots;
 #[cfg(feature = "editor-package-acacia-ui")]
 mod ui_inspection;
 
-const WORLD: &str = r#"
+fn world() -> String {
+    format!(
+        r#"
 [node_file]
 id = "11000000-0000-0000-0000-000000000000"
 name = "project-play-test"
-format_version = 1
+format_version = {node_format}
 [[node]]
 id = "11000000-0000-0000-0000-000000000001"
 name = "First"
@@ -33,7 +35,10 @@ id = "11000000-0000-0000-0000-000000000002"
 name = "Second"
 dimension = "3d"
 [node.scripts."script_second::Countdown"]
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn script_source(threshold: u32) -> String {
     format!(
@@ -129,7 +134,7 @@ fn multiple_scripts_rebuild_and_project_switch_run_the_selected_code() {
         assert_eq!(script["fields"][0]["name"], "ticks");
         assert_eq!(script["fields"][0]["default"], 0);
     }
-    let world = acacia_node::parse_node_file(WORLD).unwrap();
+    let world = acacia_node::parse_node_file(&world()).unwrap();
     let mut backend = PlayChild::new();
     backend.enter(&world, &first).unwrap();
     assert!(
@@ -276,7 +281,7 @@ public sealed partial class ManagedMover : AcaciaScript3D, IUpdate {
     acacia_editor::project::run_build_scripts_blocking(&params, &acacia_editor::project::BuildCancelHandle::new())
         .unwrap();
     build(&root);
-    let world = acacia_node::parse_node_file(&WORLD.replace(
+    let world = acacia_node::parse_node_file(&world().replace(
         "[node.scripts.\"script_first::Countdown\"]",
         "[node.scripts.\"script_first::Countdown\"]\n[node.scripts.ManagedMover]",
     ))

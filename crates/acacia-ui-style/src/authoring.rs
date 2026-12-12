@@ -20,7 +20,7 @@ use crate::property::registry::{longhands, shorthand_css_names};
 pub const STYLE_AUTHORING_OWNER: &str = "acacia-ui-style";
 
 /// The version of the style authoring schema.
-pub const STYLE_AUTHORING_SCHEMA_VERSION: u32 = 1;
+pub const STYLE_AUTHORING_SCHEMA_VERSION: u32 = 0;
 
 /// Coverage owner of the cascade surface.
 const CASCADE_SCENARIO: &str = "ui_style_cascade";

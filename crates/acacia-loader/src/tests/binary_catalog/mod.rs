@@ -1,3 +1,5 @@
+use crate::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_core::PackCompression;
 
 use super::*;
@@ -105,7 +107,7 @@ fn binary_and_toml_catalog_agree() {
     let binary = BinaryCatalog::from_bytes(&bytes).expect("from_bytes failed");
 
     let toml_str = {
-        let mut s = String::from("schema = 1\n\n");
+        let mut s = format!("schema = {FIXTURE_CATALOG_SCHEMA}\n\n");
         for g in &groups {
             let comp = g.compression.as_str();
             s.push_str(&format!(

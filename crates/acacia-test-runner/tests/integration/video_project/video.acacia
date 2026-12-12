@@ -1,7 +1,7 @@
 [node_file]
 id = "24000000-0000-0000-0000-000000000001"
 name = "Video player"
-format_version = 1
+format_version = 0
 [[node]]
 id = "24000000-0000-0000-0000-000000000002"
 name = "Video"

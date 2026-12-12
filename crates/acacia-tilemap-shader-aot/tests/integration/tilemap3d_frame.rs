@@ -1,6 +1,8 @@
 //! A Tilemap3D draws its chunks through the static instance batches: one
 //! unlit draw per (chunk, tile part), each cell turned by its orientation.
 
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use std::{
     collections::HashMap,
     sync::Arc,
@@ -61,7 +63,7 @@ fn shader_library(gpu: &GpuDevice) -> ShaderVariantCache {
 fn load_cube(server: &mut AssetServer, id: AssetId) {
     let bytes = acacia_mesh::encode_mesh(&acacia_mesh::cube_mesh()).unwrap();
     let catalog = format!(
-        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n\n[[groups]]\nid = 1\nfile = \"meshes.bin\"\ncompression = \"none\"\n\n\
          [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\ncontent_group = 1\n\
          offset = 0\ncompressed_size = {len}\nuncompressed_size = {len}\n\
          dependencies = []\nkeys = [\"project://assets/cube.mesh\"]\n",

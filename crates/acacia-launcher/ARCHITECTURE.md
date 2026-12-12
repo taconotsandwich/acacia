@@ -86,7 +86,8 @@ weighs each step by how long it took in the project's `last.json`.
 1. The editor is always told its backend, so a value the launcher
    inherited never decides it.
 2. Only an install ships an editor package manifest; without one every
-   project counts as supported.
+   project counts as supported. An installed manifest is validated through
+   `parse_editor_package_build_manifest`.
 3. A start has no time limit: it is followed while the editor runs. Only
    a start this launcher spawned can be cancelled, which stops the
    editor; one found by its lock is only watched.

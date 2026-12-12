@@ -1,6 +1,6 @@
 {
   "schema": "acacia-acceptance-local-registry",
-  "version": 1,
+  "version": 0,
   "projects": [
     {
       "id": "diamond",

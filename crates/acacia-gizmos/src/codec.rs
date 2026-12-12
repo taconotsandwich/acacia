@@ -10,7 +10,7 @@ mod decoder;
 /// Binary stream magic bytes (`"AGZM"`).
 pub const GIZMO_STREAM_MAGIC: [u8; 4] = *b"AGZM";
 /// Binary stream format version.
-pub const GIZMO_STREAM_VERSION: u16 = 1;
+pub const GIZMO_STREAM_VERSION: u16 = 0;
 /// Hard cap on variable-length point/index arrays per command.
 pub const MAX_COMMAND_ELEMENTS: usize = 262_144;
 /// Hard cap on style or matrix stack nesting depth.

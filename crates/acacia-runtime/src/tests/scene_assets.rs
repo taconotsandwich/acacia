@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_script_fields::field_map::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DynamicFieldEntry, DynamicFieldKind, FIELD_TAG_ASSET_REF, FieldBlobEntry,
     FieldEntry, FieldMapResource, seal_script_layout_fingerprint,
@@ -50,7 +52,7 @@ fn scene_assets_stored_under_former_managed_keys_are_collected() {
         r#"[node_file]
 id = "{}"
 name = "Jukebox"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "{}"

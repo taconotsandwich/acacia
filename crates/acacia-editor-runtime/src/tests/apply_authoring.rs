@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 use acacia_editor_play::LiveNodeEdit;
 
@@ -87,7 +89,7 @@ fn authoring_world_drops_unknown_components_with_warnings() {
         header: NodeHeader {
             id: Uuid::new_v4(),
             name: "AuthoringWorld".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {
@@ -189,10 +191,11 @@ fn scripts_in_nested_node_assets_require_compiled_output() {
     std::fs::create_dir_all(&asset_dir).unwrap();
     std::fs::write(
         asset_dir.join("scripted.acacia"),
-        r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "10000000-0000-0000-0000-000000000001"
 name = "ScriptedAsset"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "20000000-0000-0000-0000-000000000001"
@@ -206,14 +209,15 @@ rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
 [node.scripts."Game.NestedScript"]
-"#,
+"#
+        ),
     )
     .unwrap();
-    let world: NodeFile = toml::from_str(
+    let world: NodeFile = toml::from_str(&format!(
         r#"[node_file]
 id = "30000000-0000-0000-0000-000000000001"
 name = "InstanceWorld"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "40000000-0000-0000-0000-000000000001"
@@ -226,8 +230,8 @@ instance = "assets/node-assets/scripted.acacia"
 position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
-"#,
-    )
+"#
+    ))
     .unwrap();
 
     let mut backend = RuntimePlayBackend::new(&[]);

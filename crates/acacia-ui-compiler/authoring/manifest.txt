@@ -1,5 +1,5 @@
-owner acacia-ui-core schema=1 extension=-
-owner acacia-ui-style schema=1 extension=-
+owner acacia-ui-core schema=0 extension=-
+owner acacia-ui-style schema=0 extension=-
 entry 007218c4-c3c0-5e22-aa93-73ac71521226 keyword wrap acacia-ui-style.keyword.wrap coverage=ui_style_cascade
 entry 009c61ca-da86-5b4c-b7aa-41b456cdb893 property outline-offset acacia-ui-style.property.outline-offset coverage=ui_style_cascade
 entry 00fb8669-375a-52c7-bae3-b0bae95c533e element sup acacia-ui-core.element.sup coverage=ui_document_text

@@ -5,13 +5,13 @@ namespace Acacia.Engine;
 
 internal static class NativeLibraryResolver
 {
-    private const uint AcaciaFfiAbiV1 = 0xACAC1A01;
-    private const string AcaciaFfiAbiV1Marker = "acacia_ffi_main_program_marker";
+    private const uint AcaciaFfiAbiVersion = 0;
+    private const string AcaciaFfiAbiMarker = "acacia_ffi_main_program_marker";
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate uint AcaciaFfiAbiV1Probe();
+    private delegate uint AcaciaFfiAbiProbe();
 
-    private const uint AuthenticatedNetAbiV1 = 0x41434E31;
-    private const string AuthenticatedNetAbiMarker = "acacia_net_authenticated_abi_v1";
+    private const uint AuthenticatedNetAbi = 0;
+    private const string AuthenticatedNetAbiMarker = "acacia_net_authenticated_abi";
     private static readonly string[] AuthenticatedNetAbiExports =
     [
         "acacia_net_message_type_id_from_path",
@@ -28,12 +28,12 @@ internal static class NativeLibraryResolver
         "acacia_net_stop",
         "acacia_net_session_status",
         "acacia_net_session_stats",
-        "acacia_net_managed_validator_revoke_v1",
-        "acacia_net_authenticated_identity_v1",
+        "acacia_net_managed_validator_revoke",
+        "acacia_net_authenticated_identity",
         "acacia_net_server_start",
-        "acacia_net_quic_connect_webpki_authenticated_v1",
-        "acacia_net_quic_connect_custom_roots_authenticated_v1",
-        "acacia_net_quic_connect_pinned_certificate_authenticated_v1",
+        "acacia_net_quic_connect_webpki_authenticated",
+        "acacia_net_quic_connect_custom_roots_authenticated",
+        "acacia_net_quic_connect_pinned_certificate_authenticated",
         "acacia_net_quic_generate_local_development_identity",
         "acacia_net_disconnect",
         "acacia_net_connections",
@@ -47,15 +47,15 @@ internal static class NativeLibraryResolver
         "acacia_net_rpc_send",
         "acacia_net_local_client_id",
         "acacia_net_standalone_create",
-        "acacia_net_standalone_create_quic_server_authenticated_v1",
+        "acacia_net_standalone_create_quic_server_authenticated",
         "acacia_net_standalone_tick",
         "acacia_net_standalone_destroy",
         "acacia_events_drain",
         "acacia_get_last_error",
         "acacia_clear_error",
     ];
-    private const uint HttpAbiV1 = 0x41434831;
-    private const string HttpAbiMarker = "acacia_http_server_abi_v1";
+    private const uint HttpAbi = 0;
+    private const string HttpAbiMarker = "acacia_http_server_abi";
     private static readonly string[] HttpAbiExports =
     [
         "acacia_http_server_register_pump_callback",
@@ -117,9 +117,9 @@ internal static class NativeLibraryResolver
         return false;
 #else
         IntPtr mainProgram = NativeLibrary.GetMainProgramHandle();
-        if (!NativeLibrary.TryGetExport(mainProgram, AcaciaFfiAbiV1Marker, out IntPtr marker))
+        if (!NativeLibrary.TryGetExport(mainProgram, AcaciaFfiAbiMarker, out IntPtr marker))
             return false;
-        return Marshal.GetDelegateForFunctionPointer<AcaciaFfiAbiV1Probe>(marker)() == AcaciaFfiAbiV1;
+        return Marshal.GetDelegateForFunctionPointer<AcaciaFfiAbiProbe>(marker)() == AcaciaFfiAbiVersion;
 #endif
     });
 
@@ -396,7 +396,7 @@ internal static class NativeLibraryResolver
         }
 
         throw new DllNotFoundException(
-            "Could not load an acacia_net library or runtime aggregate with authenticated network ABI v1.");
+            "Could not load an acacia_net library or runtime aggregate with authenticated network ABI.");
     }
 
     private static IntPtr ResolveHttpLibrary(DllImportSearchPath? searchPath)
@@ -425,7 +425,7 @@ internal static class NativeLibraryResolver
                 out IntPtr sidecar))
         {
             throw new DllNotFoundException(
-                "Could not load an acacia_http_server library with HTTP server ABI v1.");
+                "Could not load an acacia_http_server library with HTTP server ABI.");
         }
 
         try
@@ -446,15 +446,15 @@ internal static class NativeLibraryResolver
             || !NativeLibrary.TryGetExport(handle, HttpAbiMarker, out IntPtr marker))
         {
             throw new BadImageFormatException(
-                "Loaded acacia_http_server library does not expose HTTP server ABI v1.");
+                "Loaded acacia_http_server library does not expose HTTP server ABI.");
         }
 
         uint version = ((delegate* unmanaged[Cdecl]<uint>)marker)();
-        if (version != HttpAbiV1)
+        if (version != HttpAbi)
         {
             throw new BadImageFormatException(
                 $"Loaded acacia_http_server library reported ABI 0x{version:X8}; "
-                + $"expected 0x{HttpAbiV1:X8}.");
+                + $"expected 0x{HttpAbi:X8}.");
         }
 
         foreach (string export in HttpAbiExports)
@@ -462,7 +462,7 @@ internal static class NativeLibraryResolver
             if (!NativeLibrary.TryGetExport(handle, export, out _))
             {
                 throw new BadImageFormatException(
-                    $"Loaded acacia_http_server library is missing required ABI v1 export '{export}'.");
+                    $"Loaded acacia_http_server library is missing required ABI export '{export}'.");
             }
         }
     }
@@ -473,15 +473,15 @@ internal static class NativeLibraryResolver
             || !NativeLibrary.TryGetExport(handle, AuthenticatedNetAbiMarker, out IntPtr marker))
         {
             throw new BadImageFormatException(
-                "Loaded acacia_net library does not expose authenticated network ABI v1.");
+                "Loaded acacia_net library does not expose authenticated network ABI.");
         }
 
         uint version = ((delegate* unmanaged[Cdecl]<uint>)marker)();
-        if (version != AuthenticatedNetAbiV1)
+        if (version != AuthenticatedNetAbi)
         {
             throw new BadImageFormatException(
                 $"Loaded acacia_net library reported ABI 0x{version:X8}; "
-                + $"expected 0x{AuthenticatedNetAbiV1:X8}.");
+                + $"expected 0x{AuthenticatedNetAbi:X8}.");
         }
 
         foreach (string export in AuthenticatedNetAbiExports)
@@ -489,7 +489,7 @@ internal static class NativeLibraryResolver
             if (!NativeLibrary.TryGetExport(handle, export, out _))
             {
                 throw new BadImageFormatException(
-                    $"Loaded acacia_net library is missing required ABI v1 export '{export}'.");
+                    $"Loaded acacia_net library is missing required ABI export '{export}'.");
             }
         }
     }

@@ -1,6 +1,8 @@
 //! A running game takes the imports the editor publishes while it runs: Play
 //! mounts the generation it entered with, and a refresh mounts the newest.
 
+use acacia_asset::REGISTRY_SCHEMA as FIXTURE_REGISTRY_SCHEMA;
+
 use acacia_editor_play::PlayModeBackend;
 use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_editor_runtime::test_support::write_test_manifest;
@@ -40,7 +42,7 @@ pub(super) fn publish_ui_document(project: &Path, id: AssetId, markup: &str) {
     let target = ImportTarget::editor();
     let mut write = ProjectImportStore::begin_write(project).unwrap();
     *write.registry_mut() = AssetRegistry::from_toml(&format!(
-        "schema = 1\n\n[[assets]]\nid = \"{id}\"\npath = \"{HUD_PATH}\"\nkey = \"project://{HUD_PATH}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
+        "schema = {FIXTURE_REGISTRY_SCHEMA}\n\n[[assets]]\nid = \"{id}\"\npath = \"{HUD_PATH}\"\nkey = \"project://{HUD_PATH}\"\ntype_name = \"{type_name}\"\n\n[assets.importer]\nimporter_id = \"ui-document\"\n\n[assets.importer.settings]\n"
     ))
     .unwrap();
     let savepoint = write.begin_savepoint().unwrap();

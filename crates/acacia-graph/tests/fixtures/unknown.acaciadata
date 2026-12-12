@@ -1,7 +1,7 @@
 # Unknown package data and formatting must survive merely opening this file.
 type = "Graph"
-schema = "acacia.graph.v1"
-format_version = 1
+schema = "acacia.graph"
+format_version = 0
 graph_id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 domain = "vendor.missing"
 domain_version = 4294967295

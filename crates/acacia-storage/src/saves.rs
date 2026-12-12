@@ -8,8 +8,8 @@ use acacia_core::{SaveDocument, SaveSlotInfo};
 use super::{PersistenceError, PersistenceManager, clock::now_unix_seconds, expect_end, expect_magic, invalid};
 
 const MAGIC: &[u8; 4] = b"ACSV";
-const FORMAT: u32 = 1;
-pub const SAVE_SCHEMA: u32 = 1;
+const FORMAT: u32 = 0;
+pub const SAVE_SCHEMA: u32 = 0;
 
 pub(super) fn write_save(
     manager: &PersistenceManager,

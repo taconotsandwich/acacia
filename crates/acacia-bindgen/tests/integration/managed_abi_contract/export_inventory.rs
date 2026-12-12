@@ -63,7 +63,7 @@ const DYNAMICALLY_RESOLVED_EXPORTS: &[(&str, &str)] = &[
         "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
     ),
     (
-        "acacia_http_server_abi_v1",
+        "acacia_http_server_abi",
         "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
     ),
     (
@@ -71,7 +71,7 @@ const DYNAMICALLY_RESOLVED_EXPORTS: &[(&str, &str)] = &[
         "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
     ),
     (
-        "acacia_net_authenticated_abi_v1",
+        "acacia_net_authenticated_abi",
         "dotnet/Acacia/Engine/NativeLibraryResolver.cs",
     ),
     (

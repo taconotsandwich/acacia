@@ -26,7 +26,7 @@ use crate::{BinaryError, Table, Value};
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"AVAL";
-const FORMAT_VERSION: u16 = 1;
+const FORMAT_VERSION: u16 = 0;
 
 // Value tag bytes. Every `toml::Value` variant maps to exactly one tag.
 const TAG_STRING: u8 = 0;

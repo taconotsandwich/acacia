@@ -1,5 +1,5 @@
-//! Internal ATB1 transport: little-endian scalars, bounded UTF-8, definition node
-//! indices, and tagged target descriptors. Public definition JSON is unchanged.
+//! Internal binding transport: little-endian scalars, bounded UTF-8, definition node
+//! indices, and tagged target descriptors.
 use super::WireTarget;
 use crate::{
     TweenBindings, TweenClip, TweenError,
@@ -9,9 +9,13 @@ use crate::{
     target::TargetBinding,
 };
 
+pub const TWEEN_BINDING_MAGIC: &[u8; 4] = b"ATB0";
+
 pub fn decode(bytes: &[u8], clip: &TweenClip) -> Result<TweenBindings, TweenError> {
     measure_stage!(Bindings);
-    let payload = bytes.strip_prefix(b"ATB1").ok_or(TweenError::InvalidComposition)?;
+    let payload = bytes
+        .strip_prefix(TWEEN_BINDING_MAGIC)
+        .ok_or(TweenError::InvalidComposition)?;
     let mut reader = Reader(payload);
     let targets = reader.u32()? as usize;
     let callbacks = reader.u32()? as usize;

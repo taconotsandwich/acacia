@@ -172,7 +172,7 @@ fn a_list_property_flattens_into_a_header_and_one_row_per_element() {
     let mut node = GraphNode {
         id: NodeId::new(),
         kind: descriptor("k.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [0.0, 0.0],
         authored_size: None,
         parent: None,

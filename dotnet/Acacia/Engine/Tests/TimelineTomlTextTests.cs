@@ -203,7 +203,7 @@ public class TimelineTomlTextTests
         // compact. The asset constructor + loader handle the full validation.
         var asset = TimelineTomlText.LoadAsset("""
             [timeline]
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 10.0
 
             [[timeline.bindings]]
@@ -288,7 +288,7 @@ public class TimelineTomlTextTests
         // Verbatim shape of the acacia-editor writer output (ids made deterministic).
         const string toml = """
             type = "TimelineAsset"
-            schema = "acacia.timeline.v1"
+            schema = "acacia.timeline"
             duration = 10
             markers = []
             groups = []
@@ -322,7 +322,7 @@ public class TimelineTomlTextTests
 
         var asset = TimelineTomlLoader.Load(root);
 
-        Assert.Equal(TimelineDefinition.V1Schema, asset.Schema);
+        Assert.Equal(TimelineDefinition.SchemaId, asset.Schema);
         Assert.Equal(10f, asset.Duration);
         Assert.Equal(new TimelineBindingId("Root"), asset.Bindings[0].Id);
         Assert.Single(asset.Tracks);

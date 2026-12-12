@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{GameViewCustomSize, GameViewScale, GameViewSettings, GameViewSize};
 
-const GAME_VIEW_SCHEMA_V1: u32 = 1;
+const GAME_VIEW_SCHEMA: u32 = 0;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,9 +32,9 @@ pub(crate) fn load(path: &Path, player: (u32, u32)) -> Result<(GameViewSettings,
         Err(error) => return Err(error.to_string()),
     };
     let saved: Saved = toml::from_str(&text).map_err(|error| error.to_string())?;
-    if saved.schema != GAME_VIEW_SCHEMA_V1 {
+    if saved.schema != GAME_VIEW_SCHEMA {
         return Err(format!(
-            "game view settings: unsupported version {}; expected {GAME_VIEW_SCHEMA_V1}",
+            "game view settings: unsupported version {}; expected {GAME_VIEW_SCHEMA}",
             saved.schema
         ));
     }
@@ -78,7 +78,7 @@ pub(crate) fn load(path: &Path, player: (u32, u32)) -> Result<(GameViewSettings,
 pub(crate) fn save(path: &Path, view: &GameViewSettings, player: (u32, u32)) -> Result<(), String> {
     view.scale.validate()?;
     let text = toml::to_string(&Write {
-        schema: GAME_VIEW_SCHEMA_V1,
+        schema: GAME_VIEW_SCHEMA,
         selected: view.size(player).unwrap_or(GameViewSize::Free),
         scale: view.scale,
         custom: &view.custom,

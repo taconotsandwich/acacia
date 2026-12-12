@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{GraphDocument, GraphEdge, GraphElementId, GraphGroup, GraphNode, GraphNote, GraphVariable, OpaqueTable};
 
 pub const GRAPH_CLIPBOARD_MIME: &str = "application/x-acacia-graph+toml";
-pub const GRAPH_CLIPBOARD_VERSION: u32 = 1;
+pub const GRAPH_CLIPBOARD_VERSION: u32 = 0;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphFragment {

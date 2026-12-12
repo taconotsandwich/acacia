@@ -1,4 +1,4 @@
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -206,7 +206,7 @@ fn tcp_and_websocket_roundtrip_paused_capture_and_commands() {
 }
 
 #[test]
-fn server_rejects_wrong_token_and_stale_session() {
+fn server_rejects_wrong_version_wrong_token_and_stale_session() {
     let session = PlaySessionId::fresh();
     let server_token = InspectToken::generate();
     let wrong_token = InspectToken::generate();
@@ -217,6 +217,24 @@ fn server_rejects_wrong_token_and_stale_session() {
         registry,
     )
     .expect("server binds");
+
+    let mut stream = TcpStream::connect(server.local_addr()).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+    let unsupported = PROTOCOL_VERSION + 1;
+    write_frame(
+        &mut stream,
+        &WireMessage::ClientHello {
+            protocol_version: unsupported,
+            token: *server_token.as_bytes(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        read_frame(&mut stream, MAX_HANDSHAKE_FRAME_BYTES).unwrap(),
+        WireMessage::AuthRejected {
+            reason: format!("unsupported protocol version {unsupported}"),
+        }
+    );
 
     let bad_client = RemoteInspectionClient::connect(server.endpoint(), wrong_token);
     wait_for_status(&bad_client, ConnectionStatus::Refused, Duration::from_secs(3));
@@ -255,6 +273,40 @@ fn server_rejects_wrong_token_and_stale_session() {
 }
 
 #[test]
+fn client_rejects_an_unsupported_server_version() {
+    let session = PlaySessionId::fresh();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let unsupported = PROTOCOL_VERSION + 1;
+    let peer = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        assert!(matches!(
+            read_frame(&mut stream, MAX_HANDSHAKE_FRAME_BYTES).unwrap(),
+            WireMessage::ClientHello { .. }
+        ));
+        write_frame(
+            &mut stream,
+            &WireMessage::ServerHello {
+                protocol_version: unsupported,
+                session,
+            },
+        )
+        .unwrap();
+    });
+
+    let client = RemoteInspectionClient::connect(RemoteEndpoint::Tcp(addr), InspectToken::generate());
+    assert_eq!(
+        client.wait_connected(Duration::from_secs(3)),
+        Err(InspectionUnavailable::SessionEnded {
+            detail: format!("unsupported protocol version {unsupported}"),
+        })
+    );
+    assert_eq!(client.session(), None);
+    peer.join().unwrap();
+}
+
+#[test]
 fn client_reports_stalled_then_disconnected_from_misbehaving_peer() {
     let session = PlaySessionId::fresh();
     let token = InspectToken::generate();
@@ -265,12 +317,10 @@ fn client_reports_stalled_then_disconnected_from_misbehaving_peer() {
 
     let peer = std::thread::spawn(move || {
         let (mut stream, _) = listener.accept().unwrap();
-        let WireMessage::ClientHello { protocol_version, .. } =
-            read_frame(&mut stream, MAX_HANDSHAKE_FRAME_BYTES).unwrap()
-        else {
-            panic!("expected hello");
-        };
-        assert_eq!(protocol_version, PROTOCOL_VERSION);
+        assert!(matches!(
+            read_frame(&mut stream, MAX_HANDSHAKE_FRAME_BYTES).unwrap(),
+            WireMessage::ClientHello { .. }
+        ));
         write_frame(
             &mut stream,
             &WireMessage::ServerHello {

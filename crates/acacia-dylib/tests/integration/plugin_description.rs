@@ -8,6 +8,7 @@ use crate::support::build_fixture;
 #[test]
 fn test_abi_mismatch() {
     let _phase_gate_guard = lock_phase_gate();
+    const UNSUPPORTED: u32 = PLUGIN_ABI + 1;
     let dylib_path = build_fixture("bad-abi-plugin");
     let mut registry = FunctionRegistry::new();
     // SAFETY: `dylib_path` is a fixture this workspace built from trusted `export_plugin!` code.
@@ -18,7 +19,7 @@ fn test_abi_mismatch() {
             err,
             DylibError::Plugin(PluginFault::AbiMismatch {
                 expected: PLUGIN_ABI,
-                got: u32::MAX
+                got: UNSUPPORTED
             })
         ),
         "expected AbiMismatch, got: {:?}",

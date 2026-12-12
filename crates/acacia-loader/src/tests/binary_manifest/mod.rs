@@ -76,8 +76,18 @@ fn full_round_trip() {
 
 #[test]
 fn minimal_round_trip() {
-    let manifest = minimal_manifest();
+    let mut manifest = minimal_manifest();
+    manifest.engine_identity = EngineBuildIdentity::new("0.1.0".into(), "0".repeat(40), false).unwrap();
+    manifest.max_save_slots = 10;
     let bytes = encode(&manifest).unwrap();
+    #[cfg(feature = "std")]
+    if std::env::var("ACACIA_UPDATE_SERIALIZATION_FIXTURES").as_deref() == Ok("1") {
+        let fixture_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/serialization/runtime");
+        std::fs::create_dir_all(&fixture_dir).unwrap();
+        std::fs::write(fixture_dir.join("runtime.bin"), &bytes).unwrap();
+        let catalog = crate::binary_catalog::BinaryCatalog::encode(&[], &[]).unwrap();
+        std::fs::write(fixture_dir.join("catalog.bin"), catalog).unwrap();
+    }
     let decoded = from_bytes(&bytes).expect("from_bytes failed");
     assert_eq!(decoded, manifest);
 }
@@ -123,14 +133,15 @@ fn rejects_invalid_engine_identity_and_unstamped_manifest_format() {
 #[test]
 fn unsupported_manifest_version_is_a_typed_error() {
     let mut bytes = encode(&minimal_manifest()).unwrap();
-    bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    const UNSUPPORTED: u32 = RUNTIME_MANIFEST_VERSION + 1;
+    bytes[4..8].copy_from_slice(&UNSUPPORTED.to_le_bytes());
     let err = from_bytes(&bytes).expect_err("an unsupported manifest version must not decode");
     assert!(
         matches!(
             err,
             AssetError::UnsupportedManifestVersion {
-                found: u32::MAX,
-                expected: 1
+                found: UNSUPPORTED,
+                expected: RUNTIME_MANIFEST_VERSION
             }
         ),
         "{err:?}"
@@ -138,9 +149,8 @@ fn unsupported_manifest_version_is_a_typed_error() {
     assert_eq!(
         err.to_string(),
         format!(
-            "runtime manifest: unsupported version {}; expected 1; rebuild the project with this \
-             engine",
-            u32::MAX
+            "runtime manifest: unsupported version {UNSUPPORTED}; expected {RUNTIME_MANIFEST_VERSION}; \
+             rebuild the project with this engine"
         )
     );
 }

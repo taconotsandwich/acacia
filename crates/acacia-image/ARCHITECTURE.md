@@ -13,7 +13,7 @@ Package: `acacia-core`. Zone: runtime.
   belongs to the render crates.
 - Owns `ImageFormat` (`Rgba8`, `Bc7`, `Astc4x4`, `Etc2`), its numeric ids
   and the block math that turns a mip extent into a byte count.
-- Owns the ATEX reader (`ATEX_MAGIC`, `ATEX_V1`), which
+- Owns the ATEX reader (`ATEX_MAGIC`, `ATEX_VERSION`), which
   `acacia-import-support` re-exports for its writer.
 - Owns `ImageLoader` and `ImagePlugin`, and `decode_image` for bytes a
   script downloaded or built.

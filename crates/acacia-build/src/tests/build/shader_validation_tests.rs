@@ -46,7 +46,6 @@ const CLEAN_WGSL: &str =
 ))]
 const EFFECT_TOML: &str = r#"
 type = "acacia.vfx.particleeffect"
-schema = 1
 
 [lifecycle]
 max_particles = 128
@@ -497,7 +496,7 @@ fn pack_particle_effect(
 ) -> Result<shader_validation::ShaderBuildOutput, CliError> {
     write_shader_test_manifest(project_dir);
     let id = AssetId::new();
-    let imported = bake_acaciadata(toml);
+    let imported = bake_acaciadata(&format!("schema = {}\n{toml}", acacia_vfx::CURRENT_SCHEMA));
     assert_eq!(&imported[..4], b"AVAL");
     write_import_output(
         project_dir,
@@ -507,7 +506,7 @@ fn pack_particle_effect(
         &imported,
     );
     let registry_toml = format!(
-        "schema = 1\n\n{}",
+        "schema = {FIXTURE_REGISTRY_SCHEMA}\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/sparks.acaciadata",
@@ -553,7 +552,6 @@ fn pack_fails_on_an_invalid_particle_effect() {
         dir.path(),
         r#"
 type = "acacia.vfx.particleeffect"
-schema = 1
 
 [initial]
 speed = { mode = "Binding", parameter = "missing" }
@@ -598,8 +596,10 @@ fn pack_fails_on_invalid_particle_effect_import_output() {
     write_shader_test_manifest(project_dir);
 
     let id = AssetId::new();
-    let imported =
-        bake_acaciadata("type = \"acacia.vfx.particleeffect\"\nschema = 1\n[emission]\nrate_over_time = \"not a number\"\n");
+    let imported = bake_acaciadata(&format!(
+        "type = \"acacia.vfx.particleeffect\"\nschema = {}\n[emission]\nrate_over_time = \"not a number\"\n",
+        acacia_vfx::CURRENT_SCHEMA
+    ));
     write_import_output(
         project_dir,
         &test_target(),
@@ -608,7 +608,7 @@ fn pack_fails_on_invalid_particle_effect_import_output() {
         &imported,
     );
     let registry_toml = format!(
-        "schema = 1\n\n{}",
+        "schema = {FIXTURE_REGISTRY_SCHEMA}\n\n{}",
         registry_entry_with_type(
             id,
             "assets/effects/bad.acaciadata",

@@ -269,7 +269,7 @@ fn animation_clip3d_acaciadata_bakes_curve_tracks() {
         asset_dir.join("anims/move.acaciadata"),
         r#"
 type = "acacia.animation3d.animationclip3d"
-schema = "acacia.animation_clip_3d.v1"
+schema = "acacia.animation_clip_3d"
 duration = 1.0
 sample_rate = 30.0
 loop_mode = "Loop"

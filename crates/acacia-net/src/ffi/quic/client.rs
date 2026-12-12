@@ -25,7 +25,7 @@ use super::{
 #[cfg(feature = "quic")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
+pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated(
     addr_ptr: *const u8,
     addr_len: i32,
     server_name_ptr: *const u8,
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_webpki_authenticated_v1(
 #[cfg(feature = "quic")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
+pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated(
     addr_ptr: *const u8,
     addr_len: i32,
     server_name_ptr: *const u8,
@@ -116,7 +116,7 @@ pub unsafe extern "C" fn acacia_net_quic_connect_custom_roots_authenticated_v1(
 #[cfg(feature = "quic")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticated_v1(
+pub unsafe extern "C" fn acacia_net_quic_connect_pinned_certificate_authenticated(
     addr_ptr: *const u8,
     addr_len: i32,
     server_name_ptr: *const u8,

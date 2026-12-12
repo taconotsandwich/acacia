@@ -39,9 +39,9 @@ pub mod uri;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use acaciadata::{read_type_header as read_acaciadata_type_header, type_header as acaciadata_type_header};
 pub use error::AssetRegistryError;
-pub use group::{ASSET_GROUP_V1, AssetGroupRecordV1, AssetGroupV1};
+pub use group::{ASSET_GROUP_VERSION, AssetGroup, AssetGroupRecord};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use group::{EncodedAssetGroupV1, encode_asset_group_v1};
+pub use group::{EncodedAssetGroup, encode_asset_group};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use hash::{Sha256Digest, Sha256DigestParseError, hash_bytes, hash_file};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

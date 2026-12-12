@@ -18,17 +18,22 @@ mod input;
 #[cfg(feature = "acacia-rendering")]
 mod rendering;
 
-const WORLD: &str = r#"[node_file]
+fn world() -> String {
+    format!(
+        r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "AudioPlay"
-format_version = 1
+format_version = {node_format}
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c8"
 name = "Root"
 dimension = "3d"
 order = 0
-"#;
+"#,
+        node_format = acacia_node::NODE_FILE_FORMAT
+    )
+}
 
 fn output_turn() -> MutexGuard<'static, ()> {
     static OUTPUT: Mutex<()> = Mutex::new(());
@@ -49,6 +54,6 @@ fn write_manifest(project: &Path, packages: &[&str], extra: &str) {
 }
 
 fn enter(backend: &mut RuntimePlayBackend, project: &Path) -> Result<(), PlayError> {
-    let world: NodeFile = toml::from_str(WORLD).unwrap();
+    let world: NodeFile = toml::from_str(&world()).unwrap();
     backend.enter(&world, project).map(drop)
 }

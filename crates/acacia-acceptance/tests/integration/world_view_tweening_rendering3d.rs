@@ -21,7 +21,7 @@ fn native_preview_reaches_rendered_pixels_without_changing_authored_values() {
         header: NodeHeader {
             id: uuid::Uuid::new_v4(),
             name: "Preview".into(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: Default::default(),
         },
         nodes: vec![NodeData {

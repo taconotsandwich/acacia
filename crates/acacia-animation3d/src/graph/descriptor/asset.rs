@@ -1,7 +1,7 @@
 use super::*;
 
 pub(crate) const ANIMATION_GRAPH_MAGIC: &[u8; 4] = b"ACAG";
-pub(crate) const ANIMATION_GRAPH_BINARY_VERSION: u16 = 3;
+pub(crate) const ANIMATION_GRAPH_BINARY_VERSION: u16 = 0;
 
 /// Encode the minimal runtime graph that plays a single clip for a skeleton.
 ///

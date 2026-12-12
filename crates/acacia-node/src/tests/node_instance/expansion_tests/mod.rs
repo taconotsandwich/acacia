@@ -1,3 +1,6 @@
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+use crate::node_instance::OVERRIDE_SCHEMA;
+
 use acacia_core::__private::collections::{HashMap, HashSet};
 
 use super::test_support::*;
@@ -23,24 +26,28 @@ fn override_delta_requires_integer_schema() {
         Err(NodeError::MissingOverrideSchema)
     ));
 
-    let wrong_type = table(&[("schema", acacia_binary::Value::String("1".into()))]);
+    let wrong_type = table(&[("schema", acacia_binary::Value::String("wrong type".into()))]);
     assert!(matches!(
         OverrideDelta::new(Some(&wrong_type)),
         Err(NodeError::InvalidOverrideSchemaType)
     ));
 
-    let unsupported = table(&[("schema", acacia_binary::Value::Integer(i64::MAX))]);
+    const UNSUPPORTED: i64 = crate::node_instance::OVERRIDE_SCHEMA + 1;
+    let unsupported = table(&[("schema", acacia_binary::Value::Integer(UNSUPPORTED))]);
     assert!(matches!(
         OverrideDelta::new(Some(&unsupported)),
-        Err(NodeError::UnknownOverrideSchema(i64::MAX))
+        Err(NodeError::UnknownOverrideSchema(UNSUPPORTED))
     ));
     assert_eq!(
         NodeError::MissingOverrideSchema.to_string(),
         "instance override delta: version is missing"
     );
     assert_eq!(
-        NodeError::UnknownOverrideSchema(i64::MAX).to_string(),
-        format!("instance override delta: unsupported version {}; expected 1", i64::MAX)
+        NodeError::UnknownOverrideSchema(UNSUPPORTED).to_string(),
+        format!(
+            "instance override delta: unsupported version {UNSUPPORTED}; expected {}",
+            crate::node_instance::OVERRIDE_SCHEMA
+        )
     );
 
     let delta = override_delta(acacia_binary::Table::new());
@@ -141,10 +148,11 @@ fn expand_project_node_instances_uses_project_relative_paths() {
     std::fs::create_dir_all(project_root.join("assets/node-assets")).unwrap();
     std::fs::write(
         project_root.join("assets/node-assets/enemy.acacia"),
-        r#"[node_file]
+        format!(
+            r#"[node_file]
 id = "00000000-0000-0000-0000-000000000101"
 name = "enemy"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000110"
@@ -159,14 +167,15 @@ max_hp = 100
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#,
+"#
+        ),
     )
     .unwrap();
-    let world: NodeFile = toml::from_str(
+    let world: NodeFile = toml::from_str(&format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "world"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000030"
@@ -176,7 +185,7 @@ dimension = "2d"
 instance = "assets/node-assets/enemy.acacia"
 
 [node.overrides]
-schema = 1
+schema = {OVERRIDE_SCHEMA}
 
 [node.overrides.components.Health]
 max_hp = 25
@@ -185,8 +194,8 @@ max_hp = 25
 position = [3.0, 4.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#,
-    )
+"#
+    ))
     .unwrap();
 
     let (expanded, metas) = expand_project_node_instances(world, &project_root).unwrap();
@@ -214,11 +223,11 @@ scale = [1.0, 1.0]
 #[cfg(feature = "dimension-2d")]
 #[test]
 fn expand_project_node_instances_rejects_parent_dirs() {
-    let world: NodeFile = toml::from_str(
+    let world: NodeFile = toml::from_str(&format!(
         r#"[node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "world"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000030"
@@ -231,8 +240,8 @@ instance = "../enemy.acacia"
 position = [0.0, 0.0]
 rotation = 0.0
 scale = [1.0, 1.0]
-"#,
-    )
+"#
+    ))
     .unwrap();
 
     let err = expand_project_node_instances(world, std::path::Path::new("/tmp")).unwrap_err();

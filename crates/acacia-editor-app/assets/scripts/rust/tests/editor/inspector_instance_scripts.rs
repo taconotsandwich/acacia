@@ -54,7 +54,7 @@ fn inspector_member_script_fields_show_modified_marks_and_revert() {
     scores.default_value = Some(DescriptorValue::new(serde_json::json!([1, 2])));
     descriptor.fields = vec![speed, scores];
     std::fs::write(manifest, serde_json::json!({
-        "schemaVersion": 1, "behaviors": [{"fullName": SCRIPT, "name": "Mover", "typeId": 73, "callbackMask": 1, "descriptor": descriptor}]
+        "schemaVersion": acacia_api_manifest::NATIVE_MANIFEST_SCHEMA, "behaviors": [{"fullName": SCRIPT, "name": "Mover", "typeId": 73, "callbackMask": 1, "descriptor": descriptor}]
     }).to_string()).unwrap();
     thread
         .handle()

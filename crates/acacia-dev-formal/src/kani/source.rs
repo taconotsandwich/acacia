@@ -19,7 +19,7 @@ fn source_identity(root: &Path, pathspecs: &[String]) -> Result<String, String> 
     )?;
 
     let mut hasher = Sha256::new();
-    hasher.update(b"acacia-whole-tree-source-v1\0");
+    hasher.update(b"acacia-whole-tree-source\0");
     for relative in paths {
         update_digest_field(&mut hasher, relative.as_bytes());
         update_source_path(&mut hasher, &root.join(&relative))?;

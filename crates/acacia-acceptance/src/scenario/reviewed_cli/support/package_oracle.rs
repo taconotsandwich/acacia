@@ -33,7 +33,8 @@ pub(in crate::scenario) struct ProjectTreeSnapshot {
 
 pub(in crate::scenario) fn render_reviewed_lock(entries: &[ReviewedLockEntry]) -> Result<String, String> {
     let mut previous_name: Option<&str> = None;
-    let mut rendered = "version = 1\n".to_owned();
+    let version = acacia_pkg::lockfile::LOCKFILE_VERSION;
+    let mut rendered = format!("version = {version}\n");
     for entry in entries {
         if entry.name.is_empty() {
             return Err("reviewed lock entry has an empty package name".to_owned());

@@ -2,7 +2,7 @@ def valid_inconclusive_benchmark:
   . as $metric | .exit_code == 3 and .benchmark_status == "inconclusive" and
   (.benchmark_token | type == "string" and length > 0) and
   (.benchmark_advisory | type == "string" and contains("INCONCLUSIVE")) and
-  (.benchmark | .schema == 1 and .tool == "acacia-bench" and .status == "inconclusive" and
+  (.benchmark | .schema == 0 and .tool == "acacia-bench" and .status == "inconclusive" and
     (.action | IN("run","compare")) and .token == $metric.benchmark_token);
 
 def valid_io_accounting:

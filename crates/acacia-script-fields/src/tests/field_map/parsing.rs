@@ -27,7 +27,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     std::fs::write(
         dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Current","name":"Current","typeId":{current_id},"callbackMask":0,"dimension":"general"}},{{"fullName":"Game.Fieldless","name":"Fieldless","typeId":{fieldless_id},"callbackMask":0,"dimension":"general"}}]}}"#
+            r#"{{"schemaVersion":{BEHAVIOR_MANIFEST_SCHEMA},"behaviors":[{{"fullName":"Game.Current","name":"Current","typeId":{current_id},"callbackMask":0,"dimension":"general"}},{{"fullName":"Game.Fieldless","name":"Fieldless","typeId":{fieldless_id},"callbackMask":0,"dimension":"general"}}]}}"#
         ),
     )
     .unwrap();
@@ -79,7 +79,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     std::fs::write(
         dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Fieldless","typeId":{fieldless_id}}},{{"fullName":"Game.Collision","typeId":2}}]}}"#
+            r#"{{"schemaVersion":{BEHAVIOR_MANIFEST_SCHEMA},"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Fieldless","typeId":{fieldless_id}}},{{"fullName":"Game.Collision","typeId":2}}]}}"#
         ),
     )
     .unwrap();
@@ -88,7 +88,9 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     std::fs::write(
         dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}}]}}"#
+            r#"{{"schemaVersion":{BEHAVIOR_MANIFEST_SCHEMA},"behaviors":[
+                {{"fullName":"Game.Current","typeId":{current_id}}}
+            ]}}"#
         ),
     )
     .unwrap();
@@ -97,7 +99,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     std::fs::write(
         dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Fieldless","typeId":{fieldless_id}}},{{"fullName":"Game.Stale","typeId":{}}}]}}"#,
+            r#"{{"schemaVersion":{BEHAVIOR_MANIFEST_SCHEMA},"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Fieldless","typeId":{fieldless_id}}},{{"fullName":"Game.Stale","typeId":{}}}]}}"#,
             xxhash_rust::xxh64::xxh64(b"Game.Stale", 0)
         ),
     )
@@ -107,7 +109,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     std::fs::write(
         dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Current","typeId":{fieldless_id}}},{{"fullName":"Game.Fieldless","typeId":{current_id}}}]}}"#
+            r#"{{"schemaVersion":{BEHAVIOR_MANIFEST_SCHEMA},"behaviors":[{{"fullName":"Game.Current","typeId":{fieldless_id}}},{{"fullName":"Game.Fieldless","typeId":{current_id}}}]}}"#
         ),
     )
     .unwrap();
@@ -120,7 +122,7 @@ fn named_field_map_loader_requires_exact_manifest_entries_including_fieldless_be
     std::fs::write(
         dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Fieldless","typeId":{fieldless_id}}}]}}"#
+            r#"{{"schemaVersion":{BEHAVIOR_MANIFEST_SCHEMA},"behaviors":[{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Current","typeId":{current_id}}},{{"fullName":"Game.Fieldless","typeId":{fieldless_id}}}]}}"#
         ),
     )
     .unwrap();
@@ -251,7 +253,6 @@ fn parse_dynamic_fields() {
 
 #[test]
 fn field_map_v1_parses_math_collection_declaration_defaults() {
-    assert_eq!(FIELD_MAP_V1, 1);
     let mut default = 1i32.to_le_bytes().to_vec();
     for component in [1.25f32, -2.5, 3.75] {
         default.extend_from_slice(&component.to_le_bytes());

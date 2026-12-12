@@ -57,7 +57,10 @@ fn write_csharp_project(project: &Path, csproj_modified: SystemTime) {
 fn write_build_manifest(project: &Path, modified: SystemTime) {
     write_at(
         &project.join(EDITOR_SCRIPTS_NATIVE_DIR).join(BEHAVIOR_MANIFEST_FILE),
-        r#"{"schemaVersion":1,"behaviors":[]}"#,
+        &format!(
+            r#"{{"schemaVersion":{schema},"behaviors":[]}}"#,
+            schema = acacia_script_fields::field_map::BEHAVIOR_MANIFEST_SCHEMA
+        ),
         modified,
     );
 }

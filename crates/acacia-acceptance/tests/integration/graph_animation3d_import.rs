@@ -11,12 +11,14 @@ use acacia_import_core::typed_data::TypedDataImporter;
 use acacia_loader::{AssetLoader, LoadContext};
 use tempfile::TempDir;
 
-const AUTHORED_ANIMATION_GRAPH: &[u8] = br#"type = "Graph"
-schema = "acacia.graph.v1"
-format_version = 1
+fn authored_animation_graph() -> String {
+    format!(
+        r#"type = "Graph"
+schema = "{graph_schema}"
+format_version = {graph_version}
 graph_id = "11111111-1111-4111-8111-111111111111"
 domain = "acacia.animation3d"
-domain_version = 1
+domain_version = {domain_version}
 
 [settings."acacia.animation3d.property.skeleton"]
 kind = "asset"
@@ -27,7 +29,7 @@ asset = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 [[nodes]]
 id = "22222222-2222-4222-8222-222222222222"
 kind = "acacia.animation3d.node.play_clip"
-kind_version = 1
+kind_version = {node_version}
 position = [10.0, 20.0]
 
 [nodes.properties."acacia.animation3d.property.clip"]
@@ -47,7 +49,7 @@ order = 0
 [[nodes]]
 id = "44444444-4444-4444-8444-444444444444"
 kind = "acacia.animation3d.node.output"
-kind_version = 1
+kind_version = {node_version}
 position = [300.0, 20.0]
 
 [[nodes.ports]]
@@ -69,7 +71,13 @@ port = "33333333-3333-4333-8333-333333333333"
 [edges.to]
 node = "44444444-4444-4444-8444-444444444444"
 port = "55555555-5555-4555-8555-555555555555"
-"#;
+"#,
+        graph_schema = acacia_graph::GRAPH_SCHEMA,
+        graph_version = acacia_graph::GRAPH_FORMAT_VERSION,
+        node_version = acacia_graph::BUILTIN_NODE_KIND_VERSION,
+        domain_version = acacia_animation3d::graph::authoring::ANIMATION_GRAPH_DOMAIN_VERSION
+    )
+}
 
 fn importer_with_animation_graph_compiler() -> acacia_graph_import::GraphImporter {
     let mut registry = GraphCompilerRegistry::new();
@@ -130,7 +138,7 @@ fn authored_animation_graph_imports_as_a_loadable_runtime_graph() {
     let clip_id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb".parse::<AssetId>().unwrap();
     let temp = TempDir::new().unwrap();
     let context = with_asset_dependencies(
-        graph_context_with_source(&temp, AUTHORED_ANIMATION_GRAPH),
+        graph_context_with_source(&temp, authored_animation_graph().as_bytes()),
         &[skeleton_id, clip_id],
     );
     let importer = importer_with_animation_graph_compiler();

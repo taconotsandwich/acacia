@@ -27,7 +27,7 @@ Package: `acacia-video`. Zone: dev.
 | `conformance` | `ConformanceFixture`, `ConformanceVerdict`, `BackendTolerance` and `BACKEND_TOLERANCES`, `RAV1D_BACKEND_NAME`, `REFERENCE_COMPRESSION`; the library's only module |
 | `conformance::catalog` | `committed_fixtures`: every committed WebM with its reference, or as a fixture that must be refused |
 | `conformance::suite` | `ConformanceSuite`, `run_every_backend`, `BackendRun`, `record_rav1d_reference`; forced opening, draining, order and sample comparison |
-| `conformance::reference` | The `ACVREF01` reference encoding: predictive residuals, run-length coded, with a bounded decoder |
+| `conformance::reference` | The video reference encoding: predictive residuals, run-length coded, with a bounded decoder |
 | `spec`, `author_media_spec` | `FixtureSpec` with `VideoSpec`, `AudioSpec`, `Mutation`, `Prediction`: `checked_in_specs` and `large_specs`; `AuthorMediaSpec` and `author_media_specs` |
 | `generate`, `video`, `audio` | `generate_all` muxes each spec to WebM through `ffmpeg-next`; libsvtav1 behind `SerializedVideoEncoder` and libopus encoders; post-mux mutations |
 | `ebml`, `av1` | Matroska rewriting (display geometry) and packet payload ranges; OBU parsing that places the damage mutation inside coded tile data |

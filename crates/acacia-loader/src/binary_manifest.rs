@@ -24,7 +24,7 @@ use alloc::vec::Vec;
 // ---------------------------------------------------------------------------
 
 const MAGIC: [u8; 4] = *b"ARUN";
-const RUNTIME_MANIFEST_VERSION: u32 = 1;
+const RUNTIME_MANIFEST_VERSION: u32 = 0;
 
 // ---------------------------------------------------------------------------
 // Binary enum tags

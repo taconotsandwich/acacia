@@ -13,7 +13,7 @@ const EXPORTS: &[PluginExport] = &[PluginExport {
 
 const INFO: &PluginInfo = &PluginInfo {
     struct_size: size_of::<PluginInfo>() as u32,
-    abi_version: u32::MAX,
+    abi_version: acacia_dylib::PLUGIN_ABI + 1,
     name: c"bad_abi_plugin".as_ptr(),
     version: c"0.1.0".as_ptr(),
     exports: EXPORTS.as_ptr(),

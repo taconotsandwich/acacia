@@ -9,10 +9,10 @@ use acacia_editor::state::EditorState;
 use acacia_import::ProjectImportService;
 
 /// The timeline document schema id the C# `TimelineTomlLoader` requires
-/// (`schema = "acacia.timeline.v1"`); mirrors `TimelineDefinition.V1Schema`. Written
+/// (`schema = "acacia.timeline"`); mirrors `TimelineDefinition.SchemaId`. Written
 /// on creation so an editor-authored timeline loads through the strict runtime
 /// loader without a separate migration step.
-const TIMELINE_SCHEMA_V1: &str = "acacia.timeline.v1";
+const TIMELINE_SCHEMA: &str = "acacia.timeline";
 
 mod defaults;
 mod descriptor;
@@ -76,7 +76,7 @@ pub fn create_timeline_asset(
     let duration = duration.max(0.0);
     let content = format!(
         "type = \"{TIMELINE_DATA_TYPE}\"\n\
-         schema = \"{TIMELINE_SCHEMA_V1}\"\n\
+         schema = \"{TIMELINE_SCHEMA}\"\n\
          duration = {duration}\n\
          bindings = []\n\
          tracks = []\n\

@@ -28,7 +28,8 @@ fn make_world(capacity: u32) -> World {
     world
 }
 fn position(entity: Entity) -> serde_json::Value {
-    serde_json::json!({"version":2,"nodes":[{"parent":-1,"at":0,"kind":0,"duration":1,
+    serde_json::json!({"version": acacia_tween::wire::TWEEN_CLIP_VERSION,
+        "nodes":[{"parent":-1,"at":0,"kind":0,"duration":1,
         "settings":{"ease":"Linear","cycles":1,"cycle_mode":0,"delay":0,"time_scale":1,"clock":2,"update_phase":0,"conflict":0},
         "target":{"entity":ffi_entity(entity).0,"transform":1},"to":{"vec3":[10,0,0]}}]})
 }

@@ -332,7 +332,7 @@ _test-benchmark-status root temporary:
         cp "$ACACIA_WORKSPACE/old-benchmark-status.json" "$ACACIA_BENCH_STATUS_FILE"
         exit 3
     fi
-    token=$ACACIA_BENCH_STATUS_TOKEN; tool=acacia-bench; action=compare; schema=1; status=inconclusive; code=3
+    token=$ACACIA_BENCH_STATUS_TOKEN; tool=acacia-bench; action=compare; schema=$2; status=inconclusive; code=3
     if [[ $mode == wrong-token ]]; then
         token=another-command
     elif [[ $mode == wrong-tool ]]; then
@@ -340,7 +340,7 @@ _test-benchmark-status root temporary:
     elif [[ $mode == wrong-action ]]; then
         action=check
     elif [[ $mode == wrong-schema ]]; then
-        schema=2
+        schema=$((schema + 1))
     elif [[ $mode == completed ]]; then
         status=completed
         code=0
@@ -354,7 +354,7 @@ _test-benchmark-status root temporary:
     for mode in valid missing stale wrong-token wrong-tool wrong-action wrong-schema completed; do
         iterations=1
         [[ $mode != stale ]] || iterations=2
-        spec=$(ci _capture --root "$root" --iterations "$iterations" --command bash -c "$command" -- "$mode")
+        spec=$(ci _capture --root "$root" --iterations "$iterations" --command bash -c "$command" -- "$mode" "$CI_BENCH_STATUS_SCHEMA")
         name=$(jq -r .id <<<"$spec")
         export ACACIA_INPUT=$CI_STATE/runs/$name/input ACACIA_RESULTS=$CI_STATE/runs/$name/results ACACIA_WORKSPACE=$temporary/$mode
         if [[ $mode == valid || $mode == completed ]]; then worker; else reject worker; fi

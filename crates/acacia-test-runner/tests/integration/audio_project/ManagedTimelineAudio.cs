@@ -290,7 +290,7 @@ public sealed class ManagedTimelineAudio
         private void Use(float duration, WrapMode wrap, AudioSource3D target, params TimelineTrack[] tracks)
         {
             var asset = new TimelineDefinition(
-                TimelineDefinition.V1Schema,
+                TimelineDefinition.SchemaId,
                 duration,
                 new[] { new TimelineBindingSlot(Target, TimelineBindingKind.Entity, true) },
                 tracks);

@@ -1,5 +1,5 @@
 use acacia_http_server::{
-    HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_V1, HeaderMap, HeaderName, HeaderValue, HttpError,
+    HTTP_RESPONSE_HEADER_FRAME_MAGIC, HTTP_RESPONSE_HEADER_FRAME_VERSION, HeaderMap, HeaderName, HeaderValue, HttpError,
 };
 
 pub(crate) fn decode_response_headers(input: &[u8], max_headers: usize) -> Result<HeaderMap, HttpError> {
@@ -9,10 +9,11 @@ pub(crate) fn decode_response_headers(input: &[u8], max_headers: usize) -> Resul
             "invalid response header frame magic".to_owned(),
         ));
     }
-    if reader.u16()? != HTTP_RESPONSE_HEADER_FRAME_V1 {
-        return Err(HttpError::InvalidResponse(
-            "unsupported response header frame version; expected v1".to_owned(),
-        ));
+    let version = reader.u16()?;
+    if version != HTTP_RESPONSE_HEADER_FRAME_VERSION {
+        return Err(HttpError::InvalidResponse(format!(
+            "response header frame: unsupported version {version}; expected {HTTP_RESPONSE_HEADER_FRAME_VERSION}"
+        )));
     }
     if reader.u16()? != 0 {
         return Err(HttpError::InvalidResponse(

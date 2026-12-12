@@ -16,7 +16,14 @@ fn viewport_import_catalog_loads_refreshes_and_removes_sprites_and_ui_without_a_
     let (texture_id, atlas_id, sprite_id, document_id) =
         (AssetId::new(), AssetId::new(), AssetId::new(), AssetId::new());
     let mut image = b"ATEX".to_vec();
-    for value in [1u32, 1, 1, acacia_image::ImageFormat::Rgba8.stable_id(), 1, 4] {
+    for value in [
+        acacia_image::ATEX_VERSION,
+        1,
+        1,
+        acacia_image::ImageFormat::Rgba8.stable_id(),
+        1,
+        4,
+    ] {
         image.extend_from_slice(&value.to_le_bytes());
     }
     image.extend_from_slice(&[255, 0, 0, 255]);

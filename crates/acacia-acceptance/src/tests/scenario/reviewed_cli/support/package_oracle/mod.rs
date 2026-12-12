@@ -1,4 +1,5 @@
 use super::*;
+use acacia_pkg::lockfile::LOCKFILE_VERSION;
 
 fn file(bytes: &[u8]) -> ProjectTreeEntry {
     ProjectTreeEntry::File {
@@ -17,7 +18,7 @@ fn snapshot(entries: impl IntoIterator<Item = (&'static str, ProjectTreeEntry)>)
 }
 
 #[test]
-fn reviewed_lock_renderer_uses_literal_v1_shape_and_escaping() {
+fn reviewed_lock_renderer_uses_canonical_shape_and_escaping() {
     let rendered = render_reviewed_lock(&[ReviewedLockEntry {
         name: "alpha".to_owned(),
         version: "1.0.0".to_owned(),
@@ -28,7 +29,12 @@ fn reviewed_lock_renderer_uses_literal_v1_shape_and_escaping() {
     .expect("reviewed lock must render");
     assert_eq!(
         rendered,
-        "version = 1\n\n[[package]]\nname = \"alpha\"\nversion = \"1.0.0\"\nsource = \"git+C:\\\\registry\\\\\\\"alpha\\\"?tag=v1.0.0\"\ncommit = \"0123456789abcdef\"\ndependencies = [\"shared\"]\n"
+        format!(
+            concat!(
+                "version = {}\n\n[[package]]\nname = \"alpha\"\nversion = \"1.0.0\"\nsource = \"git+C:\\\\registry\\\\\\\"alpha\\\"?tag=v1.0.0\"\ncommit = \"0123456789abcdef\"\ndependencies = [\"shared\"]\n"
+            ),
+            LOCKFILE_VERSION
+        )
     );
 }
 
@@ -55,7 +61,10 @@ fn publication_delta_rejects_unreviewed_source_mutation() {
     let after = snapshot([
         ("acacia.toml", file(b"after")),
         (".c11-local-registry", ProjectTreeEntry::Directory),
-        ("packages.lock", file(b"version = 1\n")),
+        (
+            "packages.lock",
+            file(format!("version = {LOCKFILE_VERSION}\n").as_bytes()),
+        ),
     ]);
     let error =
         validate_publication_delta(&before, &after, &["packages.lock"]).expect_err("source mutation must be rejected");
@@ -67,7 +76,10 @@ fn publication_delta_accepts_only_the_exact_reviewed_roots() {
     let before = snapshot([("acacia.toml", file(b"same"))]);
     let after = snapshot([
         ("acacia.toml", file(b"same")),
-        ("packages.lock", file(b"version = 1\n")),
+        (
+            "packages.lock",
+            file(format!("version = {LOCKFILE_VERSION}\n").as_bytes()),
+        ),
         ("caches", ProjectTreeEntry::Directory),
         ("caches/packages", ProjectTreeEntry::Directory),
         ("caches/packages/alpha", ProjectTreeEntry::Directory),

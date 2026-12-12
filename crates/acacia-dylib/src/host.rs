@@ -4,7 +4,9 @@
 use core::ffi::{CStr, c_char, c_void};
 use std::sync::RwLock;
 
-use crate::abi::{LOG_DEBUG, LOG_ERROR, LOG_SERVICE, LOG_TRACE, LOG_WARN, LogV1, PLUGIN_ABI, PluginHost};
+use crate::abi::{
+    LOG_DEBUG, LOG_ERROR, LOG_SERVICE, LOG_SERVICE_VERSION, LOG_TRACE, LOG_WARN, LogService, PLUGIN_ABI, PluginHost,
+};
 
 struct Service {
     name: &'static CStr,
@@ -32,7 +34,7 @@ unsafe extern "C" fn get_service(name: *const c_char, version: u32) -> *const c_
     // SAFETY: `name` is non-null, and this function's `# Safety` section requires
     // it to be NUL-terminated; it is only compared while borrowed here.
     let name = unsafe { CStr::from_ptr(name) };
-    if name == LOG_SERVICE && version == 1 {
+    if name == LOG_SERVICE && version == LOG_SERVICE_VERSION {
         return core::ptr::from_ref(&LOG).cast();
     }
     let services = SERVICES.read().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -55,7 +57,7 @@ unsafe extern "C" fn set_error(message: *const c_char) {
     crate::last_error::store_last_error(message.to_owned());
 }
 
-static LOG: LogV1 = LogV1 { write: log_write };
+static LOG: LogService = LogService { write: log_write };
 
 /// # Safety
 /// `message` must be null or a valid NUL-terminated string.

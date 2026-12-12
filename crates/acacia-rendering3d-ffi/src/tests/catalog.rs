@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use acacia_core::{Asset, AssetId};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, TomlCatalog};
@@ -19,7 +21,7 @@ fn assert_requestable<T: Asset>() {
     let id = AssetId::new();
     let name = T::TYPE_NAME;
     let catalog = format!(
-        "schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n[[entries]]\nasset_id = \"{id}\"\ntype_name = \"{name}\"\ncontent_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\nkeys = [\"project://assets/{id}.test\"]\n"
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n[[entries]]\nasset_id = \"{id}\"\ntype_name = \"{name}\"\ncontent_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\nkeys = [\"project://assets/{id}.test\"]\n"
     );
     let mut server = AssetServer::new();
     server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());
@@ -38,7 +40,7 @@ fn assert_material_requestable<T: Asset>() {
     let id = AssetId::new();
     let name = T::TYPE_NAME;
     let catalog = format!(
-        "schema = 1\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n[[entries]]\nasset_id = \"{id}\"\ntype_name = \"{name}\"\ncontent_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\nkeys = [\"project://assets/{id}.test\"]\n"
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n[[entries]]\nasset_id = \"{id}\"\ntype_name = \"{name}\"\ncontent_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\nkeys = [\"project://assets/{id}.test\"]\n"
     );
     let mut server = AssetServer::new();
     server.add_catalog(TomlCatalog::from_toml(&catalog).unwrap());

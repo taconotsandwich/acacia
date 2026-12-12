@@ -48,7 +48,7 @@ note: required by a bound in `VERSION`
   | pub trait TreeObject: TreeCodec + Default {
   |                                   ^^^^^^^ required by this bound in `TreeObject::VERSION`
 ...
-  |     const VERSION: i32 = 1;
+  |     const VERSION: i32 = crate::DEFAULT_TREE_VERSION;
   |           ------- required by a bound in this associated constant
   = note: this error originates in the attribute macro `data` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: consider annotating `Invalid` with `#[derive(Default)]`

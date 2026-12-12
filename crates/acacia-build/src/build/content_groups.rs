@@ -20,7 +20,7 @@ use crate::platform::BuildProfile;
 #[path = "content_groups/input_validation.rs"]
 mod input_validation;
 
-const CATALOG_STAGING_SCHEMA: u32 = 1;
+const CATALOG_STAGING_SCHEMA: u32 = 0;
 
 /// Catalog type name the node importer stamps on imported `.acacia` outputs.
 /// Their staged bytes are canonicalized before grouping; every other type

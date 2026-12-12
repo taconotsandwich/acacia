@@ -8,7 +8,7 @@ pub use window_state::SavedWindow;
 #[doc(hidden)]
 pub use acacia_ffi_abi::native_export;
 
-pub const ABI_VERSION: u32 = 1;
+pub const ABI_VERSION: u32 = 0;
 
 /// The Rust image's host transport. Presentation carries canonical UI bytes;
 /// editor requests keep the common editor route envelope unchanged.

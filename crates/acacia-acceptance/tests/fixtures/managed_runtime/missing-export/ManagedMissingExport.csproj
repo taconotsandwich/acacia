@@ -6,4 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
   </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(AcaciaRepositoryRoot)/dotnet/Acacia/Engine/ManagedAbi.cs" Link="ManagedAbi.cs" />
+  </ItemGroup>
 </Project>

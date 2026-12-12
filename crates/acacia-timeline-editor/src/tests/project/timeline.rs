@@ -9,7 +9,7 @@ fn sample_timeline_table_weight_blends_same_component_tracks() {
     // match that rather than last-write-wins (which would show y=4).
     let document = r#"
 type = "TimelineAsset"
-schema = "acacia.timeline.v1"
+schema = "acacia.timeline"
 duration = 4.0
 
 [[tracks]]
@@ -85,7 +85,7 @@ fn apply_timeline_sample_patches_only_named_components() {
         header: NodeHeader {
             id: Uuid::from_u128(0x1),
             name: "Scene".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![
@@ -127,7 +127,7 @@ fn apply_timeline_sample_skips_ambiguous_names() {
         header: NodeHeader {
             id: Uuid::from_u128(0x1),
             name: "Scene".to_string(),
-            format_version: 1,
+            format_version: acacia_node::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![

@@ -6,7 +6,7 @@ namespace Acacia.Engine.Persistence;
 
 public static partial class SaveSystem
 {
-    internal const int SaveSchema = 1;
+    internal const int SaveSchema = 0;
 
     private interface IAutoSaveRunner
     {

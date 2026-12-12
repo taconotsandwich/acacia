@@ -87,7 +87,7 @@ fn a_surface_exported_for_another_descriptor_is_refused() {
 #[test]
 fn bytes_another_backend_wrote_are_not_a_metal_layout() {
     let mut bytes = layout().encode();
-    bytes[..4].copy_from_slice(b"AVK1");
+    bytes[..4].copy_from_slice(b"TEST");
 
     assert!(matches!(
         ExportedLayout::decode(&bytes),

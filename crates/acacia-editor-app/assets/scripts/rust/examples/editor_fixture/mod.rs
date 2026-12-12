@@ -15,7 +15,7 @@ pub fn prepare_project(project: &Path) -> Result<(), String> {
     imports.import_all().map_err(|error| error.to_string())?;
     drop(session);
     imports.shutdown().map_err(|error| error.to_string())?;
-    std::fs::write(project.join(".acacia-benchmark-prepared"), b"editor-project-v1\n")
+    std::fs::write(project.join(".acacia-benchmark-prepared"), b"editor-project\n")
         .map_err(|error| error.to_string())
 }
 
@@ -23,7 +23,7 @@ pub fn require_project(project: &Path) -> Result<(), String> {
     if !project.is_absolute()
         || !project.join("acacia.toml").is_file()
         || std::fs::read(project.join(".acacia-benchmark-prepared")).map_err(|error| error.to_string())?
-            != b"editor-project-v1\n"
+            != b"editor-project\n"
     {
         return Err("the editor project fixture was not prepared".into());
     }

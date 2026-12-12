@@ -61,9 +61,9 @@ Package: none. Zone: runtime.
 1. A shader must name `BackendId::WGPU` and
    `ArtifactFormatId::WGPU_WGSL`, carry nonzero digests and an ABI whose
    interface digest matches the descriptor, and pass `naga` validation
-   with the capabilities the device enabled. The ABI header records the
-   pinned wgpu major version (`WGPU_API_MAJOR`); another version is
-   rejected.
+   with the capabilities the device enabled. The ABI header uses
+   `WGPU_SHADER_ABI_VERSION` and records the pinned wgpu major version
+   (`WGPU_API_MAJOR`). The decoder checks both.
 2. Devices open at every limit the adapter reports (`requested_limits`),
    not wgpu's downlevel defaults; multiview and immediate data stay
    closed unless their features are on.

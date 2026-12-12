@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use acacia_loader::{AssetProvider, AssetServer, CatalogEntry, GroupDescriptor, MemoryProvider, TomlCatalog};
 
@@ -33,7 +35,9 @@ fn assets() -> (TomlCatalog, DelayedAssets) {
         type_name: acacia_ui_core::CascadingStyleSheets::TYPE_NAME,
         bytes: CSS.to_vec(),
     });
-    let mut catalog = "schema = 1\n[[groups]]\nid = 0\nfile = \"delayed-content\"\ncompression = \"none\"\n".to_owned();
+    let mut catalog = format!(
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n[[groups]]\nid = 0\nfile = \"delayed-content\"\ncompression = \"none\"\n"
+    );
     let mut provider = MemoryProvider::new();
     for asset in assets {
         let key = if asset.id.to_string() == CSS_ID {

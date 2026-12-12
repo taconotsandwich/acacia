@@ -228,7 +228,7 @@ impl ImportedAuthorSource {
         let artifact = fs::read(&self.artifact).expect("read published artifact");
         let media = acacia_video::parse_canonical_video_artifact(&artifact)
             .expect("the importer publishes a canonical artifact")
-            .expect("canonical artifact v1 parses");
+            .expect("canonical artifact parses");
         let path = self.artifact.with_extension("media");
         fs::write(&path, media).expect("write canonical media for inspection");
         path

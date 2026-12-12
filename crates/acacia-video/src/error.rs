@@ -14,7 +14,7 @@ use crate::decode::registry::BackendId;
 
 /// A stable classification of why playback failed.
 ///
-/// The discriminants are part of the v1 contract: [`VideoErrorCategory::code`]
+/// The discriminants are part of the media contract: [`VideoErrorCategory::code`]
 /// is what crosses the ABI, and a value never changes meaning. `#[non_exhaustive]`
 /// because later categories are additions -- a seek that cannot be satisfied is
 /// still coming, and has no producer yet.

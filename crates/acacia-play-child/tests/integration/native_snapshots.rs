@@ -6,7 +6,7 @@ use acacia_editor::state::{EditorState, Node};
 use acacia_editor_play::{PlayChild, PlayWorldView};
 
 pub(super) fn member_fields_reach_the_live_inspector(project: &Path) {
-    let mut source = acacia_node::parse_node_file(&super::WORLD.replace(
+    let mut source = acacia_node::parse_node_file(&super::world().replace(
         "[node.scripts.\"script_first::Countdown\"]",
         "[node.scripts.\"script_first::Countdown\"]\nticks = 10",
     ))

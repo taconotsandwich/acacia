@@ -36,7 +36,14 @@ fn imported_sprite_resolves_id_only_atlas_and_texture_dependencies() {
         1.0,
     );
     let mut image = b"ATEX".to_vec();
-    for value in [1u32, 2, 1, acacia_image::ImageFormat::Rgba8.stable_id(), 1, 8] {
+    for value in [
+        acacia_image::ATEX_VERSION,
+        2,
+        1,
+        acacia_image::ImageFormat::Rgba8.stable_id(),
+        1,
+        8,
+    ] {
         image.extend_from_slice(&value.to_le_bytes());
     }
     image.extend_from_slice(&[255, 0, 0, 255, 0, 255, 0, 255]);

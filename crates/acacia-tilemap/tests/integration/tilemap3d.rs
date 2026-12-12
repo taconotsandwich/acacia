@@ -1,6 +1,8 @@
 //! A `Tilemap3D` read from a node file loads its cells from the
 //! `TileData3D` asset its `TileData` field names.
 
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
@@ -16,7 +18,7 @@ use glam::{IVec3, Vec3};
 
 fn catalog(id: AssetId, bytes: &[u8]) -> String {
     format!(
-        "schema = 1\n\n[[groups]]\nid = 1\nfile = \"authored.bin\"\ncompression = \"none\"\n\n\
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n\n[[groups]]\nid = 1\nfile = \"authored.bin\"\ncompression = \"none\"\n\n\
          [[entries]]\n\
          asset_id = \"{id}\"\n\
          type_name = \"{}\"\n\

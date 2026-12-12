@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use crate::clip::{VideoClip, VideoClipLoader};
 use crate::events::VideoEventKind;
@@ -138,7 +140,7 @@ fn update_until(world: &mut World, condition: impl Fn(&World) -> bool) {
 fn install_catalog_video(world: &mut World, key: &str, asset_id: acacia_core::AssetId, bytes: &[u8]) {
     let catalog = TomlCatalog::from_toml(&format!(
         r#"
-schema = 1
+schema = {FIXTURE_CATALOG_SCHEMA}
 
 [[groups]]
 id = 1

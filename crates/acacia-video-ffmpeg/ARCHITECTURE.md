@@ -78,7 +78,7 @@ interrupt are checked between packets.
    this build. Audio is validated before the video decoder opens, the
    transcoder drops its probing video decoder before the audio pass, and
    the soundtrack is encoded in full before the first picture.
-4. `PROFILE_VERSION` is `CANONICAL_VIDEO_ARTIFACT_V1`.
+4. `PROFILE_VERSION` is `CANONICAL_VIDEO_ARTIFACT_VERSION`.
    `acacia-video-import` asserts its value at compile time against the
    profile its importer version names, so changing the profile forces a
    version change and a re-import.

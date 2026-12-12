@@ -27,20 +27,27 @@ fn ticket(key: &JoinTicketSigningKey, nonce_start: u8) -> Vec<u8> {
 }
 
 #[test]
-fn wire_snapshot_matches_managed_acjt_v1() {
+fn wire_layout_and_tag_match_the_managed_ticket() {
     let issuer = JoinTicketIssuer::new(key(), "server-alpha").unwrap();
     let nonce = std::array::from_fn(|index| 0xA0 + index as u8);
     let ticket = issuer
         .issue_at(SUBJECT, std::time::Duration::from_secs(30), &[1, 2, 3, 4], NOW, nonce)
         .unwrap();
-    let expected = concat!(
-        "41434A540101020304000000006553F100000000006553F11E",
-        "A0A1A2A3A4A5A6A7A8A9AAABACADAEAF",
-        "00112233445566778899AABBCCDDEEFF000C0004",
-        "7365727665722D616C70686101020304",
-        "6FF9DCD1663C3C7E1DA88EFF7E6029FB129BEFAD8D79FFB3ACCF98A37D8D48CA"
+    let bytes = ticket.as_bytes();
+    let (body, tag) = bytes.split_at(bytes.len() - JOIN_TICKET_TAG_BYTES);
+    assert_eq!(&body[..4], b"ACJT");
+    assert_eq!(
+        hex_upper(&body[5..]),
+        concat!(
+            "01020304000000006553F100000000006553F11E",
+            "A0A1A2A3A4A5A6A7A8A9AAABACADAEAF",
+            "00112233445566778899AABBCCDDEEFF000C0004",
+            "7365727665722D616C70686101020304"
+        )
     );
-    assert_eq!(hex_upper(ticket.as_bytes()), expected);
+    let mut mac = <HmacSha256 as KeyInit>::new_from_slice(key().secret()).unwrap();
+    mac.update(body);
+    mac.verify_slice(tag).expect("the tag authenticates the ticket body");
 }
 
 #[test]

@@ -128,6 +128,7 @@ and `benches/`.
   contract, evidence, executable artifacts, feature identity, fixtures,
   qualification, scenario and summary.
 - `tests/integration/`: `feature_contract` and the cross-package modules.
+  Behavior editor fixtures use the schema declared by `acacia-behavior`.
 - No verifier step builds or runs the crate or
   `acacia-acceptance-native-script-probe`: both are in acacia-dev-catalog's
   `EXCLUDED_PACKAGES` until the suite's redesign is decided.

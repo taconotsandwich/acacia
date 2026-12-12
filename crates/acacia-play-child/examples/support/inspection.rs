@@ -21,6 +21,8 @@ use uuid::Uuid;
 
 use super::runtime_api::serve;
 
+const INSPECTION_FIXTURE_MANIFEST_SCHEMA: u32 = 0;
+
 /// Set for the helper case, so a run that includes ignored tests skips it.
 #[cfg(test)]
 pub(super) const CHILD_VAR: &str = "ACACIA_INSPECTION_FIXTURE_CHILD";
@@ -221,7 +223,7 @@ pub(super) fn prepare(destination: &Path, executable: &Path) -> Result<(), Strin
     let script = launcher(destination);
     acacia_fs::test_support::write_executable(&destination.join("inspection-child.sh"), &script);
     let manifest = serde_json::json!({
-        "schema": 1,
+        "schema": INSPECTION_FIXTURE_MANIFEST_SCHEMA,
         "child_sha256": acacia_asset::hash_bytes(&std::fs::read(&child).map_err(|error| error.to_string())?).to_string(),
         "script": script,
     });
@@ -236,7 +238,7 @@ pub(super) fn validated_script(destination: &Path) -> std::path::PathBuf {
     let manifest: serde_json::Value =
         serde_json::from_slice(&std::fs::read(destination.join("manifest.json")).expect("inspection fixture manifest"))
             .expect("decode inspection fixture manifest");
-    assert_eq!(manifest["schema"], 1);
+    assert_eq!(manifest["schema"], INSPECTION_FIXTURE_MANIFEST_SCHEMA);
     let driver = std::env::current_exe().expect("retained inspection driver");
     assert_eq!(
         manifest["child_sha256"],

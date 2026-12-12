@@ -1,3 +1,5 @@
+use acacia_node::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use acacia_app::{App, MinimalPlugins};
 use acacia_ecs::Name;
 use acacia_script_fields::PendingScriptFields;
@@ -39,17 +41,19 @@ impl Update for PackedBootProbe {
 
 fn packed_fixture() -> (tempfile::TempDir, RuntimeConfig, uuid::Uuid) {
     let directory = tempfile::tempdir().unwrap();
-    let source = r#"
+    let source = &*format!(
+        r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000061"
 name = "packed-test"
-format_version = 1
+format_version = {NODE_FORMAT}
 [[node]]
 id = "00000000-0000-0000-0000-000000000062"
 name = "from packed bytes"
 dimension = "3d"
 [node.scripts."acacia_runtime::PackedBootProbe"]
-"#;
+"#
+    );
     let node = acacia_node::parse_node_file(source).unwrap();
     std::fs::write(
         directory.path().join("startup.bin"),

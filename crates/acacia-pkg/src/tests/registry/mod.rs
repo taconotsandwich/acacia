@@ -23,41 +23,44 @@ fn lookup_missing_file() {
 }
 
 #[test]
-fn config_requires_v1_api() {
+fn config_requires_the_current_registry_api() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
         dir.path().join("config.toml"),
-        "[registry]\nname = \"Acacia\"\napi_version = 1\n",
+        format!("[registry]\nname = \"Acacia\"\napi_version = {REGISTRY_API_VERSION}\n"),
     )
     .unwrap();
     let reg = PackageRegistry::with_path("https://example.com", dir.path().to_path_buf());
-    assert_eq!(reg.config().unwrap().registry.api_version, REGISTRY_API_V1);
+    assert_eq!(reg.config().unwrap().registry.api_version, REGISTRY_API_VERSION);
 
     std::fs::write(
         dir.path().join("config.toml"),
-        format!("[registry]\nname = \"Acacia\"\napi_version = {}\n", u32::MAX),
+        format!(
+            "[registry]\nname = \"Acacia\"\napi_version = {}\n",
+            REGISTRY_API_VERSION + 1
+        ),
     )
     .unwrap();
     let error = reg.config().unwrap_err();
-    assert!(error.to_string().contains("expected v1"));
+    assert!(error.to_string().contains(&format!("expected {REGISTRY_API_VERSION}")));
 }
 
 #[test]
-fn v1_readers_reject_unknown_fields() {
+fn registry_readers_reject_unknown_fields() {
     let dir = tempfile::tempdir().unwrap();
     let config_path = dir.path().join("config.toml");
     let reg = PackageRegistry::with_path("https://example.com", dir.path().to_path_buf());
 
     std::fs::write(
         &config_path,
-        "unexpected = true\n[registry]\nname = \"Acacia\"\napi_version = 1\n",
+        format!("unexpected = true\n[registry]\nname = \"Acacia\"\napi_version = {REGISTRY_API_VERSION}\n"),
     )
     .unwrap();
     assert!(reg.config().is_err());
 
     std::fs::write(
         &config_path,
-        "[registry]\nname = \"Acacia\"\napi_version = 1\nunexpected = true\n",
+        format!("[registry]\nname = \"Acacia\"\napi_version = {REGISTRY_API_VERSION}\nunexpected = true\n"),
     )
     .unwrap();
     assert!(reg.config().is_err());

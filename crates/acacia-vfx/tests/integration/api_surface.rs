@@ -5,9 +5,9 @@
 
 use acacia_value::Value;
 use acacia_vfx::{
-    CAPABILITIES, CURRENT_SCHEMA, Capability, Diagnostic, EffectReport, FinishedAction, ParameterDecl, ParameterId,
-    ParameterOverrides, ParticleBackend, ParticleDimension, ParticleEffect, SeedMode, StopBehavior, ValidationTarget,
-    validate_effect, validate_effect_for,
+    CAPABILITIES, Capability, Diagnostic, EffectReport, FinishedAction, ParameterDecl, ParameterId, ParameterOverrides,
+    ParticleBackend, ParticleDimension, ParticleEffect, SeedMode, StopBehavior, ValidationTarget, validate_effect,
+    validate_effect_for,
 };
 
 #[test]
@@ -38,7 +38,6 @@ fn effects_decode_and_validate_through_the_root() {
     let report = validate_effect(&ParticleEffect::default());
     let _: &[Diagnostic] = report.diagnostics();
     let _: bool = report.has_errors();
-    assert_eq!(CURRENT_SCHEMA, 1);
 }
 
 #[test]

@@ -40,7 +40,7 @@ fn graph_edges_fixture() -> GraphEdgeFixture {
     let make_node = |position: [f32; 2], ports: Vec<GraphPort>| GraphNode {
         id: NodeId::new(),
         kind: descriptor("test.editor.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position,
         authored_size: None,
         parent: None,

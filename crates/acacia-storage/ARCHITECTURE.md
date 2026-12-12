@@ -57,7 +57,7 @@ Package: `acacia-persistence`. Zone: runtime.
    prior save or the complete replacement.
 4. Options live in one document: saving or resetting one type rewrites
    it, and resetting the last type deletes it.
-5. `ProtectedBackend` frames each value as `ACP1`, flags, a 12-byte
+5. `ProtectedBackend` frames each value with a magic tag, flags, a 12-byte
    nonce and the payload, AES-256-GCM encrypted and HMAC-SHA256 tagged as
    configured. A frame whose flags ask for a protection the reader is not
    configured with is refused, as is any bad tag. Protection with an

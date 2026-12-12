@@ -48,8 +48,8 @@
   <ItemGroup>
     <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Fixtures/*.acaciadata" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../../crates/acacia-tween/tests/fixtures/clip_v2.json"
-          Link="Fixtures/tween-clip-v2.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../../crates/acacia-tween/tests/fixtures/clip.json"
+          Link="Fixtures/tween-clip.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../crates/acacia-ui-api/abi/manifest.txt"
           Link="Fixtures/ui-abi-manifest.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../crates/acacia-tilemap/src/tests/fixtures/cell_orientations.txt"

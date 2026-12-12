@@ -287,7 +287,7 @@ public partial class SourceGeneratorTests
             {
                 public AssetImporterAttribute(string id) { Id = id; }
                 public string Id { get; }
-                public int Version { get; set; } = 1;
+                public int Version { get; set; }
                 public string[] Extensions { get; set; } = Array.Empty<string>();
             }
 

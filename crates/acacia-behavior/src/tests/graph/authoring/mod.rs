@@ -22,7 +22,6 @@ use super::{
 };
 
 const MANIFEST: &str = r#"{
-  "schemaVersion": 1,
   "tasks": [{
     "id": "game.strike", "fullName": "Game.Strike", "name": "Strike",
     "category": "Combat", "tooltip": "Swings",
@@ -55,6 +54,16 @@ fn field(name: &str) -> String {
     format!("{}{name}", Keys::TASK_FIELD_PREFIX)
 }
 
+fn current_manifest(body: &str) -> String {
+    let mut document: serde_json::Value = serde_json::from_str(body).expect("fixture is valid JSON");
+    document["schemaVersion"] = super::BEHAVIOR_TASK_MANIFEST_SCHEMA.into();
+    document.to_string()
+}
+
+fn load_current_manifest(body: &str) -> BehaviorTaskCatalog {
+    load_manifest(&current_manifest(body))
+}
+
 fn load_manifest(text: &str) -> BehaviorTaskCatalog {
     let directory = tempfile::tempdir().expect("a temporary directory");
     std::fs::write(directory.path().join(BEHAVIOR_TASK_MANIFEST_FILE), text).expect("the manifest is written");
@@ -69,7 +78,7 @@ struct Author {
 
 impl Author {
     fn new() -> Self {
-        Self::with_catalog(load_manifest(MANIFEST))
+        Self::with_catalog(load_current_manifest(MANIFEST))
     }
 
     fn with_catalog(catalog: BehaviorTaskCatalog) -> Self {

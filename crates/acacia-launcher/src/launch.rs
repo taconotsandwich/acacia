@@ -5,7 +5,7 @@ use std::process::{Child, Command, Stdio};
 
 use acacia_editor_protocol::startup::{STARTUP_DIR_ENV, StartupFiles};
 use acacia_engine_packages::{
-    EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, parse_editor_package_build_manifest_v1,
+    EDITOR_BUILD_MANIFEST_FILE, EditorPackageBuildManifest, parse_editor_package_build_manifest,
 };
 use acacia_paths::install::{InstallLayout, Tool};
 use acacia_project::manifest::ProjectManifest;
@@ -177,7 +177,7 @@ pub fn load_editor_package_manifest_for_executable(
         source,
     })?;
     let manifest =
-        parse_editor_package_build_manifest_v1(&text).map_err(|source| LauncherError::EditorPackageManifestParse {
+        parse_editor_package_build_manifest(&text).map_err(|source| LauncherError::EditorPackageManifestParse {
             path: path.display().to_string(),
             source,
         })?;

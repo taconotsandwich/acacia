@@ -164,7 +164,7 @@ pub use paths::{
 };
 pub use script_freshness::{ScriptBuildState, built_script_assembly, script_build_state};
 pub use scripts::DATA_MANIFEST_FILE;
-pub(crate) use scripts::DATA_MANIFEST_SCHEMA_V1;
+pub(crate) use scripts::DATA_MANIFEST_SCHEMA;
 pub(crate) use scripts::load_native_script_behaviors;
 #[cfg(test)]
 use scripts::project_script_namespace;

@@ -65,13 +65,15 @@ fn node_text_accepts_current_format_and_omits_empty_refs() {
         nodes: vec![node],
     };
     let encoded = toml::to_string(&file).unwrap();
-    assert!(encoded.contains("format_version = 1"));
     assert!(!encoded.contains("refs"));
 
     let mut unsupported = file;
-    unsupported.header.format_version = u32::MAX;
+    unsupported.header.format_version = NODE_FILE_FORMAT + 1;
     assert!(toml::to_string(&unsupported).is_err());
-    let unsupported_text = encoded.replace("format_version = 1", &format!("format_version = {}", u32::MAX));
+    let unsupported_text = encoded.replace(
+        &format!("format_version = {NODE_FILE_FORMAT}"),
+        &format!("format_version = {}", unsupported.header.format_version),
+    );
     assert!(toml::from_str::<NodeFile>(&unsupported_text).is_err());
 }
 
@@ -83,7 +85,7 @@ fn node_text_round_trips_an_optional_reference_table() {
         header: NodeHeader {
             id: Uuid::from_u128(1),
             name: "format refs".to_string(),
-            format_version: 1,
+            format_version: crate::NODE_FILE_FORMAT,
             settings: NodeSettings::default(),
         },
         nodes: vec![NodeData {

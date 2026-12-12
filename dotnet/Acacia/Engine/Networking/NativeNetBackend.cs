@@ -98,7 +98,7 @@ internal sealed partial class NativeNetBackend : INetBackend
                 {
                     uint status = trust.Kind switch
                     {
-                        QuicTrustKind.WebPki => NativeMethods.acacia_net_quic_connect_webpki_authenticated_v1(
+                        QuicTrustKind.WebPki => NativeMethods.acacia_net_quic_connect_webpki_authenticated(
                             (IntPtr)addressPtr,
                             address.Length,
                             (IntPtr)serverNamePtr,
@@ -163,7 +163,7 @@ internal sealed partial class NativeNetBackend : INetBackend
             }
             fixed (FfiByteSlice* rootsPtr = slices)
             {
-                return NativeMethods.acacia_net_quic_connect_custom_roots_authenticated_v1(
+                return NativeMethods.acacia_net_quic_connect_custom_roots_authenticated(
                     (IntPtr)addressPtr,
                     addressLength,
                     (IntPtr)serverNamePtr,
@@ -197,7 +197,7 @@ internal sealed partial class NativeNetBackend : INetBackend
     {
         fixed (byte* certificatePtr = certificate)
         {
-            return NativeMethods.acacia_net_quic_connect_pinned_certificate_authenticated_v1(
+            return NativeMethods.acacia_net_quic_connect_pinned_certificate_authenticated(
                 (IntPtr)addressPtr,
                 addressLength,
                 (IntPtr)serverNamePtr,
@@ -453,7 +453,7 @@ internal sealed partial class NativeNetBackend : INetBackend
         unsafe
         {
             FfiAuthenticatedIdentity snapshot = default;
-            uint status = NativeMethods.acacia_net_authenticated_identity_v1(
+            uint status = NativeMethods.acacia_net_authenticated_identity(
                 client.Raw,
                 (IntPtr)(&snapshot));
             if (status == (uint)NetError.NotConnected)
@@ -461,13 +461,13 @@ internal sealed partial class NativeNetBackend : INetBackend
                 NetStatus.ConsumeAndIgnoreLastError();
                 return false;
             }
-            NetStatus.ThrowIfError(status, "acacia_net_authenticated_identity_v1");
+            NetStatus.ThrowIfError(status, "acacia_net_authenticated_identity");
             if (snapshot.ClaimsLen > JoinTicketWire.MaxClaimsBytes
                 || snapshot.IssuedAt > long.MaxValue
                 || snapshot.ExpiresAt > long.MaxValue)
             {
                 throw new BadImageFormatException(
-                    "Authenticated network ABI v1 returned an invalid principal snapshot.");
+                    "Authenticated network ABI returned an invalid principal snapshot.");
             }
             byte* subjectPtr = snapshot.Subject;
             Guid subject = UuidConvert.FromBigEndian(new ReadOnlySpan<byte>(subjectPtr, 16));

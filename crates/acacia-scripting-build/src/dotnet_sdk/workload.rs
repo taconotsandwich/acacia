@@ -2,6 +2,7 @@ use std::fs::OpenOptions;
 
 use super::{DotnetSdk, DotnetSdkControl, DotnetSdkError, write_file_atomically};
 
+pub(super) const WORKLOAD_MARKER_SCHEMA: u32 = 0;
 pub(super) const WASM_TOOLS_MARKER: &str = ".acacia-dotnet-workload-wasm-tools-complete";
 
 pub(crate) fn ensure_wasm_tools(sdk: &DotnetSdk, control: &DotnetSdkControl) -> Result<(), DotnetSdkError> {
@@ -22,7 +23,10 @@ pub(crate) fn ensure_wasm_tools(sdk: &DotnetSdk, control: &DotnetSdkControl) -> 
     let _lock = control.lock(lock, &lock_path)?;
 
     let marker_path = sdk.root().join(WASM_TOOLS_MARKER);
-    let marker = format!("schema=1\nsdk_version={}\nworkload=wasm-tools\n", sdk.version());
+    let marker = format!(
+        "schema={WORKLOAD_MARKER_SCHEMA}\nsdk_version={}\nworkload=wasm-tools\n",
+        sdk.version()
+    );
     if std::fs::read(&marker_path).ok().as_deref() == Some(marker.as_bytes()) {
         return Ok(());
     }

@@ -7,7 +7,7 @@ use crate::{
     AssetKey, ImportActionIdentity, ImportAssetDependency, ImportTarget, Sha256Digest, error::AssetRegistryError,
 };
 
-pub const IMPORT_MANIFEST_SCHEMA: u32 = 1;
+pub const IMPORT_MANIFEST_SCHEMA: u32 = 0;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

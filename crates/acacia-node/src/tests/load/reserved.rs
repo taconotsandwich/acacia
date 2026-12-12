@@ -1,12 +1,14 @@
+use crate::NODE_FILE_FORMAT as NODE_FORMAT;
+
 use super::*;
 
 fn fixture() -> NodeFile {
-    parse_node_file(
+    parse_node_file(&format!(
         r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Reserved instance"
-format_version = 1
+format_version = {NODE_FORMAT}
 
 [[node]]
 id = "00000000-0000-0000-0000-000000000010"
@@ -18,8 +20,8 @@ id = "00000000-0000-0000-0000-000000000011"
 name = "Child"
 parent = "00000000-0000-0000-0000-000000000010"
 dimension = "general"
-"#,
-    )
+"#
+    ))
     .unwrap()
 }
 

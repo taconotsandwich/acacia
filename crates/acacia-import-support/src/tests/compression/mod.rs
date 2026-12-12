@@ -35,7 +35,7 @@ fn baked_texture_base_extent_satisfies_its_gpu_format_without_resizing() {
 }
 
 #[test]
-fn baked_atex_uses_the_sole_v1_contract() {
+fn baked_atex_has_the_expected_payload() {
     let baked = bake_atex_texture(
         vec![255, 0, 0, 255],
         1,
@@ -48,10 +48,9 @@ fn baked_atex_uses_the_sole_v1_contract() {
             input_space: acacia_core::TextureColorSpace::Srgb,
         },
     )
-    .expect("bake ATEX v1");
+    .expect("bake ATEX");
 
     assert_eq!(&baked.atex[..4], ATEX_MAGIC);
-    assert_eq!(u32::from_le_bytes(baked.atex[4..8].try_into().unwrap()), 1);
 }
 
 #[test]

@@ -1,7 +1,7 @@
 [node_file]
 id = "a4a749af-0837-477e-989b-78b637e621dc"
 name = "Conformance Actor"
-format_version = 1
+format_version = 0
 
 [[node]]
 id = "a4a749af-0837-477e-989b-78b637e621dc"

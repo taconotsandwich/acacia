@@ -5,7 +5,9 @@
 //! `serialize.rs`, then verifying decode -> encode is bit-identical.
 
 use acacia_navigation3d::navmesh::{NavMesh3D, NavMeshPolygon3D};
-use acacia_navigation3d::serialize::{MAGIC, NAVIGATION_MESH_V1, NavMeshDeserializeError, read_navmesh, write_navmesh};
+use acacia_navigation3d::serialize::{
+    MAGIC, NAVIGATION_MESH_VERSION, NavMeshDeserializeError, read_navmesh, write_navmesh,
+};
 use glam::Vec3;
 
 fn empty_navmesh() -> NavMesh3D {
@@ -54,9 +56,10 @@ fn rejects_bad_magic() {
 fn rejects_unsupported_version() {
     let original = empty_navmesh();
     let mut bytes = write_navmesh(&original);
-    bytes[4..8].copy_from_slice(&u32::MAX.to_le_bytes());
+    let unsupported = NAVIGATION_MESH_VERSION + 1;
+    bytes[4..8].copy_from_slice(&unsupported.to_le_bytes());
     let err = read_navmesh(&bytes).unwrap_err();
-    assert_eq!(err, NavMeshDeserializeError::UnsupportedVersion(u32::MAX));
+    assert_eq!(err, NavMeshDeserializeError::UnsupportedVersion(unsupported));
 }
 
 #[test]
@@ -86,7 +89,7 @@ fn build_sample_blob() -> Vec<u8> {
 
     // Header.
     buf.extend_from_slice(&MAGIC);
-    buf.extend_from_slice(&NAVIGATION_MESH_V1.to_le_bytes());
+    buf.extend_from_slice(&NAVIGATION_MESH_VERSION.to_le_bytes());
     buf.extend_from_slice(&3u32.to_le_bytes()); // agent_type_id
     buf.extend_from_slice(&4u32.to_le_bytes()); // num_vertices
     buf.extend_from_slice(&2u32.to_le_bytes()); // num_polygons

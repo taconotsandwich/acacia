@@ -29,7 +29,7 @@ namespace Acacia.Engine.Serialization;
 public static class BinaryValueReader
 {
     internal static ReadOnlySpan<byte> Magic => "AVAL"u8;
-    internal const ushort Format = 1;
+    internal const ushort Format = 0;
 
     /// <summary>Deepest nesting the reader follows, as Rust's <c>MAX_DEPTH</c>; the root is level 0.</summary>
     internal const int MaxDepth = 64;

@@ -1,3 +1,5 @@
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
+
 use super::*;
 use acacia_core::{AssetId, PackCompression};
 use acacia_loader::{CatalogEntry, GroupDescriptor, GroupId};
@@ -6,7 +8,9 @@ fn write_toml_catalog(dir: &Path, name: &str, entries: &[CatalogEntry]) -> std::
     let path = dir.join(name);
     let mut s = String::new();
 
-    s.push_str("schema = 1\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n");
+    s.push_str(&format!(
+        "schema = {FIXTURE_CATALOG_SCHEMA}\n\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\n"
+    ));
 
     for e in entries {
         s.push_str(&format!(

@@ -14,8 +14,8 @@ use super::{FfiByteSlice, FfiJoinTicketValidator};
 mod client;
 
 pub use client::{
-    acacia_net_quic_connect_custom_roots_authenticated_v1, acacia_net_quic_connect_pinned_certificate_authenticated_v1,
-    acacia_net_quic_connect_webpki_authenticated_v1,
+    acacia_net_quic_connect_custom_roots_authenticated, acacia_net_quic_connect_pinned_certificate_authenticated,
+    acacia_net_quic_connect_webpki_authenticated,
 };
 
 /// Start a QUIC server with a leaf-first DER certificate chain and DER
@@ -34,7 +34,7 @@ pub use client::{
 #[cfg(feature = "quic")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
+pub unsafe extern "C" fn acacia_net_quic_listen_authenticated(
     addr_ptr: *const u8,
     addr_len: i32,
     certificates: *const FfiByteSlice,
@@ -77,7 +77,7 @@ pub unsafe extern "C" fn acacia_net_quic_listen_authenticated_v1(
 #[cfg(feature = "quic")]
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
+pub unsafe extern "C" fn acacia_net_quic_host_authenticated(
     addr_ptr: *const u8,
     addr_len: i32,
     certificates: *const FfiByteSlice,
@@ -106,7 +106,7 @@ pub unsafe extern "C" fn acacia_net_quic_host_authenticated_v1(
 
 /// Generate matching local-development server credentials. Both outputs are
 /// DER and can be persisted, passed to
-/// `acacia_net_quic_listen_authenticated_v1`, and pinned by clients.
+/// `acacia_net_quic_listen_authenticated`, and pinned by clients.
 ///
 /// On insufficient capacity, required lengths are written and no bytes are
 /// copied. Retrying generates a new matching certificate/key pair, so callers

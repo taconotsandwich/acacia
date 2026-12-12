@@ -76,7 +76,7 @@ fn call_quic_listen_authenticated(address: &[u8], certificate: &[u8], private_ke
     // SAFETY: every pointer has its exact checked length, all buffers outlive the synchronous
     // call, and `accept_validator` does not dereference its opaque context or ticket.
     unsafe {
-        acacia_net_quic_listen_authenticated_v1(
+        acacia_net_quic_listen_authenticated(
             address.as_ptr(),
             address_len,
             &certificate_slice,
@@ -97,7 +97,7 @@ fn structurally_valid_join_ticket() -> Vec<u8> {
     let unsigned_len = crate::core::join_ticket::JOIN_TICKET_PREFIX_BYTES + audience.len() + claims.len();
     let mut ticket = vec![0u8; unsigned_len + crate::core::join_ticket::JOIN_TICKET_TAG_BYTES];
     ticket[..4].copy_from_slice(&crate::core::join_ticket::JOIN_TICKET_MAGIC.to_be_bytes());
-    ticket[4] = crate::core::join_ticket::JOIN_TICKET_V1;
+    ticket[4] = crate::core::join_ticket::JOIN_TICKET_VERSION;
     ticket[9..17].copy_from_slice(&100u64.to_be_bytes());
     ticket[17..25].copy_from_slice(&200u64.to_be_bytes());
     ticket[25..41].fill(0x11);
@@ -317,23 +317,23 @@ fn validator_revocation_waits_for_callback_and_retained_authenticator_fails_clos
 #[cfg(feature = "quic")]
 fn validator_lease_revoke_fails_closed_for_unknown_and_repeated_ids() {
     assert_eq!(
-        acacia_net_managed_validator_revoke_v1(0),
+        acacia_net_managed_validator_revoke(0),
         StatusCode::InvalidArgument as u32
     );
     assert_eq!(
-        acacia_net_managed_validator_revoke_v1(u64::MAX),
+        acacia_net_managed_validator_revoke(u64::MAX),
         StatusCode::InvalidArgument as u32
     );
 
     let lease = Arc::new(ManagedValidatorLease::new(accept_validator, 1));
     let lease_id = register_managed_validator_lease(&lease);
-    assert_eq!(acacia_net_managed_validator_revoke_v1(lease_id), StatusCode::Ok as u32);
+    assert_eq!(acacia_net_managed_validator_revoke(lease_id), StatusCode::Ok as u32);
     assert!(matches!(
         lease.authorize("127.0.0.1:1".parse().unwrap(), &structurally_valid_join_ticket()),
         crate::AuthResult::Reject(_)
     ));
     assert_eq!(
-        acacia_net_managed_validator_revoke_v1(lease_id),
+        acacia_net_managed_validator_revoke(lease_id),
         StatusCode::InvalidArgument as u32
     );
 }

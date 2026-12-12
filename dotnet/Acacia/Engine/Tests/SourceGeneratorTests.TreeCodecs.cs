@@ -188,7 +188,7 @@ public partial class SourceGeneratorTests
     }
 
     [Theory]
-    [InlineData("[Serializable, Version(0)] public sealed class Stat { public int value; }", "Stat", "a value tree")]
+    [InlineData("[Serializable, Version(-1)] public sealed class Stat { public int value; }", "Stat", "a value tree")]
     [InlineData("[Version(-2)] public sealed class Weapon : AcaciaData { public int Level; }", "Weapon", "a data asset")]
     public void TreeCodecs_AVersionBelowOneIsAnErrorAtTheType(string declaration, string type, string storage)
     {
@@ -207,7 +207,7 @@ public partial class SourceGeneratorTests
         Diagnostic error = Assert.Single(diagnostics);
         Assert.Equal(("ACASER005", DiagnosticSeverity.Error), (error.Id, error.Severity));
         Assert.Equal(
-            $"'Game.{type}' cannot be stored as {storage}: the type's [Version] must be at least 1",
+            $"'Game.{type}' cannot be stored as {storage}: the type's [Version] must be non-negative",
             error.GetMessage(CultureInfo.InvariantCulture));
         Assert.Equal(type, LocationText(error));
     }

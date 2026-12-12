@@ -6,8 +6,8 @@ use super::*;
 #[test]
 fn descriptor_parses_schema_typed_property_values() {
     let descriptor: MaterialInstanceDescriptor = toml::from_str(
-        r#"
-schema = 2
+        &r#"
+schema = {schema}
 shader = "11111111-1111-1111-1111-111111111111"
 
 [properties]
@@ -15,7 +15,8 @@ tint = { color = { r = 1.0, g = 0.5, b = 0.25, a = 1.0 } }
 rim_width = { int = 2 }
 enabled = { bool = true }
 albedo_texture = { asset = "22222222-2222-2222-2222-222222222222" }
-"#,
+"#
+        .replace("{schema}", &MATERIAL_INSTANCE_SCHEMA.to_string()),
     )
     .unwrap();
 

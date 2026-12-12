@@ -4,7 +4,6 @@ use acacia_bench::registry::{BenchmarkRegistry, Capability};
 fn registry() -> BenchmarkRegistry {
     crate::test_support::registry(
         r#"
-schema_version=1
 sets=["smoke"]
 [[targets]]
 id="work"
