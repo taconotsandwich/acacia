@@ -278,7 +278,15 @@ fn dom_event_flags_follow_the_web_event_types() {
             .iter()
             .find(|row| (row.id, row.phase) == (named.id, named.phase))
             .unwrap();
-        assert_eq!(row.bubbles, !non_bubbling.contains(&named.name), "{}", named.name);
+        // A dialog's `cancel` stays at the dialog; a file input's bubbles
+        // (HTML §4.10.5.1.18).
+        let file_cancel = (named.id, named.phase) == (UiEventId::Input, UiEventPhase::Cancel);
+        assert_eq!(
+            row.bubbles,
+            file_cancel || !non_bubbling.contains(&named.name),
+            "{}",
+            named.name
+        );
         assert_eq!(row.composed, !non_composed.contains(&named.name), "{}", named.name);
         assert_eq!(named.id.bubbles(named.phase), row.bubbles);
         assert_eq!(named.id.composed(named.phase), row.composed);

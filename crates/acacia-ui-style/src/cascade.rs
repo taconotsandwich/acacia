@@ -8,8 +8,8 @@ mod user_agent;
 pub use blockify::blockify_display;
 pub use structure::{StructuralMatches, structural_matches};
 use user_agent::{
-    UA_CONTROL_DEFAULTS_STYLESHEET, UA_PICKER_PARTS_STYLESHEET, UA_PICKER_STYLESHEET, UA_STYLESHEET,
-    UA_TOOLTIP_STYLESHEET, ua_stylesheets,
+    UA_CONTROL_DEFAULTS_STYLESHEET, UA_FILE_SELECTOR_BUTTON_STYLESHEET, UA_PICKER_PARTS_STYLESHEET,
+    UA_PICKER_STYLESHEET, UA_STYLESHEET, UA_TOOLTIP_STYLESHEET, ua_stylesheets,
 };
 
 use acacia_ui_api::UiPropertyId;
@@ -322,8 +322,9 @@ impl StyleResolver {
     }
 
     /// Resolve a box the runtime hangs off an element and styles as one of
-    /// its pseudo-elements: the `::-acacia-tooltip` hint and the
-    /// `::-acacia-picker` popup. Matching author rules layer over the
+    /// its pseudo-elements: the `::-acacia-tooltip` hint, the
+    /// `::-acacia-picker` popup and a file input's `::file-selector-button`.
+    /// Matching author rules layer over the
     /// user-agent defaults for `slot`, and the box inherits from
     /// `element_style`, the element it belongs to.
     pub fn resolve_owned_box(
@@ -339,6 +340,7 @@ impl StyleResolver {
         let defaults = match slot {
             PseudoElement::Tooltip => Some(&*UA_TOOLTIP_STYLESHEET),
             PseudoElement::InputPicker => Some(&*UA_PICKER_STYLESHEET),
+            PseudoElement::FileSelectorButton => Some(&*UA_FILE_SELECTOR_BUTTON_STYLESHEET),
             _ => None,
         };
         let origins = defaults

@@ -31,7 +31,7 @@ use acacia_ui_mount::presentation::{
     set_presentation_text, set_presentation_text_ranges, set_presentation_text_selection,
     set_presentation_value_as_number, set_presentation_visible, try_presentation_set_scroll_offset,
 };
-use acacia_ui_mount::systems::controls::{ControlKind, control_kind, picker};
+use acacia_ui_mount::systems::controls::{ControlKind, control_kind, file, picker};
 
 /// The control-property row `property` names, when it allows `wanted`.
 ///
@@ -91,6 +91,10 @@ fn state_value(
             UiPropertyId::VALUE if picker::picks_for(state.view(), element_of(state, element)?) => {
                 Data::String(out.push_str(picker::value(state.view(), element_of(state, element)?)))
             }
+            // A file input's value is the name of its first file.
+            UiPropertyId::VALUE if file::is_file(state.view(), element_of(state, element)?) => {
+                Data::String(out.push_str(file::value(state.view(), element_of(state, element)?)))
+            }
             UiPropertyId::VALUE => Data::Number(presentation_number(state, element)?),
             UiPropertyId::VALUE_AS_NUMBER => match presentation_value_as_number(state, element)? {
                 Some(number) => Data::Number(number),
@@ -111,6 +115,17 @@ fn state_value(
                 let keys: Vec<UiCollectionKey> = presentation_selected_keys(state, element)?
                     .iter()
                     .map(|key| collection_key(key, out))
+                    .collect();
+                Data::CollectionKeyList(out.push_slice(&keys))
+            }
+            UiPropertyId::FILES => {
+                let node = element_of(state, element)?;
+                if !file::is_file(state.view(), node) {
+                    return Err(UiCommandError::WrongValueKind);
+                }
+                let keys: Vec<UiCollectionKey> = file::files(state.view(), node)
+                    .iter()
+                    .map(|path| UiCollectionKey::text(out.push_str(&path.to_string_lossy())))
                     .collect();
                 Data::CollectionKeyList(out.push_slice(&keys))
             }
@@ -199,6 +214,9 @@ fn set_state(
             let node = element_of(state, element)?;
             if picker::picks_for(state.view(), node) {
                 return Ok(picker::set_value(state, node, text));
+            }
+            if file::is_file(state.view(), node) {
+                return file::set_value(state, node, text);
             }
             if !is_text_input(state, node) {
                 return Err(UiCommandError::WrongValueKind);

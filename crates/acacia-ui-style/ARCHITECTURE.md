@@ -69,10 +69,10 @@ Package: `acacia-ui`. Zone: runtime.
    longhand inherited or initial, with a `StyleDiagnostic` from
    `resolve_with_diagnostics`.
 5. A pseudo-element inherits only from its element and is reached only
-   by authored rules (`::-acacia-tooltip`, `::-acacia-picker` over UA
-   defaults); a slot no rule names has no style. User action
-   pseudo-classes, and `:is()`, `:not()` and `:where()` of them, after
-   any pseudo-element match the part's own state. Every pseudo-class may
+   by authored rules (`::-acacia-tooltip`, `::-acacia-picker` and
+   `::file-selector-button` over UA defaults); a slot no rule names has
+   no style. User action pseudo-classes, and `:is()`, `:not()` and
+   `:where()` of them, after any pseudo-element match the part's state. Every pseudo-class may
    follow `::picker(select)` and `::details-content`, but tree-structural
    ones never match there; a second pseudo-element is refused.
    `::picker(select)` alone styles a real box: its prefix matches the

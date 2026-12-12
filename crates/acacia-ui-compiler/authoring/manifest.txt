@@ -665,6 +665,7 @@ entry e2cae010-352c-59b9-9876-ce020f153b58 pseudo-element -acacia-scrollbar-corn
 entry e3e21ee2-5e19-588a-8466-0fded3675b2c property -acacia-audio-cue-dragleave acacia-ui-style.property.-acacia-audio-cue-dragleave coverage=ui_style_cascade
 entry e41de18c-e1a7-53fc-94b5-28143c656fc2 element acacia-param acacia-ui-core.element.acacia-param coverage=ui_components
 entry e45dc967-5698-5d54-95fb-703857b9c27a pseudo-class checked acacia-ui-style.pseudo-class.checked coverage=ui_style_selectors
+entry e4680105-5d69-5f5e-a249-88575dc4ecfa attribute accept acacia-ui-core.attribute.accept coverage=ui_controls
 entry e525c441-3bb3-5d71-a014-34f2b6c12b7d keyword not-allowed acacia-ui-style.keyword.not-allowed coverage=ui_style_cascade
 entry e5a696ef-07d8-5550-ac89-b4944105d4a8 attribute acacia-on-capture acacia-ui-core.attribute.acacia-on-capture coverage=ui_actions
 entry e6418a07-93eb-57e5-a192-d9e5de13a8f3 pseudo-element -acacia-scrollbar-button acacia-ui-style.pseudo-element.-acacia-scrollbar-button coverage=ui_style_selectors
@@ -717,6 +718,7 @@ entry f5b63dd0-be2b-52fc-9490-245fb9404e87 property mask-repeat acacia-ui-style.
 entry f5e7487f-0455-56cc-b2d1-dd9db25a7faa property opacity acacia-ui-style.property.opacity coverage=ui_style_cascade
 entry f61c677a-0139-5585-aa3f-325708752cf4 property -acacia-audio-cue-transitionend acacia-ui-style.property.-acacia-audio-cue-transitionend coverage=ui_style_cascade
 entry f6517e0f-024d-512e-b1da-13d183988eba element p acacia-ui-core.element.p coverage=ui_document_text
+entry f66a7ce3-c142-542e-8e08-bb3f05df77b6 pseudo-element file-selector-button acacia-ui-style.pseudo-element.file-selector-button coverage=ui_style_selectors
 entry f6b51ae7-2fcf-546e-86bb-de1654d7c99d attribute hidden acacia-ui-core.attribute.hidden coverage=ui_document_structure
 entry f741c660-0401-5912-9a74-04b286b3db14 property max-width acacia-ui-style.property.max-width coverage=ui_style_cascade
 entry f7d82ec2-4418-5843-8677-bd382401f332 keyword ns-resize acacia-ui-style.keyword.ns-resize coverage=ui_style_cascade

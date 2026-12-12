@@ -131,6 +131,9 @@ state_properties! {
     /// type converts it to (HTML `valueAsNumber`). Absent while it holds
     /// none, where HTML reads NaN; clearing it empties the value.
     VALUE_AS_NUMBER = 1019, "value-as-number", [Number], READ | WRITE | CLEAR | BIND;
+    /// The files a file input holds, each a text key naming its path, in
+    /// the order the user chose them (HTML `files`).
+    FILES = 1020, "files", [CollectionKeyList], READ;
     /// Runs of a text field's value drawn in a class of their own: a syntax
     /// colour, a composition or a spelling mark. Each names a class the
     /// document's stylesheet selects on its own, which may set the colour,

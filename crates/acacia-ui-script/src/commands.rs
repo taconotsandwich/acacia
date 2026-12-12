@@ -218,6 +218,11 @@ impl UiPresentationCommands {
         }
     }
 
+    /// Read the paths of the files a file input holds, each a text key.
+    pub fn get_files(&mut self, element: UiElementId) -> UiCommandId {
+        self.get_control(element, UiPropertyId::FILES)
+    }
+
     /// Read whether an element is checked.
     pub fn get_checked(&mut self, element: UiElementId) -> UiCommandId {
         self.get_control(element, UiPropertyId::CHECKED)

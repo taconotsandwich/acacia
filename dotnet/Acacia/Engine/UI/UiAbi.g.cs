@@ -1545,6 +1545,7 @@ internal static class UiAbi
             case (16, 3): payload = 0; return true;
             case (17, 2): payload = 0; return true;
             case (19, 2): payload = 6; return true;
+            case (19, 3): payload = 6; return true;
             case (20, 2): payload = 2; return true;
             case (21, 2): payload = 2; return true;
             case (22, 2): payload = 10; return true;
@@ -1767,6 +1768,7 @@ public static class UiEventIdExtensions
         (UiEventId.Animation, UiEventPhase.End) => true,
         (UiEventId.Animation, UiEventPhase.Cancel) => true,
         (UiEventId.Input, UiEventPhase.End) => true,
+        (UiEventId.Input, UiEventPhase.Cancel) => true,
         (UiEventId.DoubleClick, UiEventPhase.End) => true,
         (UiEventId.ContextMenu, UiEventPhase.End) => true,
         (UiEventId.Wheel, UiEventPhase.End) => true,

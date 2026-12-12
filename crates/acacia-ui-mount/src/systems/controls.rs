@@ -25,6 +25,7 @@ pub mod field;
 pub mod field_edit;
 pub mod field_scroll;
 pub mod field_variant;
+pub mod file;
 pub mod form;
 use field::text_input_shape;
 pub use field::{
@@ -124,6 +125,8 @@ pub enum ControlKind {
     Color,
     /// `<input type=date|month|week|time|datetime-local>`.
     DateTime,
+    /// `<input type=file>`.
+    File,
 }
 
 impl ControlKind {
@@ -152,6 +155,8 @@ fn input_control_kind(input_type: Option<&str>) -> Option<ControlKind> {
         Some(ControlKind::Button)
     } else if is("color") {
         Some(ControlKind::Color)
+    } else if is("file") {
+        Some(ControlKind::File)
     } else if date_time::DateKind::of_type(kind).is_some() {
         Some(ControlKind::DateTime)
     } else {

@@ -15,6 +15,7 @@ use super::node::MountedNode;
 use super::{MountedDom, MountedUiInstance};
 use crate::popup::authored::POPOVER;
 use crate::systems::controls::date_field::DateField;
+use crate::systems::controls::file::FileSelection;
 
 /// The attribute a picker node names what it is in.
 pub(crate) const PART: &str = "part";
@@ -102,6 +103,16 @@ impl MountedUiInstance {
         self.nodes[input as usize].date_field = field.map(Box::new);
     }
 
+    /// The files the file input `input` holds.
+    pub(crate) fn file_selection(&self, input: u32) -> Option<&FileSelection> {
+        self.nodes[input as usize].file_selection.as_deref()
+    }
+
+    /// Hold `selection` as the files of `input`, or let them go.
+    pub(crate) fn set_file_selection(&mut self, input: u32, selection: Option<FileSelection>) {
+        self.nodes[input as usize].file_selection = selection.map(Box::new);
+    }
+
     /// Show or hide a picker node.
     pub(crate) fn set_picker_shown(&mut self, node: u32, shown: bool) {
         self.set_visible_slot(node, shown);
@@ -123,5 +134,10 @@ impl<'a> MountedDom<'a> {
     /// The segments date-like input `input` shows, once it shows any.
     pub fn date_field(self, input: u32) -> Option<&'a DateField> {
         self.nodes[input as usize].date_field.as_deref()
+    }
+
+    /// The files the file input `input` holds.
+    pub fn file_selection(self, input: u32) -> Option<&'a FileSelection> {
+        self.nodes[input as usize].file_selection.as_deref()
     }
 }

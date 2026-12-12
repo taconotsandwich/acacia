@@ -25,7 +25,7 @@ use crate::popup::UiPopupAnchor;
 use crate::systems::popup::PopupOpening;
 
 use super::date_time::{self, DateKind};
-use super::{ControlKind, calendar, color, control_kind, date_field};
+use super::{ControlKind, calendar, color, control_kind, date_field, file};
 
 /// The attribute a picker node names what it is in.
 pub const PART: &str = crate::mounted::picker::PART;
@@ -134,10 +134,11 @@ pub(crate) fn attribute_written(state: &mut MountedUiInstance, input: u32, name:
         color::mode_changed(state, input, name);
     }
     date_field::attribute_changed(state, input, name);
+    file::attribute_changed(state, input, name);
 }
 
 /// Bring every picking input's value to what its type sanitizes it to, and
-/// show each date-like input's face.
+/// show each date-like and file input's face.
 pub(crate) fn initialize(state: &mut MountedUiInstance) {
     for input in 0..state.node_count() as u32 {
         initialize_one(state, input);
@@ -145,13 +146,29 @@ pub(crate) fn initialize(state: &mut MountedUiInstance) {
 }
 
 /// Bring `input`'s value, when it picks with this popup, to what its type
-/// sanitizes it to, and show its face.
+/// sanitizes it to, and show its face; a file input shows that it holds no
+/// files yet.
 pub(crate) fn initialize_one(state: &mut MountedUiInstance, input: u32) {
     match control_kind(state.view(), input) {
         Some(ControlKind::Color) => color::initialize_one(state, input),
         Some(ControlKind::DateTime) => date_field::initialize_one(state, input),
-        _ => {}
+        _ => file::initialize_one(state, input),
     }
+}
+
+/// Put `input` back as a form reset does (HTML §4.10.5.1.18 and the reset
+/// algorithm of each type): a file input holds no files, and a color or
+/// date-like input takes its written `value` again, sanitized. Reports
+/// whether it changed.
+pub(crate) fn reset(state: &mut MountedUiInstance, input: u32) -> bool {
+    if file::is_file(state.view(), input) {
+        return file::choose(state, input, Vec::new());
+    }
+    let written = state.dom().nodes[input as usize]
+        .attribute(color::VALUE)
+        .unwrap_or_default()
+        .to_owned();
+    set_value(state, input, &written)
 }
 
 /// The input the popup is open for, if it is open.

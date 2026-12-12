@@ -108,6 +108,7 @@ fn every_authorable_pseudo_element_is_one_a_selector_parses() {
             "slider-thumb",
             "-acacia-picker",
             "color-swatch",
+            "file-selector-button",
         ]
     );
     // Declaring a name here promises an author a rule can be written against

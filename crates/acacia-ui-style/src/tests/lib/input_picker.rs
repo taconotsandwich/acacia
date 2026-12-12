@@ -146,3 +146,53 @@ fn a_date_like_input_keeps_room_for_its_icon_and_a_time_picks_in_grids() {
     assert_ne!(part("hours").grid_template_columns, part("minutes").grid_template_columns);
     assert_eq!(part("minutes").grid_template_columns, part("seconds").grid_template_columns);
 }
+
+#[test]
+fn a_file_input_button_layers_author_rules_over_its_user_agent_box() {
+    let sheet = parse_stylesheet(
+        r#"
+        input { font-size: 20px; color: #0000ff; }
+        input::file-selector-button { border-radius: 5px; color: #ff0000; }
+        "#,
+    )
+    .unwrap();
+    let dom = TestDom::single("input").with_attribute("type", "File");
+    let input_style = StyleResolver::resolve(
+        &dom,
+        0,
+        None,
+        std::slice::from_ref(&sheet),
+        StyleContext::on(MediaEnvironment::default()),
+    );
+    let resolve = |sheets: &[crate::Stylesheet]| {
+        StyleResolver::resolve_owned_box(
+            &dom,
+            0,
+            PseudoElement::FileSelectorButton,
+            &input_style,
+            sheets,
+            StyleContext::on(MediaEnvironment::default()),
+        )
+    };
+    let default = resolve(&[]);
+    assert_eq!(default.padding.left, LengthPercentage::Px(6.0));
+    assert_eq!(default.margin.right, crate::LengthPercentageAuto::Px(4.0));
+    assert_eq!(default.border_width.top, LengthPercentage::Px(1.0));
+    assert_eq!(default.border_radius.top_left, LengthPercentage::Px(2.0));
+    assert_eq!(default.background_color.r, 239.0 / 255.0, "a browser's button grey");
+    assert_eq!(default.font_size, 20.0, "the button's text is the input's font");
+    assert_eq!(default.color, input_style.color, "and colour");
+
+    let authored = resolve(std::slice::from_ref(&sheet));
+    assert_eq!(authored.border_radius.top_left, LengthPercentage::Px(5.0));
+    assert_eq!(authored.color.r, 1.0, "a rule styles the button's own text");
+    assert_eq!(authored.padding.left, LengthPercentage::Px(6.0), "over the defaults");
+    assert_eq!(PseudoElement::FileSelectorButton.css_name(), "::file-selector-button");
+    assert!(!PseudoElement::PARTS.contains(&PseudoElement::FileSelectorButton));
+
+    assert_eq!(input_style.padding.left, LengthPercentage::Px(0.0));
+    assert_eq!(input_style.padding.top, LengthPercentage::Px(2.0), "room for the button's border");
+    assert_eq!(input_style.border_width.top, LengthPercentage::Px(0.0));
+    assert_eq!(input_style.background_color.a, 0.0);
+    assert_eq!(input_style.white_space, crate::WhiteSpace::Pre);
+}

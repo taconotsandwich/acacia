@@ -188,6 +188,9 @@ pub fn reset(state: &mut MountedUiInstance, form: u32) -> bool {
                 super::field_edit::sync_committed_baseline(state, control);
             }
             Some(ControlKind::Select) => changed |= super::select::initialize_one(state, control),
+            Some(ControlKind::Color | ControlKind::DateTime | ControlKind::File) => {
+                changed |= super::picker::reset(state, control)
+            }
             _ => {}
         }
     }

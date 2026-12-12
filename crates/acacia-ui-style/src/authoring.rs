@@ -87,6 +87,7 @@ const PSEUDO_ELEMENTS: &[&str] = &[
     "slider-thumb",
     "-acacia-picker",
     "color-swatch",
+    "file-selector-button",
 ];
 
 /// Every style surface an author may write.

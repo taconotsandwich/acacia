@@ -209,6 +209,7 @@ pub const ENGINE_EVENT_TABLE: &[EventTableRow] = {
         row(Id::UI_ANIMATION, Cancel, S::Bool, Kind::None),
         row(Id::UI_LAYOUT, End, S::Bool, Kind::None),
         row(Id::UI_INPUT, End, S::List, Kind::UiValue),
+        row(Id::UI_INPUT, Cancel, S::List, Kind::UiValue),
         row(Id::UI_DOUBLE_CLICK, End, S::List, Kind::UiPointer),
         row(Id::UI_CONTEXT_MENU, End, S::List, Kind::UiPointer),
         row(Id::UI_WHEEL, End, S::List, Kind::UiWheel),

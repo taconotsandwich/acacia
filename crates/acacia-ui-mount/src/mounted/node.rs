@@ -118,6 +118,8 @@ pub struct MountedNode {
     pub(crate) in_picker: bool,
     /// The segments a date-like input shows its value in.
     pub(crate) date_field: Option<Box<crate::systems::controls::date_field::DateField>>,
+    /// The files a file input holds.
+    pub(crate) file_selection: Option<Box<crate::systems::controls::file::FileSelection>>,
 }
 
 /// How the selected run of one element's text is drawn.
@@ -205,6 +207,7 @@ impl MountedNode {
             default_summary_owner: None,
             in_picker: false,
             date_field: None,
+            file_selection: None,
         }
     }
 }

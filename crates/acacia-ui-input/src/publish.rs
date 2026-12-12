@@ -93,7 +93,8 @@ fn activatable_by_keys(state: &MountedUiInstance, target: u32) -> bool {
             | ControlKind::Tab
             | ControlKind::Disclosure
             | ControlKind::SplitView
-            | ControlKind::Color,
+            | ControlKind::Color
+            | ControlKind::File,
         ) => true,
         Some(_) => false,
         None => controls::is_link(view, target) || controls::nearest_activatable_ancestor(view, target) == Some(target),

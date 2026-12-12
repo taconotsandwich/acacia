@@ -194,7 +194,7 @@ fn role_of(instance: &MountedUiInstance, index: u32) -> UiSemanticRole {
         return role;
     }
     match control_kind(view, index) {
-        Some(ControlKind::Button | ControlKind::Color) => return UiSemanticRole::Button,
+        Some(ControlKind::Button | ControlKind::Color | ControlKind::File) => return UiSemanticRole::Button,
         Some(ControlKind::Toggle) => return UiSemanticRole::CheckBox,
         Some(ControlKind::Radio) => return UiSemanticRole::Radio,
         Some(ControlKind::Slider) => return UiSemanticRole::Slider,

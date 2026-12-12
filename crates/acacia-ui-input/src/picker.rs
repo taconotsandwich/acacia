@@ -14,7 +14,7 @@ use acacia_ui_api::{
 use acacia_ui_mount::action_events::UiActionSink;
 use acacia_ui_mount::mounted::{MountedDom, MountedUiInstance};
 use acacia_ui_mount::systems::controls::color::{self, ColorNudge};
-use acacia_ui_mount::systems::controls::{ControlKind, control_kind, nearest_interactive_control, picker};
+use acacia_ui_mount::systems::controls::{ControlKind, control_kind, file, nearest_interactive_control, picker};
 
 /// How far one arrow key moves saturation or value.
 const ARROW_STEP: f32 = 0.01;
@@ -33,6 +33,10 @@ pub(super) fn invoke(
     let view = state.view();
     if view.is_picker_node(target) {
         super::date_field::click(state, stream, canvas, modifiers, target);
+        return true;
+    }
+    if let Some(input) = nearest_interactive_control(view, target).filter(|&input| file::is_file(view, input)) {
+        file::request_dialog(state, input);
         return true;
     }
     let Some(input) = nearest_interactive_control(view, target).filter(|&input| picker::picks_for(view, input)) else {

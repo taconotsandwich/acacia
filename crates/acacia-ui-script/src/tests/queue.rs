@@ -22,6 +22,7 @@ fn every_builder_answers_the_identity_its_queued_command_carries() {
         ("get_value_as_number", q.get_value_as_number(target)),
         ("set_value_as_number", q.set_value_as_number(target, Some(4.0))),
         ("clear_value_as_number", q.set_value_as_number(target, None)),
+        ("get_files", q.get_files(target)),
         ("get_checked", q.get_checked(target)),
         ("set_checked", q.set_checked(target, true)),
         ("get_enabled", q.get_enabled(target)),

@@ -46,6 +46,7 @@ mod default_action;
 mod dispatch;
 mod drag;
 mod field_input;
+mod file;
 mod hit_test;
 mod navigate;
 pub mod osk;

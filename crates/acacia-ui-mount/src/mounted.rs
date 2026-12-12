@@ -391,6 +391,9 @@ pub struct MountedUiInstance {
     /// has been opened. One serves every such input on the canvas, since at
     /// most one of them is picking at a time.
     pub(crate) input_picker: Option<crate::systems::controls::picker::InputPicker>,
+    /// The file input a file dialog was asked for, and where that request
+    /// is. A canvas asks for one at a time.
+    pub(crate) file_dialog: Option<(u32, crate::systems::controls::file::FileDialog)>,
     /// Where the focused field's caret is in its blink.
     pub caret_blink: crate::systems::caret::CaretBlink,
     /// Compositor-promoted opacity overrides, keyed by DOM node index.
@@ -517,6 +520,7 @@ impl MountedUiInstance {
             scroll_clock_secs: 0.0,
             tooltip_hover: None,
             input_picker: None,
+            file_dialog: None,
             caret_blink: Default::default(),
             compositor_opacity: HashMap::new(),
             semantics: UiSemanticTree::default(),

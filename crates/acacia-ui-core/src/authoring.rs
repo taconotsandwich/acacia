@@ -232,6 +232,7 @@ const CONTROL_ATTRIBUTES: &[&str] = &[
     "inputmode",
     "alpha",
     "colorspace",
+    "accept",
     SELECTION_MODE_ATTRIBUTE,
 ];
 

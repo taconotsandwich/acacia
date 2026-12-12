@@ -42,7 +42,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/services.rs`, `src/startup.rs`, `src/arguments.rs` | Service construction, startup reporting, command line |
 | `src/control.rs` | The control endpoint (Unix only) |
 | `src/native_windows.rs` | Floating panel windows; drag, actions and session sync in `src/native_windows/` |
-| `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs; the return to the launcher |
+| `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs; the return to the launcher; the UI's file inputs' file dialog (`serve_file_dialogs`) |
 | `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI |
 | `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window chrome theme and title, presentation endpoint, editor UI documents (one whose import or linked stylesheet does not decode asks `request_failed_load_retry` to import it from source) |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |

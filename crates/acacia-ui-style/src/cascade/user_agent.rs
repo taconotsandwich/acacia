@@ -149,6 +149,13 @@ input[type="datetime-local" i] {
     white-space: pre;
     cursor: default;
 }
+input[type="file" i] {
+    padding: 2px 0;
+    border-width: 0;
+    background-color: transparent;
+    white-space: pre;
+    cursor: default;
+}
 "#;
 
 pub(super) static UA_STYLESHEET: LazyLock<Stylesheet> =
@@ -207,6 +214,26 @@ const UA_PICKER_CSS: &str = r#"
 
 pub(super) static UA_PICKER_STYLESHEET: LazyLock<Stylesheet> =
     LazyLock::new(|| crate::parser::parse_stylesheet(UA_PICKER_CSS).expect("UA picker stylesheet must parse"));
+
+/// The button a file input draws before the files it holds, styled as the
+/// input's `::file-selector-button`. Its font and colour are the input's
+/// unless a rule says otherwise, as a browser's are.
+const UA_FILE_SELECTOR_BUTTON_CSS: &str = r#"
+*::file-selector-button {
+    margin-right: 4px;
+    padding: 1px 6px;
+    background-color: #efefef;
+    border-width: 1px;
+    border-style: solid;
+    border-color: #767676;
+    border-radius: 2px;
+    white-space: nowrap;
+}
+"#;
+
+pub(super) static UA_FILE_SELECTOR_BUTTON_STYLESHEET: LazyLock<Stylesheet> = LazyLock::new(|| {
+    crate::parser::parse_stylesheet(UA_FILE_SELECTOR_BUTTON_CSS).expect("UA file selector button stylesheet must parse")
+});
 
 /// What an input's picker holds: the colour area and its strips, the
 /// calendar, the month grid and the hour, minute and second grids. Only the runtime's own
