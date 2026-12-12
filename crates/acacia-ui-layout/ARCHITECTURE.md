@@ -13,12 +13,10 @@ Package: `acacia-ui`. Zone: runtime.
 - Owns the conversion from `ComputedStyle` to `taffy::Style`
   (`computed_to_taffy`), including the CSS rules `taffy` does not model:
   `content-box` sizing, scrollbar gutters, `auto` overflow, inline
-  replaced boxes (`FlowRoot` with `item_is_replaced`), non-replaced
-  `display: inline` ignoring width/height/min/max/aspect-ratio/vertical
-  margins/overflow/align-content, table columns and column groups
-  making no box of their own and captions establishing a block
-  formatting context, and which boxes contain `position: fixed`
-  descendants.
+  replaced boxes (`FlowRoot`), non-replaced `display: inline` ignoring
+  sizing, aspect ratio, vertical margins, overflow and align-content,
+  table columns making no box, captions as flow roots, and which boxes
+  contain `position: fixed` descendants.
 - Owns the visual child order CSS `order` produces (`VisualOrder`).
 - Owns CSS 2.1 §17 table layout: the grid a table's boxes form, column
   and row sizing, the collapsing border model and the placement of
@@ -52,14 +50,12 @@ Package: `acacia-ui`. Zone: runtime.
 - `UiNodeData`: the per-node context the measure closure sees: the DOM
   index, `DirtyFlags`, and the explicit, measured and resolved first
   baselines with revision counters for size and baseline.
-- `TableBox`: the part a node plays in a table, which the caller marks
-  with `LayoutTree::set_table_box` (from `table_box` over its computed
-  style and its `colspan`, `rowspan` or `span`); a node marked
-  `TableRole::Table` lays out its subtree by table layout and keeps a
-  `TableGeometry` (grid box, column and row tracks, row nodes, cell
-  slots, and each collapsed border segment with the box side that won
-  it) for paint and accessibility; `enclosing_table` finds a part's
-  table.
+- `TableBox`: the part a node plays in a table, set with
+  `LayoutTree::set_table_box` (from `table_box` and the node's spans); a
+  `TableRole::Table` node lays out its subtree by table layout and keeps
+  a `TableGeometry` (grid box, tracks, row nodes, cell slots, collapsed
+  border segments with their winning side) for paint and accessibility,
+  which `enclosing_table` finds from any part.
 - `VisualOrder`: the children of boxes whose visual order differs from
   source order (`order` on flex/grid containers, or explicit overrides
   such as `<details>` placing its first `<summary>` first); a box in
@@ -121,12 +117,10 @@ Package: `acacia-ui`. Zone: runtime.
    value changes, so a stable table stays cached.
 8. A collapsed (`visibility: collapse`) row or column is sized with the
    others and then takes no space; a cell that starts in one is hidden.
-9. Block flow collapses vertical margins by CSS 2.1 §8.3.1: the root
-   keeps its children's margins inside it, as do boxes that establish a
-   formatting context (`overflow` other than `visible` or `clip`,
-   floats, positioned boxes, `flow-root` and the inline-level and table
-   displays), padding, borders, a definite height or a `min-height` that
-   sets the height.
+9. Block flow collapses margins by CSS 2.1 §8.3.1; the root, padding,
+   borders, a definite or `min-height`-set height and formatting context
+   roots (`overflow` other than `visible` or `clip`, floats, positioned,
+   flow-root, inline-level and table boxes) keep a child's margins in.
 10. `DirtyFlags` has no compositing flag: `UiDamage::LAYOUT` and
     `UiDamage::PAINT` map to `LAYOUT_DIRTY` and `PAINT_DIRTY`, and a
     composited change goes to the compositor through the transition

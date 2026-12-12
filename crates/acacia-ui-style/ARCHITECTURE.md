@@ -100,21 +100,17 @@ Package: `acacia-ui`. Zone: runtime.
     pseudo-element parts.
 11. `apply_changed` compares a row's field and writes it in place so
     unchanged or repeated declarations keep existing storage.
-12. Replaced media elements (`img`, `video`, `svg`, `canvas`) default to
-    `display: inline` in the UA stylesheet and stop `text-decoration`
-    propagation as atomic inline-level boxes.
-13. `cascade::blockify` applies CSS Display 3 §2.7 blockification at the
-    end of element and `::before`/`::after` resolution for the document
-    root, out-of-flow (`position: absolute | fixed`) boxes, floated boxes,
-    and in-flow children of flex/grid containers (looking through
-    `display: contents` ancestors via `DomAccess::computed_display`).
-14. Tables follow the HTML UA sheet: `caption` is `table-caption`,
-    `colgroup` and `col` are `table-column-group` and `table-column`,
-    row groups centre vertically and rows and cells inherit
-    `vertical-align`. `border-collapse`, `border-spacing`,
-    `caption-side` and `empty-cells` inherit; `table-layout` does not.
-    `visibility: collapse` hides like `hidden` everywhere outside table
-    tracks.
+12. `img`, `video`, `svg` and `canvas` default to `display: inline` and,
+    as atomic inline boxes, stop `text-decoration` propagation.
+13. `cascade::blockify` blockifies (CSS Display 3 §2.7) the root,
+    out-of-flow and floated boxes and in-flow flex/grid children, elements
+    and `::before`/`::after` alike, looking through `display: contents`
+    via `DomAccess::computed_display`.
+14. Tables follow the HTML UA sheet (`caption`, `colgroup` and `col` get
+    their table displays, row groups centre vertically, rows and cells
+    inherit `vertical-align`). `border-collapse`, `border-spacing`,
+    `caption-side` and `empty-cells` inherit, `table-layout` does not;
+    `visibility: collapse` acts as `hidden` outside table tracks.
 
 ## Dependencies
 
