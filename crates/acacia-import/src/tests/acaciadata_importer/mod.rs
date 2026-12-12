@@ -368,10 +368,7 @@ fn typed_importers_name_the_field_they_refuse() {
     let dir = tempfile::tempdir().unwrap();
     let importer = AcaciaDataImporter::test_default();
     for (contents, field) in [
-        (
-            format!("type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\n"),
-            "shader",
-        ),
+        (format!("type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\n"), "shader"),
         (
             format!(
                 "type = \"{MATERIAL_INSTANCE_TYPE_NAME}\"\n\
