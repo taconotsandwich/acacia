@@ -21,6 +21,7 @@ impl InlineLayoutState {
                     .input_revision
                     .checked_add(1)
                     .expect("inline input revision exhausted");
+                self.relayout.insert(root);
             }
         }
     }
@@ -57,26 +58,6 @@ pub(super) fn refresh_order(state: &mut MountedUiInstance) {
         }
     }
     state.inline_layout.order = roots;
-}
-
-/// The final phase's embedded-box input, separate from its unbounded measure.
-pub(super) fn set_intrinsic(context: &mut crate::canvas_state::InlineContextState, size: [f32; 2]) {
-    if context.intrinsic_size != size {
-        context.intrinsic_size = size;
-        context.intrinsic_revision = context
-            .intrinsic_revision
-            .checked_add(1)
-            .expect("inline intrinsic revision exhausted");
-    }
-}
-
-pub(super) fn set_baselines(
-    context: &mut crate::canvas_state::InlineContextState,
-    first: Option<f32>,
-    last: Option<f32>,
-) {
-    context.first_baseline = first;
-    context.last_baseline = last;
 }
 
 pub(crate) fn style_changed(state: &mut MountedUiInstance, node: u32, old: &ComputedStyle) {

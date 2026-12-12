@@ -1,4 +1,4 @@
-use acacia_ui_layout::LayoutTree;
+use acacia_ui_layout::{InlineContext, InlineLayoutDelegate, InlineOutput, InlineWidth, LayoutTree};
 use acacia_ui_style::{Display, Float, Position};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -18,6 +18,7 @@ mod whitespace;
 mod wrapping;
 
 pub(crate) use cache::FormatCache;
+use format::InlineItem;
 pub(crate) use inputs::style_changed;
 pub(crate) use install::InstalledContext;
 
@@ -122,6 +123,7 @@ pub(crate) fn build_inline_layout_state(view: MountedDom<'_>, layout_tree: &mut 
         fragments: HashMap::new(),
         formatted: FormatCache::default(),
         installed: HashMap::new(),
+        relayout: HashSet::new(),
     }
 }
 
@@ -145,82 +147,42 @@ pub(crate) fn stage_context(state: &mut MountedUiInstance, element: u32) {
     }
 }
 
-/// A new anonymous context box for `root`, not yet sized to its text.
+/// A new anonymous context box for `root`: a block box whose content is
+/// lines (CSS 2.1 §9.2.1.1), which the layout sizes through [`CanvasInline`].
 fn context_box(layout_tree: &mut LayoutTree, root: u32) -> InlineContextState {
     #[cfg(any(test, feature = "test-support"))]
     crate::test_support::record(crate::test_support::Work::LayoutNode(root));
+    let style = taffy::Style {
+        display: taffy::Display::Block,
+        ..taffy::Style::default()
+    };
+    let taffy_node = layout_tree.add_node(style, root);
+    layout_tree.set_inline_context(taffy_node, true);
     InlineContextState {
-        taffy_node: layout_tree.add_node(inline_context_style(0.0, 0.0, false, false), root),
-        height: 0.0,
-        max_content_size: [0.0, 0.0],
-        intrinsic_size: [0.0, 0.0],
-        first_baseline: None,
-        last_baseline: None,
+        taffy_node,
         input_revision: 0,
-        intrinsic_revision: 0,
-        natural_revision: 0,
-        prepared_revision: 0,
         depth: 0,
     }
 }
 
-pub(super) fn prepare_inline_layout_styles(
-    state: &mut MountedUiInstance,
-    font_system: Option<&mut acacia_ui_text::FontSystem>,
-    fallback_width: f32,
-) {
+/// Take what the formatter owns out of the box tree before it is laid out:
+/// the text and inline elements it puts on lines make no box of their own.
+pub(super) fn prepare_inline_layout(state: &mut MountedUiInstance) {
     inputs::refresh_order(state);
-    if let Some(font_system) = font_system {
-        let roots = std::mem::take(&mut state.inline_layout.order);
-        for &root in &roots {
-            let run_count = state.inline_layout.run_count(root);
-            for run_index in 0..run_count {
-                // The anonymous box must contribute text width before its flex/grid
-                // owner is measured. Measuring only after layout leaves an auto-sized
-                // title at zero width and puts all its glyphs after the center point.
-                let entry = cache::formatted(state, root, run_index, f32::INFINITY, font_system);
-                let (measured, revision) = (entry.formatted.intrinsic_size, entry.revision);
-                let context = state.inline_layout.context_at_mut(root, run_index);
-                if context.prepared_revision == revision && measured[0].is_finite() {
-                    continue;
-                }
-                context.prepared_revision = revision;
-                let width = measured[0];
-                let width = if width.is_finite() {
-                    // Taffy rounds boxes to pixels; never round a measured line down
-                    // far enough to wrap a word that fitted its intrinsic width.
-                    width.ceil()
-                } else {
-                    fallback_width
-                };
-                if context.max_content_size != [width, measured[1]] {
-                    context.max_content_size = [width, measured[1]];
-                    context.natural_revision = context
-                        .natural_revision
-                        .checked_add(1)
-                        .expect("inline natural revision exhausted");
-                }
-            }
+    // The layout keeps what it laid a box out to until the box changes, and
+    // what a context holds is not part of its box: one whose content changed
+    // is marked, with every box around it, so the layout asks it again.
+    for root in std::mem::take(&mut state.inline_layout.relayout) {
+        if !state.inline_layout.contexts.contains_key(&root) {
+            continue;
         }
-        state.inline_layout.order = roots;
-    }
-    for (&root, context) in &state.inline_layout.contexts {
-        let fill = inline_context_fills_width(state.style(root));
-        let float_aware = bfc_has_floats(state, root);
-        state.layout_tree.set_style(
-            context.taffy_node,
-            inline_context_style(context.height, context.max_content_size[0], fill, float_aware),
-        );
-        if let Some(split) = state.inline_layout.splits.get(&root) {
-            for extra in &split.extra_contexts {
-                state.layout_tree.set_style(
-                    extra.taffy_node,
-                    inline_context_style(extra.height, extra.max_content_size[0], fill, float_aware),
-                );
-            }
+        for run_index in 0..state.inline_layout.run_count(root) {
+            let node = state.inline_layout.context_at(root, run_index).taffy_node;
+            state
+                .layout_tree
+                .mark_dirty(node, acacia_ui_layout::DirtyFlags::LAYOUT_DIRTY);
         }
     }
-
     let mut cursor = 0u32;
     while let Some(index) = state.next_live_index(cursor) {
         cursor = index + 1;
@@ -243,145 +205,158 @@ pub(super) fn prepare_inline_layout_styles(
     }
 }
 
-pub(super) fn format_inline_layout(
-    state: &mut MountedUiInstance,
-    font_system: &mut acacia_ui_text::FontSystem,
-    fallback_width: f32,
-) -> bool {
-    let roots = std::mem::take(&mut state.inline_layout.order);
+/// What lays out a canvas's text leaves and the lines of its inline
+/// formatting contexts while its box tree is laid out.
+///
+/// The box tree is out of `state` while it is laid out (the layout holds
+/// it), so nothing here reads `state.layout_tree`: a box between the lines
+/// is sized through the [`InlineContext`] instead.
+pub(super) struct CanvasInline<'a> {
+    pub(super) state: &'a mut MountedUiInstance,
+    pub(super) font_system: Option<&'a mut acacia_ui_text::FontSystem>,
+}
 
-    let mut changed = false;
+impl InlineLayoutDelegate for CanvasInline<'_> {
+    fn measure(
+        &mut self,
+        known: taffy::Size<Option<f32>>,
+        available: taffy::Size<taffy::AvailableSpace>,
+        node: taffy::NodeId,
+        data: Option<&mut acacia_ui_layout::UiNodeData>,
+        _style: &taffy::Style,
+    ) -> taffy::Size<f32> {
+        let (view, _, measure_cache, generated) = self.state.layout_measure_split_mut();
+        super::layout::measure_text_node(
+            view,
+            generated,
+            measure_cache,
+            self.font_system.as_deref_mut(),
+            known,
+            available,
+            node,
+            data,
+        )
+    }
+
+    fn layout_inline(&mut self, context: &mut InlineContext<'_, '_, '_>) -> InlineOutput {
+        let root = context.dom_index();
+        let Some(run_index) = self.state.inline_layout.run_of(root, context.node()) else {
+            return InlineOutput::default();
+        };
+        if self.font_system.is_none() {
+            // Without fonts there are no lines yet; ask again once there are.
+            self.state.inline_layout.relayout.insert(root);
+            return InlineOutput::default();
+        }
+        let width = context.width();
+        let line_width = width.line_width();
+        let mut items = collect::collect_context_run(self.state, root, run_index);
+        for item in &mut items {
+            let InlineItem::Box {
+                node, size, baseline, ..
+            } = item
+            else {
+                continue;
+            };
+            let Some(taffy_node) = self
+                .state
+                .view()
+                .live_node(*node)
+                .and_then(|live| live.state().taffy_node)
+            else {
+                continue;
+            };
+            let laid_out = context.layout_atomic(self, taffy_node, line_width);
+            *size = laid_out.size;
+            *baseline = edges::atomic_baseline(&laid_out);
+        }
+        let slot = match (width, context.performs_layout()) {
+            (_, true) => cache::Slot::LaidOut,
+            (InlineWidth::MaxContent, false) => cache::Slot::MaxContent,
+            _ => cache::Slot::Measured,
+        };
+        let floats = |y: f32, height: f32| context.float_band(y, height);
+        let space = format::LineSpace {
+            width: line_width,
+            container_height: context.containing_block().height.unwrap_or(f32::INFINITY),
+            floats: context.beside_floats().then_some(&floats as format::FloatBands<'_>),
+        };
+        let boxes: Vec<(u32, taffy::NodeId)> = if context.performs_layout() {
+            items
+                .iter()
+                .filter_map(|item| match item {
+                    InlineItem::Box { node, .. } => self
+                        .state
+                        .view()
+                        .live_node(*node)
+                        .and_then(|live| live.state().taffy_node)
+                        .map(|taffy_node| (*node, taffy_node)),
+                    _ => None,
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let font_system = self.font_system.as_deref_mut().expect("checked above");
+        let entry = cache::formatted(self.state, root, run_index, slot, space, items, font_system);
+        let formatted = &entry.formatted;
+        for (node, taffy_node) in boxes {
+            if let Some(rect) = formatted.node_boxes.get(&node) {
+                context.place_atomic(taffy_node, [rect.x, rect.y], [rect.width, rect.height]);
+            }
+        }
+        // A line measured at a fractional width keeps every word it held once
+        // the layout rounds the box onto whole pixels.
+        let [lines_width, lines_height] = formatted.intrinsic_size;
+        InlineOutput {
+            width: if matches!(width, InlineWidth::Definite(_)) {
+                lines_width
+            } else {
+                lines_width.ceil()
+            },
+            height: lines_height,
+            first_baseline: formatted.first_baseline,
+            last_baseline: formatted.last_baseline,
+        }
+    }
+}
+
+/// Put what each context's lines were laid out into into the document, at
+/// where the layout put the context's box.
+pub(super) fn install_inline_layout(state: &mut MountedUiInstance) {
+    let roots = std::mem::take(&mut state.inline_layout.order);
     for &root in &roots {
-        let fill = inline_context_fills_width(state.style(root));
-        let float_aware = bfc_has_floats(state, root);
-        let run_count = state.inline_layout.run_count(root);
-        for run_index in 0..run_count {
+        if hidden(state, root) {
+            install::discard_context(state, root);
+            continue;
+        }
+        for run_index in 0..state.inline_layout.run_count(root) {
             let context_node = state.inline_layout.context_at(root, run_index).taffy_node;
             let context_layout = state.layout_tree.layout(context_node);
-            let width = if context_layout.width > 0.0 {
-                context_layout.width
-            } else {
-                fallback_width
+            let Some(entry) = state.inline_layout.formatted.laid_out(root, run_index) else {
+                continue;
             };
-            let entry = cache::formatted(state, root, run_index, width.max(0.0), font_system);
             let revision = entry.revision;
-            let first_baseline = entry.formatted.first_baseline;
-            let last_baseline = entry.formatted.last_baseline;
             if !install::is_current(state, root, run_index, revision, context_layout) {
-                let formatted = state.inline_layout.formatted.laid_out(root, run_index).clone();
+                let formatted = entry.formatted.clone();
                 install::install_context(state, root, run_index, revision, context_layout, formatted);
-            }
-            let context = state.inline_layout.context_at_mut(root, run_index);
-            inputs::set_baselines(context, first_baseline, last_baseline);
-            if (context.height - context.intrinsic_size[1]).abs() > f32::EPSILON {
-                context.height = context.intrinsic_size[1];
-                changed = true;
-            }
-            let baseline = context.first_baseline;
-            let taffy_node = context.taffy_node;
-            state.layout_tree.set_style(
-                taffy_node,
-                inline_context_style(context.height, context.max_content_size[0], fill, float_aware),
-            );
-            if state.layout_tree.set_explicit_baseline(taffy_node, baseline) {
-                changed = true;
             }
         }
     }
     state.inline_layout.order = roots;
-    changed
 }
 
-fn inline_context_fills_width(style: &acacia_ui_style::ComputedStyle) -> bool {
-    use acacia_ui_style::{AlignItems, Display, FlexDirection};
-
-    // Intrinsic width sizes row flex items, while block/grid formatting and
-    // stretched column items give their text the available content width.
-    // Keep explicit column cross-axis alignment on the intrinsic text box.
-    match style.display {
-        Display::Block
-        | Display::Grid
-        | Display::FlowRoot
-        | Display::ListItem
-        | Display::Table
-        | Display::TableHeaderGroup
-        | Display::TableRowGroup
-        | Display::TableFooterGroup
-        | Display::TableRow
-        | Display::TableCell
-        | Display::TableCaption => true,
-        Display::Flex => {
-            matches!(
-                style.flex_direction,
-                FlexDirection::Column | FlexDirection::ColumnReverse
-            ) && style.align_items == AlignItems::Stretch
-        }
-        Display::Inline
-        | Display::InlineBlock
-        | Display::InlineFlex
-        | Display::InlineGrid
-        | Display::InlineTable
-        | Display::Contents
-        | Display::TableColumn
-        | Display::TableColumnGroup
-        | Display::None => false,
-    }
-}
-
-fn inline_context_style(height: f32, width: f32, fill: bool, float_aware: bool) -> taffy::Style {
-    taffy::Style {
-        display: taffy::Display::Flex,
-        flex_direction: taffy::FlexDirection::Row,
-        flex_wrap: taffy::FlexWrap::Wrap,
-        align_items: taffy::AlignItems::FLEX_START,
-        size: taffy::Size {
-            width: if float_aware {
-                taffy::Dimension::auto()
-            } else {
-                taffy::Dimension::length(width.max(0.0))
-            },
-            height: taffy::Dimension::length(height.max(0.0)),
-        },
-        min_size: taffy::Size {
-            width: if fill && !float_aware {
-                taffy::LengthPercentageAuto::percent(1.0)
-            } else {
-                taffy::LengthPercentageAuto::length(0.0)
-            },
-            height: taffy::LengthPercentageAuto::auto(),
-        },
-        max_size: taffy::Size {
-            width: taffy::LengthPercentageAuto::percent(1.0),
-            height: taffy::LengthPercentageAuto::auto(),
-        },
-        ..taffy::Style::default()
-    }
-}
-
-fn bfc_has_floats(state: &MountedUiInstance, node: u32) -> bool {
-    let view = state.view();
-    let mut curr = node;
-    loop {
-        if view.children(curr).iter().any(|&c| {
-            !view.node(c).is_text() && view.style(c).display != Display::None && view.style(c).float != Float::None
-        }) {
+/// Whether `node` or an ancestor is not displayed, which leaves its lines
+/// out of the layout.
+fn hidden(state: &MountedUiInstance, node: u32) -> bool {
+    let mut ancestor = Some(node);
+    while let Some(node) = ancestor {
+        if state.style(node).display == Display::None {
             return true;
         }
-        let s = view.style(curr);
-        let keeps_bfc = s.display == Display::Block
-            && !matches!(s.position, Position::Absolute | Position::Fixed)
-            && s.float == Float::None
-            && s.overflow_x == acacia_ui_style::Overflow::Visible
-            && s.overflow_y == acacia_ui_style::Overflow::Visible
-            && s.align_content == acacia_ui_style::AlignContent::Normal;
-        if !keeps_bfc {
-            return false;
-        }
-        let Some(parent) = view.parent(curr) else {
-            return false;
-        };
-        curr = parent;
+        ancestor = state.view().parent(node);
     }
+    false
 }
 
 #[derive(Default)]

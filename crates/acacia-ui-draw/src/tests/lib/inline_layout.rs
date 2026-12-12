@@ -33,8 +33,13 @@ fn mixed_text_and_inline_element_share_source_order() {
         let before_rect = state.layout_rect(before).unwrap();
         let middle_rect = state.layout_rect(middle_text).unwrap();
         let after_rect = state.layout_rect(after).unwrap();
-        assert_close(before_rect.y, middle_rect.y, "before/middle line");
-        assert_close(middle_rect.y, after_rect.y, "middle/after line");
+        // The loose text of the flex container is a flex item as tall as
+        // its line; the span's text is in an inline formatting context, as
+        // tall as its font's content area (CSS 2.1 §10.6.1). Half-leading
+        // centres both on the same line.
+        let centre = |rect: acacia_core::Rect| rect.y + rect.height / 2.0;
+        assert_close(centre(before_rect), centre(middle_rect), "before/middle line");
+        assert_close(centre(middle_rect), centre(after_rect), "middle/after line");
         assert!(before_rect.x + before_rect.width <= middle_rect.x + 0.5);
         assert!(middle_rect.x + middle_rect.width <= after_rect.x + 0.5);
 

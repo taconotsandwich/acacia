@@ -15,8 +15,10 @@ mod collections;
 pub mod geometry;
 pub(crate) mod replaced;
 mod text;
-pub(in crate::systems) use text::{font_style, line_overflow, resolve_text_indent, resolve_underline_offset};
-use text::{measure_text_node, reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths};
+pub(in crate::systems) use text::{
+    font_style, line_overflow, measure_text_node, resolve_text_indent, resolve_underline_offset,
+};
+use text::{reshape_control_display_text, reshape_generated_content, reshape_text_at_final_widths};
 pub use text::{text_direction, text_measure_key, width_bucket};
 mod table_boxes;
 mod tables;
@@ -112,20 +114,11 @@ pub fn ui_layout_system(world: &mut World) {
             let media = media_for_canvas(state, &frame_context, preferences);
             let mut history = Vec::new();
             loop {
-                super::inline_layout::prepare_inline_layout_styles(state, font_system.as_deref_mut(), canvas_w);
+                super::inline_layout::prepare_inline_layout(state);
                 visual_order::refresh_visual_order(state);
                 collections::prepare(state);
                 compute_canvas_layout(state, font_system.as_deref_mut(), canvas_w, canvas_h);
-                if let Some(font_system) = font_system.as_deref_mut() {
-                    let max_passes = state.inline_layout.contexts.len() + 1;
-                    for _ in 0..max_passes {
-                        let changed = super::inline_layout::format_inline_layout(state, font_system, canvas_w);
-                        if !changed {
-                            break;
-                        }
-                        compute_canvas_layout(state, Some(font_system), canvas_w, canvas_h);
-                    }
-                }
+                super::inline_layout::install_inline_layout(state);
                 if let Some(b) = batch.as_deref_mut() {
                     b.clock = state.clock;
                     b.reduced_motion = media.reduced_motion;
@@ -208,26 +201,25 @@ fn publish_layout_end(state: &MountedUiInstance, mut stream: Option<&mut UiActio
     }
 }
 
+/// Lay the canvas's boxes out in one pass, its text and the lines of its
+/// inline formatting contexts with them.
+///
+/// The layout holds the box tree while the delegate holds the rest of the
+/// canvas, so the tree is taken out of `state` for the pass and put back.
 fn compute_canvas_layout(
     state: &mut MountedUiInstance,
-    mut font_system: Option<&mut FontSystem>,
+    font_system: Option<&mut FontSystem>,
     canvas_w: f32,
     canvas_h: f32,
 ) {
     super::scroll::invalidate_extents(state);
-    let (view, layout_tree, measure_cache, generated) = state.layout_measure_split_mut();
-    layout_tree.compute_with_measure(canvas_w, canvas_h, |known, available, id, ctx, _style| {
-        measure_text_node(
-            view,
-            generated,
-            measure_cache,
-            font_system.as_deref_mut(),
-            known,
-            available,
-            id,
-            ctx,
-        )
-    });
+    let mut layout_tree = std::mem::take(&mut state.layout_tree);
+    let mut delegate = super::inline_layout::CanvasInline {
+        state: &mut *state,
+        font_system,
+    };
+    layout_tree.compute_with_inline(canvas_w, canvas_h, &mut delegate);
+    state.layout_tree = layout_tree;
 }
 
 pub(super) fn layout_size_changed(last: Option<[f32; 2]>, width: f32, height: f32) -> bool {

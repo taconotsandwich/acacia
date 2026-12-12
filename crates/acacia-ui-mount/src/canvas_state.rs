@@ -170,18 +170,12 @@ pub struct UiPendingPaste {
     pub request: acacia_window::WindowClipboardRequestId,
 }
 
+/// An anonymous box whose lines hold a run of inline content: the layout
+/// sizes it and asks for its lines (`acacia_ui_layout::InlineLayoutDelegate`).
 #[derive(Clone, Copy, Debug)]
 pub struct InlineContextState {
     pub taffy_node: taffy::NodeId,
-    pub height: f32,
-    pub(crate) max_content_size: [f32; 2],
-    pub(crate) intrinsic_size: [f32; 2],
-    pub(crate) first_baseline: Option<f32>,
-    pub(crate) last_baseline: Option<f32>,
     pub(crate) input_revision: u64,
-    pub(crate) intrinsic_revision: u64,
-    pub(crate) natural_revision: u64,
-    pub(crate) prepared_revision: u64,
     pub depth: usize,
 }
 
@@ -217,6 +211,9 @@ pub struct InlineLayoutState {
     /// was formatted from moves.
     pub(crate) formatted: crate::systems::inline_layout::FormatCache,
     pub(crate) installed: HashMap<(u32, usize), crate::systems::inline_layout::InstalledContext>,
+    /// The contexts whose content changed since the layout last asked them
+    /// for their lines.
+    pub(crate) relayout: HashSet<u32>,
 }
 
 impl InlineLayoutState {
@@ -232,12 +229,17 @@ impl InlineLayoutState {
         }
     }
 
-    pub(crate) fn context_at_mut(&mut self, root: u32, run_index: usize) -> &mut InlineContextState {
-        if run_index == 0 {
-            self.contexts.get_mut(&root).unwrap()
-        } else {
-            &mut self.splits.get_mut(&root).unwrap().extra_contexts[run_index - 1]
+    /// Which of `root`'s runs lays out its lines in `taffy_node`.
+    pub(crate) fn run_of(&self, root: u32, taffy_node: taffy::NodeId) -> Option<usize> {
+        if self.contexts.get(&root)?.taffy_node == taffy_node {
+            return Some(0);
         }
+        let split = self.splits.get(&root)?;
+        let extra = split
+            .extra_contexts
+            .iter()
+            .position(|context| context.taffy_node == taffy_node)?;
+        Some(extra + 1)
     }
 
     pub fn fragments(&self, node: u32) -> &[Rect] {

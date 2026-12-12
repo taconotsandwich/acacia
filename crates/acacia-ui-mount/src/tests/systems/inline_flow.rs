@@ -220,8 +220,10 @@ fn flex_baseline_and_inline_vertical_align_position_items_accurately() {
         small_rect.y > big_rect.y + 5.0,
         "small flex item shifted down to align baselines: big={big_rect:?} small={small_rect:?}"
     );
-    let big_line_y = big_rect.y + state.shaped_text[&state.dom().node(big_id).children[0]].lines[0].y;
-    let small_line_y = small_rect.y + state.shaped_text[&state.dom().node(small_id).children[0]].lines[0].y;
+    // A text's lines sit in its own rect, the content area of its font.
+    let baseline = |text: u32| state.layout_rect(text).unwrap().y + state.shaped_text[&text].lines[0].y;
+    let big_line_y = baseline(state.dom().node(big_id).children[0]);
+    let small_line_y = baseline(state.dom().node(small_id).children[0]);
     assert!(
         (big_line_y - small_line_y).abs() < 1.5,
         "flex align-items:baseline aligns actual text baselines: big={big_line_y} small={small_line_y}"
@@ -250,6 +252,64 @@ fn flex_baseline_and_inline_vertical_align_position_items_accurately() {
 }
 
 #[test]
+fn css21_10_8_1_inline_boxes_align_against_the_box_they_are_in_by_its_font() {
+    use acacia_ui_style::units::FontMetrics;
+
+    let html = r#"
+        <style>
+            html, body { margin: 0; width: 500px; }
+            #line { width: 400px; font-size: 16px; line-height: 40px; }
+            .super { vertical-align: super; }
+            #top { vertical-align: text-top; font-size: 8px; line-height: 8px; }
+        </style>
+        <body>
+            <div id="line"><span id="plain">a</span><span id="outer"
+                class="super">b<span id="inner" class="super">c</span></span><span id="top">t</span></div>
+        </body>
+    "#;
+    let (world, entity) = input_canvas(html, 500, 400);
+    let state = canvas(&world, entity);
+    let text_of = |selector| state.dom().node(node_index(&world, entity, selector)).children[0];
+    let baseline = |text: u32| state.layout_rect(text).unwrap().y + state.shaped_text[&text].lines[0].y;
+    let plain = baseline(text_of("#plain"));
+
+    let style = state.style(node_index(&world, entity, "#line"));
+    let font = state
+        .font_metrics
+        .unit_metrics(&style.font_family, style.font_weight, style.font_style);
+    let (Some(ascent), Some(descent)) = (font.ascent, font.descent) else {
+        panic!("the test font states its ascent and descent: {font:?}");
+    };
+
+    // `super` raises a box by a third of its parent's em and change; the
+    // inner box is raised from where the outer one already sits.
+    let outer = baseline(text_of("#outer"));
+    let inner = baseline(text_of("#inner"));
+    assert!((plain - outer - 16.0 * 0.35).abs() < 0.5, "plain={plain} outer={outer}");
+    assert!((outer - inner - 16.0 * 0.35).abs() < 0.5, "outer={outer} inner={inner}");
+
+    // `text-top` puts the top of the box, its 8px line height around its
+    // own content area, at the top of the parent's content area.
+    let top_box_ascent = ascent * 8.0 + (8.0 - (ascent + descent) * 8.0) * 0.5;
+    let top = baseline(text_of("#top"));
+    assert!(
+        (top - (plain - ascent * 16.0 + top_box_ascent)).abs() < 0.5,
+        "plain={plain} text-top={top}"
+    );
+
+    // The text's box is its font's content area, not the 40px line.
+    let plain_rect = state.layout_rect(text_of("#plain")).unwrap();
+    assert!(
+        (plain_rect.height - (ascent + descent) * 16.0).abs() < 0.5,
+        "content area of 16px text: {plain_rect:?}"
+    );
+    assert!(
+        (plain_rect.y + ascent * 16.0 - plain).abs() < 0.5,
+        "the content area reaches the font's ascent above the baseline: {plain_rect:?} baseline={plain}"
+    );
+}
+
+#[test]
 fn inline_relative_position_and_definite_percentage_height() {
     let html = r#"
         <style>
@@ -262,7 +322,8 @@ fn inline_relative_position_and_definite_percentage_height() {
         </style>
         <body>
             <div id="host"><div id="fill"></div></div>
-            <div id="rel-box"><span id="rel-span">Hi</span><button id="rel-btn">Go</button></div>
+            <div id="rel-box"><span id="rel-span">Hi</span><span id="static-span">Hi</span><button
+                id="rel-btn">Go</button></div>
         </body>
     "#;
     let (world, entity) = input_canvas(html, 400, 300);
@@ -276,10 +337,13 @@ fn inline_relative_position_and_definite_percentage_height() {
 
     let rel_box = state.layout_rect(node_index(&world, entity, "#rel-box")).unwrap();
     let span_rect = state.layout_rect(node_index(&world, entity, "#rel-span")).unwrap();
+    let static_rect = state.layout_rect(node_index(&world, entity, "#static-span")).unwrap();
     let btn_rect = state.layout_rect(node_index(&world, entity, "#rel-btn")).unwrap();
+    // An inline box's rect is its content area, which a span of the same
+    // font beside it shares in static flow (CSS 2.1 §10.6.1).
     assert!(
-        (span_rect.x - (rel_box.x + 15.0)).abs() < 0.5 && (span_rect.y - (rel_box.y + 5.0)).abs() < 0.5,
-        "relative span shifted visually: span={span_rect:?} box={rel_box:?}"
+        (span_rect.x - (rel_box.x + 15.0)).abs() < 0.5 && (span_rect.y - (static_rect.y + 5.0)).abs() < 0.5,
+        "relative span shifted visually: span={span_rect:?} static={static_rect:?} box={rel_box:?}"
     );
     assert!(
         btn_rect.x >= rel_box.x + span_rect.width + 29.0 && (btn_rect.y - (rel_box.y + 10.0)).abs() < 0.5,
