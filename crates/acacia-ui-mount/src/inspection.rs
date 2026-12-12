@@ -20,10 +20,10 @@ use crate::systems::focus::is_focusable;
 pub const UI_INSPECTION_DOMAIN: &str = "acacia.ui";
 
 /// Typed payload identifier for per-canvas live UI inspection snapshots.
-pub const UI_INSPECTION_CANVAS_PAYLOAD: &str = "acacia.ui.canvas.v1";
+pub const UI_INSPECTION_CANVAS_PAYLOAD: &str = "acacia.ui.canvas";
 
 /// Typed payload identifier for live UI inspection query requests.
-pub const UI_INSPECTION_QUERY_PAYLOAD: &str = "acacia.ui.query.v1";
+pub const UI_INSPECTION_QUERY_PAYLOAD: &str = "acacia.ui.query";
 
 const TEXT_PREVIEW_MAX_CHARS: usize = 120;
 
