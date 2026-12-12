@@ -30,12 +30,11 @@ fn the_scrim_cancels_the_panel_keeps_and_enter_creates() {
     let (mut app, thread, entity) = fixture();
     begin(&mut app, entity);
     let panel = asset_browser::rect(&app, entity, "new-project-dialog", None);
+    assert!(panel.x > 0.0 && panel.y > 0.0, "the modal dialog is centred: {panel:?}");
     click_at(&mut app, [panel.x + 8.0, panel.y + 8.0]);
     assert!(open(&app), "a click on the panel keeps it");
-    let scrim = asset_browser::rect(&app, entity, "new-project-backdrop", None);
-    assert_eq!(scrim.y, 36.0, "the scrim leaves the top bar");
-    click_at(&mut app, [scrim.x + 8.0, scrim.y + 8.0]);
-    assert!(!open(&app), "a click on the scrim cancels");
+    click_at(&mut app, [(panel.x * 0.5).max(8.0), panel.y + 8.0]);
+    assert!(!open(&app), "a click on the backdrop cancels");
     assert!(app.world.resource::<EditorPlatform>().requests.is_empty());
     begin(&mut app, entity);
     assert!(open(&app));

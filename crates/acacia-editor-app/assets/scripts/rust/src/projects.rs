@@ -71,7 +71,7 @@ impl Projects {
         if platform.project_window != Some(event.window()) || !platform.new_project.open || platform.dialog_open {
             return false;
         }
-        if event.authored_id() == "new-project-backdrop" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+        if event.authored_id() == "new-project-dialog" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
             self.dialog = None;
             platform.new_project.cancel();
             platform.project_window = None;
@@ -114,11 +114,10 @@ impl Projects {
         };
         let open = draft.open && *owner == Some(window);
         if open {
-            if let Some(dialog) = elements.get("new-project-backdrop")
+            if let Some(dialog) = elements.get("new-project-dialog")
                 && self.dialog != Some(dialog)
             {
-                let anchor = elements.get("top-bar").filter(|_| window == 0);
-                commands.open_modal(dialog, anchor);
+                commands.open_modal(dialog, None);
                 self.dialog = Some(dialog);
             }
         } else if let Some(dialog) = self.dialog.take() {

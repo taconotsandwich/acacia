@@ -121,7 +121,7 @@ impl CommandPalette {
             return None;
         }
         let id = event.authored_id();
-        if id == "command-palette-backdrop" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+        if id == "command-palette-dialog" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
             self.dialog = None;
             self.close(commands.as_deref_mut());
             return Some(PaletteEvent::Consumed);
@@ -198,7 +198,7 @@ impl CommandPalette {
         &mut self,
         commands: &mut UiPresentationCommands,
         document: UiDocumentInstanceId,
-        window: Option<u64>,
+        _window: Option<u64>,
         elements: &Elements,
         collections: &mut UiCollectionRows,
         follow_up: &mut FollowUp,
@@ -214,11 +214,10 @@ impl CommandPalette {
             collections.publish(commands, document, "command-palette-results", Vec::new());
             return;
         }
-        if let Some(dialog) = elements.get("command-palette-backdrop")
+        if let Some(dialog) = elements.get("command-palette-dialog")
             && self.dialog != Some(dialog)
         {
-            let anchor = elements.get("top-bar").filter(|_| window == Some(0));
-            commands.open_modal(dialog, anchor);
+            commands.open_modal(dialog, None);
             self.dialog = Some(dialog);
         }
         let filtered = self.filtered();

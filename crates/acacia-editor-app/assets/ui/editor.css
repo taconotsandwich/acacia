@@ -540,8 +540,8 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 #editor-body { position: relative; display: flex; flex-direction: column; flex-grow: 1; min-height: 0; }
 #dock-shell { display: flex; flex-direction: column; flex-grow: 1; min-height: 0; padding: 4px; background-color: var(--bg-window); }
 #editor.playing #dock-shell { box-shadow: inset 0 1px 0 rgba(224, 192, 144, 0.22); }
-.modal-backdrop { left: 0; right: 0; top: 36px; bottom: 0; display: flex; align-items: center; justify-content: center; background-color: rgba(6, 7, 10, 0.70); position-area: bottom span-right; position-try-fallbacks: none; }
-.dialog { position: relative; width: 580px; display: flex; flex-direction: column; padding: 20px; gap: 14px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-xl); box-shadow: var(--shadow-3); }
+.dialog { width: 580px; display: flex; flex-direction: column; padding: 20px; gap: 14px; background-color: var(--bg-overlay); border-width: 0; border-radius: var(--r-xl); box-shadow: var(--shadow-3); }
+#new-project-dialog::backdrop { background-color: rgba(6, 7, 10, 0.70); }
 .dialog .panel-title { height: auto; padding: 0; background-color: transparent; font-size: var(--fs-page); font-weight: 600; line-height: 1.32; color: var(--text); }
 .new-project-dialog > .dialog-icon { position: absolute; left: 20px; top: 21px; width: 16px; height: 16px; pointer-events: none; }
 .new-project-dialog > .panel-title { padding: 0 0 0 24px; }
@@ -556,8 +556,8 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 #new-project-cancel { background-color: transparent; color: var(--text-2); }
 #new-project-cancel:hover { background-color: var(--bg-hover); color: var(--text); }
 #new-project-error { line-height: 1.32; color: var(--danger); font-size: 11px; }
-.command-palette-backdrop { align-items: flex-start; padding-top: 120px; background-color: rgba(0, 0, 0, 0.45); }
-.command-palette { display: flex; flex-direction: column; width: 560px; max-height: 420px; padding: 0; gap: 0; border-width: 0; border-radius: var(--r-xl); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
+.command-palette { top: 156px; bottom: auto; margin: 0 auto; display: flex; flex-direction: column; width: 560px; max-height: 420px; padding: 0; gap: 0; border-width: 0; border-radius: var(--r-xl); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
+#command-palette-dialog::backdrop { background-color: rgba(0, 0, 0, 0.45); }
 .command-palette-header { display: flex; flex-direction: row; align-items: center; height: 36px; flex-shrink: 0; padding: 0 12px; gap: 8px; background-color: var(--bg-inset); }
 .command-palette-search { width: 14px; height: 14px; flex-shrink: 0; background-image: url(project://assets/ui/icons/magnifying-glass.png); background-size: 14px 14px; background-repeat: no-repeat; opacity: 0.72; }
 #command-palette-input { flex-grow: 1; min-width: 0; height: 26px; padding: 0 4px; background-color: transparent; border-width: 0; color: var(--text); font-size: 13px; }
@@ -638,6 +638,7 @@ input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cur
 .menu-bar button:hover { background-color: var(--bg-hover); }
 .menu-bar.open button:hover, .menu-bar.quiet button:hover { background-color: transparent; }
 .editor-menu { min-width: 280px; padding: 4px; border-width: 0; border-radius: var(--r-md); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); font-size: 12px; }
+.graph-popover::backdrop, .editor-menu::backdrop { background-color: transparent; }
 .menu-row { display: flex; flex-direction: column; }
 .menu-command { display: flex; flex-direction: row; align-items: center; height: 30px; margin: 1px; padding: 0 11px; gap: 8px; border-radius: var(--r-sm); background-color: transparent; color: var(--text); pointer-events: auto; }
 .menu-command > * { pointer-events: none; }
