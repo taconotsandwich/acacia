@@ -15,6 +15,7 @@ use source::whole_tree_source_identity;
 pub(crate) const ARTIFACT: &str = "target/verification/kani/classification.json";
 pub(crate) const RUSTC_VERSION: &str = "rustc 1.100.0-nightly (8925ea358 2026-08-20)";
 
+const REPORT_SCHEMA: u32 = 0;
 const HARNESS_TIMEOUT_SECONDS: u64 = 1800;
 
 pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
@@ -80,7 +81,7 @@ pub(crate) fn run(args: Vec<String>) -> Result<(), String> {
     report::save(
         &root,
         &report::Report {
-            schema: 1,
+            schema: REPORT_SCHEMA,
             source,
             contract: contract(),
             groups,

@@ -45,7 +45,10 @@ fn qualify_source(report: Report, source: &str) -> Result<String, String> {
 }
 
 fn qualify_identity(report: &Report, source: &str) -> Result<(), String> {
-    if report.schema != 1 || report.contract != super::registry::contract() || report.source != source {
+    if report.schema != super::REPORT_SCHEMA
+        || report.contract != super::registry::contract()
+        || report.source != source
+    {
         return Err("proof report has stale source or an unexpected contract".into());
     }
     Ok(())
