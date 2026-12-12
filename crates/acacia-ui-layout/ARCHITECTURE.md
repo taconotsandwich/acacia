@@ -22,8 +22,7 @@ Package: `acacia-ui`. Zone: runtime.
   and row sizing, the collapsing border model and the placement of
   captions, row groups, rows, columns and cells.
 - Holds no document, no ECS, no text shaping and no painting. Leaf sizes
-  come from the caller's measure closure; `acacia-ui-mount` drives the
-  tree from its mounted document.
+  come from the caller's measure closure; `acacia-ui-mount` drives it.
 
 ## Layout
 
@@ -58,8 +57,7 @@ Package: `acacia-ui`. Zone: runtime.
   which `enclosing_table` finds from any part.
 - `VisualOrder`: the children of boxes whose visual order differs from
   source order (`order` on flex/grid containers, or explicit overrides
-  such as `<details>` placing its first `<summary>` first); a box in
-  source order keeps no entry.
+  such as `<details>` putting its first `<summary>` first).
 
 ## Flow
 
@@ -129,7 +127,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Dependencies
 
 - `acacia-ui-style` (computed styles, `CalcId`, `UiDamage`),
-  `acacia-core` (`Rect`); external `taffy`, `bitflags`, `thiserror`.
+  `acacia-core` (`Rect`); external `taffy`, `bitflags`, `thiserror`;
+  `criterion` and `acacia-benchmark-support` for the benchmark.
 - Dependents: `acacia-ui-mount`, which owns a `LayoutTree` per mounted
   document; `acacia-ui-draw`, `acacia-ui-input`, `acacia-video`; tests
   of `acacia-ui` and `acacia-editor-ui`.
@@ -137,12 +136,13 @@ Package: `acacia-ui`. Zone: runtime.
 ## Testing
 
 - Unit tests in `src/tests/`: `src/tests/lib/` covers flex, grid, block
-  flow, box sizing, gaps, implicit and named tracks, overflow and
-  scrollbar gutters, containing blocks, rounding, `calc()`, the
-  edges, parent and baseline revisions a laid-out box reports
-  (`src/tests/lib/edges.rs`), table layout (`src/tests/lib/tables.rs`)
-  and margin collapsing (`src/tests/lib/margins.rs`); `src/tests/order/` covers
-  `VisualOrder`; `src/tests/convert.rs` covers the style conversion.
+  flow, box sizing, gaps, tracks, overflow, scrollbar gutters, containing
+  blocks, rounding, `calc()`, the edges and revisions a box reports
+  (`edges.rs`), table layout (`tables.rs`) and margin collapsing
+  (`margins.rs`); `src/tests/order/` covers `VisualOrder`;
+  `src/tests/convert.rs` covers the style conversion.
+- `benches/ui_layout.rs` (target `ui-layout`) counts a cold layout of
+  paragraphs and tables, with text as word widths: layout, not shaping.
 - Step: `breadth.acacia-ui-layout`.
 
 ## Entry points
