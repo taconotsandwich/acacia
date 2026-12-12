@@ -136,8 +136,10 @@ fn owned_controls(view: MountedDom<'_>, form: u32) -> Vec<u32> {
 
 /// Reset `form` (HTML §4.10.21.4): every checkbox and radio it owns goes back
 /// to its written `checked`, every range input and text field to its written
-/// `value`, and every textarea to its written text. Answers whether anything
-/// changed. A reset fires no `input` or `change`, as in HTML.
+/// `value`, every textarea to its written text, and every select to the
+/// options carrying `selected`, a single select without one to its first
+/// enabled option. Answers whether anything changed. A reset fires no `input`
+/// or `change`, as in HTML.
 pub fn reset(state: &mut MountedUiInstance, form: u32) -> bool {
     let owned = owned_controls(state.view(), form);
     let written = |state: &MountedUiInstance, control: u32, name: &str| {
@@ -185,6 +187,7 @@ pub fn reset(state: &mut MountedUiInstance, form: u32) -> bool {
                 }
                 super::field_edit::sync_committed_baseline(state, control);
             }
+            Some(ControlKind::Select) => changed |= super::select::initialize_one(state, control),
             _ => {}
         }
     }

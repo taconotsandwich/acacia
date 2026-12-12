@@ -190,3 +190,47 @@ fn a_form_attribute_names_the_form_a_control_belongs_to() {
     );
 }
 
+/// HTML §4.10.21.4: a reset gives every select back the options written
+/// `selected`, and a single select written without one its first enabled
+/// option.
+#[test]
+fn a_reset_restores_each_select_to_its_default_selection() {
+    use crate::systems::controls::select;
+    let page = r#"<html><body><form id="f">
+<select id="size"><option id="s">S</option><option id="m" selected>M</option><option id="l">L</option></select>
+<select id="plain">
+  <option id="off" disabled>Off</option><option id="first">First</option><option id="second">Second</option>
+</select>
+<select id="many" multiple>
+  <option id="x" selected>X</option><option id="y">Y</option><option id="z" selected>Z</option>
+</select>
+</form></body></html>"#;
+    let (mut world, canvas) = navigation_world(page);
+    let store = world.resource_mut::<UiDocumentStore>();
+    let state = store.get_mut(canvas).unwrap();
+    let id =
+        |state: &crate::mounted::MountedUiInstance, selector: &str| state.find_authored_node(selector).expect(selector);
+    let [f, size, plain, many, m, l, first, second, x, y, z] =
+        ["f", "size", "plain", "many", "m", "l", "first", "second", "x", "y", "z"].map(|selector| id(state, selector));
+    let chosen = |state: &crate::mounted::MountedUiInstance, select: u32| {
+        let view = state.view();
+        select::options(view, select)
+            .into_iter()
+            .filter(|&option| view.is_selected(option))
+            .collect::<Vec<_>>()
+    };
+    let defaults = [(size, vec![m]), (plain, vec![first]), (many, vec![x, z])];
+    for (select, default) in &defaults {
+        assert_eq!(&chosen(state, *select), default, "a select mounts with its default");
+    }
+    for (select, option) in [(size, l), (plain, second), (many, x), (many, y)] {
+        assert!(select::choose(state, select, option));
+    }
+    assert_eq!(chosen(state, many), [y, z]);
+
+    assert!(form::reset(state, f));
+    for (select, default) in &defaults {
+        assert_eq!(&chosen(state, *select), default, "a reset restores the default");
+    }
+    assert!(!form::reset(state, f), "selects already at their default do not change");
+}
