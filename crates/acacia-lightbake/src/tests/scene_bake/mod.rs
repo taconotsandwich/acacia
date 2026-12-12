@@ -16,7 +16,7 @@ use super::load::bake_app;
 use super::*;
 use crate::{BakeLight, BakeMaterial, BakeScene};
 
-fn scene() -> String {
+fn scene_source() -> String {
     format!(
         r#"
 [node_file]
@@ -468,7 +468,7 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
     let project = tempfile::tempdir().unwrap();
     let scene = project.path().join("scenes/room.acacia");
     std::fs::create_dir_all(scene.parent().unwrap()).unwrap();
-    std::fs::write(&scene, &scene()).unwrap();
+    std::fs::write(&scene, &scene_source()).unwrap();
     let profile = LightingBakeProfile {
         samples: 4,
         ..Default::default()
@@ -538,7 +538,7 @@ fn baked_static_indirect_does_not_freeze_the_sky() {
 fn an_authored_lightmap_target_without_a_mesh_stops_the_saved_scene_bake() {
     let folder = tempfile::tempdir().unwrap();
     let path = folder.path().join("room.acacia");
-    let source = scene()
+    let source = scene_source()
         .split("[node.components.ProbeVolume]")
         .next()
         .unwrap()
