@@ -68,7 +68,7 @@ fn table_rejects_missing_cells_unknown_fields_and_invalid_sortables() {
 }
 
 #[test]
-fn formatted_table_columns_ignore_only_whitespace_and_keep_cell_order() {
+fn formatted_table_columns_keep_order_when_stray_text_is_foster_parented() {
     let markup = |separator: &str, names: [&str; 2]| {
         let row = format!(
             r#"<template name="row"><tr acacia-item-key="$key" style="height: 20px">
@@ -96,7 +96,16 @@ fn formatted_table_columns_ignore_only_whitespace_and_keep_cell_order() {
         }
         assert!(compile(&markup(separator, ["second", "first"])).is_err());
     }
-    assert!(compile(&markup("unexpected", ["first", "second"])).is_err());
+    let compiled = compile(&markup("unexpected", ["first", "second"])).unwrap();
+    let children = super::body_children(&compiled);
+    let [before, table] = children.as_slice() else {
+        panic!("stray text is a sibling before the table");
+    };
+    let acacia_ui_core::compiled::CompiledNodeKind::Text(text) = compiled.nodes()[before.index() as usize].kind else {
+        panic!("the first body child is the foster-parented text");
+    };
+    assert_eq!(compiled.string(text).trim(), "unexpected");
+    assert_eq!(*table, compiled.tables()[0].view);
 }
 
 #[test]

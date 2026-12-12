@@ -49,7 +49,8 @@ Package: `acacia-ui`. Zone: runtime.
 ## Flow
 
 1. `parse_ui_source` (or `load_ui_source` with imports) builds the
-   source tree.
+   source tree. The sink honors HTML insertion locations, including foster
+   parenting, and coalesces characters at each insertion point.
 2. `compile_ui_source` collects component definitions and item
    templates, compiles the mounted body against the manifest and
    validates the parts through `acacia-ui-core`.
