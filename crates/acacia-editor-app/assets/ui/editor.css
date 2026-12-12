@@ -628,7 +628,7 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 input[type="checkbox"].flat-toggle { appearance: none; position: absolute; left: 0; top: 0; width: 100%; height: 100%; padding: 0; border-width: 0; border-radius: var(--r-sm); background-color: var(--bg-raised); box-shadow: none; cursor: pointer; }
 input[type="checkbox"].flat-toggle::before, input[type="checkbox"].flat-toggle::after { display: none; }
 .flat-toggle-wrap img { position: relative; width: 16px; height: 16px; }
-.flat-toggle-wrap label { position: relative; }
+.flat-toggle-wrap label, .flat-toggle-wrap span { position: relative; }
 input[type="checkbox"].flat-toggle:hover { background-color: var(--bg-raised-hover); }
 input[type="checkbox"].flat-toggle:active, input[type="checkbox"].flat-toggle:checked { background-color: var(--bg-selected); }
 input[type="checkbox"].flat-toggle:disabled { background-color: transparent; cursor: default; }

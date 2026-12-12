@@ -499,6 +499,49 @@ fn toolbar_controls_switch_target_gpu_detail_and_publish_metrics() {
 
 /// Make the dock leaf that holds `panel` `width` logical pixels wide, as a
 /// reader dragging its splitter does.
+/// The toolbar toggles are labels around their checkbox, so a press on the
+/// icon drawn over the checkbox lands inside the label that forwards it, and
+/// the follow and GPU toggles change their state from that press.
+#[test]
+fn a_press_on_a_toolbar_toggle_icon_changes_its_checkbox() {
+    let (mut app, thread, canvas) = service_fixture();
+    show(&mut app, "profiler");
+    run_until_idle(&mut app);
+    let profiler = |thread: &SessionThread| thread.handle().read().snapshot.presentation.profiler.clone();
+    for id in ["profiler-enabled", "profiler-live", "profiler-gpu-toggle"] {
+        let icon = {
+            let store = app.world.resource::<UiDocumentStore>();
+            let document = store.get(canvas).unwrap();
+            let toggle = document.element_handle(id).unwrap();
+            let rect = acacia_ui_mount::presentation_element_rect(&app.world, document, toggle).unwrap();
+            let icon = [rect.x + rect.width.get() / 2.0, rect.y + rect.height.get() / 2.0];
+            let checkbox = document.resolve(toggle).unwrap();
+            let hit = acacia_ui_mount::presentation_hit_test(&app.world, document, icon);
+            let mut node = document.resolve(hit.element.get().unwrap()).unwrap();
+            let label = document.view().node(checkbox).parent.unwrap();
+            assert_eq!(document.view().node(label).tag, "label", "{id}");
+            while node != checkbox && node != label {
+                node = document
+                    .view()
+                    .node(node)
+                    .parent
+                    .unwrap_or_else(|| panic!("{id}: the press leaves its toggle"));
+            }
+            icon
+        };
+        let before = profiler(&thread);
+        click_at(&mut app, icon);
+        let after = profiler(&thread);
+        match id {
+            "profiler-live" => assert_ne!(before.follow_live, after.follow_live, "{id}"),
+            "profiler-gpu-toggle" => assert_ne!(before.gpu_profiling, after.gpu_profiling, "{id}"),
+            _ => {}
+        }
+    }
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}
+
 fn widen(app: &mut App, panel: &str, width: f32) {
     let dock = app.world.resource_mut::<acacia_editor_ui::dock::EditorDock>();
     let leaf = dock
