@@ -14,7 +14,7 @@ use crate::{InspectionReply, InspectionRequest, PlaySessionId};
 
 /// Wire protocol version exchanged in [`WireMessage::ClientHello`] and
 /// [`WireMessage::ServerHello`].
-pub const PROTOCOL_VERSION: u16 = 1;
+pub const PROTOCOL_VERSION: u16 = 0;
 
 /// Maximum serialized frame payload accepted during pre-auth handshakes.
 pub const MAX_HANDSHAKE_FRAME_BYTES: usize = 4 * 1024;

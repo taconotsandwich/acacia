@@ -86,8 +86,9 @@ network, `acacia-runtime` binds a `RemoteInspectionServer` behind its
 4. The remote server accepts raw TCP and WebSocket on one port, telling
    them apart by the first bytes. A client must send `ClientHello` with
    `PROTOCOL_VERSION` and the 256-bit token within the handshake timeout;
-   anything else gets `AuthRejected`. Tokens compare in constant time,
-   zero on drop and print redacted.
+   anything else gets `AuthRejected`. The client also requires
+   `PROTOCOL_VERSION` in `ServerHello`. Tokens compare in constant
+   time, zero on drop and print redacted.
 5. Frames are postcard payloads behind a four-byte big-endian length,
    capped at `MAX_HANDSHAKE_FRAME_BYTES` before authentication and
    `MAX_FRAME_BYTES` after. A full request queue answers
