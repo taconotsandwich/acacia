@@ -120,13 +120,46 @@ impl ControlKind {
     }
 }
 
-fn input_control_kind(input_type: Option<&str>) -> ControlKind {
-    match input_type {
-        Some(value) if value.eq_ignore_ascii_case("checkbox") => ControlKind::Toggle,
-        Some(value) if value.eq_ignore_ascii_case("radio") => ControlKind::Radio,
-        Some(value) if value.eq_ignore_ascii_case("range") => ControlKind::Slider,
-        _ => ControlKind::TextInput,
+/// The control an `<input>` of `input_type` is (HTML §4.10.5.1). A hidden input
+/// is no control at all, and the three button types are buttons. A type the
+/// engine does not implement keeps the text state HTML falls back to.
+fn input_control_kind(input_type: Option<&str>) -> Option<ControlKind> {
+    let kind = input_type.unwrap_or_default();
+    let is = |name: &str| kind.eq_ignore_ascii_case(name);
+    if is("hidden") {
+        None
+    } else if is("checkbox") {
+        Some(ControlKind::Toggle)
+    } else if is("radio") {
+        Some(ControlKind::Radio)
+    } else if is("range") {
+        Some(ControlKind::Slider)
+    } else if is("button") || is("submit") || is("reset") {
+        Some(ControlKind::Button)
+    } else {
+        Some(ControlKind::TextInput)
     }
+}
+
+/// The label an `<input type="button|submit|reset">` shows: its `value`, or
+/// for a submit or reset button that has none the default HTML gives it
+/// (§4.10.5.1.18, §4.10.5.1.20). `None` for any other element, and for a
+/// label with no text.
+pub(crate) fn input_button_label<'a>(view: MountedDom<'a>, idx: u32) -> Option<&'a str> {
+    if view.node(idx).tag != "input" {
+        return None;
+    }
+    let kind = view.value(idx, "type")?;
+    let default = if kind.eq_ignore_ascii_case("submit") {
+        "Submit"
+    } else if kind.eq_ignore_ascii_case("reset") {
+        "Reset"
+    } else if kind.eq_ignore_ascii_case("button") {
+        ""
+    } else {
+        return None;
+    };
+    Some(view.value(idx, "value").unwrap_or(default)).filter(|label| !label.is_empty())
 }
 
 /// Classify a mounted node as an interactive control, or `None` for a plain
@@ -139,7 +172,7 @@ pub fn control_kind(view: MountedDom<'_>, idx: u32) -> Option<ControlKind> {
         // control of its own: pressing it reaches the select.
         "button" if view.parent(idx).and_then(|parent| select::button(view, parent)) == Some(idx) => None,
         "button" => Some(ControlKind::Button),
-        "input" => Some(input_control_kind(view.value(idx, "type"))),
+        "input" => input_control_kind(view.value(idx, "type")),
         "textarea" => Some(ControlKind::TextInput),
         "select" => Some(ControlKind::Select),
         "option" => Some(ControlKind::Option),

@@ -2,12 +2,14 @@ use crate::mounted::MountedDom;
 
 use super::{control_kind, is_within_disabled_control, panels, split};
 
-/// Whether `idx` is an HTML labelable element.
+/// Whether `idx` is an HTML labelable element: an `<input>` of every type
+/// but `hidden` among them (HTML §4.10.2).
 pub(crate) fn is_labelable(view: MountedDom<'_>, idx: u32) -> bool {
-    matches!(
-        view.node(idx).tag.as_str(),
-        "button" | "input" | "progress" | "select" | "textarea"
-    )
+    match view.node(idx).tag.as_str() {
+        "button" | "progress" | "select" | "textarea" => true,
+        "input" => control_kind(view, idx).is_some(),
+        _ => false,
+    }
 }
 
 /// The labelable control associated with a `<label>` element (`for="id"`, or

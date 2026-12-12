@@ -11,6 +11,11 @@ fn control_kind_classifies_by_tag() {
         ("input", &[("type", "radio")][..], Some(ControlKind::Radio)),
         ("input", &[("type", "range")][..], Some(ControlKind::Slider)),
         ("input", &[][..], Some(ControlKind::TextInput)),
+        ("input", &[("type", "hidden")][..], None),
+        ("input", &[("type", "Hidden")][..], None),
+        ("input", &[("type", "button")][..], Some(ControlKind::Button)),
+        ("input", &[("type", "submit")][..], Some(ControlKind::Button)),
+        ("input", &[("type", "RESET")][..], Some(ControlKind::Button)),
         ("textarea", &[][..], Some(ControlKind::TextInput)),
         // A fieldset arranges radios and a bar only reports; nothing presses
         // either, so neither is a control the input path drives.
@@ -21,6 +26,47 @@ fn control_kind_classifies_by_tag() {
         let state = mounted(tag, attrs);
         assert_eq!(control_kind(state.view(), CONTROL), kind, "<{tag}>");
     }
+}
+
+/// An `<input>` button shows its `value` as its own run, a submit or reset
+/// button with none shows the label HTML gives it (§4.10.5.1.18 and
+/// §4.10.5.1.20), and a `value` written at runtime relabels it.
+#[test]
+fn an_input_button_shows_its_value_or_its_default_label() {
+    for (attrs, label) in [
+        (&[("type", "submit")][..], Some("Submit")),
+        (&[("type", "reset")][..], Some("Reset")),
+        (&[("type", "button")][..], None),
+        (&[("type", "submit"), ("value", "Send")][..], Some("Send")),
+        (&[("type", "reset"), ("value", "")][..], None),
+        (&[("value", "typed")][..], None),
+    ] {
+        let state = mounted("input", attrs);
+        assert_eq!(state.view().text(CONTROL), label, "{attrs:?}");
+        assert_eq!(
+            crate::systems::controls::input_button_label(state.view(), CONTROL),
+            label,
+            "{attrs:?}"
+        );
+    }
+    let mut state = mounted("input", &[("type", "button")]);
+    assert!(state.live_node_mut(CONTROL).unwrap().set_value("value", "Go"));
+    assert_eq!(state.view().text(CONTROL), Some("Go"));
+    assert_eq!(mounted("div", &[("value", "x")]).view().text(CONTROL), None);
+}
+
+/// A hidden input is no labelable element, so a label naming it labels
+/// nothing (HTML §4.10.2).
+#[test]
+fn a_label_labels_no_hidden_input() {
+    let html = concat!(
+        r#"<html><body><label id="a" for="h">A</label><input id="h" type="hidden">"#,
+        r#"<label id="b" for="s">B</label><input id="s" type="submit"></body></html>"#,
+    );
+    let state = crate::MountedUiInstance::new(std::sync::Arc::new(crate::test_support::document(html)), None);
+    let id = |name: &str| state.find_authored_node(name).expect(name);
+    assert_eq!(label::labeled_control(state.view(), id("a")), None);
+    assert_eq!(label::labeled_control(state.view(), id("b")), Some(id("s")));
 }
 
 #[test]

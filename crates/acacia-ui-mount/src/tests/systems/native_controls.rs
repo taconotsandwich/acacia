@@ -318,3 +318,45 @@ html, body { margin: 0; }
     assert!(!panels::expanded(state.view(), acc_a));
     assert!(panels::expanded(state.view(), acc_b));
 }
+
+/// An `<input>` button is as wide as the label it shows, as a `<button>`
+/// holding the same words is, a `value` written later lays it out again, and
+/// a hidden input takes no room at all (HTML §4.10.5.1).
+#[test]
+fn an_input_button_is_as_wide_as_its_label() {
+    let html = concat!(
+        r#"<html><head><style>body { margin: 0; }</style></head><body>"#,
+        r#"<div><input id="i" type="submit" value="Send it"></div><div><button id="b">Send it</button></div>"#,
+        r#"<input id="h" type="hidden" value="secret"></body></html>"#,
+    );
+    let (mut world, entity) = input_canvas(html, 640, 480);
+    let [input, button, hidden] = ["#i", "#b", "#h"].map(|selector| node_index(&world, entity, selector));
+    let first = {
+        let state = canvas(&world, entity);
+        let first = state.layout_rect(input).unwrap();
+        assert!(
+            first.width > 20.0 && first.width < 200.0,
+            "the label is laid out: {first:?}"
+        );
+        let button = state.layout_rect(button).unwrap();
+        assert_close(first.width, button.width, "label width");
+        assert_close(first.height, button.height, "label height");
+        assert!(
+            state
+                .layout_rect(hidden)
+                .is_none_or(|rect| rect.width == 0.0 && rect.height == 0.0)
+        );
+        first
+    };
+    world
+        .resource_mut::<UiDocumentStore>()
+        .get_mut(entity)
+        .unwrap()
+        .live_node_mut(input)
+        .unwrap()
+        .set_value("value", "Send it now, please");
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    let relabeled = canvas(&world, entity).layout_rect(input).unwrap();
+    assert!(relabeled.width > first.width + 20.0, "{first:?} {relabeled:?}");
+}
