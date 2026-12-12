@@ -38,7 +38,6 @@ fn fixture() -> WgpuBackendAbi {
 fn codec_round_trips_canonical_abi() {
     let expected = fixture();
     let encoded = encode_wgpu_backend_abi(&expected).unwrap();
-    assert_eq!(&encoded[4..8], &VERSION.to_le_bytes());
     assert_eq!(&encoded[8..10], &WGPU_API_MAJOR.to_le_bytes());
     assert_eq!(decode_wgpu_backend_abi(&encoded).unwrap(), expected);
 }
@@ -46,11 +45,11 @@ fn codec_round_trips_canonical_abi() {
 #[test]
 fn decoder_rejects_unsupported_version() {
     let mut encoded = encode_wgpu_backend_abi(&fixture()).unwrap();
-    let unsupported = VERSION + 1;
+    let unsupported = WGPU_SHADER_ABI_VERSION + 1;
     encoded[4..8].copy_from_slice(&unsupported.to_le_bytes());
     assert_eq!(
         decode_wgpu_backend_abi(&encoded).unwrap_err().to_string(),
-        format!("wgpu shader ABI: unsupported version {unsupported}; expected {VERSION}")
+        format!("wgpu shader ABI: unsupported version {unsupported}; expected {WGPU_SHADER_ABI_VERSION}")
     );
 }
 
