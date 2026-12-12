@@ -20,7 +20,7 @@ const REQUEST_ID: u64 = 41;
 
 /// Each error the trait can report, as a constructor so a case can build a fresh
 /// instance for the wire and another to compare against.
-const ERROR_CASES: [fn() -> PlayError; 6] = [
+const ERROR_CASES: [fn() -> PlayError; 7] = [
     || PlayError::NotActive,
     || PlayError::AlreadyActive,
     || PlayError::NativePluginNotBuilt {
@@ -34,6 +34,10 @@ const ERROR_CASES: [fn() -> PlayError; 6] = [
         reason: "project Play image is missing".to_owned(),
     },
     || PlayError::FramesNotShared("the slots are on another adapter".to_owned()),
+    || PlayError::Undecodable {
+        message: "node instance expansion failed: the packed node does not decode".to_owned(),
+        load: failed_load(),
+    },
 ];
 
 /// Every response variant that carries a `Result`, so one loop can drive each
@@ -104,6 +108,13 @@ fn assert_same_error(decoded: &PlayError, expected: &PlayError) {
         (PlayError::FramesNotShared(decoded), PlayError::FramesNotShared(expected)) => {
             assert_eq!(decoded, expected, "a sharing refusal must survive framing");
         }
+        (
+            PlayError::Undecodable {
+                message: decoded_message,
+                load: decoded_load,
+            },
+            PlayError::Undecodable { message, load },
+        ) => assert_eq!((decoded_message, decoded_load), (message, load)),
         (
             PlayError::NativeScriptsNotBuilt {
                 project_root: decoded_root,

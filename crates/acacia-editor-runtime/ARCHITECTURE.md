@@ -80,7 +80,8 @@ Package: `acacia-editor`. Zone: tooling.
    imported assets a hydrator found undecodable; the enter or step that
    ran the frame (`PlayStepResult::failed_loads`), or the offscreen frame
    (`RenderedFrame::failed_loads`), hands them to the editor to import
-   them again from source.
+   them again from source. An instance that does not decode refuses the
+   load with `PlayError::Undecodable`, which names it.
 
 ## Dependencies
 

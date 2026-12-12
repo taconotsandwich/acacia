@@ -383,6 +383,11 @@ pub enum PlayError {
     /// A host shows the session's frames through a ring in memory instead.
     #[error("the play session cannot share frame textures: {0}")]
     FramesNotShared(String),
+    /// An imported asset the session needed does not decode, as when an
+    /// older engine wrote it under the same import action. It names the
+    /// object it read, for the host to import it again from source.
+    #[error("{message}")]
+    Undecodable { message: String, load: PlayFailedLoad },
     #[error("{0}")]
     Backend(String),
 }

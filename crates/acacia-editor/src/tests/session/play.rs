@@ -262,6 +262,65 @@ fn a_load_the_editor_reports_is_handed_over_once() {
     assert!(session.take_failed_loads().is_empty(), "a load is handed over once");
 }
 
+/// A backend whose world holds an imported instance that does not decode.
+#[derive(Debug)]
+struct UndecodableWorld(PlayFailedLoad);
+
+impl PlayModeBackend for UndecodableWorld {
+    fn set_viewport(&mut self, _viewport: PlayViewport) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn enter(&mut self, _world: &NodeFile, _project_root: &Path) -> Result<PlayStepResult, PlayError> {
+        Err(PlayError::Undecodable {
+            message: "node instance expansion failed: the packed node does not decode".to_owned(),
+            load: self.0.clone(),
+        })
+    }
+
+    fn step(&mut self, _frames: u32) -> Result<PlayStepResult, PlayError> {
+        Err(PlayError::NotActive)
+    }
+
+    fn exit(&mut self) -> Result<(), PlayError> {
+        Ok(())
+    }
+
+    fn snapshot(&self) -> Result<NodeFile, PlayError> {
+        Err(PlayError::NotActive)
+    }
+
+    fn is_active(&self) -> bool {
+        false
+    }
+
+    fn scripts_loaded(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn an_instance_play_cannot_decode_is_handed_over_with_the_refusal() {
+    let mut session = lamp_session();
+    let load = PlayFailedLoad {
+        asset_id: acacia_core::AssetId::from_stable_name("assets/props/lamp.glb#node.acacia"),
+        object_sha256: "ef".repeat(32),
+        message: "the packed node does not decode".to_owned(),
+    };
+    session.install_play_backend(UndecodableWorld(load.clone())).unwrap();
+
+    let refusal = session.enter_play_mode().unwrap_err();
+
+    assert!(matches!(refusal, PlayError::Undecodable { .. }), "{refusal:?}");
+    let taken = session.take_failed_loads();
+    assert_eq!(taken.len(), 1, "{taken:?}");
+    assert_eq!(
+        (taken[0].asset_id, taken[0].object_sha256.to_string()),
+        (load.asset_id, load.object_sha256)
+    );
+    assert!(session.take_failed_loads().is_empty(), "a load is handed over once");
+}
+
 #[test]
 fn a_running_game_hands_over_the_loads_it_failed_to_decode() {
     let mut session = lamp_session();

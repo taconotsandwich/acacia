@@ -68,9 +68,18 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
             }
         }
         .map_err(|error| error.to_string())?;
-        acacia_editor_host::world_view::canonicalize::canonicalize_project_node_file(
-            &source, &registry, false, project,
-        )?
+        let mut failed_loads = Vec::new();
+        let canonical = acacia_editor_host::world_view::canonicalize::canonicalize_project_node_file(
+            &source,
+            &registry,
+            false,
+            project,
+            &mut failed_loads,
+        );
+        for failed in failed_loads {
+            session.editor_state().report_failed_load(failed);
+        }
+        canonical?
     };
     if !warnings.is_empty() {
         return Err(warnings.join("\n"));

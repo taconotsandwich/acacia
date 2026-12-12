@@ -399,6 +399,7 @@ fn failure(error: &PlayError) -> String {
         PlayError::NativePluginNotBuilt { .. } => "native-plugin-not-built",
         PlayError::NativeScriptsNotBuilt { .. } => "native-scripts-not-built",
         PlayError::FramesNotShared(_) => "frames-not-shared",
+        PlayError::Undecodable { .. } => "undecodable",
         PlayError::Backend(_) => "backend",
     };
     format!("error {kind}: {error}")

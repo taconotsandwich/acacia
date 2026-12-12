@@ -28,7 +28,7 @@ Package: `acacia-rendering`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register`; feature gates |
-| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration (keeping each output a hydrator, the asset server or a tool mesh cannot decode for `WorldView::take_failed_loads`), drawing and guides, gizmos and the one an extension places, picking, selection, readback, presentation, surfaces, profiler |
+| `viewport` | `ViewportRenderer` and its parts: camera and navigation, world loading and hydration (keeping each output a hydrator, the asset server, a node instance or a tool mesh cannot decode for `WorldView::take_failed_loads`), drawing and guides, gizmos and the one an extension places, picking, selection, readback, presentation, surfaces, profiler |
 | `src/viewport/world_view.rs` | The `WorldView` implementation |
 | `viewport_world` | The World View app (`build_editor_viewport_app_with_gpu`), its stages, `EditorViewportPipeline`, `compile_project_renderer` |
 | `world_view_factory`, `startup` | `WORLD_VIEW_FACTORY`; `Renderers` |

@@ -40,7 +40,8 @@ Package: `acacia-editor`. Zone: tooling.
   (`T::default().to_value_table()`) and asset type of one
   `AuthoringSettingsProvider`.
 - `ProjectRegistryResolver`: a `NodeInstanceResolver` with a per-path
-  cache of parsed node files.
+  cache of parsed node files, keeping each imported Node asset that does
+  not decode as a failed load (`take_failed_loads`).
 
 ## Invariants and decisions
 
@@ -87,7 +88,8 @@ Package: `acacia-editor`. Zone: tooling.
   `enablement` and `dimension_marker_contract` beside it.
 - `src/tests/native_manifest.rs` and `src/tests/native_refresh.rs`:
   lowering of a real `#[script]` and refresh outcomes on temporary
-  projects.
+  projects; `src/tests/node_instances.rs`: an imported Node asset that
+  does not decode.
 - Step: `breadth.acacia-editor-manifest`.
 
 ## Entry points

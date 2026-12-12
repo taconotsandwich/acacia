@@ -14,7 +14,7 @@ Package: `acacia-editor`. Zone: tooling.
   and navmesh bakes, with `PlaySessionState` as the lifecycle the editor
   session owns. Each step and poll result, and each rendered frame,
   carries the imported loads the world failed to decode
-  (`PlayFailedLoad`).
+  (`PlayFailedLoad`), as a refusal does (`PlayError::Undecodable`).
 - Carries each trait call as one `RequestEnvelope` and one
   `ResponseEnvelope` of compact JSON per line (`ipc`), so the wire lives
   here rather than in the child.
