@@ -1,9 +1,9 @@
-use std::collections::HashSet;
-
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
 use crate::play::LiveNodeEdit;
 use crate::presentation::asset_structure::AssetStructurePanel;
-use crate::presentation::inspector::{InspectorOptions, InspectorPanel, InspectorRow, inspector_row};
+use crate::presentation::inspector::{
+    InspectorOptions, InspectorPanel, InspectorRow, inspected_node_ids, inspector_row,
+};
 use crate::state::{
     ComponentArrayOp, ConsoleEntry, EditorPanelSnapshot, EditorState, EditorStateError, SectionKind,
     component_descriptor_matches_name,
@@ -100,6 +100,30 @@ impl EditorSession {
             self.presentation.inspector.component_filter.clear();
         }
         self.act_on_node(&panel.target.id, action)
+    }
+
+    /// Run `write` on each of `nodes` as one undo step that keeps the
+    /// selection. The first write that fails takes back the others and is
+    /// returned; otherwise every result is, in order.
+    pub(crate) fn write_each_node<T>(
+        &mut self,
+        label: &str,
+        nodes: &[String],
+        mut write: impl FnMut(&mut Self, &str) -> Result<T, T>,
+    ) -> Result<Vec<T>, T> {
+        let scope = self.workspace.state.begin_multi_edit_scope(label);
+        let mut written = Vec::with_capacity(nodes.len());
+        for node in nodes {
+            match write(self, node) {
+                Ok(result) => written.push(result),
+                Err(failure) => {
+                    self.workspace.state.abort_multi_edit_scope(scope);
+                    return Err(failure);
+                }
+            }
+        }
+        self.workspace.state.commit_multi_edit_scope(scope);
+        Ok(written)
     }
 
     /// Do `action` to `node` as the Inspector does. During play the running
@@ -569,17 +593,7 @@ fn inspector_target_node_ids(snapshot: &EditorPanelSnapshot, panel: &InspectorPa
     if panel.target.target_type != "node" {
         return Vec::new();
     }
-    if snapshot.inspector_selection_count > 1 && !snapshot.inspector_locked {
-        let mut seen = HashSet::new();
-        let mut ids = Vec::with_capacity(snapshot.selected_node_ids.len());
-        for id in std::iter::once(&panel.target.id).chain(snapshot.selected_node_ids.iter()) {
-            if seen.insert(id.as_str()) {
-                ids.push(id.clone());
-            }
-        }
-        return ids;
-    }
-    vec![panel.target.id.clone()]
+    inspected_node_ids(snapshot).into_iter().map(str::to_owned).collect()
 }
 
 fn clone_node_action<'a>(action: &InspectorNodeAction<'a>) -> InspectorNodeAction<'a> {

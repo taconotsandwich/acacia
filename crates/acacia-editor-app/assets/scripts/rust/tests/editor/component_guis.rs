@@ -127,6 +127,7 @@ fn component_gui(rust: bool, drawer: bool) {
     let (_dirs, mut app, thread, entity) = turret_editor(rust, drawer);
     let section = ComponentEditorSection {
         node_id: "turret".into(),
+        node_ids: vec!["turret".into()],
         component_type: "script://GameAssembly/Game.Turret".into(),
         field: drawer.then(|| acacia_editor::session::DrawnField {
             path: "Count".into(),

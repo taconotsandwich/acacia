@@ -68,7 +68,7 @@ impl ComponentEditor for Counter {
     }
 }
 fn section(node: &str, component: &str) -> Value {
-    json!({"id": format!("{node}:{component}"), "node": node, "componentType": component})
+    json!({"id": format!("{node}:{component}"), "node": node, "nodes": [node], "componentType": component})
 }
 fn session() -> (EditorPluginSession, Rc<RefCell<Vec<Value>>>) {
     let calls = Rc::new(RefCell::new(vec![]));

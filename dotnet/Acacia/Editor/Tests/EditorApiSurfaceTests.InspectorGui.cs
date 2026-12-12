@@ -18,9 +18,10 @@ public sealed partial class EditorApiSurfaceTests
             string Edited(Type editor) => Assert.Single(
                 session.Declarations.ComponentEditors,
                 declaration => declaration.EditorType == editor.FullName).ComponentType;
-            var turret = new ComponentEditorSection("turret", "node", Edited(typeof(InspectorGuiTurretEditor)));
-            var camera = new ComponentEditorSection("camera", "node", Edited(typeof(CameraFollowTestEditor)));
-            var broken = new ComponentEditorSection("broken", "node", Edited(typeof(InspectorGuiBrokenEditor)));
+            ComponentEditorSection Section(string id, Type editor) => new(id, "node", ["node"], Edited(editor));
+            var turret = Section("turret", typeof(InspectorGuiTurretEditor));
+            var camera = Section("camera", typeof(CameraFollowTestEditor));
+            var broken = Section("broken", typeof(InspectorGuiBrokenEditor));
 
             var shown = session.ComponentEditors.Show(new[] { turret, camera, broken });
             Assert.Equal(
@@ -53,18 +54,18 @@ public sealed partial class EditorApiSurfaceTests
     [Fact]
     public void InspectorGui_AddsTheDefaultFieldsOnceWhereCalled()
     {
-        var before = new InspectorGui(new NodeRef("node"));
+        var before = new InspectorGui([new NodeRef("node")]);
         before.AddDefaultFields();
         before.Load("Editor/Turret.html");
         Assert.Equal(InspectorDefaultFields.BeforeDocument, before.DefaultFields);
         Assert.Throws<InvalidOperationException>(before.AddDefaultFields);
 
-        var after = new InspectorGui(new NodeRef("node"));
+        var after = new InspectorGui([new NodeRef("node")]);
         after.Load("Editor/Turret.html");
         after.AddDefaultFields();
         Assert.Equal(InspectorDefaultFields.AfterDocument, after.DefaultFields);
 
-        var without = new InspectorGui(new NodeRef("node"));
+        var without = new InspectorGui([new NodeRef("node")]);
         without.Load("Editor/Turret.html");
         Assert.Null(without.DefaultFields);
     }
@@ -80,7 +81,7 @@ public sealed partial class EditorApiSurfaceTests
         try
         {
             static ComponentEditorSection Section(EditorPluginBootstrap.EditorPluginStartupSession session, string node) =>
-                new($"lifecycle:{node}", node, Assert.Single(
+                new($"lifecycle:{node}", node, [node], Assert.Single(
                     session.Declarations.ComponentEditors,
                     declaration => declaration.EditorType == typeof(InspectorGuiLifecycleEditor).FullName).ComponentType);
 
@@ -95,7 +96,8 @@ public sealed partial class EditorApiSurfaceTests
                 first.ComponentEditors.Show(new[] { Section(first, "b") });
                 Assert.Equal(new[] { "enable", "create a", "disable", "enable", "create b" }, calls);
 
-                // It moves to several nodes, which show no section.
+                // It moves to several nodes, which show no section of an
+                // editor that does not support multi-edit.
                 first.ComponentEditors.Show(Array.Empty<ComponentEditorSection>());
                 Assert.Equal("disable", calls[^1]);
 

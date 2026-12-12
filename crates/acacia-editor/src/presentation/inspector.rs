@@ -4,6 +4,7 @@ pub use array::ArrayActions;
 mod target;
 pub use panel::{InspectorPanel, component_gui_row_key, shown_component_editor_guis};
 pub use target::InspectorTarget;
+pub(crate) use target::inspected_node_ids;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FieldFeedback {

@@ -110,7 +110,7 @@ fn turret_session(attached: bool) -> (EditorSession, std::sync::Arc<std::sync::M
     let mut session = EditorSession::from_state(state);
     let editor = TurretEditor::default();
     let calls = editor.calls.clone();
-    session.replace_component_editors([TURRET.to_string()], Some(Box::new(editor)));
+    session.replace_component_editors([(TURRET.to_string(), false)], Some(Box::new(editor)));
     (session, calls)
 }
 
@@ -173,7 +173,7 @@ fn component_editor_set_on_an_instance_member_records_its_override_path() {
     let mut session = EditorSession::from_state(state);
     let editor = TurretEditor::default();
     let calls = editor.calls.clone();
-    session.replace_component_editors([TURRET.to_string()], Some(Box::new(editor)));
+    session.replace_component_editors([(TURRET.to_string(), false)], Some(Box::new(editor)));
     let undo_label = session.snapshot().undo_label;
 
     let result = session.attach_script_to_node(&member, "Game.Turret");
@@ -261,6 +261,7 @@ fn component_editor_gui_replaces_default_fields_for_its_type() {
     let (mut session, _) = turret_session(true);
     let section = ComponentEditorSection {
         node_id: "a".to_string(),
+        node_ids: vec!["a".to_string()],
         component_type: TURRET.to_string(),
         field: None,
     };
@@ -332,6 +333,7 @@ fn component_editor_sections_follow_the_locked_inspector() {
     let (mut session, _) = turret_session(true);
     let section = |node: &str| ComponentEditorSection {
         node_id: node.to_string(),
+        node_ids: vec![node.to_string()],
         component_type: TURRET.to_string(),
         field: None,
     };
@@ -344,6 +346,112 @@ fn component_editor_sections_follow_the_locked_inspector() {
     assert!(session.component_editor_sections().is_empty());
     session.select_node("b");
     assert_eq!(session.component_editor_sections(), [section("b")]);
+}
+
+/// An editor that supports multi-edit shows its GUI on every selected node
+/// that carries its component. The default rows it brings back stay
+/// editable, and an edit through them runs the editor's hooks on each node
+/// in one undo step that keeps the selection. A GUI built for one set of
+/// nodes never shows for another.
+#[test]
+fn a_multi_edit_component_editor_shows_its_gui_and_edits_every_selected_node() {
+    let (mut session, _) = turret_session(true);
+    let editor = TurretEditor::default();
+    let calls = editor.calls.clone();
+    session.replace_component_editors([(TURRET.to_string(), true)], Some(Box::new(editor)));
+    let both = ["a".to_string(), "b".to_string()];
+    session.select_nodes(&both);
+    let section = ComponentEditorSection {
+        node_id: "a".to_string(),
+        node_ids: both.to_vec(),
+        component_type: TURRET.to_string(),
+        field: None,
+    };
+    assert_eq!(session.component_editor_sections(), std::slice::from_ref(&section));
+    session.set_component_editor_guis(vec![ComponentEditorGui {
+        section: section.clone(),
+        document: Some("assets/editor/Turret.html".to_string()),
+        default_fields: Some(DefaultFields::AfterDocument),
+        instance: 1,
+    }]);
+    let rows = turret_rows(&session);
+    let gui_row = (
+        "component-gui".to_string(),
+        section.id(),
+        component_gui_row_key(&section.id()),
+        false,
+    );
+    assert!(rows.contains(&gui_row), "{rows:?}");
+    assert_eq!(
+        rows.iter()
+            .filter(|row| **row != gui_row && row.0 != "section-header")
+            .map(|(_, field, _, editable)| (field.as_str(), *editable))
+            .collect::<Vec<_>>(),
+        [("", false), ("Count", true), ("Doubled", true)],
+        "the Script row, then the default rows, editable"
+    );
+
+    let field = |session: &EditorSession, node: &str, name: &str| {
+        session
+            .snapshot()
+            .nodes
+            .iter()
+            .find(|candidate| candidate.id == node)?
+            .scripts
+            .get("Game.Turret")?
+            .get(name)?
+            .as_integer()
+    };
+    let turrets = |session: &EditorSession| {
+        ["a", "b"].map(|node| {
+            (
+                field(session, node, "Count").unwrap(),
+                field(session, node, "Doubled").unwrap(),
+            )
+        })
+    };
+    let head = session.undo_history_head();
+    let edited = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("4"));
+    assert!(edited.is_success(), "{}", edited.message);
+    assert_eq!(turrets(&session), [(4, 8), (4, 8)]);
+    assert_eq!(
+        *calls.lock().unwrap(),
+        [
+            "validate Count 4",
+            "changed Count 4",
+            "validate Count 4",
+            "changed Count 4"
+        ]
+    );
+    assert_eq!(session.snapshot().selected_node_ids, both);
+    assert!(session.undo().is_success());
+    assert_eq!(turrets(&session), [(1, 2), (1, 2)]);
+    assert_eq!(session.undo_history_head().0, head.0, "the edit was one undo step");
+    assert_eq!(session.snapshot().selected_node_ids, both);
+
+    calls.lock().unwrap().clear();
+    let refused = session.edit_inspector_field(&turret_row_stamp(&session, "Count"), InspectorFieldEdit::Value("-1"));
+    assert!(!refused.is_success());
+    assert_eq!(turrets(&session), [(1, 2), (1, 2)]);
+    assert_eq!(
+        session.undo_history_head().0,
+        head.0,
+        "a refused edit leaves no undo step"
+    );
+    assert_eq!(*calls.lock().unwrap(), ["validate Count -1"]);
+
+    session.select_node("a");
+    assert_eq!(
+        session.component_editor_sections(),
+        [ComponentEditorSection {
+            node_ids: vec!["a".to_string()],
+            ..section
+        }]
+    );
+    assert!(
+        turret_rows(&session).iter().all(|(kind, ..)| kind != "component-gui"),
+        "the GUI built for both nodes does not show for one"
+    );
 }
 
 /// Frame Selected asks the node's component editors for frame bounds and
@@ -395,7 +503,7 @@ fn rust_component_hooks_and_sections_use_the_declared_descriptor_key() {
         ..Default::default()
     };
     let calls = editor.calls.clone();
-    session.replace_component_editors([KEY.to_owned()], Some(Box::new(editor)));
+    session.replace_component_editors([(KEY.to_owned(), false)], Some(Box::new(editor)));
     let snapshot = session.snapshot();
     let stamp = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot))
         .target
@@ -471,7 +579,7 @@ fn check_member_callbacks(script: &str, key: &'static str) {
     let history = session.undo_history_head();
     let calls = Arc::new(Mutex::new(Vec::new()));
     session.replace_component_editors(
-        [key.to_string()],
+        [(key.to_string(), false)],
         Some(Box::new(MemberEditor {
             key,
             calls: calls.clone(),

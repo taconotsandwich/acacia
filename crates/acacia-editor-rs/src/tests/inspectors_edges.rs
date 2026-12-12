@@ -88,7 +88,7 @@ fn retiring_an_inspector_drops_actions_after_disable_failure_and_rejects_old_can
         }
         _ => panic!("a stale inspector presentation reached the host"),
     });
-    let section = json!({"id":"section", "node":"node", "componentType":"tests.retiring"});
+    let section = json!({"id":"section", "node":"node", "nodes":["node"], "componentType":"tests.retiring"});
     session.call("inspectorShow", &json!([section])).unwrap();
     session.call("inspectorPresent", &json!({"section":1})).unwrap();
     assert_eq!(

@@ -161,11 +161,30 @@ pub fn apply_startup_component_editors(
     rust: &[RustEditor],
 ) -> acacia_editor::session::EditorCommandResult {
     let executable: Vec<_> = rust.iter().map(RustEditor::provider).collect();
-    session.replace_field_drawers(loaded.invocations.field_drawers(&executable).map(str::to_owned));
-    let component_types: Vec<String> = loaded
+    let multi_edit_drawers: BTreeSet<&str> = loaded
+        .document
+        .field_drawers
+        .iter()
+        .filter(|drawer| drawer.supports_multi_edit)
+        .map(|drawer| drawer.attribute.as_str())
+        .collect();
+    session.replace_field_drawers(
+        loaded
+            .invocations
+            .field_drawers(&executable)
+            .map(|attribute| (attribute.to_owned(), multi_edit_drawers.contains(attribute))),
+    );
+    let multi_edit_editors: BTreeSet<&str> = loaded
+        .document
+        .component_editors
+        .iter()
+        .filter(|editor| editor.supports_multi_edit)
+        .map(|editor| editor.component_type.as_str())
+        .collect();
+    let component_types: Vec<(String, bool)> = loaded
         .invocations
         .component_editors(&executable)
-        .map(str::to_owned)
+        .map(|component_type| (component_type.to_owned(), multi_edit_editors.contains(component_type)))
         .collect();
     let hooks = super::component_editor_hooks::hooks(&loaded.invocations, rust);
     session.replace_component_editors(component_types, hooks)

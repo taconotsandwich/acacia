@@ -5,11 +5,21 @@ namespace Acacia.Editor.Inspection;
 public abstract partial class ComponentEditor
 {
     /// <summary>
+    /// Whether the editor builds its section while several selected nodes
+    /// share the component, editing all of them. Without it the section shows
+    /// its default rows, read-only, while several nodes are selected.
+    /// </summary>
+    protected virtual bool SupportsMultiEdit => false;
+
+    internal bool MultiEditSupported => SupportsMultiEdit;
+
+    /// <summary>
     /// Runs when the component's section of the Inspector shows, before
-    /// <c>CreateInspectorGUI</c>: the Inspector came to show one node that
-    /// carries the component, by a selection change, an unlock or a reload.
-    /// The Inspector shows one node at a time, so OnEnable and
-    /// <see cref="OnDisable"/> alternate on the type's one editor.
+    /// <c>CreateInspectorGUI</c>: the Inspector came to show nodes that carry
+    /// the component, by a selection change, an unlock or a reload. Another
+    /// set of nodes shows the section again. The Inspector shows one section
+    /// per component type, so OnEnable and <see cref="OnDisable"/> alternate
+    /// on the type's one editor.
     /// </summary>
     protected virtual void OnEnable()
     {
@@ -36,7 +46,8 @@ public abstract partial class ComponentEditor<T>
 {
     /// <summary>
     /// Builds the GUI of the component's section of the Inspector, while it shows
-    /// one node. Without an override the section shows its default rows.
+    /// one node, or several for an editor that supports multi-edit. Without an
+    /// override the section shows its default rows.
     /// </summary>
     protected virtual void CreateInspectorGUI(InspectorGui gui) => gui.AddDefaultFields();
 

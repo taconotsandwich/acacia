@@ -8,11 +8,13 @@ fn levelled(component_type: &str, level: DeclarationLevel, provider: ExtensionPr
                 component_type: component_type.into(),
                 editor_type: format!("{provider:?}.Editor"),
                 level,
+                supports_multi_edit: false,
             }],
             field_drawers: vec![super::super::FieldDrawerDeclaration {
                 attribute: component_type.into(),
                 drawer_type: format!("{provider:?}.Drawer"),
                 level,
+                supports_multi_edit: false,
             }],
             ..Default::default()
         },
@@ -194,6 +196,7 @@ fn only_managed_component_editors_run_their_hooks() {
                     component_type: component_type.into(),
                     editor_type: format!("{component_type}.Editor"),
                     level: DeclarationLevel::Project,
+                    supports_multi_edit: false,
                 }],
                 ..Default::default()
             },
@@ -224,6 +227,7 @@ fn only_managed_field_drawers_draw() {
                     attribute: attribute.into(),
                     drawer_type: format!("{attribute}.Drawer"),
                     level: DeclarationLevel::Project,
+                    supports_multi_edit: false,
                 }],
                 ..Default::default()
             },
@@ -244,4 +248,96 @@ fn only_managed_field_drawers_draw() {
     assert_eq!(session.field_drawers(), ["managed"]);
     crate::managed_editor::apply_startup_component_editors(&mut session, &LoadedEditorDeclarations::default(), &[]);
     assert!(session.field_drawers().is_empty());
+}
+
+/// The session learns from each chosen declaration whether its editor or
+/// drawer supports multi-edit: while several nodes are selected only those
+/// get sections, on every selected node.
+#[test]
+fn startup_component_editors_carry_each_declarations_multi_edit_support() {
+    use acacia_editor::state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry};
+    crate::initialize_editor_registry();
+    const MULTI: &str = "script://GameAssembly/Game.MultiAttribute";
+    const SINGLE: &str = "script://GameAssembly/Game.SingleAttribute";
+    let attributed = |name: &str, attribute: &str| {
+        let mut field = acacia_api_desc::FieldDescriptor::new(name, acacia_api_desc::FieldType::F32);
+        field.attributes.push(acacia_api_desc::FieldAttribute {
+            name: attribute.into(),
+            arguments: serde_json::Value::Null,
+        });
+        field
+    };
+    let script = |name: &str, type_id, fields: Vec<acacia_api_desc::FieldDescriptor>| {
+        let mut behavior =
+            ScriptBehaviorEntry::managed(format!("Game.{name}"), name, type_id, 0, NodeDimension::General).unwrap();
+        behavior.descriptor.fields = fields;
+        behavior
+    };
+    let mut state = EditorState::default();
+    let drawn = vec![attributed("Range", MULTI), attributed("Speed", SINGLE)];
+    state.set_script_behavior_manifest(
+        vec![
+            script("Multi", 1, vec![]),
+            script("Single", 2, vec![]),
+            script("Drawn", 3, drawn),
+        ],
+        None,
+    );
+    let nodes = [("a", "A"), ("b", "B")].map(|(id, name)| {
+        let mut node = Node::new(id, name);
+        for script in ["Game.Multi", "Game.Single", "Game.Drawn"] {
+            let table = acacia_binary::Value::Table(acacia_binary::Table::new());
+            node.scripts.insert(script.to_string(), table);
+        }
+        node
+    });
+    state.set_nodes(nodes.to_vec());
+    state.select_nodes(&["a".to_string(), "b".to_string()]);
+    let mut session = acacia_editor::session::EditorSession::from_state(state);
+    let editor = |name: &str, supports_multi_edit| super::super::ComponentEditorDeclaration {
+        component_type: format!("script://GameAssembly/Game.{name}"),
+        editor_type: format!("Game.{name}Editor"),
+        level: DeclarationLevel::Project,
+        supports_multi_edit,
+    };
+    let drawer = |attribute: &str, supports_multi_edit| super::super::FieldDrawerDeclaration {
+        attribute: attribute.into(),
+        drawer_type: format!("{attribute}.Drawer"),
+        level: DeclarationLevel::Project,
+        supports_multi_edit,
+    };
+    let loaded = LoadedEditorDeclarations::from_provider(
+        ManagedEditorDeclarations {
+            component_editors: vec![editor("Multi", true), editor("Single", false)],
+            field_drawers: vec![drawer(MULTI, true), drawer(SINGLE, false)],
+            ..Default::default()
+        },
+        ExtensionProvider::CoreClr,
+    );
+    crate::managed_editor::apply_startup_component_editors(&mut session, &loaded, &[]);
+
+    let mut sections: Vec<_> = session
+        .component_editor_sections()
+        .into_iter()
+        .map(|section| {
+            (
+                section.component_type,
+                section.field.map(|field| field.path),
+                section.node_ids,
+            )
+        })
+        .collect();
+    sections.sort();
+    let both = vec!["a".to_string(), "b".to_string()];
+    assert_eq!(
+        sections,
+        [
+            (
+                "script://GameAssembly/Game.Drawn".to_string(),
+                Some("Range".to_string()),
+                both.clone()
+            ),
+            ("script://GameAssembly/Game.Multi".to_string(), None, both),
+        ]
+    );
 }

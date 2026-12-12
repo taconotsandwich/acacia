@@ -162,15 +162,16 @@ pub fn component_gui_row_key(section_id: &str) -> String {
 const COMPONENT_GUI_ROW: &str = "component-gui";
 
 /// The GUIs component editors and field drawers built that the Inspector
-/// shows: those that loaded a document, while it shows the one node they
-/// were built for.
-/// Several nodes fall back to the default rows instead of single-node GUIs.
+/// shows: those that loaded a document, while it shows the nodes they were
+/// built for. Several nodes show only the GUIs of editors and drawers that
+/// opt in to multi-edit, since only those get sections for them.
 pub fn shown_component_editor_guis(snapshot: &EditorPanelSnapshot) -> impl Iterator<Item = &ComponentEditorGui> {
-    let one_node = snapshot.inspector_target_type == "node" && snapshot.inspector_selection_count == 1;
+    let node = snapshot.inspector_target_type == "node";
+    let shown = super::inspected_node_ids(snapshot);
     snapshot
         .component_editor_guis
         .iter()
-        .filter(move |gui| one_node && gui.document.is_some() && gui.section.node_id == snapshot.inspector_target_id)
+        .filter(move |gui| node && gui.document.is_some() && gui.section.node_ids == shown)
 }
 
 /// The shown GUIs built for the script `section`: its component editor's,

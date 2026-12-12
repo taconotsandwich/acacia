@@ -31,7 +31,9 @@ pub fn declarations_json(entries: &[EditorDeclaration], level: DeclarationLevel)
 /// The entries are sorted once, by [`ordering_key`], and then appended in that
 /// order; because the key leads with the kind, each list comes out sorted by
 /// the rest of the key without a second pass. Hooks then take the run order:
-/// by hook kind and `order`, ties kept in that name order.
+/// by hook kind and `order`, ties kept in that name order. Component editors
+/// and field drawers say no multi-edit support here: a method of their type
+/// says it, which `acacia-editor-rs` asks when it renders the document.
 pub fn declarations_from(entries: &[EditorDeclaration], level: DeclarationLevel) -> ManagedEditorDeclarations {
     let sorted = ordered_declarations(entries);
 
@@ -78,6 +80,7 @@ pub fn declarations_from(entries: &[EditorDeclaration], level: DeclarationLevel)
                         attribute: crate::inspector_attribute_key(drawer.attribute),
                         drawer_type: drawer.drawer_type.into(),
                         level,
+                        supports_multi_edit: false,
                     });
             }
             EditorDeclarationKind::BuildProcessor(processor) => {
@@ -252,6 +255,7 @@ fn component_editor_of(editor: &EditorComponentEditor, level: DeclarationLevel) 
         component_type: editor.component_type.to_string(),
         editor_type: editor.editor_type.to_string(),
         level,
+        supports_multi_edit: false,
     }
 }
 

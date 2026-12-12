@@ -2,7 +2,7 @@ use super::*;
 
 pub struct InspectorGui<T: ComponentEditor> {
     pub(super) gui: EditorGui<Rc<T>>,
-    node: String,
+    nodes: Vec<String>,
     state: Rc<GuiState>,
     defaults: Rc<Cell<Option<&'static str>>>,
 }
@@ -10,7 +10,7 @@ impl<T: ComponentEditor> Clone for InspectorGui<T> {
     fn clone(&self) -> Self {
         Self {
             gui: self.gui.clone(),
-            node: self.node.clone(),
+            nodes: self.nodes.clone(),
             state: self.state.clone(),
             defaults: self.defaults.clone(),
         }
@@ -27,17 +27,22 @@ impl<T: ComponentEditor> InspectorGui<T> {
         surface: Rc<Surface>,
         state: Rc<GuiState>,
         defaults: Rc<Cell<Option<&'static str>>>,
-        node: String,
+        nodes: Vec<String>,
     ) -> Self {
         Self {
             gui: EditorGui::for_owner(GuiOwner::Surface(surface), state.clone()),
             state,
             defaults,
-            node,
+            nodes,
         }
     }
+    /// The primary node whose component the section shows, first in `nodes`.
     pub fn node(&self) -> &str {
-        &self.node
+        &self.nodes[0]
+    }
+    /// Every node whose component the section shows, in selection order.
+    pub fn nodes(&self) -> &[String] {
+        &self.nodes
     }
     pub fn add_default_fields(&self) -> Result<(), String> {
         self.gui.check()?;

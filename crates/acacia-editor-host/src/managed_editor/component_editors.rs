@@ -137,6 +137,7 @@ pub(crate) fn section_request_json(sections: &[ComponentEditorSection]) -> serde
         .map(|section| SectionRequest {
             id: section.id(),
             node: &section.node_id,
+            nodes: &section.node_ids,
             component_type: &section.component_type,
             field: section.field.as_ref().map(|field| FieldRequest {
                 path: &field.path,
@@ -154,6 +155,8 @@ pub(crate) fn section_request_json(sections: &[ComponentEditorSection]) -> serde
 struct SectionRequest<'a> {
     id: String,
     node: &'a str,
+    /// Every node the section shows, `node` first.
+    nodes: &'a [String],
     component_type: &'a str,
     /// The field a drawer draws; absent for a component editor's section.
     #[serde(skip_serializing_if = "Option::is_none")]

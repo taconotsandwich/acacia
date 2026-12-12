@@ -127,7 +127,7 @@ fn replacement_is_transactional_and_preserves_session_dependencies_and_preferenc
     EditorSession::create_project(&second_root, None).unwrap();
     session = session.with_launcher(LauncherService::with_recents_path(temp.path().join("recents.toml")));
     session.register_existing_project(&first_root).unwrap();
-    session.replace_component_editors(["test.replacement.Marker".to_string()], None);
+    session.replace_component_editors([("test.replacement.Marker".to_string(), false)], None);
 
     session.set_settings_categories(player_settings_categories());
     session.set_component_manifest_resolver(replacement_manifest);
@@ -237,7 +237,7 @@ fn replacement_failure_leaves_the_current_project_untouched() {
     session.activate_tool("rotate");
     session.enqueue_job(EditorJobKind::Custom("keep".to_string()), "keep job");
     session.set_component_manifest(replacement_manifest(&current_root).unwrap());
-    session.replace_component_editors(["test.replacement.Marker".to_string()], None);
+    session.replace_component_editors([("test.replacement.Marker".to_string(), false)], None);
     session.set_component_manifest_resolver(failing_manifest);
     let before = session.snapshot();
 

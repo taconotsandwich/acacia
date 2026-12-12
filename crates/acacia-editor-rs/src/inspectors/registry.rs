@@ -10,7 +10,10 @@ pub(super) type DrawerFactory = fn(Rc<Surface>, Rc<GuiState>, FieldHandle) -> Bo
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct Section {
     pub id: String,
+    /// The primary node, which `nodes` lists first.
     pub node: String,
+    /// Every node the section shows, in selection order.
+    pub nodes: Vec<String>,
     pub component_type: String,
     pub field: Option<DrawnField>,
 }
@@ -156,7 +159,7 @@ impl Inspectors {
                     .as_ref()
                     .map_err(Clone::clone)?;
                 let handle = FieldHandle {
-                    node: entry.section.node.clone(),
+                    nodes: entry.section.nodes.clone(),
                     component: entry.section.component_type.clone(),
                     path: field.path.clone(),
                     display_name: field.label.clone(),
@@ -174,7 +177,7 @@ impl Inspectors {
                     entry.surface.clone(),
                     entry.gui.clone(),
                     entry.defaults.clone(),
-                    entry.section.node.clone(),
+                    entry.section.nodes.clone(),
                 );
                 *entry.code.borrow_mut() = Some(code);
             }
@@ -197,6 +200,12 @@ impl Inspectors {
     pub(super) fn show(&self, sections: Vec<Section>) -> Result<Value, String> {
         if self.stopped.get() {
             return Err("The Rust inspector session has unloaded".into());
+        }
+        if let Some(section) = sections
+            .iter()
+            .find(|section| section.nodes.first() != Some(&section.node))
+        {
+            return Err(format!("Inspector section '{}' must list its node first", section.id));
         }
         if self.changing.replace(true) {
             return Err("The inspector lifecycle is already running".into());

@@ -1,6 +1,7 @@
 //! The inspector GUI of a `ComponentEditor<T>` or a `FieldDrawer`. While the
-//! Inspector shows one node, each of its scripts whose type has an editor is
-//! a section the editor builds a GUI for: a document shown in place of the
+//! Inspector shows one node, or several nodes for an editor or drawer that
+//! opts in to multi-edit, each shared script whose type has an editor is a
+//! section the editor builds a GUI for: a document shown in place of the
 //! section's default rows, with those rows before or after it, or the rows
 //! alone. Each field of its scripts that carries an attribute a drawer draws
 //! is a section too, whose GUI shows in place of the field's row. The host
@@ -14,8 +15,10 @@ use crate::state::{field_label, inspector_attribute_keys, ordered};
 /// one field of it drawn by a field drawer.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ComponentEditorSection {
-    /// The one node the Inspector shows.
+    /// The primary node the Inspector shows.
     pub node_id: String,
+    /// Every node the Inspector shows, in selection order: `node_id` first.
+    pub node_ids: Vec<String>,
     /// The component's descriptor key.
     pub component_type: String,
     /// The field a drawer draws, or `None` for the component editor's
@@ -81,26 +84,46 @@ impl ComponentEditorGui {
 impl EditorSession {
     /// The sections the Inspector shows for component types with an editor,
     /// and for the fields of its scripts that a field drawer draws, by
-    /// descriptor key and then field path. None while it shows several nodes
-    /// (the default rows refuse a multi-object edit), an asset or nothing.
+    /// descriptor key and then field path. Under multi-selection, only shared
+    /// scripts whose editor or field drawer opted in to multi-edit produce
+    /// sections; an asset or empty selection produces none.
     pub fn component_editor_sections(&self) -> Vec<ComponentEditorSection> {
         let editors = self.extensions.component_editors();
         let state = &self.workspace.state;
-        let Some(node) = state.inspected_node() else {
+        let nodes = state.inspected_nodes();
+        let Some((primary, rest)) = nodes.split_first() else {
             return Vec::new();
         };
+        let multi = !rest.is_empty();
+        let node_ids: Vec<String> = nodes.iter().map(|node| node.id.clone()).collect();
         let mut sections = Vec::new();
-        for script in node.scripts.keys() {
+        for script in primary.scripts.keys() {
             let Some(behavior) = state.find_script_behavior(script) else {
                 continue;
             };
+            let shared = rest.iter().all(|other| {
+                other.scripts.keys().any(|other_script| {
+                    state
+                        .find_script_behavior(other_script)
+                        .is_some_and(|candidate| candidate.descriptor.id == behavior.descriptor.id)
+                })
+            });
+            if !shared {
+                continue;
+            }
             let component_type = behavior.descriptor.key.as_str().to_owned();
             let section = |field| ComponentEditorSection {
-                node_id: node.id.clone(),
+                node_id: primary.id.clone(),
+                node_ids: node_ids.clone(),
                 component_type: component_type.clone(),
                 field,
             };
             if editors.has_editor(&component_type) {
+                // The default rows of an editor that has not opted in stay
+                // read-only under multi-selection, its drawn fields among them.
+                if multi && !editors.editor_supports_multi_edit(&component_type) {
+                    continue;
+                }
                 sections.push(section(None));
             }
             for field in ordered(behavior.editor_visible_fields()) {
@@ -109,6 +132,9 @@ impl EditorSession {
                 else {
                     continue;
                 };
+                if multi && !editors.field_drawer_supports_multi_edit(attribute) {
+                    continue;
+                }
                 let arguments = field
                     .attributes
                     .iter()

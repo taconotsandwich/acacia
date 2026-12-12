@@ -6,6 +6,7 @@ fn editor(component: &str, editor_type: &str, level: DeclarationLevel) -> Compon
         component_type: component.to_string(),
         editor_type: editor_type.to_string(),
         level,
+        supports_multi_edit: false,
     }
 }
 
@@ -22,6 +23,7 @@ fn drawer_document(attribute: &str, drawer_type: &str, level: DeclarationLevel) 
             attribute: attribute.to_string(),
             drawer_type: drawer_type.to_string(),
             level,
+            supports_multi_edit: false,
         }],
         ..ManagedEditorDeclarations::default()
     }
@@ -59,6 +61,20 @@ fn levels_travel_in_the_document_as_camel_case_names() {
             .unwrap();
     assert_eq!(document.field_drawers[0].level, DeclarationLevel::Package);
     assert!(parse_declarations(r#"{"fieldDrawers":[{"attribute":"game.Range","drawerType":"Drawer"}]}"#).is_err());
+}
+
+#[test]
+fn multi_edit_support_travels_in_the_document_and_is_off_when_absent() {
+    let editor =
+        json!({"componentType": "game.Turret", "editorType": "Editor", "level": "project", "supportsMultiEdit": true});
+    let drawer = json!({"attribute": "game.Range", "drawerType": "Drawer", "level": "project"});
+    let document =
+        parse_declarations(&json!({"componentEditors": [editor], "fieldDrawers": [drawer]}).to_string()).unwrap();
+    assert!(document.component_editors[0].supports_multi_edit);
+    assert!(!document.field_drawers[0].supports_multi_edit);
+    let encoded = serde_json::to_value(&document).unwrap();
+    assert_eq!(encoded["componentEditors"][0]["supportsMultiEdit"], true);
+    assert_eq!(encoded["fieldDrawers"][0]["supportsMultiEdit"], false);
 }
 
 #[test]

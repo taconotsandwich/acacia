@@ -369,9 +369,10 @@ fn field_drawer_replaces_the_row_for_its_attribute() {
         "the Script row, then the fields"
     );
 
-    session.replace_field_drawers([SLIDER.to_string()]);
+    session.replace_field_drawers([(SLIDER.to_string(), false)]);
     let section = ComponentEditorSection {
         node_id: "a".to_string(),
+        node_ids: vec!["a".to_string()],
         component_type: "script://GameAssembly/Game.Health".to_string(),
         field: Some(DrawnField {
             path: "Range".to_string(),
@@ -640,7 +641,7 @@ fn multi_select_keeps_non_opted_in_custom_component_editor_and_field_drawer_read
     session.select_nodes(&["a".to_string(), "b".to_string()]);
 
     // A non-opted-in FieldDrawer leaves only its attributed field read-only.
-    session.replace_field_drawers([SLIDER.to_string()]);
+    session.replace_field_drawers([(SLIDER.to_string(), false)]);
     assert!(session.component_editor_sections().is_empty());
     let p = panel(&session);
     let range_row = p.rows.iter().find(|row| row.field_key == "Range").unwrap();
@@ -658,10 +659,23 @@ fn multi_select_keeps_non_opted_in_custom_component_editor_and_field_drawer_read
             .is_success()
     );
 
-    // A non-opted-in ComponentEditor marks every field in its section read-only.
+    // A non-opted-in ComponentEditor marks every field in its section read-only
+    // and says why below the Script row.
     session.replace_field_drawers(Vec::new());
-    session.replace_component_editors(["script://GameAssembly/Game.Health".to_string()], None);
+    session.replace_component_editors([("script://GameAssembly/Game.Health".to_string(), false)], None);
     assert!(session.component_editor_sections().is_empty());
+    assert_eq!(
+        health_rows(&session)
+            .iter()
+            .map(|(_, field, _, label, _)| (field.as_str(), label.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("", "Script"),
+            ("", "Multi-object editing is not supported by this custom editor."),
+            ("Range", "Range"),
+            ("Speed", "Speed"),
+        ]
+    );
     let p = panel(&session);
     for key in ["Range", "Speed"] {
         let row = p.rows.iter().find(|row| row.field_key == key).unwrap();
@@ -672,6 +686,79 @@ fn multi_select_keeps_non_opted_in_custom_component_editor_and_field_drawer_read
                 .is_success()
         );
     }
+}
+
+/// Under multi-selection, a field drawer or component editor that supports
+/// multi-edit gets a section on every selected node, and the fields it draws
+/// or the default rows it brings back stay editable. A drawer inside an
+/// editor that does not support it stays off with the editor's rows.
+#[test]
+fn multi_select_mounts_opted_in_custom_component_editors_and_field_drawers_on_every_node() {
+    use crate::session::{ComponentEditorSection, DrawnField};
+    let session = session_with_slider_field();
+    let mut second = Node::new("b", "B");
+    second.scripts.insert(
+        "Game.Health".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    let first = session.snapshot().nodes.into_iter().next().unwrap();
+    let mut state = EditorState::default();
+    state.set_project("Drawers", "/tmp/inspector-multi-drawers", "Loaded");
+    state.set_script_behavior_manifest(session.snapshot().script_behaviors, None);
+    state.set_nodes(vec![first, second]);
+    let mut session = EditorSession::from_state(state);
+    session.select_nodes(&["b".to_string(), "a".to_string()]);
+    let section = |field: Option<DrawnField>| ComponentEditorSection {
+        node_id: "b".to_string(),
+        node_ids: vec!["b".to_string(), "a".to_string()],
+        component_type: "script://GameAssembly/Game.Health".to_string(),
+        field,
+    };
+    let drawn = section(Some(DrawnField {
+        path: "Range".to_string(),
+        label: "Range".to_string(),
+        attribute: SLIDER.to_string(),
+        arguments: serde_json::json!({ "min": 0.0, "max": 90.0 }),
+    }));
+    let editable = |session: &EditorSession| {
+        panel(session)
+            .rows
+            .into_iter()
+            .filter(|row| row.component == "Game.Health" && row.editor_kind != "section-header")
+            .filter(|row| !row.field_key.is_empty())
+            .map(|row| (row.field_key, row.editable))
+            .collect::<Vec<_>>()
+    };
+    let all_editable = [("Range".to_string(), true), ("Speed".to_string(), true)];
+
+    session.replace_field_drawers([(SLIDER.to_string(), true)]);
+    assert_eq!(session.component_editor_sections(), std::slice::from_ref(&drawn));
+    assert_eq!(editable(&session), all_editable);
+
+    let health = "script://GameAssembly/Game.Health".to_string();
+    session.replace_component_editors([(health.clone(), true)], None);
+    assert_eq!(session.component_editor_sections(), [section(None), drawn.clone()]);
+    assert_eq!(editable(&session), all_editable);
+    assert!(
+        health_rows(&session)
+            .iter()
+            .all(|(.., label, _)| !label.starts_with("Multi-object"))
+    );
+
+    session.replace_component_editors([(health, false)], None);
+    assert!(session.component_editor_sections().is_empty());
+    assert_eq!(
+        editable(&session),
+        [("Range".to_string(), false), ("Speed".to_string(), false)]
+    );
+
+    session.select_node("a");
+    session.replace_field_drawers([(SLIDER.to_string(), false)]);
+    assert_eq!(
+        session.component_editor_sections().len(),
+        2,
+        "one node mounts every editor and drawer"
+    );
 }
 
 #[test]

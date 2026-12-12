@@ -138,9 +138,9 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(
             new[]
             {
-                new ComponentEditorDeclaration("a", "EngineA", "engine"),
-                new ComponentEditorDeclaration("b", "PackageOneB", "package"),
-                new ComponentEditorDeclaration("c", "ProjectC", "project"),
+                new ComponentEditorDeclaration("a", "EngineA", "engine", false),
+                new ComponentEditorDeclaration("b", "PackageOneB", "package", false),
+                new ComponentEditorDeclaration("c", "ProjectC", "project", false),
             },
             registry.Declarations);
 

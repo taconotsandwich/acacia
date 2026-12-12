@@ -20,6 +20,17 @@ enum SectionIdentity {
 }
 
 impl EditorState {
+    /// World nodes currently shown by the Inspector: all selected nodes
+    /// (primary first) when unlocked with a multi-selection, the single target
+    /// node otherwise, or empty when targeting project settings, an asset or
+    /// nothing.
+    pub(crate) fn inspected_nodes(&self) -> Vec<&Node> {
+        if self.project_settings_target {
+            return Vec::new();
+        }
+        self.inspected_target_nodes(&self.inspector_target())
+    }
+
     /// World nodes currently inspected by the Inspector: all selected nodes
     /// (primary first) when unlocked with a multi-selection, or the single
     /// target node otherwise.

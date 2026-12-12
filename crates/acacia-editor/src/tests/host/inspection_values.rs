@@ -259,7 +259,7 @@ fn turret_host() -> EditorFixture {
     );
     state.set_nodes(vec![node]);
     let mut session = EditorSession::from_state(state);
-    session.replace_component_editors([TURRET.to_string()], Some(Box::new(TurretEditor)));
+    session.replace_component_editors([(TURRET.to_string(), false)], Some(Box::new(TurretEditor)));
     EditorFixture::with_session(session)
 }
 
@@ -319,6 +319,149 @@ fn set_value_on_a_script_field_runs_its_component_editor_in_one_undo_step() {
     assert!(undo.is_success(), "{undo:?}");
     assert_eq!(stored_turret(&host), (1, 2));
     assert!(!host.session.snapshot().can_undo, "one SetValue is one undo step");
+}
+
+/// A turret's component editor that refuses a `Count` above the node's own
+/// `Limit`, and keeps `Doubled` at twice the count.
+#[derive(Debug)]
+struct LimitedTurretEditor;
+
+impl crate::session::ComponentEditorHooks for LimitedTurretEditor {
+    fn run(
+        &mut self,
+        hook: crate::session::ComponentEditorHook<'_>,
+        target: &crate::session::ComponentEditorTarget<'_>,
+    ) -> Result<crate::session::ComponentEditorOutcome, String> {
+        use crate::session::{ComponentEditorHook, ComponentEditorRefusal, ComponentFieldEdit};
+        let field = |name: &str| {
+            target
+                .values
+                .get(name)
+                .and_then(acacia_binary::Value::as_integer)
+                .unwrap_or_default()
+        };
+        let mut outcome = crate::session::ComponentEditorOutcome::default();
+        match hook {
+            ComponentEditorHook::Validate { .. } if field("Count") > field("Limit") => {
+                outcome.refusal = Some(ComponentEditorRefusal {
+                    message: "Count is above the limit.".to_string(),
+                    fixed: false,
+                });
+            }
+            ComponentEditorHook::Changed { .. } => outcome.edits.push(ComponentFieldEdit {
+                path: "Doubled".to_string(),
+                value: (field("Count") * 2).to_string(),
+            }),
+            _ => {}
+        }
+        Ok(outcome)
+    }
+}
+
+/// A host whose nodes `a` and `b`, both selected, carry a turret with the
+/// given limits and a component editor that supports multi-edit.
+fn limited_turrets_host(limits: [i64; 2]) -> EditorFixture {
+    let field = |name: &str| acacia_api_desc::FieldDescriptor::new(name, FieldType::I32).with_display_name(name);
+    let mut turret =
+        crate::state::ScriptBehaviorEntry::managed("Game.Turret", "Turret", 1, 0, crate::state::NodeDimension::General)
+            .unwrap();
+    turret.descriptor.fields = vec![field("Count"), field("Doubled"), field("Limit")];
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(vec![turret], None);
+    let nodes = [("a", "A", limits[0]), ("b", "B", limits[1])].map(|(id, name, limit)| {
+        let mut node = Node::new(id, name);
+        node.scripts.insert(
+            "Game.Turret".to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+                ("Count".to_string(), acacia_binary::Value::Integer(1)),
+                ("Doubled".to_string(), acacia_binary::Value::Integer(2)),
+                ("Limit".to_string(), acacia_binary::Value::Integer(limit)),
+            ])),
+        );
+        node
+    });
+    state.set_nodes(nodes.to_vec());
+    state.select_nodes(&["a".to_string(), "b".to_string()]);
+    let mut session = EditorSession::from_state(state);
+    session.replace_component_editors([(TURRET.to_string(), true)], Some(Box::new(LimitedTurretEditor)));
+    EditorFixture::with_session(session)
+}
+
+fn set_turret_counts(nodes: &[&str], count: i64) -> EditorHostRequest {
+    EditorHostRequest::new("Acacia.Editor.Inspection.Inspector.SetValue")
+        .with_argument(
+            "nodes",
+            EditorHostValue::List(nodes.iter().map(|node| (*node).into()).collect()),
+        )
+        .with_argument("componentType", TURRET.into())
+        .with_argument("path", "Count".into())
+        .with_argument("value", turret_count(count))
+}
+
+/// Each node's (Count, Doubled).
+fn stored_turrets(host: &EditorFixture) -> Vec<(i64, i64)> {
+    host.session
+        .snapshot()
+        .nodes
+        .iter()
+        .map(|node| {
+            let field = |name: &str| {
+                node.scripts["Game.Turret"]
+                    .get(name)
+                    .and_then(acacia_binary::Value::as_integer)
+            };
+            (field("Count").unwrap(), field("Doubled").unwrap())
+        })
+        .collect()
+}
+
+/// SetValue on `nodes` writes every node as SetValue on each would, with
+/// the component editor's hooks on each, as one undo step that keeps the
+/// selection.
+#[test]
+fn set_value_on_several_nodes_runs_each_nodes_editor_in_one_undo_step() {
+    let mut host = limited_turrets_host([10, 10]);
+    let head = host.session.undo_history_head();
+    let set = host.dispatch(set_turret_counts(&["a", "b"], 4));
+    assert!(set.is_success(), "{set:?}");
+    assert_eq!(stored_turrets(&host), [(4, 8), (4, 8)]);
+    assert_eq!(host.session.snapshot().selected_node_ids, ["a", "b"]);
+
+    let undo = host.dispatch(EditorHostRequest::new("Acacia.Editor.Undo.EditorUndo.Undo"));
+    assert!(undo.is_success(), "{undo:?}");
+    assert_eq!(stored_turrets(&host), [(1, 2), (1, 2)]);
+    assert_eq!(
+        host.session.undo_history_head().0,
+        head.0,
+        "one SetValue is one undo step"
+    );
+    assert_eq!(host.session.snapshot().selected_node_ids, ["a", "b"]);
+
+    let one = host.dispatch(set_turret_counts(&["b"], 3));
+    assert!(one.is_success(), "{one:?}");
+    assert_eq!(stored_turrets(&host), [(1, 2), (3, 6)]);
+    assert_eq!(set.refresh_hints, one.refresh_hints, "each refresh once");
+}
+
+/// A node whose component editor refuses the value without a fix rejects
+/// the whole SetValue: no node changes and nothing is left to undo.
+#[test]
+fn set_value_on_several_nodes_changes_none_when_one_editor_refuses() {
+    let mut host = limited_turrets_host([10, 3]);
+    let head = host.session.undo_history_head();
+    let refused = host.dispatch(set_turret_counts(&["a", "b"], 5));
+    assert!(!refused.is_success(), "b's editor refuses a count above its limit");
+    assert_eq!(stored_turrets(&host), [(1, 2), (1, 2)]);
+    assert_eq!(host.session.undo_history_head(), head);
+    assert_eq!(host.session.snapshot().selected_node_ids, ["a", "b"]);
+
+    let both = set_turret_counts(&["a"], 5).with_argument("node", "a".into());
+    assert!(!host.dispatch(both).is_success(), "node and nodes together are refused");
+    assert!(
+        !host.dispatch(set_turret_counts(&[], 5)).is_success(),
+        "no node is refused"
+    );
+    assert_eq!(stored_turrets(&host), [(1, 2), (1, 2)]);
 }
 
 /// GetValue and SetValue speak a script enum field's names; the script holds

@@ -99,11 +99,12 @@ Package: `acacia-editor`. Zone: tooling.
    `editor_scripts_native_dir`, which App-host project test builds share.
 10. Multi-node inspection (`InspectorPanel` and `Inspect(nodes)`)
     intersects shared components and scripts by descriptor identity,
-    collapses differing field values to `"-"`, commits multi-target
-    field edits and node actions (including Add Component) as one undo
-    step that preserves the multi-selection, and leaves non-opted-in
-    custom component editors and field drawers read-only under
-    multi-selection.
+    collapses differing field values to `"-"`, and commits multi-target
+    field edits, node actions (including Add Component) and `SetValue`
+    on `nodes` as one undo step that preserves the multi-selection.
+    Custom component editors and field drawers that support multi-edit
+    get a section listing every selected node; the others get none, and
+    their rows stay read-only under multi-selection.
 
 ## Dependencies
 

@@ -380,6 +380,10 @@ pub struct ComponentEditorDeclaration {
     pub editor_type: String,
     /// The level of the code that declares it.
     pub level: DeclarationLevel,
+    /// Whether the editor edits several selected nodes at once; false when
+    /// the document leaves it out.
+    #[serde(default)]
+    pub supports_multi_edit: bool,
 }
 
 /// The `FieldDrawer` that draws the fields carrying one inspector attribute:
@@ -394,6 +398,10 @@ pub struct FieldDrawerDeclaration {
     pub drawer_type: String,
     /// The level of the code that declares it.
     pub level: DeclarationLevel,
+    /// Whether the drawer draws its field on several selected nodes at once;
+    /// false when the document leaves it out.
+    #[serde(default)]
+    pub supports_multi_edit: bool,
 }
 
 /// Decode one startup declaration document. Every declaration producer -- the

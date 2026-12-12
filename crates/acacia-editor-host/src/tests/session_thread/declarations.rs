@@ -14,6 +14,7 @@ fn managed_editors(component_types: &[&str]) -> LoadedEditorDeclarations {
                     component_type: (*component_type).into(),
                     editor_type: format!("{component_type}Editor"),
                     level: acacia_script_manifest::editor::DeclarationLevel::Project,
+                    supports_multi_edit: false,
                 })
                 .collect(),
             ..Default::default()

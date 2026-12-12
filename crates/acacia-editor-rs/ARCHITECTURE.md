@@ -73,6 +73,12 @@ Package: none. Zone: tooling.
    accent, each moved 35% toward white in oklab while hovered, and the
    text color while dragged. An `EditorGizmos` shape drawn without a
    color takes that text color, as in C#'s `EditorGizmos`.
+9. A component editor or field drawer edits several selected nodes only
+   when its `supports_multi_edit` says so. `declarations` and the linked
+   declarations ask a default value of each type and write the answer as
+   the declaration's `supportsMultiEdit`. An Inspector section lists its
+   nodes primary first (`show` refuses one that does not), and
+   `FieldHandle::set_value` writes all of them in one route call.
 
 ## Dependencies
 

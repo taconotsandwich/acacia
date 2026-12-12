@@ -21,6 +21,13 @@ pub(crate) use registry::Inspectors;
 pub use target::{InspectorTarget, ValidationResult};
 
 pub trait ComponentEditor: Sized + 'static {
+    /// Whether the editor builds its section while several selected nodes
+    /// share the component, editing all of them. Without it the section
+    /// shows its default rows, read-only, while several nodes are selected.
+    /// The declarations ask the type's default value.
+    fn supports_multi_edit(&self) -> bool {
+        false
+    }
     fn on_enable(&self) -> Result<(), String> {
         Ok(())
     }
@@ -45,6 +52,13 @@ pub trait ComponentEditor: Sized + 'static {
 }
 
 pub trait FieldDrawer: Sized + 'static {
+    /// Whether the drawer draws its field while several selected nodes share
+    /// it, writing each value to all of them. Without it the field shows its
+    /// default row, read-only, while several nodes are selected. The
+    /// declarations ask the type's default value.
+    fn supports_multi_edit(&self) -> bool {
+        false
+    }
     fn create_field_gui(&mut self, _gui: &EditorGui<Self>, _field: &FieldHandle) -> Result<(), String> {
         Ok(())
     }
@@ -52,15 +66,20 @@ pub trait FieldDrawer: Sized + 'static {
 
 #[derive(Clone, Debug)]
 pub struct FieldHandle {
-    node: String,
+    nodes: Vec<String>,
     component: String,
     path: String,
     display_name: String,
     arguments: Value,
 }
 impl FieldHandle {
+    /// The primary node the Inspector shows, first in `nodes`.
     pub fn node(&self) -> &str {
-        &self.node
+        &self.nodes[0]
+    }
+    /// Every node the Inspector shows, in selection order.
+    pub fn nodes(&self) -> &[String] {
+        &self.nodes
     }
     pub fn component(&self) -> &str {
         &self.component
@@ -83,17 +102,35 @@ impl FieldHandle {
         )
         .map_err(|error| error.to_string())
     }
-    pub fn get_value(&self) -> Result<PropertyValue, String> {
+    fn get_value_for(&self, node: &str) -> Result<PropertyValue, String> {
         let value = crate::EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_GET_VALUE,
-            json!({"node": self.node, "componentType": self.component, "path": self.path}),
+            json!({"node": node, "componentType": self.component, "path": self.path}),
         )?;
         serde_json::from_value(value).map_err(|error| error.to_string())
     }
+    pub fn get_value(&self) -> Result<PropertyValue, String> {
+        self.get_value_for(self.node())
+    }
+    /// Whether the nodes hold different values of the field. One node never
+    /// does.
+    pub fn has_multiple_values(&self) -> Result<bool, String> {
+        if self.nodes.len() == 1 {
+            return Ok(false);
+        }
+        let first = self.get_value()?;
+        for node in &self.nodes[1..] {
+            if self.get_value_for(node)? != first {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+    /// Set the field on every node, as one undo step.
     pub fn set_value(&self, value: PropertyValue) -> Result<(), String> {
         crate::EditorContext::current()?.invoke(
             acacia_editor_protocol::routes::api::INSPECTION_INSPECTOR_SET_VALUE,
-            json!({"node": self.node, "componentType": self.component, "path": self.path, "value": value}),
+            json!({"nodes": self.nodes, "componentType": self.component, "path": self.path, "value": value}),
         )?;
         Ok(())
     }
@@ -115,7 +152,7 @@ pub trait ComponentInstance {
         surface: Rc<Surface>,
         state: Rc<GuiState>,
         defaults: Rc<Cell<Option<&'static str>>>,
-        node: String,
+        nodes: Vec<String>,
     ) -> Box<dyn InspectorGuiInstance>;
 }
 impl<T: ComponentEditor> ComponentInstance for T {
@@ -157,11 +194,11 @@ impl<T: ComponentEditor> ComponentInstance for T {
         surface: Rc<Surface>,
         state: Rc<GuiState>,
         defaults: Rc<Cell<Option<&'static str>>>,
-        node: String,
+        nodes: Vec<String>,
     ) -> Box<dyn InspectorGuiInstance> {
         Box::new(gui::ComponentGui {
             value: self,
-            gui: InspectorGui::new(surface, state, defaults, node),
+            gui: InspectorGui::new(surface, state, defaults, nodes),
         })
     }
 }
@@ -206,8 +243,43 @@ pub enum InspectorFactoryKind {
 pub struct InspectorFactory {
     pub declaration: &'static acacia_script_rs::editor::EditorDeclaration,
     pub create: InspectorFactoryKind,
+    pub supports_multi_edit: fn() -> bool,
 }
 #[acacia_script_rs::editor::linkme::distributed_slice]
 #[linkme(crate = acacia_script_rs::editor::linkme)]
 #[doc(hidden)]
 pub static EDITOR_INSPECTOR_FACTORIES: [InspectorFactory] = [..];
+
+/// Set `supportsMultiEdit` on the component editors and field drawers of
+/// `document` that `admits` lets in. A declaration is static data, while the
+/// opt-in is a trait method, so each factory asks a default value of its type.
+pub(crate) fn apply_multi_edit_declarations(
+    document: &mut acacia_script_manifest::editor::ManagedEditorDeclarations,
+    admits: impl Fn(&'static str) -> bool,
+) -> Result<(), String> {
+    for factory in EDITOR_INSPECTOR_FACTORIES
+        .iter()
+        .filter(|factory| admits(factory.declaration.plugin))
+    {
+        let supports = crate::session::catch_callback(|| Ok((factory.supports_multi_edit)()))?;
+        match factory.declaration.kind {
+            acacia_script_rs::editor::EditorDeclarationKind::ComponentEditor(component) => {
+                for entry in &mut document.component_editors {
+                    if entry.component_type == component.component_type && entry.editor_type == component.editor_type {
+                        entry.supports_multi_edit = supports;
+                    }
+                }
+            }
+            acacia_script_rs::editor::EditorDeclarationKind::FieldDrawer(drawer) => {
+                let key = acacia_script_rs::inspector_attribute_key(drawer.attribute);
+                for entry in &mut document.field_drawers {
+                    if entry.attribute == key && entry.drawer_type == drawer.drawer_type {
+                        entry.supports_multi_edit = supports;
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}

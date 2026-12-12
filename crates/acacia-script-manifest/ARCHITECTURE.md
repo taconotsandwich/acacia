@@ -56,6 +56,9 @@ Package: `acacia-core`. Zone: runtime.
 4. `append` validates both documents before it changes anything; a name
    declared by two producers is a `DuplicateIdentity` error naming both.
 5. The editor document rejects unknown fields (`deny_unknown_fields`).
+6. A component editor or field drawer declaration says whether it edits
+   several selected nodes at once (`supportsMultiEdit`); a document that
+   leaves it out declares no multi-edit support.
 
 ## Dependencies
 

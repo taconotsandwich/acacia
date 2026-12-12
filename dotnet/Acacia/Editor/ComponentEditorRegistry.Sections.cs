@@ -17,8 +17,15 @@ internal sealed partial class ComponentEditorRegistry
     /// OnDisable as cleanup and shows its default rows. Returns what each
     /// section shows, in the order listed.
     /// </summary>
+    /// <exception cref="ArgumentException">A section does not list its node first.</exception>
     public IReadOnlyList<ComponentEditorGuiLayout> Show(IReadOnlyList<ComponentEditorSection> sections)
     {
+        if (sections.FirstOrDefault(section => section.Nodes is not [var first, ..] || first != section.Node)
+            is { } unlisted)
+        {
+            throw new ArgumentException($"Inspector section '{unlisted.Id}' must list its node first.");
+        }
+
         var listed = new Dictionary<string, ComponentEditorSection>(StringComparer.Ordinal);
         foreach (var section in sections)
         {
@@ -97,7 +104,8 @@ internal sealed partial class ComponentEditorRegistry
             return OpenField(section, field);
         }
 
-        var gui = new InspectorGui(new NodeRef(section.Node));
+        var nodes = section.Nodes.Select(id => new NodeRef(id)).ToArray();
+        var gui = new InspectorGui(nodes);
         ComponentEditor? editor = null;
         try
         {
@@ -121,7 +129,7 @@ internal sealed partial class ComponentEditorRegistry
                 }
             }
 
-            var fallback = new InspectorGui(gui.Node);
+            var fallback = new InspectorGui(nodes);
             fallback.AddDefaultFields();
             return new ShownSection(section, fallback, null);
         }
@@ -133,7 +141,7 @@ internal sealed partial class ComponentEditorRegistry
         try
         {
             var handle = new FieldHandle(
-                new NodeRef(section.Node),
+                section.Nodes.Select(id => new NodeRef(id)).ToArray(),
                 new ComponentTypeRef(section.ComponentType, section.ComponentType),
                 new PropertyPath(field.Path),
                 field.Label,
@@ -187,11 +195,28 @@ internal sealed partial class ComponentEditorRegistry
 }
 
 /// <summary>
-/// A section of the Inspector, on the one node it shows: for a component type
-/// with an editor, or, with <paramref name="Field"/>, for one field of the
-/// component a drawer draws.
+/// A section of the Inspector, on the nodes it shows in selection order,
+/// <paramref name="Node"/> first: for a component type with an editor, or,
+/// with <paramref name="Field"/>, for one field of the component a drawer
+/// draws.
 /// </summary>
-internal sealed record ComponentEditorSection(string Id, string Node, string ComponentType, DrawnField? Field = null);
+internal sealed record ComponentEditorSection(
+    string Id,
+    string Node,
+    IReadOnlyList<string> Nodes,
+    string ComponentType,
+    DrawnField? Field = null)
+{
+    public bool Equals(ComponentEditorSection? other) =>
+        other is not null
+        && Id == other.Id
+        && Node == other.Node
+        && Nodes.SequenceEqual(other.Nodes, StringComparer.Ordinal)
+        && ComponentType == other.ComponentType
+        && Equals(Field, other.Field);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Node, ComponentType, Field);
+}
 
 /// <summary>
 /// The top-level field a <see cref="FieldDrawer"/> draws: its path, the label
