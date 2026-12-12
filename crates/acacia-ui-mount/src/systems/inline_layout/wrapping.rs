@@ -11,6 +11,7 @@ use crate::mounted::MountedUiInstance;
 
 use super::edges::{box_metrics, effective_owners, item_style};
 use super::format::{Formatter, InlineItem, shaped_line_width};
+use super::pieces::piece_end;
 
 /// Deepest inline ancestor shared by `owners_a` and `owners_b`, falling back
 /// to the IFC `root`.
@@ -338,15 +339,11 @@ impl Formatter<'_> {
                             preserve_trailing_space: followed_by_box,
                         },
                     );
+                    let runs = self.shaping_runs(&probe);
                     let mut slice_idx = 0;
                     while slice_idx < probe.len() {
-                        let owners = probe[slice_idx].effective_owners(self.state, self.root);
-                        let mut slice_end = slice_idx + 1;
-                        while slice_end < probe.len()
-                            && probe[slice_end].effective_owners(self.state, self.root) == owners
-                        {
-                            slice_end += 1;
-                        }
+                        let slice_end = piece_end(&runs, slice_idx);
+                        let owners = self.piece_owners(&probe[slice_idx..slice_end]);
                         let g_start = global_start + run_start + slice_idx;
                         let g_end = global_start + run_start + slice_end - 1;
                         let shape = self.shape_items(&probe[slice_idx..slice_end], f32::INFINITY, font_system);

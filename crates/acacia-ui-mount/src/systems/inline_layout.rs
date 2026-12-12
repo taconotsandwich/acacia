@@ -13,6 +13,7 @@ mod geometry;
 mod inputs;
 mod install;
 mod lines;
+mod pieces;
 pub(crate) mod structure;
 mod whitespace;
 mod wrapping;
