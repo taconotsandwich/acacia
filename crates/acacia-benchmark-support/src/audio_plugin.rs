@@ -45,6 +45,10 @@ impl AudioPluginFixture {
         }
         command
             .arg(format!("-DMODE={mode}"))
+            .arg(format!(
+                "-DAUDIO_PROCESSOR_ABI_VERSION={}",
+                acacia_audio_plugin_api::AUDIO_PROCESSOR_ABI_VERSION
+            ))
             .arg(format!("-DPROBE_FILE={:?}", log.to_str().unwrap()))
             .arg("-I")
             .arg(root.join("../../bindings/output"))

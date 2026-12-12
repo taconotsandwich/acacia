@@ -86,7 +86,8 @@ Package: none. Zone: runtime.
   measurement, and one file per fixture module.
 - The RIFF builders are checked by reading their bytes back with
   `src/tests/lib/riff.rs`; the audio processor descriptors are driven
-  through their callbacks as a host would; `AudioPluginFixture::counts`
+  through their callbacks as a host would. The C fixture takes the ABI
+  version from `acacia-audio-plugin-api`; `AudioPluginFixture::counts`
   reads a hand-written unload log, so no C compiler runs.
 - Steps: `breadth.acacia-benchmark-support`.
 

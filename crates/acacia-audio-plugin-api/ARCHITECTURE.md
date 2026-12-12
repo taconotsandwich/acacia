@@ -41,8 +41,9 @@ Package: none. Zone: runtime.
    `crates/acacia-audio-ffi/api/audio_processors.toml` whose `rust_owner`
    is `acacia_audio_plugin_api`. The same model emits the C header, so the
    Rust SDK and `acacia.h` share one definition.
-2. A host checks `abi_version` against `AUDIO_PROCESSOR_ABI_VERSION` and
-   `struct_size` before it calls any factory.
+2. The plugin table and the processor callbacks both carry
+   `AUDIO_PROCESSOR_ABI_VERSION`. The host checks their version and
+   `struct_size` before using their entry points.
 3. Audio-thread callbacks (`process`, `reset`, setters, frame queries,
    direction updates) never allocate, free, block, panic or unwind.
 

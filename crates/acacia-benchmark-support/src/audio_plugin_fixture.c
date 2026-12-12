@@ -42,7 +42,7 @@ static acacia_audio_processor_descriptor descriptor(uint8_t gain) {
     if (context) *context = gain;
     atomic_fetch_add(&factories, 1);
     return (acacia_audio_processor_descriptor) {
-        .abi_version = 1, .struct_size = sizeof(acacia_audio_processor_descriptor),
+        .abi_version = AUDIO_PROCESSOR_ABI_VERSION, .struct_size = sizeof(acacia_audio_processor_descriptor),
         .context = context, .create = create, .destroy = destroy,
         .process = process, .reset = reset, .release_context = release,
     };
@@ -84,7 +84,7 @@ static const acacia_audio_plugin_processor processors[] = {
 #endif
 
 const acacia_audio_plugin_descriptor MANIFEST_SYMBOL = {
-    .abi_version = MODE == 1 ? 999 : 1,
+    .abi_version = AUDIO_PROCESSOR_ABI_VERSION + (MODE == 1),
     .struct_size = sizeof(acacia_audio_plugin_descriptor),
     .name = (const uint8_t *)"fixture", .name_len = 7,
     .processors = processors, .processor_count = 2,

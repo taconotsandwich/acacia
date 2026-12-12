@@ -34,7 +34,7 @@
 
 include!("../../../bindings/output/ffi_acacia_audio_plugin_api.rs");
 
-pub const AUDIO_PROCESSOR_ABI_VERSION: u32 = 1;
+pub const AUDIO_PROCESSOR_ABI_VERSION: u32 = 0;
 
 /// Export immutable `FfiAudioPluginDescriptor` data at this symbol. Its ABI and
 /// full table are checked before invoking any factory callback. Exactly one
