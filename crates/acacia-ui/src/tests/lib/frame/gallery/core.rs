@@ -342,12 +342,14 @@ pub(super) fn draw_lists() {
     acacia_ui_draw::test_support::draw_list::draw_list_text_follows_the_element_font();
     acacia_ui_draw::test_support::draw_list::an_empty_list_clears_what_the_element_drew();
     acacia_ui_mount::test_support::systems::draw_list::only_a_canvas_element_takes_a_list_it_can_draw();
-    let (world, entity) = input_canvas(r#"<html><body><canvas id="c"></canvas></body></html>"#, 100, 100);
+    let (world, entity) = input_canvas(r#"<html><body><canvas id="c"></canvas></body></html>"#, 400, 200);
     let node = node_index(&world, entity, "#c");
-    assert_eq!(
-        canvas(&world, entity).style(node).display,
-        acacia_ui_style::Display::InlineBlock
-    );
+    let state = canvas(&world, entity);
+    // HTML §15.4.1 leaves a canvas at the initial `display: inline`, and an
+    // unsized one is 300 by 150 (HTML §4.12.5).
+    assert_eq!(state.style(node).display, acacia_ui_style::Display::Inline);
+    let layout = state.layout_rect(node).unwrap();
+    assert_eq!([layout.width, layout.height], [300.0, 150.0]);
 }
 
 pub(super) fn accessibility() {
