@@ -31,10 +31,6 @@ pub(super) const LEGACY_SOURCE_TEXT_TESTS: &[(&str, &str)] = &[
         "project::tests::project_caches_authoritative_reference_editor_metadata_and_refreshes_it_on_open_and_build",
     ),
     (
-        "crates/acacia-editor/src/tests/project/setup.rs",
-        "project::tests::editor_resolves_existing_package_script_projects_for_the_entry_graph",
-    ),
-    (
         "crates/acacia-editor/src/tests/session/architecture.rs",
         "session::tests::architecture::editor_host_is_a_stateless_route_adapter",
     ),

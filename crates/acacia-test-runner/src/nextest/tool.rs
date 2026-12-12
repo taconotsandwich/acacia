@@ -55,6 +55,10 @@ impl HostArchive {
     }
 
     fn for_host(os: &str, arch: &str) -> Result<Self, NextestToolError> {
+        Self::from_pins(os, arch, DEV_TOOLS_CONFIG)
+    }
+
+    fn from_pins(os: &str, arch: &str, pins: &'static str) -> Result<Self, NextestToolError> {
         let (cache_key, target, pin_key) = match (os, arch) {
             ("macos", "aarch64") => ("osx-arm64", "universal-apple-darwin", "macos-universal"),
             ("macos", "x86_64") => ("osx-x64", "universal-apple-darwin", "macos-universal"),
@@ -70,7 +74,7 @@ impl HostArchive {
             }
         };
         let key = format!("cargo-nextest-{pin_key}-sha256");
-        let sha256 = pin_value(DEV_TOOLS_CONFIG, &key)
+        let sha256 = pin_value(pins, &key)
             .filter(|digest| {
                 digest.len() == 64
                     && digest

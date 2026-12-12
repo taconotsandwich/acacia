@@ -92,11 +92,12 @@ Package: none. Zone: dev.
 7. The `cargo tree` tests in `src/tests/dependency_contract` and
    `src/tests/backend_features` first run a positive control that must
    show the edge, so they cannot pass by seeing nothing.
-8. The ledger is sorted and unique, and an entry that matches no call
-   site fails, so a retired inspection leaves the ledger. A test that
-   reaches a production API which embeds source does not count: a public
-   non-test function, or a public constant or static whose type holds no
-   text; reading a constant that holds the text still counts.
+8. The ledger holds sorted, unique path and test identities. Replacing a
+   source inspection with a behavior test retires its entry, even when
+   the test keeps its name. A test that reaches a production API which
+   embeds source does not count: a public non-test function, or a public
+   constant or static whose type holds no text. Reading a constant that
+   holds the text still counts.
 9. The architecture doc test takes the members and the zones from one
    `cargo metadata` run with every feature on, keeping every target, so a
    member reached only through a platform dependency keeps its zone. It

@@ -131,12 +131,14 @@ fn libtest_json_plus_stream_parser_reads_started_ok_failed_and_timeout() {
 }
 
 #[test]
-fn pinned_nextest_version_matches_repo_config() {
-    assert_eq!(tool::pinned_version(), "0.9.151");
-    assert_eq!(
-        tool::parse_nextest_version("cargo-nextest 0.9.151 (6b3f99457 2026-11-02)\nrelease: 0.9.151\n"),
-        Some("0.9.151")
-    );
+fn nextest_version_parser_accepts_each_report_format() {
+    let version = tool::pinned_version();
+    for output in [
+        format!("cargo-nextest {version} (fixture)\n"),
+        format!("release: {version}\n"),
+    ] {
+        assert_eq!(tool::parse_nextest_version(&output), Some(version));
+    }
 }
 
 #[test]
@@ -253,7 +255,7 @@ fn integration_passes() {
 
     fn resolve_host_pinned_nextest() -> PathBuf {
         tool::resolve(None)
-            .expect("pinned cargo-nextest 0.9.151 must be available for Cargo script test suite")
+            .expect("pinned cargo-nextest must be available for Cargo script test suite")
             .executable()
             .to_path_buf()
     }
