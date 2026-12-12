@@ -1,3 +1,21 @@
+/// Selectors 4 counts the child-indexed pseudo-classes among an element's
+/// inclusive siblings, so an element without a parent is its own only child.
+#[test]
+fn selectors_4_child_indexed_pseudo_classes_match_a_parentless_element() {
+    let dom = TestDom::single("html");
+    for selector in [
+        ":root:first-child",
+        ":last-child",
+        ":only-child",
+        ":nth-child(1)",
+        ":nth-last-of-type(1)",
+        ":only-of-type",
+    ] {
+        assert!(match_selector_text(&dom, 0, selector).unwrap().is_some(), "{selector}");
+    }
+    assert!(match_selector_text(&dom, 0, ":nth-child(2)").unwrap().is_none());
+}
+
 #[test]
 fn specificity_counts_above_1023_win_and_compare_lexicographically() {
     let dom = TestDom::single("div").with_class("item");
