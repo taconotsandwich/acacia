@@ -1,3 +1,4 @@
+mod managed_listener;
 use acacia_scripting_core::abi::{ArgError, In, Out, copy_exact, query_out_slice, required, slice, utf8};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{
@@ -54,6 +55,12 @@ pub use text_renderer::{
 
 pub fn register() {
     struct UiCanvas;
+    acacia_scripting_ffi::package_hooks::register_schedule_hooks::<UiCanvas>(
+        acacia_scripting_ffi::package_hooks::ScheduleHooks {
+            before_dispatch: Some(|app| managed_listener::install(&mut app.world)),
+            ..Default::default()
+        },
+    );
     acacia_scripting_ffi::ffi::component_probe::register_component_probe::<UiCanvas>(
         |world, entity, kind| match kind {
             20 => acacia_scripting_ffi::component_exists!(20, world, entity, acacia_ui_mount::UICanvas),

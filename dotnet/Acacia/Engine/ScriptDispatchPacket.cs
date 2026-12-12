@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Buffers.Binary;
 
 namespace Acacia.Engine;
 
@@ -80,6 +81,7 @@ internal static partial class ScriptDispatchPacket
                 ValidateRequest(header);
 
                 Exception? fatal;
+                uint? uiOutcome = null;
                 // Fields the packet's callbacks wrote in place publish once, at its end.
                 ScriptOwnerCache.BeginFixedFieldPublishDeferral();
                 try
@@ -87,7 +89,7 @@ internal static partial class ScriptDispatchPacket
                     fatal = header.Opcode switch
                     {
                         ScriptPacketOpcode.DispatchPhase => DispatchPhase(packet, header),
-                        ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header),
+                        ScriptPacketOpcode.DispatchControl => DispatchControls(packet, header, out uiOutcome),
                         _ => throw new InvalidDataException("Reverse managed dispatch only accepts phase or control packets."),
                     };
                 }
@@ -104,7 +106,7 @@ internal static partial class ScriptDispatchPacket
                         fatal: true,
                         fatal.Message);
                 }
-                return WriteResponse(packet, identity, ScriptPacketStatus.Ok, fatal: false, null);
+                return WriteResponse(packet, identity, ScriptPacketStatus.Ok, fatal: false, null, uiOutcome);
             }
             finally
             {
@@ -273,8 +275,10 @@ internal static partial class ScriptDispatchPacket
 
     private static Exception? DispatchControls(
         Span<byte> capacity,
-        ScriptPacketHeader header)
+        ScriptPacketHeader header,
+        out uint? uiOutcome)
     {
+        uiOutcome = null;
         ReadOnlySpan<byte> packet = capacity[..checked((int)header.UsedBytes)];
         if (header.RecordCount == 0 || header.RecordCount > ScriptPacketWire.MaxPhaseEntries ||
             header.RecordsOffset != ScriptPacketWire.HeaderSize)
@@ -293,6 +297,7 @@ internal static partial class ScriptDispatchPacket
         int nestedTailOffset = cursor;
         bool hasNestedTail = false;
         ulong dispatchSerial = 0;
+        ReadOnlySpan<byte> uiPayload = default;
         for (int index = 0; index < controlCount; index++)
         {
             ScriptDispatchControlRecord control = ScriptPacketWire.ReadDispatchControl(
@@ -318,6 +323,20 @@ internal static partial class ScriptDispatchPacket
                     cursor + checked((int)control.EntryCount) * entrySize));
                 if (control.Kind == ScriptDispatchControlKind.InvokeMethod)
                     cursor = ValidateMethodArguments(packet, control, cursor);
+                else if (control.Kind == ScriptDispatchControlKind.DispatchUiEvent)
+                {
+                    if (controlCount != 1)
+                        throw new InvalidDataException("A UI event must be the only dispatch control.");
+                    int entry = checked((int)control.EntriesOffset);
+                    int length = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(packet[entry..]));
+                    if (length == 0 || BinaryPrimitives.ReadUInt32LittleEndian(packet[(entry + 4)..]) != 0)
+                        throw new InvalidDataException("Invalid UI event dispatch payload.");
+                    uiPayload = packet.Slice(cursor, length);
+                    int padded = ScriptPacketWire.Align8(checked(cursor + length));
+                    if (packet.Slice(cursor + length, padded - cursor - length).ContainsAnyExcept((byte)0))
+                        throw new InvalidDataException("UI event dispatch padding must be zero.");
+                    cursor = padded;
+                }
                 else
                     ValidateFlatControlEntries(packet, control, entrySize);
             }
@@ -330,6 +349,15 @@ internal static partial class ScriptDispatchPacket
             hasNestedTail ? cursor - nestedTailOffset : 0,
             "DISPATCH_CONTROL");
         ScriptOwnerCache.ObserveStorageEpoch(header.StorageEpoch, reset: false);
+
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+        if (!uiPayload.IsEmpty)
+        {
+            Exception? fatal = DispatchUiEvent(uiPayload, out uint outcome);
+            uiOutcome = outcome;
+            return fatal;
+        }
+#endif
 
         Exception? firstFatal = null;
         for (int index = 0; index < controls.Length; index++)
@@ -362,6 +390,7 @@ internal static partial class ScriptDispatchPacket
 
     private static int DispatchControlEntrySize(ScriptDispatchControlKind kind) => kind switch
     {
+        ScriptDispatchControlKind.DispatchUiEvent => 8,
         ScriptDispatchControlKind.InvokeMethod => ScriptPacketWire.DispatchMethodEntrySize,
         ScriptDispatchControlKind.BindAttachment => ScriptPacketWire.DispatchAttachmentEntrySize,
         ScriptDispatchControlKind.Awake or

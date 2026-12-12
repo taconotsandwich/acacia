@@ -123,6 +123,83 @@ public sealed partial class ScriptDispatchPacketTests : IDisposable
         ScriptOwnerCache.EvictAll();
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+    [Fact]
+    public void DispatchUiEventContinuesAfterAnExceptionAndReturnsTheOutcome()
+    {
+        int received = 0;
+        var faulting = UI.UiPresentation.RegisterListener(
+            _ => throw new InvalidOperationException("listener fixture"), _ => true)!.Value;
+        var next = UI.UiPresentation.RegisterListener(evt =>
+        {
+            Assert.True(evt.Cancelable);
+            Assert.False(evt.DefaultPrevented);
+            Assert.Equal(UI.UiDispatchPhase.Target, evt.DispatchPhase);
+            evt.PreventDefault();
+            evt.StopImmediatePropagation();
+            received++;
+        }, _ => true)!.Value;
+        byte[] packet = UiDispatchRequest(faulting, next);
+        Assert.Equal((uint)ScriptPacketStatus.Ok, Invoke(packet));
+        var response = ScriptPacketWire.ReadHeader(packet);
+        Assert.Equal(4U, response.PayloadLength);
+        Assert.Equal(7U, BinaryPrimitives.ReadUInt32LittleEndian(packet.AsSpan((int)response.PayloadOffset)));
+        Assert.Equal(1, received);
+        Assert.False(UI.UiPresentation.TryGetListener(faulting, false, out _));
+        Assert.False(UI.UiPresentation.TryGetListener(next, false, out _));
+    }
+
+    [Fact]
+    public void AddEventListenerRejectsNullBeforeContactingTheWorld()
+    {
+        var presentation = new UI.UiPresentation(default);
+        Assert.Throws<ArgumentNullException>(() => presentation.AddEventListener(
+            default, UI.UiEventId.Click, UI.UiEventPhase.End, default, null!));
+    }
+
+    [Fact]
+    public void PassiveUiEventCannotCancelButCanStopPropagation()
+    {
+        var action = UI.UiWire.ReadEngineUiEvent(UiDispatchRequest().AsSpan(
+            CanonicalEntryOffset + 16, UI.UiAbi.UiActionEvent.Size), 0, 0);
+        var evt = new UI.UiEvent(action, passive: true, outcome: 0);
+        evt.PreventDefault();
+        evt.StopPropagation();
+        Assert.False(evt.DefaultPrevented);
+        Assert.Equal(UI.UiEvent.Stopped, evt.Outcome);
+    }
+
+    private static byte[] UiDispatchRequest(params UI.UiListenerId[] listeners)
+    {
+        int length = 8 + 16 * listeners.Length + UI.UiAbi.UiActionEvent.Size;
+        int used = CanonicalEntryOffset + 8 + ScriptPacketWire.Align8(length);
+        var packet = new byte[Math.Max(Capacity, used)];
+        ScriptPacketWire.WriteHeader(packet, new ScriptPacketHeader(
+            ScriptPacketOpcode.DispatchControl, ScriptPacketFlags.None, ScriptPacketStatus.Ok,
+            (uint)used, 0, 1, ScriptPacketWire.HeaderSize, CanonicalEntryOffset,
+            (uint)(used - CanonicalEntryOffset), 1, 0, 1));
+        ScriptPacketWire.WriteDispatchControl(packet.AsSpan(ScriptPacketWire.HeaderSize),
+            new ScriptDispatchControlRecord(ScriptDispatchControlKind.DispatchUiEvent, CanonicalEntryOffset, 1, 1, 0));
+        Span<byte> entry = packet.AsSpan(CanonicalEntryOffset);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry, (uint)length);
+        BinaryPrimitives.WriteUInt32LittleEndian(entry[12..], (uint)listeners.Length);
+        for (int i = 0; i < listeners.Length; i++)
+        {
+            Span<byte> call = entry[(16 + 16 * i)..];
+            BinaryPrimitives.WriteUInt64LittleEndian(call, listeners[i].Value);
+            BinaryPrimitives.WriteUInt32LittleEndian(call[12..], 1);
+        }
+        Span<byte> action = entry[(16 + 16 * listeners.Length)..];
+        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UiAbi.UiActionEvent.@event..], (uint)UI.UiEventId.Click);
+        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UiAbi.UiActionEvent.phase..], (uint)UI.UiEventPhase.End);
+        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UiAbi.UiActionEvent.dispatch_phase..],
+            (uint)UI.UiDispatchPhase.Target);
+        BinaryPrimitives.WriteUInt32LittleEndian(action[UI.UiAbi.UiActionEvent.payload..],
+            (uint)UI.UiActionPayloadKind.Pointer);
+        return packet;
+    }
+#endif
+
     [Fact]
     public void ApplicationSignalControlsReachTheirOwnCallback()
     {

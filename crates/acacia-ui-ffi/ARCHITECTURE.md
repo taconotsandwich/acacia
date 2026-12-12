@@ -33,6 +33,7 @@ Package: `acacia-ui`. Zone: runtime.
    back once to `acacia_ui_presentation_result_release`.
 3. Only `TextRenderer` writes defer during script dispatch
    (`push_world_command`); its getters read the pending overlay first.
+The managed listener host dispatches through the scripting command window.
 
 ## Dependencies
 

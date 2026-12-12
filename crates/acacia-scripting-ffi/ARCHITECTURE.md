@@ -81,8 +81,8 @@ flushes them. `script_application_signals` runs at `Phase::PostRender`.
    `abort_lifecycle_dispatch`, registered with `SchedulePanicCleanup`,
    drops deferred controls, core commands and domain commands, so a
    failed frame applies none of them. The sequential runners keep the
-   same rule through `ScriptDispatchWindow`: commit on return, roll back
-   on unwind.
+   same commit-or-rollback rule through `ScriptDispatchWindow`.
+   UI dispatch flushes its command window before the default runs.
 6. `install_script_time` shares one script clock with the native Rust
    script host, so both see one time driver.
 7. One despawn observer fires `OnDisable` and `OnDestroy` for every

@@ -21,7 +21,7 @@ use crate::script_packet::{
 
 pub use control::{
     abort_deferred_controls, dispatch_controls, dispatch_controls_then, dispatch_controls_unflushed,
-    dispatch_or_defer_controls, flush_deferred_controls,
+    dispatch_or_defer_controls, dispatch_ui_event, flush_deferred_controls,
 };
 pub use phase::{dispatch_phase, dispatch_phase_unflushed};
 
@@ -70,6 +70,9 @@ impl Drop for ReverseDispatchGate {
 
 #[derive(Clone, Debug)]
 pub enum DispatchControlBatch {
+    DispatchUiEvent {
+        payload: Vec<u8>,
+    },
     Method {
         target: DispatchMethodTarget,
         payload: Vec<u8>,

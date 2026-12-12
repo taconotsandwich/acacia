@@ -210,6 +210,63 @@ public sealed partial class UiPresentation
         return answer.Success && answer.Boolean;
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<UiListenerId, UiListener>
+        Listeners = new();
+    private static long _nextListener;
+
+    /// <summary>Register a callback on a live element.</summary>
+    public UiListenerId? AddEventListener(
+        UiElementId element, UiEventId eventId, UiEventPhase phase, UiListenerOptions options, UiListener listener)
+    {
+        return RegisterListener(listener, id => Call(
+            UiAbi.UiPresentationCommand.AddEventListener, UiAbi.UiCommandListener.Size, (_, a) =>
+        {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandListener.element, element);
+            UiMessageBuilder.U64(a, UiAbi.UiCommandListener.listener, id.Value);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandListener.@event, (uint)eventId);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandListener.phase, (uint)phase);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandListener.host, UiAbi.UiListenerHostKind.Managed);
+            int offset = UiAbi.UiCommandListener.options;
+            UiMessageBuilder.U32(a, offset + UiAbi.UiListenerOptions.capture, options.Capture ? 1U : 0U);
+            UiMessageBuilder.U32(a, offset + UiAbi.UiListenerOptions.passive, options.Passive ? 1U : 0U);
+            UiMessageBuilder.U32(a, offset + UiAbi.UiListenerOptions.once, options.Once ? 1U : 0U);
+        }).Success);
+    }
+
+    internal static UiListenerId? RegisterListener(UiListener listener, Func<UiListenerId, bool> present)
+    {
+        ArgumentNullException.ThrowIfNull(listener);
+        var id = new UiListenerId(checked((ulong)Interlocked.Increment(ref _nextListener)));
+        if (!present(id))
+            return null;
+        Listeners[id] = listener;
+        return id;
+    }
+
+    /// <summary>Remove a listener previously registered on this element.</summary>
+    public bool RemoveEventListener(UiElementId element, UiListenerId listener)
+    {
+        var answer = Call(UiAbi.UiPresentationCommand.RemoveEventListener, UiAbi.UiCommandListenerId.Size, (_, a) =>
+        {
+            UiMessageBuilder.Element(a, UiAbi.UiCommandListenerId.element, element);
+            UiMessageBuilder.U64(a, UiAbi.UiCommandListenerId.listener, listener.Value);
+            UiMessageBuilder.U32(a, UiAbi.UiCommandListenerId.host, UiAbi.UiListenerHostKind.Managed);
+        });
+        return answer.Success && answer.Boolean && Listeners.TryRemove(listener, out _);
+    }
+
+    internal static bool TryGetListener(UiListenerId id, bool once, out UiListener? listener) =>
+        once ? Listeners.TryRemove(id, out listener) : Listeners.TryGetValue(id, out listener);
+
+    internal static void ReleaseGameplayAssembly(System.Runtime.Loader.AssemblyLoadContext context)
+    {
+        foreach (var entry in Listeners)
+        {
+            if (GameplayRegistrationOwner.Resolve(entry.Value) == context)
+                Listeners.TryRemove(entry.Key, out _);
+        }
+    }
+
     public UiActionBatch ReadActions(UiActionCursor cursor)
     {
         EnsurePresented();

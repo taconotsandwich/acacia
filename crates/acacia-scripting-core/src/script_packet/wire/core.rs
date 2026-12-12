@@ -186,7 +186,8 @@ wire_enum! {
         ApplicationFocusLost = 16,
         InvokeMethod = 17,
         InputFixedStep = 18,
-        InputProviders = 19
+        InputProviders = 19,
+        DispatchUiEvent = 20
     }
     field = "dispatch control"
 }

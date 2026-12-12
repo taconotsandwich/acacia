@@ -190,6 +190,24 @@ pub fn dispatch_global_control(world: &mut World, control: ScriptDispatchControl
     window.commit();
 }
 
+/// Dispatch one synchronous UI batch in a managed command window.
+pub fn dispatch_ui_event(world: &mut World, payload: Vec<u8>) -> Option<u32> {
+    if !acacia_scripting_core::managed_dispatch::has_managed_dispatch_callback(world) {
+        return None;
+    }
+    let mut window = ScriptDispatchWindow::open(world)?;
+    let mut outcome = None;
+    window.dispatch(|world| {
+        bail_if_managed_dispatch_failed(world);
+        outcome = acacia_scripting_core::managed_dispatch::dispatch_ui_event(world, payload);
+        bail_if_managed_dispatch_failed(world);
+    });
+    flush_script_commands(window.world());
+    bail_if_managed_dispatch_failed(window.world());
+    window.commit();
+    outcome
+}
+
 pub(crate) fn flush_script_commands(world: &mut World) {
     script_commands::flush_core_commands(world);
     // A failed accepted command must stop before unrelated domain effects.
