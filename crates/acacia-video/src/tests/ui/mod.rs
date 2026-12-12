@@ -16,7 +16,7 @@ use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_st
 const WEBM: &[u8] = include_bytes!("../../decode/fixtures/stereo_audio.webm");
 const FULL_RANGE: &[u8] = include_bytes!("../../decode/fixtures/full_range.webm");
 
-use crate::workloads::audio_fixture::write_temp_video;
+use crate::workloads::audio_fixture::{RemoveOnDrop, write_temp_video};
 
 fn world_with_video(markup: &str) -> (World, acacia_core::Entity) {
     let mut world = World::new();

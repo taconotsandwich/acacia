@@ -7,6 +7,18 @@ use acacia_ui_mount::systems::canvas_sync::{UICanvasBuildConfig, build_canvas_st
 #[cfg(all(feature = "audio", feature = "ui"))]
 use acacia_ui_mount::{RenderMode, UiDocumentStore};
 
+/// Removes the file it names when it is dropped, so a test that wrote a video
+/// fixture leaves nothing behind whether it passes or fails.
+#[cfg(test)]
+pub(crate) struct RemoveOnDrop(pub(crate) std::path::PathBuf);
+
+#[cfg(test)]
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 pub(crate) fn write_temp_video(tag: &str) -> std::path::PathBuf {
     const WEBM: &[u8] = include_bytes!("../decode/fixtures/stereo_audio.webm");
 
