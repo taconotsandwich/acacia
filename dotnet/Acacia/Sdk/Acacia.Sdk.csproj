@@ -8,6 +8,7 @@
     <PackageId>Acacia.Sdk</PackageId>
     <Version Condition="'$(Version)' == ''">0.1.0</Version>
     <Description>MSBuild project SDK for Acacia C# script projects.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageType>MSBuildSdk</PackageType>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <NoBuild>true</NoBuild>
