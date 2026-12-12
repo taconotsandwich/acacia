@@ -73,11 +73,16 @@ Package: `acacia-ui`. Zone: runtime.
 5. A pseudo-element inherits only from its element and is reached only
    by authored rules (except `::-acacia-tooltip`, which layers author
    rules over user-agent tooltip defaults); a slot no rule names has no
-   style at all. State pseudo-classes after a pseudo-element match against
-   the part's own interaction state rather than the owner element's state.
+   style at all. User action pseudo-classes, and `:is()`, `:not()` and
+   `:where()` of them, may follow any pseudo-element and match the part's
+   own interaction state rather than the owner element's state. Every
+   pseudo-class may follow the element-backed `::picker(select)` and
+   `::details-content`; tree-structural ones never match there. A second
+   pseudo-element after one is refused.
    `::picker(select)` is the one pseudo-element that styles a real
-   box: the cascade adds the rules a select matches with it to the
-   picker node `DomAccess::select_picker_owner` names.
+   box: its selector prefix matches the owner that
+   `DomAccess::select_picker_owner` names, and its suffix matches the
+   picker node. The relational match index records both sides.
 6. Pseudo-classes and pseudo-elements are closed sets: an unknown name
    is refused at the parse with a diagnostic, never left unmatched.
 7. A `@container` query reads only sizes, and a query no container

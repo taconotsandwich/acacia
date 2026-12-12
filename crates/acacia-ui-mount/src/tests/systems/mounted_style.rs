@@ -280,3 +280,47 @@ fn open_popover_open_and_modal_restyle_on_state_and_popup_transitions() {
     assert_eq!(state.style(sel).z_index, acacia_ui_style::ZIndex::Integer(1));
     assert_eq!(state.style(opt).opacity, 1.0);
 }
+
+/// A `::picker(select)` rule reads the select before the pseudo-element and
+/// the picker after it, so a change on either side restyles the picker.
+#[test]
+fn picker_rules_restyle_the_picker_when_its_select_or_the_picker_changes() {
+    use crate::{UiPopupAnchor, UiPopupBehavior};
+    use acacia_ui_api::{UiLengthPercentage, UiPopupAlignment, UiPopupPlacement, UiPopupSide};
+    use acacia_ui_style::ZIndex;
+
+    let mut state = resolved(
+        r#"<html><head><style>
+            select.fancy::picker(select) { opacity: 0.5; }
+            select:open::picker(select) { z-index: 2; }
+            select::picker(select):hover { z-index: 3; }
+        </style></head><body><select id="sel"><option>One</option></select></body></html>"#,
+    );
+    let sel = state.dom().query_selector("#sel").unwrap();
+    let picker = crate::systems::controls::select::popup(state.view(), sel).unwrap();
+    assert_eq!(state.style(picker).opacity, 1.0);
+    assert_eq!(state.style(picker).z_index, ZIndex::Auto);
+
+    assert!(state.live_node_mut(sel).unwrap().write_class("fancy", true));
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(picker).opacity, 0.5);
+
+    let placement = UiPopupPlacement {
+        side: UiPopupSide::Bottom,
+        alignment: UiPopupAlignment::Start,
+        offset: UiLengthPercentage::ZERO,
+    };
+    state.open_popup_owned(
+        picker,
+        UiPopupAnchor::Element(sel),
+        placement,
+        UiPopupBehavior::menu(),
+        Some(sel),
+    );
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(picker).z_index, ZIndex::Integer(2));
+
+    state.live_node_mut(picker).unwrap().set_pseudo_state(crate::PseudoState::HOVER);
+    resolve_styles_for_canvas(&mut state, MediaEnvironment::default(), 0.0);
+    assert_eq!(state.style(picker).z_index, ZIndex::Integer(3));
+}

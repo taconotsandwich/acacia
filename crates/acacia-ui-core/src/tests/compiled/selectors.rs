@@ -83,7 +83,9 @@ fn custom_states_serialize_names_and_pseudo_targets_keep_specificity() {
     );
     let stateful = decoded("dialog::backdrop:hover:active");
     assert_eq!(stateful.pseudo_element(), Some(PseudoElement::Backdrop));
-    assert_eq!(stateful.pseudo_states().len(), 2);
+    let picker = decoded("select:open::picker(select):not(:popover-open)");
+    assert_eq!(picker.pseudo_element(), Some(PseudoElement::Picker));
+    assert_eq!(picker.specificity(), [0, 2, 2]);
     assert_eq!(stateful.specificity(), [0, 2, 2]);
 }
 

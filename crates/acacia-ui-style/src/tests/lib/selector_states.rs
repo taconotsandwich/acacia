@@ -216,7 +216,11 @@ fn picker_rules_style_the_picker_its_select_matches() {
         r#"
         menu { z-index: 1; }
         select.fancy::picker(select) { z-index: 5; }
-        select::picker(select):hover { opacity: 0.5; }
+        select::picker(select):is(:hover, :focus) { opacity: 0.5; }
+        select:open::picker(select) { min-width: 45px; }
+        select::picker(select):not(:popover-open) { max-width: 160px; }
+        select::picker(select):popover-open { max-width: 240px; }
+        select::picker(select):first-child { z-index: 9; }
         "#,
     )
     .expect("stylesheet should parse");
@@ -228,19 +232,84 @@ fn picker_rules_style_the_picker_its_select_matches() {
     let plain_picker = builder.add_node("menu", None, &[], Some(plain));
     let loose = builder.add_node("menu", None, &["fancy"], None);
     builder.set_pseudo(plain_picker, PseudoState::HOVER);
+    builder.nodes[plain as usize].open = true;
+    builder.nodes[plain_picker as usize].popover_open = true;
+    builder.nodes[plain_picker as usize]
+        .attributes
+        .push(("popover".into(), "auto".into()));
     let dom = builder.build();
 
     let styled = resolve_style(&dom, picker, None, sheets);
-    assert_eq!(styled.z_index, property::ZIndex::Integer(5));
+    assert_eq!(
+        styled.z_index,
+        property::ZIndex::Integer(5),
+        "a tree-structural pseudo-class never matches an element-backed pseudo-element"
+    );
     assert_eq!(styled.opacity, 1.0);
+    assert_eq!(styled.max_width, LengthPercentageAuto::Px(160.0));
     let hovered = resolve_style(&dom, plain_picker, None, sheets);
     assert_eq!(hovered.z_index, property::ZIndex::Integer(1));
     assert_eq!(hovered.opacity, 0.5, "the picker's own state follows the pseudo-element");
+    assert_eq!(hovered.min_width, LengthPercentageAuto::Px(45.0));
+    assert_eq!(hovered.max_width, LengthPercentageAuto::Px(240.0));
     assert_eq!(resolve_style(&dom, loose, None, sheets).z_index, property::ZIndex::Integer(1));
     assert_eq!(resolve_style(&dom, fancy, None, sheets).z_index, property::ZIndex::Auto);
 
     assert!(parse_stylesheet("select::picker(option) { z-index: 2; }").unwrap().rules.is_empty());
     assert_eq!(PseudoElement::Picker.css_name(), "::picker(select)");
+}
+
+/// Selectors 4 §3.6.3 and CSS Pseudo-Elements 4 §5.
+#[test]
+fn pseudo_classes_follow_pseudo_elements_as_selectors_4_allows() {
+    let parses = |selector: &str| crate::parse_selector_list(selector).is_ok();
+    // User action pseudo-classes, and logical combinations of them, follow
+    // any pseudo-element.
+    for selector in [
+        "div:hover::before",
+        "div::before:hover",
+        "p::selection:focus",
+        "input::placeholder:is(:hover, :active)",
+        "div::after:not(:focus-within)",
+        "dialog::backdrop:where(:hover)",
+    ] {
+        assert!(parses(selector), "{selector}");
+    }
+    // No other pseudo-class, simple selector or pseudo-element does.
+    for selector in [
+        "div::before:checked",
+        "dialog::backdrop:open",
+        "div::before:not(:checked)",
+        "div::before.a",
+        "div::before[title]",
+        "div::before::after",
+    ] {
+        assert!(!parses(selector), "{selector}");
+    }
+    // Every pseudo-class follows an element-backed pseudo-element, and
+    // nothing else does.
+    for selector in [
+        "select:open::picker(select)",
+        "select::picker(select):open",
+        "select::picker(select):popover-open",
+        "select::picker(select):state(busy)",
+        "select::picker(select):first-child",
+        "details::details-content:first-child",
+    ] {
+        assert!(parses(selector), "{selector}");
+    }
+    assert!(!parses("select::picker(select)[open]"));
+    assert!(!parses("select::picker(select).a"));
+}
+
+#[test]
+fn conditions_after_a_pseudo_element_count_as_selector_inputs() {
+    let sheet = parse_stylesheet("select::picker(select):is(:disabled, :state(loading)) { z-index: 1; }").unwrap();
+    assert!(sheet.rules.reads_attribute("disabled"));
+    assert_eq!(
+        sheet.rules[0].custom_states(),
+        [crate::custom_state::intern_custom_state("loading")]
+    );
 }
 
 #[test]

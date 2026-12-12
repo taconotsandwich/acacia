@@ -357,14 +357,14 @@ impl StyleResolver {
                 &mut matched,
                 &mut order,
             );
-            if let Some(select) = picker_owner {
+            if picker_owner.is_some() {
                 Self::collect_matches(
                     stylesheet,
                     CascadeOrigin::Author,
                     false,
                     dom,
-                    select,
-                    Some((PseudoElement::Picker, dom.pseudo_state(node_index))),
+                    node_index,
+                    Some((PseudoElement::Picker, PseudoState::empty())),
                     scope,
                     &mut matched,
                     &mut order,
@@ -511,17 +511,25 @@ impl StyleResolver {
         matched: &mut Vec<MatchedDeclaration<'a>>,
         order: &mut usize,
     ) {
-        for (rule_index, selector_index) in stylesheet.rules.candidates(dom, node_index) {
+        let picker_owner = match slot {
+            Some((PseudoElement::Picker, _)) => dom.select_picker_owner(node_index),
+            _ => None,
+        };
+        let subject = picker_owner.unwrap_or(node_index);
+        for (rule_index, selector_index) in stylesheet.rules.candidates(dom, subject) {
             let rule = &stylesheet.rules[rule_index];
             // A rule written under a condition reaches the cascade only while
             // that condition holds, so a block that is not in force matches
             // nothing rather than losing to something later.
-            if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, node_index) {
+            if !rule.applies_in(scope.media) || !rule.applies_to(scope.containers, subject) {
                 continue;
             }
             let selector = &rule.selectors[selector_index];
-            let matched_here = selector
-                .matches_pseudo(dom, node_index, slot)
+            let matched_here = picker_owner
+                .map_or_else(
+                    || selector.matches_pseudo(dom, node_index, slot),
+                    |owner| selector.matches_picker(dom, owner, node_index),
+                )
                 .then(|| selector.specificity());
             if let Some(spec) = matched_here {
                 for declaration in &rule.declarations {

@@ -24,11 +24,23 @@ impl CanonicalSelector {
             (Some(expected), Some((actual, part_state))) if expected == actual => {
                 self.pseudo_states
                     .iter()
-                    .all(|state| state.interaction().is_some_and(|flag| part_state.contains(flag)))
+                    .all(|state| state.matches_part(dom, part_state, None))
                     && self.matches_compound(dom, node, 0, None, None)
             }
             _ => false,
         }
+    }
+
+    /// Whether this `::picker(select)` selector styles `picker`: what precedes
+    /// the pseudo-element is asked of `owner`, the select, and what follows it
+    /// of the picker node itself.
+    pub(crate) fn matches_picker(&self, dom: &dyn DomAccess, owner: u32, picker: u32) -> bool {
+        self.pseudo == Some(PseudoElement::Picker)
+            && self.matches_owner(dom, owner)
+            && self
+                .pseudo_states
+                .iter()
+                .all(|state| state.matches_part(dom, PseudoState::empty(), Some(picker)))
     }
 
     pub(crate) fn matches_owner(&self, dom: &dyn DomAccess, node: u32) -> bool {
@@ -241,6 +253,29 @@ fn relative_has_matches(dom: &dyn DomAccess, anchor: u32, rel: &RelativeHas, sco
 }
 
 impl Simple {
+    /// Whether a condition written after a pseudo-element holds: against the
+    /// part's own interaction state, or against `picker`, the node that backs
+    /// `::picker(select)`. CSS Pseudo-Elements 4 §5: tree-structural
+    /// pseudo-classes never match an element-backed pseudo-element.
+    fn matches_part(&self, dom: &dyn DomAccess, part_state: PseudoState, picker: Option<u32>) -> bool {
+        let matches = |selector: &CanonicalSelector| {
+            selector.compounds[0]
+                .simple
+                .iter()
+                .all(|state| state.matches_part(dom, part_state, picker))
+        };
+        match self {
+            Self::Not(nested) => !nested.iter().any(matches),
+            Self::Is(nested) | Self::Where(nested) => nested.iter().any(matches),
+            Self::State(PseudoClass::FirstChild | PseudoClass::LastChild) => false,
+            Self::State(state) => picker.map_or_else(
+                || state.interaction().is_some_and(|flag| part_state.contains(flag)),
+                |picker| self.matches(dom, picker, None, None),
+            ),
+            _ => false,
+        }
+    }
+
     fn matches(&self, dom: &dyn DomAccess, node: u32, scope: Option<u32>, anchor: Option<u32>) -> bool {
         match self {
             Self::Type(name) => dom.tag(node).eq_ignore_ascii_case(name),

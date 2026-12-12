@@ -316,8 +316,16 @@ impl ToCss for PseudoElement {
 }
 
 impl parser::PseudoElement for PseudoElement {
+    /// Selectors 4 §3.6.3 lets the user action pseudo-classes, and the logical
+    /// combinations of them, follow any pseudo-element.
     fn accepts_state_pseudo_classes(&self) -> bool {
         true
+    }
+
+    /// CSS Pseudo-Elements 4 §5 and the HTML rendering section make these two
+    /// element-backed: every pseudo-class may follow them.
+    fn parses_as_element_backed(&self) -> bool {
+        matches!(self, Self::Picker | Self::DetailsContent)
     }
 }
 

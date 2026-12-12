@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Deref;
 
 use crate::parser::StyleRule;
-use crate::selector::{DomAccess, SelectorKey};
+use crate::selector::{DomAccess, PseudoElement, SelectorKey};
 
 type SelectorIndex = (usize, usize);
 
@@ -42,7 +42,10 @@ impl From<Vec<StyleRule>> for StyleRules {
                         indexed.attribute_reads.insert(name.to_owned());
                     }
                 });
-                if selector.reads_structure() || reads_attributes {
+                if selector.reads_structure()
+                    || reads_attributes
+                    || selector.pseudo_element() == Some(PseudoElement::Picker)
+                {
                     indexed.structural.insert(selector.key(), position);
                 }
             }

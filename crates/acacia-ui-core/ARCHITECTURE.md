@@ -74,7 +74,9 @@ Package: `acacia-ui`. Zone: runtime.
    Validation refuses a link placed before an earlier one or past the
    styles the document holds.
 9. Selector specificity is derived from the stored selector components
-   when a compiled document is decoded.
+   when a compiled document is decoded. The conditions after a
+   pseudo-element are stored as selector components, so `:is()`, `:not()`
+   and `:where()` written there survive the round trip.
 
 ## Dependencies
 

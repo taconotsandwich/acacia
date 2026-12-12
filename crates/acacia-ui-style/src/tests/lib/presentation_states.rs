@@ -344,6 +344,35 @@ fn pseudo_element_state_matching_uses_part_state_apart_from_owner() {
     assert_eq!(diags.len(), 1);
 }
 
+/// Selectors 4 §3.6.3: the logical combinations of user action
+/// pseudo-classes follow a pseudo-element and read the part's own state.
+#[test]
+fn logical_combinations_after_a_pseudo_element_read_the_part_state() {
+    let sheet = parse_stylesheet(
+        "dialog::backdrop:not(:hover) { opacity: 0.25; } \
+         dialog::backdrop:is(:focus, :active) { opacity: 0.75; }",
+    )
+    .expect("test css must parse");
+    let sheets = [sheet];
+    let dom = PresentationDom::one("dialog");
+    let element = resolve_style(&dom, 0, None, &sheets);
+    let backdrop = |part_state| {
+        StyleResolver::resolve_pseudo_element(
+            &dom,
+            0,
+            PseudoElement::Backdrop,
+            part_state,
+            &element,
+            &sheets,
+            StyleContext::on(MediaEnvironment::default()),
+        )
+        .map(|style| style.opacity)
+    };
+    assert_eq!(backdrop(PseudoState::empty()), Some(0.25));
+    assert_eq!(backdrop(PseudoState::HOVER), None);
+    assert_eq!(backdrop(PseudoState::ACTIVE), Some(0.75));
+}
+
 #[test]
 fn ua_dialog_rules_centre_unanchored_dialogs_and_fix_modal_dialogs() {
     let dom = PresentationDom::one("dialog");

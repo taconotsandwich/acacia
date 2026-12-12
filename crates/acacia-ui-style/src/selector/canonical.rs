@@ -10,7 +10,7 @@ pub type Specificity = [usize; 3];
 pub struct CanonicalSelector {
     pub(super) compounds: Vec<Compound>,
     pub(super) pseudo: Option<PseudoElement>,
-    pub(super) pseudo_states: Vec<PseudoClass>,
+    pub(super) pseudo_states: Vec<Simple>,
     #[serde(skip)]
     specificity: Specificity,
 }
@@ -153,8 +153,17 @@ impl CanonicalSelector {
         reads
     }
 
+    /// Every condition the selector holds at its top level, the ones written
+    /// after its pseudo-element included.
+    fn simple_selectors(&self) -> impl Iterator<Item = &Simple> {
+        self.compounds
+            .iter()
+            .flat_map(|compound| &compound.simple)
+            .chain(&self.pseudo_states)
+    }
+
     pub(crate) fn visit_attribute_reads(&self, visit: &mut impl FnMut(&str)) {
-        for simple in self.compounds.iter().flat_map(|compound| &compound.simple) {
+        for simple in self.simple_selectors() {
             match simple {
                 Simple::Attribute { name, .. } => visit(name),
                 Simple::State(state) => {
@@ -207,7 +216,7 @@ impl CanonicalSelector {
     pub(super) fn new(
         compounds: Vec<Compound>,
         pseudo: Option<PseudoElement>,
-        pseudo_states: Vec<PseudoClass>,
+        pseudo_states: Vec<Simple>,
     ) -> Result<Self, &'static str> {
         if compounds.is_empty() {
             return Err("empty selector");
@@ -215,10 +224,15 @@ impl CanonicalSelector {
         if pseudo.is_none() && !pseudo_states.is_empty() {
             return Err("pseudo states require a pseudo-element");
         }
-        if pseudo_states.iter().any(|state| state.interaction().is_none()) {
-            return Err("invalid pseudo-element state");
+        let mut specificity = [0, 0, usize::from(pseudo.is_some())];
+        if let Some(slot) = pseudo {
+            for state in &pseudo_states {
+                let value = state.pseudo_specificity(slot).ok_or("invalid pseudo-element state")?;
+                for (total, count) in specificity.iter_mut().zip(value) {
+                    *total += count;
+                }
+            }
         }
-        let mut specificity = [0, pseudo_states.len(), usize::from(pseudo.is_some())];
         for (index, compound) in compounds.iter().enumerate() {
             if compound.simple.is_empty() || compound.relation.is_some() != (index + 1 < compounds.len()) {
                 return Err("invalid selector compound");
@@ -317,12 +331,8 @@ impl CanonicalSelector {
         self.pseudo
     }
 
-    pub fn pseudo_states(&self) -> &[PseudoClass] {
-        &self.pseudo_states
-    }
-
     pub(crate) fn collect_custom_states(&self, states: &mut Vec<UiStateId>) {
-        for simple in self.compounds.iter().flat_map(|compound| &compound.simple) {
+        for simple in self.simple_selectors() {
             match simple {
                 Simple::State(PseudoClass::State(state)) if !states.contains(state) => states.push(*state),
                 Simple::Not(nested) | Simple::Is(nested) | Simple::Where(nested) | Simple::NthOf { of: nested, .. } => {
@@ -341,13 +351,42 @@ impl CanonicalSelector {
     }
 }
 
+impl Simple {
+    /// The specificity of a condition written after `slot`, or `None` when it
+    /// may not follow that pseudo-element: user action pseudo-classes and
+    /// logical combinations of them follow any one, and every pseudo-class
+    /// follows an element-backed one.
+    fn pseudo_specificity(&self, slot: PseudoElement) -> Option<Specificity> {
+        use selectors::parser::PseudoElement as _;
+
+        match self {
+            Self::State(state) if state.interaction().is_some() || slot.parses_as_element_backed() => Some([0, 1, 0]),
+            Self::Not(nested) | Self::Is(nested) | Self::Where(nested) => {
+                let mut max = [0; 3];
+                for selector in nested {
+                    let [compound] = selector.compounds.as_slice() else {
+                        return None;
+                    };
+                    for state in &compound.simple {
+                        state.pseudo_specificity(slot)?;
+                    }
+                    max = max.max(selector.specificity());
+                }
+                Some(if matches!(self, Self::Where(_)) { [0; 3] } else { max })
+            }
+            Self::Invalid(_) => Some([0; 3]),
+            _ => None,
+        }
+    }
+}
+
 impl<'de> Deserialize<'de> for CanonicalSelector {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         #[derive(Deserialize)]
         struct Data {
             compounds: Vec<Compound>,
             pseudo: Option<PseudoElement>,
-            pseudo_states: Vec<PseudoClass>,
+            pseudo_states: Vec<Simple>,
         }
         let data = Data::deserialize(deserializer)?;
         Self::new(data.compounds, data.pseudo, data.pseudo_states).map_err(serde::de::Error::custom)
