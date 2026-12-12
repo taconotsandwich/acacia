@@ -260,6 +260,49 @@ fn sliced_fragment_style(
     Some(sliced)
 }
 
+/// Append the surfaces of the inline boxes the generated content of `idx`
+/// forms in its lines: each fragment's background, border and shadow, cut
+/// like any inline box's. Their text is part of `idx`'s own shape.
+fn append_inline_generated_boxes(
+    geometry: &mut NodeGeometry,
+    inline_layout: &acacia_ui_mount::canvas_state::InlineLayoutState,
+    idx: u32,
+    absolute_layout: &acacia_core::Rect,
+    cb_width: f32,
+    opacity: f32,
+) {
+    for slot in PseudoElement::BOXES {
+        let Some(style) = inline_layout.inline_pseudo_style(idx, slot) else {
+            continue;
+        };
+        if style.visibility != Visibility::Visible {
+            continue;
+        }
+        let fragments = inline_layout.generated_fragments(idx, slot);
+        let last = fragments.len().saturating_sub(1);
+        for (index, fragment) in fragments.iter().enumerate() {
+            let fragment_layout = acacia_core::Rect {
+                x: absolute_layout.x + fragment.x,
+                y: absolute_layout.y + fragment.y,
+                width: fragment.width,
+                height: fragment.height,
+            };
+            let sliced = sliced_fragment_style(style, index == 0, index == last);
+            geometry.append(emit_node_geometry_with_opacity(
+                sliced.as_ref().unwrap_or(style),
+                &fragment_layout,
+                cb_width,
+                None,
+                opacity,
+                TextPositioning::Flow,
+                None,
+                ReplacedImage::None,
+                None,
+            ));
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn emit_cached_node_geometry(
     view: MountedDom<'_>,
@@ -309,6 +352,7 @@ fn emit_cached_node_geometry(
                 None,
             ));
         }
+        append_inline_generated_boxes(&mut geometry, inline_layout, idx, absolute_layout, cb_width, opacity);
         if let Some(shaped) = shaped_text.get(&idx) {
             super::geometry::append_shaped_text(
                 &mut geometry,
@@ -351,6 +395,7 @@ fn emit_cached_node_geometry(
                 geometry.rects.push(segment);
             }
         }
+        append_inline_generated_boxes(&mut geometry, inline_layout, idx, absolute_layout, cb_width, opacity);
         super::path::append_path(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);
         super::draw::append_draw_list(&mut geometry, view, idx, absolute_layout, opacity);
         super::vector::append_vector_image(&mut geometry, view, layout_tree, idx, absolute_layout, opacity);

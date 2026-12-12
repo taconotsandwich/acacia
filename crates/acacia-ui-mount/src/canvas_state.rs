@@ -210,6 +210,10 @@ pub struct InlineLayoutState {
     /// it is a child of.
     pub(crate) node_boxes: HashMap<u32, Rect>,
     pub fragments: HashMap<u32, Vec<Rect>>,
+    /// The per-line border boxes of the inline box each `::before` or
+    /// `::after` laid out in its owner's lines forms, relative to the box of
+    /// the owner, or to the context root's own box when it is the owner.
+    pub(crate) generated_fragments: HashMap<(u32, PseudoElement), Vec<Rect>>,
     /// What each context was last formatted into, kept until something it
     /// was formatted from moves.
     pub(crate) formatted: crate::systems::inline_layout::FormatCache,
@@ -247,6 +251,19 @@ impl InlineLayoutState {
 
     pub fn fragments(&self, node: u32) -> &[Rect] {
         self.fragments.get(&node).map_or(&[], Vec::as_slice)
+    }
+
+    /// The per-line border boxes, in line order, of the inline box the
+    /// `slot` generated content of `owner` forms in `owner`'s lines; empty
+    /// when the content is not laid out as part of those lines.
+    pub fn generated_fragments(&self, owner: u32, slot: PseudoElement) -> &[Rect] {
+        self.generated_fragments.get(&(owner, slot)).map_or(&[], Vec::as_slice)
+    }
+
+    /// The computed style of the `slot` generated content of `owner` when it
+    /// is laid out as an inline box in `owner`'s lines.
+    pub fn inline_pseudo_style(&self, owner: u32, slot: PseudoElement) -> Option<&ComputedStyle> {
+        self.inline_pseudos.get(&(owner, slot))
     }
 
     pub(crate) fn node_box(&self, node: u32) -> Option<Rect> {

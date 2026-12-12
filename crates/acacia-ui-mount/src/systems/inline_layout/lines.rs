@@ -1,17 +1,20 @@
 use acacia_core::Rect;
-use acacia_ui_style::{Display, TextAlign, VerticalAlign};
+use acacia_ui_style::{Display, PseudoElement, TextAlign, VerticalAlign};
 use acacia_ui_text::{FontSystem, ShapedGlyph, ShapedLine, ShapedText, decoration};
 use std::collections::HashMap;
 
 use crate::mounted::MountedUiInstance;
+use crate::systems::geometry::stacking::BoxKey;
 
-use super::edges::{BoxMetrics, chain_relative_offset};
+use super::edges::{BoxMetrics, box_style, chain_relative_offset};
 use super::format::FormattedContext;
 use super::geometry::{expand_inline_edges, extend_bound, union_rects};
 
 pub(super) struct PlacedGlyph {
     pub(super) node: u32,
-    pub(super) owners: Vec<u32>,
+    /// Every inline box the glyph is in, including any that does not
+    /// form a box of its own (`display: contents`).
+    pub(super) owners: Vec<BoxKey>,
     pub(super) line: usize,
     pub(super) source_line: usize,
     pub(super) line_rtl: bool,
@@ -32,7 +35,7 @@ pub(super) struct PlacedGlyph {
 
 pub(super) struct PlacedBox {
     pub(super) node: u32,
-    pub(super) owners: Vec<u32>,
+    pub(super) owners: Vec<BoxKey>,
     pub(super) line: usize,
     pub(super) rect: Rect,
     pub(super) metrics: BoxMetrics,
@@ -95,8 +98,8 @@ pub(super) struct LineResolver<'a> {
     pub(super) lines: Vec<LineBox>,
     pub(super) glyphs: Vec<PlacedGlyph>,
     pub(super) boxes: Vec<PlacedBox>,
-    pub(super) applied_edges: HashMap<(u32, usize), (f32, f32)>,
-    pub(super) empty_fragments: Vec<(u32, usize, Rect)>,
+    pub(super) applied_edges: HashMap<(BoxKey, usize), (f32, f32)>,
+    pub(super) empty_fragments: Vec<(BoxKey, usize, Rect)>,
 }
 
 impl LineResolver<'_> {
@@ -226,7 +229,7 @@ impl LineResolver<'_> {
     }
 
     fn build_result(self, font_system: &mut FontSystem) -> FormattedContext {
-        let mut bounds: HashMap<(u32, usize), Rect> = HashMap::new();
+        let mut bounds: HashMap<(BoxKey, usize), Rect> = HashMap::new();
         for glyph in &self.glyphs {
             // An inline box's content area is its font's, around its
             // baseline, whatever the height of the line (CSS 2.1 §10.6.1).
@@ -236,13 +239,13 @@ impl LineResolver<'_> {
                 width: glyph.glyph.advance_width,
                 height: glyph.content_ascent + glyph.content_descent,
             };
-            extend_bound(&mut bounds, (glyph.node, glyph.line), rect);
+            extend_bound(&mut bounds, (BoxKey::Element(glyph.node), glyph.line), rect);
             for &owner in &glyph.owners {
                 extend_bound(&mut bounds, (owner, glyph.line), rect);
             }
         }
         for placed in &self.boxes {
-            extend_bound(&mut bounds, (placed.node, placed.line), placed.rect);
+            extend_bound(&mut bounds, (BoxKey::Element(placed.node), placed.line), placed.rect);
             for &owner in &placed.owners {
                 extend_bound(&mut bounds, (owner, placed.line), placed.rect);
             }
@@ -254,23 +257,35 @@ impl LineResolver<'_> {
         let basis_w = if self.width.is_finite() { self.width } else { 0.0 };
         let basis_h = self.container_height;
         let mut fragments: HashMap<u32, Vec<(usize, Rect)>> = HashMap::new();
-        for ((node, line), mut rect) in bounds {
-            let style = self.state.style(node);
+        let mut generated_fragments: HashMap<(u32, PseudoElement), Vec<(usize, Rect)>> = HashMap::new();
+        for ((key, line), mut rect) in bounds {
+            let style = box_style(self.state, key);
             if style.display == Display::Contents {
                 continue;
             }
-            if node != self.root
-                && self.state.dom().node(node).is_element()
-                && style.display == Display::Inline
-                && !super::is_replaced_or_control(self.state.view(), node)
-            {
-                let (left_bp, right_bp) = self.applied_edges.get(&(node, line)).copied().unwrap_or((0.0, 0.0));
+            let (node, inline_box) = match key {
+                BoxKey::Element(node) => (
+                    node,
+                    node != self.root
+                        && self.state.dom().node(node).is_element()
+                        && style.display == Display::Inline
+                        && !super::is_replaced_or_control(self.state.view(), node),
+                ),
+                BoxKey::Generated { owner, .. } => (owner, true),
+            };
+            if inline_box {
+                let (left_bp, right_bp) = self.applied_edges.get(&(key, line)).copied().unwrap_or((0.0, 0.0));
                 rect = expand_inline_edges(rect, style, self.width, left_bp, right_bp);
             }
             let rel = chain_relative_offset(self.state, self.root, node, basis_w, basis_h);
             rect.x += rel[0];
             rect.y += rel[1];
-            fragments.entry(node).or_default().push((line, rect));
+            match key {
+                BoxKey::Element(node) => fragments.entry(node).or_default().push((line, rect)),
+                BoxKey::Generated { owner, slot } => {
+                    generated_fragments.entry((owner, slot)).or_default().push((line, rect));
+                }
+            }
         }
 
         let mut node_boxes = HashMap::new();
@@ -283,6 +298,14 @@ impl LineResolver<'_> {
                     node_boxes.insert(node, union);
                 }
                 (node, rects)
+            })
+            .collect();
+
+        let generated_fragments = generated_fragments
+            .into_iter()
+            .map(|(key, mut entries)| {
+                entries.sort_by_key(|(line, _)| *line);
+                (key, entries.into_iter().map(|(_, rect)| rect).collect())
             })
             .collect();
 
@@ -367,6 +390,7 @@ impl LineResolver<'_> {
             node_boxes,
             fragments,
             shapes,
+            generated_fragments,
         }
     }
 }
@@ -374,7 +398,7 @@ impl LineResolver<'_> {
 fn justify_inline_line(
     glyphs: &mut [PlacedGlyph],
     boxes: &mut [PlacedBox],
-    empty_fragments: &mut [(u32, usize, Rect)],
+    empty_fragments: &mut [(BoxKey, usize, Rect)],
     line_index: usize,
     target_width: f32,
 ) {

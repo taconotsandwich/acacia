@@ -9,8 +9,8 @@ use std::collections::{HashMap, HashSet};
 use crate::mounted::MountedUiInstance;
 
 use super::edges::{
-    OwnerEdgeInsets, baseline_relative_top, chain_baseline_shift, effective_owners, font_box, item_style, owner_edges,
-    parent_style,
+    OwnerEdgeInsets, baseline_relative_top, box_style, chain_baseline_shift, effective_owners, font_box, item_style,
+    owner_edges, parent_style,
 };
 use super::lines::{LineBox, LineResolver, PlacedBox, PlacedGlyph};
 use super::pieces::{ShapingRun, piece_end};
@@ -19,6 +19,7 @@ use super::wrapping::{
     item_wraps_internally, max_item_line_height, prepare_text_items, prepared_of, split_items_after_line,
     trim_leading_space, wrapped,
 };
+use crate::systems::geometry::stacking::BoxKey;
 use crate::systems::layout::font_style;
 
 #[derive(Clone, Default)]
@@ -29,6 +30,9 @@ pub struct FormattedContext {
     pub(super) node_boxes: HashMap<u32, Rect>,
     pub fragments: HashMap<u32, Vec<Rect>>,
     pub shapes: HashMap<u32, ShapedText>,
+    /// The per-line border boxes of the inline box each `::before` or
+    /// `::after` of an element forms in these lines, in line order.
+    pub(super) generated_fragments: HashMap<(u32, PseudoElement), Vec<Rect>>,
 }
 
 #[derive(Clone)]
@@ -58,12 +62,15 @@ pub(super) enum InlineItem {
 }
 
 impl InlineItem {
-    pub(super) fn effective_owners(&self, state: &MountedUiInstance, root: u32) -> Vec<u32> {
+    pub(super) fn effective_owners(&self, state: &MountedUiInstance, root: u32) -> Vec<BoxKey> {
         match self {
-            Self::Text { node, owners, .. } | Self::Break { node, owners } | Self::Wbr { node, owners } => {
-                effective_owners(state, root, *node, owners)
+            Self::Text {
+                node, owners, pseudo, ..
+            } => effective_owners(state, root, *node, owners, *pseudo),
+            Self::Break { node, owners } | Self::Wbr { node, owners } => {
+                effective_owners(state, root, *node, owners, None)
             }
-            Self::Box { owners, .. } => effective_owners(state, root, root, owners),
+            Self::Box { owners, .. } => effective_owners(state, root, root, owners, None),
         }
     }
 }
@@ -90,10 +97,10 @@ pub(super) struct Formatter<'a> {
     pub(super) lines: Vec<LineBox>,
     pub(super) glyphs: Vec<PlacedGlyph>,
     pub(super) boxes: Vec<PlacedBox>,
-    pub(super) owner_spans: HashMap<u32, (usize, usize)>,
-    pub(super) opened_owners: HashSet<u32>,
-    pub(super) applied_edges: HashMap<(u32, usize), (f32, f32)>,
-    pub(super) empty_fragments: Vec<(u32, usize, Rect)>,
+    pub(super) owner_spans: HashMap<BoxKey, (usize, usize)>,
+    pub(super) opened_owners: HashSet<BoxKey>,
+    pub(super) applied_edges: HashMap<(BoxKey, usize), (f32, f32)>,
+    pub(super) empty_fragments: Vec<(BoxKey, usize, Rect)>,
     /// The floats the lines are shortened beside, until a line is below
     /// every one of them.
     floats: Option<FloatBands<'a>>,
@@ -140,8 +147,8 @@ pub(super) fn format_context(
     format_scaled(state, root, space, items, size / font_size, true, font_system)
 }
 
-fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem]) -> HashMap<u32, (usize, usize)> {
-    let mut spans: HashMap<u32, (usize, usize)> = HashMap::new();
+fn compute_owner_spans(state: &MountedUiInstance, root: u32, items: &[InlineItem]) -> HashMap<BoxKey, (usize, usize)> {
+    let mut spans: HashMap<BoxKey, (usize, usize)> = HashMap::new();
     for (idx, item) in items.iter().enumerate() {
         if !matches!(item, InlineItem::Text { .. } | InlineItem::Box { .. }) {
             continue;
@@ -283,11 +290,11 @@ fn format_scaled(
 }
 
 impl Formatter<'_> {
-    pub(super) fn owner_edge(&self, owner: u32) -> OwnerEdgeInsets {
-        owner_edges(self.state.style(owner), self.width)
+    pub(super) fn owner_edge(&self, owner: BoxKey) -> OwnerEdgeInsets {
+        owner_edges(box_style(self.state, owner), self.width)
     }
 
-    fn record_applied_edge(&mut self, owner: u32, line: usize, left_bp: f32, right_bp: f32) {
+    fn record_applied_edge(&mut self, owner: BoxKey, line: usize, left_bp: f32, right_bp: f32) {
         self.applied_edges
             .entry((owner, line))
             .and_modify(|(l, r)| {
@@ -299,7 +306,7 @@ impl Formatter<'_> {
 
     pub(super) fn edge_run_summary(
         &self,
-        owners: &[u32],
+        owners: &[BoxKey],
         start_idx: usize,
         end_idx: usize,
         mark_opening: bool,
@@ -333,7 +340,7 @@ impl Formatter<'_> {
 
     pub(super) fn record_line_owner_edges(
         &mut self,
-        owners: &[u32],
+        owners: &[BoxKey],
         line: usize,
         span: LineEdgeSpan,
     ) -> (f32, f32, f32, f32) {
@@ -399,7 +406,7 @@ impl Formatter<'_> {
         baseline: Option<f32>,
         allow_leading_break: bool,
     ) {
-        let eff_owners = effective_owners(self.state, self.root, self.root, owners);
+        let eff_owners = effective_owners(self.state, self.root, self.root, owners, None);
         let metrics = super::edges::box_metrics(self.state, node, [width, height], baseline, self.width);
         let (lead_m, lead_bp, tail_bp, tail_m, _, _) = self.edge_run_summary(&eff_owners, global_idx, global_idx, true);
         let total_w = lead_m + lead_bp + metrics.margin_left + width + metrics.margin_right + tail_bp + tail_m;
@@ -575,7 +582,7 @@ impl Formatter<'_> {
                     owners,
                     pseudo,
                     text,
-                }) => (*node, owners.clone(), *pseudo, Some(text.source())),
+                }) => (*node, owners.as_slice(), *pseudo, Some(text.source())),
                 _ => continue,
             };
             let is_word_separator = item_text
@@ -590,7 +597,7 @@ impl Formatter<'_> {
                     let shift = chain_baseline_shift(
                         self.state,
                         self.root,
-                        &raw_owners,
+                        raw_owners,
                         pseudo.map(|slot| (node, slot)),
                         self.scale,
                     );
@@ -608,7 +615,12 @@ impl Formatter<'_> {
             glyph.x += base_x;
             self.glyphs.push(PlacedGlyph {
                 node,
-                owners: raw_owners,
+                owners: raw_owners
+                    .iter()
+                    .copied()
+                    .map(BoxKey::Element)
+                    .chain(pseudo.map(|slot| BoxKey::Generated { owner: node, slot }))
+                    .collect(),
                 line,
                 source_line,
                 line_rtl,

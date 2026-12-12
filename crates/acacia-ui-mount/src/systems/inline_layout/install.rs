@@ -2,11 +2,13 @@
 //!
 //! Formatting works in the context's own coordinate space; installing is what
 //! places those results in the document: boxes relative to each node's parent,
-//! fragments relative to their own box, shapes relative to the node they paint
-//! in, and one measure key per shaped node so a later frame can tell whether
-//! the shape it holds is still the right one.
+//! fragments relative to their own box, the fragments of generated content's
+//! inline boxes and shapes relative to the node they paint in, and one measure
+//! key per shaped node so a later frame can tell whether the shape it holds is
+//! still the right one.
 
 use acacia_core::Rect;
+use acacia_ui_style::PseudoElement;
 
 use crate::mounted::MountedUiInstance;
 
@@ -54,6 +56,9 @@ fn discard_context_run(state: &mut MountedUiInstance, root: u32, run_index: usiz
         state.placements.invalidate(node);
         state.inline_layout.node_boxes.remove(&node);
         state.inline_layout.fragments.remove(&node);
+        for slot in PseudoElement::BOXES {
+            state.inline_layout.generated_fragments.remove(&(node, slot));
+        }
         if let Some(mut live) = state.live_node_mut(node) {
             live.mark_local(acacia_ui_layout::DirtyFlags::PAINT_DIRTY);
         }
@@ -83,6 +88,7 @@ pub(super) fn install_context(
         .chain(formatted.shapes.keys())
         .chain(formatted.fragments.keys())
         .copied()
+        .chain(formatted.generated_fragments.keys().map(|&(owner, _)| owner))
         .collect();
     nodes.sort_unstable();
     nodes.dedup();
@@ -106,7 +112,11 @@ pub(super) fn install_context(
         rect.x += context_offset[0];
         rect.y += context_offset[1];
     }
-    for fragments in formatted.fragments.values_mut() {
+    for fragments in formatted
+        .fragments
+        .values_mut()
+        .chain(formatted.generated_fragments.values_mut())
+    {
         for fragment in fragments {
             fragment.x += context_offset[0];
             fragment.y += context_offset[1];
@@ -147,6 +157,30 @@ pub(super) fn install_context(
                 .map(|fragment| Rect {
                     x: fragment.x - global_box.x,
                     y: fragment.y - global_box.y,
+                    width: fragment.width,
+                    height: fragment.height,
+                })
+                .collect(),
+        );
+    }
+
+    // A generated box's fragments are relative to its element's box, except
+    // the context root's, which stay in the root's own space as its shape does.
+    for ((owner, slot), fragments) in formatted.generated_fragments {
+        let origin = if owner == root {
+            [0.0, 0.0]
+        } else if let Some(global_box) = global_boxes.get(&owner) {
+            [global_box.x, global_box.y]
+        } else {
+            continue;
+        };
+        state.inline_layout.generated_fragments.insert(
+            (owner, slot),
+            fragments
+                .into_iter()
+                .map(|fragment| Rect {
+                    x: fragment.x - origin[0],
+                    y: fragment.y - origin[1],
                     width: fragment.width,
                     height: fragment.height,
                 })

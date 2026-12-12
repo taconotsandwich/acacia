@@ -13,6 +13,8 @@
 use acacia_core::Rect;
 use acacia_ui_text::{FontSystem, PreparedText};
 
+use crate::systems::geometry::stacking::BoxKey;
+
 use super::edges::item_style;
 use super::format::{Formatter, InlineItem, LineEdgeSpan, shaped_line_width};
 use super::wrapping::{can_wrap_between, item_owners, prepared_of, split_items_after_line, trim_leading_space};
@@ -23,7 +25,7 @@ use super::wrapping::{can_wrap_between, item_owners, prepared_of, split_items_af
 pub(super) struct ShapingRun {
     /// The inline boxes the item is in that have horizontal margin,
     /// border or padding at their edges.
-    edged: Vec<u32>,
+    edged: Vec<BoxKey>,
     font_size: f32,
     letter_spacing: f32,
 }
@@ -47,6 +49,7 @@ pub(super) fn piece_end(runs: &[ShapingRun], start: usize) -> usize {
 }
 
 impl Formatter<'_> {
+    /// The run each of `items` shapes in.
     pub(super) fn shaping_runs(&self, items: &[InlineItem]) -> Vec<ShapingRun> {
         items
             .iter()
@@ -70,8 +73,8 @@ impl Formatter<'_> {
             .collect()
     }
 
-    /// Every inline box the items of `piece` are in, outermost first.
-    pub(super) fn piece_owners(&self, piece: &[InlineItem]) -> Vec<u32> {
+    /// Every inline box the items of `piece` are in, each once.
+    pub(super) fn piece_owners(&self, piece: &[InlineItem]) -> Vec<BoxKey> {
         let mut owners = Vec::new();
         for item in piece {
             for owner in item.effective_owners(self.state, self.root) {
@@ -121,7 +124,7 @@ impl Formatter<'_> {
     fn place_edged_slice(
         &mut self,
         slice: &mut [InlineItem],
-        owners: &[u32],
+        owners: &[BoxKey],
         global_start: usize,
         global_end: usize,
         allow_leading_break: bool,
