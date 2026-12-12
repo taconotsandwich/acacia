@@ -68,6 +68,9 @@ Package: none. Zone: dev.
    `gpu` domain.
 3. Covered means a reviewed evidence binding, not scenario-level semantic
    proof; `actions_json` says so in its `coverageModel`.
+   Performance targets such as `acacia-ui-layout`'s `ui_layout` are
+   accounted for by a target-specific exclusion in
+   `src/formal/inventory/exclusions/benchmarks.rs`.
 4. `formal-materialize` takes no paths. It clears both artifacts first
    and writes each through a temporary file, and on any failure removes
    both, so a half-written pair never survives.
