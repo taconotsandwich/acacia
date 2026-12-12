@@ -77,6 +77,8 @@ acacia-window = { path = "../acacia-window" }
 # against the manifest a video-selecting build assembles.
 acacia-ui-compiler = { path = "../acacia-ui-compiler", features = ["authoring"] }
 acacia-ui-authoring = { path = "../acacia-ui-authoring" }
+# The font system tests lay a canvas out with, as the engine's UI plugin does.
+acacia-ui-text = { path = "../acacia-ui-text" }
 acacia-audio = { path = "../acacia-audio", features = ["test-support"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 crossbeam-channel.workspace = true
