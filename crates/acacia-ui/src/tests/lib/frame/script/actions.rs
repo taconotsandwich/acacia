@@ -203,7 +203,7 @@ fn an_action_carries_its_text_in_an_arena_of_its_own() {
             .resource::<acacia_events::EngineEventQueue>()
             .ui_actions()
             .iter()
-            .any(|record| record.event.changed() == Some(UiPropertyId::TEXT)),
+            .any(|record| record.event.edited() == Some(UiPropertyId::TEXT)),
         "the producing frame has left the retained window"
     );
     assert_eq!(

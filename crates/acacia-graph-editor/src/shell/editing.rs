@@ -98,10 +98,12 @@ impl Editing {
         };
         let key = event.item_text_key()?.strip_prefix("property:")?;
         let (owner, property) = key.split_once(':')?;
+        let is_text_input =
+            event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.get();
         if matches!(
             event.what(),
             (UiEventId::Focus, UiEventPhase::Start) | (UiEventId::Press, UiEventPhase::Start)
-        ) || event.changed() == Some(UiPropertyId::TEXT)
+        ) || is_text_input
         {
             if !self
                 .fields
@@ -124,7 +126,7 @@ impl Editing {
                 draft.transition(&stamp, true, FieldEvent::Focus);
                 self.fields.draft = Some(draft);
             }
-            if event.changed() == Some(UiPropertyId::TEXT) {
+            if is_text_input {
                 let draft = self.fields.draft.as_mut()?;
                 let stamp = draft.target.stamp();
                 draft.value = event.text()?.into();

@@ -4,7 +4,7 @@
 
 use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerType};
 
-use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed};
+use super::super::publish::{invoke_pointer, pointer_facts, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
 use super::super::{field_input, reduce, split};
 use super::*;
@@ -169,6 +169,13 @@ pub(super) fn press(
                     && let Some(previous) = focus::seat_focus(state, Some(target), focus::UiFocusModality::Pointer)
                 {
                     focused = true;
+                    focus::flush_field_commit(
+                        state,
+                        stream.as_deref_mut(),
+                        routed.canvas,
+                        routed.window,
+                        routed.modifiers,
+                    );
                     push_focus_change(
                         stream.as_deref_mut(),
                         routed.canvas,
@@ -184,6 +191,13 @@ pub(super) fn press(
                 if pointer.down == Some(UiPointerButton::Primary) && !covered && focus::may_take(state.view(), None) {
                     focused = true;
                     if let Some(Some(previous)) = focus::seat_focus(state, None, focus::UiFocusModality::Pointer) {
+                        focus::flush_field_commit(
+                            state,
+                            stream.as_deref_mut(),
+                            routed.canvas,
+                            routed.window,
+                            routed.modifiers,
+                        );
                         push_focus_change(
                             stream.as_deref_mut(),
                             routed.canvas,
@@ -227,15 +241,28 @@ pub(super) fn hold(
     extend: bool,
 ) {
     for ((frame, target), position) in routed.pointers.iter().zip(routed.targets).zip(routed.positions) {
-        if let Some((owner, value)) = split::pointer(state, frame, *target, *position) {
-            push_number_changed(
-                stream.as_deref_mut(),
-                routed.canvas,
-                UiActionSource::new(state, owner),
-                routed.window,
-                routed.modifiers,
-                value,
-            );
+        match split::pointer(state, frame, *target, *position) {
+            Some(split::SplitPointerEvent::Drag(owner, value)) => {
+                push_number_input(
+                    stream.as_deref_mut(),
+                    routed.canvas,
+                    UiActionSource::new(state, owner),
+                    routed.window,
+                    routed.modifiers,
+                    value,
+                );
+            }
+            Some(split::SplitPointerEvent::Commit(owner, value)) => {
+                push_number_changed(
+                    stream.as_deref_mut(),
+                    routed.canvas,
+                    UiActionSource::new(state, owner),
+                    routed.window,
+                    routed.modifiers,
+                    value,
+                );
+            }
+            None => {}
         }
     }
 
@@ -250,23 +277,31 @@ pub(super) fn hold(
     let kind = control.and_then(|control| control_kind(state.view(), control));
 
     // Native slider drag: after a press on (or within) a slider, the press and each
-    // move while the primary button is held track the pointer across the rail, as
-    // Slint's slider follows `moved`; a pointer at rest leaves a written value alone.
+    // move while the primary button is held track the pointer across the rail, emitting
+    // live `input` events; `change` fires on release if the final value differs.
     let press = pointer.down == Some(UiPointerButton::Primary);
     let moved = pointer.delta != [0.0, 0.0];
     if (press || moved)
         && pointer.buttons.contains(UiPointerButtons::PRIMARY)
         && let (Some(slider), Some(ControlKind::Slider), Some(position)) = (control, kind, primary.position)
-        && let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0])
     {
-        push_number_changed(
-            stream,
-            routed.canvas,
-            UiActionSource::new(state, slider),
-            routed.window,
-            routed.modifiers,
-            value,
-        );
+        if press {
+            state.slider_drag_commit = Some(acacia_ui_mount::mounted::interaction::SliderDragCommit {
+                control: slider,
+                pointer: pointer.pointer,
+                initial_value: controls::control_value(state.view(), slider),
+            });
+        }
+        if let Some(value) = controls::set_slider_value_from_pointer(state, slider, position[0]) {
+            push_number_input(
+                stream,
+                routed.canvas,
+                UiActionSource::new(state, slider),
+                routed.window,
+                routed.modifiers,
+                value,
+            );
+        }
     }
 
     // Native text caret placement: the press that lands on a field seats
@@ -310,6 +345,23 @@ pub(super) fn release(
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
     let key = UiEventId::Press.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
+    if button == UiPointerButton::Primary
+        && let Some(commit) = state
+            .slider_drag_commit
+            .take_if(|commit| commit.pointer == pointer.pointer)
+    {
+        let current = controls::control_value(state.view(), commit.control);
+        if current != commit.initial_value {
+            push_number_changed(
+                stream.as_deref_mut(),
+                routed.canvas,
+                UiActionSource::new(state, commit.control),
+                routed.window,
+                routed.modifiers,
+                current,
+            );
+        }
+    }
     if button != UiPointerButton::Primary
         || !matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray)
         || dragged

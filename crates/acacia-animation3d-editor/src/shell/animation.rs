@@ -453,7 +453,7 @@ impl DraftFieldTracker {
     }
 
     pub(super) fn handle_create_name(&mut self, event: &UiActionEvent) -> Option<Result<(), String>> {
-        if event.what() == (UiEventId::Change, UiEventPhase::End) {
+        if event.what() == (UiEventId::Input, UiEventPhase::End) {
             self.name = event.text()?.to_owned();
         }
         Some(Ok(()))
@@ -473,7 +473,7 @@ impl DraftFieldTracker {
             }
             return Some(DraftFieldAction::Pending);
         }
-        if event.what() == (UiEventId::Change, UiEventPhase::End) {
+        if event.what() == (UiEventId::Input, UiEventPhase::End) {
             if let Some(value) = event.text() {
                 if seed_on_focus {
                     let draft = self

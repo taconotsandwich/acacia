@@ -342,6 +342,13 @@ pub struct MountedUiInstance {
     /// The focused field someone has typed into, which keeps that text in
     /// front of them until focus leaves it.
     pub(crate) typed_field: Option<TypedField>,
+    /// What the focused text field last committed.
+    pub(crate) focused_field_commit: Option<interaction::FocusedFieldCommit>,
+    /// The commit a field made as focus left it, published as `change` ahead
+    /// of the `blur` and `focusout` of the same move.
+    pub(crate) pending_field_commit: Option<interaction::FieldCommit>,
+    /// The slider a primary press is dragging, and the value it started at.
+    pub slider_drag_commit: Option<interaction::SliderDragCommit>,
     /// Nodes recycled since the last gesture sync so `acacia-input` forgets them.
     pub forgotten_gesture_nodes: Vec<u32>,
     /// The drag this canvas is following: what it carries, and what it is over.
@@ -475,6 +482,9 @@ impl MountedUiInstance {
             text_fields: HashMap::new(),
             pending_paste: None,
             typed_field: None,
+            focused_field_commit: None,
+            pending_field_commit: None,
+            slider_drag_commit: None,
             forgotten_gesture_nodes: Vec::new(),
             drag: DragState::default(),
             scrollbar_grab: None,

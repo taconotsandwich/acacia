@@ -115,8 +115,12 @@ pub fn set_presentation_text(
     value: &str,
 ) -> Result<bool, UiCommandError> {
     let node = element_of(state, element)?;
-    let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
-    live.write_text(value).map_err(Into::into)
+    let changed = {
+        let mut live = state.live_node_mut(node).ok_or(UiHandleRefusal::Stale)?;
+        live.write_text(value).map_err(UiCommandError::from)?
+    };
+    crate::systems::controls::field_edit::sync_committed_baseline(state, node);
+    Ok(changed)
 }
 
 /// Add or remove one class on an element.

@@ -29,6 +29,13 @@ pub(super) fn keyboard(
                 return;
             };
             if let Some(previous) = seat_focus(state, Some(target), UiFocusModality::Keyboard) {
+                focus::flush_field_commit(
+                    state,
+                    stream.as_deref_mut(),
+                    canvas,
+                    state.target_window,
+                    keyboard.modifiers,
+                );
                 push_focus_change(
                     stream.as_deref_mut(),
                     canvas,

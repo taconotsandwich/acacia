@@ -128,7 +128,11 @@ pub(crate) fn handle_tree_panel_action(
     toggle_disclosure: fn(&mut acacia_editor::session::EditorSession, &str),
 ) -> Option<Result<(), String>> {
     match (event.authored_id(), event.payload()?) {
-        (id, UiActionPayloadData::Value(_)) if id == filter_id && event.changed() == Some(UiPropertyId::TEXT) => {
+        (id, UiActionPayloadData::Value(_))
+            if id == filter_id
+                && event.what() == (UiEventId::Input, UiEventPhase::End)
+                && event.subject() == UiPropertyId::TEXT.get() =>
+        {
             let text = event.text()?.to_owned();
             session.with_session(move |session| set_filter(session, text))?;
         }

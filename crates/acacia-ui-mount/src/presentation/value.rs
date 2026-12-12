@@ -81,7 +81,9 @@ pub fn set_presentation_number(
         return Err(UiCommandError::WrongValueKind);
     }
     let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
-    Ok(set_control_value(state, node, value).is_some())
+    let changed = set_control_value(state, node, value).is_some();
+    crate::systems::controls::field_edit::sync_committed_baseline(state, node);
+    Ok(changed)
 }
 
 /// Whether a two-state control is checked.

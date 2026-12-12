@@ -15,7 +15,7 @@ use acacia_ui_api::{UiActionModifiers, UiElementId};
 use acacia_ui_text::TextAffinity;
 use acacia_window::{WindowAccessibility, WindowAccessibilityAction, WindowAccessibilityRequest};
 
-use super::publish::{invoke, push_number_changed};
+use super::publish::{invoke, push_number_changed, push_number_input};
 use super::reduce;
 use super::*;
 
@@ -132,6 +132,8 @@ fn apply(
                 return;
             }
             if let Some(previous) = seat_focus(state, target, focus::UiFocusModality::Programmatic) {
+                let mut stream = stream;
+                focus::flush_field_commit(state, stream.as_deref_mut(), entity, window, modifiers);
                 push_focus_change(
                     stream,
                     entity,
@@ -160,14 +162,11 @@ fn apply(
             }
             let value = value.clamp(f64::from(f32::MIN), f64::from(f32::MAX)) as f32;
             if let Some(value) = controls::set_control_value(state, control, value) {
-                push_number_changed(
-                    stream,
-                    entity,
-                    UiActionSource::new(state, control),
-                    window,
-                    modifiers,
-                    value,
-                );
+                let mut stream = stream;
+                let source = UiActionSource::new(state, control);
+                push_number_input(stream.as_deref_mut(), entity, source.clone(), window, modifiers, value);
+                push_number_changed(stream, entity, source, window, modifiers, value);
+                field_edit::sync_committed_baseline(state, control);
             }
         }
         WindowAccessibilityRequest::SetText(text) => {
@@ -180,17 +179,13 @@ fn apply(
             let Some(written) = reduce::replace_text(state, control, &text) else {
                 return;
             };
+            field_edit::sync_committed_baseline(state, control);
             let Some(stream) = stream else {
                 return;
             };
-            push_text_changed(
-                stream,
-                entity,
-                UiActionSource::new(state, control),
-                window,
-                modifiers,
-                &written,
-            );
+            let source = UiActionSource::new(state, control);
+            push_text_input(stream, entity, source.clone(), window, modifiers, &written);
+            push_text_changed(stream, entity, source, window, modifiers, &written);
         }
         WindowAccessibilityRequest::SetTextSelection(_) => {
             let Some(control) = nearest_interactive_control(state.view(), node) else {
@@ -223,7 +218,7 @@ fn apply(
                 return;
             };
             if let Some(stream) = stream.as_deref_mut() {
-                push_text_changed(
+                push_text_input(
                     stream,
                     entity,
                     UiActionSource::new(state, control),
@@ -235,7 +230,7 @@ fn apply(
             if let Some(before) = number_before {
                 let after = controls::control_value(state.view(), control);
                 if before != after {
-                    push_number_changed(
+                    push_number_input(
                         stream,
                         entity,
                         UiActionSource::new(state, control),

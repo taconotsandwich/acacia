@@ -359,9 +359,34 @@ pub fn push_scroll(
     scroll::wheel::rest::moved(state, node);
 }
 
-/// Publish a control's new text. The text is copied into the producing frame's
-/// arena; a frame whose arena is full publishes no action rather than one
-/// naming bytes it does not hold.
+/// Publish a control's live text edit (`input`). The text is copied into the
+/// producing frame's arena; a frame whose arena is full publishes no action
+/// rather than one naming bytes it does not hold.
+pub fn push_text_input(
+    stream: &mut UiActionSink<'_>,
+    canvas: acacia_core::Entity,
+    source: UiActionSource,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    text: &str,
+) {
+    let Some(text) = stream.push_text(text) else {
+        return;
+    };
+    push_ui_event(
+        Some(stream),
+        canvas,
+        source,
+        window,
+        UiEventKey::input(UiPropertyId::TEXT),
+        modifiers,
+        UiActionPayloadData::Value(UiValue::text(text)),
+    );
+}
+
+/// Publish a control's committed text (`change`). The text is copied into the
+/// producing frame's arena; a frame whose arena is full publishes no action
+/// rather than one naming bytes it does not hold.
 pub fn push_text_changed(
     stream: &mut UiActionSink<'_>,
     canvas: acacia_core::Entity,

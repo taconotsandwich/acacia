@@ -19,8 +19,8 @@ use crate::systems::inert::is_inert;
 use crate::systems::mount::routing_order;
 
 use super::{
-    FocusHandoff, UiFocusModality, UiFocusScopeFrame, active_trap, contains, default_focus, hand_focus, is_focusable,
-    may_take, push_focus_change, seat_focus,
+    FocusHandoff, UiFocusModality, UiFocusScopeFrame, active_trap, contains, default_focus, flush_field_commit,
+    hand_focus, is_focusable, may_take, push_focus_change, seat_focus,
 };
 
 pub(crate) fn settle_focus_after_layout(world: &mut World) {
@@ -86,7 +86,7 @@ pub fn settle(world: &mut World) {
 /// Both callers want the same act, so both call the same one.
 pub(crate) fn settle_state(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     modifiers: UiActionModifiers,
 ) {
@@ -95,6 +95,7 @@ pub(crate) fn settle_state(
         return;
     };
     let next = state.focused_node;
+    flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
     push_focus_change(
         stream,
         canvas,
@@ -113,7 +114,7 @@ pub(crate) fn settle_state(
 /// rather than a focus move, so it is published as one.
 pub fn drop_unfocusable(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: UiActionModifiers,
@@ -132,6 +133,7 @@ pub fn drop_unfocusable(
     if let Some(mut live) = state.live_node_mut(focused) {
         live.mark_dirty(DirtyFlags::PAINT_DIRTY);
     }
+    flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
     push_focus_change(stream, canvas, window, modifiers, Some(source), None);
 }
 
@@ -200,6 +202,7 @@ pub fn settle_window_owner(
         let Some(previous) = seat_focus(state, None, UiFocusModality::Programmatic) else {
             continue;
         };
+        flush_field_commit(state, stream.as_deref_mut(), other, window, modifiers);
         push_focus_change(
             stream.as_deref_mut(),
             other,
@@ -269,6 +272,7 @@ fn release_covered(
             mount.covered_focus = Some(held);
         }
         let window = state.target_window;
+        flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers(window));
         push_focus_change(
             stream.as_deref_mut(),
             canvas,
@@ -321,6 +325,7 @@ fn restore_uncovered(
         ) else {
             continue;
         };
+        flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers(window));
         push_focus_change(
             stream.as_deref_mut(),
             canvas,

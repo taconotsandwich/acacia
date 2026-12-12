@@ -1,4 +1,4 @@
-use super::publish::push_number_changed;
+use super::publish::push_number_input;
 use super::*;
 use acacia_ui_api::{UiActionCommand, UiActionPayloadData, UiOptionValue, UiValue};
 use controls::field_variant;
@@ -68,7 +68,7 @@ pub(super) fn keyboard(
     if keyboard.select_all {
         field_edit::apply_op(state, focused, TextFieldOp::SelectAll);
     }
-    report_text(
+    report_text_input(
         state,
         focused,
         stream.as_deref_mut(),
@@ -78,12 +78,12 @@ pub(super) fn keyboard(
         changed,
     );
     let pasted = apply_clipboard_frame(state, focused, window, keyboard.clipboard, frames, commands);
-    report_text(state, focused, stream.as_deref_mut(), canvas, window, modifiers, pasted);
+    report_text_input(state, focused, stream.as_deref_mut(), canvas, window, modifiers, pasted);
     let stepped = keyboard
         .history
         .map(history_from_port)
         .and_then(|step| field_edit::edit(state, focused, TextFieldOp::History(step)));
-    report_text(
+    report_text_input(
         state,
         focused,
         stream.as_deref_mut(),
@@ -92,20 +92,37 @@ pub(super) fn keyboard(
         modifiers,
         stepped,
     );
+    let mut number_handled = false;
     if !cancel_composition && !state.text_field(focused).is_some_and(TextFieldState::is_composing) {
         if number_before.is_some() && (keyboard.edit_keys.up || keyboard.edit_keys.down) {
-            let before = state.direct_text_content(focused);
+            // A spin step is an edit and a commit at once, as browsers step a
+            // number field: `input` for what it moved, then `change`.
+            let before = controls::control_value(state.view(), focused);
+            let text_before = state.direct_text_content(focused);
             field_variant::step_number(state, focused, keyboard.edit_keys.up);
-            let after = state.direct_text_content(focused);
-            report_text(
+            let text_after = state.direct_text_content(focused);
+            report_text_input(
                 state,
                 focused,
                 stream.as_deref_mut(),
                 canvas,
                 window,
                 modifiers,
-                (after != before).then(|| after.unwrap_or_default()),
+                (text_after != text_before).then(|| text_after.unwrap_or_default()),
             );
+            let after = controls::control_value(state.view(), focused);
+            if after != before {
+                push_number_input(
+                    stream.as_deref_mut(),
+                    canvas,
+                    UiActionSource::new(state, focused),
+                    window,
+                    modifiers,
+                    after,
+                );
+            }
+            commit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+            number_handled = true;
         }
         if allow_escape_cancel && keyboard.cancel && field_variant::is_search(state.view(), focused) {
             let before = state.direct_text_content(focused);
@@ -137,7 +154,7 @@ pub(super) fn keyboard(
                     .any(|event| matches!(event, UiInputTextEvent::Committed(text) if text.contains(['\r', '\n'])));
                 if !delivered {
                     let changed = field_edit::edit(state, focused, TextFieldOp::Commit("\n"));
-                    report_text(
+                    report_text_input(
                         state,
                         focused,
                         stream.as_deref_mut(),
@@ -148,26 +165,19 @@ pub(super) fn keyboard(
                     );
                 }
             } else {
-                let before = state.direct_text_content(focused);
+                // Enter commits a single-line field, and Control+Enter a
+                // multi-line one: `change` first, then `submit`.
                 field_variant::finish_number(state, focused);
-                let after = state.direct_text_content(focused);
-                report_text(
-                    state,
-                    focused,
-                    stream.as_deref_mut(),
-                    canvas,
-                    window,
-                    modifiers,
-                    (after != before).then(|| after.unwrap_or_default()),
-                );
+                commit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
                 submit(state, focused, stream.as_deref_mut(), canvas, window, modifiers);
+                number_handled = true;
             }
         }
     }
-    if let Some(before) = number_before {
+    if !number_handled && let Some(before) = number_before {
         let after = controls::control_value(state.view(), focused);
         if before != after {
-            push_number_changed(
+            push_number_input(
                 stream,
                 canvas,
                 UiActionSource::new(state, focused),
@@ -180,7 +190,28 @@ pub(super) fn keyboard(
     escape_consumed
 }
 
-fn report_text(
+fn report_text_input(
+    state: &MountedUiInstance,
+    focused: u32,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    modifiers: acacia_ui_api::UiActionModifiers,
+    changed: Option<String>,
+) {
+    if let (Some(text), Some(stream)) = (changed, stream) {
+        push_text_input(
+            stream,
+            canvas,
+            UiActionSource::new(state, focused),
+            window,
+            modifiers,
+            &text,
+        );
+    }
+}
+
+fn report_text_change(
     state: &MountedUiInstance,
     focused: u32,
     stream: Option<&mut UiActionSink<'_>>,
@@ -198,6 +229,21 @@ fn report_text(
             modifiers,
             &text,
         );
+    }
+}
+
+/// Publish `change` for what the focused field `control` holds that differs
+/// from its last commit.
+fn commit(
+    state: &mut MountedUiInstance,
+    control: u32,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    window: WindowId,
+    modifiers: acacia_ui_api::UiActionModifiers,
+) {
+    if let Some(commit) = field_edit::commit_focused_field(state, control) {
+        focus::push_field_commit(stream, canvas, window, modifiers, commit);
     }
 }
 
@@ -234,7 +280,7 @@ fn submit(
 fn clear(
     state: &mut MountedUiInstance,
     control: u32,
-    stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: WindowId,
     modifiers: acacia_ui_api::UiActionModifiers,
@@ -253,7 +299,19 @@ fn clear(
             ..TextEditKeys::default()
         }),
     );
-    report_text(state, control, stream, canvas, window, modifiers, changed);
+    if let Some(text) = changed {
+        report_text_input(
+            state,
+            control,
+            stream.as_deref_mut(),
+            canvas,
+            window,
+            modifiers,
+            Some(text.clone()),
+        );
+        report_text_change(state, control, stream, canvas, window, modifiers, Some(text));
+        field_edit::sync_committed_baseline(state, control);
+    }
 }
 
 pub(super) fn menu_edit(
@@ -300,7 +358,7 @@ pub(super) fn menu_edit(
             None
         }
     };
-    report_text(state, focused, stream, canvas, window, modifiers, changed);
+    report_text_input(state, focused, stream, canvas, window, modifiers, changed);
 }
 
 pub(super) fn pointer_clear(

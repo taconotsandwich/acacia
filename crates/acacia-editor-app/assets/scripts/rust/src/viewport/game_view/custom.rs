@@ -74,8 +74,8 @@ impl CustomEditor {
         match (event.authored_id(), event.what()) {
             (
                 "game-custom-label" | "game-custom-width" | "game-custom-height",
-                (UiEventId::Change, UiEventPhase::End),
-            ) if event.changed() == Some(UiPropertyId::TEXT) => {
+                (UiEventId::Input, UiEventPhase::End),
+            ) if event.subject() == UiPropertyId::TEXT.get() => {
                 let value = event.text()?.to_owned();
                 match event.authored_id() {
                     "game-custom-label" => draft.label = value,

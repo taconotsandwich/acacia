@@ -26,7 +26,7 @@ impl Rename {
             return Some(Ok(()));
         }
         match event.what() {
-            (UiEventId::Change, UiEventPhase::End) if event.changed() == Some(UiPropertyId::TEXT) => {
+            (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.get() => {
                 self.draft = Some(event.text()?.to_owned());
             }
             (UiEventId::Submit, UiEventPhase::End) | (UiEventId::Focus, UiEventPhase::End) => {

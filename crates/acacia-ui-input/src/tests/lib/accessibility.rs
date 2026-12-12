@@ -132,7 +132,7 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
-        .map(|record| (record.event.what(), record.event.changed()))
+        .map(|record| (record.event.what(), record.event.edited()))
         .collect();
     assert_eq!(
         published,
@@ -140,7 +140,9 @@ fn what_the_platform_asks_is_what_an_ordinary_interaction_does() {
             ((UiEventId::Focus, UiEventPhase::Start), None),
             ((UiEventId::FocusIn, UiEventPhase::End), None),
             ((UiEventId::Command, UiEventPhase::End), None),
+            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
             ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT)),
             ((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT)),
         ]
     );
@@ -174,12 +176,15 @@ fn a_value_the_platform_sets_reaches_a_number_field_and_no_control_without_one()
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= cursor)
-        .map(|record| (record.node, record.event.what(), record.event.changed()))
+        .map(|record| (record.node, record.event.what(), record.event.edited()))
         .collect();
     assert_eq!(
         published,
-        vec![(count, (UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE))],
-        "the number field publishes its change, and a toggle holds no number to set"
+        vec![
+            (count, (UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+            (count, (UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+        ],
+        "the number field publishes its input and change, and a toggle holds no number to set"
     );
 }
 
@@ -397,11 +402,11 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= edit_cursor)
-        .map(|record| (record.event.what(), record.event.changed()))
+        .map(|record| (record.event.what(), record.event.edited()))
         .collect();
     assert_eq!(
         edit_events,
-        vec![((UiEventId::Change, UiEventPhase::End), Some(UiPropertyId::TEXT))]
+        vec![((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT))]
     );
 
     // Undo steps back through the same history recorded by keyboard edits.
@@ -541,9 +546,15 @@ fn set_text_selection_and_replace_selected_text_use_keyboard_edit_path() {
         .ui_actions()
         .iter()
         .filter(|record| record.event.sequence >= num_cursor)
-        .map(|record| record.event.changed())
+        .map(|record| (record.event.what(), record.event.edited()))
         .collect();
-    assert_eq!(num_events, vec![Some(UiPropertyId::TEXT), Some(UiPropertyId::VALUE)]);
+    assert_eq!(
+        num_events,
+        vec![
+            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::TEXT)),
+            ((UiEventId::Input, UiEventPhase::End), Some(UiPropertyId::VALUE)),
+        ]
+    );
 
     // Textarea accepts multi-line selection across runs and newline replacement.
     ask(

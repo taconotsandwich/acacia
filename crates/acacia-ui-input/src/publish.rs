@@ -66,7 +66,7 @@ pub(super) fn keyboard_target(
 
 fn invoke_text_input(
     state: &mut MountedUiInstance,
-    stream: Option<&mut UiActionSink<'_>>,
+    mut stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,
     window: acacia_window::WindowId,
     modifiers: UiActionModifiers,
@@ -77,6 +77,7 @@ fn invoke_text_input(
         && focus::may_take(state.view(), Some(target))
         && let Some(previous) = focus::seat_focus(state, Some(target), modality)
     {
+        focus::flush_field_commit(state, stream.as_deref_mut(), canvas, window, modifiers);
         focus::push_focus_change(
             stream,
             canvas,
@@ -226,10 +227,20 @@ pub(super) fn invoke(
         // Native toggle: invoking a two-state control flips it.
         Some(ControlKind::Toggle) => {
             let checked = controls::toggle_checked(state, control);
+            let source = UiActionSource::new(state, control);
+            push_ui_event(
+                stream.as_deref_mut(),
+                canvas,
+                source.clone(),
+                window,
+                UiEventKey::input(UiPropertyId::VALUE),
+                modifiers,
+                UiActionPayloadData::Value(UiValue::boolean(checked)),
+            );
             push_ui_event(
                 stream,
                 canvas,
-                UiActionSource::new(state, control),
+                source,
                 window,
                 UiEventKey::change(UiPropertyId::VALUE),
                 modifiers,
@@ -314,10 +325,20 @@ fn select_radio(
     let Some(text) = stream.push_text(&value) else {
         return;
     };
+    let source = UiActionSource::new(state, group);
     push_ui_event(
         Some(stream),
         canvas,
-        UiActionSource::new(state, group),
+        source.clone(),
+        window,
+        UiEventKey::input(UiPropertyId::VALUE),
+        modifiers,
+        UiActionPayloadData::Value(UiValue::text(text)),
+    );
+    push_ui_event(
+        Some(stream),
+        canvas,
+        source,
         window,
         UiEventKey::change(UiPropertyId::VALUE),
         modifiers,
@@ -325,7 +346,27 @@ fn select_radio(
     );
 }
 
-/// Publish a control's new numeric value.
+/// Publish a control's live numeric edit (`input`).
+pub(super) fn push_number_input(
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: acacia_core::Entity,
+    source: UiActionSource,
+    window: acacia_window::WindowId,
+    modifiers: UiActionModifiers,
+    value: f32,
+) {
+    push_ui_event(
+        stream,
+        canvas,
+        source,
+        window,
+        UiEventKey::input(UiPropertyId::VALUE),
+        modifiers,
+        UiActionPayloadData::Value(UiValue::new(UiValueData::Number(f64::from(value)))),
+    );
+}
+
+/// Publish a control's committed numeric value (`change`).
 pub(super) fn push_number_changed(
     stream: Option<&mut UiActionSink<'_>>,
     canvas: acacia_core::Entity,

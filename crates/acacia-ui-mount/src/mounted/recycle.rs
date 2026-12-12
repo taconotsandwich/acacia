@@ -88,6 +88,27 @@ impl MountedUiInstance {
         if self.typed_field.as_ref().is_some_and(|typed| holds(typed.control)) {
             self.typed_field = None;
         }
+        if self
+            .focused_field_commit
+            .as_ref()
+            .is_some_and(|commit| holds(commit.control))
+        {
+            self.focused_field_commit = None;
+        }
+        if self
+            .pending_field_commit
+            .as_ref()
+            .is_some_and(|commit| holds(commit.control))
+        {
+            self.pending_field_commit = None;
+        }
+        if self
+            .slider_drag_commit
+            .as_ref()
+            .is_some_and(|commit| holds(commit.control))
+        {
+            self.slider_drag_commit = None;
+        }
         self.pending_selections.retain(|pending| !holds(pending.element));
         self.pending_text_selections.retain(|pending| !holds(pending.control));
         self.pending_details_toggles.retain(|&(details, _)| !holds(details));

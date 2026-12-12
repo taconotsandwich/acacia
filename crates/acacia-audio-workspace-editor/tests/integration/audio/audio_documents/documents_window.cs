@@ -39,11 +39,11 @@ public sealed class AudioDocumentsWindow : EditorWindow
         gui.Load("assets/editor/AudioDocuments.html");
         gui.OnAction("audio-new-name", action =>
         {
-            if (action.Is(UiEventId.Change) && action.Payload is UiActionPayload.Value { Data: UiValue.Text text }) newName = text.Value;
+            if (action.Is(UiEventId.Input) && action.Payload is UiActionPayload.Value { Data: UiValue.Text text }) newName = text.Value;
         });
         gui.OnAction("audio-source-text", action =>
         {
-            if (action.Is(UiEventId.Change) && action.Payload is UiActionPayload.Value { Data: UiValue.Text text })
+            if (action.Is(UiEventId.Input) && action.Payload is UiActionPayload.Value { Data: UiValue.Text text })
             {
                 diagnostics = "";
                 draft = text.Value == saved ? null : text.Value;

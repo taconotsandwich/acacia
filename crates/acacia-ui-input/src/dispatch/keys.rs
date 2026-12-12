@@ -2,7 +2,7 @@
 
 use acacia_ui_api::{UiActionModifiers, UiValue};
 
-use super::super::publish::{invoke, keyboard_target, push_number_changed};
+use super::super::publish::{invoke, keyboard_target, push_number_changed, push_number_input};
 use super::super::routing::RoutedFrame;
 use super::super::scrolling::Scrolling;
 use super::super::{collection, field_input, navigate, panels, select, split};
@@ -109,28 +109,18 @@ pub(super) fn route(
 
     panels::keyboard(state, stream.as_deref_mut(), entity, keyboard);
     if let Some((owner, value)) = split::keyboard(state, keyboard) {
-        push_number_changed(
-            stream.as_deref_mut(),
-            entity,
-            UiActionSource::new(state, owner),
-            window,
-            modifiers,
-            value,
-        );
+        let source = UiActionSource::new(state, owner);
+        push_number_input(stream.as_deref_mut(), entity, source.clone(), window, modifiers, value);
+        push_number_changed(stream.as_deref_mut(), entity, source, window, modifiers, value);
     }
 
     let step = keyboard.step.map(step_op_from_port);
     if let (Some(op), Some(focused)) = (step, state.focused_node) {
         let is_slider = control_kind(state.view(), focused) == Some(ControlKind::Slider) && !state.is_disabled(focused);
         if is_slider && let Some(value) = controls::step_slider_value(state, focused, op) {
-            push_number_changed(
-                stream.as_deref_mut(),
-                entity,
-                UiActionSource::new(state, focused),
-                window,
-                modifiers,
-                value,
-            );
+            let source = UiActionSource::new(state, focused);
+            push_number_input(stream.as_deref_mut(), entity, source.clone(), window, modifiers, value);
+            push_number_changed(stream.as_deref_mut(), entity, source, window, modifiers, value);
         }
     }
 

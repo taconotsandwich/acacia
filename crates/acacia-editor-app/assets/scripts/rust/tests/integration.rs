@@ -109,7 +109,7 @@ fn type_field(app: &mut App, entity: acacia_core::Entity, source: &acacia_ui_mou
         entity,
         source.clone(),
         0,
-        acacia_ui_api::UiEventKey::change(acacia_ui_api::UiPropertyId::TEXT),
+        acacia_ui_api::UiEventKey::input(acacia_ui_api::UiPropertyId::TEXT),
         acacia_ui_api::UiActionModifiers::EMPTY,
         acacia_ui_api::UiActionPayload::new(acacia_ui_api::UiActionPayloadData::Value(acacia_ui_api::UiValue::text(
             value

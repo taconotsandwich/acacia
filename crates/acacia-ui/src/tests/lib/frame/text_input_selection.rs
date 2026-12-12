@@ -364,10 +364,15 @@ fn typing_over_a_selection_publishes_the_text_alone() {
         canvas(&world, entity).direct_text_content(input).as_deref(),
         Some("abcdez")
     );
-    assert_eq!(change_count(&world, cursor, UiPropertyId::TEXT), 1);
+    assert_eq!(action_count(&world, cursor, (UiEventId::Input, UiEventPhase::End)), 1);
+    assert_eq!(
+        change_count(&world, cursor, UiPropertyId::TEXT),
+        0,
+        "typing is an edit, committed only on Enter or blur"
+    );
     assert_eq!(
         change_count(&world, cursor, UiPropertyId::TEXT_SELECTION),
         0,
-        "the caret an edit moves is reported by the text change"
+        "the caret an edit moves is reported by the text input"
     );
 }

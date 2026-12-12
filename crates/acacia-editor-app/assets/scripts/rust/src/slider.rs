@@ -109,7 +109,7 @@ impl Slider {
                 return None;
             }
             return Some(match event.what() {
-                (UiEventId::Change, UiEventPhase::End) if event.changed() == Some(UiPropertyId::TEXT) => {
+                (UiEventId::Input, UiEventPhase::End) if event.subject() == UiPropertyId::TEXT.get() => {
                     self.draft = event.text()?.into();
                     ValueEffect::default()
                 }
@@ -135,7 +135,7 @@ impl Slider {
         ) {
             return self.cancel(context);
         }
-        if event.changed() == Some(UiPropertyId::VALUE) {
+        if event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::VALUE.get() {
             if self.cancelled || self.edit.editing {
                 return Some(ValueEffect::default());
             }

@@ -139,7 +139,9 @@ impl Editing {
     pub(super) fn handle(&mut self, event: &UiActionEvent, session: &SessionHandle) -> Option<Result<(), String>> {
         let kind = Kind::from_id(event.authored_id())?;
         let field = kind.field(&session.read().snapshot);
-        if event.what() == (UiEventId::Focus, UiEventPhase::Start) || event.changed() == Some(UiPropertyId::TEXT) {
+        if event.what() == (UiEventId::Focus, UiEventPhase::Start)
+            || (event.what() == (UiEventId::Input, UiEventPhase::End) && event.subject() == UiPropertyId::TEXT.get())
+        {
             if !field.editable {
                 return Some(Ok(()));
             }

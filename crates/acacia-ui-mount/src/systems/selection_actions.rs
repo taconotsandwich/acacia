@@ -14,6 +14,39 @@ pub fn publish(
     selection: &MountedSelection,
     modifiers: UiActionModifiers,
 ) {
+    publish_with_key(state, stream, canvas, element, selection, modifiers, UiEventKey::change);
+}
+
+/// Publish `<select>` selection edits: `input` followed immediately by `change`.
+pub fn publish_select(
+    state: &MountedUiInstance,
+    mut stream: Option<&mut UiActionSink<'_>>,
+    canvas: Entity,
+    element: u32,
+    selection: &MountedSelection,
+    modifiers: UiActionModifiers,
+) {
+    publish_with_key(
+        state,
+        stream.as_deref_mut(),
+        canvas,
+        element,
+        selection,
+        modifiers,
+        UiEventKey::input,
+    );
+    publish_with_key(state, stream, canvas, element, selection, modifiers, UiEventKey::change);
+}
+
+fn publish_with_key(
+    state: &MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    canvas: Entity,
+    element: u32,
+    selection: &MountedSelection,
+    modifiers: UiActionModifiers,
+    make_key: fn(UiPropertyId) -> UiEventKey,
+) {
     let Some(stream) = stream else {
         return;
     };
@@ -36,22 +69,22 @@ pub fn publish(
     // change: the position when there is one, and the keys when there are any.
     // A selection that holds neither still reports its keys, so clearing one
     // is not silent.
-    let mut changed = |property: UiPropertyId, value: UiValue| {
+    let mut emit = |property: UiPropertyId, value: UiValue| {
         super::push_ui_event(
             Some(&mut *stream),
             canvas,
             super::UiActionSource::new(state, element),
             state.target_window,
-            UiEventKey::change(property),
+            make_key(property),
             modifiers,
             UiActionPayloadData::Value(value),
         );
     };
     if let Some(index) = selection.index {
-        changed(UiPropertyId::SELECTED_INDEX, UiValue::integer(index));
+        emit(UiPropertyId::SELECTED_INDEX, UiValue::integer(index));
     }
     if selection.index.is_none() || !selection.keys.is_empty() {
-        changed(
+        emit(
             UiPropertyId::SELECTED_KEYS,
             UiValue::new(UiValueData::CollectionKeys(keys)),
         );

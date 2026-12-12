@@ -398,7 +398,7 @@ impl Action {
         let mut writer = UiMessageWriter::new(UiMessageRootKind::ActionBatch);
         let text = writer.push_str(text).unwrap();
         let payload = UiActionPayload::new(UiActionPayloadData::Value(UiValue::text(text)));
-        let event = action_event(&mut writer, 0, UiEventKey::change(UiPropertyId::TEXT), id, payload);
+        let event = action_event(&mut writer, 0, UiEventKey::input(UiPropertyId::TEXT), id, payload);
         Self::of(writer, event)
     }
 
@@ -444,7 +444,7 @@ fn read_actions(actions: &[QueuedAction], cursor: u64) -> Vec<u8> {
                 action_event(
                     &mut writer,
                     sequence,
-                    UiEventKey::change(UiPropertyId::TEXT),
+                    UiEventKey::input(UiPropertyId::TEXT),
                     id,
                     payload,
                 )

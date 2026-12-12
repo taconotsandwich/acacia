@@ -16,10 +16,12 @@ Package: `acacia-ui`. Zone: runtime.
 - Binds each pressed pointer to the element it pressed, and decides
   what a press, release, drag, wheel or pan means there.
 - Drives native controls, text fields (keys, selection, IME claims,
-  clipboard), selects, trees, tables, tabs and split views. A select
-  with `appearance: auto` and no `multiple` opens the OS picker through
-  `WindowMenus` where menus are native, and its authored picker
-  elsewhere.
+  clipboard), selects, trees, tables, tabs and split views. Live user
+  edits emit `input`, while commits (blur before `blur`/`focusout`, Enter
+  before `submit`, range/split release, immediate select/checkbox/radio
+  commits) emit `change`. A select with `appearance: auto` and no
+  `multiple` opens the OS picker through `WindowMenus` where menus are
+  native, and its authored picker elsewhere.
 - Publishes semantic actions and reports focus, text input, modal state
   and cursor requests back onto the port as `UiWindowReport`s.
 - Carries out platform accessibility requests through the same
