@@ -92,7 +92,7 @@ fn replacing_the_skeleton_alone_reaches_a_clip_authored_for_it() {
         project_dir.join("assets/walk.acaciadata"),
         format!(
             r#"type = "acacia.animation3d.animationclip3d"
-schema = "acacia.animation_clip_3d.v1"
+schema = "acacia.animation_clip_3d"
 duration = 1.0
 sample_rate = 30.0
 skeleton = "{skeleton}"

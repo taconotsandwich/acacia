@@ -44,7 +44,7 @@ impl AnimationClip3D {
             let end = (f64::from(seconds) * (index + 1) as f64).min(f64::from(self.duration)) as f32;
             let segment = ClipSegment {
                 magic: 0x414e_5347,
-                version: 2,
+                version: CLIP_SEGMENT_VERSION,
                 start,
                 end,
                 tracks: source.window(start, end)?,

@@ -31,7 +31,7 @@ pub(super) fn nodes() -> Vec<NodeKindDescriptor> {
     .into_iter()
     .map(|(key, title, category)| NodeKindDescriptor {
         reference: descriptor(key).expect("static animation node descriptor"),
-        version: 1,
+        version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         title: title.into(),
         category: category.into(),
         icon: None,

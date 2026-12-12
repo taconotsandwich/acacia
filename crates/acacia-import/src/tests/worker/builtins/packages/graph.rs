@@ -33,13 +33,7 @@ fn register_graph_importers_enables_domain_compilers_only_when_graph_package_is_
     let assets = dir.path().join("assets");
     fs::create_dir(&assets).expect("create assets");
     let source = assets.join("shader.acaciadata");
-    fs::write(
-        &source,
-        "type = \"Graph\"\nschema = \"acacia.graph.v1\"\nformat_version = 1\n\
-         graph_id = \"11111111-1111-4111-8111-111111111111\"\ndomain = \"acacia.shader\"\n\
-         domain_version = 1\n",
-    )
-    .expect("write shader graph");
+    fs::write(&source, include_bytes!("shader_graph.acaciadata")).expect("write shader graph");
     let source_key = AssetKey::project("assets/shader.acaciadata").unwrap();
     let asset_id = AssetId::new();
     let request = ImportAnalyzeRequest::new(

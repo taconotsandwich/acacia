@@ -33,7 +33,7 @@ use acacia_import_core::source::AcaciaDataSource;
 use acacia_import_core::typed_data::{TypedDataImporter, import_analysis};
 
 const GRAPH_SOURCE_TYPE_NAME: &str = "Graph";
-const GRAPH_HANDLER_VERSION: &str = "1";
+const GRAPH_HANDLER_VERSION: &str = "0";
 const GRAPH_VIEW_OUTPUT_NAME: &str = "view.acaciadata";
 
 /// Bakes authored `type = "Graph"` sources with the compiler of each source's

@@ -23,7 +23,7 @@ pub(crate) use validation::skeleton_signature;
 #[path = "tests/retarget/mod.rs"]
 mod tests;
 
-const FORMAT_VERSION: u32 = 1;
+const FORMAT_VERSION: u32 = 0;
 
 /// An authored hierarchy path. Names are resolved only when compiling the map.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

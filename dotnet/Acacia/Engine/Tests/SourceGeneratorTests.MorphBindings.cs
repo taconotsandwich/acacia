@@ -7,13 +7,8 @@ namespace Acacia.Engine.Tests;
 
 public partial class SourceGeneratorTests
 {
-    // Signature of the two-target set used below. The Rust importer and the
-    // runtime hash the same bytes, so this literal is the cross-language
-    // contract and must not drift with a refactor of the generator.
-    private const ulong LapwingHeadSignature = 5149187381057216978UL;
-
-    // Signature of a binding with no targets: the domain prefix on its own.
-    private const ulong EmptyBindingSignature = 2182486088686655524UL;
+    private const ulong LapwingHeadSignature = 0xced0_d0d5_394b_b988UL;
+    private const ulong EmptyBindingSignature = 0x3ce1_3c42_c668_bb73UL;
 
     private const string LapwingHeadDescriptor = """
 type = "acacia.animation3d.morphbinding"

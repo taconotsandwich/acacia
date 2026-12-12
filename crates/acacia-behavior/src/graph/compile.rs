@@ -1,6 +1,6 @@
 use crate::{BtNodeKind, LeafKind};
 
-use super::binary::{self, RawBtNode, RawFsmRegion, RawGraph, RawRegionBody};
+use super::binary::{self, BEHAVIOR_GRAPH_VERSION, RawBtNode, RawFsmRegion, RawGraph, RawRegionBody};
 use super::source::RegionSource;
 use super::{
     BehaviorGraph, BtNode, FsmRegion, FsmState, FsmTransition, GraphSource, LeafId, LeafRequirement, Region,
@@ -13,7 +13,7 @@ const MAX_REFERENCE_DEPTH: usize = 1024;
 pub enum GraphError {
     #[error("behavior graph blob has an unexpected magic header")]
     InvalidMagic,
-    #[error("unsupported behavior graph blob version {0}; expected v2")]
+    #[error("unsupported behavior graph blob version {0}; expected {BEHAVIOR_GRAPH_VERSION}")]
     UnsupportedVersion(u16),
     #[error("behavior graph blob ended unexpectedly")]
     UnexpectedEnd,

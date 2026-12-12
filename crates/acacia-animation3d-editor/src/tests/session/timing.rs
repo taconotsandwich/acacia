@@ -74,7 +74,7 @@ fn session_animation_clip3d_sample_rate_edit_rewrites_asset_and_refreshes_surfac
     std::fs::write(
         &source,
         "type = \"acacia.animation3d.animationclip3d\"\n\
-             schema = \"acacia.animation_clip_3d.v1\"\n\
+             schema = \"acacia.animation_clip_3d\"\n\
              duration = 1.0\n\
              sample_rate = 24.0\n\
              loop_mode = \"Loop\"\n",

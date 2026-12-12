@@ -2,8 +2,8 @@ use acacia_core::PortDirection;
 use acacia_graph::{DescriptorRef, descriptor};
 
 pub const AUDIO_GRAPH_DOMAIN_KEY: &str = "acacia.audio";
-pub const AUDIO_GRAPH_DOMAIN_VERSION: u32 = 1;
-pub const AUDIO_GRAPH_COMPILER_VERSION: &str = "audio-source-graph-v1";
+pub const AUDIO_GRAPH_DOMAIN_VERSION: u32 = 0;
+pub const AUDIO_GRAPH_COMPILER_VERSION: &str = "audio-source-graph";
 
 pub fn audio_graph_domain() -> DescriptorRef {
     descriptor(AUDIO_GRAPH_DOMAIN_KEY).expect("static Audio Graph domain key is valid")

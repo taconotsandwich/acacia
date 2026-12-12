@@ -34,7 +34,7 @@ impl TypedDataImporter for MotionDatabaseImporter {
     /// bakes the database again.
     fn action(&self) -> String {
         format!(
-            "type:{MOTION_DATABASE_TYPE_NAME}:{MOTION_DATABASE_ACTION}-v{}",
+            "type:{MOTION_DATABASE_TYPE_NAME}:{MOTION_DATABASE_ACTION}:{}",
             acacia_animation3d::motion_matching::builder::BUILDER_VERSION
         )
     }

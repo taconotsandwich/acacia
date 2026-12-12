@@ -52,7 +52,7 @@ fn list_fixture(schemas: Vec<GraphSchema>) -> ListFixture {
     let mut node = GraphNode {
         id,
         kind: descriptor("test.editor.node").unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [12.0, 24.0],
         authored_size: None,
         parent: None,

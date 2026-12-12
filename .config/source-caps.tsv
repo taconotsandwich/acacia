@@ -1301,7 +1301,7 @@ dotnet/Acacia/Engine/Terrain3D/Terrain3D.SamplingAndTiles.cs	-	7
 dotnet/Acacia/Engine/Terrain3D/Terrain3D.cs	-	9
 dotnet/Acacia/Engine/Terrain3D/TerrainSettings.cs	-	1
 dotnet/Acacia/Engine/Tests/AgentBrainFixtures.cs	-	2
-dotnet/Acacia/Engine/Tests/AnimationGraphApiTests.cs	-	15
+dotnet/Acacia/Engine/Tests/AnimationGraphApiTests.cs	-	14
 dotnet/Acacia/Engine/Tests/AnimationNativeWorld.cs	-	3
 dotnet/Acacia/Engine/Tests/AnimationPlaybackTests.cs	-	1
 dotnet/Acacia/Engine/Tests/AnimationPropertyGeneratorTests.cs	-	7

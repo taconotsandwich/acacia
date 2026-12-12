@@ -2,7 +2,7 @@ use acacia_graph::{DescriptorRef, descriptor};
 
 use crate::graph::ANIMATION_GRAPH_DOMAIN_KEY;
 
-pub const ANIMATION_GRAPH_DOMAIN_VERSION: u32 = 1;
+pub const ANIMATION_GRAPH_DOMAIN_VERSION: u32 = 0;
 pub const ANIMATION_GRAPH_COMPILER_VERSION: &str = "animation-graph-source-nodes";
 
 pub fn animation_graph_domain() -> DescriptorRef {

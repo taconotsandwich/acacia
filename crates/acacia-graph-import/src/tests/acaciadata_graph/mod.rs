@@ -224,13 +224,16 @@ fn wrong_graph_schema_never_falls_through_to_copy() {
     let context = graph_context(&temp);
     let invalid = String::from_utf8(MINIMAL_GRAPH.to_vec())
         .unwrap()
-        .replace("acacia.graph.v1", &format!("acacia.graph.v{}", u32::MAX));
+        .replace(acacia_graph::GRAPH_SCHEMA, "vendor.graph");
     fs::write(context.source_path(), invalid).unwrap();
     let importer = GraphImporter::new(GraphCompilerRegistry::new());
 
     let error = import_graph(&importer, &context)
         .expect_err("wrong Graph schema must fail")
         .to_string();
-    assert!(error.contains("schema must be 'acacia.graph.v1'"), "{error}");
+    assert!(
+        error.contains(&format!("schema must be '{}'", acacia_graph::GRAPH_SCHEMA)),
+        "{error}"
+    );
     assert!(!Path::new(&context.output_path(context.asset_id())).exists());
 }

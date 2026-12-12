@@ -12,7 +12,7 @@ namespace Acacia.SourceGenerator
     public sealed class MorphBindingsGenerator : IIncrementalGenerator
     {
         private const string MorphBindingType = "acacia.animation3d.morphbinding";
-        private const string BindingDomain = "Acacia.MorphBinding:v1\0";
+        private const string BindingDomain = "Acacia.MorphBinding\0";
 
         private static readonly DiagnosticDescriptor InvalidDescriptor = new DiagnosticDescriptor(
             "ACACIA401",

@@ -15,7 +15,7 @@ use crate::skeleton::Skeleton;
 
 /// Revision of what the builder bakes. Import actions name it, so bump it
 /// whenever the same inputs would bake different bytes.
-pub const BUILDER_VERSION: u32 = 1;
+pub const BUILDER_VERSION: u32 = 0;
 
 /// Feature settings of a database bake, as authored in its source.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

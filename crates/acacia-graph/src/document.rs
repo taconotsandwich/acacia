@@ -6,8 +6,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::{EdgeId, GraphId, GraphValue, GroupId, NodeId, NoteId, OpaqueTable, PortId, PropertyMap, VariableId};
 
-pub const GRAPH_FORMAT_VERSION: u32 = 1;
-pub const GRAPH_SCHEMA: &str = "acacia.graph.v1";
+pub const GRAPH_FORMAT_VERSION: u32 = 0;
+
+/// The version used by the built-in node kind descriptors.
+pub const BUILTIN_NODE_KIND_VERSION: u32 = 0;
+pub const GRAPH_SCHEMA: &str = "acacia.graph";
 pub const GRAPH_SOURCE_TYPE: &str = "Graph";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

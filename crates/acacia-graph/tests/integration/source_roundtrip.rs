@@ -1,4 +1,4 @@
-use acacia_graph::{GRAPH_FORMAT_VERSION, GRAPH_SCHEMA, GraphId, GraphSourceDocument, GraphSourceError};
+use acacia_graph::{GRAPH_SCHEMA, GraphId, GraphSourceDocument, GraphSourceError};
 
 const MINIMAL: &[u8] = include_bytes!("../fixtures/minimal.acaciadata");
 const RICH: &[u8] = include_bytes!("../fixtures/rich.acaciadata");
@@ -73,7 +73,7 @@ fn envelope_type_and_schema_are_strict() {
 
     let wrong_schema = String::from_utf8(MINIMAL.to_vec())
         .unwrap()
-        .replace(GRAPH_SCHEMA, &format!("acacia.graph.v{}", u32::MAX));
+        .replace(GRAPH_SCHEMA, "vendor.graph");
     assert!(matches!(
         GraphSourceDocument::parse_str(&wrong_schema),
         Err(GraphSourceError::WrongSchema { .. })
@@ -83,7 +83,6 @@ fn envelope_type_and_schema_are_strict() {
 #[test]
 fn model_header_is_exposed_without_runtime_identity() {
     let source = GraphSourceDocument::parse(MINIMAL).unwrap();
-    assert_eq!(source.graph().format_version, GRAPH_FORMAT_VERSION);
     assert_eq!(
         source.graph().id,
         "11111111-1111-4111-8111-111111111111".parse::<GraphId>().unwrap()

@@ -284,8 +284,7 @@ public class AnimationGraphApiTests
             steeringHalfLife: 0.4f));
 
         // The Rust decoder test reads the same file: both writers must agree byte for byte.
-        var fixture = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "animation-graph-motion-match.bin"));
-        Assert.Equal(fixture, AnimationGraphBinary.Write(graph.Build()));
+        CheckSharedFixture("animation-graph-motion-match.bin", AnimationGraphBinary.Write(graph.Build()));
     }
 
     [Fact]
@@ -363,8 +362,16 @@ public class AnimationGraphApiTests
             new AnimationFullBodyIKSolverSettings(10, 1.2f, false, 60f, 1.1f, FullBodyIKRootBehavior.Pinned)));
 
         // The Rust decoder test reads the same file: both writers must agree byte for byte.
-        var fixture = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "animation-graph-ik.bin"));
-        Assert.Equal(fixture, AnimationGraphBinary.Write(graph.Build()));
+        CheckSharedFixture("animation-graph-ik.bin", AnimationGraphBinary.Write(graph.Build()));
+    }
+
+    private static void CheckSharedFixture(string name, byte[] bytes)
+    {
+        var output = System.Environment.GetEnvironmentVariable("ACACIA_ANIMATION_GRAPH_FIXTURE_DIR");
+        if (output is not null)
+            File.WriteAllBytes(Path.Combine(output, name), bytes);
+        var directory = output ?? Path.Combine(AppContext.BaseDirectory, "Fixtures");
+        Assert.Equal(File.ReadAllBytes(Path.Combine(directory, name)), bytes);
     }
 
     [Theory]

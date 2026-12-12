@@ -54,7 +54,7 @@ fn node(kind: &str, ports: Vec<GraphPort>) -> GraphNode {
     GraphNode {
         id: NodeId::new(),
         kind: reference(kind),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [0.0, 0.0],
         authored_size: None,
         parent: None,

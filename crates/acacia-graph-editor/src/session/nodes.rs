@@ -86,7 +86,7 @@ fn node_for_domain(
         return Ok(GraphNode {
             id: NodeId::new(),
             kind,
-            kind_version: 1,
+            kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
             position,
             authored_size: None,
             parent: parent.map(|parent| parent.id),

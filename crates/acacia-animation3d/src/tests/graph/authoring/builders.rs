@@ -89,7 +89,7 @@ impl GraphBuilder {
         self.graph.nodes.push(GraphNode {
             id,
             kind: reference(kind),
-            kind_version: 1,
+            kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
             position: [0.0, 0.0],
             authored_size: None,
             parent: None,

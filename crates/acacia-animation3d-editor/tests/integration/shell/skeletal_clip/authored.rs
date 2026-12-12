@@ -9,7 +9,7 @@ fn authored_clip(skeleton: &str) -> String {
     let keys = 128;
     let mut text = format!(
         r#"type = "acacia.animation3d.animationclip3d"
-schema = "acacia.animation_clip_3d.v1"
+schema = "acacia.animation_clip_3d"
 duration = 1.0
 sample_rate = 127.0
 skeleton = "{skeleton}"
@@ -150,7 +150,7 @@ fn a_clip_naming_no_skeleton_previews_on_a_chosen_one_and_reports_what_misses() 
     std::fs::write(
         fixture.root().join("assets/loose.acaciadata"),
         r#"type = "acacia.animation3d.animationclip3d"
-schema = "acacia.animation_clip_3d.v1"
+schema = "acacia.animation_clip_3d"
 duration = 1.0
 sample_rate = 30.0
 

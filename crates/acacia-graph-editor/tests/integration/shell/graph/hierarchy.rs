@@ -132,7 +132,7 @@ fn node(key: &str, position: [f32; 2], parent: Option<NodeId>, order: Option<i32
     GraphNode {
         id: NodeId::new(),
         kind: descriptor(key).unwrap(),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position,
         authored_size: None,
         parent,

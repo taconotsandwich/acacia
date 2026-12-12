@@ -12,7 +12,7 @@ namespace Acacia.Engine.Behavior;
 internal static class BehaviorGraphBinary
 {
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("ACBG");
-    private const ushort BinaryV2 = 2;
+    internal const ushort BinaryVersion = 0;
 
     internal static byte[] Write(
         BehaviorGraphDescriptor descriptor, string? targetBrain, byte[]? sourceSection = null)
@@ -23,7 +23,7 @@ internal static class BehaviorGraphBinary
         using var writer = new BinaryWriter(stream, RuntimeReferenceGuards.StrictUtf8, leaveOpen: true);
 
         writer.Write(Magic);
-        writer.Write(BinaryV2);
+        writer.Write(BinaryVersion);
         writer.Write((ushort)descriptor.RootCompletion);
 
         WriteNullableString(writer, targetBrain);
@@ -63,9 +63,9 @@ internal static class BehaviorGraphBinary
             }
 
             var version = reader.ReadUInt16();
-            if (version != BinaryV2)
+            if (version != BinaryVersion)
             {
-                throw new InvalidDataException($"Behavior graph blob: unsupported version {version}; expected {BinaryV2}.");
+                throw new InvalidDataException($"Behavior graph blob: unsupported version {version}; expected {BinaryVersion}.");
             }
 
             var rootCompletion = (RootCompletion)reader.ReadUInt16();

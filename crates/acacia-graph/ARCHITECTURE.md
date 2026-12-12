@@ -10,7 +10,7 @@ Package: `acacia-graph`. Zone: runtime.
 ## Responsibilities
 
 - Owns the domain-neutral graph document (`.acaciadata`, `type = "Graph"`,
-  `schema = "acacia.graph.v1"`), its parsing with exact source fidelity
+  `schema = "acacia.graph"`), its parsing with exact source fidelity
   and its surgical write-back.
 - Owns the editing model: `GraphCommand`, `GraphTransaction`, the change
   sets editors redraw from, and core validation.

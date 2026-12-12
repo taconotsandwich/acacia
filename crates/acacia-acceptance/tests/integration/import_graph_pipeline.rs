@@ -23,7 +23,7 @@ fn shader_graph_source() -> GraphSourceDocument {
     let mut color = GraphNode {
         id: NodeId::new(),
         kind: reference(Keys::NODE_CONSTANT_COLOR),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [40.0, 80.0],
         authored_size: None,
         parent: None,
@@ -50,7 +50,7 @@ fn shader_graph_source() -> GraphSourceDocument {
     let output = GraphNode {
         id: NodeId::new(),
         kind: reference(Keys::NODE_OUTPUT_UNLIT),
-        kind_version: 1,
+        kind_version: acacia_graph::BUILTIN_NODE_KIND_VERSION,
         position: [360.0, 80.0],
         authored_size: None,
         parent: None,

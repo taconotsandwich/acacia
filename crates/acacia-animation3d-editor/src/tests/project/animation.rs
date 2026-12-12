@@ -49,7 +49,7 @@ fn animation_clip3d_asset_exposes_engine_clip_section() {
     std::fs::write(
         &asset_path,
         "type = \"acacia.animation3d.animationclip3d\"\n\
-         schema = \"acacia.animation_clip_3d.v1\"\n\
+         schema = \"acacia.animation_clip_3d\"\n\
          duration = 2.5\n\
          sample_rate = 24.0\n\
          loop_mode = \"Once\"\n",
@@ -117,7 +117,7 @@ fn selected_animation_view_opens_animation_clip3d_curve_keys() {
     std::fs::write(
         &source,
         "type = \"acacia.animation3d.animationclip3d\"\n\
-         schema = \"acacia.animation_clip_3d.v1\"\n\
+         schema = \"acacia.animation_clip_3d\"\n\
          duration = 1.0\n\
          sample_rate = 30.0\n\
          loop_mode = \"Loop\"\n\n\
@@ -218,7 +218,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     std::fs::write(
         &source,
         "type = \"acacia.animation3d.animationclip3d\"\n\
-         schema = \"acacia.animation_clip_3d.v1\"\n\
+         schema = \"acacia.animation_clip_3d\"\n\
          duration = 1.0\n\
          sample_rate = 24.0\n\
          loop_mode = \"Loop\"\n\n\

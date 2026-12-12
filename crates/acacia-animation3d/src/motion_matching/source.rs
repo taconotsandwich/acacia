@@ -7,7 +7,7 @@ use crate::clip_source::ClipSource;
 use crate::motion_matching::builder::{MotionDatabaseBuildConfig, MotionDatabaseBuildError};
 use crate::motion_matching::database::MotionDatabase;
 
-pub const MOTION_DATABASE_SOURCE_SCHEMA: &str = "acacia.motion_database.v1";
+pub const MOTION_DATABASE_SOURCE_SCHEMA: &str = "acacia.motion_database";
 
 /// The skeleton a database is baked for, its clips and its feature settings.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

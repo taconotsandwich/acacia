@@ -369,11 +369,12 @@ fn authoring_errors_name_the_source_and_the_problem() {
     );
 
     let text = toml::to_string(&fixture.source()).unwrap();
-    fs::write(path, text.replace("motion_database.v1", "motion_database.v0")).unwrap();
+    let expected_schema = acacia_animation3d::motion_matching::source::MOTION_DATABASE_SOURCE_SCHEMA;
+    fs::write(path, text.replace(expected_schema, "vendor.motion_database")).unwrap();
     let error = fixture.import_error();
     assert!(
         error.contains(&format!("{path}: authored source must declare"))
-            && error.contains("schema = \"acacia.motion_database.v1\""),
+            && error.contains(&format!("schema = \"{}\"", expected_schema)),
         "{error}"
     );
 }
@@ -394,7 +395,7 @@ fn missing_or_undeclared_dependencies_fail_the_import() {
     assert!(
         analysis
             .action_variant()
-            .ends_with(&format!("{MOTION_DATABASE_ACTION}-v{BUILDER_VERSION}"))
+            .ends_with(&format!("{MOTION_DATABASE_ACTION}:{BUILDER_VERSION}"))
     );
     let declared = analysis.asset_dependencies();
     assert_eq!(declared.iter().copied().collect::<HashSet<_>>(), fixture.assets());

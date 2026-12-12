@@ -42,14 +42,14 @@ fn test_scripted_morph_weights_keep_an_explicit_zero() {
 #[test]
 fn test_morph_binding_signature_ignores_target_order() {
     let forward = morph_binding_signature(&["vrc.v_aa", "vrc.v_ih"]);
-    assert_eq!(forward, 0x477596a439d6e1d2);
+    assert_eq!(forward, 0xced0_d0d5_394b_b988);
     assert_eq!(morph_binding_signature(&["vrc.v_ih", "vrc.v_aa"]), forward);
 }
 
 #[test]
 fn test_morph_binding_signature_of_no_targets() {
     let names: [&str; 0] = [];
-    assert_eq!(morph_binding_signature(&names), 0x1e49bf88cb665824);
+    assert_eq!(morph_binding_signature(&names), 0x3ce1_3c42_c668_bb73);
 }
 
 #[test]
@@ -72,7 +72,7 @@ fn test_morph_target_data_signs_its_own_target_names() {
         ],
     };
 
-    assert_eq!(data.binding_signature(), 0x477596a439d6e1d2);
+    assert_eq!(data.binding_signature(), 0xced0_d0d5_394b_b988);
 }
 
 #[cfg(feature = "runtime-render")]

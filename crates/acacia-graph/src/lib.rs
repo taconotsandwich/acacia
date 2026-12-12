@@ -37,8 +37,8 @@ pub use descriptor::{
 };
 pub use diagnostics::{GRAPH_REQUIRED_PROPERTY, GraphDiagnostic, GraphDiagnostics, GraphQuickFix};
 pub use document::{
-    GRAPH_FORMAT_VERSION, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE, GraphDocument, GraphEdge, GraphEndpoint, GraphGroup,
-    GraphNode, GraphNote, GraphPort, GraphVariable,
+    BUILTIN_NODE_KIND_VERSION, GRAPH_FORMAT_VERSION, GRAPH_SCHEMA, GRAPH_SOURCE_TYPE, GraphDocument, GraphEdge,
+    GraphEndpoint, GraphGroup, GraphNode, GraphNote, GraphPort, GraphVariable,
 };
 pub use ids::{EdgeId, GraphElementId, GraphId, GroupId, NodeId, NoteId, PortId, TransactionId, VariableId};
 pub use registry::{
