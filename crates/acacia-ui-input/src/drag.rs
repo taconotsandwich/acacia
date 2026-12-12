@@ -16,7 +16,7 @@
 //! One canvas follows one drag at a time. The pointer driving it is the drag's
 //! for as long as it is down -- gesture recognition gives it up, so the same
 //! travel is never also a pan -- and the drag ends when that pointer lifts,
-//! wherever it is.
+//! wherever it is, or is cancelled when the platform cancels its press.
 
 use acacia_ui_api::{
     UiActionDrag, UiActionPayloadData, UiOptionElementId, UiPointerButton, UiPointerFacts, UiPointerId, UiValue,
@@ -69,10 +69,14 @@ pub(super) fn recognize(
     let DragState::Dragging { source, target, facts } = state.drag else {
         return None;
     };
-    // A drag whose source is no longer there to hear about it, or whose
-    // pointer the window stopped reporting, is over: it leaves what it was
-    // over and cancels where it was last seen.
-    let (Some(pointer), true) = (frame.pointer(facts.pointer), node_accepts_input(state, source)) else {
+    // A drag whose source is no longer there to hear about it, whose
+    // pointer the window stopped reporting, or whose press the platform
+    // cancelled, is over: it leaves what it was over and cancels where it was
+    // last seen.
+    let Some(pointer) = frame
+        .pointer(facts.pointer)
+        .filter(|pointer| pointer.cancel.is_none() && node_accepts_input(state, source))
+    else {
         cancel(state, stream, frame, source, target, facts);
         return None;
     };

@@ -46,6 +46,8 @@ pub struct FeedPointerTransition {
     pub sequence: usize,
     pub button: FeedPointerButton,
     pub pressed: bool,
+    /// The press ended without the pointer letting go.
+    pub canceled: bool,
     pub sample: FeedPointerSample,
 }
 

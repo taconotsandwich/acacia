@@ -80,7 +80,9 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 3. `begin_frame` drops edges and accumulations and keeps held state.
 4. Focus loss releases held keys in the same frame, as key transitions
    with `focus_lost_cancel`. A held pointer press stays held, since the
-   platform reports its release, unless the pointer left the window.
+   platform reports its release, unless the pointer left the window,
+   which cancels it as `PointerCancel` does: its button edges are
+   `canceled`, never releases.
 5. Clipboard requests stay pending on the asking window's frame until
    answered; focus loss abandons them, and request ids are unique across
    windows.

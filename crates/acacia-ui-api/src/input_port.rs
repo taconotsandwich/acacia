@@ -76,6 +76,9 @@ pub struct UiInputPointerFrame {
     pub any_held: bool,
     pub down: Option<UiPointerButton>,
     pub up: Option<UiPointerButton>,
+    /// The button whose press ended this step without the pointer letting
+    /// go: the platform cancelled it. Never set together with `up`.
+    pub cancel: Option<UiPointerButton>,
     pub buttons: UiPointerButtons,
     pub click_count: u32,
     pub away: bool,
@@ -94,6 +97,7 @@ impl UiInputPointerFrame {
             any_held: false,
             down: None,
             up: None,
+            cancel: None,
             buttons: UiPointerButtons::EMPTY,
             click_count: 1,
             away: true,
@@ -152,6 +156,7 @@ impl UiInputPointerStep {
                     delta: [0.0; 2],
                     down: None,
                     up: None,
+                    cancel: None,
                     ..*frame
                 })
                 .collect(),
@@ -168,7 +173,11 @@ fn primary_pointer(pointers: &[UiInputPointerFrame]) -> Option<usize> {
         if pointer.pointer_type == UiPointerType::Mouse {
             return Some(index);
         }
-        let active = pointer.any_held || pointer.delta != [0.0, 0.0] || pointer.down.is_some() || pointer.up.is_some();
+        let active = pointer.any_held
+            || pointer.delta != [0.0, 0.0]
+            || pointer.down.is_some()
+            || pointer.up.is_some()
+            || pointer.cancel.is_some();
         if active && live.is_none_or(|current| pointer.pointer < pointers[current].pointer) {
             live = Some(index);
         }
@@ -391,6 +400,8 @@ pub enum UiGestureEvent {
     Pinch {
         phase: UiEventPhase,
         node: u32,
+        /// The two contacts pinching.
+        pointers: [UiPointerId; 2],
         pinch: UiActionPinch,
     },
     Pan {

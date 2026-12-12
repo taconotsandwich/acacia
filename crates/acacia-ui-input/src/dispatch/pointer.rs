@@ -1,6 +1,6 @@
 //! What the primary pointer does on one canvas: the boundaries it crosses,
-//! the press that focuses, what a held button drags, and the release that
-//! clicks.
+//! the press that focuses, what a held button drags, the release that
+//! clicks, and the cancel that ends a press without one.
 
 use acacia_ui_api::{UiActionPayloadData, UiPointerButton, UiPointerButtons, UiPointerType};
 
@@ -325,7 +325,7 @@ pub(super) fn hold(
 /// An indirect pointer completes a click by letting go inside the control it
 /// pressed, whatever is over it there now; a direct one completes a tap,
 /// published by gesture recognition once the contact is no pan or pinch. A
-/// completed drag is no click.
+/// completed drag is no click, and a cancelled press is no release.
 pub(super) fn release(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
@@ -336,6 +336,10 @@ pub(super) fn release(
     select_host: Option<&mut super::super::select::SelectMenuHost<'_>>,
 ) -> Option<u32> {
     let pointer = &primary.frame;
+    if let Some(button) = pointer.cancel {
+        cancel(state, stream, routed, pointer, button, primary.pressed);
+        return None;
+    }
     let (Some(button), Some(target)) = (pointer.up, primary.pressed) else {
         return None;
     };
@@ -388,4 +392,36 @@ pub(super) fn release(
         return Some(click_target);
     }
     None
+}
+
+/// End `pointer`'s press on `pressed` without a release: `pointercancel`
+/// takes the place of `pointerup` and the click, and the slider the pointer
+/// was dragging keeps the value it reached without committing it.
+pub(super) fn cancel(
+    state: &mut MountedUiInstance,
+    stream: Option<&mut UiActionSink<'_>>,
+    routed: &RoutedFrame<'_>,
+    pointer: &UiInputPointerFrame,
+    button: UiPointerButton,
+    pressed: Option<u32>,
+) {
+    if state
+        .slider_drag_commit
+        .as_ref()
+        .is_some_and(|commit| commit.pointer == pointer.pointer)
+    {
+        state.slider_drag_commit = None;
+    }
+    let Some(target) = pressed.filter(|&target| !is_within_disabled_control(state.view(), target)) else {
+        return;
+    };
+    let facts = pointer_facts(pointer, button, [0.0, 0.0]);
+    push_pointer(
+        state,
+        stream,
+        routed,
+        target,
+        UiEventId::Press.at(UiEventPhase::Cancel),
+        facts,
+    );
 }

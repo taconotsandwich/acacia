@@ -67,6 +67,12 @@ impl PointerMultiTapTracker {
         self.slop = slop.max(0.0);
     }
 
+    /// Forgets the streak of `pointer` on `window`: a cancelled press counts
+    /// toward no multi-tap, and the next press starts a new streak.
+    pub fn cancel_pointer(&mut self, window: u64, pointer: u64) {
+        self.pointers.remove(&(window, pointer));
+    }
+
     /// Resets all multi-tap streaks belonging to `window` (for example on focus loss).
     pub fn reset_window(&mut self, window: u64) {
         self.pointers.retain(|&(win, _), _| win != window);

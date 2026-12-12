@@ -42,6 +42,9 @@ pub(super) struct Capture {
     pub(super) node: u32,
     element: UiElementId,
     disclosure: bool,
+    /// A pan or pinch took the press over. The pointer stays this canvas's
+    /// until it lifts, but its press is over: nothing addresses the element.
+    canceled: bool,
 }
 
 impl UiPointerCapture {
@@ -51,11 +54,12 @@ impl UiPointerCapture {
     }
 
     /// What every pointer bound on `window` is holding: the pointer, the canvas
-    /// it pressed on, and the element it is bound to there.
+    /// it pressed on, and the element it is bound to there. A press a gesture
+    /// took over holds nothing.
     pub fn bound_on(&self, window: WindowId) -> impl Iterator<Item = (UiPointerId, Entity, u32)> + '_ {
         self.held
             .iter()
-            .filter(move |((held_on, _), _)| *held_on == window)
+            .filter(move |((held_on, _), capture)| *held_on == window && !capture.canceled)
             .map(|((_, pointer), capture)| (*pointer, capture.canvas, capture.node))
     }
 
@@ -77,22 +81,32 @@ impl UiPointerCapture {
                 node,
                 element,
                 disclosure,
+                canceled: false,
             },
         );
+    }
+
+    /// End the press `pointer` holds on `window` without letting the pointer
+    /// go: it stays bound to its canvas until it lifts, and the element it
+    /// pressed hears nothing more from it.
+    pub(super) fn cancel(&mut self, window: WindowId, pointer: UiPointerId) {
+        if let Some(capture) = self.held.get_mut(&(window, pointer)) {
+            capture.canceled = true;
+        }
     }
 
     pub(super) fn disclosure_on(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> bool {
         self.held
             .get(&(window, pointer))
-            .is_some_and(|capture| capture.canvas == canvas && capture.disclosure)
+            .is_some_and(|capture| capture.canvas == canvas && capture.disclosure && !capture.canceled)
     }
 
     /// The element `pointer` is bound to on `canvas`, where `canvas` is the one
-    /// that captured it.
+    /// that captured it, while its press lasts.
     pub(super) fn node_on(&self, window: WindowId, pointer: UiPointerId, canvas: Entity) -> Option<u32> {
         self.held
             .get(&(window, pointer))
-            .filter(|capture| capture.canvas == canvas)
+            .filter(|capture| capture.canvas == canvas && !capture.canceled)
             .map(|capture| capture.node)
     }
 

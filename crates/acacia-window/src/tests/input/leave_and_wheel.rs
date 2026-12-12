@@ -92,6 +92,7 @@ fn a_press_dragged_out_and_back_lets_go_inside() {
     let pointer = mouse(&frames, PRIMARY_WINDOW_ID);
     assert!(!pointer.is_outside());
     assert!(!pointer.transitions()[0].sample.outside);
+    assert!(!pointer.transitions()[0].canceled, "a release is no cancel");
     assert_eq!(pointer.position(), [12.0, 20.0]);
 }
 
@@ -138,7 +139,7 @@ fn leaving_that_ends_the_press_releases_every_button_outside() {
         pointer
             .transitions()
             .iter()
-            .all(|edge| edge.sample.outside && edge.sample.position == [10.0, 20.0])
+            .all(|edge| edge.canceled && edge.sample.outside && edge.sample.position == [10.0, 20.0])
     );
 }
 
@@ -166,6 +167,7 @@ fn a_press_held_through_focus_loss_ends_outside_once_the_pointer_leaves() {
         vec![(PointerButton::Left, false)]
     );
     assert!(pointer.transitions()[0].sample.outside);
+    assert!(pointer.transitions()[0].canceled, "the press was never let go here");
 }
 
 #[test]
@@ -329,4 +331,58 @@ fn mouse_motion_adds_up_over_the_frame_and_moves_no_cursor() {
 
     frames.begin_frame();
     assert_eq!(mouse(&frames, PRIMARY_WINDOW_ID).motion(), [0.0, 0.0]);
+}
+
+fn cancel(id: WindowId, pointer: PointerId, kind: PointerKind) -> WindowEvent {
+    WindowEvent {
+        id,
+        kind: WindowEventKind::PointerCancel { pointer, kind },
+    }
+}
+
+#[test]
+fn a_cancelled_press_lets_go_of_every_button_as_cancelled() {
+    let touch = PointerId(9);
+    let contact = |pressed| WindowEvent {
+        id: PRIMARY_WINDOW_ID,
+        kind: WindowEventKind::PointerButton {
+            pointer: touch,
+            kind: PointerKind::Touch,
+            button: PointerButton::Left,
+            pressed,
+        },
+    };
+    let mut frames = frames_with(&[
+        moved(PRIMARY_WINDOW_ID, 10.0, 20.0),
+        button(PRIMARY_WINDOW_ID, PointerButton::Left, true),
+        button(PRIMARY_WINDOW_ID, PointerButton::Right, true),
+        contact(true),
+    ]);
+
+    frames.begin_frame();
+    frames.ingest(&cancel(PRIMARY_WINDOW_ID, PointerId::MOUSE, PointerKind::Mouse));
+    frames.ingest(&cancel(PRIMARY_WINDOW_ID, touch, PointerKind::Touch));
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
+    let mouse = frame.pointer(PointerId::MOUSE).expect("mouse");
+    assert!(mouse.buttons().is_empty());
+    assert!(!mouse.is_outside(), "a cancelled mouse stays where it is");
+    assert_eq!(
+        button_edges(frame, PointerId::MOUSE),
+        vec![(PointerButton::Left, false), (PointerButton::Right, false)]
+    );
+    assert!(mouse.transitions().iter().all(|edge| edge.canceled));
+    let contact = frame.pointer(touch).expect("touch");
+    assert!(contact.buttons().is_empty());
+    assert!(contact.is_outside(), "a cancelled contact is gone");
+    assert!(contact.transitions().iter().all(|edge| edge.canceled));
+
+    // A pointer the window never saw, or one holding nothing, cancels nothing.
+    frames.begin_frame();
+    frames.ingest(&cancel(PRIMARY_WINDOW_ID, PointerId::MOUSE, PointerKind::Mouse));
+    frames.ingest(&cancel(PRIMARY_WINDOW_ID, PointerId(77), PointerKind::Touch));
+    frames.ingest(&cancel(SECONDARY, PointerId::MOUSE, PointerKind::Mouse));
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary frame");
+    assert!(button_edges(frame, PointerId::MOUSE).is_empty());
+    assert!(frame.pointer(PointerId(77)).is_none());
+    assert!(frames.get(SECONDARY).is_none(), "a cancel builds no frame");
 }

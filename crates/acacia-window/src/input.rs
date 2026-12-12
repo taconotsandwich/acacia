@@ -318,6 +318,12 @@ impl WindowInputFrame {
                     left.leave(*ends_press, &mut self.pointer_sequence);
                 }
             }
+            WindowEventKind::PointerCancel { pointer, kind } => {
+                // Nor has one it never saw pressed anything to cancel.
+                if let Some(cancelled) = self.pointers.get_mut(pointer) {
+                    cancelled.cancel(*kind, &mut self.pointer_sequence);
+                }
+            }
             WindowEventKind::MouseMotion { delta_x, delta_y } => self
                 .pointer_mut(PointerId::MOUSE, PointerKind::Mouse)
                 .add_motion([*delta_x, *delta_y]),
@@ -410,6 +416,7 @@ fn carries_input_fact(kind: &WindowEventKind) -> bool {
         | WindowEventKind::PointerRayMoved { .. }
         | WindowEventKind::PointerWheel { .. }
         | WindowEventKind::PointerLeft { .. }
+        | WindowEventKind::PointerCancel { .. }
         | WindowEventKind::MouseMotion { .. }
         | WindowEventKind::Text(_)
         | WindowEventKind::Clipboard(_) => true,
@@ -469,10 +476,11 @@ impl WindowInputFrames {
         }
         // A clipboard answer only means something to the window that asked, and
         // asking already built that window's frame. A pointer can only leave a
-        // window it was reported on. Neither materializes a frame.
+        // window, or have its press cancelled there, once it was reported on
+        // it. None of these materializes a frame.
         if matches!(
             event.kind,
-            WindowEventKind::Clipboard(_) | WindowEventKind::PointerLeft { .. }
+            WindowEventKind::Clipboard(_) | WindowEventKind::PointerLeft { .. } | WindowEventKind::PointerCancel { .. }
         ) {
             if let Some(frame) = self.frames.get_mut(&event.id) {
                 frame.ingest(&event.kind);
@@ -796,6 +804,7 @@ pub fn sync_window_input_feed(world: &mut acacia_ecs::World) {
                             sequence: edge.sequence,
                             button: convert_button(edge.button),
                             pressed: edge.pressed,
+                            canceled: edge.canceled,
                             sample: convert_sample(edge.sample),
                         })
                         .collect(),

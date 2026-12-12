@@ -489,8 +489,9 @@ pub(super) fn touch_pointer_id(slot: usize) -> PointerId {
 ///
 /// A contact is a pointer with its own identity: it reports where it is and
 /// what force it carries, and its life as a press begins and ends with the
-/// contact. A canceled contact is already gone, so it only releases -- its last
-/// location says nothing about where the finger went.
+/// contact. A canceled contact is already gone, so it only cancels its press --
+/// its last location says nothing about where the finger went, and it never
+/// let go.
 #[cfg(any(not(target_arch = "wasm32"), test))]
 pub(super) fn touch_window_events(
     slot: usize,
@@ -518,7 +519,10 @@ pub(super) fn touch_window_events(
         TouchKind::Began => vec![moved, contact(true)],
         TouchKind::Moved => vec![moved],
         TouchKind::Ended => vec![moved, contact(false)],
-        TouchKind::Canceled => vec![contact(false)],
+        TouchKind::Canceled => vec![WindowEventKind::PointerCancel {
+            pointer,
+            kind: PointerKind::Touch,
+        }],
     }
 }
 

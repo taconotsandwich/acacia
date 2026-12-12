@@ -26,6 +26,7 @@ pub(crate) mod key_claims;
 pub(crate) mod key_order;
 pub(crate) mod key_repeat;
 mod mounted_wheel;
+mod pointer_cancel;
 mod pointer_hover;
 mod press_focus;
 mod scroll_rest;

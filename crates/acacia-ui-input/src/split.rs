@@ -20,7 +20,8 @@ pub(super) fn pointer(
             if grab.pointer != frame.pointer {
                 return true;
             }
-            if !frame.any_held && frame.down.is_none() {
+            // A cancelled press lets go of the handle without committing.
+            if !frame.any_held && frame.down.is_none() && frame.cancel.is_none() {
                 released_grab = Some(*grab);
             }
             false

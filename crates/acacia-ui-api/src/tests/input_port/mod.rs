@@ -18,6 +18,7 @@ fn pressed_touch() -> UiInputPointerFrame {
         any_held: true,
         down: Some(UiPointerButton::Primary),
         up: Some(UiPointerButton::Primary),
+        cancel: None,
         buttons: UiPointerButtons::PRIMARY,
         click_count: 2,
         away: false,
@@ -38,6 +39,26 @@ fn a_step_at_rest_keeps_where_each_pointer_is_but_not_what_it_did() {
             ..pressed_touch()
         }
     );
+}
+
+#[test]
+fn a_cancelled_contact_leads_the_step_and_rests_uncancelled() {
+    let resting = UiInputPointerFrame {
+        pointer: UiPointerId::new(2),
+        delta: [0.0, 0.0],
+        any_held: false,
+        down: None,
+        up: None,
+        ..pressed_touch()
+    };
+    let cancelled = UiInputPointerFrame {
+        pointer: UiPointerId::new(9),
+        cancel: Some(UiPointerButton::Primary),
+        ..resting
+    };
+    let step = UiInputPointerStep::new(vec![resting, cancelled]);
+    assert_eq!(step.primary, 1, "the contact whose press ended is this step's pointer");
+    assert_eq!(step.at_rest().primary_frame().cancel, None);
 }
 
 #[test]

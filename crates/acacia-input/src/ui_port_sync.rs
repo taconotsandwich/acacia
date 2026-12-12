@@ -642,18 +642,25 @@ impl InputResource {
             }
             let down_feed = (button.is_some() && edge.pressed).then_some(edge.button);
             let up_feed = (button.is_some() && !edge.pressed).then_some(edge.button);
-            frame.click_count = self.multi_tap.advance(crate::multi_tap::MultiTapSample {
-                window: win.window,
-                pointer: pointers[idx].id,
-                time,
-                position: frame.position,
-                down: down_feed,
-                up: up_feed,
-                any_held: frame.any_held,
-            });
+            frame.click_count = if edge.canceled {
+                self.multi_tap.cancel_pointer(win.window, pointers[idx].id);
+                1
+            } else {
+                self.multi_tap.advance(crate::multi_tap::MultiTapSample {
+                    window: win.window,
+                    pointer: pointers[idx].id,
+                    time,
+                    position: frame.position,
+                    down: down_feed,
+                    up: up_feed,
+                    any_held: frame.any_held,
+                })
+            };
             if let Some(button) = button {
                 if edge.pressed {
                     frame.down = Some(button);
+                } else if edge.canceled {
+                    frame.cancel = Some(button);
                 } else {
                     frame.up = Some(button);
                 }
@@ -666,6 +673,7 @@ impl InputResource {
             current[idx].delta = [0.0; 2];
             current[idx].down = None;
             current[idx].up = None;
+            current[idx].cancel = None;
         }
 
         for (frame, pointer) in current.iter_mut().zip(pointers.iter()) {
@@ -887,6 +895,7 @@ fn feed_pointer_frame(
         any_held: sample.buttons_mask != 0,
         down: None,
         up: None,
+        cancel: None,
         buttons: pointer_buttons_from_mask(sample.buttons_mask),
         click_count: click_count.max(1),
         away: sample.outside,

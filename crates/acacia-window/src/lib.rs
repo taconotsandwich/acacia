@@ -189,6 +189,14 @@ pub enum WindowEventKind {
         pointer: PointerId,
         ends_press: bool,
     },
+    /// The platform took the pointer's press away before it lifted, as when
+    /// a touch turns into a system gesture. Every button it held lets go as
+    /// cancelled rather than released, and a touch or pen contact is over
+    /// nothing from then on.
+    PointerCancel {
+        pointer: PointerId,
+        kind: PointerKind,
+    },
     /// Raw motion of the mouse, in the device's own units, as the platform
     /// reports it apart from the cursor. The backend reports it only to the
     /// focused window, and only while that window holds its cursor, where a

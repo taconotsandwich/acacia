@@ -200,3 +200,38 @@ fn the_platform_thresholds_decide_what_chains() {
         "a smaller slop breaks a drifted click"
     );
 }
+
+#[test]
+fn a_cancelled_pointer_starts_its_next_streak_over() {
+    let mut tracker = PointerMultiTapTracker::default();
+    let tap = |tracker: &mut PointerMultiTapTracker, time: f64, down: bool| {
+        tracker.advance(MultiTapSample {
+            window: 1,
+            pointer: 2,
+            time,
+            position: [0.0, 0.0],
+            down: down.then_some(FeedPointerButton::Left),
+            up: (!down).then_some(FeedPointerButton::Left),
+            any_held: down,
+        })
+    };
+    tap(&mut tracker, 0.0, true);
+    tap(&mut tracker, 0.05, false);
+    assert_eq!(tap(&mut tracker, 0.1, true), 2);
+    tracker.cancel_pointer(1, 2);
+    assert_eq!(tracker.active_count(1, 2), 0);
+    assert_eq!(tap(&mut tracker, 0.15, true), 1);
+
+    // Another pointer's streak is its own.
+    tracker.advance(MultiTapSample {
+        window: 1,
+        pointer: 3,
+        time: 0.2,
+        position: [0.0, 0.0],
+        down: Some(FeedPointerButton::Left),
+        up: None,
+        any_held: true,
+    });
+    tracker.cancel_pointer(1, 2);
+    assert_eq!(tracker.active_count(1, 3), 1);
+}

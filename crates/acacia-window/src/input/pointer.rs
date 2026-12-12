@@ -126,6 +126,9 @@ impl PointerButton {
 pub struct WindowButtonTransition {
     pub button: PointerButton,
     pub pressed: bool,
+    /// Whether the press ended without the pointer letting go: the platform
+    /// cancelled it, or the window can no longer follow it to its release.
+    pub canceled: bool,
     /// Arrival order among this window's pointer-button edges.
     pub sequence: usize,
     /// Pointer state at this edge, before a later event can move it elsewhere.
@@ -467,12 +470,28 @@ impl WindowPointer {
         }
     }
 
+    /// The platform cancelled the pointer's press. A touch or pen contact is
+    /// gone with it, so it is over nothing from here on; a mouse stays where
+    /// it is.
+    pub(super) fn cancel(&mut self, kind: PointerKind, sequence: &mut usize) {
+        if kind != PointerKind::Mouse {
+            self.outside = true;
+        }
+        self.cancel_all(sequence);
+    }
+
+    /// A press the window can no longer follow to its release is cancelled,
+    /// not released: the pointer never let go here.
     fn end_press_outside(&mut self, sequence: &mut usize) {
         self.outside = true;
-        self.release_all(sequence);
+        self.cancel_all(sequence);
     }
 
     pub(super) fn set_button(&mut self, button: PointerButton, pressed: bool, sequence: usize) {
+        self.edge(button, pressed, false, sequence);
+    }
+
+    fn edge(&mut self, button: PointerButton, pressed: bool, canceled: bool, sequence: usize) {
         // A platform may repeat a press it already reported; only a real state
         // change is an edge.
         if self.buttons.contains(button) == pressed {
@@ -494,14 +513,15 @@ impl WindowPointer {
         self.transitions.push(WindowButtonTransition {
             button,
             pressed,
+            canceled,
             sequence,
             sample: self.sample(),
         });
     }
 
-    fn release_all(&mut self, sequence: &mut usize) {
+    fn cancel_all(&mut self, sequence: &mut usize) {
         for button in self.buttons.iter() {
-            self.set_button(button, false, *sequence);
+            self.edge(button, false, true, *sequence);
             *sequence += 1;
         }
         self.reported_pressure = None;

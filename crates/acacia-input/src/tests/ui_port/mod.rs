@@ -231,6 +231,7 @@ fn click_feed(pos: [f32; 2], pressed: bool) -> acacia_input_core::window_feed::W
                 sequence: 0,
                 button: FeedPointerButton::Left,
                 pressed,
+                canceled: false,
                 sample: FeedPointerSample {
                     position: pos,
                     buttons_mask: if pressed { 1 } else { 0 },
@@ -275,6 +276,43 @@ fn ui_port_populates_multi_tap_click_count_within_delay_and_slop() {
     input.poll_tick(0.75).unwrap();
     input.sync_ui_port(Some(&click_feed([22.0, 21.0], true)), &mut port);
     assert_eq!(port.frames[0].pointer_steps[0].all[0].click_count, 1);
+}
+
+#[test]
+fn a_cancelled_press_reports_cancel_not_up_and_breaks_the_click_streak() {
+    use acacia_ui_api::input::UiPointerButton;
+    use acacia_ui_api::input_port::UiInputPort;
+
+    let cancel_feed = |pos| {
+        let mut feed = click_feed(pos, false);
+        feed.windows[0].pointers[0].transitions[0].canceled = true;
+        feed
+    };
+    let mut input = crate::plugin::InputResource::new();
+    let mut port = UiInputPort::default();
+    input.poll_tick(0.05).unwrap();
+    input.sync_ui_port(Some(&click_feed([20.0, 20.0], true)), &mut port);
+    input.poll_tick(0.05).unwrap();
+    input.sync_ui_port(Some(&click_feed([20.0, 20.0], false)), &mut port);
+
+    input.poll_tick(0.05).unwrap();
+    input.sync_ui_port(Some(&click_feed([20.0, 20.0], true)), &mut port);
+    assert_eq!(port.frames[0].pointer_steps[0].all[0].click_count, 2);
+    input.poll_tick(0.05).unwrap();
+    input.sync_ui_port(Some(&cancel_feed([20.0, 20.0])), &mut port);
+    let edge = port.frames[0].pointer_steps[0].all[0];
+    assert_eq!(edge.cancel, Some(UiPointerButton::Primary));
+    assert_eq!(edge.up, None, "a cancelled press never comes up");
+    assert_eq!(edge.click_count, 1);
+    let last = port.frames[0].pointer_steps.last().unwrap().all[0];
+    assert_eq!(last.cancel, None, "the cancel belongs to its edge alone");
+
+    input.poll_tick(0.05).unwrap();
+    input.sync_ui_port(Some(&click_feed([20.0, 20.0], true)), &mut port);
+    assert_eq!(
+        port.frames[0].pointer_steps[0].all[0].click_count, 1,
+        "a cancelled press chains into no multi-click"
+    );
 }
 
 #[test]

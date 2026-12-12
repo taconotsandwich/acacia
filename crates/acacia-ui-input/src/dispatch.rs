@@ -2,6 +2,7 @@
 //! happened on: what each pointer is over, what the primary pointer does
 //! there, and what the keys do.
 
+use acacia_ui_api::UiPointerButton;
 use acacia_ui_api::input_port::{UiInputDeviceKind, UiTextInputPurpose};
 use acacia_ui_mount::screen_flow::UiScreenStack;
 
@@ -266,7 +267,11 @@ pub(super) fn route_step(
                     stream.as_mut(),
                     &routed,
                     port,
-                    dragged,
+                    Contacts {
+                        dragged,
+                        primary: pointer.pointer,
+                        captures: &mut captures,
+                    },
                     &mut tapped_nodes,
                     select_host.as_mut(),
                 )
@@ -314,7 +319,10 @@ pub(super) fn route_step(
             }
 
             let bar_owner = scrolling.owner_hover(state, pointers.primary, pointer.pointer);
-            let held_pressed = primary.pressed.filter(|_| pointer.any_held);
+            // Read the capture again: a gesture may have taken the press over.
+            let held_pressed = captures
+                .node_on(window, pointer.pointer, entity)
+                .filter(|_| pointer.any_held);
             reduce::refresh_pseudo_states(state, hovered_node.or(host_hover).or(bar_owner), held_pressed);
             reduce::refresh_slider_thumb_part_states(state, hovered_node, held_pressed, canvas_position);
 
@@ -439,15 +447,57 @@ impl UiGestureEnv for StateGestureEnv<'_> {
     }
 }
 
+/// Who holds the contacts gesture recognition reads: the pointer a drag
+/// consumed, the step's primary pointer, and the presses each pointer holds.
+struct Contacts<'a> {
+    dragged: Option<UiPointerId>,
+    primary: UiPointerId,
+    captures: &'a mut UiPointerCapture,
+}
+
+impl Contacts<'_> {
+    /// A pan or pinch that starts takes its contacts' presses over. Each one
+    /// ends as cancelled before the gesture starts, so the element a contact
+    /// pressed hears `pointercancel` in place of the `pointerup` and tap its
+    /// lift would have made. Only the primary pointer reports presses, so
+    /// only its press reports the cancel.
+    fn take_over(
+        &mut self,
+        state: &mut MountedUiInstance,
+        mut stream: Option<&mut UiActionSink<'_>>,
+        frame: &RoutedFrame<'_>,
+        taken: &[UiPointerId],
+    ) {
+        for &id in taken {
+            let pressed = self.captures.node_on(frame.window, id, frame.canvas);
+            self.captures.cancel(frame.window, id);
+            if id != self.primary {
+                continue;
+            }
+            if let Some(contact) = frame.pointers.iter().find(|contact| contact.pointer == id) {
+                pointer::cancel(
+                    state,
+                    stream.as_deref_mut(),
+                    frame,
+                    contact,
+                    UiPointerButton::Primary,
+                    pressed,
+                );
+            }
+        }
+    }
+}
+
 fn recognize_canvas_gestures(
     state: &mut MountedUiInstance,
     mut stream: Option<&mut UiActionSink<'_>>,
     frame: &RoutedFrame<'_>,
     port: &mut UiInputPort,
-    dragged: Option<UiPointerId>,
+    mut contacts_held: Contacts<'_>,
     tapped_nodes: &mut Vec<u32>,
     mut select_host: Option<&mut select::SelectMenuHost<'_>>,
 ) -> UiPanned {
+    let dragged = contacts_held.dragged;
     let mut contacts = Vec::new();
     for pointer in frame.pointers {
         if matches!(pointer.pointer_type, UiPointerType::Mouse | UiPointerType::Ray) || pointer.down.is_none() {
@@ -489,7 +539,15 @@ fn recognize_canvas_gestures(
 
     for event in output.events {
         match event {
-            UiGestureEvent::Pinch { phase, node, pinch } => {
+            UiGestureEvent::Pinch {
+                phase,
+                node,
+                pointers,
+                pinch,
+            } => {
+                if phase == UiEventPhase::Start {
+                    contacts_held.take_over(state, stream.as_deref_mut(), frame, &pointers);
+                }
                 push_ui_event(
                     stream.as_deref_mut(),
                     frame.canvas,
@@ -501,6 +559,9 @@ fn recognize_canvas_gestures(
                 );
             }
             UiGestureEvent::Pan { phase, node, facts } => {
+                if phase == UiEventPhase::Start {
+                    contacts_held.take_over(state, stream.as_deref_mut(), frame, &[facts.pointer]);
+                }
                 push_ui_event(
                     stream.as_deref_mut(),
                     frame.canvas,

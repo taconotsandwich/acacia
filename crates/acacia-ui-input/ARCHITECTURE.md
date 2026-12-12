@@ -73,6 +73,10 @@ Package: `acacia-ui`. Zone: runtime.
    splitter leaves the cursor to lower-priority contexts.
 3. Capture is per pointer, not per canvas: what a pressed pointer
    reports goes to the element it pressed until it lifts.
+   A press the platform cancels, one left outside a window that lost
+   focus, and one a pan or pinch takes over end in `pointercancel`
+   instead: no `pointerup`, click, drop or slider or split `change`
+   follows, and the pointer stays its canvas's until it lifts.
 4. A pointer, a key and an accessibility client end in the same
    reducers (including text selection and replacing selected text), so
    a client cannot change what an ordinary interaction cannot. Platform
@@ -93,7 +97,7 @@ Package: `acacia-ui`. Zone: runtime.
    ASCII whitespace as HTML splits a set of space-separated tokens.
 8. A clipboard read is a request answered on a later frame; a window
    losing focus stops composing and drops a pending paste, and its
-   pointers stay held until release.
+   pointers stay held until release or cancel.
 9. Scroll offsets are asked of `acacia-ui-mount`'s scroll module; this
    crate has no scroll policy of its own.
 10. The on-screen keyboard opens only when a controller activates an
