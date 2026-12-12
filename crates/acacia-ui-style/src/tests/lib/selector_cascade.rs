@@ -135,7 +135,7 @@ fn canonical_text_matcher_supports_all_attribute_operations() {
         assert_eq!(
             match_selector_text(&dom, 0, selector),
             Ok(Some(SelectorMatch {
-                specificity: 1 << 10
+                specificity: [0, 1, 0],
             })),
             "selector {selector}"
         );

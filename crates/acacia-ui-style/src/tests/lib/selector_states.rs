@@ -1,4 +1,18 @@
 #[test]
+fn specificity_counts_above_1023_win_and_compare_lexicographically() {
+    let dom = TestDom::single("div").with_class("item");
+    let more_classes = ".item".repeat(1025);
+    let fewer_classes = ".item".repeat(1024);
+    let css = format!(":is({more_classes}) {{ width: 25px; }} div{fewer_classes} {{ width: 24px; }}");
+    let sheet = parse_stylesheet(&css).unwrap();
+    assert_eq!(sheet.rules[0].selectors[0].specificity(), [0, 1025, 0]);
+    assert_eq!(
+        resolve_style(&dom, 0, None, &[sheet]).width,
+        LengthPercentageAuto::Px(25.0)
+    );
+}
+
+#[test]
 fn enabled_and_inherited_disabled_follow_html_fieldset_and_optgroup_rules() {
     let mut b = TestDom::multi();
     let fieldset = b.add_node("fieldset", None, &[], None);

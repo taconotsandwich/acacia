@@ -14,7 +14,7 @@ use crate::media::container::QueryContainers;
 use crate::parser::{StyleRule, Stylesheet};
 use crate::property::*;
 use crate::pseudo::PseudoState;
-use crate::selector::{DomAccess, PseudoElement, StateReach};
+use crate::selector::{DomAccess, PseudoElement, Specificity, StateReach};
 use crate::specified::{CssWideKeyword, Declaration, DeclarationTarget, SpecifiedValue, StyleDiagnostic};
 use crate::units;
 
@@ -243,7 +243,7 @@ impl StyleContext<'_> {
 struct MatchedDeclaration<'a> {
     value: &'a SpecifiedValue,
     important: bool,
-    specificity: u32,
+    specificity: Specificity,
     source_order: usize,
     origin: CascadeOrigin,
     replaceable_ua_control: bool,
@@ -251,7 +251,7 @@ struct MatchedDeclaration<'a> {
 
 impl MatchedDeclaration<'_> {
     /// What the cascade orders this declaration by, weakest first.
-    fn weight(&self) -> (u8, u8, u32, usize) {
+    fn weight(&self) -> (u8, u8, Specificity, usize) {
         let origin_rank = match (self.origin, self.important) {
             (CascadeOrigin::UserAgent, false) => 0,
             (CascadeOrigin::Author, false) => 1,
@@ -333,7 +333,7 @@ impl StyleResolver {
             matched.push(MatchedDeclaration {
                 value: &decl.value,
                 important: false,
-                specificity: 0,
+                specificity: [0; 3],
                 source_order: order,
                 origin: CascadeOrigin::Author,
                 replaceable_ua_control: false,
@@ -553,7 +553,7 @@ impl StyleResolver {
             matched.push(MatchedDeclaration {
                 value: &declaration.value,
                 important: declaration.important,
-                specificity: u32::MAX,
+                specificity: [usize::MAX; 3],
                 source_order: *order,
                 origin,
                 replaceable_ua_control: false,

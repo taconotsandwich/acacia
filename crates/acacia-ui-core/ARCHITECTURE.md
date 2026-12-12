@@ -73,6 +73,8 @@ Package: `acacia-ui`. Zone: runtime.
    precede it, so a runtime cascades a linked sheet at its link.
    Validation refuses a link placed before an earlier one or past the
    styles the document holds.
+9. Selector specificity is derived from the stored selector components
+   when a compiled document is decoded.
 
 ## Dependencies
 

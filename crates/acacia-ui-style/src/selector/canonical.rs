@@ -3,13 +3,16 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use super::{PseudoClass, PseudoElement};
 
+/// Counts of ID, class, and type selectors in cascade order.
+pub type Specificity = [usize; 3];
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CanonicalSelector {
     pub(super) compounds: Vec<Compound>,
     pub(super) pseudo: Option<PseudoElement>,
     pub(super) pseudo_states: Vec<PseudoClass>,
     #[serde(skip)]
-    specificity: u32,
+    specificity: Specificity,
 }
 
 pub(crate) enum SelectorKey<'a> {
@@ -196,10 +199,7 @@ impl CanonicalSelector {
         if pseudo_states.iter().any(|state| state.interaction().is_none()) {
             return Err("invalid pseudo-element state");
         }
-        let mut specificity = u32::from(pseudo.is_some());
-        for _ in &pseudo_states {
-            specificity = add_specificity(specificity, 1 << 10);
-        }
+        let mut specificity = [0, pseudo_states.len(), usize::from(pseudo.is_some())];
         for (index, compound) in compounds.iter().enumerate() {
             if compound.simple.is_empty() || compound.relation.is_some() != (index + 1 < compounds.len()) {
                 return Err("invalid selector compound");
@@ -209,30 +209,30 @@ impl CanonicalSelector {
                     Simple::Type(name) | Simple::Id(name) | Simple::Class(name) if name.is_empty() => {
                         return Err("empty selector name");
                     }
-                    Simple::Type(_) => 1,
-                    Simple::Id(_) => 1 << 20,
+                    Simple::Type(_) => [0, 0, 1],
+                    Simple::Id(_) => [1, 0, 0],
                     Simple::Universal
                     | Simple::AnyNamespace
                     | Simple::NoNamespace
                     | Simple::RelativeAnchor
-                    | Simple::Invalid(_) => 0,
+                    | Simple::Invalid(_) => [0; 3],
                     Simple::Not(nested) => {
                         if nested.is_empty() || nested.iter().any(|selector| selector.pseudo.is_some()) {
                             return Err("invalid negation");
                         }
-                        nested.iter().map(Self::specificity).max().unwrap_or(0)
+                        nested.iter().map(Self::specificity).max().unwrap_or_default()
                     }
                     Simple::Is(nested) => {
                         if nested.iter().any(|selector| selector.pseudo.is_some()) {
                             return Err("invalid :is() selector");
                         }
-                        nested.iter().map(Self::specificity).max().unwrap_or(0)
+                        nested.iter().map(Self::specificity).max().unwrap_or_default()
                     }
                     Simple::Where(nested) => {
                         if nested.iter().any(|selector| selector.pseudo.is_some()) {
                             return Err("invalid :where() selector");
                         }
-                        0
+                        [0; 3]
                     }
                     Simple::Has(nested) => {
                         if nested.is_empty()
@@ -247,20 +247,23 @@ impl CanonicalSelector {
                         {
                             return Err("invalid :has() selector");
                         }
-                        nested.iter().map(|rel| rel.selector.specificity()).max().unwrap_or(0)
+                        nested.iter().map(|rel| rel.selector.specificity()).max().unwrap_or_default()
                     }
                     Simple::NthOf { of, .. } => {
                         if of.is_empty() || of.iter().any(|selector| selector.pseudo.is_some()) {
                             return Err("invalid :nth-child(of) selector");
                         }
-                        add_specificity(1 << 10, of.iter().map(Self::specificity).max().unwrap_or(0))
+                        let [ids, classes, types] = of.iter().map(Self::specificity).max().unwrap_or_default();
+                        [ids, classes + 1, types]
                     }
                     Simple::Attribute { name, .. } if name.is_empty() => {
                         return Err("empty attribute name");
                     }
-                    _ => 1 << 10,
+                    _ => [0, 1, 0],
                 };
-                specificity = add_specificity(specificity, value);
+                for (total, count) in specificity.iter_mut().zip(value) {
+                    *total += count;
+                }
             }
         }
         Ok(Self {
@@ -271,7 +274,7 @@ impl CanonicalSelector {
         })
     }
 
-    pub fn specificity(&self) -> u32 {
+    pub fn specificity(&self) -> Specificity {
         self.specificity
     }
 
@@ -313,12 +316,6 @@ impl CanonicalSelector {
             }
         }
     }
-}
-
-fn add_specificity(left: u32, right: u32) -> u32 {
-    [0, 10, 20].into_iter().fold(0, |result, shift| {
-        result | ((((left >> shift) & 1023) + ((right >> shift) & 1023)).min(1023) << shift)
-    })
 }
 
 impl<'de> Deserialize<'de> for CanonicalSelector {

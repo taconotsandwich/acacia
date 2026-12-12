@@ -149,9 +149,7 @@ fn compile_selector(selector: &Selector<AcaciaSelector>) -> Result<CanonicalSele
         simple.push(Simple::Universal);
     }
     compounds.push(Compound { simple, relation: None });
-    let compiled = CanonicalSelector::new(compounds, pseudo, pseudo_states).map_err(|_| ())?;
-    debug_assert_eq!(compiled.specificity(), selector.specificity());
-    Ok(compiled)
+    CanonicalSelector::new(compounds, pseudo, pseudo_states).map_err(|_| ())
 }
 
 fn operation(operator: AttrSelectorOperator, value: &str, case: ParsedCaseSensitivity) -> AttributeOperation {

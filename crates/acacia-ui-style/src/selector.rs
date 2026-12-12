@@ -11,7 +11,7 @@ use crate::specified::Declaration;
 use acacia_ui_api::UiStateId;
 pub use atoms::{AcaciaSelector, AtomIdent, AtomNs, AttrValue};
 pub use authored::{PseudoClass, PseudoElement, SelectorParser};
-pub use canonical::CanonicalSelector;
+pub use canonical::{CanonicalSelector, Specificity};
 pub(crate) use canonical::SelectorKey;
 pub(crate) use compile::parse_selectors;
 use cssparser::Parser;
@@ -319,7 +319,7 @@ pub fn has_open_attribute<D: DomAccess + ?Sized>(dom: &D, idx: u32) -> bool {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SelectorMatch {
-    pub specificity: u32,
+    pub specificity: Specificity,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

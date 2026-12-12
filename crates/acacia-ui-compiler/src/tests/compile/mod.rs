@@ -239,7 +239,7 @@ fn inline_styles_and_style_blocks_are_compiled_once() {
     );
     let orders: Vec<u32> = document.rules().iter().map(|rule| rule.order).collect();
     assert_eq!(orders, [0, 1, 2]);
-    assert!(document.rules()[0].selector.specificity() > 0);
+    assert_eq!(document.rules()[0].selector.specificity(), [0, 1, 0]);
     assert_eq!(links(&document), [("theme.css", 3, 0, 0)]);
 
     let div = body_children(&document)[0];

@@ -102,6 +102,9 @@ Package: `acacia-ui`. Zone: runtime.
     unchanged or repeated declarations keep existing storage.
 12. Option selectors read disabled state from the option and its parent
     optgroup. The select's disabled state controls its own matching.
+13. Specificity compares independent ID, class and type counts in that
+    order. Each count fits `usize` because every contribution has its own
+    stored selector component.
 
 ## Dependencies
 
