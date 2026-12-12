@@ -296,6 +296,9 @@ fn a_style_property_is_edited_with_the_control_its_registry_row_names() {
             "table-footer-group".to_owned(),
             "table-row".to_owned(),
             "table-cell".to_owned(),
+            "table-caption".to_owned(),
+            "table-column".to_owned(),
+            "table-column-group".to_owned(),
             "none".to_owned(),
         ]))
     );
