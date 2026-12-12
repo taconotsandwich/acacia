@@ -8,13 +8,14 @@ use acacia_ui_mount::geometry_cache::{GeometryCache, NodeGeometry};
 use acacia_ui_mount::mounted::MountedDom;
 use acacia_ui_mount::mounted::generated::GeneratedBoxes;
 use acacia_ui_mount::systems::coordinates::ChildSpace;
-use acacia_ui_mount::systems::geometry::boxes::containing_block_width;
+use acacia_ui_mount::systems::geometry::boxes::{containing_block_width, generated_containing_block_width};
 use acacia_ui_mount::systems::geometry::stacking::{
-    BlockEntry, GeneratedBoxPlacement, InlineEntry, NodePlacement, PaintScope, StackingContextPlan, StackingSources,
-    Step6Entry, collect_stacking_context, effective_opacity, is_backdrop_root, subtree_reads_backdrop,
+    BlockEntry, FloatEntry, GeneratedBoxPlacement, InlineEntry, NodePlacement, PaintScope, StackingChildContent,
+    StackingContextPlan, StackingSources, Step6Entry, collect_stacking_context, effective_opacity, is_backdrop_root,
+    subtree_reads_backdrop,
 };
 use acacia_ui_paint::{UiColorMatrix, UiEffect};
-use acacia_ui_style::{BackgroundImage, ComputedStyle, Visibility};
+use acacia_ui_style::{BackgroundImage, ComputedStyle, Display, Visibility};
 use acacia_ui_text::{ShapedText, TextFieldState};
 
 use super::builder::DrawListBuilder;
@@ -69,10 +70,14 @@ pub(super) fn paint_root_stacking_context(
 fn prepare_stacking_cache(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan) {
     prepare_scope_cache(ctx, &plan.scope);
     for neg in &plan.neg_stacking {
-        prepare_stacking_cache(ctx, &neg.plan);
+        if let StackingChildContent::Element(sub) = &neg.content {
+            prepare_stacking_cache(ctx, sub);
+        }
     }
     for pos in &plan.pos_stacking {
-        prepare_stacking_cache(ctx, &pos.plan);
+        if let StackingChildContent::Element(sub) = &pos.content {
+            prepare_stacking_cache(ctx, sub);
+        }
     }
 }
 
@@ -83,8 +88,10 @@ fn prepare_scope_cache(ctx: &mut PaintContext<'_>, scope: &PaintScope) {
             prepare_placement_cache(ctx, el);
         }
     }
-    for float_scope in &scope.floats {
-        prepare_scope_cache(ctx, float_scope);
+    for float_entry in &scope.floats {
+        if let FloatEntry::Element(float_scope) = float_entry {
+            prepare_scope_cache(ctx, float_scope);
+        }
     }
     for inline in &scope.inlines {
         prepare_inline_cache(ctx, inline);
@@ -93,6 +100,7 @@ fn prepare_scope_cache(ctx: &mut PaintContext<'_>, scope: &PaintScope) {
         match item {
             Step6Entry::Positioned(sub) => prepare_scope_cache(ctx, sub),
             Step6Entry::StackingContext(sub) => prepare_stacking_cache(ctx, sub),
+            Step6Entry::Generated(_) => {}
         }
     }
 }
@@ -327,7 +335,10 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
 
         // Step 2: negative z-index child stacking contexts.
         for neg in &plan.neg_stacking {
-            paint_stacking_context(ctx, &neg.plan, builder);
+            match &neg.content {
+                StackingChildContent::Element(sub) => paint_stacking_context(ctx, sub, builder),
+                StackingChildContent::Generated(placed) => paint_generated_placement(ctx, placed, builder),
+            }
         }
 
         // Steps 3..6 + scrollbars inside this stacking context.
@@ -335,7 +346,10 @@ fn paint_stacking_context(ctx: &mut PaintContext<'_>, plan: &StackingContextPlan
 
         // Step 7: positive z-index child stacking contexts.
         for pos in &plan.pos_stacking {
-            paint_stacking_context(ctx, &pos.plan, builder);
+            match &pos.content {
+                StackingChildContent::Element(sub) => paint_stacking_context(ctx, sub, builder),
+                StackingChildContent::Generated(placed) => paint_generated_placement(ctx, placed, builder),
+            }
         }
 
         // Step 10: outlines on top of borders & content, outside each box's own overflow clip.
@@ -370,8 +384,11 @@ fn paint_scope_contents(
     }
 
     // Step 4: non-positioned floats.
-    for float_scope in &scope.floats {
-        paint_scope_contents(ctx, float_scope, builder, 1.0, true);
+    for float_entry in &scope.floats {
+        match float_entry {
+            FloatEntry::Element(float_scope) => paint_scope_contents(ctx, float_scope, builder, 1.0, true),
+            FloatEntry::Generated(placed) => paint_generated_placement(ctx, placed, builder),
+        }
     }
 
     // Step 5: in-flow inline content, text, atomic inlines, and mounted sub-canvases.
@@ -385,6 +402,7 @@ fn paint_scope_contents(
         match item {
             Step6Entry::Positioned(sub) => paint_scope_contents(ctx, sub, builder, 1.0, true),
             Step6Entry::StackingContext(sub) => paint_stacking_context(ctx, sub, builder),
+            Step6Entry::Generated(placed) => paint_generated_placement(ctx, placed, builder),
         }
     }
 
@@ -493,17 +511,79 @@ fn paint_inlines(
 }
 
 fn paint_generated_placement(ctx: &PaintContext<'_>, placed: &GeneratedBoxPlacement, builder: &mut DrawListBuilder) {
+    let Some(generated_box) = ctx.generated.get(placed.owner, placed.slot) else {
+        return;
+    };
+    let style = &generated_box.computed_style;
+    if style.display == Display::None || style.visibility == Visibility::Hidden || style.opacity <= 0.0 {
+        return;
+    }
     builder.with_clips(&placed.clips, |builder| {
-        builder.set_transform(placed.owner_coordinates.batch_transform());
+        let coordinates = placed.coordinates;
+        paint_backdrop(style, coordinates, style.opacity, builder);
+        let cb_width = generated_containing_block_width(
+            ctx.view,
+            ctx.layout_tree,
+            placed.owner,
+            style,
+            coordinates.border_box.width,
+        );
+        let mask_info = mask_placement(style, coordinates, cb_width, builder.base());
+        let mask_gradient_size = mask_info.as_ref().map_or(
+            [coordinates.border_box.width, coordinates.border_box.height],
+            mask_gradient_tile_size,
+        );
+        let (reach, mut chain) = subtree_effects(style, mask_gradient_size, None);
+        let effect_depends_on_alpha = chain.iter().any(|e| match e {
+            UiEffect::DropShadow { .. } => true,
+            UiEffect::ColorMatrix(matrix) => matrix.color != acacia_ui_paint::COLOR_IDENTITY,
+            UiEffect::Blur(_)
+            | UiEffect::Mask { .. }
+            | UiEffect::Backdrop
+            | UiEffect::Shader(_)
+            | UiEffect::Blend(_) => false,
+        });
+        let has_bg = style.background_color.a > 0.0
+            || style
+                .background_image
+                .iter()
+                .any(|img| !matches!(img, BackgroundImage::None));
+        let needs_group_opacity =
+            style.opacity < 1.0 && (generated_box.shaped.is_some() && has_bg || effect_depends_on_alpha);
+        let replay_opacity = if needs_group_opacity {
+            push_opacity_before_blend(&mut chain, style.opacity);
+            1.0
+        } else {
+            style.opacity
+        };
+        let isolated = !chain.is_empty();
+        if isolated {
+            let layer = builder.push_layer(reach, chain);
+            if let Some(placement) = mask_info {
+                builder.set_layer_mask_placement(layer, placement);
+            }
+        }
+        builder.set_transform(coordinates.batch_transform());
+        let clip_path_pushed = placed.clip_path.is_some();
+        if let Some(shape) = &placed.clip_path {
+            builder.push_clip_shape(shape.clone());
+        }
         paint_generated_box(
             ctx.view,
             ctx.generated,
             ctx.layout_tree,
             placed.owner,
             placed.slot,
-            placed.owner_coordinates,
+            coordinates,
+            replay_opacity,
             builder,
         );
+        if clip_path_pushed {
+            builder.pop_clip();
+        }
+        if isolated {
+            builder.pop_layer();
+        }
     });
 }
 
@@ -593,8 +673,10 @@ fn paint_scope_outlines(ctx: &PaintContext<'_>, scope: &PaintScope, builder: &mu
             paint_placement_outline(ctx, el, builder, 1.0);
         }
     }
-    for float_scope in &scope.floats {
-        paint_scope_outlines(ctx, float_scope, builder, 1.0);
+    for float_entry in &scope.floats {
+        if let FloatEntry::Element(float_scope) = float_entry {
+            paint_scope_outlines(ctx, float_scope, builder, 1.0);
+        }
     }
     for inline in &scope.inlines {
         paint_inline_outlines(ctx, inline, builder);

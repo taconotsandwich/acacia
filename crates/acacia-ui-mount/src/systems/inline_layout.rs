@@ -400,11 +400,15 @@ struct Discovery {
 fn discovery_for(state: &MountedUiInstance, nodes: impl IntoIterator<Item = u32>) -> Discovery {
     let mut discovery = Discovery::default();
     for node in nodes {
+        let owner_in_flex_grid =
+            crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), node);
         if acacia_ui_style::PseudoElement::BOXES.into_iter().any(|slot| {
-            state
-                .generated
-                .get(node, slot)
-                .is_some_and(|generated| generated.computed_style.display != Display::Inline)
+            state.generated.get(node, slot).is_some_and(|generated| {
+                !crate::systems::geometry::stacking::pseudo_fits_inline_text_only(
+                    &generated.computed_style,
+                    owner_in_flex_grid,
+                )
+            })
         }) {
             discovery.boxed_generated.insert(node);
         }

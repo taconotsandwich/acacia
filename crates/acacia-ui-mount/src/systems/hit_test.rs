@@ -14,10 +14,11 @@ use acacia_window::WindowId;
 use glam::{Mat4, Vec3, Vec4};
 
 use super::geometry::stacking::{
-    BlockEntry, InlineEntry, NodePlacement, PaintScope, StackingContextPlan, StackingSources, Step6Entry,
-    collect_stacking_context,
+    BlockEntry, FloatEntry, GeneratedBoxPlacement, InlineEntry, NodePlacement, PaintScope, StackingChildContent,
+    StackingContextPlan, StackingSources, Step6Entry, collect_stacking_context,
 };
 use super::{authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state, ui_frame_context};
+use crate::mounted::generated::GeneratedBoxes;
 use crate::mounted::{MountedDom, MountedUiInstance};
 
 #[derive(Clone, Copy)]
@@ -48,6 +49,7 @@ struct HitTestContext<'a> {
     tree: MountedDom<'a>,
     layout_tree: &'a LayoutTree,
     inline_layout: &'a crate::canvas_state::InlineLayoutState,
+    generated: &'a GeneratedBoxes,
     coverage: &'a acacia_ui_paint::UiCoverageMasks,
     point: [f32; 2],
 }
@@ -119,6 +121,46 @@ fn hit_test_placement(
     }
 }
 
+fn hit_test_generated(
+    context: &HitTestContext<'_>,
+    clips: &mut ClipTree,
+    sc_clip: ClipId,
+    placed: &GeneratedBoxPlacement,
+    hit: &mut impl FnMut(u32, bool),
+) {
+    let Some(box_) = context.generated.get(placed.owner, placed.slot) else {
+        return;
+    };
+    let style = &box_.computed_style;
+    if style.display == Display::None || style.visibility == Visibility::Hidden {
+        return;
+    }
+    let Some(inverse) = placed.coordinates.transform.inverse() else {
+        return;
+    };
+    let Some(point) = inverse.project(context.point) else {
+        return;
+    };
+    let layout = placed.coordinates.border_box;
+    let border_rect = [layout.x, layout.y, layout.width, layout.height];
+    let radii = super::geometry::boxes::constrained_elliptical_corner_radii(style, layout.width, layout.height);
+    let in_border_box = if super::geometry::boxes::has_nonzero_radii(radii) {
+        ClipShape::rounded_rect(border_rect, radii).contains(point)
+    } else {
+        HitTestRect::of(border_rect).contains(point)
+    };
+    if !in_border_box {
+        return;
+    }
+    let mut node_clip = push_clip_shapes(clips, sc_clip, &placed.clips);
+    if let Some(shape) = &placed.clip_path {
+        node_clip = clips.push_shape(node_clip, shape.clone());
+    }
+    if clips.contains(node_clip, context.point) {
+        hit(placed.owner, placed.reachable);
+    }
+}
+
 fn hit_test_inline(
     context: &HitTestContext<'_>,
     clips: &mut ClipTree,
@@ -127,7 +169,8 @@ fn hit_test_inline(
     hit: &mut impl FnMut(u32, bool),
 ) {
     match entry {
-        InlineEntry::OwnerDirectText(_) | InlineEntry::TextNode(_) | InlineEntry::Generated(_) => {}
+        InlineEntry::OwnerDirectText(_) | InlineEntry::TextNode(_) => {}
+        InlineEntry::Generated(placed) => hit_test_generated(context, clips, sc_clip, placed, hit),
         InlineEntry::InlineElement { node, children } => {
             hit_test_placement(context, clips, sc_clip, node, hit);
             for child in children {
@@ -157,12 +200,16 @@ fn hit_test_scope_contents(
     hit: &mut impl FnMut(u32, bool),
 ) {
     for block in &scope.blocks {
-        if let BlockEntry::Element(el) = block {
-            hit_test_placement(context, clips, sc_clip, el, hit);
+        match block {
+            BlockEntry::Element(el) => hit_test_placement(context, clips, sc_clip, el, hit),
+            BlockEntry::Generated(placed) => hit_test_generated(context, clips, sc_clip, placed, hit),
         }
     }
-    for float_scope in &scope.floats {
-        hit_test_scope(context, clips, sc_clip, float_scope, hit);
+    for float_entry in &scope.floats {
+        match float_entry {
+            FloatEntry::Element(float_scope) => hit_test_scope(context, clips, sc_clip, float_scope, hit),
+            FloatEntry::Generated(placed) => hit_test_generated(context, clips, sc_clip, placed, hit),
+        }
     }
     for inline in &scope.inlines {
         hit_test_inline(context, clips, sc_clip, inline, hit);
@@ -171,6 +218,7 @@ fn hit_test_scope_contents(
         match item {
             Step6Entry::Positioned(sub) => hit_test_scope(context, clips, sc_clip, sub, hit),
             Step6Entry::StackingContext(sub) => hit_test_stacking_context(context, clips, sc_clip, sub, hit),
+            Step6Entry::Generated(placed) => hit_test_generated(context, clips, sc_clip, placed, hit),
         }
     }
 }
@@ -190,11 +238,17 @@ fn hit_test_stacking_context(
     }
     hit_test_placement(context, clips, sc_clip, &plan.scope.root, hit);
     for neg in &plan.neg_stacking {
-        hit_test_stacking_context(context, clips, sc_clip, &neg.plan, hit);
+        match &neg.content {
+            StackingChildContent::Element(sub) => hit_test_stacking_context(context, clips, sc_clip, sub, hit),
+            StackingChildContent::Generated(placed) => hit_test_generated(context, clips, sc_clip, placed, hit),
+        }
     }
     hit_test_scope_contents(context, clips, sc_clip, &plan.scope, hit);
     for pos in &plan.pos_stacking {
-        hit_test_stacking_context(context, clips, sc_clip, &pos.plan, hit);
+        match &pos.content {
+            StackingChildContent::Element(sub) => hit_test_stacking_context(context, clips, sc_clip, sub, hit),
+            StackingChildContent::Generated(placed) => hit_test_generated(context, clips, sc_clip, placed, hit),
+        }
     }
 }
 
@@ -241,6 +295,7 @@ pub fn on_popup_box(state: &MountedUiInstance, popup: u32, canvas_position: [f32
         tree: view,
         layout_tree: &state.layout_tree,
         inline_layout: &state.inline_layout,
+        generated: &state.generated,
         coverage: &state.image_coverage,
         point: canvas_position,
     };
@@ -248,7 +303,7 @@ pub fn on_popup_box(state: &MountedUiInstance, popup: u32, canvas_position: [f32
         tree: context.tree,
         layout_tree: context.layout_tree,
         inline_layout: context.inline_layout,
-        generated: None,
+        generated: Some(&state.generated),
         compositor_opacity: Some(&state.compositor_opacity),
     };
     let Some(plan) = collect_stacking_context(sources, popup, crate::systems::coordinates::ChildSpace::root(), true)
@@ -271,6 +326,7 @@ pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut h
         tree: state.view(),
         layout_tree: &state.layout_tree,
         inline_layout: &state.inline_layout,
+        generated: &state.generated,
         coverage: &state.image_coverage,
         point: canvas_position,
     };
@@ -279,7 +335,7 @@ pub fn walk_boxes_at(state: &MountedUiInstance, canvas_position: [f32; 2], mut h
         tree: context.tree,
         layout_tree: context.layout_tree,
         inline_layout: context.inline_layout,
-        generated: None,
+        generated: Some(&state.generated),
         compositor_opacity: Some(&state.compositor_opacity),
     };
     if let Some(plan) = collect_stacking_context(

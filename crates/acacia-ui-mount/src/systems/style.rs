@@ -634,12 +634,13 @@ fn resolve_dirty_styles(
         for (slot, authored) in PseudoElement::BOXES.into_iter().zip(boxes_authored) {
             let resolved = authored_pseudo_style(state, idx, slot, PseudoState::empty(), media, authored);
             let is_inline_formatted = state.inline_layout.formats(idx);
-            let boxed_for_candidate = !state.inline_layout.manages(idx)
-                && super::inline_layout::span_paragraph_candidate(state.view(), idx)
-                && resolved.as_ref().is_some_and(|style| style.display != Display::Inline);
-            let (generated, inline_pseudo) = if is_inline_formatted && !boxed_for_candidate {
-                let inline = resolved.filter(|style| style.display != Display::None && style.content.text().is_some());
-                (None, inline)
+            let owner_in_flex_grid =
+                crate::systems::geometry::stacking::owner_makes_pseudo_flex_or_grid_item(state.view(), idx);
+            let fits_inline = resolved.as_ref().is_some_and(|style| {
+                crate::systems::geometry::stacking::pseudo_fits_inline_text_only(style, owner_in_flex_grid)
+            });
+            let (generated, inline_pseudo) = if is_inline_formatted && fits_inline {
+                (None, resolved)
             } else {
                 (resolved, None)
             };

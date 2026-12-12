@@ -16,7 +16,7 @@
 
 use std::collections::HashMap;
 
-use acacia_ui_layout::{DirtyFlags, computed_to_taffy};
+use acacia_ui_layout::{DirtyFlags, computed_to_taffy, establishes_fixed_containing_block};
 use acacia_ui_style::{ComputedStyle, PseudoElement, damage_between};
 use acacia_ui_text::ShapedText;
 
@@ -168,6 +168,10 @@ impl MountedUiInstance {
                     return false;
                 };
                 let taffy_node = self.layout_tree.add_node(computed_to_taffy(&computed_style), owner);
+                self.layout_tree.set_establishes_fixed_containing_block(
+                    taffy_node,
+                    establishes_fixed_containing_block(&computed_style),
+                );
                 self.layout_tree.insert_child_at(parent, index, taffy_node);
                 self.generated.at_node.insert(taffy_node, (owner, slot));
                 self.generated.boxes.insert(
@@ -192,6 +196,10 @@ impl MountedUiInstance {
                     let damage = DirtyFlags::from(damage_between(&existing.computed_style, &computed_style));
                     self.layout_tree
                         .set_style(existing.taffy_node, computed_to_taffy(&computed_style));
+                    self.layout_tree.set_establishes_fixed_containing_block(
+                        existing.taffy_node,
+                        establishes_fixed_containing_block(&computed_style),
+                    );
                     self.mark_dirty_slot(owner, damage);
                 }
                 self.generated.boxes.insert(

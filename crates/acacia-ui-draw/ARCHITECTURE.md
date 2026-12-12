@@ -69,8 +69,10 @@ Package: `acacia-ui`. Zone: runtime.
    block width changed. Geometry that promotion, a material or CSS opacity
    could isolate or rescale is cached at full opacity and the opacity
    applied on replay.
-3. A derived box has no node index, so it is never cached and is
-   emitted each time its owner is drawn.
+3. A derived box (`::before`/`::after`) has no node index, so it is never
+   cached and is emitted each time its stacking step is drawn, participating
+   in all seven Appendix E steps and layer isolation (`opacity`, filters,
+   blends, masks, `clip-path`, transforms).
 4. A canvas mounted at an element is drawn only inside its host, under
    the host's open clips; one with no place there is drawn nowhere. Open
    popups draw over their canvas; a modal `<dialog>` paints its viewport

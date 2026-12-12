@@ -30,6 +30,7 @@ pub(super) fn emit_own_text_geometry(
 /// Nothing about a derived box is cached: the geometry cache is keyed by node
 /// index and a derived box has none, so it is emitted every time its owner is
 /// drawn. It draws only itself -- a derived box holds no children.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn paint_generated_box(
     view: MountedDom<'_>,
     generated: &GeneratedBoxes,
@@ -37,6 +38,7 @@ pub(super) fn paint_generated_box(
     owner: u32,
     slot: PseudoElement,
     coordinates: NodeCoordinates,
+    replay_opacity: f32,
     builder: &mut DrawListBuilder,
 ) {
     let Some(generated_box) = generated.get(owner, slot) else {
@@ -46,22 +48,8 @@ pub(super) fn paint_generated_box(
     if style.display == Display::None || style.visibility == Visibility::Hidden {
         return;
     }
-    let layout = layout_tree.layout(generated_box.taffy_node);
-    let [origin_x, origin_y] = coordinates.child_origin;
-    let absolute = acacia_core::Rect {
-        x: origin_x + layout.x,
-        y: origin_y + layout.y,
-        width: layout.width,
-        height: layout.height,
-    };
-    // A derived box is drawn in its owner's space, so it reaches the canvas
-    // through its owner's transform, and a layer above it grows to hold it
-    // exactly as it does for an authored box.
-    builder.grow_layers(
-        coordinates
-            .transform
-            .map_rect([absolute.x, absolute.y, absolute.width, absolute.height]),
-    );
+    let absolute = coordinates.border_box;
+    builder.grow_layers(coordinates.canvas_border_box());
     let cb_width = acacia_ui_mount::systems::geometry::boxes::generated_containing_block_width(
         view,
         layout_tree,
@@ -74,7 +62,7 @@ pub(super) fn paint_generated_box(
         &absolute,
         cb_width,
         None,
-        style.opacity,
+        replay_opacity,
         TextPositioning::Flow,
         None,
         ReplacedImage::None,
@@ -100,7 +88,7 @@ pub(super) fn paint_generated_box(
         height: content_height,
     };
     replay_geometry_with_opacity(
-        &emit_own_text_geometry(style, &content, shaped, style.opacity),
+        &emit_own_text_geometry(style, &content, shaped, replay_opacity),
         builder,
         1.0,
     );
