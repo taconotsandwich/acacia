@@ -7,6 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+const VERSION: u8 = 0;
 const FILES: [&str; 4] = ["Cargo.toml", "acacia.toml", "scripts/Cargo.toml", "scripts/src/lib.rs"];
 
 #[derive(Serialize, Deserialize)]
@@ -43,7 +44,7 @@ impl Prepared {
         let sources = inventory(&engine.root).unwrap();
         engine.root = PathBuf::from("engine");
         let prepared = Self {
-            version: 1,
+            version: VERSION,
             sources,
             engine,
             fixtures,
@@ -64,7 +65,7 @@ impl Prepared {
         let mut prepared: Self =
             serde_json::from_slice(&fs::read(destination.join("manifest.json")).map_err(|e| e.to_string())?)
                 .map_err(|e| e.to_string())?;
-        if prepared.version != 1
+        if prepared.version != VERSION
             || prepared.engine.root != Path::new("engine")
             || prepared.fixtures.len() != FILES.len() * 2
             || prepared.sources.is_empty()

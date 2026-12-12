@@ -10,7 +10,7 @@ use serde::Deserialize;
 use super::ProjectError;
 
 const CATALOG_FILE: &str = "catalog.toml";
-const CATALOG_SCHEMA_V1: u32 = 1;
+const CATALOG_SCHEMA: u32 = 0;
 const SAMPLES_DIR_ENV: &str = "ACACIA_SAMPLES_DIR";
 const CANONICAL_SAMPLE_IDS: [&str; 5] = [
     "sample-core",
@@ -136,9 +136,9 @@ fn load_catalog_from_root(root: PathBuf) -> Result<TemplateCatalog, ProjectError
 }
 
 fn validate_catalog(root: PathBuf, file: CatalogFile) -> Result<TemplateCatalog, ProjectError> {
-    if file.schema != CATALOG_SCHEMA_V1 {
+    if file.schema != CATALOG_SCHEMA {
         return Err(ProjectError::Other(format!(
-            "sample catalog schema {} is unsupported; expected v1",
+            "sample catalog schema {} is unsupported; expected {CATALOG_SCHEMA}",
             file.schema
         )));
     }

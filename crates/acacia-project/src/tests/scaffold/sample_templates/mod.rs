@@ -22,6 +22,23 @@ fn workspace_catalog_is_exact_and_ordered() {
     );
 }
 
+#[test]
+fn sample_catalog_rejects_an_unsupported_schema() {
+    let unsupported = CATALOG_SCHEMA + 1;
+    let file = CatalogFile {
+        schema: unsupported,
+        default: CANONICAL_SAMPLE_IDS[0].into(),
+        samples: Vec::new(),
+    };
+    let Err(error) = validate_catalog(PathBuf::new(), file) else {
+        panic!("unsupported sample catalog schema accepted");
+    };
+    assert_eq!(
+        error.to_string(),
+        format!("sample catalog schema {unsupported} is unsupported; expected {CATALOG_SCHEMA}")
+    );
+}
+
 /// A sample commits the tracked baseline a real import publishes: its registry
 /// and a manifest recording every bound source. The objects those records name
 /// live only in the machine-local store, which neither a checkout nor a project
@@ -119,7 +136,7 @@ fn a_sample_with_a_blank_label_description_or_icon_is_rejected() {
             _ => &mut samples[0].icon,
         } = " ".into();
         let file = CatalogFile {
-            schema: CATALOG_SCHEMA_V1,
+            schema: CATALOG_SCHEMA,
             default: CANONICAL_SAMPLE_IDS[0].into(),
             samples,
         };

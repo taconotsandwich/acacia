@@ -34,7 +34,7 @@ fn snapshot(root: &Path, destination: &Path) -> PathBuf {
     let host = destination.join(host_name());
     fs::write(&host, "retained host payload").unwrap();
     let snapshot = Snapshot {
-        version: 1,
+        version: VERSION,
         engine: EngineSource {
             root: PathBuf::from("engine"),
             ..engine
@@ -62,6 +62,22 @@ fn retained_host_remains_valid_after_the_original_source_is_removed() {
     assert_eq!(
         fs::read_to_string(destination.path().join("engine/vendor/acl/includes/acl/version.h")).unwrap(),
         "vendor/acl/includes/acl/version.h"
+    );
+}
+
+#[test]
+fn unsupported_retained_snapshot_version_is_rejected() {
+    let original = tempfile::tempdir().unwrap();
+    fixture(original.path());
+    let destination = tempfile::tempdir().unwrap();
+    snapshot(original.path(), destination.path());
+    let path = destination.path().join("source.json");
+    let mut snapshot: Snapshot = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    snapshot.version = VERSION + 1;
+    fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
+    assert_eq!(
+        retained_host(destination.path()).unwrap_err(),
+        "retained benchmark host or engine source changed"
     );
 }
 

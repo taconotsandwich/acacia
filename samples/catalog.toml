@@ -1,4 +1,4 @@
-schema = 1
+schema = 0
 default = "sample-3d-minimal"
 
 [[samples]]
