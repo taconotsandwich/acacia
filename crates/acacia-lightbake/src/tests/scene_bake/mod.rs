@@ -468,7 +468,7 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
     let project = tempfile::tempdir().unwrap();
     let scene = project.path().join("scenes/room.acacia");
     std::fs::create_dir_all(scene.parent().unwrap()).unwrap();
-    std::fs::write(&scene, &scene_source()).unwrap();
+    std::fs::write(&scene, scene_source()).unwrap();
     let profile = LightingBakeProfile {
         samples: 4,
         ..Default::default()
