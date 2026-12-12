@@ -346,6 +346,16 @@ pub(super) fn release(
         cancel(state, stream, routed, pointer, button, primary.pressed);
         return None;
     }
+    // Letting the primary button go ends the slider drag this pointer began,
+    // even where the slider can no longer report it, so no later release
+    // commits it.
+    let slider_drag = if pointer.up == Some(UiPointerButton::Primary) {
+        state
+            .slider_drag_commit
+            .take_if(|commit| commit.pointer == pointer.pointer)
+    } else {
+        None
+    };
     let (Some(button), Some(target)) = (pointer.up, primary.pressed) else {
         return None;
     };
@@ -355,11 +365,7 @@ pub(super) fn release(
     let facts = pointer_facts(pointer, button, [0.0, 0.0]);
     let key = UiEventId::Press.at(UiEventPhase::End);
     push_pointer(state, stream.as_deref_mut(), routed, target, key, facts);
-    if button == UiPointerButton::Primary
-        && let Some(commit) = state
-            .slider_drag_commit
-            .take_if(|commit| commit.pointer == pointer.pointer)
-    {
+    if let Some(commit) = slider_drag {
         let current = controls::control_value(state.view(), commit.control);
         if current != commit.initial_value {
             push_number_changed(

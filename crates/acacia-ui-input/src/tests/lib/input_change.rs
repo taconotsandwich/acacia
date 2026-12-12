@@ -146,6 +146,44 @@ html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
 }
 
 #[test]
+fn a_slider_disabled_mid_drag_commits_on_no_release() {
+    let doc = r#"<html><head><style>
+html, body { margin: 0; padding: 0; width: 200px; height: 100px; display: flex; flex-direction: column; }
+#s, #b { width: 160px; height: 24px; }
+</style></head><body><input id="s" type="range" min="0" max="100" value="0"><button id="b">Go</button></body></html>"#;
+    let (mut world, entity) = input_canvas(doc, 200, 100);
+    pointer_frame(&mut world, [80.0, 12.0], &["LeftButton"]);
+    pointer_frame(&mut world, [120.0, 12.0], &["LeftButton"]);
+    let handle = canvas(&world, entity).element_handle("s").unwrap();
+    let state = world.resource_mut::<UiDocumentStore>().get_mut(entity).unwrap();
+    assert_eq!(
+        acacia_ui_mount::set_presentation_enabled(state, handle, false),
+        Ok(true)
+    );
+
+    // The release lets go of a slider that can no longer report, and the
+    // click on the button after it is the button's alone.
+    world.resource_mut::<acacia_events::EngineEventQueue>().begin_frame();
+    pointer_frame(&mut world, [120.0, 12.0], &[]);
+    pointer_frame(&mut world, [20.0, 36.0], &["LeftButton"]);
+    pointer_frame(&mut world, [20.0, 36.0], &[]);
+    let events = frame_events(&world);
+    assert!(
+        events
+            .iter()
+            .all(|&(_, what, _)| what != (UiEventId::Change, UiEventPhase::End)),
+        "a drag its slider was disabled during commits nothing: {events:?}"
+    );
+    let button = node_index(&world, entity, "#b");
+    assert!(
+        events
+            .iter()
+            .any(|&(node, what, _)| node == button && what == (UiEventId::Click, UiEventPhase::End)),
+        "the button still takes its click: {events:?}"
+    );
+}
+
+#[test]
 fn a_checkbox_emits_input_then_change() {
     let doc = r#"<html><head><style>
 html, body { margin: 0; padding: 0; width: 200px; height: 100px; }
