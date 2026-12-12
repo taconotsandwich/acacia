@@ -159,7 +159,7 @@ impl EventId {
     pub const TWEEN_OBSERVER: Self = Self(EventBlock::TWEEN + 5);
 
     // ------------------------------------------------------------------
-    // 0x0500..=0x05FF: UI (IDs 0..=18 preserved at 0x0500 + id)
+    // 0x0500..=0x05FF: UI (IDs 0..=24 preserved at 0x0500 + id)
     // ------------------------------------------------------------------
     pub const UI_MOUNT: Self = Self(EventBlock::UI);
     pub const UI_HOVER: Self = Self(EventBlock::UI + 1);
