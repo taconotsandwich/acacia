@@ -50,7 +50,8 @@ Package: `acacia-animation2d`. Zone: tooling.
 
 - `tests/integration/main.rs` (needs `runtime`): the image links the
   sprite inspection provider, and an editor play session reads sprite
-  playback rows and history through `InspectionTransport`.
+  playback rows and history through `InspectionTransport`. The temporary
+  project carries a published editor import manifest.
 - Steps: `breadth.acacia-animation2d-editor` (features `runtime`,
   `world-view`).
 
