@@ -164,7 +164,7 @@ pub struct EditorWindowCodec {
 }
 
 impl EditorWindowCodec {
-    pub const FORMAT_VERSION: u16 = 1;
+    pub const FORMAT_VERSION: u16 = 0;
 }
 
 /// An invocable editor command.
