@@ -12,9 +12,11 @@ use crate::media::worker::Rig;
 use acacia_audio_session_editor::output::PreviewOutput;
 use acacia_benchmark_support::run_checked;
 
+const WORKLOAD_MANIFEST_SCHEMA: u32 = 0;
+
 fn manifest() -> serde_json::Value {
     serde_json::json!({
-        "schema": 1,
+        "schema": WORKLOAD_MANIFEST_SCHEMA,
         "sample": "tone.wav",
         "sample_rate": RATE,
         "frames": FRAMES,

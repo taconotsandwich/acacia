@@ -16,7 +16,7 @@ fn command_status_distinguishes_completion_from_measurement_inconclusiveness() {
         assert_eq!(
             marker,
             serde_json::json!({
-                "schema": 1, "tool": "acacia-bench", "action": "compare",
+                "schema": COMMAND_STATUS_SCHEMA, "tool": "acacia-bench", "action": "compare",
                 "token": "current-command-token", "status": expected,
             })
         );

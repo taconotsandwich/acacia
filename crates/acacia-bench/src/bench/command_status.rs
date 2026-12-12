@@ -2,6 +2,8 @@ use super::storage;
 use serde::Serialize;
 use std::{env, path::PathBuf};
 
+const COMMAND_STATUS_SCHEMA: u32 = 0;
+
 pub(crate) struct Destination {
     path: PathBuf,
     token: String,
@@ -42,7 +44,7 @@ impl Destination {
         storage::write(
             &self.path,
             &serde_json::json!({
-                "schema": 1, "tool": "acacia-bench", "action": action,
+                "schema": COMMAND_STATUS_SCHEMA, "tool": "acacia-bench", "action": action,
                 "token": self.token, "status": status,
             }),
         )

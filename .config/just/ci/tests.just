@@ -332,7 +332,7 @@ _test-benchmark-status root temporary:
         cp "$ACACIA_WORKSPACE/old-benchmark-status.json" "$ACACIA_BENCH_STATUS_FILE"
         exit 3
     fi
-    token=$ACACIA_BENCH_STATUS_TOKEN; tool=acacia-bench; action=compare; schema=1; status=inconclusive; code=3
+    token=$ACACIA_BENCH_STATUS_TOKEN; tool=acacia-bench; action=compare; schema=0; status=inconclusive; code=3
     if [[ $mode == wrong-token ]]; then
         token=another-command
     elif [[ $mode == wrong-tool ]]; then
@@ -340,7 +340,7 @@ _test-benchmark-status root temporary:
     elif [[ $mode == wrong-action ]]; then
         action=check
     elif [[ $mode == wrong-schema ]]; then
-        schema=2
+        schema=$((schema + 1))
     elif [[ $mode == completed ]]; then
         status=completed
         code=0
