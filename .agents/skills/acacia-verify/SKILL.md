@@ -32,10 +32,14 @@ require packages outside the profile or carry `profile=full` are reported
 as left out (`outside profile` or `full only`) in `plan`, `plan --json` and
 the summary alongside host and producer reasons.
 
-Choose the steps of a change outside the crates (recipes, containers,
-scripts, root files) by hand. For example, a change
-under `.config/just/ci/` needs the CI's own test steps. Ask the integrator
-when you can't tell which steps cover it.
+`--covering` also keeps the steps that build a C# project holding a
+changed path: the projects under `dotnet/`, the files they link, and the
+`Directory.Build.props` and `global.json` MSBuild reads into them. Choose
+by hand the steps of a change that no crate or C# project holds (recipes,
+containers, scripts, other root files), and of one whose C# projects no
+step builds; the check names both on stderr. For example, a change under
+`.config/just/ci/` needs the CI's own test steps. Ask the integrator when
+you can't tell which steps cover it.
 
 Unscoped tiers hold the cores and memory the other agents on the machine
 need. Unscoped runs happen at the push gate.

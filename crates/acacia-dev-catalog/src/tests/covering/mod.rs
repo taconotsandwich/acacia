@@ -82,14 +82,56 @@ fn steps() -> Vec<CatalogStep> {
         catalog_step(
             "coreclr.engine-build",
             None,
-            &["dotnet", "build", "Acacia.Engine.csproj"],
+            &["dotnet", "build", "dotnet/Engine/Acacia.Engine.csproj"],
         ),
+        catalog_step(
+            "fast.engine-tests",
+            Some("dotnet"),
+            &["dotnet", "test", "dotnet/Engine/Tests/Acacia.Engine.Tests.csproj"],
+        ),
+    ]
+}
+
+fn project(name: &str, folder: &str, links: &[&str], references: &[&str], library: bool) -> managed::Project {
+    managed::Project {
+        name: name.to_owned(),
+        folder: PathBuf::from(folder),
+        links: links.iter().map(|link| (*link).to_owned()).collect(),
+        references: references.iter().map(|reference| (*reference).to_owned()).collect(),
+        library,
+    }
+}
+
+/// The engine library, its tests, which link acacia-ui's fixtures, and a
+/// benchmark executable no step builds.
+fn fixture_projects() -> Vec<managed::Project> {
+    vec![
+        project("Acacia.Engine", "dotnet/Engine", &[], &[], true),
+        project(
+            "Acacia.Engine.Tests",
+            "dotnet/Engine/Tests",
+            &["crates/acacia-ui/tests/fixtures/*.json"],
+            &["Acacia.Engine"],
+            false,
+        ),
+        project("Acacia.Bench", "dotnet/Bench", &[], &["Acacia.Engine"], false),
     ]
 }
 
 fn covered(paths: &[&str]) -> Covering {
     let paths = paths.iter().map(|path| (*path).to_owned()).collect::<Vec<_>>();
-    covering(&steps(), &fixture_members(), &fixture_dependents(), &paths).unwrap()
+    covering(
+        &steps(),
+        &fixture_members(),
+        &fixture_dependents(),
+        &fixture_projects(),
+        &paths,
+    )
+    .unwrap()
+}
+
+fn ids(ids: &[&str]) -> Vec<String> {
+    ids.iter().map(|id| (*id).to_owned()).collect()
 }
 
 fn members_of(packages: &[&str], tests: bool) -> Reach {
@@ -176,6 +218,7 @@ fn a_change_to_the_prove_runner_selects_the_mutation_score_step() {
         &catalog_steps(&root).unwrap(),
         &members(&root, &metadata).unwrap(),
         &dependents(&metadata),
+        &[],
         &["crates/acacia-dev-check/src/mutants/ledger.rs".to_owned()],
     )
     .unwrap();
@@ -201,6 +244,7 @@ fn a_change_selects_its_members_steps_and_their_direct_dependents_steps() {
             .map(str::to_owned)
             .to_vec(),
             unowned: Vec::new(),
+            unbuilt: Vec::new(),
         }
     );
     // acacia-editor reaches acacia-core only through acacia-ui.
@@ -228,13 +272,96 @@ fn a_dependent_whose_tests_alone_use_the_change_is_checked_only_by_steps_that_bu
 }
 
 #[test]
-fn a_path_no_member_holds_is_named_and_selects_nothing() {
+fn a_path_no_member_or_project_holds_is_named_and_selects_nothing() {
     assert_eq!(
-        covered(&["Directory.Build.props", ".config/just/run-steps"]),
+        covered(&["dotnet/coverlet.runsettings", ".config/just/run-steps"]),
         Covering {
             steps: Vec::new(),
-            unowned: vec!["Directory.Build.props".to_owned(), ".config/just/run-steps".to_owned()],
+            unowned: ids(&["dotnet/coverlet.runsettings", ".config/just/run-steps"]),
+            unbuilt: Vec::new(),
         }
+    );
+}
+
+#[test]
+fn a_change_to_a_project_selects_the_steps_that_reach_it() {
+    // A crate fixture the engine tests link: the member's steps, then the
+    // project's.
+    assert_eq!(
+        covered(&["crates/acacia-ui/tests/fixtures/clip.json"]),
+        Covering {
+            steps: ids(&[
+                "breadth.acacia-ui",
+                "feature-coverage.acacia-ui.x86_64-unknown-linux-gnu.each",
+                "breadth.acacia-editor",
+                "breadth.acacia-tool",
+                "fast.workspace-check",
+                "fast.engine-tests",
+            ]),
+            unowned: Vec::new(),
+            unbuilt: Vec::new(),
+        }
+    );
+    // An engine source: every step that builds the engine or a project that
+    // references it.
+    assert_eq!(
+        covered(&["dotnet/Engine/Acacia.cs"]).steps,
+        ["coreclr.engine-build", "fast.engine-tests"]
+    );
+    assert_eq!(
+        covered(&["dotnet/Engine/Tests/EngineTests.cs"]).steps,
+        ["fast.engine-tests"]
+    );
+}
+
+#[test]
+fn a_path_only_an_unbuilt_project_holds_is_named() {
+    assert_eq!(
+        covered(&["dotnet/Bench/Program.cs", "dotnet/Engine/Acacia.cs"]),
+        Covering {
+            steps: ids(&["coreclr.engine-build", "fast.engine-tests"]),
+            unowned: Vec::new(),
+            unbuilt: ids(&["dotnet/Bench/Program.cs"]),
+        }
+    );
+    // A path an unbuilt project holds beside one some step builds is built.
+    assert_eq!(covered(&["Directory.Build.props"]).unbuilt, Vec::<String>::new());
+}
+
+#[test]
+fn the_tracked_projects_parse_and_hold_the_engine_and_shared_sources() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let metadata = acacia_dev_support::workspace_metadata(&root).unwrap();
+    let members = members(&root, &metadata).unwrap();
+    let projects = managed::projects(&root, &members).unwrap();
+    let held = |path: &str| managed::holders(&projects, path);
+    assert_eq!(
+        held("dotnet/Acacia/Engine/Acacia.cs"),
+        BTreeSet::from(["Acacia.Engine"])
+    );
+    assert_eq!(
+        held("dotnet/Acacia/Shared/AcaciaNaming.cs"),
+        BTreeSet::from(["Acacia.Engine", "Acacia.SourceGenerator", "Acacia.Weaver"])
+    );
+    assert_eq!(
+        held("crates/acacia-tween/tests/fixtures/clip_v2.json"),
+        BTreeSet::from(["Acacia.Engine.Tests"])
+    );
+    // A project a member holds is the member's.
+    assert!(
+        projects.iter().all(|project| project.name != "TestAssembly"),
+        "{projects:?}"
+    );
+    let steps = catalog_steps(&root).unwrap();
+    let by_id = steps
+        .iter()
+        .map(|step| (step.id.as_str(), step))
+        .collect::<BTreeMap<_, _>>();
+    let engine_tests = by_id["fast.dotnet-engine-tests"];
+    assert!(
+        managed::reach(engine_tests, &by_id, &projects).contains("Acacia.Engine.Tests"),
+        "{:?}",
+        managed::reach(engine_tests, &by_id, &projects)
     );
 }
 
@@ -250,6 +377,7 @@ fn a_step_whose_cargo_command_cannot_be_read_fails_the_selection() {
         &steps,
         &fixture_members(),
         &fixture_dependents(),
+        &fixture_projects(),
         &["crates/acacia-ui/src/lib.rs".to_owned()],
     )
     .unwrap_err();
