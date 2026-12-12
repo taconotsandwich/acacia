@@ -15,12 +15,7 @@ fn clicking_a_graph_slider_knob_preserves_values_between_screen_pixels() {
         .replace("value = 0.5", "value = 0.75321");
     let (_temp, mut app, thread, entity, source) = project_fixture_source(authored.as_bytes());
     let before = std::fs::read_to_string(&source).unwrap();
-    let knob = point(
-        &app,
-        entity,
-        &format!("property:{SOURCE}:factor"),
-        "graph-property-slider-knob",
-    );
+    let knob = slider_thumb_center(&app, entity, &format!("property:{SOURCE}:factor"));
     click_at(&mut app, knob);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
     viewport::keys(&mut app, &[("ArrowRight", true), ("ArrowRight", false)]);
@@ -60,14 +55,14 @@ fn graph_slider_previews_then_commits_one_undo_and_accepts_keyboard_steps() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let key = format!("property:{SOURCE}:factor");
     let before = std::fs::read_to_string(&source).unwrap();
-    let start = point(&app, entity, &key, "graph-property-slider-knob");
+    let start = slider_thumb_center(&app, entity, &key);
     let end = [start[0] + 200.0, start[1]];
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, end, true);
     app.world.resource_mut::<WindowInputFrames>().begin_frame();
     run_until_idle(&mut app);
     assert_eq!(std::fs::read_to_string(&source).unwrap(), before);
-    assert!(point(&app, entity, &key, "graph-property-slider-knob")[0] > start[0] + 20.0);
+    assert!(slider_thumb_center(&app, entity, &key)[0] > start[0] + 20.0);
     pointer_frame(&mut app, end, false);
     run_until_idle(&mut app);
     assert_eq!(factor(&thread), 1.0);
@@ -89,7 +84,7 @@ fn graph_slider_cancels_escape_hide_and_document_reload() {
     let before = std::fs::read_to_string(&source).unwrap();
     let key = format!("property:{SOURCE}:factor");
     for reason in ["escape", "hide", "reload"] {
-        let start = point(&app, entity, &key, "graph-property-slider-knob");
+        let start = slider_thumb_center(&app, entity, &key);
         let end = [start[0] + 120.0, start[1]];
         pointer_frame(&mut app, start, true);
         pointer_frame(&mut app, end, true);
@@ -313,7 +308,7 @@ fn graph_slider_drag_cancels_when_canvas_collapses_vertically() {
     let (_temp, mut app, thread, entity, source) = project_fixture();
     let before = std::fs::read(&source).unwrap();
     let key = format!("property:{SOURCE}:factor");
-    let start = point(&app, entity, &key, "graph-property-slider-knob");
+    let start = slider_thumb_center(&app, entity, &key);
     let dragged = [start[0] + 120.0, start[1]];
     pointer_frame(&mut app, start, true);
     pointer_frame(&mut app, dragged, true);

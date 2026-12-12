@@ -47,21 +47,42 @@ fn graph_sliders_keep_their_screen_metrics_at_any_zoom() {
         .unwrap();
     run_until_idle(&mut app);
     let key = format!("property:{SOURCE}:factor");
-    let part = |local: &str| rect(&app, entity, item(&app, entity, "graph-items", &key, local));
-    let host = part("graph-property-slider-host");
+    let slider = item(&app, entity, "graph-items", &key, "graph-property-slider");
+    let host = rect(
+        &app,
+        entity,
+        item(&app, entity, "graph-items", &key, "graph-property-slider-host"),
+    );
     let travel = host[2] - 12.0;
     assert!((host[3] - 44.0).abs() < 0.01, "{host:?}");
-    for (local, expected) in [
+    let groove = acacia_core::Rect {
+        x: host[0] + 6.0,
+        y: host[1],
+        width: travel,
+        height: host[3],
+    };
+    let fill = {
+        let store = app.world.resource::<UiDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let node = document.resolve(slider).unwrap();
+        acacia_ui_mount::systems::controls::control_part_boxes(document.view(), node, &groove, &groove, 1.0)
+            .into_iter()
+            .find(|part| part.slot == acacia_ui_style::selector::PseudoElement::SliderFill)
+            .unwrap()
+            .layout
+    };
+    for (local, actual, expected) in [
         (
-            "graph-property-slider-knob",
+            "::slider-thumb",
+            slider_thumb(&app, entity, &key),
             [host[0] + travel / 2.0, host[1] + 16.0, 12.0, 12.0],
         ),
         (
-            "graph-property-slider-fill",
+            "::slider-fill",
+            [fill.x, fill.y, fill.width, fill.height],
             [host[0] + 6.0, host[1] + 20.0, travel / 2.0, 4.0],
         ),
     ] {
-        let actual = part(local);
         assert!(
             actual.iter().zip(expected).all(|(a, e)| (a - e).abs() < 0.01),
             "{local}: {actual:?} != {expected:?}"

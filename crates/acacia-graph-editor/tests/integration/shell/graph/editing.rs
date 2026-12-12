@@ -44,15 +44,7 @@ pub(super) fn type_at(app: &mut App, position: [f32; 2], value: &str) {
 }
 
 fn type_property(app: &mut App, entity: acacia_core::Entity, value: &str) {
-    let knob = item(
-        app,
-        entity,
-        "graph-items",
-        &format!("property:{SOURCE}:factor"),
-        "graph-property-slider-knob",
-    );
-    let bounds = rect(app, entity, knob);
-    let point = [bounds[0] + bounds[2] / 2.0, bounds[1] + bounds[3] / 2.0];
+    let point = slider_thumb_center(app, entity, &format!("property:{SOURCE}:factor"));
     click_at(app, point);
     click_at(app, point);
     let field = property(app, entity);
