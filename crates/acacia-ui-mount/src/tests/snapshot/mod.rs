@@ -173,6 +173,14 @@ fn malformed_snapshot_leaves_the_receiving_asset_and_state_unchanged() {
     let before = capture(&target).unwrap();
     assert!(restore(&mut target, &bytes).is_err());
     assert_eq!(capture(&target).unwrap(), before);
+    let mut snapshot = super::capture::capture(&source).unwrap();
+    snapshot.schema = super::SCHEMA + 1;
+    let mut unsupported = super::MAGIC.to_vec();
+    unsupported.extend(postcard::to_allocvec(&snapshot).unwrap());
+    let error = restore(&mut target, &unsupported).unwrap_err();
+    assert_eq!(error.to_string(), "unsupported UI snapshot schema or trailing data");
+    assert_eq!(capture(&target).unwrap(), before);
+
     let mut trailing = before.clone();
     trailing.push(0);
     assert!(restore(&mut target, &trailing).is_err());

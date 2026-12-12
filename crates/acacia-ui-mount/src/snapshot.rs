@@ -7,7 +7,7 @@ mod restore;
 
 use crate::MountedUiInstance;
 
-const SCHEMA: u32 = 1;
+const SCHEMA: u32 = 0;
 const MAGIC: &[u8; 8] = b"ACUIVIEW";
 
 /// A refused presentation snapshot. The receiving mount remains unchanged.
