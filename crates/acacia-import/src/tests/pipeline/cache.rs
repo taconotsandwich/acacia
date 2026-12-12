@@ -12,6 +12,7 @@ struct MemoryActionCacheState {
     fail_fetch: bool,
     fail_store: bool,
     mismatched_result: bool,
+    fetch_misses: bool,
 }
 
 #[derive(Default)]
@@ -49,6 +50,23 @@ impl MemoryActionCache {
             .expect("memory cache state")
             .mismatched_result = true;
     }
+
+    /// Replaces the stored entry's object with bytes another engine wrote
+    /// under the same action identity.
+    fn make_stored_entry_stale(&self) {
+        let mut state = self.state.lock().expect("memory cache state");
+        let stored = state.stored.as_mut().expect("a stored cache entry");
+        let stale = b"bytes an older engine wrote".to_vec();
+        let digest = acacia_asset::hash_bytes(&stale);
+        stored.record.outputs[0].object_sha256 = digest.clone();
+        stored.objects = std::collections::BTreeMap::from([(digest, stale)]);
+    }
+
+    /// Makes every fetch miss while a store still meets the stored entry,
+    /// as when another writer stores it between a fetch and a store.
+    fn hide_stored_entry_from_fetch(&self) {
+        self.state.lock().expect("memory cache state").fetch_misses = true;
+    }
 }
 
 impl crate::action_cache::ActionCacheTransport for MemoryActionCache {
@@ -66,6 +84,9 @@ impl crate::action_cache::ActionCacheTransport for MemoryActionCache {
                 return Err(crate::action_cache::ActionCacheError::InvalidRecord(
                     "forced fetch failure".to_string(),
                 ));
+            }
+            if state.fetch_misses {
+                return Ok(None);
             }
             (state.stored.clone(), state.mismatched_result)
         };
@@ -273,7 +294,8 @@ fn configured_cache_rejects_a_result_that_differs_from_its_record() {
     let source = asset_dir.join("mismatch.txt");
     fs::write(&source, b"cached mismatch").expect("write source");
     let action_cache = std::sync::Arc::new(MemoryActionCache::default());
-    let mut pipeline = pipeline_with_action_cache(&asset_dir, &project_root, action_cache.clone());
+    let mut pipeline = pipeline_with_action_cache(&asset_dir, &project_root, action_cache.clone())
+        .with_cache_retry(ImportCacheRetry::Off);
 
     assert!(
         pipeline
@@ -306,7 +328,8 @@ fn configured_cache_fetch_failure_has_no_execution_fallback() {
     let source = asset_dir.join("unavailable.txt");
     fs::write(&source, b"must not import").expect("write source");
     let action_cache = std::sync::Arc::new(MemoryActionCache::failing_fetch());
-    let mut pipeline = pipeline_with_action_cache(&asset_dir, &project_root, action_cache.clone());
+    let mut pipeline = pipeline_with_action_cache(&asset_dir, &project_root, action_cache.clone())
+        .with_cache_retry(ImportCacheRetry::Off);
 
     let error = pipeline
         .import_file(&source)
@@ -339,7 +362,8 @@ fn configured_cache_store_failure_after_worker_has_no_publication_or_retry() {
         [SupervisorProbeImporter.package()],
     );
     let mut pipeline =
-        ImportPipeline::with_importer_registry(&project_root, registry, Some(action_cache.clone()));
+        ImportPipeline::with_importer_registry(&project_root, registry, Some(action_cache.clone()))
+            .with_cache_retry(ImportCacheRetry::Off);
 
     let error = pipeline
         .import_file(&source)
@@ -404,7 +428,8 @@ fn configured_cache_seed_store_failure_preserves_local_baseline_without_executio
         [SupervisorProbeImporter.package()],
     );
     let mut pipeline =
-        ImportPipeline::with_importer_registry(&project_root, registry, Some(action_cache.clone()));
+        ImportPipeline::with_importer_registry(&project_root, registry, Some(action_cache.clone()))
+            .with_cache_retry(ImportCacheRetry::Off);
     let error = pipeline
         .import_file(&source)
         .expect_err("local cache seeding failure must fail the action");

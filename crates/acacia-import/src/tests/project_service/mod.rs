@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use acacia_asset::{AssetRegistry, ImportTarget, ProjectImportStore, Sha256Digest};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailureKind, ImportFailurePhase, WorkerInitialization};
+use acacia_project::manifest::ImportCacheRetry;
 
 use super::ProjectImportService;
 use crate::project_catalog::HostPluginRole;
@@ -362,6 +363,7 @@ include!("deletion_tests.rs");
 include!("editor_target_tests.rs");
 include!("selected_batch_tests.rs");
 include!("cache_recovery_tests.rs");
+include!("failed_load_tests.rs");
 
 struct ActivationFixture {
     _project: tempfile::TempDir,

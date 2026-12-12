@@ -24,9 +24,9 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl`, `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`; incremental editor target preparation (`prepare_editor_target`), importer reload, action cache setup, batch progress |
+| `project_service` | `ProjectImportService`, `ProjectImportTransaction`, `ProjectGenerationActivation`, `ImportPreparationControl`, `EditorTargetHeal`, `EditorTargetImportReason`, `EditorTargetPreparationProgress`, `FailedLoad`, `FailedLoadRetry`; incremental editor target preparation (`prepare_editor_target`), importer reload, cache settings, failed load retry, batch progress |
 | `project_catalog` | `HostPluginRole` and a project's `WorkerInitialization`: engine packages, native importer artifacts for the host role, script crates under the assets |
-| `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, resolution, publication and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `ImportBatchProgress`, `RegistryValidationMode` |
+| `pipeline` | `ImportPipeline`: discovery, pruning, analysis and planning (`batch_graph`, `claims`), scheduling, stale cache retry (`retry`), resolution, publication and state; `ImportOptions`, `ImportOutcome`, `ImportReport`, `RetriedImport`, `ImportBatchProgress`, `RegistryValidationMode` |
 | `registry`, `evaluation` | `ImporterRegistry`, the worker catalog and supervisor behind `analyze` and `execute`; `ImportEvaluation`, whether a recorded action is current |
 | `action_cache` | `ActionCacheTransport`, `HttpActionCacheTransport`, `ActionCacheStats` |
 | `worker` | Coordinator: `WorkerSupervisor` (`client`), `WorkerProcess` and its protocol driver (`process`), `WorkerPoolConfig`, executable lookup, failures. Worker: `runtime`, `capabilities`, `builtins` |
@@ -38,31 +38,30 @@ Package: none. Zone: tooling.
 
 ## Key types
 
-- `ProjectImportService`: a cloneable handle, also an ECS resource,
-  that holds the importer catalog, the pipeline and what it needs to
-  reload importers.
+- `ProjectImportService`: a cloneable handle, also an ECS resource, that holds
+  the importer catalog, the pipeline and what it needs to reload importers.
 - `ProjectImportTransaction`: one batch over the pipeline's registry
   and manifest; `commit` writes one generation, and dropping it
   unfinished restores the baseline.
 - `ImporterRegistry`: the catalog the first worker reported and the
   `WorkerSupervisor` that sends requests to the pool.
-- `ImportReport`: timings, executed and skipped counts, worker spawns
-  and action cache statistics of one batch.
+- `ImportReport`: timings, executed and skipped counts, worker spawns,
+  action cache statistics and the retried sources of one batch.
 
 ## Flow
 
-Opening a service reads the project manifest into a
-`WorkerInitialization`, finds the worker as the `ImportWorker` tool of
-the host's `InstallLayout` (or takes a given path) and starts the first
-worker, whose catalog the service keeps. A batch begins a transaction,
-discovers files under the assets folder (skipping dot entries and
-script crates), prunes deleted sources, analyzes every source in the
-worker, resolves claims and builds the dependency graph. The scheduler
-admits ready actions on scoped threads up to the pool size. Each action
-takes a shared cache hit, reuses a current local record or executes in
-a worker; its source is then analyzed again and its outputs validated.
-Commit writes registry and manifest as one store generation and
-republishes morph bindings.
+Opening a service reads the project manifest into a `WorkerInitialization`,
+finds the worker as the `ImportWorker` tool of the host's `InstallLayout` (or
+takes a given path) and starts the first worker, whose catalog the service
+keeps. A batch begins a transaction, discovers files under the assets folder
+(skipping dot entries and script crates), prunes deleted sources, analyzes
+every source in the worker, resolves claims and builds the dependency graph.
+The scheduler admits ready actions on scoped threads up to the pool size. Each
+action takes a shared cache hit, reuses a current local record or executes in
+a worker; its source is then analyzed again and its outputs validated. A
+failed step that read cache entries holds back its dependents, and the batch
+plans again with those sources imported from source. Commit writes registry
+and manifest as one store generation and republishes morph bindings.
 
 ## Invariants and decisions
 
@@ -77,12 +76,10 @@ republishes morph bindings.
 3. Native importer libraries load only with the digest the coordinator
    sent; managed assemblies are read once, checked against their digest
    and loaded from exactly those bytes.
-4. A worker that fails, times out or is canceled is terminated and the
-   request hooks clean up after it; an importer error returns the
-   worker to the pool.
-5. A batch is all or nothing: a failure or cancellation restores the
-   registry and manifest it started with, and nothing is visible until
-   commit.
+4. A worker that fails, times out or is canceled is terminated and the request
+   hooks clean up after it; an importer error returns the worker to the pool.
+5. A batch is all or nothing: a failure or cancellation restores the registry
+   and manifest it started with, and nothing is visible until commit.
 6. Changed declarations or inputs found by the second analysis fail the
    action with `InputsChanged` instead of publishing a mixed result.
 7. A claimed source has exactly one retained owner; cyclic claims fail
@@ -95,18 +92,23 @@ republishes morph bindings.
    they stream, and each socket wait is bounded by an idle timeout.
 10. A morph binding publication failure is logged, never reported as an
     import failure, because the generation is already durable.
+11. Action identities outlive compiled data shapes until release, so
+    with `[assets] import_cache_retry = "once"` (the default) a failed
+    shared cache fetch, hit or store, refused dependency object or
+    failed load clears the entries it read, bypassed in the transaction,
+    and imports from source once per source, or once per object for a
+    load, its fresh objects included; a second failure carries the first
+    as `first_attempt`. `off` reports the first failure.
 
 ## Dependencies
 
-- `acacia-asset` (`authoring`) for registry, manifest, import store and
-  importer requests; `acacia-import-protocol` for the worker wire;
-  `acacia-process-supervisor` for containment; `acacia-import-core` for
-  the importer registry trait, copy importer and request hooks.
-- `acacia-project` for manifests and native importer artifacts,
-  `acacia-paths`, `acacia-core`; `acacia-fs` (`watch`), `acacia-loader`
-  (`hot-reload`), `acacia-ecs` and `acacia-app` for hot reload;
-  `acacia-node` and `acacia-binary` for built-in importers; `ureq` for
-  the action cache.
+- `acacia-asset` (`authoring`): registry, manifest, store, requests;
+  `acacia-import-protocol`: worker wire; `acacia-process-supervisor`:
+  containment; `acacia-import-core`: importer trait and request hooks.
+- `acacia-project` (manifests, native artifacts), `acacia-paths`,
+  `acacia-core`; `acacia-fs` (`watch`), `acacia-loader` (`hot-reload`),
+  `acacia-ecs`, `acacia-app` for hot reload; `acacia-node`,
+  `acacia-binary` for built-in importers; `ureq` for the action cache.
 - Engine package features add the format and domain import crates;
   `import-worker` adds `acacia-dylib`, `acacia-engine-packages` and
   `acacia-script-cs`.
@@ -117,27 +119,24 @@ republishes morph bindings.
 
 ## Features
 
-- Engine package features (the `default` list), written from the
-  package catalog by `just packages sync --write`; each adds the
-  importers of one package.
+- Engine package features (the `default` list), written by `just
+  packages sync --write`; each adds the importers of one package.
 - `import-worker`: the worker runtime and binary, with `acacia-ui`,
-  `acacia-process-supervisor/trace`, .NET hosting and native importer
-  loading.
+  `acacia-process-supervisor/trace`, .NET hosting and native importers.
 - `import-worker-fixtures`: test importers inside the worker and the
   fixture constructors such as `start_project_import_service_fixture`.
 
 ## Testing
 
 - `src/tests/` covers planning, claims, the batch graph, scheduling,
-  the action cache, state and evaluation; worker startup, cleanup,
-  supervisor control, request hooks, catalog scoping and capabilities;
-  the service, the built-in importers, morph bindings, the watcher and
-  rename detection.
+  the action cache, stale cache retry, state and evaluation; worker
+  startup, cleanup, supervisor control, request hooks, catalog scoping
+  and capabilities; the service and failed loads, the built-in
+  importers, morph bindings, the watcher and rename detection.
 - `tests/integration/` imports through a real worker: selective
-  reimport, ids kept on identical content, deletion cleanup, corrupt
-  and large files, the strict catalog contract, and a native importer
-  built from `tests/fixtures/native-importer-workflow`, including an
-  abort.
+  reimport, ids kept on identical content, deletion cleanup, corrupt and
+  large files, the strict catalog contract, and a native importer built
+  from `tests/fixtures/native-importer-workflow`, including an abort.
 - Steps: `breadth.acacia-import` (with `import-worker-fixtures` and the
   import worker fixture), `isolation.import-default-check`,
   `isolation.editor-only-lint`.
@@ -145,6 +144,7 @@ republishes morph bindings.
 ## Entry points
 
 - `ProjectImportService::open`, `open_editor`, `prepare_editor_target`,
-  used by the editor, `acacia-build`, `acacia-test-runner` and `acacia-import-cli`.
+  `retry_failed_load`, used by the editor, `acacia-build`,
+  `acacia-test-runner` and `acacia-import-cli`.
 - `run_import_worker_stdio`, the body of the worker binary.
 - `AssetWatcherPlugin` for hot reload.

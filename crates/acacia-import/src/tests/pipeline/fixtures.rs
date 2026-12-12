@@ -47,6 +47,7 @@ worker_fixture!(DependencyCycleImporter, PACKAGE_DEPENDENCY_CYCLE);
 worker_fixture!(SettingsProbeImporter, PACKAGE_SETTINGS_PROBE);
 worker_fixture!(SupervisorProbeImporter, PACKAGE_SUPERVISOR_PROBE);
 worker_fixture!(ProgressReportingImporter, PACKAGE_PROGRESS_REPORTING);
+worker_fixture!(StaleFormatImporter, PACKAGE_STALE_FORMAT);
 
 impl WorkerFixture for CopyImporter {
     fn package(&self) -> &'static str {

@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
@@ -28,6 +28,8 @@ use factory::{ImporterRegistryFactory, canonical_project_root};
 mod transaction;
 pub use transaction::ProjectImportTransaction;
 
+mod failed_load;
+pub use failed_load::{FailedLoad, FailedLoadRetry};
 mod preparation;
 pub use preparation::ImportPreparationControl;
 mod reload;
@@ -58,6 +60,9 @@ struct ProjectImportServiceInner {
     reload: Mutex<()>,
     pipeline: Mutex<Option<ImportPipeline>>,
     catalog: RwLock<CatalogState>,
+    /// The objects whose failed loads this service imported again, so a
+    /// second failure of the same object is reported instead of retried.
+    retried_loads: Mutex<HashSet<Sha256Digest>>,
 }
 
 enum CatalogState {
@@ -126,6 +131,25 @@ impl ProjectImportService {
         config: WorkerPoolConfig,
         registry_validation_mode: RegistryValidationMode,
     ) -> Result<Self, ImportFailure> {
+        Self::fixture_with_modes(
+            project_root,
+            executable,
+            initialization,
+            config,
+            registry_validation_mode,
+            acacia_project::manifest::ImportCacheRetry::default(),
+        )
+    }
+
+    #[cfg(feature = "import-worker-fixtures")]
+    pub(crate) fn fixture_with_modes(
+        project_root: impl AsRef<Path>,
+        executable: &Path,
+        initialization: &WorkerInitialization,
+        config: WorkerPoolConfig,
+        registry_validation_mode: RegistryValidationMode,
+        cache_retry: acacia_project::manifest::ImportCacheRetry,
+    ) -> Result<Self, ImportFailure> {
         let role = if initialization.target().role() == acacia_asset::ImportRole::Server {
             HostPluginRole::Server
         } else {
@@ -139,6 +163,7 @@ impl ProjectImportService {
                 executable: executable.to_path_buf(),
                 initialization: Box::new(initialization.clone()),
                 config,
+                cache_retry,
             },
             registry_validation_mode,
         )
@@ -152,15 +177,16 @@ impl ProjectImportService {
         registry_validation_mode: RegistryValidationMode,
     ) -> Result<Self, ImportFailure> {
         let project_root = canonical_project_root(project_root, &target)?;
-        let action_cache = factory.action_cache(&project_root, &target)?;
+        let cache_settings = factory.cache_settings(&project_root, &target)?;
         let registry = factory.create(&project_root, role, &target)?;
         let catalog = registry.catalog().clone();
         let pipeline = ImportPipeline::with_importer_registry_and_validation_mode(
             &project_root,
             registry,
-            action_cache,
+            cache_settings.action_cache,
             registry_validation_mode,
-        );
+        )
+        .with_cache_retry(cache_settings.retry);
         Ok(Self {
             inner: Arc::new(ProjectImportServiceInner {
                 asset_dir: project_root.join("assets"),
@@ -172,6 +198,7 @@ impl ProjectImportService {
                 reload: Mutex::new(()),
                 pipeline: Mutex::new(Some(pipeline)),
                 catalog: RwLock::new(CatalogState::Available(catalog)),
+                retried_loads: Mutex::new(HashSet::new()),
             }),
         })
     }

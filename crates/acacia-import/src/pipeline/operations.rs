@@ -1,8 +1,8 @@
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use acacia_asset::{AssetRegistryError, ImportRecord};
+use acacia_asset::{AssetKey, AssetRegistryError, ImportManifest, ImportRecord};
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
 use super::execution::ImportExecution;
@@ -10,6 +10,8 @@ use super::failure::{FailingSource, action_failure, inputs_changed_failure, proj
 use super::planning::PlannedImport;
 use super::publication::artifact_change;
 use super::resolution::{PendingImportExecution, prune_stale_subassets};
+use super::retry::CacheRetry;
+use super::scheduler::{BatchAttempt, CompletedImport};
 use super::{
     ArtifactChangeKind, ImportBatchCancellation, ImportBatchProgress, ImportBatchProgressReporter, ImportBatchRun,
     ImportOptions, ImportOutcome, ImportPipeline,
@@ -53,7 +55,8 @@ impl ImportPipeline {
             return Ok(ImportBatchRun::Cancelled);
         }
         let selected = self.canonical_selected_sources(paths)?;
-        self.import_batch_after_planning_started(Some(&selected), options, reporter)
+        let retry = CacheRetry::new(self.cache_retry);
+        self.import_batch_after_planning_started(Some(&selected), options, retry, reporter)
     }
 
     fn import_batch_with_progress(
@@ -66,13 +69,50 @@ impl ImportPipeline {
         if reporter.is_cancelled() {
             return Ok(ImportBatchRun::Cancelled);
         }
-        self.import_batch_after_planning_started(selected, options, reporter)
+        let retry = CacheRetry::new(self.cache_retry);
+        self.import_batch_after_planning_started(selected, options, retry, reporter)
+    }
+
+    /// Imports `source` again from source after one of its cached outputs
+    /// failed to load with `failure`, together with every source that depends
+    /// on it. A failure of that import carries `failure` as its first attempt.
+    pub(crate) fn reimport_failed_load(
+        &mut self,
+        source: AssetKey,
+        failure: ImportFailure,
+    ) -> Result<Vec<ImportOutcome>, ImportFailure> {
+        self.ensure_write().map_err(|error| {
+            project_failure(
+                &self.project_root,
+                &self.target,
+                ImportFailurePhase::Preparation,
+                ImportFailureKind::StoreRejected,
+                error,
+            )
+        })?;
+        let selected = BTreeSet::from([self.project_root.join(source.path_without_scheme())]);
+        let retry = CacheRetry::with_cleared(source, failure);
+        let cancellation = ImportBatchCancellation::new();
+        let mut ignore = |_| {};
+        let mut reporter = ImportBatchProgressReporter::new(&cancellation, &mut ignore);
+        match self.import_batch_after_planning_started(
+            Some(&selected),
+            ImportOptions::default(),
+            retry,
+            &mut reporter,
+        )? {
+            ImportBatchRun::Completed(outcomes) => Ok(outcomes),
+            ImportBatchRun::Cancelled => {
+                unreachable!("a fresh failed-load cancellation token cannot be cancelled")
+            }
+        }
     }
 
     fn import_batch_after_planning_started(
         &mut self,
         selected: Option<&BTreeSet<PathBuf>>,
         options: ImportOptions,
+        retry: CacheRetry,
         reporter: &mut ImportBatchProgressReporter<'_>,
     ) -> Result<ImportBatchRun, ImportFailure> {
         self.ensure_write().map_err(|error| {
@@ -85,34 +125,110 @@ impl ImportPipeline {
             )
         })?;
         self.active_batch.reset(self.action_cache.as_deref());
-        let planning_started = Instant::now();
         let before_registry = self.registry.clone();
         let before_manifest = self.manifest.clone();
-        let plan = {
-            let _span = tracing::info_span!(target: "acacia::import", "import_planning").entered();
-            match selected {
-                Some(selected) => self.plan_selected_import_batch(selected, reporter),
-                None => self.plan_import_batch(reporter),
-            }
-        };
-        let result = plan.and_then(|plan| {
+        let result = self.run_import_attempts(selected.cloned(), options, retry, reporter);
+        if !matches!(result, Ok(ImportBatchRun::Completed(_))) {
+            self.registry = before_registry;
+            self.manifest = before_manifest;
+        }
+        result
+    }
+
+    /// Plans and runs the batch until an attempt completes every action. Each
+    /// attempt after the first starts from what the earlier ones published,
+    /// with the cache entries their stale failures read cleared; a selected
+    /// batch also selects the cleared sources.
+    fn run_import_attempts(
+        &mut self,
+        mut selected: Option<BTreeSet<PathBuf>>,
+        options: ImportOptions,
+        mut retry: CacheRetry,
+        reporter: &mut ImportBatchProgressReporter<'_>,
+    ) -> Result<ImportBatchRun, ImportFailure> {
+        let mut first_manifest = None;
+        let mut earlier = HashMap::<String, CompletedImport>::new();
+        loop {
+            let planning_started = Instant::now();
+            let attempt_registry = self.registry.clone();
+            let attempt_manifest = self.manifest.clone();
+            let plan = {
+                let _span = tracing::info_span!(target: "acacia::import", "import_planning").entered();
+                match &selected {
+                    Some(selected) => self.plan_selected_import_batch(selected, reporter),
+                    None => self.plan_import_batch(reporter),
+                }
+            }?;
             if selected.is_some() {
-                self.retain_selected_planning_state(&before_registry, &before_manifest, &plan);
+                self.retain_selected_planning_state(&attempt_registry, &attempt_manifest, &plan);
             }
-            self.active_batch.planning_ms = planning_started.elapsed().as_secs_f64() * 1000.0;
+            let baseline = &*first_manifest.get_or_insert_with(|| self.manifest.clone());
+            self.active_batch.planning_ms += planning_started.elapsed().as_secs_f64() * 1000.0;
             reporter.emit(ImportBatchProgress::Planned {
                 actions: plan.progress_actions(),
             });
             if reporter.is_cancelled() {
                 return Ok(ImportBatchRun::Cancelled);
             }
-            self.execute_import_batch(plan, options, reporter)
-        });
-        if !matches!(result, Ok(ImportBatchRun::Completed(_))) {
-            self.registry = before_registry;
-            self.manifest = before_manifest;
+            match self.execute_import_batch(plan, options.clone(), &mut retry, reporter)? {
+                BatchAttempt::Completed(completed) => {
+                    let completed = self.merge_attempts(completed, earlier, baseline);
+                    self.record_batch_report(&completed, retry.retried());
+                    return Ok(ImportBatchRun::Completed(
+                        completed.into_iter().map(|action| action.outcome).collect(),
+                    ));
+                }
+                BatchAttempt::Cancelled => return Ok(ImportBatchRun::Cancelled),
+                BatchAttempt::Stale { completed, stale } => {
+                    for action in completed {
+                        earlier.insert(action.outcome.source_path.clone(), action);
+                    }
+                    let cleared = retry.clear(stale);
+                    if let Some(selected) = &mut selected {
+                        selected.extend(
+                            cleared
+                                .iter()
+                                .map(|source| self.project_root.join(source.path_without_scheme())),
+                        );
+                    }
+                    reporter.emit(ImportBatchProgress::Retrying {
+                        source_paths: cleared
+                            .iter()
+                            .map(|source| source.path_without_scheme().to_string())
+                            .collect(),
+                    });
+                    if reporter.is_cancelled() {
+                        return Ok(ImportBatchRun::Cancelled);
+                    }
+                }
+            }
         }
-        result
+    }
+
+    /// The last attempt's actions, as the whole batch did them. An action an
+    /// earlier attempt finished keeps that attempt's work when the last one
+    /// found it current, and its artifact changes compare the published record
+    /// with `baseline`, the manifest the first attempt started from.
+    fn merge_attempts(
+        &self,
+        completed: Vec<CompletedImport>,
+        mut earlier: HashMap<String, CompletedImport>,
+        baseline: &ImportManifest,
+    ) -> Vec<CompletedImport> {
+        completed
+            .into_iter()
+            .map(|mut action| {
+                let Some(earlier) = earlier.remove(&action.outcome.source_path) else {
+                    return action;
+                };
+                if !action.outcome.executed {
+                    action.outcome.executed = earlier.outcome.executed;
+                    action.timing = earlier.timing;
+                }
+                action.outcome.artifacts = self.artifacts_since(baseline, action.outcome.asset_id);
+                action
+            })
+            .collect()
     }
 
     fn retain_selected_planning_state(
@@ -268,6 +384,7 @@ impl ImportPipeline {
         &mut self,
         planned: PlannedImport,
         options: ImportOptions,
+        cleared: bool,
     ) -> Result<PlannedImportReadiness, ImportFailure> {
         let PlannedImport {
             path,
@@ -301,7 +418,7 @@ impl ImportPipeline {
                 })?;
         let previous_record = self.manifest.get(evaluation.action().primary().source_key()).cloned();
         let mut local_current = false;
-        if !options.force && evaluation.is_current() {
+        if !options.force && !cleared && evaluation.is_current() {
             let revalidated_analysis = self.importer_registry.analyze_action(&importer_id, &analyze_request)?;
             if revalidated_analysis != analysis {
                 return Err(inputs_changed_failure(
@@ -378,6 +495,7 @@ impl ImportPipeline {
                 local_current,
             },
             options.force,
+            cleared,
         )?;
         Ok(PlannedImportReadiness::Execute(Box::new(pending)))
     }

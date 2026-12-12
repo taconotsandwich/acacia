@@ -3,16 +3,18 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use acacia_asset::{
-    AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
+    AssetKey, AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
     ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportRecord, ImportResult, ManifestOutput,
     ProjectImportPreparedSavepoint, ProjectImportSavepoint, Sha256Digest,
 };
 use acacia_core::AssetId;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase};
 
+use super::current_source_key;
 use super::execution::ImportExecution;
 use super::failure::{action_failure, inputs_changed_failure};
-use crate::action_cache::{ActionCacheTransport, CachedImport};
+use super::retry::{CacheRead, RunFailure};
+use crate::action_cache::{ActionCacheError, ActionCacheTransport, CachedImport};
 use crate::registry::ImporterRegistry;
 
 pub(super) struct PendingImportExecution {
@@ -50,7 +52,7 @@ impl PendingImportExecution {
         mut self,
         importer_registry: &ImporterRegistry,
         progress: &mut dyn ImportProgressSink,
-    ) -> Result<ResolvedImport, ImportFailure> {
+    ) -> Result<ResolvedImport, RunFailure> {
         let _span = tracing::info_span!(
             target: "acacia::import",
             "import_action",
@@ -64,14 +66,15 @@ impl PendingImportExecution {
             action_cache
                 .fetch(&self.execution.action, &self.manifest, self.savepoint.output_dir())
                 .map_err(|error| {
-                    action_failure(
+                    let failure = action_failure(
                         &self.source_path,
                         self.execution.action.target(),
                         &self.execution.action,
                         ImportFailurePhase::Evaluation,
                         ImportFailureKind::StoreRejected,
                         AssetRegistryError::Import(format!("shared action cache fetch failed: {error}")),
-                    )
+                    );
+                    RunFailure::reading_own(failure, error.is_stale_content())
                 })?
         } else {
             None
@@ -87,10 +90,47 @@ impl PendingImportExecution {
                 self.seed_local_current(importer_registry, local_current)
             }
             None => {
-                let result = importer_registry.execute(&self.execution.importer_id, &self.request, progress)?;
+                let result = importer_registry
+                    .execute(&self.execution.importer_id, &self.request, progress)
+                    .map_err(|failure| self.execution_failure(failure))?;
                 self.resolve(importer_registry, result, None, true)
             }
         }
+    }
+
+    /// A worker's execution failure, reading the published objects of the
+    /// action's dependencies when the importer refused its inputs.
+    fn execution_failure(&self, failure: ImportFailure) -> RunFailure {
+        let refused_inputs = failure.phase() == ImportFailurePhase::Execution
+            && matches!(
+                failure.kind(),
+                ImportFailureKind::ImporterRejected | ImportFailureKind::InvalidOutput
+            );
+        let dependencies = if refused_inputs {
+            self.dependency_object_sources()
+        } else {
+            Vec::new()
+        };
+        RunFailure {
+            failure: Box::new(failure),
+            cache_read: (!dependencies.is_empty()).then_some(CacheRead::Dependencies(dependencies)),
+        }
+    }
+
+    /// The sources whose published objects the request hands the importer.
+    fn dependency_object_sources(&self) -> Vec<AssetKey> {
+        let mut sources = self
+            .execution
+            .action
+            .asset_dependencies()
+            .iter()
+            .filter(|dependency| dependency.object_sha256().is_some())
+            .filter_map(|dependency| self.manifest.record_for_output(dependency.asset_id()))
+            .map(|record| current_source_key(record, &self.registry))
+            .collect::<Vec<_>>();
+        sources.sort();
+        sources.dedup();
+        sources
     }
 
     fn resolve(
@@ -99,7 +139,7 @@ impl PendingImportExecution {
         import_result: ImportResult,
         cached_record: Option<ImportRecord>,
         executed: bool,
-    ) -> Result<ResolvedImport, ImportFailure> {
+    ) -> Result<ResolvedImport, RunFailure> {
         let Self {
             source_path,
             execution,
@@ -126,29 +166,33 @@ impl PendingImportExecution {
         } else {
             ImportFailurePhase::Evaluation
         };
+        // A shared cache hit's result is the cache entry, so its invalid
+        // output read the entry.
+        let read_entry = cached_record.is_some();
+        let invalid_output = |failure| RunFailure::reading_own(failure, read_entry);
 
         request
             .validate_result(&import_result)
             .map_err(AssetRegistryError::from)
             .map_err(|error| {
-                action_failure(
+                invalid_output(action_failure(
                     &source_path,
                     action.target(),
                     &action,
                     invalid_output_phase,
                     ImportFailureKind::InvalidOutput,
                     error,
-                )
+                ))
             })?;
         let staged_outputs = validate_result_outputs(asset_id, &import_result).map_err(|error| {
-            action_failure(
+            invalid_output(action_failure(
                 &source_path,
                 action.target(),
                 &action,
                 invalid_output_phase,
                 ImportFailureKind::InvalidOutput,
                 error,
-            )
+            ))
         })?;
         let output_bytes: u64 = staged_outputs
             .iter()
@@ -198,45 +242,45 @@ impl PendingImportExecution {
         let raw_record = ImportRecord { action, outputs };
 
         apply_record_to_registry(&mut registry, asset_id, &raw_record).map_err(|error| {
-            action_failure(
+            invalid_output(action_failure(
                 &source_path,
                 raw_record.action.target(),
                 &raw_record.action,
                 invalid_output_phase,
                 ImportFailureKind::InvalidOutput,
                 error,
-            )
+            ))
         })?;
         let mut validated_manifest = manifest;
         validated_manifest.upsert(raw_record).map_err(|error| {
-            action_failure(
+            invalid_output(action_failure(
                 &source_path,
                 record_action.target(),
                 &record_action,
                 invalid_output_phase,
                 ImportFailureKind::InvalidOutput,
                 error,
-            )
+            ))
         })?;
         let record = validated_manifest
             .get(&source_key)
             .expect("the validated import record was inserted")
             .clone();
         let canonical_paths = canonical_output_paths(&record, &paths_by_asset).map_err(|error| {
-            action_failure(
+            invalid_output(action_failure(
                 &source_path,
                 record.action.target(),
                 &record.action,
                 invalid_output_phase,
                 ImportFailureKind::InvalidOutput,
                 error,
-            )
+            ))
         })?;
 
         let cache_hit = cached_record.is_some();
         if let Some(cached_record) = cached_record {
             if cached_record != record {
-                return Err(action_failure(
+                return Err(invalid_output(action_failure(
                     &source_path,
                     record.action.target(),
                     &record.action,
@@ -245,10 +289,10 @@ impl PendingImportExecution {
                     AssetRegistryError::Import(
                         "shared action cache record does not exactly match its objects".to_string(),
                     ),
-                ));
+                )));
             }
             if local_current.as_ref().is_some_and(|local| local.record != record) {
-                return Err(action_failure(
+                return Err(invalid_output(action_failure(
                     &source_path,
                     record.action.target(),
                     &record.action,
@@ -257,19 +301,12 @@ impl PendingImportExecution {
                     AssetRegistryError::Import(
                         "shared action cache hit does not exactly match the current local record".to_string(),
                     ),
-                ));
+                )));
             }
         } else if let Some(action_cache) = action_cache {
-            action_cache.store(&record, &canonical_paths).map_err(|error| {
-                action_failure(
-                    &source_path,
-                    record.action.target(),
-                    &record.action,
-                    ImportFailurePhase::Publication,
-                    ImportFailureKind::StoreRejected,
-                    AssetRegistryError::Import(format!("shared action cache store failed: {error}")),
-                )
-            })?;
+            action_cache
+                .store(&record, &canonical_paths)
+                .map_err(|error| store_failure(&source_path, &record.action, &error))?;
         }
 
         Ok(ResolvedImport {
@@ -290,7 +327,7 @@ impl PendingImportExecution {
         self,
         importer_registry: &ImporterRegistry,
         local_current: LocalCurrentImport,
-    ) -> Result<ResolvedImport, ImportFailure> {
+    ) -> Result<ResolvedImport, RunFailure> {
         let Self {
             source_path,
             execution,
@@ -326,22 +363,11 @@ impl PendingImportExecution {
                 &source_path,
                 &action,
                 "current local import record changed before shared-cache seeding",
-            ));
+            )
+            .into());
         }
         apply_record_to_registry(&mut registry, asset_id, &local_current.record).map_err(|error| {
-            action_failure(
-                &source_path,
-                action.target(),
-                &action,
-                ImportFailurePhase::Evaluation,
-                ImportFailureKind::InvalidOutput,
-                error,
-            )
-        })?;
-        let mut validated_manifest = manifest;
-        validated_manifest
-            .upsert(local_current.record.clone())
-            .map_err(|error| {
+            RunFailure::reading_own(
                 action_failure(
                     &source_path,
                     action.target(),
@@ -349,6 +375,24 @@ impl PendingImportExecution {
                     ImportFailurePhase::Evaluation,
                     ImportFailureKind::InvalidOutput,
                     error,
+                ),
+                true,
+            )
+        })?;
+        let mut validated_manifest = manifest;
+        validated_manifest
+            .upsert(local_current.record.clone())
+            .map_err(|error| {
+                RunFailure::reading_own(
+                    action_failure(
+                        &source_path,
+                        action.target(),
+                        &action,
+                        ImportFailurePhase::Evaluation,
+                        ImportFailureKind::InvalidOutput,
+                        error,
+                    ),
+                    true,
                 )
             })?;
         let record = validated_manifest
@@ -356,13 +400,16 @@ impl PendingImportExecution {
             .expect("the current local import record was inserted")
             .clone();
         if record != local_current.record {
-            return Err(action_failure(
-                &source_path,
-                action.target(),
-                &action,
-                ImportFailurePhase::Evaluation,
-                ImportFailureKind::InvalidOutput,
-                AssetRegistryError::Import("current local import record is not canonical".to_string()),
+            return Err(RunFailure::reading_own(
+                action_failure(
+                    &source_path,
+                    action.target(),
+                    &action,
+                    ImportFailurePhase::Evaluation,
+                    ImportFailureKind::InvalidOutput,
+                    AssetRegistryError::Import("current local import record is not canonical".to_string()),
+                ),
+                true,
             ));
         }
         let output_bytes: u64 = local_current
@@ -373,16 +420,7 @@ impl PendingImportExecution {
         let action_cache = action_cache.expect("local-current cache seeding requires a configured transport");
         action_cache
             .store(&record, &local_current.object_paths)
-            .map_err(|error| {
-                action_failure(
-                    &source_path,
-                    action.target(),
-                    &action,
-                    ImportFailurePhase::Publication,
-                    ImportFailureKind::StoreRejected,
-                    AssetRegistryError::Import(format!("shared action cache store failed: {error}")),
-                )
-            })?;
+            .map_err(|error| store_failure(&source_path, &action, &error))?;
 
         Ok(ResolvedImport {
             source_path,
@@ -408,6 +446,24 @@ impl PendingImportExecution {
             AssetRegistryError::Import("import coordinator resolution task panicked".to_string()),
         )
     }
+}
+
+/// A shared cache store failure. An entry already there with other content
+/// was written under the same action identity, so the local import and that
+/// entry disagree about what the action produces.
+fn store_failure(source_path: &Path, action: &ImportActionIdentity, error: &ActionCacheError) -> RunFailure {
+    let failure = action_failure(
+        source_path,
+        action.target(),
+        action,
+        ImportFailurePhase::Publication,
+        ImportFailureKind::StoreRejected,
+        AssetRegistryError::Import(format!("shared action cache store failed: {error}")),
+    );
+    RunFailure::reading_own(
+        failure,
+        matches!(error, ActionCacheError::ImmutableContentMismatch { .. }),
+    )
 }
 
 fn verify_action_unchanged(

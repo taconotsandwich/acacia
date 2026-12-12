@@ -7,6 +7,7 @@ mod basic;
 mod dependencies;
 mod editor;
 mod progress;
+mod stale_format;
 mod supervisor;
 
 pub(crate) const PACKAGE_MULTI_OUTPUT: &str = "acacia-test-import-multi-output";
@@ -31,6 +32,7 @@ pub(crate) const PACKAGE_EDITOR_LIFECYCLE: &str = "acacia-test-import-editor-lif
 pub(crate) const PACKAGE_SELECTION_GRAPH: &str = "acacia-test-import-selection-graph";
 pub(crate) const PACKAGE_SUPERVISOR_PROBE: &str = "acacia-test-import-supervisor-probe";
 pub(crate) const PACKAGE_PROGRESS_REPORTING: &str = "acacia-test-import-progress-reporting";
+pub(crate) const PACKAGE_STALE_FORMAT: &str = "acacia-test-import-stale-format";
 
 pub(crate) fn is_fixture_package(package: &str) -> bool {
     matches!(
@@ -57,6 +59,7 @@ pub(crate) fn is_fixture_package(package: &str) -> bool {
             | PACKAGE_SELECTION_GRAPH
             | PACKAGE_SUPERVISOR_PROBE
             | PACKAGE_PROGRESS_REPORTING
+            | PACKAGE_STALE_FORMAT
     )
 }
 
@@ -132,6 +135,9 @@ pub(super) fn register_enabled_importers(registry: &mut impl ImporterRegistry, p
     }
     if package_enabled(PACKAGE_PROGRESS_REPORTING) {
         registry.register_builtin(progress::ProgressReportingImporter);
+    }
+    if package_enabled(PACKAGE_STALE_FORMAT) {
+        registry.register_builtin(stale_format::StaleFormatImporter);
     }
 }
 

@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use acacia_asset::ImportTarget;
 #[cfg(feature = "import-worker-fixtures")]
@@ -7,8 +6,7 @@ use acacia_import_protocol::WorkerInitialization;
 use acacia_import_protocol::{ImportFailure, ImportFailureKind, ImportFailurePhase, ManagedImporterRuntime};
 
 use super::ImportPreparationControl;
-use super::action_cache::resolve_project_action_cache;
-use crate::action_cache::ActionCacheTransport;
+use super::action_cache::{CacheSettings, resolve_project_cache_settings};
 use crate::pipeline::failure::project_failure;
 use crate::project_catalog::{HostPluginRole, project_importer_registry};
 use crate::registry::ImporterRegistry;
@@ -26,15 +24,16 @@ pub(super) enum ImporterRegistryFactory {
         executable: PathBuf,
         initialization: Box<WorkerInitialization>,
         config: WorkerPoolConfig,
+        cache_retry: acacia_project::manifest::ImportCacheRetry,
     },
 }
 
 impl ImporterRegistryFactory {
-    pub(super) fn action_cache(
+    pub(super) fn cache_settings(
         &self,
         project_root: &Path,
         target: &ImportTarget,
-    ) -> Result<Option<Arc<dyn ActionCacheTransport>>, ImportFailure> {
+    ) -> Result<CacheSettings, ImportFailure> {
         match self {
             Self::Project { control, .. } => {
                 control.check().map_err(|error| {
@@ -47,10 +46,13 @@ impl ImporterRegistryFactory {
                     )
                     .with_process(error)
                 })?;
-                resolve_project_action_cache(project_root, target)
+                resolve_project_cache_settings(project_root, target, control.cache_retry)
             }
             #[cfg(feature = "import-worker-fixtures")]
-            Self::Fixture { .. } => Ok(None),
+            Self::Fixture { cache_retry, .. } => Ok(CacheSettings {
+                action_cache: None,
+                retry: *cache_retry,
+            }),
         }
     }
 
@@ -70,6 +72,7 @@ impl ImporterRegistryFactory {
                 executable,
                 initialization,
                 config,
+                ..
             } => ImporterRegistry::start_worker_with_config(
                 executable,
                 initialization,

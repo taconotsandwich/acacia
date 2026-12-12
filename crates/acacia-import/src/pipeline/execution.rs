@@ -27,6 +27,7 @@ impl ImportPipeline {
         path: &Path,
         execution: ImportExecution,
         force: bool,
+        cleared: bool,
     ) -> Result<PendingImportExecution, ImportFailure> {
         let action = &execution.action;
         let write = self
@@ -99,6 +100,21 @@ impl ImportPipeline {
             )
         })?;
 
+        // A cleared source imports from source: a shared entry is immutable, so
+        // fetching it would read the stale content again and storing beside it
+        // would be refused.
+        let action_cache = if cleared {
+            if self.action_cache.is_some() {
+                tracing::warn!(
+                    target: "acacia::import",
+                    source = %execution.relative_path,
+                    "importing from source without the shared action cache, because its import cache was cleared"
+                );
+            }
+            None
+        } else {
+            self.action_cache.clone()
+        };
         Ok(PendingImportExecution {
             source_path: path.to_path_buf(),
             execution,
@@ -106,9 +122,9 @@ impl ImportPipeline {
             savepoint,
             manifest: self.manifest.clone(),
             registry: self.registry.clone(),
-            action_cache: self.action_cache.clone(),
+            action_cache,
             local_current,
-            force,
+            force: force || cleared,
         })
     }
 }

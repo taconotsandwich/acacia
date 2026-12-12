@@ -67,13 +67,13 @@ pub use evaluation::{ImportEvaluation, ImportEvaluationStatus};
 pub use pipeline::{
     ArtifactChange, ArtifactChangeKind, ImportActionTiming, ImportBatchAction, ImportBatchActionCompletion,
     ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions, ImportOutcome, ImportReport,
-    RegistryValidationMode,
+    RegistryValidationMode, RetriedImport,
 };
 pub use plugin::AssetWatcherPlugin;
 pub use project_catalog::HostPluginRole;
 pub use project_service::{
-    EditorTargetHeal, EditorTargetImportReason, EditorTargetPreparationProgress, ImportPreparationControl,
-    ProjectGenerationActivation, ProjectImportService, ProjectImportTransaction,
+    EditorTargetHeal, EditorTargetImportReason, EditorTargetPreparationProgress, FailedLoad, FailedLoadRetry,
+    ImportPreparationControl, ProjectGenerationActivation, ProjectImportService, ProjectImportTransaction,
 };
 pub use systems::poll_watcher_system;
 pub use watcher::{AssetWatcher, WatchBatch, watch_notify};

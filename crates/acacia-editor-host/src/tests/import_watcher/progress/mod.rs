@@ -27,3 +27,19 @@ fn empty_batch_progress_does_not_divide_or_finish_before_publication() {
     );
     assert_eq!(progress.progress_percent, 0);
 }
+
+#[test]
+fn retrying_progress_restarts_the_batch_and_names_the_cleared_sources() {
+    let progress = import_progress_update(
+        EditorJobId::from_u64(3),
+        ImportBatchProgress::Retrying {
+            source_paths: vec!["assets/leaf.fmt".to_string(), "assets/root.fmt".to_string()],
+        },
+        60,
+    );
+    assert_eq!(progress.progress_percent, 0);
+    assert_eq!(
+        progress.message,
+        "Cleared the import cache of 2 source(s) after a stale entry failed; importing again."
+    );
+}

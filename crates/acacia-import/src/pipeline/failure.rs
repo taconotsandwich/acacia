@@ -26,11 +26,11 @@ pub(crate) fn project_failure(
 /// The source an import failure is about, as far as the pipeline has resolved
 /// it: preparation only knows a path, while later phases can name the key, the
 /// asset and the importer that was going to run.
-pub(super) struct FailingSource<'a> {
-    pub(super) path: &'a Path,
-    pub(super) key: Option<&'a AssetKey>,
-    pub(super) asset_id: Option<AssetId>,
-    pub(super) importer_id: Option<&'a str>,
+pub(crate) struct FailingSource<'a> {
+    pub(crate) path: &'a Path,
+    pub(crate) key: Option<&'a AssetKey>,
+    pub(crate) asset_id: Option<AssetId>,
+    pub(crate) importer_id: Option<&'a str>,
 }
 
 impl<'a> FailingSource<'a> {
@@ -45,7 +45,7 @@ impl<'a> FailingSource<'a> {
     }
 }
 
-pub(super) fn source_failure(
+pub(crate) fn source_failure(
     source: FailingSource<'_>,
     target: &ImportTarget,
     phase: ImportFailurePhase,

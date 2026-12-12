@@ -8,6 +8,8 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 
+use acacia_project::manifest::ImportCacheRetry;
+
 use crate::action_cache::{ActionCacheStats, ActionCacheTransport};
 use crate::registry::ImporterRegistry;
 
@@ -36,6 +38,8 @@ mod publication;
 mod published_graph;
 #[path = "pipeline/resolution.rs"]
 mod resolution;
+#[path = "pipeline/retry.rs"]
+mod retry;
 #[path = "pipeline/scheduler.rs"]
 mod scheduler;
 #[path = "pipeline/selection.rs"]
@@ -50,6 +54,7 @@ pub use progress::{
 };
 pub(crate) use progress::{ImportBatchProgressReporter, ImportBatchRun};
 pub(crate) use published_graph::{PublishedImportGraph, current_source_key};
+pub use retry::RetriedImport;
 
 pub(crate) struct ImportPipeline {
     registry: AssetRegistry,
@@ -59,6 +64,7 @@ pub(crate) struct ImportPipeline {
     asset_dir: PathBuf,
     target: ImportTarget,
     action_cache: Option<Arc<dyn ActionCacheTransport>>,
+    cache_retry: ImportCacheRetry,
     registry_validation_mode: RegistryValidationMode,
     write: Option<ProjectImportWrite>,
     snapshot: Option<ProjectImportStore>,
@@ -107,6 +113,10 @@ pub struct ImportReport {
     pub action_cache: ActionCacheStats,
     #[serde(default)]
     pub actions: Vec<ImportActionTiming>,
+    /// The sources whose import cache entries the batch cleared and imported
+    /// again, each with the failure that cleared it.
+    #[serde(default)]
+    pub retried: Vec<RetriedImport>,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -196,6 +206,7 @@ impl ImportPipeline {
             project_root,
             target: target.clone(),
             action_cache,
+            cache_retry: ImportCacheRetry::default(),
             registry_validation_mode,
             write: None,
             snapshot: None,
@@ -206,6 +217,17 @@ impl ImportPipeline {
                 ..ImportReport::default()
             },
         }
+    }
+
+    /// This pipeline, clearing stale import cache entries and importing their
+    /// sources again as `cache_retry` says.
+    pub(crate) fn with_cache_retry(mut self, cache_retry: ImportCacheRetry) -> Self {
+        self.cache_retry = cache_retry;
+        self
+    }
+
+    pub(crate) fn cache_retry(&self) -> ImportCacheRetry {
+        self.cache_retry
     }
 
     pub(crate) fn last_report(&self) -> &ImportReport {

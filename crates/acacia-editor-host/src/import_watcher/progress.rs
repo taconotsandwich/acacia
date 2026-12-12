@@ -50,6 +50,13 @@ pub(super) fn import_progress_update(
             };
             (prepublication_percent(completed, total), message)
         }
+        ImportBatchProgress::Retrying { source_paths } => (
+            0,
+            format!(
+                "Cleared the import cache of {} source(s) after a stale entry failed; importing again.",
+                source_paths.len()
+            ),
+        ),
         ImportBatchProgress::Publishing { completed, total } => (
             prepublication_percent(completed, total),
             format!("Publishing import batch ({completed}/{total})."),
