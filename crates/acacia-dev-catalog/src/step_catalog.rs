@@ -111,6 +111,7 @@ pub const RESOURCES: &[&str] = &[
     "acacia-cli-bin",
     "acacia-dev-packages-bin",
     "acacia-dev-test-bin",
+    "acacia-import-worker-bin",
     "acacia-play-child-bin",
     "acacia-validation-bin",
     "acacia-video-fixtures-bin",
