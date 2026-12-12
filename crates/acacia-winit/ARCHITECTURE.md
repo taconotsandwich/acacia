@@ -90,6 +90,9 @@ event loop or window.
 10. A press the platform cancels ends cancelled on every platform. On
     the web the canvas bridge reports the browser's `pointercancel` for
     a mouse or pen, which winit leaves out.
+11. A finger is its own touch pointer on every platform. On the web the
+    canvas bridge reports each finger to the window, which winit does
+    not, from `pointerdown` through `pointerup` or `pointercancel`.
 
 ## Dependencies
 

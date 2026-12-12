@@ -430,9 +430,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.request_web_redraw();
             }
 
-            // Native touch (iOS/Android). The web build routes touch through the
-            // canvas pointer listeners in `WebInputBridge` instead, so this arm
-            // is compiled out there to avoid double-reporting the same contact.
+            // Native touch (iOS/Android). The web build routes touch, to
+            // gameplay and the window alike, through the canvas pointer
+            // listeners in `WebInputBridge` instead, so this arm is compiled
+            // out there to avoid double-reporting the same contact.
             #[cfg(not(target_arch = "wasm32"))]
             WindowEvent::Touch(touch) => {
                 let kind = match touch.phase {

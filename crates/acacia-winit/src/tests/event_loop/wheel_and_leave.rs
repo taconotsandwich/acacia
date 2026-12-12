@@ -5,7 +5,9 @@ use acacia_window::{
 use winit::dpi::PhysicalPosition;
 use winit::event::{MouseScrollDelta, TouchPhase};
 
-use super::super::input::{pointer_left_window_event, web_pointer_cancel_event, wheel_window_event};
+use super::super::input::{
+    TouchKind, pointer_left_window_event, touch_window_events, web_window_pointer_events, wheel_window_event,
+};
 
 fn frames_with(kinds: Vec<WindowEventKind>) -> WindowInputFrames {
     let mut frames = WindowInputFrames::default();
@@ -147,9 +149,15 @@ fn a_browser_cancel_ends_the_press_of_the_pointer_winit_reported_it_on() {
         pointer: PointerId::MOUSE,
         kind: PointerKind::Mouse,
     };
-    assert_eq!(web_pointer_cancel_event("mouse"), Some(cancel.clone()));
-    assert_eq!(web_pointer_cancel_event("pen"), Some(cancel.clone()));
-    assert_eq!(web_pointer_cancel_event("touch"), None);
+    // A pen holds a finger slot for gameplay, but winit reports it to the
+    // window as the mouse, so only its cancel is new to the window.
+    for (pointer_type, slot) in [("mouse", None), ("pen", Some(0))] {
+        let events = |phase| web_window_pointer_events(pointer_type, phase, slot, [4.0, 5.0], Some(0.5));
+        assert_eq!(events(TouchKind::Canceled), vec![cancel.clone()], "{pointer_type}");
+        for phase in [TouchKind::Began, TouchKind::Moved, TouchKind::Ended] {
+            assert_eq!(events(phase), Vec::new(), "{pointer_type}");
+        }
+    }
 
     let press = WindowEventKind::PointerButton {
         pointer: PointerId::MOUSE,
@@ -175,4 +183,44 @@ fn a_browser_cancel_ends_the_press_of_the_pointer_winit_reported_it_on() {
     );
     assert!(mouse.buttons().is_empty());
     assert!(!mouse.is_outside());
+}
+
+#[test]
+fn a_browser_finger_is_the_window_touch_pointer_of_its_finger_slot() {
+    let at = [12.0, 34.0];
+    for phase in [
+        TouchKind::Began,
+        TouchKind::Moved,
+        TouchKind::Ended,
+        TouchKind::Canceled,
+    ] {
+        assert_eq!(
+            web_window_pointer_events("touch", phase, Some(1), at, Some(0.5)),
+            touch_window_events(1, phase, at, Some(0.5))
+        );
+        // A finger past the last slot is dropped, as its gameplay contact is.
+        assert_eq!(
+            web_window_pointer_events("touch", phase, None, at, Some(0.5)),
+            Vec::new()
+        );
+    }
+
+    // The finger presses and lifts on its own pointer; the mouse sees none of it.
+    let mut events = web_window_pointer_events("touch", TouchKind::Began, Some(0), at, Some(0.5));
+    events.extend(web_window_pointer_events(
+        "touch",
+        TouchKind::Ended,
+        Some(0),
+        [13.0, 35.0],
+        Some(0.0),
+    ));
+    let frames = frames_with(events);
+    let frame = frames.get(PRIMARY_WINDOW_ID).expect("primary window");
+    assert!(frame.pointer(PointerId::MOUSE).is_none());
+    let finger = frame.pointer(PointerId(1)).expect("finger");
+    assert_eq!(finger.kind(), PointerKind::Touch);
+    assert_eq!(finger.position(), [13.0, 35.0]);
+    assert!(finger.pressed_this_frame(PointerButton::Left));
+    assert!(finger.released_this_frame(PointerButton::Left));
+    assert!(finger.buttons().is_empty());
 }
