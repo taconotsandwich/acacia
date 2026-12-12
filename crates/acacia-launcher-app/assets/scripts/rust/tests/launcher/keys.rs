@@ -174,7 +174,7 @@ fn the_accelerator_opens_the_sheet_and_escape_closes_it() {
 
     fixture.press(&[ACCELERATOR], "KeyN");
     assert!(fixture.state().controller.wizard().open);
-    assert!(fixture.shows(fixture.element("new-project-backdrop")));
+    assert!(fixture.shows(sheet));
     assert!(fixture.focused(fixture.element("project-name")));
     for _ in 0..24 {
         fixture.press(&[], "Tab");
@@ -185,7 +185,7 @@ fn the_accelerator_opens_the_sheet_and_escape_closes_it() {
 
     fixture.press(&[], "Escape");
     assert!(!fixture.state().controller.wizard().open);
-    assert!(!fixture.shows(fixture.element("new-project-backdrop")));
+    assert!(!fixture.shows(sheet));
     assert_eq!(fixture.state().status, "Create canceled");
 
     for _ in 0..6 {

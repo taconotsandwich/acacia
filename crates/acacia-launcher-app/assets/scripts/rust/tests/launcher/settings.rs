@@ -346,3 +346,36 @@ fn native_app_menu_holds_its_items_in_order() {
     );
     assert_eq!(lines(2), ["Minimize", "Zoom"]);
 }
+
+#[test]
+fn settings_subpanel_details_collapse_and_expand_on_summary_click() {
+    let mut fixture = Fixture::new();
+    fixture.click(fixture.element("tab-settings"));
+    let version = fixture.element("about-version");
+    assert!(fixture.shows(version));
+    let summary = {
+        let store = fixture.app.world.resource::<UiDocumentStore>();
+        let document = store.get(fixture.canvas).unwrap();
+        let about = document.resolve(version).unwrap();
+        let mut cursor = Some(about);
+        let details = std::iter::from_fn(|| {
+            let current = cursor?;
+            cursor = document.view().parent(current);
+            Some(current)
+        })
+        .find(|&node| document.view().node(node).tag == "details")
+        .expect("About subpanel is a <details>");
+        let sum = document
+            .view()
+            .children(details)
+            .iter()
+            .copied()
+            .find(|&node| document.view().node(node).tag == "summary")
+            .expect("About subpanel has a <summary>");
+        document.identify(sum)
+    };
+    fixture.click(summary);
+    assert!(!fixture.shows(version), "clicking summary collapses the body");
+    fixture.click(summary);
+    assert!(fixture.shows(version), "clicking summary again expands the body");
+}

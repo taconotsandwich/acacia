@@ -29,7 +29,7 @@ struct CreateDialog {
 impl CreateDialog {
     fn mount(&mut self, commands: &mut UiPresentationCommands, document: UiDocumentInstanceId) {
         *self = Self {
-            lookup: Some(commands.find_element(document, "new-project-backdrop")),
+            lookup: Some(commands.find_element(document, "new-project-sheet")),
             ..Self::default()
         };
     }
@@ -44,7 +44,7 @@ impl CreateDialog {
     }
 
     fn follow(&mut self, event: &UiActionEvent) {
-        if event.authored_id() == "new-project-backdrop" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
+        if event.authored_id() == "new-project-sheet" && event.what() == (UiEventId::Popup, UiEventPhase::End) {
             self.open = false;
         }
     }
