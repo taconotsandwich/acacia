@@ -48,10 +48,10 @@ pub(super) fn loaded_node_system(world: &mut World) {
         None => return,
     };
 
-    // 1. Process pending unloads: despawn entities owned by each loaded node.
+    // 1. Process pending unloads: despawn each entity the file owns with its
+    // whole subtree, so whatever hangs under the file's nodes goes with them.
     for node_id in manager.pending_unloads.drain(..) {
-        // Collect entities that belong to this loaded node.
-        let to_despawn: Vec<Entity> = world
+        let owned: Vec<Entity> = world
             .entities()
             .filter(|&entity| {
                 world
@@ -60,10 +60,8 @@ pub(super) fn loaded_node_system(world: &mut World) {
             })
             .collect();
 
-        for entity in to_despawn {
-            if world.is_alive(entity) {
-                world.despawn(entity);
-            }
+        for entity in owned {
+            world.despawn_recursive(entity);
         }
 
         manager.loaded_nodes.remove(&node_id);

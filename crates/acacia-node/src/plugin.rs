@@ -40,7 +40,7 @@ pub(crate) use runtime::with_removed_node_component_registry;
 pub use runtime::{
     InvalidDimensionEdgeKinds, create_node, ensure_node_runtime, is_node_entity, loaded_node_id_for_root,
     mark_node_entities, mark_node_entity, mark_node_subtree, node_dimension, register_node_runtime_components,
-    remove_loaded_node_owner_subtree, validate_dimension_edge_kinds,
+    validate_dimension_edge_kinds,
 };
 pub use world_io::{load_node_file_into_world, load_node_file_into_world_with_sources};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]

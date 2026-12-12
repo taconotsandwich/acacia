@@ -97,6 +97,28 @@ fn delete_validates_the_batch_then_removes_the_subtree_once() {
     }
 }
 
+/// A duplicate of a node a script loaded in play belongs to the same loaded
+/// file, so unloading the file takes the duplicate with it.
+#[test]
+fn duplicate_keeps_the_loaded_owner() {
+    use acacia_node::LoadedNodeOwner;
+
+    let mut tree = Tree::new();
+    let file = Uuid::new_v4();
+    tree.world.register_component::<LoadedNodeOwner>("LoadedNodeOwner");
+    for entity in [tree.root, tree.child] {
+        tree.world.add_component(entity, LoadedNodeOwner(file));
+    }
+    let root = tree.id(tree.root);
+    let copy = duplicate(&mut tree.world, &[root]).unwrap()[0];
+    let copy = tree.world.lookup_by_id(copy).unwrap();
+    let copied_child = tree.world.get_component::<Children>(copy).unwrap().0[0];
+    for entity in [copy, copied_child] {
+        let owner = tree.world.get_component::<LoadedNodeOwner>(entity).map(|owner| owner.0);
+        assert_eq!(owner, Some(file));
+    }
+}
+
 #[test]
 fn duplicate_rejects_missing_ids_and_refused_copies_before_creating_any() {
     let mut tree = Tree::new();
