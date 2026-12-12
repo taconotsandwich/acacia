@@ -1614,6 +1614,7 @@ files = [
   "AudioTapeTests.cs",
   "AudioTimeStretchTests.cs",
   "AudioVoiceMonitorTests.cs",
+  "EnumGuardsTests.cs",
   "MidiBankTests.cs",
   "MidiDeviceTests.cs",
   "MidiFileTests.cs",
