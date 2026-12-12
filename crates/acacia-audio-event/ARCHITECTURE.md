@@ -90,6 +90,7 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
    retried per voice during update; a retried route does not restart
    modulation.
 7. Capturing an inspection consumes no notices.
+8. A cloned audio source starts without the original's voices.
 
 ## Dependencies
 
@@ -136,9 +137,8 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
   `benches/time_stretch.rs`, `benches/midi_sampler.rs`, with
   `benches/support/realtime.rs`; examples `examples/realtime.rs` and
   `examples/codec_seek.rs`.
-- Steps: `breadth.acacia-audio-event.full`,
-  `quality.audio-parity` (`event::runtime::tests::parity::`),
-  `isolation.audio-backend-tests-check`,
+- Steps: `breadth.acacia-audio-event.full`, `quality.audio-parity`
+  (`event::runtime::tests::parity::`), `isolation.audio-backend-tests-check`,
   `formal.reachability.benchmark-workloads`, and the
   `isolation.audio-default-lint`, `isolation.audio-2d-lint`,
   `isolation.audio-3d-lint`, `isolation.audio-ffi-lint` and

@@ -14,6 +14,7 @@ use acacia_node::{NodeComponentRegistry, NodeDimension, NodePlugin, load_node, s
 use uuid::Uuid;
 
 mod ambisonics;
+mod clone;
 mod lifecycle;
 mod spatial;
 
